@@ -3,7 +3,7 @@ import { assertValid, validateBook, validateTask } from './schema';
 import { tbltHsk4 } from './content/tblt-hsk4/book';
 import { TBLT_HSK4_ASSET_KEYS } from './content/tblt-hsk4/assets';
 import { allTasks } from './loaders';
-import { assetKeysIn, BookMeta, inlineBankIds } from './types';
+import { assetKeysIn, BookMeta, dialogPictureSetIds, inlineBankIds, pictureSetsIn } from './types';
 import type { Task } from './types';
 
 const base = (over: Partial<Task> = {}): Task => ({
@@ -209,6 +209,21 @@ describe('the shipped book', () => {
     }
   });
 
+  it('offers every picture set a blank answers from at the blank, and prints only the vocabulary sets', () => {
+    // A set whose letters are answers is the option list: it is opened at the blank and not
+    // printed on the page (SPEC-095 § Picture choices). The only sets the workbook prints are
+    // E ➊/➋'s vocabulary, which no blank answers from and which the dictation asks the student
+    // to write — removing those would remove the words being tested.
+    const printed: string[] = [];
+    for (const task of allTasks(tbltHsk4)) {
+      const inDialog = dialogPictureSetIds(task);
+      for (const id of pictureSetsIn(task).keys()) {
+        if (!inDialog.has(id)) printed.push(`${task.id}/${id}`);
+      }
+    }
+    expect(printed).toEqual(['tblt-hsk4.u06.E.t1/vocab', 'tblt-hsk4.u06.E.t2/vocab']);
+  });
+
   it('offers every bank printed at the foot of a task in the dialog at the blank', () => {
     // The pool used to sit under the task, and a student who never scrolled to it never saw
     // there were choices. A bank a passage prints under itself (A ➍'s per-summary pools) is
@@ -347,14 +362,19 @@ describe('picture sets and shared key items', () => {
     expect(errorsOf(validateTask(t)).join()).toContain('disagrees with the key');
   });
 
-  it('warns about a picture set nothing references', () => {
+  it('accepts a picture set nothing references — it is a printed reference grid', () => {
+    // E ➊/➋ print their vocabulary as pictures and ask for it as dictation, so a set no
+    // blank answers from is deliberate: it is rendered as a reference grid, not offered at
+    // a blank (SPEC-095 § Picture choices).
     const t = base({
       body: [
-        { kind: 'pictureSet', id: 'orphan', items: [{ letter: 'A', label: '一', image: 'x/a.png' }] },
+        { kind: 'pictureSet', id: 'vocab', items: [{ letter: 'A', label: '一', image: 'x/a.png' }] },
+        { kind: 'passage', text: '{{b1}}' },
       ],
     });
     const warnings = validateTask(t).filter((i) => i.level === 'warning').map((i) => i.message);
-    expect(warnings.join()).toContain('never referenced by a blank');
+    expect(warnings.join()).not.toContain('never referenced');
+    expect(errorsOf(validateTask(t))).toEqual([]);
   });
 });
 

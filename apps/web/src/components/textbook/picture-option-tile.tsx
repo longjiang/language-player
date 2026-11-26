@@ -9,15 +9,16 @@ import { useT } from '@/hooks/use-t';
 import { RetryIcon } from './retry-icon';
 
 /**
- * One picture in a picture set, as a pickable tile: the picture, its letter and its
- * label.
+ * One picture in a picture set: the picture, its letter and its label — a pickable
+ * option in the dialog at a blank, or a plain tile in the printed reference grid.
  *
- * Extracted because two places now offer the same choice — the set's own grid in the
- * task body, and the modal a blank opens (SPEC-095 §Picture choices) — and the fallback
- * behaviour is the part that must not drift between them: a picture that fails to load
- * degrades to a labelled tile that stays pickable, because the letter is the answer
- * either way, and carries an **inline retry** that re-requests just that image
- * (SPEC-095 §States).
+ * Extracted because two surfaces show the same picture — the reference grid the workbook
+ * prints (E ➊/➋'s vocabulary), and the modal a blank opens (SPEC-095 §Picture choices) —
+ * and the fallback behaviour is the part that must not drift between them: a picture that
+ * fails to load degrades to a labelled tile, and carries an **inline retry** that
+ * re-requests just that image (SPEC-095 §States). In the dialog the tile stays pickable
+ * either way, because the letter is the answer; on the reference grid it is not a control
+ * at all.
  *
  * **The label is tokenized, and therefore sits outside the pick button.** These captions
  * are the exercise's vocabulary — `请到检票口检票`, `请在安全白线内通行` — so a student has to
@@ -27,6 +28,11 @@ import { RetryIcon } from './retry-icon';
  * intentions apart — the picture picks, the caption teaches — and the button still carries
  * the whole label as its accessible name, so nothing is lost to a screen reader.
  *
+ * `interactive={false}` is the printed reference grid (E ➊/➋): the same picture and
+ * tokenized caption, with no pick control at all. A reference tile has nothing to choose,
+ * so rendering it as a disabled button would announce an unavailable action that does not
+ * exist. A failed picture still degrades to a labelled tile with an inline retry on both.
+ *
  * `TokenizedText` is `inline` here: a caption inherits the tile's own size instead of the
  * reader's block-text scale, so tokenizing the caption does not resize the grid.
  */
@@ -35,6 +41,7 @@ export function PictureOptionTile({
   selected,
   disabled,
   used,
+  interactive = true,
   onPick,
   className,
 }: {
@@ -54,7 +61,13 @@ export function PictureOptionTile({
    * the other, and the pool never made it impossible either.
    */
   used?: boolean;
-  onPick: (letter: string) => void;
+  /**
+   * Whether the tile is a control. The dialog's options are; E ➊/➋'s printed vocabulary is
+   * not — it shows the picture and its caption to learn from, and has nothing to choose.
+   * Defaults to true so every existing pick site stays a pick site.
+   */
+  interactive?: boolean;
+  onPick?: (letter: string) => void;
   className?: string;
 }) {
   const t = useT();
@@ -71,6 +84,24 @@ export function PictureOptionTile({
   const url = item.image ? resolve(item.image) : '';
   const src = retryToken === 0 ? url : `${url}${url.includes('?') ? '&' : '?'}retry=${retryToken}`;
   const placeholder = broken || !hasPicture;
+
+  /** The picture (or its labelled fallback), shared by the pickable and reference tiles. */
+  const pictureContents = (
+    <span className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden">
+      {placeholder ? (
+        <span className="px-2 text-center text-xs text-muted-foreground">{item.label}</span>
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          onError={() => setBroken(true)}
+          className="h-full w-full object-cover"
+        />
+      )}
+    </span>
+  );
 
   return (
     <div className={className ?? 'relative'}>
@@ -104,37 +135,31 @@ export function PictureOptionTile({
         {/* A picture tile is a picture that picks, with its caption outside the button. A
             label-only option — every bank except B ➌'s photographed seat classes — has no
             picture to be the button, so the letter chip is: the statement stays tokenized text
-            beside it, where a word can be looked up without picking the option. */}
+            beside it, where a word can be looked up without picking the option.
+
+            A reference tile (E ➊/➋'s printed vocabulary) is the same picture and caption
+            without a control: there is nothing there to pick. */}
         {hasPicture ? (
+          interactive ? (
+            <button
+              type="button"
+              onClick={() => onPick?.(item.letter)}
+              disabled={disabled}
+              aria-pressed={selected}
+              aria-label={`${item.label ? `${item.letter}. ${item.label}` : item.letter}`}
+              className={`block w-full overflow-hidden rounded bg-muted/50 ${
+                disabled ? 'cursor-default' : 'cursor-pointer'
+              }`}
+            >
+              {pictureContents}
+            </button>
+          ) : (
+            <div className="block w-full overflow-hidden rounded bg-muted/50">{pictureContents}</div>
+          )
+        ) : interactive ? (
           <button
             type="button"
-            onClick={() => onPick(item.letter)}
-            disabled={disabled}
-            aria-pressed={selected}
-            aria-label={`${item.label ? `${item.letter}. ${item.label}` : item.letter}`}
-            className={`block w-full overflow-hidden rounded bg-muted/50 ${
-              disabled ? 'cursor-default' : 'cursor-pointer'
-            }`}
-          >
-            <span className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden">
-              {placeholder ? (
-                <span className="px-2 text-center text-xs text-muted-foreground">{item.label}</span>
-              ) : (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={src}
-                  alt=""
-                  loading="lazy"
-                  onError={() => setBroken(true)}
-                  className="h-full w-full object-cover"
-                />
-              )}
-            </span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => onPick(item.letter)}
+            onClick={() => onPick?.(item.letter)}
             disabled={disabled}
             aria-pressed={selected}
             aria-label={`${item.label ? `${item.letter}. ${item.label}` : item.letter}`}
@@ -144,6 +169,10 @@ export function PictureOptionTile({
           >
             {item.letter}
           </button>
+        ) : (
+          <span className="shrink-0 self-start rounded border border-border px-2 py-0.5 text-sm font-semibold text-primary">
+            {item.letter}
+          </span>
         )}
 
         <span

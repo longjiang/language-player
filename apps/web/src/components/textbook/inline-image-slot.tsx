@@ -98,9 +98,8 @@ export function InlineImageSlot({
       <button
         type="button"
         onClick={() => {
-          // Opening the choices also selects the blank, which is what arms the picture
-          // bank below the task; the dialog itself is where a pick is made and where an
-          // answer is taken back.
+          // Opening the choices also selects the blank, which arms the picker the tiles
+          // use; the dialog is where a pick is made and where an answer is taken back.
           choice?.open(blank.id);
         }}
         // When filled, the picture's own label names it — that is content, not chrome.

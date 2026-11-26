@@ -64,7 +64,7 @@ describe('a carried illustration slot', () => {
     seedTask5({ b1: 'A' });
     await renderCarried('b8');
 
-    // Tapping it must not arm this task's picture bank or open its dialog.
+    // Tapping it must not select a blank or open its dialog.
     expect(document.querySelector('button')).toBeNull();
     expect(document.querySelector('[aria-pressed]')).toBeNull();
   });

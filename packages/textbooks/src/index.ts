@@ -17,6 +17,7 @@ export {
   bankInDialog,
   bankIsPicked,
   dialogBankIds,
+  dialogPictureSetIds,
   inlineBankIds,
   pictureSetsIn,
   recordingsIn,

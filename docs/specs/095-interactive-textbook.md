@@ -142,7 +142,7 @@ These are the members of the `Stimulus` union in `packages/textbooks/src/types.t
 |---|---|---|
 | `passage` | A ➍, B ➋, B ➌, B ➎, B ➏, C ➌, D ➊, D ➌, D ➍, E ➌ | running L2 text carrying inline `{{bN}}` blanks |
 | `dialogue` | C ➍ | speaker-labelled lines carrying inline blanks |
-| `pictureSet` | A ➊, A ➋, A ➌, B ➎, C ➊, C ➋, E ➊, E ➋ | lettered image grid the blanks reference by letter |
+| `pictureSet` | A ➊, A ➋, A ➌, B ➎, C ➊, C ➋, E ➊, E ➋ | lettered image grid the blanks reference by letter. A set a blank answers from is offered in the dialog at the blank and **not printed**; a set no blank answers from (E ➊/➋'s vocabulary) prints as a reference grid |
 | `imageMap` | A ➊ | image with positioned pins, each pin holding a blank |
 | `dataTable` | A ➌, B ➊, B ➋, B ➌ | tabular data; cells **and headings** are L2 text and may carry blanks, a column may carry a picture above its name (`columnImages`), and a row may carry a decorative icon (`TableRow.icon`) drawn outside that text |
 | `orderList` | D ➋ | rows the student drags into the recording's order; each row writes its 1-based position into its own blank, and may carry a description blank (see [Order by dragging](#order-by-dragging)) |
@@ -178,10 +178,26 @@ on and left the printed bracket empty.
 
 This replaced a two-step flow — tap the blank to select it, scroll down to the picture
 bank, tap a picture — which asked the student to hold a blank in mind while travelling to
-a different part of the page to answer it. The bank below the task stays: it is the
-pictures themselves, and a student working through a listening task wants to look at them
-while listening. It still fills whichever blank is selected, so both routes go through
-`useBlankPicker` and neither is a special case.
+a different part of the page to answer it. The picture bank went with it: the dialog is
+the only place a set the blanks answer from appears.
+
+**A set a blank answers from is not printed on the page.** Its pictures are the options —
+the student is choosing between them — so a grid of the same pictures above or below the
+task is that option list a second time, in a second place, away from the blank being
+answered. `TaskShell` therefore skips every `pictureSet` a blank names in `optionSet`
+(`dialogPictureSetIds`), and tapping the blank is how the student sees them. Nothing is
+lost by skipping it: the blank that opens the dialog is the control, and each printing (a
+map bracket, a numbered row, a table cell, an illustration box) is already the size the
+workbook gives it.
+
+**A set no blank answers from prints as a reference grid.** E ➊/➋'s pictures are the
+vocabulary the dictation asks the student to write, so hiding them would remove the words
+being tested. They render as the same tiles with no pick control and no "select an option"
+hint — there is nothing here to choose — and their captions stay tokenized, so a word can
+still be tapped and looked up.
+
+A blank is filled by the dialog (`useBlankPicker` through `BlankChoice`), never by a grid:
+opening the dialog selects the blank, which is what arms the picker.
 
 | Printing | Where | Renders as |
 |---|---|---|
@@ -228,8 +244,8 @@ b8: { id: 'b8', kind: 'carried', answer: '', carriedFrom: { taskId: 'tblt-hsk4.u
   which is why `TaskResponseStore.setValue` refuses it, and why a persisted value for one is
   ignored on load.
 - **It is display-only.** The box echoes `InlineImageSlot`'s filled printing but has no
-  button, opens no dialog and cannot arm the picture bank — tapping it in ➏ would be
-  answering ➎ inside the wrong task.
+  button, opens no dialog and cannot select a blank for the picker — tapping it in ➏ would
+  be answering ➎ inside the wrong task.
 - **The picture comes from the source task.** ➏ does not carry the picture set, so the image
   and its caption are resolved from the set the *source* blank answers from; `CarriedSlot`
   finds that blank in the already-loaded book.
@@ -254,9 +270,8 @@ Four details that are easy to get wrong:
 - **One dialog per task, not per blank.** `BlankChoiceProvider` renders it beside the
   task; a task can carry thirty blanks, and thirty dialogs is thirty focus traps waiting
   to be open at once.
-- **Opening the dialog also selects the blank.** That is what arms the picture bank, so
-  the two routes fill a blank through one code path — and it is why closing the dialog
-  does *not* clear the selection.
+- **Opening the dialog also selects the blank.** That is what arms the picker its tiles
+  fill, and it is why closing the dialog does *not* clear the selection.
 - **Tapping the answer already given takes it back.** The dialog is now the only place a
   mis-pick can be undone, because tapping the blank itself opens the dialog rather than
   clearing it.
@@ -426,6 +441,10 @@ A bank **no** passage names is task-level, and a task-level bank drawn on by `ch
 **not printed at all** — it is offered in the dialog at the blank instead (`Bank.choicesInDialog`,
 described above under this section's dialog-bank rules). The shipped book has no foot-of-task pool
 left; the only pools it prints are A ➍'s inline ones.
+
+A **picture set** follows the same placement rule: a set a blank answers from is offered at the
+blank and not printed, and a set no blank answers from (E ➊/➋'s vocabulary) prints as a reference
+grid — see [Picture choices](#picture-choices).
 
 This is **placement only**: a blank still names its own bank (`BlankSpec.bank`), which is what
 grading, the answer-key check and the pick behaviour read.
@@ -1325,8 +1344,8 @@ Per ADR-0003, UI components are **not shared** between web and mobile; logic and
 | `BlankField` | The inline blank: `given` / `choose` / `type` / `free` / `carried`, sized by `expectedLength`. A `goal` blank never renders a widget — it is filled by a mock app. A `choose` blank whose bank is offered in the dialog carries a ▾ caret while empty, so the blank advertises its choices with no pool on the page; a `given` blank on such a bank is a button that opens the same choices read-only, caret included |
 | `SelfCheck` | A self-check question: a block-level **Check answer / Hide answer** button (it starts on its own line) and, when checked, the model sentence tokenized under it. No input, no scoring; the reveal is a stored response and the task's completion is the explicit **Mark as complete** control, not the last check |
 | `WordBank` | An option pool, in one of two shapes decided by the blanks that draw on it: buttons that fill the selected blank (`choose`), or a plain reference list to type from (`type`), with the words tokenized either way. Struck out once the student has placed a word, and bottom-aligned so a reading never moves a glyph. With every foot-of-task bank now in the dialog, the shipped book's only pools are A ➍'s typed ones |
-| `PictureSet` | Lettered image grid referenced by blanks — the picture bank, which fills the selected blank |
-| `PictureOptionTile` | One picture as a pickable tile: the picture picks the letter, the tokenized caption teaches it, and a failed image degrades to a labelled tile with an inline retry that stays pickable. Shared by the bank and by the dialog so the fallback cannot drift between them. `used` dims (and strikes, on web) an option another blank has spent, without disabling it. Fills its row's height (`h-full`, writing top, statement bottom) |
+| `PictureSet` | The workbook's printed vocabulary grid (E ➊/➋): the pictures and their tokenized captions, no pick control and no selection hint. A set a blank answers from is not a grid at all — the dialog offers it at the blank (SPEC-095 § Picture choices) |
+| `PictureOptionTile` | One picture as a tile: the picture picks the letter, the tokenized caption teaches it, and a failed image degrades to a labelled tile with an inline retry. Shared by the printed reference grid and the dialog so the fallback cannot drift between them; `interactive={false}` is the reference tile, which has no pick control. `used` dims (and strikes, on web) an option another blank has spent, without disabling it. Fills its row's height (`h-full`, writing top, statement bottom) |
 | `BlankChoiceProvider` / `useBlankChoice` | The task's choice dialog and its opener: a `pictureSet`'s pictures, or a bank offered in the dialog (`Bank.choicesInDialog`). One dialog per task; a blank calls `open(blankId)` |
 | `PictureBlankCell` | A picture-set blank printed as a small tappable cell (map pin, numbered row, table cell), showing the letter and opening the dialog |
 | `ImageMap` | Image with positioned pins, each holding a blank |
@@ -1649,7 +1668,7 @@ This is the highest-effort, lowest-reuse stimulus in the pilot and is scheduled 
 
 1. Student opens **Study → Tasks** (`/[l1]/[l2]/tasks`), picks the textbook, and the unit → lesson → task TOC loads.
 2. Student picks a task → task data loads and asset URLs resolve. Each text surface requests its own tokens through the batched queue and renders its plain-text fallback until they arrive.
-3. `TaskShell` renders the stimulus (audio, picture set, table, map, mock app) and the passage/dialogue via `TokenizedText`'s inline blank seam. A `mockApp` renders **only a launch button** here; the app itself mounts when the panel opens, and the host waits for its `ready` handshake there.
+3. `TaskShell` renders the stimulus (audio, printed vocabulary picture set, table, map, mock app) and the passage/dialogue via `TokenizedText`'s inline blank seam. A `pictureSet` a blank answers from draws no grid here — its pictures are opened at the blank — so the only picture set this step renders is one no blank answers from (E ➊/➋). A `mockApp` renders **only a launch button** here; the app itself mounts when the panel opens, and the host waits for its `ready` handshake there.
 4. Student responds. Two shapes, one store:
    - **Blank tasks** — each `BlankField` writes to its slice of the task store. The token tree never re-renders.
    - **Mock-app tasks** — the app owns its own screen and reports the student's **selection**, which the host writes into the blank as it is toggled. The panel's bottom bar owns submission: **Submit** grades that selection and says whether this task is done, **Next ›** carries them to the next one, and **All Done!** on the last grades the task. Help mode, hint and the task's own `focus` forward over the bridge from the same bar.
@@ -1834,13 +1853,19 @@ position and duration. `audio-player.test.tsx` states the same thing without a b
 fails against the unscoped transport.
 
 **The caption is verified as a look-up in a browser**, on both surfaces the tile appears
-in — the bank grid and the choice dialog: tapping a word opens the dictionary with the
-token's entry, the answer does not change, and the popup stays interactive inside the
-modal (its controls are hit-testable, so a nested Radix layer is not swallowing pointer
-events); tapping the picture still fills the blank with its letter and closes the dialog.
-`picture-option-tile.test.tsx` covers the same split without a browser: the caption is
-tokenized, it is not inside the pick button, tapping it does not call `onPick`, and the
-picture still does.
+in — the printed reference grid (E ➊/➋) and the choice dialog: tapping a word opens the
+dictionary with the token's entry, the answer does not change, and the popup stays
+interactive inside the modal (its controls are hit-testable, so a nested Radix layer is not
+swallowing pointer events); tapping the picture still fills the blank with its letter and
+closes the dialog. `picture-option-tile.test.tsx` covers the same split without a browser:
+the caption is tokenized, it is not inside the pick button, tapping it does not call
+`onPick`, and the picture still does.
+
+**The dialog-only rule is verified by test.** `picture-set.test.tsx` renders C ➊, finds no
+picture on the page at all, then taps ② and asserts the dialog lists the four options in
+order. It also renders E ➊'s printed set and finds no control and no selection hint in it.
+The shipped-book test pins the only sets the unit still prints to `E.t1/vocab` and
+`E.t2/vocab`, so a set a blank answers from cannot quietly return to the page.
 
 **The picture-choice flow is verified in a browser, on both printings**: tapping a map
 cell opens the dialog, picking fills the letter and closes it, tapping the given letter

@@ -59,3 +59,14 @@ describe('a picture option tile', () => {
     );
   });
 });
+
+/**
+ * The printed reference grid (E ➊/➋) shows the same picture and caption but has nothing to
+ * choose, so it is not a control: a disabled button would announce an action that cannot
+ * happen, and the caption must stay tappable for the dictionary either way.
+ */
+it('renders a reference tile with no control at all', () => {
+  render(<PictureOptionTile item={item} interactive={false} />);
+  expect(document.querySelector('button')).toBeNull();
+  expect(document.querySelector('[data-tokenized]')?.textContent).toBe(item.label);
+});

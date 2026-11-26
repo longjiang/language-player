@@ -916,6 +916,26 @@ export function pictureSetsIn(task: Task): Map<string, PictureSetStimulus> {
   return map;
 }
 
+/**
+ * Picture-set ids a blank answers from, so the task renderer prints only the rest.
+ *
+ * A set a blank names in `optionSet` *is* the answer mechanism: its pictures are the
+ * choices, and tapping the blank opens them in a dialog. Printing the same pictures again
+ * above or below the task is one option list shown twice, and the dialog is the copy the
+ * student is looking at when they answer — so the grid is not rendered (SPEC-095
+ * § Picture choices).
+ *
+ * A set **no** blank answers from is the workbook's printed vocabulary — E ➊/➋'s words are
+ * the dictation the student writes — and is rendered as a reference grid instead.
+ */
+export function dialogPictureSetIds(task: Task): Set<string> {
+  const ids = new Set<string>();
+  for (const blank of Object.values(task.blanks ?? {})) {
+    if (blank.optionSet) ids.add(blank.optionSet);
+  }
+  return ids;
+}
+
 /** `{{bN}}` as the last thing in a text, which is where a slot's marker is authored. */
 const TRAILING_BLANK_MARKER_RE = /\{\{\s*([A-Za-z0-9_-]+)\s*\}\}\s*$/;
 

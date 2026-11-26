@@ -14,6 +14,7 @@ import { WordBank } from './WordBank';
 import {
   adjacentTasks,
   dialogBankIds,
+  dialogPictureSetIds,
   inlineBankIds,
   isBlankScoreable,
   trailingIllustrationSlot,
@@ -298,6 +299,11 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
 export function TaskStimulus() {
   const ctx = useTextbookTask()!;
   const { l2Lang } = useLanguage();
+  // A picture set a blank answers from is opened in the picture-choice dialog, not printed
+  // here: the same pictures twice on one page was redundant, and the blank is where the
+  // student decides. A set no blank answers from is the workbook's vocabulary (E ➊/➋) and
+  // prints as a reference grid.
+  const dialogPictureSets = dialogPictureSetIds(ctx.task);
   // B ➎'s illustration boxes print beside their paragraph on a wide screen, as the
   // workbook prints them. React Native has no `md:` classes, so the layout decides here.
   const { isMd } = useResponsive();
@@ -353,7 +359,9 @@ export function TaskStimulus() {
           case 'orderList':
             return <OrderList key={i} stimulus={stimulus} />;
           case 'pictureSet':
-            return <PictureSet key={i} set={stimulus} />;
+            return dialogPictureSets.has(stimulus.id) ? null : (
+              <PictureSet key={i} set={stimulus} />
+            );
           case 'numberedBlanks':
             return <NumberedBlanks key={i} ids={stimulus.ids} />;
           case 'imageMap':

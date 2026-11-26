@@ -59,14 +59,13 @@ export function BlankChoiceProvider({ children }: { children: React.ReactNode })
   const t = useT();
   const { pick } = useBlankPicker();
   // Which blank's choices are open. Deliberately not the same thing as `selection`
-  // (which blank the picture bank will fill): closing the dialog must not disarm the
-  // bank, and the bank must not close the dialog.
+  // (which blank the tiles fill): closing the dialog must not clear the selection, and
+  // selecting a blank must not open the dialog.
   const [openBlankId, setOpenBlankId] = useState<string | null>(null);
 
   const open = useCallback(
     (blankId: string) => {
-      // Selecting is what arms `pick`, so the bank and this dialog fill a blank
-      // through one code path.
+      // Selecting is what arms `pick`, which the dialog's tiles fill through.
       ctx.selection.set(blankId);
       setOpenBlankId(blankId);
     },

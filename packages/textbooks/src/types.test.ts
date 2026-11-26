@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   assetKeysIn,
   audioTracksIn,
+  dialogPictureSetIds,
+  pictureSetsIn,
   recordingsIn,
   trailingIllustrationSlot,
   transcriptsIn,
@@ -263,5 +265,26 @@ describe('A ➍’s passages', () => {
     // The blanks themselves are all still there, and still addressed by label.
     const marked = t.body.flatMap((s) => (s.kind === 'passage' ? [s.text] : [])).join('');
     expect(marked.match(/\{\{b\d+\}\}/g)).toHaveLength(17);
+  });
+});
+
+/**
+ * A set a blank answers from is the option list, not a picture bank on the page.
+ *
+ * Tapping the blank opens the pictures, so printing the same set above or below the task
+ * is the same options twice; the renderer skips the sets this names (SPEC-095
+ * § Picture choices). A set no blank answers from is the workbook's printed vocabulary.
+ */
+describe('dialogPictureSetIds', () => {
+  it('names the sets a blank answers from', () => {
+    const t = findTask(tbltHsk4, 'tblt-hsk4.u06.A.t2')!;
+    expect([...dialogPictureSetIds(t)]).toEqual(['ps1']);
+  });
+
+  it('leaves the printed vocabulary set out of it', () => {
+    const t = findTask(tbltHsk4, 'tblt-hsk4.u06.E.t1')!;
+    expect(dialogPictureSetIds(t).size).toBe(0);
+    // The set is still declared, and is the one thing the task body prints as pictures.
+    expect([...pictureSetsIn(t).keys()]).toEqual(['vocab']);
   });
 });

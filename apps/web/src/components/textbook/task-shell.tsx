@@ -11,6 +11,7 @@ import { WordBank } from './word-bank';
 import {
   adjacentTasks,
   dialogBankIds,
+  dialogPictureSetIds,
   inlineBankIds,
   isBlankScoreable,
   taskHref,
@@ -282,10 +283,15 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
  * the image map was wired in. An unknown kind renders nothing rather than
  * throwing, so a content file authored for a newer client cannot break an older
  * one outright; the validator is what catches genuinely broken content.
+ *
+ * The one kind this deliberately skips is a `pictureSet` a blank answers from: its
+ * pictures are the blank's choices, and they are opened at the blank, so printing them
+ * again here is the same option list twice (SPEC-095 § Picture choices).
  */
 export function TaskStimulus() {
   const ctx = useTextbookTask()!;
   const { l2 } = useLanguage();
+  const dialogPictureSets = dialogPictureSetIds(ctx.task);
 
   return (
     <>
@@ -345,7 +351,11 @@ export function TaskStimulus() {
           case 'orderList':
             return <OrderList key={i} stimulus={stimulus} />;
           case 'pictureSet':
-            return <PictureSet key={i} set={stimulus} />;
+            // A set a blank answers from is opened in the picture-choice dialog, not printed:
+            // the same pictures twice on one page was redundant, and the blank is where the
+            // student decides. A set no blank answers from is the workbook's vocabulary
+            // (E ➊/➋) and prints as a reference grid.
+            return dialogPictureSets.has(stimulus.id) ? null : <PictureSet key={i} set={stimulus} />;
           case 'numberedBlanks':
             return <NumberedBlanks key={i} ids={stimulus.ids} />;
           case 'imageMap':

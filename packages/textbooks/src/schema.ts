@@ -396,16 +396,11 @@ export function validateTask(task: Task, options?: ValidationOptions): Validatio
   }
 
   // ── Picture sets ──
-  const referencedSets = new Set(
-    Object.values(blanks)
-      .map((b) => b.optionSet)
-      .filter((id): id is string => Boolean(id)),
-  );
+  // A set a blank answers from is offered in the dialog at the blank; a set no blank
+  // answers from is a printed reference grid (E ➊/➋'s vocabulary). Both are legitimate, so
+  // an unreferenced set is not a warning — only an empty one is.
   for (const set of pictureSets.values()) {
     if (set.items.length === 0) add('error', `pictureSet "${set.id}" is empty.`);
-    if (!referencedSets.has(set.id)) {
-      add('warning', `pictureSet "${set.id}" is never referenced by a blank.`);
-    }
     for (const item of set.items) {
       if (!item.letter) add('error', `pictureSet "${set.id}" has an option with no letter.`);
       if (!item.image) add('warning', `pictureSet "${set.id}" option "${item.letter}" has no image.`);

@@ -10,15 +10,15 @@ import { useT } from '@/hooks/use-t';
 const LABEL_FONT_SIZE = 14;
 
 /**
- * One picture in a picture set, as a pickable tile: the picture, its letter and its
- * label.
+ * One picture in a picture set: the picture, its letter and its label — a pickable option
+ * in the dialog at a blank, or a plain tile in the printed reference grid.
  *
- * Extracted because two places now offer the same choice — the set's own grid in the
- * task body, and the dialog a blank opens (SPEC-095 §Picture choices) — and the
- * fallback behaviour is the part that must not drift between them: a picture that
- * fails to load degrades to a labelled tile that stays pickable, because the letter is
- * the answer either way, and carries an **inline retry** that re-requests just that
- * image (SPEC-095 §States).
+ * Extracted because two surfaces show the same picture — the reference grid the workbook
+ * prints (E ➊/➋'s vocabulary), and the dialog a blank opens (SPEC-095 §Picture choices) —
+ * and the fallback behaviour is the part that must not drift between them: a picture that
+ * fails to load degrades to a labelled tile, and carries an **inline retry** that re-requests
+ * just that image (SPEC-095 §States). In the dialog the tile stays pickable either way,
+ * because the letter is the answer; on the reference grid it is not a control at all.
  *
  * **The label is tokenized, and therefore sits outside the pick button.** These captions
  * are the exercise's vocabulary — `请到检票口检票`, `请在安全白线内通行` — so a student has to
@@ -36,6 +36,7 @@ export function PictureOptionTile({
   selected,
   disabled,
   used,
+  interactive = true,
   onPick,
 }: {
   /**
@@ -52,7 +53,13 @@ export function PictureOptionTile({
    * student may be moving an answer from one blank to another.
    */
   used?: boolean;
-  onPick: (letter: string) => void;
+  /**
+   * Whether the tile is a control. The dialog's options are; E ➊/➋'s printed vocabulary is
+   * not — it shows the picture and its caption to learn from, and has nothing to choose.
+   * Defaults to true so every existing pick site stays a pick site.
+   */
+  interactive?: boolean;
+  onPick?: (letter: string) => void;
 }) {
   const t = useT();
   const { l2Lang } = useLanguage();
@@ -68,6 +75,37 @@ export function PictureOptionTile({
   const uri = retryToken === 0 ? url : `${url}${url.includes('?') ? '&' : '?'}retry=${retryToken}`;
   const placeholder = broken || !hasPicture;
 
+  /** The picture (or its labelled fallback), shared by the pickable and reference tiles. */
+  const pictureContents = (
+    <View className="aspect-[4/3] w-full items-center justify-center overflow-hidden">
+      {placeholder ? (
+        // RN allows a nested Pressable, so the retry lives with the fallback. In the dialog
+        // the tile stays pickable either way: the letter is the answer.
+        <Pressable
+          onPress={() => {
+            if (!hasPicture) return;
+            setBroken(false);
+            setRetryToken((n) => n + 1);
+          }}
+          disabled={!hasPicture}
+          accessibilityRole={hasPicture ? 'button' : undefined}
+          accessibilityLabel={t('action.retry')}
+          className="items-center gap-1 px-2"
+        >
+          <Text className="text-center text-xs text-muted-foreground">{item.label}</Text>
+          {hasPicture ? <Text className="text-xs text-primary">{t('action.retry')}</Text> : null}
+        </Pressable>
+      ) : (
+        <Image
+          source={{ uri }}
+          resizeMode="cover"
+          className="h-full w-full"
+          onError={() => setBroken(true)}
+        />
+      )}
+    </View>
+  );
+
   return (
     <View className="relative h-full">
       <View
@@ -82,47 +120,28 @@ export function PictureOptionTile({
         {/* A picture tile is a picture that picks, with its caption outside the button. A
             label-only option — every bank except B ➌'s photographed seat classes — has no
             picture to be the button, so the letter chip is: the statement stays tokenized text
-            beside it, where a word can be looked up without picking the option. */}
+            beside it, where a word can be looked up without picking the option.
+
+            A reference tile (E ➊/➋'s printed vocabulary) is the same picture and caption
+            without a control: there is nothing there to pick. */}
         {hasPicture ? (
+          interactive ? (
+            <Pressable
+              onPress={() => onPick?.(item.letter)}
+              disabled={disabled}
+              accessibilityRole="button"
+              accessibilityState={{ selected: !!selected, disabled: !!disabled }}
+              accessibilityLabel={`${item.label ? `${item.letter}. ${item.label}` : item.letter}`}
+              className="w-full overflow-hidden rounded bg-muted/50"
+            >
+              {pictureContents}
+            </Pressable>
+          ) : (
+            <View className="w-full overflow-hidden rounded bg-muted/50">{pictureContents}</View>
+          )
+        ) : interactive ? (
           <Pressable
-            onPress={() => onPick(item.letter)}
-            disabled={disabled}
-            accessibilityRole="button"
-            accessibilityState={{ selected: !!selected, disabled: !!disabled }}
-            accessibilityLabel={`${item.label ? `${item.letter}. ${item.label}` : item.letter}`}
-            className="w-full overflow-hidden rounded bg-muted/50"
-          >
-            <View className="aspect-[4/3] w-full items-center justify-center overflow-hidden">
-              {placeholder ? (
-                // RN allows a nested Pressable, so the retry lives with the fallback. The
-                // tile stays pickable either way: the letter is the answer.
-                <Pressable
-                  onPress={() => {
-                    if (!hasPicture) return;
-                    setBroken(false);
-                    setRetryToken((n) => n + 1);
-                  }}
-                  disabled={!hasPicture}
-                  accessibilityRole={hasPicture ? 'button' : undefined}
-                  accessibilityLabel={t('action.retry')}
-                  className="items-center gap-1 px-2"
-                >
-                  <Text className="text-center text-xs text-muted-foreground">{item.label}</Text>
-                  {hasPicture ? <Text className="text-xs text-primary">{t('action.retry')}</Text> : null}
-                </Pressable>
-              ) : (
-                <Image
-                  source={{ uri }}
-                  resizeMode="cover"
-                  className="h-full w-full"
-                  onError={() => setBroken(true)}
-                />
-              )}
-            </View>
-          </Pressable>
-        ) : (
-          <Pressable
-            onPress={() => onPick(item.letter)}
+            onPress={() => onPick?.(item.letter)}
             disabled={disabled}
             accessibilityRole="button"
             accessibilityState={{ selected: !!selected, disabled: !!disabled }}
@@ -131,6 +150,10 @@ export function PictureOptionTile({
           >
             <Text className="text-sm font-semibold text-primary">{item.letter}</Text>
           </Pressable>
+        ) : (
+          <View className="self-start rounded border border-border px-2 py-0.5">
+            <Text className="text-sm font-semibold text-primary">{item.letter}</Text>
+          </View>
         )}
 
         <View className="flex-row flex-wrap items-baseline gap-x-1">
