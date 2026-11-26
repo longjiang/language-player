@@ -63,10 +63,11 @@ export function InlineImageSlot({
     <>
       <Image
         source={{ uri: resolve(item.image!) }}
-        // Uncropped in the gutter: these are 900×487 workbook screenshots, and
-        // `cover` in a fixed 128×96 box cut off about 40% of the picture.
+        // Never cropped in either printing: these are 900×487 workbook screenshots, and
+        // `cover` in a fixed 128×96 box cut off about 40% of the picture. The inline box
+        // keeps its printed size and letterboxes; the gutter shows the picture whole.
         className={gutter ? 'h-24 w-full' : 'h-20 w-full'}
-        resizeMode={gutter ? 'contain' : 'cover'}
+        resizeMode="contain"
         accessible={false}
       />
       <Text className="w-full px-1 text-center text-[10px] text-muted-foreground">

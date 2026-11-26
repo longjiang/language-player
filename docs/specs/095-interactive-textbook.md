@@ -209,6 +209,16 @@ is the caller that decides: `BlankField`'s `variant` prop, and `TokenizedText`'s
 `blankVariant` pass-through for blanks that live inside a cell or a passage. Both
 variants open the same dialog.
 
+**A picture is never cropped.** The sets mix aspect ratios — a wide 900×487 workbook
+screenshot, a tall flashcard, a square seat photo — and `object-cover` silently turned one into
+a different picture: the aeroplane in A ➌'s dialog lost its nose and tail, and B ➎'s inline box
+cut about 40% off each screenshot. Every picture surface therefore uses `object-contain` in the
+box the workbook prints for it (`PictureOptionTile`, `DataTable.columnImages`, an image option in
+a bank, `InlineImageSlot`). A choice tile keeps its 4:3 box and the picture letterboxes inside
+it, so the options stay the same size and remain comparable; the fixed column and slot sizes are
+unchanged too. The bands are the trade — but a cropped option is not the picture the answer
+names, which is worse than a picture that does not fill its box.
+
 **A slot sits in the paragraph's margin on a wide screen.** The workbook prints each
 tip's box at its right edge, so B ➎'s passages are authored with the tip's slot marker at
 the end, and the task renderer lifts it out of the line: from `md` (768px) up the item is
@@ -216,9 +226,9 @@ a text column with the box in a 11rem gutter beside it, and below `md` the two s
 which puts the box back where it was — after the paragraph. The split is shared logic
 (`trailingIllustrationSlot` in `packages/textbooks`) so both clients lift the same marker,
 and it applies **only** to a trailing picture-set blank: a bank blank's underline belongs
-in its sentence. The gutter box fills its column and shows the picture whole — the
-illustrations are 900×487 workbook screenshots, and the inline box's fixed 128×80 with
-`object-cover` cut off about 40% of each one.
+in its sentence. The gutter box fills its column — the illustrations are 900×487 workbook
+screenshots — and **both** printings show the picture whole (`object-contain`): the inline box
+keeps the workbook's printed size and letterboxes a wide screenshot instead of cropping it.
 
 **B ➎ prints only its own exercise.** The workbook's article also carries B ➏'s ①–⑦ word
 blanks, and those are rendered as an ellipsis (`……`) — not as empty brackets and not as the
@@ -1374,16 +1384,16 @@ Per ADR-0003, UI components are **not shared** between web and mobile; logic and
 | `RecallCard` | Renders another task's saved answers, read from the local store (ADR-0044) |
 | `BlankField` | The inline blank: `given` / `choose` / `type` / `free` / `carried`, sized by `expectedLength`. A `goal` blank never renders a widget — it is filled by a mock app. A `choose` blank whose bank is offered in the dialog carries a ▾ caret while empty, so the blank advertises its choices with no pool on the page; a `given` blank on such a bank is a button that opens the same choices read-only, caret included |
 | `SelfCheck` | A self-check question: a block-level **Check answer / Hide answer** button (it starts on its own line) and, when checked, the model sentence tokenized under it. No input, no scoring; the reveal is a stored response and the task's completion is the explicit **Mark as complete** control, not the last check |
-| `WordBank` | An option pool, in one of two shapes decided by the blanks that draw on it: buttons that fill the selected blank (`choose`), or a plain reference list to type from (`type`), with the words tokenized either way. Struck out once the student has placed a word, and bottom-aligned so a reading never moves a glyph. With every foot-of-task bank now in the dialog, the shipped book's only pools are A ➍'s typed ones |
+| `WordBank` | An option pool, in one of two shapes decided by the blanks that draw on it: buttons that fill the selected blank (`choose`), or a plain reference list to type from (`type`), with the words tokenized either way. Struck out once the student has placed a word, and bottom-aligned so a reading never moves a glyph. An option's photograph, when it has one, is shown whole (`object-contain`). With every foot-of-task bank now in the dialog, the shipped book's only pools are A ➍'s typed ones |
 | `PictureSet` | The workbook's printed vocabulary grid (E ➊/➋): the pictures and their tokenized captions, no pick control and no selection hint. A set a blank answers from is not a grid at all — the dialog offers it at the blank (SPEC-095 § Picture choices) |
-| `PictureOptionTile` | One picture as a tile: the picture picks the letter, the tokenized caption teaches it, and a failed image degrades to a labelled tile with an inline retry. Shared by the printed reference grid and the dialog so the fallback cannot drift between them; `interactive={false}` is the reference tile, which has no pick control. `used` dims (and strikes, on web) an option another blank has spent, without disabling it. Fills its row's height (`h-full`, writing top, statement bottom) |
+| `PictureOptionTile` | One picture as a tile: the picture picks the letter, the tokenized caption teaches it, and a failed image degrades to a labelled tile with an inline retry. Shared by the printed reference grid and the dialog so the fallback cannot drift between them; `interactive={false}` is the reference tile, which has no pick control. `used` dims (and strikes, on web) an option another blank has spent, without disabling it. Fills its row's height (`h-full`, writing top, statement bottom). Shows the picture whole (`object-contain`) inside its 4:3 box, letterboxed when the set's ratios differ |
 | `BlankChoiceProvider` / `useBlankChoice` | The task's choice dialog and its opener: a `pictureSet`'s pictures, or a bank offered in the dialog (`Bank.choicesInDialog`). One dialog per task; a blank calls `open(blankId)` |
 | `PictureBlankCell` | A picture-set blank printed as a small tappable cell (map pin, numbered row, table cell), showing the letter and opening the dialog |
 | `ImageMap` | Image with positioned pins, each holding a blank |
-| `DataTable` | Tabular stimulus with optionally blank cells |
+| `DataTable` | Tabular stimulus with optionally blank cells. A `columnImages` photo is shown whole (`object-contain`) in its fixed-height cell |
 | `OrderList` | D ➋'s drag list: a grip per draggable row (native drag-and-drop on web, `PanResponder` on mobile, arrow keys on web, accessibility actions on mobile), the topic tokenized, the description blank at the end, and rows tinted green/red by their slot once the answers are checked. Writes positions through `orderFromPositions` / `moveRow` / `moveRowBy` in `packages/textbooks` |
 | `MockAppFrame` | The page's **launch button** plus the panel the app opens in — header (prompt, paginator, close), the sandboxed app, and a toolbar with help mode, hint and the Submit that resolves the current task (see below) |
-| `InlineImageSlot` | In-passage illustration slot: a `choose` blank answering from a `pictureSet` renders here, showing the chosen picture, and tapping it opens the picture-choice dialog. A `given` blank that names a set renders here too, starting on its worked-example picture and re-pickable, never scored. Its `layout` is `inline` in running text or `gutter` in the column a passage puts beside itself from `md` up (B ➎), where it fills the column and shows the picture uncropped. Read-only when `readOnly` is set (a carried slot): the same box, no button. Rendered by `BlankField` rather than by `TaskStimulus`, since it sits inside running text |
+| `InlineImageSlot` | In-passage illustration slot: a `choose` blank answering from a `pictureSet` renders here, showing the chosen picture, and tapping it opens the picture-choice dialog. A `given` blank that names a set renders here too, starting on its worked-example picture and re-pickable, never scored. Its `layout` is `inline` in running text or `gutter` in the column a passage puts beside itself from `md` up (B ➎), where it fills the column and shows the picture uncropped. Both printings use `object-contain`: the inline box keeps its printed size and letterboxes rather than cropping. Read-only when `readOnly` is set (a carried slot): the same box, no button. Rendered by `BlankField` rather than by `TaskStimulus`, since it sits inside running text |
 | `CarriedSlot` | Another task's pick, shown read-only: resolves `BlankSpec.carriedFrom` against the loaded book, reads the earlier task's saved responses after mount, and hands `InlineImageSlot` the picture and its caption. An unanswered source leaves the box empty |
 | `DialoguePassage` | Speaker-labelled L2 lines carrying inline blanks |
 | `NumberedBlanks` | A `① ___ ② ___` row for tasks whose answers have no surrounding passage (A ➋, C ➊/➋) |
@@ -1898,6 +1908,13 @@ picture on the page at all, then taps ② and asserts the dialog lists the four 
 order. It also renders E ➊'s printed set and finds no control and no selection hint in it.
 The shipped-book test pins the only sets the unit still prints to `E.t1/vocab` and
 `E.t2/vocab`, so a set a blank answers from cannot quietly return to the page.
+
+**No picture is cropped, and that is pinned by test.** `picture-option-tile.test.tsx` asserts
+the dialog/reference tile's image is `object-contain` (not `object-cover`),
+`data-table.test.tsx` asserts it for B ➌'s column photograph, and `blank-field.test.tsx` asserts
+it for B ➎'s inline slot. The boxes themselves are unchanged — the tile keeps its uniform 4:3
+area and the table/slot keep their printed sizes — so the check is about the picture fitting
+whole inside its box, not about the layout moving.
 
 **The picture-choice flow is verified in a browser, on both printings**: tapping a map
 cell opens the dialog, picking fills the letter and closes it, tapping the given letter

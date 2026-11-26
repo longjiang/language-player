@@ -88,7 +88,7 @@ export function WordBank({ bank }: { bank: Bank }) {
                 <img
                   src={resolve(image)}
                   alt=""
-                  className={`h-20 w-full object-cover ${consumed ? 'opacity-40' : ''}`}
+                  className={`h-20 w-full object-contain ${consumed ? 'opacity-40' : ''}`}
                 />
               )}
               <span className={image ? 'flex items-baseline gap-1 px-1' : 'flex items-baseline gap-1'}>

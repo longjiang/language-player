@@ -64,9 +64,10 @@ export function InlineImageSlot({
       <img
         src={resolve(item.image!)}
         alt={item.label}
-        // Uncropped in the gutter: these are 900×487 workbook screenshots, and
-        // `object-cover` in a fixed 128×96 box cut off about 40% of the picture.
-        className={gutter ? 'w-full' : 'h-20 w-full object-cover'}
+        // Never cropped in either printing: these are 900×487 workbook screenshots, and
+        // `object-cover` in a fixed 128×96 box cut off about 40% of the picture. The gutter
+        // keeps its natural height; the inline box keeps its printed size and letterboxes.
+        className={gutter ? 'w-full object-contain' : 'h-20 w-full object-contain'}
       />
       <span className="w-full truncate px-1 text-center text-[10px] text-muted-foreground">
         {item.label}

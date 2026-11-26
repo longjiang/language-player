@@ -58,7 +58,9 @@ export function DataTable({ table }: { table: DataTableStimulus }) {
                         src={resolve(picture)}
                         alt=""
                         loading="lazy"
-                        className="h-24 w-full object-cover"
+                        // Whole photo, letterboxed: B ➌'s seat shots do not share an
+                        // aspect ratio, and cropping one changes what it shows.
+                        className="h-24 w-full object-contain"
                       />
                     </span>
                   ) : null}

@@ -88,7 +88,7 @@ export function WordBank({ bank }: { bank: Bank }) {
                 <Image
                   source={{ uri: resolve(image) }}
                   className="h-20 w-full rounded-t-md"
-                  resizeMode="cover"
+                  resizeMode="contain"
                   accessibilityIgnoresInvertColors
                 />
               ) : null}

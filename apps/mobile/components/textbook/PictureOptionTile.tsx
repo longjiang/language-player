@@ -98,7 +98,10 @@ export function PictureOptionTile({
       ) : (
         <Image
           source={{ uri }}
-          resizeMode="cover"
+          // `contain`, never `cover`: the sets mix aspect ratios (a wide plane, a tall
+          // scooter), and a cropped option is a different picture from the one the answer
+          // names. The box keeps its size and the picture letterboxes inside it.
+          resizeMode="contain"
           className="h-full w-full"
           onError={() => setBroken(true)}
         />

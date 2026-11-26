@@ -61,6 +61,18 @@ describe('a picture option tile', () => {
 });
 
 /**
+ * The picture is shown whole, never cropped: the sets mix aspect ratios (a wide plane, a
+ * tall scooter), and `object-cover` turned one into a different picture from the one the
+ * answer names (SPEC-095 § Picture choices).
+ */
+it('shows the whole picture, never a cropped one', () => {
+  render(<PictureOptionTile item={item} onPick={vi.fn()} />);
+  const img = document.querySelector('img')!;
+  expect(img.className).toContain('object-contain');
+  expect(img.className).not.toContain('object-cover');
+});
+
+/**
  * The printed reference grid (E ➊/➋) shows the same picture and caption but has nothing to
  * choose, so it is not a control: a disabled button would announce an action that cannot
  * happen, and the caption must stay tappable for the dictionary either way.

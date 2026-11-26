@@ -246,6 +246,10 @@ describe('a given blank that names a picture set', () => {
     expect(slotImage()?.src).toContain('b5-illustration-a.jpg');
     // The tile's accessible name is the picture's own label — content, not chrome.
     expect(slotImage()?.alt).toBe('日历和闹钟（记准放票时间）');
+    // Whole picture in the printed box: the illustrations are 900×487, and `object-cover`
+    // in this box used to cut off about 40% of one.
+    expect(slotImage()?.className).toContain('object-contain');
+    expect(slotImage()?.className).not.toContain('object-cover');
     // The letter chip the `given` branch used to render is gone.
     expect(document.querySelector('[title="review.spell_correct_answer"]')).toBeNull();
   });

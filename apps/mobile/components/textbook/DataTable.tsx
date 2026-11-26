@@ -44,7 +44,9 @@ export function DataTable({ table }: { table: DataTableStimulus }) {
                 {picture ? (
                   <Image
                     source={{ uri: resolve(picture) }}
-                    resizeMode="cover"
+                    // Whole photo, letterboxed: B ➌'s seat shots do not share an aspect
+                    // ratio, and cropping one changes what it shows.
+                    resizeMode="contain"
                     className="mb-1.5 h-24 w-full rounded"
                     accessibilityIgnoresInvertColors
                   />

@@ -97,7 +97,10 @@ export function PictureOptionTile({
           alt=""
           loading="lazy"
           onError={() => setBroken(true)}
-          className="h-full w-full object-cover"
+          // `contain`, never `cover`: the sets mix aspect ratios (a wide plane, a tall
+          // scooter), and a cropped option is a different picture from the one the answer
+          // names. The box keeps its size and the picture letterboxes inside it.
+          className="h-full w-full object-contain"
         />
       )}
     </span>

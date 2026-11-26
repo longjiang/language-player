@@ -21,6 +21,13 @@ async function taskB1(): Promise<Task> {
   return found;
 }
 
+async function taskB3(): Promise<Task> {
+  const book = await loadBook('tblt-hsk4');
+  const found = book && findTask(book, 'tblt-hsk4.u06.B.t3');
+  if (!found) throw new Error('task B ➌ did not resolve');
+  return found;
+}
+
 /**
  * A row's emoji is decoration, and has to stay out of the tokenized cell.
  *
@@ -70,5 +77,34 @@ describe('a table row with an icon', () => {
     }));
     expect(headings.map((h) => h.text)).toEqual(['车次和读法', '车型', '路线', '时速']);
     expect(headings.every((h) => h.tokenized === 1)).toBe(true);
+  });
+});
+
+/**
+ * B ➌'s column headings are seat photographs, and the shots do not share an aspect ratio.
+ * They are shown whole inside a fixed-height column cell; `object-cover` would crop a photo
+ * into a different picture from the one the question is about (SPEC-095 § Picture choices).
+ */
+describe('a table with column pictures', () => {
+  it('shows each photograph whole rather than cropped', async () => {
+    const book = await loadBook('tblt-hsk4');
+    const t = await taskB3();
+    const table = t.body.find(
+      (s) => s.kind === 'dataTable' && (s.columnImages ?? []).some(Boolean),
+    );
+    if (table?.kind !== 'dataTable') throw new Error('B ➌ has no table with column images');
+
+    render(
+      <TextbookTaskProvider task={t} book={book!}>
+        <DataTable table={table} />
+      </TextbookTaskProvider>,
+    );
+
+    const images = [...document.querySelectorAll('th img')];
+    expect(images).toHaveLength((table.columnImages ?? []).filter(Boolean).length);
+    for (const img of images) {
+      expect(img.className).toContain('object-contain');
+      expect(img.className).not.toContain('object-cover');
+    }
   });
 });
