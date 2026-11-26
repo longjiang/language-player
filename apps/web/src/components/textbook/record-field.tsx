@@ -6,6 +6,7 @@ import type { RecordStimulus } from '@langplayer/textbooks';
 import { RECORDING_MAX_SEC, formatDuration } from '@langplayer/textbooks';
 import { useT } from '@/hooks/use-t';
 import { log } from '@/lib/logger';
+import { sessionToken as accessTokenOf } from '@/lib/session-token';
 import {
   UploadError,
   deleteRecording,
@@ -35,8 +36,7 @@ export function RecordField({ stimulus }: { stimulus: RecordStimulus }) {
   const t = useT();
   const { data: session, status } = useSession();
 
-  const sessionToken = (session as unknown as { accessToken?: unknown } | null)?.accessToken;
-  const token = status === 'authenticated' && typeof sessionToken === 'string' ? sessionToken : null;
+  const token = status === 'authenticated' ? accessTokenOf(session) : null;
 
   const taskId = ctx?.task.id ?? '';
   const slot = stimulus.slotId?.trim() || 'task';

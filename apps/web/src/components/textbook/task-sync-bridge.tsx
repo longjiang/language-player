@@ -10,6 +10,7 @@ import {
   type TaskStateResponse,
 } from '@langplayer/textbooks';
 import { log } from '@/lib/logger';
+import { sessionToken as accessTokenOf, sessionUserId } from '@/lib/session-token';
 import { fetchTaskState, pushTaskOps } from '@/lib/task-sync-client';
 import {
   enqueueTaskSyncOps,
@@ -42,11 +43,11 @@ export function TaskSyncBridge() {
   const ctx = useTextbookTask();
   const { data: session, status } = useSession();
 
-  // The JWT callback puts the Supabase access token on the session object
-  // (apps/web/src/auth.ts); the public Session type does not declare it.
-  const sessionToken = (session as unknown as { accessToken?: unknown } | null)?.accessToken;
-  const token = status === 'authenticated' && typeof sessionToken === 'string' ? sessionToken : null;
-  const userId = (session?.user as { id?: string } | undefined)?.id ?? null;
+  // auth.ts's session callback puts the token and the id on `session.user`;
+  // reading them off the session root yields undefined and quietly disables
+  // sync, which is what happened first time round.
+  const token = status === 'authenticated' ? accessTokenOf(session) : null;
+  const userId = sessionUserId(session);
 
   const store = ctx?.store ?? null;
   const task = ctx?.task ?? null;

@@ -18,6 +18,7 @@ import { loadPersistedTask } from './task-provider';
 import { TaskTypeIcon } from './task-type-icon';
 import { useT } from '@/hooks/use-t';
 import { fetchTaskState } from '@/lib/task-sync-client';
+import { sessionToken as accessTokenOf } from '@/lib/session-token';
 
 interface TextbookTocProps {
   tree: TocTree;
@@ -65,8 +66,7 @@ export function useCurrentTaskId(tree: TocTree, l1: string, l2: string): string 
 export function useBookProgress(tree: TocTree): BookProgress | null {
   const pathname = usePathname();
   const { data: session, status } = useSession();
-  const sessionToken = (session as unknown as { accessToken?: unknown } | null)?.accessToken;
-  const token = status === 'authenticated' && typeof sessionToken === 'string' ? sessionToken : null;
+  const token = status === 'authenticated' ? accessTokenOf(session) : null;
   const [progress, setProgress] = useState<BookProgress | null>(null);
 
   useEffect(() => {
