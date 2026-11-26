@@ -84,8 +84,8 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
   const hasNothingToScore = !Object.values(task.blanks ?? {}).some(isBlankScoreable);
   /**
    * Whether the task asks for anything at all. A self-check task (C ➌) has no input, nothing
-   * to grade and no attempt to submit — checking its answers records its completion — so the
-   * Submit / Try again pair is not rendered rather than shown and disabled.
+   * to grade and no attempt to submit — checking its answers records its completion — so
+   * Submit is not rendered rather than shown and disabled.
    */
   const hasAnswerable = Object.values(task.blanks ?? {}).some(
     (b) => b.kind === 'choose' || b.kind === 'type' || b.kind === 'free',
@@ -224,23 +224,18 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
       {(hasAnswerable || needsExplicitCompletion || nextTask) && (
         <div className="flex flex-wrap items-center gap-3">
           {!hasMockApp && hasAnswerable && (
-            <>
-              <button
-                type="button"
-                onClick={() => ctx.store.submit()}
-                disabled={answersOnPage > 0 && !Object.values(responses).some((v) => v.trim())}
-                className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
-              >
-                {t('review.submit')}
-              </button>
-              <button
-                type="button"
-                onClick={() => ctx.store.reset()}
-                className="rounded-md border border-border px-4 py-2 text-sm text-foreground transition-colors hover:bg-muted"
-              >
-                {t('action.try_again')}
-              </button>
-            </>
+            // Submit is the only control a graded task gets. Re-answering is done at the
+            // blank: any edit clears the stored verdict (`setValue`), the result banner
+            // disappears, and the next Submit regrades and replaces the attempt. There is no
+            // task-level reset that would throw away every other answer with it.
+            <button
+              type="button"
+              onClick={() => ctx.store.submit()}
+              disabled={answersOnPage > 0 && !Object.values(responses).some((v) => v.trim())}
+              className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+            >
+              {t('review.submit')}
+            </button>
           )}
           {!hasMockApp && needsExplicitCompletion && (
             <button

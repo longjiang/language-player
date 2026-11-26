@@ -86,8 +86,8 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
   const hasNothingToScore = !Object.values(task.blanks ?? {}).some(isBlankScoreable);
   /**
    * Whether the task asks for anything at all. A self-check task (C ➌) has no input, nothing
-   * to grade and no attempt to submit — checking its answers records its completion — so the
-   * Submit / Try again pair is not rendered rather than shown and disabled.
+   * to grade and no attempt to submit — checking its answers records its completion — so
+   * Submit is not rendered rather than shown and disabled.
    */
   const hasAnswerable = Object.values(task.blanks ?? {}).some(
     (b) => b.kind === 'choose' || b.kind === 'type' || b.kind === 'free',
@@ -236,23 +236,18 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
       {(hasAnswerable || needsExplicitCompletion || nextTask) && (
         <View className="flex-row flex-wrap items-center gap-3">
           {!hasMockApp && hasAnswerable && (
-            <>
-              <Pressable
-                onPress={() => ctx.store.submit()}
-                disabled={hasBlanks && !anyAnswer}
-                accessibilityRole="button"
-                className={`rounded-md bg-primary px-4 py-2 ${hasBlanks && !anyAnswer ? 'opacity-50' : ''}`}
-              >
-                <Text className="text-sm font-medium text-primary-foreground">{t('review.submit')}</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => ctx.store.reset()}
-                accessibilityRole="button"
-                className="rounded-md border border-border px-4 py-2"
-              >
-                <Text className="text-sm text-foreground">{t('action.try_again')}</Text>
-              </Pressable>
-            </>
+            // Submit is the only control a graded task gets. Re-answering is done at the
+            // blank: any edit clears the stored verdict (`setValue`), the result banner
+            // disappears, and the next Submit regrades and replaces the attempt. There is no
+            // task-level reset that would throw away every other answer with it.
+            <Pressable
+              onPress={() => ctx.store.submit()}
+              disabled={hasBlanks && !anyAnswer}
+              accessibilityRole="button"
+              className={`rounded-md bg-primary px-4 py-2 ${hasBlanks && !anyAnswer ? 'opacity-50' : ''}`}
+            >
+              <Text className="text-sm font-medium text-primary-foreground">{t('review.submit')}</Text>
+            </Pressable>
           )}
           {!hasMockApp && needsExplicitCompletion && (
             <Pressable

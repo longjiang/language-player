@@ -289,15 +289,6 @@ export class TaskResponseStore {
     this.emit();
   };
 
-  /** Clear responses and the current verdict. The attempt stays: it happened. */
-  reset = (): void => {
-    this.responses = mutableResponses(this.task, null);
-    this.result = null;
-    this.submitted = false;
-    this.persist();
-    this.emit();
-  };
-
   snapshot = (): PersistedTaskState => ({
     taskId: this.task.id,
     contentVersion: this.contentVersion,

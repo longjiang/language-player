@@ -127,12 +127,18 @@ describe('a read-only task’s controls', () => {
   });
 });
 
-/** A graded task is untouched: its own Submit / Try again pair, and Mark as complete is absent. */
+/**
+ * A graded task gets Submit only, and Mark as complete is absent.
+ *
+ * Retrying is done at the blank (any edit clears the verdict, and Submit regrades), so the
+ * shell has no Try again control to lose every other answer with — see SPEC-095
+ * § Task controls and moving on.
+ */
 describe('a graded task’s controls', () => {
-  it('keeps Submit and Try again, with no Mark as complete', async () => {
+  it('offers Submit only, with no Mark as complete and no Try again', async () => {
     await renderTask('tblt-hsk4.u06.C.t4');
 
-    expect(labels()).toEqual(['review.submit', 'action.try_again', 'action.next']);
+    expect(labels()).toEqual(['review.submit', 'action.next']);
     expect(button('action.next')!.disabled).toBe(true);
   });
 });

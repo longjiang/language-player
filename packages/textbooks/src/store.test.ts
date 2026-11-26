@@ -137,17 +137,6 @@ describe('TaskResponseStore', () => {
     expect(save.mock.calls[1]![0].attempt).not.toBeNull();
   });
 
-  it('reset clears answers but keeps the attempt history', () => {
-    const store = make();
-    store.setValue('b2', '新');
-    store.submit();
-    store.reset();
-    expect(store.getValue('b2')).toBe('');
-    expect(store.getValue('b1')).toBe('快');
-    expect(store.getResult()).toBeNull();
-    expect(store.getAttempt()).not.toBeNull();
-  });
-
   it('stamps each blank edit and persists the timestamps', () => {
     const store = make();
     store.setValue('b2', '新');
@@ -274,13 +263,6 @@ describe('TaskResponseStore — a given illustration slot', () => {
 
     const cleared: PersistedTaskState = { ...persisted, responses: { b1: '' } };
     expect(slotStore({ load: () => cleared }).getValue('b1')).toBe('');
-  });
-
-  it('resets to the worked example, not to empty', () => {
-    const store = slotStore();
-    store.setValue('b1', 'C');
-    store.reset();
-    expect(store.getValue('b1')).toBe('A');
   });
 
   it('is still never scored — a re-pick cannot earn or lose a mark', () => {
