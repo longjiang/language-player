@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { PersistedTaskState } from './store';
 import {
   collectTaskOps,
+  mergeRemoteTaskState,
   emptyTaskState,
   liveRecordingSlotsByTask,
   remoteStateForTask,
@@ -177,5 +178,56 @@ describe('collectTaskOps', () => {
       submittedAt: 500,
     };
     expect(collectTaskOps(TASK, 3, state({ attempt }), state({ attempt }))).toEqual([]);
+  });
+});
+
+describe('mergeRemoteTaskState', () => {
+  const attempt = (submittedAt: number, complete: boolean) => ({
+    taskId: TASK,
+    contentVersion: 3,
+    responses: {},
+    result: { taskId: TASK, blanks: [], complete, correctCount: complete ? 1 : 0, scoreableCount: 1 },
+    submittedAt,
+  });
+
+  it('adopts a newer server attempt, so another device shows the tick', () => {
+    const merged = mergeRemoteTaskState(TASK, 3, state(), { attempt: attempt(500, true) });
+    expect(merged.changed).toBe(true);
+    expect(merged.state.attempt?.submittedAt).toBe(500);
+    expect(merged.state.attempt?.result?.complete).toBe(true);
+  });
+
+  it('keeps a newer local attempt', () => {
+    const local = state({ attempt: attempt(900, false) });
+    const merged = mergeRemoteTaskState(TASK, 3, local, { attempt: attempt(500, true) });
+    expect(merged.changed).toBe(false);
+    expect(merged.state.attempt?.submittedAt).toBe(900);
+  });
+
+  it('does not re-adopt an equal attempt', () => {
+    const local = state({ attempt: attempt(500, true) });
+    expect(mergeRemoteTaskState(TASK, 3, local, { attempt: attempt(500, true) }).changed).toBe(false);
+  });
+
+  it('merges responses per blank, newer wins', () => {
+    const local = state({ responses: { b1: '本地' }, updatedAt: { b1: 100 } });
+    const merged = mergeRemoteTaskState(TASK, 3, local, {
+      responses: {
+        b1: { value: '旧', updatedAt: 50 },
+        b2: { value: '远端', updatedAt: 200 },
+      },
+    });
+    expect(merged.state.responses).toEqual({ b1: '本地', b2: '远端' });
+    expect(merged.changed).toBe(true);
+  });
+
+  it('builds state from nothing when the device has none', () => {
+    const merged = mergeRemoteTaskState(TASK, 3, null, {
+      responses: { b1: { value: 'x', updatedAt: 1 } },
+      attempt: attempt(2, false),
+    });
+    expect(merged.changed).toBe(true);
+    expect(merged.state.taskId).toBe(TASK);
+    expect(merged.state.contentVersion).toBe(3);
   });
 });

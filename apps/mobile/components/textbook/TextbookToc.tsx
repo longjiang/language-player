@@ -4,6 +4,8 @@ import { ChevronDown } from 'lucide-react-native';
 import {
   bookProgress,
   liveRecordingSlotsByTask,
+  mergeRemoteTaskState,
+  remoteStateForTask,
   type BookProgress,
   type LessonProgress,
   type TaskProgress,
@@ -15,7 +17,7 @@ import { mobileTaskHref } from '@/lib/textbook-routes';
 import { useT } from '@/hooks/use-t';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchTaskState } from '@/lib/task-sync-client';
-import { loadPersistedTask } from './task-provider';
+import { loadPersistedTask, savePersistedTask } from './task-provider';
 import { TaskTypeIcon } from './TaskTypeIcon';
 
 interface TextbookTocProps {
@@ -54,13 +56,24 @@ export function TextbookToc({ tree, currentTaskId }: TextbookTocProps) {
       if (!token) return;
       const liveByTask = new Map<string, Set<string>>();
       for (let index = 0; index < tasks.length; index += 20) {
-        const result = await fetchTaskState(
-          tasks.slice(index, index + 20).map((task) => task.id),
-          token,
-        );
+        const batch = tasks.slice(index, index + 20).map((task) => task.id);
+        const result = await fetchTaskState(batch, token);
         if (!result.ok) continue;
         for (const [taskId, slots] of liveRecordingSlotsByTask(result.state)) {
           liveByTask.set(taskId, slots);
+        }
+        // The tick is the attempt's: merge the server's, so a task finished on
+        // another device is complete here too.
+        for (const taskId of batch) {
+          const merged = mergeRemoteTaskState(
+            taskId,
+            tree.contentVersion,
+            states.get(taskId) ?? null,
+            remoteStateForTask(taskId, result.state, tree.contentVersion),
+          );
+          if (!merged.changed) continue;
+          states.set(taskId, merged.state);
+          savePersistedTask(merged.state);
         }
       }
       if (!cancelled) setProgress(bookProgress(tree, states, liveByTask));

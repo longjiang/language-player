@@ -12,6 +12,54 @@
 
 import type { AttemptRecord, PersistedTaskState, RemoteTaskState } from './store';
 
+/**
+ * Fold a server snapshot into a device's saved state, per blank and per attempt.
+ *
+ * The TOC needs this: completion is derived from the attempt, and a task
+ * finished on another device is only visible as a tick if the server's attempt
+ * is merged into the state the roll-up reads. The same rule as the store's
+ * `adoptRemote` — strictly newer wins — so a stale server row cannot undo a
+ * fresher edit here.
+ */
+export function mergeRemoteTaskState(
+  taskId: string,
+  contentVersion: number,
+  local: PersistedTaskState | null,
+  remote: RemoteTaskState,
+): { state: PersistedTaskState; changed: boolean } {
+  const responses = { ...(local?.responses ?? {}) };
+  const updatedAt = { ...(local?.updatedAt ?? {}) };
+  let changed = false;
+
+  for (const [blankId, entry] of Object.entries(remote.responses ?? {})) {
+    if (!entry) continue;
+    if (entry.updatedAt <= (updatedAt[blankId] ?? 0)) continue;
+    if (responses[blankId] !== entry.value) {
+      responses[blankId] = entry.value;
+      changed = true;
+    }
+    updatedAt[blankId] = entry.updatedAt;
+  }
+
+  let attempt = local?.attempt ?? null;
+  const incoming = remote.attempt ?? null;
+  if (incoming && (!attempt || incoming.submittedAt > attempt.submittedAt)) {
+    attempt = { ...incoming, responses: { ...incoming.responses } };
+    changed = true;
+  }
+
+  return {
+    state: {
+      taskId,
+      contentVersion,
+      responses,
+      attempt,
+      updatedAt,
+    },
+    changed,
+  };
+}
+
 export interface TaskStateRow {
   taskId: string;
   blankId?: string;

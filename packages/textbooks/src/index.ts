@@ -112,6 +112,7 @@ export { relatedTaskIds } from './related';
 export {
   collectTaskOps,
   emptyTaskState,
+  mergeRemoteTaskState,
   liveRecordingSlotsByTask,
   remoteStateForTask,
 } from './task-sync';

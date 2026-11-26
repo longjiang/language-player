@@ -8,13 +8,15 @@ import { ChevronDown } from 'lucide-react';
 import {
   bookProgress,
   liveRecordingSlotsByTask,
+  mergeRemoteTaskState,
+  remoteStateForTask,
   taskHref,
   type BookProgress,
   type LessonProgress,
   type TaskProgress,
   type TocTree,
 } from '@langplayer/textbooks';
-import { loadPersistedTask } from './task-provider';
+import { loadPersistedTask, savePersistedTask } from './task-provider';
 import { TaskTypeIcon } from './task-type-icon';
 import { useT } from '@/hooks/use-t';
 import { fetchTaskState } from '@/lib/task-sync-client';
@@ -83,10 +85,25 @@ export function useBookProgress(tree: TocTree): BookProgress | null {
       // batches. A failed batch leaves those tasks gated rather than assumed done.
       const liveByTask = new Map<string, Set<string>>();
       for (let index = 0; index < ids.length; index += 20) {
-        const result = await fetchTaskState(ids.slice(index, index + 20), token);
+        const batch = ids.slice(index, index + 20);
+        const result = await fetchTaskState(batch, token);
         if (!result.ok) continue;
         for (const [taskId, slots] of liveRecordingSlotsByTask(result.state)) {
           liveByTask.set(taskId, slots);
+        }
+        // Completion is the attempt's, so the roll-up needs the server's attempt
+        // too: a task finished on another device is otherwise unticked here.
+        for (const taskId of batch) {
+          const local = states.get(taskId) ?? null;
+          const merged = mergeRemoteTaskState(
+            taskId,
+            tree.contentVersion,
+            local,
+            remoteStateForTask(taskId, result.state, tree.contentVersion),
+          );
+          if (!merged.changed) continue;
+          states.set(taskId, merged.state);
+          savePersistedTask(merged.state);
         }
       }
       if (!cancelled) setProgress(bookProgress(tree, states, liveByTask));
