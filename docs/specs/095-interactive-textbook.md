@@ -67,7 +67,7 @@ E ➍ are read-along, note-taking, drafting, self-check, reading a model and fre
 C ➌ is the interesting case — its key *does* print answers, as model sentences rather than fixed
 strings — so its three questions are **self-check**: the student answers in their head and taps
 *Check answer* to reveal the model sentence, because there is no wording they could be marked
-against. Nothing is typed or graded, and there is no submit (see [Self-check](#self-check)).
+against. Nothing is typed or graded, and there is no task-level check (see [Self-check](#self-check)).
 
 Consequently the feature is **not** 60 bespoke activity components. It is **two primitives** — stimulus and response — composed per task, rendered inside a shared task shell so heterogeneous tasks feel like one product.
 
@@ -78,7 +78,7 @@ Consequently the feature is **not** 60 bespoke activity components. It is **two 
 - As a learner doing a free-recall task, I want a blank that shows me how many characters are expected, so I know what shape of answer to produce.
 - As a learner, I want to tap any word in the passage to see its definition mid-task, so I can unblock myself without losing my answers.
 - As a learner, I want my answers to survive closing the app, so I can stop mid-unit and resume.
-- As a learner, I want to see which blanks were right and wrong when I submit, so I can learn from the attempt.
+- As a learner, I want to see which blanks were right and wrong when I check my answers, so I can learn from the attempt.
 
 ## Non-Goals
 
@@ -325,9 +325,9 @@ becomes **Hide answer** so the question can be covered and re-tested.
 - **The reveal is stored like a response.** It is written as `'1'` in the task's responses
   under the blank's id, so it survives a reload through the same local store every other
   answer uses (ADR-0044) — no second store, no server record.
-- **No submit.** A self-check task asks nothing that could be submitted, so
+- **No check.** A self-check task asks nothing that could be checked, so
   `TaskShell` hides its controls when no blank is answerable (`choose`/`type`/`free`). The
-  result banner is never shown, because nothing is ever submitted.
+  result banner is never shown, because nothing is ever checked.
 - **Completion is explicit.** A graded result is `complete` only when at least one blank is
   scoreable and all are right, so a check-only task would otherwise never tick. Its control
   group carries **Mark as complete** (`TaskResponseStore.recordChecked()`), which appends the
@@ -581,7 +581,7 @@ the start of each row, the topic, and the description picker at the end.
   position blank (`choose`, answer = the position the recording gives it), so grading, the answer
   key, regrading and progress are untouched. The order blanks are never rendered as widgets.
 - **The list starts as the workbook's arrangement, and that arrangement is recorded.** On a fresh
-  task the component writes the authored positions, so submitting without dragging grades the
+  task the component writes the authored positions, so checking without dragging grades the
   list the student can see rather than empty blanks. An existing set of positions wins (a reload
   restores the student's order); `orderFromPositions` falls back to the authored order whenever
   the stored positions are not a unique 1..n.
@@ -600,7 +600,7 @@ the start of each row, the topic, and the description picker at the end.
   left after the slot change, with the same dashed drop zone and live preview, plus
   `accessibilityActions` increment/decrement. Rows are reordered by `moveRow`, which keeps locked
   rows in their own slots.
-- **After Submit, each row is green or red by whether it sits in the right slot** — the position
+- **After checking, each row is green or red by whether it sits in the right slot** — the position
   blank's own result, with the locked row always correct. The description picker keeps its own
   verdict (it is a normal blank), so a row can be correctly ordered and still have a wrong
   description; the two are shown separately.
@@ -808,7 +808,7 @@ than disabled:
   either.
 - **六D ➍.mp3.** A second recording of the same talk, whose text the page never prints.
 
-**Always available, not gated on submit.** A student who did not catch a word can check
+**Always available, not gated on checking.** A student who did not catch a word can check
 what was said, which is what the printed booklet is for. It is the student's choice to
 look — and for a cloze task (A ➍, C ➍, D ➌, B ➏) the transcript does contain the words
 being asked for, as any transcript would.
@@ -1010,7 +1010,7 @@ Consequences to accept:
 
 The answer key is machine-structured and already states which blanks exist in which task (e.g. `B课 ➊: ③ f; ④ c; ⑤ e; ⑥ d.`). It is ingested into the `answer` field of each blank, and its omissions are how `given` blanks are detected.
 
-Grading runs **locally on submit** (no server round-trip required to show correctness).
+Grading runs **locally when the student checks their answers** (no server round-trip required to show correctness).
 
 Normalization rules:
 
@@ -1125,33 +1125,53 @@ on what the task asks for:
 
 | Task | Controls |
 |---|---|
-| graded (`choose` / `type` / `free` blanks) | **Submit** · **Next** |
+| graded (`choose` / `type` blanks) | **Check answers** · **Next** |
+| written (`free` blanks only — D ➎ ➏ ➐, E ➍) | **Save** (→ *Saving…* → *Saved* ✓) · **Next** |
 | self-check (C ➌) | **Mark as complete** (→ *Completed*) · **Next** |
 | mock app (B ➍) | **Next** only — the panel owns Submit, one task at a time |
 | read-only (D ➍, E ➌ — nothing to answer) | **Mark as complete** (→ *Completed*) · **Next** |
 
-The result banner (correct/incorrect with the score, or *Saved*) sits **above** the control
-group: the outcome is read before the buttons that act on it, and a green *Correct 8 / 8* is not
-below the thing that produced it.
+The result banner (correct/incorrect with the score) sits **above** the control group: the
+outcome is read before the buttons that act on it, and a green *Correct 8 / 8* is not below the
+thing that produced it. A written task has no verdict, so it has no banner: its **Save** button
+carries the state instead.
 
 **Next is disabled until the task is resolved** — that is, until the store holds an attempt,
-which a graded Submit, a self-check's Mark as complete, a read-only task's Mark as complete and
-a mock app's All Done! all write. (A required recording gates **completion**, not Next: a
-student may move on while a take uploads.) Re-submitting replaces that attempt rather than adding one
-(ADR-0053 rev. 2). Next is **hidden on the last task** in reading
-order (the student uses the TOC), and it moves to the next task via `adjacentTasks` and the
-platform's href helper (`taskHref` on web, `mobileTaskHref` in expo-router). Re-submitting after
-an answer changed does not disable it: an attempt has still been recorded.
+which a graded **Check answers**, a written task's **Save**, a self-check's Mark as complete, a
+read-only task's Mark as complete and a mock app's All Done! all write. (A required recording
+gates **completion**, not Next: a student may move on while a take uploads.) Checking (or saving)
+again replaces that attempt rather than adding one (ADR-0053 rev. 2). Next is **hidden on the
+last task** in reading order (the student uses the TOC), and it moves to the next task via
+`adjacentTasks` and the platform's href helper (`taskHref` on web, `mobileTaskHref` in
+expo-router). Checking again after an answer changed does not disable Next: an attempt has still
+been recorded.
 
-**A graded task has no reset control.** The only control is **Submit**, because re-answering
-belongs at the blank: any edit clears the store's verdict (`submitted` and `result`), the result
-banner disappears with it, and the next Submit grades the new answers and replaces the attempt
-(ADR-0053 rev. 2). A task-level *Try again* was the one gesture that could throw away answers the
-student had not finished with, and it was never the only way to retry: a blank is cleared at the
-blank itself — tapping its chosen option in the dialog takes it back, and a typed answer is
-deleted. The result banner still reports the attempt that was submitted; it is not re-shown
-after a reload, because it belongs to the session that submitted rather than to the stored
-attempt, which is what the TOC reads for completion.
+**Check answers is the graded task's control, and the verdict is the cue.** The first press grades
+locally (`gradeTask`) and shows the banner; the button then **disables**, because the answers it
+graded are the ones on screen. Any answer edit clears the stored verdict
+(`TaskResponseStore.setValue` resets `submitted` and `result`), which hides the banner and
+re-enables the button — so checking is always an explicit action on changed answers, never a
+no-op re-grade. There is **no Try again**: retrying belongs at the blank, not in a control that
+can discard every other answer at once.
+
+**Save is the control for a task with nothing to check.** Free writing, note cards and a recall
+draft carry `free` blanks, which are recorded but never scored. Pressing Save records the task's
+attempt — that is what enables Next and the TOC's attempted dot, exactly as the old Submit did —
+and flushes the task's sync outbox, then the button shows **Saved** with a check mark until the
+next edit brings **Save** back. While it works the button is disabled and reads *Saving…* with a
+spinner; the transition keeps a **400 ms floor**, because a signed-out save settles in the same
+tick and a spinner that lasts one frame is not feedback. The device copy is written
+synchronously on every keystroke, and a failed flush keeps its ops in the durable outbox, so
+*Saved* means "written on this device and queued for the server", not "the server acknowledged
+it".
+
+**A checked task keeps no task-level reset.** Re-answering is done at the blank: a filled
+`choose` blank is cleared by tapping its chosen option in the dialog, a typed one by deleting its
+text, and any edit clears the store's verdict — so the banner disappears and **Check answers**
+comes back. A task-level reset was the one gesture that could throw away answers the student had
+not finished with. The result banner still reports the attempt that was submitted; it is not
+re-shown after a reload, because it belongs to the session that submitted rather than to the
+stored attempt, which is what the TOC reads for completion.
 
 **A read-only task is completed by the student, not by an answer.** D ➍ is a read-along
 shadowing exercise and E ➌ is a model post — a recording and its text, with no blanks at all —
@@ -1328,7 +1348,7 @@ Per ADR-0003, UI components are **not shared** between web and mobile; logic and
 - **`gradeTask(task, responses)`** — normalisation and alternate acceptance. Script-variant matching is *not* in here: `expandAcceptedVariants` runs first, in the app, and adds the converted form to each blank's `accept[]` so grading itself stays a pure string comparison (and works offline, which matters on mobile).
 - **Task store** — per-task, per-blank response state with subscribe/select, so blank components re-render independently of the token tree.
 - **Attempt persistence** — one attempt per task in local storage (ADR-0044; ADR-0053 rev. 2 replaces the append-only log).
-- **Progress** — `bookProgress` / `summarizeProgress` roll the saved per-task attempts up through the book's own hierarchy, without a second store: the picker shows `complete/total`, each lesson a count, and each task a tick or a dot. The task's attempt is the one that counts; a re-submit replaces it, so a student who got it wrong and then right has completed it. A task that requires a recording (SPEC-111) is complete only once that take is stored, so its tick may lag its result.
+- **Progress** — `bookProgress` / `summarizeProgress` roll the saved per-task attempts up through the book's own hierarchy, without a second store: the picker shows `complete/total`, each lesson a count, and each task a tick or a dot. The task's attempt is the one that counts; a re-check replaces it, so a student who got it wrong and then right has completed it. A task that requires a recording (SPEC-111) is complete only once that take is stored, so its tick may lag its result.
 - **Asset resolver** — relative key → absolute URL via `ASSET_BASE_URL`, plus the shared default base URL constant.
 - **`assetKeysIn(task)`** — every asset key a task references, wherever it is declared (task, blank, table row, block, map pin, bank option, mock-app fallback), each with the location that declared it. The validator and the manifest test both call it, so a new declaration point cannot make the two disagree.
 - **Grading helpers** — `normalizeAnswer`, `acceptedAnswers`, `isBlankCorrect` (set comparison for `multiple`), `isBlankScoreable`, `expandAcceptedVariants`.
@@ -1344,7 +1364,7 @@ Per ADR-0003, UI components are **not shared** between web and mobile; logic and
 | `TextbookToc` | The tree itself: collapsible units → lessons → tasks, current lesson expanded |
 | `TaskTypeIcon` | A task's `type` as an icon (`Headphones`/`BookOpen`/`MessagesSquare`/`PenLine`) with the localized type name as its accessible label |
 | `TaskStimulus` | Renders `task.body` in authored order. **Every kind in the `Stimulus` union has a case here, on both platforms.** An unrendered kind is not a cosmetic gap: A ➊ shipped on web with only its instruction line and audio row, because web's `TaskStimulus` handled `passage`/`recall`/`audio` and returned `null` for the other nine — no map, no picture set, nothing to answer with. The two implementations are kept case-for-case (`switch` on `stimulus.kind`) so a missing case is visible |
-| `TaskShell` | Task number, type icon, audio, L2 tokenized instructions (+ machine-translated L1 when enabled), the task controls, result banner — the consistency anchor. Its control group is Submit / **Mark as complete** (self-check and read-only) / **Next**, each rendered only for the tasks it applies to, with Next disabled until the task is resolved and hidden on the last task (see [Task controls and moving on](#task-controls-and-moving-on)). **Also the task context provider**: `TaskProvider` wraps it so blanks read state without a prop (see the mobile re-render boundary) |
+| `TaskShell` | Task number, type icon, audio, L2 tokenized instructions (+ machine-translated L1 when enabled), the task controls, result banner — the consistency anchor. Its control group is **Check answers** (graded) / **Save** (written, nothing to score) / **Mark as complete** (self-check and read-only) / **Next**, each rendered only for the tasks it applies to, with Next disabled until the task is resolved and hidden on the last task (see [Task controls and moving on](#task-controls-and-moving-on)). **Also the task context provider**: `TaskProvider` wraps it so blanks read state without a prop (see the mobile re-render boundary) |
 | `TaskAudioProvider` | Owns the task's single player and active track, so every control shares it and only one track plays at a time. Given the **task**, not `task.audio[]`: it resolves a URL for every recording declared at any level (`audioTracksIn`), so an item's control cannot name a track the player cannot play |
 | `AudioPlayer` | A set of recordings as a row: play/pause, per-track selection, and a transport — scrub bar with elapsed time and replay on web, ±10 s steppers and replay on mobile (React Native has no range input). The transport is **scoped to this row's track keys**, so a page with several players shows progress only in the one playing. **Sticky** below the app header while its block is on screen (web), and pinned for the task's own row on mobile — see [A full bar stays in view](#a-full-bar-stays-in-view) |
 | `TrackControls` | A recording's controls as **one segmented pill**: play/pause, then the transcript when that recording has one, separated by a hairline divider inside one rounded border. The same pill in every place a recording is offered — beside a numbered slot and in the task's audio row, both read `① [▶|▤]`, the numeral printed by the caller as decoration. A recording with no transcript gets a one-segment pill — no disabled button, so the affordance never promises text that is not there |
@@ -1361,7 +1381,7 @@ Per ADR-0003, UI components are **not shared** between web and mobile; logic and
 | `PictureBlankCell` | A picture-set blank printed as a small tappable cell (map pin, numbered row, table cell), showing the letter and opening the dialog |
 | `ImageMap` | Image with positioned pins, each holding a blank |
 | `DataTable` | Tabular stimulus with optionally blank cells |
-| `OrderList` | D ➋'s drag list: a grip per draggable row (native drag-and-drop on web, `PanResponder` on mobile, arrow keys on web, accessibility actions on mobile), the topic tokenized, the description blank at the end, and rows tinted green/red by their slot after submit. Writes positions through `orderFromPositions` / `moveRow` / `moveRowBy` in `packages/textbooks` |
+| `OrderList` | D ➋'s drag list: a grip per draggable row (native drag-and-drop on web, `PanResponder` on mobile, arrow keys on web, accessibility actions on mobile), the topic tokenized, the description blank at the end, and rows tinted green/red by their slot once the answers are checked. Writes positions through `orderFromPositions` / `moveRow` / `moveRowBy` in `packages/textbooks` |
 | `MockAppFrame` | The page's **launch button** plus the panel the app opens in — header (prompt, paginator, close), the sandboxed app, and a toolbar with help mode, hint and the Submit that resolves the current task (see below) |
 | `InlineImageSlot` | In-passage illustration slot: a `choose` blank answering from a `pictureSet` renders here, showing the chosen picture, and tapping it opens the picture-choice dialog. A `given` blank that names a set renders here too, starting on its worked-example picture and re-pickable, never scored. Its `layout` is `inline` in running text or `gutter` in the column a passage puts beside itself from `md` up (B ➎), where it fills the column and shows the picture uncropped. Read-only when `readOnly` is set (a carried slot): the same box, no button. Rendered by `BlankField` rather than by `TaskStimulus`, since it sits inside running text |
 | `CarriedSlot` | Another task's pick, shown read-only: resolves `BlankSpec.carriedFrom` against the loaded book, reads the earlier task's saved responses after mount, and hands `InlineImageSlot` the picture and its caption. An unanswered source leaves the box empty |
@@ -1683,8 +1703,8 @@ This is the highest-effort, lowest-reuse stimulus in the pilot and is scheduled 
 4. Student responds. Two shapes, one store:
    - **Blank tasks** — each `BlankField` writes to its slice of the task store. The token tree never re-renders.
    - **Mock-app tasks** — the app owns its own screen and reports the student's **selection**, which the host writes into the blank as it is toggled. The panel's bottom bar owns submission: **Submit** grades that selection and says whether this task is done, **Next ›** carries them to the next one, and **All Done!** on the last grades the task. Help mode, hint and the task's own `focus` forward over the bridge from the same bar.
-5. The attempt resolves — by the shell's Submit for blank and free-text tasks, or by the panel's **All Done!** for a mock-app task, which calls the same `store.submit()`. `gradeTask` runs locally either way, and the attempt is recorded locally (ADR-0044); the per-task Submits before that grade one blank and record nothing. Correct/incorrect is shown — a toast per task, and the result banner for the task as a whole.
-6. **Self-check tasks have no step 5.** C ➌'s questions are answered in the head and revealed one at a time; there is no submit and nothing is graded. Checking the last one calls `store.recordChecked()`, which records a completion attempt so the TOC and picker can show the task as done (see [Self-check](#self-check)).
+5. The attempt resolves — by the shell's **Check answers** for a graded task, its **Save** for a written one, or the panel's **All Done!** for a mock-app task; all three call the same `store.submit()`. `gradeTask` runs locally for a graded task, and the attempt is recorded locally (ADR-0044). Correct/incorrect is shown — a toast per task, and the result banner for a graded or mock-app task; a written task's button reports *Saved* instead.
+6. **Self-check tasks have no step 5.** C ➌'s questions are answered in the head and revealed one at a time; there is no task-level check and nothing is graded. Checking the last one calls `store.recordChecked()`, which records a completion attempt so the TOC and picker can show the task as done (see [Self-check](#self-check)).
 
 ## States
 
@@ -1693,11 +1713,12 @@ This is the highest-effort, lowest-reuse stimulus in the pilot and is scheduled 
 - **Error**: a task whose audio or image fails to load still renders the text and blanks — a broken asset must never block the exercise. Pictures degrade to a labelled placeholder and a broken mock app falls back to the workbook screenshot. An **inline retry** on the failing stimulus clears the failure and re-requests it: pictures by bumping a cache-busting query, a mock app by remounting its frame, a recording by re-selecting the track. A `mockApp` fails in the **panel**, because that is where it loads: the panel shows the notice and Retry where the app was, and closing it leaves the launch button replaced by its fallback image (the original workbook screenshot) and typed answers, so the task stays answerable without the app.
 - **A mock app's panel**: rendered only while open, so the app restarts on every open — and what it comes back holding is the task's stored selection, which is what `focus` carries. Its container is a bottom sheet below 768 and a centered dialog at or above, per SPEC-052 and ADR-0042. The shell shows **no Submit** for these tasks, because the panel resolves them one task at a time; going back is the panel's paginator, and re-submitting is what regrades. Which tasks are correct lives in the panel's own memory, so it survives closing and reopening the panel but not leaving the task; the selections themselves survive everywhere, because they are in the store.
 - **Offline**: **a task cannot be tokenized on web without the server** — there is no client-side tokenizer in `apps/web` — and its audio and images are remote in any case (ADR-0043). The textbook is therefore online-first, and offline is a **degradation, not a mode**: a previously-loaded task's saved answers remain readable and resumable from the local store (ADR-0044), and mobile renders tokenized text offline for Chinese via its dict-segmentation fallback. Media that fails to load degrades with an explicit notice rather than blocking the exercise.
-- **Already attempted**: the previous answers are restored from the attempt; the verdict is not re-shown after a reload (it belongs to the session that submitted). Editing any blank clears the in-session verdict, and Submit regrades.
+- **Already attempted**: the previous answers are restored from the attempt; the verdict is not re-shown after a reload (it belongs to the session that submitted). Editing any blank clears the in-session verdict; **Check answers** regrades a graded task, and **Save** re-records a written one.
+- **Saving a written task**: **Save** disables itself, shows a spinner and *Saving…*, records the attempt and flushes the sync outbox, then reads *Saved* with a check mark until the next edit.
 - **Transcript**: available on every control whose recording has one, at any time — before, during and after answering. The dialog shows the lines tokenized and translated per the student's own settings, and scrolls; a recording with no transcript shows no button at all, so the affordance never promises text that is not there.
 - **Resuming vs. first paint**: on web the task page is server-rendered, and ADR-0044's saved attempt exists only in the browser. So the HTML always shows an **unanswered** task, and the store adopts the saved attempt immediately after hydration — reading device storage while rendering made the first client render disagree with the server's HTML, which React answers by discarding the whole tree (the mismatch A ➋ shipped with: the server's `?` re-rendered as the saved `E`). Nothing is persisted before the attempt is adopted, so an empty store can never overwrite a saved one. A client-side navigation has no server HTML to disagree with and restores the saved answers on the first render.
-- **Submitted but incomplete**: submit is allowed; unanswered blanks are marked as such rather than silently graded wrong.
-- **Self-check**: each question shows *Check answer*; revealing shows the model sentence and turns the control into *Hide answer*, and the reveal survives a reload as a stored response. Checking the last question marks the task complete; there is no Submit or result banner.
+- **Checked but incomplete**: checking is allowed; unanswered blanks are marked as such rather than silently graded wrong.
+- **Self-check**: each question shows *Check answer*; revealing shows the model sentence and turns the control into *Hide answer*, and the reveal survives a reload as a stored response. Checking the last question marks the task complete; there is no task-level check or result banner.
 - **Autoplay blocked**: audio requires an explicit tap; never autoplay.
 - **Edge cases**: audio-less task with `type: listening` (validator flag); a `choose` blank whose bank has one remaining option; `given` blanks excluded from scoring; a task with zero blanks (pure `freeWrite`); a `mockApp` with no goals (pure stimulus — showing a submit/completion affordance would be wrong); a `mockApp` whose bridge major version the frame cannot speak (refuse, fall back to the image); a very long passage (continuous scroll — no pagination, see Non-Goals).
 
@@ -1893,11 +1914,11 @@ from 10 to 0 on the reported page, and the same check was then run over eight mo
 tasks at three viewport widths. The same harness is what produced the measurement
 behind ADR-0039's corrected note about an adjacent-ruby run being unbreakable.
 
-A task with nothing to grade (D ➎ ➏ ➐, E ➍) reports *Saved* rather than `0 / 0`, so
-self-completed work is not presented as a failure. D ➐ is completed by the student: they
-say the draft aloud themselves and write what to improve, since neither app captures
-audio. C ➌ shows no Submit at all — it asks for no answer — and its completion
-is recorded when the last of its three answers has been checked.
+A written task (D ➎ ➏ ➐, E ➍) has no verdict to report: **Save** carries the state
+(*Saving…* → *Saved* ✓) and no result banner is rendered, so written work is never presented as
+`0 / 0`. D ➐ also requires its own take (SPEC-111). C ➌ shows no Check answers at all — it asks
+for no answer — and its completion is recorded when the last of its three answers has been
+checked.
 
 The mock-app answer check found two real defects the moment it ran, both now fixed: G871
 was flagged 复兴号 though its row carries no such tag, and D11 was missing from the
@@ -1974,8 +1995,9 @@ and turns the control into *Hide answer*; checking all three stores the reveals
 complete* and a disabled **Next**; marking it complete records one attempt with
 `complete: true`, turns the button into *Completed*, enables **Next**, and Next moves to C ➍ —
 the book's TOC shows C ➌ ticked and lesson C at `1/4`. A graded task's **Next** behaves the
-same way around Submit (C ➍: disabled, then enabled), and the last task (E ➍) shows no Next at
-all. A read-only task (E ➌) offered an enabled Next with no Submit when this pass was run; that
+same way around Check answers (C ➍: disabled, then enabled), and the last task (E ➍) shows no
+Next at all. A read-only task (E ➌) offered an enabled Next with no Check answers when this pass
+was run; that
 is no longer the behaviour — see the next paragraph.
 
 **Read-only tasks were given Mark as complete afterwards, and that control is covered by a
@@ -1984,8 +2006,14 @@ now resolve the way C ➌ does: *Mark as complete* (→ *Completed*) beside a **
 disabled until the attempt exists, because the ungated Next left both tasks permanently unticked
 in the TOC. `task-shell.test.tsx` renders both tasks and asserts the control labels, the disabled
 Next, one `complete: true` attempt carrying no blanks, the idempotent second press, the move to
-D ➎, and that a graded task (C ➍) still shows Submit with no Mark as complete and no Try again. No
+D ➎, and that a graded task (C ➍) still shows Check answers with no Mark as complete and no Try again. No
 browser pass has been run over the read-only controls since the change.
+
+**The two task controls are verified by test (2026-11-26).** `task-shell.test.tsx` renders C ➋ and
+proves Check answers disables once it grades and comes back when the answer changes, and renders
+E ➍ to prove Save reads *Saving…* while it works, then *Saved* with no result banner, and returns
+to Save after an edit. The 400 ms floor is waited out rather than mocked, so the test exercises
+the same state transition a student sees.
 
 The C ➌ pass also caught a real load failure on read-only tasks: `expandAcceptedVariants` returns
 the task **synchronously** when there is nothing to convert (E ➌ has no `blanks`), and the task
@@ -1994,10 +2022,10 @@ normalise it with `Promise.resolve`, and `task-provider.test.tsx` renders a no-b
 
 **D ➋'s drag list is verified in a browser.** The page renders no table header: five rows, four
 grips and one inert grip on the pinned 路线, the description pickers at the end of each row. The
-authored order positions 运营时刻 and 买票、支付 in the wrong slots, so submitting it tints those two
+authored order positions 运营时刻 and 买票、支付 in the wrong slots, so checking it tints those two
 red and the other three (including the given 路线) green — with descriptions unanswered the banner
 reads *Incorrect 2 / 8* while the row colours still follow the slots alone. Moving 买票、支付 up
-twice and 运营时刻 down once, then submitting, tints all five green (*Incorrect 4 / 8*, the four
+twice and 运营时刻 down once, then checking, tints all five green (*Incorrect 4 / 8*, the four
 descriptions still being empty). A synthetic drag confirms the whole-row drag image is the row
 element and that hovering previews the landing slot without writing: 买票、支付 leaves slot 4 for
 slot 3 (dashed, dimmed, 站台 moving down) and only the drop writes `b7 = 3` / `b5 = 4`; cancelling

@@ -4,10 +4,13 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, act } from '@testing-library/react';
 import { findTask, loadBook, type BookMeta, type Task } from '@langplayer/textbooks';
 import { TextbookTaskProvider, TEXTBOOK_STORAGE_PREFIX } from './task-provider';
-import { TaskShell } from './task-shell';
+import { TaskShell, TaskStimulus } from './task-shell';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+// The save control asks whether the student is signed in (it flushes the sync queue when
+// they are); these tests exercise the signed-out path, where the device copy is the save.
+vi.mock('next-auth/react', () => ({ useSession: () => ({ data: null, status: 'unauthenticated' }) }));
 
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
 vi.mock('@/providers/language-provider', () => ({
@@ -45,13 +48,16 @@ const savedAttempt = (taskId: string) =>
     | { attempt: { result: { complete: boolean } } | null }
     | null)?.attempt ?? null;
 
-async function renderTask(taskId: string): Promise<{ book: BookMeta; task: Task }> {
+async function renderTask(
+  taskId: string,
+  withStimulus = false,
+): Promise<{ book: BookMeta; task: Task }> {
   const book = await loadBook('tblt-hsk4');
   const task = book && findTask(book, taskId);
   if (!book || !task) throw new Error(`task ${taskId} did not resolve`);
   render(
     <TextbookTaskProvider task={task} book={book}>
-      <TaskShell />
+      <TaskShell>{withStimulus ? <TaskStimulus /> : null}</TaskShell>
     </TextbookTaskProvider>,
   );
   await act(async () => {});
@@ -128,17 +134,83 @@ describe('a read-only task’s controls', () => {
 });
 
 /**
- * A graded task gets Submit only, and Mark as complete is absent.
+ * A graded task is checked, not "submitted": the control says Check answers, and checking
+ * disables it until an answer changes — the store clears `submitted` on any edit.
  *
- * Retrying is done at the blank (any edit clears the verdict, and Submit regrades), so the
- * shell has no Try again control to lose every other answer with — see SPEC-095
- * § Task controls and moving on.
+ * Retrying is done at the blank, so the shell has no Try again control to lose every other
+ * answer with (SPEC-095 § Task controls and moving on).
  */
 describe('a graded task’s controls', () => {
-  it('offers Submit only, with no Mark as complete and no Try again', async () => {
+  it('offers Check answers only, with no Mark as complete and no Try again', async () => {
     await renderTask('tblt-hsk4.u06.C.t4');
 
-    expect(labels()).toEqual(['review.submit', 'action.next']);
+    expect(labels()).toEqual(['action.check_answers', 'action.next']);
     expect(button('action.next')!.disabled).toBe(true);
+  });
+
+  it('disables Check answers once checked, and re-enables it when an answer changes', async () => {
+    await renderTask('tblt-hsk4.u06.C.t2', true);
+
+    // ② is a picture blank whose options open in the dialog (the picture set is not printed).
+    const blank = () =>
+      [...document.querySelectorAll('button[aria-label="label.pick_illustration"]')][0] as
+        | HTMLButtonElement
+        | undefined;
+    const dialogTile = (prefix: string) =>
+      [...document.querySelectorAll('[role="dialog"] button[aria-label]')].find((b) =>
+        b.getAttribute('aria-label')?.startsWith(prefix),
+      ) as HTMLButtonElement | undefined;
+
+    await act(async () => blank()!.click());
+    await act(async () => dialogTile('C.')!.click());
+    expect(button('action.check_answers')!.disabled).toBe(false);
+
+    await act(async () => button('action.check_answers')!.click());
+    expect(button('action.check_answers')!.disabled).toBe(true);
+
+    // Change the answer: the stored verdict is cleared, so the control comes back.
+    const filled = [...document.querySelectorAll('button[aria-label^="C. "]')][0] as HTMLButtonElement;
+    await act(async () => filled.click());
+    await act(async () => dialogTile('B.')!.click());
+    expect(button('action.check_answers')!.disabled).toBe(false);
+  });
+});
+
+/**
+ * A task whose blanks are not scored has no verdict, so its control saves instead of
+ * checking: Save → a spinner while the attempt is recorded and the queue flushed → Saved ✓,
+ * until the next edit brings Save back (SPEC-095 § Task controls and moving on).
+ */
+describe('a save-only task’s control', () => {
+  it('saves with a spinner, reports Saved, and re-enables after an edit', async () => {
+    await renderTask('tblt-hsk4.u06.E.t4', true);
+
+    const area = document.querySelector('textarea')!;
+    const setValue = (value: string) => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
+      setter.call(area, value);
+      area.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+
+    // Nothing written yet: Save is disabled.
+    expect(button('action.save')!.disabled).toBe(true);
+
+    await act(async () => setValue('我自己出行时遇到过困难。'));
+    expect(button('action.save')!.disabled).toBe(false);
+
+    await act(async () => button('action.save')!.click());
+    // The click records the attempt and starts the (400 ms floor) save feedback.
+    expect(button('msg.saving')).toBeTruthy();
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 450));
+    });
+    expect(button('label.answers_saved')).toBeTruthy();
+    expect(button('label.answers_saved')!.disabled).toBe(true);
+    // The button carries the state now; the duplicate Saved banner is not shown.
+    expect(document.querySelector('[role="status"]')).toBeNull();
+
+    await act(async () => setValue('改一改。'));
+    expect(button('action.save')!.disabled).toBe(false);
   });
 });

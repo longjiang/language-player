@@ -556,8 +556,9 @@ which is the only question the task page asks.
    (mobile), local-newest winning per row.
 4. Student answers. Each blank writes to the store, which persists locally and
    enqueues one coalesced `task_response` op per `(task, blank)`.
-5. Submit grades locally (`gradeTask`), writes the task's single attempt (replacing
-   the previous submission), and enqueues a `task_attempt` op keyed by the task id.
+5. **Check answers** grades locally (`gradeTask`) for a graded task; **Save** records an
+   attempt with nothing scored for a written one. Either writes the task's single attempt
+   (replacing the previous one) and enqueues a `task_attempt` op keyed by the task id.
 6. The queue drains through `/sync/push` (web: queued in `localStorage`; mobile:
    `sync.db` outbox). Retries are idempotent; offline simply defers.
 7. Another device pulls the change on next open and shows the answer/attempt.
