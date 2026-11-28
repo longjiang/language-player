@@ -459,8 +459,37 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
         .join(' ')
     : '';
 
+  /**
+   * The help-mode banner, inside the app frame and above the app itself.
+   *
+   * It is a banner rather than a colour swap: the app is pushed down under it, so no part
+   * of the screen is covered, the mode is stated in words instead of implied by a
+   * restyled screen, and the app keeps the colours its own design gives it. The height
+   * matches the Check answer control. Its close control turns the mode off.
+   */
+  const helpBanner = (
+    <View className="relative h-8 shrink-0 flex-row items-center justify-center bg-primary px-10">
+      <Text
+        numberOfLines={1}
+        className="text-sm font-medium text-primary-foreground"
+      >
+        {t('msg.popup_dictionary_enabled')}
+      </Text>
+      <Pressable
+        onPress={toggleHelp}
+        accessibilityRole="button"
+        accessibilityLabel={t('action.close')}
+        hitSlop={8}
+        className="absolute top-0 right-1 bottom-0 justify-center px-1"
+      >
+        <X size={14} color={ICON_ON_PRIMARY} />
+      </Pressable>
+    </View>
+  );
+
   const appPane = (
     <View className="flex-1 overflow-hidden rounded-lg border border-border bg-card">
+      {helpMode && helpBanner}
       {status === 'failed' ? (
         // The panel keeps the failure visible where the app was, so the student is not
         // left wondering why the screen went blank; closing it reveals the workbook
@@ -523,9 +552,8 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
    * Check answer never becomes Next. It grades the selection and disables until the
    * selection is edited, which is the same contract the task shell's Check answers has;
    * moving on is the separate Next (or All Done! on the last task) beside it. Help mode
-   * is icon-only: its state is visible in the app itself (words become tappable), so the
-   * label was noise next to the controls it shares the row with. It keeps its accessible
-   * name.
+   * is icon-only: the banner over the app states that it is on, so the label was noise
+   * next to the controls it shares the row with. It keeps its accessible name.
    */
   const bottomBar = (
     <View className="gap-2 border-t border-border pt-3">

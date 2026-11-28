@@ -1607,7 +1607,7 @@ the panel's title, so the accessible name of the panel is the task being asked.
 | Bottom bar | `‹ Task 3/6 ✔ ›` | always | The paginator, left-aligned directly above the prompt: which task, how many, and a tick when this task is done. The worked example's label reads `‹ Task 1/6 (Example) ✔ ›`, because it is demonstrated rather than asked. Back always works; forward waits for the current task to be done |
 | Bottom bar | The task's prompt | always | The task the student is on, as the panel's title, through `TokenizedText`. The machine translation of it sits under the L2 line when the L2's `display.translation` setting is on, exactly as under a task's instructions |
 | Bottom bar | The worked example's note | the `given` example | Two sentences: UI copy saying the answer is prefilled (`msg.mock_app_example_prefilled`), then the goal's `note` saying why it is the only right one. The note is **content** (ADR-0045 §10), because it names this app's own facts. The prompt carries no 例 prefix — being prefilled is what identifies the example, and the note says so |
-| Bottom bar | `{dictionary}` toggle | always | Help mode. Icon-only, and it **darkens the app** — see [Help mode](#help-mode) |
+| Bottom bar | `{dictionary}` toggle | always | Help mode. Icon-only; while it is on, a primary banner heads the app frame — see [Help mode](#help-mode) |
 | Bottom bar | `{bulb} Hint` | every task but the example | Highlights what the current task still wants. Withheld on the worked example, where the answer is already selected and a hint would point at it |
 | Bottom bar | `Check answer` | until this task is checked | Grades **the selection** against the content: correct raises a toast and ticks the task; otherwise a muted *Incorrect* appears beside it. It **disables** once pressed and re-arms when the selection changes — the shell's Check answers contract — and it never turns into Next |
 | Bottom bar | `Next` | before the last task | The shell's bordered control, enabled once this task is done. Moves one task forward |
@@ -1674,12 +1674,16 @@ message the handshake race described above could eat.
 
 Help mode renders the app's words as tokenized text — **with lemmas but without ruby** — and tapping a token opens the same dictionary popup as everywhere else in the app.
 
-**It also darkens the app, and that is the point of it.** The runtime puts a `mock-lookup` class
-on the app's root while lookups are armed; the app turns every surface near-black and its text
-white, so "tap a word to look it up" cannot be confused with "tap a train to select it" without
-reading a button's state. Semantic colours stay — the seat statuses in lighter shades — because
-they are what the two 候补 tasks turn on, and a monochrome screen would hide them. An app that
-does not style the class simply gets no dark mode; nothing in the contract depends on it.
+**The host states the mode with a banner, and the app keeps its colours.** While lookups are
+armed, a primary-coloured banner heads the app frame — inside it, so the app's content is pushed
+down rather than covered — reading *Popup dictionary enabled*, the height of the Check answer
+control, with a close control that turns the mode off again. Earlier the runtime put a
+`mock-lookup` class on the app's root and each app repainted itself near-black with white text;
+that is removed. The banner does the job the repaint was introduced for — "tap a word to look it
+up" is visibly a different mode from "tap a train to select it" — without making every app style a
+class the bridge never promised, and without a mock app losing the branding that makes it read as
+the real product. The host owns the banner because it is host chrome: translated, and closer to the
+control that toggles the mode.
 
 The host remains the tokenization authority, consistent with the runtime-tokenization decision above. On entering help mode the app sends its tokenizable strings in one `tokenize` message; the host resolves them through the existing `/lemmatize-normalized/batch` pipeline plus `lemmatizeCache`, and returns a token map the runtime uses to wrap text nodes in spans.
 
@@ -2066,8 +2070,11 @@ prefilled (`b1 = G49`), ticked from the outset and explained with both
 the UI sentence and the content note, with no Hint; Check answer disables after a press, re-arms on
 a selection change, and re-arms when a done task is revisited; Next and All Done! are gated on the
 task being done and All Done! records the attempt (`complete: true`, 5 / 5); `focus` carries the
-example's prefilled answer back to the app; and the prompt's translation appears only when the
-display setting is on. No browser pass has been run over the redesigned panel, and mobile's
+example's prefilled answer back to the app; the prompt's translation appears only when the
+display setting is on; and the help-mode banner heads the app frame, sits inside it above the
+frame, and its close control turns the mode off. The runtime's `mock-lookup` repaint was removed
+in the same change — the banner is now help mode's only marker, and the app keeps its own colours.
+No browser pass has been run over the redesigned panel, and mobile's
 WebView panel has no component test (it needs a device, as above).
 
 The C ➌ pass also caught a real load failure on read-only tasks: `expandAcceptedVariants` returns

@@ -234,8 +234,6 @@
 
   var TOKEN_ATTR = 'data-mock-token';
   var SKIP_ATTR = 'data-no-tokenize';
-  /** Set on the app's root while lookups are armed; the app styles it. */
-  var LOOKUP_CLASS = 'mock-lookup';
 
   /** Text nodes eligible for tokenization, in document order. */
   function tokenizableNodes() {
@@ -266,10 +264,7 @@
   }
 
   function enterHelpMode() {
-    // Tell the app's stylesheet that lookups are armed, so it can darken the screen: the
-    // student has to be able to tell "tap a word to look it up" from "tap a train to select
-    // it" without reading a button's state.
-    if (rootEl && rootEl.classList) rootEl.classList.add(LOOKUP_CLASS);
+    // The host marks the mode with a banner inside the frame; the app is not restyled.
     var nodes = tokenizableNodes();
     var texts = [];
     for (var i = 0; i < nodes.length; i++) {
@@ -330,7 +325,6 @@
 
   function exitHelpMode() {
     if (!rootEl) return;
-    if (rootEl.classList) rootEl.classList.remove(LOOKUP_CLASS);
     var spans = rootEl.querySelectorAll('[' + TOKEN_ATTR + ']');
     for (var i = 0; i < spans.length; i++) {
       var span = spans[i];

@@ -512,6 +512,36 @@ describe('the toolbar', () => {
   });
 });
 
+describe('help mode', () => {
+  it('heads the app with a banner while it is on, and the banner turns it off', async () => {
+    const { book, task, stimulus } = await b4();
+    await open(book, task, stimulus);
+
+    expect(header()).not.toContain('msg.popup_dictionary_enabled');
+
+    await click(named('label.enable_popup_dictionary')!);
+    expect(header()).toContain('msg.popup_dictionary_enabled');
+
+    // The banner is inside the app frame, above the app it annotates.
+    const frame = document.querySelector('iframe')!;
+    const banner = [...panel()!.querySelectorAll('span')].find(
+      (span) => span.textContent === 'msg.popup_dictionary_enabled',
+    )!;
+    expect(banner.parentElement!.parentElement!.contains(frame)).toBe(true);
+    expect(
+      banner.compareDocumentPosition(frame) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    // Its close control is the second `action.close`; the panel's own is the first.
+    const closes = [...document.querySelectorAll('button[aria-label="action.close"]')];
+    expect(closes).toHaveLength(2);
+    await click(closes[1]!);
+
+    expect(header()).not.toContain('msg.popup_dictionary_enabled');
+    expect(named('label.enable_popup_dictionary')!.getAttribute('aria-pressed')).toBe('false');
+  });
+});
+
 describe('the container', () => {
   it('is a bottom sheet on a narrow screen', async () => {
     const { book, task, stimulus } = await b4();

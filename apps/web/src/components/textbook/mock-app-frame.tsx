@@ -529,50 +529,78 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
         .join(' ')
     : '';
 
+  /**
+   * The help-mode banner, inside the app frame and above the app itself.
+   *
+   * It is a banner rather than a colour swap: the app is pushed down under it, so no part
+   * of the screen is covered, the mode is stated in words instead of implied by a
+   * restyled screen, and the app keeps the colours its own design gives it. The height
+   * matches the Check answer control it shares a bar width with. Its close control turns
+   * the mode off.
+   */
+  const helpBanner = (
+    <div className="relative flex h-8 shrink-0 items-center justify-center bg-primary px-10 text-sm font-medium text-primary-foreground">
+      <span className="truncate">{t('msg.popup_dictionary_enabled')}</span>
+      <button
+        type="button"
+        onClick={toggleHelp}
+        aria-label={t('action.close')}
+        className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-1 text-primary-foreground/80 hover:bg-primary-foreground/10 hover:text-primary-foreground"
+      >
+        <X className="h-3.5 w-3.5" aria-hidden />
+      </button>
+    </div>
+  );
+
   const app = (
-    <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-border bg-card">
-      {status === 'loading' && (
-        <p className="p-4 text-sm text-muted-foreground">{t('msg.loading')}</p>
-      )}
-      {status === 'failed' ? (
-        <div className="flex flex-col items-start gap-2 p-4">
-          <p className="text-xs text-muted-foreground">{t('msg.app_unavailable')}</p>
-          <button
-            type="button"
-            onClick={retry}
-            className="inline-flex w-fit items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground hover:bg-muted"
-          >
-            <RetryIcon />
-            {t('action.retry')}
-          </button>
-        </div>
-      ) : (
-        mounted && (
-          <iframe
-            // Remounting with a new key is the only reliable retry for a frame
-            // that failed to load.
-            key={attempt}
-            ref={frameRef}
-            title={stimulus.app}
-            src={mockAppHref(MOCK_APP_BASE_URL, stimulus.app)}
-            // No allow-same-origin: the app must not reach host storage or the DOM.
-            sandbox="allow-scripts"
-            onLoad={() => {
-              // The frame has a document now, which is the first moment it can
-              // hear anything — and the moment a retry's new document needs its
-              // own `init`. `init` is idempotent, and so is `focus`.
-              sendInit();
-              sendFocus(current?.id, currentBlankId);
-              // A frame that loads but never says 'ready' is broken; give it a beat.
-              window.setTimeout(() => {
-                setStatus((s) => (s === 'loading' ? 'failed' : s));
-              }, 4000);
-            }}
-            onError={() => setStatus('failed')}
-            style={{ height, width: '100%', border: 0 }}
-          />
-        )
-      )}
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card">
+      {helpMode && helpBanner}
+      {/* The app scrolls under the banner, so the mode stays stated however far down the
+          screen the student has scrolled. */}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {status === 'loading' && (
+          <p className="p-4 text-sm text-muted-foreground">{t('msg.loading')}</p>
+        )}
+        {status === 'failed' ? (
+          <div className="flex flex-col items-start gap-2 p-4">
+            <p className="text-xs text-muted-foreground">{t('msg.app_unavailable')}</p>
+            <button
+              type="button"
+              onClick={retry}
+              className="inline-flex w-fit items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground hover:bg-muted"
+            >
+              <RetryIcon />
+              {t('action.retry')}
+            </button>
+          </div>
+        ) : (
+          mounted && (
+            <iframe
+              // Remounting with a new key is the only reliable retry for a frame
+              // that failed to load.
+              key={attempt}
+              ref={frameRef}
+              title={stimulus.app}
+              src={mockAppHref(MOCK_APP_BASE_URL, stimulus.app)}
+              // No allow-same-origin: the app must not reach host storage or the DOM.
+              sandbox="allow-scripts"
+              onLoad={() => {
+                // The frame has a document now, which is the first moment it can
+                // hear anything — and the moment a retry's new document needs its
+                // own `init`. `init` is idempotent, and so is `focus`.
+                sendInit();
+                sendFocus(current?.id, currentBlankId);
+                // A frame that loads but never says 'ready' is broken; give it a beat.
+                window.setTimeout(() => {
+                  setStatus((s) => (s === 'loading' ? 'failed' : s));
+                }, 4000);
+              }}
+              onError={() => setStatus('failed')}
+              style={{ height, width: '100%', border: 0 }}
+            />
+          )
+        )}
+      </div>
     </div>
   );
 
@@ -583,9 +611,8 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
    * Check answer never becomes Next. It grades the selection and disables until the
    * selection is edited, which is the same contract the task shell's Check answers has;
    * moving on is the separate Next (or All Done! on the last task) beside it. Help mode
-   * is icon-only: its state is visible in the app itself (words become tappable), so the
-   * label was noise next to the controls it shares the row with. It keeps its accessible
-   * name.
+   * is icon-only: the banner over the app states that it is on, so the label was noise
+   * next to the controls it shares the row with. It keeps its accessible name.
    */
   const bottomBar = (
     <div className="flex flex-col gap-2 border-t border-border pt-3">
