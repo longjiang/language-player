@@ -231,15 +231,17 @@ export const lessonB: LessonMeta = {
           // The prompts are what the app dialog's header shows, one at a time, which is
           // why they are imperatives rather than questions: each names the thing to do
           // in the app, and the doing is the answer. ① is the workbook's worked example
-          // — hence 例 — and its blank is `given`, so it is asked but not scored. It is
-          // also demonstrated rather than performed: the host prefills its answer in the
-          // app, hides the hint, and prints `note` under the prompt to say why that
-          // answer is the only one (the prefilled sentence above it is UI copy).
+          // — its blank is `given`, so it is asked but not scored, and it carries no 例
+          // prefix: it is identified as the example by being the prefilled one, and the
+          // note says so in words. It is also demonstrated rather than performed: the
+          // host prefills its answer in the app, hides the hint, and prints `note` under
+          // the prompt to say why that answer is the only one (the prefilled sentence
+          // above it is UI copy).
           goals: [
             {
               id: 'fastest',
               blankId: 'b1',
-              prompt: '例：选择最快的车次。',
+              prompt: '选择最快的车次。',
               note: 'Since “G49” takes only 4 hours 17 minutes, it is the fastest option available, so it is the only correct choice.',
             },
             { id: 'cheapest', blankId: 'b2', prompt: '选择最便宜的车次。' },

@@ -361,7 +361,7 @@
         goals: [
           {
             id: 'fastest',
-            prompt: '例：选择最快的车次。',
+            prompt: '选择最快的车次。',
             candidates: function () { return elementsFor(function (s) { return s === fastest(); }); },
             accept: function (el) { return el.dataset.no === fastest().no; },
             answer: function (el) { return el.dataset.no; },

@@ -45,8 +45,8 @@ import { useTextbookTask } from './task-provider';
  *
  * Inside the panel the host owns the same five things the web frame does:
  *
- * - a small `Task N` header, and the paginator — `‹ Task 1/6 ✔ ›` — on its own row at
- *   the very bottom;
+ * - the paginator — `‹ Task 1/6 ✔ ›` — heading the task block, left-aligned above the
+ *   prompt, with the controls under it;
  * - **Check answer**, which grades the current selection and disables until the
  *   selection changes; it never turns into Next;
  * - **Next** — or **All Done!** on the last task — the same bordered control the task
@@ -409,16 +409,15 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
   }
 
   /**
-   * The top bar: which task this is, and the close affordance.
+   * The top bar is the close affordance and nothing else.
    *
-   * `Task N` is the panel's header. No rule under it — it separates nothing (ADR-0042's
-   * close affordance stays visible either way).
+   * Which task this is lives with the prompt it describes — the paginator heads the
+   * bottom bar — so naming the step here would be the same label twice. No rule under
+   * it either: it separates nothing (ADR-0042's close affordance stays visible either
+   * way).
    */
   const topBar = (
-    <View className="flex-row items-center justify-between">
-      <Text className="text-xs font-medium text-muted-foreground">
-        {current ? t('label.task_number', { number: currentIndex + 1 }) : ''}
-      </Text>
+    <View className="flex-row justify-end">
       <Pressable
         onPress={() => setOpen(false)}
         accessibilityRole="button"
@@ -508,20 +507,60 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
   );
 
   /**
-   * The bottom bar, top to bottom: the prompt (with its translation and the worked
-   * example's note), the controls, and — on its own last row — the paginator.
+   * The bottom bar, top to bottom: the paginator, the prompt (with its translation and
+   * the worked example's note), then the controls.
    *
    * Check answer never becomes Next. It grades the selection and disables until the
    * selection is edited, which is the same contract the task shell's Check answers has;
-   * moving on is the separate Next (or All Done! on the last task) beside it, and the
-   * paginator below. Help mode is icon-only: its state is visible in the app itself
-   * (words become tappable), so the label was noise next to the controls it shares the
-   * row with. It keeps its accessible name.
+   * moving on is the separate Next (or All Done! on the last task) beside it. Help mode
+   * is icon-only: its state is visible in the app itself (words become tappable), so the
+   * label was noise next to the controls it shares the row with. It keeps its accessible
+   * name.
    */
   const bottomBar = (
     <View className="gap-2 border-t border-border pt-3">
       {current && (
         <View className="gap-1">
+          {/* The paginator heads the task: which one this is, how far through the six, and
+              how to reach the rest. Left-aligned, directly above the prompt it navigates.
+              Back is always available — reviewing a task you have done is not a mistake —
+              while forward waits for the task to be done, so the six are worked in order.
+              A done task carries the same tick the task list does. */}
+          <View className="flex-row items-center gap-1">
+            <Pressable
+              onPress={() => goTo(Math.max(0, currentIndex - 1))}
+              disabled={currentIndex === 0}
+              accessibilityRole="button"
+              accessibilityLabel={t('action.previous')}
+              accessibilityState={{ disabled: currentIndex === 0 }}
+              className={`rounded-md p-1 ${currentIndex === 0 ? 'opacity-40' : ''}`}
+            >
+              <ChevronLeft size={18} color={ICON_MUTED} />
+            </Pressable>
+            <Text
+              className="text-xs text-muted-foreground"
+              accessibilityLabel={
+                currentComplete
+                  ? `${t('label.task_number', {
+                      number: `${currentIndex + 1}/${questions.length}`,
+                    })}, ${t('label.completed')}`
+                  : undefined
+              }
+            >
+              {t('label.task_number', { number: `${currentIndex + 1}/${questions.length}` })}
+            </Text>
+            {currentComplete && <Check size={14} color={ICON_PRIMARY} />}
+            <Pressable
+              onPress={() => goTo(currentIndex + 1)}
+              disabled={!currentComplete || isLast}
+              accessibilityRole="button"
+              accessibilityLabel={t('action.next')}
+              accessibilityState={{ disabled: !currentComplete || isLast }}
+              className={`rounded-md p-1 ${!currentComplete || isLast ? 'opacity-40' : ''}`}
+            >
+              <ChevronRight size={18} color={ICON_MUTED} />
+            </Pressable>
+          </View>
           {title}
           {promptTranslation && (
             <Text className="text-sm text-muted-foreground">{promptTranslation}</Text>
@@ -605,48 +644,6 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
           )}
         </View>
       </View>
-
-      {/* The paginator: where the student is, and how to reach the rest. Back is always
-          available — reviewing a task you have done is not a mistake — while forward waits
-          for the task to be done, so the six are worked in order. A done task carries the
-          same tick the task list does. */}
-      {current && (
-        <View className="flex-row items-center justify-center gap-1">
-          <Pressable
-            onPress={() => goTo(Math.max(0, currentIndex - 1))}
-            disabled={currentIndex === 0}
-            accessibilityRole="button"
-            accessibilityLabel={t('action.previous')}
-            accessibilityState={{ disabled: currentIndex === 0 }}
-            className={`rounded-md p-1 ${currentIndex === 0 ? 'opacity-40' : ''}`}
-          >
-            <ChevronLeft size={18} color={ICON_MUTED} />
-          </Pressable>
-          <Text
-            className="text-xs text-muted-foreground"
-            accessibilityLabel={
-              currentComplete
-                ? `${t('label.task_number', {
-                    number: `${currentIndex + 1}/${questions.length}`,
-                  })}, ${t('label.completed')}`
-                : undefined
-            }
-          >
-            {t('label.task_number', { number: `${currentIndex + 1}/${questions.length}` })}
-          </Text>
-          {currentComplete && <Check size={14} color={ICON_PRIMARY} />}
-          <Pressable
-            onPress={() => goTo(currentIndex + 1)}
-            disabled={!currentComplete || isLast}
-            accessibilityRole="button"
-            accessibilityLabel={t('action.next')}
-            accessibilityState={{ disabled: !currentComplete || isLast }}
-            className={`rounded-md p-1 ${!currentComplete || isLast ? 'opacity-40' : ''}`}
-          >
-            <ChevronRight size={18} color={ICON_MUTED} />
-          </Pressable>
-        </View>
-      )}
     </View>
   );
 

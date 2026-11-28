@@ -1412,7 +1412,7 @@ Per ADR-0003, UI components are **not shared** between web and mobile; logic and
 | `ImageMap` | Image with positioned pins, each holding a blank |
 | `DataTable` | Tabular stimulus with optionally blank cells. A `columnImages` photo is shown whole (`object-contain`) in its fixed-height cell |
 | `OrderList` | D ➋'s drag list: a grip per draggable row (native drag-and-drop on web, `PanResponder` on mobile, arrow keys on web, accessibility actions on mobile), the topic tokenized, the description blank at the end, and rows tinted green/red by their slot once the answers are checked. Writes positions through `orderFromPositions` / `moveRow` / `moveRowBy` in `packages/textbooks` |
-| `MockAppFrame` | The page's **launch button** plus the panel the app opens in — a `Task N` header and close, the sandboxed app, then the prompt (with its translation and the worked example's note), the controls (help mode, hint, Check answer, Next / All Done!) and the `‹ Task 1/6 ✔ ›` paginator on its own last row (see below) |
+| `MockAppFrame` | The page's **launch button** plus the panel the app opens in — the close, the sandboxed app, then the `‹ Task 1/6 ✔ ›` paginator left-aligned above the prompt (with its translation and the worked example's note), and the controls (help mode, hint, Check answer, Next / All Done!) under it (see below) |
 | `InlineImageSlot` | In-passage illustration slot: a `choose` blank answering from a `pictureSet` renders here, showing the chosen picture, and tapping it opens the picture-choice dialog. A `given` blank that names a set renders here too, starting on its worked-example picture and re-pickable, never scored. Its `layout` is `inline` in running text or `gutter` in the column a passage puts beside itself from `md` up (B ➎), where it fills the column and shows the picture uncropped. Both printings use `object-contain`: the inline box keeps its printed size and letterboxes rather than cropping. Read-only when `readOnly` is set (a carried slot): the same box, no button. Rendered by `BlankField` rather than by `TaskStimulus`, since it sits inside running text |
 | `CarriedSlot` | Another task's pick, shown read-only: resolves `BlankSpec.carriedFrom` against the loaded book, reads the earlier task's saved responses after mount, and hands `InlineImageSlot` the picture and its caption. An unanswered source leaves the box empty |
 | `DialoguePassage` | Speaker-labelled L2 lines carrying inline blanks |
@@ -1557,7 +1557,7 @@ MockApp.define({
   id: 'railway-12306',
   data: { services: [ /* … */ ] },
   goals: [
-    { id:'fastest', prompt:'例：选择最快的车次。', accept:(el, d) => el.dataset.no === fastest(d) },
+    { id:'fastest', prompt:'选择最快的车次。', accept:(el, d) => el.dataset.no === fastest(d) },
     { id:'fuxing',  prompt:'选择所有“复兴号”车次。', all:true,
       candidates:(d) => matching(d, (s) => s.fuxing), accept:(el) => el.dataset.fuxing === 'true' },
   ],
@@ -1593,30 +1593,28 @@ A mock app may also be a **pure stimulus with no goals** (a reference screen wit
 
 **A mock app renders its own screen and no questions at all.** B ➍'s HTML is a 12306 result list
 and nothing else: no task text, no progress, no chrome. The tasks are the host's, and it asks them
-**one at a time in the panel's header**, from `stimulus.goals[].prompt` — the content's copy, in
-the app's own goal order, numbered ①–⑥ with `indexToCircled` and rendered through `TokenizedText`
-like every other piece of L2 exercise text, so a word in a task is as look-up-able as a word in an
-instruction.
+**one at a time above the panel's controls**, from `stimulus.goals[].prompt` — the content's copy,
+in the app's own goal order, rendered through `TokenizedText` like every other piece of L2
+exercise text, so a word in a task is as look-up-able as a word in an instruction.
 
 The content is the source rather than the `ready` payload that also carries the prompts, and for
-the same reason grading reads it: the asked task and the graded answer cannot drift. The header is
+the same reason grading reads it: the asked task and the graded answer cannot drift. The prompt is
 the panel's title, so the accessible name of the panel is the task being asked.
 
 | Where | Control | When | What it does |
 |---|---|---|---|
-| Top bar | `Task N` | always | The panel's header: which of the six the student is on |
-| Top bar | `{x}` close | always | Dismisses the panel (ADR-0042: the close affordance is always visible). The bar has no rule under it |
+| Top bar | `{x}` close | always | Dismisses the panel (ADR-0042: the close affordance is always visible). It is the only thing up there, and the bar has no rule under it |
+| Bottom bar | `‹ Task 3/6 ✔ ›` | always | The paginator, left-aligned directly above the prompt: which task, how many, and a tick when this task is done. Back always works; forward waits for the current task to be done |
 | Bottom bar | The task's prompt | always | The task the student is on, as the panel's title, through `TokenizedText`. The machine translation of it sits under the L2 line when the L2's `display.translation` setting is on, exactly as under a task's instructions |
-| Bottom bar | The worked example's note | the `given` example | Two sentences: UI copy saying the answer is prefilled (`msg.mock_app_example_prefilled`), then the goal's `note` saying why it is the only right one. The note is **content** (ADR-0045 §10), because it names this app's own facts |
+| Bottom bar | The worked example's note | the `given` example | Two sentences: UI copy saying the answer is prefilled (`msg.mock_app_example_prefilled`), then the goal's `note` saying why it is the only right one. The note is **content** (ADR-0045 §10), because it names this app's own facts. The prompt carries no 例 prefix — being prefilled is what identifies the example, and the note says so |
 | Bottom bar | `{dictionary}` toggle | always | Help mode. Icon-only, and it **darkens the app** — see [Help mode](#help-mode) |
 | Bottom bar | `{bulb} Hint` | every task but the example | Highlights what the current task still wants. Withheld on the worked example, where the answer is already selected and a hint would point at it |
 | Bottom bar | `Check answer` | until this task is checked | Grades **the selection** against the content: correct raises a toast and ticks the task; otherwise a muted *Incorrect* appears beside it. It **disables** once pressed and re-arms when the selection changes — the shell's Check answers contract — and it never turns into Next |
 | Bottom bar | `Next` | before the last task | The shell's bordered control, enabled once this task is done. Moves one task forward |
 | Bottom bar | `All Done!` | the last task | The same bordered control in place of Next, enabled once the last task is done. Grades the whole task, records the attempt, and closes the panel |
-| Bottom bar, last row | `‹ Task 3/6 ✔ ›` | always | The paginator: which task, how many, and a tick when this task is done. Centered on a row of its own below the controls. Back always works; forward waits for the current task to be done |
 
-The bottom bar reads top to bottom as *the task*, *what can be done to it*, and *where the student
-is among the six*; the close control stays at the top, where a dismissal belongs and cannot be
+The bottom bar reads top to bottom as *where the student is among the six*, *the task*, and *what
+can be done to it*; the close control stays at the top, where a dismissal belongs and cannot be
 confused with progress.
 
 **The selection is the answer.** A tap on a train selects it, a second tap unselects it, and the
@@ -2062,8 +2060,8 @@ to Save after an edit. The 400 ms floor is waited out rather than mocked, so the
 the same state transition a student sees.
 
 **The mock-app panel's controls are verified by test (2026-11-28).** `mock-app-frame.test.tsx`
-renders B ➍ and proves: the `Task N` header is first and the `‹ Task 1/6 ›` paginator is the last
-row; the worked example is prefilled (`b1 = G49`), ticked from the outset and explained with both
+renders B ➍ and proves: the `‹ Task 1/6 ›` paginator sits above the prompt and the controls under
+it; the worked example is prefilled (`b1 = G49`), ticked from the outset and explained with both
 the UI sentence and the content note, with no Hint; Check answer disables after a press, re-arms on
 a selection change, and re-arms when a done task is revisited; Next and All Done! are gated on the
 task being done and All Done! records the attempt (`complete: true`, 5 / 5); `focus` carries the

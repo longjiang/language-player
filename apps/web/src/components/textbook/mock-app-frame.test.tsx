@@ -108,7 +108,7 @@ function select(goalId: string, picks: string[]) {
 }
 
 const PROMPTS = [
-  '例：选择最快的车次。',
+  '选择最快的车次。',
   '选择最便宜的车次。',
   '选择所有“复兴号”车次。（提示：注意“复兴号”标志）',
   '选择票已经卖完了（售罄）的车次。',
@@ -163,7 +163,7 @@ describe('the launch button', () => {
 });
 
 describe('the panel', () => {
-  it('heads the task with Task N, and puts the paginator last', async () => {
+  it('puts the paginator above the prompt, and the controls under it', async () => {
     const { book, task, stimulus } = await b4();
     await open(book, task, stimulus);
 
@@ -171,28 +171,32 @@ describe('the panel', () => {
     const frame = document.querySelector('iframe')!;
     const title = panel()!.querySelector('h2')!;
 
-    // Document order is the layout: header, app, then the prompt and controls, then the
-    // paginator on its own last row.
+    // Document order is the layout: close, app, then the paginator heading the task, the
+    // prompt, and the controls.
     expect(close.compareDocumentPosition(frame) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(frame.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(title.compareDocumentPosition(checkButton()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(
-      checkButton().compareDocumentPosition(paginatorNext()) & Node.DOCUMENT_POSITION_FOLLOWING,
+      frame.compareDocumentPosition(paginatorNext()) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+    expect(
+      paginatorNext().compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(title.compareDocumentPosition(checkButton()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // The top bar has no rule under it any more — it separates nothing.
     expect((panel()!.firstElementChild as HTMLElement).className).not.toContain('border-b');
 
-    expect(header()).toContain('label.task_number 1');
-    expect(header()).toContain(PROMPTS[0]);
+    // One label names the task, the paginator's; the top bar is just the close control.
+    expect(header().match(/label\.task_number/g)).toHaveLength(1);
     expect(header()).toContain('label.task_number 1/6');
+    expect(header()).toContain(PROMPTS[0]);
+    expect(header()).not.toContain('例：');
   });
 
   it('translates the prompt under it when translation is on', async () => {
-    translationState.value = 'Choose the fastest train, for example.';
+    translationState.value = 'Choose the fastest train.';
     const { book, task, stimulus } = await b4();
     await open(book, task, stimulus);
 
-    expect(header()).toContain('Choose the fastest train, for example.');
+    expect(header()).toContain('Choose the fastest train.');
     const translation = [...panel()!.querySelectorAll('p')].find((p) =>
       p.textContent?.includes('Choose the fastest train'),
     )!;
