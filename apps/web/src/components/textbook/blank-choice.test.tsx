@@ -73,7 +73,9 @@ describe('a blank answered from a dialog bank', () => {
     // The class *is* the answer, so the tiles are keyed by it; 无座 carries the workbook's
     // （站着） as its label.
     expect(
-      [...dialog()!.querySelectorAll('button[aria-label]')].map((b) => b.getAttribute('aria-label')),
+      [...dialog()!.querySelectorAll('button[aria-label]')].map((b) =>
+        b.getAttribute('aria-label'),
+      ),
     ).toEqual(['无座. （站着）', '二等座', '一等座', '商务座', 'action.close']);
   });
 
@@ -115,6 +117,37 @@ describe('a blank answered from a dialog bank', () => {
     await act(async () => blankButton('②').click());
     // The tap is the confirmation; a second button that does the same thing would be noise.
     expect(confirm()).toBeUndefined();
+  });
+});
+
+/**
+ * B ➋ offers a bank of words in the dialog. A word option has no picture, so the tile
+ * itself is the pick control and the word is tokenized inside it — one border, and the
+ * student can look the word up without answering (SPEC-095 § Banks).
+ */
+describe('a dialog bank of words', () => {
+  it('offers each word once, tokenized inside the tile', async () => {
+    const book = await loadBook('tblt-hsk4');
+    const t = book && findTask(book, 'tblt-hsk4.u06.B.t2');
+    if (!t || !book) throw new Error('task B ➋ did not resolve');
+    render(
+      <TextbookTaskProvider task={t} book={book}>
+        <BlankChoiceProvider>
+          <BlankField blank={t.blanks!.b2!} />
+        </BlankChoiceProvider>
+      </TextbookTaskProvider>,
+    );
+    await act(async () => {});
+
+    await act(async () => blankButton('②').click());
+
+    const word = tile('免费Wi-Fi');
+    expect(word).toBeDefined();
+    const caption = word.querySelector('[data-tokenized]');
+    expect(caption?.textContent).toBe('免费Wi-Fi');
+    // The word is the tile's content, not a second bordered chip inside it.
+    expect(word.contains(caption)).toBe(true);
+    expect(word.querySelectorAll('[class*="border"]')).toHaveLength(0);
   });
 });
 
@@ -229,8 +262,10 @@ describe('a spent option in a dialog bank', () => {
 
     const given = tile(labelOf('A'));
     expect(given.closest('[data-used="true"]')).not.toBeNull();
-    // Nothing is selectable, and nothing is marked as the current choice.
-    expect(given.disabled).toBe(true);
+    // Nothing is selectable, and nothing is marked as the current choice. A word option is
+    // `aria-disabled` rather than `disabled`: the tile stays a button so its tokenized word
+    // is still lookable, but the tap is ignored.
+    expect(given.getAttribute('aria-disabled')).toBe('true');
     expect(dialog()!.querySelectorAll('button[aria-pressed="true"]')).toHaveLength(0);
 
     // A tap on another option changes nothing, and the dialog stays open (the tap did not

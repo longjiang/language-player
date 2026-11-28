@@ -6,27 +6,29 @@ import { TokenizedText } from '@/components/TokenizedText';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useT } from '@/hooks/use-t';
 
-/** The caption's size, so an inline tokenized label keeps the tile's own type scale. */
+/** The option's size, so an inline tokenized word keeps the tile's own type scale. */
 const LABEL_FONT_SIZE = 14;
 
 /**
- * One picture in a picture set: the picture, its letter and its label — a pickable option
- * in the dialog at a blank, or a plain tile in the printed reference grid.
+ * One option in a picture set or a dialog bank: its picture (when it has one), its letter
+ * and its label — a pickable option in the dialog at a blank, or a plain tile in the
+ * printed reference grid.
  *
- * Extracted because two surfaces show the same picture — the reference grid the workbook
+ * Extracted because two surfaces show the same option — the reference grid the workbook
  * prints (E ➊/➋'s vocabulary), and the dialog a blank opens (SPEC-095 §Picture choices) —
  * and the fallback behaviour is the part that must not drift between them: a picture that
- * fails to load degrades to a labelled tile, and carries an **inline retry** that re-requests
- * just that image (SPEC-095 §States). In the dialog the tile stays pickable either way,
- * because the letter is the answer; on the reference grid it is not a control at all.
+ * fails to load degrades to a labelled tile, and carries an **inline retry** that
+ * re-requests just that image (SPEC-095 §States). In the dialog the tile stays pickable
+ * either way, because the letter is the answer; on the reference grid it is not a control
+ * at all.
  *
- * **The label is tokenized, and therefore sits outside the pick button.** These captions
- * are the exercise's vocabulary — `请到检票口检票`, `请在安全白线内通行` — so a student has to
- * be able to tap a word and read what it means. A token inside the button would take the
- * tap for the dictionary *and* pick the letter, changing the answer as a side effect of
- * looking a word up. Splitting them keeps the two intentions apart — the picture picks,
- * the caption teaches — and the button still carries the whole label as its accessible
- * name, so nothing is lost to a screen reader.
+ * **One border, and the word inside it is tokenized.** A pictured option keeps the
+ * picture as its pick control and its tokenized caption outside the button: the picture
+ * picks, the caption teaches. A word option has no picture to pick, so the tile itself is
+ * the control, and the word (or its labeled statement) is tokenized *inside* it. A token
+ * is its own pressable, so a look-up still cannot answer the question — the two
+ * intentions stay apart — while the outer border is the only border the student sees. The
+ * letter is a bold marker, not a second bordered chip.
  *
  * `inline` with `inlineFontSize`, because the ruby and definition paths render tokens
  * inside `View`s that a parent `Text`'s size cannot reach.
@@ -68,12 +70,74 @@ export function PictureOptionTile({
   // A different URI is what makes RN Image fetch again rather than reuse the failure.
   const [retryToken, setRetryToken] = useState(0);
 
-  // An option with no picture at all is not a failed load: it shows its label and offers no
+  // An option with no picture at all is not a failed load: it shows its word and offers no
   // retry, because there is nothing to re-request.
   const hasPicture = Boolean(item.image);
   const url = item.image ? resolve(item.image) : '';
   const uri = retryToken === 0 ? url : `${url}${url.includes('?') ? '&' : '?'}retry=${retryToken}`;
   const placeholder = broken || !hasPicture;
+
+  // The accessible name of the pick control. A word option's letter is the word itself when
+  // it has no separate label, so it is not repeated.
+  const pickLabel = `${item.label ? `${item.letter}. ${item.label}` : item.letter}`;
+
+  // `h-full` and `justify-between`: the dialog wraps its choices into rows, and a row's
+  // tiles must share its height — a two-line statement next to one-line ones otherwise
+  // leaves the short ones as visibly smaller boxes. Writing at the top, statement at the
+  // bottom, so a row's text lines up however many lines each option takes.
+  const cardClass = `h-full gap-1.5 justify-between rounded-lg border p-2 ${
+    selected ? 'border-primary bg-primary/10' : 'border-border bg-card'
+  } ${used ? 'opacity-60' : ''}`;
+
+  /** The word option's content: a bold letter marker when there is a label, plus the word. */
+  const wordContents = (
+    <View className="flex-row flex-wrap items-baseline gap-x-1">
+      {/* The letter is part of the accessible name, so it is decoration here rather than a
+          second reading of it. */}
+      {item.label ? (
+        <Text className="text-sm font-semibold text-primary" aria-hidden>
+          {item.letter}
+        </Text>
+      ) : null}
+      {/* A spent option is dimmed (the tile carries `opacity-60`); React Native has no
+          inherited strike-through for tokenized text, so the dim is the marker here. */}
+      <TokenizedText
+        text={item.label || item.letter}
+        l2Code={l2Lang.code}
+        inline
+        inlineFontSize={LABEL_FONT_SIZE}
+      />
+    </View>
+  );
+
+  // A word option's only border is the tile's. The word is tokenized inside it — a token is
+  // its own pressable, so looking a word up never reaches the pick control around it.
+  if (!hasPicture) {
+    if (!interactive) {
+      return (
+        <View className="relative h-full">
+          <View className={cardClass}>{wordContents}</View>
+        </View>
+      );
+    }
+
+    return (
+      <View className="relative h-full">
+        <Pressable
+          // No `disabled` prop: the tile keeps a live pressable around the tokenized word
+          // so the word stays tappable for the dictionary. The pick is ignored instead,
+          // and the accessibility state still announces the option as disabled.
+          onPress={disabled ? undefined : () => onPick?.(item.letter)}
+          accessibilityRole="button"
+          accessibilityState={{ selected: !!selected, disabled: !!disabled }}
+          accessibilityLabel={pickLabel}
+          className={cardClass}
+        >
+          {wordContents}
+        </Pressable>
+      </View>
+    );
+  }
 
   /** The picture (or its labelled fallback), shared by the pickable and reference tiles. */
   const pictureContents = (
@@ -111,58 +175,31 @@ export function PictureOptionTile({
 
   return (
     <View className="relative h-full">
-      <View
-        // `h-full` and `justify-between`: the dialog wraps its choices into rows, and a row's
-        // tiles must share its height — a two-line statement next to one-line ones otherwise
-        // leaves the short ones as visibly smaller boxes. Writing at the top, statement at the
-        // bottom, so a row's text lines up however many lines each option takes.
-        className={`h-full gap-1.5 justify-between rounded-lg border p-2 ${
-          selected ? 'border-primary bg-primary/10' : 'border-border bg-card'
-        } ${used ? 'opacity-60' : ''}`}
-      >
+      <View className={cardClass}>
         {/* A picture tile is a picture that picks, with its caption outside the button. A
-            label-only option — every bank except B ➌'s photographed seat classes — has no
-            picture to be the button, so the letter chip is: the statement stays tokenized text
-            beside it, where a word can be looked up without picking the option.
-
-            A reference tile (E ➊/➋'s printed vocabulary) is the same picture and caption
+            reference tile (E ➊/➋'s printed vocabulary) is the same picture and caption
             without a control: there is nothing there to pick. */}
-        {hasPicture ? (
-          interactive ? (
-            <Pressable
-              onPress={() => onPick?.(item.letter)}
-              disabled={disabled}
-              accessibilityRole="button"
-              accessibilityState={{ selected: !!selected, disabled: !!disabled }}
-              accessibilityLabel={`${item.label ? `${item.letter}. ${item.label}` : item.letter}`}
-              className="w-full overflow-hidden rounded bg-muted/50"
-            >
-              {pictureContents}
-            </Pressable>
-          ) : (
-            <View className="w-full overflow-hidden rounded bg-muted/50">{pictureContents}</View>
-          )
-        ) : interactive ? (
+        {interactive ? (
           <Pressable
             onPress={() => onPick?.(item.letter)}
             disabled={disabled}
             accessibilityRole="button"
             accessibilityState={{ selected: !!selected, disabled: !!disabled }}
-            accessibilityLabel={`${item.label ? `${item.letter}. ${item.label}` : item.letter}`}
-            className={`self-start rounded border px-2 py-0.5 ${selected ? 'border-primary bg-primary/10' : 'border-border'}`}
+            accessibilityLabel={pickLabel}
+            className="w-full overflow-hidden rounded bg-muted/50"
           >
-            <Text className="text-sm font-semibold text-primary">{item.letter}</Text>
+            {pictureContents}
           </Pressable>
         ) : (
-          <View className="self-start rounded border border-border px-2 py-0.5">
-            <Text className="text-sm font-semibold text-primary">{item.letter}</Text>
-          </View>
+          <View className="w-full overflow-hidden rounded bg-muted/50">{pictureContents}</View>
         )}
 
         <View className="flex-row flex-wrap items-baseline gap-x-1">
           {/* The letter is part of the button's accessible name; here it is the caption's
               marker, matching what the workbook prints beside the picture. */}
-          {hasPicture ? <Text className="text-sm font-semibold text-primary">{item.letter}</Text> : null}
+          <Text className="text-sm font-semibold text-primary" aria-hidden>
+            {item.letter}
+          </Text>
           {/* A spent option is dimmed (the tile carries `opacity-60`); React Native has no
               inherited strike-through for tokenized text, so the dim is the marker here. */}
           <TokenizedText

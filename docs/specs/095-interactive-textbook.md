@@ -265,15 +265,25 @@ b8: { id: 'b8', kind: 'carried', answer: '', carriedFrom: { taskId: 'tblt-hsk4.u
   source blank must exist, and it must itself print as a picture slot. A carried slot
   carrying another carried slot is rejected, so the chain is always one hop.
 
-**A tile's caption is tokenized, and sits outside the pick button.** The captions are the
-exercise's own vocabulary — `请到检票口检票`, `请在安全白线内通行`, `请紧握扶手` — so a student has
-to be able to tap a word and read what it means, which is the same tokenized path as any
-other L2 text (readings above the characters, the word tappable into the dictionary). That
-is why the tile is not one button: a token inside it would take a single tap for two
-actions — look the word up *and* answer with that picture. The picture picks, the caption
-teaches, and the button still carries the full caption as its accessible name, so nothing
-is lost to a screen reader. The caption is tokenized with `inline`, so it inherits the
-tile's own type scale and tokenizing it does not resize the grid.
+**A tile's caption is tokenized; where it sits depends on what does the picking.** The
+captions are the exercise's own vocabulary — `请到检票口检票`, `请在安全白线内通行`, `请紧握扶手` —
+so a student has to be able to tap a word and read what it means, which is the same
+tokenized path as any other L2 text (readings above the characters, the word tappable into
+the dictionary).
+
+- **A pictured tile.** The picture is the pick button, and the caption sits outside it. A
+  token inside the button would take a single tap for two actions — look the word up *and*
+  answer with that picture. The picture picks, the caption teaches, and the button still
+  carries the full caption as its accessible name, so nothing is lost to a screen reader.
+- **A word option** (a bank item with no picture — B ➋'s `快` / `免费Wi-Fi` / `充电口` / `新`).
+  There is no picture to be the button, so the tile itself is the control and the word is
+  tokenized **inside** it. On web a token's tap stops at the token, and on mobile the token
+  is its own pressable, so a look-up does not answer the question either. The letter is a
+  bold marker, not a second bordered chip: the tile's outer border is the only border, and
+  the word it encloses is the look-up target.
+
+The caption is tokenized with `inline`, so it inherits the tile's own type scale and
+tokenizing it does not resize the grid.
 
 Four details that are easy to get wrong:
 
@@ -502,6 +512,15 @@ already where it is needed and stays printed; the flag is for the foot-of-task p
 reads as a picture set's does: the item in bold (无座) beside its label (（站着）) over its
 photograph, because a bank's item *is* the answer, unlike a picture set's letter.
 
+**A word option is one bordered tile, and the word inside it is tokenized.** B ➋'s bank has no
+label and no picture: the item *is* the word, so there is nothing for a separate letter chip to
+say. The chip used to be the pick button, which drew a second border around the option and left
+the word itself un-tokenized — its tap picked instead of opening the dictionary. The tile is the
+control now, the word is tokenized inside it, and a token's tap still stops at the token, so a
+look-up never answers the question. A bank item that *does* carry a separate label (B ➊'s
+`a–f` with their descriptions, B ➌'s `无座（站着）`) prints the letter as a bold marker in the
+same line, not as a bordered chip.
+
 The dialog's rules are the picture choices' rules, with these additions:
 
 - **A single answer needs no button** — the tap commits it and closes the dialog, as it does for a
@@ -513,7 +532,8 @@ The dialog's rules are the picture choices' rules, with these additions:
 - **Blanks drawing on a dialog bank are `choose` blanks** — the validator says so, because a typed
   blank has nowhere to put a pick. A `given` blank is not picked, but it still names the bank its
   worked answer came from (B ➊'s ① a, B ➋'s ① 快, B ➌'s ① 二等座、无座, D ➋'s ① 1 / ［A］), which
-  makes its chip a button: the tap opens the choices **read-only** — every tile disabled, the
+  makes its chip a button: the tap opens the choices **read-only** — every tile inert (a word
+  option is `aria-disabled` rather than `disabled`, so its own word stays lookable), the
   title naming the given answer — so the student can see what it was chosen from without being
   offered a change.
 - **A spent option is dimmed.** With the pool gone the dialog inherits its `allowReuse` job:
@@ -1386,7 +1406,7 @@ Per ADR-0003, UI components are **not shared** between web and mobile; logic and
 | `SelfCheck` | A self-check question: a block-level **Check answer / Hide answer** button (it starts on its own line) and, when checked, the model sentence tokenized under it. No input, no scoring; the reveal is a stored response and the task's completion is the explicit **Mark as complete** control, not the last check |
 | `WordBank` | An option pool, in one of two shapes decided by the blanks that draw on it: buttons that fill the selected blank (`choose`), or a plain reference list to type from (`type`), with the words tokenized either way. Struck out once the student has placed a word, and bottom-aligned so a reading never moves a glyph. An option's photograph, when it has one, is shown whole (`object-contain`). With every foot-of-task bank now in the dialog, the shipped book's only pools are A ➍'s typed ones |
 | `PictureSet` | The workbook's printed vocabulary grid (E ➊/➋): the pictures and their tokenized captions, no pick control and no selection hint. A set a blank answers from is not a grid at all — the dialog offers it at the blank (SPEC-095 § Picture choices) |
-| `PictureOptionTile` | One picture as a tile: the picture picks the letter, the tokenized caption teaches it, and a failed image degrades to a labelled tile with an inline retry. Shared by the printed reference grid and the dialog so the fallback cannot drift between them; `interactive={false}` is the reference tile, which has no pick control. `used` dims (and strikes, on web) an option another blank has spent, without disabling it. Fills its row's height (`h-full`, writing top, statement bottom). Shows the picture whole (`object-contain`) inside its 4:3 box, letterboxed when the set's ratios differ |
+| `PictureOptionTile` | One option as a tile. A pictured option's picture picks the letter and its tokenized caption teaches it; a word option has no picture, so the tile itself picks and the tokenized word sits inside its one border (the letter is a bold marker, not a bordered chip). A failed image degrades to a labelled tile with an inline retry. Shared by the printed reference grid and the dialog so the fallback cannot drift between them; `interactive={false}` is the reference tile, which has no pick control. `used` dims (and strikes, on web) an option another blank has spent, without disabling it. Fills its row's height (`h-full`, writing top, statement bottom). Shows the picture whole (`object-contain`) inside its 4:3 box, letterboxed when the set's ratios differ |
 | `BlankChoiceProvider` / `useBlankChoice` | The task's choice dialog and its opener: a `pictureSet`'s pictures, or a bank offered in the dialog (`Bank.choicesInDialog`). One dialog per task; a blank calls `open(blankId)` |
 | `PictureBlankCell` | A picture-set blank printed as a small tappable cell (map pin, numbered row, table cell), showing the letter and opening the dialog |
 | `ImageMap` | Image with positioned pins, each holding a blank |
@@ -1900,8 +1920,11 @@ dictionary with the token's entry, the answer does not change, and the popup sta
 interactive inside the modal (its controls are hit-testable, so a nested Radix layer is not
 swallowing pointer events); tapping the picture still fills the blank with its letter and
 closes the dialog. `picture-option-tile.test.tsx` covers the same split without a browser:
-the caption is tokenized, it is not inside the pick button, tapping it does not call
-`onPick`, and the picture still does.
+the pictured tile's caption is tokenized, it is not inside the pick button, tapping it does
+not call `onPick`, and the picture still does. The word-option shape has its own tests
+there: the word is tokenized *inside* the one bordered tile, a tap on it does not pick, and
+a tap on the tile still does; `blank-choice.test.tsx` pins the same for B ➋'s real word
+bank.
 
 **The dialog-only rule is verified by test.** `picture-set.test.tsx` renders C ➊, finds no
 picture on the page at all, then taps ② and asserts the dialog lists the four options in
@@ -2000,8 +2023,9 @@ stay in their line.
 statement bank at the blank with no pool below the article; picking B closes it, and ③'s dialog
 shows B dimmed and struck through while the other six options stay active. B ➋'s four-word bank
 opens the same way, and an empty dialog-backed blank carries a caret with no pool anywhere on the
-page. B ➏'s ① chip opens the same bank read-only — titled *Correct answer: A*, every tile disabled,
-A dimmed and struck as eliminated — and tapping another option changes nothing. The pool's own
+page. B ➏'s ① chip opens the same bank read-only — titled *Correct answer: A*, every tile inert
+(a word option is `aria-disabled` so its word stays lookable), A dimmed and struck as eliminated —
+and tapping another option changes nothing. The pool's own
 gesture survives for content that does not opt in, and is pinned by a fixture in
 `blank-field.test.tsx`, because no shipped bank uses a pool any more.
 

@@ -9,10 +9,11 @@ import { useT } from '@/hooks/use-t';
 import { RetryIcon } from './retry-icon';
 
 /**
- * One picture in a picture set: the picture, its letter and its label — a pickable
- * option in the dialog at a blank, or a plain tile in the printed reference grid.
+ * One option in a picture set or a dialog bank: its picture (when it has one), its letter
+ * and its label — a pickable option in the dialog at a blank, or a plain tile in the
+ * printed reference grid.
  *
- * Extracted because two surfaces show the same picture — the reference grid the workbook
+ * Extracted because two surfaces show the same option — the reference grid the workbook
  * prints (E ➊/➋'s vocabulary), and the modal a blank opens (SPEC-095 §Picture choices) —
  * and the fallback behaviour is the part that must not drift between them: a picture that
  * fails to load degrades to a labelled tile, and carries an **inline retry** that
@@ -20,15 +21,16 @@ import { RetryIcon } from './retry-icon';
  * either way, because the letter is the answer; on the reference grid it is not a control
  * at all.
  *
- * **The label is tokenized, and therefore sits outside the pick button.** These captions
- * are the exercise's vocabulary — `请到检票口检票`, `请在安全白线内通行` — so a student has to
- * be able to tap a word and read what it means. A token inside the button would fire both
- * handlers on one tap: the dictionary would open *and* the letter would be picked, which
- * changes the answer as a side effect of looking a word up. Splitting them keeps the two
- * intentions apart — the picture picks, the caption teaches — and the button still carries
- * the whole label as its accessible name, so nothing is lost to a screen reader.
+ * **One border, and the word inside it is tokenized.** A pictured option keeps the
+ * picture as its pick control and its tokenized caption outside the button: the picture
+ * picks, the caption teaches. A word option has no picture to pick, so the tile itself is
+ * the control, and the word (or its labeled statement) is tokenized *inside* it. Tokens
+ * stop a tap from reaching the tile on web and are separate pressables on mobile, so a
+ * look-up still cannot answer the question — the two intentions stay apart — while the
+ * outer border is the only border the student sees. The letter is a bold marker, not a
+ * second bordered chip.
  *
- * `interactive={false}` is the printed reference grid (E ➊/➋): the same picture and
+ * `interactive={false}` is the printed reference grid (E ➊/➋): the same picture/word and
  * tokenized caption, with no pick control at all. A reference tile has nothing to choose,
  * so rendering it as a disabled button would announce an unavailable action that does not
  * exist. A failed picture still degrades to a labelled tile with an inline retry on both.
@@ -78,12 +80,71 @@ export function PictureOptionTile({
   // makes the browser fetch it again instead of serving the cached failure.
   const [retryToken, setRetryToken] = useState(0);
 
-  // An option with no picture at all is not a failed load: it shows its label and offers no
+  // An option with no picture at all is not a failed load: it shows its word and offers no
   // retry, because there is nothing to re-request.
   const hasPicture = Boolean(item.image);
   const url = item.image ? resolve(item.image) : '';
   const src = retryToken === 0 ? url : `${url}${url.includes('?') ? '&' : '?'}retry=${retryToken}`;
   const placeholder = broken || !hasPicture;
+
+  // The accessible name of the pick control. A word option's letter is the word itself when
+  // it has no separate label, so it is not repeated.
+  const pickLabel = `${item.label ? `${item.letter}. ${item.label}` : item.letter}`;
+
+  const cardClass = `flex h-full w-full flex-col justify-between gap-1.5 rounded-lg border p-2 transition-colors ${
+    selected ? 'border-primary bg-primary/10' : 'border-border bg-card'
+  } ${used ? 'opacity-60' : ''}`;
+
+  /** The word option's content: a bold letter marker when there is a label, plus the word. */
+  const wordContents = (
+    <span
+      className={`flex flex-wrap items-baseline gap-x-1 text-sm ${
+        used ? 'text-muted-foreground line-through' : 'text-foreground'
+      }`}
+    >
+      {/* The letter is part of the button's accessible name, so it is decoration here
+          rather than a second reading of it. */}
+      {item.label && (
+        <span className="font-semibold text-primary" aria-hidden>
+          {item.letter}
+        </span>
+      )}
+      <TokenizedText text={item.label || item.letter} l2Code={l2.code} inline />
+    </span>
+  );
+
+  // A word option's only border is the tile's. The word is tokenized inside it — a token's
+  // tap stops at the token, so looking a word up never reaches the pick control around it.
+  if (!hasPicture) {
+    if (!interactive) {
+      return (
+        <div className={className ?? 'relative'}>
+          <div data-used={used ? 'true' : undefined} className={`${cardClass} text-left`}>
+            {wordContents}
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className={className ?? 'relative'}>
+        <button
+          type="button"
+          data-used={used ? 'true' : undefined}
+          // `aria-disabled` rather than `disabled`: a disabled button suppresses clicks in
+          // its children, which would make the option's own words un-lookable in a
+          // read-only (worked-example) dialog. The tap is ignored instead.
+          onClick={disabled ? undefined : () => onPick?.(item.letter)}
+          aria-pressed={selected}
+          aria-disabled={disabled ? true : undefined}
+          aria-label={pickLabel}
+          className={`${cardClass} text-left ${disabled ? 'cursor-default' : 'cursor-pointer'}`}
+        >
+          {wordContents}
+        </button>
+      </div>
+    );
+  }
 
   /** The picture (or its labelled fallback), shared by the pickable and reference tiles. */
   const pictureContents = (
@@ -131,51 +192,28 @@ export function PictureOptionTile({
         // tiles must share its height — a two-line statement (C) next to one-line ones (A, B)
         // otherwise leaves A and B as visibly shorter boxes. The writing sits at the top and the
         // statement at the bottom, so the row's text lines up however many lines each takes.
-        className={`flex h-full w-full flex-col justify-between gap-1.5 rounded-lg border p-2 transition-colors ${
-          selected ? 'border-primary bg-primary/10' : 'border-border bg-card'
-        } ${used ? 'opacity-60' : ''}`}
+        className={cardClass}
       >
-        {/* A picture tile is a picture that picks, with its caption outside the button. A
-            label-only option — every bank except B ➌'s photographed seat classes — has no
-            picture to be the button, so the letter chip is: the statement stays tokenized text
-            beside it, where a word can be looked up without picking the option.
+        {/* A picture tile is a picture that picks, with its caption outside the button. The
+            caption stays tokenized: a word can be looked up without picking the option.
 
             A reference tile (E ➊/➋'s printed vocabulary) is the same picture and caption
             without a control: there is nothing there to pick. */}
-        {hasPicture ? (
-          interactive ? (
-            <button
-              type="button"
-              onClick={() => onPick?.(item.letter)}
-              disabled={disabled}
-              aria-pressed={selected}
-              aria-label={`${item.label ? `${item.letter}. ${item.label}` : item.letter}`}
-              className={`block w-full overflow-hidden rounded bg-muted/50 ${
-                disabled ? 'cursor-default' : 'cursor-pointer'
-              }`}
-            >
-              {pictureContents}
-            </button>
-          ) : (
-            <div className="block w-full overflow-hidden rounded bg-muted/50">{pictureContents}</div>
-          )
-        ) : interactive ? (
+        {interactive ? (
           <button
             type="button"
             onClick={() => onPick?.(item.letter)}
             disabled={disabled}
             aria-pressed={selected}
-            aria-label={`${item.label ? `${item.letter}. ${item.label}` : item.letter}`}
-            className={`shrink-0 self-start rounded border px-2 py-0.5 text-sm font-semibold text-primary transition-colors ${
-              selected ? 'border-primary bg-primary/10' : 'border-border'
-            } ${disabled ? 'cursor-default' : 'cursor-pointer'}`}
+            aria-label={pickLabel}
+            className={`block w-full overflow-hidden rounded bg-muted/50 ${
+              disabled ? 'cursor-default' : 'cursor-pointer'
+            }`}
           >
-            {item.letter}
+            {pictureContents}
           </button>
         ) : (
-          <span className="shrink-0 self-start rounded border border-border px-2 py-0.5 text-sm font-semibold text-primary">
-            {item.letter}
-          </span>
+          <div className="block w-full overflow-hidden rounded bg-muted/50">{pictureContents}</div>
         )}
 
         <span
@@ -185,11 +223,9 @@ export function PictureOptionTile({
         >
           {/* The letter is part of the button's accessible name, so it is decoration
               here rather than a second reading of it. */}
-          {hasPicture && (
-            <span className="font-semibold text-primary" aria-hidden>
-              {item.letter}
-            </span>
-          )}
+          <span className="font-semibold text-primary" aria-hidden>
+            {item.letter}
+          </span>
           <TokenizedText text={item.label} l2Code={l2.code} inline />
         </span>
       </div>
