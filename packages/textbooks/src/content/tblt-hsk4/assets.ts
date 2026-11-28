@@ -117,8 +117,12 @@ export const TBLT_HSK4_ASSET_KEYS: string[] = [
   // ── Pictures, lesson B ➎ — the six illustrations the student places ──
   // Numbered as the workbook letters them: A calendar, B transfer, C passenger
   // info, D waitlist, E scam, F unpaid ticket.
+  //
+  // B is `-v2`: the first upload was cropped to the top panel, and the host serves
+  // media with a 30-day max-age under an unchanged URL, so the replacement needed a
+  // new key. Keep the suffix if the bytes are ever re-exported again.
   image('b5-illustration-a.jpg'),
-  image('b5-illustration-b.jpg'),
+  image('b5-illustration-b-v2.jpg'),
   image('b5-illustration-c.jpg'),
   image('b5-illustration-d.jpg'),
   image('b5-illustration-e.jpg'),

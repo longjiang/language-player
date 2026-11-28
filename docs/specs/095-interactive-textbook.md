@@ -925,6 +925,12 @@ the workbook's own filename (`tblt-hsk4/u06/六A ➊ 上海.mp3`) so publishing 
 upload with **no rename step**; images are `<lesson><task>-<letter>.<ext>`
 (`tblt-hsk4/u06/a2-c.jpg`). See [Assets](#assets).
 
+An image that has to be re-exported takes a **new key** (`…-b-v2.jpg`) rather than
+overwriting the old one: the host serves media with a 30-day `max-age`, so replacing the
+bytes under the same URL leaves every client that already loaded it on the old picture
+until its cache expires. B ➎'s B illustration is the one key that carries a `-v2` for
+that reason — its first upload was cropped to the top panel.
+
 ### Schema rules
 
 1. **Every *scored* blank has a resolution.** Either a non-empty `answer`, or `kind: given`. `free` blanks are the documented exception — recorded and never scored, so an empty `answer` is correct for them — and `given` blanks are excluded from scoring too. `goal` blanks are answered inside a mock app: they carry an answer for the host to grade, and the validator additionally requires each to be linked from a mock-app goal.

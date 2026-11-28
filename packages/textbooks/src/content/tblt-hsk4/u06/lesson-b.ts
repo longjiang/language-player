@@ -402,7 +402,7 @@ export const lessonB: LessonMeta = {
           id: 'illustrations',
           items: [
             { letter: 'A', label: '日历和闹钟（记准放票时间）', image: 'tblt-hsk4/u06/b5-illustration-a.jpg' },
-            { letter: 'B', label: '换乘（选择换乘）', image: 'tblt-hsk4/u06/b5-illustration-b.jpg' },
+            { letter: 'B', label: '换乘（选择换乘）', image: 'tblt-hsk4/u06/b5-illustration-b-v2.jpg' },
             { letter: 'C', label: '乘客信息预填（提前填好信息）', image: 'tblt-hsk4/u06/b5-illustration-c.jpg' },
             { letter: 'D', label: '候补车次表格（候补买票）', image: 'tblt-hsk4/u06/b5-illustration-d.jpg' },
             { letter: 'E', label: '网络诈骗（不要选择别的平台）', image: 'tblt-hsk4/u06/b5-illustration-e.jpg' },
