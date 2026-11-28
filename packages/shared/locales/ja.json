@@ -489,6 +489,7 @@
         "email_verified": "確認済み",
         "enable_popup_dictionary": "ポップアップ辞書を有効にする",
         "environment": "環境",
+        "example": "例",
         "exclude_terms": "除外する語",
         "experimental": "実験的",
         "expires": "有効期限",

@@ -186,7 +186,7 @@ describe('the panel', () => {
 
     // One label names the task, the paginator's; the top bar is just the close control.
     expect(header().match(/label\.task_number/g)).toHaveLength(1);
-    expect(header()).toContain('label.task_number 1/6');
+    expect(header()).toContain('label.task_number 1/6 (label.example)');
     expect(header()).toContain(PROMPTS[0]);
     expect(header()).not.toContain('例：');
   });
@@ -422,10 +422,13 @@ describe('the paginator', () => {
     const { book, task, stimulus } = await b4();
     await open(book, task, stimulus);
 
-    // The example is done, so the way forward is open without checking it.
+    // The example is done, so the way forward is open without checking it. Its label says
+    // it is the example; no other task's does.
+    expect(header()).toContain('label.task_number 1/6 (label.example)');
     await click(paginatorNext());
     expect(header()).toContain(PROMPTS[1]);
     expect(header()).toContain('label.task_number 2/6');
+    expect(header()).not.toContain('label.example');
     expect(checkButton()).toBeTruthy();
 
     await click(paginatorPrev());

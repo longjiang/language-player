@@ -1604,7 +1604,7 @@ the panel's title, so the accessible name of the panel is the task being asked.
 | Where | Control | When | What it does |
 |---|---|---|---|
 | Top bar | `{x}` close | always | Dismisses the panel (ADR-0042: the close affordance is always visible). It is the only thing up there, and the bar has no rule under it |
-| Bottom bar | `‹ Task 3/6 ✔ ›` | always | The paginator, left-aligned directly above the prompt: which task, how many, and a tick when this task is done. Back always works; forward waits for the current task to be done |
+| Bottom bar | `‹ Task 3/6 ✔ ›` | always | The paginator, left-aligned directly above the prompt: which task, how many, and a tick when this task is done. The worked example's label reads `‹ Task 1/6 (Example) ✔ ›`, because it is demonstrated rather than asked. Back always works; forward waits for the current task to be done |
 | Bottom bar | The task's prompt | always | The task the student is on, as the panel's title, through `TokenizedText`. The machine translation of it sits under the L2 line when the L2's `display.translation` setting is on, exactly as under a task's instructions |
 | Bottom bar | The worked example's note | the `given` example | Two sentences: UI copy saying the answer is prefilled (`msg.mock_app_example_prefilled`), then the goal's `note` saying why it is the only right one. The note is **content** (ADR-0045 §10), because it names this app's own facts. The prompt carries no 例 prefix — being prefilled is what identifies the example, and the note says so |
 | Bottom bar | `{dictionary}` toggle | always | Help mode. Icon-only, and it **darkens the app** — see [Help mode](#help-mode) |
@@ -2060,8 +2060,9 @@ to Save after an edit. The 400 ms floor is waited out rather than mocked, so the
 the same state transition a student sees.
 
 **The mock-app panel's controls are verified by test (2026-11-28).** `mock-app-frame.test.tsx`
-renders B ➍ and proves: the `‹ Task 1/6 ›` paginator sits above the prompt and the controls under
-it; the worked example is prefilled (`b1 = G49`), ticked from the outset and explained with both
+renders B ➍ and proves: the `‹ Task 1/6 (Example) ›` paginator sits above the prompt and the
+controls under it, and its suffix appears only on the worked example; the worked example is
+prefilled (`b1 = G49`), ticked from the outset and explained with both
 the UI sentence and the content note, with no Hint; Check answer disables after a press, re-arms on
 a selection change, and re-arms when a done task is revisited; Next and All Done! are gated on the
 task being done and All Done! records the attempt (`complete: true`, 5 / 5); `focus` carries the

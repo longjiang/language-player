@@ -306,6 +306,16 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
 
   const currentComplete = goalComplete(current?.id);
   const currentChecked = current ? checkedGoalIds.includes(current.id) : false;
+  /**
+   * The paginator's label: `Task 1/6`, with `(Example)` on the prefilled worked example —
+   * it is a demonstration, and the label says so rather than leaving the student to infer
+   * it from the tick.
+   */
+  const paginatorLabel = current
+    ? `${t('label.task_number', { number: `${currentIndex + 1}/${questions.length}` })}${
+        isExample(current.id) ? ` (${t('label.example')})` : ''
+      }`
+    : '';
 
   /**
    * Check one task's answer.
@@ -540,14 +550,10 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
             <Text
               className="text-xs text-muted-foreground"
               accessibilityLabel={
-                currentComplete
-                  ? `${t('label.task_number', {
-                      number: `${currentIndex + 1}/${questions.length}`,
-                    })}, ${t('label.completed')}`
-                  : undefined
+                currentComplete ? `${paginatorLabel}, ${t('label.completed')}` : undefined
               }
             >
-              {t('label.task_number', { number: `${currentIndex + 1}/${questions.length}` })}
+              {paginatorLabel}
             </Text>
             {currentComplete && <Check size={14} color={ICON_PRIMARY} />}
             <Pressable
