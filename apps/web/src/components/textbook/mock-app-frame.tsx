@@ -13,11 +13,11 @@ import {
   type MockAppStimulus,
 } from '@langplayer/textbooks';
 import {
+  BookA,
   Check,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
-  Languages,
   Lightbulb,
   X,
 } from 'lucide-react';
@@ -644,7 +644,7 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
               : 'border-border text-foreground hover:bg-muted'
           }`}
         >
-          <Languages className="h-4 w-4" aria-hidden />
+          <BookA className="h-4 w-4" aria-hidden />
         </button>
         {/* The worked example arrives answered, so a hint would point at the row that is
             already selected and say nothing. It is withheld rather than disabled. */}

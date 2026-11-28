@@ -2,11 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Image, Pressable, Text, TextInput, View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import {
+  BookA,
   Check,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
-  Languages,
   Lightbulb,
   X,
 } from 'lucide-react-native';
@@ -585,7 +585,7 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
             helpMode ? 'border-primary bg-primary/10' : 'border-border'
           }`}
         >
-          <Languages size={16} color={helpMode ? ICON_PRIMARY : ICON_MUTED} />
+          <BookA size={16} color={helpMode ? ICON_PRIMARY : ICON_MUTED} />
         </Pressable>
         {/* The worked example arrives answered, so a hint would point at the row that is
             already selected and say nothing. It is withheld rather than disabled. */}
