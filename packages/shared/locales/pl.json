@@ -1216,6 +1216,7 @@
         "lookup_words_desc": "Szukaj słów w {l2} z tłumaczeniami na {l1}.",
         "making_words_interactive": "Uczynianie słów interaktywnymi…",
         "match_keywords_hint": "Wyrażenia regularne bez rozróżniania wielkości liter, oddzielone przecinkami; importowane są tylko pasujące tytuły.",
+        "mock_app_example_prefilled": "Jako przykład poprawna odpowiedź pierwszego zadania jest już wstępnie wypełniona.",
         "money_back_guarantee": "14-dniowa gwarancja zwrotu pieniędzy. Pytania?",
         "more_queued": "{count, plural, one {jeszcze jedno słowo w kolejce} few {jeszcze słowa w kolejce} other {jeszcze słów w kolejce}} na jutrzejszą partię.",
         "music_and_entertainment_desc": "Odkryj teledyski i treści rozrywkowe, aby naturalnie uczyć się {l2}.",

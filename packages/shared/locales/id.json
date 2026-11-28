@@ -1216,6 +1216,7 @@
         "lookup_words_desc": "Cari kata dalam {l2} dengan terjemahan ke {l1}.",
         "making_words_interactive": "Membuat kata interaktif…",
         "match_keywords_hint": "Regex tanpa peka huruf besar/kecil, dipisah koma; hanya judul yang cocok yang diimpor.",
+        "mock_app_example_prefilled": "Sebagai contoh, jawaban yang benar untuk tugas pertama sudah diisi terlebih dahulu untuk Anda.",
         "money_back_guarantee": "Jaminan uang kembali 14 hari. Ada pertanyaan?",
         "more_queued": "{count, plural, other {kata lagi dalam antrean}} untuk batch besok.",
         "music_and_entertainment_desc": "Temukan video musik dan konten hiburan untuk belajar {l2} secara alami.",

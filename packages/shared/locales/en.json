@@ -1259,6 +1259,7 @@
         "lookup_words_desc": "Look up words in {l2} with translations to {l1}.",
         "making_words_interactive": "Making words interactive…",
         "match_keywords_hint": "Case-insensitive regexes, comma-separated; only matching titles are imported.",
+        "mock_app_example_prefilled": "As an example, the correct answer of the first task is prefilled for you.",
         "money_back_guarantee": "14-day money-back guarantee. Questions?",
         "more_queued": "{count, plural, one {more word is queued} other {more words are queued}} for tomorrow's batch.",
         "music_and_entertainment_desc": "Discover music videos and entertainment content to learn {l2} naturally.",

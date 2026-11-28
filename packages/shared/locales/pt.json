@@ -1216,6 +1216,7 @@
         "lookup_words_desc": "Consulte palavras em {l2} com traduções para {l1}.",
         "making_words_interactive": "Tornando as palavras interativas…",
         "match_keywords_hint": "Regexes sem distinção de maiúsculas, separadas por vírgulas; só os títulos correspondentes são importados.",
+        "mock_app_example_prefilled": "Como exemplo, a resposta correta da primeira tarefa já está preenchida para você.",
         "money_back_guarantee": "Garantia de reembolso de 14 dias. Dúvidas?",
         "more_queued": "{count, plural, one {mais uma palavra na fila} other {mais palavras na fila}} para o lote de amanhã.",
         "music_and_entertainment_desc": "Descubra vídeos musicais e conteúdo de entretenimento para aprender {l2} naturalmente.",

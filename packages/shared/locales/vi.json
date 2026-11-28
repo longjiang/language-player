@@ -1216,6 +1216,7 @@
         "lookup_words_desc": "Tra từ trong {l2} với bản dịch sang {l1}.",
         "making_words_interactive": "Đang làm cho từ tương tác…",
         "match_keywords_hint": "Regex không phân biệt hoa thường, cách nhau bằng dấu phẩy; chỉ nhập tiêu đề khớp.",
+        "mock_app_example_prefilled": "Ví dụ, câu trả lời đúng của nhiệm vụ đầu tiên đã được điền sẵn cho bạn.",
         "money_back_guarantee": "Đảm bảo hoàn tiền trong 14 ngày. Có thắc mắc?",
         "more_queued": "Còn {count} từ nữa trong hàng đợi cho đợt ngày mai.",
         "music_and_entertainment_desc": "Khám phá video âm nhạc và nội dung giải trí để học {l2} một cách tự nhiên.",

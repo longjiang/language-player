@@ -1200,6 +1200,7 @@
         "lookup_words_desc": "查询{l2}单词并查看{l1}翻译。",
         "making_words_interactive": "正在让单词可交互…",
         "match_keywords_hint": "不区分大小写的正则，逗号分隔；仅导入标题匹配的视频。",
+        "mock_app_example_prefilled": "作为示例，第一个任务的正确答案已经为你预填好了。",
         "money_back_guarantee": "14 天退款保证。有问题？",
         "more_queued": "还有 {count} 个单词将在明天加入复习。",
         "music_and_entertainment_desc": "发现音乐视频和娱乐内容，自然地学习{l2}。",

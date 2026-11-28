@@ -392,6 +392,16 @@ export interface MockAppGoalLink {
   /** The `goal` blank holding the expected answer. */
   blankId: string;
   prompt?: string;
+  /**
+   * A note under the prompt explaining how this task's answer follows from the
+   * app's own screen — e.g. why the worked example's train is the fastest.
+   *
+   * Content, not UI copy (ADR-0045 §10): it names this app's facts (train
+   * numbers, durations), so it is authored per app and never translated. A goal
+   * linked to a `given` blank is a worked example: the host also prints the
+   * prefilled-answer sentence above this note, from UI copy.
+   */
+  note?: string;
 }
 
 /**

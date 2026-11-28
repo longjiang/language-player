@@ -1216,6 +1216,7 @@
         "lookup_words_desc": "Recherchez des mots dans {l2} avec des traductions vers {l1}.",
         "making_words_interactive": "Rendre les mots interactifs…",
         "match_keywords_hint": "Regex insensibles à la casse, séparées par des virgules ; seuls les titres correspondants sont importés.",
+        "mock_app_example_prefilled": "À titre d'exemple, la bonne réponse de la première tâche est déjà préremplie pour vous.",
         "money_back_guarantee": "Garantie de remboursement de 14 jours. Des questions ?",
         "more_queued": "{count, plural, one {mot supplémentaire en file} other {mots supplémentaires en file}} pour le lot de demain.",
         "music_and_entertainment_desc": "Découvrez des clips musicaux et du contenu de divertissement pour apprendre {l2} naturellement.",

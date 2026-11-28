@@ -1216,6 +1216,7 @@
         "lookup_words_desc": "Schlagen Sie Wörter in {l2} mit Übersetzungen in {l1} nach.",
         "making_words_interactive": "Wörter werden interaktiv gemacht…",
         "match_keywords_hint": "Regexe ohne Groß-/Kleinschreibung, kommagetrennt; nur passende Titel werden importiert.",
+        "mock_app_example_prefilled": "Als Beispiel ist die richtige Antwort der ersten Aufgabe bereits für dich eingetragen.",
         "money_back_guarantee": "14-tägige Geld-zurück-Garantie. Fragen?",
         "more_queued": "{count, plural, one {weiteres Wort in Warteschlange} other {weitere Wörter in Warteschlange}} für den morgigen Stapel.",
         "music_and_entertainment_desc": "Entdecke Musikvideos und Unterhaltungsinhalte, um {l2} natürlich zu lernen.",

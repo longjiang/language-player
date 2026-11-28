@@ -1216,6 +1216,7 @@
         "lookup_words_desc": "{l2} içindeki kelimeleri {l1} diline çevirileriyle arayın.",
         "making_words_interactive": "Kelimeler etkileşimli yapılıyor…",
         "match_keywords_hint": "Büyük/küçük harf duyarsız regexler, virgülle ayrılır; yalnızca eşleşen başlıklar alınır.",
+        "mock_app_example_prefilled": "Örnek olarak, ilk görevin doğru cevabı sizin için önceden dolduruldu.",
         "money_back_guarantee": "14 günlük para iade garantisi. Sorularınız mı var?",
         "more_queued": "{count, plural, one {bir kelime daha sırada} other {daha fazla kelime sırada}} yarınki parti için.",
         "music_and_entertainment_desc": "{l2} öğrenmek için müzik videoları ve eğlence içeriklerini doğal yoldan keşfedin.",

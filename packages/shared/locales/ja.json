@@ -1216,6 +1216,7 @@
         "lookup_words_desc": "{l2}の単語を{l1}の翻訳で調べる。",
         "making_words_interactive": "単語を操作可能にしています…",
         "match_keywords_hint": "大文字小文字を区別しない正規表現をカンマ区切りで。一致するタイトルのみ取り込みます。",
+        "mock_app_example_prefilled": "例として、最初のタスクの正解はあらかじめ入力されています。",
         "money_back_guarantee": "14日間の返金保証。ご質問は？",
         "more_queued": "明日のバッチにあと {count} 語がキューに入っています。",
         "music_and_entertainment_desc": "{l2}を自然に学ぶための音楽ビデオとエンターテイメントコンテンツを見つけましょう。",

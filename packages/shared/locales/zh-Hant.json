@@ -1200,6 +1200,7 @@
         "lookup_words_desc": "查詢 {l2} 單字，並翻譯成 {l1}。",
         "making_words_interactive": "正在讓單字可互動…",
         "match_keywords_hint": "不分大小寫的正則，逗號分隔；僅匯入標題符合的影片。",
+        "mock_app_example_prefilled": "作為示例，第一個任務的正確答案已經為你預填好了。",
         "money_back_guarantee": "14 天退款保證。有疑問嗎？",
         "more_queued": "還有 {count} 個單字排入明天的批次。",
         "music_and_entertainment_desc": "發現音樂視頻和娛樂內容，自然地學習{l2}。",

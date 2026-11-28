@@ -1216,6 +1216,7 @@
         "lookup_words_desc": "Zoek woorden op in {l2} met vertalingen naar {l1}.",
         "making_words_interactive": "Woorden interactief maken…",
         "match_keywords_hint": "Hoofdletterongevoelige regexes, kommagescheiden; alleen passende titels worden geïmporteerd.",
+        "mock_app_example_prefilled": "Als voorbeeld is het juiste antwoord van de eerste taak al voor je ingevuld.",
         "money_back_guarantee": "14 dagen geld-terug-garantie. Vragen?",
         "more_queued": "{count, plural, one {nog een woord in de wachtrij} other {nog woorden in de wachtrij}} voor de batch van morgen.",
         "music_and_entertainment_desc": "Ontdek muziekvideo's en entertainmentinhoud om {l2} op natuurlijke wijze te leren.",

@@ -1216,6 +1216,7 @@
         "lookup_words_desc": "{l2}의 단어를 {l1}로 번역하여 찾아보세요.",
         "making_words_interactive": "단어를 상호작용하게 만드는 중…",
         "match_keywords_hint": "대소문자 구분 없는 정규식을 쉼표로 구분하세요. 일치하는 제목만 가져옵니다.",
+        "mock_app_example_prefilled": "예시로, 첫 번째 과제의 정답이 미리 입력되어 있습니다.",
         "money_back_guarantee": "14일 환불 보장. 질문이 있으신가요?",
         "more_queued": "내일 배치를 위해 {count}개의 단어가 대기열에 추가되었습니다.",
         "music_and_entertainment_desc": "{l2}를 자연스럽게 배울 수 있는 음악 비디오와 엔터테인먼트 콘텐츠를 발견하세요.",
