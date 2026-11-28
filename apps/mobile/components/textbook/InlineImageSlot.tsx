@@ -19,6 +19,10 @@ import { useBlankChoice } from './BlankChoice';
  * it, exactly as a compact `cell` blank does — the same blank kind answered the same
  * way, in the two shapes the workbook prints it. This stays a rendering variant of
  * `BlankField` rather than a stimulus kind of its own.
+ *
+ * The picture is printed alone: its caption belongs to the picker, where it names the
+ * choice, not under a picture already placed in the article. The box's accessible name
+ * still carries the caption, so the picture is not nameless to a screen reader.
  */
 export function InlineImageSlot({
   blank,
@@ -60,20 +64,18 @@ export function InlineImageSlot({
   }`;
 
   const picture = item ? (
-    <>
-      <Image
-        source={{ uri: resolve(item.image!) }}
-        // Never cropped in either printing: these are 900×487 workbook screenshots, and
-        // `cover` in a fixed 128×96 box cut off about 40% of the picture. The inline box
-        // keeps its printed size and letterboxes; the gutter shows the picture whole.
-        className={gutter ? 'h-24 w-full' : 'h-20 w-full'}
-        resizeMode="contain"
-        accessible={false}
-      />
-      <Text className="w-full px-1 text-center text-[10px] text-muted-foreground">
-        {item.label}
-      </Text>
-    </>
+    // The picture alone. Its caption is the picker's — next to the paragraph the caption
+    // is a label the student has not been asked for yet, and in the article the picture
+    // is what belongs there. The box's accessible name still carries the label.
+    <Image
+      source={{ uri: resolve(item.image!) }}
+      // Never cropped in either printing: these are 900×487 workbook screenshots, and
+      // `cover` in a fixed 128×96 box cut off about 40% of the picture. The inline box
+      // keeps its printed size and letterboxes; the gutter shows the picture whole.
+      className={gutter ? 'h-24 w-full' : 'h-20 w-full'}
+      resizeMode="contain"
+      accessible={false}
+    />
   ) : null;
 
   // A carried picture is display-only: the student answered it in the earlier task, so

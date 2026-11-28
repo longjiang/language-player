@@ -20,6 +20,10 @@ import { useBlankChoice } from './blank-choice';
  * it, exactly as a compact `cell` blank does — the same blank kind answered the same
  * way, in the two shapes the workbook prints it. This stays a rendering variant of
  * `BlankField` rather than a stimulus kind of its own.
+ *
+ * The picture is printed alone: its caption belongs to the picker, where it names the
+ * choice, not under a picture already placed in the article. The box's accessible name
+ * still carries the caption, so the picture is not nameless to a screen reader.
  */
 export function InlineImageSlot({
   blank,
@@ -59,20 +63,18 @@ export function InlineImageSlot({
   }`;
 
   const picture = item ? (
-    <>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={resolve(item.image!)}
-        alt={item.label}
-        // Never cropped in either printing: these are 900×487 workbook screenshots, and
-        // `object-cover` in a fixed 128×96 box cut off about 40% of the picture. The gutter
-        // keeps its natural height; the inline box keeps its printed size and letterboxes.
-        className={gutter ? 'w-full object-contain' : 'h-20 w-full object-contain'}
-      />
-      <span className="w-full truncate px-1 text-center text-[10px] text-muted-foreground">
-        {item.label}
-      </span>
-    </>
+    // The picture alone. Its caption is the picker's — next to the paragraph the caption
+    // is a label the student has not been asked for yet, and in the article the picture
+    // is what belongs there. The box's accessible name still carries the label.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={resolve(item.image!)}
+      alt={item.label}
+      // Never cropped in either printing: these are 900×487 workbook screenshots, and
+      // `object-cover` in a fixed 128×96 box cut off about 40% of the picture. The gutter
+      // keeps its natural height; the inline box keeps its printed size and letterboxes.
+      className={gutter ? 'w-full object-contain' : 'h-20 w-full object-contain'}
+    />
   ) : null;
 
   const wrapper = gutter ? 'block' : 'mx-1 inline-flex align-middle';
