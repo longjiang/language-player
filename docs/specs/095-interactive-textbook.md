@@ -275,12 +275,15 @@ the dictionary).
   token inside the button would take a single tap for two actions — look the word up *and*
   answer with that picture. The picture picks, the caption teaches, and the button still
   carries the full caption as its accessible name, so nothing is lost to a screen reader.
-- **A word option** (a bank item with no picture — B ➋'s `快` / `免费Wi-Fi` / `充电口` / `新`).
-  There is no picture to be the button, so the tile itself is the control and the word is
-  tokenized **inside** it. On web a token's tap stops at the token, and on mobile the token
-  is its own pressable, so a look-up does not answer the question either. The letter is a
-  bold marker, not a second bordered chip: the tile's outer border is the only border, and
-  the word it encloses is the look-up target.
+- **A text option** (a bank with no pictures — B ➏'s seven statements, B ➋'s `快` /
+  `免费Wi-Fi` / `充电口` / `新`). These are not tiles at all: the dialog lists them **one per
+  row**, with a bordered **marker as the only pick control** and the statement tokenized
+  beside it. A tap on a word opens the dictionary and cannot choose the option, so a student
+  can read — and look up — all seven before answering. The marker is the option's letter
+  when the bank names one (`[ A ] 还是很难让所有旅客满意`) and a check box when the item *is*
+  the word and has no separate marker (`[✓] 免费Wi-Fi`); it is hover-highlighted (pressed-
+  highlighted on mobile) and carries the full option as its accessible name. This replaces
+  the one-border tile that made the whole statement the pick target.
 
 The caption is tokenized with `inline`, so it inherits the tile's own type scale and
 tokenizing it does not resize the grid.
@@ -1412,8 +1415,9 @@ Per ADR-0003, UI components are **not shared** between web and mobile; logic and
 | `SelfCheck` | A self-check question: a block-level **Check answer / Hide answer** button (it starts on its own line) and, when checked, the model sentence tokenized under it. No input, no scoring; the reveal is a stored response and the task's completion is the explicit **Mark as complete** control, not the last check |
 | `WordBank` | An option pool, in one of two shapes decided by the blanks that draw on it: buttons that fill the selected blank (`choose`), or a plain reference list to type from (`type`), with the words tokenized either way. Struck out once the student has placed a word, and bottom-aligned so a reading never moves a glyph. An option's photograph, when it has one, is shown whole (`object-contain`). With every foot-of-task bank now in the dialog, the shipped book's only pools are A ➍'s typed ones |
 | `PictureSet` | The workbook's printed vocabulary grid (E ➊/➋): the pictures and their tokenized captions, no pick control and no selection hint. A set a blank answers from is not a grid at all — the dialog offers it at the blank (SPEC-095 § Picture choices) |
-| `PictureOptionTile` | One option as a tile. A pictured option's picture picks the letter and its tokenized caption teaches it; a word option has no picture, so the tile itself picks and the tokenized word sits inside its one border (the letter is a bold marker, not a bordered chip). A failed image degrades to a labelled tile with an inline retry. Shared by the printed reference grid and the dialog so the fallback cannot drift between them; `interactive={false}` is the reference tile, which has no pick control. `used` dims (and strikes, on web) an option another blank has spent, without disabling it. Fills its row's height (`h-full`, writing top, statement bottom). Shows the picture whole (`object-contain`) inside its 4:3 box, letterboxed when the set's ratios differ |
-| `BlankChoiceProvider` / `useBlankChoice` | The task's choice dialog and its opener: a `pictureSet`'s pictures, or a bank offered in the dialog (`Bank.choicesInDialog`). One dialog per task; a blank calls `open(blankId)` |
+| `PictureOptionTile` | One pictured option as a tile. The picture picks and its tokenized caption sits outside the button. A failed image degrades to a labelled tile with an inline retry. Shared by the printed reference grid and the dialog's pictured sets and banks so the fallback cannot drift between them; `interactive={false}` is the reference tile, which has no pick control. `used` dims (and strikes, on web) an option another blank has spent, without disabling it. Fills its row's height (`h-full`, writing top, statement bottom). Shows the picture whole (`object-contain`) inside its 4:3 box, letterboxed when the set's ratios differ. A text-only item in a *mixed* bank still falls back to this component's word tile; a bank with no pictures at all is `TextOptionRow` |
+| `TextOptionRow` | One text option as a dialog row: a bordered marker is the only pick control and the statement is tokenized beside it, so a look-up cannot choose it. The marker is the option's letter when the bank names one, or a check box when the item *is* the word. Hover-highlighted on web and pressed-highlighted on mobile; `used` dims (and strikes, on web) a spent option while keeping it pickable. The dialog lists these rows in a single column |
+| `BlankChoiceProvider` / `useBlankChoice` | The task's choice dialog and its opener: a `pictureSet`'s pictures and pictured banks as a tile grid, text-only banks as a single column of `TextOptionRow`s, or a bank offered in the dialog (`Bank.choicesInDialog`). One dialog per task; a blank calls `open(blankId)` |
 | `PictureBlankCell` | A picture-set blank printed as a small tappable cell (map pin, numbered row, table cell), showing the letter and opening the dialog |
 | `ImageMap` | Image with positioned pins, each holding a blank |
 | `DataTable` | Tabular stimulus with optionally blank cells. A `columnImages` photo is shown whole (`object-contain`) in its fixed-height cell |
@@ -2081,8 +2085,10 @@ incorrect toast and disables after a press, re-arms on a selection change, and r
 task is revisited; Next and All Done! are gated on the
 task being done and All Done! records the attempt (`complete: true`, 5 / 5); `focus` carries the
 example's prefilled answer back to the app; the prompt's translation appears only when the
-display setting is on; and the help-mode banner heads the app frame, sits inside it above the
-frame, and its close control turns the mode off. The runtime's `mock-lookup` repaint was removed
+display setting is on; the help-mode banner heads the app frame, sits inside it above the
+frame, and its close control turns the mode off; and a text-only bank lists one row per option,
+with a bordered marker as the only pick control and the statement tokenized outside it, so a
+look-up cannot answer (the lettered B ➏ row and the unlettered B ➋ check box are both covered). The runtime's `mock-lookup` repaint was removed
 in the same change — the banner is now help mode's only marker, and the app keeps its own colours.
 No browser pass has been run over the redesigned panel, and mobile's
 WebView panel has no component test (it needs a device, as above).

@@ -121,12 +121,13 @@ describe('a blank answered from a dialog bank', () => {
 });
 
 /**
- * B ➋ offers a bank of words in the dialog. A word option has no picture, so the tile
- * itself is the pick control and the word is tokenized inside it — one border, and the
- * student can look the word up without answering (SPEC-095 § Banks).
+ * B ➋ offers a bank of words in the dialog, with no letters: the item *is* the word. It is
+ * listed one per row, with a check-box marker as the only pick control and the word
+ * tokenized beside it — so a student can look a word up without answering with it
+ * (SPEC-095 § Banks).
  */
 describe('a dialog bank of words', () => {
-  it('offers each word once, tokenized inside the tile', async () => {
+  async function renderB2() {
     const book = await loadBook('tblt-hsk4');
     const t = book && findTask(book, 'tblt-hsk4.u06.B.t2');
     if (!t || !book) throw new Error('task B ➋ did not resolve');
@@ -138,16 +139,88 @@ describe('a dialog bank of words', () => {
       </TextbookTaskProvider>,
     );
     await act(async () => {});
+    return t;
+  }
 
+  it('lists each word in its own row, tokenized outside the pick control', async () => {
+    await renderB2();
     await act(async () => blankButton('②').click());
 
-    const word = tile('免费Wi-Fi');
-    expect(word).toBeDefined();
-    const caption = word.querySelector('[data-tokenized]');
+    // One column of rows, not the pictured tiles' grid.
+    expect(dialog()!.innerHTML).not.toContain('grid-cols-2');
+
+    const pick = tile('免费Wi-Fi');
+    expect(pick).toBeDefined();
+    // No letter to print: the marker is a check box, so the button itself is empty.
+    expect(pick.textContent).toBe('');
+
+    const row = pick.parentElement!;
+    const caption = row.querySelector('[data-tokenized]');
     expect(caption?.textContent).toBe('免费Wi-Fi');
-    // The word is the tile's content, not a second bordered chip inside it.
-    expect(word.contains(caption)).toBe(true);
-    expect(word.querySelectorAll('[class*="border"]')).toHaveLength(0);
+    // The word sits beside the control, not inside it: a look-up cannot pick the option.
+    expect(pick.contains(caption)).toBe(false);
+  });
+
+  it('picks from the marker, and a word tap does not answer', async () => {
+    await renderB2();
+    await act(async () => blankButton('②').click());
+
+    const pick = tile('免费Wi-Fi');
+    const caption = pick.parentElement!.querySelector('[data-tokenized]')!;
+    await act(async () => caption.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    // The look-up's tap never reaches a pick control: the dialog is still open.
+    expect(dialog()).not.toBeNull();
+
+    await act(async () => pick.click());
+    expect(dialog()).toBeNull();
+    expect(blankButton('②').textContent).toBe('免费Wi-Fi');
+  });
+});
+
+async function renderB6() {
+  const book = await loadBook('tblt-hsk4');
+  const t = book && findTask(book, 'tblt-hsk4.u06.B.t6');
+  if (!t || !book) throw new Error('task B ➏ did not resolve');
+  render(
+    <TextbookTaskProvider task={t} book={book}>
+      <BlankChoiceProvider>
+        {/* ① is the worked example (given A); ② and ③ are answered from the same bank. */}
+        <BlankField blank={t.blanks!.b1!} />
+        <BlankField blank={t.blanks!.b2!} />
+        <BlankField blank={t.blanks!.b3!} />
+      </BlankChoiceProvider>
+    </TextbookTaskProvider>,
+  );
+  await act(async () => {});
+  return t;
+}
+
+// The marker's accessible name is `letter. statement`; the statement text is content, so the
+// test looks the row up by prefix rather than restating it.
+function labelOf(letter: string): string {
+  const button = [...(dialog()?.querySelectorAll('button[aria-label]') ?? [])].find((b) =>
+    (b.getAttribute('aria-label') ?? '').startsWith(`${letter}.`),
+  );
+  return button?.getAttribute('aria-label') ?? '';
+}
+
+/**
+ * B ➏'s bank is lettered statements: `[ A ] 还是很难让所有旅客满意`. The letter is the only
+ * pick control — the statement beside it is tokenized L2 text, so the seven options can be
+ * read and looked up before one is chosen.
+ */
+describe('a dialog bank of lettered statements', () => {
+  it('shows the letter as the pick button and the statement beside it', async () => {
+    await renderB6();
+    await act(async () => blankButton('②').click());
+
+    expect(dialog()!.innerHTML).not.toContain('grid-cols-2');
+
+    const marker = tile(labelOf('B'));
+    expect(marker.textContent).toBe('B');
+    const caption = marker.parentElement!.querySelector('[data-tokenized]')!;
+    expect(marker.contains(caption)).toBe(false);
+    expect(caption.textContent).toBe(labelOf('B').replace(/^B\. /, ''));
   });
 });
 
@@ -198,33 +271,6 @@ describe('highlighting a multi-answer dialog blank', () => {
  * job: six statements are chosen from seven, and a spent one must not look available.
  */
 describe('a spent option in a dialog bank', () => {
-  async function renderB6() {
-    const book = await loadBook('tblt-hsk4');
-    const t = book && findTask(book, 'tblt-hsk4.u06.B.t6');
-    if (!t || !book) throw new Error('task B ➏ did not resolve');
-    render(
-      <TextbookTaskProvider task={t} book={book}>
-        <BlankChoiceProvider>
-          {/* ① is the worked example (given A); ② and ③ are answered from the same bank. */}
-          <BlankField blank={t.blanks!.b1!} />
-          <BlankField blank={t.blanks!.b2!} />
-          <BlankField blank={t.blanks!.b3!} />
-        </BlankChoiceProvider>
-      </TextbookTaskProvider>,
-    );
-    await act(async () => {});
-    return t;
-  }
-
-  // The tile's accessible name is `letter. statement`; the statement text is content, so the
-  // test looks the tile up by prefix rather than restating it.
-  function labelOf(letter: string): string {
-    const button = [...(dialog()?.querySelectorAll('button[aria-label]') ?? [])].find((b) =>
-      (b.getAttribute('aria-label') ?? '').startsWith(`${letter}.`),
-    );
-    return button?.getAttribute('aria-label') ?? '';
-  }
-
   it('dims an option another blank already used, and keeps it tappable', async () => {
     await renderB6();
 

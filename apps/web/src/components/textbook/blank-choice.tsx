@@ -20,6 +20,7 @@ import { useT } from '@/hooks/use-t';
 import { useTextbookTask } from './task-provider';
 import { useBlankPicker } from './blank-picker';
 import { PictureOptionTile } from './picture-option-tile';
+import { TextOptionRow } from './text-option-row';
 
 interface BlankChoiceValue {
   /** Open the picture choices for a blank. */
@@ -39,8 +40,9 @@ export function useBlankChoice(): BlankChoiceValue | null {
  *
  * Both are "answer at the blank": the options are the thing being compared, and for B ➌ — four
  * seat classes with photographs, asked about in the middle of a sentence — the pool alternative
- * puts the pictures a screen away from the question. A bank's tiles read the same way as a
- * picture set's: the item in bold (无座) beside its label (（站着）), over its photograph.
+ * puts the pictures a screen away from the question. A bank with pictures is a grid of the same
+ * tiles a picture set uses; a bank with no pictures is a single column of statement rows
+ * (`TextOptionRow`), so the student can read every statement before choosing one.
  *
  * The picture choices for a blank that answers from a `pictureSet`, in a modal.
  *
@@ -134,6 +136,28 @@ export function BlankChoiceProvider({ children }: { children: React.ReactNode })
    */
   const readOnly = blank?.kind === 'given';
 
+  /**
+   * A bank with no pictures at all is a list of statements, not a grid of tiles: one option
+   * per row, the marker as the pick control and the statement tokenized beside it, so the
+   * student can read every option before choosing. A picture set (and a bank whose options
+   * carry pictures, like B ➌'s seat classes) stays the grid.
+   */
+  const textOnly = Boolean(bank) && options.every((option) => !option.image);
+
+  /** Pick an option: a set stays open until Confirm, a single answer closes on the tap. */
+  const choose = (letter: string) => {
+    if (!openBlankId) return;
+    if (blank?.multiple) {
+      pick(letter);
+      return;
+    }
+    // Tapping the answer already given takes it back. This dialog is the only place a
+    // mis-pick can be undone, because tapping the blank itself now opens the dialog rather
+    // than clearing it.
+    ctx.store.setValue(openBlankId, current === letter ? '' : letter);
+    setOpenBlankId(null);
+  };
+
   return (
     <BlankChoiceContext.Provider value={value}>
       {children}
@@ -162,34 +186,36 @@ export function BlankChoiceProvider({ children }: { children: React.ReactNode })
             </DialogTitle>
           </DialogHeader>
 
-          {dialogOpen && (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {options.map((item) => (
-                <PictureOptionTile
-                  key={item.letter}
-                  item={item}
-                  // In a read-only (worked-example) dialog nothing is "chosen": the given
-                  // option is shown eliminated, below.
-                  selected={!readOnly && isChosen(item.letter)}
-                  used={spent.has(item.letter)}
-                  disabled={readOnly}
-                  onPick={(letter) => {
-                    // A multi-select blank takes several picks, so the dialog stays open
-                    // until the student closes it; a single answer closes on the tap.
-                    if (blank?.multiple) {
-                      pick(letter);
-                      return;
-                    }
-                    // Tapping the answer already given takes it back. This dialog is the
-                    // only place a mis-pick can be undone, because tapping the blank
-                    // itself now opens the dialog rather than clearing it.
-                    ctx.store.setValue(openBlankId!, current === letter ? '' : letter);
-                    setOpenBlankId(null);
-                  }}
-                />
-              ))}
-            </div>
-          )}
+          {dialogOpen &&
+            (textOnly ? (
+              <div className="flex flex-col gap-1">
+                {options.map((item) => (
+                  <TextOptionRow
+                    key={item.letter}
+                    item={item}
+                    // In a read-only (worked-example) dialog nothing is "chosen": the given
+                    // option is shown eliminated, below.
+                    selected={!readOnly && isChosen(item.letter)}
+                    used={spent.has(item.letter)}
+                    disabled={readOnly}
+                    onPick={choose}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {options.map((item) => (
+                  <PictureOptionTile
+                    key={item.letter}
+                    item={item}
+                    selected={!readOnly && isChosen(item.letter)}
+                    used={spent.has(item.letter)}
+                    disabled={readOnly}
+                    onPick={choose}
+                  />
+                ))}
+              </div>
+            ))}
 
           {/* A blank that takes several picks needs a way to say "done": each tap writes its
               pick, the dialog stays open, and this closes it. A single answer needs no button —

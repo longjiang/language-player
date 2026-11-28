@@ -21,14 +21,14 @@ import { RetryIcon } from './retry-icon';
  * either way, because the letter is the answer; on the reference grid it is not a control
  * at all.
  *
- * **One border, and the word inside it is tokenized.** A pictured option keeps the
- * picture as its pick control and its tokenized caption outside the button: the picture
- * picks, the caption teaches. A word option has no picture to pick, so the tile itself is
- * the control, and the word (or its labeled statement) is tokenized *inside* it. Tokens
- * stop a tap from reaching the tile on web and are separate pressables on mobile, so a
- * look-up still cannot answer the question — the two intentions stay apart — while the
- * outer border is the only border the student sees. The letter is a bold marker, not a
- * second bordered chip.
+ * **The picture picks; the caption teaches.** A pictured option keeps the picture as its
+ * pick control and its tokenized caption outside the button. A bank with no pictures does
+ * not come here at all: its options are one per row (`TextOptionRow`), with a bordered
+ * marker as the only control. The word-tile branch below is the fallback for a *mixed*
+ * bank — one whose `optionImages` covers only some items — so a text-only item in a
+ * pictured bank still renders as a single tile instead of a broken picture. In that
+ * fallback the word is tokenized inside the tile; a token's tap stops at the token, so a
+ * look-up cannot answer the question either way.
  *
  * `interactive={false}` is the printed reference grid (E ➊/➋): the same picture/word and
  * tokenized caption, with no pick control at all. A reference tile has nothing to choose,
