@@ -1609,7 +1609,7 @@ the panel's title, so the accessible name of the panel is the task being asked.
 | Bottom bar | The worked example's note | the `given` example | Two sentences: UI copy saying the answer is prefilled (`msg.mock_app_example_prefilled`), then the goal's `note` saying why it is the only right one. The note is **content** (ADR-0045 §10), because it names this app's own facts. The prompt carries no 例 prefix — being prefilled is what identifies the example, and the note says so |
 | Bottom bar | `{dictionary}` toggle | always | Help mode. Icon-only; while it is on, a primary banner heads the app frame — see [Help mode](#help-mode) |
 | Bottom bar | `{bulb} Hint` | every task but the example | Highlights what the current task still wants. Withheld on the worked example, where the answer is already selected and a hint would point at it |
-| Bottom bar | `Check answer` | until this task is checked | Grades **the selection** against the content: correct raises a toast and ticks the task; otherwise a muted *Incorrect* appears beside it. It **disables** once pressed and re-arms when the selection changes — the shell's Check answers contract — and it never turns into Next |
+| Bottom bar | `Check answer` | until this task is checked | Grades **the selection** against the content: correct raises the correct toast and ticks the task; otherwise the incorrect toast is raised. It **disables** once pressed and re-arms when the selection changes — the shell's Check answers contract — and it never turns into Next |
 | Bottom bar | `Next` | before the last task | The shell's bordered control, enabled once this task is done. Moves one task forward |
 | Bottom bar | `All Done!` | the last task | The same bordered control in place of Next, enabled once the last task is done. Grades the whole task, records the attempt, and closes the panel |
 
@@ -1636,12 +1636,15 @@ Check answer, because the checked state belongs to the visit.
 selection against the blank's answer with the kind relabelled, while the final grade leaves `given`
 alone as before.
 
-**A wrong check is acknowledged, not toasted.** The correct path raises a toast; the wrong path
-leaves a muted *Incorrect* beside the button and disables Check answer, so the student knows the
-press registered and that this task is not finished. Editing the selection re-arms the button.
+**Both verdicts are toasts, and the button holds the state.** A correct check raises the correct
+toast; a wrong one raises the incorrect toast instead of leaving muted text beside the button, so
+the press is acknowledged the same way whichever way it went. Check answer disables either way,
+so a wrong answer cannot be re-pressed without editing the selection; editing re-arms it. Mobile
+has no toast stack, so there the toast is a pill over the panel — primary for correct, destructive
+for incorrect — the same shape `SettingsDialog` uses.
 
 Selecting a train the task does not name is a wrong answer, and so is checking with nothing
-selected; both leave a muted *Incorrect* and a disabled button. Before the selection model this
+selected; both raise the incorrect toast and a disabled button. Before the selection model this
 could not happen — the app only spoke when its own goal was satisfied, so every answer the host
 ever saw was a correct one and the wrong path existed only as an early press.
 
@@ -2067,8 +2070,9 @@ the same state transition a student sees.
 renders B ➍ and proves: the `‹ Task 1/6 (Example) ›` paginator sits above the prompt and the
 controls under it, and its suffix appears only on the worked example; the worked example is
 prefilled (`b1 = G49`), ticked from the outset and explained with both
-the UI sentence and the content note, with no Hint; Check answer disables after a press, re-arms on
-a selection change, and re-arms when a done task is revisited; Next and All Done! are gated on the
+the UI sentence and the content note, with no Hint; Check answer raises the correct or the
+incorrect toast and disables after a press, re-arms on a selection change, and re-arms when a done
+task is revisited; Next and All Done! are gated on the
 task being done and All Done! records the attempt (`complete: true`, 5 / 5); `focus` carries the
 example's prefilled answer back to the app; the prompt's translation appears only when the
 display setting is on; and the help-mode banner heads the app frame, sits inside it above the

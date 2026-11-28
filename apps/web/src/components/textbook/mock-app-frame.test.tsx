@@ -40,7 +40,13 @@ vi.mock('./use-instruction-translation', () => ({
   useInstructionTranslation: () => translationState.value,
 }));
 const toastSuccess = vi.fn();
-vi.mock('sonner', () => ({ toast: { success: (m: string) => toastSuccess(m) } }));
+const toastError = vi.fn();
+vi.mock('sonner', () => ({
+  toast: {
+    success: (m: string) => toastSuccess(m),
+    error: (m: string) => toastError(m),
+  },
+}));
 
 /** The task store, so a test can see what a selection wrote and what All Done! graded. */
 let store: any;
@@ -138,6 +144,7 @@ async function answerFirstFive() {
 
 beforeEach(() => {
   toastSuccess.mockClear();
+  toastError.mockClear();
   translationState.value = null;
   wide = true;
 });
@@ -263,7 +270,7 @@ describe('the worked example', () => {
     await click(checkButton());
 
     expect(toastSuccess).toHaveBeenCalledWith('review.answer_correct');
-    expect(header()).not.toContain('review.answer_incorrect');
+    expect(toastError).not.toHaveBeenCalled();
     expect(checkButton().disabled).toBe(true);
   });
 });
@@ -280,20 +287,20 @@ describe('checking one task', () => {
     expect(header()).toContain(PROMPTS[1]);
   }
 
-  it('says Incorrect when nothing is selected, and disables', async () => {
+  it('toasts Incorrect when nothing is selected, and disables', async () => {
     const { book, task, stimulus } = await b4();
     await ontoTaskTwo(book, task, stimulus);
 
     await click(checkButton());
 
-    expect(header()).toContain('review.answer_incorrect');
+    expect(toastError).toHaveBeenCalledWith('review.answer_incorrect');
     expect(toastSuccess).not.toHaveBeenCalled();
     expect(checkButton()).toBeTruthy();
     expect(checkButton().disabled).toBe(true);
     expect(nextButton().disabled).toBe(true);
   });
 
-  it('says Incorrect for a selection the task does not name', async () => {
+  it('toasts Incorrect for a selection the task does not name', async () => {
     const { book, task, stimulus } = await b4();
     await ontoTaskTwo(book, task, stimulus);
 
@@ -301,7 +308,7 @@ describe('checking one task', () => {
     select('cheapest', ['D11']);
     await click(checkButton());
 
-    expect(header()).toContain('review.answer_incorrect');
+    expect(toastError).toHaveBeenCalledWith('review.answer_incorrect');
     expect(toastSuccess).not.toHaveBeenCalled();
   });
 
@@ -332,7 +339,7 @@ describe('checking one task', () => {
     await click(checkButton());
 
     expect(toastSuccess).toHaveBeenCalledWith('review.answer_correct');
-    expect(header()).not.toContain('review.answer_incorrect');
+    expect(toastError).not.toHaveBeenCalled();
     expect(checkButton().disabled).toBe(true);
     expect(nextButton().disabled).toBe(false);
     expect(header()).toContain('label.completed');
@@ -364,11 +371,12 @@ describe('checking one task', () => {
 
     select('fuxing', ['G875', 'G49']);
     await click(checkButton());
-    expect(header()).toContain('review.answer_incorrect');
+    expect(toastError).toHaveBeenCalledWith('review.answer_incorrect');
 
+    toastError.mockClear();
     select('fuxing', ['G875', 'G49', 'D17', 'D11']);
     await click(checkButton());
-    expect(header()).not.toContain('review.answer_incorrect');
+    expect(toastError).not.toHaveBeenCalled();
     expect(nextButton().disabled).toBe(false);
   });
 });

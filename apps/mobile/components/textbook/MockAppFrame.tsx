@@ -96,10 +96,11 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
    * so coming back to a finished task finds the control available again.
    */
   const [checkedGoalIds, setCheckedGoalIds] = useState<string[]>([]);
-  /** Set when Check answer found the task not done or not right; cleared on navigation. */
-  const [note, setNote] = useState<'incorrect' | null>(null);
-  /** The transient "Correct" acknowledgement — RN has no toast, so it is a pill. */
-  const [flash, setFlash] = useState(false);
+  /**
+   * The transient verdict — RN has no toast stack, so the correct/incorrect toast is a
+   * pill. Cleared by the next edit or navigation.
+   */
+  const [flash, setFlash] = useState<'correct' | 'incorrect' | null>(null);
   /** What the app has selected for each task, as it is toggled. The blank follows it. */
   const [selections, setSelections] = useState<Record<string, string[]>>({});
   const [helpMode, setHelpMode] = useState(false);
@@ -211,7 +212,7 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
           // un-does the task's tick, exactly as a blank edit clears the shell's verdict.
           setCheckedGoalIds((ids) => ids.filter((id) => id !== link.id));
           setCorrectGoalIds((ids) => ids.filter((id) => id !== link.id));
-          setNote(null);
+          setFlash(null);
           ctx.store.setValue(link.blankId, data.payload.picks.join(PICK_SEPARATOR));
           break;
         }
@@ -341,18 +342,19 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
     // Checked either way: the button disables until the answer is edited, so a wrong
     // answer cannot be re-checked by pressing the same button again.
     setCheckedGoalIds((ids) => (ids.includes(current.id) ? ids : [...ids, current.id]));
-    setNote(correct ? null : 'incorrect');
+    // The verdict is a toast for both outcomes — the same acknowledgement for right and
+    // wrong, so a wrong press never reads as a missing press.
+    setFlash(correct ? 'correct' : 'incorrect');
+    setTimeout(() => setFlash(null), 1800);
     if (!correct) return;
 
     setCorrectGoalIds((ids) => (ids.includes(current.id) ? ids : [...ids, current.id]));
-    setFlash(true);
-    setTimeout(() => setFlash(false), 1800);
   };
 
   const goTo = (index: number) => {
     // Revisiting a task puts the panel back in that task's state: its answer is restored
     // by `focus`, and its Check answer is available again rather than still disabled.
-    setNote(null);
+    setFlash(null);
     setCheckedGoalIds([]);
     setCursor(index);
   };
@@ -628,14 +630,6 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
           </Pressable>
         )}
 
-        {/* A wrong check is acknowledged without a toast, so the student knows the press
-            registered and the control is now disabled until they change the answer. */}
-        {note === 'incorrect' && (
-          <Text accessibilityRole="alert" className="text-xs text-muted-foreground">
-            {t('review.answer_incorrect')}
-          </Text>
-        )}
-
         <View className="ml-auto flex-row flex-wrap items-center gap-2">
           <Pressable
             onPress={checkTask}
@@ -690,12 +684,22 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
 
   const panel = (
     <View className="flex-1 gap-3">
-      {/* RN has no toast stack, so the "Correct" acknowledgement is a pill over the panel
-          rather than web's `toast.success` — the same shape `SettingsDialog` uses. */}
+      {/* RN has no toast stack, so the verdict toast is a pill over the panel — the same
+          shape `SettingsDialog` uses. Both outcomes get one, in their own colours. */}
       {flash && (
-        <View className="absolute top-1 right-1 z-50 rounded-full bg-primary/90 px-3 py-1.5">
-          <Text className="text-xs font-medium text-primary-foreground">
-            ✓ {t('review.answer_correct')}
+        <View
+          className={`absolute top-1 right-1 z-50 rounded-full px-3 py-1.5 ${
+            flash === 'correct' ? 'bg-primary/90' : 'bg-destructive/90'
+          }`}
+        >
+          <Text
+            className={`text-xs font-medium ${
+              flash === 'correct' ? 'text-primary-foreground' : 'text-destructive-foreground'
+            }`}
+          >
+            {flash === 'correct'
+              ? `✓ ${t('review.answer_correct')}`
+              : `✗ ${t('review.answer_incorrect')}`}
           </Text>
         </View>
       )}

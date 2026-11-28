@@ -116,8 +116,6 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
    * so coming back to a finished task finds the control available again.
    */
   const [checkedGoalIds, setCheckedGoalIds] = useState<string[]>([]);
-  /** Set when Check answer found the task not done or not right; cleared on navigation. */
-  const [note, setNote] = useState<'incorrect' | null>(null);
   /** What the app has selected for each task, as it is toggled. The blank follows it. */
   const [selections, setSelections] = useState<Record<string, string[]>>({});
   const [helpMode, setHelpMode] = useState(false);
@@ -279,7 +277,6 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
           // un-does the task's tick, exactly as a blank edit clears the shell's verdict.
           setCheckedGoalIds((ids) => ids.filter((id) => id !== link.id));
           setCorrectGoalIds((ids) => ids.filter((id) => id !== link.id));
-          setNote(null);
           ctx.store.setValue(link.blankId, data.payload.picks.join(PICK_SEPARATOR));
           break;
         }
@@ -426,8 +423,12 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
     // Checked either way: the button disables until the answer is edited, so a wrong
     // answer cannot be re-checked by pressing the same button again.
     setCheckedGoalIds((ids) => (ids.includes(current.id) ? ids : [...ids, current.id]));
-    setNote(correct ? null : 'incorrect');
-    if (!correct) return;
+    if (!correct) {
+      // The verdict is a toast for both outcomes — the same acknowledgement for right and
+      // wrong, so a wrong press never reads as a missing press.
+      toast.error(t('review.answer_incorrect'));
+      return;
+    }
 
     setCorrectGoalIds((ids) => (ids.includes(current.id) ? ids : [...ids, current.id]));
     toast.success(t('review.answer_correct'));
@@ -436,7 +437,6 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
   const goTo = (index: number) => {
     // Revisiting a task puts the panel back in that task's state: its answer is restored
     // by `focus`, and its Check answer is available again rather than still disabled.
-    setNote(null);
     setCheckedGoalIds([]);
     setCursor(index);
   };
@@ -684,14 +684,6 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
             <Lightbulb className="h-3.5 w-3.5" aria-hidden />
             {t('action.hint')}
           </button>
-        )}
-
-        {/* A wrong check is acknowledged without a toast, so the student knows the press
-            registered and the control is now disabled until they change the answer. */}
-        {note === 'incorrect' && (
-          <span role="status" className="text-xs text-muted-foreground">
-            {t('review.answer_incorrect')}
-          </span>
         )}
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
