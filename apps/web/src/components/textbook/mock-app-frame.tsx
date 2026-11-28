@@ -13,17 +13,18 @@ import {
   type MockAppStimulus,
 } from '@langplayer/textbooks';
 import {
+  Check,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
   Languages,
   Lightbulb,
-  PartyPopper,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ASSET_BASE_URL, MOCK_APP_BASE_URL } from '@/lib/asset-url';
 import { useLanguage } from '@/providers/language-provider';
+import { useSettingsContext } from '@/providers/settings-provider';
 import { useT } from '@/hooks/use-t';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { RetryIcon } from './retry-icon';
@@ -32,6 +33,7 @@ import { DictionaryPopup } from '@/components/dictionary-popup';
 import type { LemmatizedToken } from '@langplayer/shared';
 import { useTextbookTask } from './task-provider';
 import { TokenizedText } from '@/components/tokenized-text';
+import { useInstructionTranslation } from './use-instruction-translation';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 
@@ -46,17 +48,27 @@ const WIDE = '(min-width: 768px)';
  * centered modal on a wide one, which is the container policy SPEC-052 and ADR-0042
  * already set out.
  *
- * Inside the panel the host owns four things, and the app owns its screen:
+ * Inside the panel the host owns five things, and the app owns its screen:
  *
- * - **The task being asked**, one at a time, with the paginator beside it. Six tasks in
- *   one app is only followable if the student is told which one they are on, and the
- *   prompts live in the content.
- * - **Submit**, which resolves the current task against the content, then **Next ›** or
- *   **All Done!** — the last closes the panel so the student can read the result.
- * - **Help mode and Hint**, in the same bar, because they act on the app.
+ * - **Which task is being asked**, as a small `Task N` header, with the paginator
+ *   — `‹ Task 1/6 ✔ ›` — on its own row at the very bottom, below the prompt and
+ *   the controls. Six tasks in one app is only followable if the student is told
+ *   which one they are on, and how far through the set they are.
+ * - **Check answer**, which grades the current selection against the content and
+ *   disables until the selection changes. It never turns into Next: a wrong
+ *   answer has to stay checkable, and an edit is what re-arms it.
+ * - **Next** — or **All Done!** on the last task — the same bordered control the
+ *   task shell uses, enabled once the task is done. All Done! grades the whole
+ *   task, records the attempt, and closes the panel.
+ * - **Help mode and Hint**, in the same row, because they act on the app. Hint is
+ *   withheld on the worked example, where the answer is already selected.
  * - **The selection**: the app reports what the student ticked and the host writes it into
  *   the linked blank, so the store holds the answer and the content grades it. A buggy or
  *   malicious app cannot mark itself correct — it never reports a verdict at all.
+ *
+ * The worked example (`given`) is a demonstration, not a task to perform: its answer
+ * is prefilled in the store and in the app, it counts as done from the moment the panel
+ * opens, and its `note` says why that answer is the only one.
  *
  * The host deliberately knows nothing about the app's UI. Adding a mock app adds no
  * host code.
@@ -89,9 +101,22 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
   const [open, setOpen] = useState(false);
   /** Which task the panel is on. */
   const [cursor, setCursor] = useState(0);
-  /** Tasks submitted correctly, in this sitting — what gates the way forward. */
+  /**
+   * Tasks the student has submitted correctly, in this sitting.
+   *
+   * A `given` worked example counts as done from the start — its answer is prefilled —
+   * so this is only the performed tasks; see `goalComplete`.
+   */
   const [correctGoalIds, setCorrectGoalIds] = useState<string[]>([]);
-  /** Set when a Submit found the task not done or not right; cleared on navigation. */
+  /**
+   * Tasks whose Check answer has been pressed since they were last edited or revisited.
+   *
+   * Check answer disables once it has graded the answers on screen, exactly as the task
+   * shell's does, and an edit — a selection change — re-arms it. Navigation clears it,
+   * so coming back to a finished task finds the control available again.
+   */
+  const [checkedGoalIds, setCheckedGoalIds] = useState<string[]>([]);
+  /** Set when Check answer found the task not done or not right; cleared on navigation. */
   const [note, setNote] = useState<'incorrect' | null>(null);
   /** What the app has selected for each task, as it is toggled. The blank follows it. */
   const [selections, setSelections] = useState<Record<string, string[]>>({});
@@ -117,6 +142,19 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
     position: { x: number; y: number; width?: number; height?: number };
     sentence?: string;
   } | null>(null);
+
+  // The prompt is the panel's title, and it carries the same L1 translation the task
+  // instructions do — under the L2 line, when the display setting asks for it.
+  const { getL2 } = useSettingsContext();
+  const showTranslation = getL2(l2.code).display.translation;
+  const currentIndex = Math.min(cursor, Math.max(0, questions.length - 1));
+  const current = questions[currentIndex];
+  const promptTranslation = useInstructionTranslation(
+    current?.prompt ?? '',
+    l1.code,
+    l2.code,
+    showTranslation,
+  );
 
   const send = useCallback((message: Record<string, unknown>) => {
     // Same-origin is not available on a sandboxed frame, so target '*'; the app
@@ -146,20 +184,17 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
    *
    * The picks come from the store, so going back to a task shows the answer that was
    * submitted for it and a task not yet reached shows nothing — the selection is per task
-   * rather than one selection the student drags around with them.
+   * rather than one selection the student drags around with them. A `given` worked example
+   * is included: it is demonstrated, not performed, so the app opens ① with its prefilled
+   * answer already ticked.
    */
   const sendFocus = useCallback(
     (goalId: string | undefined, blankId: string | undefined) => {
       if (!goalId || !blankId) return;
-      const blank = ctx.task.blanks?.[blankId];
-      // A `given` worked example is pre-filled in the store for the final grade — it is not
-      // the student's selection. Restoring it opens ① with its answer already ticked, and the
-      // example gets submitted instead of performed.
-      const picks =
-        blank && blank.kind !== 'given' ? pickValues(ctx.store.getValue(blankId)) : [];
+      const picks = pickValues(ctx.store.getValue(blankId));
       send({ v: 1, type: 'focus', payload: { goalId, picks } });
     },
-    [send, ctx.store, ctx.task],
+    [send, ctx.store],
   );
 
   /**
@@ -232,14 +267,19 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
         }
         case 'selection': {
           // The app reports what is *selected*; the host grades it. Writing the blank here
-          // is what makes the store the one answer: Submit, the final grade and the restore
-          // on the next visit all read it.
+          // is what makes the store the one answer: the final grade and the restore on the
+          // next visit both read it.
           const link = stimulus.goals.find((g) => g.id === data.payload.goalId);
           if (!link) {
             log('[LP Web] MockApp: unknown goal id', data.payload.goalId);
             break;
           }
           setSelections((byGoal) => ({ ...byGoal, [link.id]: data.payload.picks }));
+          // Changing the selection is editing the answer: it re-arms Check answer and
+          // un-does the task's tick, exactly as a blank edit clears the shell's verdict.
+          setCheckedGoalIds((ids) => ids.filter((id) => id !== link.id));
+          setCorrectGoalIds((ids) => ids.filter((id) => id !== link.id));
+          setNote(null);
           ctx.store.setValue(link.blankId, data.payload.picks.join(PICK_SEPARATOR));
           break;
         }
@@ -279,9 +319,6 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
     send({ v: 1, type: 'help-mode', payload: { on: next } });
   };
 
-  const currentIndex = Math.min(cursor, Math.max(0, questions.length - 1));
-  const current = questions[currentIndex];
-  const currentCorrect = current ? correctGoalIds.includes(current.id) : false;
   const isLast = currentIndex === questions.length - 1;
 
   const blankIdFor = (goalId: string | undefined) =>
@@ -292,9 +329,9 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
    *
    * `isBlankCorrect` answers "does this count toward the score", and a `given` worked example
    * always does: it is pre-filled and excluded from scoring. That is the wrong question for a
-   * step the student has to perform — ①'s answer is printed nowhere they can see, so every
-   * selection would pass and a student who ticked the wrong train would be congratulated.
-   * Relabelled for this comparison only; the answer key and the set rule stay the blank's own.
+   * step the student performs — and ① is now demonstrated rather than performed, so its
+   * prefilled answer *is* the selection the panel shows. Relabelled for this comparison only;
+   * the answer key and the set rule stay the blank's own.
    */
   const selectionIsRight = (blank: BlankSpec, picks: string[]) =>
     isBlankCorrect(
@@ -302,13 +339,52 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
       picks.join(PICK_SEPARATOR),
     );
 
+  /** The picks for a goal: what the app reported, else what the store already holds. */
+  const picksFor = (goalId: string): string[] => {
+    const reported = selections[goalId];
+    if (reported) return reported;
+    const blankId = blankIdFor(goalId);
+    return blankId ? pickValues(ctx.store.getValue(blankId)) : [];
+  };
+
+  const blankFor = (goalId: string | undefined): BlankSpec | undefined => {
+    const blankId = blankIdFor(goalId);
+    return blankId ? ctx.task.blanks?.[blankId] : undefined;
+  };
+
+  /**
+   * A worked example: the goal the workbook pre-fills.
+   *
+   * It is demonstrated rather than performed — the answer arrives selected, the task counts
+   * as done from the moment the panel opens, and the hint (which would point at an already
+   * selected row) is withheld.
+   */
+  const isExample = (goalId: string | undefined) => blankFor(goalId)?.kind === 'given';
+
+  /**
+   * Whether the task is done: checked correct, or the prefilled example, whose answer is
+   * right by construction. Only a performed task can be wrong before it is checked, so
+   * reading the example's selection here cannot reveal an unchecked verdict.
+   */
+  const goalComplete = (goalId: string | undefined): boolean => {
+    if (!goalId) return false;
+    if (correctGoalIds.includes(goalId)) return true;
+    if (!isExample(goalId)) return false;
+    const blank = blankFor(goalId);
+    return Boolean(blank) && selectionIsRight(blank!, picksFor(goalId));
+  };
+
+  const currentComplete = goalComplete(current?.id);
+  const currentChecked = current ? checkedGoalIds.includes(current.id) : false;
+
   /**
    * Keep the app on the task the panel is showing, and holding that task's selection.
    *
    * The app cannot know either on its own — the tasks live in the content and the answers
    * live in the store — so every move is announced. A task the student has already answered
    * comes back with its picks; one they have not reached arrives empty, which is what stops
-   * a selection following them from task to task.
+   * a selection following them from task to task. The worked example comes back with its
+   * prefilled answer, because that is the state the panel shows for it.
    */
   const currentBlankId = blankIdFor(current?.id);
   useEffect(() => {
@@ -317,10 +393,10 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
   }, [open, current?.id, currentBlankId]);
 
   /**
-   * Submit one task.
+   * Check one task's answer.
    *
    * The student's **selection is the answer**, and the content grades it — the same
-   * `isBlankCorrect` comparison the final grade uses. So a task can be submitted wrong,
+   * `isBlankCorrect` comparison the final grade uses. So a task can be checked wrong,
    * which is the point: an empty selection, a single train where the task asks for all of
    * them, or a train the task does not name all read as incorrect.
    *
@@ -328,41 +404,31 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
    * pre-filled and not writable: reading the blank back would tell a student who ticked the
    * wrong train that they were right. Non-`given` blanks agree either way, since ticking
    * writes them.
-   *
-   * Submitting nothing is refused by its own rule: `given` is *always* correct by
-   * definition, so the blank cannot say whether the student did anything — the selection can.
    */
-  const submitTask = () => {
+  const checkTask = () => {
     if (!current) return;
     const goal = stimulus.goals.find((g) => g.id === current.id);
     const blank = goal ? ctx.task.blanks?.[goal.blankId] : undefined;
-    const picks = selections[current.id] ?? [];
+    const picks = picksFor(current.id);
     const correct =
-      Boolean(blank && goal) &&
-      picks.length > 0 &&
-      selectionIsRight(blank!, picks);
+      Boolean(blank && goal) && picks.length > 0 && selectionIsRight(blank!, picks);
 
-    if (!correct) {
-      setNote('incorrect');
-      return;
-    }
-    setNote(null);
+    // Checked either way: the button disables until the answer is edited, so a wrong
+    // answer cannot be re-checked by pressing the same button again.
+    setCheckedGoalIds((ids) => (ids.includes(current.id) ? ids : [...ids, current.id]));
+    setNote(correct ? null : 'incorrect');
+    if (!correct) return;
+
     setCorrectGoalIds((ids) => (ids.includes(current.id) ? ids : [...ids, current.id]));
     toast.success(t('review.answer_correct'));
   };
 
-  /** The tasks still to do, from `from` forward — Next never lands on a finished one. */
-  const nextIndexFrom = (from: number) =>
-    questions.findIndex((goal, i) => i > from && !correctGoalIds.includes(goal.id));
-
   const goTo = (index: number) => {
+    // Revisiting a task puts the panel back in that task's state: its answer is restored
+    // by `focus`, and its Check answer is available again rather than still disabled.
     setNote(null);
+    setCheckedGoalIds([]);
     setCursor(index);
-  };
-
-  const nextTask = () => {
-    const next = nextIndexFrom(currentIndex);
-    if (next >= 0) goTo(next);
   };
 
   /** All Done!: grade the whole task and record the attempt, which is what marks it done. */
@@ -409,14 +475,16 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
   }
 
   /**
-   * The top bar is the close affordance and nothing else.
+   * The top bar: which task this is, and the close affordance.
    *
-   * The task and its paginator moved down to the bar that resolves it: reading what is
-   * asked, moving between tasks and submitting are one activity, and they were split
-   * across the panel's two ends. No rule under it either — it separates nothing now.
+   * `Task N` is the panel's header. No rule under it — it separates nothing (ADR-0042's
+   * close affordance stays visible either way).
    */
   const topBar = (
-    <div className="flex justify-end">
+    <div className="flex items-center justify-between">
+      <span className="text-xs font-medium text-muted-foreground">
+        {current ? t('label.task_number', { number: currentIndex + 1 }) : null}
+      </span>
       <button
         type="button"
         onClick={() => setOpen(false)}
@@ -430,13 +498,27 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
 
   const title = current
     ? wide
-      ? <DialogTitle className="flex-1 text-sm leading-relaxed font-normal">
+      ? <DialogTitle className="text-sm leading-relaxed font-normal">
           <TokenizedText text={current.prompt} l2Code={l2.code} />
         </DialogTitle>
-      : <SheetTitle className="flex-1 text-sm leading-relaxed font-normal">
+      : <SheetTitle className="text-sm leading-relaxed font-normal">
           <TokenizedText text={current.prompt} l2Code={l2.code} />
         </SheetTitle>
     : null;
+
+  /**
+   * The worked example's explanation: the UI sentence that says the answer is prefilled,
+   * then the content's own note on why it is the only right one.
+   */
+  const exampleGoal = current ? stimulus.goals.find((g) => g.id === current.id) : undefined;
+  const exampleNote = current
+    ? [
+        isExample(current.id) ? t('msg.mock_app_example_prefilled') : null,
+        exampleGoal?.note,
+      ]
+        .filter(Boolean)
+        .join(' ')
+    : '';
 
   const app = (
     <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-border bg-card">
@@ -486,111 +568,135 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
   );
 
   /**
-   * The bottom bar: the task, the paginator, and the only control that resolves anything.
+   * The bottom bar, top to bottom: the prompt (with its translation and the worked
+   * example's note), the controls, and — on its own last row — the paginator.
    *
-   * Help mode is icon-only: it is a toggle whose state is visible in the app itself
-   * (words become tappable), so the label was noise next to the two controls it shares
-   * the row with. It keeps its accessible name.
+   * Check answer never becomes Next. It grades the selection and disables until the
+   * selection is edited, which is the same contract the task shell's Check answers has;
+   * moving on is the separate Next (or All Done! on the last task) beside it, and the
+   * paginator below. Help mode is icon-only: its state is visible in the app itself
+   * (words become tappable), so the label was noise next to the controls it shares the
+   * row with. It keeps its accessible name.
    */
   const bottomBar = (
     <div className="flex flex-col gap-2 border-t border-border pt-3">
       {current && (
-        <div className="flex items-start gap-2">
+        <div className="flex flex-col gap-1">
           {title}
-          <div className="flex shrink-0 items-center gap-1">
-            {/*
-              The paginator replaces the task's circled numeral: which task this is, and how
-              to reach the others. Back is always available — reviewing a task you have done
-              is not a mistake — while forward waits for a correct Submit, so the six are
-              worked in order.
-            */}
-            <button
-              type="button"
-              onClick={() => goTo(Math.max(0, currentIndex - 1))}
-              disabled={currentIndex === 0}
-              aria-label={t('action.previous')}
-              className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40 disabled:hover:bg-transparent"
-            >
-              <ChevronLeft className="h-4 w-4" aria-hidden />
-            </button>
-            <span className="min-w-9 text-center text-xs text-muted-foreground tabular-nums">
-              {currentIndex + 1} / {questions.length}
-            </span>
-            <button
-              type="button"
-              onClick={nextTask}
-              disabled={!currentCorrect || isLast}
-              aria-label={t('action.next')}
-              className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40 disabled:hover:bg-transparent"
-            >
-              <ChevronRight className="h-4 w-4" aria-hidden />
-            </button>
-          </div>
+          {promptTranslation && (
+            <p className="text-sm text-muted-foreground">{promptTranslation}</p>
+          )}
+          {exampleNote && <p className="text-xs text-muted-foreground">{exampleNote}</p>}
         </div>
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-      <button
-        type="button"
-        onClick={toggleHelp}
-        aria-pressed={helpMode}
-        aria-label={t('label.enable_popup_dictionary')}
-        title={t('label.enable_popup_dictionary')}
-        className={`inline-flex items-center rounded-md border p-2 transition-colors ${
-          helpMode
-            ? 'border-primary bg-primary/10 text-primary'
-            : 'border-border text-foreground hover:bg-muted'
-        }`}
-      >
-        <Languages className="h-4 w-4" aria-hidden />
-      </button>
-      <button
-        type="button"
-        onClick={() => send({ v: 1, type: 'hint' })}
-        className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs text-foreground hover:bg-muted"
-      >
-        <Lightbulb className="h-3.5 w-3.5" aria-hidden />
-        {t('action.hint')}
-      </button>
-
-      {/* A wrong Submit is acknowledged without a toast: the button stays Submit, and the
-          student is told to keep working on this one. */}
-      {note === 'incorrect' && (
-        <span role="status" className="text-xs text-muted-foreground">
-          {t('review.answer_incorrect')}
-        </span>
-      )}
-
-      <div className="ml-auto">
-        {currentCorrect && !isLast ? (
+        <button
+          type="button"
+          onClick={toggleHelp}
+          aria-pressed={helpMode}
+          aria-label={t('label.enable_popup_dictionary')}
+          title={t('label.enable_popup_dictionary')}
+          className={`inline-flex items-center rounded-md border p-2 transition-colors ${
+            helpMode
+              ? 'border-primary bg-primary/10 text-primary'
+              : 'border-border text-foreground hover:bg-muted'
+          }`}
+        >
+          <Languages className="h-4 w-4" aria-hidden />
+        </button>
+        {/* The worked example arrives answered, so a hint would point at the row that is
+            already selected and say nothing. It is withheld rather than disabled. */}
+        {!isExample(current?.id) && (
           <button
             type="button"
-            onClick={nextTask}
-            className="inline-flex items-center gap-1.5 rounded-md border border-primary px-4 py-1.5 text-sm font-medium text-primary hover:bg-primary/10"
+            onClick={() => send({ v: 1, type: 'hint' })}
+            className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs text-foreground hover:bg-muted"
           >
-            {t('action.next')}
-            <ChevronRight className="h-4 w-4" aria-hidden />
-          </button>
-        ) : currentCorrect && isLast ? (
-          <button
-            type="button"
-            onClick={finishTask}
-            className="inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-          >
-            <PartyPopper className="h-4 w-4" aria-hidden />
-            {t('msg.all_done')}
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={submitTask}
-            className="rounded-md bg-primary px-4 py-1.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
-          >
-            {t('review.submit')}
+            <Lightbulb className="h-3.5 w-3.5" aria-hidden />
+            {t('action.hint')}
           </button>
         )}
+
+        {/* A wrong check is acknowledged without a toast, so the student knows the press
+            registered and the control is now disabled until they change the answer. */}
+        {note === 'incorrect' && (
+          <span role="status" className="text-xs text-muted-foreground">
+            {t('review.answer_incorrect')}
+          </span>
+        )}
+
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={checkTask}
+            disabled={!current || currentChecked}
+            className="rounded-md bg-primary px-4 py-1.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+          >
+            {t('action.check_answer')}
+          </button>
+          {isLast ? (
+            // All Done! is the last task's Next: it grades the whole task, records the
+            // attempt and closes the panel. Bordered like the shell's Next, so the row
+            // has one primary control.
+            <button
+              type="button"
+              onClick={finishTask}
+              disabled={!currentComplete}
+              className="rounded-md border border-border px-4 py-1.5 text-sm text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+            >
+              {t('msg.all_done')}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => goTo(currentIndex + 1)}
+              disabled={!currentComplete}
+              className="rounded-md border border-border px-4 py-1.5 text-sm text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+            >
+              {t('action.next')}
+            </button>
+          )}
+        </div>
       </div>
-      </div>
+
+      {/* The paginator: where the student is, and how to reach the rest. Back is always
+          available — reviewing a task you have done is not a mistake — while forward waits
+          for the task to be done, so the six are worked in order. A done task carries the
+          same tick the task list does. */}
+      {current && (
+        <div className="flex items-center justify-center gap-1">
+          <button
+            type="button"
+            onClick={() => goTo(Math.max(0, currentIndex - 1))}
+            disabled={currentIndex === 0}
+            aria-label={t('action.previous')}
+            className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40 disabled:hover:bg-transparent"
+          >
+            <ChevronLeft className="h-4 w-4" aria-hidden />
+          </button>
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {t('label.task_number', {
+              number: `${currentIndex + 1}/${questions.length}`,
+            })}
+          </span>
+          {currentComplete && (
+            <>
+              <Check className="h-3.5 w-3.5 text-primary" aria-hidden />
+              <span className="sr-only">{t('label.completed')}</span>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => goTo(currentIndex + 1)}
+            disabled={!currentComplete || isLast}
+            aria-label={t('action.next')}
+            className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40 disabled:hover:bg-transparent"
+          >
+            <ChevronRight className="h-4 w-4" aria-hidden />
+          </button>
+        </div>
+      )}
     </div>
   );
 

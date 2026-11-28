@@ -13,9 +13,19 @@ import {
 import { TextbookTaskProvider, useTextbookTask } from './task-provider';
 import { MockAppFrame } from './mock-app-frame';
 
-vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
+/**
+ * `t` echoes the key, and appends a `{number}` placeholder so the header and the
+ * paginator — both of which are the same key with different numbers — are assertable.
+ */
+vi.mock('@/hooks/use-t', () => ({
+  useT: () => (key: string, vars?: Record<string, unknown>) =>
+    vars && 'number' in vars ? `${key} ${vars.number}` : key,
+}));
 vi.mock('@/providers/language-provider', () => ({
   useLanguage: () => ({ l1: { code: 'en', name: 'English' }, l2: { code: 'zh', name: 'Chinese' } }),
+}));
+vi.mock('@/providers/settings-provider', () => ({
+  useSettingsContext: () => ({ getL2: () => ({ display: { translation: false } }) }),
 }));
 // jsdom has no matchMedia; every case here is the wide container unless it says so.
 let wide = true;
@@ -23,6 +33,11 @@ vi.mock('@/hooks/use-media-query', () => ({ useMediaQuery: () => wide }));
 // The prompts are L2 text and go through the same tokenizer as everything else.
 vi.mock('@/components/tokenized-text', () => ({
   TokenizedText: ({ text }: { text: string }) => <span data-tokenized="">{text}</span>,
+}));
+// Translation is its own hook's business; here it is a stand-in we can switch on.
+const translationState = vi.hoisted(() => ({ value: null as string | null }));
+vi.mock('./use-instruction-translation', () => ({
+  useInstructionTranslation: () => translationState.value,
 }));
 const toastSuccess = vi.fn();
 vi.mock('sonner', () => ({ toast: { success: (m: string) => toastSuccess(m) } }));
@@ -62,6 +77,10 @@ const header = () => panel()?.textContent ?? '';
 const button = (label: string) =>
   [...document.querySelectorAll('button')].find((b) => (b.textContent || '').includes(label));
 const named = (label: string) => document.querySelector(`button[aria-label="${label}"]`);
+const checkButton = () => button('action.check_answer') as HTMLButtonElement;
+const nextButton = () => button('action.next') as HTMLButtonElement;
+const paginatorNext = () => named('action.next') as HTMLButtonElement;
+const paginatorPrev = () => named('action.previous') as HTMLButtonElement;
 
 async function open(book: BookMeta, task: Task, stimulus: MockAppStimulus) {
   const view = render(tree(book, task, stimulus));
@@ -97,8 +116,30 @@ const PROMPTS = [
   '选择所有现在有卧铺票的车次（一等卧、二等卧、硬卧、软卧等，不包括候补）。',
 ];
 
+/** The example's content note, authored on the goal — see lesson-b.ts. */
+const EXAMPLE_NOTE =
+  'Since “G49” takes only 4 hours 17 minutes, it is the fastest option available, so it is the only correct choice.';
+
+/** Answer every task correctly up to (not including) the last one. */
+async function answerFirstFive() {
+  const firstFive: [string, string[]][] = [
+    ['fastest', ['G49']],
+    ['cheapest', ['K1275']],
+    ['fuxing', ['G875', 'G49', 'D17', 'D11']],
+    ['sold-out', ['Z281']],
+    ['business', ['G871', 'G875']],
+  ];
+  for (const [goalId, picks] of firstFive) {
+    select(goalId, picks);
+    await click(checkButton());
+    await click(nextButton());
+  }
+}
+
 beforeEach(() => {
   toastSuccess.mockClear();
+  translationState.value = null;
+  wide = true;
 });
 
 describe('the launch button', () => {
@@ -122,7 +163,7 @@ describe('the launch button', () => {
 });
 
 describe('the panel', () => {
-  it('puts the close button alone on top, and the task above the controls', async () => {
+  it('heads the task with Task N, and puts the paginator last', async () => {
     const { book, task, stimulus } = await b4();
     await open(book, task, stimulus);
 
@@ -130,40 +171,131 @@ describe('the panel', () => {
     const frame = document.querySelector('iframe')!;
     const title = panel()!.querySelector('h2')!;
 
-    // Document order is the layout: close, then the app, then the task and its controls.
+    // Document order is the layout: header, app, then the prompt and controls, then the
+    // paginator on its own last row.
     expect(close.compareDocumentPosition(frame) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(frame.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(title.compareDocumentPosition(checkButton()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      checkButton().compareDocumentPosition(paginatorNext()) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     // The top bar has no rule under it any more — it separates nothing.
     expect((panel()!.firstElementChild as HTMLElement).className).not.toContain('border-b');
+
+    expect(header()).toContain('label.task_number 1');
     expect(header()).toContain(PROMPTS[0]);
-    expect(header()).toContain('1 / 6');
+    expect(header()).toContain('label.task_number 1/6');
+  });
+
+  it('translates the prompt under it when translation is on', async () => {
+    translationState.value = 'Choose the fastest train, for example.';
+    const { book, task, stimulus } = await b4();
+    await open(book, task, stimulus);
+
+    expect(header()).toContain('Choose the fastest train, for example.');
+    const translation = [...panel()!.querySelectorAll('p')].find((p) =>
+      p.textContent?.includes('Choose the fastest train'),
+    )!;
+    const title = panel()!.querySelector('h2')!;
+    expect(title.compareDocumentPosition(translation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('shows no translation when the setting is off', async () => {
+    const { book, task, stimulus } = await b4();
+    await open(book, task, stimulus);
+
+    expect(header()).not.toContain('Choose the fastest train');
+  });
+});
+
+describe('the worked example', () => {
+  it('is a demonstration: prefilled, done from the start, and explained', async () => {
+    const { book, task, stimulus } = await b4();
+    await open(book, task, stimulus);
+
+    // Its answer is in the store before anything is selected, and that is the state the
+    // panel reports to the app on open.
+    expect(store.getValue('b1')).toBe('G49');
+    // Done from the get-go: Next is already available, and the paginator carries the tick.
+    expect(nextButton().disabled).toBe(false);
+    expect(header()).toContain('label.completed');
+    // The prefilled sentence is UI copy, the reason is the content's own note.
+    expect(header()).toContain('msg.mock_app_example_prefilled');
+    expect(header()).toContain(EXAMPLE_NOTE);
+  });
+
+  it('withholds the hint, which would point at the selected row', async () => {
+    const { book, task, stimulus } = await b4();
+    await open(book, task, stimulus);
+
+    expect(button('action.hint')).toBeUndefined();
+
+    // The other tasks still have one.
+    await click(nextButton());
+    expect(button('action.hint')).toBeTruthy();
+  });
+
+  it('is restored to the app as the prefilled answer', async () => {
+    const { book, task, stimulus } = await b4();
+    await open(book, task, stimulus);
+
+    const sent: any[] = [];
+    const el = document.querySelector('iframe')!;
+    (el.contentWindow as unknown as { postMessage: (m: unknown) => void }).postMessage = (m) =>
+      sent.push(m);
+
+    // Leave the example and come back to it: the prefilled answer is what the app must draw.
+    await click(nextButton());
+    await click(paginatorPrev());
+    const focus = sent.filter((m) => m && m.type === 'focus');
+    expect(focus.at(-1).payload).toEqual({ goalId: 'fastest', picks: ['G49'] });
+  });
+
+  it('has Check answer available, and it says Correct', async () => {
+    const { book, task, stimulus } = await b4();
+    await open(book, task, stimulus);
+
+    expect(checkButton().disabled).toBe(false);
+    await click(checkButton());
+
+    expect(toastSuccess).toHaveBeenCalledWith('review.answer_correct');
+    expect(header()).not.toContain('review.answer_incorrect');
+    expect(checkButton().disabled).toBe(true);
   });
 });
 
 /**
- * Selecting is the interaction: a tap selects, another unselects, and the selection *is*
- * the answer — the host writes it into the blank and the content grades it on Submit.
+ * Checking is the interaction: the selection *is* the answer, the content grades it, and
+ * the button disables until the selection is edited — the shell's Check answers contract.
  */
-describe('submitting one task', () => {
-  it('says Incorrect when nothing is selected, and stays on Submit', async () => {
-    const { book, task, stimulus } = await b4();
+describe('checking one task', () => {
+  /** Task 2 is a performed task; the example (Task 1) arrives correct. */
+  async function ontoTaskTwo(book: BookMeta, task: Task, stimulus: MockAppStimulus) {
     await open(book, task, stimulus);
+    await click(nextButton());
+    expect(header()).toContain(PROMPTS[1]);
+  }
 
-    await click(button('review.submit')!);
+  it('says Incorrect when nothing is selected, and disables', async () => {
+    const { book, task, stimulus } = await b4();
+    await ontoTaskTwo(book, task, stimulus);
+
+    await click(checkButton());
 
     expect(header()).toContain('review.answer_incorrect');
     expect(toastSuccess).not.toHaveBeenCalled();
-    expect(button('review.submit')).toBeTruthy();
-    expect(button('action.next')).toBeUndefined();
+    expect(checkButton()).toBeTruthy();
+    expect(checkButton().disabled).toBe(true);
+    expect(nextButton().disabled).toBe(true);
   });
 
   it('says Incorrect for a selection the task does not name', async () => {
     const { book, task, stimulus } = await b4();
-    await open(book, task, stimulus);
+    await ontoTaskTwo(book, task, stimulus);
 
-    // D17 is a real train and a real selection — just not the fastest one.
-    select('fastest', ['D17']);
-    await click(button('review.submit')!);
+    // D11 is a real train and a real selection — just not the cheapest one.
+    select('cheapest', ['D11']);
+    await click(checkButton());
 
     expect(header()).toContain('review.answer_incorrect');
     expect(toastSuccess).not.toHaveBeenCalled();
@@ -185,40 +317,55 @@ describe('submitting one task', () => {
     expect(store.getValue('b2')).toBe('');
   });
 
-  it('toasts Correct once the selection is the expected answer, and offers Next', async () => {
+  it('toasts Correct, disables Check answer and enables Next', async () => {
     const { book, task, stimulus } = await b4();
-    await open(book, task, stimulus);
+    await ontoTaskTwo(book, task, stimulus);
 
-    select('fastest', ['G49']);
-    await click(button('review.submit')!);
+    select('cheapest', ['K1275']);
+    expect(checkButton().disabled).toBe(false);
+    expect(nextButton().disabled).toBe(true);
+
+    await click(checkButton());
 
     expect(toastSuccess).toHaveBeenCalledWith('review.answer_correct');
     expect(header()).not.toContain('review.answer_incorrect');
-    expect(button('action.next')).toBeTruthy();
-    expect((named('action.next') as HTMLButtonElement).disabled).toBe(false);
+    expect(checkButton().disabled).toBe(true);
+    expect(nextButton().disabled).toBe(false);
+    expect(header()).toContain('label.completed');
+  });
+
+  it('re-arms Check answer, and unticks the task, when the selection changes', async () => {
+    const { book, task, stimulus } = await b4();
+    await ontoTaskTwo(book, task, stimulus);
+
+    select('cheapest', ['K1275']);
+    await click(checkButton());
+    expect(checkButton().disabled).toBe(true);
+
+    select('cheapest', ['D11']);
+    expect(checkButton().disabled).toBe(false);
+    expect(nextButton().disabled).toBe(true);
+    expect(header()).not.toContain('label.completed');
   });
 
   it('takes a set task only as a whole set', async () => {
     const { book, task, stimulus } = await b4();
     await open(book, task, stimulus);
 
-    // Onto task ③, which asks for every 复兴号.
-    select('fastest', ['G49']);
-    await click(button('review.submit')!);
-    await click(button('action.next')!);
+    await click(nextButton()); // 1 → 2
     select('cheapest', ['K1275']);
-    await click(button('review.submit')!);
-    await click(button('action.next')!);
+    await click(checkButton());
+    await click(nextButton()); // 2 → 3
     expect(header()).toContain(PROMPTS[2]);
 
     select('fuxing', ['G875', 'G49']);
-    await click(button('review.submit')!);
+    await click(checkButton());
     expect(header()).toContain('review.answer_incorrect');
 
     select('fuxing', ['G875', 'G49', 'D17', 'D11']);
-    await click(button('review.submit')!);
+    await click(checkButton());
     expect(header()).not.toContain('review.answer_incorrect');
-    expect(button('action.next')).toBeTruthy();
+    expect(nextButton().disabled).toBe(false);
   });
 });
 
@@ -232,38 +379,34 @@ describe('telling the app which task it is on', () => {
     return sent;
   }
 
-  it('carries the task and its stored picks, so a task comes back as it was answered', async () => {
+  it('carries the example’s prefilled answer back to it', async () => {
     const { book, task, stimulus } = await b4();
     await open(book, task, stimulus);
 
-    select('fastest', ['G49']);
-    await click(button('review.submit')!);
-    await click(button('action.next')!);
+    await click(nextButton());
     select('cheapest', ['K1275']);
 
     const sent = captureFocus();
-    await click(named('action.previous')!);
+    await click(paginatorPrev());
     const focus = sent.filter((m) => m && m.type === 'focus');
 
     expect(focus.length).toBeGreaterThan(0);
-    // ① is a `given` worked example: its answer is pre-filled for the final grade, but it is
-    // not the student's selection, so nothing is restored and they still do the example.
-    expect(focus.at(-1).payload).toEqual({ goalId: 'fastest', picks: [] });
+    // ① is a `given` worked example: it is demonstrated, so coming back to it restores
+    // the prefilled answer rather than starting empty.
+    expect(focus.at(-1).payload).toEqual({ goalId: 'fastest', picks: ['G49'] });
   });
 
   it('hands back what was answered for a task the student returns to', async () => {
     const { book, task, stimulus } = await b4();
     await open(book, task, stimulus);
 
-    select('fastest', ['G49']);
-    await click(button('review.submit')!);
-    await click(button('action.next')!);
+    await click(nextButton());
     select('cheapest', ['K1275']);
-    await click(button('review.submit')!);
-    await click(button('action.next')!);
+    await click(checkButton());
+    await click(nextButton());
 
     const sent = captureFocus();
-    await click(named('action.previous')!);
+    await click(paginatorPrev());
     const focus = sent.filter((m) => m && m.type === 'focus');
 
     expect(focus.at(-1).payload).toEqual({ goalId: 'cheapest', picks: ['K1275'] });
@@ -275,60 +418,58 @@ describe('the paginator', () => {
     const { book, task, stimulus } = await b4();
     await open(book, task, stimulus);
 
-    select('fastest', ['G49']);
-    await click(button('review.submit')!);
-    await click(button('action.next')!);
-
+    // The example is done, so the way forward is open without checking it.
+    await click(paginatorNext());
     expect(header()).toContain(PROMPTS[1]);
-    expect(header()).toContain('2 / 6');
-    expect(button('review.submit')).toBeTruthy();
+    expect(header()).toContain('label.task_number 2/6');
+    expect(checkButton()).toBeTruthy();
 
-    await click(named('action.previous')!);
+    await click(paginatorPrev());
     expect(header()).toContain(PROMPTS[0]);
-    expect(button('action.next')).toBeTruthy();
   });
 
-  it('skips a task that is already correct', async () => {
+  it('waits for the current task before moving forward', async () => {
+    const { book, task, stimulus } = await b4();
+    await open(book, task, stimulus);
+    await click(paginatorNext()); // onto 2, which is not done
+
+    expect(paginatorNext().disabled).toBe(true);
+    select('cheapest', ['K1275']);
+    await click(checkButton());
+    expect(paginatorNext().disabled).toBe(false);
+  });
+
+  it('re-arms Check answer when a done task is revisited', async () => {
     const { book, task, stimulus } = await b4();
     await open(book, task, stimulus);
 
-    select('fastest', ['G49']);
-    await click(button('review.submit')!);
-    await click(button('action.next')!);
-    select('cheapest', ['K1275']);
-    await click(button('review.submit')!);
-    // Back to 1, then forward: 2 is done, so Next must land on 3.
-    await click(named('action.previous')!);
-    await click(button('action.next')!);
+    await click(checkButton());
+    expect(checkButton().disabled).toBe(true);
 
-    expect(header()).toContain(PROMPTS[2]);
+    await click(paginatorNext());
+    await click(paginatorPrev());
+
+    expect(checkButton().disabled).toBe(false);
+    expect(header()).toContain('label.completed');
   });
 });
 
 describe('the last task', () => {
-  const firstFive: [string, string[]][] = [
-    ['fastest', ['G49']],
-    ['cheapest', ['K1275']],
-    ['fuxing', ['G875', 'G49', 'D17', 'D11']],
-    ['sold-out', ['Z281']],
-    ['business', ['G871', 'G875']],
-  ];
-
-  it('turns Submit into All Done!, which grades the task and closes the panel', async () => {
+  it('offers All Done! in place of Next, and it grades the task', async () => {
     const { book, task, stimulus } = await b4();
     await open(book, task, stimulus);
 
-    for (const [goalId, picks] of firstFive) {
-      select(goalId, picks);
-      await click(button('review.submit')!);
-      await click(button('action.next')!);
-    }
+    await answerFirstFive();
     expect(header()).toContain(PROMPTS[5]);
-    expect(button('review.submit')).toBeTruthy();
+    expect(checkButton()).toBeTruthy();
+    expect(button('action.next')).toBeUndefined();
+    expect(button('msg.all_done')).toBeTruthy();
+    // All Done! waits for the last task to be done.
+    expect((button('msg.all_done') as HTMLButtonElement).disabled).toBe(true);
 
     select('sleeper', ['D17', 'D11']);
-    await click(button('review.submit')!);
-    expect(button('msg.all_done')).toBeTruthy();
+    await click(checkButton());
+    expect((button('msg.all_done') as HTMLButtonElement).disabled).toBe(false);
 
     await click(button('msg.all_done')!);
 
@@ -343,11 +484,8 @@ describe('the last task', () => {
     const { book, task, stimulus } = await b4();
     await open(book, task, stimulus);
 
-    select('fastest', ['G49']);
-    await click(button('review.submit')!);
-
-    expect(button('action.next')).toBeTruthy();
     expect(button('msg.all_done')).toBeUndefined();
+    expect(button('action.next')).toBeTruthy();
   });
 });
 
@@ -355,6 +493,7 @@ describe('the toolbar', () => {
   it('names the icon-only dictionary toggle, and labels Hint', async () => {
     const { book, task, stimulus } = await b4();
     await open(book, task, stimulus);
+    await click(nextButton()); // off the example, which withholds its hint
 
     const dictionary = named('label.enable_popup_dictionary')!;
     expect(dictionary.querySelector('svg')).toBeTruthy();
@@ -384,9 +523,8 @@ describe('the container', () => {
     const { book, task, stimulus } = await b4();
     await open(book, task, stimulus);
 
-    select('fastest', ['G49']);
-    await click(button('review.submit')!);
-    await click(button('action.next')!);
+    await click(nextButton());
+    select('cheapest', ['K1275']);
     expect(header()).toContain(PROMPTS[1]);
 
     await click(named('action.close')!);
@@ -394,6 +532,6 @@ describe('the container', () => {
 
     expect(header()).toContain(PROMPTS[1]);
     // The reopened task arrives holding what was answered for it.
-    expect(store.getValue('b1')).toBe('G49');
+    expect(store.getValue('b2')).toBe('K1275');
   });
 });

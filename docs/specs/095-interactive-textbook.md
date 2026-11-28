@@ -35,7 +35,7 @@ The defining property of this content, and therefore of this feature, is that **
 | **B ➊** | train comparison table | 4 letter blanks, 2 given | bank a–f with descriptions |
 | **B ➋** | comparison table + passage | 3 word blanks, 1 given | bank of 4 words |
 | **B ➌** | two price tables, their seat photographs as column headings, one intro line each | 4 questions, 1 given; ③ takes two picks | two seat-class banks, offered in the dialog at the blank |
-| **B ➍** | the 12306 app as a mock app, opened from a launch button into a panel | 6 tasks asked one at a time, ① given | the app reports, the host grades |
+| **B ➍** | the 12306 app as a mock app, opened from a launch button into a panel | 6 tasks asked one at a time, ① given and demonstrated | the app reports, the host grades |
 | **B ➎** | 小红书 article | 6 illustration slots, 1 given | picture set A–F |
 | **B ➏** | the same article | 6 text blanks, 1 given; plus ➎'s six pictures, carried read-only | statement bank A–G |
 | **C ➊ / ➋** | 4 recordings + 4 photos | 3 numbered blanks each, 1 given | picture letters |
@@ -1158,7 +1158,7 @@ on what the task asks for:
 | graded (`choose` / `type` blanks) | **Check answers** · **Next** |
 | written (`free` blanks only — D ➎ ➏ ➐, E ➍) | **Save** (→ *Saving…* → *Saved* ✓) · **Next** |
 | self-check (C ➌) | **Mark as complete** (→ *Completed*) · **Next** |
-| mock app (B ➍) | **Next** only — the panel owns Submit, one task at a time |
+| mock app (B ➍) | **Next** only — the panel owns Check answer, one task at a time |
 | read-only (D ➍, E ➌ — nothing to answer) | **Mark as complete** (→ *Completed*) · **Next** |
 
 The result banner (correct/incorrect with the score) sits **above** the control group: the
@@ -1412,7 +1412,7 @@ Per ADR-0003, UI components are **not shared** between web and mobile; logic and
 | `ImageMap` | Image with positioned pins, each holding a blank |
 | `DataTable` | Tabular stimulus with optionally blank cells. A `columnImages` photo is shown whole (`object-contain`) in its fixed-height cell |
 | `OrderList` | D ➋'s drag list: a grip per draggable row (native drag-and-drop on web, `PanResponder` on mobile, arrow keys on web, accessibility actions on mobile), the topic tokenized, the description blank at the end, and rows tinted green/red by their slot once the answers are checked. Writes positions through `orderFromPositions` / `moveRow` / `moveRowBy` in `packages/textbooks` |
-| `MockAppFrame` | The page's **launch button** plus the panel the app opens in — header (prompt, paginator, close), the sandboxed app, and a toolbar with help mode, hint and the Submit that resolves the current task (see below) |
+| `MockAppFrame` | The page's **launch button** plus the panel the app opens in — a `Task N` header and close, the sandboxed app, then the prompt (with its translation and the worked example's note), the controls (help mode, hint, Check answer, Next / All Done!) and the `‹ Task 1/6 ✔ ›` paginator on its own last row (see below) |
 | `InlineImageSlot` | In-passage illustration slot: a `choose` blank answering from a `pictureSet` renders here, showing the chosen picture, and tapping it opens the picture-choice dialog. A `given` blank that names a set renders here too, starting on its worked-example picture and re-pickable, never scored. Its `layout` is `inline` in running text or `gutter` in the column a passage puts beside itself from `md` up (B ➎), where it fills the column and shows the picture uncropped. Both printings use `object-contain`: the inline box keeps its printed size and letterboxes rather than cropping. Read-only when `readOnly` is set (a carried slot): the same box, no button. Rendered by `BlankField` rather than by `TaskStimulus`, since it sits inside running text |
 | `CarriedSlot` | Another task's pick, shown read-only: resolves `BlankSpec.carriedFrom` against the loaded book, reads the earlier task's saved responses after mount, and hands `InlineImageSlot` the picture and its caption. An unanswered source leaves the box empty |
 | `DialoguePassage` | Speaker-labelled L2 lines carrying inline blanks |
@@ -1604,56 +1604,61 @@ the panel's title, so the accessible name of the panel is the task being asked.
 
 | Where | Control | When | What it does |
 |---|---|---|---|
-| Top bar | `{x}` close | always | Dismisses the panel (ADR-0042: the close affordance is always visible). It is the only thing up there, and the bar has no rule under it |
-| Bottom bar | The task's prompt | always | The task the student is on, as the panel's title |
-| Bottom bar | `‹ 3 / 6 ›` | always | Goes back and forth between the six. Back always works; forward waits for a correct Submit |
+| Top bar | `Task N` | always | The panel's header: which of the six the student is on |
+| Top bar | `{x}` close | always | Dismisses the panel (ADR-0042: the close affordance is always visible). The bar has no rule under it |
+| Bottom bar | The task's prompt | always | The task the student is on, as the panel's title, through `TokenizedText`. The machine translation of it sits under the L2 line when the L2's `display.translation` setting is on, exactly as under a task's instructions |
+| Bottom bar | The worked example's note | the `given` example | Two sentences: UI copy saying the answer is prefilled (`msg.mock_app_example_prefilled`), then the goal's `note` saying why it is the only right one. The note is **content** (ADR-0045 §10), because it names this app's own facts |
 | Bottom bar | `{dictionary}` toggle | always | Help mode. Icon-only, and it **darkens the app** — see [Help mode](#help-mode) |
-| Bottom bar | `{bulb} Hint` | always | Highlights what the current task still wants |
-| Bottom bar | `Submit` | while this task is unanswered | Grades **the selection** against the content: correct raises a toast and turns the button into `Next ›`; otherwise a muted *Incorrect* appears beside it and the button stays `Submit` |
-| Bottom bar | `Next ›` | once this task is correct, before the last | Moves to the next task that is still unanswered, so it never lands on a finished one |
-| Bottom bar | `{celebrate} All Done!` | once the last task is correct | Grades the whole task, records the attempt, and closes the panel |
+| Bottom bar | `{bulb} Hint` | every task but the example | Highlights what the current task still wants. Withheld on the worked example, where the answer is already selected and a hint would point at it |
+| Bottom bar | `Check answer` | until this task is checked | Grades **the selection** against the content: correct raises a toast and ticks the task; otherwise a muted *Incorrect* appears beside it. It **disables** once pressed and re-arms when the selection changes — the shell's Check answers contract — and it never turns into Next |
+| Bottom bar | `Next` | before the last task | The shell's bordered control, enabled once this task is done. Moves one task forward |
+| Bottom bar | `All Done!` | the last task | The same bordered control in place of Next, enabled once the last task is done. Grades the whole task, records the attempt, and closes the panel |
+| Bottom bar, last row | `‹ Task 3/6 ✔ ›` | always | The paginator: which task, how many, and a tick when this task is done. Centered on a row of its own below the controls. Back always works; forward waits for the current task to be done |
 
-The task, the paginator and the controls share the bottom bar because reading what is asked,
-moving between tasks and submitting are one activity; the close control stays at the top, where
-a dismissal belongs and cannot be confused with progress.
+The bottom bar reads top to bottom as *the task*, *what can be done to it*, and *where the student
+is among the six*; the close control stays at the top, where a dismissal belongs and cannot be
+confused with progress.
 
 **The selection is the answer.** A tap on a train selects it, a second tap unselects it, and the
-selected row is highlighted; every toggle is written into the linked blank as it happens. Submit
-grades that selection with the same `isBlankCorrect` the final grade uses, so a task can be
-submitted wrong — an empty selection, one train where the task asks for all of them, or a train
-the task does not name. The app never reports a verdict, so a wrong pick is now a real,
-submittable wrong answer rather than something the app silently ignores.
+selected row is highlighted; every toggle is written into the linked blank as it happens. Check
+answer grades that selection with the same `isBlankCorrect` the final grade uses, so a task can be
+checked wrong — an empty selection, one train where the task asks for all of them, or a train
+the task does not name. The app never reports a verdict, so a wrong pick is a real, checkable
+wrong answer rather than something the app silently ignores.
 
 **Selection is per task.** `focus` carries the picks, so moving on starts empty and coming back
-restores what was answered; a `given` worked example is excluded, because its answer is
-pre-filled in the store for the final grade and restoring it would open ① with its answer already
-ticked. That exclusion is what keeps ① a task the student performs.
+restores what was answered. The `given` worked example is **included** rather than excluded: its
+answer is pre-filled in the store, so the app opens ① with that answer already selected and the
+paginator ticked — it is demonstrated, not performed. Its hint is withheld, and `goal.note` says
+why the answer is the only one. Coming back to a finished task restores its selection and re-arms
+Check answer, because the checked state belongs to the visit.
 
 `given` is the one case where the stored blank cannot answer "did the student do anything": it is
 *always* correct by definition, being pre-filled and unscored. So the per-task check grades the
 selection against the blank's answer with the kind relabelled, while the final grade leaves `given`
 alone as before.
 
-**A wrong Submit is acknowledged, not toasts.** The correct path raises a toast; the wrong path
-leaves a muted *Incorrect* beside the button and keeps the button on Submit, so the student knows
-the press registered and that this task is not finished.
+**A wrong check is acknowledged, not toasted.** The correct path raises a toast; the wrong path
+leaves a muted *Incorrect* beside the button and disables Check answer, so the student knows the
+press registered and that this task is not finished. Editing the selection re-arms the button.
 
-Selecting a train the task does not name is a wrong answer, and so is submitting with nothing
-selected; both leave the button on `Submit`. Before the selection model this could not happen —
-the app only spoke when its own goal was satisfied, so every answer the host ever saw was a
-correct one and the wrong path existed only as an early press.
+Selecting a train the task does not name is a wrong answer, and so is checking with nothing
+selected; both leave a muted *Incorrect* and a disabled button. Before the selection model this
+could not happen — the app only spoke when its own goal was satisfied, so every answer the host
+ever saw was a correct one and the wrong path existed only as an early press.
 
 Auto-advancing was the alternative and was rejected: advancing is the student's own signal that
 they have finished with this task, and a header that moves while they are still reading the screen
 takes the task away mid-read.
 
-**A task is resolved by submitting it, and the button is the state.** `Submit` while it is
-unanswered, `Next ›` once it is correct, `All Done!` on the last one — so the control itself says
-where the student is, and no separate mark is needed on the prompt. The earlier design marked an
-answered task on the prompt (struck out on web, dimmed on mobile, since `TokenizedText`'s memo
-comparator is a hand-written allow-list and a text-style prop added for a cosmetic mark would have
-to be threaded through it); the paginator's gated forward arrow and the button carry that now,
-which is why the prompt is unmarked.
+**Checking and moving on are separate controls, and each one is the state it reports.** Check
+answer says whether the selection is right, and disables until the selection changes; Next — or
+All Done! on the last task — is gated on the task being done, not on the press. A task is done
+when its answer was checked correct, or, for the worked example, from the moment the panel opens;
+editing the selection un-ticks it. The earlier design folded all three states into one button
+(`Submit` → `Next ›` → `All Done!`), which meant a check could never be repeated without also
+advancing, and a revisited task had no check control at all. The paginator's gated forward arrow
+and its tick carry the same information, which is why the prompt is unmarked.
 
 **This was missing, and it broke the task without breaking anything visibly.** `goal.prompt` was
 rendered only inside the `status === 'failed'` branch — the fallback that turns the goals into
@@ -1732,7 +1737,7 @@ This is the highest-effort, lowest-reuse stimulus in the pilot and is scheduled 
 3. `TaskShell` renders the stimulus (audio, printed vocabulary picture set, table, map, mock app) and the passage/dialogue via `TokenizedText`'s inline blank seam. A `pictureSet` a blank answers from draws no grid here — its pictures are opened at the blank — so the only picture set this step renders is one no blank answers from (E ➊/➋). A `mockApp` renders **only a launch button** here; the app itself mounts when the panel opens, and the host waits for its `ready` handshake there.
 4. Student responds. Two shapes, one store:
    - **Blank tasks** — each `BlankField` writes to its slice of the task store. The token tree never re-renders.
-   - **Mock-app tasks** — the app owns its own screen and reports the student's **selection**, which the host writes into the blank as it is toggled. The panel's bottom bar owns submission: **Submit** grades that selection and says whether this task is done, **Next ›** carries them to the next one, and **All Done!** on the last grades the task. Help mode, hint and the task's own `focus` forward over the bridge from the same bar.
+   - **Mock-app tasks** — the app owns its own screen and reports the student's **selection**, which the host writes into the blank as it is toggled. The panel's bottom bar owns checking and moving on: **Check answer** grades that selection and disables until it changes, **Next** carries the student one task forward once the current one is done, and **All Done!** on the last grades the whole task. Help mode, hint and the task's own `focus` forward over the bridge from the same bar; the worked example arrives prefilled and done, with its hint withheld.
 5. The attempt resolves — by the shell's **Check answers** for a graded task, its **Save** for a written one, or the panel's **All Done!** for a mock-app task; all three call the same `store.submit()`. `gradeTask` runs locally for a graded task, and the attempt is recorded locally (ADR-0044). Correct/incorrect is shown — a toast per task, and the result banner for a graded or mock-app task; a written task's button reports *Saved* instead.
 6. **Self-check tasks have no step 5.** C ➌'s questions are answered in the head and revealed one at a time; there is no task-level check and nothing is graded. Checking the last one calls `store.recordChecked()`, which records a completion attempt so the TOC and picker can show the task as done (see [Self-check](#self-check)).
 
@@ -1741,7 +1746,7 @@ This is the highest-effort, lowest-reuse stimulus in the pilot and is scheduled 
 - **Loading**: each text surface shows its plain-text fallback until its own tokens resolve, then re-renders with readings and blanks — see [Tokenization](#tokenization-runtime-per-surface).
 - **Empty**: a unit with no tasks renders the lesson list only; a lesson with no tasks is not reachable.
 - **Error**: a task whose audio or image fails to load still renders the text and blanks — a broken asset must never block the exercise. Pictures degrade to a labelled placeholder and a broken mock app falls back to the workbook screenshot. An **inline retry** on the failing stimulus clears the failure and re-requests it: pictures by bumping a cache-busting query, a mock app by remounting its frame, a recording by re-selecting the track. A `mockApp` fails in the **panel**, because that is where it loads: the panel shows the notice and Retry where the app was, and closing it leaves the launch button replaced by its fallback image (the original workbook screenshot) and typed answers, so the task stays answerable without the app.
-- **A mock app's panel**: rendered only while open, so the app restarts on every open — and what it comes back holding is the task's stored selection, which is what `focus` carries. Its container is a bottom sheet below 768 and a centered dialog at or above, per SPEC-052 and ADR-0042. The shell shows **no Submit** for these tasks, because the panel resolves them one task at a time; going back is the panel's paginator, and re-submitting is what regrades. Which tasks are correct lives in the panel's own memory, so it survives closing and reopening the panel but not leaving the task; the selections themselves survive everywhere, because they are in the store.
+- **A mock app's panel**: rendered only while open, so the app restarts on every open — and what it comes back holding is the task's stored selection, which is what `focus` carries. Its container is a bottom sheet below 768 and a centered dialog at or above, per SPEC-052 and ADR-0042. The shell shows **no Check answer** for these tasks, because the panel resolves them one task at a time; going back is the panel's paginator, and re-checking is what regrades. Which tasks are done lives in the panel's own memory, so it survives closing and reopening the panel but not leaving the task; the selections themselves survive everywhere, because they are in the store.
 - **Offline**: **a task cannot be tokenized on web without the server** — there is no client-side tokenizer in `apps/web` — and its audio and images are remote in any case (ADR-0043). The textbook is therefore online-first, and offline is a **degradation, not a mode**: a previously-loaded task's saved answers remain readable and resumable from the local store (ADR-0044), and mobile renders tokenized text offline for Chinese via its dict-segmentation fallback. Media that fails to load degrades with an explicit notice rather than blocking the exercise.
 - **Already attempted**: the previous answers are restored from the attempt; the verdict is not re-shown after a reload (it belongs to the session that submitted). Editing any blank clears the in-session verdict; **Check answers** regrades a graded task, and **Save** re-records a written one.
 - **Saving a written task**: **Save** disables itself, shows a spinner and *Saving…*, records the attempt and flushes the sync outbox, then reads *Saved* with a check mark until the next edit.
@@ -1750,7 +1755,7 @@ This is the highest-effort, lowest-reuse stimulus in the pilot and is scheduled 
 - **Checked but incomplete**: checking is allowed; unanswered blanks are marked as such rather than silently graded wrong.
 - **Self-check**: each question shows *Check answer*; revealing shows the model sentence and turns the control into *Hide answer*, and the reveal survives a reload as a stored response. Checking the last question marks the task complete; there is no task-level check or result banner.
 - **Autoplay blocked**: audio requires an explicit tap; never autoplay.
-- **Edge cases**: audio-less task with `type: listening` (validator flag); a `choose` blank whose bank has one remaining option; `given` blanks excluded from scoring; a task with zero blanks (pure `freeWrite`); a `mockApp` with no goals (pure stimulus — showing a submit/completion affordance would be wrong); a `mockApp` whose bridge major version the frame cannot speak (refuse, fall back to the image); a very long passage (continuous scroll — no pagination, see Non-Goals).
+- **Edge cases**: audio-less task with `type: listening` (validator flag); a `choose` blank whose bank has one remaining option; `given` blanks excluded from scoring; a task with zero blanks (pure `freeWrite`); a `mockApp` with no goals (pure stimulus — showing a check/completion affordance would be wrong); a `mockApp` whose bridge major version the frame cannot speak (refuse, fall back to the image); a very long passage (continuous scroll — no pagination, see Non-Goals).
 
 ## Phasing
 
@@ -2055,6 +2060,16 @@ proves Check answers disables once it grades and comes back when the answer chan
 E ➍ to prove Save reads *Saving…* while it works, then *Saved* with no result banner, and returns
 to Save after an edit. The 400 ms floor is waited out rather than mocked, so the test exercises
 the same state transition a student sees.
+
+**The mock-app panel's controls are verified by test (2026-11-28).** `mock-app-frame.test.tsx`
+renders B ➍ and proves: the `Task N` header is first and the `‹ Task 1/6 ›` paginator is the last
+row; the worked example is prefilled (`b1 = G49`), ticked from the outset and explained with both
+the UI sentence and the content note, with no Hint; Check answer disables after a press, re-arms on
+a selection change, and re-arms when a done task is revisited; Next and All Done! are gated on the
+task being done and All Done! records the attempt (`complete: true`, 5 / 5); `focus` carries the
+example's prefilled answer back to the app; and the prompt's translation appears only when the
+display setting is on. No browser pass has been run over the redesigned panel, and mobile's
+WebView panel has no component test (it needs a device, as above).
 
 The C ➌ pass also caught a real load failure on read-only tasks: `expandAcceptedVariants` returns
 the task **synchronously** when there is nothing to convert (E ➌ has no `blanks`), and the task
