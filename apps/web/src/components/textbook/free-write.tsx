@@ -63,7 +63,7 @@ function EditableCardHeading({ blankId }: { blankId: string }) {
         onBlur={field.onBlur}
         aria-label={t('label.note_heading')}
         placeholder="_______"
-        className="mx-1 min-w-0 flex-1 border-0 border-b border-primary/30 bg-transparent px-0 text-base font-semibold text-primary outline-none placeholder:text-primary/40 focus:border-primary"
+        className="mx-1 min-w-0 flex-1 border-0 bg-transparent px-0 text-base font-semibold text-primary outline-none placeholder:text-primary/40"
       />
       {'】'}
     </h3>
