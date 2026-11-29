@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   Loader2,
+  MessageSquarePlus,
   MoreVertical,
   Plus,
   Search,
@@ -27,6 +28,7 @@ import {
 import { ChatAvatar } from '@/components/ai-chat/chat-avatar';
 import { useAiChatContext } from '@/components/ai-chat/ai-chat-provider';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { writeAiChatDraft } from '@/lib/ai-chat-storage';
 import { log } from '@/lib/logger';
 
 function relativeLabel(timestamp: number, locale: string): string {
@@ -57,11 +59,13 @@ function HistoryRow({
   active,
   locale,
   onDelete,
+  onDuplicate,
 }: {
   conversation: AiChatMirrorConversation;
   active: boolean;
   locale: string;
   onDelete: (conversation: AiChatMirrorConversation) => void;
+  onDuplicate: (conversation: AiChatMirrorConversation) => void;
 }) {
   const t = useT();
   const title =
@@ -101,7 +105,15 @@ function HistoryRow({
             <MoreVertical className="h-4 w-4" />
           </button>
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-44 p-1">
+        <PopoverContent align="end" className="w-56 p-1">
+          <button
+            type="button"
+            className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-foreground hover:bg-muted"
+            onClick={() => onDuplicate(conversation)}
+          >
+            <MessageSquarePlus className="h-4 w-4" />
+            {t('action.new_chat_same_details')}
+          </button>
           <button
             type="button"
             className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-destructive hover:bg-muted"
@@ -153,6 +165,20 @@ export function ChatHistoryPane() {
       return haystack.includes(q);
     });
   }, [conversations, query]);
+
+  const startFromConversation = (conversation: AiChatMirrorConversation) => {
+    // The list is scoped by L2 only, so a row can come from another UI
+    // language. The draft belongs to the pair the new-chat form will open.
+    writeAiChatDraft({
+      l1Code: l1.code,
+      l2Code: l2.code,
+      situation: conversation.situation,
+      studentRole: conversation.studentRole,
+      aiRole: conversation.aiRole,
+    });
+    log('[LP Web] ai chat new draft from conversation', { id: conversation.id });
+    router.push(`/${l1.code}/${l2.code}/ai-chat/new`);
+  };
 
   const confirmDelete = async () => {
     if (!pendingDelete) return;
@@ -261,6 +287,7 @@ export function ChatHistoryPane() {
               setDeleteError(false);
               setPendingDelete(item);
             }}
+            onDuplicate={startFromConversation}
           />
         ))}
       </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowUpDown, Loader2, Sparkles, X } from 'lucide-react';
@@ -19,6 +19,7 @@ import {
 import { useLanguage } from '@/providers/language-provider';
 import { useT } from '@/hooks/use-t';
 import { languageName } from '@/lib/language-data';
+import { clearAiChatDraft, readAiChatDraft } from '@/lib/ai-chat-storage';
 import { buttonVariants } from '@/components/ui/button';
 import { log } from '@/lib/logger';
 
@@ -54,6 +55,16 @@ export function NewChatForm() {
     aiRole.trim().length >= 1 &&
     aiRole.trim().length <= MAX_ROLE_CHARS &&
     !starting;
+
+  useEffect(() => {
+    const draft = readAiChatDraft(l1.code, l2.code);
+    if (!draft) return;
+    setSituation(draft.situation);
+    setStudentRole(draft.studentRole);
+    setAiRole(draft.aiRole);
+    clearAiChatDraft();
+    log('[LP Web] ai chat draft applied', { situationChars: draft.situation.length });
+  }, [l1.code, l2.code]);
 
   const counterClass = useMemo(
     () =>

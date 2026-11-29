@@ -230,6 +230,9 @@ The student provides three fields, all required:
 - Leaving the form before Start leaves no trace (no conversation is created until
   Start).
 - The L1/L2 are taken from the current route; the UI language is not asked for.
+- The same form can be opened **prefilled** from a history row's **New chat with
+  these details** action (see History list); the student edits any field before
+  **Start chat**.
 
 #### Auto-fill more details
 
@@ -400,8 +403,13 @@ scene's values so it cannot be copied as a default.
      the AI plays and the subject" the product requires, and it stays meaningful
      even when the model title is generic;
   3. relative time on the right ("2m", "1h", "3d");
-  4. a vertical `⋯` row button (always visible, touch-safe) opening a one-item menu:
-     **Delete conversation**.
+  4. a vertical `⋯` row button (always visible, touch-safe) opening a two-item menu:
+     **New chat with these details** and **Delete conversation**.
+     - **New chat with these details** writes a transient draft (the stored
+       situation and both roles) and opens `/<l1>/<l2>/ai-chat/new`; the form is
+       prefilled and the draft is cleared on read, so the student can edit or start
+       immediately. It never changes or deletes the source conversation.
+     - **Delete conversation** keeps its confirmation dialog described below.
 
   The row is led by the character's 36 px portrait (the `Sparkles` fallback when the
   avatar is not known yet).
@@ -1338,6 +1346,11 @@ idle ──send──▶ sending ──first s/t──▶ streaming ──[DONE]
 ### Local mirror
 
 - Key: `lp:ai-chat:v1:<l2>` in `localStorage` (web) / `AsyncStorage` (mobile).
+- Draft key: `lp:ai-chat:draft:v1` in `sessionStorage` (web) / `AsyncStorage`
+  (mobile) for "New chat with these details". It is scoped to the L1/L2 pair,
+  survives a reload in the same tab, and is cleared as soon as the form reads it.
+  Using a draft instead of a query string keeps the `[l1]/[l2]` shell free of
+  `searchParams` (ADR-0051).
 - Shape: `{ version: 1, conversations: Conversation[] }` where each conversation has
   `id, l1, l2, title, avatar: { row, col } | null, aiRole, studentRole, situation,
   createdAt, updatedAt, messages: { id, role, segments: { type, text }[], createdAt }[]`.
@@ -1562,9 +1575,17 @@ render helpers:
   server confirms the delete.
 - `new-chat-form.test.tsx`: Start is disabled below the 10-character create
   minimum, auto-fill is enabled for a two-character CJK seed and disabled inside
-  the 80-character reserve, appended details never replace the field, and
-  `situation_full` / `pro_required` reach the right inline message. A double click
-  while pending sends one create request.
+  the 80-character reserve, appended details never replace the field, role
+  suggestions fill only empty fields, the swap button exchanges both roles, the L2
+  hint uses the UI-language name, a draft prefills all three fields and is cleared,
+  and `situation_full` / `pro_required` reach the right inline message. A double
+  click while pending sends one create request.
+- `chat-details.test.tsx`: the header dialog shows the untruncated situation, both
+  roles, the language pair and the creation date, and renders nothing while closed.
+- `chat-history-pane.test.tsx`: the row menu writes the draft and opens
+  `/ai-chat/new`; delete still asks for confirmation.
+- `lib/ai-chat-storage.test.ts`: the draft round-trips for the matching L1/L2,
+  is ignored for another pair, and is cleared after use.
 - `login/page.test.tsx`: the post-login `/user-settings` read uses the fresh
   `getSession()` token, is skipped when no token is readable yet, falls back to the
   explore URL on failure, and an explicit `callbackUrl` skips the read entirely.
@@ -1589,7 +1610,8 @@ render helpers:
 - `sanitize_segment`: strips balanced bold/italic/heading/bullets and leaked
   prefixes, never truncates.
 - Situation details: 100-word cap, remaining-budget truncation at a sentence
-  boundary, empty/full rejection, L1 output, non-cached call.
+  boundary, empty/full rejection, L1 output, role suggestions, legacy free-prose
+  tolerance, non-cached call.
 - Authorization: 401 without a token; 404 for another user's conversation on GET /
   POST / DELETE.
 - Pro: 403 `pro_required` on create, messages and situation details when

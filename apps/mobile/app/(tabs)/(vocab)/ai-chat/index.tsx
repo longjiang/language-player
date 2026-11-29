@@ -31,16 +31,19 @@ import { useAiChatContext } from '@/components/ai-chat/AiChatProvider';
 import { ICON_MUTED, ICON_ON_PRIMARY, ICON_PRIMARY } from '@/lib/theme-colors';
 import { relativeLabel } from '@/lib/ai-chat-format';
 import { log } from '@/lib/logger';
+import { writeAiChatDraft } from '@/lib/ai-chat-storage';
 
 function HistoryRow({
   conversation,
   locale,
   onDelete,
+  onDuplicate,
   onOpen,
 }: {
   conversation: AiChatMirrorConversation;
   locale: string;
   onDelete: (conversation: AiChatMirrorConversation) => void;
+  onDuplicate: (conversation: AiChatMirrorConversation) => void;
   onOpen: () => void;
 }) {
   const t = useT();
@@ -72,9 +75,16 @@ function HistoryRow({
       </Pressable>
       <MenuView
         onPressAction={({ nativeEvent }) => {
+          if (nativeEvent.event === 'duplicate') onDuplicate(conversation);
           if (nativeEvent.event === 'delete') onDelete(conversation);
         }}
         actions={[
+          {
+            id: 'duplicate',
+            title: t('action.new_chat_same_details'),
+            image: Platform.OS === 'ios' ? 'plus' : undefined,
+            imageColor: ICON_MUTED,
+          },
           {
             id: 'delete',
             title: t('action.delete_conversation'),
@@ -121,6 +131,20 @@ export default function AiChatListScreen() {
         .includes(q),
     );
   }, [conversations, query]);
+
+  const startFromConversation = (conversation: AiChatMirrorConversation) => {
+    void (async () => {
+      await writeAiChatDraft({
+        l1Code: l1Lang.code,
+        l2Code: l2Lang.code,
+        situation: conversation.situation,
+        studentRole: conversation.studentRole,
+        aiRole: conversation.aiRole,
+      });
+      log('[LP Mobile] ai chat new draft from conversation', { id: conversation.id });
+      router.push('/(tabs)/(vocab)/ai-chat/new' as any);
+    })();
+  };
 
   const confirmDelete = (conversation: AiChatMirrorConversation) => {
     Alert.alert(
@@ -214,6 +238,7 @@ export default function AiChatListScreen() {
                 conversation={item}
                 locale={l1Lang.code}
                 onDelete={confirmDelete}
+                onDuplicate={startFromConversation}
                 onOpen={() =>
                   router.push(`/(tabs)/(vocab)/ai-chat/${item.id}` as any)
                 }

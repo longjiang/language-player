@@ -10,6 +10,7 @@ import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MAX_SITUATION_CHARS } from '@langplayer/utils';
+import { readAiChatDraft, writeAiChatDraft } from '@/lib/ai-chat-storage';
 
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
 const api = vi.hoisted(() => ({ create: vi.fn(), details: vi.fn() }));
@@ -147,6 +148,40 @@ describe('NewChatForm', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe('msg.ai_chat_pro_title');
     expect(startButton().disabled).toBe(false);
+  });
+
+  it('prefills all three fields from a new-chat draft and clears it', async () => {
+    writeAiChatDraft({
+      l1Code: 'en',
+      l2Code: 'zh',
+      situation: SITUATION,
+      studentRole: 'a traveller',
+      aiRole: 'a ticket clerk',
+    });
+    render(<NewChatForm />);
+
+    await waitFor(() => expect(situationField().value).toBe(SITUATION));
+    expect((screen.getByLabelText('label.you_play') as HTMLInputElement).value).toBe(
+      'a traveller',
+    );
+    expect((screen.getByLabelText('label.ai_plays') as HTMLInputElement).value).toBe(
+      'a ticket clerk',
+    );
+    expect(readAiChatDraft('en', 'zh')).toBeNull();
+  });
+
+  it('ignores a draft created under a different language pair', async () => {
+    writeAiChatDraft({
+      l1Code: 'fr',
+      l2Code: 'zh',
+      situation: SITUATION,
+      studentRole: 'a traveller',
+      aiRole: 'a ticket clerk',
+    });
+    render(<NewChatForm />);
+
+    await waitFor(() => expect(api.details).not.toHaveBeenCalled());
+    expect(situationField().value).toBe('');
   });
 
   it('fills only the empty roles from the auto-fill response', async () => {

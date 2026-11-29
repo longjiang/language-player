@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, ArrowUpDown, Sparkles } from 'lucide-react-native';
@@ -25,6 +25,7 @@ import { Pressable } from '@/components/ui/pressable';
 import { ChatProGate } from '@/components/ai-chat/ChatProGate';
 import { ICON_MUTED, ICON_ON_PRIMARY, PLACEHOLDER_COLOR } from '@/lib/theme-colors';
 import { log } from '@/lib/logger';
+import { clearAiChatDraft, readAiChatDraft } from '@/lib/ai-chat-storage';
 
 export default function NewAiChatScreen() {
   const t = useT();
@@ -38,6 +39,24 @@ export default function NewAiChatScreen() {
   const [autoFilling, setAutoFilling] = useState(false);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const draft = await readAiChatDraft(l1Lang.code, l2Lang.code);
+      if (cancelled || !draft) return;
+      setSituation(draft.situation);
+      setStudentRole(draft.studentRole);
+      setAiRole(draft.aiRole);
+      await clearAiChatDraft();
+      log('[LP Mobile] ai chat draft applied', {
+        situationChars: draft.situation.length,
+      });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [l1Lang.code, l2Lang.code]);
 
   const remaining = MAX_SITUATION_CHARS - situation.length;
   const canAutoFill =

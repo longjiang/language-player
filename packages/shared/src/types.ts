@@ -1449,3 +1449,12 @@ export interface AiChatConversationDetail extends AiChatConversation {
 export interface AiChatMirrorConversation extends AiChatConversation {
   messages: AiChatMessage[];
 }
+
+/** A new-chat form draft, used by "New chat with these details". */
+export interface AiChatDraft {
+  l1Code: string;
+  l2Code: string;
+  situation: string;
+  studentRole: string;
+  aiRole: string;
+}
