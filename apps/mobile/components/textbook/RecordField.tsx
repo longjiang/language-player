@@ -171,12 +171,32 @@ export function RecordField({ stimulus }: { stimulus: RecordStimulus }) {
 
   // A take already on the server: show it when the task opens.
   useEffect(() => {
-    if (!token || !taskId) return;
+    if (!taskId) return;
+    if (!token) {
+      // Signed out there is no take to load — say so, rather than looking like one was lost.
+      log('[LP Mobile] Recording: no token, nothing loaded', { taskId, slot });
+      return;
+    }
     let cancelled = false;
     void listRecordings(taskId, token).then(async (rows) => {
       const row = rows.find((candidate) => candidate.slot === slot);
+      if (!cancelled) {
+        log('[LP Mobile] Recording: load', {
+          taskId,
+          slot,
+          rows: rows.length,
+          matched: Boolean(row),
+          fileId: row?.fileId ?? null,
+        });
+      }
       if (!row || cancelled) return;
       const url = await getRecordingUrl(row.fileId, token);
+      log('[LP Mobile] Recording: resolved', {
+        taskId,
+        slot,
+        fileId: row.fileId,
+        playable: Boolean(url),
+      });
       if (!cancelled && url) setStored({ row, url });
     });
     return () => {

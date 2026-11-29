@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSession } from 'next-auth/react';
+import { log } from '@/lib/logger';
 import { ChevronDown } from 'lucide-react';
 import {
   bookProgress,
@@ -94,6 +95,12 @@ export function useBookProgress(tree: TocTree): BookProgress | null {
         for (const [taskId, slots] of liveRecordingSlotsByTask(result.state)) {
           liveByTask.set(taskId, slots);
         }
+        // Which tasks the file store reports a take for — the completion gate for D ➐ — so a
+        // missing tick can be traced to the files rather than guessed at (SPEC-111).
+        log('[LP Web] Task sync: state batch', {
+          tasks: result.state.files.length,
+          withRecording: [...liveRecordingSlotsByTask(result.state).keys()],
+        });
         // Completion is the attempt's, so the roll-up needs the server's attempt
         // too: a task finished on another device is otherwise unticked here.
         for (const taskId of batch) {

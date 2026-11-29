@@ -8,6 +8,7 @@
  */
 
 import { PYTHON_API_URL } from './api-url';
+import { log } from '@/lib/logger';
 
 export interface RecordingRow {
   fileId: string;
@@ -74,18 +75,34 @@ export async function listRecordings(taskId: string, token: string): Promise<Rec
   const res = await fetch(`${PYTHON_API_URL}/files?${params.toString()}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
-  if (!res.ok) return [];
+  if (!res.ok) {
+    // "No take" and "the request failed" used to look identical here, which made a missing
+    // recording impossible to diagnose from the app (SPEC-111 § Debugging).
+    log('[LP Mobile] Recordings: list failed', { taskId, status: res.status });
+    return [];
+  }
   const body = (await res.json()) as { files?: RecordingRow[] };
-  return Array.isArray(body.files) ? body.files : [];
+  const files = Array.isArray(body.files) ? body.files : [];
+  log('[LP Mobile] Recordings: list', {
+    taskId,
+    count: files.length,
+    slots: files.map((file) => file.slot),
+  });
+  return files;
 }
 
 export async function getRecordingUrl(fileId: string, token: string): Promise<string | null> {
   const res = await fetch(`${PYTHON_API_URL}/files/${fileId}/url`, {
     headers: { Authorization: `Bearer ${token}` },
   });
-  if (!res.ok) return null;
+  if (!res.ok) {
+    log('[LP Mobile] Recordings: url failed', { fileId, status: res.status });
+    return null;
+  }
   const body = (await res.json()) as { url?: string };
-  return typeof body.url === 'string' ? body.url : null;
+  const url = typeof body.url === 'string' ? body.url : null;
+  if (!url) log('[LP Mobile] Recordings: url missing in response', { fileId });
+  return url;
 }
 
 export async function deleteRecording(fileId: string, token: string): Promise<boolean> {

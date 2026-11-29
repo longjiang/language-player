@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { ChevronDown } from 'lucide-react-native';
+import { log } from '@/lib/logger';
 import {
   bookProgress,
   liveRecordingSlotsByTask,
@@ -66,6 +67,11 @@ export function TextbookToc({ tree, currentTaskId }: TextbookTocProps) {
         for (const [taskId, slots] of liveRecordingSlotsByTask(result.state)) {
           liveByTask.set(taskId, slots);
         }
+        // Which tasks the file store reports a take for — the completion gate for D ➐ — so a
+        // missing tick can be traced to the files rather than guessed at (SPEC-111).
+        log('[LP Mobile] Task sync: state batch', {
+          withRecording: [...liveRecordingSlotsByTask(result.state).keys()],
+        });
         // The tick is the attempt's: merge the server's, so a task finished on
         // another device is complete here too.
         for (const taskId of batch) {

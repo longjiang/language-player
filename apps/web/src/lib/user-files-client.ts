@@ -9,6 +9,7 @@
 
 import { RECORDING_CHUNK_BYTES, chunkCount } from '@langplayer/textbooks';
 import { PYTHON_API_URL } from '@/lib/api-url';
+import { log } from '@/lib/logger';
 
 export interface RecordingRow {
   fileId: string;
@@ -137,9 +138,20 @@ export async function listRecordings(taskId: string, token: string): Promise<Rec
     headers: { Authorization: `Bearer ${token}` },
     cache: 'no-store',
   });
-  if (!res.ok) return [];
+  if (!res.ok) {
+    // "No take" and "the request failed" used to look identical here, which made a missing
+    // recording impossible to diagnose from the app (SPEC-111 § Debugging).
+    log('[LP Web] Recordings: list failed', { taskId, status: res.status });
+    return [];
+  }
   const body = (await res.json()) as { files?: RecordingRow[] };
-  return Array.isArray(body.files) ? body.files : [];
+  const files = Array.isArray(body.files) ? body.files : [];
+  log('[LP Web] Recordings: list', {
+    taskId,
+    count: files.length,
+    slots: files.map((file) => file.slot),
+  });
+  return files;
 }
 
 export async function getRecordingUrl(fileId: string, token: string): Promise<string | null> {
@@ -147,9 +159,14 @@ export async function getRecordingUrl(fileId: string, token: string): Promise<st
     headers: { Authorization: `Bearer ${token}` },
     cache: 'no-store',
   });
-  if (!res.ok) return null;
+  if (!res.ok) {
+    log('[LP Web] Recordings: url failed', { fileId, status: res.status });
+    return null;
+  }
   const body = (await res.json()) as { url?: string };
-  return typeof body.url === 'string' ? body.url : null;
+  const url = typeof body.url === 'string' ? body.url : null;
+  if (!url) log('[LP Web] Recordings: url missing in response', { fileId });
+  return url;
 }
 
 export async function deleteRecording(fileId: string, token: string): Promise<boolean> {
