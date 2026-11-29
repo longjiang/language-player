@@ -27,6 +27,7 @@ EXTRACTED_DIR = DATA_DIR / "extracted"
 MATCHED_DIR = DATA_DIR / "matched"
 DELIVERABLE = DATA_DIR / "hsk-2025-grammar-matched.csv"
 ADJUDICATIONS = DATA_DIR / "adjudications.csv"
+CORRECTIONS = DATA_DIR / "corrections.csv"
 
 LEVELS = ("1", "2", "3", "4", "5", "6", "7-9")
 

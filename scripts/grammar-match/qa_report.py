@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from common import (  # noqa: E402
     ADJUDICATIONS,
+    CORRECTIONS,
     DELIVERABLE,
     EXTRACTED_DIR,
     LEVELS,
@@ -32,11 +33,7 @@ from common import (  # noqa: E402
 )
 from merge import parse_review  # noqa: E402
 
-# Source typos confirmed by hand, keyed by 2010 code. These are copied verbatim
-# into the deliverable and reported rather than silently corrected.
-KNOWN_TYPOS = {
-    "4.01.4": ("job", "jog", "Even if it’s very cold in winter, he still goes to the playground to job every day."),
-}
+# Source typos are corrected from corrections.csv (an input), not hardcoded here.
 
 
 def load(path: Path) -> list[dict]:
@@ -98,10 +95,21 @@ def main() -> None:
         for item in free:
             unresolved[f"(no code) {item}"] += 1
 
-    typo_rows = []
-    for code, (wrong, right, text) in KNOWN_TYPOS.items():
-        for rid in by_code.get(code, []):
-            typo_rows.append((rid, code, wrong, right, text))
+    # Prefer the artifact merge.py writes: it records how many times each
+    # correction actually fired. Guessing from the output text is unreliable
+    # (`until` also appears in unrelated glosses).
+    corrections = []
+    applied_path = args.out_dir / "corrections-applied.csv"
+    if applied_path.exists():
+        with applied_path.open(newline="", encoding="utf-8") as f:
+            corrections = [c for c in csv.DictReader(f) if c.get("original")]
+        for c in corrections:
+            c["applied"] = c["status"] == "applied"
+    elif CORRECTIONS.exists():
+        with CORRECTIONS.open(newline="", encoding="utf-8") as f:
+            corrections = [c for c in csv.DictReader(f) if c.get("original")]
+        for c in corrections:
+            c["applied"] = False
 
     # Report CSV.
     report_path = args.out_dir / "hsk-2025-grammar-matched-report.csv"
@@ -181,15 +189,27 @@ def main() -> None:
         for ref, n in unresolved.most_common(10):
             lines.append(f"| `{ref}` | {n} |\n")
 
-    lines.append("\n## Source typos carried verbatim\n")
-    if typo_rows:
-        lines.append("| 2025 id | 2010 code | wrote | should be |\n|---|---|---|---|\n")
-        for rid, code, wrong, right, _text in typo_rows:
-            lines.append(f"| {rid} | {code} | {wrong} | {right} |\n")
-        lines.append("\nNot corrected: the spec forbids silently rewriting the "
-                     "source. Any UI showing these glosses inherits the typo.\n")
+    lines.append("\n## Source corrections\n")
+    lines.append("Applied from `corrections.csv` at the output stage; the raw "
+                 "source files stay verbatim. A correction is *not applicable* "
+                 "when its row never matched a 2025 row, so it never reaches the "
+                 "deliverable.\n")
+    if corrections:
+        lines.append("\n| year | row | field | wrote | corrected | in deliverable |\n"
+                     "|---|---|---|---|---|---|\n")
+        for c in corrections:
+            mark = "applied" if c["applied"] else "not applicable"
+            lines.append(f"| {c['year']} | {c['key']} | {c['field']} | "
+                         f"`{c['original']}` | `{c['corrected']}` | {mark} |\n")
+        applied = sum(1 for c in corrections if c["applied"])
+        fired = sum(int(c.get("fires") or 0) for c in corrections)
+        lines.append(f"\n{applied} of {len(corrections)} corrections reach the "
+                     f"deliverable ({fired} row-level fixes, since a reused 2010 "
+                     "row is corrected each time it is emitted). The rest target "
+                     "rows that no 2025 row matched, so they never surface. "
+                     "`validate.py` asserts no corrected original survives.\n")
     else:
-        lines.append("None detected.\n")
+        lines.append("No corrections defined.\n")
 
     lines.append("\n## Known limitations\n")
     lines.append("- `id` **528** (`X了Y，Y了X`) matches `3.07.1` because both "

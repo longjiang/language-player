@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from common import (  # noqa: E402
     ADJUDICATIONS,
+    CORRECTIONS,
     DELIVERABLE,
     EXTRACTED_DIR,
     LEVELS,
@@ -178,6 +179,23 @@ def main() -> None:
         gold_ok = False
         failures.append(f"negative case {neg_id} resolved to forbidden {forbidden}")
     checks.append(("9 gold pairs", gold_ok, "3 positive + 1 negative"))
+
+    # 11. no known source typo survives in the deliverable
+    corr_ok = True
+    corr_count = 0
+    if CORRECTIONS.exists():
+        with CORRECTIONS.open(newline="", encoding="utf-8") as f:
+            corrections = [c for c in csv.DictReader(f) if c.get("original")]
+        corr_count = len(corrections)
+        for c in corrections:
+            for r in rows:
+                for field in ("english", "example_translation", "examples"):
+                    if c["original"] in (r.get(field) or ""):
+                        corr_ok = False
+                        failures.append(
+                            f"id {r['id']} still contains uncorrected {c['original']!r}")
+    checks.append(("11 source typos fixed", corr_ok,
+                   f"{corr_count} corrections, none remaining"))
 
     # 10. determinism
     if args.check_rerun:

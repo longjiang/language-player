@@ -32,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from common import (  # noqa: E402
     ADJUDICATIONS,
+    CORRECTIONS,
     DELIVERABLE,
     EXTRACTED_DIR,
     LEVELS,
@@ -39,6 +40,7 @@ from common import (  # noqa: E402
     level_num,
     write_csv,
 )
+from corrections import Corrections  # noqa: E402
 from match import (  # noqa: E402
     MATCHED,
     OUTPUT_COLUMNS,
@@ -106,8 +108,10 @@ def main() -> None:
     ap.add_argument("--matched-dir", type=Path, default=MATCHED_DIR)
     ap.add_argument("--deliverable", type=Path, default=DELIVERABLE)
     ap.add_argument("--adjudications", type=Path, default=ADJUDICATIONS)
+    ap.add_argument("--corrections", type=Path, default=CORRECTIONS)
     args = ap.parse_args()
 
+    corrections = Corrections(args.corrections)
     rows25 = load_2025(args.extracted_dir)
     rows10 = load_2010(args.extracted_dir)
     index = CandidateIndex(rows10)
@@ -175,11 +179,15 @@ def main() -> None:
     # 4. Emit.
     header = OUTPUT_COLUMNS
     merged: list[list] = []
+    emitted: set[tuple[str, str]] = set()
     per_level: dict[str, list[list]] = defaultdict(list)
 
     for row in sorted(rows25, key=lambda r: int(r["id"])):
         rid = int(row["id"])
         row10, score, status, source = final[rid]
+        emitted.add(("2025", str(rid)))
+        if row10 is not None:
+            emitted.add(("2010", str(row10["id"])))
         review = resolve(row10["review"]) if row10 is not None else []
         review_cell = "[" + ",".join(str(i) for i in review) + "]"
 
@@ -188,13 +196,16 @@ def main() -> None:
             level_num(row["_level"]),
             level_num(row10["_level"]) if row10 is not None else "",
             cell(row["category"]), cell(row["subcategory"]), cell(row["detail"]),
-            cell(row["grammar_point"]), cell(row["examples"]),
+            cell(row["grammar_point"]),
+            cell(corrections.apply("2025", str(rid), "examples", row["examples"])),
             row10["code"] if row10 is not None else "",
             cell(row10["pattern"]) if row10 is not None else "",
-            cell(row10["english"]) if row10 is not None else "",
+            cell(corrections.apply("2010", str(row10["id"]), "english",
+                                   row10["english"])) if row10 is not None else "",
             review_cell,
             cell(row10["example"]) if row10 is not None else "",
-            cell(row10["example_translation"]) if row10 is not None else "",
+            cell(corrections.apply("2010", str(row10["id"]), "example_translation",
+                                   row10["example_translation"])) if row10 is not None else "",
             cell(row10["url"]) if row10 is not None else "",
         ]
         merged.append(record)
@@ -217,6 +228,29 @@ def main() -> None:
     print(f"  unresolved review refs: {len(unresolved)} distinct")
     with_review = sum(1 for r in merged if r[11] != "[]")
     print(f"  rows with resolved review: {with_review}")
+    corr_report = corrections.report(emitted)
+    cr_path = args.matched_dir / "corrections-applied.csv"
+    with cr_path.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=["year", "key", "field", "original",
+                                          "corrected", "note", "fires", "status"],
+                           lineterminator="\n")
+        w.writeheader()
+        w.writerows(corr_report)
+
+    print(f"  corrections applied:  {corrections.used_count()} "
+          f"({len(corrections)} defined, {sum(1 for c in corr_report if c['status'] == 'applied')} distinct)")
+    unused = corrections.unused(emitted)
+    skipped = corrections.not_applicable(emitted)
+    if skipped:
+        print(f"  corrections not applicable (row not in output): {len(skipped)}")
+        for s_ in skipped:
+            print(f"    {s_['year']} {s_['key']}: {s_['original']!r}")
+    if unused:
+        print("\nERROR: corrections that never fired:", file=sys.stderr)
+        for u in unused:
+            print(f"  {u['year']} {u['key']} {u['field']}: {u['original']!r}", file=sys.stderr)
+        raise SystemExit(1)
+
     print(f"\nwrote {args.deliverable}")
     print(f"wrote {len(LEVELS)} per-level files to {args.matched_dir}")
 

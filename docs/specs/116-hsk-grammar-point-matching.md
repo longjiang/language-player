@@ -66,9 +66,9 @@ merged record below. Output is one CSV per 2025 level, then one merged CSV.
 - No database table, API endpoint, or UI in this spec. This produces a CSV
   artifact only.
 - No translation of Chinese category labels (values stay in Chinese).
-- No editorial rewriting of 2010 English glosses or example translations —
-  including known source typos (e.g. "to job" for *to jog*), which are copied
-  verbatim and reported rather than silently fixed.
+- No editorial rewriting beyond the entries in `corrections.csv`. Source typos
+  are corrected, but only through that committed, reviewable list — never by
+  hand-editing the raw syllabi (see [Source corrections](#source-corrections)).
 - Not a strict 1:1 bijection. See [Uniqueness policy](#6-uniqueness-policy-what-reuse-means).
 
 ## Where the data lives
@@ -421,6 +421,34 @@ invent a 2010 candidate that does not exist. It only chooses among real rows or
 returns `none`.
 
 
+## Source corrections
+
+The raw syllabi are third-party data and stay verbatim. Typos are corrected at
+the output stage from **`data/grammar/corrections.csv`**, one row per fix:
+
+```
+year,key,field,original,corrected,note
+2010,206,example_translation,to job every day,to jog every day,wrong word: jog not job
+2025,288,examples,別,别,traditional form of 别 in a simplified-script example
+```
+
+- `key` is the **row id** (2010 `id` or 2025 `id`), not the code. Codes are not
+  unique — several 2010 rows share `5.36.2` — so a code-keyed correction fires
+  against the wrong row or silently matches nothing.
+- `original` is an exact substring; `corrected` replaces it.
+- Applying happens on emit, so a corrected 2010 row is corrected every time it
+  is reused by another 2025 row.
+
+**A correction that should have fired and did not is an error**, not a warning:
+it means the source text changed or the substring was mistyped. `merge.py` exits
+non-zero on that, and distinguishes it from a correction whose row never matched
+any 2025 row (`not_applicable` — harmless, since the row is absent from the
+output). `validate.py` additionally asserts that no corrected original string
+survives anywhere in the deliverable.
+
+Current state: 12 corrections defined, 5 reach the deliverable (7 row-level
+fixes), 7 target rows that no 2025 row matched.
+
 ## Two-pass `review` resolution
 
 `review` cannot be resolved in the same pass that creates the matches: it is a
@@ -475,8 +503,10 @@ The run is accepted only when **all** hold:
    `313↔4.03.4`, plus the negative case `不是……，而是……` must **not** resolve
    to `1.03.2`.
 10. Re-running produces a byte-identical merged file — including after a fresh
-    checkout, since `adjudications.csv` is a committed input rather than
-    regenerated at run time.
+    checkout, since `adjudications.csv` and `corrections.csv` are committed
+    inputs rather than regenerated at run time.
+11. No `original` string from `corrections.csv` survives anywhere in the
+    deliverable, and every correction targeting an emitted row fired.
 
 ## Workplan
 
@@ -621,9 +651,10 @@ same process that made the decisions, so it cannot substitute for that review.
   different granularity means some 2025 rows have no genuine counterpart, and
   some 2010 rows are being reused. Percentage unmatched is a property of the
   data, not a defect.
-- **Source typos propagate.** The 2010 English glosses are copied verbatim
-  ("to job" for *to jog*). Any consumer displaying them to learners inherits
-  the error.
+- **Source typos.** Corrected only where `corrections.csv` says so, and only
+  for rows that reach the output. Typos in 2010 rows no 2025 row matched remain
+  in `extracted/` — harmless for the deliverable, but a consumer reading the
+  2010 files directly would still see them.
 - **Silent drift on re-run.** Threshold or normaliser changes alter the mapping
   without touching source data. The QA report, the committed gold set, and the
   committed `adjudications.csv` are the regression guard — keep them in sync
