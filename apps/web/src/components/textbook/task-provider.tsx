@@ -170,6 +170,23 @@ export function loadPersistedTask(
   }
 }
 
+/**
+ * Listeners told after this device's copy of a task is written.
+ *
+ * The TOC's progress lives in the `[bookId]` layout — a *sibling* of the task page — and it used
+ * to recompute only when the route changed. Checking answers happens inside the task, so the tick
+ * did not appear until the student navigated somewhere else, which reads as "my completion was
+ * not recorded". A save is the moment the truth changes, so it is what the sidebar watches.
+ */
+const stateWriteListeners = new Set<(taskId: string) => void>();
+
+export function subscribeToTaskStateWrites(listener: (taskId: string) => void): () => void {
+  stateWriteListeners.add(listener);
+  return () => {
+    stateWriteListeners.delete(listener);
+  };
+}
+
 export function savePersistedTask(state: PersistedTaskState): void {
   if (typeof window === 'undefined') return;
   try {
@@ -177,6 +194,14 @@ export function savePersistedTask(state: PersistedTaskState): void {
   } catch (err) {
     // Quota or private-mode failure: losing resume is not worth breaking the task.
     log('[LP Web] Textbook: failed to save state for', state.taskId, err);
+    return;
+  }
+  for (const listener of stateWriteListeners) {
+    try {
+      listener(state.taskId);
+    } catch (err) {
+      log('[LP Web] Textbook: a task-state write listener failed', err);
+    }
   }
 }
 

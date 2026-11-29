@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSession } from 'next-auth/react';
@@ -18,7 +18,7 @@ import {
   type TaskProgress,
   type TocTree,
 } from '@langplayer/textbooks';
-import { loadPersistedTask, savePersistedTask } from './task-provider';
+import { loadPersistedTask, savePersistedTask, subscribeToTaskStateWrites } from './task-provider';
 import { TaskTypeIcon } from './task-type-icon';
 import { useT } from '@/hooks/use-t';
 import { fetchTaskState } from '@/lib/task-sync-client';
@@ -73,14 +73,55 @@ export function useBookProgress(tree: TocTree): BookProgress | null {
   const token = status === 'authenticated' ? accessTokenOf(session) : null;
   const [progress, setProgress] = useState<BookProgress | null>(null);
 
+  const ids = useMemo(
+    () => tree.units.flatMap((u) => u.lessons.flatMap((l) => l.tasks)).map((task) => task.id),
+    [tree],
+  );
+  /** Live recording slots from the last `/tasks/state` sweep, kept across device-only repaints. */
+  const liveRef = useRef<Map<string, Set<string>>>(new Map());
+  const idsRef = useRef(new Set(ids));
+  idsRef.current = new Set(ids);
+
+  /** Read the device copy and paint. No network, no writes: safe to call on every task save. */
+  const paintFromDevice = useCallback(() => {
+    const states = new Map(
+      ids.map((id) => [id, loadPersistedTask(id, tree.contentVersion)] as const),
+    );
+    const rolled = statesForProgress(tree, states);
+    for (const [taskId, state] of states) {
+      // A state whose content digest no longer matches the task keeps its answers but loses its
+      // attempt (ADR-0057). Say so: otherwise a silently untickable task looks like lost work.
+      if (state?.attempt && !rolled.get(taskId)?.attempt) {
+        log('[LP Web] Textbook: attempt not counted, the task content changed', taskId);
+      }
+    }
+    setProgress(bookProgress(tree, rolled, liveRef.current));
+  }, [ids, tree]);
+
+  // The task page writes the attempt on Check answers / Mark as complete. It is a sibling of this
+  // layout, so nothing re-renders it: without this the tick only appeared after a navigation.
   useEffect(() => {
-    const ids = tree.units.flatMap((u) => u.lessons.flatMap((l) => l.tasks)).map((task) => task.id);
-    const states = new Map(ids.map((id) => [id, loadPersistedTask(id, tree.contentVersion)] as const));
-    // Paint from the device first: a student with no network still sees progress. The roll-up
-    // reads the states through `statesForProgress`, which drops an attempt whose content digest
-    // no longer matches the task — the answers themselves are never rewritten here (ADR-0057).
-    setProgress(bookProgress(tree, statesForProgress(tree, states)));
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const unsubscribe = subscribeToTaskStateWrites((taskId) => {
+      if (!idsRef.current.has(taskId)) return;
+      // Coalesce a burst of saves (a note writes on each pause) into one repaint.
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        paintFromDevice();
+      }, 60);
+    });
+    return () => {
+      unsubscribe();
+      if (timer) clearTimeout(timer);
+    };
+  }, [paintFromDevice]);
+
+  useEffect(() => {
+    // Paint from the device first: a student with no network still sees progress.
+    paintFromDevice();
     if (!token) return;
+    const states = new Map(ids.map((id) => [id, loadPersistedTask(id, tree.contentVersion)] as const));
 
     let cancelled = false;
     void (async () => {
@@ -116,13 +157,15 @@ export function useBookProgress(tree: TocTree): BookProgress | null {
           savePersistedTask(merged.state);
         }
       }
-      if (!cancelled) setProgress(bookProgress(tree, statesForProgress(tree, states), liveByTask));
+      if (cancelled) return;
+      liveRef.current = liveByTask;
+      setProgress(bookProgress(tree, statesForProgress(tree, states), liveByTask));
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [tree, pathname, token]);
+  }, [tree, pathname, token, ids, paintFromDevice]);
 
   return progress;
 }

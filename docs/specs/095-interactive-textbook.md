@@ -1551,6 +1551,16 @@ the docs UI draws the line in the same place. The decision is derived from the U
 (`useCurrentTaskId`), not passed down, because the sidebar lives in the `[bookId]`
 layout and a layout never receives the child route's params.
 
+**The sidebar repaints when a task is written, not only when the route changes.** It is a
+*sibling* of the task page, so checking answers or marking a task complete never re-rendered
+it; the tick appeared only after the student navigated somewhere else, which reads as "my
+completion was not recorded" (reported 2026-11-29 against E ➊/➋). `savePersistedTask` now
+notifies `subscribeToTaskStateWrites`, and `useBookProgress` re-reads the device copy for the
+written task (coalesced over 60 ms), keeping the last `/tasks/state` recording sweep in a ref so
+the server side is not re-fetched. The same repaint logs when an attempt is not counted because
+the task's content changed (ADR-0057), so a silently untickable task leaves a trace. Mobile's
+TOC is a separate screen and remounts on navigation, so it never had this staleness.
+
 ## Routes
 
 ### Web
