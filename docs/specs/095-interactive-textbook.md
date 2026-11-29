@@ -879,7 +879,10 @@ One case deliberately has none, and the button is **absent** rather than disable
 
 - **E ➊/➋ dictation.** The recording says the sentence the student is asked to write, so a
   transcript there is the answer key with a play button; the booklet has no entry for them
-  either.
+  either. **The absence is not a dead end:** once the task has been checked, each *wrong* item
+  prints the sentence it was meant to be (`review.spell_correct_answer`), which is the same
+  treatment a typed blank gets — so the student can compare what they heard and wrote without the
+  answer being on offer before the attempt (2026-11-29).
 
 **Always available, not gated on checking.** A student who did not catch a word can check
 what was said, which is what the printed booklet is for. It is the student's choice to
@@ -1704,7 +1707,7 @@ Per ADR-0003, UI components are **not shared** between web and mobile; logic and
 | `BulletNotes` | A category heading in primary/bold with its L1 translation underneath (gated by `display.translation`, via `useInstructionTranslation`), over statements each led by a primary speech-bubble icon; the statements are tokenized passage text, so inline blanks and look-ups behave as they do in a passage |
 | `DialoguePassage` | Speaker-labelled L2 lines carrying inline blanks |
 | `NumberedBlanks` | A `① ___ ② ___` row for tasks whose answers have no surrounding passage (A ➋, C ➊/➋) |
-| `DictationField` | Boxed per-character entry for dictation tasks |
+| `DictationField` | Boxed per-character entry for dictation tasks. After the task is checked, a **wrong** item prints the sentence it was meant to be (`review.spell_correct_answer`), the same reveal a typed blank gets — E ➊/➋ offer no transcript, because the recording *is* the sentence being asked for (see [Transcript](#transcript)) |
 | `FreeWrite` | Ungraded writing surface |
 | `NoteCards` | Note cards (D ➎/➏). A printed title is a tokenized, primary/bold `【…】` heading (D ➎); a `headingBlankId` renders an editable `【_______】` heading the student names (D ➏), stored as a free blank so ➐ reads it back. D ➎'s 路线 card also starts from the workbook's printed lines (`BlankSpec.prefill`). Lives in `free-write.tsx` and is exported from it |
 | `useInstructionTranslation` (hook, not a component) | Machine-translates the L2 instructions for the L1 line under them; gated by `display.translation` |
@@ -2044,7 +2047,7 @@ This is the highest-effort, lowest-reuse stimulus in the pilot and is scheduled 
 - **Saving a written task**: **Save** disables itself, shows a spinner and *Saving…*, flushes the sync outbox, then reads *Saved* with a check mark until the next edit. It records no attempt, so the task stays unresolved (no tick, Next still disabled) until **Mark as complete**.
 - **Transcript**: available on every control whose recording has one, at any time — before, during and after answering. The dialog shows the lines tokenized and translated per the student's own settings, and scrolls; a recording with no transcript shows no button at all, so the affordance never promises text that is not there.
 - **Resuming vs. first paint**: on web the task page is server-rendered, and ADR-0044's saved attempt exists only in the browser. So the HTML always shows an **unanswered** task, and the store adopts the saved attempt immediately after hydration — reading device storage while rendering made the first client render disagree with the server's HTML, which React answers by discarding the whole tree (the mismatch A ➋ shipped with: the server's `?` re-rendered as the saved `E`). Nothing is persisted before the attempt is adopted, so an empty store can never overwrite a saved one. A client-side navigation has no server HTML to disagree with and restores the saved answers on the first render.
-- **Checked but incomplete**: checking is allowed; unanswered blanks are marked as such rather than silently graded wrong.
+- **Checked but incomplete**: checking is allowed; unanswered blanks are marked as such rather than silently graded wrong. A checked dictation item shows the sentence it was meant to be, which is the only place E ➊/➋ expose it (see [Transcript](#transcript)).
 - **Self-check**: each question shows *Check answer*; revealing shows the model sentence and turns the control into *Hide answer*, and the reveal survives a reload as a stored response. Checking the last question marks the task complete; there is no task-level check or result banner.
 - **Autoplay blocked**: audio requires an explicit tap; never autoplay.
 - **Edge cases**: audio-less task with `type: listening` (validator flag); a `choose` blank whose bank has one remaining option; `given` blanks excluded from scoring; a task with zero blanks (pure `freeWrite`); a `mockApp` with no goals (pure stimulus — showing a check/completion affordance would be wrong); a `mockApp` whose bridge major version the frame cannot speak (refuse, fall back to the image); a very long passage (continuous scroll — no pagination, see Non-Goals).
