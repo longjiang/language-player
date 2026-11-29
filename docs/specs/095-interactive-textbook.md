@@ -934,8 +934,9 @@ upload with **no rename step**; images are `<lesson><task>-<letter>.<ext>`
 An image that has to be re-exported takes a **new key** (`…-b-v2.jpg`) rather than
 overwriting the old one: the host serves media with a 30-day `max-age`, so replacing the
 bytes under the same URL leaves every client that already loaded it on the old picture
-until its cache expires. B ➎'s B illustration is the one key that carries a `-v2` for
-that reason — its first upload was cropped to the top panel.
+until its cache expires. B ➎'s B illustration and C ➋'s four pictures carry a `-v2` for
+that reason — their first uploads were cropped, and a re-export under the old key would have
+stayed invisible to every client that had already loaded the crop.
 
 ### Schema rules
 

@@ -170,8 +170,10 @@ export const TBLT_HSK4_ASSET_KEYS: string[] = [
   image('c1-b.jpg'),
   image('c1-c.jpg'),
   image('c1-d.jpg'),
-  image('c2-a.jpg'),
-  image('c2-b.jpg'),
-  image('c2-c.jpg'),
-  image('c2-d.jpg'),
+  // C ➋'s four pictures are `-v2`: the first uploads were cropped to a wide band, and the
+  // host caches media for 30 days under an unchanged URL (SPEC-095 § Asset keys).
+  image('c2-a-v2.jpg'),
+  image('c2-b-v2.jpg'),
+  image('c2-c-v2.jpg'),
+  image('c2-d-v2.jpg'),
 ];
