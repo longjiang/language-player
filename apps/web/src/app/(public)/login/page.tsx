@@ -10,7 +10,7 @@ import { AlertCircle, Loader2 } from 'lucide-react';
 import { getExploreUrl } from '@/lib/last-language-pair';
 import { getUserSettings } from '@langplayer/api-client';
 
-function LoginForm() {
+export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const t = useT();

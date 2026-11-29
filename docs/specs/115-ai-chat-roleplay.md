@@ -1497,6 +1497,29 @@ comparable to a handful of explanation follow-ups plus one scene expansion.
   `s` events opening dialogue/narration blocks, partial plain text in each, `[DONE]` →
   tokenized segments, and error → Retry without duplication.
 
+#### Session, form and error boundaries (added 2026-11-29)
+
+These cover the integration failures seen in the first live run rather than the
+render helpers:
+
+- `ai-chat-provider.test.tsx`: no `/ai-chat/conversations` request while the
+  session is loading or signed out (the 401), no previous account's mirror after a
+  sign-out, server list replaces the mirror while cached messages survive, list
+  failure keeps the mirror with an error state, and a row is removed only after the
+  server confirms the delete.
+- `new-chat-form.test.tsx`: Start is disabled below the 10-character create
+  minimum, auto-fill is enabled for a two-character CJK seed and disabled inside
+  the 80-character reserve, appended details never replace the field, and
+  `situation_full` / `pro_required` reach the right inline message. A double click
+  while pending sends one create request.
+- `login/page.test.tsx`: the post-login `/user-settings` read uses the fresh
+  `getSession()` token, is skipped when no token is readable yet, falls back to the
+  explore URL on failure, and an explicit `callbackUrl` skips the read entirely.
+- `packages/api-client/src/client.test.ts`: Flask `{ error }`, proxy/429
+  `errors[0].message` and plain `message` bodies all reach `ApiError.message`; the
+  HTTP status stays in `ApiError.code`, and a non-JSON error page falls back to the
+  Axios message.
+
 ### Backend (pytest, `zerotohero-python-server/test_app.py` style)
 
 - Prompt construction: scene interpolation, `OUTPUT FORMAT` and narration rules
