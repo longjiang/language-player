@@ -142,6 +142,7 @@ docs/
 | 113 | [User File Store](specs/113-user-file-store.md) | 5 | ⬜ Draft |
 | 112 | [Coupon-Driven Sales (sale = a featured coupon)](specs/112-coupon-driven-sales.md) | 10 | 🔄 In progress |
 | 114 | [Tokenized L2 Text in Dictionary Reading Surfaces](specs/114-tokenized-dictionary-surfaces.md) | 4 | ✅ Complete |
+| 115 | [AI Chat — Role-play Conversations in the L2](specs/115-ai-chat-roleplay.md) | 5 | ⬜ Draft |
 
 ## ADRs
 
@@ -199,6 +200,7 @@ docs/
 | 0052 | [The reader fetches pages through a hardened `/proxy` with a reader-service fallback](adr/0052-reader-fetch-hardening-and-fallback.md) | accepted | 2026-11-16 |
 | 0053 | [Task state syncs through Flask, and user files live in a private store on the shared host](adr/0053-task-data-sync-and-user-files.md) | accepted | 2026-11-24 |
 | 0054 | [A sale is a featured coupon; the window lives on the coupon row](adr/0054-sale-window-on-coupon-row.md) | accepted | 2026-11-25 |
+| 0055 | [AI Chat: server-side role-play conversations, one shared chat core, Pro-only](adr/0055-ai-chat-roleplay.md) | proposed | 2026-11-29 |
 
 ## Architecture Docs
 

@@ -66,7 +66,9 @@ Every ADR carries a Metadata block with **Date** and **Status** (`accepted`, `su
 | 0047 | [Mobile inputs stay visible: a keyboard-aware layout, not a bigger scroll area](0047-mobile-keyboard-aware-inputs.md) | accepted | 2026-09-17 |
 | 0048 | [Sale windows are gated on the client clock; sale amounts stay in the backend price rows](0048-client-side-sale-window-gating.md) | superseded (in part, by 0054) | 2026-09-22 |
 | 0049 | [A web EPUB/PDF record that can no longer be read is badged and removed, never silently deleted](0049-unreadable-epub-record-recovery.md) | accepted | 2026-10-16 |
+| 0050 | [Derived content data is maintained by the cheapest mechanism that guarantees correctness](0050-derived-content-data-maintenance.md) | accepted | 2026-10-19 |
 | 0051 | [The `[l1]/[l2]` app shell is static; the request-time APIs live in the API routes](0051-cacheable-app-shell.md) | accepted | 2026-10-27 |
 | 0052 | [The reader fetches pages through a hardened `/proxy` with a reader-service fallback](0052-reader-fetch-hardening-and-fallback.md) | accepted | 2026-11-16 |
 | 0053 | [Task state syncs through Flask, and user files live in a private store on the shared host](0053-task-data-sync-and-user-files.md) | accepted | 2026-11-24 |
 | 0054 | [A sale is a featured coupon; the window lives on the coupon row](0054-sale-window-on-coupon-row.md) | accepted | 2026-11-25 |
+| 0055 | [AI Chat: server-side role-play conversations, one shared chat core, Pro-only](0055-ai-chat-roleplay.md) | proposed | 2026-11-29 |

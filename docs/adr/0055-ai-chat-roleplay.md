@@ -1,0 +1,156 @@
+# ADR-0055 — AI Chat: server-side role-play conversations, one shared chat core, Pro-only
+
+**Status:** Proposed (2026-11-29) — approved for design by the product owner; binding once implementation starts
+**See also:**
+- [SPEC-115: AI Chat — role-play conversations in the L2](../specs/115-ai-chat-roleplay.md) — the design this record authorises
+- [SPEC-035: AI Explanation follow-ups](../specs/035-ai-explanation-follow-ups.md) — the existing "Let DeepSeek Explain" chat whose transport and actions are reused
+- [ADR-0034: Pro gating](0034-pro-gating-freemium-strategy.md) — decision 3 makes AI features hard Pro-only; this record amends its "not advertised" consequence for the AI Chat entry point only
+- [ADR-0023: Proxy Supabase Auth through Flask](0023-proxy-supabase-auth-through-flask.md) and [SPEC-039: Full database migration](../specs/039-full-database-migration-supabase.md) — Flask is the only gateway, Supabase the row store
+- [ADR-0053: Task state syncs through Flask](0053-task-data-sync-and-user-files.md) and [SPEC-111: Task data sync](../specs/111-task-data-sync-and-recordings.md) — the precedent for per-user study data on the server
+- [ADR-0051: Static `[l1]/[l2]` shell](0051-cacheable-app-shell.md) — no `searchParams` under the language pair; the conversation id is a path segment
+- [ADR-0003: Do not share UI components](0003-no-shared-ui.md) — share logic, not views
+- [ADR-0047: Mobile keyboard-aware inputs](0047-mobile-keyboard-aware-inputs.md) — the composer rule
+
+---
+
+## Context
+
+Three things exist today:
+
+1. **Let DeepSeek Explain** (SPEC-035) — a streaming, multi-turn explanation chat,
+   used by the dictionary popup and entry tabs, every reader, the EPUB page,
+   text-block action menus and video Ask AI. It is Pro-only, its prompts are built client-side from
+   `translations.csv` keys, its transcript is client-owned (optionally persisted in
+   `localStorage` / `AsyncStorage`), and its streaming client
+   (`useStreamingExplanation`) is hard-wired to `POST /chatgpt/stream`, whose body is
+   `{ prompt, messages? }` and whose SSE payloads are `{"t": token}` and `[DONE]`.
+2. **The tokenized-text action menu** — Copy, Speak, Let DeepSeek Explain,
+   Translation. Every action already works on a block of L2 text.
+3. **Per-user server storage** — Flask routes over Supabase with JWT ownership,
+   established for notes (SPEC-039) and study data (SPEC-111), with an RLS/grants
+   baseline and a server-side Pro helper (`utils_user_data.is_srs_pro`).
+
+What does not exist is a **role-play** surface: an AI that opens a scene, stays in
+character, speaks only the L2, and keeps replies short and conversational. Its needs
+differ from the explanation chat in four ways that decide this record:
+
+- The system instruction is behavioural (tone, length, no Markdown, stay in
+  character) and must be authoritative for the whole conversation, not a prefix the
+  user's next message can wash out.
+- The transcript is **study work**: it must survive a reinstall and appear on the
+  student's other device.
+- The model must not be callable for free, because multi-turn role-play is the most
+  expensive AI surface in the product.
+- The opening turn is the AI's, so the stored transcript does not start with a user
+  message.
+
+The temptation is to add a third AI stack (new prompt builder, new stream parser,
+new action menu). That is the outcome this record exists to prevent.
+
+## Decision
+
+**1. Conversations are stored on the server, with a client mirror.**
+Two Supabase tables (`ai_chat_conversations`, `ai_chat_messages`) behind Flask CRUD
+and a streaming endpoint. The client keeps a capped mirror
+(`localStorage` / `AsyncStorage`) for instant rendering and reconciliation, but the
+server is authoritative: the list is replaced by the server's rows on every
+successful load, and a delete is confirmed by the server before it is removed
+locally. The message list sent to the model is rebuilt from the stored turns, never
+trusted from the client, so a crafted request cannot inject a fake conversation.
+
+**2. The model is called through a role-play endpoint, not `/chatgpt/stream`.**
+The system prompt, the opening instruction, history trimming, the title prompt and
+the reply sanitizer live in `utils_ai_chat.py`. `/chatgpt/stream` stays exactly as it
+is — it is the explanation chat's single-turn/multi-turn transport and is used by
+surfaces that must keep working unchanged. The role-play endpoint additionally emits a
+`title` event and is non-cached, because replaying a cached reply would ignore the
+scene.
+
+**3. AI Chat is Pro-only and enforced on the server.**
+`utils_user_data.is_srs_pro` gates the create and message endpoints; list/detail/
+delete stay available to a lapsed subscriber so their own history is readable and
+removable. The client shows the existing Pro gate, using the same subscription
+context as the explanation surfaces.
+
+**This amends ADR-0034's "AI explanation is Pro-only and not advertised" stance for
+the AI Chat entry point only.** The product requires a visible **Study → AI Chat**
+menu item; a visible item necessarily advertises an AI feature to free users. AI
+explanations remain unadvertised. The alternative — hiding the item from free users
+— is a one-line client change and does not affect this record's storage, endpoint or
+gate decisions.
+
+**4. One shared chat core; two UIs.**
+The SSE parser is extracted from `useStreamingExplanation` into
+`packages/api-client/src/sse.ts`; both the explanation hook and the new
+`useAiChatStream` use it. Role-play types, limits, title fallback and mirror helpers
+live in `packages/utils` (pure). The message action menu is the existing
+`TextActionMenu`, extended on mobile with the `alwaysShow` / `translationBelow` props
+web already has. `AiExplanation` keeps its UI and only swaps its parser. No new
+markdown renderer, no second tokenizer, no second TTS/translation path.
+
+**5. Replies are plain text and whole-message tokenized.**
+No Markdown is rendered in chat. Unlike the explanation card — where L2 spans are
+wrapped in backticks inside Markdown prose and tokenized individually — a chat
+message is entirely L2, so it is rendered with `TokenizedText` directly. Streaming
+text is shown as plain text and tokenized once on completion, going through the
+existing batched lemmatization pipeline (ARCH-017).
+
+**6. The title is model-generated once, with a deterministic fallback.**
+After the opening reply is persisted, one small non-streaming call produces a 2–5
+word title in the student's L1, sanitized and stored. A failed or empty title falls
+back to `"{AI role} · {situation excerpt}"`; the fallback is stored too, so there is
+no retry loop and the list never shows a blank row.
+
+## Consequences
+
+**Positive**
+
+- A conversation is study data: cross-device, reinstall-proof, deletable, and gone
+  with the account (cascade).
+- Cost is bounded by Pro enforcement, a 30-message / 6 000-char history window, a
+  160-token reply cap, a 500-message conversation cap and a 30/min per-IP limit.
+- The next AI surface reuses the parser, the action menu, the tokenizer and the
+  explanation card instead of duplicating them.
+- The explanation feature is untouched behaviourally: the only change is where its
+  SSE lines are parsed, covered by its existing tests.
+- The server owns the prompt, so the tone contract cannot be edited by the client or
+  diluted by a crafted history.
+
+**Negative / accepted**
+
+- Two AI transport endpoints exist (`/chatgpt/stream` and the role-play stream). They
+  serve different contracts — stateless prompt vs server-owned conversation — and
+  merging them would force the explanation surfaces onto the Pro/auth path they do
+  not need. Sharing happens at the parser, not the route.
+- The mirror is a second copy of data and must be reconciled; the rule "server list
+  replaces the mirror" is the invariant that keeps it honest.
+- The Pro check adds a subscription query to each model turn. It is one indexed read
+  per turn, and it is the price of server-side enforcement.
+- Role-play prompts are English constants, not `prompt.*` i18n keys. That is a
+  deliberate exception to the client-prompt convention: model instructions are not UI
+  copy, and translating guardrails would make behavior locale-dependent. The scene
+  itself is in the student's words, and the title request explicitly names the L1.
+- Title generation adds one small call and a little latency to the opening turn; the
+  greeting is already on screen before the title arrives, so the student never waits
+  for it to start typing.
+
+## Alternatives considered
+
+| Option | Why rejected |
+|---|---|
+| Store conversations only on the device (reader Ask-AI pattern) | Contradicts the requirement that history persists until the student deletes it; a chat started on web would be invisible on the phone, and clearing storage would lose study work. |
+| Store conversations in `user_files` (SPEC-113) | The store is for bytes; a conversation is structured, queryable, per-turn data with ordering, idempotency and a message cap. A JSON blob would lose all of that and complicate deletion per turn. |
+| Generalize `AiExplanation` into a shared chat component | It is a 1 280-line component consumed by the dictionary popup and entry tabs, every reader, the EPUB page, the text-block action menu and video Ask AI. Role-play has a different header, composer, transcript rendering, persistence and title. Generalizing it would put all of those at regression risk for little reuse. |
+| Send the system prompt as the first user message through `/chatgpt/stream` | The client would own the tone contract and the history, so a crafted request could drop or rewrite it; the server could not enforce Pro, persist turns, generate a title or bound cost. |
+| Client-side Pro check only | The endpoint spends money; the client is not a trust boundary. |
+| Reuse the explanation prompt builders (`buildWordExplainPrompt`, `buildExplainBlockPrompt`) | They are word/block explanation prompts with a backtick-tokenization instruction; the role-play prompt is behavioural and whole-message tokenized. Sharing them would produce a muddled prompt on both sides. |
+| Cache role-play replies with `ask_stream_messages_with_cache` | Identical prompts are meaningless in a conversation and a cached reply would ignore the scene state. |
+
+## Follow-up
+
+- When the endpoints ship, add the `/ai-chat/*` rows to [ARCH-003](../arch/003-python-backend-architecture.md).
+- If prompt-adherence violations (long replies, Markdown leakage) show up in the
+  `[ai-chat]` logs, the tuning is a prompt change plus (optionally) a one-line
+  reminder on the next turn — not a schema or API change.
+- If a free trial is ever wanted, it needs a quota decision and a revision of this
+  record; it is not a client flag.
