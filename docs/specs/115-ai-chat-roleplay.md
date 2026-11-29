@@ -80,7 +80,7 @@ Shipped in the monorepo:
 | i18n | 36 new keys in all 18 locales, locale JSONs regenerated. |
 | Asset | Derived 2000×1000 avatar sheet committed to web + mobile. **11 cells are still off-grid** (row 3 col 1; row 9 cols 1–10); regenerate them before trusting those rows. |
 
-Not done yet: applying the migration, a live Flask probe with a Pro account, web/mobile device QA, and the ARCH-003 endpoint table (done below).
+Not done yet: applying the migration, a live Flask probe with a Pro account, and web/mobile device QA. ARCH-003 was updated with the six endpoints in the same commit.
 
 ---
 
@@ -1650,7 +1650,7 @@ end to end`.
 | `docs/adr/README.md` | New row for 0055 (and the missing 0050 row, repaired while editing the table). |
 | `docs/README.md` | Rows for SPEC-115 and ADR-0055 in the master indexes. |
 | `ROADMAP.md` | New planned item under Phase 5. |
-| `docs/arch/003-python-backend-architecture.md` | Add the `/ai-chat/*` rows when the routes ship (item 7). |
+| `docs/arch/003-python-backend-architecture.md` | Updated with the `ai_chat_bp` row and the six-endpoint table. |
 | `docs/specs/035-ai-explanation-follow-ups.md` | No change; it already anticipates "a future AI-chat surface". This spec is that surface for role-play and reuses its presets, not its component. |
 | `ARCH-017` / `ARCH-031` / `ARCH-027` | No change; referenced as the mechanisms reused. |
 
