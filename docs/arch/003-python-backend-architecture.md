@@ -95,7 +95,7 @@ register_routes(MyApp)       # 29 blueprints
 | `/ai-chat/conversations/<id>` | GET | Conversation + ordered messages (segments) | auth | 120/min |
 | `/ai-chat/conversations/<id>` | DELETE | Hard delete (messages cascade) | auth | 60/min |
 | `/ai-chat/conversations/<id>/messages` | POST | SSE turn: `{opener}`, `{text, kind, clientMessageId}`, or `{retry, clientMessageId, text?}`. Emits `s`/`t` segment events, `title`/`avatar` after the opener, then `[DONE]` | auth + Pro | 30/min |
-| `/ai-chat/situation/details` | POST | Auto-fill more details (≤100 words, appended by the client) | auth + Pro | 20/min |
+| `/ai-chat/situation/details` | POST | Auto-fill more details (≤100 words, appended by the client) plus optional `studentRole` / `aiRole` suggestions for empty fields | auth + Pro | 20/min |
 
 The server owns the prompt, history, reply parser and title/avatar metadata; clients send only a turn. Tables: `ai_chat_conversations`, `ai_chat_messages` (SPEC-115, migration `202611290001_ai_chat.sql`).
 
