@@ -54,7 +54,7 @@ merged record below. Output is one CSV per 2025 level, then one merged CSV.
 ## Goals
 
 - Produce `data/grammar/hsk-2025-grammar-matched.csv`: **593 rows**, all seven
-  2025 levels, in the 14-field shape above, deterministic and diffable.
+  2025 levels, in the 15-field shape above, deterministic and diffable.
 - Keep the two source CSVs beside it under version control, so the pipeline is
   reproducible from a clean checkout rather than from a scratch directory.
 - Make the match decision **auditable** — every row either has an automatic
@@ -129,13 +129,13 @@ item 0 so the pipeline is reproducible from the committed sources.
 
 | File | Contents |
 |---|---|
-| `data/grammar/matched/hsk-2025-grammar-level-{N}-matched.csv` | One per level; 14 columns **plus** `match_score` and `match_status` |
-| `data/grammar/hsk-2025-grammar-matched.csv` | The merged deliverable: exactly the 14 columns, all levels |
+| `data/grammar/matched/hsk-2025-grammar-level-{N}-matched.csv` | One per level; 15 columns **plus** `match_score` and `match_status` |
+| `data/grammar/hsk-2025-grammar-matched.csv` | The merged deliverable: exactly the 15 columns, all levels |
 | `data/grammar/matched/hsk-2025-grammar-matched-report.csv` | QA side report: `id, matched_code, match_score, match_status, reason` |
 | `data/grammar/matched/hsk-2025-grammar-matched-unmatched.csv` | Rows with no acceptable match, for adjudication |
 
 Diagnostics live **outside** the deliverable so the final CSV stays exactly the
-14 agreed fields.
+15 agreed fields.
 
 ## Output record: field provenance
 
@@ -221,7 +221,19 @@ For each 2025 row, generate variants of `grammar_point`:
 - expand or drop parentheses (`（没）有什么…` → with and without `没`);
 - keep the whole cell as one variant.
 
-For each 2010 row, generate variants from **`pattern` first**, then
+For each **2025** row, generate variants from the cell itself:
+
+- the whole cell as written;
+- for a word-group cell (one containing `、`), each `、`-separated token as its
+  own candidate — `场、顿、趟` yields `场`, `顿`, `趟`, so it can match the 2010
+  row keyed on any one of them;
+- inline `X/Y` and parenthetical expansions (see [1b](#1b-alternative-expansion)).
+
+> **Splitting on `，` was tried and rejected.** The first draft split on both
+> `、` and `，`, which cuts real patterns apart — `不是……，而是……` becomes a
+> bare `不是……`, and bare words then win by accident. Only enumerations split.
+
+For each **2010** row, generate variants from **`pattern` first**, then
 `structure`:
 
 - split `pattern` on `|` (`无论*都|不管*都` → two candidates);
@@ -253,9 +265,38 @@ score = 0.65*seq + 0.20*ph + 0.15*len
 The `ph` term is what distinguishes `即使……，也……` (2 placeholders) from a bare
 `即使` — without it, short 2010 rows win by accident.
 
+4. **Bare-word penalty:** if `a` has ≥1 placeholder and `b` has none, multiply
+   the score by **0.55**. A 2025 *pattern* must not attach to a 2010 row that
+   is a single word — that is the exact shape of every false positive observed
+   (`不是……，而是……` → bare `4.08.3 可不是！`, `无论……，都/也……` → bare
+   `都 N`). The penalty does not apply in the other direction: a 2025 bare word
+   attaching to a 2010 pattern (`敢` → `敢 V`) is the normal case.
+
+### 3b. Calibration result (2026-11-29)
+
+Calibrated against `scripts/grammar-match/gold.csv` — 42 hand-labelled rows,
+6 per level, half drawn from the weakest-scoring rows and half at random:
+
+| threshold | precision | recall |
+|---|---|---|
+| 0.70 | 0.80 | 0.84 |
+| 0.75 | 0.89 | 0.76 |
+| **0.85** | **0.94** | **0.68** |
+| 0.90 | 0.94 | 0.68 |
+
+0.85 is the chosen acceptance threshold: it admits one known-wrong row out of
+16 accepted (`id` 528, `X了Y，Y了X` matching `3.07.1` because both reduce to the
+CJK sequence `了了`; the correct `7-9.133 X了又Y，Y了又X` scores lower). That
+trade is accepted because the alternative — scoring the full skeleton including
+placeholders — was measured and does *not* fix that row while costing recall.
+
+The deliberately low recall is by design: the remaining matches are recovered by
+[LLM adjudication](#adjudication-llm-first-human-second), not by lowering the
+bar and admitting false positives.
+
 ### 4. Acceptance and tie-breaking
 
-Provisional thresholds, to be calibrated in workplan item 2:
+Thresholds below are the calibrated ones from [3b](#3b-calibration-result-2026-11-29):
 
 | Score | Status | Action |
 |---|---|---|
@@ -395,14 +436,14 @@ Example: 2025 `id` 333 matched 2010 `id` 206, whose `review` is empty → `[]`.
 - UTF-8, **no BOM**, LF line endings, RFC 4180 quoting.
 - `examples` keeps real `\n` inside the quoted cell.
 - `review` is a compact JSON array in the cell (`[]`, `[12,45]`).
-- Rows sorted by 2025 `id` ascending; columns in the fixed 14-field order.
+- Rows sorted by 2025 `id` ascending; columns in the fixed 15-field order.
 - Re-running on unchanged inputs must reproduce a byte-identical file.
 
 ## Validation and acceptance criteria
 
 The run is accepted only when **all** hold:
 
-1. Merged file has exactly **593** rows and the 14 columns in order; the
+1. Merged file has exactly **593** rows and the 15 columns in order; the
    per-level files sum to the same 593 with the per-level counts above.
 2. Every `id` is unique and present in exactly one source level file.
 3. `hsk_2025_level` matches the source level of that `id`.
@@ -475,7 +516,7 @@ acceptance threshold, and write `data/grammar/adjudications.csv`.
 Implement code→id map, `review` resolution, and the merged deliverable.
 
 - **Acceptance**: all ten acceptance criteria above pass; merged file is
-  exactly 14 columns; `review` values all resolve to real ids.
+  exactly 15 columns; `review` values all resolve to real ids.
 - **Commit**: `scripts: resolve HSK grammar cross-references and merge levels`
 
 ### 5. QA report and human trust-check

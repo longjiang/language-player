@@ -1,0 +1,264 @@
+"""Match 2025 HSK grammar points to the 2010 pattern bank (SPEC-116, item 2).
+
+For each 2025 row, score every plausible 2010 candidate and keep the best.
+Writes one `-matched.csv` per level (the 15 output columns plus `match_score`
+and `match_status`) into `data/grammar/matched/`.
+
+The scorer is structure-aware on purpose. Plain token equality was measured at
+43% coverage on 2026-11-29 while confidently producing wrong matches
+(`无论……，都/也……` -> bare `都 N`, `不是……，而是……` -> bare `不是`), so three
+guards are load-bearing:
+
+1. **Leading-connective gate** — the first CJK character must match, else 0.
+2. **Placeholder-count term** — distinguishes a full pattern from a bare word.
+3. **Bare-word penalty** — a 2025 pattern (>=1 slot) may not be matched to a
+   2010 row with no slots; that is the shape of every false positive above.
+
+Usage:
+    python3.10 scripts/grammar-match/match.py
+    python3.10 scripts/grammar-match/match.py --threshold-matched 0.9
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import sys
+from collections import Counter, defaultdict
+from difflib import SequenceMatcher
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from common import (  # noqa: E402
+    EXTRACTED_DIR,
+    LEVELS,
+    MATCHED_DIR,
+    PLACEHOLDER as P,
+    level_num,
+    write_csv,
+)
+from normalize import cjk_only, row_variants, variants  # noqa: E402
+
+OUTPUT_COLUMNS = [
+    "id", "hsk_2025_level", "hsk_2010_level",
+    "category_1", "category_2", "category_3",
+    "grammar_point", "examples",
+    "hsk_standard_course_2016_code", "pattern", "english",
+    "review", "example", "example_translation", "czh_2016_lecture_url",
+]
+
+DIAGNOSTIC_COLUMNS = ["match_score", "match_status"]
+
+MATCHED = "matched"
+NEEDS_REVIEW = "needs_review"
+UNMATCHED = "unmatched"
+
+# Weighting from the spec.
+W_SEQ, W_PH, W_LEN = 0.65, 0.20, 0.15
+
+# A 2025 pattern matched to a slotless 2010 row is the observed false-positive
+# shape; damp it below the acceptance threshold rather than trusting the score.
+BARE_WORD_PENALTY = 0.55
+
+
+def load_level(extracted_dir: Path, year: str, level: str) -> list[dict]:
+    path = extracted_dir / f"hsk-{year}-grammar-level-{level}.csv"
+    if not path.exists():
+        raise SystemExit(f"missing input: {path}\nRun extract.py first.")
+    with path.open(newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    for row in rows:
+        row["_level"] = level
+    return rows
+
+
+def load_2025(extracted_dir: Path) -> list[dict]:
+    return [r for level in LEVELS for r in load_level(extracted_dir, "2025", level)]
+
+
+def load_2010(extracted_dir: Path) -> list[dict]:
+    rows = [r for level in LEVELS for r in load_level(extracted_dir, "2010", level)]
+    for row in rows:
+        row["_variants"] = row_variants(row)
+    return rows
+
+
+def variants_for_2025(row: dict) -> list[str]:
+    """Whole-cell readings, plus individual tokens for a word-group cell.
+
+    Splitting happens only on `、` (enumeration). Splitting on `，` was tried
+    and rejected: it cuts real patterns apart (`不是……，而是……` -> `不是……`),
+    which is exactly how bare words won by accident.
+    """
+    cell = row["grammar_point"]
+    out = list(variants(cell))
+    if "、" in cell:
+        for token in cell.split("、"):
+            if token.strip():
+                out.extend(variants(token))
+
+    seen: set[str] = set()
+    ordered: list[str] = []
+    for v in out:
+        if v and v not in seen:
+            seen.add(v)
+            ordered.append(v)
+    return ordered
+
+
+def score_pair(a: str, b: str) -> float:
+    """Score two normalised skeletons; 0.0 means structurally impossible."""
+    ca, cb = cjk_only(a), cjk_only(b)
+    if not ca or not cb:
+        return 0.0
+    if a == b:
+        return 1.0
+    if ca[0] != cb[0]:  # leading-connective gate
+        return 0.0
+
+    seq = SequenceMatcher(None, ca, cb).ratio()
+
+    pa, pb = a.count(P), b.count(P)
+    if pa == pb:
+        ph = 1.0
+    elif abs(pa - pb) == 1:
+        ph = 0.85
+    else:
+        ph = 0.6
+
+    ln = min(len(ca), len(cb)) / max(len(ca), len(cb))
+
+    score = W_SEQ * seq + W_PH * ph + W_LEN * ln
+
+    if pa > 0 and pb == 0:
+        score *= BARE_WORD_PENALTY
+
+    return score
+
+
+class CandidateIndex:
+    """2010 candidates bucketed by first CJK character, matching the gate."""
+
+    def __init__(self, rows: list[dict]) -> None:
+        self.by_first: dict[str, list[tuple[dict, str]]] = defaultdict(list)
+        for row in rows:
+            for v in row["_variants"]:
+                c = cjk_only(v)
+                if c:
+                    self.by_first[c[0]].append((row, v))
+
+    def best(self, variant: str) -> tuple[float, dict | None]:
+        c = cjk_only(variant)
+        if not c:
+            return 0.0, None
+        best_score, best_row = 0.0, None
+        for row, v in self.by_first.get(c[0], ()):
+            s = score_pair(variant, v)
+            if s > best_score:
+                best_score, best_row = s, row
+            elif s == best_score and s > 0 and best_row is not None:
+                if int(row["id"]) < int(best_row["id"]):
+                    best_row = row
+        return best_score, best_row
+
+
+def _rank(score: float, row: dict, level25: int) -> tuple:
+    """Higher is better: score first, then same level, then lowest 2010 id."""
+    same_level = 1 if level_num(row["_level"]) == level25 else 0
+    return (round(score, 6), same_level, -int(row["id"]))
+
+
+def select(row25: dict, index: CandidateIndex) -> tuple[float, dict | None]:
+    level25 = level_num(row25["_level"])
+    best_score, best_row = 0.0, None
+    for variant in variants_for_2025(row25):
+        score, row10 = index.best(variant)
+        if row10 is None:
+            continue
+        if best_row is None or _rank(score, row10, level25) > _rank(best_score, best_row, level25):
+            best_score, best_row = score, row10
+    return best_score, best_row
+
+
+def status_for(score: float, th_matched: float, th_review: float) -> str:
+    if score >= th_matched:
+        return MATCHED
+    if score >= th_review:
+        return NEEDS_REVIEW
+    return UNMATCHED
+
+
+def output_row(row25: dict, score: float, row10: dict | None) -> list:
+    base = [
+        int(row25["id"]),
+        level_num(row25["_level"]),
+        level_num(row10["_level"]) if row10 is not None else "",
+        row25["category"], row25["subcategory"], row25["detail"],
+        row25["grammar_point"], row25["examples"],
+    ]
+    if row10 is None:
+        payload = ["", "", ""]
+        tail = ["", "", ""]
+    else:
+        payload = [row10["code"], row10["pattern"], row10["english"]]
+        tail = [row10["example"], row10["example_translation"], row10["url"]]
+    return base + payload + ["[]"] + tail
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--extracted-dir", type=Path, default=EXTRACTED_DIR)
+    ap.add_argument("--out-dir", type=Path, default=MATCHED_DIR)
+    ap.add_argument("--threshold-matched", type=float, default=0.85)
+    ap.add_argument("--threshold-review", type=float, default=0.70)
+    args = ap.parse_args()
+
+    rows25 = load_2025(args.extracted_dir)
+    rows10 = load_2010(args.extracted_dir)
+    print(f"2025 rows: {len(rows25)} | 2010 rows: {len(rows10)}")
+
+    index = CandidateIndex(rows10)
+
+    results: list[tuple[dict, float, dict | None, str]] = []
+    for row25 in rows25:
+        score, row10 = select(row25, index)
+        status = status_for(score, args.threshold_matched, args.threshold_review)
+        results.append((row25, score, row10, status))
+
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    header = OUTPUT_COLUMNS + DIAGNOSTIC_COLUMNS
+    per_level: dict[str, list[list]] = defaultdict(list)
+    for row25, score, row10, status in results:
+        per_level[row25["_level"]].append(output_row(row25, score, row10) + [round(score, 4), status])
+
+    for level in LEVELS:
+        write_csv(args.out_dir / f"hsk-2025-grammar-level-{level}-matched.csv",
+                  header, per_level[level])
+
+    dist = Counter(status for _r, _s, _c, status in results)
+    print(f"\nstatus: matched={dist[MATCHED]} needs_review={dist[NEEDS_REVIEW]} "
+          f"unmatched={dist[UNMATCHED]} (of {len(results)})")
+
+    print("\nper level (matched / needs_review / unmatched):")
+    for level in LEVELS:
+        level_statuses = Counter(s for r, _sc, _c, s in results if r["_level"] == level)
+        print(f"  HSK{level:<5} {level_statuses[MATCHED]:>3} / "
+              f"{level_statuses[NEEDS_REVIEW]:>3} / {level_statuses[UNMATCHED]:>3}")
+
+    buckets = Counter()
+    for _r, score, _c, _s in results:
+        if score >= 0.95: buckets["0.95-1.00"] += 1
+        elif score >= 0.85: buckets["0.85-0.95"] += 1
+        elif score >= 0.70: buckets["0.70-0.85"] += 1
+        elif score >= 0.50: buckets["0.50-0.70"] += 1
+        else: buckets["<0.50"] += 1
+    print("\nscore distribution:")
+    for k in ["0.95-1.00", "0.85-0.95", "0.70-0.85", "0.50-0.70", "<0.50"]:
+        print(f"  {k}: {buckets[k]}")
+
+    print(f"\nwrote {len(LEVELS)} files to {args.out_dir}")
+
+
+if __name__ == "__main__":
+    main()
