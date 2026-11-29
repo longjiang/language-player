@@ -127,6 +127,15 @@ export interface BlankSpec {
    */
   answer: string;
   /**
+   * Starting text for a **free** blank — an editable worked example, not an answer.
+   *
+   * D ➎ prints 路线's first two lines as a worked example; the student continues from them,
+   * so the text has to be in the field but must remain editable. It is seeded only when no
+   * response has been saved, and it never scores: a `free` blank is unscored whatever it
+   * contains.
+   */
+  prefill?: string;
+  /**
    * Additional accepted surface forms (e.g. alternate renderings).
    *
    * NOT yet script-variant aware: a traditional form is not automatically accepted

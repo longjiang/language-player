@@ -97,6 +97,7 @@ function mutableResponses(task: Task, persisted?: Record<string, string> | null)
     // re-picks persist like any other response (see isEditableGiven).
     if (blank.kind === 'given' && !isEditableGiven(blank)) out[blank.id] = blank.answer;
     else if (persisted && blank.id in persisted) out[blank.id] = persisted[blank.id]!;
+    else if (blank.kind === 'free' && blank.prefill) out[blank.id] = blank.prefill;
     else out[blank.id] = blank.kind === 'given' ? blank.answer : '';
   }
   return out;

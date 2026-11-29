@@ -45,7 +45,7 @@ The defining property of this content, and therefore of this feature, is that **
 | **D ➋** | the Vancouver recording | five topic rows dragged into the recording's order, each with its description | position blanks (written by the drag) + description bank |
 | **D ➌** | the same recording, presented as two category headings with bulleted statements | 11 typed blanks, 1 given | typed |
 | **D ➍** | the talk's second recording (六D ➍) + transcript | read along — no response | — |
-| **D ➎** | the same recording | 5 note cards, 1 printed as a worked example | free text |
+| **D ➎** | the same recording | 5 note cards, 1 prefilled with the printed worked example | free text |
 | **D ➏** | — | 5 note cards (a draft) | free text |
 | **D ➐** | ➏'s draft, recalled | 1 self-check note; the recording is out of band (in-app capture is [SPEC-111](111-task-data-sync-and-recordings.md) Phase 2) | — |
 | **E ➊ / ➋** | recordings + picture sets | boxed per-character dictation | typed, one box per character |
@@ -330,6 +330,8 @@ merely nicer:
 
 Two surfaces answer a task: inline **blanks**, and the free-text fields behind `freeWrite` / `noteCards`.
 
+**A free blank can start from `prefill`.** D ➎'s 路线 card is the workbook's worked example — two printed lines the student continues — so the field starts with them. The text is seeded only when nothing has been saved (an edit, including clearing the field, wins), it is edited like any other free response, and it never scores: `prefill` is starting text, not an answer. `validateTask` rejects `prefill` on any other blank kind, where it would be silently ignored.
+
 | Kind | Notes |
 |---|---|
 | `given` | worked example; pre-filled, **not scored**. Never changeable to a score, and it never counts toward one. When it names a `pictureSet` it also says which pictures its answer came from: as an illustration slot (B ➎'s 插图一) the box starts on the worked-example *picture* and the student may re-pick it, while as a cell (C ➊'s ①) it opens the choices **read-only**, so the student can see what the printed letter stands for: that dialog marks the prefilled picture as **picked** (not eliminated) and prints the prefilled-example note (`msg.mock_app_example_prefilled`) under its title. When it names a dialog `bank`, its chip opens the choices read-only under the bank's normal heading, with the prefilled-example note below it, and its answer is eliminated there |
@@ -337,7 +339,7 @@ Two surfaces answer a task: inline **blanks**, and the free-text fields behind `
 | `carried` | an **earlier task's pick**, shown read-only: B ➏ prints the pictures B ➎ placed. Never answered, edited or scored here; the value is read from the source task's saved state (see [Carrying a pick into a later task](#carrying-a-pick-into-a-later-task)) |
 | `type` | typed entry, boxed by `expectedLength` where the workbook prints boxes |
 | `goal` | answered **inside a mock app**, never by a blank widget; the app reports an answer the host grades |
-| `free` | free prose (notes, free writing); **recorded but never scored**. Carries `answer: ''` — the field is required for every kind, and "nothing to grade" is expressed by the kind, not by absence |
+| `free` | free prose (notes, free writing); **recorded but never scored**. Carries `answer: ''` — the field is required for every kind, and "nothing to grade" is expressed by the kind, not by absence. May carry `prefill`: editable starting text (D ➎'s 路线 card), seeded only when no response is saved and never scored |
 | `selfCheck` | a question answered in the head: **no input**, a *Check answer / Hide answer* control reveals the model sentence in `answer`. Never scored, never submitted; checking all of a task's questions records its completion (see [Self-check](#self-check)) |
 
 ### Self-check
@@ -1449,7 +1451,7 @@ Per ADR-0003, UI components are **not shared** between web and mobile; logic and
 | `NumberedBlanks` | A `① ___ ② ___` row for tasks whose answers have no surrounding passage (A ➋, C ➊/➋) |
 | `DictationField` | Boxed per-character entry for dictation tasks |
 | `FreeWrite` | Ungraded writing surface |
-| `NoteCards` | Titled note fields (D ➏). Lives in `free-write.tsx` and is exported from it |
+| `NoteCards` | Titled note fields (D ➎/➏). D ➎'s 路线 card starts from the workbook's printed lines (`BlankSpec.prefill`) and the student edits or continues them; D ➏'s are blank. Lives in `free-write.tsx` and is exported from it |
 | `useInstructionTranslation` (hook, not a component) | Machine-translates the L2 instructions for the L1 line under them; gated by `display.translation` |
 
 `MockAppFrame` is the one component whose payload is **not** authored in the task schema — a mock app is its own HTML file behind a frozen bridge contract (see "The Mock App Stimulus").

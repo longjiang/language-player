@@ -26,6 +26,31 @@ describe('TaskResponseStore', () => {
     expect(store.getValue('b2')).toBe('');
   });
 
+  it("seeds a free blank's prefill, and a saved response wins over it", () => {
+    const notes: Task = {
+      ...task,
+      blanks: {
+        b1: { id: 'b1', kind: 'free', answer: '', prefill: '• 分三条线\n• 用地图APP查路线' },
+      },
+    };
+    const seeded = new TaskResponseStore({ task: notes, contentVersion: 1 });
+    expect(seeded.getValue('b1')).toBe('• 分三条线\n• 用地图APP查路线');
+
+    // Editing replaces it like any other free response.
+    seeded.setValue('b1', '我自己的笔记');
+    expect(seeded.getValue('b1')).toBe('我自己的笔记');
+
+    // A saved answer — including a deliberately emptied one — is not re-seeded.
+    const persisted: PersistedTaskState = {
+      taskId: notes.id,
+      contentVersion: 1,
+      responses: { b1: '' },
+      attempt: null,
+    };
+    const restored = new TaskResponseStore({ task: notes, contentVersion: 1, load: () => persisted });
+    expect(restored.getValue('b1')).toBe('');
+  });
+
   it('refuses to edit a given blank', () => {
     const store = make();
     store.setValue('b1', '别的');

@@ -132,6 +132,9 @@ export function validateTask(task: Task, options?: ValidationOptions): Validatio
     } else if (blank.carriedFrom) {
       add('error', `Blank "${key}" declares carriedFrom but is not a carried blank.`, key);
     }
+    if (blank.prefill !== undefined && blank.kind !== 'free') {
+      add('error', `Blank "${key}" declares prefill, which only a free blank can carry.`, key);
+    }
     if (blank.kind === 'choose') {
       if (!blank.bank && !blank.optionSet) {
         add('error', `Choose blank "${key}" has neither a bank nor an optionSet.`, key);

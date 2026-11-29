@@ -177,6 +177,29 @@ describe('a graded task’s controls', () => {
 });
 
 /**
+ * D ➎'s 路线 card is the workbook's worked example: two printed lines the student continues.
+ * They are `prefill` — in the field, editable, and never an answer.
+ */
+describe('a prefilled note card', () => {
+  it('starts with the worked example and stays editable', async () => {
+    await renderTask('tblt-hsk4.u06.D.t5', true);
+    const areas = [...document.querySelectorAll('textarea')];
+    expect(areas).toHaveLength(5);
+    expect(areas[0]!.value).toBe('• 分三条线（蓝、黄、浅蓝）\n• 用地图APP查路线');
+    // It counts as content, so Save is available from the start.
+    expect(button('action.save')!.disabled).toBe(false);
+
+    // Editable like any other note: the field is a draft, not a read-only example.
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
+    await act(async () => {
+      setter.call(areas[0]!, '• 分三条线\n• 我补充的路线');
+      areas[0]!.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(areas[0]!.value).toBe('• 分三条线\n• 我补充的路线');
+  });
+});
+
+/**
  * A task whose blanks are not scored has no verdict, so its control saves instead of
  * checking: Save → a spinner while the attempt is recorded and the queue flushed → Saved ✓,
  * until the next edit brings Save back (SPEC-095 § Task controls and moving on).

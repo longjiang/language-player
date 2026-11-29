@@ -403,9 +403,15 @@ export const lessonD: LessonMeta = {
         },
       ],
       blanks: {
-        // Notes are recorded, not graded — the workbook prints 路线's first two
-        // lines as a worked example, which the student continues.
-        b1: { id: 'b1', kind: 'free', answer: '' },
+        // Notes are recorded, not graded. The workbook prints 路线's first two lines as a
+        // worked example, so `b1` starts with them (`prefill`) and the student edits or
+        // continues the note; a free blank is never scored, so this is not an answer.
+        b1: {
+          id: 'b1',
+          kind: 'free',
+          answer: '',
+          prefill: '• 分三条线（蓝、黄、浅蓝）\n• 用地图APP查路线',
+        },
         b2: { id: 'b2', kind: 'free', answer: '' },
         b3: { id: 'b3', kind: 'free', answer: '' },
         b4: { id: 'b4', kind: 'free', answer: '' },
