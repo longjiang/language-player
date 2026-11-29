@@ -58,7 +58,9 @@ function LoginForm() {
             const session = await getSession();
             const token = (session?.user as { accessToken?: string } | undefined)
               ?.accessToken;
-            const res = await getUserSettings(token);
+            // No token yet means the session is not readable; skip the request
+            // rather than send a guaranteed-401 tokenless call.
+            const res = token ? await getUserSettings(token) : null;
             const pair = res?.settings_v2?.languagePair;
             target = pair?.l1 && pair?.l2
               ? `/${pair.l1}/${pair.l2}/explore`
