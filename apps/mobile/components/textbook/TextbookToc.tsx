@@ -5,6 +5,7 @@ import {
   bookProgress,
   liveRecordingSlotsByTask,
   mergeRemoteTaskState,
+  statesForProgress,
   remoteStateForTask,
   type BookProgress,
   type LessonProgress,
@@ -52,7 +53,10 @@ export function TextbookToc({ tree, currentTaskId }: TextbookTocProps) {
         tasks.map(async (task) => [task.id, await loadPersistedTask(task.id, tree.contentVersion)] as const),
       );
       const states = new Map(entries);
-      if (!cancelled) setProgress(bookProgress(tree, states));
+      // The roll-up reads the states through `statesForProgress`, which drops an attempt whose
+      // content digest no longer matches the task; the answers are never rewritten here
+      // (ADR-0057).
+      if (!cancelled) setProgress(bookProgress(tree, statesForProgress(tree, states)));
       if (!token) return;
       const liveByTask = new Map<string, Set<string>>();
       for (let index = 0; index < tasks.length; index += 20) {
@@ -76,7 +80,9 @@ export function TextbookToc({ tree, currentTaskId }: TextbookTocProps) {
           savePersistedTask(merged.state);
         }
       }
-      if (!cancelled) setProgress(bookProgress(tree, states, liveByTask));
+      if (!cancelled) {
+        setProgress(bookProgress(tree, statesForProgress(tree, states), liveByTask));
+      }
     };
     void load();
     return () => {

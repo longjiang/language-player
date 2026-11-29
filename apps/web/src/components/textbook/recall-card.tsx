@@ -38,8 +38,10 @@ export function RecallCard({ stimulus }: { stimulus: RecallStimulus }) {
   );
 
   useEffect(() => {
-    setValues(loadPersistedTask(stimulus.taskId, ctx.book.contentVersion)?.responses ?? {});
-  }, [stimulus.taskId, ctx.book.contentVersion]);
+    setValues(
+      loadPersistedTask(stimulus.taskId, ctx.book.contentVersion, ctx.book)?.responses ?? {},
+    );
+  }, [stimulus.taskId, ctx.book]);
 
   return (
     <section className="flex flex-col gap-3">

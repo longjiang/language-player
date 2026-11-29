@@ -8,9 +8,13 @@ import {
   type Task,
 } from '@langplayer/textbooks';
 import {
+  adoptedTaskState,
   expandAcceptedVariants,
+  findTask,
   isCompatibleContentVersion,
   normalisePersistedTaskState,
+  taskBlankSignatures,
+  taskContentDigest,
 } from '@langplayer/textbooks';
 import { toTraditional } from '@/lib/chinese-script';
 import { log } from '@/lib/logger';
@@ -47,6 +51,7 @@ export const TEXTBOOK_STORAGE_PREFIX = 'lp:textbook:';
 export async function loadPersistedTask(
   taskId: string,
   contentVersion?: number,
+  book?: BookMeta,
 ): Promise<PersistedTaskState | null> {
   try {
     const raw = await AsyncStorage.getItem(TEXTBOOK_STORAGE_PREFIX + taskId);
@@ -55,21 +60,72 @@ export async function loadPersistedTask(
     // store never sees the old shape (SPEC-111).
     const parsed = normalisePersistedTaskState(JSON.parse(raw));
     if (!parsed || parsed.taskId !== taskId) return null;
-    // The same rule the store applies: state saved against an incompatible content version
-    // is stale, and a reader that skips this — the recall, the TOC — can show answers the
-    // task itself has discarded (ADR-0044). A version that only added tasks is compatible
-    // (ADR-0057), so this is not an equality check.
+
+    // ── The per-blank gate (ADR-0057) ──
+    // Where the caller has the book, a saved answer is checked against the blank it answers:
+    // a changed question loses its answer, and nothing else does. This is the rule the store
+    // applies too; doing it here as well means the readers — the recall card, a carried slot,
+    // the sync mirror — cannot show answers the task itself would have dropped.
+    const task = book ? findTask(book, taskId) : null;
+    if (task) {
+      const adopted = adoptedTaskState(task, parsed);
+      // State saved before signatures existed has no per-blank evidence, so the version gate is
+      // the whole decision for it — exactly as the store treats it. (Self-describing state is
+      // filtered per blank below and does not depend on the version at all.)
+      if (
+        !adopted.hadSignatures &&
+        contentVersion !== undefined &&
+        !isCompatibleContentVersion(parsed.contentVersion, contentVersion)
+      ) {
+        const answers = Object.values(parsed.responses ?? {}).filter((value) => value.trim())
+          .length;
+        log(
+          '[LP Mobile] Textbook: discarding legacy state for',
+          taskId,
+          `- ${answers} answer(s), attempt: ${parsed.attempt ? 'yes' : 'no'}`,
+          `- saved under content version ${parsed.contentVersion}, book is ${contentVersion}`,
+        );
+        return null;
+      }
+      if (adopted.droppedBlankIds.length > 0) {
+        log(
+          '[LP Mobile] Textbook: dropped changed blank answers for',
+          taskId,
+          `- ${adopted.droppedBlankIds.join(', ')}`,
+          `(kept ${Object.keys(adopted.responses).length})`,
+        );
+      }
+      const upgraded: PersistedTaskState = {
+        taskId,
+        contentVersion: parsed.contentVersion,
+        responses: adopted.responses,
+        attempt: adopted.attempt,
+        updatedAt: adopted.updatedAt,
+        blankSignatures: taskBlankSignatures(task),
+        contentDigest: taskContentDigest(task),
+      };
+      // Progressive migration: state written before signatures existed (or whose blanks have
+      // since changed) is rewritten filtered and stamped, so the device copy becomes
+      // self-describing without the student having to edit the task.
+      if (!adopted.hadSignatures || adopted.droppedBlankIds.length > 0) {
+        savePersistedTask(upgraded);
+      }
+      return upgraded;
+    }
+
+    // ── The content-version gate, for readers that have no task (legacy state, the TOC) ──
+    // A version that only added tasks is compatible (ADR-0057), so this is not an equality
+    // check: state saved before an additive change still applies.
     if (
       contentVersion !== undefined &&
       !isCompatibleContentVersion(parsed.contentVersion, contentVersion)
     ) {
+      const answers = Object.values(parsed.responses ?? {}).filter((value) => value.trim()).length;
       log(
         '[LP Mobile] Textbook: discarding state for',
         taskId,
-        'saved under content version',
-        parsed.contentVersion,
-        '-',
-        contentVersion,
+        `- ${answers} answer(s), attempt: ${parsed.attempt ? 'yes' : 'no'}`,
+        `- saved under content version ${parsed.contentVersion}, book is ${contentVersion}`,
       );
       return null;
     }

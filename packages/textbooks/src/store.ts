@@ -19,6 +19,7 @@
  */
 
 import { isCompatibleContentVersion } from './content-version';
+import { adoptedTaskState, taskBlankSignatures, taskContentDigest } from './content-signature';
 import { gradeTask, isBlankScoreable } from './grading';
 import { normalisePersistedTaskState } from './persisted-state';
 import type { BlankSpec, Task, TaskResult } from './types';
@@ -58,6 +59,20 @@ export interface PersistedTaskState {
    * which edit is newer. Missing on state saved before SPEC-111, treated as 0.
    */
   updatedAt?: Record<string, number>;
+  /**
+   * Each blank's signature at save time (ADR-0057).
+   *
+   * This is what makes the content gate **per blank** instead of per book: an answer is kept
+   * only while the question it answers is unchanged. Missing on state saved before signatures
+   * existed, which falls back to the content-version gate and is upgraded on the next save.
+   */
+  blankSignatures?: Record<string, string>;
+  /**
+   * A digest of `blankSignatures` (ADR-0057), so a reader without the task's blanks — the TOC,
+   * which is built from `TocTree` and deliberately not sent the answers — can still tell whether
+   * a saved attempt belongs to the task's current content.
+   */
+  contentDigest?: string;
 }
 
 /** A remote snapshot to merge into the store (SPEC-111 `/tasks/state`). */
@@ -113,6 +128,9 @@ export class TaskResponseStore {
   private responsesSnapshot: Record<string, string> | null = null;
   private attempt: AttemptRecord | null = null;
   private updatedAt: Record<string, number> = {};
+  /** The task's blank signatures, stamped onto every save (ADR-0057). */
+  private signatures: Record<string, string> = {};
+  private digest = '';
   private result: TaskResult | null = null;
   private submitted = false;
   private listeners = new Set<() => void>();
@@ -126,17 +144,28 @@ export class TaskResponseStore {
     // changed still carries `attempts[]`, and a legacy array must never reach the
     // store's reads.
     const loaded = normalisePersistedTaskState(options.load?.() ?? null);
-    // A response saved against a *different* content is stale: the task was re-authored, so
-    // the answers may no longer line up (ADR-0044). Versions that only added tasks are
-    // interchangeable, though — comparing them for equality threw away every answer in the
-    // book when lesson C's ➎–➐ landed (ADR-0057).
-    const usable =
-      loaded && isCompatibleContentVersion(loaded.contentVersion, this.contentVersion)
-        ? loaded
-        : null;
+    /**
+     * The gate, now **per blank** (ADR-0057).
+     *
+     * A state that carries signatures is filtered against the current blanks: a changed
+     * question loses its answer, and nothing else does. State saved before signatures existed
+     * has no per-blank evidence, so it falls back to the content-version gate — compatible
+     * versions are interchangeable (an additive bump keeps every answer) — and the next save
+     * stamps it with signatures, after which the finer rule applies.
+     */
+    let usable: ReturnType<typeof adoptedTaskState> | null = null;
+    if (loaded) {
+      const adopted = adoptedTaskState(this.task, loaded);
+      if (adopted.hadSignatures) usable = adopted;
+      else if (isCompatibleContentVersion(loaded.contentVersion, this.contentVersion)) {
+        usable = adopted;
+      }
+    }
     this.responses = mutableResponses(this.task, usable?.responses);
     this.attempt = usable?.attempt ?? null;
     this.updatedAt = { ...(usable?.updatedAt ?? {}) };
+    this.signatures = taskBlankSignatures(this.task);
+    this.digest = taskContentDigest(this.task);
     this.save = options.save;
   }
 
@@ -279,6 +308,9 @@ export class TaskResponseStore {
     let changed = false;
     for (const [blankId, entry] of Object.entries(remote.responses ?? {})) {
       if (!entry) continue;
+      // A server row can name a blank this task no longer has (an older revision): adopting it
+      // would persist a response nothing renders.
+      if (!this.task.blanks?.[blankId]) continue;
       if (entry.updatedAt <= (this.updatedAt[blankId] ?? 0)) continue;
       if (this.responses[blankId] === entry.value) {
         this.updatedAt[blankId] = entry.updatedAt;
@@ -304,6 +336,10 @@ export class TaskResponseStore {
     responses: { ...this.responses },
     attempt: this.attempt ? { ...this.attempt, responses: { ...this.attempt.responses } } : null,
     updatedAt: { ...this.updatedAt },
+    // Stamped on every save: a task becomes self-describing the first time it is written, and
+    // stays so (ADR-0057).
+    blankSignatures: { ...this.signatures },
+    contentDigest: this.digest,
   });
 
   private persist(): void {

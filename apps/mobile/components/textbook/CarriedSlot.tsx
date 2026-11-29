@@ -36,13 +36,13 @@ export function CarriedSlot({
       setPicked('');
       return;
     }
-    loadPersistedTask(fromTaskId, ctx.book.contentVersion).then((state) => {
+    loadPersistedTask(fromTaskId, ctx.book.contentVersion, ctx.book).then((state) => {
       if (!cancelled) setPicked(state?.responses?.[fromBlankId] ?? '');
     });
     return () => {
       cancelled = true;
     };
-  }, [fromTaskId, fromBlankId]);
+  }, [fromTaskId, fromBlankId, ctx.book]);
 
   // The image and its caption come from the picture set the *source* blank answers from;
   // this task does not carry the set itself.

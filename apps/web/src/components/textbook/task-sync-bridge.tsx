@@ -94,11 +94,11 @@ export function TaskSyncBridge() {
       }
       adoptingRef.current = true;
       try {
-        adopt(store, task.id, contentVersion, result.state);
+        adopt(store, task.id, contentVersion, result.state, ctx?.book);
       } finally {
         adoptingRef.current = false;
       }
-      for (const id of related) mirrorRelatedTask(id, contentVersion, result.state);
+      for (const id of related) mirrorRelatedTask(id, contentVersion, result.state, ctx?.book);
       prevRef.current = store.snapshot();
       flushRef.current();
     });
@@ -166,8 +166,9 @@ function adopt(
   taskId: string,
   contentVersion: number,
   state: TaskStateResponse,
+  book?: NonNullable<ReturnType<typeof useTextbookTask>>['book'],
 ): void {
-  const remote = remoteStateForTask(taskId, state, contentVersion);
+  const remote = remoteStateForTask(taskId, state, contentVersion, book);
   if (!remote.responses && !remote.attempt) return;
   store.adoptRemote(remote);
 }
@@ -182,12 +183,13 @@ function mirrorRelatedTask(
   taskId: string,
   contentVersion: number,
   state: TaskStateResponse,
+  book?: NonNullable<ReturnType<typeof useTextbookTask>>['book'],
 ): void {
-  const remote = remoteStateForTask(taskId, state, contentVersion);
+  const remote = remoteStateForTask(taskId, state, contentVersion, book);
   const entries = Object.entries(remote.responses ?? {});
   if (entries.length === 0 && !remote.attempt) return;
 
-  const local = loadPersistedTask(taskId, contentVersion);
+  const local = loadPersistedTask(taskId, contentVersion, book);
   const responses = { ...(local?.responses ?? {}) };
   const updatedAt = { ...(local?.updatedAt ?? {}) };
   for (const [blankId, entry] of entries) {
@@ -200,5 +202,14 @@ function mirrorRelatedTask(
     remote.attempt && (!local?.attempt || remote.attempt.submittedAt > local.attempt.submittedAt)
       ? remote.attempt
       : (local?.attempt ?? null);
-  savePersistedTask({ taskId, contentVersion, responses, attempt, updatedAt });
+  savePersistedTask({
+    taskId,
+    contentVersion,
+    responses,
+    attempt,
+    updatedAt,
+    // The local read already filtered and stamped this task's state (ADR-0057); keep that.
+    ...(local?.blankSignatures ? { blankSignatures: local.blankSignatures } : {}),
+    ...(local?.contentDigest ? { contentDigest: local.contentDigest } : {}),
+  });
 }

@@ -120,6 +120,16 @@ export {
   COMPATIBLE_CONTENT_VERSIONS,
   isCompatibleContentVersion,
 } from './content-version';
+export {
+  adoptedTaskState,
+  blankSignature,
+  contentDigestMatches,
+  sameBlankSignatures,
+  stampedTaskState,
+  taskBlankSignatures,
+  taskContentDigest,
+} from './content-signature';
+export type { AdoptedTaskState } from './content-signature';
 export { emphasisRanges, stripEmphasis } from './emphasis';
 export type { EmphasizedText } from './emphasis';
 export {
@@ -191,7 +201,13 @@ export type { BookSummary, TocLesson, TocTask, TocTree, TocUnit } from './loader
 // tests can reach the manifest without importing a deep path.
 export { TBLT_HSK4_ASSET_KEYS } from './content/tblt-hsk4/assets';
 
-export { bookProgress, progressForId, summarizeProgress, taskProgress } from './progress';
+export {
+  bookProgress,
+  progressForId,
+  statesForProgress,
+  summarizeProgress,
+  taskProgress,
+} from './progress';
 export { moveRow, moveRowBy, orderFromPositions, sameOrder } from './order';
 export type { OrderRow } from './order';
 export type {

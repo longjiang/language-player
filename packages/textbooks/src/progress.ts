@@ -17,6 +17,7 @@ import { isBlankScoreable } from './grading';
 import { requiredRecordingSlotsIn } from './recordings';
 import type { Task } from './types';
 import type { PersistedTaskState } from './store';
+import type { TocTree } from './loaders';
 
 export interface TaskProgress {
   taskId: string;
@@ -206,4 +207,41 @@ export function summarizeProgress(
     if (p.complete) complete += 1;
   }
   return { attempted, complete, total };
+}
+
+
+/**
+ * Saved state as the **TOC** should read it (ADR-0057).
+ *
+ * The TOC is built from `TocTree`, which deliberately carries no task bodies, so it cannot
+ * compare a saved answer against the blank it answers. What it does carry is each task's
+ * content digest, and a saved state carries the digest it was written under: when they differ,
+ * the task's blanks moved and its saved **attempt** no longer describes it — so the tick and the
+ * score are dropped for the roll-up. The answers themselves are untouched here (the TOC does not
+ * read them, and this must never be persisted back over the device copy).
+ *
+ * State saved before digests existed has none: it passes through, and the content-version gate
+ * that read it has already applied.
+ */
+export function statesForProgress(
+  tree: TocTree,
+  states: Map<string, PersistedTaskState | null>,
+): Map<string, PersistedTaskState | null> {
+  const digestByTask = new Map<string, string>();
+  for (const unit of tree.units) {
+    for (const lesson of unit.lessons) {
+      for (const task of lesson.tasks) digestByTask.set(task.id, task.contentDigest);
+    }
+  }
+
+  const out = new Map<string, PersistedTaskState | null>();
+  for (const [taskId, state] of states) {
+    const current = digestByTask.get(taskId);
+    if (state?.contentDigest && current && state.contentDigest !== current) {
+      out.set(taskId, { ...state, attempt: null });
+    } else {
+      out.set(taskId, state);
+    }
+  }
+  return out;
 }

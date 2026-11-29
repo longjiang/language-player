@@ -84,11 +84,21 @@ export function normalisePersistedTaskState(raw: unknown): PersistedTaskState | 
     }
   }
 
+  // Missing on state saved before per-blank signatures existed (ADR-0057): the store treats that
+  // as "no evidence", falls back to the content-version gate and stamps them on the next save.
+  const blankSignatures = isRecord(raw.blankSignatures)
+    ? stringMap(raw.blankSignatures)
+    : undefined;
+
   return {
     taskId: raw.taskId,
     contentVersion: typeof raw.contentVersion === 'number' ? raw.contentVersion : 0,
     responses: stringMap(raw.responses),
     attempt,
     updatedAt,
+    ...(blankSignatures ? { blankSignatures } : {}),
+    ...(typeof raw.contentDigest === 'string' && raw.contentDigest
+      ? { contentDigest: raw.contentDigest }
+      : {}),
   };
 }

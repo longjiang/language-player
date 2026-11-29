@@ -9,6 +9,7 @@ import {
   bookProgress,
   liveRecordingSlotsByTask,
   mergeRemoteTaskState,
+  statesForProgress,
   remoteStateForTask,
   taskHref,
   type BookProgress,
@@ -74,8 +75,10 @@ export function useBookProgress(tree: TocTree): BookProgress | null {
   useEffect(() => {
     const ids = tree.units.flatMap((u) => u.lessons.flatMap((l) => l.tasks)).map((task) => task.id);
     const states = new Map(ids.map((id) => [id, loadPersistedTask(id, tree.contentVersion)] as const));
-    // Paint from the device first: a student with no network still sees progress.
-    setProgress(bookProgress(tree, states));
+    // Paint from the device first: a student with no network still sees progress. The roll-up
+    // reads the states through `statesForProgress`, which drops an attempt whose content digest
+    // no longer matches the task — the answers themselves are never rewritten here (ADR-0057).
+    setProgress(bookProgress(tree, statesForProgress(tree, states)));
     if (!token) return;
 
     let cancelled = false;
@@ -106,7 +109,7 @@ export function useBookProgress(tree: TocTree): BookProgress | null {
           savePersistedTask(merged.state);
         }
       }
-      if (!cancelled) setProgress(bookProgress(tree, states, liveByTask));
+      if (!cancelled) setProgress(bookProgress(tree, statesForProgress(tree, states), liveByTask));
     })();
 
     return () => {

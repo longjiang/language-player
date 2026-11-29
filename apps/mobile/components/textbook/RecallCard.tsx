@@ -38,13 +38,13 @@ export function RecallCard({ stimulus }: { stimulus: RecallStimulus }) {
 
   useEffect(() => {
     let cancelled = false;
-    loadPersistedTask(stimulus.taskId, ctx.book.contentVersion).then((state) => {
+    loadPersistedTask(stimulus.taskId, ctx.book.contentVersion, ctx.book).then((state) => {
       if (!cancelled) setValues(state?.responses ?? {});
     });
     return () => {
       cancelled = true;
     };
-  }, [stimulus.taskId, ctx.book.contentVersion]);
+  }, [stimulus.taskId, ctx.book]);
 
   return (
     <View className="gap-3">

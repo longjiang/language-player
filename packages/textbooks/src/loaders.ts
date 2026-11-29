@@ -12,6 +12,7 @@
 
 import { requiredRecordingSlotsIn } from './recordings';
 import { tasksIn } from './types';
+import { taskContentDigest } from './content-signature';
 import type { BookMeta, LessonMeta, Task } from './types';
 
 /** A book's shape without loading its tasks — enough to render the picker. */
@@ -106,6 +107,15 @@ export interface TocTask {
   type?: Task['type'];
   /** Slots that must have a stored take before the task is complete (SPEC-111). */
   requiredRecordings: string[];
+  /**
+   * Digest of the task's blank signatures (ADR-0057).
+   *
+   * The tree deliberately excludes task bodies so the browser is not sent every answer, which
+   * leaves the TOC unable to compare signatures directly — this digest is what tells it whether
+   * a saved attempt belongs to the task's current content. It reveals no answer the workbook
+   * does not print, and it is what keeps a tick truthful after an author changes a blank.
+   */
+  contentDigest: string;
 }
 
 export interface TocLesson {
@@ -156,6 +166,7 @@ export function buildTocTree(book: BookMeta): TocTree {
           number: task.number,
           type: task.type,
           requiredRecordings: requiredRecordingSlotsIn(task),
+          contentDigest: taskContentDigest(task),
         })),
       })),
     })),

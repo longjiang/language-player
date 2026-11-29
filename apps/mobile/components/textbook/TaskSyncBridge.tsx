@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import {
   relatedTaskIds,
   remoteStateForTask,
+  type BookMeta,
   type PersistedTaskState,
   type TaskStateResponse,
 } from '@langplayer/textbooks';
@@ -26,6 +27,7 @@ export function TaskSyncBridge() {
 
   const store = ctx?.store ?? null;
   const task = ctx?.task ?? null;
+  const book = ctx?.book;
   const contentVersion = ctx?.book.contentVersion ?? 0;
 
   const adoptedRef = useRef<string | null>(null);
@@ -48,18 +50,18 @@ export function TaskSyncBridge() {
       }
       adoptingRef.current = true;
       try {
-        store.adoptRemote(remoteStateForTask(task.id, result.state, contentVersion));
+        store.adoptRemote(remoteStateForTask(task.id, result.state, contentVersion, book));
       } finally {
         adoptingRef.current = false;
       }
-      for (const id of related) await mirrorRelatedTask(id, contentVersion, result.state);
+      for (const id of related) await mirrorRelatedTask(id, contentVersion, result.state, book);
       prevRef.current = store.snapshot();
     });
 
     return () => {
       cancelled = true;
     };
-  }, [store, task, token, user?.id, contentVersion]);
+  }, [store, task, book, token, user?.id, contentVersion]);
 
   useEffect(() => {
     if (!store || !task || !user?.id) return;
@@ -83,12 +85,13 @@ async function mirrorRelatedTask(
   taskId: string,
   contentVersion: number,
   state: TaskStateResponse,
+  book?: BookMeta,
 ): Promise<void> {
-  const remote = remoteStateForTask(taskId, state, contentVersion);
+  const remote = remoteStateForTask(taskId, state, contentVersion, book);
   const entries = Object.entries(remote.responses ?? {});
   if (entries.length === 0 && !remote.attempt) return;
 
-  const local = await loadPersistedTask(taskId, contentVersion);
+  const local = await loadPersistedTask(taskId, contentVersion, book);
   const responses = { ...(local?.responses ?? {}) };
   const updatedAt = { ...(local?.updatedAt ?? {}) };
   for (const [blankId, entry] of entries) {
@@ -101,5 +104,14 @@ async function mirrorRelatedTask(
     remote.attempt && (!local?.attempt || remote.attempt.submittedAt > local.attempt.submittedAt)
       ? remote.attempt
       : (local?.attempt ?? null);
-  savePersistedTask({ taskId, contentVersion, responses, attempt, updatedAt });
+  savePersistedTask({
+    taskId,
+    contentVersion,
+    responses,
+    attempt,
+    updatedAt,
+    // The local read already filtered and stamped this task's state (ADR-0057); keep that.
+    ...(local?.blankSignatures ? { blankSignatures: local.blankSignatures } : {}),
+    ...(local?.contentDigest ? { contentDigest: local.contentDigest } : {}),
+  });
 }

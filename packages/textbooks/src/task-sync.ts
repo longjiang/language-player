@@ -11,6 +11,8 @@
  */
 
 import { isCompatibleContentVersion } from './content-version';
+import { findTask } from './loaders';
+import type { BookMeta } from './types';
 import type { AttemptRecord, PersistedTaskState, RemoteTaskState } from './store';
 
 /**
@@ -56,6 +58,10 @@ export function mergeRemoteTaskState(
       responses,
       attempt,
       updatedAt,
+      // Signatures and the digest describe the *task*, not the merge: dropping them here would
+      // send the state back to the coarse version gate on the next read (ADR-0057).
+      ...(local?.blankSignatures ? { blankSignatures: local.blankSignatures } : {}),
+      ...(local?.contentDigest ? { contentDigest: local.contentDigest } : {}),
     },
     changed,
   };
@@ -112,12 +118,17 @@ export function remoteStateForTask(
   taskId: string,
   state: TaskStateResponse | null,
   contentVersion: number,
+  book?: BookMeta,
 ): RemoteTaskState {
   if (!state) return {};
+  // A server row names a blank but carries no signature, so the per-blank rule it can be held
+  // to is existence: a row for a blank this revision no longer has describes nothing (ADR-0057).
+  const blanks = book ? findTask(book, taskId)?.blanks : undefined;
   const responses: NonNullable<RemoteTaskState['responses']> = {};
   for (const row of state.responses ?? []) {
     if (row.taskId !== taskId) continue;
     if (!isCompatibleContentVersion(row.contentVersion, contentVersion)) continue;
+    if (blanks && !blanks[row.blankId]) continue;
     responses[row.blankId] = { value: row.value, updatedAt: row.updatedAt };
   }
   const attemptRow = (state.attempts ?? []).find(
