@@ -46,16 +46,21 @@ export function PictureBlankCell({
       : 'border-destructive bg-destructive/10 text-foreground'
     : null;
 
-  // A worked example from the workbook (西安 prints its A) is not the student's to
-  // change, so it is the same cell without the affordance.
+  // A worked example from the workbook (西安 prints its A) is not the student's to change,
+  // but it still opens the choices read-only: that is how the student sees which picture the
+  // prefilled letter stands for. The dashed border keeps it visibly different from an
+  // unanswered cell, and the dialog titles itself with the given answer.
   if (blank.kind === 'given') {
     return (
-      <span
-        className="inline-flex h-6 min-w-9 items-center justify-center rounded-md border border-dashed border-muted-foreground/50 bg-muted/40 px-1.5 align-middle text-sm font-medium text-foreground"
+      <button
+        type="button"
+        onClick={() => choice?.open(blank.id)}
+        aria-label={item ? `${item.letter}. ${item.label}` : blank.answer}
         title={t('review.spell_correct_answer', { answer: blank.answer })}
+        className="inline-flex h-6 min-w-9 cursor-pointer items-center justify-center rounded-md border border-dashed border-muted-foreground/50 bg-muted/40 px-1.5 align-middle text-sm font-medium text-foreground transition-colors hover:border-muted-foreground/70 hover:bg-muted/70"
       >
         {blank.answer}
-      </span>
+      </button>
     );
   }
 

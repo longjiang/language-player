@@ -46,6 +46,7 @@ export const lessonC: LessonMeta = {
           id: 'b1',
           kind: 'given',
           answer: 'A',
+          optionSet: 'ps1',
           audio: [
             {
               key: 'tblt-hsk4/u06/六C ➊ ① 下一站，无锡站.mp3',
@@ -133,6 +134,7 @@ export const lessonC: LessonMeta = {
           id: 'b1',
           kind: 'given',
           answer: 'A',
+          optionSet: 'ps1',
           audio: [
             {
               key: 'tblt-hsk4/u06/六C ➋ ①.mp3',

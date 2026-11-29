@@ -5,6 +5,7 @@ import { render, act, fireEvent } from '@testing-library/react';
 import { findTask, loadBook, type BookMeta, type Task } from '@langplayer/textbooks';
 import { TextbookTaskProvider, useTextbookTask } from './task-provider';
 import { BlankField } from './blank-field';
+import { BlankChoiceProvider } from './blank-choice';
 import { WordBank } from './word-bank';
 
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
@@ -293,5 +294,45 @@ describe('a blank whose choices are in a dialog', () => {
     // Answered: the text is the affordance, and a second caret beside it would be noise.
     expect(button().querySelector('svg')).toBeNull();
     expect(button().textContent).toContain('B');
+  });
+});
+
+/**
+ * C ➊'s ① is a `given` picture-set cell: the workbook prints A. Tapping it opens the same
+ * picture choices read-only, so the student can see which picture the prefilled letter
+ * stands for (SPEC-095 § Picture choices).
+ */
+describe('a given picture-set cell', () => {
+  it('opens the picture choices read-only, showing what A is', async () => {
+    const book = await loadBook('tblt-hsk4');
+    const t = book && findTask(book, 'tblt-hsk4.u06.C.t1');
+    if (!t || !book) throw new Error('task C ➊ did not resolve');
+    render(
+      <TextbookTaskProvider task={t} book={book}>
+        <BlankChoiceProvider>
+          <BlankField blank={t.blanks!.b1!} variant="cell" />
+        </BlankChoiceProvider>
+      </TextbookTaskProvider>,
+    );
+    await act(async () => {});
+
+    const cell = document.querySelector(
+      'button[aria-label="A. 乘客正在乘坐高铁"]',
+    ) as HTMLButtonElement;
+    expect(cell).not.toBeNull();
+    expect(cell.textContent).toBe('A');
+
+    await act(async () => cell.click());
+
+    const dialog = document.querySelector('[role="dialog"]');
+    expect(dialog).not.toBeNull();
+    // The given answer is already placed: its picture is shown, and every tile is inert.
+    const given = dialog!.querySelector(
+      'button[aria-label="A. 乘客正在乘坐高铁"]',
+    ) as HTMLButtonElement;
+    expect(given).not.toBeNull();
+    expect(given.disabled).toBe(true);
+    // Nothing is chosen in a read-only dialog; the title names the correct answer instead.
+    expect(dialog!.querySelectorAll('button[aria-pressed="true"]')).toHaveLength(0);
   });
 });

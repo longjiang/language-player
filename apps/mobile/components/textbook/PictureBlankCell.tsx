@@ -45,13 +45,21 @@ export function PictureBlankCell({
       : 'border-destructive bg-destructive/10'
     : null;
 
-  // A worked example from the workbook (西安 prints its A) is not the student's to
-  // change, so it is the same cell without the affordance.
+  // A worked example from the workbook (西安 prints its A) is not the student's to change,
+  // but it still opens the choices read-only: that is how the student sees which picture the
+  // prefilled letter stands for. The dashed border keeps it visibly different from an
+  // unanswered cell, and the dialog titles itself with the given answer.
   if (blank.kind === 'given') {
     return (
-      <Text className="rounded-md border border-dashed border-border bg-muted/40 px-1.5 text-sm font-medium text-foreground">
-        {blank.answer}
-      </Text>
+      <Pressable
+        onPress={() => choice?.open(blank.id)}
+        hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
+        accessibilityRole="button"
+        accessibilityLabel={item ? `${item.letter}. ${item.label}` : blank.answer}
+        className="rounded-md border border-dashed border-border bg-muted/40 px-1.5 active:bg-muted"
+      >
+        <Text className="text-sm font-medium text-foreground">{blank.answer}</Text>
+      </Pressable>
     );
   }
 

@@ -172,6 +172,8 @@ export const lessonA: LessonMeta = {
           id: 'b1',
           kind: 'given',
           answer: 'A',
+          // The set it answers from, so the cell can open the pictures read-only.
+          optionSet: 'ps1',
           audio: [
             {
               key: 'tblt-hsk4/u06/六A ➋ ① 就要检票了.mp3',
@@ -447,8 +449,10 @@ export const lessonA: LessonMeta = {
       ],
       blanks: {
         // Row 1 is the worked example printed in the workbook.
-        b1: { id: 'b1', kind: 'given', answer: 'E' },
-        b2: { id: 'b2', kind: 'given', answer: 'b' },
+        // Worked examples still name the set they answer from: it is what lets each cell
+        // open the pictures read-only and show what the printed letter stands for.
+        b1: { id: 'b1', kind: 'given', answer: 'E', optionSet: 'transport' },
+        b2: { id: 'b2', kind: 'given', answer: 'b', optionSet: 'places' },
         // The key gives one item per row, covering BOTH columns
         // (`2. 金敏俊: B、c`), so each row's two blanks cite the same key item.
         b3: { id: 'b3', kind: 'choose', answer: 'B', optionSet: 'transport', keyIndex: 2 },

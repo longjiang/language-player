@@ -23,11 +23,13 @@ import { normalisePersistedTaskState } from './persisted-state';
 import type { BlankSpec, Task, TaskResult } from './types';
 
 /**
- * A `given` blank prints as an illustration slot when it names an `optionSet`
- * (B ➎'s 插图一), and a slot is answered at the blank like any other picture blank:
- * the worked example starts the box and the student may re-pick it. Such a blank is
- * therefore editable, while every other `given` blank stays a read-only worked
- * example. Neither is ever scored — this changes what can be written, not grading.
+ * A `given` blank that names an `optionSet` (B ➎'s 插图一, C ➊'s ① A) is an
+ * illustration slot: it is how the blank says which pictures its answer came from.
+ * In the slot printing the worked example starts the box and the student may re-pick
+ * it, so the store must accept the write; in the cell printing the dialog is
+ * read-only, and the UI is what declines it. Every other `given` blank stays a
+ * read-only worked example. Neither is ever scored — this changes what can be
+ * written, not grading.
  */
 function isEditableGiven(blank: BlankSpec): boolean {
   return blank.kind === 'given' && Boolean(blank.optionSet);
