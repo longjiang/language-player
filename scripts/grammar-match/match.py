@@ -45,8 +45,8 @@ OUTPUT_COLUMNS = [
     "id", "hsk_2025_level", "hsk_2010_level",
     "category_1", "category_2", "category_3",
     "grammar_point", "examples",
-    "hsk_standard_course_2016_code", "pattern", "english",
-    "review", "example", "example_translation", "czh_2016_lecture_url",
+    "2010_code", "2010_structure", "2010_structure_english", "2010_wildcard",
+    "2010_review", "2010_example", "2010_example_english", "2010_lecture_url",
 ]
 
 DIAGNOSTIC_COLUMNS = ["match_score", "match_status"]
@@ -256,12 +256,12 @@ def output_row(row25: dict, score: float, row10: dict | None) -> list:
         row25["grammar_point"], row25["examples"],
     ]
     if row10 is None:
-        payload = ["", "", ""]
-        tail = ["", "", ""]
+        payload = ["", "", "", "", "", "", "", ""]
     else:
-        payload = [row10["code"], row10["pattern"], row10["english"]]
-        tail = [row10["example"], row10["example_translation"], row10["url"]]
-    return base + payload + ["[]"] + tail
+        payload = [row10["code"], row10["structure"], row10["english"],
+                   row10["pattern"], row10["review"], row10["example"],
+                   row10["example_translation"], row10["url"]]
+    return base + payload
 
 
 def main() -> None:

@@ -195,29 +195,6 @@ def main() -> None:
               "or set it to none.", file=sys.stderr)
         raise SystemExit(1)
 
-    # 3. code -> [2025 ids] for review resolution.
-    code_to_ids: dict[str, list[int]] = defaultdict(list)
-    for rid, (row10, _score, _status, _src) in final.items():
-        if row10 is not None:
-            code_to_ids[row10["code"]].append(rid)
-    for ids in code_to_ids.values():
-        ids.sort()
-
-    unresolved: Counter[str] = Counter()
-
-    def resolve(text: str) -> list[int]:
-        codes, free = parse_review(text)
-        out: set[int] = set()
-        for code in codes:
-            ids = code_to_ids.get(code)
-            if ids:
-                out.update(ids)
-            else:
-                unresolved[code] += 1
-        for item in free:
-            unresolved[f"(no code) {item}"] += 1
-        return sorted(out)
-
     # 4. Emit.
     header = OUTPUT_COLUMNS + PROVENANCE_COLUMNS
     merged: list[list] = []
@@ -230,8 +207,10 @@ def main() -> None:
         emitted.add(("2025", str(rid)))
         if row10 is not None:
             emitted.add(("2010", str(row10["id"])))
-        review = resolve(row10["review"]) if row10 is not None else []
-        review_cell = "[" + ",".join(str(i) for i in review) + "]"
+        # `2010_review` carries the bank's own codes and hint words verbatim.
+        # It is no longer resolved into 2025 ids: that mapping was lossy and
+        # hid the original cross-reference.
+        review_cell = cell(row10["review"]) if row10 is not None else ""
 
         record = [
             rid,
@@ -241,9 +220,10 @@ def main() -> None:
             cell(row["grammar_point"]),
             cell(corrections.apply("2025", str(rid), "examples", row["examples"])),
             row10["code"] if row10 is not None else "",
-            cell(row10["pattern"]) if row10 is not None else "",
+            cell(row10["structure"]) if row10 is not None else "",
             cell(corrections.apply("2010", str(row10["id"]), "english",
                                    row10["english"])) if row10 is not None else "",
+            cell(row10["pattern"]) if row10 is not None else "",
             review_cell,
             cell(row10["example"]) if row10 is not None else "",
             cell(corrections.apply("2010", str(row10["id"]), "example_translation",
@@ -277,10 +257,10 @@ def main() -> None:
     print(f"  matched (auto):       {statuses['matched']}")
     print(f"  matched (adjudicated): {sum(1 for r in final.values() if r[3] == 'adjudicated' and r[0] is not None)}")
     print(f"  unmatched:            {sum(1 for r in final.values() if r[0] is None)}")
-    print(f"  reused 2010 codes:    {sum(1 for ids in code_to_ids.values() if len(ids) > 1)}")
-    print(f"  unresolved review refs: {len(unresolved)} distinct")
-    with_review = sum(1 for r in merged if r[11] != "[]")
-    print(f"  rows with resolved review: {with_review}")
+    codes_used = Counter(r[8] for r in merged if r[8])
+    print(f"  reused 2010 codes:    {sum(1 for n in codes_used.values() if n > 1)}")
+    with_review = sum(1 for r in merged if r[12])
+    print(f"  rows carrying 2010_review: {with_review}")
     print(f"  columns: {len(header)} ({len(OUTPUT_COLUMNS)} core + "
           f"{len(PROVENANCE_COLUMNS)} provenance)")
     corr_report = corrections.report(emitted)

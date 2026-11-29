@@ -41,15 +41,16 @@ merged record below. Output is one CSV per 2025 level, then one merged CSV.
   "category_3": "让步复句",
   "grammar_point": "即使……，也……",
   "examples": "你即使干到明天早上，恐怕也干不完。\n即使工作再忙，也要常回家看看父母。",
-  "hsk_standard_course_2016_code": "4.01.4",
-  "pattern": "即使*也*",
-  "english": "even if…, still…",
-  "review": [],
-  "example": "即使冬天很冷，他也每天去操场跑步。",
-  "example_translation": "Even if it’s very cold in winter, he still goes to the playground to job every day.",
-  "czh_2016_lecture_url": "https://chinesezerotohero.teachable.com/courses/281078/lectures/4332387"
+  "2010_code": "4.01.4",
+  "2010_structure": "即使……也……",
+  "2010_structure_english": "even if…, still…",
+  "2010_wildcard": "即使*也*",
+  "2010_review": "",
+  "2010_example": "即使冬天很冷，他也每天去操场跑步。",
+  "2010_example_english": "Even if it’s very cold in winter, he still goes to the playground to jog every day.",
+  "2010_lecture_url": "https://chinesezerotohero.teachable.com/courses/281078/lectures/4332387"
 }
-```
+``````
 
 ## Goals
 
@@ -129,12 +130,12 @@ item 0 so the pipeline is reproducible from the committed sources.
 
 | File | Contents |
 |---|---|
-| `data/grammar/matched/hsk-2025-grammar-level-{N}-matched.csv` | One per level; 15 columns **plus** `match_score` and `match_status` |
-| `data/grammar/hsk-2025-grammar-matched.csv` | The merged deliverable: exactly the 15 columns, all levels |
+| `data/grammar/matched/hsk-2025-grammar-level-{N}-matched.csv` | One per level; the same 21 columns as the deliverable |
+| `data/grammar/hsk-2025-grammar-matched.csv` | The merged deliverable: exactly the 21 columns, all levels |
 | `data/grammar/matched/hsk-2025-grammar-matched-report.csv` | QA side report: `id, matched_code, match_score, match_status, reason` |
 | `data/grammar/matched/hsk-2025-grammar-matched-unmatched.csv` | Rows with no acceptable match, for adjudication |
 
-The deliverable carries the **15 agreed fields first, in order**, then five
+The deliverable carries the **16 content fields first, in order**, then five
 provenance columns appended (`match_score`, `match_status`, `match_source`,
 `confidence`, `rationale`) so an adjudication can be reviewed inline rather than
 by joining against `adjudications.csv`. The core 15 keep their positions, so a
@@ -166,18 +167,19 @@ consumer reading by name or by index is unaffected.
 | 6 | `category_3` | 2025 `detail` | Verbatim; empty string when the source cell is empty. |
 | 7 | `grammar_point` | 2025 `grammar_point` | Verbatim, including any embedded line break (see [Edge cases](#edge-cases-carried-from-source)). |
 | 8 | `examples` | 2025 `examples` | Sentences joined with a **real `\n`** (not `<br>`), so downstream code can `.split("\n")`. |
-| 9 | `hsk_standard_course_2016_code` | 2010 `code` | Verbatim (e.g. `4.01.4`). Empty if unmatched. |
-| 10 | `pattern` | 2010 `pattern` | Verbatim, including `\|`-separated alternatives. Empty if unmatched. |
-| 11 | `english` | 2010 `english` | Verbatim. Empty if unmatched. |
-| 12 | `review` | 2010 `review` | Resolved to **2025 ids** — see [Two-pass resolution](#two-pass-review-resolution). Serialised as a compact JSON array (`[]`, `[12,45]`). |
-| 13 | `example` | 2010 `example` | Verbatim. Empty if unmatched. |
-| 14 | `example_translation` | 2010 `example_translation` | Verbatim. Empty if unmatched. |
-| 15 | `czh_2016_lecture_url` | 2010 `url` | Verbatim. Empty if unmatched. |
-| 16 | `scorer_score` | scorer | Best candidate score, 4 dp. Diagnostic only. |
-| 17 | `scorer_status` | scorer | `matched` / `needs_review` / `unmatched` — the **scorer's** verdict, *before* adjudication. |
-| 18 | `match_source` | pipeline | `auto` (score ≥ 0.85) or `adjudicated` (a decision produced the pairing). |
-| 19 | `confidence` | `adjudications.csv` | `high` / `medium` / `low`. **Empty for `auto`** — inventing a confidence would misrepresent the scorer as a decision. |
-| 20 | `rationale` | `adjudications.csv` | One line explaining the choice. Empty for `auto`. |
+| 9 | `2010_code` | 2010 `code` | Verbatim (e.g. `4.01.4`). Empty if unmatched. |
+| 10 | `2010_structure` | 2010 `structure` | The human-readable pattern (`即使……也……`). Empty if unmatched. |
+| 11 | `2010_structure_english` | 2010 `english` | Gloss for `2010_structure`. Empty if unmatched. |
+| 12 | `2010_wildcard` | 2010 `pattern` | The wildcard form, including `\|`-separated alternatives. Empty if unmatched. |
+| 13 | `2010_review` | 2010 `review` | **Verbatim**, including the bank's own codes and hint words (`2.14.2 但是; 4.9.3 可是`). *Not* resolved — see below. Empty if unmatched. |
+| 14 | `2010_example` | 2010 `example` | Verbatim. Empty if unmatched. |
+| 15 | `2010_example_english` | 2010 `example_translation` | Verbatim (typos corrected via `corrections.csv`). Empty if unmatched. |
+| 16 | `2010_lecture_url` | 2010 `url` | Verbatim. Empty if unmatched. |
+| 17 | `scorer_score` | scorer | Best candidate score, 4 dp. Diagnostic only. |
+| 18 | `scorer_status` | scorer | `matched` / `needs_review` / `unmatched` — the **scorer's** verdict, *before* adjudication. |
+| 19 | `match_source` | pipeline | `auto` (score ≥ 0.85) or `adjudicated` (a decision produced the pairing). |
+| 20 | `confidence` | `adjudications.csv` | `high` / `medium` / `low`. **Empty for `auto`** — inventing a confidence would misrepresent the scorer as a decision. |
+| 21 | `rationale` | `adjudications.csv` | One line explaining the choice. Empty for `auto`. |
 
 ### Level normalisation
 
@@ -407,8 +409,8 @@ row.
 
 Worked example — three 2025 rows all involving `就` may each score highest
 against `4.02.4 (虽然/尽管) …… 却`, so all three output rows carry
-`hsk_standard_course_2016_code: 4.02.4`, the same `example`, and the same
-`czh_2016_lecture_url`. The rows remain distinct on the 2025 side (`id`,
+`2010_code: 4.02.4`, the same `2010_example`, and the same
+`2010_lecture_url`. The rows remain distinct on the 2025 side (`id`,
 `grammar_point`, `category_*`); only the attached 2010 payload repeats.
 
 **Decision: reuse is allowed.** The 2025 row is the unit of truth; forcing a
@@ -444,7 +446,7 @@ problem fits comfortably in one context window: 593 rows total, and the full
 
 1. Input per row: the 2025 row (`grammar_point`, `category_*`, `examples`) plus
    the top **k = 5** 2010 candidates by score (their `code`, `structure`,
-   `pattern`, `english`, `example`) — not all 1,016 rows, so the decision is
+   `2010_structure`, `2010_structure_english`, `2010_example`) — not all 1,016 rows, so the decision is
    grounded in real alternatives.
 2. Output per row, one line: `id, chosen_2010_code | none, confidence ∈ {high,
    medium, low}, rationale`.
@@ -502,30 +504,27 @@ survives anywhere in the deliverable.
 Current state: 12 corrections defined, 5 reach the deliverable (7 row-level
 fixes), 7 target rows that no 2025 row matched.
 
-## Two-pass `review` resolution
+## `2010_review` is carried verbatim
 
-`review` cannot be resolved in the same pass that creates the matches: it is a
-cross-reference to **other 2010 codes**, and the code → 2025 `id` map does not
-exist until matching is done.
+The 2010 `review` column is a cross-reference written by the source author, in
+the bank's own notation: `2.14.2 但是; 4.9.3 可是`, sometimes with no code at all
+(`第10课课文4 等`, `甚至`).
 
-**Pass 1 — match.** Match all 593 rows, write per-level files and the code map
-`{2010 code → 2025 id}`.
+An earlier draft resolved these into 2025 `id`s with a second pass. **That was
+removed on review**: the resolution was lossy — it dropped 29 references it
+could not map (section-level codes like `5.4`, free text, and codes no 2025 row
+matched) and rewrote the rest into ids that no longer showed what the author
+actually wrote. `2010_review` now reproduces the source cell exactly, so a
+reader can trace a reference back to the bank.
 
-**Pass 2 — resolve.** For each matched 2010 row, parse `review`. Its cells look
-like `2.14.2 但是\n4.9.3 可是` — a code, a space, then a hint word. Rules:
+Consequences:
 
-1. Split on newlines (the extracted 2010 CSVs already joined these with `; `).
-2. Take the **leading code token** from each entry; ignore the hint word.
-   Hint words (`但是`, `却`, `通过, 经过`) are not needed for the mapping and
-   contain commas that break naive parsing.
-3. Look each code up in the pass-1 map; emit the 2025 `id` as an integer.
-4. Sort ascending, de-duplicate.
-5. Codes with no 2025 match are **dropped from `review`** and listed in the QA
-   report as `unresolved_review_codes` — keeping the column strictly
-   `int[]` rather than mixing in raw strings.
-6. A row whose `review` is empty gets `[]`.
-
-Example: 2025 `id` 333 matched 2010 `id` 206, whose `review` is empty → `[]`.
+- The pipeline is a **single pass**; no code → id map is needed.
+- References are unpadded (`3.6.3`), while bank codes are padded (`3.06.3`).
+  Consumers comparing them must normalise the middle segment; the validator does.
+- `validate.py` checks that every *full* code referenced in `2010_review` exists
+  in the bank. Section-level references (`5.4`) and free text are counted and
+  reported, not treated as errors.
 
 ## Formatting and determinism
 
@@ -539,17 +538,20 @@ Example: 2025 `id` 333 matched 2010 `id` 206, whose `review` is empty → `[]`.
 
 The run is accepted only when **all** hold:
 
-1. Merged file has exactly **593** rows and **20** columns: the 15 core fields
+1. Merged file has exactly **593** rows and **21** columns: the 16 core fields
    in the documented order, then the 5 provenance columns. The per-level files
    sum to the same 593 with the per-level counts above.
 2. Every `id` is unique and present in exactly one source level file.
 3. `hsk_2025_level` matches the source level of that `id`.
-4. Every non-empty `hsk_standard_course_2016_code` exists in a 2010 input, and
-   `hsk_2010_level` equals that 2010 row's normalised level.
+4. Every non-empty `2010_code` exists in a 2010 input, `hsk_2010_level` equals
+   that 2010 row's normalised level, and `2010_structure` matches one of that
+   code's rows.
 5. `examples` is non-empty for 100% of rows and contains at least one sentence.
-6. Every integer in `review` exists as an `id` in the merged file.
-7. Every row either has a `hsk_standard_course_2016_code` or appears in the
-   unmatched file, and the counts reconcile exactly:
+6. Every *full* code referenced in `2010_review` exists in the 2010 bank after
+   section-number normalisation (`3.6.3` → `3.06.3`). Section-level references
+   and free text are counted, not rejected.
+7. Every row either has a `2010_code` or appears in the unmatched file, and the
+   counts reconcile exactly:
    `rows(total) = rows(auto_matched) + rows(adjudicated_matched) + rows(unmatched)`.
 8. `adjudications.csv` covers every row that fell below the automatic threshold,
    exactly once, and every `chosen_2010_code` in it exists in a 2010 input.
@@ -562,7 +564,7 @@ The run is accepted only when **all** hold:
 11. No `original` string from `corrections.csv` survives anywhere in the
     deliverable, and every correction targeting an emitted row fired.
 12. Provenance is consistent: every `adjudicated` row has a decision, its
-    `hsk_standard_course_2016_code` equals that decision's `chosen_code`, and it
+    `2010_code` equals that decision's `chosen_code`, and it
     carries a `confidence`; every `auto` row has no decision and an empty
     `confidence`.
 13. Every matched row satisfies the word rule: some row of its 2010 code
@@ -651,7 +653,7 @@ Open Questions are all resolved.
 | 1 | Where does the deliverable live? | `zerotohero-python-server/data/grammar/`, beside `data/dictionaries/`. Sources in `source/`, intermediates in `extracted/` and `matched/`, deliverable at the top. Committed in the **backend repo**. |
 | 2 | Human or LLM adjudication first? | **LLM first** (in-context, 593 rows fit), then a human reviews only `medium`/`low` decisions plus a 10% sample of `high`. Decisions are committed as an input so the run stays deterministic. |
 | 3 | Is 2010-row reuse acceptable? | **Yes** — see [Uniqueness policy](#6-uniqueness-policy-what-reuse-means). One 2010 row may back several 2025 rows; reuse is counted in the QA report. |
-| 4 | Rename `hsk_standard_course_2016_code`? | **No — keep it.** HSK Standard Course is the Jiang Liping book (2016); the field names its syllabus numbering. |
+| 4 | Rename the 2010 code column? | Initially kept as `hsk_standard_course_2016_code` (HSK Standard Course is the Jiang Liping 2016 book). **Superseded 2026-11-29:** the whole 2010 payload now carries a `2010_` prefix — `2010_code`, `2010_structure`, `2010_structure_english`, `2010_wildcard`, `2010_review`, `2010_example`, `2010_example_english`, `2010_lecture_url` — so provenance is visible from the header alone. |
 | 5 | Commit the source CSVs? | **Yes**, together with the derived data, separated into `source/` vs `extracted/` vs `matched/`. |
 
 ## Open Questions
@@ -660,11 +662,11 @@ None blocking. One caveat still standing:
 
 1. **The merged file does not join to `data/dictionaries/hsk_standard_course.csv`.**
    That file keys grammar points by `book, lesson, dialog` (e.g. `3, 18, 3`) and
-   has zero `x.y.z` codes, while `hsk_standard_course_2016_code` holds
-   `4.01.4`-style values. The two therefore cannot be joined today. If the
-   Grammar feature needs the Standard Course examples, the join has to be built
-   separately on `structure`/`pattern` text — worth deciding when the feature
-   is specced, not now.
+   has zero `x.y.z` codes, while `2010_code` holds `4.01.4`-style values. The two
+   therefore cannot be joined today. If the Grammar feature needs the Standard
+   Course examples, the join has to be built separately on
+   `2010_structure`/`2010_wildcard` text — worth deciding when the feature is
+   specced, not now.
 
 ## Implementation result (2026-11-29)
 
@@ -723,15 +725,22 @@ same process that made the decisions, so it cannot substitute for that review.
   backend repo. A path typo silently writes to the wrong tree, so the script
   must fail loudly when its output root is not inside `data/grammar/`.
 
-## Naming caveats
+## Naming
 
-Both names are intentional and kept:
+All 2010-derived columns share a `2010_` prefix, so a reader can tell the
+syllabus a field came from without consulting this document:
 
-- `hsk_standard_course_2016_code` — HSK Standard Course (Jiang Liping, 2016)
-  syllabus numbering. Note it does **not** join to
-  `data/dictionaries/hsk_standard_course.csv`, which uses `book/lesson/dialog`
-  (see Open Question 1).
-- `czh_2016_lecture_url` — a Chinese Zero to Hero lecture link; the `2016` does
-  not describe the lecture's year, and course ids vary by level
-  (`281078` for HSK 4).
+| Column | Source | Note |
+|---|---|---|
+| `2010_code` | 2010 `code` | HSK Standard Course (Jiang Liping, 2016) numbering. Does **not** join to `data/dictionaries/hsk_standard_course.csv`, which uses `book/lesson/dialog` (see Open Question 1). |
+| `2010_structure` | 2010 `structure` | Human-readable pattern. |
+| `2010_structure_english` | 2010 `english` | Gloss for the above. |
+| `2010_wildcard` | 2010 `pattern` | Wildcard form used as the matching key. |
+| `2010_review` | 2010 `review` | Bank codes, verbatim. |
+| `2010_example` | 2010 `example` | |
+| `2010_example_english` | 2010 `example_translation` | |
+| `2010_lecture_url` | 2010 `url` | Chinese Zero to Hero lecture link; the URL's course id varies by level (`281078` for HSK 4). |
+
+The `2016` in the source's own name refers to the book, not to the lecture's
+year.
 

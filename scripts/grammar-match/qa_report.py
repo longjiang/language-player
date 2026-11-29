@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -31,7 +32,7 @@ from common import (  # noqa: E402
     MATCHED_DIR,
     level_num,
 )
-from merge import parse_review  # noqa: E402
+from merge import normalize_code  # noqa: E402
 
 # Source typos are corrected from corrections.csv (an input), not hardcoded here.
 
@@ -59,7 +60,7 @@ def main() -> None:
     per_level: dict[str, Counter] = defaultdict(Counter)
     for r in rows:
         per_level[r["hsk_2025_level"]]["total"] += 1
-        if r["hsk_standard_course_2016_code"]:
+        if r["2010_code"]:
             per_level[r["hsk_2025_level"]]["matched"] += 1
         else:
             per_level[r["hsk_2025_level"]]["unmatched"] += 1
@@ -67,7 +68,7 @@ def main() -> None:
     # Reuse: one 2010 code attached to several 2025 rows.
     by_code: dict[str, list[str]] = defaultdict(list)
     for r in rows:
-        code = r["hsk_standard_course_2016_code"]
+        code = r["2010_code"]
         if code:
             by_code[code].append(r["id"])
     reused = {c: ids for c, ids in by_code.items() if len(ids) > 1}
@@ -83,21 +84,26 @@ def main() -> None:
     for level in LEVELS:
         for r in load(EXTRACTED_DIR / f"hsk-2010-grammar-level-{level}.csv"):
             bank.setdefault(r["code"], r)
-    matched_ids_by_code = {c: set(ids) for c, ids in by_code.items()}
     for code in by_code:
         src = bank.get(code)
         if not src:
             continue
-        codes, free = parse_review(src["review"])
-        for c in codes:
-            if c not in matched_ids_by_code:
-                unresolved[c] += 1
-        for item in free:
-            unresolved[f"(no code) {item}"] += 1
+        for segment in (src["review"] or "").split(";"):
+            segment = segment.strip()
+            if not segment:
+                continue
+            m = re.match(r"^([0-9][0-9\-]*(?:\.[0-9A-Za-z]+)+)", segment)
+            if not m:
+                unresolved[f"(no code) {segment}"] += 1
+                continue
+            ref = normalize_code(m.group(1))
+            if ref.count(".") == 1 and not ref.startswith("7-9"):
+                unresolved[f"(section) {m.group(1)}"] += 1
+            elif ref not in bank:
+                unresolved[m.group(1)] += 1
 
-    # Prefer the artifact merge.py writes: it records how many times each
-    # correction actually fired. Guessing from the output text is unreliable
-    # (`until` also appears in unrelated glosses).
+    # Corrections: prefer the artifact merge.py writes, which records how many
+    # times each fix actually fired. Guessing from output text is unreliable.
     corrections = []
     applied_path = args.out_dir / "corrections-applied.csv"
     if applied_path.exists():
@@ -117,13 +123,13 @@ def main() -> None:
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
     header = ["id", "hsk_2025_level", "grammar_point", "category_1",
-              "hsk_standard_course_2016_code", "match_source", "confidence",
-              "rationale", "review_resolved"]
+              "2010_code", "match_source", "confidence",
+              "rationale", "2010_review"]
     out = []
     unmatched = []
     for r in rows:
         d = decisions.get(r["id"], {})
-        code = r["hsk_standard_course_2016_code"]
+        code = r["2010_code"]
         status = "auto" if (code and r["id"] not in decisions) else (
             "adjudicated" if code else "unmatched")
         rec = {
@@ -131,11 +137,11 @@ def main() -> None:
             "hsk_2025_level": r["hsk_2025_level"],
             "grammar_point": r["grammar_point"],
             "category_1": r["category_1"],
-            "hsk_standard_course_2016_code": code,
+            "2010_code": code,
             "match_source": status,
             "confidence": d.get("confidence", "auto"),
             "rationale": d.get("rationale", ""),
-            "review_resolved": r["review"],
+            "2010_review": r["2010_review"],
         }
         out.append(rec)
         if not code:
@@ -181,9 +187,11 @@ def main() -> None:
         lines.append(f"| {code} | {', '.join(ids)} |\n")
 
     lines.append("\n## Unresolved `review` references\n")
-    lines.append(f"{len(unresolved)} distinct references could not be mapped to a "
-                 "2025 id. Numeric ones point at codes no 2025 row matched; the "
-                 "free-text ones carry no code at all.\n")
+    lines.append(f"{len(unresolved)} distinct references in `2010_review` do not "
+                 "resolve to a bank code: either a section-level code (`5.4`), a "
+                 "code the bank does not contain, or free text (`第10课课文4 等`). "
+                 "The codes are carried verbatim, so these stay visible rather "
+                 "than being dropped.\n")
     if unresolved:
         lines.append("\n| reference | occurrences |\n|---|---|\n")
         for ref, n in unresolved.most_common(10):

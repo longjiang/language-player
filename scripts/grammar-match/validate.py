@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import re
 import subprocess
 import sys
 from collections import Counter, defaultdict
@@ -20,6 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from match import load_2010, load_2025, word_compatible  # noqa: E402
+from merge import normalize_code  # noqa: E402
 from common import (  # noqa: E402
     ADJUDICATIONS,
     CORRECTIONS,
@@ -34,8 +36,8 @@ CORE_COLUMNS = [
     "id", "hsk_2025_level", "hsk_2010_level",
     "category_1", "category_2", "category_3",
     "grammar_point", "examples",
-    "hsk_standard_course_2016_code", "pattern", "english",
-    "review", "example", "example_translation", "czh_2016_lecture_url",
+    "2010_code", "2010_structure", "2010_structure_english", "2010_wildcard",
+    "2010_review", "2010_example", "2010_example_english", "2010_lecture_url",
 ]
 PROVENANCE_COLUMNS = ["scorer_score", "scorer_status", "match_source",
                       "confidence", "rationale"]
@@ -121,9 +123,10 @@ def main() -> None:
     rows25_by_id = {r["id"]: r for r in load_2025(EXTRACTED_DIR)}
     code_ok = True
     for r in rows:
-        code = r["hsk_standard_course_2016_code"]
+        code = r["2010_code"]
         if not code:
-            if r["hsk_2010_level"] or r["pattern"] or r["english"]:
+            if (r["hsk_2010_level"] or r["2010_structure"]
+                    or r["2010_structure_english"] or r["2010_wildcard"]):
                 code_ok = False
                 failures.append(f"id {r['id']} has no code but carries a 2010 payload")
             continue
@@ -141,26 +144,38 @@ def main() -> None:
     bad_examples = [r["id"] for r in rows if not r["examples"].strip()]
     checks.append(("5 examples present", not bad_examples, f"{len(bad_examples)} empty"))
 
-    # 6. review ids resolve
+    # 6. 2010_review keeps the bank's codes verbatim
     review_ok = True
+    review_refs = 0
+    section_refs = 0
     for r in rows:
-        cell = r["review"]
-        if not (cell.startswith("[") and cell.endswith("]")):
-            review_ok = False
-            failures.append(f"id {r['id']} review is not a JSON array: {cell!r}")
+        text = r["2010_review"]
+        if not text:
             continue
-        inner = cell[1:-1].strip()
-        if not inner:
-            continue
-        for part in inner.split(","):
-            target = part.strip()
-            if not target.isdigit() or target not in by_id:
+        for segment in text.split(";"):
+            segment = segment.strip()
+            if not segment:
+                continue
+            m = re.match(r"^([0-9][0-9\-]*(?:\.[0-9A-Za-z]+)+)", segment)
+            if not m:
+                continue  # free-text reference such as "第10课课文4 等"
+            raw = m.group(1)
+            # The bank writes `3.06.3`; review cells write `3.6.3`. Normalise
+            # before looking up, exactly as merge.py does for payloads.
+            code = normalize_code(raw)
+            if code.count(".") == 1 and not code.startswith("7-9"):
+                section_refs += 1  # a section-level reference, e.g. `5.4`
+                continue
+            review_refs += 1
+            if code not in bank:
                 review_ok = False
-                failures.append(f"id {r['id']} review ref {target!r} is not a known 2025 id")
-    checks.append(("6 review ids resolve", review_ok, "all refs point at real ids"))
+                failures.append(
+                    f"id {r['id']} 2010_review names unknown code {raw!r}")
+    checks.append(("6 2010_review codes", review_ok,
+                   f"{review_refs} full codes present; {section_refs} section-level refs"))
 
     # 7. reconciliation
-    matched = sum(1 for r in rows if r["hsk_standard_course_2016_code"])
+    matched = sum(1 for r in rows if r["2010_code"])
     unmatched = len(rows) - matched
     checks.append(("7 reconciliation", matched + unmatched == len(rows),
                    f"matched={matched} unmatched={unmatched} total={len(rows)}"))
@@ -179,12 +194,12 @@ def main() -> None:
     # 9. gold pairs
     gold_ok = True
     for rid, expected in GOLD_PAIRS.items():
-        got = by_id[rid]["hsk_standard_course_2016_code"]
+        got = by_id[rid]["2010_code"]
         if got != expected:
             gold_ok = False
             failures.append(f"gold pair {rid}: expected {expected}, got {got!r}")
     neg_id, forbidden = GOLD_NEGATIVE
-    if by_id[neg_id]["hsk_standard_course_2016_code"] == forbidden:
+    if by_id[neg_id]["2010_code"] == forbidden:
         gold_ok = False
         failures.append(f"negative case {neg_id} resolved to forbidden {forbidden}")
     checks.append(("9 gold pairs", gold_ok, "3 positive + 1 negative"))
@@ -212,7 +227,7 @@ def main() -> None:
     prov_ok = True
     for r in rows:
         src = r["match_source"]
-        code = r["hsk_standard_course_2016_code"]
+        code = r["2010_code"]
         d = decisions_by_id.get(r["id"])
         if src == "adjudicated":
             if not d:
@@ -254,7 +269,7 @@ def main() -> None:
     if rows25_by_id:
         pass
     for r in rows:
-        code = r["hsk_standard_course_2016_code"]
+        code = r["2010_code"]
         if not code:
             continue
         row25 = rows25_by_id.get(r["id"])
