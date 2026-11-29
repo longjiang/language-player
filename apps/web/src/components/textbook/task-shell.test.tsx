@@ -183,6 +183,20 @@ describe('a graded task’s controls', () => {
 describe('a prefilled note card', () => {
   it('starts with the worked example and stays editable', async () => {
     await renderTask('tblt-hsk4.u06.D.t5', true);
+
+    // Each card title is a tokenized, primary/bold 【…】 heading.
+    const titles = [...document.querySelectorAll('h3')];
+    expect(titles.map((title) => title.textContent)).toEqual([
+      '【路线】',
+      '【买票、支付】',
+      '【站台等车】',
+      '【运营时刻】',
+      '【其它】',
+    ]);
+    expect(titles[0]!.className).toContain('text-primary');
+    expect(titles[0]!.className).toContain('font-semibold');
+    expect(titles[0]!.querySelector('[data-tokenized]')?.textContent).toBe('路线');
+
     const areas = [...document.querySelectorAll('textarea')];
     expect(areas).toHaveLength(5);
     expect(areas[0]!.value).toBe('• 分三条线（蓝、黄、浅蓝）\n• 用地图APP查路线');

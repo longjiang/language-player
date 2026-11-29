@@ -1451,7 +1451,7 @@ Per ADR-0003, UI components are **not shared** between web and mobile; logic and
 | `NumberedBlanks` | A `① ___ ② ___` row for tasks whose answers have no surrounding passage (A ➋, C ➊/➋) |
 | `DictationField` | Boxed per-character entry for dictation tasks |
 | `FreeWrite` | Ungraded writing surface |
-| `NoteCards` | Titled note fields (D ➎/➏). D ➎'s 路线 card starts from the workbook's printed lines (`BlankSpec.prefill`) and the student edits or continues them; D ➏'s are blank. Lives in `free-write.tsx` and is exported from it |
+| `NoteCards` | Titled note fields (D ➎/➏). Each title is a tokenized, primary/bold `【…】` heading. D ➎'s 路线 card starts from the workbook's printed lines (`BlankSpec.prefill`) and the student edits or continues them; D ➏'s are blank. Lives in `free-write.tsx` and is exported from it |
 | `useInstructionTranslation` (hook, not a component) | Machine-translates the L2 instructions for the L1 line under them; gated by `display.translation` |
 
 `MockAppFrame` is the one component whose payload is **not** authored in the task schema — a mock app is its own HTML file behind a frozen bridge contract (see "The Mock App Stimulus").
