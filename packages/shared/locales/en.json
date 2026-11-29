@@ -1471,6 +1471,7 @@
         "showing_all_discovered": "Showing all discovered videos. Eligibility filters appear in the Add phase.",
         "showing_count": "Showing {shown} of {total}",
         "shows_admin_hint": "TV shows and talks for a language. Hidden items are included by default so nothing stays invisible.",
+        "sign_in_to_ai_chat": "Sign in to use AI Chat.",
         "sign_in_to_review": "Sign in to review words.",
         "signup_analytics_hint": "New accounts created per day since the Supabase auth cutover.",
         "signups_exclude_imported": "Imported Directus accounts are excluded, so “All time” starts at the Supabase cutover.",

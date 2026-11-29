@@ -16,6 +16,7 @@ import {
   listAiChatConversations,
 } from '@langplayer/api-client';
 import { mergeConversationLists, sortConversations } from '@langplayer/utils';
+import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { log } from '@/lib/logger';
 import { readAiChatMirror, writeAiChatMirror } from '@/lib/ai-chat-storage';
@@ -35,6 +36,8 @@ const AiChatContext = createContext<AiChatContextValue | null>(null);
 /** AI Chat list state (SPEC-115) — mobile counterpart of the web provider. */
 export function AiChatProvider({ children }: { children: React.ReactNode }) {
   const { l2Lang } = useLanguage();
+  const { user } = useAuth();
+  const userId = user?.id;
   const [conversations, setConversations] = useState<AiChatMirrorConversation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -47,6 +50,10 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
   );
 
   const refresh = useCallback(async () => {
+    if (!userId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(false);
     try {
@@ -69,9 +76,16 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [l2Lang.code, persist]);
+  }, [l2Lang.code, userId, persist]);
 
   useEffect(() => {
+    if (!userId) {
+      // Signed out: no request and no previous account's mirror.
+      setConversations([]);
+      setError(false);
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     setLoading(true);
     void (async () => {
@@ -83,7 +97,7 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [l2Lang.code, refresh]);
+  }, [l2Lang.code, userId, refresh]);
 
   const remove = useCallback(
     async (id: string) => {

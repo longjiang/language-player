@@ -1424,6 +1424,7 @@
         "showing_all_discovered": "見つかった動画をすべて表示しています。適格性フィルターは追加段階で表示されます。",
         "showing_count": "{shown} / {total} 件を表示",
         "shows_admin_hint": "言語ごとの番組とトークです。既定で非表示も含めるため、見えないままにはなりません。",
+        "sign_in_to_ai_chat": "AIチャットを使うにはサインインしてください。",
         "sign_in_to_review": "単語を確認するにはサインインしてください。",
         "signup_analytics_hint": "Supabase 認証への切り替え以降に毎日作成された新規アカウント。",
         "signups_exclude_imported": "インポートされた Directus アカウントは除外されるため、「全期間」は Supabase への切り替え時点から始まります。",

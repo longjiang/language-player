@@ -1424,6 +1424,7 @@
         "showing_all_discovered": "Todos os vídeos descobertos são mostrados. Os filtros de elegibilidade aparecem na fase de adicionar.",
         "showing_count": "A mostrar {shown} de {total}",
         "shows_admin_hint": "Séries e palestras de um idioma. Os itens ocultos são incluídos por predefinição para que nada fique invisível.",
+        "sign_in_to_ai_chat": "Inicie sessão para usar o chat de IA.",
         "sign_in_to_review": "Faça login para revisar palavras.",
         "signup_analytics_hint": "Novas contas criadas por dia desde a mudança para a autenticação do Supabase.",
         "signups_exclude_imported": "As contas Directus importadas são excluídas, pelo que \"Todo o período\" começa na mudança para o Supabase.",

@@ -1404,6 +1404,7 @@
         "showing_all_discovered": "顯示所有已發現的影片。新增階段才會出現資格篩選。",
         "showing_count": "顯示 {shown} / {total}",
         "shows_admin_hint": "某語言的劇集與講座。預設包含隱藏項目，避免被忽略。",
+        "sign_in_to_ai_chat": "登入後即可使用 AI 對話。",
         "sign_in_to_review": "登入以複習單字。",
         "signup_analytics_hint": "自切換至 Supabase 驗證以來每天建立的新帳號數。",
         "signups_exclude_imported": "已排除匯入的 Directus 帳號，因此「全部時間」從切換至 Supabase 時開始。",

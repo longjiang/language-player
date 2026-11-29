@@ -1424,6 +1424,7 @@
         "showing_all_discovered": "Menampilkan semua video yang ditemukan. Filter kelayakan muncul di tahap tambah.",
         "showing_count": "Menampilkan {shown} dari {total}",
         "shows_admin_hint": "Acara dan ceramah untuk suatu bahasa. Item tersembunyi disertakan secara default agar tidak ada yang tak terlihat.",
+        "sign_in_to_ai_chat": "Masuk untuk menggunakan Obrolan AI.",
         "sign_in_to_review": "Masuk untuk meninjau kata-kata.",
         "signup_analytics_hint": "Akun baru yang dibuat per hari sejak beralih ke autentikasi Supabase.",
         "signups_exclude_imported": "Akun Directus yang diimpor dikecualikan, jadi \"Sepanjang waktu\" dimulai saat beralih ke Supabase.",

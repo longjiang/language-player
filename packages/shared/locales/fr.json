@@ -1424,6 +1424,7 @@
         "showing_all_discovered": "Toutes les vidéos trouvées sont affichées. Les filtres d’éligibilité apparaissent à l’étape d’ajout.",
         "showing_count": "Affichage de {shown} sur {total}",
         "shows_admin_hint": "Séries et conférences d’une langue. Les éléments masqués sont inclus par défaut pour que rien ne reste invisible.",
+        "sign_in_to_ai_chat": "Connectez-vous pour utiliser le chat IA.",
         "sign_in_to_review": "Connectez-vous pour réviser les mots.",
         "signup_analytics_hint": "Nouveaux comptes créés par jour depuis le passage à l’authentification Supabase.",
         "signups_exclude_imported": "Les comptes Directus importés sont exclus, donc « Depuis le début » commence au passage à Supabase.",

@@ -19,6 +19,7 @@ import {
   listAiChatConversations,
 } from '@langplayer/api-client';
 import { mergeConversationLists, sortConversations } from '@langplayer/utils';
+import { useSession } from 'next-auth/react';
 import { useLanguage } from '@/providers/language-provider';
 import { log } from '@/lib/logger';
 import { readAiChatMirror, writeAiChatMirror } from '@/lib/ai-chat-storage';
@@ -44,11 +45,17 @@ const AiChatContext = createContext<AiChatContextValue | null>(null);
  */
 export function AiChatProvider({ children }: { children: ReactNode }) {
   const { l2 } = useLanguage();
+  const { data: session, status } = useSession();
+  const userId = session?.user?.id;
   const [conversations, setConversations] = useState<AiChatMirrorConversation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
   const refresh = useCallback(async () => {
+    if (!userId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(false);
     try {
@@ -71,14 +78,26 @@ export function AiChatProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [l2.code]);
+  }, [l2.code, userId]);
 
   useEffect(() => {
+    if (status === 'loading') {
+      setLoading(true);
+      return;
+    }
+    if (!userId) {
+      // Signed out: no request (the endpoint is authenticated) and no mirror
+      // from a previous account on this device.
+      setConversations([]);
+      setError(false);
+      setLoading(false);
+      return;
+    }
     const cached = readAiChatMirror(l2.code);
     setConversations(cached);
     setLoading(true);
     void refresh();
-  }, [l2.code, refresh]);
+  }, [l2.code, status, userId, refresh]);
 
   const remove = useCallback(
     async (id: string) => {

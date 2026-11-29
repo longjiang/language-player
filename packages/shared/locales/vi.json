@@ -1424,6 +1424,7 @@
         "showing_all_discovered": "Hiển thị tất cả video đã tìm thấy. Bộ lọc đủ điều kiện xuất hiện ở giai đoạn thêm.",
         "showing_count": "Đang hiển thị {shown} / {total}",
         "shows_admin_hint": "Chương trình và bài nói của một ngôn ngữ. Mục ẩn được bao gồm mặc định để không có gì bị bỏ sót.",
+        "sign_in_to_ai_chat": "Đăng nhập để sử dụng Trò chuyện AI.",
         "sign_in_to_review": "Đăng nhập để ôn tập từ vựng.",
         "signup_analytics_hint": "Tài khoản mới được tạo mỗi ngày kể từ khi chuyển sang xác thực Supabase.",
         "signups_exclude_imported": "Tài khoản Directus đã nhập bị loại trừ, nên \"Toàn bộ thời gian\" bắt đầu từ khi chuyển sang Supabase.",

@@ -1424,6 +1424,7 @@
         "showing_all_discovered": "찾은 동영상을 모두 표시합니다. 적격성 필터는 추가 단계에서 나타납니다.",
         "showing_count": "{total}개 중 {shown}개 표시",
         "shows_admin_hint": "언어별 프로그램과 강연입니다. 기본적으로 숨김 항목도 포함되어 아무것도 보이지 않는 채로 남지 않습니다.",
+        "sign_in_to_ai_chat": "AI 채팅을 사용하려면 로그인하세요.",
         "sign_in_to_review": "단어를 검토하려면 로그인하세요.",
         "signup_analytics_hint": "Supabase 인증으로 전환한 이후 매일 생성된 새 계정입니다.",
         "signups_exclude_imported": "가져온 Directus 계정은 제외되므로 \"전체 기간\"은 Supabase로 전환한 시점부터 시작합니다.",

@@ -1424,6 +1424,7 @@
         "showing_all_discovered": "Alle gevonden video's worden getoond. De geschiktheidsfilters verschijnen in de toevoegfase.",
         "showing_count": "{shown} van {total} weergegeven",
         "shows_admin_hint": "Series en lezingen van een taal. Verborgen items zijn standaard inbegrepen zodat niets onzichtbaar blijft.",
+        "sign_in_to_ai_chat": "Log in om AI-chat te gebruiken.",
         "sign_in_to_review": "Log in om woorden te bekijken.",
         "signup_analytics_hint": "Nieuwe accounts per dag sinds de overstap naar Supabase-authenticatie.",
         "signups_exclude_imported": "Geïmporteerde Directus-accounts zijn uitgesloten, dus \"Alle tijd\" begint bij de overstap naar Supabase.",

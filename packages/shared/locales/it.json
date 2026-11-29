@@ -1424,6 +1424,7 @@
         "showing_all_discovered": "Sono mostrati tutti i video trovati. I filtri di idoneità compaiono nella fase di aggiunta.",
         "showing_count": "Visualizzazione di {shown} su {total}",
         "shows_admin_hint": "Serie e conferenze di una lingua. Gli elementi nascosti sono inclusi per impostazione predefinita, così nulla resta invisibile.",
+        "sign_in_to_ai_chat": "Accedi per usare la chat IA.",
         "sign_in_to_review": "Accedi per rivedere le parole.",
         "signup_analytics_hint": "Nuovi account creati al giorno dal passaggio all’autenticazione Supabase.",
         "signups_exclude_imported": "Gli account Directus importati sono esclusi, quindi \"Da sempre\" inizia dal passaggio a Supabase.",

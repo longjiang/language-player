@@ -1424,6 +1424,7 @@
         "showing_all_discovered": "Wyświetlane są wszystkie znalezione filmy. Filtry kwalifikowalności pojawiają się na etapie dodawania.",
         "showing_count": "Wyświetlanie {shown} z {total}",
         "shows_admin_hint": "Programy i wykłady dla języka. Ukryte pozycje są domyślnie uwzględniane, aby nic nie pozostawało niewidoczne.",
+        "sign_in_to_ai_chat": "Zaloguj się, aby korzystać z czatu AI.",
         "sign_in_to_review": "Zaloguj się, aby przeglądać słowa.",
         "signup_analytics_hint": "Nowe konta tworzone każdego dnia od przejścia na uwierzytelnianie Supabase.",
         "signups_exclude_imported": "Zaimportowane konta Directus są wykluczone, więc „Cały okres” zaczyna się od przejścia na Supabase.",

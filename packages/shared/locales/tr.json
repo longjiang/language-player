@@ -1424,6 +1424,7 @@
         "showing_all_discovered": "Bulunan tüm videolar gösteriliyor. Uygunluk filtreleri ekleme aşamasında görünür.",
         "showing_count": "{total} içinden {shown} gösteriliyor",
         "shows_admin_hint": "Bir dilin programları ve konuşmaları. Gizli öğeler varsayılan olarak dahildir, böylece hiçbir şey görünmez kalmaz.",
+        "sign_in_to_ai_chat": "AI Sohbeti'ni kullanmak için oturum açın.",
         "sign_in_to_review": "Sözcükleri gözden geçirmek için oturum açın.",
         "signup_analytics_hint": "Supabase kimlik doğrulamasına geçişten bu yana günlük oluşturulan yeni hesaplar.",
         "signups_exclude_imported": "İçe aktarılan Directus hesapları hariç tutulur; bu nedenle \"Tüm zamanlar\" Supabase’e geçişle başlar.",

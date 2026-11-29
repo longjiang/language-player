@@ -1424,6 +1424,7 @@
         "showing_all_discovered": "Alle gefundenen Videos werden angezeigt. Die Eignungsfilter erscheinen in der Add-Phase.",
         "showing_count": "{shown} von {total} werden angezeigt",
         "shows_admin_hint": "TV-Shows und Vorträge einer Sprache. Verborgene Einträge sind standardmäßig enthalten, damit nichts unsichtbar bleibt.",
+        "sign_in_to_ai_chat": "Melde dich an, um den KI-Chat zu nutzen.",
         "sign_in_to_review": "Melden Sie sich an, um Wörter zu wiederholen.",
         "signup_analytics_hint": "Neue Konten pro Tag seit der Umstellung auf die Supabase-Authentifizierung.",
         "signups_exclude_imported": "Importierte Directus-Konten sind ausgeschlossen, daher beginnt „Gesamter Zeitraum“ mit der Umstellung auf Supabase.",
