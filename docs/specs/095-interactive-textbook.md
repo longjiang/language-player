@@ -1555,6 +1555,35 @@ The route is `tasks` to match the menu item. It is a deliberate, small naming ch
 - Auth gating: add `tasks` to `AUTH_REQUIRED_SEGMENTS` in `apps/web/src/proxy.ts` if the pilot is Pro-only (ADR-0034); otherwise add it to `GUEST_NAV_FREE_SEGMENTS`. **Not decided yet** — `tasks` is currently in neither list.
 - Note: the `/learn/:rest*` and `/learning-path` patterns are currently redirect targets away from the web app (`apps/web/src/lib/classic-route-redirect.ts:296,356–357`), so this feature introduces its own `tasks` path and leaves those redirects untouched.
 
+#### Known issue: the task page ships the whole book in its RSC payload
+
+`[unitId]/[lessonId]/[taskId]/page.tsx` resolves the task server-side and then renders
+`<TaskView book={book} task={task} />`. Both are plain content objects, so the whole book — every
+task's body, every blank's answer, every transcript — is serialised into the client payload of
+**every** task page, not just the selected task. Measured 2026-11-29: `/en/zh/tasks/tblt-hsk4/u06/D/t7`
+returned **277 KB**, and the same page contains another lesson's text (`无锡站`, the C ➐ role-play
+labels), which only the whole-book serialisation explains.
+
+Consequences:
+
+- **The per-unit lazy loader is defeated on this route.** `loaders.ts` is built so "opening one
+  unit does not download the whole book" — the task page hands the client the book anyway. This is
+  the same mistake the tree deliberately avoids (see `buildTocTree`, which strips bodies so the TOC
+  does not ship every answer).
+- **In local dev the payload makes the server render fail.** Next's dev RSC revival recurses over
+  it and throws `Maximum call stack size exceeded`, so the page falls back to client rendering
+  (`on-recoverable-error`); production builds are unaffected. It is dev-only noise, but it is
+  loud, it hides real render errors in the same console, and it made a task page look like it had
+  lost its recording on 2026-11-29 — worth fixing for that reason alone.
+
+**Fix direction:** pass the route ids (`bookId`, `unitId`, `lessonId`, `taskId`) and let
+`TaskView` load the book through `loadBook(bookId)` on the client, as
+`apps/mobile/components/textbook/TaskView.tsx` already does (spinner → task). The server keeps its
+`notFound()` checks. The cost is the loading state mobile already has; the gain is the unit-sized
+payload the loader was built for. What must **not** be attempted is passing a stripped "navigation
+book": a carried slot resolves its source task's picture set from `ctx.book`
+(`CarriedSlot` → `findTask` → `pictureSetsIn`), so the full book is genuinely needed on the client.
+
 ### Mobile
 
 ```
@@ -2078,7 +2107,9 @@ All six questions this spec opened with were settled on 2026-09-11. Recorded her
 
 ## Known Gaps Against This Spec
 
-**None**, apart from the live-render check noted below. Every requirement this spec states
+**None**, apart from the live-render check noted below and the web task page's payload
+([Known issue](#known-issue-the-task-page-ships-the-whole-book-in-its-rsc-payload)), which is a
+performance/dev-ergonomics defect rather than a behavioural gap. Every requirement this spec states
 is implemented, and the two pieces of behaviour it previously listed as outstanding have
 been either built or removed by decision rather than left ambiguous: `InlineImageSlot` is
 rendered, the mock app's dataset agrees with the printed key, and the hold-until-ready
