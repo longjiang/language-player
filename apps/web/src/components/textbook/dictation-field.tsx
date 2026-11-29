@@ -44,11 +44,15 @@ export function DictationField({ blankId }: { blankId: string }) {
   const reveal = blankResult && !blankResult.correct ? blank.answer : null;
 
   return (
-    <div className="flex min-w-0 flex-1 items-start gap-2">
-      <span className="w-5 shrink-0 pt-1.5 text-sm text-muted-foreground" aria-hidden>
-        {label}
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+    // The row keeps its original shape — the numeral, then the input at its intrinsic width.
+    // `SpellCharInput` centres its boxes inside whatever width it is given, so stretching this
+    // row (which a `flex-1` wrapper did) moved every row's boxes to the middle of the page.
+    // The reveal therefore goes on its own line, indented past the numeral.
+    <div className="flex flex-col gap-1">
+      <div className="flex items-start gap-2">
+        <span className="w-5 shrink-0 pt-1.5 text-sm text-muted-foreground" aria-hidden>
+          {label}
+        </span>
         <SpellCharInput
           value={value}
           onChange={(next) => ctx!.store.setValue(blankId, next)}
@@ -59,12 +63,12 @@ export function DictationField({ blankId }: { blankId: string }) {
           label={`${t('action.hint')} ${label}`}
           firstCharPlaceholder={value ? undefined : blank.answer.charAt(0)}
         />
-        {reveal && (
-          <p className="text-sm font-medium text-green-600">
-            {t('review.spell_correct_answer', { answer: reveal })}
-          </p>
-        )}
       </div>
+      {reveal && (
+        <p className="pl-7 text-sm font-medium text-green-600">
+          {t('review.spell_correct_answer', { answer: reveal })}
+        </p>
+      )}
     </div>
   );
 }
