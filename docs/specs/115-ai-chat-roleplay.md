@@ -1540,6 +1540,21 @@ route → DB-row → util → SSE → response boundary is exercised. It pins:
 - Metadata failure still storing and emitting the deterministic title/avatar
   fallbacks.
 
+#### Schema guard (`zerotohero-python-server/test_ai_chat_schema.py`)
+
+The route suite fakes the connection, so it cannot catch a migration that was never
+applied. This file pins the schema twice:
+
+- **Static (always runs):** parses `202611290001_ai_chat.sql`, asserts the exact
+  table columns, the avatar pair/range checks, the partial unique idempotency index
+  and the two `on delete cascade` foreign keys, and cross-checks every column the
+  route SELECTs/INSERTs/UPDATES against the migration.
+- **Live (read-only, skips without `SUPABASE_DB_URL`):** opens the session read-only
+  and asserts the real tables, column types/nullability/defaults, named check
+  constraints, cascade foreign keys, indexes, RLS flag, owner-scoped policy set and
+  the `authenticated` grants. A missing or half-applied migration fails here instead
+  of returning 500 in the browser.
+
 ### Live verification (after implementation)
 
 1. `python3.10` Flask running (user-managed — ask, never start it) and a Pro test
