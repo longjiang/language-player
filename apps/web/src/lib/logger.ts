@@ -34,6 +34,20 @@ export const { log, logwarn, logerr } = createLogger('[LP Web]');
 export { getLogLevel, setLogLevel };
 
 /**
+ * Expose the switch to the devtools console in development.
+ *
+ * `AGENTS.md` documents `setLogLevel(3)` as the way to see verbose logs at runtime, but nothing
+ * put it on `window`, so the only way to reach it was an env var plus a dev-server restart. That
+ * matters most when diagnosing a report from a running session — a missing recording, for
+ * instance, is invisible unless these lines can be turned on without restarting anything.
+ *
+ * Development only, and it only ever changes how much this browser logs.
+ */
+if (typeof window !== 'undefined' && process.env.NODE_ENV !== 'production') {
+  (window as unknown as { setLogLevel?: typeof setLogLevel }).setLogLevel = setLogLevel;
+}
+
+/**
  * Per-aspect logger for the notes reader's text-file import pipeline
  * (ARCH-027 — per-aspect logging). Default-off; enable with
  * NEXT_PUBLIC_LOG_LEVEL_NOTES_IMPORT=3 or setLogLevel(3, 'notes-import').
