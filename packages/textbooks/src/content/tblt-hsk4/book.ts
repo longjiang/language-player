@@ -14,13 +14,14 @@ import { lessonE } from './u06/lesson-e';
 
 /**
  * Bump whenever authored answers or blank ids change. (2: lessons A and C added,
- * plus B ➊ and the comparison table for B ➋. 3: lessons D and E added.)
+ * plus B ➊ and the comparison table for B ➋. 3: lessons D and E added. 4: unit 6
+ * complete. 5: lesson C's ➎–➐ — the *Focus on Form* spread — added.)
  *
  * Responses saved against an older version are discarded on load (ADR-0044),
  * because a re-authored task can leave a saved answer pointing at the wrong
  * blank.
  */
-export const TBLT_HSK4_CONTENT_VERSION = 4;
+export const TBLT_HSK4_CONTENT_VERSION = 5;
 
 const unit06: UnitMeta = {
   id: 'u06',

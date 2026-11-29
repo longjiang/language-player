@@ -34,7 +34,7 @@ export interface BookSummary {
  * the picker is a single-item list.
  */
 export const TEXTBOOK_CATALOGUE: BookSummary[] = [
-  { id: 'tblt-hsk4', title: 'Tasks for Life in China (HSK 4)', l2: 'zh', taskCount: 25 },
+  { id: 'tblt-hsk4', title: 'Tasks for Life in China (HSK 4)', l2: 'zh', taskCount: 28 },
 ];
 
 /**

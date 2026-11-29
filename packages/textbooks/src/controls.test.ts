@@ -96,5 +96,9 @@ describe('taskControlMode over the shipped book', () => {
     expect(taskControlMode(byId.get('tblt-hsk4.u06.D.t4')!)).toBe('complete');
     expect(taskControlMode(byId.get('tblt-hsk4.u06.D.t5')!)).toBe('save');
     expect(taskControlMode(byId.get('tblt-hsk4.u06.E.t4')!)).toBe('save');
+    // The Focus on Form spread: read, tag, practise.
+    expect(taskControlMode(byId.get('tblt-hsk4.u06.C.t5')!)).toBe('complete');
+    expect(taskControlMode(byId.get('tblt-hsk4.u06.C.t6')!)).toBe('graded');
+    expect(taskControlMode(byId.get('tblt-hsk4.u06.C.t7')!)).toBe('complete');
   });
 });
