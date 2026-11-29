@@ -306,6 +306,11 @@ describe('a spent option in a dialog bank', () => {
     await act(async () => blankButton('①').click());
     expect(dialog()).not.toBeNull();
 
+    // The worked example keeps the bank's normal heading and adds the prefilled-example
+    // note under it, instead of swapping in a "Correct answer" heading.
+    expect(dialog()!.textContent).toContain('msg.please_select_option');
+    expect(dialog()!.textContent).toContain('msg.mock_app_example_prefilled');
+
     const given = tile(labelOf('A'));
     expect(given.closest('[data-used="true"]')).not.toBeNull();
     // Nothing is selectable, and nothing is marked as the current choice. A word option is

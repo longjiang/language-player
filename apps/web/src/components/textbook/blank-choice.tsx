@@ -183,18 +183,14 @@ export function BlankChoiceProvider({ children }: { children: React.ReactNode })
       >
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
-            {/* A picture set's title is the instruction the student tapped ("Tap to choose a
-                picture"); a bank's options are words with pictures, so it asks for a choice
-                rather than for a picture. A worked example is not asking for anything — it is
-                being *read* — so its title names the given answer instead of inviting a pick. */}
+            {/* Every choice dialog keeps its type's heading — "Tap to choose a picture" for a
+                set, "Please select an option." for a bank — and a worked example uses the same
+                heading as its siblings rather than a different one naming the answer. The
+                prefilled-example note under it is what explains why nothing is being asked. */}
             <DialogTitle>
-              {set
-                ? t('label.pick_illustration')
-                : readOnly && blank
-                  ? t('review.spell_correct_answer', { answer: blank.answer })
-                  : t('msg.please_select_option')}
+              {set ? t('label.pick_illustration') : t('msg.please_select_option')}
             </DialogTitle>
-            {givenPicture && (
+            {readOnly && (
               <p className="text-sm text-muted-foreground">
                 {t('msg.mock_app_example_prefilled')}
               </p>

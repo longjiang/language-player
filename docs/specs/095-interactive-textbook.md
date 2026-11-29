@@ -331,7 +331,7 @@ Two surfaces answer a task: inline **blanks**, and the free-text fields behind `
 
 | Kind | Notes |
 |---|---|
-| `given` | worked example; pre-filled, **not scored**. Never changeable to a score, and it never counts toward one. When it names a `pictureSet` it also says which pictures its answer came from: as an illustration slot (B ➎'s 插图一) the box starts on the worked-example *picture* and the student may re-pick it, while as a cell (C ➊'s ①) it opens the choices **read-only**, so the student can see what the printed letter stands for: that dialog marks the prefilled picture as **picked** (not eliminated) and prints the prefilled-example note (`msg.mock_app_example_prefilled`) under its title. When it names a dialog `bank`, its chip opens the choices read-only and its answer is eliminated there |
+| `given` | worked example; pre-filled, **not scored**. Never changeable to a score, and it never counts toward one. When it names a `pictureSet` it also says which pictures its answer came from: as an illustration slot (B ➎'s 插图一) the box starts on the worked-example *picture* and the student may re-pick it, while as a cell (C ➊'s ①) it opens the choices **read-only**, so the student can see what the printed letter stands for: that dialog marks the prefilled picture as **picked** (not eliminated) and prints the prefilled-example note (`msg.mock_app_example_prefilled`) under its title. When it names a dialog `bank`, its chip opens the choices read-only under the bank's normal heading, with the prefilled-example note below it, and its answer is eliminated there |
 | `choose` | pick one option — from a `Bank`, or from a `pictureSet` via `optionSet` |
 | `carried` | an **earlier task's pick**, shown read-only: B ➏ prints the pictures B ➎ placed. Never answered, edited or scored here; the value is read from the source task's saved state (see [Carrying a pick into a later task](#carrying-a-pick-into-a-later-task)) |
 | `type` | typed entry, boxed by `expectedLength` where the workbook prints boxes |
@@ -1424,7 +1424,7 @@ Per ADR-0003, UI components are **not shared** between web and mobile; logic and
 | `PictureSet` | The workbook's printed vocabulary grid (E ➊/➋): the pictures and their tokenized captions, no pick control and no selection hint. A set a blank answers from is not a grid at all — the dialog offers it at the blank (SPEC-095 § Picture choices) |
 | `PictureOptionTile` | One pictured option as a tile. The whole card picks — picture, letter and the blank space around them — with its tokenized caption inside it; a token's tap stops at the token, so a look-up cannot answer, and the control is `aria-disabled` (not natively disabled) in a read-only dialog so its words stay lookable. A failed image degrades to a labelled tile with an inline retry. Shared by the printed reference grid and the dialog's pictured sets and banks so the fallback cannot drift between them; `interactive={false}` is the reference tile, which has no pick control. `used` dims (and strikes, on web) an option another blank has spent, without disabling it. Fills its row's height (`h-full`, writing top, statement bottom). Shows the picture whole (`object-contain`) inside its 4:3 box, letterboxed when the set's ratios differ. A text-only item in a *mixed* bank still falls back to this component's word tile; a bank with no pictures at all is `TextOptionRow` |
 | `TextOptionRow` | One text option as a dialog row: a bordered marker is the only pick control and the statement is tokenized beside it, so a look-up cannot choose it. The marker is the option's letter when the bank names one, or a check box when the item *is* the word. Hover-highlighted on web and pressed-highlighted on mobile; `used` dims (and strikes, on web) a spent option while keeping it pickable. The dialog lists these rows in a single column |
-| `BlankChoiceProvider` / `useBlankChoice` | The task's choice dialog and its opener: a `pictureSet`'s pictures and pictured banks as a tile grid, text-only banks as a single column of `TextOptionRow`s, or a bank offered in the dialog (`Bank.choicesInDialog`). A **given picture** blank opens it read-only with the prefilled picture marked picked (not eliminated) and the prefilled-example note under the title; a given *bank* keeps the eliminated treatment. One dialog per task; a blank calls `open(blankId)` |
+| `BlankChoiceProvider` / `useBlankChoice` | The task's choice dialog and its opener: a `pictureSet`'s pictures and pictured banks as a tile grid, text-only banks as a single column of `TextOptionRow`s, or a bank offered in the dialog (`Bank.choicesInDialog`). Every dialog keeps its type's heading (`label.pick_illustration` for a set, `msg.please_select_option` for a bank); a given answer adds the prefilled-example note under it and opens read-only. A given **picture** is marked picked (not eliminated); a given **bank** option stays eliminated. One dialog per task; a blank calls `open(blankId)` |
 | `PictureBlankCell` | A picture-set blank printed as a small tappable cell (map pin, numbered row, table cell), showing the letter and opening the dialog. A **`given`** cell (C ➊'s ① A) is still tappable: it keeps the dashed worked-example border, and opens the choices read-only so the student can see which picture the prefilled letter stands for — marked as picked, with the prefilled-example note under the dialog's title |
 | `ImageMap` | Image with positioned dots, each pin holding a tokenized L2 label and its blank **above**, **below** or to the **right** of its dot (`ImageMapPin.placement`, default above). The map itself prints no names or leader lines; A ➊'s labels are content (`ImageMapPin.label`). A `given` pin renders the read-only cell rather than being skipped |
 | `DataTable` | Tabular stimulus with optionally blank cells. A `columnImages` photo is shown whole (`object-contain`) in its fixed-height cell |
@@ -1920,7 +1920,9 @@ it selected, a filled blank survives a tap, filling from the pool leaves the sel
 blank that was filled, and every empty blank reports empty text (no placeholder inside it).
 Covered by four tests in `blank-field.test.tsx` as well, one of which opens C ➊'s given ① cell
 and proves the picture dialog marks its A as picked — not eliminated — and prints the
-prefilled-example note under the title.
+prefilled-example note under the title. `blank-choice.test.tsx` also proves a given *bank*
+dialog keeps `msg.please_select_option` as its heading and prints the same note, with its answer
+still eliminated.
 
 **The pools are verified in a browser for all four behaviours.** Words are struck as they are
 placed and not before — including on A ➍ (1), whose four `given` answers are in the store from
@@ -2052,11 +2054,13 @@ stay in their line.
 statement bank at the blank with no pool below the article; picking B closes it, and ③'s dialog
 shows B dimmed and struck through while the other six options stay active. B ➋'s four-word bank
 opens the same way, and an empty dialog-backed blank carries a caret with no pool anywhere on the
-page. B ➏'s ① chip opens the same bank read-only — titled *Correct answer: A*, every tile inert
-(a word option is `aria-disabled` so its word stays lookable), A dimmed and struck as eliminated —
-and tapping another option changes nothing. A **picture** worked example is the exception: its own
-dialog shows the prefilled picture as *picked* (the student opened it to see that picture, so
-eliminating it would hide it) and adds the prefilled-example note under the title. The pool's own
+page. B ➏'s ① chip opens the same bank read-only — **keeping the bank's normal heading** and
+adding the prefilled-example note below it, every tile inert (a word option is `aria-disabled` so
+its word stays lookable), A dimmed and struck as eliminated — and tapping another option changes
+nothing. A **picture** worked example keeps its type's heading too, but shows the prefilled picture
+as *picked* (the student opened it to see that picture, so eliminating it would hide it) with the
+same note under the heading. Every choice dialog therefore reads as one heading plus, when the
+answer is prefilled, one muted sentence — no heading names the answer. The pool's own
 gesture survives for content that does not opt in, and is pinned by a fixture in
 `blank-field.test.tsx`, because no shipped bank uses a pool any more.
 
