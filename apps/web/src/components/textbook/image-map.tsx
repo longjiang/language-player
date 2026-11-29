@@ -3,21 +3,30 @@
 import React, { useMemo, useState } from 'react';
 import { createAssetResolver, type ImageMapStimulus } from '@langplayer/textbooks';
 import { ASSET_BASE_URL } from '@/lib/asset-url';
+import { useLanguage } from '@/providers/language-provider';
+import { TokenizedText } from '@/components/tokenized-text';
 import { useTextbookTask } from './task-provider';
 import { BlankField } from './blank-field';
 
 /**
- * An image with interactive blanks positioned over it.
+ * An image with interactive blanks and their labels positioned over it.
  *
- * A ➊'s map already carries the printed city names and their `( )` brackets, so a
- * pin only places the blank over that slot — the widget adds no labels of its
- * own, which is what keeps the map looking like the workbook.
+ * A ➊'s map is drawn **without** city names or `( )` brackets: each leader line ends where
+ * its name belongs, and a pin carries the name and the blank that answers it. The label is
+ * far-end anchored — the group is right-aligned at the line's end, so the blank sits
+ * nearest the line and the name to its left, and no group can run off the right edge of
+ * the image.
  *
- * Pin coordinates are percentages, so the map scales without re-authoring: a
- * student's zoom setting changes the rendered size but not the layout.
+ * A label is tokenized L2 text, so a word can be looked up before it is answered; the
+ * blank is the compact `cell` printing the workbook gives a picture-set answer. The
+ * brackets were the workbook's; the cell is its own affordance and does not need them.
+ *
+ * Pin coordinates are percentages, so the map scales without re-authoring: a student's
+ * zoom setting changes the rendered size but not the layout.
  */
 export function ImageMap({ map }: { map: ImageMapStimulus }) {
   const ctx = useTextbookTask();
+  const { l2 } = useLanguage();
   const resolve = useMemo(() => createAssetResolver(ASSET_BASE_URL), []);
   const [broken, setBroken] = useState(false);
   const blanks = ctx?.task.blanks ?? {};
@@ -25,7 +34,7 @@ export function ImageMap({ map }: { map: ImageMapStimulus }) {
   return (
     <div className="relative w-full overflow-hidden rounded-lg border border-border bg-muted/20">
       {broken ? (
-        // A missing map must not hide the exercise: the blanks still render in a
+        // A missing map must not hide the exercise: the labels and blanks still render in a
         // list so the task stays answerable.
         <ul className="flex flex-wrap gap-x-6 gap-y-3 p-4">
           {map.pins.map((pin) => {
@@ -33,6 +42,11 @@ export function ImageMap({ map }: { map: ImageMapStimulus }) {
             if (!blank) return null;
             return (
               <li key={pin.blankId} className="flex items-center gap-1.5">
+                {pin.label && (
+                  <span className="text-sm text-foreground">
+                    <TokenizedText text={pin.label} l2Code={l2.code} inline />
+                  </span>
+                )}
                 <BlankField blank={blank} variant="cell" />
               </li>
             );
@@ -50,27 +64,27 @@ export function ImageMap({ map }: { map: ImageMapStimulus }) {
           {map.pins.map((pin) => {
             const blank = blanks[pin.blankId];
             if (!blank) return null;
-            // A worked example is already printed on the map — 西安 carries its A in
-            // the bracket — so drawing it again would double the letter. `given`
-            // blanks are not scored, so nothing is lost by leaving it to the image.
-            if (blank.kind === 'given') return null;
             return (
               <span
                 key={pin.blankId}
-                className="absolute -translate-x-1/2 -translate-y-1/2"
+                // Right edge at the leader line's end; the group grows leftwards, which
+                // keeps the right-edge pins (北京, 上海, 哈尔滨) inside the frame.
+                className="absolute flex items-center gap-1.5 whitespace-nowrap"
                 style={{
-                  // Both axes are the printed bracket's own centre (see the pins in
-                  // lesson-a.ts), and the cell is small enough that centring it there
-                  // never puts half of it outside the frame — the clamp that used to
-                  // shift the old 96px-tall illustration slot at the image's bottom
-                  // edge is gone, because it would now move the cell off the bracket.
                   left: `${pin.x}%`,
-                  top: `${pin.y}%`,
+                  // Clamped so a label whose line ends right at the top or bottom edge is
+                  // not half-clipped by the frame's `overflow-hidden`.
+                  top: `clamp(1.25rem, ${pin.y}%, calc(100% - 1.25rem))`,
+                  transform: 'translate(-100%, -50%)',
                 }}
               >
-                {/* The map prints the city name and its `( )` brackets, so the pin is a
-                    compact cell the letter goes into — not the 128x96 illustration box
-                    the passage variant draws, which would cover the map it sits on. */}
+                {pin.label && (
+                  // A chip, not bare text: a label that lands on the map has to stay
+                  // readable against the greens, and a look-up must still reach the word.
+                  <span className="rounded bg-background/90 px-1.5 py-0.5 text-sm leading-normal text-foreground shadow-sm">
+                    <TokenizedText text={pin.label} l2Code={l2.code} inline />
+                  </span>
+                )}
                 <BlankField blank={blank} variant="cell" />
               </span>
             );

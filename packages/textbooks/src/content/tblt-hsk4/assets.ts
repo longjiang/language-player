@@ -132,7 +132,7 @@ export const TBLT_HSK4_ASSET_KEYS: string[] = [
   // The map is a flat-colour graphic, so PNG; the spots are photographs, so
   // JPEG — a PNG of the same pixels is roughly six times the bytes for no
   // visible gain, and this set will grow into the hundreds.
-  image('a1-map.png'),
+  image('a1-map-v2.png'),
   image('a1-sight-a.jpg'),
   image('a1-sight-b.jpg'),
   image('a1-sight-c.jpg'),

@@ -18,7 +18,7 @@ export const lessonA: LessonMeta = {
       type: 'listening',
       sourcePage: 2,
       instructions:
-        '一些朋友用微信发来了一些语音消息，推荐我们去中国不同的地方旅游。请听一听，然后在城市旁边的（ ）中写下对应的景点。',
+        '一些朋友用微信发来了一些语音消息，推荐我们去中国不同的地方旅游。请听一听，然后在城市名称旁边写下对应的景点。',
       // The nine cities the recording actually names. 拉萨 has no spoken item —
       // it is answered by elimination (and by geography: 布达拉宫 is in Lhasa),
       // which is how the workbook intends it.
@@ -77,29 +77,27 @@ export const lessonA: LessonMeta = {
         {
           kind: 'imageMap',
           id: 't1-map',
-          image: 'tblt-hsk4/u06/a1-map.png',
+          // Drawn without city names or brackets: each leader line ends where its name
+          // belongs, and the pin carries the name as tokenized text with the blank beside
+          // it. The image is a transparent PNG, so it sits on the task's own surface.
+          image: 'tblt-hsk4/u06/a1-map-v2.png',
           alt: '中国地图',
-          // Positions are percentages of the image, sitting in the printed `（ ）`
-          // brackets beside each city name — which is where the instructions tell
-          // the student to write ("在城市旁边的（ ）中写下对应的景点") and where the
-          // answer's letter belongs. Not on the leader-line dots: a cell there
-          // would cover the map instead of filling the blank the workbook prints.
-          //
-          // Each was measured from the image by detecting the bracket pair and
-          // taking the middle of the gap between them (all ten gaps came out 71–79
-          // image px, which is the printed spacing), so the cell lands centred in
-          // the brackets rather than beside them.
+          aspectRatio: 1886 / 1532,
+          // Positions are percentages of the image, measured at the **end of each leader
+          // line** — the point the printed city name used to occupy. The label and the
+          // blank are right-aligned there (the blank nearest the line), so no group runs
+          // off the right edge.
           pins: [
-            { blankId: 'b1', x: 32.5, y: 8.26 }, // 吐鲁番
-            { blankId: 'b2', x: 96.9, y: 8.26 }, // 哈尔滨
-            { blankId: 'b3', x: 50.7, y: 22.68 }, // 西安 (given — the map prints its A)
-            { blankId: 'b4', x: 93.6, y: 37.24 }, // 北京
-            { blankId: 'b5', x: 82.95, y: 50.44 }, // 苏州
-            { blankId: 'b6', x: 93.6, y: 61.27 }, // 上海
-            { blankId: 'b7', x: 84.7, y: 74.81 }, // 杭州
-            { blankId: 'b8', x: 26.1, y: 82.33 }, // 拉萨
-            { blankId: 'b9', x: 43.55, y: 96.95 }, // 成都
-            { blankId: 'b10', x: 71.1, y: 89.91 }, // 桂林
+            { blankId: 'b1', x: 27.52, y: 9.53, label: '吐鲁番' },
+            { blankId: 'b2', x: 98.67, y: 3.39, label: '哈尔滨' },
+            { blankId: 'b3', x: 59.86, y: 27.55, label: '西安' }, // given — the cell shows its A
+            { blankId: 'b4', x: 99.2, y: 38.51, label: '北京' },
+            { blankId: 'b5', x: 88.55, y: 52.22, label: '苏州' },
+            { blankId: 'b6', x: 99.84, y: 61.88, label: '上海' },
+            { blankId: 'b7', x: 88.6, y: 73.69, label: '杭州' },
+            { blankId: 'b8', x: 28.79, y: 79.05, label: '拉萨' },
+            { blankId: 'b9', x: 50.9, y: 95.3, label: '成都' },
+            { blankId: 'b10', x: 72.69, y: 92.89, label: '桂林' },
           ],
         },
         {

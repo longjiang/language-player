@@ -364,6 +364,13 @@ export interface ImageMapPin {
   x: number;
   /** Vertical position, 0–100 (% of image height). */
   y: number;
+  /**
+   * The L2 label printed beside the blank, when the image carries no printed labels of
+   * its own (A ➊'s map). Rendered as tokenized text, so a word can be looked up; the pin
+   * is the end of the image's leader line, and the label and its blank are right-aligned
+   * there. Omit it for an image that already prints its labels.
+   */
+  label?: string;
   /** The pin's own recording, if it has one. */
   audio?: AudioTrack[];
 }
@@ -371,9 +378,9 @@ export interface ImageMapPin {
 /**
  * An image with positioned blanks.
  *
- * The image itself carries the printed labels (A ➊'s map already shows each city
- * name and its `( )`), so a pin only places the interactive blank over that slot
- * rather than duplicating the text.
+ * A pin is the end of a leader line: it places the blank there, and the optional `label`
+ * beside it. A ➊'s map is drawn without city names, so the labels are authored here; an
+ * image that prints its own labels omits them.
  */
 export interface ImageMapStimulus {
   kind: 'imageMap';
@@ -382,6 +389,11 @@ export interface ImageMapStimulus {
   image: string;
   /** Displayed above the map, e.g. the picture bank the answers come from. */
   alt?: string;
+  /**
+   * Width ÷ height of the image, so a platform that lays the image out in a fixed box
+   * (mobile) reserves the right shape and the percentage pins land on it.
+   */
+  aspectRatio?: number;
   pins: ImageMapPin[];
 }
 
