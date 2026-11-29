@@ -331,7 +331,9 @@ describe('a given picture-set cell', () => {
       'button[aria-label="A. 乘客正在乘坐高铁"]',
     ) as HTMLButtonElement;
     expect(given).not.toBeNull();
-    expect(given.disabled).toBe(true);
+    // `aria-disabled` rather than `disabled`: the caption inside the tile stays lookable.
+    expect(given.getAttribute('aria-disabled')).toBe('true');
+    expect(given.disabled).toBe(false);
     // Nothing is chosen in a read-only dialog; the title names the correct answer instead.
     expect(dialog!.querySelectorAll('button[aria-pressed="true"]')).toHaveLength(0);
   });

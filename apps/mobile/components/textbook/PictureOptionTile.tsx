@@ -22,14 +22,19 @@ const LABEL_FONT_SIZE = 14;
  * either way, because the letter is the answer; on the reference grid it is not a control
  * at all.
  *
- * **The picture picks; the caption teaches.** A pictured option keeps the picture as its
- * pick control and its tokenized caption outside the button. A bank with no pictures does
- * not come here at all: its options are one per row (`TextOptionRow`), with a bordered
- * marker as the only control. The word-tile branch below is the fallback for a *mixed*
- * bank — one whose `optionImages` covers only some items — so a text-only item in a
- * pictured bank still renders as a single tile instead of a broken picture. In that
- * fallback the word is tokenized inside the tile; a token is its own pressable, so a
- * look-up cannot answer the question either way.
+ * **The whole tile picks; a token only looks up.** A pictured option's card is one
+ * control — the picture, the letter and the space around them all choose it — and its
+ * tokenized caption sits inside it. A token is its own pressable, so tapping a word opens
+ * the dictionary without answering; every other part of the card answers. The card is not
+ * `disabled` in a read-only dialog for the same reason: a disabled Pressable would swallow
+ * the caption's look-ups.
+ *
+ * A bank with no pictures does not come here at all: its options are one per row
+ * (`TextOptionRow`), with a bordered marker as the only control. The word-tile branch below
+ * is the fallback for a *mixed* bank — one whose `optionImages` covers only some items — so
+ * a text-only item in a pictured bank still renders as a single tile instead of a broken
+ * picture. In that fallback the word is tokenized inside the tile too, with the same
+ * token-stops-the-tap rule.
  *
  * `inline` with `inlineFontSize`, because the ruby and definition paths render tokens
  * inside `View`s that a parent `Text`'s size cannot reach.
@@ -174,43 +179,52 @@ export function PictureOptionTile({
     </View>
   );
 
+  /** The card's content: the picture, then the letter and its tokenized caption. */
+  const tileContents = (
+    <>
+      <View className="w-full overflow-hidden rounded bg-muted/50">{pictureContents}</View>
+      <View className="flex-row flex-wrap items-baseline gap-x-1">
+        {/* The letter is part of the control's accessible name; here it is the caption's
+            marker, matching what the workbook prints beside the picture. */}
+        <Text className="text-sm font-semibold text-primary" aria-hidden>
+          {item.letter}
+        </Text>
+        {/* A spent option is dimmed (the tile carries `opacity-60`); React Native has no
+            inherited strike-through for tokenized text, so the dim is the marker here. */}
+        <TokenizedText
+          text={item.label}
+          l2Code={l2Lang.code}
+          inline
+          inlineFontSize={LABEL_FONT_SIZE}
+        />
+      </View>
+    </>
+  );
+
   return (
     <View className="relative h-full">
-      <View className={cardClass}>
-        {/* A picture tile is a picture that picks, with its caption outside the button. A
-            reference tile (E ➊/➋'s printed vocabulary) is the same picture and caption
-            without a control: there is nothing there to pick. */}
-        {interactive ? (
-          <Pressable
-            onPress={() => onPick?.(item.letter)}
-            disabled={disabled}
-            accessibilityRole="button"
-            accessibilityState={{ selected: !!selected, disabled: !!disabled }}
-            accessibilityLabel={pickLabel}
-            className="w-full overflow-hidden rounded bg-muted/50"
-          >
-            {pictureContents}
-          </Pressable>
-        ) : (
-          <View className="w-full overflow-hidden rounded bg-muted/50">{pictureContents}</View>
-        )}
+      {/* The whole card is the control — the picture, the letter and the blank space around
+          them — so a student does not have to hit the image itself. The caption is inside
+          it, and each token is its own pressable, so a look-up never picks.
 
-        <View className="flex-row flex-wrap items-baseline gap-x-1">
-          {/* The letter is part of the button's accessible name; here it is the caption's
-              marker, matching what the workbook prints beside the picture. */}
-          <Text className="text-sm font-semibold text-primary" aria-hidden>
-            {item.letter}
-          </Text>
-          {/* A spent option is dimmed (the tile carries `opacity-60`); React Native has no
-              inherited strike-through for tokenized text, so the dim is the marker here. */}
-          <TokenizedText
-            text={item.label}
-            l2Code={l2Lang.code}
-            inline
-            inlineFontSize={LABEL_FONT_SIZE}
-          />
-        </View>
-      </View>
+          A reference tile (E ➊/➋'s printed vocabulary) is the same picture and caption
+          without a control: there is nothing there to pick. */}
+      {interactive ? (
+        <Pressable
+          // `disabled` is deliberately not passed: a disabled Pressable swallows the
+          // caption's token taps, which would make a worked-example tile's words
+          // unlookupable. The pick is ignored instead.
+          onPress={disabled ? undefined : () => onPick?.(item.letter)}
+          accessibilityRole="button"
+          accessibilityState={{ selected: !!selected, disabled: !!disabled }}
+          accessibilityLabel={pickLabel}
+          className={cardClass}
+        >
+          {tileContents}
+        </Pressable>
+      ) : (
+        <View className={cardClass}>{tileContents}</View>
+      )}
     </View>
   );
 }

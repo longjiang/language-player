@@ -23,9 +23,9 @@ const item = { letter: 'B', label: '请在安全白线内通行', image: 'tblt-h
 /**
  * The caption is the exercise's vocabulary, and the picture is the answer.
  *
- * So the caption is tokenized — its words open the dictionary — and it lives *outside* the
- * pick button, because a token inside it would take one tap for two actions: look the word
- * up *and* answer the question with that picture.
+ * The whole tile is the pick control — picture, letter and the space around them — so a
+ * student does not have to hit the image. The caption is tokenized, and a token's click
+ * stops at the token, so looking a word up never answers with that picture.
  */
 describe('a picture option tile', () => {
   it('tokenizes its caption so a student can look the words up', () => {
@@ -34,35 +34,40 @@ describe('a picture option tile', () => {
     expect(caption?.textContent).toBe(item.label);
   });
 
-  it('keeps the caption out of the pick button, so a look-up cannot answer the question', () => {
+  it('keeps a look-up from answering, even though the caption is inside the control', () => {
     const onPick = vi.fn();
     render(<PictureOptionTile item={item} onPick={onPick} />);
     const button = document.querySelector('button[aria-label]')!;
     const caption = document.querySelector('[data-tokenized]')!;
 
-    expect(button.contains(caption)).toBe(false);
-    // The label is still the button's accessible name, so nothing is lost by moving it.
+    // The caption is inside the card, so the whole option is one tap target…
+    expect(button.contains(caption)).toBe(true);
+    // …but a token stops the click, and the label is still the control's accessible name.
     expect(button.getAttribute('aria-label')).toBe('B. 请在安全白线内通行');
 
     caption.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(onPick).not.toHaveBeenCalled();
   });
 
-  it('still picks the letter when the picture itself is tapped', () => {
+  it('picks when the tile is tapped — the picture, the letter or the space around them', () => {
     const onPick = vi.fn();
     render(<PictureOptionTile item={item} onPick={onPick} />);
-    (document.querySelector('button[aria-label]') as HTMLButtonElement).click();
+    const button = document.querySelector('button[aria-label]') as HTMLButtonElement;
+    // The picture, the letter and the padding all live inside this one control.
+    expect(button.querySelector('img')).not.toBeNull();
+    expect(button.textContent).toContain('B');
+    expect(button.contains(document.querySelector('[data-tokenized]'))).toBe(true);
+
+    button.click();
     expect(onPick).toHaveBeenCalledWith('B');
   });
 
-  it('marks the tile the current answer names, on both the tile and its button', () => {
+  it('marks the tile the current answer names, on the control itself', () => {
     render(<PictureOptionTile item={item} selected onPick={vi.fn()} />);
-    expect(document.querySelector('button[aria-label]')!.getAttribute('aria-pressed')).toBe('true');
-    // The border and tint moved to the tile that holds both the picture and its caption,
-    // which is what the student sees as one option.
-    expect(document.querySelector('button[aria-label]')!.parentElement!.className).toContain(
-      'border-primary',
-    );
+    const button = document.querySelector('button[aria-label]')!;
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+    // The border and tint are on the card that holds the picture, the letter and the caption.
+    expect(button.className).toContain('border-primary');
   });
 });
 
