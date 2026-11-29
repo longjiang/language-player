@@ -76,9 +76,17 @@ export type {
   NoteCardsStimulus,
   NumberedBlanksStimulus,
   PassageStimulus,
+  PatternNote,
+  PatternNotesStimulus,
   PictureOption,
   RecordStimulus,
   PictureSetStimulus,
+  RoleplayChatSpec,
+  RoleplayRequirement,
+  RoleplayStimulus,
+  SectionMatchPart,
+  SectionMatchSection,
+  SectionMatchStimulus,
   Stimulus,
   Task,
   TaskResult,
@@ -107,6 +115,17 @@ export type { AnswerKeyItem } from './answer-key';
 
 export { assertValid, validateBook, validateLesson, validateTask } from './schema';
 export type { IssueLevel, ValidationIssue, ValidationOptions } from './schema';
+
+export { emphasisRanges, stripEmphasis } from './emphasis';
+export type { EmphasizedText } from './emphasis';
+export {
+  ROLEPLAY_SITUATION_MAX,
+  roleplayChatForBlank,
+  roleplayRequirementsReady,
+  roleplaySituation,
+} from './roleplay';
+export { taskControlMode } from './controls';
+export type { TaskControlMode } from './controls';
 
 export { normalisePersistedTaskState } from './persisted-state';
 export { relatedTaskIds } from './related';

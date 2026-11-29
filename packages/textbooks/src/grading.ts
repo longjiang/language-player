@@ -62,17 +62,19 @@ export function acceptedAnswers(blank: BlankSpec): string[] {
  * Whether a blank counts toward the score.
  *
  * `given` is a worked example, `free` is ungraded prose (notes, free writing), `carried` is
- * an earlier task's pick shown read-only, and `selfCheck` reveals a model answer the student
- * compares against their own: all four are shown or recorded, none is scored. `carried` has
- * nothing to grade here — its answer belongs to the task it came from — and a `selfCheck`
- * answer is a model sentence, not a string to mark.
+ * an earlier task's pick shown read-only, `selfCheck` reveals a model answer the student
+ * compares against their own, and `chat` holds an AI Chat conversation id: all five are shown
+ * or recorded, none is scored. `carried` has nothing to grade here — its answer belongs to the
+ * task it came from — a `selfCheck` answer is a model sentence, not a string to mark, and a
+ * conversation is practice with no verdict (ADR-0056).
  */
 export function isBlankScoreable(blank: BlankSpec): boolean {
   return (
     blank.kind !== 'given' &&
     blank.kind !== 'free' &&
     blank.kind !== 'carried' &&
-    blank.kind !== 'selfCheck'
+    blank.kind !== 'selfCheck' &&
+    blank.kind !== 'chat'
   );
 }
 
@@ -94,6 +96,10 @@ export function isBlankCorrect(blank: BlankSpec, value: string | undefined): boo
   if (blank.kind === 'given') return true;
   // Free text has no correct answer, so it is never wrong.
   if (blank.kind === 'free') return (value ?? '').trim().length > 0;
+  // A chat blank holds a conversation id. It is never scored (`isBlankScoreable`), and an
+  // empty `answer` would make any id look wrong — so a started conversation is "correct"
+  // and an unstarted one is simply unanswered.
+  if (blank.kind === 'chat') return (value ?? '').trim().length > 0;
   const normalized = normalizeAnswer(value ?? '');
   if (!normalized) return false;
   if (blank.multiple) {

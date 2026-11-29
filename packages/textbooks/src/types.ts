@@ -58,7 +58,18 @@ export type BlankKind =
    * self-check questions records its completion (see `TaskResponseStore.recordChecked`),
    * because there is no submission to complete it.
    */
-  | 'selfCheck';
+  | 'selfCheck'
+  /**
+   * An **AI Chat conversation id**, written by a role-play chat's Start/Resume control.
+   *
+   * C ➐ asks the student to act out buying a ticket twice with an AI partner. The
+   * conversation itself is AI Chat's (SPEC-115) — this blank holds only its id, so
+   * "Resume Chat 1" works after closing the task and on the student's other device
+   * through the same per-blank persistence and sync every answer uses (SPEC-111).
+   * It carries `answer: ''`, is never typed into, never scored, and is validated to
+   * belong to a `roleplay` chat (ADR-0056).
+   */
+  | 'chat';
 
 /** A bank of options that `choose` blanks draw from. */
 export interface Bank {
@@ -508,6 +519,128 @@ export interface NoteCardsStimulus {
 }
 
 /**
+ * One usage note: an explanation and the printed example exchanges under it (C ➎).
+ *
+ * The workbook's *Focus on Form* page prints three of these — 那/就/那就……吧, 要不 and 那几句
+ * waiting phrases — each as a one-line explanation followed by example dialogue. The two
+ * halves are treated differently on purpose: the **explanation** is instructional prose and
+ * gets a machine translation underneath, while the **examples** are the language being
+ * taught and are never translated (see SPEC-095 § A usage note prints its examples
+ * untranslated).
+ */
+export interface PatternNote {
+  /**
+   * The usage explanation, L2. `**…**` marks the key phrase the workbook sets larger;
+   * the renderer strips the markers and styles those ranges through `TokenizedText`'s
+   * `formats` prop, so the words stay tappable.
+   */
+  text: string;
+  /** Example exchanges, L2 — tokenized, speaker-labelled, and never translated. */
+  examples: DialogueLine[];
+}
+
+/** A numbered list of usage notes (C ➎). Read-only: it asks nothing. */
+export interface PatternNotesStimulus {
+  kind: 'patternNotes';
+  id?: string;
+  items: PatternNote[];
+}
+
+/** One of the numbered parts a dialogue section can be tagged with (C ➏). */
+export interface SectionMatchPart {
+  /** The part's L2 label, printed after its circled numeral. `**…**` marks emphasis. */
+  text: string;
+  /**
+   * Lines printed under the label, as the workbook does for ③'s two branches
+   * (接受…继续至④ / 问更多问题…返回②). L2, tokenized.
+   */
+  lines?: string[];
+}
+
+/** One consecutive run of the analysed dialogue, tagged by the student (C ➏). */
+export interface SectionMatchSection {
+  /** The `choose` blank holding the run's tag — one of the parts' circled numerals. */
+  blankId: string;
+  /** The run's lines, exactly as they read in the dialogue the task replays. */
+  lines: DialogueLine[];
+}
+
+/**
+ * The workbook's ➏: tag each run of the dialogue with one of the numbered parts.
+ *
+ * The exercise is the **tagging**, so the parts are printed first as a reference and each
+ * run carries its own dropdown — a pool at the foot of the page would be a screen away from
+ * the run being tagged and would not say which run an answer belongs to. Each run's blank is
+ * a `choose` blank whose answer is a part's circled numeral; the stimulus owns those
+ * options, so the blank names no bank.
+ */
+export interface SectionMatchStimulus {
+  kind: 'sectionMatch';
+  id?: string;
+  /** The parts, in workbook order. Part 1 prints as ①, and a blank answers with it. */
+  parts: SectionMatchPart[];
+  /** The dialogue, cut into consecutive runs, each tagged by one part. */
+  sections: SectionMatchSection[];
+  /**
+   * The workbook's 想一想 box, printed after the sections. L2, tokenized, machine-translated
+   * like other instructional prose. Display-only: it is a question to think about, and the
+   * print gives no space to answer it.
+   */
+  thinking?: string;
+}
+
+/** A form prompt the student fills before opening a chat (C ➐). */
+export interface RoleplayRequirement {
+  /** The prompt, L2, e.g. 你现在在哪里. Tokenized, with a machine translation. */
+  prompt: string;
+  /** The printed hint under it, L2, e.g. （二等，一等，商务，软卧，硬卧）. */
+  hint?: string;
+  /** The `free` blank holding what the student writes. Recorded, never scored. */
+  blankId: string;
+}
+
+/** One of the role-play conversations a task asks for (C ➐). */
+export interface RoleplayChatSpec {
+  /** Stable short id within the task, used to label the chat and key its state. */
+  id: string;
+  /** The L2 line naming both roles, e.g. 你是乘客，AI是售票员. Tokenized. */
+  label: string;
+  /**
+   * Who the student plays, as handed to the chat model (`studentRole`).
+   *
+   * Content, not UI copy: it names this scene's roles (乘客 / 售票员) and is passed to the
+   * model verbatim, so it is authored in the L2 rather than translated.
+   */
+  studentRole: string;
+  /** Who the AI plays, as handed to the chat model (`aiRole`). */
+  aiRole: string;
+  /**
+   * The `chat` blank holding this conversation's id, which is what makes the button read
+   * **Resume** after the panel is closed (ADR-0056).
+   */
+  blankId: string;
+}
+
+/**
+ * A role-play task: requirements that build a scene, then AI Chat conversations (C ➐).
+ *
+ * The conversations are AI Chat's own (SPEC-115) and are opened in a full-screen panel over
+ * the task — there is no new-chat form (the scene and roles are prefilled) and no history
+ * list. The task stores each conversation's id as a `chat` blank, so nothing about the
+ * scene lives in navigation state.
+ */
+export interface RoleplayStimulus {
+  kind: 'roleplay';
+  id?: string;
+  /** L2 prose shown between the requirements and the chat buttons. Tokenized. */
+  instructions?: string;
+  requirements: RoleplayRequirement[];
+  chats: RoleplayChatSpec[];
+  /** L2 reminder printed under the chat buttons, e.g. the 12306 hint. Tokenized. */
+  note?: string;
+}
+
+/**
  * Shows what the student wrote in an earlier task.
  *
  * D ➐ asks them to record themselves reading the draft they wrote in ➏, so the draft
@@ -584,7 +717,10 @@ export type Stimulus =
   | MockAppStimulus
   | DictationStimulus
   | FreeWriteStimulus
-  | NoteCardsStimulus;
+  | NoteCardsStimulus
+  | PatternNotesStimulus
+  | SectionMatchStimulus
+  | RoleplayStimulus;
 
 /**
  * One line of a recording's transcript.
@@ -975,6 +1111,31 @@ export function textsIn(task: Task): string[] {
         break;
       case 'noteCards':
         for (const card of stimulus.cards) if (card.title) out.push(card.title);
+        break;
+      case 'patternNotes':
+        for (const item of stimulus.items) {
+          out.push(item.text);
+          for (const line of item.examples) if (line.text) out.push(line.text);
+        }
+        break;
+      case 'sectionMatch':
+        for (const part of stimulus.parts) {
+          out.push(part.text);
+          for (const line of part.lines ?? []) out.push(line);
+        }
+        for (const section of stimulus.sections) {
+          for (const line of section.lines) if (line.text) out.push(line.text);
+        }
+        if (stimulus.thinking) out.push(stimulus.thinking);
+        break;
+      case 'roleplay':
+        if (stimulus.instructions) out.push(stimulus.instructions);
+        for (const requirement of stimulus.requirements) {
+          out.push(requirement.prompt);
+          if (requirement.hint) out.push(requirement.hint);
+        }
+        for (const chat of stimulus.chats) out.push(chat.label);
+        if (stimulus.note) out.push(stimulus.note);
         break;
       case 'dictation':
       case 'freeWrite':

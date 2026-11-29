@@ -958,3 +958,170 @@ describe('an orderList (D ➋)', () => {
     expect(errorsOf(validateTask(task)).join()).toContain('has no items');
   });
 });
+
+describe('validateTask — Focus on Form tasks (C ➎–➐)', () => {
+  const patternNotes = (over: Partial<Task> = {}): Task =>
+    base({
+      body: [
+        {
+          kind: 'patternNotes',
+          items: [
+            { text: '可以用**那就……吧**：', examples: [{ speaker: '乘客', text: '那就下班车吧。' }] },
+          ],
+        },
+      ],
+      blanks: {},
+      ...over,
+    });
+
+  it('accepts a usage note with no blanks at all', () => {
+    expect(errorsOf(validateTask(patternNotes()))).toEqual([]);
+  });
+
+  it('warns when a usage note prints no example', () => {
+    const t = patternNotes({
+      body: [{ kind: 'patternNotes', items: [{ text: '可以用要不：', examples: [] }] }],
+    });
+    const issues = validateTask(t);
+    expect(issues.filter((i) => i.level === 'warning').map((i) => i.message).join()).toContain(
+      'prints no example exchange',
+    );
+  });
+
+  const sectionMatch = (over: Partial<Task> = {}): Task =>
+    base({
+      body: [
+        {
+          kind: 'sectionMatch',
+          parts: [{ text: '向售票员提出要求' }, { text: '售票员给出不同车次的选项' }],
+          sections: [
+            { blankId: 'b1', lines: [{ speaker: '乘客', text: '你好，买一张去上海的票。' }] },
+            { blankId: 'b2', lines: [{ speaker: '售票员', text: '今天的吗？' }] },
+          ],
+          thinking: '想一想：他们是怎么表达自己的意思的？',
+        },
+      ],
+      blanks: {
+        b1: { id: 'b1', kind: 'choose', answer: '①' },
+        b2: { id: 'b2', kind: 'choose', answer: '②' },
+      },
+      ...over,
+    });
+
+  it('accepts a section match whose tags are the parts’ numerals', () => {
+    expect(errorsOf(validateTask(sectionMatch()))).toEqual([]);
+  });
+
+  it('rejects a tag that is not one of the parts', () => {
+    const t = sectionMatch();
+    t.blanks!.b2!.answer = '③';
+    expect(errorsOf(validateTask(t)).join()).toContain('which is not one of the parts');
+  });
+
+  it('rejects a tag blank that is not a choose blank', () => {
+    const t = sectionMatch();
+    t.blanks!.b1 = { id: 'b1', kind: 'free', answer: '' };
+    expect(errorsOf(validateTask(t)).join()).toContain('must be a choose blank');
+  });
+
+  it('rejects two runs tagged through the same blank', () => {
+    const t = sectionMatch();
+    t.body[0]!.kind === 'sectionMatch' &&
+      ((t.body[0] as Extract<Task['body'][number], { kind: 'sectionMatch' }>).sections[1]!.blankId =
+        'b1');
+    expect(errorsOf(validateTask(t)).join()).toContain('tags two runs with the same blank');
+  });
+
+  it('rejects fewer than two parts', () => {
+    const t = sectionMatch();
+    t.body[0] = {
+      kind: 'sectionMatch',
+      parts: [{ text: '向售票员提出要求' }],
+      sections: [
+        { blankId: 'b1', lines: [{ text: '你好。' }] },
+        { blankId: 'b2', lines: [{ text: '今天的吗？' }] },
+      ],
+    };
+    expect(errorsOf(validateTask(t)).join()).toContain('needs at least two');
+  });
+
+  const roleplay = (over: Partial<Task> = {}): Task =>
+    base({
+      body: [
+        {
+          kind: 'roleplay',
+          instructions: '现在，按照 ➏ 分析出的部分练习。',
+          requirements: [
+            { prompt: '你现在在哪里', hint: '（比如……）', blankId: 'b1' },
+            { prompt: '你想去哪里', blankId: 'b2' },
+          ],
+          chats: [
+            {
+              id: '1',
+              label: '你是乘客，AI是售票员',
+              studentRole: '乘客',
+              aiRole: '售票员',
+              blankId: 'b3',
+            },
+            {
+              id: '2',
+              label: '你是售票员，AI是乘客',
+              studentRole: '售票员',
+              aiRole: '乘客',
+              blankId: 'b4',
+            },
+          ],
+          note: '如果你扮演售票员，先去 12306 查车次。',
+        },
+      ],
+      blanks: {
+        b1: { id: 'b1', kind: 'free', answer: '' },
+        b2: { id: 'b2', kind: 'free', answer: '' },
+        b3: { id: 'b3', kind: 'chat', answer: '' },
+        b4: { id: 'b4', kind: 'chat', answer: '' },
+      },
+      ...over,
+    });
+
+  it('accepts a well-formed role-play', () => {
+    expect(errorsOf(validateTask(roleplay()))).toEqual([]);
+  });
+
+  it('rejects a chat blank that is not a chat blank', () => {
+    const t = roleplay();
+    t.blanks!.b3 = { id: 'b3', kind: 'free', answer: '' };
+    expect(errorsOf(validateTask(t)).join()).toContain('must be a chat blank');
+  });
+
+  it('rejects a requirement blank that is not free', () => {
+    const t = roleplay();
+    t.blanks!.b1 = { id: 'b1', kind: 'type', answer: '北京' };
+    expect(errorsOf(validateTask(t)).join()).toContain('must be a free blank');
+  });
+
+  it('rejects a chat whose roles are not both named', () => {
+    const t = roleplay();
+    const body = t.body[0] as Extract<Task['body'][number], { kind: 'roleplay' }>;
+    body.chats[1]!.aiRole = '';
+    expect(errorsOf(validateTask(t)).join()).toContain('does not name both roles');
+  });
+
+  it('rejects two chats storing ids in the same blank', () => {
+    const t = roleplay();
+    const body = t.body[0] as Extract<Task['body'][number], { kind: 'roleplay' }>;
+    body.chats[1]!.blankId = 'b3';
+    expect(errorsOf(validateTask(t)).join()).toContain('can never be resumed');
+  });
+
+  it('rejects a chat blank that declares an answer', () => {
+    const t = roleplay();
+    t.blanks!.b3 = { id: 'b3', kind: 'chat', answer: 'conv-123' };
+    expect(errorsOf(validateTask(t)).join()).toContain('cannot declare an answer');
+  });
+
+  it('rejects a role-play with no chats', () => {
+    const t = roleplay();
+    (t.body[0] as Extract<Task['body'][number], { kind: 'roleplay' }>).chats = [];
+    expect(errorsOf(validateTask(t)).join()).toContain('declares no chats');
+  });
+});

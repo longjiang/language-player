@@ -9,7 +9,7 @@
  */
 
 import { extractBlankMarkers } from '@langplayer/utils';
-import { answersForKeyIndex, answersForKeyLabel } from './answer-key';
+import { answersForKeyIndex, answersForKeyLabel, indexToCircled } from './answer-key';
 import { isBlankScoreable, normalizeAnswer } from './grading';
 import { recordingSlotsIn } from './recordings';
 import { assetKeysIn, inlineBankIds, pictureSetsIn, recordingsIn, tasksIn, textsIn } from './types';
@@ -41,9 +41,11 @@ function assetKeySet(options?: ValidationOptions): Set<string> | null {
 /**
  * Every blank reference in a task, in order.
  *
- * A blank can be referenced two ways: an inline `{{bN}}` marker in any text
- * field, or an entry in a `numberedBlanks` stimulus (the picture-set tasks print
- * `① ___ ② ___` rather than embedding blanks in a sentence).
+ * A blank can be referenced two ways: an inline `{{bN}}` marker in any text field, or by a
+ * stimulus that renders its own controls — a `numberedBlanks` entry (the picture-set tasks
+ * print `① ___ ② ___` rather than embedding blanks in a sentence), a map pin, a mock-app
+ * goal, a dictation or free-write slot, a note card, an order-list row, a `sectionMatch`
+ * section's dropdown, or a `roleplay` requirement/chat.
  */
 function markerIdsIn(task: Task): string[] {
   const ids = textsIn(task).flatMap((text) => extractBlankMarkers(text).markers.map((m) => m.id));
@@ -64,6 +66,13 @@ function markerIdsIn(task: Task): string[] {
         ids.push(item.blankId);
         if (item.descriptionBlankId) ids.push(item.descriptionBlankId);
       }
+    }
+    if (stimulus.kind === 'sectionMatch') {
+      for (const section of stimulus.sections) ids.push(section.blankId);
+    }
+    if (stimulus.kind === 'roleplay') {
+      for (const requirement of stimulus.requirements) ids.push(requirement.blankId);
+      for (const chat of stimulus.chats) ids.push(chat.blankId);
     }
   }
   return ids;
@@ -110,14 +119,35 @@ export function validateTask(task: Task, options?: ValidationOptions): Validatio
     add('error', 'A task cannot mix selfCheck blanks with scoreable ones.');
   }
 
+  /**
+   * Blanks a `sectionMatch` section tags its run with (C ➏).
+   *
+   * They are `choose` blanks whose options are the stimulus's own numbered parts, so they name
+   * no bank — the dropdown *is* the option list, and a pool at the foot of the page is the
+   * shape this exercise deliberately does not have. The rule below therefore allows a `choose`
+   * blank to be bankless only when a section owns it, and the section-match checks below prove
+   * its answer is one of the parts.
+   */
+  const sectionMatchBlanks = new Set<string>();
+  for (const stimulus of task.body) {
+    if (stimulus.kind === 'sectionMatch') {
+      for (const section of stimulus.sections) sectionMatchBlanks.add(section.blankId);
+    }
+  }
+
   // ── Blanks ──
   for (const [key, blank] of Object.entries(blanks)) {
     if (key !== blank.id) {
       add('error', `Blank key "${key}" does not match its id "${blank.id}".`, key);
     }
-    // A `free` blank is ungraded prose and a `carried` slot shows another task's pick,
-    // so neither has an answer of its own to require.
-    if (blank.kind !== 'free' && blank.kind !== 'carried' && !blank.answer?.trim()) {
+    // A `free` blank is ungraded prose, a `carried` slot shows another task's pick and a
+    // `chat` blank holds a conversation id, so none has an answer of its own to require.
+    if (
+      blank.kind !== 'free' &&
+      blank.kind !== 'carried' &&
+      blank.kind !== 'chat' &&
+      !blank.answer?.trim()
+    ) {
       add('error', `Blank "${key}" has no answer.`, key);
     }
     if (blank.kind === 'carried') {
@@ -141,8 +171,15 @@ export function validateTask(task: Task, options?: ValidationOptions): Validatio
       add('error', `Blank "${key}" declares prefill, which only a free blank can carry.`, key);
     }
     if (blank.kind === 'choose') {
-      if (!blank.bank && !blank.optionSet) {
+      if (!blank.bank && !blank.optionSet && !sectionMatchBlanks.has(key)) {
         add('error', `Choose blank "${key}" has neither a bank nor an optionSet.`, key);
+      }
+      if (blank.bank && sectionMatchBlanks.has(key)) {
+        add(
+          'error',
+          `Choose blank "${key}" tags a dialogue section but names bank "${blank.bank}"; its options are the sectionMatch parts.`,
+          key,
+        );
       }
       if (blank.bank) {
         const bank = banks.get(blank.bank);
@@ -219,6 +256,15 @@ export function validateTask(task: Task, options?: ValidationOptions): Validatio
     }
     if (blank.kind === 'free' && blank.bank) {
       add('error', `Free blank "${key}" cannot draw from a bank.`, key);
+    }
+    if (blank.kind === 'chat') {
+      // The value is the conversation id written by the role-play control, never authored.
+      if (blank.answer) {
+        add('error', `Chat blank "${key}" cannot declare an answer; the id is stored at runtime.`, key);
+      }
+      if (blank.bank || blank.optionSet) {
+        add('error', `Chat blank "${key}" cannot draw from a bank or picture set.`, key);
+      }
     }
     if (blank.kind === 'goal' && (blank.bank || blank.optionSet)) {
       add('error', `Goal blank "${key}" cannot draw from a bank or picture set.`, key);
@@ -388,6 +434,141 @@ export function validateTask(task: Task, options?: ValidationOptions): Validatio
             card.headingBlankId,
           );
         }
+      }
+    }
+  }
+
+  // ── Usage notes (C ➎) ──
+  // Nothing is answered here, so the checks are about the page being readable: an empty
+  // explanation or a note with no example is a content gap, not a broken control.
+  for (const stimulus of task.body) {
+    if (stimulus.kind !== 'patternNotes') continue;
+    if (stimulus.items.length === 0) add('error', 'A patternNotes stimulus has no items.');
+    stimulus.items.forEach((item, index) => {
+      if (!item.text?.trim()) {
+        add('error', `patternNotes item ${index + 1} has no explanation.`);
+      }
+      if (item.examples.length === 0) {
+        add('warning', `patternNotes item ${index + 1} prints no example exchange.`);
+      }
+    });
+  }
+
+  // ── Dialogue analysis (C ➏) ──
+  // Each run's tag is a `choose` blank answering with a part's circled numeral, and the parts
+  // are the only options. A wrong numeral or a blank of another kind renders a dropdown whose
+  // answer can never be right, so both are errors rather than surprises after a check.
+  for (const stimulus of task.body) {
+    if (stimulus.kind !== 'sectionMatch') continue;
+    const label = `sectionMatch "${stimulus.id ?? '(unnamed)'}"`;
+    if (stimulus.parts.length < 2) {
+      add(
+        'error',
+        `${label} has ${stimulus.parts.length} part(s); a run is tagged with one of them, so it needs at least two.`,
+      );
+    }
+    if (stimulus.parts.length > 20) {
+      // `indexToCircled` runs out at ⑳ and falls back to `<n>`, which is not a numeral a
+      // student can match to a printed ①.
+      add('error', `${label} has ${stimulus.parts.length} parts; the circled numerals stop at ⑳.`);
+    }
+    if (stimulus.sections.length === 0) add('error', `${label} has no sections.`);
+    const numerals = stimulus.parts.map((_, index) => indexToCircled(index + 1));
+    const seen = new Set<string>();
+    for (const section of stimulus.sections) {
+      if (seen.has(section.blankId)) {
+        add('error', `${label} tags two runs with the same blank "${section.blankId}".`, section.blankId);
+      }
+      seen.add(section.blankId);
+      if (section.lines.length === 0) {
+        add('warning', `${label} has an empty section for blank "${section.blankId}".`, section.blankId);
+        continue;
+      }
+      const blank = blanks[section.blankId];
+      if (!blank) {
+        add('error', `${label} references missing blank "${section.blankId}".`, section.blankId);
+        continue;
+      }
+      if (blank.kind !== 'choose') {
+        add(
+          'error',
+          `${label} section blank "${section.blankId}" must be a choose blank (it holds a part's tag), but it is "${blank.kind}".`,
+          section.blankId,
+        );
+        continue;
+      }
+      if (!numerals.includes(blank.answer)) {
+        add(
+          'error',
+          `${label} section blank "${section.blankId}" answers "${blank.answer}", which is not one of the parts (${numerals.join(' ')}).`,
+          section.blankId,
+        );
+      }
+    }
+  }
+
+  // ── Role-play (C ➐) ──
+  // The requirements build the scene and each chat stores its conversation id, so a missing
+  // or mis-typed blank is a button that starts a conversation it can never resume.
+  for (const stimulus of task.body) {
+    if (stimulus.kind !== 'roleplay') continue;
+    const label = `roleplay "${stimulus.id ?? '(unnamed)'}"`;
+    if (stimulus.requirements.length === 0) {
+      add('error', `${label} has no requirement fields, so Start Chat would build an empty scene.`);
+    }
+    if (stimulus.chats.length === 0) add('error', `${label} declares no chats.`);
+    for (const requirement of stimulus.requirements) {
+      if (!requirement.prompt?.trim()) {
+        add('error', `${label} has a requirement with no prompt.`, requirement.blankId);
+      }
+      const blank = blanks[requirement.blankId];
+      if (!blank) {
+        add(
+          'error',
+          `${label} references missing requirement blank "${requirement.blankId}".`,
+          requirement.blankId,
+        );
+      } else if (blank.kind !== 'free') {
+        add(
+          'error',
+          `${label} requirement blank "${requirement.blankId}" must be a free blank (the answer is the student's own scene), but it is "${blank.kind}".`,
+          requirement.blankId,
+        );
+      }
+    }
+    const chatIds = new Set<string>();
+    const chatBlanks = new Set<string>();
+    for (const chat of stimulus.chats) {
+      if (!chat.id?.trim()) add('error', `${label} has a chat with no id.`);
+      else if (chatIds.has(chat.id)) add('error', `${label} declares chat "${chat.id}" twice.`);
+      chatIds.add(chat.id);
+      if (!chat.label?.trim()) {
+        add('error', `${label} chat "${chat.id}" has no role label.`, chat.blankId);
+      }
+      if (!chat.studentRole?.trim() || !chat.aiRole?.trim()) {
+        add(
+          'error',
+          `${label} chat "${chat.id}" does not name both roles, so the conversation has no scene to open.`,
+          chat.blankId,
+        );
+      }
+      if (chatBlanks.has(chat.blankId)) {
+        add(
+          'error',
+          `${label} stores two chats' ids in the same blank "${chat.blankId}", so one can never be resumed.`,
+          chat.blankId,
+        );
+      }
+      chatBlanks.add(chat.blankId);
+      const blank = blanks[chat.blankId];
+      if (!blank) {
+        add('error', `${label} references missing chat blank "${chat.blankId}".`, chat.blankId);
+      } else if (blank.kind !== 'chat') {
+        add(
+          'error',
+          `${label} chat blank "${chat.blankId}" must be a chat blank (it stores the conversation id), but it is "${blank.kind}".`,
+          chat.blankId,
+        );
       }
     }
   }
