@@ -1401,3 +1401,51 @@ export interface SketchCorporaResponse {
   from: 'cache' | 'live';
   fetched_at: string;
 }
+
+// ── AI Chat (SPEC-115) ─────────────────────────────────────────────────────
+
+/** One block of an AI Chat turn: spoken dialogue, narration, or a student action. */
+export type AiChatSegmentType = 'dialogue' | 'narration' | 'action';
+
+export interface AiChatSegment {
+  type: AiChatSegmentType;
+  text: string;
+}
+
+/** A cell on the 10×20 portrait sheet (row 1–10, col 1–20). */
+export interface AiChatAvatar {
+  row: number;
+  col: number;
+}
+
+/** One role-play conversation, without its messages (list row / detail header). */
+export interface AiChatConversation {
+  id: string;
+  l1Code: string;
+  l2Code: string;
+  situation: string;
+  studentRole: string;
+  aiRole: string;
+  title: string | null;
+  avatar: AiChatAvatar | null;
+  createdAt: number;
+  updatedAt: number;
+  messageCount: number;
+}
+
+export interface AiChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  segments: AiChatSegment[];
+  createdAt: number;
+}
+
+/** A conversation plus its ordered messages. */
+export interface AiChatConversationDetail extends AiChatConversation {
+  messages: AiChatMessage[];
+}
+
+/** A conversation as cached in the local mirror (localStorage / AsyncStorage). */
+export interface AiChatMirrorConversation extends AiChatConversation {
+  messages: AiChatMessage[];
+}

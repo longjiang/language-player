@@ -14,6 +14,7 @@ export default defineConfig({
       'apps/mobile/lib/**/*.test.{ts,tsx}',
       'packages/shared/src/**/*.test.{ts,tsx}',
       'packages/utils/src/**/*.test.{ts,tsx}',
+      'packages/api-client/src/**/*.test.{ts,tsx}',
       'packages/textbooks/src/**/*.test.{ts,tsx}',
     ],
   },

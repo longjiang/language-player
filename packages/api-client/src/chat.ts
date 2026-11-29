@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback } from 'react';
 import { apiClient } from './client';
+import { streamSseJson, type SseDiagnostics } from './sse';
 
 /** One turn of the prior conversation sent with a follow-up request. */
 export interface StreamHistoryTurn {
@@ -26,29 +27,7 @@ export interface StreamActions {
 }
 
 /** Per-stream diagnostics reported when a stream call finishes. */
-export interface StreamDiagnostics {
-  /** When the stream call started (epoch ms). */
-  startedAt: number;
-  /** When the stream call finished (epoch ms). */
-  finishedAt: number;
-  durationMs: number;
-  /** Total characters received in parsed `t` chunks. */
-  chars: number;
-  /** Number of SSE `data:` lines received. */
-  sseLines: number;
-  /** Number of `data:` payloads that yielded a text chunk. */
-  parsedChunks: number;
-  /** Number of `data:` payloads that parsed but had no `t`/`e` field. */
-  skippedPayloads: number;
-  /** Number of `data:` payloads that failed to parse as JSON. */
-  malformedLines: number;
-  /** Whether the stream ended with `data: [DONE]`. */
-  sawDone: boolean;
-  /** HTTP status when known. */
-  httpStatus?: number;
-  /** Stream/HTTP error message, if any. */
-  error?: string;
-}
+export type StreamDiagnostics = SseDiagnostics;
 
 /**
  * Shared hook for streaming DeepSeek AI explanations via SSE.
@@ -91,107 +70,47 @@ export function useStreamingExplanation(
     const controller = new AbortController();
     controllerRef.current = controller;
 
-    const startedAt = Date.now();
-    let sseLines = 0;
-    let parsedChunks = 0;
-    let skippedPayloads = 0;
-    let malformedLines = 0;
-    let sawDone = false;
-    let chars = 0;
-    let httpStatus: number | undefined;
-    let streamError: string | undefined;
+    const baseURL = apiClient.instance.defaults.baseURL ?? '';
+    const body: Record<string, unknown> = { prompt };
+    if (options?.messages && options.messages.length > 0) {
+      body.messages = options.messages;
+    }
+    if (options?.regenerate) {
+      body.regenerate = true;
+    }
 
-    const reportDiagnostics = () => {
-      // A superseded/aborted stream must not report as the current one.
-      if (controllerRef.current !== controller) return;
-      const finishedAt = Date.now();
-      onDiagnosticsRef.current?.({
-        startedAt,
-        finishedAt,
-        durationMs: finishedAt - startedAt,
-        chars,
-        sseLines,
-        parsedChunks,
-        skippedPayloads,
-        malformedLines,
-        sawDone,
-        httpStatus,
-        error: streamError,
-      });
-    };
-
+    let eventError: string | null = null;
     try {
-      const baseURL = apiClient.instance.defaults.baseURL ?? '';
-      const body: Record<string, unknown> = { prompt };
-      if (options?.messages && options.messages.length > 0) {
-        body.messages = options.messages;
-      }
-      if (options?.regenerate) {
-        body.regenerate = true;
-      }
-      const res = await fetch(`${baseURL}/chatgpt/stream`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+      const diagnostics = await streamSseJson({
+        url: `${baseURL}/chatgpt/stream`,
+        body,
         signal: controller.signal,
-      });
-      httpStatus = res.status;
-      if (!res.ok) {
-        streamError = `HTTP ${res.status}`;
-        throw new Error(streamError);
-      }
-
-      const reader = res.body!.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-
-        const lines = buffer.split('\n');
-        buffer = lines.pop() ?? '';
-
-        for (const line of lines) {
-          if (line.startsWith('data: ')) {
-            sseLines += 1;
-            const payload = line.slice(6);
-            if (payload === '[DONE]') {
-              sawDone = true;
-              continue;
-            }
-            try {
-              const parsed = JSON.parse(payload);
-              if (parsed.t) {
-                parsedChunks += 1;
-                chars += parsed.t.length;
-                setText((prev) => prev + parsed.t);
-              } else if (parsed.e) {
-                streamError = parsed.e;
-                setError(parsed.e);
-              } else {
-                skippedPayloads += 1;
-              }
-            } catch {
-              malformedLines += 1; /* malformed SSE line, skip */
-            }
+        onEvent: (event) => {
+          if (typeof event.t === 'string') {
+            setText((prev) => prev + event.t);
+          } else if (typeof event.e === 'string') {
+            eventError = event.e;
+            setError(event.e);
           }
-        }
-      }
-    } catch (err: any) {
-      if (err.name !== 'AbortError') {
-        streamError = err?.message ?? 'Failed to get AI explanation.';
-        setError(streamError ?? null);
-      }
-    } finally {
-      // Only the latest stream may clear loading. A superseded/aborted stream
+        },
+      });
+
+      // Only the latest stream may touch state. A superseded/aborted stream
       // must not flip loading off while a newer stream is still in flight —
       // doing so re-triggers fetch effects and causes restart cascades.
-      if (controllerRef.current === controller) {
-        reportDiagnostics();
-        setLoading(false);
+      if (controllerRef.current !== controller) return;
+
+      if (!diagnostics.aborted && diagnostics.error && !eventError) {
+        setError(diagnostics.error);
       }
+      onDiagnosticsRef.current?.(diagnostics);
+      setLoading(false);
+    } catch (err: any) {
+      if (controllerRef.current !== controller) return;
+      if (err?.name !== 'AbortError') {
+        setError(err?.message ?? 'Failed to get AI explanation.');
+      }
+      setLoading(false);
     }
   }, [abort]);
 

@@ -37,3 +37,26 @@ export {
   cancelSubscriptionAtEndOfPeriod,
   validateIapReceipt,
 } from './subscriptions';
+
+export { streamSseJson } from './sse';
+export type { SseDiagnostics, StreamSseJsonOptions } from './sse';
+export {
+  listAiChatConversations,
+  getAiChatConversation,
+  createAiChatConversation,
+  deleteAiChatConversation,
+  getAiChatSituationDetails,
+  useAiChatStream,
+} from './ai-chat';
+export type {
+  AiChatListResponse,
+  AiChatDetailResponse,
+  AiChatFetch,
+  AiChatStreamOptions,
+  AiChatStreamState,
+  AiChatStreamActions,
+  AiChatSendInput,
+  CreateAiChatConversationInput,
+  SituationDetailsInput,
+  SituationDetailsResponse,
+} from './ai-chat';
