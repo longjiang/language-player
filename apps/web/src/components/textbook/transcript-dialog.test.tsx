@@ -150,11 +150,20 @@ describe('a recording with no transcript', () => {
     expect(transcriptButton()).toBeNull();
     expect(document.querySelector('button[aria-pressed]')).not.toBeNull();
   });
+});
 
-  it('renders none for the one D recording whose text the page never prints', async () => {
+/**
+ * D ➎ plays a second recording of ➋'s talk. Its key is different, so the transcript is
+ * declared on that key rather than borrowed from ➋'s — the book indexes transcripts by
+ * recording.
+ */
+describe('a talk recorded twice', () => {
+  it("offers D ➎'s second recording the same transcript as ➋'s", async () => {
     const { book, task: t } = await task('tblt-hsk4.u06.D.t5');
     await renderTask(t, book, <InlineTrackButton tracks={t.audio} />);
-    expect(transcriptButton()).toBeNull();
+    expect(transcriptButton()).not.toBeNull();
+    await openTranscript();
+    expect(document.querySelector('[role="dialog"]')!.textContent).toContain('你酒店在哪儿');
   });
 });
 

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React, { useSyncExternalStore } from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, act, fireEvent } from '@testing-library/react';
 import { findTask, loadBook, type BookMeta, type Task } from '@langplayer/textbooks';
 import { TextbookTaskProvider, useTextbookTask } from './task-provider';
@@ -340,5 +340,71 @@ describe('a given picture-set cell', () => {
     expect(dialog!.querySelectorAll('button[aria-pressed="true"]')).toHaveLength(1);
     // The dialog says why the choice is already made.
     expect(dialog!.textContent).toContain('msg.mock_app_example_prefilled');
+  });
+});
+
+/**
+ * A text field writes to the store — which persists and syncs — when the student pauses,
+ * not on every keystroke. An IME composition is not written at all until it finishes: its
+ * intermediate value is pinyin the student has not chosen yet.
+ */
+describe('a typed blank’s writes', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function renderTypeBlank() {
+    const { book, task } = await taskA4();
+    render(
+      <TextbookTaskProvider task={task} book={book}>
+        <BlankField blank={task.blanks!.b8!} />
+        <StoreProbe />
+      </TextbookTaskProvider>,
+    );
+    await act(async () => {});
+    return task;
+  }
+
+  it('writes once the student pauses, not on every keystroke', async () => {
+    await renderTypeBlank();
+    expect(slotCtx!.store.getValue('b8')).toBe('');
+
+    fireEvent.change(input(), { target: { value: '虽' } });
+    // The field shows it at once (the local draft), but the store has not been written.
+    expect(input().value).toBe('虽');
+    expect(slotCtx!.store.getValue('b8')).toBe('');
+
+    await act(async () => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(slotCtx!.store.getValue('b8')).toBe('虽');
+  });
+
+  it('holds an IME composition until it finishes', async () => {
+    await renderTypeBlank();
+    fireEvent.compositionStart(input());
+    fireEvent.change(input(), { target: { value: 'sui' } });
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+    // Still composing: the pinyin has not become the answer.
+    expect(slotCtx!.store.getValue('b8')).toBe('');
+
+    fireEvent.change(input(), { target: { value: '虽' } });
+    fireEvent.compositionEnd(input());
+    await act(async () => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(slotCtx!.store.getValue('b8')).toBe('虽');
+  });
+
+  it('writes at once when the field loses focus', async () => {
+    await renderTypeBlank();
+    fireEvent.change(input(), { target: { value: '虽然' } });
+    fireEvent.blur(input());
+    expect(slotCtx!.store.getValue('b8')).toBe('虽然');
   });
 });

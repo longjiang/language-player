@@ -1,25 +1,27 @@
 'use client';
 
-import React, { useCallback, useSyncExternalStore } from 'react';
-import { useTextbookTask } from './task-provider';
+import React from 'react';
+import { useBlankDraft } from './use-blank-draft';
 
 /**
  * An open writing surface.
  *
  * Backed by a `free` blank, which is recorded but never scored — there is no
  * correct answer to a free-writing prompt, and grading one would be worse than
- * not asking. The student's text still persists with the rest of the attempt.
+ * not asking. The student's text still persists with the rest of the attempt, on a
+ * pause rather than on every keystroke, and an IME composition is not written until it
+ * finishes (`useBlankDraft`).
  */
 export function FreeWrite({ blankId, rows = 6 }: { blankId: string; rows?: number }) {
-  const ctx = useTextbookTask();
-
-  const getValue = useCallback(() => ctx!.store.getValue(blankId), [ctx, blankId]);
-  const value = useSyncExternalStore(ctx!.store.subscribe, getValue, getValue);
+  const field = useBlankDraft(blankId);
 
   return (
     <textarea
-      value={value}
-      onChange={(e) => ctx!.store.setValue(blankId, e.target.value)}
+      value={field.value}
+      onChange={(e) => field.onChange(e.target.value)}
+      onCompositionStart={field.onCompositionStart}
+      onCompositionEnd={(e) => field.onCompositionEnd(e.currentTarget.value)}
+      onBlur={field.onBlur}
       rows={rows}
       className="w-full resize-y rounded-lg border border-border bg-card p-3 text-base leading-relaxed text-foreground outline-none focus:border-primary"
     />

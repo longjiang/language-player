@@ -10,6 +10,7 @@ import { CarriedSlot } from './carried-slot';
 import { SelfCheck } from './self-check';
 import { PictureBlankCell } from './picture-blank-cell';
 import { useBlankChoice } from './blank-choice';
+import { useBlankDraft } from './use-blank-draft';
 import { bankInDialog } from '@langplayer/textbooks';
 import { ChevronDown } from 'lucide-react';
 
@@ -41,6 +42,50 @@ function blankLabel(blank: BlankSpec): string {
  * running text, `gutter` fills the column a passage puts beside itself on a wide
  * screen (B ➎ — SPEC-095). `cell` ignores it.
  */
+/**
+ * A typed blank's input.
+ *
+ * Its own component so the local draft can drive the width — it grows with what has been
+ * typed — while the store is written only when the student pauses or finishes an IME
+ * composition (`useBlankDraft`). A fixed width clipped a longer answer mid-word; a wrong
+ * answer being longer than the right one is the normal case, not the exception.
+ *
+ * Measured in **em**, not `ch`: `1ch` is the width of the font's `0`, about half an em, while
+ * a CJK glyph is a full em — so a two-character answer (一般) needed ~2em and was given
+ * 3ch ≈ 1.5em, which cut the second character in half. `em` is also the input's own font
+ * size, so the blank keeps its proportion at any text scale.
+ */
+function TypeBlankInput({
+  blank,
+  label,
+  chars,
+  verdictClass,
+}: {
+  blank: BlankSpec;
+  label: string;
+  chars: number;
+  verdictClass: string | null;
+}) {
+  const field = useBlankDraft(blank.id);
+  const width = `calc(${Math.max(chars, glyphEms(field.value))}em + 1.25rem)`;
+
+  return (
+    <input
+      type="text"
+      value={field.value}
+      onChange={(e) => field.onChange(e.target.value)}
+      onCompositionStart={field.onCompositionStart}
+      onCompositionEnd={(e) => field.onCompositionEnd(e.currentTarget.value)}
+      onBlur={field.onBlur}
+      aria-label={label}
+      style={{ width }}
+      className={`rounded-sm border-0 border-b-2 bg-transparent px-1 text-center text-foreground outline-none focus:border-primary ${
+        verdictClass ?? 'border-muted-foreground/60'
+      }`}
+    />
+  );
+}
+
 export function BlankField({
   blank,
   variant = 'slot',
@@ -146,27 +191,9 @@ export function BlankField({
     // expectedLength, which defaults to the answer length and is set explicitly only for
     // dictation, where the workbook prints one box per expected character.
     const chars = Math.max(2, blank.expectedLength ?? blank.answer.length);
-    // …and it grows with what has been typed. A fixed width clipped a longer answer
-    // mid-word — the student could not read back what they had written, and a wrong answer
-    // being longer than the right one is the normal case, not the exception.
-    //
-    // Measured in **em**, not `ch`: `1ch` is the width of the font's `0`, about half an em,
-    // while a CJK glyph is a full em — so a two-character answer (一般) needed ~2em and was
-    // given 3ch ≈ 1.5em, which cut the second character in half. `em` is also the input's own
-    // font size, so the blank keeps its proportion at any text scale.
-    const width = `calc(${Math.max(chars, glyphEms(value))}em + 1.25rem)`;
     return (
       <span className="mx-0.5 inline-flex items-baseline gap-1.5 align-baseline">
-        <input
-          type="text"
-          value={value}
-          onChange={(e) => ctx!.store.setValue(blank.id, e.target.value)}
-          aria-label={label}
-          style={{ width }}
-          className={`rounded-sm border-0 border-b-2 bg-transparent px-1 text-center text-foreground outline-none focus:border-primary ${
-            verdictClass ?? 'border-muted-foreground/60'
-          }`}
-        />
+        <TypeBlankInput blank={blank} label={label} chars={chars} verdictClass={verdictClass} />
         {reveal && (
           <span className="text-sm font-medium text-green-600">
             {t('review.spell_correct_answer', { answer: reveal })}

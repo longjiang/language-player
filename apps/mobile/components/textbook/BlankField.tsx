@@ -11,6 +11,7 @@ import { CarriedSlot } from './CarriedSlot';
 import { SelfCheck } from './SelfCheck';
 import { PictureBlankCell } from './PictureBlankCell';
 import { useBlankChoice } from './BlankChoice';
+import { useBlankDraft } from './use-blank-draft';
 
 /** The workbook identifies questions by circled numeral; blanks share that index. */
 function blankLabel(blank: BlankSpec): string {
@@ -29,6 +30,48 @@ function blankLabel(blank: BlankSpec): string {
  */
 /** The field's own type scale (`text-base`), one em of it per full-width glyph. */
 const FIELD_FONT_SIZE = 16;
+
+/**
+ * A typed blank's input.
+ *
+ * Its own component so the local draft can drive the width — it grows with what has been
+ * typed — while the store is written only when the student pauses or leaves the field
+ * (`useBlankDraft`). Wide enough for what is typed, measured the same way on both platforms:
+ * a CJK glyph is a full em and everything else about half (`glyphEms`). This was `chars * 14`,
+ * which under-sized a 16px glyph — and RN sizes a text field to its content, so on a platform
+ * where it did not, the answer's last character would be hidden exactly as it was on web.
+ */
+function TypeBlankInput({
+  blank,
+  label,
+  chars,
+  verdictStyle,
+}: {
+  blank: BlankSpec;
+  label: string;
+  chars: number;
+  verdictStyle: { borderBottomColor: string } | null;
+}) {
+  const field = useBlankDraft(blank.id);
+  const typed = Math.max(chars, glyphEms(field.value)) * FIELD_FONT_SIZE;
+
+  return (
+    <TextInput
+      value={field.value}
+      onChangeText={field.onChange}
+      onBlur={field.onBlur}
+      accessibilityLabel={label}
+      placeholderTextColor={PLACEHOLDER_COLOR}
+      autoCapitalize="none"
+      autoCorrect={false}
+      style={[
+        { minWidth: typed + 16, borderBottomWidth: 2, borderBottomColor: ICON_PRIMARY },
+        verdictStyle ?? {},
+      ]}
+      className="px-1 text-center text-base text-foreground"
+    />
+  );
+}
 
 export function BlankField({
   blank,
@@ -123,7 +166,6 @@ export function BlankField({
       : { borderBottomColor: '#dc2626' }
     : null;
 
-  const fill = (next: string) => ctx!.store.setValue(blank.id, next);
 
   // ── Typed entry ──
   if (blank.kind === 'type') {
@@ -131,26 +173,9 @@ export function BlankField({
     // length; it is set explicitly only for dictation, where the workbook
     // prints one box per expected character.
     const chars = Math.max(2, blank.expectedLength ?? blank.answer.length);
-    // Wide enough for what is typed, measured the same way on both platforms: a CJK glyph is
-    // a full em and everything else about half (`glyphEms`). This was `chars * 14`, which
-    // under-sized a 16px glyph — and RN sizes a text field to its content, so on a platform
-    // where it did not, the answer's last character would be hidden exactly as it was on web.
-    const typed = Math.max(chars, glyphEms(value)) * FIELD_FONT_SIZE;
     return (
       <View className="mx-0.5 mb-0.5 flex-row items-center">
-        <TextInput
-          value={value}
-          onChangeText={fill}
-          accessibilityLabel={label}
-          placeholderTextColor={PLACEHOLDER_COLOR}
-          autoCapitalize="none"
-          autoCorrect={false}
-          style={[
-            { minWidth: typed + 16, borderBottomWidth: 2, borderBottomColor: ICON_PRIMARY },
-            verdictStyle ?? {},
-          ]}
-          className="px-1 text-center text-base text-foreground"
-        />
+        <TypeBlankInput blank={blank} label={label} chars={chars} verdictStyle={verdictStyle} />
         {reveal && (
           <Text className="ml-1.5 text-sm font-medium text-green-600">
             {t('review.spell_correct_answer', { answer: reveal })}

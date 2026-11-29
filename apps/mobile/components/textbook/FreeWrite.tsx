@@ -1,6 +1,6 @@
-import React, { useCallback, useSyncExternalStore } from 'react';
+import React from 'react';
 import { Text, TextInput, View } from 'react-native';
-import { useTextbookTask } from './task-provider';
+import { useBlankDraft } from './use-blank-draft';
 import { PLACEHOLDER_COLOR } from '@/lib/theme-colors';
 
 /**
@@ -11,18 +11,16 @@ import { PLACEHOLDER_COLOR } from '@/lib/theme-colors';
  * not asking. The text still persists with the rest of the attempt.
  */
 export function FreeWrite({ blankId, rows = 6 }: { blankId: string; rows?: number }) {
-  const ctx = useTextbookTask();
-
-  const getValue = useCallback(() => ctx!.store.getValue(blankId), [ctx, blankId]);
-  const value = useSyncExternalStore(ctx!.store.subscribe, getValue, getValue);
+  const field = useBlankDraft(blankId);
 
   // RN has no `rows`; approximate a text area from the line height.
   const height = rows * 24 + 20;
 
   return (
     <TextInput
-      value={value}
-      onChangeText={(next) => ctx!.store.setValue(blankId, next)}
+      value={field.value}
+      onChangeText={field.onChange}
+      onBlur={field.onBlur}
       multiline
       textAlignVertical="top"
       placeholderTextColor={PLACEHOLDER_COLOR}

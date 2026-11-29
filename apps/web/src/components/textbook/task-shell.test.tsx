@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, act } from '@testing-library/react';
+import { render, act, fireEvent } from '@testing-library/react';
 import { findTask, loadBook, type BookMeta, type Task } from '@langplayer/textbooks';
 import { TextbookTaskProvider, TEXTBOOK_STORAGE_PREFIX } from './task-provider';
 import { TaskShell, TaskStimulus } from './task-shell';
@@ -195,7 +195,9 @@ describe('a save-only task’s control', () => {
     // Nothing written yet: Save is disabled.
     expect(button('action.save')!.disabled).toBe(true);
 
+    // The field writes when the student pauses or leaves it; Save follows the store.
     await act(async () => setValue('我自己出行时遇到过困难。'));
+    await act(async () => fireEvent.blur(area));
     expect(button('action.save')!.disabled).toBe(false);
 
     await act(async () => button('action.save')!.click());
@@ -211,6 +213,7 @@ describe('a save-only task’s control', () => {
     expect(document.querySelector('[role="status"]')).toBeNull();
 
     await act(async () => setValue('改一改。'));
+    await act(async () => fireEvent.blur(area));
     expect(button('action.save')!.disabled).toBe(false);
   });
 });

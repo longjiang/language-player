@@ -840,13 +840,14 @@ filled back in from their bank.
 **Where a transcript is available, and where it is not.** The booklet covers lessons A and
 C only, so the rest are derived from text the lesson JSONs already carry — the article of
 B ➎/➏, ➍'s shadowing text for D ➋, D ➊'s six paragraphs, E ➌'s model post — with the cloze
-blanks filled in. Two cases deliberately have none, and the button is **absent** rather
-than disabled:
+blanks filled in. 六D ➍.mp3 is a second recording of ➋'s talk and carries the same transcript,
+declared on its own key; D ➎, the one task that plays it, is where it is listed.
+
+One case deliberately has none, and the button is **absent** rather than disabled:
 
 - **E ➊/➋ dictation.** The recording says the sentence the student is asked to write, so a
   transcript there is the answer key with a play button; the booklet has no entry for them
   either.
-- **六D ➍.mp3.** A second recording of the same talk, whose text the page never prints.
 
 **Always available, not gated on checking.** A student who did not catch a word can check
 what was said, which is what the printed booklet is for. It is the student's choice to
@@ -1207,10 +1208,18 @@ attempt — that is what enables Next and the TOC's attempted dot, exactly as th
 and flushes the task's sync outbox, then the button shows **Saved** with a check mark until the
 next edit brings **Save** back. While it works the button is disabled and reads *Saving…* with a
 spinner; the transition keeps a **400 ms floor**, because a signed-out save settles in the same
-tick and a spinner that lasts one frame is not feedback. The device copy is written
-synchronously on every keystroke, and a failed flush keeps its ops in the durable outbox, so
-*Saved* means "written on this device and queued for the server", not "the server acknowledged
-it".
+tick and a spinner that lasts one frame is not feedback. A failed flush keeps its ops in the
+durable outbox, so *Saved* means "written on this device and queued for the server", not "the
+server acknowledged it".
+
+**A text field writes on a pause, not on every keystroke — and never mid-IME.** Each store write
+persists the task and enqueues a sync op, so a 100-character note used to mean a hundred writes
+for one answer. Text fields keep a local draft and write it **500 ms after the last change**, at
+once on blur, and on unmount (navigating away must not drop the last word). A Chinese/Japanese/
+Korean input method updates the field with pinyin or kana that is not the student's answer yet:
+those updates are shown but not written, and `compositionend` is the first moment the composed
+text is committed. The Save and Check answers controls follow the store, so they enable on the
+same pause — clicking either blurs the field, which writes at once.
 
 **A checked task keeps no task-level reset.** Re-answering is done at the blank: a filled
 `choose` blank is cleared by tapping its chosen option in the dialog, a typed one by deleting its
@@ -2039,7 +2048,8 @@ The web dialog and control are covered by `transcript-dialog.test.tsx`, which as
 transcript reaches the DOM through `TokenizedText` rather than as a string (a blob would
 pass a text assertion and still not be the feature), that a conversation keeps its
 speakers, that a translation arrives in **one** request for the whole transcript, that the
-transcript segment is absent for E ➊'s dictation recordings and for 六D ➍.mp3, that play
+transcript segment is absent for E ➊'s dictation recordings (and present for 六D ➍.mp3 in D ➎,
+which reuses ➋'s text), that play
 and transcript share the one pill rather than standing loose, and that a numbered row
 prints number → control → blank.
 
