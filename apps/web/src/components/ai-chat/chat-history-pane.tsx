@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
+  ArrowLeft,
   Loader2,
   MoreVertical,
   Plus,
@@ -177,6 +178,14 @@ export function ChatHistoryPane() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex items-center gap-2 border-b border-border p-3">
+        <button
+          type="button"
+          onClick={() => router.back()}
+          aria-label={t('action.back')}
+          className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden"
+        >
+          <ArrowLeft className="h-4 w-4" />
+        </button>
         <h1 className="min-w-0 flex-1 truncate text-base font-semibold text-foreground">
           {t('title.ai_chat')}
         </h1>

@@ -10,6 +10,7 @@ import {
 import { useRouter } from 'expo-router';
 import { MenuView } from '@react-native-menu/menu';
 import {
+  ArrowLeft,
   MessageCircle,
   MoreVertical,
   Plus,
@@ -162,6 +163,15 @@ export default function AiChatListScreen() {
     <PageContainer maxWidth="3xl">
       <View className="flex-1">
         <View className="flex-row items-center gap-2 px-4 pb-2 pt-4">
+          <Pressable
+            onPress={() => router.back()}
+            className="items-center justify-center rounded-md p-1.5 active:bg-muted"
+            accessibilityRole="button"
+            accessibilityLabel={t('action.back')}
+            hitSlop={8}
+          >
+            <ArrowLeft size={20} color={ICON_MUTED} />
+          </Pressable>
           <Text className="min-w-0 flex-1 text-xl font-semibold text-foreground">
             {t('title.ai_chat')}
           </Text>
