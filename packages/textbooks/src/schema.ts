@@ -501,9 +501,13 @@ export function validateTask(task: Task, options?: ValidationOptions): Validatio
     task.body.flatMap((stimulus) =>
       stimulus.kind === 'passage'
         ? extractBlankMarkers(stimulus.text).markers.map((m) => m.id)
-        : stimulus.kind === 'dialogue'
-          ? stimulus.lines.flatMap((l) => extractBlankMarkers(l.text).markers.map((m) => m.id))
-          : [],
+        : stimulus.kind === 'bulletNotes'
+          ? stimulus.items.flatMap((text) =>
+              extractBlankMarkers(text).markers.map((m) => m.id),
+            )
+          : stimulus.kind === 'dialogue'
+            ? stimulus.lines.flatMap((l) => extractBlankMarkers(l.text).markers.map((m) => m.id))
+            : [],
     ),
   );
   for (const [id, blank] of Object.entries(blanks)) {

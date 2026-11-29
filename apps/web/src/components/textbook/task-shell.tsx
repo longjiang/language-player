@@ -29,6 +29,7 @@ import { PictureSet } from './picture-set';
 import { DataTable } from './data-table';
 import { OrderList } from './order-list';
 import { DialoguePassage } from './dialogue-passage';
+import { BulletNotes } from './bullet-notes';
 import { NumberedBlanks } from './numbered-blanks';
 import { ImageMap } from './image-map';
 import { MockAppFrame } from './mock-app-frame';
@@ -400,6 +401,8 @@ export function TaskStimulus() {
             );
           case 'dialogue':
             return <DialoguePassage key={i} dialogue={stimulus} />;
+          case 'bulletNotes':
+            return <BulletNotes key={i} stimulus={stimulus} />;
           case 'dataTable':
             return <DataTable key={i} table={stimulus} />;
           case 'orderList':

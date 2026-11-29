@@ -265,25 +265,31 @@ export const lessonD: LessonMeta = {
       // repeated: one recording has one transcript, and the book indexes it by key.
       audio: [{ key: 'tblt-hsk4/u06/六D ➋.mp3' }],
       body: [
+        // The recording's notes, split the way the booklet prints them: a category heading
+        // and one or more statements behind a bullet. The headings are tokenized L2 and get
+        // an L1 translation underneath (per the display setting); each statement carries its
+        // own blanks and is ordinary passage text otherwise.
         {
-          kind: 'passage',
-          text:
-            '直接回答对方问题的话：\n\n' +
+          kind: 'bulletNotes',
+          heading: '直接回答对方问题的话：',
+          items: [
             '下了飞机以后（{{b1}}）Canada Line，也就是温哥华的……可以说是"地铁"吧。' +
-            '然后你一直（{{b2}}），在最后一站，就是Waterfront站下车。Gastown就在车站旁边。' +
-            '温哥华的"地铁"叫SkyTrain，（{{b3}}）就三条线……' +
-            '反正你走之前用地图APP查下路线，（{{b4}}）就行了。',
+              '然后你一直（{{b2}}），在最后一站，就是Waterfront站下车。Gastown就在车站旁边。' +
+              '温哥华的"地铁"叫SkyTrain，（{{b3}}）就三条线……' +
+              '反正你走之前用地图APP查下路线，（{{b4}}）就行了。',
+          ],
         },
         {
-          kind: 'passage',
-          text:
-            '提起其它信息或注意点的话：\n\n' +
-            '你可以办个Compass卡，然后（{{b5}}）。……\n' +
+          kind: 'bulletNotes',
+          heading: '提起其它信息或注意点的话：',
+          items: [
+            '你可以办个Compass卡，然后（{{b5}}）。……',
             '有的站比较复杂，有好几个（{{b6}}）。你在站台等车的时候要仔细看屏幕，' +
-            '确定车走的（{{b7}}）跟你地图APP说的一样，不要（{{b8}}）。……\n' +
+              '确定车走的（{{b7}}）跟你地图APP说的一样，不要（{{b8}}）。……',
             'SkyTrain是（{{b9}}）收费的。整个温哥华分成三个区。如果你只在一个区域坐车，就比较便宜；' +
-            '如果要（{{b10}}）好几个区域就会比较贵。不过，晚上6:30以后，还有周末，' +
-            '（{{b11}}）都算一个区域，所以晚上和周末会比较（{{b12}}）。',
+              '如果要（{{b10}}）好几个区域就会比较贵。不过，晚上6:30以后，还有周末，' +
+              '（{{b11}}）都算一个区域，所以晚上和周末会比较（{{b12}}）。',
+          ],
         },
       ],
       blanks: {

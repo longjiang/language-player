@@ -356,6 +356,24 @@ export interface PassageStimulus {
   banks?: string[];
 }
 
+/**
+ * A category heading with bulleted statements (D ➌).
+ *
+ * The recording's notes are printed as two categories — the words that answer the question
+ * directly, and the extra information worth knowing — each statement behind a bullet. The
+ * heading is tokenized L2 like everything else and is rendered in the primary colour; the
+ * statements are ordinary passage text, so `{{bN}}` blanks work in them as they do in a
+ * passage.
+ */
+export interface BulletNotesStimulus {
+  kind: 'bulletNotes';
+  id?: string;
+  /** The category heading, e.g. 直接回答对方问题的话： */
+  heading: string;
+  /** One tokenized statement per bullet; each may carry inline `{{bN}}` blanks. */
+  items: string[];
+}
+
 /** Where a pin's label and blank sit relative to its point. */
 export type ImageMapPlacement = 'above' | 'below' | 'right';
 
@@ -527,6 +545,7 @@ export type Stimulus =
   | RecordStimulus
   | RecallStimulus
   | PassageStimulus
+  | BulletNotesStimulus
   | DialogueStimulus
   | PictureSetStimulus
   | DataTableStimulus
@@ -905,6 +924,9 @@ export function textsIn(task: Task): string[] {
     switch (stimulus.kind) {
       case 'passage':
         out.push(stimulus.text);
+        break;
+      case 'bulletNotes':
+        out.push(stimulus.heading, ...stimulus.items);
         break;
       case 'dialogue':
         for (const line of stimulus.lines) if (line.text) out.push(line.text);

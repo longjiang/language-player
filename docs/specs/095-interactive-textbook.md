@@ -43,7 +43,7 @@ The defining property of this content, and therefore of this feature, is that **
 | **C ➍** | the same recording + its transcript | 4 word blanks, 1 given | bank A–E |
 | **D ➊** | 6 recordings, one per paragraph | 8 word blanks, 1 given | one combined bank A–I |
 | **D ➋** | the Vancouver recording | five topic rows dragged into the recording's order, each with its description | position blanks (written by the drag) + description bank |
-| **D ➌** | the same recording | 11 typed blanks, 1 given | typed |
+| **D ➌** | the same recording, presented as two category headings with bulleted statements | 11 typed blanks, 1 given | typed |
 | **D ➍** | the same recording + transcript | read along — no response | — |
 | **D ➎** | the same recording | 5 note cards, 1 printed as a worked example | free text |
 | **D ➏** | — | 5 note cards (a draft) | free text |
@@ -140,7 +140,8 @@ These are the members of the `Stimulus` union in `packages/textbooks/src/types.t
 |---|---|---|
 | Kind | Used by | Notes |
 |---|---|---|
-| `passage` | A ➍, B ➋, B ➌, B ➎, B ➏, C ➌, D ➊, D ➌, D ➍, E ➌ | running L2 text carrying inline `{{bN}}` blanks |
+| `passage` | A ➍, B ➋, B ➌, B ➎, B ➏, C ➌, D ➊, D ➍, E ➌ | running L2 text carrying inline `{{bN}}` blanks |
+| `bulletNotes` | D ➌ | a category heading (primary, bold, tokenized, with its L1 translation beneath when translations are on) over one or more statements, each behind a speech-bubble bullet and carrying inline `{{bN}}` blanks like a passage |
 | `dialogue` | C ➍ | speaker-labelled lines carrying inline blanks |
 | `pictureSet` | A ➊, A ➋, A ➌, B ➎, C ➊, C ➋, E ➊, E ➋ | lettered image grid the blanks reference by letter. A set a blank answers from is offered in the dialog at the blank and **not printed**; a set no blank answers from (E ➊/➋'s vocabulary) prints as a reference grid |
 | `imageMap` | A ➊ | image with positioned dots, each pin holding a tokenized label and its blank above, below or to the right of the dot |
@@ -1432,6 +1433,7 @@ Per ADR-0003, UI components are **not shared** between web and mobile; logic and
 | `MockAppFrame` | The page's **launch button** plus the panel the app opens in — the close, the sandboxed app, then the `‹ Task 1/6 ✔ ›` paginator left-aligned above the prompt (with its translation and the worked example's note), and the controls (help mode, hint, Check answer, Next / All Done!) under it (see below) |
 | `InlineImageSlot` | In-passage illustration slot: a `choose` blank answering from a `pictureSet` renders here, showing the chosen picture, and tapping it opens the picture-choice dialog. A `given` blank that names a set renders here too, starting on its worked-example picture and re-pickable, never scored. Its `layout` is `inline` in running text or `gutter` in the column a passage puts beside itself from `md` up (B ➎), where it fills the column and shows the picture uncropped. Both printings use `object-contain`: the inline box keeps its printed size and letterboxes rather than cropping. The picture prints alone — its caption belongs to the picker, where it names the choice, and the box's accessible name still carries it, so the article is not captioned with a label the student has not been asked for yet. Read-only when `readOnly` is set (a carried slot): the same box, no button. Rendered by `BlankField` rather than by `TaskStimulus`, since it sits inside running text |
 | `CarriedSlot` | Another task's pick, shown read-only: resolves `BlankSpec.carriedFrom` against the loaded book, reads the earlier task's saved responses after mount, and hands `InlineImageSlot` the picture (its label still gives the box its accessible name). An unanswered source leaves the box empty |
+| `BulletNotes` | A category heading in primary/bold with its L1 translation underneath (gated by `display.translation`, via `useInstructionTranslation`), over statements each led by a primary speech-bubble icon; the statements are tokenized passage text, so inline blanks and look-ups behave as they do in a passage |
 | `DialoguePassage` | Speaker-labelled L2 lines carrying inline blanks |
 | `NumberedBlanks` | A `① ___ ② ___` row for tasks whose answers have no surrounding passage (A ➋, C ➊/➋) |
 | `DictationField` | Boxed per-character entry for dictation tasks |

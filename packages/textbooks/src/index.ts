@@ -57,6 +57,7 @@ export type {
   BlankResult,
   BlankSpec,
   BookMeta,
+  BulletNotesStimulus,
   DataTableStimulus,
   OrderListItem,
   OrderListStimulus,
