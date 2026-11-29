@@ -73,7 +73,7 @@ Shipped in the monorepo:
 | Area | State |
 |---|---|
 | Shared core | `packages/api-client/src/sse.ts` (one SSE reader), `packages/api-client/src/ai-chat.ts` (CRUD + `useAiChatStream`), `packages/utils/src/ai-chat.ts` (limits, title/subtitle, mirror, auto-fill append, avatar geometry), AI Chat types in `packages/shared`. Unit tests for the SSE reader and helpers. |
-| Backend | `utils_ai_chat.py` (prompts, model history, `SAY:`/`NARRATION:` parser, metadata/details, sanitizers, L2 avatar map) and `routes/ai_chat.py` (list/create/get/delete, SSE turns, situation details, Pro gate, rate limits), registered in the Flask app. Backend unit tests. |
+| Backend | `utils_ai_chat.py` (prompts, model history, `SAY:`/`NARRATION:` parser, metadata/details, sanitizers, L2 avatar map) and `routes/ai_chat.py` (list/create/get/delete, SSE turns, situation details, Pro gate, rate limits), registered in the Flask app. Backend unit tests plus route round-trip tests (`test_ai_chat_routes.py`: auth, Pro, camelCase→prompt, SSE↔persisted segments, idempotency, validation limits). |
 | Database | `supabase/migrations/202611290001_ai_chat.sql` — **applied to the shared Supabase DB on 2026-11-29** (tables, indexes, RLS policies and grants verified). |
 | Web | Study → AI Chat nav; `/ai-chat`, `/new`, `/[conversationId]`; desktop history pane + mobile list; new-chat form with auto-fill; segmented transcript; Say/Do composer; per-segment action menu (`hideSpeak` for narration); portraits; Pro gate; mirror; delete; retry. Web typecheck and `build:check` pass. |
 | Mobile | Study nav items; nested `(vocab)/ai-chat` stack with provider; list/search/delete; new-chat form; conversation with segmented transcript, Say/Do composer, portraits, auto-scroll, retry and Pro gate. Mobile typecheck passes. |
@@ -1517,6 +1517,28 @@ comparable to a handful of explanation follow-ups plus one scene expansion.
   conversation.
 - Cascade: deleting a conversation removes its messages; deleting the user removes
   both.
+
+#### Route round-trip (`zerotohero-python-server/test_ai_chat_routes.py`)
+
+The bullets above are pure-helper tests; this file drives the real Flask blueprint
+with a fake connection, a fake `app_chatgpt` and real HS256 JWTs, so the client →
+route → DB-row → util → SSE → response boundary is exercised. It pins:
+
+- 401 on all six routes without a token; 403 `pro_required` on the three
+  model-calling routes; list/detail/delete still work for a free user.
+- The create response's exact camelCase key set, and that the same route-built
+  conversation dict reaches `build_system_prompt` / `build_model_messages` without a
+  snake_case detour (the class of bug that produced `KeyError: 'student_role'`).
+- Opener/say/action/retry turns: the SSE `s`/`t`/`title`/`avatar`/`[DONE]` order,
+  streamed segments equal to the persisted segments, `ACTION:` serialization, and a
+  narration-first reply after an action.
+- BCP-47 L1/L2 codes (`zh-Hans`, `zh-Hant`), a two-character CJK auto-fill seed
+  (`购物`), the exact `situation_full` boundary, and the L1/word-budget prompt.
+- Idempotency (`clientMessageId` twice stores one user message), retry replacing
+  the reply while keeping one user row, the 500-message cap, empty replies, model
+  failures, cross-user 404s, and the delete cascade.
+- Metadata failure still storing and emitting the deterministic title/avatar
+  fallbacks.
 
 ### Live verification (after implementation)
 
