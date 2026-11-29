@@ -51,7 +51,11 @@ from match import (  # noqa: E402
     status_for,
 )
 
-PROVENANCE_COLUMNS = ["match_score", "match_status", "match_source"]
+# Appended after the 15 core columns so existing consumers keep their order.
+# They exist so an adjudication can be reviewed inline, next to the row it
+# describes, instead of by joining against adjudications.csv.
+PROVENANCE_COLUMNS = ["match_score", "match_status", "match_source",
+                      "confidence", "rationale"]
 
 THRESHOLD_MATCHED = 0.85
 THRESHOLD_REVIEW = 0.70
@@ -149,9 +153,12 @@ def main() -> None:
         if chosen:
             if chosen not in by_code:
                 raise SystemExit(f"adjudication for {rid} names unknown code {chosen!r}")
-            final[rid] = (by_code[chosen], float(score), "adjudicated", "adjudicated")
+            # `status` stays the scorer's verdict; `source` records that a
+            # decision produced the final pairing. Overwriting status with
+            # "adjudicated" duplicated match_source and lost the scorer's view.
+            final[rid] = (by_code[chosen], float(score), status, "adjudicated")
         else:
-            final[rid] = (None, float(score), "unmatched", "adjudicated")
+            final[rid] = (None, float(score), status, "adjudicated")
 
     # 3. code -> [2025 ids] for review resolution.
     code_to_ids: dict[str, list[int]] = defaultdict(list)
@@ -177,7 +184,7 @@ def main() -> None:
         return sorted(out)
 
     # 4. Emit.
-    header = OUTPUT_COLUMNS
+    header = OUTPUT_COLUMNS + PROVENANCE_COLUMNS
     merged: list[list] = []
     emitted: set[tuple[str, str]] = set()
     per_level: dict[str, list[list]] = defaultdict(list)
@@ -208,15 +215,26 @@ def main() -> None:
                                    row10["example_translation"])) if row10 is not None else "",
             cell(row10["url"]) if row10 is not None else "",
         ]
-        merged.append(record)
-        per_level[row["_level"]].append(record + [round(score, 4), status, source])
+        decision = decisions.get(rid) or {}
+        # `confidence` stays empty for automatic matches: match_source already
+        # says where the pairing came from, and inventing "high" for the scorer
+        # would misrepresent it as an adjudicated decision.
+        provenance = [
+            round(score, 4),
+            status,
+            source,
+            (decision.get("confidence") or "") if source == "adjudicated" else "",
+            (decision.get("rationale") or "") if source == "adjudicated" else "",
+        ]
+        merged.append(record + provenance)
+        per_level[row["_level"]].append(record + provenance)
 
     write_csv(args.deliverable, header, merged)
 
     args.matched_dir.mkdir(parents=True, exist_ok=True)
     for level in LEVELS:
         write_csv(args.matched_dir / f"hsk-2025-grammar-level-{level}-matched.csv",
-                  header + PROVENANCE_COLUMNS, per_level[level])
+                  header, per_level[level])
 
     # 5. Report to stdout.
     statuses = Counter(r[2] for r in final.values())
@@ -228,6 +246,8 @@ def main() -> None:
     print(f"  unresolved review refs: {len(unresolved)} distinct")
     with_review = sum(1 for r in merged if r[11] != "[]")
     print(f"  rows with resolved review: {with_review}")
+    print(f"  columns: {len(header)} ({len(OUTPUT_COLUMNS)} core + "
+          f"{len(PROVENANCE_COLUMNS)} provenance)")
     corr_report = corrections.report(emitted)
     cr_path = args.matched_dir / "corrections-applied.csv"
     with cr_path.open("w", newline="", encoding="utf-8") as f:

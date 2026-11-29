@@ -134,8 +134,16 @@ item 0 so the pipeline is reproducible from the committed sources.
 | `data/grammar/matched/hsk-2025-grammar-matched-report.csv` | QA side report: `id, matched_code, match_score, match_status, reason` |
 | `data/grammar/matched/hsk-2025-grammar-matched-unmatched.csv` | Rows with no acceptable match, for adjudication |
 
-Diagnostics live **outside** the deliverable so the final CSV stays exactly the
-15 agreed fields.
+The deliverable carries the **15 agreed fields first, in order**, then five
+provenance columns appended (`match_score`, `match_status`, `match_source`,
+`confidence`, `rationale`) so an adjudication can be reviewed inline rather than
+by joining against `adjudications.csv`. The core 15 keep their positions, so a
+consumer reading by name or by index is unaffected.
+
+> **Reviewer override (2026-11-29).** The draft required diagnostics to live
+> *outside* the deliverable. That was reversed on review: reading a decision next
+> to the row it describes is materially easier than a join, and the extra columns
+> are inert for consumers that ignore them.
 
 ## Output record: field provenance
 
@@ -156,6 +164,11 @@ Diagnostics live **outside** the deliverable so the final CSV stays exactly the
 | 13 | `example` | 2010 `example` | Verbatim. Empty if unmatched. |
 | 14 | `example_translation` | 2010 `example_translation` | Verbatim. Empty if unmatched. |
 | 15 | `czh_2016_lecture_url` | 2010 `url` | Verbatim. Empty if unmatched. |
+| 16 | `match_score` | scorer | Best candidate score, 4 dp. Diagnostic. |
+| 17 | `match_status` | scorer | `matched` / `needs_review` / `unmatched` — what the *scorer* decided, before adjudication. |
+| 18 | `match_source` | pipeline | `auto` (score ≥ 0.85), `adjudicated` (a decision exists), or `unmatched`. |
+| 19 | `confidence` | `adjudications.csv` | `high` / `medium` / `low`. **Empty for `auto`** — inventing a confidence would misrepresent the scorer as a decision. |
+| 20 | `rationale` | `adjudications.csv` | One line explaining the choice. Empty for `auto`. |
 
 ### Level normalisation
 
@@ -486,8 +499,9 @@ Example: 2025 `id` 333 matched 2010 `id` 206, whose `review` is empty → `[]`.
 
 The run is accepted only when **all** hold:
 
-1. Merged file has exactly **593** rows and the 15 columns in order; the
-   per-level files sum to the same 593 with the per-level counts above.
+1. Merged file has exactly **593** rows and **20** columns: the 15 core fields
+   in the documented order, then the 5 provenance columns. The per-level files
+   sum to the same 593 with the per-level counts above.
 2. Every `id` is unique and present in exactly one source level file.
 3. `hsk_2025_level` matches the source level of that `id`.
 4. Every non-empty `hsk_standard_course_2016_code` exists in a 2010 input, and
@@ -507,6 +521,10 @@ The run is accepted only when **all** hold:
     inputs rather than regenerated at run time.
 11. No `original` string from `corrections.csv` survives anywhere in the
     deliverable, and every correction targeting an emitted row fired.
+12. Provenance is consistent: every `adjudicated` row has a decision, its
+    `hsk_standard_course_2016_code` equals that decision's `chosen_code`, and it
+    carries a `confidence`; every `auto` row has no decision and an empty
+    `confidence`.
 
 ## Workplan
 

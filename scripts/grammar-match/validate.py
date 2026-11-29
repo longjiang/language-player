@@ -28,13 +28,17 @@ from common import (  # noqa: E402
     level_num,
 )
 
-COLUMNS = [
+# The 15 agreed fields, in order, then provenance appended for inline review.
+CORE_COLUMNS = [
     "id", "hsk_2025_level", "hsk_2010_level",
     "category_1", "category_2", "category_3",
     "grammar_point", "examples",
     "hsk_standard_course_2016_code", "pattern", "english",
     "review", "example", "example_translation", "czh_2016_lecture_url",
 ]
+PROVENANCE_COLUMNS = ["match_score", "match_status", "match_source",
+                      "confidence", "rationale"]
+COLUMNS = CORE_COLUMNS + PROVENANCE_COLUMNS
 
 # Keyed by the *stored* numeric level: the 7-9 band collapses to 7 per
 # SCALES.hsk_2025, so the deliverable has no "7-9" value.
@@ -74,7 +78,8 @@ def main() -> None:
 
     # 1. shape
     checks.append(("1 shape", header == COLUMNS and len(rows) == EXPECTED_TOTAL,
-                   f"{len(rows)} rows, {len(header)} columns"))
+                   f"{len(rows)} rows, {len(header)} cols "
+                   f"({len(CORE_COLUMNS)} core + {len(PROVENANCE_COLUMNS)} provenance)"))
 
     # 2/3. ids unique, per-level counts, level matches source
     by_id = {}
@@ -196,6 +201,49 @@ def main() -> None:
                             f"id {r['id']} still contains uncorrected {c['original']!r}")
     checks.append(("11 source typos fixed", corr_ok,
                    f"{corr_count} corrections, none remaining"))
+
+    decisions_by_id = {d["id"]: d for d in adj}
+
+    # 12. provenance agrees with adjudications.csv
+    prov_ok = True
+    for r in rows:
+        src = r["match_source"]
+        code = r["hsk_standard_course_2016_code"]
+        d = decisions_by_id.get(r["id"])
+        if src == "adjudicated":
+            if not d:
+                prov_ok = False
+                failures.append(f"id {r['id']} claims adjudicated but has no decision")
+            elif (d["chosen_code"] or "") != code:
+                prov_ok = False
+                failures.append(
+                    f"id {r['id']} code {code!r} != adjudication {d['chosen_code']!r}")
+            elif not r["confidence"]:
+                prov_ok = False
+                failures.append(f"id {r['id']} adjudicated without a confidence")
+        elif src == "auto":
+            if d:
+                prov_ok = False
+                failures.append(f"id {r['id']} is auto but has an adjudication")
+            if r["confidence"]:
+                prov_ok = False
+                failures.append(f"id {r['id']} is auto but carries a confidence")
+        else:
+            prov_ok = False
+            failures.append(f"id {r['id']} has unknown match_source {src!r}")
+
+        status = r["match_status"]
+        if status not in {"matched", "needs_review", "unmatched"}:
+            prov_ok = False
+            failures.append(f"id {r['id']} has unknown match_status {status!r}")
+        elif status == "matched" and float(r["match_score"]) < 0.85:
+            prov_ok = False
+            failures.append(f"id {r['id']} is 'matched' below the 0.85 threshold")
+        if src == "auto" and status != "matched":
+            prov_ok = False
+            failures.append(f"id {r['id']} is auto but status is {status!r}")
+    checks.append(("12 provenance consistent", prov_ok,
+                   f"{sum(1 for r in rows if r['match_source'] == 'adjudicated')} adjudicated"))
 
     # 10. determinism
     if args.check_rerun:

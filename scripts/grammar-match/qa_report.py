@@ -229,6 +229,10 @@ def main() -> None:
                  "by the same process that made the decisions, so it cannot "
                  "substitute for that check — it only makes the sample small "
                  "enough to do.\n")
+    lines.append("\nThe deliverable now carries the decisions inline: filter "
+                 "`match_source = adjudicated` and read `confidence` and "
+                 "`rationale` on the same row. No join against "
+                 "`adjudications.csv` is needed.\n")
     n_sample = max(1, conf["high"] // 10)
     high_ids = sorted((i for i, d in decisions.items()
                        if d["confidence"] == "high" and d["chosen_code"]), key=int)[:n_sample]
