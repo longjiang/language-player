@@ -9,8 +9,8 @@
 - **Revised**: 2026-11-29 — assistant turns now carry narration as well as dialogue; student actions are absorbed into the AI's narration; the situation gains an **Auto-fill more details** button; each AI character gets a portrait picked by the model from a 200-avatar sheet
 - **ROADMAP Phase**: Phase 5 — Content Features
 - **Scope**: Web (Next.js), Mobile (React Native/Expo), Python (Flask), Supabase
-- **Governing decisions**: [ADR-0055](../adr/0055-ai-chat-roleplay.md) (server-side conversation history, one role-play surface, Pro gate), [ADR-0034](../adr/0034-pro-gating-freemium-strategy.md) D3 (AI is hard Pro-only), [ADR-0051](../adr/0051-cacheable-app-shell.md) (static `[l1]/[l2]` shell; no `searchParams`), [ADR-0023](../adr/0023-proxy-supabase-auth-through-flask.md) (Flask is the only gateway), [ADR-0003](../adr/0003-no-shared-ui.md) (share logic, not UI)
-- **Related specs**: [SPEC-035](035-ai-explanation-follow-ups.md) (the "Let DeepSeek Explain" chat this reuses), [SPEC-033](033-selection-actions.md) (tokenized-text action menu), [SPEC-114](114-tokenized-dictionary-surfaces.md) (tokenized rendering rules), [SPEC-051](051-mobile-text-scale-parity.md) (text scale), [SPEC-111](111-task-data-sync-and-recordings.md) / [SPEC-113](113-user-file-store.md) (server-side study data precedent), [SPEC-039](039-full-database-migration-supabase.md) (Supabase is the store, Flask the gateway), [SPEC-041](041-delete-account.md) (account deletion), [SPEC-053](053-mobile-offline-mode.md) (local mirror + outbox precedent)
+- **Governing decisions**: [ADR-0055](../adr/0055-ai-chat-roleplay.md) (server-side conversation history, one role-play surface, Pro gate), [ADR-0056](../adr/0056-textbook-roleplay-uses-ai-chat.md) (a textbook task opens this surface, and stores the conversation id as a task response), [ADR-0034](../adr/0034-pro-gating-freemium-strategy.md) D3 (AI is hard Pro-only), [ADR-0051](../adr/0051-cacheable-app-shell.md) (static `[l1]/[l2]` shell; no `searchParams`), [ADR-0023](../adr/0023-proxy-supabase-auth-through-flask.md) (Flask is the only gateway), [ADR-0003](../adr/0003-no-shared-ui.md) (share logic, not UI)
+- **Related specs**: [SPEC-095](095-interactive-textbook.md) (the textbook task ➐ that opens a chat), [SPEC-035](035-ai-explanation-follow-ups.md) (the "Let DeepSeek Explain" chat this reuses), [SPEC-033](033-selection-actions.md) (tokenized-text action menu), [SPEC-114](114-tokenized-dictionary-surfaces.md) (tokenized rendering rules), [SPEC-051](051-mobile-text-scale-parity.md) (text scale), [SPEC-111](111-task-data-sync-and-recordings.md) / [SPEC-113](113-user-file-store.md) (server-side study data precedent), [SPEC-039](039-full-database-migration-supabase.md) (Supabase is the store, Flask the gateway), [SPEC-041](041-delete-account.md) (account deletion), [SPEC-053](053-mobile-offline-mode.md) (local mirror + outbox precedent)
 - **As-built refs**: [ARCH-031](../arch/031-tts-voice-selection.md) (TTS voice selection), [ARCH-017](../arch/017-tokenization-batch-lookup-pipeline.md) (batched lemmatization), [ARCH-027](../arch/027-per-aspect-logging.md) (logging), [ARCH-003](../arch/003-python-backend-architecture.md) (endpoint table — update when this ships)
 - **Web refs**: `apps/web/src/components/layout/header.tsx`, `apps/web/src/components/ai-explanation.tsx`, `apps/web/src/components/text-action-menu.tsx`, `apps/web/src/components/tokenized-text.tsx`
 - **Mobile refs**: `apps/mobile/components/layout/NavBar.tsx`, `apps/mobile/components/layout/HamburgerDrawer.tsx`, `apps/mobile/components/dictionary/AiExplanation.tsx`, `apps/mobile/components/TextActionMenu.tsx`, `apps/mobile/components/TokenizedText.tsx`
@@ -264,6 +264,39 @@ A secondary button sits directly **under the situation textarea**: **Auto-fill m
 - The button is an enhancement, never a prerequisite: a student can start a chat with
   only the three required fields, exactly as before.
 
+### A chat opened from a textbook task (C ➐)
+
+The interactive textbook's ➐ asks the student to act out buying a train ticket, twice
+(SAY passenger / AI seller, then the reverse). It is the same product as AI Chat with
+the scene handed to it, so it **opens a chat** rather than growing a second chat of its
+own — see [ADR-0056](../adr/0056-textbook-roleplay-uses-ai-chat.md) and
+[SPEC-095 § The role-play runs in AI Chat](095-interactive-textbook.md#the-role-play-runs-in-ai-chat).
+
+What that means for this spec's contract:
+
+- **The fields are prefilled, so the new-chat form is not shown.** The task declares the
+  two roles and three requirement fields (where the student is, where they are going,
+  what seat they want); the situation is assembled from those answers and the printed
+  questions, and creation is the ordinary `POST /ai-chat/conversations` call with the
+  current `l1Code`/`l2Code`. Nothing about the endpoint, the sizes or the Pro gate changes.
+- **The chat renders in a full-screen panel over the task, with no history pane.** The
+  conversation view is reused as-is (web's `ChatConversation`; a mobile conversation
+  component extracted from the `[conversationId]` screen). Closing the panel returns to
+  the task; there is no route change.
+- **Start is disabled until the requirement fields are non-empty**, the same rule this
+  spec's own form applies (G2), and for the same reason: a scene with no place and no
+  destination gives the narration nothing to build.
+- **The conversation id is stored by the task**, as a `chat` blank in its responses, so
+  Resume works after closing the task and on the student's other device. The chat itself
+  is unaffected: it is an ordinary conversation in this spec's tables, list, retention
+  and deletion.
+- **A free user sees the same Pro gate inside the panel**, because create is one of the
+  three model-calling routes (D2). A lapsed Pro user can resume an existing conversation's
+  history but cannot add a turn.
+- **Nothing is graded and nothing is read back.** The textbook does not score the
+  conversation, does not analyse it, and does not add its words to the review deck; the
+  task's own completion is the student's Mark as complete.
+
 ### The AI opens
 
 The first assistant turn is generated from a fixed opening instruction and the
@@ -398,6 +431,9 @@ scene's values so it cannot be copied as a default.
 
 ### History list
 
+- **A conversation started from a textbook task is an ordinary row here.** ➐ opens it
+  with the scene prefilled (see above), but it is listed, searched, deleted and retained
+  exactly like one started from the form; the task only stores its id.
 - Scope: **the current L2**, not the L1. A conversation created under `en → zh` is
   still listed when the student switches the UI language to `fr → zh`; the stored
   title is kept. Rationale: the learning language is the study context; the

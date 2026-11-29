@@ -22,7 +22,13 @@
 
 An interactive textbook turns a printed course workbook into a playable activity stream. Content is hierarchical — **book → unit → lesson → task** — and each task is a small interactive exercise the student picks, listens to, and completes in place.
 
-The first book is the HSK 4 TBLT course *Tasks for Life in China* (the workbook in `tmp/interactive-text/`). One unit of it — 第六单元 交通出行, lessons 六A–六E, tasks ➊–➏ — is the pilot corpus: 23 workbook pages, 47 audio files, plus a machine-readable answer key and an audio transcript.
+The first book is the HSK 4 TBLT course *Tasks for Life in China* (the workbook in `tmp/interactive-text/`). One unit of it — 第六单元 交通出行, lessons 六A–六E, tasks ➊–➐ — is the pilot corpus: 25 workbook pages, 47 audio files, plus a machine-readable answer key and an audio transcript.
+
+The three *Focus on Form* tasks of 六C (**➎** usage notes, **➏** dialogue analysis, **➐** the AI
+role-play) were added on 2026-11-29 from the workbook's pages 16–17. ➐ is the one task that
+produces **conversation** rather than an answer, which is why it runs in
+[AI Chat](115-ai-chat-roleplay.md) and why [ADR-0056](../adr/0056-textbook-roleplay-uses-ai-chat.md)
+records how the two features meet. See [Lesson C: patterns, dialogue analysis and role-play](#lesson-c-patterns-dialogue-analysis-and-role-play).
 
 The defining property of this content, and therefore of this feature, is that **the primary interaction is a blank embedded inside running L2 text**. Across the pilot unit every activity resolves to that one pattern, parameterised by where its options come from:
 
@@ -41,6 +47,9 @@ The defining property of this content, and therefore of this feature, is that **
 | **C ➊ / ➋** | 4 recordings + 4 photos | 3 numbered blanks each, 1 given | picture letters |
 | **C ➌** | the booking recording | 3 comprehension questions, answered in the head | self-check: each question reveals the key's model sentence |
 | **C ➍** | the same recording + its transcript | 4 word blanks, 1 given | bank A–E |
+| **C ➎** | a usage note: three patterns, each explained then printed as example exchanges | read it — no response | — |
+| **C ➏** | the ➍ dialogue cut into six consecutive runs, the workbook's six numbered parts, the 想一想 box | one dropdown per run, tagging it with a part; all six scored | the six parts, authored (the print has no key line) |
+| **C ➐** | three booking-requirement fields, then two role-play chats (passenger, then ticket seller) | the requirement text (free, recorded) + one AI Chat conversation per chat | — (unscored practice) |
 | **D ➊** | 6 recordings, one per paragraph | 8 word blanks, 1 given | one combined bank A–I |
 | **D ➋** | the Vancouver recording | five topic rows dragged into the recording's order, each with its description | position blanks (written by the drag) + description bank |
 | **D ➌** | the same recording, presented as two category headings with bulleted statements | 11 typed blanks, 1 given | typed |
@@ -52,8 +61,10 @@ The defining property of this content, and therefore of this feature, is that **
 | **E ➌** | a model social-media post | read it — no response | — |
 | **E ➍** | — | free writing (the model post is ➌'s) | — |
 
-Every answer above is cross-checked against the printed key, and 19 of the 25 tasks carry
+Every answer above is cross-checked against the printed key, and 19 of the 28 tasks carry
 that key verbatim in `answerKeyRaw` — the validator proves the two agree blank by blank.
+C ➏ is graded from answers that follow from the ➍ dialogue itself, so it has no key line to
+cross-check; C ➎ and C ➐ have nothing to grade at all.
 
 **One key line is corrected rather than carried verbatim, and it is A ➍ (5) ①.** The booklet's
 key prints 要, but the blank sits *before* the printed 要 — 路程①（　）要1个小时, with a drawn rule at x 171.0–236.9 and 要 beginning at 236.9 — so 要 is part of the sentence
@@ -68,6 +79,8 @@ C ➌ is the interesting case — its key *does* print answers, as model sentenc
 strings — so its three questions are **self-check**: the student answers in their head and taps
 *Check answer* to reveal the model sentence, because there is no wording they could be marked
 against. Nothing is typed or graded, and there is no task-level check (see [Self-check](#self-check)).
+The three *Focus on Form* tasks fall outside the key entirely (➎ is a reading page, ➐ is
+practice), except ➏, whose six answers are the tags the dialogue itself gives.
 
 Consequently the feature is **not** 60 bespoke activity components. It is **two primitives** — stimulus and response — composed per task, rendered inside a shared task shell so heterogeneous tasks feel like one product.
 
@@ -87,7 +100,7 @@ Decided, not deferred — these are out of scope deliberately:
 - **Textbook performance does not feed SRS.** Completing tasks does not create review cards, and incorrect blanks are not auto-saved as words. This is a product decision, not a phasing one. `scoreTestResult` is reused only for its scoring shape.
 - **Exercise state is local only.** Answers, completion and the task's attempt live on the device (ADR-0044) and there is no server-side exercise table, no sync and no cross-device continuity. **Superseded 2026-11-24:** [SPEC-111](111-task-data-sync-and-recordings.md) / [ADR-0053](../adr/0053-task-data-sync-and-user-files.md) add the server copy; the device store stays the working copy, so the local design described in this spec is unchanged.
 - **No pagination.** Long reading passages (B ➎, E ➌) render as a single continuous scrolling block. The existing paginated reader (`apps/web/src/components/reader/paginated-reader.tsx`, SPEC-087) is **not** integrated, and its measuring-window contract is not a dependency of this feature.
-- **No free-form conversation production or scoring** (see Phasing).
+- **No *scored* free-form conversation.** C ➐ produces conversation — two AI role-plays — but nothing reads, judges or grades it, and it is not coupled to the review deck ([ADR-0056](../adr/0056-textbook-roleplay-uses-ai-chat.md)). The task completes when the student says so, which is the same explicit completion a read-only task uses. Scoring a conversation (corrections, fluency, error analysis) remains out of scope, as does any transcript analysis of it.
 - **No authoring UI.** Content is authored as files in the repository and validated in CI; there is no CMS screen for it.
 
 ## Content Hierarchy and Identifiers
@@ -154,6 +167,9 @@ These are the members of the `Stimulus` union in `packages/textbooks/src/types.t
 | `noteCards` | D ➎, D ➏ | note cards. A card's heading is either a printed `title` (D ➎) or a `headingBlankId` free blank the student writes (D ➏, so they choose their own structure) |
 | `audio` | — | ad-hoc placement of recordings; see [Audio](#audio). No task needs it yet: every recording so far belongs to a task, an item or a block |
 | `recall` | D ➐ | shows what the student wrote in an earlier task, read from the local store under the store's own content-version rule; an item's heading can be a fixed `title` or the source task's `headingBlankId` |
+| `patternNotes` | C ➎ | numbered usage notes: an L2 explanation with its key phrase in bold and its machine-translated L1 under it, over the printed example exchanges — tokenized, never translated (see [A usage note prints its examples untranslated](#a-usage-note-prints-its-examples-untranslated)) |
+| `sectionMatch` | C ➏ | one transcript cut into consecutive runs, each tagged by the student with one of the exercise's numbered parts; plus the 想一想 box (see [The dialogue is analysed by tagging its runs](#the-dialogue-is-analysed-by-tagging-its-runs)) |
+| `roleplay` | C ➐ | requirement fields that build a scene, then one or more AI Chat conversations opened from the task (see [The role-play runs in AI Chat](#the-role-play-runs-in-ai-chat)) |
 
 Most stimulus kinds may also carry `audio` for their own recording — a `passage` block, a
 `dialogue`, a `dataTable` row, a map pin. See [Audio](#audio) for which level to use.
@@ -343,6 +359,7 @@ Two surfaces answer a task: inline **blanks**, and the free-text fields behind `
 | `goal` | answered **inside a mock app**, never by a blank widget; the app reports an answer the host grades |
 | `free` | free prose (notes, free writing); **recorded but never scored**. Carries `answer: ''` — the field is required for every kind, and "nothing to grade" is expressed by the kind, not by absence. May carry `prefill`: editable starting text (D ➎'s 路线 card), seeded only when no response is saved and never scored |
 | `selfCheck` | a question answered in the head: **no input**, a *Check answer / Hide answer* control reveals the model sentence in `answer`. Never scored, never submitted; checking all of a task's questions records its completion (see [Self-check](#self-check)) |
+| `chat` | an **AI Chat conversation id**, written by a role-play chat's Start/Resume control (C ➐) and never typed into. Carries `answer: ''`, is never scored, and is validated to belong to a `roleplay` chat — its value is the id the task resumes, so it rides the same per-blank persistence and sync as any answer ([ADR-0056](../adr/0056-textbook-roleplay-uses-ai-chat.md)) |
 
 ### Self-check
 
@@ -1183,12 +1200,20 @@ on what the task asks for:
 | written (`free` blanks only — D ➎ ➏ ➐, E ➍) | **Save** (→ *Saving…* → *Saved* ✓) · **Next** |
 | self-check (C ➌) | **Mark as complete** (→ *Completed*) · **Next** |
 | mock app (B ➍) | **Next** only — the panel owns Check answer, one task at a time |
-| read-only (D ➍, E ➌ — nothing to answer) | **Mark as complete** (→ *Completed*) · **Next** |
+| read-only (D ➍, E ➌, C ➎ — nothing to answer) | **Mark as complete** (→ *Completed*) · **Next** |
+| role-play (C ➐ — conversation practice) | **Mark as complete** (→ *Completed*) · **Next** — the chats are practice, not a submission (see [The role-play runs in AI Chat](#the-role-play-runs-in-ai-chat)) |
 
 The result banner (correct/incorrect with the score) sits **above** the control group: the
 outcome is read before the buttons that act on it, and a green *Correct 8 / 8* is not below the
 thing that produced it. A written task has no verdict, so it has no banner: its **Save** button
 carries the state instead.
+
+These rules live in one place, `taskControlMode` in `packages/textbooks`, which both shells read
+instead of each deriving them: `mockApp` → Next only, `graded` → Check answers, `save` → Save,
+`complete` → Mark as complete. The role-play case is a rule, not a special case in a component:
+a task whose `free` blanks are consumed by a `roleplay`'s requirements is practice, so it
+**completes explicitly** rather than offering a Save that would claim a submission the student
+never made.
 
 **Next is disabled until the task is resolved** — that is, until the store holds an attempt,
 which a graded **Check answers**, a written task's **Save**, a self-check's Mark as complete, a
@@ -1245,6 +1270,117 @@ advanced the student for free and left both tasks permanently unticked in the TO
 completion is only ever read from an attempt. The button reads *Completed* and disables itself
 once recorded, and the TOC tick and the picker's `complete/total` read the attempt like any
 other.
+
+## Lesson C: patterns, dialogue analysis and role-play
+
+Lesson 六C ends with a *Focus on Form* spread (workbook pages 16–17) that is not more
+of the same exercise. Its three tasks ask the student to read a usage note, to
+analyse a dialogue they have already heard, and then to **have the conversation
+themselves**. They are the only tasks in the pilot that do not resolve to a bank or a
+picture set, so each one names its own shape:
+
+| Task | Stimulus | Response | Control |
+|---|---|---|---|
+| ➎ | `patternNotes` | none — it is read | Mark as complete · Next |
+| ➏ | `sectionMatch` | six `choose` blanks, one per dialogue section | Check answers · Next |
+| ➐ | `roleplay` | three `free` blanks + one `chat` blank per chat | Mark as complete · Next |
+
+### A usage note prints its examples untranslated
+
+➎ prints three patterns — 那/就/那就……吧, 要不, and the waiting phrases 等一下 /
+我看看 / 我看一下 — each as a one-line explanation followed by the printed example
+exchanges:
+
+```
+(1) 在根据新的情况做出判断的时候，可以用那/就/那就……吧：
+    售票员：这班车没有商务座了，下班车有。
+    乘客：那就下班车吧。
+```
+
+- **The explanation is instructional prose**, so it follows the instructions' rule
+  (see [Instructions](#instructions)): L2, tokenized, with a machine translation
+  underneath when `display.translation` is on. There is no authored L1 for it.
+- **The examples are not translated.** They *are* the language being taught — a
+  translation under 那就下班车吧 hands over the pattern the student is meant to
+  infer — so they render as speaker-labelled tokenized lines and nothing else. The
+  same reason the dictation tasks print a recording instead of its transcript.
+- **The key phrase is bold.** The workbook sets it a size up (`那/就/那就……吧`), so the
+  authored explanation marks it with `**…**`; the renderer strips the markers before
+  tokenization and passes the resulting ranges to `TokenizedText`'s existing `formats`
+  prop, which styles tokens without breaking their interactivity. Emphasis spans are
+  computed once per item (`emphasisRanges` in `packages/textbooks`) and memoised,
+  because the mobile comparator compares `formats` by reference.
+- **Nothing is answered.** There is no blank, so the task is a read-only task and gets
+  Mark as complete, like D ➍ and E ➌.
+
+### The dialogue is analysed by tagging its runs
+
+➏ asks the student to mark the ➍ dialogue with the six parts of buying a ticket. The
+exercise is the *tagging*, so it is neither a pool at the foot of the page nor six
+blanks inside the transcript:
+
+1. **The six parts are printed first**, with translations, as the reference the student
+   works from: ① 向售票员提出要求, ② 售票员给出不同车次的选项, ③ 乘客根据情况做出决定
+   (with its two branches and the 想一想 callout), ④ 售票员跟乘客确认车次、座位和价格,
+   ⑤ 乘客提交证件（身份证或护照）, ⑥ 确认支付方式，完成支付.
+2. **The dialogue follows, cut into six consecutive runs.** Each run is preceded by a
+   **dropdown select** of the six parts, so the student tags the text they are reading
+   instead of scrolling to a numbered item somewhere else. The select is native
+   `<select>` on web and a modal picker on mobile, where a six-option segmented row
+   does not fit a phone.
+3. **The 想一想 box comes last**: the workbook's reflection question ("在对话的 ①～⑥
+   这几个部分，乘客和工作人员是怎么表达自己的意思的？"), in a bordered callout, tokenized
+   with its machine translation. It takes no input: it is a question to think about,
+   and the workbook prints no space to answer it.
+4. **The six tags are scored.** Each run's tag is a `choose` blank whose answer is the
+   part's circled numeral, so Check answers grades all six and the result banner
+   reports it. The run is ➏'s own division of ➍'s transcript — the same words, with
+   ➍'s four cloze blanks filled in — so the correct tag follows from the dialogue and
+   needs no printed key. The six parts are not a `Bank`: they are the stimulus's own
+   `parts`, and each section blank answers with a part's numeral.
+5. **The transcript is display-only.** Its lines carry no `{{bN}}` markers; ➍ is where
+   the blanks are. Filling ➏ from ➍'s saved answers would let a stored cloze answer
+   overwrite the exercise or leave it stale, and this task asks about the sections,
+   not their words.
+
+### The role-play runs in AI Chat
+
+➐ is the one task whose product is **conversation**, so it runs in
+[AI Chat](115-ai-chat-roleplay.md) rather than in a textbook widget. How the two
+features meet is recorded in [ADR-0056](../adr/0056-textbook-roleplay-uses-ai-chat.md);
+what a student sees is:
+
+1. **Three requirement fields**, in L2 with their printed hints and machine
+   translations: 你现在在哪里, 你想去哪里, 你希望怎样的座位. They are `free` blanks —
+   recorded, never scored, written on a pause like any text field — because they are
+   the student's own scene, not an answer.
+2. **The task's prose**, then two chat buttons: 你是乘客，AI是售票员 [ Start Chat 1 ] and
+   你是售票员，AI是乘客 [ Start Chat 2 ], with the 12306 reminder under them. The prose
+   and the reminder are instructional, so they are tokenized L2 with a machine
+   translation below, exactly as the task's instructions are.
+3. **Start Chat / Resume Chat.** Pressing Start builds the scene from the three
+   requirements and creates a normal AI Chat conversation
+   (`POST /ai-chat/conversations`) with the two roles filled in, then opens the
+   conversation in a full-screen panel over the task. **There is no new-chat form
+   and no history list** — the scene and both roles are already decided, and the
+   student asked for the conversation in front of them. Closing the panel returns to
+   the task, where the button now reads **Resume Chat 1** because the conversation's
+   id is stored.
+4. **The id is a response.** Each chat declares a `chat` blank; Start writes the new
+   conversation's id into it through the task store, so Resume survives closing the
+   task, reloading, and opening the same task on another device (SPEC-111). A stored
+   id whose conversation has since been deleted reads as not found, and the panel
+   offers to start over, which clears the blank.
+5. **Start is disabled until all three requirements are answered**, the same rule
+   AI Chat's own form applies (SPEC-115 G2). A short line under the fields says so.
+6. **AI Chat is Pro-only, and the panel says so.** Creating a conversation is a
+   model-calling endpoint, so a free user sees the Pro gate inside the panel instead
+   of a conversation; the task itself stays usable and completable.
+7. **Nothing is graded, and the chat is not the completion.** No transcript, score or
+   correction is read from the conversation: the task's control is **Mark as
+   complete**, which records the same `complete: true` attempt a read-only task
+   writes. The conversations themselves are ordinary AI Chat history — they appear
+   under `Study → AI Chat` and are deleted from there.
 
 ## Navigation and Information Architecture
 
@@ -1436,6 +1572,9 @@ Per ADR-0003, UI components are **not shared** between web and mobile; logic and
 | `RecallCard` | Renders another task's saved answers as the same note-card grid its source used (read-only), with the student's `【…】` headings tokenized and blank headings kept as `【_______】`. Reads the local store with the source task's content version (ADR-0044), so it cannot show state the task store would discard; its own title is tokenized with an L1 translation underneath when translations are on |
 | `BlankField` | The inline blank: `given` / `choose` / `type` / `free` / `carried`, sized by `expectedLength`. A `goal` blank never renders a widget — it is filled by a mock app. A `choose` blank whose bank is offered in the dialog carries a ▾ caret while empty, so the blank advertises its choices with no pool on the page; a `given` blank on such a bank is a button that opens the same choices read-only, caret included |
 | `SelfCheck` | A self-check question: a block-level **Check answer / Hide answer** button (it starts on its own line) and, when checked, the model sentence tokenized under it. No input, no scoring; the reveal is a stored response and the task's completion is the explicit **Mark as complete** control, not the last check |
+| `PatternNotes` | C ➎'s usage notes: each numbered explanation tokenized with its `**…**` key phrase in bold and its machine-translated L1 under it, over the printed example exchanges — tokenized, in a speaker-labelled dialogue layout, and **never translated** |
+| `SectionMatch` | C ➏: the numbered parts as a translated reference list, the transcript cut into runs each headed by a `<select>` (native `<select>` on web, a modal picker on mobile) that tags the run with a part, the 想一想 callout last, and the graded verdict tint per select |
+| `RoleplayChat` | C ➐: the requirement fields (free blanks) with their hints, the task prose, **Start Chat** / **Resume Chat** per chat with the start disabled until the requirements are answered, and the embedded AI Chat conversation in a full-screen panel (SPEC-115, ADR-0056). Renders the Pro gate for a free user and offers a start-over when a stored conversation no longer exists |
 | `WordBank` | An option pool, in one of two shapes decided by the blanks that draw on it: buttons that fill the selected blank (`choose`), or a plain reference list to type from (`type`), with the words tokenized either way. Struck out once the student has placed a word, and bottom-aligned so a reading never moves a glyph. An option's photograph, when it has one, is shown whole (`object-contain`). With every foot-of-task bank now in the dialog, the shipped book's only pools are A ➍'s typed ones |
 | `PictureSet` | The workbook's printed vocabulary grid (E ➊/➋): the pictures and their tokenized captions, no pick control and no selection hint. A set a blank answers from is not a grid at all — the dialog offers it at the blank (SPEC-095 § Picture choices) |
 | `PictureOptionTile` | One pictured option as a tile. The whole card picks — picture, letter and the blank space around them — with its tokenized caption inside it; a token's tap stops at the token, so a look-up cannot answer, and the control is `aria-disabled` (not natively disabled) in a read-only dialog so its words stay lookable. A failed image degrades to a labelled tile with an inline retry. Shared by the printed reference grid and the dialog's pictured sets and banks so the fallback cannot drift between them; `interactive={false}` is the reference tile, which has no pick control. `used` dims (and strikes, on web) an option another blank has spent, without disabling it. Fills its row's height (`h-full`, writing top, statement bottom). Shows the picture whole (`object-contain`) inside its 4:3 box, letterboxed when the set's ratios differ. A text-only item in a *mixed* bank still falls back to this component's word tile; a bank with no pictures at all is `TextOptionRow` |
@@ -1798,9 +1937,14 @@ This is the highest-effort, lowest-reuse stimulus in the pilot and is scheduled 
 
 ## Phasing
 
-> **Implementation status.** Phases 0–3 are implemented, and **all 25 tasks of unit 6
-> are authored** — A ➊–➍, B ➊–➏, C ➊–➍, D ➊–➐, E ➊–➍. Every answer is
-> cross-checked against the printed key, and `validateBook` reports no errors.
+> **Implementation status.** Phases 0–3 are implemented, and **all 28 tasks of unit 6
+> are authored** — A ➊–➍, B ➊–➏, C ➊–➐, D ➊–➐, E ➊–➍. Every answer with a printed
+> key line is cross-checked against it, and `validateBook` reports no errors.
+>
+> **C ➎–➐ landed on 2026-11-29** with the three stimulus kinds they need
+> (`patternNotes`, `sectionMatch`, `roleplay`) and the `chat` blank that stores a
+> role-play conversation's id. They add no media: ➎ and ➐ are text, ➏ replays ➌'s
+> recording through ➍, so the asset manifest is unchanged.
 >
 > **Media is published and live.** All 107 keys the content needs — 47 audio and
 > 60 images, 31 MB — are staged in the server data folder and uploaded to the shared host;
@@ -1830,7 +1974,13 @@ This is the highest-effort, lowest-reuse stimulus in the pilot and is scheduled 
 - **Phase 1 — stimulus widgets.** `AudioPlayer`, `PictureSet`, `DataTable`, `DialoguePassage`. Unlocks A ➋/➌, B ➊, C, D ➊.
 - **Phase 2 — bespoke stimuli.** `ImageMap` (A ➊), then `MockAppFrame` + `mock-app-runtime.js` + a "hello world" mock app to prove the per-app floor (B ➍).
 - **Phase 3 — writing lesson.** `DictationField` (wrapping `SpellCharInput`), `FreeWrite`, note-capture.
-- **Deferred**: free-form **conversation** production and its scoring. Note that dialogue *cloze* (lesson C) is not deferred — it is the same blank primitive over a `dialogue` stimulus and lands in Phase 1.
+- **Phase 4 — conversation practice (2026-11-29).** ➎'s `PatternNotes`, ➏'s `SectionMatch`
+  and ➐'s `RoleplayChat`, built on the `patternNotes` / `sectionMatch` / `roleplay`
+  stimuli and the `chat` blank. The role-play reuses [AI Chat](115-ai-chat-roleplay.md)
+  rather than adding a chat of its own ([ADR-0056](../adr/0056-textbook-roleplay-uses-ai-chat.md)).
+- **Deferred**: **scoring** free-form conversation (corrections, fluency, error analysis).
+  Conversation *production* is no longer deferred — ➐ produces it, unscored — and dialogue
+  *cloze* (lesson C) always was the same blank primitive over a `dialogue` stimulus.
 
 Audio was a from-scratch build: there was no audio-file playback path on either platform (web's `playAudio` in `use-speech.ts` is dead code with no callsite, mobile had no `playAudio` at all, Flask has no audio route, and there were zero audio files in either app). The web player is new. **Mobile deliberately did not add a dependency**: it plays through `expo-video`, which was already a dependency and already linked natively, avoiding a new development build. `expo-audio` is the better long-term home for audio-only playback; switching to it is a small, contained change (see `AudioPlayer.tsx`).
 
@@ -1865,15 +2015,21 @@ All six questions this spec opened with were settled on 2026-09-11. Recorded her
 
 ## Known Gaps Against This Spec
 
-**None.** Every requirement this spec states is implemented, and the two pieces of
-behaviour it previously listed as outstanding have been either built or removed by
-decision rather than left ambiguous: `InlineImageSlot` is rendered, the mock app's dataset
-agrees with the printed key, and the hold-until-ready requirement was withdrawn in favour
-of the plain-text fallback described under Tokenization.
+**None**, apart from the live-render check noted below. Every requirement this spec states
+is implemented, and the two pieces of behaviour it previously listed as outstanding have
+been either built or removed by decision rather than left ambiguous: `InlineImageSlot` is
+rendered, the mock app's dataset agrees with the printed key, and the hold-until-ready
+requirement was withdrawn in favour of the plain-text fallback described under Tokenization.
 
-What is deliberately not built is in [Non-Goals](#non-goals) — conversation production and
-scoring, SRS integration, server-side state, pagination, an authoring UI — and what is
-unsettled is in [Open Questions](#open-questions).
+What is deliberately not built is in [Non-Goals](#non-goals) — *scored* conversation,
+SRS integration, pagination, an authoring UI — and what is unsettled is in
+[Open Questions](#open-questions).
+
+The three tasks added on 2026-11-29 carry one honest caveat rather than a gap: ➎, ➏ and
+➐ pass `validateBook`, both shells render them, and the shared logic is unit-tested, but
+they have **not** been rendered in a browser or a simulator against a live Flask server
+(➐ needs one, and a Pro account). That check is listed under
+[Live verification](#verified-not-assumed) as outstanding work, not as built behaviour.
 
 ### Verified, not assumed
 
