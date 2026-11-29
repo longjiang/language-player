@@ -105,14 +105,26 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
   /** A task whose completion the student records themselves: nothing is submitted or checked. */
   const needsExplicitCompletion = mode === 'complete';
   const answersOnPage = Object.values(task.blanks ?? {}).filter((b) => b.kind !== 'given').length;
-  /** A task with written answers and no verdict: **Save** is its control, not Check answers. */
-  const saveOnly = mode === 'save';
+  /**
+   * A task with written answers and no verdict: **Mark as complete** resolves it, and a
+   * secondary **Save** pushes what has been typed without resolving anything (SPEC-095).
+   */
+  const written = mode === 'written';
   /** A task with answerable blanks and a verdict, resolved by **Check answers**. */
   const gradable = mode === 'graded';
 
-  // ── Saving a task that has nothing to check ──
+  // ── Saving a written task ──
   const save = useTaskSave();
   const [saving, setSaving] = useState(false);
+  /**
+   * The responses snapshot the last save left behind. *Saved* shows while the store still holds
+   * exactly that snapshot, so the next edit brings *Save* back — the label reports the save of
+   * the text that was on screen, which is now the whole of what Save means (it no longer writes
+   * an attempt, so `submitted` cannot carry this state).
+   */
+  const [savedSnapshot, setSavedSnapshot] = useState<Record<string, string> | null>(null);
+  const saved = savedSnapshot !== null && savedSnapshot === responses;
+  const hasSomethingWritten = answersOnPage === 0 || Object.values(responses).some((v) => v.trim());
   const handleSave = useCallback(async () => {
     if (saving) return;
     setSaving(true);
@@ -120,10 +132,11 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
       // Keep the spinner visible even when the local write settles in the same tick: a
       // transition that lasts one frame is not feedback.
       await Promise.all([save(), sleep(SAVE_FEEDBACK_MS)]);
+      setSavedSnapshot(responses);
     } finally {
       setSaving(false);
     }
-  }, [save, saving]);
+  }, [save, saving, responses]);
 
   // ── Moving on ──
   const router = useRouter();
@@ -216,7 +229,7 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
           A self-check or read-only task has nothing to check: it gets Mark as complete
           instead, and the button says so once it has been recorded. Next sits beside
           whichever group applies, disabled until the task is resolved by an attempt. */}
-      {submitted && result && !saveOnly && (
+      {submitted && result && !written && (
         <div
           role="status"
           className={`rounded-md border px-4 py-3 text-sm ${
@@ -234,62 +247,25 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
         </div>
       )}
 
-      {(gradable || saveOnly || needsExplicitCompletion || nextTask) && (
+      {(gradable || written || needsExplicitCompletion || nextTask) && (
         <div className="flex flex-wrap items-center gap-3">
-          {!hasMockApp && (gradable || saveOnly) && (
-            // A graded task is checked with this button, and re-answered at the blank: any
-            // later edit clears the stored verdict (`setValue`), so the banner disappears and
-            // the button re-enables. A task whose blanks are not scored saves instead — it has
-            // no verdict to show.
-            saveOnly ? (
-              <button
-                type="button"
-                onClick={handleSave}
-                disabled={
-                  saving ||
-                  submitted ||
-                  (answersOnPage > 0 && !Object.values(responses).some((v) => v.trim()))
-                }
-                className={`inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 ${
-                  // Saving and Saved are active states, not unavailable ones: the button is
-                  // disabled so it cannot be pressed twice, but it should not look greyed out.
-                  !saving &&
-                  !submitted &&
-                  answersOnPage > 0 &&
-                  !Object.values(responses).some((v) => v.trim())
-                    ? 'opacity-50'
-                    : ''
-                }`}
-              >
-                {saving ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                    {t('msg.saving')}
-                  </>
-                ) : submitted ? (
-                  <>
-                    <Check className="h-4 w-4" aria-hidden />
-                    {t('label.answers_saved')}
-                  </>
-                ) : (
-                  t('action.save')
-                )}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => ctx.store.submit()}
-                disabled={
-                  submitted ||
-                  (answersOnPage > 0 && !Object.values(responses).some((v) => v.trim()))
-                }
-                className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
-              >
-                {t('action.check_answers')}
-              </button>
-            )
+          {/* A graded task is checked with this button, and re-answered at the blank: any
+              later edit clears the stored verdict (`setValue`), so the banner disappears and
+              the button re-enables. */}
+          {!hasMockApp && gradable && (
+            <button
+              type="button"
+              onClick={() => ctx.store.submit()}
+              disabled={submitted || !hasSomethingWritten}
+              className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+            >
+              {t('action.check_answers')}
+            </button>
           )}
-          {!hasMockApp && needsExplicitCompletion && (
+
+          {/* Completion is the student's statement, so it is the primary control of a written
+              task — and of a self-check or read-only one, which have nothing else to press. */}
+          {!hasMockApp && (written || needsExplicitCompletion) && (
             <button
               type="button"
               onClick={() => ctx.store.recordChecked()}
@@ -297,6 +273,31 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
               className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
             >
               {completed ? t('label.completed') : t('action.mark_complete')}
+            </button>
+          )}
+
+          {/* Save is secondary to completion: it pushes what has been typed (the device copy
+              already has it) and reports *Saved*, and it resolves nothing. */}
+          {!hasMockApp && written && (
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={saving || !hasSomethingWritten}
+              className={`inline-flex items-center gap-2 rounded-md border border-border px-4 py-2 text-sm text-foreground transition-colors hover:bg-muted disabled:opacity-50`}
+            >
+              {saving ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                  {t('msg.saving')}
+                </>
+              ) : saved ? (
+                <>
+                  <Check className="h-4 w-4" aria-hidden />
+                  {t('label.answers_saved')}
+                </>
+              ) : (
+                t('action.save')
+              )}
             </button>
           )}
           {nextTask && (

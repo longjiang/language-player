@@ -1,7 +1,7 @@
 import React, { useCallback, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { Check } from 'lucide-react-native';
-import { ICON_ON_PRIMARY } from '@/lib/theme-colors';
+import { ICON_MUTED, ICON_ON_PRIMARY } from '@/lib/theme-colors';
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll-view';
 import { TokenizedText } from '@/components/TokenizedText';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -104,14 +104,26 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
   /** A task whose completion the student records themselves: nothing is submitted or checked. */
   const needsExplicitCompletion = mode === 'complete';
   const anyAnswer = Object.values(responses).some((v) => v.trim());
-  /** A task with written answers and no verdict: **Save** is its control. */
-  const saveOnly = mode === 'save';
+  /**
+   * A task with written answers and no verdict: **Mark as complete** resolves it, and a
+   * secondary **Save** pushes what has been typed without resolving anything (SPEC-095).
+   */
+  const written = mode === 'written';
   /** A task with answerable blanks and a verdict, resolved by **Check answers**. */
   const gradable = mode === 'graded';
 
-  // ── Saving a task that has nothing to check ──
+  // ── Saving a written task ──
   const save = useTaskSave();
   const [saving, setSaving] = useState(false);
+  /**
+   * The responses snapshot the last save left behind. *Saved* shows while the store still holds
+   * exactly that snapshot, so the next edit brings *Save* back — the label reports the save of
+   * the text that was on screen, which is now the whole of what Save means (it no longer writes
+   * an attempt, so `submitted` cannot carry this state).
+   */
+  const [savedSnapshot, setSavedSnapshot] = useState<Record<string, string> | null>(null);
+  const saved = savedSnapshot !== null && savedSnapshot === responses;
+  const hasSomethingWritten = !hasBlanks || anyAnswer;
   const handleSave = useCallback(async () => {
     if (saving) return;
     setSaving(true);
@@ -119,10 +131,11 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
       // Keep the spinner visible even when the local write settles in the same tick: a
       // transition that lasts one frame is not feedback.
       await Promise.all([save(), sleep(SAVE_FEEDBACK_MS)]);
+      setSavedSnapshot(responses);
     } finally {
       setSaving(false);
     }
-  }, [save, saving]);
+  }, [save, saving, responses]);
 
   // ── Moving on ──
   const router = useRouter();
@@ -226,7 +239,7 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
           A self-check or read-only task has nothing to check: it gets Mark as complete
           instead, and the button says so once it has been recorded. Next sits beside
           whichever group applies, disabled until the task is resolved by an attempt. */}
-      {submitted && result && !saveOnly && (
+      {submitted && result && !written && (
         <View
           accessibilityRole="alert"
           className={`rounded-md border px-4 py-3 ${
@@ -243,60 +256,26 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
         </View>
       )}
 
-      {(gradable || saveOnly || needsExplicitCompletion || nextTask) && (
+      {(gradable || written || needsExplicitCompletion || nextTask) && (
         <View className="flex-row flex-wrap items-center gap-3">
-          {!hasMockApp && (gradable || saveOnly) && (
-            // A graded task is checked with this button, and re-answered at the blank: any
-            // later edit clears the stored verdict (`setValue`), so the banner disappears and
-            // the button re-enables. A task whose blanks are not scored saves instead — it has
-            // no verdict to show.
-            saveOnly ? (
-              <Pressable
-                onPress={handleSave}
-                disabled={saving || submitted || (hasBlanks && !anyAnswer)}
-                accessibilityRole="button"
-                accessibilityState={{ disabled: saving || submitted || (hasBlanks && !anyAnswer) }}
-                className={`flex-row items-center gap-2 rounded-md bg-primary px-4 py-2 ${
-                  // Saving and Saved are active states, not unavailable ones: the button is
-                  // disabled so it cannot be pressed twice, but it should not look greyed out.
-                  !saving && !submitted && hasBlanks && !anyAnswer ? 'opacity-50' : ''
-                }`}
-              >
-                {saving ? (
-                  <>
-                    <ActivityIndicator size="small" color={ICON_ON_PRIMARY} />
-                    <Text className="text-sm font-medium text-primary-foreground">
-                      {t('msg.saving')}
-                    </Text>
-                  </>
-                ) : submitted ? (
-                  <>
-                    <Check size={16} color={ICON_ON_PRIMARY} />
-                    <Text className="text-sm font-medium text-primary-foreground">
-                      {t('label.answers_saved')}
-                    </Text>
-                  </>
-                ) : (
-                  <Text className="text-sm font-medium text-primary-foreground">{t('action.save')}</Text>
-                )}
-              </Pressable>
-            ) : (
-              <Pressable
-                onPress={() => ctx.store.submit()}
-                disabled={submitted || (hasBlanks && !anyAnswer)}
-                accessibilityRole="button"
-                accessibilityState={{ disabled: submitted || (hasBlanks && !anyAnswer) }}
-                className={`rounded-md bg-primary px-4 py-2 ${
-                  submitted || (hasBlanks && !anyAnswer) ? 'opacity-50' : ''
-                }`}
-              >
-                <Text className="text-sm font-medium text-primary-foreground">
-                  {t('action.check_answers')}
-                </Text>
-              </Pressable>
-            )
+          {!hasMockApp && gradable && (
+            <Pressable
+              onPress={() => ctx.store.submit()}
+              disabled={submitted || !hasSomethingWritten}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: submitted || !hasSomethingWritten }}
+              className={`rounded-md bg-primary px-4 py-2 ${
+                submitted || !hasSomethingWritten ? 'opacity-50' : ''
+              }`}
+            >
+              <Text className="text-sm font-medium text-primary-foreground">
+                {t('action.check_answers')}
+              </Text>
+            </Pressable>
           )}
-          {!hasMockApp && needsExplicitCompletion && (
+          {/* Completion is the student's statement, so it is the primary control of a written
+              task — and of a self-check or read-only one, which have nothing else to press. */}
+          {!hasMockApp && (written || needsExplicitCompletion) && (
             <Pressable
               onPress={() => ctx.store.recordChecked()}
               disabled={completed}
@@ -307,6 +286,33 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
               <Text className="text-sm font-medium text-primary-foreground">
                 {completed ? t('label.completed') : t('action.mark_complete')}
               </Text>
+            </Pressable>
+          )}
+          {/* Save is secondary to completion: it pushes what has been typed (the device copy
+              already has it) and reports *Saved*, and it resolves nothing. */}
+          {!hasMockApp && written && (
+            <Pressable
+              onPress={handleSave}
+              disabled={saving || !hasSomethingWritten}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: saving || !hasSomethingWritten }}
+              className={`flex-row items-center gap-2 rounded-md border border-border px-4 py-2 ${
+                saving || !hasSomethingWritten ? 'opacity-50' : 'active:bg-muted'
+              }`}
+            >
+              {saving ? (
+                <>
+                  <ActivityIndicator size="small" color={ICON_MUTED} />
+                  <Text className="text-sm text-foreground">{t('msg.saving')}</Text>
+                </>
+              ) : saved ? (
+                <>
+                  <Check size={16} color={ICON_MUTED} />
+                  <Text className="text-sm text-foreground">{t('label.answers_saved')}</Text>
+                </>
+              ) : (
+                <Text className="text-sm text-foreground">{t('action.save')}</Text>
+              )}
             </Pressable>
           )}
           {nextTask && (

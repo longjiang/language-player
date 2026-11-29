@@ -11,20 +11,20 @@ import { useTextbookTask } from './task-provider';
 /**
  * Save the open task's written answers now (SPEC-095 § Task controls and moving on).
  *
- * A task whose blanks are not scored — free writing, note cards, a recall draft — has no
- * verdict to show, so its control is **Save** rather than "Check answers". The answers are
- * already written to the device store on every keystroke; saving again means:
+ * A task whose blanks are not scored — free writing, note cards, a recall draft — carries a
+ * secondary **Save**. The answers are already written to the device store on every keystroke,
+ * so saving again means **drain the task-sync queue** when signed in, so what has been typed is
+ * on the server before the button says so. Signed out, the device copy is the whole feature and
+ * there is nothing to flush.
  *
- * 1. **Record the task's attempt.** That is what makes the task resolved for Next and for
- *    the TOC's attempted dot, exactly as the old Submit did. The attempt has nothing
- *    scored in it (`gradeTask` finds no scoreable blanks), which is correct.
- * 2. **Drain the task-sync queue** when signed in, so the saved answers and the attempt are
- *    on the server before the button says so. Signed out, the device copy is the whole
- *    feature and there is nothing to flush.
+ * **Save does not resolve the task, and deliberately does not record an attempt.** It used to:
+ * the attempt it wrote had no scored blanks, so it left the task merely *attempted* and never
+ * ticked, which is the wrong meaning for a note-taking exercise. Resolution is
+ * **Mark as complete** (`TaskResponseStore.recordChecked()`), which is the student's statement
+ * that they are done — and that is what the TOC tick reads.
  *
- * The store persists synchronously inside `submit()`, and a failed drain keeps the ops in
- * the durable queue for the next trigger — so a "Saved" button never means an answer was
- * lost, only that the background retry owns the upload.
+ * A failed drain keeps the ops in the durable queue for the next trigger, so a "Saved" button
+ * never means an answer was lost, only that the background retry owns the upload.
  */
 export function useTaskSave(): () => Promise<void> {
   const ctx = useTextbookTask();
@@ -34,12 +34,10 @@ export function useTaskSave(): () => Promise<void> {
   const userId = sessionUserId(session);
 
   return useCallback(async () => {
-    const store = ctx?.store;
-    if (!store) return;
+    if (!ctx?.store) return;
 
-    // Writes the attempt and the snapshot to the device store.
-    store.submit();
-
+    // Nothing to submit: the responses are persisted as they are typed, and completion is a
+    // separate, explicit act (Mark as complete). This only pushes what is already saved.
     if (!userId || !token) return;
     const result = await flushTaskSyncOps(userId, (ops) => pushTaskOps(ops, token));
     if (result === 'failed' || result === 'auth') {

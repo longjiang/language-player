@@ -241,40 +241,94 @@ describe('the student’s own note headings', () => {
  * checking: Save → a spinner while the attempt is recorded and the queue flushed → Saved ✓,
  * until the next edit brings Save back (SPEC-095 § Task controls and moving on).
  */
-describe('a save-only task’s control', () => {
-  it('saves with a spinner, reports Saved, and re-enables after an edit', async () => {
-    await renderTask('tblt-hsk4.u06.E.t4', true);
-
+describe('a written task’s controls', () => {
+  /**
+   * D ➏ drafts the notes the student then records in ➐: typed into, never scored, completed by
+   * the student. (Not E ➍, the last task in reading order, which has no Next to assert on; and
+   * not D ➎, whose 路线 card starts from the workbook's prefilled worked example, so it always
+   * has something worth saving.)
+   */
+  async function renderWritten() {
+    await renderTask('tblt-hsk4.u06.D.t6', true);
     const area = document.querySelector('textarea')!;
     const setValue = (value: string) => {
       const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
       setter.call(area, value);
       area.dispatchEvent(new Event('input', { bubbles: true }));
     };
+    const type = async (value: string) => {
+      await act(async () => setValue(value));
+      await act(async () => fireEvent.blur(area));
+    };
+    const waitForSave = () =>
+      act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 450));
+      });
+    return { setValue, type, waitForSave };
+  }
 
-    // Nothing written yet: Save is disabled.
+  it('offers Mark as complete, a secondary Save, then Next', async () => {
+    await renderWritten();
+
+    expect(labels()).toEqual(['action.mark_complete', 'action.save', 'action.next']);
+    // Completion is the primary (filled) control; Save and Next are the outline style.
+    expect(button('action.mark_complete')!.className).toContain('bg-primary');
+    expect(button('action.save')!.className).toContain('border-border');
+    expect(button('action.next')!.className).toContain('border-border');
+    // Nothing recorded yet, and nothing typed: both controls are disabled.
+    expect(button('action.mark_complete')!.disabled).toBe(false);
     expect(button('action.save')!.disabled).toBe(true);
+    expect(button('action.next')!.disabled).toBe(true);
+  });
 
-    // The field writes when the student pauses or leaves it; Save follows the store.
-    await act(async () => setValue('我自己出行时遇到过困难。'));
-    await act(async () => fireEvent.blur(area));
+  it('saves with a spinner and reports Saved, without resolving the task', async () => {
+    const { type, waitForSave } = await renderWritten();
+    await type('我自己出行时遇到过困难。');
     expect(button('action.save')!.disabled).toBe(false);
 
     await act(async () => button('action.save')!.click());
-    // The click records the attempt and starts the (400 ms floor) save feedback.
     expect(button('msg.saving')).toBeTruthy();
-
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 450));
-    });
+    await waitForSave();
     expect(button('label.answers_saved')).toBeTruthy();
-    expect(button('label.answers_saved')!.disabled).toBe(true);
-    // The button carries the state now; the duplicate Saved banner is not shown.
-    expect(document.querySelector('[role="status"]')).toBeNull();
 
-    await act(async () => setValue('改一改。'));
-    await act(async () => fireEvent.blur(area));
-    expect(button('action.save')!.disabled).toBe(false);
+    // Save is not a submission: no attempt, so no Next and no completion.
+    expect(savedAttempt('tblt-hsk4.u06.D.t6')).toBeNull();
+    expect(button('action.next')!.disabled).toBe(true);
+    expect(button('action.mark_complete')).toBeTruthy();
+    // The duplicate Saved banner is not shown.
+    expect(document.querySelector('[role="status"]')).toBeNull();
+  });
+
+  it('marks the task complete, records the tick, and enables Next', async () => {
+    const { type, waitForSave } = await renderWritten();
+    await type('我自己出行时遇到过困难。');
+    await act(async () => button('action.save')!.click());
+    await waitForSave();
+
+    await act(async () => button('action.mark_complete')!.click());
+
+    // Completion is an attempt with no scored blanks — what the TOC's tick reads.
+    const attempt = savedAttempt('tblt-hsk4.u06.D.t6');
+    expect(attempt?.result.complete).toBe(true);
+    expect(button('label.completed')).toBeTruthy();
+    expect(button('label.completed')!.disabled).toBe(true);
+    expect(button('action.next')!.disabled).toBe(false);
+  });
+
+  it('keeps the completion when the answers are saved again afterwards', async () => {
+    const { type, waitForSave } = await renderWritten();
+    await type('第一版。');
+    await act(async () => button('action.mark_complete')!.click());
+    expect(button('label.completed')).toBeTruthy();
+
+    await type('改一改。');
+    await act(async () => button('action.save')!.click());
+    await waitForSave();
+
+    // Saving edited text mid-task must not take the tick away: Save writes no attempt at all.
+    expect(savedAttempt('tblt-hsk4.u06.D.t6')?.result.complete).toBe(true);
+    expect(button('label.completed')).toBeTruthy();
+    expect(button('action.next')!.disabled).toBe(false);
   });
 });
 

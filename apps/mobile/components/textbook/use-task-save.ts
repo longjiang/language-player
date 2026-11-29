@@ -5,12 +5,16 @@ import { useTextbookTask } from './task-provider';
 /**
  * Save the open task's written answers now (SPEC-095 § Task controls and moving on).
  *
- * A task whose blanks are not scored — free writing, note cards, a recall draft — has no
- * verdict to show, so its control is **Save** rather than "Check answers". The answers are
- * already written to the device store on every keystroke; saving again means recording the
- * task's attempt (what makes Next and the TOC's attempted dot work, exactly as the old
- * Submit did) and draining the sync outbox so the answers and the attempt reach the server
- * before the button says so.
+ * A task whose blanks are not scored — free writing, note cards, a recall draft — carries a
+ * secondary **Save**. The answers are already written to the device store on every keystroke,
+ * so saving again drains the sync outbox so what has been typed reaches the server before the
+ * button says so.
+ *
+ * **Save does not resolve the task, and deliberately does not record an attempt.** It used to:
+ * the attempt it wrote had no scored blanks, so it left the task merely *attempted* and never
+ * ticked, which is the wrong meaning for a note-taking exercise. Resolution is
+ * **Mark as complete** (`TaskResponseStore.recordChecked()`), the student's statement that they
+ * are done — and that is what the TOC tick reads.
  *
  * `runSyncNow` is the sync engine's own trigger: it does nothing when signed out, offline,
  * or already running, and a failed cycle leaves the rows in the durable outbox for the next
@@ -20,11 +24,10 @@ export function useTaskSave(): () => Promise<void> {
   const ctx = useTextbookTask();
 
   return useCallback(async () => {
-    const store = ctx?.store;
-    if (!store) return;
+    if (!ctx?.store) return;
 
-    // Writes the attempt and the snapshot to the device store.
-    store.submit();
+    // Nothing to submit: the responses are persisted as they are typed, and completion is a
+    // separate, explicit act (Mark as complete). This only pushes what is already saved.
     await runSyncNow();
   }, [ctx]);
 }

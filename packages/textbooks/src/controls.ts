@@ -8,6 +8,13 @@
  * **Save** button, but there is no submission — the practice is the chat, and the student
  * alone knows when they are done (ADR-0056).
  *
+ * A **written** task keeps both halves of that: the student's notes are worth saving, and only
+ * the student decides when they are done. It therefore carries **Mark as complete**, which
+ * records the task's attempt (and with it the TOC tick and Next), and a secondary **Save**,
+ * which persists and flushes what has been typed without resolving anything. Save used to be the
+ * resolving control and left the task merely *attempted* — never ticked — which is not what a
+ * note-taking exercise means (2026-11-29).
+ *
  * Deriving one mode here keeps the rule out of two components, where the next task shape
  * would have to be fixed twice.
  */
@@ -17,10 +24,11 @@ import type { Task } from './types';
 /**
  * - `mockApp` — a mock app resolves the task from its own panel; the shell shows Next only.
  * - `graded` — at least one blank can be right or wrong: **Check answers**.
- * - `save` — written work with nothing to score: **Save**.
+ * - `written` — written work with nothing to score: **Mark as complete** (resolves) and a
+ *   secondary **Save** (persists and flushes; resolves nothing).
  * - `complete` — nothing to submit or check: **Mark as complete**.
  */
-export type TaskControlMode = 'mockApp' | 'graded' | 'save' | 'complete';
+export type TaskControlMode = 'mockApp' | 'graded' | 'written' | 'complete';
 
 /** How the task's control group resolves it. */
 export function taskControlMode(task: Task): TaskControlMode {
@@ -34,6 +42,6 @@ export function taskControlMode(task: Task): TaskControlMode {
   const hasAnswerable = blanks.some(
     (blank) => blank.kind === 'choose' || blank.kind === 'type' || blank.kind === 'free',
   );
-  if (hasAnswerable && !hasRoleplay) return 'save';
+  if (hasAnswerable && !hasRoleplay) return 'written';
   return 'complete';
 }

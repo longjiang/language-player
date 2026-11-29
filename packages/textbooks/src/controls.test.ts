@@ -24,9 +24,11 @@ describe('taskControlMode', () => {
     ).toBe('graded');
   });
 
-  it('saves written work with nothing to score', () => {
+  it('marks written work complete, with Save as its secondary control', () => {
+    // A written task is typed into but has nothing to score: the student's "done" is what
+    // resolves it, and Save only pushes what has been typed (SPEC-095).
     expect(taskControlMode(task({ blanks: { b1: { id: 'b1', kind: 'free', answer: '' } } }))).toBe(
-      'save',
+      'written',
     );
   });
 
@@ -85,7 +87,7 @@ describe('taskControlMode', () => {
 describe('taskControlMode over the shipped book', () => {
   it('every authored task resolves to a control group', () => {
     for (const t of allTasks(tbltHsk4)) {
-      expect(['mockApp', 'graded', 'save', 'complete'], t.id).toContain(taskControlMode(t));
+      expect(['mockApp', 'graded', 'written', 'complete'], t.id).toContain(taskControlMode(t));
     }
   });
 
@@ -94,8 +96,10 @@ describe('taskControlMode over the shipped book', () => {
     expect(taskControlMode(byId.get('tblt-hsk4.u06.B.t4')!)).toBe('mockApp');
     expect(taskControlMode(byId.get('tblt-hsk4.u06.C.t3')!)).toBe('complete');
     expect(taskControlMode(byId.get('tblt-hsk4.u06.D.t4')!)).toBe('complete');
-    expect(taskControlMode(byId.get('tblt-hsk4.u06.D.t5')!)).toBe('save');
-    expect(taskControlMode(byId.get('tblt-hsk4.u06.E.t4')!)).toBe('save');
+    // Written tasks: note cards (D ➎) and free writing (E ➍).
+    expect(taskControlMode(byId.get('tblt-hsk4.u06.D.t5')!)).toBe('written');
+    expect(taskControlMode(byId.get('tblt-hsk4.u06.D.t6')!)).toBe('written');
+    expect(taskControlMode(byId.get('tblt-hsk4.u06.E.t4')!)).toBe('written');
     // The Focus on Form spread: read, tag, practise.
     expect(taskControlMode(byId.get('tblt-hsk4.u06.C.t5')!)).toBe('complete');
     expect(taskControlMode(byId.get('tblt-hsk4.u06.C.t6')!)).toBe('graded');
