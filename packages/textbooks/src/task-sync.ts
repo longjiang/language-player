@@ -10,6 +10,7 @@
  * are testable without a session, a fetch or a renderer.
  */
 
+import { isCompatibleContentVersion } from './content-version';
 import type { AttemptRecord, PersistedTaskState, RemoteTaskState } from './store';
 
 /**
@@ -103,8 +104,9 @@ export function emptyTaskState(): TaskStateResponse {
 /**
  * The rows that apply to one task, filtered by content version.
  *
- * A row written against another content version is stale (the task was
- * re-authored): it is ignored rather than deleted, so a content revert restores it.
+ * A row written against an *incompatible* content version is stale (the task was
+ * re-authored): it is ignored rather than deleted, so a content revert restores it. Rows from
+ * a version that only added tasks are compatible and are adopted (ADR-0057).
  */
 export function remoteStateForTask(
   taskId: string,
@@ -114,11 +116,13 @@ export function remoteStateForTask(
   if (!state) return {};
   const responses: NonNullable<RemoteTaskState['responses']> = {};
   for (const row of state.responses ?? []) {
-    if (row.taskId !== taskId || row.contentVersion !== contentVersion) continue;
+    if (row.taskId !== taskId) continue;
+    if (!isCompatibleContentVersion(row.contentVersion, contentVersion)) continue;
     responses[row.blankId] = { value: row.value, updatedAt: row.updatedAt };
   }
   const attemptRow = (state.attempts ?? []).find(
-    (row) => row.taskId === taskId && row.contentVersion === contentVersion,
+    (row) =>
+      row.taskId === taskId && isCompatibleContentVersion(row.contentVersion, contentVersion),
   );
   const attempt: AttemptRecord | null = attemptRow
     ? {

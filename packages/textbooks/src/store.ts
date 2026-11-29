@@ -18,6 +18,7 @@
  * recomputed later.
  */
 
+import { isCompatibleContentVersion } from './content-version';
 import { gradeTask, isBlankScoreable } from './grading';
 import { normalisePersistedTaskState } from './persisted-state';
 import type { BlankSpec, Task, TaskResult } from './types';
@@ -125,9 +126,14 @@ export class TaskResponseStore {
     // changed still carries `attempts[]`, and a legacy array must never reach the
     // store's reads.
     const loaded = normalisePersistedTaskState(options.load?.() ?? null);
-    // A response saved against different content is stale: the task was
-    // re-authored, so the answers may no longer line up (ADR-0044).
-    const usable = loaded && loaded.contentVersion === this.contentVersion ? loaded : null;
+    // A response saved against a *different* content is stale: the task was re-authored, so
+    // the answers may no longer line up (ADR-0044). Versions that only added tasks are
+    // interchangeable, though — comparing them for equality threw away every answer in the
+    // book when lesson C's ➎–➐ landed (ADR-0057).
+    const usable =
+      loaded && isCompatibleContentVersion(loaded.contentVersion, this.contentVersion)
+        ? loaded
+        : null;
     this.responses = mutableResponses(this.task, usable?.responses);
     this.attempt = usable?.attempt ?? null;
     this.updatedAt = { ...(usable?.updatedAt ?? {}) };

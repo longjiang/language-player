@@ -54,7 +54,7 @@ describe('remoteStateForTask', () => {
     expect(remote.attempt?.result?.complete).toBe(true);
   });
 
-  it('ignores a row written against another content version', () => {
+  it('ignores a row written against an incompatible content version', () => {
     const remote = remoteStateForTask(
       TASK,
       server({

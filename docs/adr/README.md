@@ -73,3 +73,4 @@ Every ADR carries a Metadata block with **Date** and **Status** (`accepted`, `su
 | 0054 | [A sale is a featured coupon; the window lives on the coupon row](0054-sale-window-on-coupon-row.md) | accepted | 2026-11-25 |
 | 0055 | [AI Chat: server-side role-play conversations, one shared chat core, Pro-only](0055-ai-chat-roleplay.md) | accepted | 2026-11-29 |
 | 0056 | [A textbook role-play task runs AI Chat's own conversation surface, and the conversation id is a task response](0056-textbook-roleplay-uses-ai-chat.md) | accepted | 2026-11-29 |
+| 0057 | [Saved task state is discarded only when the task itself changed](0057-content-version-gate-compatibility.md) | accepted | 2026-11-29 |

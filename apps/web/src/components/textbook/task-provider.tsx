@@ -15,7 +15,11 @@ import {
   type PersistedTaskState,
   type Task,
 } from '@langplayer/textbooks';
-import { expandAcceptedVariants, normalisePersistedTaskState } from '@langplayer/textbooks';
+import {
+  expandAcceptedVariants,
+  isCompatibleContentVersion,
+  normalisePersistedTaskState,
+} from '@langplayer/textbooks';
 import { toTraditional } from '@/lib/chinese-script';
 import { log } from '@/lib/logger';
 
@@ -85,10 +89,14 @@ export function loadPersistedTask(
     // store never sees the old shape (SPEC-111).
     const parsed = normalisePersistedTaskState(JSON.parse(raw));
     if (!parsed || parsed.taskId !== taskId) return null;
-    // The same rule the store applies: state saved against another content version is
-    // stale, and a reader that skips this — the recall, the TOC — can show answers the
-    // task itself has discarded (ADR-0044).
-    if (contentVersion !== undefined && parsed.contentVersion !== contentVersion) return null;
+    // The same rule the store applies: state saved against an incompatible content version
+    // is stale, and a reader that skips this — the recall, the TOC — can show answers the
+    // task itself has discarded (ADR-0044). A version that only added tasks is compatible
+    // (ADR-0057), so this is not an equality check.
+    if (contentVersion !== undefined && !isCompatibleContentVersion(parsed.contentVersion, contentVersion)) {
+      log('[LP Web] Textbook: discarding state for', taskId, 'saved under content version', parsed.contentVersion, '-', contentVersion);
+      return null;
+    }
     return parsed;
   } catch (err) {
     log('[LP Web] Textbook: failed to read saved state for', taskId, err);

@@ -140,7 +140,9 @@ describe('TaskResponseStore', () => {
     expect(store.getValue('b1')).toBe('快'); // still pre-filled
   });
 
-  it('discards responses saved against an older content version', () => {
+  it('discards responses saved against an incompatible content version', () => {
+    // 0 is not in the 4/5 compatibility group: this is the re-authored-task case, not the
+    // additive one (ADR-0057 still discards state whose blanks may have moved).
     const stale: PersistedTaskState = {
       taskId: task.id,
       contentVersion: 0,

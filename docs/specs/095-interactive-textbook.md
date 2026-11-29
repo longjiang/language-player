@@ -346,7 +346,9 @@ merely nicer:
 
 Two surfaces answer a task: inline **blanks**, and the free-text fields behind `freeWrite` / `noteCards`.
 
-**Every reader of the device copy applies the store's content-version rule.** A task's store discards state saved against an older content version (ADR-0044), because a re-authored task can leave answers pointing at the wrong blanks. The recall, the TOC and carried slots read the same storage directly, so they pass the book's `contentVersion` too — before `RecallCard` did, ➐ could show notes ➏ had already discarded.
+**Every reader of the device copy applies the store's content-version rule.** A task's store discards state saved against an incompatible content version (ADR-0044), because a re-authored task can leave answers pointing at the wrong blanks. The recall, the TOC and carried slots read the same storage directly, so they pass the book's `contentVersion` too — before `RecallCard` did, ➐ could show notes ➏ had already discarded.
+
+**"Incompatible" is not "different".** A version that only added tasks keeps every existing task's blanks identical, so state saved under it still applies: `isCompatibleContentVersion` (`packages/textbooks/src/content-version.ts`) accepts any pair listed together in `COMPATIBLE_CONTENT_VERSIONS`, and both apps' readers and the server-row filter use it instead of equality (ADR-0057). Adding tasks should not bump the version at all; when a bump does happen it must not be added to an existing group, because discarding the old state is then the point.
 
 **A free blank can start from `prefill`.** D ➎'s 路线 card is the workbook's worked example — two printed lines the student continues — so the field starts with them. The text is seeded only when nothing has been saved (an edit, including clearing the field, wins), it is edited like any other free response, and it never scores: `prefill` is starting text, not an answer. `validateTask` rejects `prefill` on any other blank kind, where it would be silently ignored.
 

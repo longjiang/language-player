@@ -116,6 +116,10 @@ export type { AnswerKeyItem } from './answer-key';
 export { assertValid, validateBook, validateLesson, validateTask } from './schema';
 export type { IssueLevel, ValidationIssue, ValidationOptions } from './schema';
 
+export {
+  COMPATIBLE_CONTENT_VERSIONS,
+  isCompatibleContentVersion,
+} from './content-version';
 export { emphasisRanges, stripEmphasis } from './emphasis';
 export type { EmphasizedText } from './emphasis';
 export {

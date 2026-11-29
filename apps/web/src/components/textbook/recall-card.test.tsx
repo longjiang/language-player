@@ -92,9 +92,22 @@ describe("D ➐'s recall", () => {
     );
   });
 
-  it('does not show state saved against an older content version', async () => {
+  it('shows state saved under a compatible content version', async () => {
+    // 5 only added lesson C's ➎–➐, so a draft saved under 4 still describes the same blanks.
+    // The recall has to adopt it or ➐ reads empty on a device that saved before the update
+    // (ADR-0057).
     const book = (await loadBook('tblt-hsk4'))!;
-    seedD6(book, { h1: '我的路线', b1: '地铁有很多条' }, book.contentVersion - 1);
+    seedD6(book, { h1: '我的路线', b1: '地铁有很多条' }, 4);
+    await renderD7();
+
+    expect(document.body.textContent).toContain('地铁有很多条');
+    expect(document.body.textContent).toContain('【我的路线】');
+  });
+
+  it('does not show state saved against a re-authored task', async () => {
+    const book = (await loadBook('tblt-hsk4'))!;
+    // 3 is not in the compatibility group: it stands in for a task whose blanks changed.
+    seedD6(book, { h1: '我的路线', b1: '地铁有很多条' }, 3);
     await renderD7();
 
     // The source task's store discards that state (ADR-0044), so the recall must too.

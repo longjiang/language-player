@@ -168,3 +168,66 @@ describe('a task with no blanks', () => {
     root.unmount();
   });
 });
+
+/**
+ * The content-version gate, which is the whole book's answers in one comparison.
+ *
+ * Adding lesson C's ➎–➐ bumped `tblt-hsk4` from 4 to 5 and changed no existing task — but the
+ * store's equality check discarded every saved response and completion anyway, so A–D came
+ * back blank while the new tasks worked. That is what this pins: state from a version that only
+ * added tasks is adopted, and state from a re-authored task's version is still discarded
+ * (ADR-0057).
+ */
+describe('saved state and the content version', () => {
+  const seed = (book: BookMeta, task: Task, contentVersion: number) => {
+    window.localStorage.setItem(
+      TEXTBOOK_STORAGE_PREFIX + task.id,
+      JSON.stringify({
+        taskId: task.id,
+        contentVersion,
+        responses: { b2: 'C' },
+        attempt: {
+          taskId: task.id,
+          contentVersion,
+          responses: { b2: 'C' },
+          result: {
+            taskId: task.id,
+            blanks: [{ blankId: 'b2', correct: true, answer: 'C' }],
+            correctCount: 1,
+            scoreableCount: 3,
+            complete: false,
+          },
+          submittedAt: 1_000,
+        },
+        updatedAt: { b2: 1_000 },
+      }),
+    );
+  };
+
+  it('restores answers saved under the previous, additive-only version', async () => {
+    const { book, task } = await taskA2();
+    seed(book, task, 4);
+
+    await serverRenderThenHydrate(
+      <TextbookTaskProvider task={task} book={book}>
+        <Blank id="b2" />
+      </TextbookTaskProvider>,
+    );
+
+    expect(container.textContent).toBe('C');
+  });
+
+  it('still discards answers saved against a re-authored task', async () => {
+    const { book, task } = await taskA2();
+    // 3 is not in the 4/5 compatibility group: it stands in for a task whose blanks changed.
+    seed(book, task, 3);
+
+    await serverRenderThenHydrate(
+      <TextbookTaskProvider task={task} book={book}>
+        <Blank id="b2" />
+      </TextbookTaskProvider>,
+    );
+
+    expect(container.textContent).toBe('');
+  });
+});
