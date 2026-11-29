@@ -1551,6 +1551,15 @@ Per ADR-0003, UI components are **not shared** between web and mobile; logic and
 - **`assetKeysIn(task)`** — every asset key a task references, wherever it is declared (task, blank, table row, block, map pin, bank option, mock-app fallback), each with the location that declared it. The validator and the manifest test both call it, so a new declaration point cannot make the two disagree.
 - **Grading helpers** — `normalizeAnswer`, `acceptedAnswers`, `isBlankCorrect` (set comparison for `multiple`), `isBlankScoreable`, `expandAcceptedVariants`.
 - **Answer-key parsing** — `parseAnswerKey` for the three flat shapes, `parseGroupedAnswerKey` for A ➍'s nested one (its sub-items each restart at ①), and `parseLabelledAnswerKey` for A ➊'s label-keyed map.
+- **Control mode** — `taskControlMode(task)` → `mockApp` / `graded` / `save` / `complete`. The
+  single rule both shells read instead of deriving the shell's booleans separately, so a new
+  task shape is decided once (see [Task controls and moving on](#task-controls-and-moving-on)).
+- **Emphasis** — `emphasisRanges(text)` turns the authored `**…**` into the clean text plus
+  `FormatRange`s against it, so a key phrase can be bold without splitting the tokenized text.
+  `stripEmphasis` is the text-only form (used to build a role-play's scene from its prompts).
+- **Role-play scene** — `roleplaySituation` assembles AI Chat's `situation` from a role-play's
+  printed prompts and the student's answers (capped at the endpoint's 1 200 characters), and
+  `roleplayRequirementsReady` is the rule that disables **Start Chat**.
 
 ### Views (paired)
 
