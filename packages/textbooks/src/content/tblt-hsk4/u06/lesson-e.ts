@@ -71,10 +71,15 @@ export const lessonE: LessonMeta = {
       ],
       blanks: {
         b1: { id: 'b1', kind: 'type', answer: '这里不能停车。', expectedLength: 6, audio: [{ key: 'tblt-hsk4/u06/六E ➋ ①.mp3' }] },
-        b2: { id: 'b2', kind: 'type', answer: '停车场还有车位了？', expectedLength: 8, audio: [{ key: 'tblt-hsk4/u06/六E ➋ ②.mp3' }] },
+        b2: { id: 'b2', kind: 'type', answer: '停车场还有没有车位了？', expectedLength: 10, audio: [{ key: 'tblt-hsk4/u06/六E ➋ ②.mp3' }] },
         b3: { id: 'b3', kind: 'type', answer: '现在车速多少？', expectedLength: 6, audio: [{ key: 'tblt-hsk4/u06/六E ➋ ③.mp3' }] },
       },
-      answerKeyRaw: '① 这里不能停车。② 停车场还有车位了？③ 现在车速多少？',
+      // ② is corrected rather than carried verbatim: the booklet's key line prints
+      // 停车场还有车位了？, but the recording asks 停车场还有没有车位了？ — a slip in the key, not
+      // in the audio. The correction is recorded here because `answerKeyRaw` is otherwise the
+      // printed key word for word, and the validator checks every answer against it (the same
+      // treatment as A ➍ (5) ①; see SPEC-095 § Overview).
+      answerKeyRaw: '① 这里不能停车。② 停车场还有没有车位了？③ 现在车速多少？',
     },
     {
       id: 'tblt-hsk4.u06.E.t3',

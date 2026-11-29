@@ -62,9 +62,10 @@ The defining property of this content, and therefore of this feature, is that **
 | **E ➍** | — | free writing (the model post is ➌'s) | — |
 
 Every answer above is cross-checked against the printed key, and 19 of the 28 tasks carry
-that key verbatim in `answerKeyRaw` — the validator proves the two agree blank by blank.
-C ➏ is graded from answers that follow from the ➍ dialogue itself, so it has no key line to
-cross-check; C ➎ and C ➐ have nothing to grade at all.
+that key in `answerKeyRaw` — the validator proves the two agree blank by blank. Two lines are
+corrected rather than carried verbatim, and each correction is commented where it is made
+(A ➍ (5) ① and E ➋ ②, below). C ➏ is graded from answers that follow from the ➍ dialogue
+itself, so it has no key line to cross-check; C ➎ and C ➐ have nothing to grade at all.
 
 **One key line is corrected rather than carried verbatim, and it is A ➍ (5) ①.** The booklet's
 key prints 要, but the blank sits *before* the printed 要 — 路程①（　）要1个小时, with a drawn rule at x 171.0–236.9 and 要 beginning at 236.9 — so 要 is part of the sentence
@@ -72,6 +73,12 @@ and the word that goes in the blank is 差不多, which is also the only word of
 fits: reading 要 as the answer gives 路程要要1个小时 and asks for a word the pool does not
 print. It was invisible until a typed blank was checked against its pool (see [Banks](#banks)),
 because only `choose` blanks were compared with theirs.
+
+**The second correction is E ➋ ②, and it is the audio that is right.** The booklet's key line
+prints 停车场还有车位了？, but the recording asks 停车场还有没有车位了？ — a slip in the key rather
+than in what the student hears. The answer and the key line are both corrected, the comment in
+`lesson-e.ts` records why, and `expectedLength` moves to the sentence's 10 characters (the boxes
+count characters, not the final punctuation — the same convention as ① and ③).
 
 The other six are the tasks the key has nothing to grade in: D ➍, D ➎, D ➏, D ➐, E ➌ and
 E ➍ are read-along, note-taking, drafting, self-check, reading a model and free writing.
