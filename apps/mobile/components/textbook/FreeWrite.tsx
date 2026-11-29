@@ -4,6 +4,7 @@ import { useBlankDraft } from './use-blank-draft';
 import { TokenizedText } from '@/components/TokenizedText';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useT } from '@/hooks/use-t';
+import { glyphEms } from '@langplayer/utils';
 import { PLACEHOLDER_COLOR } from '@/lib/theme-colors';
 
 /**
@@ -63,6 +64,10 @@ function FixedCardHeading({ title }: { title: string }) {
 function EditableCardHeading({ blankId }: { blankId: string }) {
   const t = useT();
   const field = useBlankDraft(blankId);
+  // The field is only as wide as its text, so the blank and the `_______` line are the same
+  // width; it starts at the placeholder's width and grows with the heading. `glyphEms` is the
+  // app's CJK-aware estimate (a Han glyph is one em, everything else about half).
+  const width = (Math.max(glyphEms('_______'), glyphEms(field.value)) + 0.5) * 16;
 
   return (
     <View className="flex-row items-baseline">
@@ -74,7 +79,8 @@ function EditableCardHeading({ blankId }: { blankId: string }) {
         accessibilityLabel={t('label.note_heading')}
         placeholder="_______"
         placeholderTextColor={PLACEHOLDER_COLOR}
-        className="mx-1 min-w-[5rem] flex-1 border-0 px-0 text-base font-semibold text-primary"
+        style={{ width }}
+        className="mx-1 border-0 px-0 text-base font-semibold text-primary"
       />
       <Text className="text-base font-semibold text-primary">】</Text>
     </View>

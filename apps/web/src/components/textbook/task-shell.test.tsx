@@ -224,12 +224,15 @@ describe('the student’s own note headings', () => {
     expect(fields).toHaveLength(5);
     expect(fields.every((field) => field.placeholder === '_______')).toBe(true);
 
+    // The field is as wide as its text: it starts at the placeholder and grows with the title.
+    const initialWidth = parseFloat(fields[0]!.style.width);
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
     await act(async () => {
       setter.call(fields[0]!, '我的路线');
       fields[0]!.dispatchEvent(new Event('input', { bubbles: true }));
     });
     expect(fields[0]!.value).toBe('我的路线');
+    expect(parseFloat(fields[0]!.style.width)).toBeGreaterThan(initialWidth);
   });
 });
 
