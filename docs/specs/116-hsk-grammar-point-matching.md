@@ -6,7 +6,7 @@
 - **Feature**: Match every HSK 2025 grammar point to its best HSK 2010
   counterpart and emit one merged dataset
   (`hsk-2025-grammar-matched.csv`) covering all seven levels
-- **Status**: draft
+- **Status**: complete (2026-11-29)
 - **Created**: 2026-11-29
 - **ROADMAP Phase**: Phase 5: Content Features
 - **See also**:
@@ -566,7 +566,7 @@ Open Questions are all resolved.
 
 ## Open Questions
 
-None blocking. One caveat to settle when item 6 runs:
+None blocking. One caveat still standing:
 
 1. **The merged file does not join to `data/dictionaries/hsk_standard_course.csv`.**
    That file keys grammar points by `book, lesson, dialog` (e.g. `3, 18, 3`) and
@@ -575,6 +575,41 @@ None blocking. One caveat to settle when item 6 runs:
    Grammar feature needs the Standard Course examples, the join has to be built
    separately on `structure`/`pattern` text — worth deciding when the feature
    is specced, not now.
+
+## Implementation result (2026-11-29)
+
+Delivered as specced, with the numbers below. The full detail lives in
+`zerotohero-python-server/data/grammar/matched/QA.md`; this section records
+what the spec promised versus what shipped.
+
+| | |
+|---|---|
+| Rows | 593 |
+| Matched | 358 (199 automatic ≥ 0.85, 159 adjudicated) |
+| Unmatched | 235 |
+| Adjudication decisions | 394 (237 high, 157 medium, 0 low) |
+| Reused 2010 rows | 73 |
+| Unresolved `review` refs | 29 distinct |
+| Gold-set precision / recall at 0.85 | 0.93 / 0.64 |
+| Acceptance criteria | 10 of 10 pass, including byte-identical re-run |
+
+Three defects were found by running the pipeline, not by reading it, and all
+three are now fixed and covered by the spec:
+
+1. `#` was not treated as a placeholder, so 2010 rows like `上 #` normalised to
+   a bare word and matched unrelated 2025 rows at 1.0.
+2. An enumeration cell (`左、右`) was also compared spliced (`左右`), inventing a
+   word and colliding with `# 左右` ("approximately").
+3. Single-character items were auto-accepted against structural rows; they are
+   now capped at 0.80 and adjudicated.
+
+The calibration was re-run after each change. Precision held at 0.93 while
+recall fell from 0.68 to 0.64 — the intended direction, since the tail is
+recovered by adjudication rather than by lowering the bar.
+
+**Still open:** the human trust-check (a sample of high-confidence decisions is
+listed in `QA.md`) has not been performed. The QA report was produced by the
+same process that made the decisions, so it cannot substitute for that review.
 
 ## Risks
 
