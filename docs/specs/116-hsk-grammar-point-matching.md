@@ -53,10 +53,12 @@ merged record below. Output is one CSV per 2025 level, then one merged CSV.
 
 ## Goals
 
-- Produce `hsk-2025-grammar-matched.csv`: **593 rows**, all seven 2025 levels,
-  in the 14-field shape above, deterministic and diffable.
-- Make the match decision **auditable** — every row carries a score and a
-  status in a side report, so a human can review borderline cases.
+- Produce `data/grammar/hsk-2025-grammar-matched.csv`: **593 rows**, all seven
+  2025 levels, in the 14-field shape above, deterministic and diffable.
+- Keep the two source CSVs beside it under version control, so the pipeline is
+  reproducible from a clean checkout rather than from a scratch directory.
+- Make the match decision **auditable** — every row either has an automatic
+  score in a side report or a recorded adjudication, so no pairing is implicit.
 - Keep the pipeline **re-runnable**: new source CSVs in, same-shape output out.
 
 ## Non-goals
@@ -67,33 +69,70 @@ merged record below. Output is one CSV per 2025 level, then one merged CSV.
 - No editorial rewriting of 2010 English glosses or example translations —
   including known source typos (e.g. "to job" for *to jog*), which are copied
   verbatim and reported rather than silently fixed.
-- Not a strict 1:1 bijection. See [Uniqueness policy](#6-uniqueness-policy).
+- Not a strict 1:1 bijection. See [Uniqueness policy](#6-uniqueness-policy-what-reuse-means).
+
+## Where the data lives
+
+All grammar data lives with the other HSK syllabus data, in the backend repo:
+
+```
+zerotohero-python-server/data/grammar/
+├── source/                                  ← raw syllabi, verbatim, never edited
+│   ├── hsk-2010-grammar.csv
+│   └── hsk-2025-grammar.csv
+├── extracted/                               ← per-level extraction (intermediate)
+│   ├── hsk-2010-grammar-level-{1..6,7-9}.csv
+│   └── hsk-2025-grammar-level-{1..6,7-9}.csv
+├── matched/                                 ← per-level matched output (intermediate)
+│   ├── hsk-2025-grammar-level-{1..6,7-9}-matched.csv
+│   ├── hsk-2025-grammar-matched-report.csv
+│   └── hsk-2025-grammar-matched-unmatched.csv
+├── adjudications.csv                        ← LLM/human match decisions (input, see below)
+└── hsk-2025-grammar-matched.csv             ← THE DELIVERABLE
+```
+
+Rationale: the sibling directory `data/dictionaries/` already holds
+`hsk_2010.csv`, `hsk_3.0_2025.csv` and `hsk_standard_course.csv` — the same
+family of HSK reference data, and the eventual consumer of this file is the
+planned **Study → Grammar** lookup (Chinese only).
+
+⚠️ **`zerotohero-python-server/` is a separate git repository**, and the
+monorepo gitignores it (`.gitignore:5`). Consequences:
+
+- The data is version-controlled in **that** repo, not the monorepo. Commit
+  there with `cd zerotohero-python-server` (per `AGENTS.md` § Project Identity).
+- `data/` is tracked in that repo today (4,212 files, including
+  `data/dictionaries/hsk_*.csv`), so no `.gitignore` exception is needed. Add
+  only the generated files listed above — not `data/dictionaries.db*`.
+- The matching script lives in the monorepo at `scripts/grammar-match/` and
+  reads/writes these paths. Defaults assume the two repos are checked out side
+  by side; each path is overrideable by CLI flag so the script is not bound to
+  one machine's layout.
 
 ## Inputs
 
-All inputs are the per-level CSVs already extracted from the two source files:
-
-| Set | Path pattern | Rows |
+| Set | Path | Rows |
 |---|---|---|
-| 2025 | `tmp/grammar/hsk-2025-grammar-level-{1..6,7-9}.csv` | 593 |
-| 2010 | `tmp/grammar/hsk-2010-grammar-level-{1..6,7-9}.csv` | 1,016 |
+| 2025 (raw) | `data/grammar/source/hsk-2025-grammar.csv` | 600 data + 7 level headers |
+| 2010 (raw) | `data/grammar/source/hsk-2010-grammar.csv` | 1,016 |
+| 2025 (extracted) | `data/grammar/extracted/hsk-2025-grammar-level-{1..6,7-9}.csv` | 593 |
+| 2010 (extracted) | `data/grammar/extracted/hsk-2010-grammar-level-{1..6,7-9}.csv` | 1,016 |
 
 Per-level row counts (2025): 70 / 78 / 96 / 95 / 70 / 50 / 134.
 Per-level row counts (2010): 59 / 61 / 78 / 171 / 209 / 114 / 324.
 
-⚠️ **`tmp/` is gitignored** (`.gitignore:70`), so these inputs are not in the
-repository. The pipeline therefore needs a documented acquisition step before
-it can run on a clean clone — see [Open Questions](#open-questions). This spec
-does not commit the source CSVs.
+The extraction step (raw → `extracted/`) is already implemented and validated
+(0 field mismatches across all 14 files, md5-stable re-runs). It is workplan
+item 0 so the pipeline is reproducible from the committed sources.
 
 ## Outputs
 
 | File | Contents |
 |---|---|
-| `tmp/grammar/hsk-2025-grammar-level-{N}-matched.csv` | One per level; 14 columns **plus** `match_score` and `match_status` |
-| `tmp/grammar/hsk-2025-grammar-matched.csv` | The merged deliverable: exactly the 14 columns, all levels |
-| `tmp/grammar/hsk-2025-grammar-matched-report.csv` | QA side report: `id, matched_code, match_score, match_status, reason` |
-| `tmp/grammar/hsk-2025-grammar-matched-unmatched.csv` | Rows with no acceptable match, for manual adjudication |
+| `data/grammar/matched/hsk-2025-grammar-level-{N}-matched.csv` | One per level; 14 columns **plus** `match_score` and `match_status` |
+| `data/grammar/hsk-2025-grammar-matched.csv` | The merged deliverable: exactly the 14 columns, all levels |
+| `data/grammar/matched/hsk-2025-grammar-matched-report.csv` | QA side report: `id, matched_code, match_score, match_status, reason` |
+| `data/grammar/matched/hsk-2025-grammar-matched-unmatched.csv` | Rows with no acceptable match, for adjudication |
 
 Diagnostics live **outside** the deliverable so the final CSV stays exactly the
 14 agreed fields.
@@ -237,12 +276,27 @@ Token-equality failures observed, all scoring 1.0 and all wrong:
 the highest example-sentence similarity was **0.48** — the two syllabi
 paraphrase rather than reuse sentences. Pattern text is the only signal.
 
-### 6. Uniqueness policy
+### 6. Uniqueness policy: what "reuse" means
 
-**Default: independent choice — a 2010 row may be attached to more than one
-2025 row.** The 2025 row is the unit of truth; forcing a bijection would push
-`就`-style entries onto arbitrary near-matches to "free" them. Duplicates are
-counted and listed in the QA report so the reuse is visible, not hidden.
+Because each 2025 row chooses its best 2010 row **independently**, two different
+2025 rows can pick the *same* 2010 row. That is what "reuse" means here: one 2010
+pattern, its example sentence, and its lecture URL appear in more than one output
+row.
+
+Worked example — three 2025 rows all involving `就` may each score highest
+against `4.02.4 (虽然/尽管) …… 却`, so all three output rows carry
+`hsk_standard_course_2016_code: 4.02.4`, the same `example`, and the same
+`czh_2016_lecture_url`. The rows remain distinct on the 2025 side (`id`,
+`grammar_point`, `category_*`); only the attached 2010 payload repeats.
+
+**Decision: reuse is allowed.** The 2025 row is the unit of truth; forcing a
+bijection would push `就`-style entries onto arbitrary near-matches just to
+"free" a taken row. The cost is that the same lecture URL may appear on several
+rows, which is acceptable for a lookup UI (each grammar point still resolves to
+a relevant lecture) and cheaper than a wrong pairing.
+
+Reuse is **counted and listed** in the QA report (`reused_2010_rows`), so it is
+visible rather than hidden.
 
 Rejected alternative: global greedy assignment with consumption. It trades
 correctness on the 2025 side for tidiness on the 2010 side, and makes the
@@ -255,6 +309,48 @@ dropped. The 2025 syllabus is the spine; a missing match is a gap in the
 teaching payload, not a reason to lose the grammar point. Expected shape:
 `"review": []`, `"hsk_2010_level": ""`, and empty strings for fields 9–11 and
 13–15.
+
+## Adjudication: LLM first, human second
+
+Automatic scoring will leave a large tail (≈200 rows below the acceptance
+threshold on the 2026-11-29 prototype). Those rows are not sent straight to a
+human. **An LLM pass adjudicates them in-context first**, because the whole
+problem fits comfortably in one context window: 593 rows total, and the full
+1,609-row extraction was already read end-to-end during this spec's preparation.
+
+**How the LLM pass works**
+
+1. Input per row: the 2025 row (`grammar_point`, `category_*`, `examples`) plus
+   the top **k = 5** 2010 candidates by score (their `code`, `structure`,
+   `pattern`, `english`, `example`) — not all 1,016 rows, so the decision is
+   grounded in real alternatives.
+2. Output per row, one line: `id, chosen_2010_code | none, confidence ∈ {high,
+   medium, low}, rationale`.
+3. Rules the LLM must follow: prefer a 2010 row whose pattern matches the 2025
+   *function* (connective/subordinator type), not merely a shared character;
+   reject a candidate when the only overlap is a bare functional word (`也`,
+   `都`, `是`, `的`); return `none` rather than force a weak match.
+4. The decisions are written to **`data/grammar/adjudications.csv`**, which is
+   **committed and treated as an input**. The pipeline applies it
+   deterministically, so a re-run never silently changes a decision. This is
+   what keeps the output reproducible despite an LLM in the loop.
+
+**What the human reviews**
+
+Only two things, so the human is a reviewer rather than the primary labeller:
+
+- every `low` and `medium` confidence decision (expected to be a small subset);
+- a **10% random sample** of `high` confidence decisions, as a trust check on
+  the LLM pass.
+
+If that sample shows a high error rate, the LLM thresholds tighten and the
+sample grows — the human workload scales with measured accuracy, not with the
+number of rows.
+
+**What the LLM pass must not do:** rewrite 2010 prose, fix source typos, or
+invent a 2010 candidate that does not exist. It only chooses among real rows or
+returns `none`.
+
 
 ## Two-pass `review` resolution
 
@@ -301,16 +397,32 @@ The run is accepted only when **all** hold:
    `hsk_2010_level` equals that 2010 row's normalised level.
 5. `examples` is non-empty for 100% of rows and contains at least one sentence.
 6. Every integer in `review` exists as an `id` in the merged file.
-7. Unmatched rows are enumerated in the unmatched file; the count in the report
-   equals `rows(total) − rows(matched) − rows(needs_review)`.
-8. Hand-checked gold pairs pass: `333↔4.01.4`, `280↔4.16.4`,
+7. Every row either has a `hsk_standard_course_2016_code` or appears in the
+   unmatched file, and the counts reconcile exactly:
+   `rows(total) = rows(auto_matched) + rows(adjudicated_matched) + rows(unmatched)`.
+8. `adjudications.csv` covers every row that fell below the automatic threshold,
+   exactly once, and every `chosen_2010_code` in it exists in a 2010 input.
+9. Hand-checked gold pairs pass: `333↔4.01.4`, `280↔4.16.4`,
    `313↔4.03.4`, plus the negative case `不是……，而是……` must **not** resolve
    to `1.03.2`.
-9. Re-running produces a byte-identical merged file.
+10. Re-running produces a byte-identical merged file — including after a fresh
+    checkout, since `adjudications.csv` is a committed input rather than
+    regenerated at run time.
 
 ## Workplan
 
 Each item is one commit. Item 2 must not merge before item 1's tests pass.
+
+### 0. Land the sources and the extraction step
+
+Move the two raw CSVs to `data/grammar/source/` and the 14 per-level files to
+`data/grammar/extracted/`, with a scripted extraction step (already validated:
+0 field mismatches, md5-stable re-runs).
+
+- **Acceptance**: `data/grammar/source/` holds the two raw files verbatim;
+  re-running extraction reproduces the committed `extracted/` files byte for
+  byte; the same files are committed in the `zerotohero-python-server` repo.
+- **Commit** (in that repo): `data: add HSK grammar syllabi and per-level extraction`
 
 ### 1. Scaffold the pipeline and the normaliser
 
@@ -333,53 +445,67 @@ Implement candidate generation, scoring, tie-breaking, and per-level
   recorded in the QA report. The gold set is committed with the script.
 - **Commit**: `scripts: match 2025 HSK grammar points against the 2010 bank`
 
-### 3. Pass-2 `review` resolution and merge
+### 3. LLM adjudication of the unmatched tail
+
+Run the in-context adjudication pass described in
+[Adjudication](#adjudication-llm-first-human-second) over every row below the
+acceptance threshold, and write `data/grammar/adjudications.csv`.
+
+- **Acceptance**: every row below threshold has exactly one decision line
+  (`chosen_2010_code` or `none`, confidence, rationale); the file is committed
+  as an input; the pipeline applies it deterministically and re-running with an
+  unchanged `adjudications.csv` reproduces identical output.
+- **Commit** (in the data repo): `data: add LLM adjudications for unmatched HSK grammar points`
+
+### 4. Pass-2 `review` resolution and merge
 
 Implement code→id map, `review` resolution, and the merged deliverable.
 
-- **Acceptance**: all nine acceptance criteria above pass; merged file is
+- **Acceptance**: all ten acceptance criteria above pass; merged file is
   exactly 14 columns; `review` values all resolve to real ids.
 - **Commit**: `scripts: resolve HSK grammar cross-references and merge levels`
 
-### 4. QA report and borderline adjudication
+### 5. QA report and human trust-check
 
-Produce the side report: unmatched rows, `needs_review` rows, duplicate 2010
-reuse, unresolved `review` codes, and the source-typo list.
+Produce the side report: unmatched rows, confidence distribution, duplicate 2010
+reuse, unresolved `review` codes, and the source-typo list. A human then reviews
+every `medium`/`low` decision plus a 10% sample of `high` decisions.
 
-- **Acceptance**: every `needs_review` row is either manually confirmed or
-  re-classified; the final report states matched / needs_review / unmatched
-  counts per level.
-- **Commit**: `docs: record HSK grammar match QA results`
+- **Acceptance**: the sample's error rate is recorded in the report; if it
+  exceeds 10%, the LLM thresholds tighten and item 3 is re-run before item 4's
+  output is accepted.
+- **Commit** (in the data repo): `data: record HSK grammar match QA results`
 
-### 5. Documentation fallout
+### 6. Documentation fallout
 
-Link this spec from `docs/README.md`, and if the artifact is ever promoted to
-tracked data, record the decision (currently `tmp/` is gitignored).
+Record the data location in the backend repo's docs and confirm this spec's
+Open Questions are all resolved.
 
-- **Acceptance**: `npm run check:docs` passes; README row present.
-- **Commit**: `docs: index SPEC-116`
+- **Acceptance**: `npm run check:docs` passes; the spec's status can move to
+  `complete`.
+- **Commit**: `docs: close SPEC-116 open questions`
+
+## Resolved decisions
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Where does the deliverable live? | `zerotohero-python-server/data/grammar/`, beside `data/dictionaries/`. Sources in `source/`, intermediates in `extracted/` and `matched/`, deliverable at the top. Committed in the **backend repo**. |
+| 2 | Human or LLM adjudication first? | **LLM first** (in-context, 593 rows fit), then a human reviews only `medium`/`low` decisions plus a 10% sample of `high`. Decisions are committed as an input so the run stays deterministic. |
+| 3 | Is 2010-row reuse acceptable? | **Yes** — see [Uniqueness policy](#6-uniqueness-policy-what-reuse-means). One 2010 row may back several 2025 rows; reuse is counted in the QA report. |
+| 4 | Rename `hsk_standard_course_2016_code`? | **No — keep it.** HSK Standard Course is the Jiang Liping book (2016); the field names its syllabus numbering. |
+| 5 | Commit the source CSVs? | **Yes**, together with the derived data, separated into `source/` vs `extracted/` vs `matched/`. |
 
 ## Open Questions
 
-1. **Where should the deliverable live permanently?** `tmp/` is gitignored, so
-   `hsk-2025-grammar-matched.csv` cannot be committed where it currently lands.
-   Recommended: keep it in `tmp/grammar/` until a consumer exists, then promote
-   to a tracked data directory in the same change that introduces the consumer.
-2. **Should unmatched rows be adjudicated by a human or by an LLM pass?**
-   Recommended: human for the first run (expected ~200 rows below 0.70), and
-   only add automation once the gold set proves the scorer's precision.
-3. **Is reuse of a 2010 row acceptable in the shipped data?** Recommended: yes
-   (see [Uniqueness policy](#6-uniqueness-policy)), with the QA report showing
-   the reuse count.
-4. **Does the column name `hsk_standard_course_2016_code` mislead?** The value
-   (`4.01.4`) is an **HSK 2010 syllabus code**, not an HSK Standard Course
-   book/lesson/dialog triple (that lives in `hsk_curriculum`). Recommended:
-   rename to `hsk_2010_code` before this schema ships; deferred here because
-   the output shape was fixed by the requester.
-5. **Keep source CSVs under version control?** Without them the pipeline is
-   unrunnable from a clean clone. Recommended: yes — commit the raw
-   `hsk-2010-grammar.csv` / `hsk-2025-grammar.csv` under a tracked `data/`
-   directory, since both are third-party syllabi lists rather than user data.
+None blocking. One caveat to settle when item 6 runs:
+
+1. **The merged file does not join to `data/dictionaries/hsk_standard_course.csv`.**
+   That file keys grammar points by `book, lesson, dialog` (e.g. `3, 18, 3`) and
+   has zero `x.y.z` codes, while `hsk_standard_course_2016_code` holds
+   `4.01.4`-style values. The two therefore cannot be joined today. If the
+   Grammar feature needs the Standard Course examples, the join has to be built
+   separately on `structure`/`pattern` text — worth deciding when the feature
+   is specced, not now.
 
 ## Risks
 
@@ -395,16 +521,22 @@ tracked data, record the decision (currently `tmp/` is gitignored).
   ("to job" for *to jog*). Any consumer displaying them to learners inherits
   the error.
 - **Silent drift on re-run.** Threshold or normaliser changes alter the mapping
-  without touching source data. The QA report and the committed gold set are
-  the regression guard — keep them in sync with the scorer.
+  without touching source data. The QA report, the committed gold set, and the
+  committed `adjudications.csv` are the regression guard — keep them in sync
+  with the scorer.
+- **Cross-repo coupling.** The script lives in the monorepo but writes into the
+  backend repo. A path typo silently writes to the wrong tree, so the script
+  must fail loudly when its output root is not inside `data/grammar/`.
 
 ## Naming caveats
 
-Two field names encode a provenance that the data does not support; both are
-kept because the output shape was fixed explicitly:
+Both names are intentional and kept:
 
-- `hsk_standard_course_2016_code` → HSK **2010** syllabus code (see Open
-  Question 4).
-- `czh_2016_lecture_url` → a Chinese Zero to Hero lecture link; the `2016` does
+- `hsk_standard_course_2016_code` — HSK Standard Course (Jiang Liping, 2016)
+  syllabus numbering. Note it does **not** join to
+  `data/dictionaries/hsk_standard_course.csv`, which uses `book/lesson/dialog`
+  (see Open Question 1).
+- `czh_2016_lecture_url` — a Chinese Zero to Hero lecture link; the `2016` does
   not describe the lecture's year, and course ids vary by level
   (`281078` for HSK 4).
+
