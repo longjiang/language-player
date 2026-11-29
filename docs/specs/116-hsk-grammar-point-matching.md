@@ -190,7 +190,7 @@ different notation for the same idea, so every variant maps to one marker.
 | Step | Action |
 |---|---|
 | a | Replace Latin placeholder runs (`V`, `N`, `A`, `S`, `Q`, `X`, `V1`, `S2`, `DURATION`, `CLAUSE`) → `§`. The pattern must include trailing digits, so `V1` becomes **one** placeholder instead of a bare `V`. |
-| b | Collapse a *run* of ellipsis/asterisk forms (`……`, `…`, `⋯`, `...`, `*`, and any mixture such as `……*`) → one `§` per slot. Runs are collapsed only when the forms are adjacent, so `N & N` keeps two slots. |
+| b | Collapse a *run* of placeholder forms (`……`, `…`, `⋯`, `...`, `*`, **`#`**, and mixtures such as `……*`) → one `§` per slot. Runs collapse only when adjacent, so `N & N` keeps two slots. **`#` matters:** the 2010 bank writes numerals as `#` (`上 #`, `# 左右`, `第 # M N`), and leaving it out made those rows normalise to a bare word — `上 #` → `上` — which is how `上、下、里、外` wrongly matched "over #". |
 | c | Drop all punctuation, brackets, whitespace, and disambiguation digits (`才4` → `才`, `由1` → `由`, `等2` → `等`). |
 
 > **Implementation note (2026-11-29).** An earlier draft had a separate
@@ -233,6 +233,11 @@ For each **2025** row, generate variants from the cell itself:
 > `、` and `，`, which cuts real patterns apart — `不是……，而是……` becomes a
 > bare `不是……`, and bare words then win by accident. Only enumerations split.
 
+> **A `、` cell is *only* its items.** The first draft also kept the cell spliced
+> into one string, which invents a word the syllabus never listed: `左、右`
+> spliced to `左右` then matched `# 左右` ("approximately") purely by
+> coincidence. Enumeration cells contribute their items and nothing else.
+
 For each **2010** row, generate variants from **`pattern` first**, then
 `structure`:
 
@@ -265,7 +270,14 @@ score = 0.65*seq + 0.20*ph + 0.15*len
 The `ph` term is what distinguishes `即使……，也……` (2 placeholders) from a bare
 `即使` — without it, short 2010 rows win by accident.
 
-4. **Bare-word penalty:** if `a` has ≥1 placeholder and `b` has none, multiply
+4. **Single-character cap:** if the winning 2025 variant is **one** CJK
+   character and the matched 2010 variant carries a slot, cap the score at
+   **0.80**. A single Chinese character is too polysemous to auto-accept
+   against a structural row — `上` matched "上 #" and `得` matched "得*"
+   (must V) on one shared character. A bare 2010 word still matches exactly
+   (`会、能` → `能`), which is correct. Capped rows go to adjudication.
+
+5. **Bare-word penalty:** if `a` has ≥1 placeholder and `b` has none, multiply
    the score by **0.55**. A 2025 *pattern* must not attach to a 2010 row that
    is a single word — that is the exact shape of every false positive observed
    (`不是……，而是……` → bare `4.08.3 可不是！`, `无论……，都/也……` → bare
@@ -285,7 +297,7 @@ Calibrated against `scripts/grammar-match/gold.csv` — 42 hand-labelled rows,
 | 0.90 | 0.94 | 0.68 |
 
 0.85 is the chosen acceptance threshold: it admits one known-wrong row out of
-16 accepted (`id` 528, `X了Y，Y了X` matching `3.07.1` because both reduce to the
+15 accepted (`id` 528, `X了Y，Y了X` matching `3.07.1` because both reduce to the
 CJK sequence `了了`; the correct `7-9.133 X了又Y，Y了又X` scores lower). That
 trade is accepted because the alternative — scoring the full skeleton including
 placeholders — was measured and does *not* fix that row while costing recall.
@@ -293,6 +305,9 @@ placeholders — was measured and does *not* fix that row while costing recall.
 The deliberately low recall is by design: the remaining matches are recovered by
 [LLM adjudication](#adjudication-llm-first-human-second), not by lowering the
 bar and admitting false positives.
+
+At the final settings the pipeline produces **358 matched** (199 automatic +
+159 adjudicated) and **235 unmatched**, from 394 adjudicated decisions.
 
 ### 4. Acceptance and tie-breaking
 

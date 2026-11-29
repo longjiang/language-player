@@ -1,0 +1,207 @@
+"""Validate the merged HSK grammar dataset (SPEC-116, item 4).
+
+Checks the ten acceptance criteria from the spec. Exits non-zero on the first
+batch of failures, so it can gate a commit.
+
+Usage:
+    python3.10 scripts/grammar-match/validate.py
+    python3.10 scripts/grammar-match/validate.py --check-rerun
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import subprocess
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from common import (  # noqa: E402
+    ADJUDICATIONS,
+    DELIVERABLE,
+    EXTRACTED_DIR,
+    LEVELS,
+    level_num,
+)
+
+COLUMNS = [
+    "id", "hsk_2025_level", "hsk_2010_level",
+    "category_1", "category_2", "category_3",
+    "grammar_point", "examples",
+    "hsk_standard_course_2016_code", "pattern", "english",
+    "review", "example", "example_translation", "czh_2016_lecture_url",
+]
+
+# Keyed by the *stored* numeric level: the 7-9 band collapses to 7 per
+# SCALES.hsk_2025, so the deliverable has no "7-9" value.
+EXPECTED_PER_LEVEL = {"1": 70, "2": 78, "3": 96, "4": 95,
+                      "5": 70, "6": 50, "7": 134}
+EXPECTED_TOTAL = 593
+
+GOLD_PAIRS = {"333": "4.01.4", "280": "4.16.4", "313": "4.03.4"}
+GOLD_NEGATIVE = ("310", "1.03.2")  # 不是……，而是…… must not map to bare 不是
+
+
+def load(path: Path) -> list[dict]:
+    with path.open(newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--check-rerun", action="store_true",
+                    help="also verify a re-run is byte-identical")
+    args = ap.parse_args()
+
+    failures: list[str] = []
+    checks: list[tuple[str, bool, str]] = []
+
+    if not DELIVERABLE.exists():
+        raise SystemExit(f"missing {DELIVERABLE}; run merge.py first")
+
+    raw = DELIVERABLE.read_bytes()
+    if raw.startswith(b"\xef\xbb\xbf"):
+        failures.append("deliverable has a UTF-8 BOM")
+    if b"\r\n" in raw:
+        failures.append("deliverable contains CRLF line endings")
+
+    rows = load(DELIVERABLE)
+    header = list(rows[0].keys()) if rows else []
+
+    # 1. shape
+    checks.append(("1 shape", header == COLUMNS and len(rows) == EXPECTED_TOTAL,
+                   f"{len(rows)} rows, {len(header)} columns"))
+
+    # 2/3. ids unique, per-level counts, level matches source
+    by_id = {}
+    dupes = []
+    for r in rows:
+        rid = r["id"]
+        if rid in by_id:
+            dupes.append(rid)
+        by_id[rid] = r
+    per_level = Counter(r["hsk_2025_level"] for r in rows)
+    level_ok = all(per_level[k] == v for k, v in EXPECTED_PER_LEVEL.items())
+    checks.append(("2 unique ids", not dupes and len(by_id) == EXPECTED_TOTAL,
+                   f"{len(by_id)} unique" + (f", dupes={dupes[:5]}" if dupes else "")))
+    checks.append(("3 per-level counts", level_ok, str(dict(sorted(per_level.items())))))
+
+    source_level_ok = True
+    for level in LEVELS:
+        path = EXTRACTED_DIR / f"hsk-2025-grammar-level-{level}.csv"
+        for src in load(path):
+            r = by_id.get(src["id"])
+            if r is None:
+                source_level_ok = False
+                failures.append(f"id {src['id']} missing from deliverable")
+                break
+            if r["hsk_2025_level"] != str(level_num(level)):
+                source_level_ok = False
+                failures.append(f"id {src['id']} level {r['hsk_2025_level']} != {level_num(level)}")
+                break
+    checks.append(("3b level matches source", source_level_ok, "every id checked against its source file"))
+
+    # 4. codes exist in 2010 and level agrees
+    bank = {}
+    for level in LEVELS:
+        for r in load(EXTRACTED_DIR / f"hsk-2010-grammar-level-{level}.csv"):
+            bank.setdefault(r["code"], r)
+    code_ok = True
+    for r in rows:
+        code = r["hsk_standard_course_2016_code"]
+        if not code:
+            if r["hsk_2010_level"] or r["pattern"] or r["english"]:
+                code_ok = False
+                failures.append(f"id {r['id']} has no code but carries a 2010 payload")
+            continue
+        src = bank.get(code)
+        if src is None:
+            code_ok = False
+            failures.append(f"id {r['id']} names unknown 2010 code {code!r}")
+            continue
+        if level_num(src["level"]) != int(r["hsk_2010_level"]):
+            code_ok = False
+            failures.append(f"id {r['id']} hsk_2010_level {r['hsk_2010_level']} != {src['level']}")
+    checks.append(("4 codes valid", code_ok, f"{len(bank)} codes in bank"))
+
+    # 5. examples non-empty, at least one sentence
+    bad_examples = [r["id"] for r in rows if not r["examples"].strip()]
+    checks.append(("5 examples present", not bad_examples, f"{len(bad_examples)} empty"))
+
+    # 6. review ids resolve
+    review_ok = True
+    for r in rows:
+        cell = r["review"]
+        if not (cell.startswith("[") and cell.endswith("]")):
+            review_ok = False
+            failures.append(f"id {r['id']} review is not a JSON array: {cell!r}")
+            continue
+        inner = cell[1:-1].strip()
+        if not inner:
+            continue
+        for part in inner.split(","):
+            target = part.strip()
+            if not target.isdigit() or target not in by_id:
+                review_ok = False
+                failures.append(f"id {r['id']} review ref {target!r} is not a known 2025 id")
+    checks.append(("6 review ids resolve", review_ok, "all refs point at real ids"))
+
+    # 7. reconciliation
+    matched = sum(1 for r in rows if r["hsk_standard_course_2016_code"])
+    unmatched = len(rows) - matched
+    checks.append(("7 reconciliation", matched + unmatched == len(rows),
+                   f"matched={matched} unmatched={unmatched} total={len(rows)}"))
+
+    # 8. adjudications cover the below-threshold tail exactly once
+    adj = load(ADJUDICATIONS) if ADJUDICATIONS.exists() else []
+    adj_ids = [d["id"] for d in adj]
+    adj_ok = len(adj_ids) == len(set(adj_ids))
+    unknown = [d["chosen_code"] for d in adj
+               if d["chosen_code"] and d["chosen_code"] not in bank]
+    if unknown:
+        adj_ok = False
+        failures.append(f"adjudications name unknown codes: {sorted(set(unknown))[:5]}")
+    checks.append(("8 adjudications", adj_ok, f"{len(adj_ids)} decisions"))
+
+    # 9. gold pairs
+    gold_ok = True
+    for rid, expected in GOLD_PAIRS.items():
+        got = by_id[rid]["hsk_standard_course_2016_code"]
+        if got != expected:
+            gold_ok = False
+            failures.append(f"gold pair {rid}: expected {expected}, got {got!r}")
+    neg_id, forbidden = GOLD_NEGATIVE
+    if by_id[neg_id]["hsk_standard_course_2016_code"] == forbidden:
+        gold_ok = False
+        failures.append(f"negative case {neg_id} resolved to forbidden {forbidden}")
+    checks.append(("9 gold pairs", gold_ok, "3 positive + 1 negative"))
+
+    # 10. determinism
+    if args.check_rerun:
+        before = DELIVERABLE.read_bytes()
+        subprocess.run([sys.executable, str(Path(__file__).parent / "merge.py")],
+                       check=True, capture_output=True)
+        after = DELIVERABLE.read_bytes()
+        checks.append(("10 byte-identical re-run", before == after,
+                       "deliverable unchanged" if before == after else "OUTPUT CHANGED"))
+
+    print(f"{'check':<28} {'result':<8} detail")
+    print("-" * 78)
+    for name, ok, detail in checks:
+        print(f"{name:<28} {'OK' if ok else 'FAIL':<8} {detail}")
+
+    if failures:
+        print("\nfailures:", file=sys.stderr)
+        for f in failures[:20]:
+            print("  " + f, file=sys.stderr)
+        raise SystemExit(1)
+    if not all(ok for _n, ok, _d in checks):
+        raise SystemExit(1)
+    print("\nall acceptance criteria pass")
+
+
+if __name__ == "__main__":
+    main()

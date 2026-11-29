@@ -92,11 +92,17 @@ def variants_for_2025(row: dict) -> list[str]:
     which is exactly how bare words won by accident.
     """
     cell = row["grammar_point"]
-    out = list(variants(cell))
     if "、" in cell:
+        # A `、` cell is an enumeration, not a pattern. Splicing it into one
+        # string invents a word the syllabus never listed: `左、右` -> `左右`
+        # then matched "# 左右" (approximately) purely by coincidence. Only the
+        # individual items are candidates.
+        out: list[str] = []
         for token in cell.split("、"):
             if token.strip():
                 out.extend(variants(token))
+    else:
+        out = list(variants(cell))
 
     seen: set[str] = set()
     ordered: list[str] = []
@@ -148,19 +154,19 @@ class CandidateIndex:
                 if c:
                     self.by_first[c[0]].append((row, v))
 
-    def best(self, variant: str) -> tuple[float, dict | None]:
+    def best(self, variant: str) -> tuple[float, dict | None, str]:
         c = cjk_only(variant)
         if not c:
-            return 0.0, None
-        best_score, best_row = 0.0, None
+            return 0.0, None, ""
+        best_score, best_row, best_variant = 0.0, None, ""
         for row, v in self.by_first.get(c[0], ()):
             s = score_pair(variant, v)
             if s > best_score:
-                best_score, best_row = s, row
+                best_score, best_row, best_variant = s, row, v
             elif s == best_score and s > 0 and best_row is not None:
                 if int(row["id"]) < int(best_row["id"]):
-                    best_row = row
-        return best_score, best_row
+                    best_row, best_variant = row, v
+        return best_score, best_row, best_variant
 
 
 def _rank(score: float, row: dict, level25: int) -> tuple:
@@ -169,13 +175,23 @@ def _rank(score: float, row: dict, level25: int) -> tuple:
     return (round(score, 6), same_level, -int(row["id"]))
 
 
+SINGLE_CHAR_CAP = 0.80
+
+
 def select(row25: dict, index: CandidateIndex) -> tuple[float, dict | None]:
     level25 = level_num(row25["_level"])
     best_score, best_row = 0.0, None
     for variant in variants_for_2025(row25):
-        score, row10 = index.best(variant)
+        score, row10, row_variant = index.best(variant)
         if row10 is None:
             continue
+        # A single Chinese character is too polysemous to auto-accept against a
+        # *structural* 2010 row: `上` matched "上 #" (over #) and `得` matched
+        # "得*" (must V) purely because one character lined up. Cap such a win
+        # below the acceptance threshold so adjudication decides it. A bare
+        # 2010 word still matches exactly (`能` -> `能`), which is correct.
+        if len(cjk_only(variant)) == 1 and P in row_variant:
+            score = min(score, SINGLE_CHAR_CAP)
         if best_row is None or _rank(score, row10, level25) > _rank(best_score, best_row, level25):
             best_score, best_row = score, row10
     return best_score, best_row

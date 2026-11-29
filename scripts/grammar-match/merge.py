@@ -1,0 +1,225 @@
+"""Apply adjudications, resolve `review`, and emit the merged deliverable (SPEC-116, item 4).
+
+Pipeline position: after `match.py` (automatic scoring) and `adjudicate.py`
+(the committed decisions), this produces:
+
+    data/grammar/hsk-2025-grammar-matched.csv          the 15-column deliverable
+    data/grammar/matched/hsk-2025-grammar-level-N-matched.csv
+                                                      per level, + provenance cols
+
+Two things happen here that cannot happen earlier:
+
+1. **Adjudications override the scorer** for every row that fell below the
+   acceptance threshold. `adjudications.csv` is an input, so the run is
+   deterministic despite an LLM in the loop.
+2. **`review` is resolved** from 2010 codes to 2025 ids. This is a second pass
+   because the code -> id map only exists once every row has a final match.
+
+Usage:
+    python3.10 scripts/grammar-match/merge.py
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import re
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from common import (  # noqa: E402
+    ADJUDICATIONS,
+    DELIVERABLE,
+    EXTRACTED_DIR,
+    LEVELS,
+    MATCHED_DIR,
+    level_num,
+    write_csv,
+)
+from match import (  # noqa: E402
+    MATCHED,
+    OUTPUT_COLUMNS,
+    CandidateIndex,
+    load_2010,
+    load_2025,
+    select,
+    status_for,
+)
+
+PROVENANCE_COLUMNS = ["match_score", "match_status", "match_source"]
+
+THRESHOLD_MATCHED = 0.85
+THRESHOLD_REVIEW = 0.70
+
+REVIEW_CODE = re.compile(r"^([0-9][0-9\-]*(?:\.[0-9A-Za-z]+)+)")
+
+
+def cell(value: str) -> str:
+    """Normalise line endings inside a cell.
+
+    Source cells (notably 2010 `example_translation`) can carry `\r\n` from
+    the original CSV. A deliverable should contain no carriage returns at all,
+    so quoted embedded newlines are normalised to `\n` here.
+    """
+    return value.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def normalize_code(raw: str) -> str:
+    """Pad section numbers so `4.2.4` matches the bank's `4.02.4`."""
+    code = raw.strip()
+    parts = code.split(".")
+    if len(parts) == 3:
+        level, section, item = parts
+        if len(section) == 1:
+            section = section.zfill(2)
+        return f"{level}.{section}.{item}"
+    if len(parts) == 2:
+        level, section = parts
+        if len(section) == 1 and not level.startswith("7-9"):
+            section = section.zfill(2)
+        return f"{level}.{section}"
+    return code
+
+
+def parse_review(text: str) -> tuple[list[str], list[str]]:
+    """Split a 2010 `review` cell into (codes, unresolved free text)."""
+    codes: list[str] = []
+    free: list[str] = []
+    for segment in text.split(";"):
+        segment = segment.strip()
+        if not segment:
+            continue
+        m = REVIEW_CODE.match(segment)
+        if m:
+            codes.append(normalize_code(m.group(1)))
+        else:
+            free.append(segment)
+    return codes, free
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--extracted-dir", type=Path, default=EXTRACTED_DIR)
+    ap.add_argument("--matched-dir", type=Path, default=MATCHED_DIR)
+    ap.add_argument("--deliverable", type=Path, default=DELIVERABLE)
+    ap.add_argument("--adjudications", type=Path, default=ADJUDICATIONS)
+    args = ap.parse_args()
+
+    rows25 = load_2025(args.extracted_dir)
+    rows10 = load_2010(args.extracted_dir)
+    index = CandidateIndex(rows10)
+    by_code = {}
+    for row in rows10:
+        by_code.setdefault(row["code"], row)
+
+    # 1. Automatic decisions.
+    auto: dict[int, tuple[float, dict | None, str]] = {}
+    for row in rows25:
+        score, row10 = select(row, index)
+        auto[int(row["id"])] = (score, row10, status_for(score, THRESHOLD_MATCHED, THRESHOLD_REVIEW))
+
+    # 2. Adjudications for the below-threshold tail.
+    decisions: dict[int, dict] = {}
+    if args.adjudications.exists():
+        with args.adjudications.open(newline="", encoding="utf-8") as f:
+            for d in csv.DictReader(f):
+                decisions[int(d["id"])] = d
+    else:
+        print(f"warning: no {args.adjudications}; using automatic decisions only", file=sys.stderr)
+
+    final: dict[int, tuple[dict | None, float, str, str]] = {}
+    for row in rows25:
+        rid = int(row["id"])
+        score, row10, status = auto[rid]
+        if status == MATCHED:
+            final[rid] = (row10, score, status, "auto")
+            continue
+        d = decisions.get(rid)
+        if d is None:
+            final[rid] = (None, score, "unmatched", "unmatched")
+            continue
+        chosen = (d.get("chosen_code") or "").strip()
+        if chosen:
+            if chosen not in by_code:
+                raise SystemExit(f"adjudication for {rid} names unknown code {chosen!r}")
+            final[rid] = (by_code[chosen], float(score), "adjudicated", "adjudicated")
+        else:
+            final[rid] = (None, float(score), "unmatched", "adjudicated")
+
+    # 3. code -> [2025 ids] for review resolution.
+    code_to_ids: dict[str, list[int]] = defaultdict(list)
+    for rid, (row10, _score, _status, _src) in final.items():
+        if row10 is not None:
+            code_to_ids[row10["code"]].append(rid)
+    for ids in code_to_ids.values():
+        ids.sort()
+
+    unresolved: Counter[str] = Counter()
+
+    def resolve(text: str) -> list[int]:
+        codes, free = parse_review(text)
+        out: set[int] = set()
+        for code in codes:
+            ids = code_to_ids.get(code)
+            if ids:
+                out.update(ids)
+            else:
+                unresolved[code] += 1
+        for item in free:
+            unresolved[f"(no code) {item}"] += 1
+        return sorted(out)
+
+    # 4. Emit.
+    header = OUTPUT_COLUMNS
+    merged: list[list] = []
+    per_level: dict[str, list[list]] = defaultdict(list)
+
+    for row in sorted(rows25, key=lambda r: int(r["id"])):
+        rid = int(row["id"])
+        row10, score, status, source = final[rid]
+        review = resolve(row10["review"]) if row10 is not None else []
+        review_cell = "[" + ",".join(str(i) for i in review) + "]"
+
+        record = [
+            rid,
+            level_num(row["_level"]),
+            level_num(row10["_level"]) if row10 is not None else "",
+            cell(row["category"]), cell(row["subcategory"]), cell(row["detail"]),
+            cell(row["grammar_point"]), cell(row["examples"]),
+            row10["code"] if row10 is not None else "",
+            cell(row10["pattern"]) if row10 is not None else "",
+            cell(row10["english"]) if row10 is not None else "",
+            review_cell,
+            cell(row10["example"]) if row10 is not None else "",
+            cell(row10["example_translation"]) if row10 is not None else "",
+            cell(row10["url"]) if row10 is not None else "",
+        ]
+        merged.append(record)
+        per_level[row["_level"]].append(record + [round(score, 4), status, source])
+
+    write_csv(args.deliverable, header, merged)
+
+    args.matched_dir.mkdir(parents=True, exist_ok=True)
+    for level in LEVELS:
+        write_csv(args.matched_dir / f"hsk-2025-grammar-level-{level}-matched.csv",
+                  header + PROVENANCE_COLUMNS, per_level[level])
+
+    # 5. Report to stdout.
+    statuses = Counter(r[2] for r in final.values())
+    print(f"rows: {len(merged)}")
+    print(f"  matched (auto):       {statuses['matched']}")
+    print(f"  matched (adjudicated): {sum(1 for r in final.values() if r[3] == 'adjudicated' and r[0] is not None)}")
+    print(f"  unmatched:            {sum(1 for r in final.values() if r[0] is None)}")
+    print(f"  reused 2010 codes:    {sum(1 for ids in code_to_ids.values() if len(ids) > 1)}")
+    print(f"  unresolved review refs: {len(unresolved)} distinct")
+    with_review = sum(1 for r in merged if r[11] != "[]")
+    print(f"  rows with resolved review: {with_review}")
+    print(f"\nwrote {args.deliverable}")
+    print(f"wrote {len(LEVELS)} per-level files to {args.matched_dir}")
+
+
+if __name__ == "__main__":
+    main()

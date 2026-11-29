@@ -27,11 +27,16 @@ CJK = r"\u4e00-\u9fff"
 # instead of leaving a bare `V` behind.
 _LATIN_PLACEHOLDER = re.compile(r"[A-Za-z]+[0-9]*")
 
-# A run of ellipsis/asterisk forms, possibly mixed (`……*`), is one slot.
+# The 2010 bank writes numerals as `#` (`上 #`, `# 左右`, `第 # M N`). It is a
+# placeholder like `*`; leaving it out of this pattern made such rows normalise
+# to a bare word (`上 #` -> `上`), which is how `上、下、里、外` wrongly matched
+# "over #" on 2026-11-29.
+#
+# A run of ellipsis/asterisk/# forms, possibly mixed (`……*`), is one slot.
 # Applied after the Latin substitution so `V……` also collapses to one slot.
 # It deliberately does NOT collapse across punctuation: `N & N` keeps its two
 # slots (`§§`), which is what the 2010 bank distinguishes.
-_PLACEHOLDER_RUN = re.compile(r"(?:……|…|⋯|\.\.\.|\*|" + PLACEHOLDER + r")+")
+_PLACEHOLDER_RUN = re.compile(r"(?:……|…|⋯|\.\.\.|\*|#|" + PLACEHOLDER + r")+")
 
 # Keep only content characters and the placeholder marker. This also removes
 # the 2025 disambiguation digits (`才4` -> `才`); a dedicated digit step would

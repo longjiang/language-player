@@ -42,6 +42,13 @@ class TestPlaceholders(unittest.TestCase):
         self.assertEqual(normalize("V1 而 V2"), f"{P}而{P}")
         self.assertEqual(normalize("S1 也 S2"), f"{P}也{P}")
 
+    def test_hash_is_a_placeholder(self):
+        # The 2010 bank writes numerals as `#` (`上 #`, `# 倍`). Dropping it
+        # instead of mapping it made `上 #` look like the bare word `上`.
+        self.assertEqual(normalize("上 #"), f"上{P}")
+        self.assertEqual(normalize("# 倍"), f"{P}倍")
+        self.assertEqual(normalize("第 # M N"), f"第{P}{P}{P}")
+
     def test_repeated_placeholder_forms_collapse_to_one_slot(self):
         self.assertEqual(normalize("即使……*也"), f"即使{P}也")
         self.assertEqual(normalize("即使……，也"), f"即使{P}也")
