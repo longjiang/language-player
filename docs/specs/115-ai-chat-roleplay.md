@@ -902,9 +902,9 @@ POST /ai-chat/situation/details
 ```
 
 - Pro-only; rate-limited to `20 per minute`.
-- `situation` is trimmed, 3–1 200 chars. Empty → 400 `situation_empty`; within 80
-  chars of the cap → 400 `situation_full` (the client disables the button in the
-  same conditions).
+- `situation` is trimmed, 1–1 200 chars (a short seed such as `购物` is valid).
+  Empty → 400 `situation_empty`; within 80 chars of the cap → 400
+  `situation_full` (the client disables the button in the same conditions).
 - The server computes the remaining character budget and asks for at most
   `MAX_AUTOFILL_WORDS` (100) words, then truncates the result at the last complete
   sentence that fits. It returns **only the added details**, never the rewritten
