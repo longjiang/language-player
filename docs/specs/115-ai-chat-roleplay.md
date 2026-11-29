@@ -4,7 +4,7 @@
 
 - **Spec ID**: SPEC-115
 - **Feature**: "AI Chat" — the student sets a situation and the two roles, a conversational AI opens the scene in the L2, the AI interleaves dialogue with physical narration, the student can speak or act, and the conversation stays until deleted
-- **Status**: implemented (2026-11-29) — code on web, mobile and Flask; the Supabase migration was **applied to the shared DB on 2026-11-29**; the avatar sheet's 11 off-grid cells are still **pending regeneration**, and no live end-to-end run has been completed yet
+- **Status**: implemented (2026-11-29) — code on web, mobile and Flask; the Supabase migration was **applied to the shared DB on 2026-11-29**; the avatar sheet was replaced with a grid-clean 20×10 sheet on 2026-11-29, and no live end-to-end run has been completed yet
 - **Created**: 2026-11-29
 - **Revised**: 2026-11-29 — assistant turns now carry narration as well as dialogue; student actions are absorbed into the AI's narration; the situation gains an **Auto-fill more details** button; each AI character gets a portrait picked by the model from a 200-avatar sheet
 - **ROADMAP Phase**: Phase 5 — Content Features
@@ -78,9 +78,9 @@ Shipped in the monorepo:
 | Web | Study → AI Chat nav; `/ai-chat`, `/new`, `/[conversationId]`; desktop history pane + mobile list; new-chat form with auto-fill; segmented transcript; Say/Do composer; per-segment action menu (`hideSpeak` for narration); portraits; Pro gate; mirror; delete; retry. Web typecheck and `build:check` pass. |
 | Mobile | Study nav items; nested `(vocab)/ai-chat` stack with provider; list/search/delete; new-chat form; conversation with segmented transcript, Say/Do composer, portraits, auto-scroll, retry and Pro gate. Mobile typecheck passes. |
 | i18n | 36 new keys in all 18 locales, locale JSONs regenerated. |
-| Asset | Derived 2000×1000 avatar sheet committed to web + mobile. **11 cells are still off-grid** (row 3 col 1; row 9 cols 1–10); regenerate them before trusting those rows. |
+| Asset | Derived 2000×1000 avatar sheet (OpenAI-generated source, face-centred cells) committed to web + mobile; grid QA clean across all 10 rows. `scripts/derive-ai-avatars.py` reproduces it and refuses a row without 20 detected faces. |
 
-Not done yet: a live Flask probe with a Pro account and web/mobile device QA. ARCH-003 was updated with the six endpoints in the same commit. The avatar sheet's 11 off-grid cells still need regeneration.
+Not done yet: a live Flask probe with a Pro account and web/mobile device QA. ARCH-003 was updated with the six endpoints in the same commit.
 
 ---
 
@@ -368,26 +368,33 @@ scene's values so it cannot be copied as a default.
 
 #### Avatar sheet asset
 
-- **Source (not shipped):** `tmp/gemini-generated-avatars.jpeg` — 2912×1440,
-  3.5 MB, 20 columns × 10 rows, hard-cut cells with no gaps. Cells are
-  145.6×144 px, so the source is not exactly 2:1.
+- **Source (not shipped):** `tmp/openai-generated-avatars.png` — 1536×1024,
+  2.8 MB, 20 columns × 10 rows. Cells are 76.8×102.4, so the source is 3:2 and
+  the faces are packed tighter than the nominal cell width (a plain grid crop pulls
+  a neighbouring face into a cell edge).
 - **Derived (shipped):** `ai-avatars.jpg` — 2000×1000, 10×20 cells of exactly
-  100×100, JPEG quality ≈ 80 (≈ 450 KB). The 1.1 % horizontal squeeze from the
-  source is imperceptible. Committed twice: `apps/web/public/avatars/ai-avatars.jpg`
-  and `apps/mobile/assets/avatars/ai-avatars.jpg`. Derived with one Pillow resize
-  (`Image.resize((2000, 1000), LANCZOS)`, `quality=82`, `optimize=True`,
-  `progressive=True`) so the asset is reproducible.
+  100×100, JPEG quality 82 (≈ 470 KB). Committed twice:
+  `apps/web/public/avatars/ai-avatars.jpg` and
+  `apps/mobile/assets/avatars/ai-avatars.jpg`. The two files are byte-identical.
+- **Derivation:** `scripts/derive-ai-avatars.py` (Pillow + OpenCV) detects the 20
+  faces in each row with the Haar cascade, sorts them left to right, drops duplicate
+  and undersized boxes, and crops a square centred on each face (side ≈ 1.18× the
+  median face width, top-biased to keep the hair). It exits non-zero if any row does
+  not yield exactly 20 faces. This replaces the earlier grid-only crop, which
+  included neighbouring faces on this sheet. Run:
+  `python3.10 scripts/derive-ai-avatars.py tmp/openai-generated-avatars.png`.
 - **Crop:** cell `(row, col)` is `x = (col-1)*100`, `y = (row-1)*100`, `100×100`.
   Render with a 1 px inset (or a 1.02 scale inside the circle) so fractional
   scaling cannot show a hairline from the neighbouring cell.
-- **Grid QA (2026-11-29, from the supplied file):** the sheet is **not yet
-  grid-clean**. Row 3, column 1 is a woman in the men's block, and row 9
-  (Indigenous), columns 1–10 are all women. Repair/regenerate those 11 cells (or
-  supply a corrected sheet) before committing the derived asset; the casting prompt
-  assumes columns 1–10 are men and 11–20 are women, every row is the listed
-  background, and every block ages 20→65 left to right.
+- **Grid QA (2026-11-29, from the new source):** the sheet is **grid-clean**.
+  Every row is the listed background, columns 1–10 are men and 11–20 women, and
+  each block ages 20→65 left to right. The 11 off-grid cells from the previous
+  Gemini sheet (row 3 col 1; row 9 cols 1–10) are gone. The asset test
+  (`apps/web/src/components/ai-chat/avatar-asset.test.ts`) pins 2000×1000 and the
+  byte-identical web/mobile copy; `derive-ai-avatars.py` pins the 20-faces-per-row
+  invariant at derivation time.
 - **Preload:** the web route preloads the sheet on mount; mobile bundles it. Neither
-  app downloads it at runtime, and the 3.5 MB source never enters a bundle.
+  app downloads it at runtime, and the 2.8 MB source never enters a bundle.
 
 ### History list
 
@@ -782,7 +789,7 @@ small sizes; the separate block, muted color and icon carry the distinction.
 6. **Web pages**: `apps/web/src/app/[l1]/[l2]/ai-chat/layout.tsx`, `page.tsx`, `new/page.tsx`, `[conversationId]/page.tsx`, plus `components/ai-chat/*`.
 7. **Mobile screens**: `apps/mobile/app/(tabs)/(vocab)/ai-chat/index.tsx`, `new.tsx`, `[conversationId].tsx`, plus `apps/mobile/components/ai-chat/*`.
 8. **Backend**: `supabase/migrations/202611290001_ai_chat.sql`, `routes/ai_chat.py`, `utils_ai_chat.py` (prompt building, reply-segment parser, history serialization/trimming, metadata prompt for title + avatar, avatar parsing/fallback map, situation-details prompt, ownership), registered in `routes/__init__.py`; a one-line `max_tokens` parameter on `app_chatgpt.ask_stream_messages` (default unchanged).
-9. **Avatar asset**: derive `ai-avatars.jpg` (2000×1000, 20×10 cells, ~450 KB) from `tmp/gemini-generated-avatars.jpeg`; repair the two off-grid defects first; commit to `apps/web/public/avatars/ai-avatars.jpg` and `apps/mobile/assets/avatars/ai-avatars.jpg`.
+9. **Avatar asset**: derive `ai-avatars.jpg` (2000×1000, 20×10 cells, ~470 KB) from `tmp/openai-generated-avatars.png` with `scripts/derive-ai-avatars.py` (face-centred cells, 20 faces per row); commit to `apps/web/public/avatars/ai-avatars.jpg` and `apps/mobile/assets/avatars/ai-avatars.jpg`.
 
 Why not a shared UI component: ADR-0003 — the rendering models are different. The
 shared layer is types, prompts, storage helpers, transport and API calls.
@@ -1531,6 +1538,8 @@ comparable to a handful of explanation follow-ups plus one scene expansion.
   (appends with a space, respects 1 200 chars at a sentence boundary, no-op on an
   empty addition); `avatarPosition` (row 1/col 1 → 0,0; row 10/col 20 → 100,100;
   mid-cell values; out-of-range inputs clamp or return null).
+- `avatar-asset.test.ts`: the shipped web/mobile sheets are byte-identical,
+  2000×1000 and within the weight budget.
 - `packages/api-client/src/sse.test.ts`: split chunks, `[DONE]`, error payloads,
   malformed lines, abort — the parser extracted from `useStreamingExplanation`, with
   the existing diagnostics counters asserted.
@@ -1719,7 +1728,7 @@ roadmap item is ticked; ARCH-003's endpoint table lists the new routes.
 |---|---|---|---|
 | 1 | **Docs** | This spec, ADR-0055, `docs/adr/README.md` row, ROADMAP entry. | `npm run check:docs` |
 | 2 | **Shared chat core** | `packages/api-client/src/sse.ts` + `ai-chat.ts` (segment state, `getSituationDetails`); `packages/utils/src/ai-chat.ts` (segment/avatar types, limits, `appendSituationDetails`, `messageText`, `avatarPosition`); `AiExplanation` swaps to the shared parser; unit tests. No UI change. | `npx turbo typecheck`; `npx vitest run packages` |
-| 3 | **Avatar asset** | Repair the two off-grid defects; derive `ai-avatars.jpg` (2000×1000, 100 px cells, ~450 KB); commit to `apps/web/public/avatars/` and `apps/mobile/assets/avatars/`; visual QA of every row/column. | Grid checklist; file size; no seams at 32–40 px |
+| 3 | **Avatar asset** | Derive `ai-avatars.jpg` (2000×1000, 100 px cells, ~470 KB) from the OpenAI sheet with `scripts/derive-ai-avatars.py`; commit to `apps/web/public/avatars/` and `apps/mobile/assets/avatars/`; visual QA of every row/column. | Grid checklist; file size; no seams at 32–40 px; asset dimension test |
 | 4 | **Backend** | Migration (segments, avatar columns); `utils_ai_chat.py` (prompts, reply parser, history serialization, metadata title+avatar, fallback map, detail prompt, sanitizer); `routes/ai_chat.py` + registration (stream segments, avatar event, situation details); Pro/auth/rate limits; pytest coverage. | pytest; no Flask restart by the agent |
 | 5 | **Web surface** | Study nav item; routes; history pane with portraits; new-chat form with auto-fill; conversation with dialogue/narration, absorbed actions, Say/Do toggle, per-segment menu, avatar crop; Pro gate; RTL test coverage. | `npx turbo typecheck`; `npm run build:check -w apps/web` |
 | 6 | **Mobile surface** | NavBar + drawer items; screens; auto-fill field; segmented rendering and action absorption; portrait crop; keyboard/safe areas; `TextActionMenu` `alwaysShow`/`translationBelow` + no-Speak variant; tests where the setup supports them. | `cd apps/mobile && ./node_modules/.bin/tsc --noEmit` |
@@ -1754,7 +1763,7 @@ end to end`.
 | Auto-fill makes the scene long and every turn more expensive | 100-word / 1 200-char cap; system prompt ~420 tokens; history window unchanged; measured with the `[ai-chat] details` log. |
 | Students write actions the world cannot support | The model narrates a plausible refusal or limit instead of inventing success; no dice, inventory or state to corrupt. |
 | Hiding the student's action feels like the input vanished | The pending narration line acknowledges it immediately and the AI's narration restates it; the stored action still backs Retry. If it still feels wrong, a "show my action" toggle is a later UI change. |
-| The avatar sheet's grid is wrong (found in the supplied file) | Asset QA repairs the 11 off-grid cells before commit; G21 and the visual checklist block the asset otherwise. |
+| The avatar sheet's grid is wrong (found in the previous supplied file) | The OpenAI replacement is grid-clean (QA 2026-11-29); `derive-ai-avatars.py` refuses a row without 20 faces, and the dimension test blocks a wrong-sized sheet. |
 | Avatar casting encodes stereotypes | The row is chosen to fit the scene (a Chinese shop in China plausibly has a Chinese clerk), not to classify the student; the model may cast any row, the L2 map is only a fallback, and the avatars are fictional. The category set is admittedly coarse. |
 | The portrait swaps in after the greeting | The slot reserves its size and shows `Sparkles` first, so it is a one-time reveal rather than a layout shift; the metadata call is the same one that already generated the title. |
 | The sheet's file size bloats both apps | 2000×1000 at q≈80 is ~450 KB per app; the 3.5 MB source is never bundled. |
