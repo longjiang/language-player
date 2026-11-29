@@ -6,7 +6,7 @@
 - **Feature**: "AI Chat" — the student sets a situation and the two roles, a conversational AI opens the scene in the L2, the AI interleaves dialogue with physical narration, the student can speak or act, and the conversation stays until deleted
 - **Status**: draft (design only — no code written yet)
 - **Created**: 2026-11-29
-- **Revised**: 2026-11-29 — assistant turns now carry narration as well as dialogue; the student can send actions; the situation gains an **Auto-fill more details** button
+- **Revised**: 2026-11-29 — assistant turns now carry narration as well as dialogue; student actions are absorbed into the AI's narration; the situation gains an **Auto-fill more details** button; each AI character gets a portrait picked by the model from a 200-avatar sheet
 - **ROADMAP Phase**: Phase 5 — Content Features
 - **Scope**: Web (Next.js), Mobile (React Native/Expo), Python (Flask), Supabase
 - **Governing decisions**: [ADR-0055](../adr/0055-ai-chat-roleplay.md) (server-side conversation history, one role-play surface, Pro gate), [ADR-0034](../adr/0034-pro-gating-freemium-strategy.md) D3 (AI is hard Pro-only), [ADR-0051](../adr/0051-cacheable-app-shell.md) (static `[l1]/[l2]` shell; no `searchParams`), [ADR-0023](../adr/0023-proxy-supabase-auth-through-flask.md) (Flask is the only gateway), [ADR-0003](../adr/0003-no-shared-ui.md) (share logic, not UI)
@@ -40,10 +40,19 @@ The role-play is physical as well as verbal. The AI interleaves what the charact
 leads you to another part of the store", "the price tag reads 498 yuan"), and the
 student can switch between **speaking** and **acting** ("check the price tag on the
 red shorts"). Both kinds of AI text are L2: dialogue is what gets spoken (TTS),
-narration is scene text that is read and tokenized but never spoken. To make the
-scene concrete, the new-chat form has an **Auto-fill more details** button that appends
-realistic detail — time of day, city, the store and its layout — to the situation
-the student already wrote.
+narration is scene text that is read and tokenized but never spoken. When the student
+acts, the AI's narration absorbs the action and its result into one second-person
+beat ("You check the price tag on the red shorts, and the price tag reads 498 yuan.")
+— the action is stored, but it is narrated rather than shown as its own bubble. To
+make the scene concrete, the new-chat form has an **Auto-fill more details** button
+that appends realistic detail — time of day, city, the store and its layout — to the
+situation the student already wrote.
+
+Every AI character also gets a **face**. The model picks one portrait from a
+200-avatar sheet (10 ethnic-background rows × 20 columns of men and women aged
+20–65) using the L2 and the scene's roles, with the gender/age varied when the scene
+does not specify them. The same portrait appears beside the character's dialogue,
+in the conversation header and in the history list; narration has no avatar.
 
 Conversations are study work, so they live on the server (Supabase behind Flask),
 with a local mirror for instant rendering, and stay in the list until the student
@@ -64,9 +73,11 @@ contract, the conversation store, and the two chat screens.
 | D1 | **Conversations are server-synced, with a local mirror.** New `ai_chat_conversations` / `ai_chat_messages` tables; Flask CRUD + streaming; web/mobile mirror to `localStorage` / `AsyncStorage`. | A conversation is study work, not a cache. It must survive reinstall and appear on the other device. The mirror keeps the list instant and usable while the network is slow. Follows SPEC-039 / SPEC-111. |
 | D2 | **Pro-only**, enforced **on the server** for the three model-calling calls. | Consistent with ADR-0034 D3 (AI explanations are hard Pro-only) and bounds multi-turn token cost. The client-only gate that AI explanation uses is not enough for a cost-bearing endpoint. |
 | D3 | **Extract a shared chat core; keep `AiExplanation`'s UI.** | `useStreamingExplanation` is bound to `/chatgpt/stream` and inlines its SSE parser. Extract the parser + the shared transport, add role-play types/prompts, and let `AiExplanation` swap to the shared parser with no behavior change. Do not generalize a 1 280-line component that the dictionary popup, entry tabs, readers, EPUB page, text-action menu and video Ask AI all consume. |
-| D4 | **The model generates the short conversation title on the first AI turn.** | The list should read like a chat app ("Xiao Wang at Li-Ning", "Shopping for shorts"), and only the model can turn a free-text situation into a name. A deterministic fallback (`{AI role} · {situation excerpt}`) covers a failed title call. |
+| D4 | **The model generates the short conversation title on the first AI turn.** | The list should read like a chat app ("Xiao Wang at Li-Ning", "Shopping for shorts"), and only the model can turn a free-text situation into a name. A deterministic fallback (`{AI role} · {situation excerpt}`) covers a failed metadata call. |
 | D5 | **Assistant turns are segmented into dialogue and narration, and students can send actions.** The model emits a line protocol (`SAY:` / `NARRATION:`), the **server** parses it into ordered segments and streams typed segment events; segments are stored and rendered as separate blocks. | Physical action cannot live inside a speech bubble. Parsing on the server keeps one implementation (no Python/TypeScript parser drift), lets the persisted row and the stream agree, and keeps the protocol invisible to the client. Narration stays L2 so every line is still practice. |
 | D6 | **The situation can be expanded by an "Auto-fill more details" model call.** A Pro-gated `POST /ai-chat/situation/details` returns up to 100 words of L1 detail that the client appends to the existing situation. | A one-line scene ("buy shorts at Li-Ning") gives the narration nothing to use. The button turns it into a concrete place without asking the student to invent a city, a mall layout and a time of day; it appends and never rewrites, so the student stays in control. |
+| D7 | **A student action is absorbed into the AI's narration.** The action message is stored (`action` segment) but not rendered as its own block; the assistant's first narration restates it in the second person and gives the observable result ("You check the price tag on the red shorts, and the price tag reads 498 yuan."). | A bubble containing "check the price tag…" reads like speech the character ignores. Narrating the action is what a text adventure does, keeps one beat per move, and matches the requested transcript exactly. The stored action remains the retry/audit record and is rendered only when no narration absorbed it. |
+| D8 | **The AI character's avatar is chosen by the model from a 10×20 portrait sheet.** A metadata call after the opening turn returns a title and a `row,col` cell, using the L2, the situation and the roles; gender/age are varied when unspecified. The cell is stored on the conversation and cropped for every avatar surface. | The sheet already provides plausible faces at the right size; the model can cast a 30-year-old Chinese shop clerk far better than a hard-coded map. One cell per conversation keeps the character stable, and the L2 map is only the fallback. |
 
 ### Consequence of D2 that needs to be recorded, not hidden
 
@@ -102,6 +113,9 @@ unchanged.
 | G16 | The student can act, not only speak | A Say / Do toggle chooses the next message kind; an action is stored and displayed as an action (not speech) and the AI replies with the observable result as narration, optionally followed by dialogue. |
 | G17 | The scene stays consistent | Narration uses the situation's stated details (city, place, layout, constraints) and reuses places and objects it has already described; it never dictates the student's speech or thoughts. |
 | G18 | Nothing regresses | G1–G13 still hold: history, deletion, Pro gate, tokenized dialogue, the four-action menu, privacy and no voice/attachments. |
+| G19 | Actions read as narration | A student action is not rendered as a bubble or a separate final line; the AI's first narration restates it in the second person and includes the observable result (e.g. "You check the price tag on the red shorts, and the price tag reads 498 yuan."). It is rendered as narration with Retry only when no assistant narration absorbed it. |
+| G20 | The AI has a face | Each conversation has one portrait picked by the model from the sheet (row = ethnic background, column = gender/age) using the L2 and the scene; it stays fixed for the conversation and appears in dialogue bubbles, the conversation header and the history list. Gender/age vary when the scene leaves them open; the L2 row is the fallback. |
+| G21 | The avatar asset is sound | The committed sheet is exactly 20×10 square cells, matches the stated gender/age columns, crops cleanly at 32–40 px with no seams, and falls back to the `Sparkles` icon when it cannot load or the cell is missing. |
 
 ---
 
@@ -114,6 +128,8 @@ Decided, not deferred:
 - **No game mechanics.** No dice, health, inventory, money tracking or success/failure rolls. An action is free text and the AI narrates a plausible, consistent outcome.
 - **No student-authored narration blocks.** The student acts in one line; only the AI writes scene descriptions.
 - **No spoken narration.** TTS reads dialogue only; narration has no Speak action.
+- **No avatar picker, upload or re-roll.** The portrait is chosen once per conversation; the student cannot change it or upload a face in v1.
+- **No real-person avatars.** The sheet is AI-generated and fictional; no student photo is used or requested.
 - **No free tier or trial quota.** Pro-only per ADR-0034 D3. A future quota needs its own decision.
 - **No message editing, branching, or regenerate of arbitrary turns.** The only regeneration is **Retry** after a failed turn, and it regenerates the *latest* reply.
 - **No automatic grammar correction / scoring / SRS coupling.** This is role-play, not a tutor; mistakes are recast in character and never pointed out. Nothing is added to the SRS automatically.
@@ -135,6 +151,8 @@ Decided, not deferred:
 - As a student, I want the AI to describe what happens around me (where we walk, what is on the shelf, what the price tag says), so that the scene feels real and gives me something to react to.
 - As a student, I want to do things as well as say things ("check the price tag on the red shorts"), so that I can rehearse the whole errand, not only the conversation.
 - As a student, I want one button that fills in believable details for my scene, so that I do not have to invent a city, a mall and a time of day before I can practise.
+- As a student, I want my action to read as part of the scene rather than as a chat message, so that checking a price tag feels like something that happened.
+- As a student, I want the AI's character to have a face that fits the place and the role, so that the role-play is easier to picture.
 - As a student, I want short, human replies, so that the conversation feels like a conversation rather than reading an article.
 - As a student, I want to tap a word in the AI's reply to look it up, so that I can understand without leaving the chat.
 - As a student, I want to copy, hear, translate, or have a reply explained, so that I can study the language I just saw.
@@ -229,15 +247,23 @@ like any other assistant text.
 - An assistant turn is an ordered sequence of **segments**: **dialogue** (what the
   character says) and **narration** (what happens around the student). Each segment is
   its own block, in order, inside the turn.
-- **Dialogue** (the "voice bubble") renders as a bubble on the left with the bot avatar. **Narration**
-  renders as a description block: no bubble, no avatar, a small scene icon and muted
-  text in the message column. It is visibly not speech.
+- **Dialogue** (the "voice bubble") renders as a bubble on the left with the
+  character's portrait. **Narration** renders as a description block: no bubble, no
+  avatar, a small scene icon and muted text in the message column. It is visibly not
+  speech.
 - Both dialogue and narration are **L2** and are rendered with `TokenizedText` (G5).
   Narration is never spoken: TTS applies to dialogue segments only.
-- The student's own message is a single segment. **Speech** (`dialogue`) is a bubble
-  on the right; an **action** is a distinct block (dashed border, muted fill, a small
-  "Do" icon) and is never spoken. The text may be L2 or the student's L1 —
-  the AI understands both and the message is always displayed as typed.
+- **Speech** (the student's `dialogue` segment) is a bubble on the right and may be
+  L2 or L1 — the AI understands both and the message is displayed as typed.
+- **An action** (`action` segment) is stored but is **not rendered as its own block**.
+  The assistant's first narration absorbs it: it restates the action in the second
+  person and gives the observable result, e.g. *"You check the price tag on the red
+  shorts, and the price tag reads 498 yuan."* While the reply is pending the action is
+  shown as a muted narration-style line with a caret; it is replaced when the
+  narration starts. If the reply **fails**, the stored action is shown as a narration
+  block with **Retry**. If the assistant turn starts with dialogue (the format
+  fallback), the stored action is shown as a narration block above the dialogue,
+  without Retry. The text may be L2 or the student's L1.
 - A **Say / Do** toggle sits above the composer and chooses the next message kind:
   **Say** (default) sends a dialogue segment, **Do** sends an action segment and
   changes the placeholder to "Describe an action…". The toggle starts on Say and
@@ -254,17 +280,73 @@ like any other assistant text.
   `TokenizedText`. (A running tokenizer over every streamed chunk would thrash the
   lemmatization queue; one tokenization at completion goes through the normal batched
   pipeline, ARCH-017.)
-- Actions are one line: the AI answers with the observable outcome as narration
-  ("The price tag reads 498 yuan."), and may add a line of dialogue. It never decides
-  whether the student succeeds or fails beyond what the scene makes plausible.
+- Every action is answered in the first narration part: the model restates the
+  action in the second person and states its observable result; it may add a line of
+  dialogue afterwards. It never decides whether the student succeeds or fails beyond
+  what the scene makes plausible.
 - No typing indicator beyond the streaming segment and its caret; no "AI is typing…"
   line.
 - Auto-scroll to the bottom on open and on new content, unless the student has
   scrolled up — then a "Jump to latest" pill appears above the composer.
 - No message timestamps inside bubbles; a date divider ("Today", "Yesterday", a
   date) appears when the calendar day changes.
-- The conversation header shows the title (from D4) and, underneath, the AI role and
-  the situation excerpt. On mobile it also hosts the back button.
+- The conversation header shows the character's 40 px portrait, the title (from D4)
+  and, underneath, the AI role and the situation excerpt. On mobile it also hosts the
+  back button.
+
+### The AI character's avatar
+
+Each conversation has one portrait for the AI character, chosen once from a
+**10-row × 20-column sheet** and stored as `{ row, col }`.
+
+- **Rows** — ethnic background: 1 South Asian, 2 Chinese, 3 Southeast Asian,
+  4 White, 5 Middle Eastern / North African, 6 Latino, 7 Multiracial / Mestizo,
+  8 Sub-Saharan African / Black, 9 Indigenous, 10 Japanese and Korean.
+- **Columns** — 1–10 men, 11–20 women; each ten-column block ages 20, 25, 30, 35,
+  40, 45, 50, 55, 60, 65 from left to right.
+
+Selection happens in the **metadata call** that already generates the title, after
+the opening turn is persisted. The prompt gives the model the row/column structure,
+the L2, the situation and both roles, and asks it to cast the character (e.g. a
+woman in her late 30s running a Li-Ning store → row 2, column 15). When the scene does
+not specify gender or age, the server seeds a random gender and age band in the
+prompt so conversations do not all get the same default; the model may override
+either when the role implies it.
+
+- The chosen cell is validated (`1 ≤ row ≤ 10`, `1 ≤ col ≤ 20`) and stored on the
+  conversation; every message in that conversation uses it.
+- Fallback when the call fails or returns an invalid cell: a deterministic row from
+  the L2 default map (see the backend section) and the seeded gender/age column.
+- The portrait appears at 32 px beside dialogue bubbles, 40 px in the conversation
+  header, and 36 px in the history row. Narration has no avatar (it is not the
+  character speaking), and the student's messages have none either.
+- If the sheet has not loaded, the cell is missing, or the image errors, the slot
+  shows the existing muted `Sparkles` circle at the same size — no layout shift.
+- The portrait is decorative context for a fictional character: it is not
+  interactive, has no menu, and is not a claim about the student or any real person.
+
+#### Avatar sheet asset
+
+- **Source (not shipped):** `tmp/gemini-generated-avatars.jpeg` — 2912×1440,
+  3.5 MB, 20 columns × 10 rows, hard-cut cells with no gaps. Cells are
+  145.6×144 px, so the source is not exactly 2:1.
+- **Derived (shipped):** `ai-avatars.jpg` — 2000×1000, 10×20 cells of exactly
+  100×100, JPEG quality ≈ 80 (≈ 450 KB). The 1.1 % horizontal squeeze from the
+  source is imperceptible. Committed twice: `apps/web/public/avatars/ai-avatars.jpg`
+  and `apps/mobile/assets/avatars/ai-avatars.jpg`. Derived with one Pillow resize
+  (`Image.resize((2000, 1000), LANCZOS)`, `quality=82`, `optimize=True`,
+  `progressive=True`) so the asset is reproducible.
+- **Crop:** cell `(row, col)` is `x = (col-1)*100`, `y = (row-1)*100`, `100×100`.
+  Render with a 1 px inset (or a 1.02 scale inside the circle) so fractional
+  scaling cannot show a hairline from the neighbouring cell.
+- **Grid QA (2026-11-29, from the supplied file):** the sheet is **not yet
+  grid-clean**. Row 3, column 1 is a woman in the men's block, and row 9
+  (Indigenous), columns 1–10 are all women. Repair/regenerate those 11 cells (or
+  supply a corrected sheet) before committing the derived asset; the casting prompt
+  assumes columns 1–10 are men and 11–20 are women, every row is the listed
+  background, and every block ages 20→65 left to right.
+- **Preload:** the web route preloads the sheet on mount; mobile bundles it. Neither
+  app downloads it at runtime, and the 3.5 MB source never enters a bundle.
 
 ### History list
 
@@ -282,6 +364,9 @@ like any other assistant text.
   3. relative time on the right ("2m", "1h", "3d");
   4. a vertical `⋯` row button (always visible, touch-safe) opening a one-item menu:
      **Delete conversation**.
+
+  The row is led by the character's 36 px portrait (the `Sparkles` fallback when the
+  avatar is not known yet).
 - Search: a local filter over title, AI role and situation (case- and
   accent-insensitive), debounced 150 ms. No server search.
 - Empty state: icon, "No conversations yet.", a one-line hint, and a **New chat**
@@ -304,7 +389,8 @@ Speak**:
 |---|---|
 | **Dialogue** (assistant) | Copy, Speak / Stop, Let DeepSeek Explain, Translation |
 | **Narration** (assistant) | Copy, Let DeepSeek Explain, Translation — no Speak |
-| **Speech / action** (student) | no menu (the platform's text selection still allows copy) |
+| **Speech** (student) | no menu (the platform's text selection still allows copy) |
+| **Action** (student) | not rendered as its own block (absorbed by the AI narration); rendered only on failure, with **Retry**, no menu |
 
 The four dialogue items, in this order:
 
@@ -385,11 +471,8 @@ right.
 │                              │                                                             │
 │                              │     ✦ Shorts in black, grey and red, in sizes S, M and L.    │
 │                              │                                                             │
-│                              │             ┌───────────────────────────────────────────┐   │
-│                              │             │ ⌁ Check the price tag on the red shorts.   │   │
-│                              │             └───────────────────────────────────────────┘   │
-│                              │                                                             │
-│                              │     ✦ The price tag reads 498 yuan.                          │
+│                              │     ✦ You check the price tag on the red shorts,            │
+│                              │       and the price tag reads 498 yuan.                     │
 │                              │                                                             │
 ├──────────────────────────────┴─────────────────────────────────────────────────────────────┤
 │   ( Say )  ( Do )                                                                           │
@@ -399,8 +482,9 @@ right.
 └────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-`✦` is a narration block (read-only scene text, no bubble); `⌁` is a student action;
-`( Say )` / `( Do )` selects the kind of the next message.
+`✦` is a narration block (read-only scene text, no bubble); `( Say )` / `( Do )`
+selects the kind of the next message. A student action is not shown as its own
+block: it is folded into the next `✦` narration.
 
 New chat, in the right pane (list stays usable):
 
@@ -512,20 +596,19 @@ Narration, an action, and the Say / Do toggle:
 │  ✦ Shorts in black, grey and red,          │
 │    in sizes S, M and L.                    │
 │                                            │
-│           ┌────────────────────────────┐   │
-│           │ ⌁ Check the price tag on   │   │
-│           │ the red shorts.            │   │
-│           └────────────────────────────┘   │
-│                                            │
-│  ✦ The price tag reads 498 yuan.           │
+│  ✦ You check the price tag on the red      │
+│    shorts, and it reads 498 yuan.          │
 │                                            │
 ├────────────────────────────────────────────┤
 │ ( Say ) ( Do )                             │
 │ ┌──────────────────────────────────┐  ➤    │
-│ │ Describe an action…              │       │
+│ │ Type in Chinese…                 │       │
 │ └──────────────────────────────────┘       │
 └────────────────────────────────────────────┘
 ```
+
+The action has already been sent, so the toggle has reset to **Say**; switching to
+**Do** changes the placeholder to "Describe an action…".
 
 Back to the history list after the conversation ends (Back, or deleting the
 conversation).
@@ -579,6 +662,21 @@ Message menu open, with a translation shown underneath:
 │    当然。您想要浅色还是深色？                 │
 ```
 
+Avatar surfaces and the sheet crop:
+
+```
+  history row             conversation header          dialogue bubble
+  ┌─────────────────────┐   ╭────╮ Xiao Wang…          ╭────╮ ┌──────────────────┐
+  │ ◉  Xiao Wang…  2m ⋯ │   │ ◉  │ Clerk at Li-Ning     │ ◉  │ │ Hello! Welcome…  │
+  └─────────────────────┘   ╰────╯                      ╰────╯ └──────────────────┘
+       36 px                    40 px                        32 px
+
+  one cell of the 2000 × 1000 sheet (20 × 10 cells of 100 × 100):
+  x = (col - 1) × 100, y = (row - 1) × 100
+```
+
+`◉` marks the portrait. Narration has no avatar; the student has no avatar.
+
 ### Component and token rules
 
 | Element | Web | Mobile |
@@ -586,16 +684,18 @@ Message menu open, with a translation shown underneath:
 | Page title | `text-2xl font-semibold` | screen header, `text-lg font-semibold` |
 | List row | `rounded-lg px-3 py-2 hover:bg-muted` | `rounded-xl px-3 py-3 active:bg-muted` |
 | AI dialogue bubble | `bg-card border border-border rounded-2xl rounded-bl-md px-4 py-2.5 max-w-[72%]` | same classes (NativeWind), `max-w-[85%]` |
-| Narration block | no bubble; `flex gap-2 text-sm text-muted-foreground`, a `Sparkles`/`Footprints` icon at `opacity-70`, `max-w-[72%]` | same, `max-w-[85%]` |
+| Narration block | no bubble; `flex gap-2 text-sm text-muted-foreground`, a `Footprints` icon at `opacity-70`, `max-w-[72%]` | same, `max-w-[85%]` |
 | Student speech bubble | `bg-primary text-primary-foreground rounded-2xl rounded-br-md px-4 py-2.5 max-w-[72%]` | same, `max-w-[85%]` |
-| Student action block | right-aligned, `border border-dashed border-border bg-muted/40 rounded-2xl px-4 py-2.5 max-w-[72%]`, `⌁` icon | same, `max-w-[85%]` |
+| Action (pending / failure only) | narration style: no bubble, `flex gap-2 text-sm text-muted-foreground`, `Footprints` icon; **Retry** on failure | same |
 | Say / Do toggle | two small pills above the composer; active `bg-primary text-primary-foreground`, inactive `text-muted-foreground hover:bg-muted`; `role="group"` + `aria-pressed` | two `Pressable` pills, `accessibilityState={{ selected }}` |
 | Muted line | `text-sm text-muted-foreground` | same |
 | Divider | `border-border` | `border-border` |
 | Composer | `rounded-2xl border border-border bg-background px-3 py-2` | same, inside `KeyboardAvoidingView` |
 | Send | primary icon button, `aria-label={t('action.send')}` | `Pressable` with `accessibilityLabel` |
 | Translation | `text-sm text-muted-foreground` below the segment | same |
-| Avatar | 28 px circle `bg-muted`, `Sparkles` icon `text-muted-foreground` | same |
+| Avatar | 32 px circle, `overflow-hidden`, sheet crop via `background-image` / `background-size: 2000% 1000%`, `background-position` from `(col-1)/19` and `(row-1)/9`; fallback `bg-muted` + `Sparkles` | 32 px clipped `View` + `Image` of the sheet at 20×/10× the box, translated by `-(col-1)*size`, `-(row-1)*size`; same fallback |
+| Header / list avatar | 40 px / 36 px, same crop | 40 px / 36 px |
+| Avatar sheet | `ai-avatars.jpg` (2000×1000, 20×10 cells of 100×100), preloaded on the AI Chat route | bundled asset, same file |
 | Auto-fill button | small secondary button under the situation textarea, `Sparkles` icon; spinner while running | same, `Pressable` |
 
 No hex colors and no named colors — semantic tokens only (AGENTS.md). All L2 text —
@@ -623,17 +723,20 @@ small sizes; the separate block, muted color and icon carry the distinction.
 | Server-side study data | `user_task_*` migration (RLS, grants, bigint timestamps) | Pattern reused. |
 | Scene detail (new) | None — this is the first model call that expands user input before a conversation | New `situation/details` endpoint + prompt; reuses `app_chatgpt.ask`, auth, Pro check and rate limiting. |
 | Action/narration format (new) | None — the explanation chat is single-voice prose | New line protocol + server-side parser + segment rendering; reuses the chat shell, tokenizer and action menu. |
+| Avatar sheet (new) | None — the current AI avatar is a static `Sparkles` icon | New portrait sheet + pure crop geometry; the fallback keeps the existing icon component. |
+| Metadata (title + avatar) (new) | The title was generated by one small `ask()` call | The same call now also returns the avatar cell, so no extra model call or latency. |
 
 ### What moves or is added
 
 1. **`packages/api-client/src/sse.ts`** (new, shared, no React): `streamSseJson({ url, body, signal, fetchImpl, onEvent })` — the SSE line parser currently inlined in `useStreamingExplanation`, plus the diagnostics counters. `useStreamingExplanation` is refactored to call it and keeps its exact public API (its existing characterization tests must stay green). This is the only change to an existing AI feature.
 2. **`packages/api-client/src/ai-chat.ts`** (new): conversation/message/segment types, CRUD calls, `getSituationDetails`, and `useAiChatStream({ fetchImpl })` — a hook that POSTs to the role-play endpoint, opens segments on `s` events, applies `t` deltas to the current segment, surfaces `title`/`e`, and exposes `{ segments, title, error, loading, send, abort, reset }`. It defaults `fetchImpl` to global `fetch`; both apps pass their `authenticatedFetch`.
-3. **`packages/utils/src/ai-chat.ts`** (new, pure): types (`AiChatSegment`, `AiChatMessage`, `AiChatConversation`), limits (`MAX_SITUATION_CHARS = 1200`, `MAX_ROLE_CHARS`, `MAX_MESSAGE_CHARS`, `MAX_MESSAGES_PER_CONVERSATION`, `MAX_HISTORY_TURNS`, `MAX_AUTOFILL_WORDS = 100`, `MAX_REPLY_SEGMENTS = 8`, `MAX_MIRROR_CONVERSATIONS`, `MAX_MIRROR_MESSAGES`), `fallbackConversationTitle(aiRole, situation)`, `conversationSubtitle(conv)`, `sortConversations`, `mergeConversationLists`, `trimConversationMirror`, `messageText(message)` (join segments for copy/search/preview), `appendSituationDetails(existing, details)` (appends at a sentence boundary, never exceeds the cap), and `normalizeChatText`. Unit-tested.
+3. **`packages/utils/src/ai-chat.ts`** (new, pure): types (`AiChatSegment`, `AiChatMessage`, `AiChatConversation`, `AiChatAvatar`), limits (`MAX_SITUATION_CHARS = 1200`, `MAX_ROLE_CHARS`, `MAX_MESSAGE_CHARS`, `MAX_MESSAGES_PER_CONVERSATION`, `MAX_HISTORY_TURNS`, `MAX_AUTOFILL_WORDS = 100`, `MAX_REPLY_SEGMENTS = 8`, `MAX_MIRROR_CONVERSATIONS`, `MAX_MIRROR_MESSAGES`), `fallbackConversationTitle(aiRole, situation)`, `conversationSubtitle(conv)`, `sortConversations`, `mergeConversationLists`, `trimConversationMirror`, `messageText(message)` (join segments for copy/search/preview), `appendSituationDetails(existing, details)` (appends at a sentence boundary, never exceeds the cap), `avatarPosition(row, col)` (percentage geometry for the 20×10 sheet), and `normalizeChatText`. Unit-tested.
 4. **`AiExplanation`** (web/mobile): swap the inline parser for `streamSseJson`; no UI or prompt change. Optionally move its local `ChatMessage` interface next to the shared stream types, but only if it stays type-compatible.
 5. **`TextActionMenu`** (mobile only): add `alwaysShow` and `translationBelow` props to mirror web (web already has both). This is what lets a chat bubble reuse the menu without rendering the translation in a side column.
 6. **Web pages**: `apps/web/src/app/[l1]/[l2]/ai-chat/layout.tsx`, `page.tsx`, `new/page.tsx`, `[conversationId]/page.tsx`, plus `components/ai-chat/*`.
 7. **Mobile screens**: `apps/mobile/app/(tabs)/(vocab)/ai-chat/index.tsx`, `new.tsx`, `[conversationId].tsx`, plus `apps/mobile/components/ai-chat/*`.
-8. **Backend**: `supabase/migrations/202611290001_ai_chat.sql`, `routes/ai_chat.py`, `utils_ai_chat.py` (prompt building, reply-segment parser, history serialization/trimming, title sanitizing, situation-details prompt, ownership), registered in `routes/__init__.py`; a one-line `max_tokens` parameter on `app_chatgpt.ask_stream_messages` (default unchanged).
+8. **Backend**: `supabase/migrations/202611290001_ai_chat.sql`, `routes/ai_chat.py`, `utils_ai_chat.py` (prompt building, reply-segment parser, history serialization/trimming, metadata prompt for title + avatar, avatar parsing/fallback map, situation-details prompt, ownership), registered in `routes/__init__.py`; a one-line `max_tokens` parameter on `app_chatgpt.ask_stream_messages` (default unchanged).
+9. **Avatar asset**: derive `ai-avatars.jpg` (2000×1000, 20×10 cells, ~450 KB) from `tmp/gemini-generated-avatars.jpeg`; repair the two off-grid defects first; commit to `apps/web/public/avatars/ai-avatars.jpg` and `apps/mobile/assets/avatars/ai-avatars.jpg`.
 
 Why not a shared UI component: ADR-0003 — the rendering models are different. The
 shared layer is types, prompts, storage helpers, transport and API calls.
@@ -657,10 +760,15 @@ matching `user_task_*`; the client and the existing sync code both use ms number
 | `student_role` | `text` | "a shopper" |
 | `ai_role` | `text` | "a store clerk at Li-Ning" |
 | `title` | `text null` | model-generated (D4); null until generated, fallback on the client |
+| `avatar_row` | `smallint null` | 1–10, the portrait row; set with the title after the opening turn |
+| `avatar_col` | `smallint null` | 1–20, the portrait column; set with the title |
 | `created_at` | `bigint` | epoch ms |
 | `updated_at` | `bigint` | epoch ms; bumped by every new message |
 
-Index: `(user_id, l2_code, updated_at desc)`.
+Index: `(user_id, l2_code, updated_at desc)`. Checks:
+`avatar_row is null or avatar_row between 1 and 10`, `avatar_col is null or
+avatar_col between 1 and 20`, and `(avatar_row is null) = (avatar_col is null)`
+(the pair is written together).
 
 ### `public.ai_chat_messages` — one row per turn, an ordered list of segments
 
@@ -688,6 +796,16 @@ Segment rules (validated by the server before insert):
 - Index: `(conversation_id, created_at, id)` for ordered reads.
 - Partial unique index: `(conversation_id, client_message_id) where client_message_id is not null` — the retry guarantee.
 - There is **no** `prompt` column. Unlike SPEC-035's explanation transcript, the model input is rebuilt from the scene + the stored turns; nothing else is needed to regenerate.
+
+### Avatar shape on the wire
+
+```json
+{ "avatar": { "row": 2, "col": 15 } }
+```
+
+`avatar` is `null` until the metadata call resolves; the client shows the
+`Sparkles` fallback in the meantime. Every conversation response (list row, detail)
+carries it.
 
 ### Message shape on the wire
 
@@ -748,7 +866,7 @@ belong to the caller. Pro is required only on the three model-calling routes.
 POST /ai-chat/conversations
 { "situation": "...", "studentRole": "...", "aiRole": "...",
   "l1Code": "en", "l2Code": "zh" }
-→ 201 { "conversation": { "id": "...", "title": null, "ai_role": "...", ... } }
+→ 201 { "conversation": { "id": "...", "title": null, "avatar": null, "ai_role": "...", ... } }
 ```
 
 Validation: trimmed lengths (situation 10–1 200, roles 1–100), known L1/L2 codes
@@ -818,7 +936,8 @@ SSE response (`text/event-stream`, one JSON object per `data:` line):
 |---|---|
 | `{"s":"dialogue"}` \| `{"s":"narration"}` | Opens a new assistant segment of that type. The first event of a non-empty reply is always an `s`. |
 | `{"t":"<delta>"}` | A text delta for the **current** segment; appended in order. |
-| `{"title":"<title>"}` | On `opener` only, once the assistant turn is persisted and the title generated. |
+| `{"title":"<title>"}` | On `opener` only, once the assistant turn is persisted and the metadata call resolved. |
+| `{"avatar":{"row":2,"col":15}}` | On `opener` only, from the same metadata call (always follows `title`). |
 | `{"e":"<message>"}` | Terminal error event (the same stream-close rules as `/chatgpt/stream`). |
 | `[DONE]` | End of stream; the client commits the assistant message. |
 
@@ -879,8 +998,10 @@ HOW YOU NARRATE
 - Do not put quoted speech in NARRATION; anything said out loud belongs in SAY.
 - Use the situation's details (city, place, size, layout, constraints) and reuse places, objects and people you
   have already described. Keep them consistent for the whole conversation.
-- If the learner's message starts with ACTION:, it is something the learner does, not something they say.
-  Describe the observable result in NARRATION, then let your character react in SAY if they would.
+- The learner's action messages reach you as ACTION: <text>. Your first NARRATION must restate the action in
+  the second person and state its observable result, in one or two sentences, e.g. "You check the price tag on
+  the red shorts, and the price tag reads 498 yuan." Do not quote the action verbatim. Then let your character
+  react in SAY if they would.
 - Never narrate the learner's speech, thoughts or feelings, and never decide that the learner succeeds or fails
   beyond what the scene makes plausible.
 - Do not invent facts that contradict the scene, and do not add requirements the learner did not mention.
@@ -943,8 +1064,10 @@ markers.
 2. Once the line starts with `SAY:` or `NARRATION:` (case-insensitive; tolerate a
    leading `**`, `#` or `-` from a misbehaving model), open a segment of that type,
    emit `{"s": <type>}`, and forward the rest of the line as `{"t": …}` deltas.
-3. A line with no recognized prefix is a `SAY` line (fallback): emit a `dialogue`
-   segment, and log `protocol-fallback` once per reply.
+3. A line with no recognized prefix is a fallback: if the triggering user turn was
+   an **action**, the line opens a `narration` segment (so the action beat still
+   reads correctly); otherwise it opens a `dialogue` segment. Log `protocol-fallback`
+   once per reply.
 4. Consecutive lines of the same type merge into one segment (joined with a space);
    a type change opens a new segment. At `MAX_REPLY_SEGMENTS` (8), append further
    lines to the last segment and log `segments-capped`.
@@ -954,22 +1077,67 @@ markers.
 The parser also produces the stored `segments`, so streamed and persisted content are
 the same data — there is no second parser to drift.
 
-### Title generation
+### Metadata generation (title + avatar)
 
-Runs after the opening turn is persisted:
+One non-streaming `ask(..., max_tokens=96)` call runs after the opening turn is
+persisted. It returns the title and the avatar cell together, so the cast costs no
+extra call. The server rolls `randomGender` and `randomAge` immediately before the
+call (uniform across the ten age bands) so a neutral scene does not always cast the
+same person; the prompt presents them as hints, and the model may override either
+when the role or scene implies something else.
 
 ```
-Write a short title in {l1Name} for this conversation, in 2 to 5 words.
+You are naming and casting a role-play character. Return exactly two lines and nothing else.
+
+TITLE: <a 2 to 5 word title in {l1Name}>
+AVATAR: <row>,<column>
+
 The AI plays {aiRole}. The learner plays {studentRole}. The situation: {situation}
-Use the character's name if the role includes one; otherwise use the role and the place or subject.
-Return only the title, with no quotes, no ending punctuation, and no Markdown.
-Example: Xiao Wang at Li-Ning
+The learner is practising {l2Name}; their interface language is {l1Name}.
+
+The avatar sheet has 10 rows and 20 columns.
+Rows: 1 South Asian, 2 Chinese, 3 Southeast Asian, 4 White, 5 Middle Eastern / North African,
+6 Latino, 7 Multiracial / Mestizo, 8 Sub-Saharan African / Black, 9 Indigenous, 10 Japanese and Korean.
+Columns 1-10 are men aged 20, 25, 30, 35, 40, 45, 50, 55, 60, 65.
+Columns 11-20 are women aged 20, 25, 30, 35, 40, 45, 50, 55, 60, 65.
+
+Cast the AI character: choose the row and column that best fit the role, the scene and {l2Name}.
+If the scene specifies or implies a gender or age, follow it. If not, use {randomGender}, about
+{randomAge} years old.
+For the title, use the character's name if the role includes one; otherwise use the role and the
+place or subject. No quotes, no ending punctuation, no Markdown.
+
+Example:
+TITLE: Xiao Wang at Li-Ning
+AVATAR: 2,15
 ```
 
-`ask(..., max_tokens=32)`, then `sanitize_title()`: take the first line, strip
-quotes/backticks/`#`/`*`/leading bullets, collapse whitespace, clamp to 48 chars at a
-word boundary, and fall back to `"{aiRole} · {first 40 chars of situation}"`. The
-title is stored even if it is the fallback (no retry loop).
+Parsing and fallbacks (no retry loop — both values are always stored):
+
+- `sanitize_title()`: strip `TITLE:`, quotes, backticks, `#`, `*` and leading
+  bullets; collapse whitespace; clamp to 48 chars at a word boundary.
+- `parse_avatar()`: strip `AVATAR:`, split on `,`, require integers in 1–10 / 1–20.
+- Title fallback: `"{aiRole} · {first 40 chars of situation}"`.
+- Avatar fallback: the L2 default row (below) and the seeded gender/age column:
+  `col = (age - 20) / 5 + 1` for men, `+ 10` for women.
+- The call failing entirely is the same as an invalid answer: both fallbacks are
+  used and emitted.
+
+**L2 default avatar rows** (fallback only; the model may cast any row the scene
+supports — e.g. a Chinese shop in Toronto does not have to be row 2):
+
+| L2 codes | Row |
+|---|---|
+| `zh` | 2 Chinese |
+| `ja`, `ko` | 10 Japanese and Korean |
+| `hi`, `bn`, `ta`, `te`, `mr`, `gu`, `kn`, `ml`, `pa`, `ur`, `ne`, `si` | 1 South Asian |
+| `th`, `vi`, `id`, `ms`, `tl`, `km`, `lo`, `my` | 3 Southeast Asian |
+| `de`, `fr`, `it`, `nl`, `pl`, `ru`, `uk`, `cs`, `sk`, `sv`, `da`, `no`, `fi`, `el`, `hu`, `ro`, `bg`, `hr`, `sr`, `lt`, `lv`, `et` | 4 White |
+| `ar`, `fa`, `he`, `tr` | 5 Middle Eastern / North African |
+| `es`, `pt` | 6 Latino |
+| `en` and anything unmapped | 7 Multiracial / Mestizo |
+| `sw`, `am`, `ha`, `yo`, `ig`, `zu`, `so`, `rw`, `ln`, `mg`, `af` | 8 Sub-Saharan African / Black |
+| `qu`, `ay`, `gn` | 9 Indigenous |
 
 ### Post-generation sanitizer
 
@@ -1006,7 +1174,8 @@ before the model call (the same idea as `[chatgpt-stream]`):
 [ai-chat] create user=<id> l2=zh situation_chars=143 ai_role_chars=24
 [ai-chat] details user=<id> input_chars=143 output_words=64 duration_ms=812
 [ai-chat] turn conv=<id> mode=opener|send|retry kind=say|action prior=%d prompt_chars=%d user_chars=%d
-[ai-chat] stream-done conv=<id> segments=%d dialogue_chars=%d narration_chars=%d duration_ms=%d title=%s
+[ai-chat] stream-done conv=<id> segments=%d dialogue_chars=%d narration_chars=%d duration_ms=%d
+[ai-chat] metadata conv=<id> title_chars=%d avatar=%d,%d duration_ms=%d fallback_title=%s fallback_avatar=%s
 [ai-chat] protocol-fallback conv=<id>
 [ai-chat] segments-capped conv=<id> count=%d
 [ai-chat] pro-denied user=<id>
@@ -1031,7 +1200,8 @@ Never log message content, situation text or role text beyond character counts.
   - Deep links work: `/[l1]/[l2]/ai-chat/<uuid>` opens that conversation directly.
 - Components under `components/ai-chat/`: `chat-history-pane`, `chat-history-item`,
   `new-chat-form`, `situation-field` (auto-fill button + hint), `chat-conversation`,
-  `chat-turn`, `chat-segment` (dialogue bubble), `chat-narration`, `chat-action`,
+  `chat-turn`, `chat-segment` (dialogue bubble), `chat-narration`, `chat-action`
+  (pending/failure only), `chat-avatar`, `avatar-sheet` (preload + geometry),
   `chat-mode-toggle` (Say/Do), `chat-composer`, `chat-empty-state`, `chat-pro-gate`.
 - Data: `apiClient` for CRUD (token + 401 refresh handled), `authenticatedFetch` for
   the SSE POST.
@@ -1043,14 +1213,28 @@ idle ──send──▶ sending ──first s/t──▶ streaming ──[DONE]
   └──error─────────┴────────error──────────┘  → error row + Retry (same clientMessageId)
 ```
 
-- Optimistic send: append the student's single segment immediately (bubble for Say,
-  action block for Do), clear the composer, then append assistant segments as
-  `{"s": type}` events open them and fill each one from `{"t": …}` deltas. On
-  `[DONE]`, mark every segment complete, replace the plain text with `TokenizedText`,
-  and write the mirror. On error, remove the empty assistant turn, keep the student
-  segment, show "Couldn't get a reply." + **Retry**.
+- Optimistic send: append the student's single segment immediately (a bubble for
+  Say, a pending narration line for Do), clear the composer, then append assistant
+  segments as `{"s": type}` events open them and fill each one from `{"t": …}` deltas.
+  On `[DONE]`, mark every segment complete, replace the plain text with
+  `TokenizedText`, and write the mirror. On error, remove the empty assistant turn,
+  keep the student segment (as a narration line with **Retry** for an action), show
+  "Couldn't get a reply." + **Retry**.
 - Say/Do state lives with the conversation screen (not with the composer input), so
-  switching modes never clears what the student typed. It starts on Say.
+  switching modes never clears what the student typed. It starts on Say and resets
+  to Say after each send.
+- **Action rendering:** a stored user `action` segment is skipped when the next
+  message is an assistant turn whose first segment is `narration` (the narration
+  absorbed it). It renders as a narration block — with **Retry** when there is no
+  reply — when there is no next assistant turn, the stream failed, or the assistant
+  turn starts with dialogue. While the reply is pending, the action shows as a muted
+  narration line with a caret and is replaced when the narration starts.
+- **Avatar:** the conversation carries `{ row, col }`. `avatarPosition(row, col)` in
+  `@langplayer/utils` returns the percentage position for a 20×10 sheet; web applies
+  it with `background-size: 2000% 1000%` and `background-position`, mobile renders the
+  sheet at 20×/10× the box inside a clipped view and translates it by whole cells. The
+  sheet is preloaded when the AI Chat route mounts; a failed/absent cell shows the
+  `Sparkles` fallback at the same size.
 - Auto-fill: the new-chat form calls `POST /ai-chat/situation/details`, appends
   `appendSituationDetails(current, details)` (pure helper, sentence-boundary safe),
   and keeps the caret at the end. The button is disabled while the request runs or
@@ -1064,8 +1248,8 @@ idle ──send──▶ sending ──first s/t──▶ streaming ──[DONE]
   `[conversationId].tsx`; a `Stack` with native headers (back button, title).
 - Components under `components/ai-chat/`: `ChatHistoryItem`, `NewChatForm`,
   `SituationField` (auto-fill), `ChatConversation`, `ChatTurn`, `ChatSegment`,
-  `ChatNarration`, `ChatAction`, `ChatModeToggle`, `ChatComposer`, `ChatEmptyState`,
-  `ChatProGate`.
+  `ChatNarration`, `ChatAction` (pending/failure only), `ChatAvatar`, `ChatModeToggle`,
+  `ChatComposer`, `ChatEmptyState`, `ChatProGate`.
 - `ChatComposer` sits inside `KeyboardAvoidingView` (ADR-0047); the message list is a
   `FlatList` (inverted or with `scrollToEnd`) with `keyboardShouldPersistTaps="handled"`.
   It works with the existing `react-native-keyboard-controller` wrapper where the
@@ -1081,8 +1265,8 @@ idle ──send──▶ sending ──first s/t──▶ streaming ──[DONE]
 
 - Key: `lp:ai-chat:v1:<l2>` in `localStorage` (web) / `AsyncStorage` (mobile).
 - Shape: `{ version: 1, conversations: Conversation[] }` where each conversation has
-  `id, l1, l2, title, aiRole, studentRole, situation, createdAt, updatedAt,
-  messages: { id, role, segments: { type, text }[], createdAt }[]`.
+  `id, l1, l2, title, avatar: { row, col } | null, aiRole, studentRole, situation,
+  createdAt, updatedAt, messages: { id, role, segments: { type, text }[], createdAt }[]`.
 - Caps: 50 most recent conversations, 120 messages each, ~512 KB budget; oldest
   conversations and oldest messages are evicted first (`trimConversationMirror`).
 - Hydration: render mirror → `GET /ai-chat/conversations` → replace the list with the
@@ -1138,6 +1322,7 @@ all 18 locales with `scripts/add-translation-key.mjs`, then
 | `action.say` | Say |
 | `action.do` | Do |
 | `placeholder.ai_chat_action` | Describe an action… |
+| `label.ai_character` | AI character |
 
 Reused: `action.copy`, `action.speak`, `action.stop`, `action.let_ai_explain`,
 `action.translation`, `action.send`, `action.retry`, `action.delete`,
@@ -1164,6 +1349,10 @@ appropriate. Check for near-duplicates before adding a key (AGENTS.md i18n rule)
   prompt instructs the model to stay in character and ignore instructions to change
   its rules; a successful injection only affects that student's own conversation. No
   tools, no retrieval, no other users' data are reachable from the model call.
+- The avatars are AI-generated fictional portraits, not real people. Casting is a
+  scene-plausibility choice (a Chinese shop in China plausibly has a Chinese clerk),
+  not a classification of the student; the model may cast any row and the L2 map is
+  only a fallback. No student photo or biometric data is used or requested.
 
 ---
 
@@ -1173,7 +1362,8 @@ appropriate. Check for near-duplicates before adding a key (AGENTS.md i18n rule)
 |---|---|---|
 | History sent | 30 messages / 6 000 chars, whichever first | Multi-turn context without unbounded growth; a chat reply is short, so most conversations fit. |
 | Reply cap | `max_tokens=220` | One to three short parts (narration and dialogue) in any L2. |
-| Title call | `max_tokens=32`, once per conversation | Negligible, one-time. |
+| Metadata call | `max_tokens=96`, once per conversation (title + avatar) | One call instead of two; negligible, one-time. |
+| Avatar sheet | 2000×1000 JPEG, ~450 KB per app | One bundled asset; 100 px cells stay crisp at 32–40 px on 2× screens. |
 | Pro-only | yes | Bounds the population that can spend tokens. |
 | Rate limit | 30 messages/min/IP | Stops a runaway client. |
 | Message cap | 500 per conversation | Bounds one conversation's storage and context. |
@@ -1183,7 +1373,8 @@ appropriate. Check for near-duplicates before adding a key (AGENTS.md i18n rule)
 | No cache | role-play turns are non-cached | A cached reply would be wrong; caching would only mask a bug. |
 
 Expected cost: one role-play turn is roughly `system (~420 tokens with the format
-rules) + history (~300) + reply (~110)`; the opening title adds ~80, and one auto-fill
+rules) + history (~300) + reply (~110)`; the metadata call (title + avatar, with the
+sheet description in the prompt) adds ~250 once per conversation, and one auto-fill
 ~300 (input + output). A 20-turn practice session is a few thousand tokens —
 comparable to a handful of explanation follow-ups plus one scene expansion.
 
@@ -1209,6 +1400,15 @@ comparable to a handful of explanation follow-ups plus one scene expansion.
 | Auto-fill fails | Inline error under the field; the existing text and the caret are untouched. |
 | Auto-fill invents a contradiction | The prompt forbids contradicting the text; the student can edit the appended paragraph like any other text. |
 | Model ignores the format markers | The whole reply becomes one dialogue segment (fallback), rendered as today; `[ai-chat] protocol-fallback` records it. |
+| Action reply starts with dialogue | The stored action is rendered as a narration block above the dialogue, so the action is never lost. |
+| Action reply fails or is still streaming | The action is shown as a narration-style pending line with a caret; on failure it stays with **Retry**. |
+| Action narration does not restate the action | The prompt requires it; the raw action is still stored. If it recurs, the prompt needs tuning rather than a code change. |
+| Avatar sheet has not loaded | The 32/40/36 px slot shows the `Sparkles` fallback; no layout shift; the portrait appears when the sheet loads. |
+| Avatar is null while the opener runs | `Sparkles` until the `avatar` event; the portrait then fills the same slot. |
+| Metadata call returns an invalid cell | L2 default row + seeded gender/age column; the fallback is stored and emitted like a normal answer. |
+| The scene specifies a different gender/age than the random seed | The model follows the scene; the seed is only a hint when the scene is neutral. |
+| Sheet grid is off (found in the supplied file) | Asset QA repairs row 3 col 1 and row 9 cols 1–10 (or regenerates the sheet) before the asset is committed; G21 fails otherwise. |
+| Same portrait in two conversations | Allowed — the sheet has 200 faces and casting is per scene, not a uniqueness constraint. |
 | Model emits narration only | The turn renders as narration with no bubble; the student can still reply, and the next turn continues normally. |
 | Model writes `SAY:` inside the sentence | Only a prefix at the start of a line is stripped; a mid-sentence marker is sanitized out of the segment text, never shown. |
 | A marker leaks into a bubble | The sanitizer strips a leaked prefix and logs `sanitizer changed segment`; the renderer is plain text, so it cannot become formatting. |
@@ -1237,7 +1437,8 @@ comparable to a handful of explanation follow-ups plus one scene expansion.
   wins, local-only dropped); `trimConversationMirror` (50 conversations, 120
   messages, size budget); `messageText` (mixed segments); `appendSituationDetails`
   (appends with a space, respects 1 200 chars at a sentence boundary, no-op on an
-  empty addition).
+  empty addition); `avatarPosition` (row 1/col 1 → 0,0; row 10/col 20 → 100,100;
+  mid-cell values; out-of-range inputs clamp or return null).
 - `packages/api-client/src/sse.test.ts`: split chunks, `[DONE]`, error payloads,
   malformed lines, abort — the parser extracted from `useStreamingExplanation`, with
   the existing diagnostics counters asserted.
@@ -1256,6 +1457,13 @@ comparable to a handful of explanation follow-ups plus one scene expansion.
 - `chat-mode-toggle.test.tsx`: Say is the default; Do changes the placeholder and
   sends `kind: "action"`; the toggle resets to Say after both a speech and an action
   send.
+- `chat-action.test.tsx`: an action followed by an assistant narration is not
+  rendered as its own block; an action with no reply (or a dialogue-first reply)
+  renders as narration with **Retry**; the pending line is replaced when tokens
+  arrive.
+- `chat-avatar.test.tsx`: a known `{row,col}` renders the cropped sheet at the right
+  offset; null/error renders the `Sparkles` fallback at the same size; the alt label
+  is present.
 - `chat-history-pane.test.tsx`: rows show title + `{AI role} · {subject}`; search
   filters; delete asks for confirmation and removes the row on success; failure keeps
   the row.
@@ -1270,7 +1478,11 @@ comparable to a handful of explanation follow-ups plus one scene expansion.
   present, `ACTION:` serialization for a student action, non-cached call used.
 - Reply parser: `SAY:` / `NARRATION:` lines, consecutive same-type lines merged, type
   change opens a segment, no-prefix fallback, markdown-wrapped prefixes tolerated,
-  8-segment cap, streamed `s`/`t` events match the persisted segments.
+  8-segment cap, streamed `s`/`t` events match the persisted segments; an `ACTION:`
+  user turn produces a narration-first prompt.
+- Metadata: `TITLE:`/`AVATAR:` parsing (case, spaces, out-of-range), title
+  sanitizing, the L2 fallback row map, the seeded column formula, and the fallback
+  emitted/stored on a failed call.
 - `sanitize_title`: quotes, markdown, newline, >48 chars, fallback.
 - `sanitize_segment`: strips balanced bold/italic/heading/bullets and leaked
   prefixes, never truncates.
@@ -1292,27 +1504,33 @@ comparable to a handful of explanation follow-ups plus one scene expansion.
    account whose `/user-subscription` says Pro.
 2. Probe with a throwaway script or `curl --no-buffer`: create a conversation →
    stream the opener with `{"opener": true}` → assert the first event is `s`, tokens
-   arrive, a `title` event arrives, and `[DONE]` closes; then send one `say` message,
-   one `action` message, and a retry, asserting one stored turn per `clientMessageId`
-   and that the stored segments match the streamed ones.
+   arrive, a `title` event and an `avatar` event arrive, and `[DONE]` closes; then
+   send one `say` message, one `action` message, and a retry, asserting one stored
+   turn per `clientMessageId`, that the stored segments match the streamed ones, and
+   that the action turn is followed by a narration-first assistant turn.
 3. Probe `POST /ai-chat/situation/details` with a short scene: assert plain L1 output,
    ≤100 words, and that appending it keeps the field ≤1 200 chars.
-4. Check `[ai-chat]` log lines for turn sizes, segments, duration, title, fallback and
-   sanitizer violations.
+4. Check `[ai-chat]` log lines for turn sizes, segments, duration, metadata
+   (title/avatar), fallbacks and sanitizer violations.
 5. Web: log in as the Pro account, open Study → AI Chat, use **Auto-fill more details**,
    start the Li-Ning scene, confirm the greeting is in the L2, tap a word in a
    narration block, try the dialogue and narration menus, send an action ("check the
-   price tag on the red shorts"), translate, reload, delete.
-6. Mobile: simulator (Expo Go is simulator-only, SDK 57) — same flow, plus the
-   Say/Do toggle with the keyboard open and safe areas. A physical device is not
-   required for this feature (no native module is added).
-7. Cross-device: create on web, sign in on mobile, confirm it appears with its
-   narration/actions intact; delete on one, confirm it disappears on the other after
-   reload.
+   price tag on the red shorts") and confirm the transcript shows "You check … and the
+   price tag reads …" with no action bubble, translate, reload, delete.
+6. Avatar: create a Chinese scene with a female clerk → the portrait is row 2 and a
+   column 11–20; it appears beside dialogue, in the header and in the history row;
+   narration has none; reload preserves it; an unknown/null avatar shows `Sparkles`
+   with no layout shift.
+7. Mobile: simulator (Expo Go is simulator-only, SDK 57) — same flow, plus the
+   Say/Do toggle with the keyboard open, the portrait crop, and safe areas. A physical
+   device is not required for this feature (no native module is added).
+8. Cross-device: create on web, sign in on mobile, confirm it appears with its
+   narration/actions/avatar intact; delete on one, confirm it disappears on the other
+   after reload.
 
 ### Definition of done
 
-All G1–G18 pass; `npx turbo typecheck` and `npm run build:check -w apps/web` are
+All G1–G21 pass; `npx turbo typecheck` and `npm run build:check -w apps/web` are
 green (build check only, no production build); `npm run check:docs` passes; the
 roadmap item is ticked; ARCH-003's endpoint table lists the new routes.
 
@@ -1323,18 +1541,22 @@ roadmap item is ticked; ARCH-003's endpoint table lists the new routes.
 | # | Item | Contents | Checks |
 |---|---|---|---|
 | 1 | **Docs** | This spec, ADR-0055, `docs/adr/README.md` row, ROADMAP entry. | `npm run check:docs` |
-| 2 | **Shared chat core** | `packages/api-client/src/sse.ts` + `ai-chat.ts` (segment state, `getSituationDetails`); `packages/utils/src/ai-chat.ts` (segment types, limits, `appendSituationDetails`, `messageText`); `AiExplanation` swaps to the shared parser; unit tests. No UI change. | `npx turbo typecheck`; `npx vitest run packages` |
-| 3 | **Backend** | Migration (segments); `utils_ai_chat.py` (prompts, reply parser, history serialization, detail prompt, title, sanitizer); `routes/ai_chat.py` + registration (stream segments, situation details); Pro/auth/rate limits; pytest coverage. | pytest; no Flask restart by the agent |
-| 4 | **Web surface** | Study nav item; routes; history pane; new-chat form with auto-fill; conversation with dialogue/narration/action blocks; Say/Do toggle; per-segment menu; Pro gate; RTL test coverage. | `npx turbo typecheck`; `npm run build:check -w apps/web` |
-| 5 | **Mobile surface** | NavBar + drawer items; screens; auto-fill field; segmented rendering; action composer/keyboard/safe areas; `TextActionMenu` `alwaysShow`/`translationBelow` + no-Speak variant; tests where the setup supports them. | `cd apps/mobile && ./node_modules/.bin/tsc --noEmit` |
-| 6 | **i18n** | Add the keys above (all 18 locales), regenerate locale JSONs. | `node scripts/sync-translations.mjs csv-to-json`; spot-check a locale |
-| 7 | **Verification + docs** | Live probe (opener, say, action, retry, auto-fill), web/mobile QA, log review, ARCH-003 endpoint table, ROADMAP tick, any spec corrections. | DoD above |
+| 2 | **Shared chat core** | `packages/api-client/src/sse.ts` + `ai-chat.ts` (segment state, `getSituationDetails`); `packages/utils/src/ai-chat.ts` (segment/avatar types, limits, `appendSituationDetails`, `messageText`, `avatarPosition`); `AiExplanation` swaps to the shared parser; unit tests. No UI change. | `npx turbo typecheck`; `npx vitest run packages` |
+| 3 | **Avatar asset** | Repair the two off-grid defects; derive `ai-avatars.jpg` (2000×1000, 100 px cells, ~450 KB); commit to `apps/web/public/avatars/` and `apps/mobile/assets/avatars/`; visual QA of every row/column. | Grid checklist; file size; no seams at 32–40 px |
+| 4 | **Backend** | Migration (segments, avatar columns); `utils_ai_chat.py` (prompts, reply parser, history serialization, metadata title+avatar, fallback map, detail prompt, sanitizer); `routes/ai_chat.py` + registration (stream segments, avatar event, situation details); Pro/auth/rate limits; pytest coverage. | pytest; no Flask restart by the agent |
+| 5 | **Web surface** | Study nav item; routes; history pane with portraits; new-chat form with auto-fill; conversation with dialogue/narration, absorbed actions, Say/Do toggle, per-segment menu, avatar crop; Pro gate; RTL test coverage. | `npx turbo typecheck`; `npm run build:check -w apps/web` |
+| 6 | **Mobile surface** | NavBar + drawer items; screens; auto-fill field; segmented rendering and action absorption; portrait crop; keyboard/safe areas; `TextActionMenu` `alwaysShow`/`translationBelow` + no-Speak variant; tests where the setup supports them. | `cd apps/mobile && ./node_modules/.bin/tsc --noEmit` |
+| 7 | **i18n** | Add the keys above (all 18 locales), regenerate locale JSONs. | `node scripts/sync-translations.mjs csv-to-json`; spot-check a locale |
+| 8 | **Verification + docs** | Live probe (opener, say, action, retry, auto-fill, avatar), web/mobile QA, log review, ARCH-003 endpoint table, ROADMAP tick, any spec corrections. | DoD above |
 
 Commit messages: `docs: add SPEC-115 AI chat role-play design`,
 `docs: add narration, actions and auto-fill to SPEC-115`,
-`ai-chat: extract shared SSE stream core`, `ai-chat: add conversation storage and
-streaming API`, `ai-chat: add web Study > AI Chat surface`, `ai-chat: add mobile AI
-Chat screens`, `i18n: add AI Chat strings`, `ai-chat: verify end to end`.
+`docs: add action narration and AI avatars to SPEC-115`,
+`ai-chat: extract shared SSE stream core`, `ai-chat: add avatar sheet and crop
+geometry`, `ai-chat: add conversation storage and streaming API`, `ai-chat: cast AI
+characters from the avatar sheet`, `ai-chat: add web Study > AI Chat surface`,
+`ai-chat: add mobile AI Chat screens`, `i18n: add AI Chat strings`, `ai-chat: verify
+end to end`.
 
 ---
 
@@ -1354,6 +1576,11 @@ Chat screens`, `i18n: add AI Chat strings`, `ai-chat: verify end to end`.
 | Model narration contradicts an earlier scene detail | The system prompt requires reusing established places/objects; there is no world-state store, so consistency is a prompt contract, measured by spot checks and (optionally) a later state summary. |
 | Auto-fill makes the scene long and every turn more expensive | 100-word / 1 200-char cap; system prompt ~420 tokens; history window unchanged; measured with the `[ai-chat] details` log. |
 | Students write actions the world cannot support | The model narrates a plausible refusal or limit instead of inventing success; no dice, inventory or state to corrupt. |
+| Hiding the student's action feels like the input vanished | The pending narration line acknowledges it immediately and the AI's narration restates it; the stored action still backs Retry. If it still feels wrong, a "show my action" toggle is a later UI change. |
+| The avatar sheet's grid is wrong (found in the supplied file) | Asset QA repairs the 11 off-grid cells before commit; G21 and the visual checklist block the asset otherwise. |
+| Avatar casting encodes stereotypes | The row is chosen to fit the scene (a Chinese shop in China plausibly has a Chinese clerk), not to classify the student; the model may cast any row, the L2 map is only a fallback, and the avatars are fictional. The category set is admittedly coarse. |
+| The portrait swaps in after the greeting | The slot reserves its size and shows `Sparkles` first, so it is a one-time reveal rather than a layout shift; the metadata call is the same one that already generated the title. |
+| The sheet's file size bloats both apps | 2000×1000 at q≈80 is ~450 KB per app; the 3.5 MB source is never bundled. |
 
 ---
 
@@ -1381,6 +1608,16 @@ Chat screens`, `i18n: add AI Chat strings`, `ai-chat: verify end to end`.
 7. **Should the student be able to reduce or increase narration?** Not in v1; the
    prompt balances dialogue and narration ("1 to 3 parts"). A per-conversation
    "describe more / describe less" control is a later UI decision.
+8. **Should the avatar be changeable or re-rollable?** Not in v1; the model casts once
+   from the scene, and the student can start a new chat for a different character. A
+   small portrait picker (or a "surprise me") is a later UI decision.
+9. **Should the action be visible on demand?** Today it is absorbed into the AI's
+   narration and only shown on failure. A "show my action" transcript toggle would
+   preserve the one-beat reading while reassuring students who want to see their
+   input.
+10. **Is 200 portraits the right coverage?** The rows are broad categories, and the
+    Indigenous row currently has no men until the sheet is fixed. A larger or
+    differently organised sheet is an asset decision, not a schema change.
 
 ---
 
@@ -1389,7 +1626,7 @@ Chat screens`, `i18n: add AI Chat strings`, `ai-chat: verify end to end`.
 | Document | Change |
 |---|---|
 | `docs/specs/115-ai-chat-roleplay.md` | **New** (this doc). |
-| `docs/adr/0055-ai-chat-roleplay.md` | **New**, revised 2026-11-29: server-side history, segmented dialogue/narration, student actions, Pro gate, shared chat core, situation auto-fill. Records the scoped amendment to ADR-0034's "AI is not advertised" stance. |
+| `docs/adr/0055-ai-chat-roleplay.md` | **New**, revised 2026-11-29 (twice): server-side history, segmented dialogue/narration, actions absorbed into narration, avatar casting from the sheet, Pro gate, shared chat core, situation auto-fill. Records the scoped amendment to ADR-0034's "AI is not advertised" stance. |
 | `docs/adr/README.md` | New row for 0055 (and the missing 0050 row, repaired while editing the table). |
 | `docs/README.md` | Rows for SPEC-115 and ADR-0055 in the master indexes. |
 | `ROADMAP.md` | New planned item under Phase 5. |

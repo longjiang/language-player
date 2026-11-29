@@ -2,6 +2,7 @@
 
 **Status:** Proposed (2026-11-29) — approved for design by the product owner; binding once implementation starts
 **Revision 1 (2026-11-29):** replies are segmented into **dialogue** and **narration**, the student can send **actions** (Say/Do), and the situation can be expanded by a Pro-gated **Auto-fill more details** call. Decision 5 is amended (a turn is a segment array, not one plain string; narration is L2 and tokenized but never spoken), decisions 1–4 and 6 stand (decision 3's Pro gate now also covers the situation-details route), and decision 7 records the scene-expansion call. No new table or endpoint family beyond the situation-details route; the messages row now stores parsed segments instead of a single content string.
+**Revision 2 (2026-11-29):** a student action is **absorbed into the AI's narration** instead of being rendered as its own block (decision 7 amended), and each conversation gets an **avatar cast from a 10×20 portrait sheet** by the metadata call (decision 8 added). The action row still exists in storage for history/retry; only its rendering changed. The avatar adds two nullable columns to the conversation row, no new table or endpoint.
 **See also:**
 - [SPEC-115: AI Chat — role-play conversations in the L2](../specs/115-ai-chat-roleplay.md) — the design this record authorises
 - [SPEC-035: AI Explanation follow-ups](../specs/035-ai-explanation-follow-ups.md) — the existing "Let DeepSeek Explain" chat whose transport and actions are reused
@@ -33,7 +34,7 @@ Three things exist today:
 
 What does not exist is a **role-play** surface: an AI that opens a scene, stays in
 character, speaks only the L2, and keeps replies short and conversational. Its needs
-differ from the explanation chat in five ways that decide this record:
+differ from the explanation chat in six ways that decide this record:
 
 - The system instruction is behavioural (tone, length, no Markdown, stay in
   character) and must be authoritative for the whole conversation, not a prefix the
@@ -48,6 +49,9 @@ differ from the explanation chat in five ways that decide this record:
   shelf holds colours and sizes, an action has an observable outcome. A speech bubble
   cannot express any of that, and a plain transcript cannot distinguish "she says"
   from "she does".
+- The character needs a **face** that fits the place and the role. A supplied
+  200-portrait sheet can supply one if the model does the casting; a hard-coded
+  Sparkles icon is the fallback, not the goal.
 
 The temptation is to add a third AI stack (new prompt builder, new stream parser,
 new action menu). That is the outcome this record exists to prevent.
@@ -65,8 +69,8 @@ trusted from the client, so a crafted request cannot inject a fake conversation.
 
 **2. The model is called through a role-play endpoint, not `/chatgpt/stream`.**
 The system prompt, the opening instruction, history trimming and serialization, the
-reply parser, the situation-details prompt, the title prompt and the reply sanitizer
-live in `utils_ai_chat.py`. `/chatgpt/stream` stays exactly as it
+reply parser, the situation-details prompt, the metadata prompt (title + avatar) and
+the reply sanitizer live in `utils_ai_chat.py`. `/chatgpt/stream` stays exactly as it
 is — it is the explanation chat's single-turn/multi-turn transport and is used by
 surfaces that must keep working unchanged. The role-play endpoint additionally emits a
 `title` event and is non-cached, because replaying a cached reply would ignore the
@@ -114,10 +118,25 @@ The new-chat form has an **Auto-fill more details** button backed by
 `POST /ai-chat/situation/details` — a Pro-gated, rate-limited, non-streaming call
 that returns at most 100 words of L1 detail to **append** to the situation (it never
 rewrites it). A **Say / Do** toggle chooses whether the next student message is
-dialogue or an action; actions are stored as an `action` segment, serialized to the
-model as `ACTION:`, and answered with narration plus optional dialogue. There is no
-dice, inventory or world-state store: the model narrates a plausible, consistent
-outcome from the scene and the conversation so far.
+dialogue or an action. An action is stored as an `action` segment and serialized to
+the model as `ACTION:`, but it is **not rendered as its own block**: the assistant's
+first narration absorbs it in the second person and states the observable result
+("You check the price tag on the red shorts, and the price tag reads 498 yuan."). The
+stored action is rendered as narration with Retry only when no narration absorbed it
+(failure, or a dialogue-first reply). There is no dice, inventory or world-state
+store: the model narrates a plausible, consistent outcome from the scene and the
+conversation so far.
+
+**8. The AI character is cast from a portrait sheet by the metadata call.**
+The title call becomes a metadata call that also returns a `row,col` cell on a
+supplied 10×20 sheet (rows = ethnic background; columns 1–10 men and 11–20 women,
+aged 20–65). The L2, the situation and both roles are the casting brief; the server
+seeds a random gender and age band when the scene leaves them open, and the model may
+override the seed when the role implies something else. The cell is validated, stored
+on the conversation (`avatar_row`, `avatar_col`) and returned by every conversation
+read. The L2 default row is the fallback; an absent/failed cell shows the existing
+`Sparkles` icon. The sheet is a static asset (one derived 2000×1000 JPEG per app), not
+a per-avatar file or a runtime download.
 
 ## Consequences
 
@@ -146,21 +165,31 @@ outcome from the scene and the conversation so far.
 - The Pro check adds a subscription query to each model turn. It is one indexed read
   per turn, and it is the price of server-side enforcement.
 - The format adds a parser to trust. The server strips markers before anything is
-  sent or stored; a model that ignores the format degrades to one dialogue segment
-  (today's behavior), logged as `protocol-fallback`, never a broken chat.
+  sent or stored; a model that ignores the format degrades to one segment (dialogue,
+  or narration after an action), logged as `protocol-fallback`, never a broken chat.
 - Auto-fill lengthens the scene, and every later turn carries it in the system prompt.
   The 100-word / 1 200-char cap is the bound; it is one extra short call per press,
   not per turn.
 - Narration consistency is a prompt contract, not stored state. A very long
   conversation could drift; a compact "scene so far" summary is the v2 answer, not a
   v1 table.
+- Hiding the student's action trades explicitness for immersion. The pending line and
+  the AI's restatement keep it visible in the beat; the stored action backs Retry. A
+  "show my action" toggle is the escape hatch if students miss their own input.
+- The avatar sheet is a coarse, fixed category set and is only as good as its cells.
+  The supplied file has two grid defects (row 3 col 1; row 9 cols 1–10), so asset QA
+  is a release gate, not a polish item. Casting is scene plausibility, not a
+  classification of the student, and the L2 map is only a fallback.
+- One 2000×1000 JPEG (~450 KB) ships in both apps and is preloaded on web. That is
+  the cost of a face on every character; a per-avatar file set would be 200 requests
+  and a worse cache story.
 - Role-play prompts are English constants, not `prompt.*` i18n keys. That is a
   deliberate exception to the client-prompt convention: model instructions are not UI
   copy, and translating guardrails would make behavior locale-dependent. The scene
   itself is in the student's words, and the title request explicitly names the L1.
-- Title generation adds one small call and a little latency to the opening turn; the
-  greeting is already on screen before the title arrives, so the student never waits
-  for it to start typing.
+- Metadata generation adds one small call and a little latency to the opening turn;
+  the greeting is already on screen before the title and avatar arrive, so the student
+  never waits for them to start typing.
 
 ## Alternatives considered
 
@@ -178,6 +207,11 @@ outcome from the scene and the conversation so far.
 | Parse the protocol on the client | Two parsers (Python for storage, TypeScript for display) inevitably drift; the server already owns the stream, so it can emit typed events. |
 | A separate "Do" input instead of a toggle | More chrome on the chat screen for a one-bit choice; a two-pill toggle is one tap and stays discoverable. |
 | Auto-fill rewrites the situation | It would clobber edits and make the student re-read their own scene; append-only keeps them in control. |
+| Render the action as its own block or bubble | The product chose the text-adventure beat: one narration line that contains the action and its result. A separate block reads like a chat message the character ignored, and a bubble implies the student said it aloud. |
+| Let the student pick or re-roll the avatar | The character is cast from the scene; a picker adds a decision the student did not ask for. A re-roll is a later UI change. |
+| Cast the avatar with a deterministic L2 map only | It would give every Chinese conversation the same clerk and cannot honour "an elderly woman" or a Toronto Chinese shop. The model casts; the map is the fallback. |
+| Ship 200 individual avatar files | 200 requests, 200 cache entries and a manifest that must stay in sync; one sprite sheet is one request and one cache entry. |
+| Have the client crop by pixel math on a 2912-wide source | The cells are 145.6 px wide; fractional offsets and DPR scaling produce seams. A derived 2000×1000 sheet gives integer 100 px cells and clean crops. |
 
 ## Follow-up
 
@@ -189,3 +223,6 @@ outcome from the scene and the conversation so far.
   reminder on the next turn — not a schema or API change.
 - If a free trial is ever wanted, it needs a quota decision and a revision of this
   record; it is not a client flag.
+- Before the avatar asset is committed, repair row 3 col 1 and row 9 cols 1–10 (or
+  regenerate the sheet) and run the row/column checklist; the casting prompt assumes
+  a clean grid.
