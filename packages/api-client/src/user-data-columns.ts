@@ -104,8 +104,13 @@ export const reconcileSrsCards = (l2: string, protectedWordIds: string[] = []) =
     { l2, protectedWordIds },
   );
 
-export const getUserSettings = () =>
-  apiClient.get<UserSettingsResponse>('/user-settings');
+export const getUserSettings = (accessToken?: string) =>
+  apiClient.get<UserSettingsResponse>(
+    '/user-settings',
+    accessToken
+      ? { headers: { Authorization: `Bearer ${accessToken}` } }
+      : undefined,
+  );
 
 export const putUserSettings = (body: {
   settings_v2?: SettingsV2;

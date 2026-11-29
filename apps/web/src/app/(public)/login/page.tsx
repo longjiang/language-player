@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, Suspense } from 'react';
-import { signIn } from 'next-auth/react';
+import { getSession, signIn } from 'next-auth/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useT } from '@/hooks/use-t';
@@ -51,7 +51,14 @@ function LoginForm() {
         let target = explicitCallbackUrl;
         if (!target) {
           try {
-            const res = await getUserSettings();
+            // The apiClient's token ref is updated by the session provider
+            // effect, which can lag the signIn() promise by a tick. Read the
+            // fresh session and pass its token explicitly so the first
+            // post-login settings request is not a 401.
+            const session = await getSession();
+            const token = (session?.user as { accessToken?: string } | undefined)
+              ?.accessToken;
+            const res = await getUserSettings(token);
             const pair = res?.settings_v2?.languagePair;
             target = pair?.l1 && pair?.l2
               ? `/${pair.l1}/${pair.l2}/explore`
