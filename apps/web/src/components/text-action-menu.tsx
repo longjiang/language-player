@@ -66,6 +66,8 @@ interface TextActionMenuProps {
   /** Remove the default bottom margin (`mb-4`). Used in dense lists (e.g.
    *  per-line subtitles) where the container supplies its own spacing. */
   noMargin?: boolean;
+  /** Hide the Speak action (AI Chat narration is scene text, never spoken). */
+  hideSpeak?: boolean;
   /** The L2 tokenized text's rendered size (rem). The translation column is
    *  sized at `tokenizedText.translationSize` × this. Omit (defaults to 1)
    *  when the L2 text is at its base size, and also omit for the aligned
@@ -119,6 +121,7 @@ export function TextActionMenu({
   translationClass = '',
   translationBelow = false,
   noMargin = false,
+  hideSpeak = false,
   translationFactor,
   translationFontSize,
   loading = false,
@@ -237,7 +240,9 @@ export function TextActionMenu({
 
   const menuItems: { kind: string; icon: typeof Copy; label: string; onClick: () => void; loading?: boolean }[] = [
     { kind: 'copy', icon: Copy, label: t('action.copy'), onClick: handleCopy },
-    { kind: 'speak', icon: isSpeaking ? Square : Volume2, label: isSpeaking ? t('action.stop') : t('action.speak'), onClick: handleSpeak },
+    ...(hideSpeak
+      ? []
+      : [{ kind: 'speak', icon: isSpeaking ? Square : Volume2, label: isSpeaking ? t('action.stop') : t('action.speak'), onClick: handleSpeak }]),
     { kind: 'explain', icon: Sparkles, label: t('action.let_ai_explain'), onClick: () => setAskAiOpen(true) },
     { kind: 'translate', icon: Languages, label: t('action.translation'), onClick: handleTranslate, loading: activeAction === 'translate' && !translateText && !translateError },
   ];

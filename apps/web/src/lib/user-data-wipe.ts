@@ -57,7 +57,12 @@ export function clearUserData(): void {
   try {
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const key = localStorage.key(i);
-      if (key && (key.startsWith('lp:textbook:') || key.startsWith('lp:task-sync:'))) {
+      if (
+        key &&
+        (key.startsWith('lp:textbook:') ||
+          key.startsWith('lp:task-sync:') ||
+          key.startsWith('lp:ai-chat:'))
+      ) {
         localStorage.removeItem(key);
       }
     }

@@ -55,6 +55,7 @@ export type {
   AiChatStreamOptions,
   AiChatStreamState,
   AiChatStreamActions,
+  AiChatStreamResult,
   AiChatSendInput,
   CreateAiChatConversationInput,
   SituationDetailsInput,

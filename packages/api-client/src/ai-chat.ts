@@ -108,8 +108,16 @@ export interface AiChatSendInput {
   clientMessageId?: string;
 }
 
+export interface AiChatStreamResult {
+  diagnostics: SseDiagnostics;
+  segments: AiChatSegment[];
+  title: string | null;
+  avatar: AiChatAvatar | null;
+  error: string | null;
+}
+
 export interface AiChatStreamActions {
-  send: (input: AiChatSendInput) => Promise<SseDiagnostics>;
+  send: (input: AiChatSendInput) => Promise<AiChatStreamResult>;
   reset: () => void;
   abort: () => void;
 }
@@ -147,7 +155,7 @@ export function useAiChatStream(
     setLoading(false);
   }, []);
 
-  const send = useCallback(async (input: AiChatSendInput): Promise<SseDiagnostics> => {
+  const send = useCallback(async (input: AiChatSendInput): Promise<AiChatStreamResult> => {
     abort();
     setLoading(true);
     setError(null);
@@ -157,6 +165,11 @@ export function useAiChatStream(
       setAvatar(null);
     }
 
+    let finalSegments: AiChatSegment[] = [];
+    let finalTitle: string | null = input.opener ? null : title;
+    let finalAvatar: AiChatAvatar | null = input.opener ? null : avatar;
+    let finalError: string | null = null;
+
     const controller = new AbortController();
     controllerRef.current = controller;
 
@@ -164,7 +177,11 @@ export function useAiChatStream(
     const body: Record<string, unknown> = input.opener
       ? { opener: true }
       : input.retry
-        ? { retry: true, clientMessageId }
+        ? {
+            retry: true,
+            clientMessageId,
+            ...(input.text ? { text: input.text, kind: input.kind ?? 'say' } : {}),
+          }
         : { text: input.text ?? '', kind: input.kind ?? 'say', clientMessageId };
 
     const baseURL = apiClient.instance.defaults.baseURL ?? '';
@@ -179,44 +196,65 @@ export function useAiChatStream(
       onEvent: (event) => {
         if (typeof event.s === 'string') {
           if (event.s === 'dialogue' || event.s === 'narration') {
-            setSegments((prev) => [...prev, { type: event.s, text: '' }]);
+            finalSegments = [...finalSegments, { type: event.s, text: '' }];
+            setSegments(finalSegments);
           }
           return;
         }
         if (typeof event.t === 'string') {
-          setSegments((prev) => {
-            if (prev.length === 0) return [{ type: 'dialogue', text: event.t }];
-            const next = prev.slice();
+          if (finalSegments.length === 0) {
+            finalSegments = [{ type: 'dialogue', text: event.t }];
+          } else {
+            const next = finalSegments.slice();
             const last = next[next.length - 1];
-            if (!last) return [{ type: 'dialogue', text: event.t }];
-            next[next.length - 1] = { ...last, text: last.text + event.t };
-            return next;
-          });
+            if (!last) next.push({ type: 'dialogue', text: event.t });
+            else next[next.length - 1] = { ...last, text: last.text + event.t };
+            finalSegments = next;
+          }
+          setSegments(finalSegments);
           return;
         }
         if (typeof event.title === 'string') {
+          finalTitle = event.title;
           setTitle(event.title);
           return;
         }
         if (event.avatar && typeof event.avatar.row === 'number' && typeof event.avatar.col === 'number') {
-          setAvatar({ row: event.avatar.row, col: event.avatar.col });
+          finalAvatar = { row: event.avatar.row, col: event.avatar.col };
+          setAvatar(finalAvatar);
           return;
         }
         if (typeof event.e === 'string') {
           eventError = event.e;
+          finalError = event.e;
           setError(event.e);
         }
       },
     });
 
-    if (controllerRef.current !== controller) return diagnostics;
+    if (controllerRef.current !== controller) {
+      return {
+        diagnostics,
+        segments: finalSegments,
+        title: finalTitle,
+        avatar: finalAvatar,
+        error: finalError,
+      };
+    }
 
     if (!diagnostics.aborted && diagnostics.error && !eventError) {
+      finalError = diagnostics.error;
       setError(diagnostics.error);
     }
     setLoading(false);
-    return diagnostics;
-  }, [abort]);
+    return {
+      diagnostics,
+      segments: finalSegments,
+      title: finalTitle,
+      avatar: finalAvatar,
+      error: finalError,
+    };
+  }, [abort, title, avatar]);
 
   return { segments, title, avatar, error, loading, send, reset, abort };
 }

@@ -10,7 +10,7 @@ import { LanguageSwitcher } from './language-switcher';
 import { UserMenu } from './user-menu';
 import { Logo } from '@/components/ui/logo';
 import { hasTextbookForL2 } from '@langplayer/textbooks';
-import { BookMarked, BookOpen, ChevronDown, Clapperboard, ClipboardCheck, Compass, FileText, Globe, ImageIcon, Menu, RotateCcw, Search, Tv, Upload, X, Youtube } from 'lucide-react';
+import { BookMarked, BookOpen, ChevronDown, Clapperboard, ClipboardCheck, Compass, FileText, Globe, ImageIcon, Menu, MessageCircle, RotateCcw, Search, Tv, Upload, X, Youtube } from 'lucide-react';
 
 interface NavGroup {
   label: string;
@@ -52,6 +52,7 @@ const NAV_GROUPS: NavGroup[] = [
       { key: 'title.dictionary', href: 'dictionary' },
       { key: 'title.review', href: 'review' },
       { key: 'title.tasks', href: 'tasks', requiresTextbook: true },
+      { key: 'title.ai_chat', href: 'ai-chat' },
     ],
   },
 ] as const;
@@ -85,6 +86,7 @@ const NAV_ICONS: Record<string, React.ReactNode> = {
   dictionary: <BookMarked className="h-4 w-4" />,
   review: <RotateCcw className="h-4 w-4" />,
   tasks: <ClipboardCheck className="h-4 w-4" />,
+  'ai-chat': <MessageCircle className="h-4 w-4" />,
   'local-media': <Upload className="h-4 w-4" />,
 };
 
