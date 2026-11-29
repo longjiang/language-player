@@ -1017,7 +1017,7 @@
         "ai_analyzing": "Analizando patrones con IA…",
         "ai_chat_auto_fill_adding": "Añadiendo detalles…",
         "ai_chat_auto_fill_failed": "No se pudieron añadir detalles. Inténtalo de nuevo.",
-        "ai_chat_auto_fill_hint": "Añade hasta 100 palabras de detalles realistas (hora, ciudad, distribución).",
+        "ai_chat_auto_fill_hint": "Añade detalles realistas y completa los roles vacíos (hasta 100 palabras).",
         "ai_chat_delete_failed": "No se pudo eliminar esta conversación.",
         "ai_chat_empty": "Aún no hay conversaciones.",
         "ai_chat_empty_hint": "Elige una conversación o empieza una nueva.",

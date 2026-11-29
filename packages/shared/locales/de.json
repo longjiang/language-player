@@ -1017,7 +1017,7 @@
         "ai_analyzing": "Muster werden mit KI analysiert…",
         "ai_chat_auto_fill_adding": "Details werden ergänzt…",
         "ai_chat_auto_fill_failed": "Details konnten nicht ergänzt werden. Versuche es erneut.",
-        "ai_chat_auto_fill_hint": "Ergänzt bis zu 100 Wörter realistische Details (Zeit, Stadt, Grundriss).",
+        "ai_chat_auto_fill_hint": "Ergänzt realistische Details und füllt leere Rollen aus (bis zu 100 Wörter).",
         "ai_chat_delete_failed": "Diese Unterhaltung konnte nicht gelöscht werden.",
         "ai_chat_empty": "Noch keine Unterhaltungen.",
         "ai_chat_empty_hint": "Wähle eine Unterhaltung oder starte eine neue.",

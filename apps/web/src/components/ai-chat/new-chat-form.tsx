@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Loader2, Sparkles, X } from 'lucide-react';
+import { ArrowUpDown, Loader2, Sparkles, X } from 'lucide-react';
 import {
   AUTOFILL_SITUATION_RESERVE,
   MAX_ROLE_CHARS,
@@ -18,6 +18,7 @@ import {
 } from '@langplayer/api-client';
 import { useLanguage } from '@/providers/language-provider';
 import { useT } from '@/hooks/use-t';
+import { languageName } from '@/lib/language-data';
 import { buttonVariants } from '@/components/ui/button';
 import { log } from '@/lib/logger';
 
@@ -29,6 +30,7 @@ export function NewChatForm() {
   const t = useT();
   const { l1, l2 } = useLanguage();
   const router = useRouter();
+  const l2Label = languageName(l2.code, l1.code);
 
   const [situation, setSituation] = useState('');
   const [studentRole, setStudentRole] = useState('');
@@ -72,8 +74,16 @@ export function NewChatForm() {
         l2Code: l2.code,
       });
       setSituation((current) => appendSituationDetails(current, response.details));
+      if (response.studentRole) {
+        setStudentRole((current) => (current.trim() ? current : response.studentRole!));
+      }
+      if (response.aiRole) {
+        setAiRole((current) => (current.trim() ? current : response.aiRole!));
+      }
       log('[LP Web] ai chat situation details added', {
         added: response.details.length,
+        studentRole: Boolean(response.studentRole),
+        aiRole: Boolean(response.aiRole),
       });
     } catch (err) {
       const code = (err as { message?: string })?.message;
@@ -88,6 +98,11 @@ export function NewChatForm() {
     } finally {
       setAutoFilling(false);
     }
+  };
+
+  const swapRoles = () => {
+    setStudentRole(aiRole);
+    setAiRole(studentRole);
   };
 
   const start = async () => {
@@ -192,6 +207,18 @@ export function NewChatForm() {
           />
         </div>
 
+        <div className="flex justify-center">
+          <button
+            type="button"
+            onClick={swapRoles}
+            aria-label={t('action.swap_roles')}
+            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+          >
+            <ArrowUpDown className="h-3.5 w-3.5" />
+            {t('action.swap_roles')}
+          </button>
+        </div>
+
         <div>
           <label
             htmlFor="ai-chat-ai-role"
@@ -210,7 +237,7 @@ export function NewChatForm() {
         </div>
 
         <p className="text-sm text-muted-foreground">
-          {t('msg.ai_chat_form_hint', { l2: l2.name })}
+          {t('msg.ai_chat_form_hint', { l2: l2Label })}
         </p>
 
         {error && (

@@ -1017,7 +1017,7 @@
         "ai_analyzing": "Patronen analyseren met AI…",
         "ai_chat_auto_fill_adding": "Details toevoegen…",
         "ai_chat_auto_fill_failed": "Kon geen details toevoegen. Probeer het opnieuw.",
-        "ai_chat_auto_fill_hint": "Voegt tot 100 woorden realistische details toe (tijd, stad, indeling).",
+        "ai_chat_auto_fill_hint": "Voegt realistische details toe en vult lege rollen in (tot 100 woorden).",
         "ai_chat_delete_failed": "Kon dit gesprek niet verwijderen.",
         "ai_chat_empty": "Nog geen gesprekken.",
         "ai_chat_empty_hint": "Kies een gesprek of begin een nieuw gesprek.",

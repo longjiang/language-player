@@ -138,6 +138,14 @@ describe('AI Chat client/server contract', () => {
     expect(messageText(action!)).toBe('check the price tag');
   });
 
+  it('returns the auto-fill details and both role suggestions', () => {
+    expect(contract.situationDetails).toEqual({
+      details: 'It is early evening in Shanghai. The store is quiet.',
+      studentRole: 'a shopper',
+      aiRole: 'a store clerk',
+    });
+  });
+
   it('lists the conversation without leaking local mirror messages', () => {
     expect(listed.conversations.length).toBe(1);
     expect(listed.conversations[0]!.id).toBe(created.id);

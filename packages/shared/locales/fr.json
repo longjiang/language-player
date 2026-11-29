@@ -1017,7 +1017,7 @@
         "ai_analyzing": "Analyse des modèles par IA…",
         "ai_chat_auto_fill_adding": "Ajout de détails…",
         "ai_chat_auto_fill_failed": "Impossible d'ajouter des détails. Réessayez.",
-        "ai_chat_auto_fill_hint": "Ajoute jusqu’à 100 mots de détails réalistes (heure, ville, agencement).",
+        "ai_chat_auto_fill_hint": "Ajoute des détails réalistes et complète les rôles vides (jusqu’à 100 mots).",
         "ai_chat_delete_failed": "Impossible de supprimer cette conversation.",
         "ai_chat_empty": "Aucune conversation pour l'instant.",
         "ai_chat_empty_hint": "Choisissez une conversation ou commencez-en une nouvelle.",

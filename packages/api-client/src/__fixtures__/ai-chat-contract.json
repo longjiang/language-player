@@ -127,7 +127,9 @@
     ]
   },
   "situationDetails": {
-    "details": "It is early evening in Shanghai. The store is quiet."
+    "aiRole": "a store clerk",
+    "details": "It is early evening in Shanghai. The store is quiet.",
+    "studentRole": "a shopper"
   },
   "streams": {
     "opener": {

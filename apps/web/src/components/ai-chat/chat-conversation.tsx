@@ -22,6 +22,7 @@ import { useLanguage } from '@/providers/language-provider';
 import { useT } from '@/hooks/use-t';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { log } from '@/lib/logger';
+import { languageName } from '@/lib/language-data';
 import { ChatMessage } from '@/components/ai-chat/chat-message';
 import { ChatComposer, type AiChatMessageKind } from '@/components/ai-chat/chat-composer';
 import { ChatAvatar } from '@/components/ai-chat/chat-avatar';
@@ -368,7 +369,7 @@ export function ChatConversation({ conversationId }: { conversationId: string })
       <ChatComposer
         onSend={send}
         disabled={live.loading}
-        l2Name={l2.name}
+        l2Name={languageName(l2.code, l1.code)}
       />
     </div>
   );

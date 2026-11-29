@@ -208,8 +208,14 @@ The student provides three fields, all required:
 - The three fields are written in the student's L1; the AI speaks the L2.
 - **Start chat** is disabled until all three are non-empty and within limits; a
   character counter appears at 80 % of a limit.
-- The **Situation** field has an **Auto-fill more details** button (below); it is the only
-  field that can be model-expanded.
+- A **Swap roles** button sits between **You play** and **The AI plays** and exchanges
+  the two field values in place. It is enabled whenever the form is editable.
+- The **Situation** field has an **Auto-fill more details** button (below); it is the
+  only field that can be model-expanded. It also suggests **You play** / **The AI
+  plays** when those fields are empty (it never overwrites typed values).
+- The hint under the form and the composer placeholder name the L2 in the **UI
+  language**, not its native name: in an English UI, "The AI will speak Chinese…" and
+  "Type in Chinese…" (not 中文). The same applies to the Pro-gate description.
 - Pressing **Start chat** creates the conversation (`POST /ai-chat/conversations`)
   and immediately navigates to it with `router.replace` (replace, not push, so Back
   returns to the list). The conversation screen then streams the opening turn with
@@ -240,6 +246,10 @@ A secondary button sits directly **under the situation textarea**: **Auto-fill m
   what is around, and any relevant constraint (e.g. "only MasterCard"). It returns
   plain prose — no preamble, no quotes, no Markdown — so the button can append it
   verbatim.
+- The same call also returns **role suggestions** in the L1 (`studentRole`, `aiRole`,
+  ≤ 100 chars each). The client fills those two fields **only when they are empty**;
+  a role the student typed is never replaced. The situation response still appends
+  only the `details` text — the original situation is never rewritten.
 - While the call runs the button shows a spinner and **Adding details…**, and the
   field stays editable. The result is appended at the end even if the student typed
   meanwhile.
@@ -908,8 +918,11 @@ users.
 ```
 POST /ai-chat/situation/details
 { "situation": "...", "l1Code": "en", "l2Code": "zh" }
-→ 200 { "details": "…" }
+→ 200 { "details": "…", "studentRole": "…", "aiRole": "…" }
 ```
+
+`studentRole` / `aiRole` are optional; they are present when the model returned a
+valid suggestion, and the client uses them only for empty fields.
 
 - Pro-only; rate-limited to `20 per minute`.
 - `situation` is trimmed, 1–1 200 chars (a short seed such as `购物` is valid).
@@ -924,17 +937,28 @@ POST /ai-chat/situation/details
 Prompt (English constant in `utils_ai_chat.py`; the output is in `{l1Name}`):
 
 ```
-The learner is setting up a role-play scene for practising {l2Name}. Here is what they wrote so far:
+The learner is setting up a role-play scene for practising {l2_name}. Here is what they wrote so far:
 
 {situation}
 
 Add realistic, concrete details that make this scene easy to picture and to act in:
 the time of day, the city or neighbourhood, the place (name it if useful), its size
 and layout, what is around, and anything that constrains the interaction.
-Do not contradict or repeat the text above. Write in {l1Name}. At most {maxWords} words.
-Return only the added details as plain prose: no preamble, no quotes, no Markdown,
-no bullet points, and do not repeat the original text.
+Do not contradict or repeat the text above.
+
+Also suggest the two roles for this scene, written in {l1_name}: the learner's role
+and your character's role. Keep each to 1 to 8 words.
+
+Return exactly three lines and nothing else:
+DETAILS: <the added details as one plain paragraph, at most {max_words} words, in {l1_name}, no preamble, no quotes, no Markdown, no bullet points, and do not repeat the original text>
+STUDENT_ROLE: <the learner's role>
+AI_ROLE: <your character's role>
 ```
+
+Parsing: the three line prefixes are case-insensitive; `sanitize_role` strips
+quotes/Markdown and clamps to the role limit. A free-prose answer with no prefixes is
+still accepted as `details` with no role suggestions, so an older model answer cannot
+break Auto-fill.
 
 ### Stream a turn
 
@@ -1335,7 +1359,9 @@ idle ──send──▶ sending ──first s/t──▶ streaming ──[DONE]
 
 Reuse existing keys where they exist. New keys (English shown; implementation adds
 all 18 locales with `scripts/add-translation-key.mjs`, then
-`scripts/sync-translations.mjs csv-to-json`):
+`scripts/sync-translations.mjs csv-to-json`). The `{l2}` placeholder is the **L2
+name in the UI language** (`languageName(l2.code, l1.code)`), never the native
+self-name: an English UI says "Chinese", not "中文".
 
 | Key | English |
 |---|---|
@@ -1365,7 +1391,10 @@ all 18 locales with `scripts/add-translation-key.mjs`, then
 | `placeholder.ai_chat_message` | Type in {l2}… |
 | `msg.delete_conversation_confirm` | Delete this conversation? This can't be undone. |
 | `action.auto_fill_more_details` | Auto-fill more details |
-| `msg.ai_chat_auto_fill_hint` | Adds realistic detail (time, city, layout) up to 100 words. |
+| `msg.ai_chat_auto_fill_hint` | Adds realistic detail and fills empty roles (up to 100 words). |
+| `action.swap_roles` | Swap roles |
+| `action.new_chat_same_details` | New chat with these details |
+| `title.conversation_details` | Conversation details |
 | `msg.ai_chat_auto_fill_adding` | Adding details… |
 | `msg.ai_chat_auto_fill_failed` | Couldn't add details. Try again. |
 | `msg.ai_chat_situation_full` | The situation is full. |

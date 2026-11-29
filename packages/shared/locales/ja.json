@@ -1017,7 +1017,7 @@
         "ai_analyzing": "AIでパターンを分析中…",
         "ai_chat_auto_fill_adding": "詳細を追加中…",
         "ai_chat_auto_fill_failed": "詳細を追加できませんでした。もう一度お試しください。",
-        "ai_chat_auto_fill_hint": "時間・都市・店内レイアウトなど、最大100語のリアルな詳細を追加します。",
+        "ai_chat_auto_fill_hint": "リアルな詳細を追加し、空の役割を補完します（最大100語）。",
         "ai_chat_delete_failed": "この会話を削除できませんでした。",
         "ai_chat_empty": "まだ会話がありません。",
         "ai_chat_empty_hint": "会話を選ぶか、新しく始めましょう。",

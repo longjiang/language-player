@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ArrowLeft, Sparkles } from 'lucide-react-native';
+import { ArrowLeft, ArrowUpDown, Sparkles } from 'lucide-react-native';
 import {
   AUTOFILL_SITUATION_RESERVE,
   MAX_ROLE_CHARS,
@@ -64,7 +64,17 @@ export default function NewAiChatScreen() {
         l2Code: l2Lang.code,
       });
       setSituation((current) => appendSituationDetails(current, response.details));
-      log('[LP Mobile] ai chat situation details added', { added: response.details.length });
+      if (response.studentRole) {
+        setStudentRole((current) => (current.trim() ? current : response.studentRole!));
+      }
+      if (response.aiRole) {
+        setAiRole((current) => (current.trim() ? current : response.aiRole!));
+      }
+      log('[LP Mobile] ai chat situation details added', {
+        added: response.details.length,
+        studentRole: Boolean(response.studentRole),
+        aiRole: Boolean(response.aiRole),
+      });
     } catch (err) {
       const code = (err as { message?: string })?.message;
       setError(
@@ -75,6 +85,11 @@ export default function NewAiChatScreen() {
     } finally {
       setAutoFilling(false);
     }
+  };
+
+  const swapRoles = () => {
+    setStudentRole(aiRole);
+    setAiRole(studentRole);
   };
 
   const start = async () => {
@@ -177,6 +192,20 @@ export default function NewAiChatScreen() {
           placeholderTextColor={PLACEHOLDER_COLOR}
           maxLength={MAX_ROLE_CHARS}
         />
+
+        <View className="mt-3 flex-row justify-center">
+          <Pressable
+            onPress={swapRoles}
+            className="flex-row items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1.5 active:bg-muted"
+            accessibilityRole="button"
+            accessibilityLabel={t('action.swap_roles')}
+          >
+            <ArrowUpDown size={14} color={ICON_MUTED} />
+            <Text className="text-xs font-medium text-foreground">
+              {t('action.swap_roles')}
+            </Text>
+          </Pressable>
+        </View>
 
         <Text className="mb-1.5 mt-5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           {t('label.ai_plays')}

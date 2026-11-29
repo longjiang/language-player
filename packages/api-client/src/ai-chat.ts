@@ -40,6 +40,9 @@ export interface SituationDetailsInput {
 
 export interface SituationDetailsResponse {
   details: string;
+  /** Suggested roles (L1); present only when the model returned them. */
+  studentRole?: string | null;
+  aiRole?: string | null;
 }
 
 export function listAiChatConversations(l2Code: string): Promise<AiChatListResponse> {

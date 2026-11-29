@@ -1004,7 +1004,7 @@
         "ai_analyzing": "正在用 AI 分析用法…",
         "ai_chat_auto_fill_adding": "正在新增細節…",
         "ai_chat_auto_fill_failed": "無法新增細節。請重試。",
-        "ai_chat_auto_fill_hint": "最多新增 100 個字的真實細節（時間、城市、擺設）。",
+        "ai_chat_auto_fill_hint": "新增真實細節，並補全空白的角色（最多 100 字）。",
         "ai_chat_delete_failed": "無法刪除這個對話。",
         "ai_chat_empty": "還沒有對話。",
         "ai_chat_empty_hint": "選擇一個對話，或開始新對話。",

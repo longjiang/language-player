@@ -1017,7 +1017,7 @@
         "ai_analyzing": "Menganalisis pola dengan AI…",
         "ai_chat_auto_fill_adding": "Menambahkan detail…",
         "ai_chat_auto_fill_failed": "Tidak bisa menambahkan detail. Coba lagi.",
-        "ai_chat_auto_fill_hint": "Menambahkan hingga 100 kata detail realistis (waktu, kota, tata letak).",
+        "ai_chat_auto_fill_hint": "Menambahkan detail realistis dan mengisi peran yang kosong (hingga 100 kata).",
         "ai_chat_delete_failed": "Tidak bisa menghapus obrolan ini.",
         "ai_chat_empty": "Belum ada obrolan.",
         "ai_chat_empty_hint": "Pilih obrolan atau mulai yang baru.",

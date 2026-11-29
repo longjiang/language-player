@@ -1017,7 +1017,7 @@
         "ai_analyzing": "Đang phân tích mẫu bằng AI…",
         "ai_chat_auto_fill_adding": "Đang thêm chi tiết…",
         "ai_chat_auto_fill_failed": "Không thể thêm chi tiết. Hãy thử lại.",
-        "ai_chat_auto_fill_hint": "Thêm tối đa 100 từ chi tiết thực tế (thời gian, thành phố, cách bày trí).",
+        "ai_chat_auto_fill_hint": "Thêm chi tiết thực tế và điền vai trò còn trống (tối đa 100 từ).",
         "ai_chat_delete_failed": "Không thể xóa cuộc trò chuyện này.",
         "ai_chat_empty": "Chưa có cuộc trò chuyện nào.",
         "ai_chat_empty_hint": "Chọn một cuộc trò chuyện hoặc bắt đầu cuộc mới.",

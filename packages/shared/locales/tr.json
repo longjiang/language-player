@@ -1017,7 +1017,7 @@
         "ai_analyzing": "AI ile kalıplar analiz ediliyor…",
         "ai_chat_auto_fill_adding": "Ayrıntılar ekleniyor…",
         "ai_chat_auto_fill_failed": "Ayrıntılar eklenemedi. Tekrar deneyin.",
-        "ai_chat_auto_fill_hint": "Zaman, şehir, düzen gibi gerçekçi ayrıntıları 100 kelimeye kadar ekler.",
+        "ai_chat_auto_fill_hint": "Gerçekçi ayrıntılar ekler ve boş rolleri doldurur (100 kelimeye kadar).",
         "ai_chat_delete_failed": "Bu sohbet silinemedi.",
         "ai_chat_empty": "Henüz sohbet yok.",
         "ai_chat_empty_hint": "Bir sohbet seçin veya yeni bir tane başlatın.",

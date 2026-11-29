@@ -24,7 +24,10 @@ vi.mock('@/providers/language-provider', () => ({
     l2: { code: 'zh', name: 'Chinese' },
   }),
 }));
-vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
+vi.mock('@/hooks/use-t', () => ({
+  useT: () => (key: string, values?: { l2?: string }) =>
+    values?.l2 ? `${key}:${values.l2}` : key,
+}));
 vi.mock('@/lib/logger', () => ({ log: () => {} }));
 vi.mock('@langplayer/api-client', () => ({
   createAiChatConversation: (...args: unknown[]) => api.create(...args),
@@ -82,6 +85,8 @@ describe('NewChatForm', () => {
 
     fill(SITUATION); // 25 chars
     expect(startButton().disabled).toBe(false);
+    // The hint names the L2 in the UI language, not its native name.
+    expect(screen.getByText('msg.ai_chat_form_hint:Chinese')).toBeTruthy();
   });
 
   it('enables auto-fill for a two-character CJK seed and appends the details', async () => {
@@ -142,6 +147,57 @@ describe('NewChatForm', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe('msg.ai_chat_pro_title');
     expect(startButton().disabled).toBe(false);
+  });
+
+  it('fills only the empty roles from the auto-fill response', async () => {
+    api.details.mockResolvedValue({
+      details: 'It is evening in Shanghai.',
+      studentRole: 'a shopper',
+      aiRole: 'a store clerk',
+    });
+    render(<NewChatForm />);
+
+    fireEvent.change(situationField(), { target: { value: '购物' } });
+    fireEvent.click(autoFillButton());
+
+    await waitFor(() =>
+      expect((screen.getByLabelText('label.you_play') as HTMLInputElement).value).toBe(
+        'a shopper',
+      ),
+    );
+    expect((screen.getByLabelText('label.ai_plays') as HTMLInputElement).value).toBe(
+      'a store clerk',
+    );
+  });
+
+  it('never overwrites roles the student already typed', async () => {
+    api.details.mockResolvedValue({
+      details: 'It is evening in Shanghai.',
+      studentRole: 'a different learner role',
+      aiRole: 'a different AI role',
+    });
+    render(<NewChatForm />);
+    fill('购物', 'me', 'you');
+
+    fireEvent.click(autoFillButton());
+
+    await waitFor(() => expect(api.details).toHaveBeenCalled());
+    expect((screen.getByLabelText('label.you_play') as HTMLInputElement).value).toBe('me');
+    expect((screen.getByLabelText('label.ai_plays') as HTMLInputElement).value).toBe('you');
+  });
+
+  it('swaps the two roles', () => {
+    render(<NewChatForm />);
+    fill(SITUATION, 'a shopper', 'a clerk');
+
+    fireEvent.click(screen.getByRole('button', { name: 'action.swap_roles' }));
+
+    expect((screen.getByLabelText('label.you_play') as HTMLInputElement).value).toBe(
+      'a clerk',
+    );
+    expect((screen.getByLabelText('label.ai_plays') as HTMLInputElement).value).toBe(
+      'a shopper',
+    );
   });
 
   it('sends one trimmed create request and only once while pending', async () => {

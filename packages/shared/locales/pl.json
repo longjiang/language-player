@@ -1017,7 +1017,7 @@
         "ai_analyzing": "Analizowanie wzorców za pomocą AI…",
         "ai_chat_auto_fill_adding": "Dodawanie szczegółów…",
         "ai_chat_auto_fill_failed": "Nie udało się dodać szczegółów. Spróbuj ponownie.",
-        "ai_chat_auto_fill_hint": "Dodaje do 100 słów realistycznych szczegółów (czas, miasto, układ).",
+        "ai_chat_auto_fill_hint": "Dodaje realistyczne szczegóły i uzupełnia puste role (do 100 słów).",
         "ai_chat_delete_failed": "Nie udało się usunąć tej rozmowy.",
         "ai_chat_empty": "Brak rozmów.",
         "ai_chat_empty_hint": "Wybierz rozmowę lub rozpocznij nową.",

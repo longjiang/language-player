@@ -1017,7 +1017,7 @@
         "ai_analyzing": "AI로 패턴 분석 중…",
         "ai_chat_auto_fill_adding": "세부 정보 추가 중…",
         "ai_chat_auto_fill_failed": "세부 정보를 추가하지 못했습니다. 다시 시도하세요.",
-        "ai_chat_auto_fill_hint": "시간, 도시, 매장 배치 등 최대 100단어의 사실적인 세부 정보를 추가합니다.",
+        "ai_chat_auto_fill_hint": "사실적인 세부 정보를 추가하고 비어 있는 역할을 채웁니다(최대 100단어).",
         "ai_chat_delete_failed": "이 대화를 삭제하지 못했습니다.",
         "ai_chat_empty": "아직 대화가 없습니다.",
         "ai_chat_empty_hint": "대화를 선택하거나 새로 시작하세요.",

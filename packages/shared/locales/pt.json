@@ -1017,7 +1017,7 @@
         "ai_analyzing": "Analisando padrões com IA…",
         "ai_chat_auto_fill_adding": "Adicionando detalhes…",
         "ai_chat_auto_fill_failed": "Não foi possível adicionar detalhes. Tente novamente.",
-        "ai_chat_auto_fill_hint": "Adiciona até 100 palavras de detalhes realistas (hora, cidade, disposição).",
+        "ai_chat_auto_fill_hint": "Adiciona detalhes realistas e preenche papéis vazios (até 100 palavras).",
         "ai_chat_delete_failed": "Não foi possível excluir esta conversa.",
         "ai_chat_empty": "Ainda não há conversas.",
         "ai_chat_empty_hint": "Escolha uma conversa ou comece uma nova.",

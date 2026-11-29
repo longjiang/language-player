@@ -1052,7 +1052,7 @@
         "ai_analyzing": "Analyzing patterns with AI…",
         "ai_chat_auto_fill_adding": "Adding details…",
         "ai_chat_auto_fill_failed": "Couldn't add details. Try again.",
-        "ai_chat_auto_fill_hint": "Adds realistic detail (time, city, layout) up to 100 words.",
+        "ai_chat_auto_fill_hint": "Adds realistic detail and fills empty roles (up to 100 words).",
         "ai_chat_delete_failed": "Couldn't delete this conversation.",
         "ai_chat_empty": "No conversations yet.",
         "ai_chat_empty_hint": "Pick a conversation or start a new one.",

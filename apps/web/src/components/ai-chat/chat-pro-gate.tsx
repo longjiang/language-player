@@ -8,6 +8,7 @@ import { useLanguage } from '@/providers/language-provider';
 import { useSubscriptionContext } from '@/providers/subscription-provider';
 import { useT } from '@/hooks/use-t';
 import { buttonVariants } from '@/components/ui/button';
+import { languageName } from '@/lib/language-data';
 
 /** Pro gate for every AI Chat surface (the server enforces the same rule). */
 export function ChatProGate() {
@@ -65,7 +66,7 @@ export function ChatProGate() {
           {t('msg.ai_chat_pro_title')}
         </h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          {t('msg.ai_chat_pro_desc', { l2: l2.name })}
+          {t('msg.ai_chat_pro_desc', { l2: languageName(l2.code, l1.code) })}
         </p>
         <Link
           href={`/${l1.code}/${l2.code}/go-pro`}
