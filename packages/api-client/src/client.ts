@@ -52,9 +52,27 @@ export function createApiClient(config: ApiClientConfig): AxiosInstance {
           return instance(original);
         }
       }
+      // Flask error bodies use `{ error: "<code>" }` (e.g. `pro_required`,
+      // `not_found`, `situation_full`); some proxied endpoints use `message`.
+      // Reading only `message` left every caller with Axios's generic
+      // "Request failed with status code 403" instead of the server code.
+      // `code` stays the HTTP status so existing status comparisons keep working.
+      const data = error.response?.data as
+        | { error?: unknown; message?: unknown; errors?: unknown }
+        | undefined;
+      const serverError = typeof data?.error === 'string' ? data.error : undefined;
+      const serverMessage =
+        typeof data?.message === 'string' ? data.message : undefined;
+      // Supabase-proxy routes (and Flask-Limiter's 429 handler) use
+      // `{ errors: [{ message }] }`.
+      const firstError = Array.isArray(data?.errors)
+        ? data.errors[0] as { message?: unknown } | undefined
+        : undefined;
+      const nestedMessage =
+        typeof firstError?.message === 'string' ? firstError.message : undefined;
       const apiError: ApiError = {
         code: error.response?.status?.toString() ?? 'NETWORK_ERROR',
-        message: error.response?.data?.message ?? error.message,
+        message: serverError ?? serverMessage ?? nestedMessage ?? error.message,
         details: error.response?.data,
       };
       config.onError?.(apiError);

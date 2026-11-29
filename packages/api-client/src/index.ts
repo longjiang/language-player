@@ -47,6 +47,8 @@ export {
   deleteAiChatConversation,
   getAiChatSituationDetails,
   useAiChatStream,
+  applyAiChatStreamEvent,
+  emptyAiChatStreamState,
 } from './ai-chat';
 export type {
   AiChatListResponse,
@@ -55,6 +57,7 @@ export type {
   AiChatStreamOptions,
   AiChatStreamState,
   AiChatStreamActions,
+  AiChatStreamEventState,
   AiChatStreamResult,
   AiChatSendInput,
   CreateAiChatConversationInput,

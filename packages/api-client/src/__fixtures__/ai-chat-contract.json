@@ -1,0 +1,231 @@
+{
+  "contractVersion": 1,
+  "limits": {
+    "maxSituationChars": 1200,
+    "maxRoleChars": 100,
+    "maxMessageChars": 1000,
+    "maxMessagesPerConversation": 500,
+    "maxHistoryTurns": 30,
+    "maxAutofillWords": 100,
+    "maxReplySegments": 8
+  },
+  "situationRules": {
+    "minCreateChars": 10,
+    "minAutoFillChars": 1,
+    "autoFillReserveChars": 80
+  },
+  "create": {
+    "aiRole": "a store clerk at Li-Ning",
+    "avatar": null,
+    "createdAt": 1700000000010,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "l1Code": "en",
+    "l2Code": "zh",
+    "messageCount": 0,
+    "situation": "It's my first time in a Li-Ning store, buying shorts.",
+    "studentRole": "a shopper",
+    "title": null,
+    "updatedAt": 1700000000010
+  },
+  "list": {
+    "conversations": [
+      {
+        "aiRole": "a store clerk at Li-Ning",
+        "avatar": {
+          "col": 15,
+          "row": 2
+        },
+        "createdAt": 1700000000010,
+        "id": "00000000-0000-0000-0000-000000000001",
+        "l1Code": "en",
+        "l2Code": "zh",
+        "messageCount": 5,
+        "situation": "It's my first time in a Li-Ning store, buying shorts.",
+        "studentRole": "a shopper",
+        "title": "Li-Ning Store",
+        "updatedAt": 1700000000100
+      }
+    ]
+  },
+  "detail": {
+    "conversation": {
+      "aiRole": "a store clerk at Li-Ning",
+      "avatar": {
+        "col": 15,
+        "row": 2
+      },
+      "createdAt": 1700000000010,
+      "id": "00000000-0000-0000-0000-000000000001",
+      "l1Code": "en",
+      "l2Code": "zh",
+      "messageCount": 5,
+      "situation": "It's my first time in a Li-Ning store, buying shorts.",
+      "studentRole": "a shopper",
+      "title": "Li-Ning Store",
+      "updatedAt": 1700000000100
+    },
+    "messages": [
+      {
+        "createdAt": 1700000000020,
+        "id": "00000000-0000-0000-0000-000000002711",
+        "role": "assistant",
+        "segments": [
+          {
+            "text": "You step into the Li-Ning store.",
+            "type": "narration"
+          },
+          {
+            "text": "Hi, can I help you find something?",
+            "type": "dialogue"
+          }
+        ]
+      },
+      {
+        "createdAt": 1700000000030,
+        "id": "00000000-0000-0000-0000-000000002712",
+        "role": "user",
+        "segments": [
+          {
+            "text": "Where are the shorts?",
+            "type": "dialogue"
+          }
+        ]
+      },
+      {
+        "createdAt": 1700000000070,
+        "id": "00000000-0000-0000-0000-000000002714",
+        "role": "assistant",
+        "segments": [
+          {
+            "text": "They are next to the shoes.",
+            "type": "dialogue"
+          }
+        ]
+      },
+      {
+        "createdAt": 1700000000080,
+        "id": "00000000-0000-0000-0000-000000002715",
+        "role": "user",
+        "segments": [
+          {
+            "text": "check the price tag",
+            "type": "action"
+          }
+        ]
+      },
+      {
+        "createdAt": 1700000000100,
+        "id": "00000000-0000-0000-0000-000000002716",
+        "role": "assistant",
+        "segments": [
+          {
+            "text": "You check the price tag. It reads 498 yuan.",
+            "type": "narration"
+          }
+        ]
+      }
+    ]
+  },
+  "situationDetails": {
+    "details": "It is early evening in Shanghai. The store is quiet."
+  },
+  "streams": {
+    "opener": {
+      "wire": "data: {\"s\": \"narration\"}\n\ndata: {\"t\": \"You step into the Li-Ning store.\"}\n\ndata: {\"s\": \"dialogue\"}\n\ndata: {\"t\": \"Hi, can I help you find something?\"}\n\ndata: {\"title\": \"Li-Ning Store\"}\n\ndata: {\"avatar\": {\"row\": 2, \"col\": 15}}\n\ndata: [DONE]\n\n",
+      "sawDone": true,
+      "segments": [
+        {
+          "type": "narration",
+          "text": "You step into the Li-Ning store."
+        },
+        {
+          "type": "dialogue",
+          "text": "Hi, can I help you find something?"
+        }
+      ],
+      "title": "Li-Ning Store",
+      "avatar": {
+        "row": 2,
+        "col": 15
+      },
+      "error": null
+    },
+    "say": {
+      "wire": "data: {\"s\": \"dialogue\"}\n\ndata: {\"t\": \"The shorts are on the left.\"}\n\ndata: [DONE]\n\n",
+      "sawDone": true,
+      "segments": [
+        {
+          "type": "dialogue",
+          "text": "The shorts are on the left."
+        }
+      ],
+      "title": null,
+      "avatar": null,
+      "error": null
+    },
+    "action": {
+      "wire": "data: {\"s\": \"narration\"}\n\ndata: {\"t\": \"You check the price tag. It reads 498 yuan.\"}\n\ndata: [DONE]\n\n",
+      "sawDone": true,
+      "segments": [
+        {
+          "type": "narration",
+          "text": "You check the price tag. It reads 498 yuan."
+        }
+      ],
+      "title": null,
+      "avatar": null,
+      "error": null
+    },
+    "retry": {
+      "wire": "data: {\"s\": \"dialogue\"}\n\ndata: {\"t\": \"They are next to the shoes.\"}\n\ndata: [DONE]\n\n",
+      "sawDone": true,
+      "segments": [
+        {
+          "type": "dialogue",
+          "text": "They are next to the shoes."
+        }
+      ],
+      "title": null,
+      "avatar": null,
+      "error": null
+    }
+  },
+  "errors": {
+    "missingToken": {
+      "status": 401,
+      "body": {
+        "error": "Missing or invalid Authorization header"
+      }
+    },
+    "proRequired": {
+      "status": 403,
+      "body": {
+        "error": "pro_required"
+      }
+    },
+    "notFound": {
+      "status": 404,
+      "body": {
+        "error": "not_found"
+      }
+    },
+    "situationEmpty": {
+      "status": 400,
+      "body": {
+        "error": "situation_empty"
+      }
+    },
+    "situationFull": {
+      "status": 400,
+      "body": {
+        "error": "situation_full"
+      }
+    },
+    "languageInvalid": {
+      "status": 400,
+      "body": {
+        "error": "language_invalid"
+      }
+    }
+  }
+}

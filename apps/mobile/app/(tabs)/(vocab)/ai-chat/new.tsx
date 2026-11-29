@@ -3,8 +3,11 @@ import { ActivityIndicator, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Sparkles } from 'lucide-react-native';
 import {
+  AUTOFILL_SITUATION_RESERVE,
   MAX_ROLE_CHARS,
   MAX_SITUATION_CHARS,
+  MIN_AUTOFILL_SITUATION_CHARS,
+  MIN_SITUATION_CHARS,
   appendSituationDetails,
 } from '@langplayer/utils';
 import {
@@ -37,9 +40,13 @@ export default function NewAiChatScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const remaining = MAX_SITUATION_CHARS - situation.length;
-  const canAutoFill = situation.trim().length > 0 && remaining >= 80 && !autoFilling && !starting;
+  const canAutoFill =
+    situation.trim().length >= MIN_AUTOFILL_SITUATION_CHARS &&
+    remaining >= AUTOFILL_SITUATION_RESERVE &&
+    !autoFilling &&
+    !starting;
   const canStart =
-    situation.trim().length >= 10 &&
+    situation.trim().length >= MIN_SITUATION_CHARS &&
     studentRole.trim().length >= 1 &&
     studentRole.trim().length <= MAX_ROLE_CHARS &&
     aiRole.trim().length >= 1 &&

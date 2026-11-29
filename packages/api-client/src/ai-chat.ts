@@ -122,6 +122,67 @@ export interface AiChatStreamActions {
   abort: () => void;
 }
 
+/** Accumulated state of one streamed turn, updated by `applyAiChatStreamEvent`. */
+export interface AiChatStreamEventState {
+  segments: AiChatSegment[];
+  title: string | null;
+  avatar: AiChatAvatar | null;
+  error: string | null;
+}
+
+export function emptyAiChatStreamState(
+  title: string | null = null,
+  avatar: AiChatAvatar | null = null,
+): AiChatStreamEventState {
+  return { segments: [], title, avatar, error: null };
+}
+
+/**
+ * Reduce one server SSE event into the turn state. Pure on purpose: the events
+ * are produced by `routes/ai_chat.py`, so the same values can be replayed from
+ * the contract fixture in tests without mounting React.
+ */
+export function applyAiChatStreamEvent(
+  state: AiChatStreamEventState,
+  event: Record<string, any>,
+): AiChatStreamEventState {
+  if (typeof event.s === 'string') {
+    if (event.s === 'dialogue' || event.s === 'narration') {
+      return {
+        ...state,
+        segments: [...state.segments, { type: event.s, text: '' }],
+      };
+    }
+    return state;
+  }
+  if (typeof event.t === 'string') {
+    if (state.segments.length === 0) {
+      return { ...state, segments: [{ type: 'dialogue', text: event.t }] };
+    }
+    const next = state.segments.slice();
+    const last = next[next.length - 1]!;
+    next[next.length - 1] = { ...last, text: last.text + event.t };
+    return { ...state, segments: next };
+  }
+  if (typeof event.title === 'string') {
+    return { ...state, title: event.title };
+  }
+  if (
+    event.avatar &&
+    typeof event.avatar.row === 'number' &&
+    typeof event.avatar.col === 'number'
+  ) {
+    return {
+      ...state,
+      avatar: { row: event.avatar.row, col: event.avatar.col },
+    };
+  }
+  if (typeof event.e === 'string') {
+    return { ...state, error: event.e };
+  }
+  return state;
+}
+
 /**
  * Streams one role-play turn. The server sends typed segment events:
  * `{ s: 'dialogue' | 'narration' }` opens a segment, `{ t }` appends text,
@@ -165,10 +226,10 @@ export function useAiChatStream(
       setAvatar(null);
     }
 
-    let finalSegments: AiChatSegment[] = [];
-    let finalTitle: string | null = input.opener ? null : title;
-    let finalAvatar: AiChatAvatar | null = input.opener ? null : avatar;
-    let finalError: string | null = null;
+    let eventState = emptyAiChatStreamState(
+      input.opener ? null : title,
+      input.opener ? null : avatar,
+    );
 
     const controller = new AbortController();
     controllerRef.current = controller;
@@ -185,7 +246,6 @@ export function useAiChatStream(
         : { text: input.text ?? '', kind: input.kind ?? 'say', clientMessageId };
 
     const baseURL = apiClient.instance.defaults.baseURL ?? '';
-    let eventError: string | null = null;
 
     const diagnostics = await streamSseJson({
       url: `${baseURL}/ai-chat/conversations/${input.conversationId}/messages`,
@@ -194,43 +254,18 @@ export function useAiChatStream(
       headers: optionsRef.current.headers,
       fetchImpl: optionsRef.current.fetchImpl,
       onEvent: (event) => {
-        if (typeof event.s === 'string') {
-          if (event.s === 'dialogue' || event.s === 'narration') {
-            finalSegments = [...finalSegments, { type: event.s, text: '' }];
-            setSegments(finalSegments);
-          }
-          return;
-        }
-        if (typeof event.t === 'string') {
-          if (finalSegments.length === 0) {
-            finalSegments = [{ type: 'dialogue', text: event.t }];
-          } else {
-            const next = finalSegments.slice();
-            const last = next[next.length - 1];
-            if (!last) next.push({ type: 'dialogue', text: event.t });
-            else next[next.length - 1] = { ...last, text: last.text + event.t };
-            finalSegments = next;
-          }
-          setSegments(finalSegments);
-          return;
-        }
-        if (typeof event.title === 'string') {
-          finalTitle = event.title;
-          setTitle(event.title);
-          return;
-        }
-        if (event.avatar && typeof event.avatar.row === 'number' && typeof event.avatar.col === 'number') {
-          finalAvatar = { row: event.avatar.row, col: event.avatar.col };
-          setAvatar(finalAvatar);
-          return;
-        }
-        if (typeof event.e === 'string') {
-          eventError = event.e;
-          finalError = event.e;
-          setError(event.e);
-        }
+        eventState = applyAiChatStreamEvent(eventState, event);
+        setSegments(eventState.segments);
+        setTitle(eventState.title);
+        setAvatar(eventState.avatar);
+        if (eventState.error) setError(eventState.error);
       },
     });
+
+    let finalSegments = eventState.segments;
+    let finalTitle = eventState.title;
+    let finalAvatar = eventState.avatar;
+    let finalError = eventState.error;
 
     if (controllerRef.current !== controller) {
       return {
@@ -250,7 +285,7 @@ export function useAiChatStream(
       }
       if (finalError) setError(finalError);
     }
-    if (!diagnostics.aborted && diagnostics.error && !eventError) {
+    if (!diagnostics.aborted && diagnostics.error && !eventState.error) {
       finalError = diagnostics.error;
       setError(diagnostics.error);
     }

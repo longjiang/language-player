@@ -5,8 +5,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Loader2, Sparkles, X } from 'lucide-react';
 import {
+  AUTOFILL_SITUATION_RESERVE,
   MAX_ROLE_CHARS,
   MAX_SITUATION_CHARS,
+  MIN_AUTOFILL_SITUATION_CHARS,
+  MIN_SITUATION_CHARS,
   appendSituationDetails,
 } from '@langplayer/utils';
 import {
@@ -37,9 +40,12 @@ export function NewChatForm() {
   const situationLength = situation.trim().length;
   const remaining = MAX_SITUATION_CHARS - situation.length;
   const canAutoFill =
-    situationLength > 0 && remaining >= 80 && !autoFilling && !starting;
+    situationLength >= MIN_AUTOFILL_SITUATION_CHARS &&
+    remaining >= AUTOFILL_SITUATION_RESERVE &&
+    !autoFilling &&
+    !starting;
   const canStart =
-    situationLength >= 10 &&
+    situationLength >= MIN_SITUATION_CHARS &&
     situation.length <= MAX_SITUATION_CHARS &&
     studentRole.trim().length >= 1 &&
     studentRole.trim().length <= MAX_ROLE_CHARS &&

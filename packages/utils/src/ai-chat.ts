@@ -14,6 +14,12 @@ import type {
 // ── Limits ────────────────────────────────────────────────────────────────
 
 export const MAX_SITUATION_CHARS = 1200;
+/** Shortest situation the create route accepts (the auto-fill route takes a seed). */
+export const MIN_SITUATION_CHARS = 10;
+/** Auto-fill only rejects an empty field, so a 2-character CJK seed is valid. */
+export const MIN_AUTOFILL_SITUATION_CHARS = 1;
+/** The auto-fill button disables with fewer than this many chars left before the cap. */
+export const AUTOFILL_SITUATION_RESERVE = 80;
 export const MAX_ROLE_CHARS = 100;
 export const MAX_MESSAGE_CHARS = 1000;
 export const MAX_MESSAGES_PER_CONVERSATION = 500;

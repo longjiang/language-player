@@ -1174,12 +1174,18 @@ prompt adherence, not a silent fix.
 | Status | Body | Client behavior |
 |---|---|---|
 | 400 | `{ "error": "<field>_invalid" \| "situation_empty" \| "situation_full" }` | inline field error / disabled auto-fill |
-| 401 | `{ "error": "unauthorized" }` | session refresh (existing `authenticatedFetch`), then retry once |
+| 401 | `{ "error": "Missing or invalid Authorization header" \| "Invalid token" \| "Token expired" }` | session refresh (existing `authenticatedFetch`), then retry once |
 | 403 | `{ "error": "pro_required" }` | Pro gate |
 | 404 | `{ "error": "not_found" }` | return to list, "Conversation not found." |
 | 409 | `{ "error": "conversation_full" \| "opener_not_allowed" }` | specific inline message |
 | 429 | `{ "error": "rate_limited" }` | "You're sending messages too quickly." + Retry after a pause |
 | 503 | `{ "error": "upstream_unavailable" }` | "The AI is unavailable right now." + Retry |
+
+Flask puts the code in `error`; the auth proxy and the app-wide 429 handler use
+`message` / `errors[0].message`. The shared API client maps the first available
+string to `ApiError.message` and keeps the HTTP status in `ApiError.code`, so the
+AI Chat UI can branch on `pro_required`, `situation_full` and `not_found` instead of
+Axios's generic "Request failed with status code …".
 
 Rate limits (Flask-Limiter, per IP, matching the existing style): `30 per minute` on
 `POST .../messages`, `60 per minute` on `POST /ai-chat/conversations`, `20 per minute`
@@ -1554,6 +1560,22 @@ applied. This file pins the schema twice:
   constraints, cascade foreign keys, indexes, RLS flag, owner-scoped policy set and
   the `authenticated` grants. A missing or half-applied migration fails here instead
   of returning 500 in the browser.
+
+#### Cross-language contract (`packages/api-client/src/__fixtures__/ai-chat-contract.json`)
+
+The backend and the TypeScript client are pinned to one committed fixture. The
+Flask suite (`zerotohero-python-server/test_ai_chat_contract.py`) builds it from the
+real routes (fake DB + fake model) and fails when the committed file drifts; the
+vitest suite (`packages/api-client/src/ai-chat-contract.test.ts`) consumes it with
+the real `streamSseJson` parser and the pure `applyAiChatStreamEvent` reducer, and
+asserts the camelCase keys, the shared limits/situation thresholds, the rendered
+detail payload and the SSE replay (segments, title, avatar, `[DONE]`). Regenerate
+after an intentional server change with:
+
+```bash
+cd zerotohero-python-server
+UPDATE_AI_CHAT_CONTRACT=1 python3.10 -m pytest test_ai_chat_contract.py
+```
 
 ### Live verification (after implementation)
 
