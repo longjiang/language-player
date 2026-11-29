@@ -4,7 +4,7 @@
 
 - **Spec ID**: SPEC-115
 - **Feature**: "AI Chat" — the student sets a situation and the two roles, a conversational AI opens the scene in the L2, the AI interleaves dialogue with physical narration, the student can speak or act, and the conversation stays until deleted
-- **Status**: implemented (2026-11-29) — code on web, mobile and Flask; the Supabase migration is **pending application**, the avatar sheet's 11 off-grid cells are **pending regeneration**, and no live end-to-end run has been done yet
+- **Status**: implemented (2026-11-29) — code on web, mobile and Flask; the Supabase migration was **applied to the shared DB on 2026-11-29**; the avatar sheet's 11 off-grid cells are still **pending regeneration**, and no live end-to-end run has been completed yet
 - **Created**: 2026-11-29
 - **Revised**: 2026-11-29 — assistant turns now carry narration as well as dialogue; student actions are absorbed into the AI's narration; the situation gains an **Auto-fill more details** button; each AI character gets a portrait picked by the model from a 200-avatar sheet
 - **ROADMAP Phase**: Phase 5 — Content Features
@@ -74,13 +74,13 @@ Shipped in the monorepo:
 |---|---|
 | Shared core | `packages/api-client/src/sse.ts` (one SSE reader), `packages/api-client/src/ai-chat.ts` (CRUD + `useAiChatStream`), `packages/utils/src/ai-chat.ts` (limits, title/subtitle, mirror, auto-fill append, avatar geometry), AI Chat types in `packages/shared`. Unit tests for the SSE reader and helpers. |
 | Backend | `utils_ai_chat.py` (prompts, model history, `SAY:`/`NARRATION:` parser, metadata/details, sanitizers, L2 avatar map) and `routes/ai_chat.py` (list/create/get/delete, SSE turns, situation details, Pro gate, rate limits), registered in the Flask app. Backend unit tests. |
-| Database | `supabase/migrations/202611290001_ai_chat.sql` — **written but not applied**; the endpoints will 500 until it is. |
+| Database | `supabase/migrations/202611290001_ai_chat.sql` — **applied to the shared Supabase DB on 2026-11-29** (tables, indexes, RLS policies and grants verified). |
 | Web | Study → AI Chat nav; `/ai-chat`, `/new`, `/[conversationId]`; desktop history pane + mobile list; new-chat form with auto-fill; segmented transcript; Say/Do composer; per-segment action menu (`hideSpeak` for narration); portraits; Pro gate; mirror; delete; retry. Web typecheck and `build:check` pass. |
 | Mobile | Study nav items; nested `(vocab)/ai-chat` stack with provider; list/search/delete; new-chat form; conversation with segmented transcript, Say/Do composer, portraits, auto-scroll, retry and Pro gate. Mobile typecheck passes. |
 | i18n | 36 new keys in all 18 locales, locale JSONs regenerated. |
 | Asset | Derived 2000×1000 avatar sheet committed to web + mobile. **11 cells are still off-grid** (row 3 col 1; row 9 cols 1–10); regenerate them before trusting those rows. |
 
-Not done yet: applying the migration, a live Flask probe with a Pro account, and web/mobile device QA. ARCH-003 was updated with the six endpoints in the same commit.
+Not done yet: a live Flask probe with a Pro account and web/mobile device QA. ARCH-003 was updated with the six endpoints in the same commit. The avatar sheet's 11 off-grid cells still need regeneration.
 
 ---
 
