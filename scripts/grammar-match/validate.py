@@ -19,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from match import load_2010, load_2025, word_compatible  # noqa: E402
 from common import (  # noqa: E402
     ADJUDICATIONS,
     CORRECTIONS,
@@ -111,10 +112,13 @@ def main() -> None:
     checks.append(("3b level matches source", source_level_ok, "every id checked against its source file"))
 
     # 4. codes exist in 2010 and level agrees
-    bank = {}
-    for level in LEVELS:
-        for r in load(EXTRACTED_DIR / f"hsk-2010-grammar-level-{level}.csv"):
-            bank.setdefault(r["code"], r)
+    # load_* attach the normalised variants the word rule needs.
+    bank: dict[str, dict] = {}
+    bank_rows: dict[str, list[dict]] = defaultdict(list)
+    for r in load_2010(EXTRACTED_DIR):
+        bank.setdefault(r["code"], r)
+        bank_rows[r["code"]].append(r)
+    rows25_by_id = {r["id"]: r for r in load_2025(EXTRACTED_DIR)}
     code_ok = True
     for r in rows:
         code = r["hsk_standard_course_2016_code"]
@@ -244,6 +248,22 @@ def main() -> None:
             failures.append(f"id {r['id']} is auto but status is {status!r}")
     checks.append(("12 provenance consistent", prov_ok,
                    f"{sum(1 for r in rows if r['match_source'] == 'adjudicated')} adjudicated"))
+
+    # 13. every matched row satisfies the word rule
+    word_ok = True
+    if rows25_by_id:
+        pass
+    for r in rows:
+        code = r["hsk_standard_course_2016_code"]
+        if not code:
+            continue
+        row25 = rows25_by_id.get(r["id"])
+        candidates = bank_rows.get(code, [])
+        if row25 is None or not any(word_compatible(row25, q) for q in candidates):
+            word_ok = False
+            failures.append(
+                f"id {r['id']} matched {code} but the 2010 words are not in the 2025 cell")
+    checks.append(("13 word rule", word_ok, f"{matched} matched rows checked"))
 
     # 10. determinism
     if args.check_rerun:

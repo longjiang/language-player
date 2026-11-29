@@ -106,7 +106,7 @@ def do_list(level: str | None, limit: int, threshold: float) -> None:
         print(f"{rid}|{row['grammar_point']}|{cat}|{auto_code}|{cands or '-'}")
 
 
-def do_apply(path: Path, replace: bool, threshold: float) -> None:
+def do_apply(path: Path, replace: bool, threshold: float, update: bool = False) -> None:
     results, _, by_code = _context(threshold)
     pending = {rid for rid, (_r, _s, _c, status) in results.items() if status != MATCHED}
 
@@ -150,8 +150,13 @@ def do_apply(path: Path, replace: bool, threshold: float) -> None:
     if ADJUDICATIONS.exists() and not replace:
         with ADJUDICATIONS.open(newline="", encoding="utf-8") as f:
             existing = list(csv.DictReader(f))
-        have = {int(r["id"]) for r in existing}
-        clean = [c for c in clean if c["id"] not in have]
+        if update:
+            # Revising an existing decision: drop the old rows for these ids.
+            revamping = {c["id"] for c in clean}
+            existing = [r for r in existing if int(r["id"]) not in revamping]
+        else:
+            have = {int(r["id"]) for r in existing}
+            clean = [c for c in clean if c["id"] not in have]
 
     merged = existing + clean
     merged.sort(key=lambda r: int(r["id"]))
@@ -165,6 +170,33 @@ def do_apply(path: Path, replace: bool, threshold: float) -> None:
     covered = {int(r["id"]) for r in merged}
     print(f"appended {len(clean)} decisions; {len(merged)} total; "
           f"still pending: {len(pending - covered)}")
+
+
+def do_prune(threshold: float) -> None:
+    """Drop decisions for rows the scorer now matches on its own.
+
+    A decision on an above-threshold row is dead weight at best and a silent
+    conflict at worst (merge prefers the automatic match), so the two are kept
+    disjoint.
+    """
+    results, _, _ = _context(threshold)
+    if not ADJUDICATIONS.exists():
+        raise SystemExit(f"no {ADJUDICATIONS}")
+    with ADJUDICATIONS.open(newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    keep, dropped = [], []
+    for r in rows:
+        rid = int(r["id"])
+        status = results[rid][3] if rid in results else None
+        (dropped if status == MATCHED else keep).append(r)
+    with ADJUDICATIONS.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=["id", "chosen_code", "confidence", "rationale"],
+                           lineterminator="\n")
+        w.writeheader()
+        w.writerows(sorted(keep, key=lambda r: int(r["id"])))
+    print(f"pruned {len(dropped)} stale decisions; {len(keep)} remain")
+    for r in dropped:
+        print(f"  dropped id {r['id']} (now auto-matched)")
 
 
 def do_check(threshold: float) -> None:
@@ -198,10 +230,13 @@ def main() -> None:
     g.add_argument("--list", action="store_true")
     g.add_argument("--apply", type=Path)
     g.add_argument("--check", action="store_true")
+    g.add_argument("--prune", action="store_true")
     g.add_argument("--grep", metavar="WORD", help="search the 2010 bank for WORD")
     ap.add_argument("--level", choices=LEVELS)
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--replace", action="store_true")
+    ap.add_argument("--update", action="store_true",
+                    help="overwrite existing decisions for the given ids")
     ap.add_argument("--threshold", type=float, default=DEFAULT_THRESHOLD)
     args = ap.parse_args()
 
@@ -217,8 +252,10 @@ def main() -> None:
             print("(no match)")
     elif args.list:
         do_list(args.level, args.limit, args.threshold)
+    elif args.prune:
+        do_prune(args.threshold)
     elif args.apply:
-        do_apply(args.apply, args.replace, args.threshold)
+        do_apply(args.apply, args.replace, args.threshold, args.update)
     else:
         do_check(args.threshold)
 

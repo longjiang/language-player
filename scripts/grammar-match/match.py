@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import re
 import sys
 from collections import Counter, defaultdict
 from difflib import SequenceMatcher
@@ -56,6 +57,12 @@ UNMATCHED = "unmatched"
 
 # Weighting from the spec.
 W_SEQ, W_PH, W_LEN = 0.65, 0.20, 0.15
+
+# Every run of Chinese characters in the 2010 pattern must appear in the 2025
+# cell. `不仅` is not `不但`, and `但是` is not `可是`: they are synonyms, not the
+# same pattern, so attaching one to the other invents a correspondence the
+# syllabi do not make.
+_CJK_RUNS = re.compile(r"[\u4e00-\u9fff]+")
 
 # A 2025 pattern matched to a slotless 2010 row is the observed false-positive
 # shape; damp it below the acceptance threshold rather than trusting the score.
@@ -113,6 +120,39 @@ def variants_for_2025(row: dict) -> list[str]:
     return ordered
 
 
+def _is_subsequence(needle: str, haystack: str) -> bool:
+    it = iter(haystack)
+    return all(ch in it for ch in needle)
+
+
+def words_present(cell: str, pattern: str) -> bool:
+    """True when every Chinese word in `pattern` occurs in `cell`, in order.
+
+    The words are the maximal CJK runs, so `虽然*但是` requires both 虽然 and
+    但是 — matching 虽然 alone is not enough when the 2010 row also names 但是.
+    Each word must appear as a subsequence rather than a contiguous substring:
+    the 2010 bank fuses particles (`V1了就 V2`) where 2025 separates them
+    (`……了……就……`), and requiring adjacency rejected pairs that are the same
+    pattern.
+    """
+    hay = cjk_only(cell)
+    return all(_is_subsequence(run, hay) for run in _CJK_RUNS.findall(pattern))
+
+
+def word_compatible(row25: dict, row10: dict) -> bool:
+    """True if some reading of the 2025 cell contains every 2010 word.
+
+    Applied to adjudicated matches too: a decision may pick a code, but the
+    syllabi's words must still line up. Otherwise the rule would hold for
+    automatic matches and not for the ones a human looked at.
+    """
+    return any(
+        words_present(v25, v10)
+        for v25 in variants_for_2025(row25)
+        for v10 in row10["_variants"]
+    )
+
+
 def score_pair(a: str, b: str) -> float:
     """Score two normalised skeletons; 0.0 means structurally impossible."""
     ca, cb = cjk_only(a), cjk_only(b)
@@ -121,6 +161,8 @@ def score_pair(a: str, b: str) -> float:
     if a == b:
         return 1.0
     if ca[0] != cb[0]:  # leading-connective gate
+        return 0.0
+    if not words_present(a, b):  # every 2010 word must be in the 2025 cell
         return 0.0
 
     seq = SequenceMatcher(None, ca, cb).ratio()

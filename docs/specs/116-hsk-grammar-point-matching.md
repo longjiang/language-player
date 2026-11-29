@@ -270,7 +270,19 @@ For a normalised pair `(a, b)`:
 1. If `a == b` → **1.0**.
 2. **Gate:** the first CJK character must match, else **0.0**. This single rule
    eliminates the worst false positives (see below).
-3. Otherwise:
+3. **Word rule (hard gate):** every Chinese word in the 2010 pattern must occur
+   in the 2025 cell, in order, else **0.0**. The words are the maximal CJK runs,
+   matched as an order-preserving *subsequence* so that fused bank notation still
+   aligns (`V1了就 V2` vs `……了……就……`). `不仅` is not `不但`, and `但是` is not
+   `可是`: those are synonyms, not the same pattern, and attaching one to the
+   other invents a correspondence neither syllabus makes.
+
+   > **Why subsequence, not substring.** The first version required each word as
+   > a contiguous substring and rejected `……了……（就）……` ↔ `V1了就 V2`, because
+   > the bank fuses `了…就` while 2025 separates them with an ellipsis. Matching
+   > each word as an in-order subsequence keeps the rule while tolerating that
+   > difference in spacing.
+4. Otherwise:
 
 ```
 seq  = SequenceMatcher(CJK(a), CJK(b)).ratio()      # content similarity
@@ -283,14 +295,14 @@ score = 0.65*seq + 0.20*ph + 0.15*len
 The `ph` term is what distinguishes `即使……，也……` (2 placeholders) from a bare
 `即使` — without it, short 2010 rows win by accident.
 
-4. **Single-character cap:** if the winning 2025 variant is **one** CJK
+5. **Single-character cap:** if the winning 2025 variant is **one** CJK
    character and the matched 2010 variant carries a slot, cap the score at
    **0.80**. A single Chinese character is too polysemous to auto-accept
    against a structural row — `上` matched "上 #" and `得` matched "得*"
    (must V) on one shared character. A bare 2010 word still matches exactly
    (`会、能` → `能`), which is correct. Capped rows go to adjudication.
 
-5. **Bare-word penalty:** if `a` has ≥1 placeholder and `b` has none, multiply
+6. **Bare-word penalty:** if `a` has ≥1 placeholder and `b` has none, multiply
    the score by **0.55**. A 2025 *pattern* must not attach to a 2010 row that
    is a single word — that is the exact shape of every false positive observed
    (`不是……，而是……` → bare `4.08.3 可不是！`, `无论……，都/也……` → bare
@@ -319,8 +331,10 @@ The deliberately low recall is by design: the remaining matches are recovered by
 [LLM adjudication](#adjudication-llm-first-human-second), not by lowering the
 bar and admitting false positives.
 
-At the final settings the pipeline produces **358 matched** (199 automatic +
-159 adjudicated) and **235 unmatched**, from 394 adjudicated decisions.
+At the final settings the pipeline produces **304 matched** (195 automatic +
+109 adjudicated) and **289 unmatched**, from 398 adjudicated decisions. The
+drop from 358 is the word rule doing its job: those pairings named a different
+word.
 
 ### 4. Acceptance and tie-breaking
 
@@ -353,6 +367,13 @@ Token-equality failures observed, all scoring 1.0 and all wrong:
 - `不是……，而是……` → `1.03.2 不是` (bare word beat the full pattern)
 - `就是……，也……` → `5.A14 也` (correct: a `就是…也…` pattern)
 - `连……也/都……，……更……` → `1.14.4 都 N`
+
+**Synonym matching was the largest precision defect.** Scoring on function
+alone paired different words: `不但……，而且……` was attached to
+`不仅……也/还/而且……`, and `虽然……，可是……` to `虽然……但是`. Rewriting the
+rule as a hard word gate removed 54 such pairings (358 → 304 matched) and
+*raised* gold precision/recall, because the candidates it rejects were the ones
+scoring high for the wrong reason.
 
 **Examples are not a usable join key.** Across every 2025×2010 pair in HSK 4,
 the highest example-sentence similarity was **0.48** — the two syllabi
@@ -525,6 +546,8 @@ The run is accepted only when **all** hold:
     `hsk_standard_course_2016_code` equals that decision's `chosen_code`, and it
     carries a `confidence`; every `auto` row has no decision and an empty
     `confidence`.
+13. Every matched row satisfies the word rule: some row of its 2010 code
+    contains all the 2010 words in the 2025 cell.
 
 ## Workplan
 
@@ -633,12 +656,12 @@ what the spec promised versus what shipped.
 | | |
 |---|---|
 | Rows | 593 |
-| Matched | 358 (199 automatic ≥ 0.85, 159 adjudicated) |
-| Unmatched | 235 |
-| Adjudication decisions | 394 (237 high, 157 medium, 0 low) |
+| Matched | 304 (195 automatic ≥ 0.85, 109 adjudicated) |
+| Unmatched | 289 |
+| Adjudication decisions | 398 |
 | Reused 2010 rows | 73 |
 | Unresolved `review` refs | 29 distinct |
-| Gold-set precision / recall at 0.85 | 0.93 / 0.64 |
+| Gold-set precision / recall at 0.85 | 0.93 / 0.78 |
 | Acceptance criteria | 10 of 10 pass, including byte-identical re-run |
 
 Three defects were found by running the pipeline, not by reading it, and all

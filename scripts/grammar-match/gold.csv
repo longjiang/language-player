@@ -8,8 +8,8 @@ id,acceptable,note
 71,,suffix 面 — no 2010 counterpart
 79,,adjective reduplication AA/AABB — absent from 2010 bank
 81,,measure-word list — no 2010 counterpart
-91,2.09.2,preposition 从 (time/place); 从 N1 到 N2 is the 2010 entry
-93,2.09.2,preposition 从 (direction/path)
+91,,2010 2.09.2 is 从…到…; 到 absent from 从1 — no match under the word rule
+93,,2010 2.09.2 names 到; absent from 从2
 90,2.05.1;7-9.050;1.14.4,group of modal adverbs — any member acceptable
 149,,prefix 老 — no 2010 counterpart
 150,,suffixes — no 2010 counterpart
@@ -26,7 +26,7 @@ id,acceptable,note
 340,,suffix 头 — no 2010 counterpart
 343,,measure-word 眼 — no 2010 counterpart
 384,4.15.1;4.20.4;5.05.4;5.27.1;4.19.3,directional complement extensions
-405,4.01.1,递进 construction — 不仅……也/还/而且…… is the closest entry
+405,,2010 4.01.1 is 不仅…也/还…; the cell says 不是…还… — different words
 358,5.05.1;5.18.3;5.34.1,conjunctions — group
 347,5.32.2,尽量/亲自 — 尽量 is the 2010 entry
 411,,suffixes 化/式/型/性 — no 2010 counterpart
@@ -37,7 +37,7 @@ id,acceptable,note
 454,4.02.4;7-9.121,concessive 虽……但…… — either acceptable
 463,,pronoun 我 listed oddly at 7-9 — no 2010 counterpart
 494,,七A八B — no 2010 counterpart
-503,4.19.4;7-9.079,概括来说 ~ 总的来说
+503,,"2010 4.19.4 is 总的来说; 概括来说 is different wording, so no match"
 571,7-9.113,（因）……故……
-528,7-9.133,X了又Y，Y了又X is the correct counterpart (not 3.07.1)
+528,,"2010 7-9.133 is X了又Y，Y了又X; 又 is absent, so no match under the word rule"
 581,7-9.112,任……也……

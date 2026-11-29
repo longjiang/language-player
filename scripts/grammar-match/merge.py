@@ -47,8 +47,11 @@ from match import (  # noqa: E402
     CandidateIndex,
     load_2010,
     load_2025,
+    score_pair,
     select,
     status_for,
+    variants_for_2025,
+    word_compatible,
 )
 
 # Appended after the 15 core columns so existing consumers keep their order.
@@ -71,6 +74,20 @@ def cell(value: str) -> str:
     so quoted embedded newlines are normalised to `\n` here.
     """
     return value.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _best_row_for(row25: dict, candidates: list[dict]) -> tuple[dict | None, float]:
+    """The most similar row of a code that still satisfies the word rule."""
+    best, best_score = None, -1.0
+    for cand in candidates:
+        if not word_compatible(row25, cand):
+            continue
+        score = max((score_pair(v25, v10)
+                     for v25 in variants_for_2025(row25)
+                     for v10 in cand["_variants"]), default=0.0)
+        if score > best_score:
+            best, best_score = cand, score
+    return best, best_score
 
 
 def normalize_code(raw: str) -> str:
@@ -119,9 +136,12 @@ def main() -> None:
     rows25 = load_2025(args.extracted_dir)
     rows10 = load_2010(args.extracted_dir)
     index = CandidateIndex(rows10)
-    by_code = {}
+    # A code spans several rows (e.g. 2.14.2 has three). Pick the row whose
+    # words actually line up with the 2025 cell -- taking the first row of the
+    # code attached an example describing a different pattern.
+    by_code: dict[str, list[dict]] = defaultdict(list)
     for row in rows10:
-        by_code.setdefault(row["code"], row)
+        by_code[row["code"]].append(row)
 
     # 1. Automatic decisions.
     auto: dict[int, tuple[float, dict | None, str]] = {}
@@ -139,6 +159,7 @@ def main() -> None:
         print(f"warning: no {args.adjudications}; using automatic decisions only", file=sys.stderr)
 
     final: dict[int, tuple[dict | None, float, str, str]] = {}
+    bad_chosen: list[tuple[int, str, str]] = []
     for row in rows25:
         rid = int(row["id"])
         score, row10, status = auto[rid]
@@ -156,9 +177,23 @@ def main() -> None:
             # `status` stays the scorer's verdict; `source` records that a
             # decision produced the final pairing. Overwriting status with
             # "adjudicated" duplicated match_source and lost the scorer's view.
-            final[rid] = (by_code[chosen], float(score), status, "adjudicated")
+            row10, best = _best_row_for(row, by_code[chosen])
+            if row10 is None:
+                bad_chosen.append((rid, row["grammar_point"], chosen))
+                final[rid] = (None, float(score), status, "adjudicated")
+            else:
+                final[rid] = (row10, best, status, "adjudicated")
         else:
             final[rid] = (None, float(score), status, "adjudicated")
+
+    if bad_chosen:
+        print(f"\nERROR: {len(bad_chosen)} adjudications violate the word rule "
+              "(no row of the chosen code contains the 2025 words):", file=sys.stderr)
+        for rid, gp, code in bad_chosen:
+            print(f"  id {rid}: {gp!r} -> {code}", file=sys.stderr)
+        print("\nRevise adjudications.csv so every chosen code satisfies the rule, "
+              "or set it to none.", file=sys.stderr)
+        raise SystemExit(1)
 
     # 3. code -> [2025 ids] for review resolution.
     code_to_ids: dict[str, list[int]] = defaultdict(list)
