@@ -49,6 +49,8 @@ interface TextActionMenuProps {
    *  (1.33 for single-line subtitles — SPEC-051's only non-default value);
    *  default 1. */
   triggerTextScale?: number;
+  /** Hide the Speak action (AI Chat narration is scene text, never spoken). */
+  hideSpeak?: boolean;
   children: React.ReactNode;
 }
 
@@ -62,7 +64,7 @@ type ActionKind = 'explain' | 'translate';
  * AI explain and translate open their own result modals.
  */
 export function TextActionMenu(props: TextActionMenuProps) {
-  const { text, l2Code, l1Code, context, className, centered = false, fitContent = false, triggerTextScale = 1, children } = props;
+  const { text, l2Code, l1Code, context, className, centered = false, fitContent = false, triggerTextScale = 1, hideSpeak = false, children } = props;
   const { l1Lang } = useLanguage();
   const effectiveL1 = l1Code ?? l1Lang.code;
   const t = useT();
@@ -145,12 +147,14 @@ export function TextActionMenu(props: TextActionMenuProps) {
       image: sf('doc.on.doc'),
       imageColor: ICON_PRIMARY,
     },
-    {
-      id: 'speak',
-      title: isSpeaking ? t('action.stop') : t('action.speak'),
-      image: sf(isSpeaking ? 'stop.fill' : 'speaker.wave.2'),
-      imageColor: ICON_PRIMARY,
-    },
+    ...(hideSpeak
+      ? []
+      : [{
+          id: 'speak',
+          title: isSpeaking ? t('action.stop') : t('action.speak'),
+          image: sf(isSpeaking ? 'stop.fill' : 'speaker.wave.2'),
+          imageColor: ICON_PRIMARY,
+        }]),
     {
       id: 'explain',
       title: t('action.let_ai_explain'),

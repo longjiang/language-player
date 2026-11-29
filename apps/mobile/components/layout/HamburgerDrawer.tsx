@@ -7,7 +7,7 @@ import { Pressable } from '@/components/ui/pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useT } from '@/hooks/use-t';
-import { BookMarked, BookOpen, Clapperboard, ClipboardCheck, Compass, FileText, Globe, ImageIcon, RotateCcw, Tv, Upload } from 'lucide-react-native';
+import { BookMarked, BookOpen, Clapperboard, ClipboardCheck, Compass, FileText, Globe, ImageIcon, MessageCircle, RotateCcw, Tv, Upload } from 'lucide-react-native';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { SIDEBAR_EDGE_MARGIN } from '@/components/ui/sidebar';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -57,6 +57,7 @@ const NAV_GROUPS: NavGroup[] = [
       { key: 'title.dictionary', href: '/(tabs)/(vocab)' },
       { key: 'title.review', href: '/(tabs)/(vocab)/review' },
       { key: 'title.tasks', href: '/(tabs)/(vocab)/tasks', requiresTextbook: true },
+      { key: 'title.ai_chat', href: '/(tabs)/(vocab)/ai-chat' },
     ],
   },
 ];
@@ -91,6 +92,7 @@ const NAV_ICONS: Record<string, React.JSX.Element> = {
   'image-reader': <ImageIcon size={16} color={ICON_COLOR} />,
   dictionary: <BookMarked size={16} color={ICON_COLOR} />,
   review: <RotateCcw size={16} color={ICON_COLOR} />,
+  'ai-chat': <MessageCircle size={16} color={ICON_COLOR} />,
 };
 
 /** Extract last path segment as icon key (e.g., "/(tabs)/(media)/live-tv" → "live-tv"). */

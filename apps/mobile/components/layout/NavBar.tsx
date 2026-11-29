@@ -51,6 +51,7 @@ const NAV_GROUPS: NavGroup[] = [
       { key: 'title.dictionary', href: '/(tabs)/(vocab)', sf: 'character.book.closed' },
       { key: 'title.review', href: '/(tabs)/(vocab)/review', sf: 'arrow.clockwise' },
       { key: 'title.tasks', href: '/(tabs)/(vocab)/tasks', sf: 'checklist', requiresTextbook: true },
+      { key: 'title.ai_chat', href: '/(tabs)/(vocab)/ai-chat', sf: 'bubble.left.and.bubble.right' },
     ],
   },
 ];

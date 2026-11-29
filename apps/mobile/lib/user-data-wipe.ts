@@ -54,6 +54,7 @@ const ASYNC_PREFIXES = [
   'reader_anchor_url_',        // web reader page anchors
   'lp:textbook:',              // task responses, attempts and timestamps (SPEC-111)
   'lp-ask-ai:',                // Ask-AI transcripts (keyed by video/book/image/note)
+  'lp:ai-chat:',               // AI Chat conversation mirrors (SPEC-115)
 ];
 
 /** Remove all account-scoped local user data. */
