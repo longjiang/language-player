@@ -218,7 +218,7 @@ export function NewChatForm() {
             type="button"
             onClick={() => void start()}
             disabled={!canStart}
-            className={buttonVariants({ size: 'default' })}
+            className={`${buttonVariants({ size: 'default' })} ${canStart ? '' : 'opacity-50'}`}
           >
             {starting && <Loader2 className="h-4 w-4 animate-spin" />}
             {starting ? t('msg.ai_chat_starting') : t('action.start_chat')}

@@ -191,7 +191,7 @@ export default function NewAiChatScreen() {
         )}
 
         <Button
-          className="mt-6"
+          className={`mt-6 ${canStart ? '' : 'opacity-50'}`}
           onPress={() => void start()}
           disabled={!canStart}
         >
