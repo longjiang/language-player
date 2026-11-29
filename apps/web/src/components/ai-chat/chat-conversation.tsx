@@ -307,8 +307,11 @@ export function ChatConversation({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-center gap-3 border-b border-border p-3">
-        {!embedded && (
+      {/* Embedded (the textbook's role-play panel) the host screen owns the title, the close
+          control and the scene — so this header would be a second one, and its back link would
+          leave the task. The character's face is still in its dialogue bubbles. */}
+      {!embedded && (
+        <div className="flex shrink-0 items-center gap-3 border-b border-border p-3">
           <Link
             href={`/${l1.code}/${l2.code}/ai-chat`}
             aria-label={t('action.back')}
@@ -316,29 +319,31 @@ export function ChatConversation({
           >
             <ArrowLeft className="h-4 w-4" />
           </Link>
-        )}
-        <button
-          type="button"
-          onClick={() => setDetailsOpen(true)}
-          title={t('title.conversation_details')}
-          aria-label={t('title.conversation_details')}
-          className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <ChatAvatar avatar={effectiveConversation.avatar} size={40} />
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-sm font-semibold text-foreground">{title}</h1>
-            <p className="truncate text-xs text-muted-foreground">
-              {conversationSubtitle(effectiveConversation)}
-            </p>
-          </div>
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={() => setDetailsOpen(true)}
+            title={t('title.conversation_details')}
+            aria-label={t('title.conversation_details')}
+            className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <ChatAvatar avatar={effectiveConversation.avatar} size={40} />
+            <div className="min-w-0 flex-1">
+              <h1 className="truncate text-sm font-semibold text-foreground">{title}</h1>
+              <p className="truncate text-xs text-muted-foreground">
+                {conversationSubtitle(effectiveConversation)}
+              </p>
+            </div>
+          </button>
+        </div>
+      )}
 
-      <ChatDetailsDialog
-        conversation={effectiveConversation}
-        open={detailsOpen}
-        onOpenChange={setDetailsOpen}
-      />
+      {!embedded && (
+        <ChatDetailsDialog
+          conversation={effectiveConversation}
+          open={detailsOpen}
+          onOpenChange={setDetailsOpen}
+        />
+      )}
 
       <div
         ref={scrollRef}
