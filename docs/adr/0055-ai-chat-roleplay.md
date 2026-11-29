@@ -1,6 +1,6 @@
 # ADR-0055 — AI Chat: server-side role-play conversations, one shared chat core, Pro-only
 
-**Status:** Proposed (2026-11-29) — approved for design by the product owner; binding once implementation starts
+**Status:** Accepted (2026-11-29) — implemented in code; the Supabase migration is pending application and the avatar sheet's 11 off-grid cells are pending regeneration
 **Revision 1 (2026-11-29):** replies are segmented into **dialogue** and **narration**, the student can send **actions** (Say/Do), and the situation can be expanded by a Pro-gated **Auto-fill more details** call. Decision 5 is amended (a turn is a segment array, not one plain string; narration is L2 and tokenized but never spoken), decisions 1–4 and 6 stand (decision 3's Pro gate now also covers the situation-details route), and decision 7 records the scene-expansion call. No new table or endpoint family beyond the situation-details route; the messages row now stores parsed segments instead of a single content string.
 **Revision 2 (2026-11-29):** a student action is **absorbed into the AI's narration** instead of being rendered as its own block (decision 7 amended), and each conversation gets an **avatar cast from a 10×20 portrait sheet** by the metadata call (decision 8 added). The action row still exists in storage for history/retry; only its rendering changed. The avatar adds two nullable columns to the conversation row, no new table or endpoint.
 **See also:**

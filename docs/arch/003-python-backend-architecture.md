@@ -54,6 +54,7 @@ register_routes(MyApp)       # 29 blueprints
 | Blueprint | Routes File | Endpoints |
 |---|---|---|
 | **core_bp** | `routes/core.py` | `/`, `/chatgpt`, `/images/<term>`, `/img/<term>`, `/timedtext`, `/get_best_l1_subs`, `/get_best_l2_subs`, `/python_version` |
+| **ai_chat_bp** | `routes/ai_chat.py` | SPEC-115: `GET|POST /ai-chat/conversations`, `GET|DELETE /ai-chat/conversations/<id>`, `POST /ai-chat/conversations/<id>/messages` (SSE; opener / say / action / retry), `POST /ai-chat/situation/details`. Owner-scoped; the three model-calling routes are Pro-gated |
 | **text_bp** | `routes/text_routes.py` | `/lemmatize-spacy`, `/lemmatize-chinese`, `/lemmatize-japanese`, `/lemmatize-korean`, `/lemmatize-turkish`, `/lemmatize-arabic`, `/lemmatize-persian`, `/lemmatize-russian`, `/lemmatize-burmese`, `/lemmatize-simple`, `/lemmatize-lemmatization-lists`, `/lemmatize-unified`, `/inflect-pattern`, `/inflect-pymorphy` |
 | **translate_bp** | `routes/translate.py` | `/translate` (GET/POST), `/translate_array` (POST) |
 | **dictionary_bp** | `routes/dictionary.py` | `/dictionary/lookup` (POST) — server-side dictionary search with LLM fallback |
@@ -84,6 +85,19 @@ register_routes(MyApp)       # 29 blueprints
 | `/timedtext` | GET | YouTube captions. Params: `v` (video ID), `type=list`, `name`, `lang`, `tlangs`. | — |
 | `/get_best_l1_subs` | GET | Best available L1 subtitles for a video. Params: `v`, `l1`, `l2`. | — |
 | `/get_best_l2_subs` | GET | Best available L2 subtitles for a video. Params: `v`, `l2`, `cache`. | — |
+
+### AI Chat Endpoints (`routes/ai_chat.py`)
+
+| Endpoint | Method | Purpose | Auth / Pro | Limit |
+|---|---|---|---|---|
+| `/ai-chat/conversations?l2=` | GET | List the caller's conversations for one L2 (empty conversations are hidden/swept) | auth | 120/min |
+| `/ai-chat/conversations` | POST | Create a scene (`situation`, `studentRole`, `aiRole`, `l1Code`, `l2Code`) | auth + Pro | 60/min |
+| `/ai-chat/conversations/<id>` | GET | Conversation + ordered messages (segments) | auth | 120/min |
+| `/ai-chat/conversations/<id>` | DELETE | Hard delete (messages cascade) | auth | 60/min |
+| `/ai-chat/conversations/<id>/messages` | POST | SSE turn: `{opener}`, `{text, kind, clientMessageId}`, or `{retry, clientMessageId, text?}`. Emits `s`/`t` segment events, `title`/`avatar` after the opener, then `[DONE]` | auth + Pro | 30/min |
+| `/ai-chat/situation/details` | POST | Auto-fill more details (≤100 words, appended by the client) | auth + Pro | 20/min |
+
+The server owns the prompt, history, reply parser and title/avatar metadata; clients send only a turn. Tables: `ai_chat_conversations`, `ai_chat_messages` (SPEC-115, migration `202611290001_ai_chat.sql`).
 
 ### Lemmatization Endpoints (`routes/text_routes.py`)
 
