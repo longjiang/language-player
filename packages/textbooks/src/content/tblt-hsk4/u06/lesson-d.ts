@@ -480,7 +480,6 @@ export const lessonD: LessonMeta = {
         {
           kind: 'record',
           prompt: '按照你写的草稿，录一段介绍自己城市的公共交通的音频。',
-          maxDurationSec: 180,
           required: true,
         },
       ],

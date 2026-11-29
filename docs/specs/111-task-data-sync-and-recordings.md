@@ -122,7 +122,7 @@ Decided, not deferred:
 | Dev builds | iOS device **46** and Android **45**, both with the permission verified in the artifact | `.dev-builds/`, `docs/versioning/build-ledger.md` |
 | TOC gating | live slots fetched in `/tasks/state` batches, passed to `bookProgress` | `apps/web/src/components/textbook/textbook-toc.tsx` |
 | Logout wipe | `lp:textbook:` and `lp:task-sync:` removed on pastHydration both platforms | web + mobile `user-data-wipe.ts` |
-| Content | D ➐ records (180 s, required); content version 3 → 4 | `packages/textbooks/src/content/tblt-hsk4/u06/lesson-d.ts` |
+| Content | D ➐ records (default 30-minute limit, required); content version 3 → 4 | `packages/textbooks/src/content/tblt-hsk4/u06/lesson-d.ts` |
 
 **Known gaps at the end of this pass** (deliberate, each with a next step):
 
@@ -168,9 +168,8 @@ export interface RecordStimulus {
   /** Prompt shown above the control, in L2 (tokenized like other instructions). */
   prompt?: string;
   /** The recorder's stop limit, in seconds. Defaults to `RECORDING_MAX_SEC`
-   *  (1800) from `packages/textbooks`; a task may lower it (➐'s five short notes
-   *  suggest about a minute). **Client-enforced only** — the server bounds storage
-   *  by bytes, not by time (ADR-0053 rev. 3). */
+   *  (1800) from `packages/textbooks`; a task may lower it. **Client-enforced
+   *  only** — the server bounds storage by bytes, not by time (ADR-0053 rev. 3). */
   maxDurationSec?: number;
   /** Whether the task cannot be completed until this take is stored.
    *  Defaults to `true`: a `record` stimulus is a requirement unless the content
