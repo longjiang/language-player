@@ -37,7 +37,7 @@ CORE_COLUMNS = [
     "hsk_standard_course_2016_code", "pattern", "english",
     "review", "example", "example_translation", "czh_2016_lecture_url",
 ]
-PROVENANCE_COLUMNS = ["match_score", "match_status", "match_source",
+PROVENANCE_COLUMNS = ["scorer_score", "scorer_status", "match_source",
                       "confidence", "rationale"]
 COLUMNS = CORE_COLUMNS + PROVENANCE_COLUMNS
 
@@ -236,11 +236,11 @@ def main() -> None:
             prov_ok = False
             failures.append(f"id {r['id']} has unknown match_source {src!r}")
 
-        status = r["match_status"]
+        status = r["scorer_status"]
         if status not in {"matched", "needs_review", "unmatched"}:
             prov_ok = False
-            failures.append(f"id {r['id']} has unknown match_status {status!r}")
-        elif status == "matched" and float(r["match_score"]) < 0.85:
+            failures.append(f"id {r['id']} has unknown scorer_status {status!r}")
+        elif status == "matched" and float(r["scorer_score"]) < 0.85:
             prov_ok = False
             failures.append(f"id {r['id']} is 'matched' below the 0.85 threshold")
         if src == "auto" and status != "matched":

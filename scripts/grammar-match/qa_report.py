@@ -117,7 +117,7 @@ def main() -> None:
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
     header = ["id", "hsk_2025_level", "grammar_point", "category_1",
-              "hsk_standard_course_2016_code", "match_status", "confidence",
+              "hsk_standard_course_2016_code", "match_source", "confidence",
               "rationale", "review_resolved"]
     out = []
     unmatched = []
@@ -132,7 +132,7 @@ def main() -> None:
             "grammar_point": r["grammar_point"],
             "category_1": r["category_1"],
             "hsk_standard_course_2016_code": code,
-            "match_status": status,
+            "match_source": status,
             "confidence": d.get("confidence", "auto"),
             "rationale": d.get("rationale", ""),
             "review_resolved": r["review"],

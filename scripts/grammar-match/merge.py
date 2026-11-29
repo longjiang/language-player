@@ -57,7 +57,7 @@ from match import (  # noqa: E402
 # Appended after the 15 core columns so existing consumers keep their order.
 # They exist so an adjudication can be reviewed inline, next to the row it
 # describes, instead of by joining against adjudications.csv.
-PROVENANCE_COLUMNS = ["match_score", "match_status", "match_source",
+PROVENANCE_COLUMNS = ["scorer_score", "scorer_status", "match_source",
                       "confidence", "rationale"]
 
 THRESHOLD_MATCHED = 0.85

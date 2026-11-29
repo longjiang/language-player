@@ -145,6 +145,15 @@ consumer reading by name or by index is unaffected.
 > to the row it describes is materially easier than a join, and the extra columns
 > are inert for consumers that ignore them.
 
+> **Why `scorer_*` and not `match_*`.** The columns were first named
+> `match_score` / `match_status`, which read as the row's outcome. They are not:
+> 109 of the 304 matched rows show `unmatched` or `needs_review` *and* carry a
+> 2010 payload, because the scorer produced nothing and a decision supplied the
+> match. Row 55 (`处所+有+数量短语+名词`) is the canonical case —
+> `scorer_score 0.0`, `scorer_status unmatched`, `match_source adjudicated`,
+> code `1.10.1`. Renaming removed the apparent contradiction without changing
+> the data.
+
 ## Output record: field provenance
 
 | # | Field | Source | Rule |
@@ -164,9 +173,9 @@ consumer reading by name or by index is unaffected.
 | 13 | `example` | 2010 `example` | Verbatim. Empty if unmatched. |
 | 14 | `example_translation` | 2010 `example_translation` | Verbatim. Empty if unmatched. |
 | 15 | `czh_2016_lecture_url` | 2010 `url` | Verbatim. Empty if unmatched. |
-| 16 | `match_score` | scorer | Best candidate score, 4 dp. Diagnostic. |
-| 17 | `match_status` | scorer | `matched` / `needs_review` / `unmatched` — what the *scorer* decided, before adjudication. |
-| 18 | `match_source` | pipeline | `auto` (score ≥ 0.85), `adjudicated` (a decision exists), or `unmatched`. |
+| 16 | `scorer_score` | scorer | Best candidate score, 4 dp. Diagnostic only. |
+| 17 | `scorer_status` | scorer | `matched` / `needs_review` / `unmatched` — the **scorer's** verdict, *before* adjudication. |
+| 18 | `match_source` | pipeline | `auto` (score ≥ 0.85) or `adjudicated` (a decision produced the pairing). |
 | 19 | `confidence` | `adjudications.csv` | `high` / `medium` / `low`. **Empty for `auto`** — inventing a confidence would misrepresent the scorer as a decision. |
 | 20 | `rationale` | `adjudications.csv` | One line explaining the choice. Empty for `auto`. |
 
@@ -295,14 +304,24 @@ score = 0.65*seq + 0.20*ph + 0.15*len
 The `ph` term is what distinguishes `即使……，也……` (2 placeholders) from a bare
 `即使` — without it, short 2010 rows win by accident.
 
-5. **Single-character cap:** if the winning 2025 variant is **one** CJK
+5. **Descriptive cells are not auto-matched.** A cell that *describes* a
+   pattern instead of quoting it (`处所+有+数量短语+名词`, `主语+把+宾语+…`) leads
+   with a slot label, so the leading-character gate compares 处 against the
+   pattern's first real word. Relaxing the gate for `+` cells was implemented and
+   **reverted**: it lifted such a row's score from 0.0 to 0.35 — still far below
+   acceptance — and replaced "no candidate" with a *wrong* suggestion
+   (`5.11.2 有所 V` for row 55). 82 of the 90 `+` cells score below 0.70 with the
+   gate open, so the change lowered diagnostic quality without gaining matches.
+   These rows are handled by adjudication instead.
+
+6. **Single-character cap:** if the winning 2025 variant is **one** CJK
    character and the matched 2010 variant carries a slot, cap the score at
    **0.80**. A single Chinese character is too polysemous to auto-accept
    against a structural row — `上` matched "上 #" and `得` matched "得*"
    (must V) on one shared character. A bare 2010 word still matches exactly
    (`会、能` → `能`), which is correct. Capped rows go to adjudication.
 
-6. **Bare-word penalty:** if `a` has ≥1 placeholder and `b` has none, multiply
+7. **Bare-word penalty:** if `a` has ≥1 placeholder and `b` has none, multiply
    the score by **0.55**. A 2025 *pattern* must not attach to a 2010 row that
    is a single word — that is the exact shape of every false positive observed
    (`不是……，而是……` → bare `4.08.3 可不是！`, `无论……，都/也……` → bare
