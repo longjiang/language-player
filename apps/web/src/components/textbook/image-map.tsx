@@ -11,11 +11,11 @@ import { BlankField } from './blank-field';
 /**
  * An image with interactive blanks and their labels positioned over it.
  *
- * A ➊'s map is drawn **without** city names or `( )` brackets: each leader line ends where
- * its name belongs, and a pin carries the name and the blank that answers it. The label is
- * far-end anchored — the group is right-aligned at the line's end, so the blank sits
- * nearest the line and the name to its left, and no group can run off the right edge of
- * the image.
+ * A ➊'s map is drawn **without** city names, `( )` brackets or leader lines: it is the
+ * country and ten dots. A pin carries the dot's name and the blank that answers it, and
+ * `placement` says which side of the dot the pair goes on — above, below, or to the right —
+ * so a label can be kept where there is room instead of pinned to a line that a narrow
+ * screen squeezes.
  *
  * A label is tokenized L2 text, so a word can be looked up before it is answered; the
  * blank is the compact `cell` printing the workbook gives a picture-set answer. The
@@ -64,19 +64,22 @@ export function ImageMap({ map }: { map: ImageMapStimulus }) {
           {map.pins.map((pin) => {
             const blank = blanks[pin.blankId];
             if (!blank) return null;
+            const placement = pin.placement ?? 'above';
+            // The group is placed relative to the dot: centred above it, centred below it,
+            // or starting to its right and vertically centred on it. `10px` is the gap that
+            // keeps the text off the dot itself.
+            const transform =
+              placement === 'below'
+                ? 'translate(-50%, 10px)'
+                : placement === 'right'
+                  ? 'translate(10px, -50%)'
+                  : 'translate(-50%, calc(-100% - 10px))';
             return (
               <span
                 key={pin.blankId}
-                // Right edge at the leader line's end; the group grows leftwards, which
-                // keeps the right-edge pins (北京, 上海, 哈尔滨) inside the frame.
+                data-placement={placement}
                 className="absolute flex items-center gap-1.5 whitespace-nowrap"
-                style={{
-                  left: `${pin.x}%`,
-                  // Clamped so a label whose line ends right at the top or bottom edge is
-                  // not half-clipped by the frame's `overflow-hidden`.
-                  top: `clamp(1.25rem, ${pin.y}%, calc(100% - 1.25rem))`,
-                  transform: 'translate(-100%, -50%)',
-                }}
+                style={{ left: `${pin.x}%`, top: `${pin.y}%`, transform }}
               >
                 {pin.label && (
                   // A chip, not bare text: a label that lands on the map has to stay

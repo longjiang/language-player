@@ -28,7 +28,7 @@ The defining property of this content, and therefore of this feature, is that **
 
 | Task | Stimulus | Response | Answer source |
 |---|---|---|---|
-| **A ➊** | map of China (transparent, no printed names) | 10 tokenized city labels, each with a blank; 1 given | picture set A–J |
+| **A ➊** | map of China (transparent, dots only) | 10 tokenized city labels, each with a blank, placed above/below/right of its dot; 1 given | picture set A–J |
 | **A ➋** | 7 transport announcements | 7 numbered blanks, 1 given | picture set A–G |
 | **A ➌** | two 5-row tables (how they went, where they went) | 2 picture-letter blanks per row | picture sets A–E and a–e |
 | **A ➍** | ➌'s five recordings, one per sub-item | 17 word blanks, 4 given | one pool per summary, printed under it |
@@ -143,7 +143,7 @@ These are the members of the `Stimulus` union in `packages/textbooks/src/types.t
 | `passage` | A ➍, B ➋, B ➌, B ➎, B ➏, C ➌, D ➊, D ➌, D ➍, E ➌ | running L2 text carrying inline `{{bN}}` blanks |
 | `dialogue` | C ➍ | speaker-labelled lines carrying inline blanks |
 | `pictureSet` | A ➊, A ➋, A ➌, B ➎, C ➊, C ➋, E ➊, E ➋ | lettered image grid the blanks reference by letter. A set a blank answers from is offered in the dialog at the blank and **not printed**; a set no blank answers from (E ➊/➋'s vocabulary) prints as a reference grid |
-| `imageMap` | A ➊ | image with positioned pins, each pin holding a tokenized label and its blank |
+| `imageMap` | A ➊ | image with positioned dots, each pin holding a tokenized label and its blank above, below or to the right of the dot |
 | `dataTable` | A ➌, B ➊, B ➋, B ➌ | tabular data; cells **and headings** are L2 text and may carry blanks, a column may carry a picture above its name (`columnImages`), and a row may carry a decorative icon (`TableRow.icon`) drawn outside that text |
 | `orderList` | D ➋ | rows the student drags into the recording's order; each row writes its 1-based position into its own blank, and may carry a description blank (see [Order by dragging](#order-by-dragging)) |
 | `numberedBlanks` | A ➋, C ➊, C ➋ | a `① ___ ② ___` row, for tasks with no passage |
@@ -316,13 +316,14 @@ merely nicer:
   brackets, so 西安's A exists only in the blank: a pin for a `given` blank renders the same
   read-only cell as everywhere else (showing A, tappable to see the picture), and skipping
   it would leave 西安 with a name and no answer.
-- **A map pin is the end of a leader line, not the leader line's dot.** The line points at
-  the name that used to be printed there; the pin anchors the tokenized label and puts the
-  blank beside it, the group right-aligned at the line's end so nothing runs off the right
-  edge. The workbook's `（ ）` brackets are gone from both the image and the instruction
-  (`在城市名称旁边写下对应的景点`). `validateTask` still rejects a pin outside 0–100 on both
-  axes, because such a control is clipped by the frame's `overflow-hidden` and the blank
-  silently becomes unanswerable.
+- **A map pin is a dot, and `placement` says which side the text goes on.** The drawing is
+  the country with ten dots and nothing else — no leader lines, which did not read well on
+  a narrow screen. A pin puts the tokenized label and its blank **above**, **below** or to
+  the **right** of its dot, chosen per pin where there is room; the group is centred on the
+  dot for above/below and starts to its right for right. The workbook's `（ ）` brackets are
+  gone from both the image and the instruction (`在城市名称旁边写下对应的景点`).
+  `validateTask` still rejects a pin outside 0–100 on both axes, because such a control is
+  clipped by the frame's `overflow-hidden` and the blank silently becomes unanswerable.
 
 ### Response kinds
 
@@ -1118,7 +1119,7 @@ with filesystem access:
 Binary media does **not** go in the repository. The pilot unit alone is ~31 MB once extracted (25 MB of audio, 6 MB of images); a book is ~6 units, and this platform expects many books and levels.
 
 - Media is served from the existing PHP shared host behind a single **`ASSET_BASE_URL`** constant — see ADR-0043. No CDN or object-storage service exists in this project today, and none is being introduced here.
-- Content files store **relative asset keys** (`tblt-hsk4/u06/a1-map-v2.png`), never absolute URLs, so the base can change without touching content.
+- Content files store **relative asset keys** (`tblt-hsk4/u06/a1-map-v3.png`), never absolute URLs, so the base can change without touching content.
 - The **vision** path already exists for pages whose content is embedded in images: `POST /vision` (`zerotohero-python-server/routes/core.py:124–150`), with `IMAGE_OCR_PROMPT` in `packages/shared/src/markdown/vision.ts` and a working caller for PDF pages (`apps/web/src/lib/pdf-book.ts:143 pdfPageToMarkdown`). Extraction reuses this rather than building new tooling.
 
 ### Where media lives, and the one step to publish it
@@ -1425,7 +1426,7 @@ Per ADR-0003, UI components are **not shared** between web and mobile; logic and
 | `TextOptionRow` | One text option as a dialog row: a bordered marker is the only pick control and the statement is tokenized beside it, so a look-up cannot choose it. The marker is the option's letter when the bank names one, or a check box when the item *is* the word. Hover-highlighted on web and pressed-highlighted on mobile; `used` dims (and strikes, on web) a spent option while keeping it pickable. The dialog lists these rows in a single column |
 | `BlankChoiceProvider` / `useBlankChoice` | The task's choice dialog and its opener: a `pictureSet`'s pictures and pictured banks as a tile grid, text-only banks as a single column of `TextOptionRow`s, or a bank offered in the dialog (`Bank.choicesInDialog`). One dialog per task; a blank calls `open(blankId)` |
 | `PictureBlankCell` | A picture-set blank printed as a small tappable cell (map pin, numbered row, table cell), showing the letter and opening the dialog. A **`given`** cell (C ➊'s ① A) is still tappable: it keeps the dashed worked-example border, and opens the choices read-only so the student can see which picture the prefilled letter stands for |
-| `ImageMap` | Image with positioned pins at the ends of its leader lines, each holding a tokenized L2 label and its blank (right-aligned at the line's end, the blank nearest the line). The map itself prints no names; A ➊'s labels are content (`ImageMapPin.label`). A `given` pin renders the read-only cell rather than being skipped |
+| `ImageMap` | Image with positioned dots, each pin holding a tokenized L2 label and its blank **above**, **below** or to the **right** of its dot (`ImageMapPin.placement`, default above). The map itself prints no names or leader lines; A ➊'s labels are content (`ImageMapPin.label`). A `given` pin renders the read-only cell rather than being skipped |
 | `DataTable` | Tabular stimulus with optionally blank cells. A `columnImages` photo is shown whole (`object-contain`) in its fixed-height cell |
 | `OrderList` | D ➋'s drag list: a grip per draggable row (native drag-and-drop on web, `PanResponder` on mobile, arrow keys on web, accessibility actions on mobile), the topic tokenized, the description blank at the end, and rows tinted green/red by their slot once the answers are checked. Writes positions through `orderFromPositions` / `moveRow` / `moveRowBy` in `packages/textbooks` |
 | `MockAppFrame` | The page's **launch button** plus the panel the app opens in — the close, the sandboxed app, then the `‹ Task 1/6 ✔ ›` paginator left-aligned above the prompt (with its translation and the worked example's note), and the controls (help mode, hint, Check answer, Next / All Done!) under it (see below) |
@@ -1791,7 +1792,7 @@ This is the highest-effort, lowest-reuse stimulus in the pilot and is scheduled 
 > needed once the bytes landed.
 >
 > **Verified in a browser (web), 2026-09-12.** Web has now been rendered in Chromium
-> and measured, at 1024, 1280 and 1440px: A ➊ (map, 10 labelled pins, 10-picture set), A ➍
+> and measured, at 1024, 1280 and 1440px: A ➊ (dot map, 10 labelled pins, 10-picture set), A ➍
 > (cloze), B ➌ (two price tables + two banks), B ➍ (mock app frame, `0 / 6` progress
 > and its hint control), C ➍ (dialogue), D ➋ (table), D ➏ (five note cards) and E ➊
 > (picture set + boxed per-character dictation) all render, with no element past its

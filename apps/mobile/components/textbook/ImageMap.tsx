@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Image, View } from 'react-native';
+import { Image, View, type ViewStyle } from 'react-native';
 import { createAssetResolver, type ImageMapStimulus } from '@langplayer/textbooks';
 import { ASSET_BASE_URL } from '@/lib/asset-url';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -10,11 +10,11 @@ import { BlankField } from './BlankField';
 /**
  * An image with interactive blanks and their labels positioned over it.
  *
- * A ➊'s map is drawn **without** city names or `( )` brackets: each leader line ends where
- * its name belongs, and a pin carries the name and the blank that answers it. The label is
- * far-end anchored — the group is right-aligned at the line's end, so the blank sits
- * nearest the line and the name to its left, and no group can run off the right edge of
- * the image.
+ * A ➊'s map is drawn **without** city names, `( )` brackets or leader lines: it is the
+ * country and ten dots. A pin carries the dot's name and the blank that answers it, and
+ * `placement` says which side of the dot the pair goes on — above, below, or to the right —
+ * so a label can be kept where there is room instead of pinned to a line that a narrow
+ * screen squeezes.
  *
  * A label is tokenized L2 text, so a word can be looked up before it is answered; the
  * blank is the compact `cell` printing the workbook gives a picture-set answer. The
@@ -23,7 +23,8 @@ import { BlankField } from './BlankField';
  * Pin coordinates are percentages of the image, and the image is laid out at the ratio the
  * content declares (`aspectRatio`) so `onLayout` can convert those percentages into points.
  * Positioning RN children by percentage strings is unreliable across platforms, so the
- * measured size is used explicitly.
+ * measured size is used explicitly. A group placed above or below is given a fixed width
+ * and centred on the dot; the label is at most three characters, so one width fits all.
  */
 export function ImageMap({ map }: { map: ImageMapStimulus }) {
   const ctx = useTextbookTask();
@@ -80,21 +81,29 @@ export function ImageMap({ map }: { map: ImageMapStimulus }) {
           map.pins.map((pin) => {
             const blank = blanks[pin.blankId];
             if (!blank) return null;
+            const placement = pin.placement ?? 'above';
+            const dotX = (pin.x / 100) * size.width;
+            const dotY = (pin.y / 100) * size.height;
+            // A fixed box for the above/below placements, so centring needs no measurement;
+            // the widest label is three characters, which fits with slack.
+            const groupWidth = 120;
+            const style: ViewStyle =
+              placement === 'right'
+                ? { position: 'absolute', left: dotX + 10, top: dotY - 17 }
+                : {
+                    position: 'absolute',
+                    left: dotX - groupWidth / 2,
+                    // 10px clear of the dot; the group is ~34px tall (a one-line label with
+                    // its ruby), so `above` starts one group-height plus the gap higher.
+                    top: placement === 'below' ? dotY + 10 : dotY - 44,
+                    width: groupWidth,
+                  };
+
             return (
               <View
                 key={pin.blankId}
-                style={{
-                  position: 'absolute',
-                  // Right edge at the leader line's end; the group grows leftwards, which
-                  // keeps the right-edge pins (北京, 上海, 哈尔滨) inside the frame.
-                  right: size.width - (pin.x / 100) * size.width,
-                  // Clamped so a label whose line ends right at the top or bottom edge is
-                  // not half-clipped by the frame's `overflow-hidden`.
-                  top: Math.max(20, Math.min(size.height - 20, (pin.y / 100) * size.height)),
-                  // Half the group's height, so its centre sits on the line's end.
-                  transform: [{ translateY: -20 }],
-                }}
-                className="flex-row items-center gap-1.5"
+                style={style}
+                className="flex-row items-center justify-center gap-1.5"
               >
                 {pin.label ? (
                   // A chip, not bare text: a label that lands on the map has to stay

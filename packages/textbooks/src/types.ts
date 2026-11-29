@@ -356,21 +356,29 @@ export interface PassageStimulus {
   banks?: string[];
 }
 
+/** Where a pin's label and blank sit relative to its point. */
+export type ImageMapPlacement = 'above' | 'below' | 'right';
+
 /** One interactive slot on an image, positioned as a percentage of the image. */
 export interface ImageMapPin {
   /** The blank rendered at this position. */
   blankId: string;
-  /** Horizontal position, 0–100 (% of image width). */
+  /** Horizontal position, 0–100 (% of image width) — the point the label belongs to. */
   x: number;
   /** Vertical position, 0–100 (% of image height). */
   y: number;
   /**
    * The L2 label printed beside the blank, when the image carries no printed labels of
-   * its own (A ➊'s map). Rendered as tokenized text, so a word can be looked up; the pin
-   * is the end of the image's leader line, and the label and its blank are right-aligned
-   * there. Omit it for an image that already prints its labels.
+   * its own (A ➊'s map). Rendered as tokenized text, so a word can be looked up. Omit it
+   * for an image that already prints its labels.
    */
   label?: string;
+  /**
+   * Where the label and its blank sit relative to `x`/`y`: above the point, below it, or
+   * to its right. The map draws only the dot, so this is how the text is kept off it
+   * where there is room. Defaults to `above`.
+   */
+  placement?: ImageMapPlacement;
   /** The pin's own recording, if it has one. */
   audio?: AudioTrack[];
 }
@@ -378,9 +386,9 @@ export interface ImageMapPin {
 /**
  * An image with positioned blanks.
  *
- * A pin is the end of a leader line: it places the blank there, and the optional `label`
- * beside it. A ➊'s map is drawn without city names, so the labels are authored here; an
- * image that prints its own labels omits them.
+ * A pin is a point on the image — a printed dot, for A ➊'s map — and carries the blank,
+ * the optional label beside it, and the side the pair sits on. The image itself draws no
+ * names; an image that prints its own labels omits them.
  */
 export interface ImageMapStimulus {
   kind: 'imageMap';

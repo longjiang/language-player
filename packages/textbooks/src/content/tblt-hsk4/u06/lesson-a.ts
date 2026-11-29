@@ -77,27 +77,26 @@ export const lessonA: LessonMeta = {
         {
           kind: 'imageMap',
           id: 't1-map',
-          // Drawn without city names or brackets: each leader line ends where its name
-          // belongs, and the pin carries the name as tokenized text with the blank beside
-          // it. The image is a transparent PNG, so it sits on the task's own surface.
-          image: 'tblt-hsk4/u06/a1-map-v2.png',
+          // Dot-only drawing on transparency: no names, no leader lines. Each pin is a
+          // printed dot, and `placement` says which side of it the name and its blank go
+          // on — above, below or to the right, whichever has room around the dot.
+          image: 'tblt-hsk4/u06/a1-map-v3.png',
           alt: '中国地图',
-          aspectRatio: 1886 / 1532,
-          // Positions are percentages of the image, measured at the **end of each leader
-          // line** — the point the printed city name used to occupy. The label and the
-          // blank are right-aligned there (the blank nearest the line), so no group runs
-          // off the right edge.
+          aspectRatio: 1852 / 1532,
+          // Positions are the dot centres as percentages of the image.
           pins: [
-            { blankId: 'b1', x: 27.52, y: 9.53, label: '吐鲁番' },
-            { blankId: 'b2', x: 98.67, y: 3.39, label: '哈尔滨' },
-            { blankId: 'b3', x: 59.86, y: 27.55, label: '西安' }, // given — the cell shows its A
-            { blankId: 'b4', x: 99.2, y: 38.51, label: '北京' },
-            { blankId: 'b5', x: 88.55, y: 52.22, label: '苏州' },
-            { blankId: 'b6', x: 99.84, y: 61.88, label: '上海' },
-            { blankId: 'b7', x: 88.6, y: 73.69, label: '杭州' },
-            { blankId: 'b8', x: 28.79, y: 79.05, label: '拉萨' },
-            { blankId: 'b9', x: 50.9, y: 95.3, label: '成都' },
-            { blankId: 'b10', x: 72.69, y: 92.89, label: '桂林' },
+            { blankId: 'b1', x: 27.67, y: 31.86, label: '吐鲁番', placement: 'above' },
+            { blankId: 'b2', x: 89.12, y: 19.65, label: '哈尔滨', placement: 'above' },
+            { blankId: 'b3', x: 60.61, y: 56.14, label: '西安', placement: 'above' }, // given — the cell shows its A
+            { blankId: 'b4', x: 73.78, y: 38.71, label: '北京', placement: 'right' },
+            // The east cluster's three dots are close together, so the sides spread the
+            // labels: 苏州 above, 上海 right, 杭州 below.
+            { blankId: 'b5', x: 82.42, y: 62.28, label: '苏州', placement: 'above' },
+            { blankId: 'b6', x: 85.45, y: 62.28, label: '上海', placement: 'right' },
+            { blankId: 'b7', x: 82.42, y: 65.41, label: '杭州', placement: 'below' },
+            { blankId: 'b8', x: 28.9, y: 65.41, label: '拉萨', placement: 'below' },
+            { blankId: 'b9', x: 51.75, y: 65.41, label: '成都', placement: 'below' },
+            { blankId: 'b10', x: 63.63, y: 80.94, label: '桂林', placement: 'below' },
           ],
         },
         {

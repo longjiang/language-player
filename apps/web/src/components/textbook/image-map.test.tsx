@@ -30,8 +30,8 @@ describe("the image map's labels", () => {
       </TextbookTaskProvider>,
     );
 
-    // The map image no longer prints the names; it is the transparent, label-free drawing.
-    expect(container.querySelector('img')?.getAttribute('src')).toContain('a1-map-v2.png');
+    // The map image is the transparent, dot-only drawing: no names, no leader lines.
+    expect(container.querySelector('img')?.getAttribute('src')).toContain('a1-map-v3.png');
 
     const labels = [...container.querySelectorAll('[data-tokenized]')].map((n) => n.textContent);
     expect(labels).toEqual([
@@ -53,13 +53,20 @@ describe("the image map's labels", () => {
     expect(buttons.filter((b) => b.textContent === '?')).toHaveLength(9);
     expect(buttons.filter((b) => b.textContent === 'A')).toHaveLength(1);
 
-    // Each label and its blank sit in one absolutely positioned group whose right edge is
-    // the leader line's end — the blank nearest the line, the name to its left.
-    const firstLabel = container.querySelector('[data-tokenized]')!;
-    const group = firstLabel.parentElement!.parentElement!;
-    expect(group.className).toContain('absolute');
-    expect(group.style.left).toBe('27.52%');
-    expect(group.style.transform).toBe('translate(-100%, -50%)');
-    expect(group.querySelector('button')).not.toBeNull();
+    // Each label and its blank sit in one absolutely positioned group beside the dot:
+    // 吐鲁番 is above its dot, 北京 to the right of its own.
+    const groupFor = (label: string) => {
+      const text = [...container.querySelectorAll('[data-tokenized]')].find(
+        (n) => n.textContent === label,
+      )!;
+      return text.parentElement!.parentElement! as HTMLElement;
+    };
+    const first = groupFor('吐鲁番');
+    expect(first.className).toContain('absolute');
+    expect(first.style.left).toBe('27.67%');
+    expect(first.dataset.placement).toBe('above');
+    expect(first.querySelector('button')).not.toBeNull();
+    expect(groupFor('北京').dataset.placement).toBe('right');
+    expect(groupFor('杭州').dataset.placement).toBe('below');
   });
 });
