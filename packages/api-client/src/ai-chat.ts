@@ -242,6 +242,14 @@ export function useAiChatStream(
       };
     }
 
+    if (!diagnostics.aborted && !finalError) {
+      if (!diagnostics.sawDone) {
+        finalError = finalSegments.length > 0 ? 'stream_incomplete' : 'empty_reply';
+      } else if (finalSegments.length === 0) {
+        finalError = 'empty_reply';
+      }
+      if (finalError) setError(finalError);
+    }
     if (!diagnostics.aborted && diagnostics.error && !eventError) {
       finalError = diagnostics.error;
       setError(diagnostics.error);
