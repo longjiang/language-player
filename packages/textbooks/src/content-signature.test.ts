@@ -3,10 +3,12 @@ import {
   adoptedTaskState,
   blankSignature,
   sameBlankSignatures,
+  signatureMatches,
   stampedTaskState,
   taskBlankSignatures,
   taskContentDigest,
 } from './content-signature';
+import { expandAcceptedVariants } from './grading';
 import { statesForProgress } from './progress';
 import { mergeRemoteTaskState } from './task-sync';
 import { TaskResponseStore } from './store';
@@ -57,13 +59,31 @@ describe('blankSignature', () => {
     expect(blankSignature({ ...task.blanks!.b2!, answer: '快' })).not.toBe(base);
     expect(blankSignature({ ...task.blanks!.b2!, kind: 'type' })).not.toBe(base);
     expect(blankSignature({ ...task.blanks!.b2!, multiple: true })).not.toBe(base);
-    expect(blankSignature({ ...task.blanks!.b2!, accept: ['新式'] })).not.toBe(base);
   });
 
-  it('ignores the order of accept[] — that is not a content change', () => {
+  it('ignores accept[] entirely, so the app’s script-variant expansion cannot move it', () => {
+    // Both apps rewrite `accept` for zh at load time (`expandAcceptedVariants` adds the
+    // traditional form) while the TOC digest is computed server-side from the authored task.
+    // With `accept` in the signature those disagreed for every Chinese task, and every saved
+    // attempt was reported as "content changed" (2026-11-29).
     const a = blankSignature({ ...task.blanks!.b2!, accept: ['甲', '乙'] });
     const b = blankSignature({ ...task.blanks!.b2!, accept: ['乙', '甲'] });
+    const none = blankSignature({ ...task.blanks!.b2!, accept: undefined });
     expect(a).toBe(b);
+    expect(a).toBe(none);
+  });
+
+  it('the task digest does not change when the task is expanded for zh', () => {
+    const expanded = expandAcceptedVariants(task, (answer) => `${answer}（繁）`);
+    expect(taskContentDigest(expanded)).toBe(taskContentDigest(task));
+  });
+
+  it('understands a v1 signature, which carried accept[] as a fourth field', () => {
+    const blank = task.blanks!.b2!;
+    const v1 = ['choose', 'single', blank.answer, '旧式'].join('\u0001');
+    expect(signatureMatches(v1, blank)).toBe(true);
+    // …and still notices a v1 signature whose answer moved.
+    expect(signatureMatches(['choose', 'single', '别的', ''].join('\u0001'), blank)).toBe(false);
   });
 });
 
@@ -159,7 +179,8 @@ describe('statesForProgress', () => {
   const tree = buildTocTree(book);
 
   it('drops an attempt whose digest no longer matches, without touching the answers', () => {
-    const states = new Map([[task.id, saved({ contentDigest: 'stale' })]]);
+    // A *comparable* stale digest: an old-format one is deliberately not read as a change.
+    const states = new Map([[task.id, saved({ contentDigest: 'v2:deadbeefdeadbeef' })]]);
     const forProgress = statesForProgress(tree, states);
     expect(forProgress.get(task.id)?.attempt).toBeNull();
     // The persisted copy the caller holds is not the one that was filtered.

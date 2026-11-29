@@ -16,6 +16,7 @@
 import { isBlankScoreable } from './grading';
 import { requiredRecordingSlotsIn } from './recordings';
 import type { Task } from './types';
+import { digestDisagrees } from './content-signature';
 import type { PersistedTaskState } from './store';
 import type { TocTree } from './loaders';
 
@@ -236,8 +237,9 @@ export function statesForProgress(
 
   const out = new Map<string, PersistedTaskState | null>();
   for (const [taskId, state] of states) {
-    const current = digestByTask.get(taskId);
-    if (state?.contentDigest && current && state.contentDigest !== current) {
+    // `digestDisagrees`, not `!==`: a digest in an older format cannot be read as a change, or
+    // shipping a new signature format would drop every completion in the book by itself.
+    if (state && digestDisagrees(state.contentDigest, digestByTask.get(taskId))) {
       out.set(taskId, { ...state, attempt: null });
     } else {
       out.set(taskId, state);

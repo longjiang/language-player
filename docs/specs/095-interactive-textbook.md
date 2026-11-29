@@ -1006,8 +1006,8 @@ takes work away from students, for the whole unit at once.
 | Bumped by mistake (users already saved under it) | Keep the number | **Yes**, the old and new versions together |
 
 **A bump no longer discards the device copy.** Every save stamps each blank's **signature**
-(its `kind` and grading identity — `answer`, `accept`, `multiple`) and a digest of those
-signatures (`content-signature.ts`). State that describes itself is filtered **per blank**: a
+(its `kind`, `multiple` flag and `answer`) and a digest of those signatures
+(`content-signature.ts`). State that describes itself is filtered **per blank**: a
 changed question loses its answer and the task's verdict, unchanged answers survive whatever the
 book version says. The version stays load-bearing for two narrower things:
 
@@ -1015,6 +1015,11 @@ book version says. The version stays load-bearing for two narrower things:
   the version gate is its only test (compatible versions load, others are discarded). Reading such
   state with the book at hand rewrites it stamped and filtered, so it becomes self-describing
   without an edit.
+- **`accept[]` is deliberately not in the signature.** Both apps rewrite it for zh at load time
+  (`expandAcceptedVariants` adds the traditional form) while the TOC's digest is computed on the
+  server from the authored task, so including it made the two disagree for every Chinese task —
+  and every saved attempt was reported as "content changed" and dropped (2026-11-29). It also only
+  ever *widens* what counts as correct.
 - **Server rows** name a blank but carry no signature, so they are still gated by version
   compatibility — a structural bump means a *second device* does not adopt the old rows for a
   changed task. The device copy is authoritative and re-syncs its surviving answers.

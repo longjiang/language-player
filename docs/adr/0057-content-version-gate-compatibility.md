@@ -8,6 +8,12 @@ structural change still discarded a whole book. Saved state is now **self-descri
 stamps each blank's signature and a task digest, and the gate filters **per blank** instead of per
 book. A changed question now costs that answer and the task's verdict — not the unit. Decision 6
 is added and the rejected "fingerprint" alternative becomes what shipped.
+**Revision 3 (2026-11-29):** the signature first included `accept[]`, which both apps rewrite for
+zh at load time (`expandAcceptedVariants`) while the TOC digest is computed server-side from the
+authored task. The two disagreed for **every** Chinese task, so every attempt saved since rev. 2
+was reported as "content changed" and dropped from the roll-up — E ➊/➋ lost their ticks the day
+the mechanism shipped. `accept` is out of the signature, signatures are versioned (`v2`), and an
+old (`v1`) signature or digest is migrated rather than read as a change (decision 6 amended).
 **See also:**
 - [ADR-0044: Textbook exercise state](0044-textbook-exercise-state-local-only.md) — the content-version rule this corrects
 - [SPEC-111: Task data sync](../specs/111-task-data-sync-and-recordings.md) — the server copy, which applies the same gate to its rows
@@ -66,8 +72,13 @@ on a hand-maintained book-wide number:
    whose answers were dropped. A loss of work must not be able to happen again without a line in
    the console.
 6. **Saved state describes itself: per blank signatures are the primary gate.** Every save stamps
-   `blankSignatures` (each blank's kind and grading identity — `answer`, `accept`, `multiple`) and
-   a `contentDigest` over them ([content-signature.ts](../../packages/textbooks/src/content-signature.ts)).
+   `blankSignatures` (each blank's `kind`, `multiple` flag and `answer`) and a `contentDigest` over
+   them ([content-signature.ts](../../packages/textbooks/src/content-signature.ts)). **`accept[]`
+   is excluded**: it is expanded per L2 at load time, so including it made the client's digest
+   differ from the server-computed one for every Chinese task (revision 3). Signatures and digests
+   are versioned; a `v1` signature is compared on its first three fields and an unversioned digest
+   is treated as "unknown" rather than as a change, so a format change cannot itself discard
+   completions.
    On load, **each answer is kept only while its blank still means the same thing**; the task's
    attempt is kept only while the whole signature map matches, because a verdict is a snapshot of
    a grading run. The content version becomes the *fallback* for state that cannot describe

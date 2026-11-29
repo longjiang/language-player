@@ -7,9 +7,9 @@
  * book, and an additive change did the same until the version was declared compatible.
  *
  * A saved answer only needs to survive when the blank it answers still means the same thing.
- * That is what a signature captures — the blank's kind and its grading identity (`answer`,
- * `accept`, `multiple`) — so the store can keep the answers whose questions are unchanged and
- * drop only the ones whose question changed:
+ * That is what a signature captures — the blank's kind, its `multiple` flag and its `answer` —
+ * so the store can keep the answers whose questions are unchanged and drop only the ones whose
+ * question changed:
  *
  *   task changed a blank's answer  → that blank's answer is dropped, the rest survive
  *   task gained a blank            → all existing answers survive
@@ -18,6 +18,18 @@
  *
  * Presentation-only fields (`expectedLength`, `prefill`, `audio`, a bank's option labels) are
  * deliberately not in the signature: they do not change what a stored value means.
+ *
+ * **`accept[]` is not in it either, and that is not a detail — it is what makes the signature
+ * stable.** Both apps expand every zh task at load time (`expandAcceptedVariants` adds the
+ * traditional-script form to `accept[]`), while the TOC's digest is computed on the server from
+ * the *authored* task. With `accept` in the signature those two disagree for every Chinese task,
+ * so every attempt saved since signatures shipped was reported as "content changed" and dropped
+ * from the roll-up (2026-11-29). `accept` also only ever *widens* what counts as correct, so a
+ * saved answer cannot become wrong because an alternate spelling was added.
+ *
+ * Signatures are versioned (`v2` prefix). A `v1` signature — written before the change, and
+ * carrying `accept` — is compared on its first three fields, so existing work survives the
+ * migration; the next save re-stamps it as `v2`.
  *
  * **The attempt (the tick and the result) is stricter.** It is a snapshot of a grading run, so
  * it is kept only when the task's blank *set* and every signature match exactly — a task that
@@ -30,14 +42,45 @@ import type { BlankSpec, Task } from './types';
 const FIELD = '\u0001';
 
 /**
+ * Signature format tag.
+ *
+ * `v1` (implicit, no prefix) was `kind, multiple, answer, accept`; `v2` drops `accept`. The tag
+ * exists so a saved `v1` signature can still be understood after the change.
+ */
+const SIGNATURE_VERSION = 'v2';
+
+/** Tag on a digest, so an old-format digest can be told apart instead of read as a change. */
+const DIGEST_PREFIX = 'v2';
+
+/**
  * What a blank's saved answer must still line up with.
  *
- * `accept` is sorted so reordering it is not a content change. A `multiple` blank's answer is
- * a set, and the flag changes how it is compared, so it belongs in the signature.
+ * A `multiple` blank's answer is a set, and the flag changes how it is compared, so it belongs in
+ * the signature. `accept` deliberately does not — see the module docblock.
  */
 export function blankSignature(blank: BlankSpec): string {
-  const accept = [...(blank.accept ?? [])].sort().join('|');
-  return [blank.kind, blank.multiple ? 'multi' : 'single', blank.answer, accept].join(FIELD);
+  return [SIGNATURE_VERSION, blank.kind, blank.multiple ? 'multi' : 'single', blank.answer].join(
+    FIELD,
+  );
+}
+
+/**
+ * Whether a saved signature still describes `blank`.
+ *
+ * A `v1` signature carries a fourth field (`accept`), which is ignored: the first three are the
+ * same identity the current format uses, so work saved before the format change survives it.
+ */
+export function signatureMatches(saved: string | undefined, blank: BlankSpec): boolean {
+  if (!saved) return false;
+  if (saved === blankSignature(blank)) return true;
+  const fields = saved.split(FIELD);
+  if (fields[0] === SIGNATURE_VERSION) return false; // current format, genuinely different
+  return (
+    fields.length >= 3 &&
+    fields[0] === blank.kind &&
+    fields[1] === (blank.multiple ? 'multi' : 'single') &&
+    fields[2] === blank.answer
+  );
 }
 
 /** Every blank's signature, keyed by blank id — the unit a task's state is compared against. */
@@ -56,8 +99,28 @@ export function taskBlankSignatures(task: Task): Record<string, string> {
  * from "they moved", and it reveals no answer that the workbook does not print.
  */
 export function taskContentDigest(task: Task): string {
-  return digestOf(taskBlankSignatures(task));
+  return `${DIGEST_PREFIX}:${digestOf(taskBlankSignatures(task))}`;
 }
+
+/**
+ * Whether a saved digest contradicts the task's current one.
+ *
+ * Only comparable when both are the current format: an old digest (16 hex characters, no prefix)
+ * says nothing we can read, so it is **not** treated as a change — the attempt stays for one
+ * migration cycle and the next save re-stamps it. Without that, shipping a new signature format
+ * would itself drop every completion in the book.
+ */
+export function digestDisagrees(saved: string | undefined, current: string | undefined): boolean {
+  if (!saved || !current) return false;
+  if (saved === current) return false;
+  if (!saved.startsWith(`${DIGEST_PREFIX}:`) || !current.startsWith(`${DIGEST_PREFIX}:`)) {
+    return false;
+  }
+  return true;
+}
+
+/** Names the old vs new digest format, for the docblock above. */
+export const CONTENT_DIGEST_VERSION = DIGEST_PREFIX;
 
 /** FNV-1a, run twice with different offsets, so the result is 16 hex characters. */
 function digestOf(signatures: Record<string, string>): string {
@@ -140,7 +203,9 @@ export function adoptedTaskState(task: Task, saved: PersistedTaskState): Adopted
       continue;
     }
     // A signature map exists and disagrees: this saved answer belongs to a different question.
-    if (savedSignatures && savedSignatures[blankId] !== current[blankId]) {
+    // `signatureMatches` understands a `v1` signature, so work saved before the format change
+    // is not mistaken for a changed question.
+    if (savedSignatures && !signatureMatches(savedSignatures[blankId], task.blanks![blankId]!)) {
       droppedBlankIds.push(blankId);
       continue;
     }
@@ -152,16 +217,18 @@ export function adoptedTaskState(task: Task, saved: PersistedTaskState): Adopted
   // A blank that exists now but has no saved answer is not "dropped" — it was simply never
   // answered. Only a saved answer with no matching question is.
   //
-  // The attempt is stricter than the answers: it is a grading snapshot, so it survives only
-  // when every blank still means the same thing. **Legacy state has no signatures to compare**,
-  // so it keeps its attempt and the caller's content-version gate is the whole decision.
-  const attempt = saved.attempt
-    ? savedSignatures
-      ? sameBlankSignatures(savedSignatures, current)
-        ? saved.attempt
-        : null
-      : saved.attempt
-    : null;
+  // The attempt is stricter than the answers: it is a grading snapshot, so it survives only when
+  // **every** current blank still means the same thing and no saved signature names a blank this
+  // task no longer has. `signatureMatches` keeps a `v1` signature readable, so a completion saved
+  // before the format change survives it. **Legacy state has no signatures at all**, so it keeps
+  // its attempt and the caller's content-version gate is the whole decision.
+  const describesTask =
+    savedSignatures !== undefined &&
+    Object.keys(current).every((blankId) =>
+      signatureMatches(savedSignatures[blankId], task.blanks![blankId]!),
+    ) &&
+    Object.keys(savedSignatures).every((blankId) => blankId in current);
+  const attempt = saved.attempt ? (savedSignatures ? (describesTask ? saved.attempt : null) : saved.attempt) : null;
 
   return {
     responses,
