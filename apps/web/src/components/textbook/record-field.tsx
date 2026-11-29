@@ -5,6 +5,10 @@ import { useSession } from 'next-auth/react';
 import type { RecordStimulus } from '@langplayer/textbooks';
 import { RECORDING_MAX_SEC, formatDuration } from '@langplayer/textbooks';
 import { useT } from '@/hooks/use-t';
+import { useLanguage } from '@/providers/language-provider';
+import { useSettingsContext } from '@/providers/settings-provider';
+import { TokenizedText } from '@/components/tokenized-text';
+import { useInstructionTranslation } from './use-instruction-translation';
 import { log } from '@/lib/logger';
 import { sessionToken as accessTokenOf } from '@/lib/session-token';
 import {
@@ -34,6 +38,14 @@ import { useTextbookTask } from './task-provider';
 export function RecordField({ stimulus }: { stimulus: RecordStimulus }) {
   const ctx = useTextbookTask();
   const t = useT();
+  const { l1, l2 } = useLanguage();
+  const { getL2 } = useSettingsContext();
+  const promptTranslation = useInstructionTranslation(
+    stimulus.prompt ?? '',
+    l1.code,
+    l2.code,
+    getL2(l2.code).display.translation,
+  );
   const { data: session, status } = useSession();
 
   const token = status === 'authenticated' ? accessTokenOf(session) : null;
@@ -234,7 +246,16 @@ export function RecordField({ stimulus }: { stimulus: RecordStimulus }) {
   return (
     <section className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
       {stimulus.prompt && (
-        <p className="text-sm font-medium text-foreground">{stimulus.prompt}</p>
+        <div className="flex flex-col gap-0.5">
+          {/* The prompt is L2 exercise text, so it is tokenized like the instructions;
+              its L1 translation follows when the display setting asks for one. */}
+          <p className="text-sm font-medium text-foreground">
+            <TokenizedText text={stimulus.prompt} l2Code={l2.code} />
+          </p>
+          {promptTranslation && (
+            <p className="text-sm text-muted-foreground">{promptTranslation}</p>
+          )}
+        </div>
       )}
 
       <div className="flex flex-wrap items-center gap-3">

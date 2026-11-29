@@ -13,6 +13,10 @@ import {
 import { RECORDING_MAX_SEC, formatDuration, type RecordStimulus } from '@langplayer/textbooks';
 import { useAuth } from '@/contexts/AuthContext';
 import { useT } from '@/hooks/use-t';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { useSettingsContext } from '@/contexts/SettingsContext';
+import { TokenizedText } from '@/components/TokenizedText';
+import { useInstructionTranslation } from '@/hooks/use-instruction-translation';
 import { log } from '@/lib/logger';
 import { makeSyncId } from '@/lib/sync-db';
 import {
@@ -63,6 +67,14 @@ const RECORDED_MIME = 'audio/mp4';
 export function RecordField({ stimulus }: { stimulus: RecordStimulus }) {
   const ctx = useTextbookTask();
   const t = useT();
+  const { l1Lang, l2Lang } = useLanguage();
+  const { getL2 } = useSettingsContext();
+  const promptTranslation = useInstructionTranslation(
+    stimulus.prompt ?? '',
+    l1Lang.code,
+    l2Lang.code,
+    getL2(l2Lang.code).display.translation,
+  );
   const { token } = useAuth();
 
   const recorder = useAudioRecorder(SPEECH_RECORDING);
@@ -254,7 +266,14 @@ export function RecordField({ stimulus }: { stimulus: RecordStimulus }) {
   return (
     <View className="gap-3 rounded-lg border border-border bg-card p-4">
       {stimulus.prompt ? (
-        <Text className="text-sm font-medium text-foreground">{stimulus.prompt}</Text>
+        <View className="gap-0.5">
+          {/* The prompt is L2 exercise text, so it is tokenized like the instructions;
+              its L1 translation follows when the display setting asks for one. */}
+          <TokenizedText text={stimulus.prompt} l2Code={l2Lang.code} />
+          {promptTranslation ? (
+            <Text className="text-sm text-muted-foreground">{promptTranslation}</Text>
+          ) : null}
+        </View>
       ) : null}
 
       <View className="flex-row flex-wrap items-center gap-3">

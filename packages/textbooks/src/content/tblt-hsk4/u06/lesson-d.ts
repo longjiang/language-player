@@ -463,8 +463,7 @@ export const lessonD: LessonMeta = {
       // take is stored, and the self-assessment below is what they write after hearing
       // it back. The workbook's own wording for the speaking step is used in the
       // stimulus prompt so the instruction and the recorder agree.
-      instructions:
-        '按照你写的草稿，录一段介绍自己城市的公共交通的音频。录完以后听一遍，想一想：哪一部分说得不太顺？还想补充什么？写在下面。',
+      instructions: '按照你写的草稿，录一段介绍自己城市的公共交通的音频。',
       body: [
         {
           kind: 'recall',
@@ -484,15 +483,7 @@ export const lessonD: LessonMeta = {
           maxDurationSec: 180,
           required: true,
         },
-        {
-          kind: 'freeWrite',
-          blankId: 'b1',
-          rows: 4,
-        },
       ],
-      blanks: {
-        b1: { id: 'b1', kind: 'free', answer: '' },
-      },
     },
   ],
 };

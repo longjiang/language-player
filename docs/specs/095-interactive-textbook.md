@@ -47,7 +47,7 @@ The defining property of this content, and therefore of this feature, is that **
 | **D ➍** | the talk's second recording (六D ➍) + transcript | read along — no response | — |
 | **D ➎** | the same recording | 5 note cards, 1 prefilled with the printed worked example | free text |
 | **D ➏** | — | 5 note cards with student-written headings (a draft) | free text |
-| **D ➐** | ➏'s draft, recalled as five read-only cards | 1 self-check note; the recording is out of band (in-app capture is [SPEC-111](111-task-data-sync-and-recordings.md) Phase 2) | — |
+| **D ➐** | ➏'s draft, recalled as five read-only cards | the take is the response — no written note; the recorder's prompt is tokenized with its L1 translation underneath | — |
 | **E ➊ / ➋** | recordings + picture sets | boxed per-character dictation | typed, one box per character |
 | **E ➌** | a model social-media post | read it — no response | — |
 | **E ➍** | — | free writing (the model post is ➌'s) | — |
@@ -150,7 +150,7 @@ These are the members of the `Stimulus` union in `packages/textbooks/src/types.t
 | `numberedBlanks` | A ➋, C ➊, C ➋ | a `① ___ ② ___` row, for tasks with no passage |
 | `mockApp` | B ➍ | a self-contained HTML mock app, referenced by id; owns its own UI and goals (see below) |
 | `dictation` | E ➊, E ➋ | numbered items typed into boxed per-character fields |
-| `freeWrite` | D ➐, E ➍ | an open writing surface |
+| `freeWrite` | E ➍ | an open writing surface |
 | `noteCards` | D ➎, D ➏ | note cards. A card's heading is either a printed `title` (D ➎) or a `headingBlankId` free blank the student writes (D ➏, so they choose their own structure) |
 | `audio` | — | ad-hoc placement of recordings; see [Audio](#audio). No task needs it yet: every recording so far belongs to a task, an item or a block |
 | `recall` | D ➐ | shows what the student wrote in an earlier task, read from the local store under the store's own content-version rule; an item's heading can be a fixed `title` or the source task's `headingBlankId` |
