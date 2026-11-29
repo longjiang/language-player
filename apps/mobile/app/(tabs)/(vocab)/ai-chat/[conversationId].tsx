@@ -38,6 +38,7 @@ import { Pressable } from '@/components/ui/pressable';
 import { ChatAvatar } from '@/components/ai-chat/ChatAvatar';
 import { ChatMessage } from '@/components/ai-chat/ChatMessage';
 import { ChatProGate } from '@/components/ai-chat/ChatProGate';
+import { ChatDetailsModal } from '@/components/ai-chat/ChatDetailsModal';
 import { useAiChatContext } from '@/components/ai-chat/AiChatProvider';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { ICON_MUTED, ICON_ON_PRIMARY, PLACEHOLDER_COLOR } from '@/lib/theme-colors';
@@ -66,6 +67,7 @@ export default function AiChatConversationScreen() {
   const [notFound, setNotFound] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [text, setText] = useState('');
   const [kind, setKind] = useState<Kind>('say');
 
@@ -295,16 +297,29 @@ export default function AiChatConversationScreen() {
           >
             <ArrowLeft size={20} color={ICON_MUTED} />
           </Pressable>
-          <ChatAvatar avatar={effectiveConversation.avatar} size={36} />
-          <View className="min-w-0 flex-1">
-            <Text className="text-sm font-semibold text-foreground" numberOfLines={1}>
-              {title}
-            </Text>
-            <Text className="text-xs text-muted-foreground" numberOfLines={1}>
-              {conversationSubtitle(effectiveConversation)}
-            </Text>
-          </View>
+          <Pressable
+            onPress={() => setDetailsOpen(true)}
+            className="min-w-0 flex-1 flex-row items-center gap-2 rounded-md active:bg-muted"
+            accessibilityRole="button"
+            accessibilityLabel={t('title.conversation_details')}
+          >
+            <ChatAvatar avatar={effectiveConversation.avatar} size={36} />
+            <View className="min-w-0 flex-1">
+              <Text className="text-sm font-semibold text-foreground" numberOfLines={1}>
+                {title}
+              </Text>
+              <Text className="text-xs text-muted-foreground" numberOfLines={1}>
+                {conversationSubtitle(effectiveConversation)}
+              </Text>
+            </View>
+          </Pressable>
         </View>
+
+        <ChatDetailsModal
+          conversation={effectiveConversation}
+          visible={detailsOpen}
+          onClose={() => setDetailsOpen(false)}
+        />
 
         <ScrollView
           ref={scrollRef}

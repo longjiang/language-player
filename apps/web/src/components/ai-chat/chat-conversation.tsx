@@ -26,6 +26,7 @@ import { ChatMessage } from '@/components/ai-chat/chat-message';
 import { ChatComposer, type AiChatMessageKind } from '@/components/ai-chat/chat-composer';
 import { ChatAvatar } from '@/components/ai-chat/chat-avatar';
 import { ChatProGate } from '@/components/ai-chat/chat-pro-gate';
+import { ChatDetailsDialog } from '@/components/ai-chat/chat-details';
 import { useAiChatContext } from '@/components/ai-chat/ai-chat-provider';
 
 interface LastSend {
@@ -47,6 +48,7 @@ export function ChatConversation({ conversationId }: { conversationId: string })
   const [notFound, setNotFound] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   const live = useAiChatStream({ fetchImpl: authenticatedFetch });
   const liveRef = useRef(live);
@@ -281,14 +283,28 @@ export function ChatConversation({ conversationId }: { conversationId: string })
         >
           <ArrowLeft className="h-4 w-4" />
         </Link>
-        <ChatAvatar avatar={effectiveConversation.avatar} size={40} />
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-sm font-semibold text-foreground">{title}</h1>
-          <p className="truncate text-xs text-muted-foreground">
-            {conversationSubtitle(effectiveConversation)}
-          </p>
-        </div>
+        <button
+          type="button"
+          onClick={() => setDetailsOpen(true)}
+          title={t('title.conversation_details')}
+          aria-label={t('title.conversation_details')}
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <ChatAvatar avatar={effectiveConversation.avatar} size={40} />
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-sm font-semibold text-foreground">{title}</h1>
+            <p className="truncate text-xs text-muted-foreground">
+              {conversationSubtitle(effectiveConversation)}
+            </p>
+          </div>
+        </button>
       </div>
+
+      <ChatDetailsDialog
+        conversation={effectiveConversation}
+        open={detailsOpen}
+        onOpenChange={setDetailsOpen}
+      />
 
       <div
         ref={scrollRef}

@@ -310,7 +310,10 @@ like any other assistant text.
   date) appears when the calendar day changes.
 - The conversation header shows the character's 40 px portrait, the title (from D4)
   and, underneath, the AI role and the situation excerpt. On mobile it also hosts the
-  back button.
+  back button. The title block is a **button**: it opens **Conversation details**, a
+  dialog/sheet with the full (untruncated) situation, **You play**, **The AI plays**,
+  the L1 → L2 pair and the creation date. It is available at any time, including
+  while a reply is streaming, and does not change the conversation.
 
 ### The AI character's avatar
 
