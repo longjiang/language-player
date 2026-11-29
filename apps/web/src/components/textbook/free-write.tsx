@@ -4,6 +4,7 @@ import React from 'react';
 import { useBlankDraft } from './use-blank-draft';
 import { TokenizedText } from '@/components/tokenized-text';
 import { useLanguage } from '@/providers/language-provider';
+import { useT } from '@/hooks/use-t';
 
 /**
  * An open writing surface.
@@ -30,24 +31,67 @@ export function FreeWrite({ blankId, rows = 6 }: { blankId: string; rows?: numbe
   );
 }
 
+/** A fixed card heading (D ➎'s five printed topics). */
+function FixedCardHeading({ title }: { title: string }) {
+  const { l2 } = useLanguage();
+  return (
+    <h3 className="text-base font-semibold text-primary">
+      【<TokenizedText text={title} l2Code={l2.code} />】
+    </h3>
+  );
+}
+
+/**
+ * A card heading the student writes (D ➏), so they choose their own structure.
+ *
+ * The field is a `free` blank like the note below it, so the heading persists, syncs and is
+ * read back by ➐'s recall. `_______` is the placeholder; the brackets are the workbook's
+ * category marks, kept around whatever the student calls the section.
+ */
+function EditableCardHeading({ blankId }: { blankId: string }) {
+  const t = useT();
+  const field = useBlankDraft(blankId);
+
+  return (
+    <h3 className="flex items-baseline text-base font-semibold text-primary">
+      {'【'}
+      <input
+        value={field.value}
+        onChange={(e) => field.onChange(e.target.value)}
+        onCompositionStart={field.onCompositionStart}
+        onCompositionEnd={(e) => field.onCompositionEnd(e.currentTarget.value)}
+        onBlur={field.onBlur}
+        aria-label={t('label.note_heading')}
+        placeholder="_______"
+        className="mx-1 min-w-0 flex-1 border-0 border-b border-primary/30 bg-transparent px-0 text-base font-semibold text-primary outline-none placeholder:text-primary/40 focus:border-primary"
+      />
+      {'】'}
+    </h3>
+  );
+}
+
 /**
  * Note-taking into titled cards.
  *
- * D ➎/➏: the student writes notes under five topics. Each title is a heading — in the
- * primary colour, bold, and bracketed `【…】` the way the workbook sets a category — and
- * tokenized like any other L2 text, so a word in it can be looked up. D ➎'s 路线 card starts
- * from the workbook's first two lines (`BlankSpec.prefill`); the rest are blank inputs.
+ * D ➎/➏: the student writes notes under five topics. A card's heading is either printed
+ * (D ➎: primary, bold, tokenized `【…】`) or written by the student (D ➏: an editable
+ * `【_______】` heading, so they decide how to structure the talk). D ➎'s 路线 card also
+ * starts from the workbook's first two lines (`BlankSpec.prefill`).
  */
-export function NoteCards({ cards }: { cards: Array<{ blankId: string; title: string }> }) {
-  const { l2 } = useLanguage();
-
+export function NoteCards({
+  cards,
+}: {
+  cards: Array<{ blankId: string; title?: string; headingBlankId?: string }>;
+}) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       {cards.map((card) => (
         <div key={card.blankId} className="flex flex-col gap-1.5 rounded-lg border border-border p-3">
-          <h3 className="text-base font-semibold text-primary">
-            【<TokenizedText text={card.title} l2Code={l2.code} />】
-          </h3>
+          {card.headingBlankId ? (
+            <EditableCardHeading blankId={card.headingBlankId} />
+          ) : card.title ? (
+            <FixedCardHeading title={card.title} />
+          ) : null}
           <FreeWrite blankId={card.blankId} rows={4} />
         </div>
       ))}

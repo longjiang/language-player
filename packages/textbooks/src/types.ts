@@ -488,10 +488,23 @@ export interface FreeWriteStimulus {
 }
 
 /** Note-taking into titled cards, never graded. */
+/** One note card: a `free` blank and the heading printed above it. */
+export interface NoteCardSpec {
+  blankId: string;
+  /** A fixed heading the workbook prints (D ➎'s five topics). */
+  title?: string;
+  /**
+   * A `free` blank holding the student's own heading, for a task that lets them decide
+   * the structure (D ➏). Rendered as an editable `【…】` heading; the answer is the
+   * heading text, and D ➐'s recall reads it back with the note.
+   */
+  headingBlankId?: string;
+}
+
 export interface NoteCardsStimulus {
   kind: 'noteCards';
-  /** Each card is a titled `free` blank. */
-  cards: Array<{ blankId: string; title: string }>;
+  /** Each card is a `free` blank under a fixed or student-written heading. */
+  cards: NoteCardSpec[];
 }
 
 /**
@@ -511,7 +524,14 @@ export interface RecallStimulus {
   /** The task whose saved answers are shown, e.g. `tblt-hsk4.u06.D.t6`. */
   taskId: string;
   title?: string;
-  items: Array<{ blankId: string; title: string }>;
+  items: Array<{
+    /** The note blank to show. */
+    blankId: string;
+    /** A fixed heading, when the source task's is printed rather than written. */
+    title?: string;
+    /** The source task's heading blank, when the student wrote the heading. */
+    headingBlankId?: string;
+  }>;
 }
 
 /**

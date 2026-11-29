@@ -427,19 +427,26 @@ export const lessonD: LessonMeta = {
         '你的城市的公共交通怎么样？如果去你的城市去旅游，可以怎么坐车？请介绍一下。首先，用类似的结构写一个草稿。',
       body: [
         {
-          // The same five headings ➎ used, since the instruction is to write a draft
-          // with a similar structure; only the content differs.
+          // The five boxes are ➎'s, but the headings are the student's: the instruction is
+          // to write a draft "using a similar structure", so a blank `【_______】` heading
+          // lets them decide their own categories. Each heading is a `free` blank (`h1`–`h5`)
+          // that ➐'s recall reads back with the note.
           kind: 'noteCards',
           cards: [
-            { blankId: 'b1', title: '路线' },
-            { blankId: 'b2', title: '买票、支付' },
-            { blankId: 'b3', title: '站台等车' },
-            { blankId: 'b4', title: '运营时刻' },
-            { blankId: 'b5', title: '其它' },
+            { blankId: 'b1', headingBlankId: 'h1' },
+            { blankId: 'b2', headingBlankId: 'h2' },
+            { blankId: 'b3', headingBlankId: 'h3' },
+            { blankId: 'b4', headingBlankId: 'h4' },
+            { blankId: 'b5', headingBlankId: 'h5' },
           ],
         },
       ],
       blanks: {
+        h1: { id: 'h1', kind: 'free', answer: '' },
+        h2: { id: 'h2', kind: 'free', answer: '' },
+        h3: { id: 'h3', kind: 'free', answer: '' },
+        h4: { id: 'h4', kind: 'free', answer: '' },
+        h5: { id: 'h5', kind: 'free', answer: '' },
         b1: { id: 'b1', kind: 'free', answer: '' },
         b2: { id: 'b2', kind: 'free', answer: '' },
         b3: { id: 'b3', kind: 'free', answer: '' },
@@ -464,11 +471,11 @@ export const lessonD: LessonMeta = {
           taskId: 'tblt-hsk4.u06.D.t6',
           title: '你在 ➏ 写的草稿',
           items: [
-            { blankId: 'b1', title: '路线' },
-            { blankId: 'b2', title: '买票、支付' },
-            { blankId: 'b3', title: '站台等车' },
-            { blankId: 'b4', title: '运营时刻' },
-            { blankId: 'b5', title: '其它' },
+            { blankId: 'b1', headingBlankId: 'h1' },
+            { blankId: 'b2', headingBlankId: 'h2' },
+            { blankId: 'b3', headingBlankId: 'h3' },
+            { blankId: 'b4', headingBlankId: 'h4' },
+            { blankId: 'b5', headingBlankId: 'h5' },
           ],
         },
         {

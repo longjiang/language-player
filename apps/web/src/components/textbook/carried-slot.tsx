@@ -38,7 +38,7 @@ export function CarriedSlot({
       setPicked('');
       return;
     }
-    setPicked(loadPersistedTask(fromTaskId)?.responses?.[fromBlankId] ?? '');
+    setPicked(loadPersistedTask(fromTaskId, ctx.book.contentVersion)?.responses?.[fromBlankId] ?? '');
   }, [fromTaskId, fromBlankId]);
 
   // The image and its caption come from the picture set the *source* blank answers from;

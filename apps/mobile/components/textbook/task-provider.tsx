@@ -40,7 +40,10 @@ export const TEXTBOOK_STORAGE_PREFIX = 'lp:textbook:';
  * this *before* mounting the provider and passes the result in — that keeps
  * `TaskResponseStore` synchronous and identical on both platforms.
  */
-export async function loadPersistedTask(taskId: string): Promise<PersistedTaskState | null> {
+export async function loadPersistedTask(
+  taskId: string,
+  contentVersion?: number,
+): Promise<PersistedTaskState | null> {
   try {
     const raw = await AsyncStorage.getItem(TEXTBOOK_STORAGE_PREFIX + taskId);
     if (!raw) return null;
@@ -48,6 +51,10 @@ export async function loadPersistedTask(taskId: string): Promise<PersistedTaskSt
     // store never sees the old shape (SPEC-111).
     const parsed = normalisePersistedTaskState(JSON.parse(raw));
     if (!parsed || parsed.taskId !== taskId) return null;
+    // The same rule the store applies: state saved against another content version is
+    // stale, and a reader that skips this — the recall, the TOC — can show answers the
+    // task itself has discarded (ADR-0044).
+    if (contentVersion !== undefined && parsed.contentVersion !== contentVersion) return null;
     return parsed;
   } catch (err) {
     log('[LP Mobile] Textbook: failed to read saved state for', taskId, err);

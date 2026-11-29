@@ -73,7 +73,10 @@ function usePastHydration(): boolean {
  * layer: no request, no account binding. localStorage is synchronous, which is
  * why the store can be built in one render.
  */
-export function loadPersistedTask(taskId: string): PersistedTaskState | null {
+export function loadPersistedTask(
+  taskId: string,
+  contentVersion?: number,
+): PersistedTaskState | null {
   if (typeof window === 'undefined') return null;
   try {
     const raw = window.localStorage.getItem(TEXTBOOK_STORAGE_PREFIX + taskId);
@@ -82,6 +85,10 @@ export function loadPersistedTask(taskId: string): PersistedTaskState | null {
     // store never sees the old shape (SPEC-111).
     const parsed = normalisePersistedTaskState(JSON.parse(raw));
     if (!parsed || parsed.taskId !== taskId) return null;
+    // The same rule the store applies: state saved against another content version is
+    // stale, and a reader that skips this — the recall, the TOC — can show answers the
+    // task itself has discarded (ADR-0044).
+    if (contentVersion !== undefined && parsed.contentVersion !== contentVersion) return null;
     return parsed;
   } catch (err) {
     log('[LP Web] Textbook: failed to read saved state for', taskId, err);

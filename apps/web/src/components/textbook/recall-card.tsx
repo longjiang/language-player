@@ -2,50 +2,85 @@
 
 import React, { useEffect, useState } from 'react';
 import type { RecallStimulus } from '@langplayer/textbooks';
+import { TokenizedText } from '@/components/tokenized-text';
+import { useLanguage } from '@/providers/language-provider';
+import { useSettingsContext } from '@/providers/settings-provider';
 import { useT } from '@/hooks/use-t';
-import { loadPersistedTask } from './task-provider';
+import { useInstructionTranslation } from './use-instruction-translation';
+import { loadPersistedTask, useTextbookTask } from './task-provider';
 
 /**
  * Shows what the student wrote in an earlier task (SPEC-095).
  *
- * D ➐ asks them to record themselves reading the draft from ➏, so the draft is shown
- * here. Exercise state is local-only (ADR-0044): this reads the same saved state the
- * store writes, and nothing leaves the device.
+ * D ➐ asks them to record themselves reading the draft from ➏, so the draft is shown here
+ * in the same shape they wrote it: a grid of note cards, each with its `【…】` heading and
+ * its note. Headings are tokenized and read-only — the student wrote them in ➏, and this is
+ * the page where they read the whole thing back, not edit it. A card whose heading was left
+ * blank shows `【_______】`, matching the blank it was written under.
  *
- * Blank until loaded rather than showing placeholder text, because "you have not
- * written this yet" and "still loading" need to look different.
+ * The state is the same saved state the source task's store loads, including its content
+ * version: a saved answer against an older version is discarded there (ADR-0044), so it must
+ * not be shown here either — that mismatch is what made ➐ show notes ➏ no longer had.
  */
 export function RecallCard({ stimulus }: { stimulus: RecallStimulus }) {
   const t = useT();
+  const ctx = useTextbookTask()!;
+  const { l1, l2 } = useLanguage();
+  const { getL2 } = useSettingsContext();
   const [values, setValues] = useState<Record<string, string> | null>(null);
 
+  const showTranslation = getL2(l2.code).display.translation;
+  const titleTranslation = useInstructionTranslation(
+    stimulus.title ?? '',
+    l1.code,
+    l2.code,
+    showTranslation,
+  );
+
   useEffect(() => {
-    setValues(loadPersistedTask(stimulus.taskId)?.responses ?? {});
-  }, [stimulus.taskId]);
+    setValues(loadPersistedTask(stimulus.taskId, ctx.book.contentVersion)?.responses ?? {});
+  }, [stimulus.taskId, ctx.book.contentVersion]);
 
   return (
-    <section className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
+    <section className="flex flex-col gap-3">
       {stimulus.title && (
-        <h3 className="text-sm font-medium text-foreground">{stimulus.title}</h3>
+        <header className="flex flex-col gap-0.5">
+          <h3 className="text-base font-semibold text-foreground">
+            <TokenizedText text={stimulus.title} l2Code={l2.code} />
+          </h3>
+          {titleTranslation && (
+            <p className="text-sm text-muted-foreground">{titleTranslation}</p>
+          )}
+        </header>
       )}
+
       {values === null ? (
         <p className="text-sm text-muted-foreground">{t('msg.loading')}</p>
       ) : (
-        <dl className="flex flex-col gap-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           {stimulus.items.map((item) => {
-            const value = (values[item.blankId] ?? '').trim();
+            // A student-written heading comes back from the source task's responses; a
+            // printed one (D ➎'s) is content. An empty heading keeps the blank it had.
+            const heading =
+              (item.headingBlankId ? values[item.headingBlankId] : item.title) ?? '';
+            const note = (values[item.blankId] ?? '').trim();
             return (
-              <div key={item.blankId} className="flex flex-col gap-0.5">
-                <dt className="text-xs font-medium text-muted-foreground">{item.title}</dt>
-                <dd className="whitespace-pre-wrap text-sm text-foreground">
-                  {value || (
+              <div
+                key={item.blankId}
+                className="flex flex-col gap-1.5 rounded-lg border border-border p-3"
+              >
+                <h4 className="text-base font-semibold text-primary">
+                  【<TokenizedText text={heading || '_______'} l2Code={l2.code} />】
+                </h4>
+                <p className="whitespace-pre-wrap text-base leading-relaxed text-foreground">
+                  {note || (
                     <span className="text-muted-foreground">{t('label.none')}</span>
                   )}
-                </dd>
+                </p>
               </div>
             );
           })}
-        </dl>
+        </div>
       )}
     </section>
   );

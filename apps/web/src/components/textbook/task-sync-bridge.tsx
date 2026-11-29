@@ -187,7 +187,7 @@ function mirrorRelatedTask(
   const entries = Object.entries(remote.responses ?? {});
   if (entries.length === 0 && !remote.attempt) return;
 
-  const local = loadPersistedTask(taskId);
+  const local = loadPersistedTask(taskId, contentVersion);
   const responses = { ...(local?.responses ?? {}) };
   const updatedAt = { ...(local?.updatedAt ?? {}) };
   for (const [blankId, entry] of entries) {

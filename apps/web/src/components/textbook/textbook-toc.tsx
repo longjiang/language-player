@@ -73,7 +73,7 @@ export function useBookProgress(tree: TocTree): BookProgress | null {
 
   useEffect(() => {
     const ids = tree.units.flatMap((u) => u.lessons.flatMap((l) => l.tasks)).map((task) => task.id);
-    const states = new Map(ids.map((id) => [id, loadPersistedTask(id)] as const));
+    const states = new Map(ids.map((id) => [id, loadPersistedTask(id, tree.contentVersion)] as const));
     // Paint from the device first: a student with no network still sees progress.
     setProgress(bookProgress(tree, states));
     if (!token) return;

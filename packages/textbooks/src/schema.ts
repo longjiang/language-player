@@ -53,7 +53,12 @@ function markerIdsIn(task: Task): string[] {
     if (stimulus.kind === 'mockApp') ids.push(...stimulus.goals.map((goal) => goal.blankId));
     if (stimulus.kind === 'dictation') ids.push(...stimulus.ids);
     if (stimulus.kind === 'freeWrite') ids.push(stimulus.blankId);
-    if (stimulus.kind === 'noteCards') ids.push(...stimulus.cards.map((card) => card.blankId));
+    if (stimulus.kind === 'noteCards') {
+      for (const card of stimulus.cards) {
+        ids.push(card.blankId);
+        if (card.headingBlankId) ids.push(card.headingBlankId);
+      }
+    }
     if (stimulus.kind === 'orderList') {
       for (const item of stimulus.items) {
         ids.push(item.blankId);
@@ -353,6 +358,36 @@ export function validateTask(task: Task, options?: ValidationOptions): Validatio
           `imageMap pin for blank "${pin.blankId}" is outside the image (x: ${pin.x}, y: ${pin.y}); a pin is a percentage of the image, 0–100.`,
           pin.blankId,
         );
+      }
+    }
+  }
+
+  // ── Note cards ──
+  for (const stimulus of task.body) {
+    if (stimulus.kind !== 'noteCards') continue;
+    for (const card of stimulus.cards) {
+      if (!card.title && !card.headingBlankId) {
+        add(
+          'error',
+          `Note card "${card.blankId}" has neither a printed title nor a heading blank.`,
+          card.blankId,
+        );
+      }
+      if (card.headingBlankId) {
+        const heading = blanks[card.headingBlankId];
+        if (!heading) {
+          add(
+            'error',
+            `Note card "${card.blankId}" heading blank "${card.headingBlankId}" does not exist.`,
+            card.headingBlankId,
+          );
+        } else if (heading.kind !== 'free') {
+          add(
+            'error',
+            `Note card heading "${card.headingBlankId}" must be a free blank.`,
+            card.headingBlankId,
+          );
+        }
       }
     }
   }
@@ -682,12 +717,31 @@ export function validateBook(book: BookMeta, options?: ValidationOptions): Valid
     for (const lesson of unit.lessons) {
       for (const task of lesson.tasks) {
         for (const stimulus of task.body) {
-          if (stimulus.kind === 'recall' && !allTaskIds.has(stimulus.taskId)) {
+          if (stimulus.kind !== 'recall') continue;
+          if (!allTaskIds.has(stimulus.taskId)) {
             issues.push({
               level: 'error',
               taskId: task.id,
               message: `Recall stimulus points at "${stimulus.taskId}", which this book does not have.`,
             });
+            continue;
+          }
+          const source = tasksById.get(stimulus.taskId);
+          for (const item of stimulus.items) {
+            if (!source?.blanks?.[item.blankId]) {
+              issues.push({
+                level: 'error',
+                taskId: task.id,
+                message: `Recall item "${item.blankId}" does not exist in "${stimulus.taskId}".`,
+              });
+            }
+            if (item.headingBlankId && !source?.blanks?.[item.headingBlankId]) {
+              issues.push({
+                level: 'error',
+                taskId: task.id,
+                message: `Recall heading "${item.headingBlankId}" does not exist in "${stimulus.taskId}".`,
+              });
+            }
           }
         }
       }

@@ -36,7 +36,7 @@ export function CarriedSlot({
       setPicked('');
       return;
     }
-    loadPersistedTask(fromTaskId).then((state) => {
+    loadPersistedTask(fromTaskId, ctx.book.contentVersion).then((state) => {
       if (!cancelled) setPicked(state?.responses?.[fromBlankId] ?? '');
     });
     return () => {

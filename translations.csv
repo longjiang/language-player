@@ -495,6 +495,7 @@ label.no_transcript,No transcript,没有字幕稿,沒有字幕稿,لا يوجد 
 label.none,None,无,無,لا يوجد,Keine,Ninguno,Aucun,Tidak ada,Nessuno,なし,없음,Geen,Brak,Nenhum,Нет,ไม่มี,Yok,Không có
 label.not_checked,Not checked,未检查,未檢查,لم يتم الفحص,Nicht geprüft,No comprobado,Non vérifié,Belum diperiksa,Non controllato,未確認,확인 안 됨,Niet gecontroleerd,Niesprawdzone,Não verificado,Не проверено,ยังไม่ได้ตรวจ,Denetlenmedi,Chưa kiểm tra
 label.not_embeddable,Not embeddable,不允许嵌入,不允許嵌入,غير قابل للتضمين,Nicht einbettbar,No incrustable,Non intégrable,Tidak dapat disematkan,Non incorporabile,埋め込み不可,임베드 불가,Niet insluitbaar,Nie można osadzić,Não incorporável,Нельзя встроить,ฝังไม่ได้,Gömülemez,Không nhúng được
+label.note_heading,Note heading,笔记标题,筆記標題,عنوان الملاحظة,Notizüberschrift,Título de la nota,Titre de la note,Judul catatan,Titolo della nota,メモの見出し,메모 제목,Kop van de notitie,Nagłówek notatki,Título da nota,Заголовок заметки,หัวข้อบันทึก,Not başlığı,Tiêu đề ghi chú
 label.notes,Notes,笔记,筆記,الملاحظات,Notizen,Notas,Notes,Catatan,Note,ノート,메모,Notities,Notatki,Notas,Заметки,บันทึก,Notlar,Ghi chú
 label.noun_class,Class:,词类：,類別：,الفئة:,Klasse:,Clase:,Classe :,Kelas:,Classe:,クラス：,등급:,Klas:,Klasa:,Classe:,Класс:,คลาส:,Sınıf:,Lớp:
 label.offline,Offline,离线,離線,غير متصل,Offline,Fuera de línea,Hors ligne,Offline,Offline,オフライン,오프라인,Offline,Offline,Offline,Офлайн,ออฟไลน์,Çevrimdışı,Ngoại tuyến

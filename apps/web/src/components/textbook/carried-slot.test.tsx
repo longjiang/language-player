@@ -23,13 +23,17 @@ async function taskB6(): Promise<{ book: BookMeta; task: Task }> {
   return { book, task: found };
 }
 
-/** Seed task 5's saved responses, the way answering it would. */
-function seedTask5(responses: Record<string, string>) {
+/**
+ * Seed task 5's saved responses, the way answering it would — at the book's current
+ * content version, since a carried slot now applies the store's own staleness rule.
+ */
+async function seedTask5(responses: Record<string, string>) {
+  const book = await loadBook('tblt-hsk4');
   window.localStorage.setItem(
     TEXTBOOK_STORAGE_PREFIX + 'tblt-hsk4.u06.B.t5',
     JSON.stringify({
       taskId: 'tblt-hsk4.u06.B.t5',
-      contentVersion: 3,
+      contentVersion: book!.contentVersion,
       responses,
       attempt: null,
     }),
@@ -53,7 +57,7 @@ describe('a carried illustration slot', () => {
   it('prints the picture task 5 placed, from task 5’s saved state', async () => {
     // ➎'s b1 is the given A, but the student may have re-picked it — so the value has to
     // come from the saved responses, not from the source blank's answer.
-    seedTask5({ b1: 'C' });
+    await seedTask5({ b1: 'C' });
     await renderCarried('b8');
 
     expect(img()?.src).toContain('b5-illustration-c.jpg');
@@ -61,7 +65,7 @@ describe('a carried illustration slot', () => {
   });
 
   it('is display-only: the box is not a control', async () => {
-    seedTask5({ b1: 'A' });
+    await seedTask5({ b1: 'A' });
     await renderCarried('b8');
 
     // Tapping it must not select a blank or open its dialog.
@@ -79,13 +83,13 @@ describe('a carried illustration slot', () => {
   });
 
   it('follows a re-pick rather than remembering the first one', async () => {
-    seedTask5({ b1: 'C' });
+    await seedTask5({ b1: 'C' });
     await renderCarried('b8');
     expect(img()?.src).toContain('b5-illustration-c.jpg');
 
     // Remount, the way returning to the task does — nothing cached it in ➏.
     cleanup();
-    seedTask5({ b1: 'E' });
+    await seedTask5({ b1: 'E' });
     await renderCarried('b8');
     expect(img()?.src).toContain('b5-illustration-e.jpg');
   });

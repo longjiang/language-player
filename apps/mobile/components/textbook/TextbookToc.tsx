@@ -49,7 +49,7 @@ export function TextbookToc({ tree, currentTaskId }: TextbookTocProps) {
     const load = async () => {
       const tasks = tree.units.flatMap((u) => u.lessons.flatMap((l) => l.tasks));
       const entries = await Promise.all(
-        tasks.map(async (task) => [task.id, await loadPersistedTask(task.id)] as const),
+        tasks.map(async (task) => [task.id, await loadPersistedTask(task.id, tree.contentVersion)] as const),
       );
       const states = new Map(entries);
       if (!cancelled) setProgress(bookProgress(tree, states));

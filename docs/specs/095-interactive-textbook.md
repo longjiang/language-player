@@ -46,8 +46,8 @@ The defining property of this content, and therefore of this feature, is that **
 | **D ➌** | the same recording, presented as two category headings with bulleted statements | 11 typed blanks, 1 given | typed |
 | **D ➍** | the talk's second recording (六D ➍) + transcript | read along — no response | — |
 | **D ➎** | the same recording | 5 note cards, 1 prefilled with the printed worked example | free text |
-| **D ➏** | — | 5 note cards (a draft) | free text |
-| **D ➐** | ➏'s draft, recalled | 1 self-check note; the recording is out of band (in-app capture is [SPEC-111](111-task-data-sync-and-recordings.md) Phase 2) | — |
+| **D ➏** | — | 5 note cards with student-written headings (a draft) | free text |
+| **D ➐** | ➏'s draft, recalled as five read-only cards | 1 self-check note; the recording is out of band (in-app capture is [SPEC-111](111-task-data-sync-and-recordings.md) Phase 2) | — |
 | **E ➊ / ➋** | recordings + picture sets | boxed per-character dictation | typed, one box per character |
 | **E ➌** | a model social-media post | read it — no response | — |
 | **E ➍** | — | free writing (the model post is ➌'s) | — |
@@ -151,9 +151,9 @@ These are the members of the `Stimulus` union in `packages/textbooks/src/types.t
 | `mockApp` | B ➍ | a self-contained HTML mock app, referenced by id; owns its own UI and goals (see below) |
 | `dictation` | E ➊, E ➋ | numbered items typed into boxed per-character fields |
 | `freeWrite` | D ➐, E ➍ | an open writing surface |
-| `noteCards` | D ➎, D ➏ | titled note fields |
+| `noteCards` | D ➎, D ➏ | note cards. A card's heading is either a printed `title` (D ➎) or a `headingBlankId` free blank the student writes (D ➏, so they choose their own structure) |
 | `audio` | — | ad-hoc placement of recordings; see [Audio](#audio). No task needs it yet: every recording so far belongs to a task, an item or a block |
-| `recall` | D ➐ | shows what the student wrote in an earlier task, read from the local store |
+| `recall` | D ➐ | shows what the student wrote in an earlier task, read from the local store under the store's own content-version rule; an item's heading can be a fixed `title` or the source task's `headingBlankId` |
 
 Most stimulus kinds may also carry `audio` for their own recording — a `passage` block, a
 `dialogue`, a `dataTable` row, a map pin. See [Audio](#audio) for which level to use.
@@ -329,6 +329,8 @@ merely nicer:
 ### Response kinds
 
 Two surfaces answer a task: inline **blanks**, and the free-text fields behind `freeWrite` / `noteCards`.
+
+**Every reader of the device copy applies the store's content-version rule.** A task's store discards state saved against an older content version (ADR-0044), because a re-authored task can leave answers pointing at the wrong blanks. The recall, the TOC and carried slots read the same storage directly, so they pass the book's `contentVersion` too — before `RecallCard` did, ➐ could show notes ➏ had already discarded.
 
 **A free blank can start from `prefill`.** D ➎'s 路线 card is the workbook's worked example — two printed lines the student continues — so the field starts with them. The text is seeded only when nothing has been saved (an edit, including clearing the field, wins), it is edited like any other free response, and it never scores: `prefill` is starting text, not an answer. `validateTask` rejects `prefill` on any other blank kind, where it would be silently ignored.
 
@@ -1431,7 +1433,7 @@ Per ADR-0003, UI components are **not shared** between web and mobile; logic and
 | `InlineTrackButton` | The seam a widget places for an item's own recording: `TrackControls`, or nothing at all when the item has no recording |
 | `TranscriptDialogProvider` / `useTranscriptDialog` | The task's transcript dialog and its opener. One dialog per task; a play control calls `open(key)`. Resolves transcripts through `transcriptsIn(book)`, so a task that replays another task's recording still offers its text |
 | `useTranscriptTranslation` | Machine-translates a transcript's lines into L1 in one request, gated by the per-L2 `display.translation` setting. Mirrors `useInstructionTranslation`, one line→one line |
-| `RecallCard` | Renders another task's saved answers, read from the local store (ADR-0044) |
+| `RecallCard` | Renders another task's saved answers as the same note-card grid its source used (read-only), with the student's `【…】` headings tokenized and blank headings kept as `【_______】`. Reads the local store with the source task's content version (ADR-0044), so it cannot show state the task store would discard; its own title is tokenized with an L1 translation underneath when translations are on |
 | `BlankField` | The inline blank: `given` / `choose` / `type` / `free` / `carried`, sized by `expectedLength`. A `goal` blank never renders a widget — it is filled by a mock app. A `choose` blank whose bank is offered in the dialog carries a ▾ caret while empty, so the blank advertises its choices with no pool on the page; a `given` blank on such a bank is a button that opens the same choices read-only, caret included |
 | `SelfCheck` | A self-check question: a block-level **Check answer / Hide answer** button (it starts on its own line) and, when checked, the model sentence tokenized under it. No input, no scoring; the reveal is a stored response and the task's completion is the explicit **Mark as complete** control, not the last check |
 | `WordBank` | An option pool, in one of two shapes decided by the blanks that draw on it: buttons that fill the selected blank (`choose`), or a plain reference list to type from (`type`), with the words tokenized either way. Struck out once the student has placed a word, and bottom-aligned so a reading never moves a glyph. An option's photograph, when it has one, is shown whole (`object-contain`). With every foot-of-task bank now in the dialog, the shipped book's only pools are A ➍'s typed ones |
@@ -1451,7 +1453,7 @@ Per ADR-0003, UI components are **not shared** between web and mobile; logic and
 | `NumberedBlanks` | A `① ___ ② ___` row for tasks whose answers have no surrounding passage (A ➋, C ➊/➋) |
 | `DictationField` | Boxed per-character entry for dictation tasks |
 | `FreeWrite` | Ungraded writing surface |
-| `NoteCards` | Titled note fields (D ➎/➏). Each title is a tokenized, primary/bold `【…】` heading. D ➎'s 路线 card starts from the workbook's printed lines (`BlankSpec.prefill`) and the student edits or continues them; D ➏'s are blank. Lives in `free-write.tsx` and is exported from it |
+| `NoteCards` | Note cards (D ➎/➏). A printed title is a tokenized, primary/bold `【…】` heading (D ➎); a `headingBlankId` renders an editable `【_______】` heading the student names (D ➏), stored as a free blank so ➐ reads it back. D ➎'s 路线 card also starts from the workbook's printed lines (`BlankSpec.prefill`). Lives in `free-write.tsx` and is exported from it |
 | `useInstructionTranslation` (hook, not a component) | Machine-translates the L2 instructions for the L1 line under them; gated by `display.translation` |
 
 `MockAppFrame` is the one component whose payload is **not** authored in the task schema — a mock app is its own HTML file behind a frozen bridge contract (see "The Mock App Stimulus").

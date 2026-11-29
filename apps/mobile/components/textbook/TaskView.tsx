@@ -48,7 +48,7 @@ export function TaskView({
     setLoading(true);
     (async () => {
       const loaded = await loadBook(bookId);
-      const persisted = await loadPersistedTask(fullTaskId);
+      const persisted = await loadPersistedTask(fullTaskId, loaded?.contentVersion);
       if (cancelled) return;
       setBook(loaded && loaded.l2 === l2Lang.code ? loaded : null);
       setInitialState(persisted);

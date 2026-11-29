@@ -214,6 +214,26 @@ describe('a prefilled note card', () => {
 });
 
 /**
+ * D ➏ asks for a draft "using a similar structure", so its five card headings are the
+ * student's: an editable `【_______】` heading above each note.
+ */
+describe('the student’s own note headings', () => {
+  it('offers one editable heading per card in D ➏', async () => {
+    await renderTask('tblt-hsk4.u06.D.t6', true);
+    const fields = [...document.querySelectorAll('h3 input')] as HTMLInputElement[];
+    expect(fields).toHaveLength(5);
+    expect(fields.every((field) => field.placeholder === '_______')).toBe(true);
+
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    await act(async () => {
+      setter.call(fields[0]!, '我的路线');
+      fields[0]!.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(fields[0]!.value).toBe('我的路线');
+  });
+});
+
+/**
  * A task whose blanks are not scored has no verdict, so its control saves instead of
  * checking: Save → a spinner while the attempt is recorded and the queue flushed → Saved ✓,
  * until the next edit brings Save back (SPEC-095 § Task controls and moving on).

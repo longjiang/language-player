@@ -3,6 +3,7 @@ import { Text, TextInput, View } from 'react-native';
 import { useBlankDraft } from './use-blank-draft';
 import { TokenizedText } from '@/components/TokenizedText';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useT } from '@/hooks/use-t';
 import { PLACEHOLDER_COLOR } from '@/lib/theme-colors';
 
 /**
@@ -32,34 +33,76 @@ export function FreeWrite({ blankId, rows = 6 }: { blankId: string; rows?: numbe
   );
 }
 
+/** A fixed card heading (D ➎'s five printed topics). */
+function FixedCardHeading({ title }: { title: string }) {
+  const { l2Lang } = useLanguage();
+  return (
+    <View className="flex-row items-baseline">
+      <Text className="text-base font-semibold text-primary">【</Text>
+      {/* The tokenizer owns the size; the colour and weight are what make it a heading. */}
+      <TokenizedText
+        text={title}
+        l2Code={l2Lang.code}
+        inline
+        inlineFontSize={16}
+        bold
+        textColor="text-primary"
+      />
+      <Text className="text-base font-semibold text-primary">】</Text>
+    </View>
+  );
+}
+
+/**
+ * A card heading the student writes (D ➏), so they choose their own structure.
+ *
+ * The field is a `free` blank like the note below it, so the heading persists, syncs and is
+ * read back by ➐'s recall. `_______` is the placeholder; the brackets are the workbook's
+ * category marks, kept around whatever the student calls the section.
+ */
+function EditableCardHeading({ blankId }: { blankId: string }) {
+  const t = useT();
+  const field = useBlankDraft(blankId);
+
+  return (
+    <View className="flex-row items-baseline">
+      <Text className="text-base font-semibold text-primary">【</Text>
+      <TextInput
+        value={field.value}
+        onChangeText={field.onChange}
+        onBlur={field.onBlur}
+        accessibilityLabel={t('label.note_heading')}
+        placeholder="_______"
+        placeholderTextColor={PLACEHOLDER_COLOR}
+        className="mx-1 min-w-[5rem] flex-1 border-b border-primary/30 px-0 text-base font-semibold text-primary"
+      />
+      <Text className="text-base font-semibold text-primary">】</Text>
+    </View>
+  );
+}
+
 /**
  * Note-taking into titled cards.
  *
- * D ➎/➏: the student writes notes under five topics. Each title is a heading — in the
- * primary colour, bold, bracketed `【…】` the way the workbook sets a category — and
- * tokenized like any other L2 text, so a word in it can be looked up. D ➎'s 路线 card starts
- * from the workbook's first two lines (`BlankSpec.prefill`); the rest are blank inputs.
+ * D ➎/➏: the student writes notes under five topics. A card's heading is either printed
+ * (D ➎: primary, bold, tokenized `【…】`) or written by the student (D ➏: an editable
+ * `【_______】` heading, so they decide how to structure the talk). D ➎'s 路线 card also
+ * starts from the workbook's first two lines (`BlankSpec.prefill`).
  */
-export function NoteCards({ cards }: { cards: Array<{ blankId: string; title: string }> }) {
-  const { l2Lang } = useLanguage();
-
+export function NoteCards({
+  cards,
+}: {
+  cards: Array<{ blankId: string; title?: string; headingBlankId?: string }>;
+}) {
   return (
     <View className="gap-3">
       {cards.map((card) => (
         <View key={card.blankId} className="gap-1.5 rounded-lg border border-border p-3">
-          <View className="flex-row items-baseline">
-            <Text className="text-base font-semibold text-primary">【</Text>
-            {/* The tokenizer owns the size; the colour and weight are what make it a heading. */}
-            <TokenizedText
-              text={card.title}
-              l2Code={l2Lang.code}
-              inline
-              inlineFontSize={16}
-              bold
-              textColor="text-primary"
-            />
-            <Text className="text-base font-semibold text-primary">】</Text>
-          </View>
+          {card.headingBlankId ? (
+            <EditableCardHeading blankId={card.headingBlankId} />
+          ) : card.title ? (
+            <FixedCardHeading title={card.title} />
+          ) : null}
           <FreeWrite blankId={card.blankId} rows={4} />
         </View>
       ))}
