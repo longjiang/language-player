@@ -103,11 +103,11 @@ export default function AiChatConversationScreen() {
   useEffect(() => {
     openerStarted.current = false;
     lastSendRef.current = null;
+    liveRef.current.reset();
+    setSendError(null);
     const cached = conversations.find((item) => item.id === conversationId);
-    if (cached) {
-      setConversation(cached);
-      setMessages(cached.messages);
-    }
+    setConversation(cached ?? null);
+    setMessages(cached?.messages ?? []);
     void loadDetail();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationId, loadDetail]);

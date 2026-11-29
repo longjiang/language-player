@@ -86,11 +86,11 @@ export function ChatConversation({ conversationId }: { conversationId: string })
   useEffect(() => {
     openerStarted.current = false;
     lastSendRef.current = null;
+    liveRef.current.reset();
+    setSendError(null);
     const cached = conversations.find((item) => item.id === conversationId);
-    if (cached) {
-      setConversation(cached);
-      setMessages(cached.messages);
-    }
+    setConversation(cached ?? null);
+    setMessages(cached?.messages ?? []);
     void loadDetail(true);
     // The provider list is intentionally not a dependency: caching a detail
     // updates it, and re-running this effect would refetch in a loop.
