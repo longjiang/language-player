@@ -91,7 +91,7 @@
 - ✅ Ebook reader — bookshelf, EPUB, paginated reader, notes reader, web reader, PDF (web only) and image reader (vision OCR) (SPEC-085, SPEC-087, SPEC-089, SPEC-090)
 - ✅ Interactive textbook — `book > unit > lesson > task` with interactive blanks and per-activity widgets (SPEC-095)
 - ✅ Task data sync and student recordings — server-side answers/attempts (cross-device) and in-app audio capture for speaking tasks (SPEC-111), on a reusable private user file store (SPEC-113, ADR-0053). Shipped: backend sync (`task_response`/`task_attempt`, `GET /tasks/state`), both clients' adoption/outbox, web `MediaRecorder` capture, mobile `expo-audio` capture, and dev builds 45 (Android) / 46 (iOS) with the microphone permission verified in the artifacts. Open: a real-device pass (take sizes, 30-minute background take) and per-take retention for Pro
-- ⬜ AI Chat — role-play a real-world conversation with a conversational AI in the L2: the student sets the situation and both roles, the AI opens the scene, replies stay short and plain, history is server-synced until deleted, and every AI message is tokenized with the standard Copy / Speak / Let DeepSeek Explain / Translation menu (SPEC-115, ADR-0055; Pro-only)
+- ⬜ AI Chat — role-play a real-world conversation with a conversational AI in the L2: the student sets the situation (with an **Auto-fill more details** button) and both roles, the AI opens the scene, interleaves short spoken lines with narrated physical action, replies stay plain, the student can speak or act, history is server-synced until deleted, and every AI segment is tokenized with the standard Copy / Speak / Let DeepSeek Explain / Translation menu (narration has no Speak) (SPEC-115, ADR-0055; Pro-only)
 
 ## Phase 6: User Features
 

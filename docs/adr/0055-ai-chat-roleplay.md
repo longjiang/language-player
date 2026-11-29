@@ -1,6 +1,7 @@
 # ADR-0055 — AI Chat: server-side role-play conversations, one shared chat core, Pro-only
 
 **Status:** Proposed (2026-11-29) — approved for design by the product owner; binding once implementation starts
+**Revision 1 (2026-11-29):** replies are segmented into **dialogue** and **narration**, the student can send **actions** (Say/Do), and the situation can be expanded by a Pro-gated **Auto-fill more details** call. Decision 5 is amended (a turn is a segment array, not one plain string; narration is L2 and tokenized but never spoken), decisions 1–4 and 6 stand (decision 3's Pro gate now also covers the situation-details route), and decision 7 records the scene-expansion call. No new table or endpoint family beyond the situation-details route; the messages row now stores parsed segments instead of a single content string.
 **See also:**
 - [SPEC-115: AI Chat — role-play conversations in the L2](../specs/115-ai-chat-roleplay.md) — the design this record authorises
 - [SPEC-035: AI Explanation follow-ups](../specs/035-ai-explanation-follow-ups.md) — the existing "Let DeepSeek Explain" chat whose transport and actions are reused
@@ -32,7 +33,7 @@ Three things exist today:
 
 What does not exist is a **role-play** surface: an AI that opens a scene, stays in
 character, speaks only the L2, and keeps replies short and conversational. Its needs
-differ from the explanation chat in four ways that decide this record:
+differ from the explanation chat in five ways that decide this record:
 
 - The system instruction is behavioural (tone, length, no Markdown, stay in
   character) and must be authoritative for the whole conversation, not a prefix the
@@ -43,6 +44,10 @@ differ from the explanation chat in four ways that decide this record:
   expensive AI surface in the product.
 - The opening turn is the AI's, so the stored transcript does not start with a user
   message.
+- The scene must be able to **react physically**. A character walks to a corner, a
+  shelf holds colours and sizes, an action has an observable outcome. A speech bubble
+  cannot express any of that, and a plain transcript cannot distinguish "she says"
+  from "she does".
 
 The temptation is to add a third AI stack (new prompt builder, new stream parser,
 new action menu). That is the outcome this record exists to prevent.
@@ -59,17 +64,18 @@ locally. The message list sent to the model is rebuilt from the stored turns, ne
 trusted from the client, so a crafted request cannot inject a fake conversation.
 
 **2. The model is called through a role-play endpoint, not `/chatgpt/stream`.**
-The system prompt, the opening instruction, history trimming, the title prompt and
-the reply sanitizer live in `utils_ai_chat.py`. `/chatgpt/stream` stays exactly as it
+The system prompt, the opening instruction, history trimming and serialization, the
+reply parser, the situation-details prompt, the title prompt and the reply sanitizer
+live in `utils_ai_chat.py`. `/chatgpt/stream` stays exactly as it
 is — it is the explanation chat's single-turn/multi-turn transport and is used by
 surfaces that must keep working unchanged. The role-play endpoint additionally emits a
 `title` event and is non-cached, because replaying a cached reply would ignore the
 scene.
 
 **3. AI Chat is Pro-only and enforced on the server.**
-`utils_user_data.is_srs_pro` gates the create and message endpoints; list/detail/
-delete stay available to a lapsed subscriber so their own history is readable and
-removable. The client shows the existing Pro gate, using the same subscription
+`utils_user_data.is_srs_pro` gates the create, message and situation-details
+endpoints; list/detail/delete stay available to a lapsed subscriber so their own
+history is readable and removable. The client shows the existing Pro gate, using the same subscription
 context as the explanation surfaces.
 
 **This amends ADR-0034's "AI explanation is Pro-only and not advertised" stance for
@@ -88,18 +94,30 @@ live in `packages/utils` (pure). The message action menu is the existing
 web already has. `AiExplanation` keeps its UI and only swaps its parser. No new
 markdown renderer, no second tokenizer, no second TTS/translation path.
 
-**5. Replies are plain text and whole-message tokenized.**
-No Markdown is rendered in chat. Unlike the explanation card — where L2 spans are
-wrapped in backticks inside Markdown prose and tokenized individually — a chat
-message is entirely L2, so it is rendered with `TokenizedText` directly. Streaming
-text is shown as plain text and tokenized once on completion, going through the
-existing batched lemmatization pipeline (ARCH-017).
+**5. Replies are segmented into dialogue and narration; every segment is plain L2, tokenized and Markdown-free.**
+The model writes line-prefixed `SAY:` / `NARRATION:` parts. The server parses them
+into ordered segments, strips the markers, streams typed `s`/`t` events and stores
+the same segments — so the client never parses the protocol and cannot drift from the
+stored shape. Dialogue is spoken and gets the full four-action menu; narration is
+scene text, tokenized and tappable but never spoken, and its menu omits Speak.
+Streaming text is shown plain and tokenized once on completion, through the existing
+batched lemmatization pipeline (ARCH-017). No Markdown is rendered in chat.
 
 **6. The title is model-generated once, with a deterministic fallback.**
-After the opening reply is persisted, one small non-streaming call produces a 2–5
+After the opening turn is persisted, one small non-streaming call produces a 2–5
 word title in the student's L1, sanitized and stored. A failed or empty title falls
 back to `"{AI role} · {situation excerpt}"`; the fallback is stored too, so there is
 no retry loop and the list never shows a blank row.
+
+**7. The scene can be expanded, and the student can act.**
+The new-chat form has an **Auto-fill more details** button backed by
+`POST /ai-chat/situation/details` — a Pro-gated, rate-limited, non-streaming call
+that returns at most 100 words of L1 detail to **append** to the situation (it never
+rewrites it). A **Say / Do** toggle chooses whether the next student message is
+dialogue or an action; actions are stored as an `action` segment, serialized to the
+model as `ACTION:`, and answered with narration plus optional dialogue. There is no
+dice, inventory or world-state store: the model narrates a plausible, consistent
+outcome from the scene and the conversation so far.
 
 ## Consequences
 
@@ -108,7 +126,8 @@ no retry loop and the list never shows a blank row.
 - A conversation is study data: cross-device, reinstall-proof, deletable, and gone
   with the account (cascade).
 - Cost is bounded by Pro enforcement, a 30-message / 6 000-char history window, a
-  160-token reply cap, a 500-message conversation cap and a 30/min per-IP limit.
+  220-token reply cap, a 500-message conversation cap, a 30/min per-IP limit and an
+  auto-fill call capped at 100 words / 20 per minute.
 - The next AI surface reuses the parser, the action menu, the tokenizer and the
   explanation card instead of duplicating them.
 - The explanation feature is untouched behaviourally: the only change is where its
@@ -126,6 +145,15 @@ no retry loop and the list never shows a blank row.
   replaces the mirror" is the invariant that keeps it honest.
 - The Pro check adds a subscription query to each model turn. It is one indexed read
   per turn, and it is the price of server-side enforcement.
+- The format adds a parser to trust. The server strips markers before anything is
+  sent or stored; a model that ignores the format degrades to one dialogue segment
+  (today's behavior), logged as `protocol-fallback`, never a broken chat.
+- Auto-fill lengthens the scene, and every later turn carries it in the system prompt.
+  The 100-word / 1 200-char cap is the bound; it is one extra short call per press,
+  not per turn.
+- Narration consistency is a prompt contract, not stored state. A very long
+  conversation could drift; a compact "scene so far" summary is the v2 answer, not a
+  v1 table.
 - Role-play prompts are English constants, not `prompt.*` i18n keys. That is a
   deliberate exception to the client-prompt convention: model instructions are not UI
   copy, and translating guardrails would make behavior locale-dependent. The scene
@@ -143,12 +171,19 @@ no retry loop and the list never shows a blank row.
 | Generalize `AiExplanation` into a shared chat component | It is a 1 280-line component consumed by the dictionary popup and entry tabs, every reader, the EPUB page, the text-block action menu and video Ask AI. Role-play has a different header, composer, transcript rendering, persistence and title. Generalizing it would put all of those at regression risk for little reuse. |
 | Send the system prompt as the first user message through `/chatgpt/stream` | The client would own the tone contract and the history, so a crafted request could drop or rewrite it; the server could not enforce Pro, persist turns, generate a title or bound cost. |
 | Client-side Pro check only | The endpoint spends money; the client is not a trust boundary. |
-| Reuse the explanation prompt builders (`buildWordExplainPrompt`, `buildExplainBlockPrompt`) | They are word/block explanation prompts with a backtick-tokenization instruction; the role-play prompt is behavioural and whole-message tokenized. Sharing them would produce a muddled prompt on both sides. |
+| Reuse the explanation prompt builders (`buildWordExplainPrompt`, `buildExplainBlockPrompt`) | They are word/block explanation prompts with a backtick-tokenization instruction; the role-play prompt is behavioural and whole-segment tokenized. Sharing them would produce a muddled prompt on both sides. |
 | Cache role-play replies with `ask_stream_messages_with_cache` | Identical prompts are meaningless in a conversation and a cached reply would ignore the scene state. |
+| Write narration in the student's L1 | It breaks the single-language prompt contract and removes reading practice from the half of the turn that describes the world. The product chose L2 for both kinds of text; the dictionary and translation actions are the scaffolding. |
+| Return the reply as one JSON object (`{"parts":[…]}`) | Not streamable line-by-line, and every token goes through escaping, which makes partial output ugly and parse errors fatal. A line protocol streams and degrades gracefully. |
+| Parse the protocol on the client | Two parsers (Python for storage, TypeScript for display) inevitably drift; the server already owns the stream, so it can emit typed events. |
+| A separate "Do" input instead of a toggle | More chrome on the chat screen for a one-bit choice; a two-pill toggle is one tap and stays discoverable. |
+| Auto-fill rewrites the situation | It would clobber edits and make the student re-read their own scene; append-only keeps them in control. |
 
 ## Follow-up
 
-- When the endpoints ship, add the `/ai-chat/*` rows to [ARCH-003](../arch/003-python-backend-architecture.md).
+- When the endpoints ship, add the `/ai-chat/*` rows (including
+  `POST /ai-chat/situation/details`) to
+  [ARCH-003](../arch/003-python-backend-architecture.md).
 - If prompt-adherence violations (long replies, Markdown leakage) show up in the
   `[ai-chat]` logs, the tuning is a prompt change plus (optionally) a one-line
   reminder on the next turn — not a schema or API change.
