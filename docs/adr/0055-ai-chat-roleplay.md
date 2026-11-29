@@ -3,6 +3,7 @@
 **Status:** Accepted (2026-11-29) — implemented in code; the Supabase migration was applied on 2026-11-29 and the avatar sheet's 11 off-grid cells are pending regeneration
 **Revision 1 (2026-11-29):** replies are segmented into **dialogue** and **narration**, the student can send **actions** (Say/Do), and the situation can be expanded by a Pro-gated **Auto-fill more details** call. Decision 5 is amended (a turn is a segment array, not one plain string; narration is L2 and tokenized but never spoken), decisions 1–4 and 6 stand (decision 3's Pro gate now also covers the situation-details route), and decision 7 records the scene-expansion call. No new table or endpoint family beyond the situation-details route; the messages row now stores parsed segments instead of a single content string.
 **Revision 2 (2026-11-29):** a student action is **absorbed into the AI's narration** instead of being rendered as its own block (decision 7 amended), and each conversation gets an **avatar cast from a 10×20 portrait sheet** by the metadata call (decision 8 added). The action row still exists in storage for history/retry; only its rendering changed. The avatar adds two nullable columns to the conversation row, no new table or endpoint.
+**Revision 3 (2026-11-29):** decision 8 is amended so the model returns the **cast fields** `ROW`/`GENDER`/`AGE`, never a column; the server computes the cell from the fixed 10×20 grid, which keeps every cast on the correct male/female block and makes the seeded gender/age the source of variety for neutral scenes. Existing conversations keep their stored portrait. Decision 6's auto-fill call also returns role suggestions for empty fields (still only appended details for the situation). The conversation header, new-chat form and history menu gain the details, swap and duplicate affordances.
 **See also:**
 - [SPEC-115: AI Chat — role-play conversations in the L2](../specs/115-ai-chat-roleplay.md) — the design this record authorises
 - [SPEC-035: AI Explanation follow-ups](../specs/035-ai-explanation-follow-ups.md) — the existing "Let DeepSeek Explain" chat whose transport and actions are reused
@@ -128,15 +129,17 @@ store: the model narrates a plausible, consistent outcome from the scene and the
 conversation so far.
 
 **8. The AI character is cast from a portrait sheet by the metadata call.**
-The title call becomes a metadata call that also returns a `row,col` cell on a
+The title call becomes a metadata call that returns `ROW`, `GENDER` and `AGE` on a
 supplied 10×20 sheet (rows = ethnic background; columns 1–10 men and 11–20 women,
-aged 20–65). The L2, the situation and both roles are the casting brief; the server
-seeds a random gender and age band when the scene leaves them open, and the model may
-override the seed when the role implies something else. The cell is validated, stored
-on the conversation (`avatar_row`, `avatar_col`) and returned by every conversation
-read. The L2 default row is the fallback; an absent/failed cell shows the existing
-`Sparkles` icon. The sheet is a static asset (one derived 2000×1000 JPEG per app), not
-a per-avatar file or a runtime download.
+aged 20–65). The server computes the column from the fixed grid — the model never
+returns a column — so every cast lands on the correct block. The L2, the situation and
+both roles are the casting brief; the server seeds a random gender and age band when
+the scene leaves them open, and the prompt makes that seed authoritative for neutral
+scenes so consecutive conversations do not all get the same portrait. The cell is
+validated, stored on the conversation (`avatar_row`, `avatar_col`) and returned by
+every conversation read. The L2 default row is the fallback; an absent/failed cell
+shows the existing `Sparkles` icon. The sheet is a static asset (one derived
+2000×1000 JPEG per app), not a per-avatar file or a runtime download.
 
 ## Consequences
 

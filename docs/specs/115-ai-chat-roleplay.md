@@ -324,14 +324,21 @@ Each conversation has one portrait for the AI character, chosen once from a
   40, 45, 50, 55, 60, 65 from left to right.
 
 Selection happens in the **metadata call** that already generates the title, after
-the opening turn is persisted. The prompt gives the model the row/column structure,
-the L2, the situation and both roles, and asks it to cast the character (e.g. a
-woman in her late 30s running a Li-Ning store → row 2, column 15). When the scene does
-not specify gender or age, the server seeds a random gender and age band in the
-prompt so conversations do not all get the same default; the model may override
-either when the role implies it.
+the opening turn is persisted. The model returns the **cast fields** — `ROW`,
+`GENDER` and `AGE` — never a column. The server computes the column from the sheet's
+fixed layout (`1–10` men, `11–20` women; each block ages 20→65 in five-year bands),
+so a model answer cannot land on an off-grid or wrong-block cell.
 
-- The chosen cell is validated (`1 ≤ row ≤ 10`, `1 ≤ col ≤ 20`) and stored on the
+The prompt gives the model the row/column structure, the L2, the situation and both
+roles. When the scene does not specify gender or age, the server seeds a random
+gender and age band and the prompt makes that seed **required** ("you MUST use
+{random_gender}, about {random_age}"), which is what makes consecutive neutral scenes
+cast different people. When the role or scene specifies gender/age, the model
+follows it. A partial answer (row only) keeps the row and uses the seeded gender/age;
+an unknown age snaps to the nearest band. The prompt's example uses a different
+scene's values so it cannot be copied as a default.
+
+- The computed cell is validated (`1 ≤ row ≤ 10`, `1 ≤ col ≤ 20`) and stored on the
   conversation; every message in that conversation uses it.
 - Fallback when the call fails or returns an invalid cell: a deterministic row from
   the L2 default map (see the backend section) and the seeded gender/age column.
@@ -1107,10 +1114,12 @@ same person; the prompt presents them as hints, and the model may override eithe
 when the role or scene implies something else.
 
 ```
-You are naming and casting a role-play character. Return exactly two lines and nothing else.
+You are naming and casting a role-play character. Return exactly four lines and nothing else.
 
 TITLE: <a 2 to 5 word title in {l1Name}>
-AVATAR: <row>,<column>
+ROW: <a row number from 1 to 10>
+GENDER: <man or woman>
+AGE: <one of 20, 25, 30, 35, 40, 45, 50, 55, 60, 65>
 
 The AI plays {aiRole}. The learner plays {studentRole}. The situation: {situation}
 The learner is practising {l2Name}; their interface language is {l1Name}.
@@ -1120,26 +1129,38 @@ Rows: 1 South Asian, 2 Chinese, 3 Southeast Asian, 4 White, 5 Middle Eastern / N
 6 Latino, 7 Multiracial / Mestizo, 8 Sub-Saharan African / Black, 9 Indigenous, 10 Japanese and Korean.
 Columns 1-10 are men aged 20, 25, 30, 35, 40, 45, 50, 55, 60, 65.
 Columns 11-20 are women aged 20, 25, 30, 35, 40, 45, 50, 55, 60, 65.
+The server computes the column from ROW, GENDER and AGE; never return a column.
 
-Cast the AI character: choose the row and column that best fit the role, the scene and {l2Name}.
-If the scene specifies or implies a gender or age, follow it. If not, use {randomGender}, about
-{randomAge} years old.
+Cast the AI character:
+- Choose ROW from the character's background, not always the L2's default row.
+- If the situation or role specifies a gender or age, use it.
+- If it does not, you MUST use {randomGender}, about {randomAge} years old. Do not choose a
+  different gender or age in that case; this is how different conversations get different portraits.
+- Do not reuse the row, gender and age from the example below.
+
 For the title, use the character's name if the role includes one; otherwise use the role and the
 place or subject. No quotes, no ending punctuation, no Markdown.
 
-Example:
-TITLE: Xiao Wang at Li-Ning
-AVATAR: 2,15
+Example (a different scene; do not copy its values):
+TITLE: Night Market in Bangkok
+ROW: 3
+GENDER: man
+AGE: 30
 ```
 
 Parsing and fallbacks (no retry loop — both values are always stored):
 
 - `sanitize_title()`: strip `TITLE:`, quotes, backticks, `#`, `*` and leading
   bullets; collapse whitespace; clamp to 48 chars at a word boundary.
-- `parse_avatar()`: strip `AVATAR:`, split on `,`, require integers in 1–10 / 1–20.
+- `parse_metadata()`: read `ROW`, `GENDER` and `AGE` (case/space tolerant);
+  normalize `male`/`man` and `female`/`woman`; snap an off-band age to the nearest
+  band. The column is computed by the server: `col = (age - 20) / 5 + 1` for men,
+  `+ 10` for women. A legacy `AVATAR: row,col` is still accepted so an older model
+  answer cannot break a conversation, but it is never requested.
+- Partial answers: a row alone keeps the row and takes the seeded gender/age; a
+  missing row falls back to the L2 default row.
 - Title fallback: `"{aiRole} · {first 40 chars of situation}"`.
-- Avatar fallback: the L2 default row (below) and the seeded gender/age column:
-  `col = (age - 20) / 5 + 1` for men, `+ 10` for women.
+- Avatar fallback: the L2 default row (below) and the seeded gender/age column.
 - The call failing entirely is the same as an invalid answer: both fallbacks are
   used and emitted.
 
@@ -1529,7 +1550,7 @@ render helpers:
   change opens a segment, no-prefix fallback, markdown-wrapped prefixes tolerated,
   8-segment cap, streamed `s`/`t` events match the persisted segments; an `ACTION:`
   user turn produces a narration-first prompt.
-- Metadata: `TITLE:`/`AVATAR:` parsing (case, spaces, out-of-range), title
+- Metadata: `TITLE:`/`ROW:`/`GENDER:`/`AGE:` parsing (case, spaces, off-band age, alias gender), the server-computed column, legacy `AVATAR:` tolerance, title
   sanitizing, the L2 fallback row map, the seeded column formula, and the fallback
   emitted/stored on a failed call.
 - `sanitize_title`: quotes, markdown, newline, >48 chars, fallback.
