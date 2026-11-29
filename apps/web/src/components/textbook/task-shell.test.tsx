@@ -277,3 +277,28 @@ describe('a save-only task’s control', () => {
     expect(button('action.save')!.disabled).toBe(false);
   });
 });
+
+/**
+ * The workbook's *Focus on Form* spread (C ➎–➐) is the first part of the pilot whose controls
+ * do not follow from "is there anything to type": ➐ asks the student to write three booking
+ * requirements and then explore two AI conversations, and has nothing to submit. It completes
+ * explicitly, like a read-only task, instead of offering a Save the student never made.
+ */
+describe('the Focus on Form tasks’ controls', () => {
+  it('gives ➎ no input and Mark as complete', async () => {
+    await renderTask('tblt-hsk4.u06.C.t5');
+    expect(labels()).toEqual(['action.mark_complete', 'action.next']);
+  });
+
+  it('gives ➏ the graded control, because its six tags are scored', async () => {
+    await renderTask('tblt-hsk4.u06.C.t6');
+    expect(labels()).toEqual(['action.check_answers', 'action.next']);
+  });
+
+  it('gives ➐ Mark as complete rather than Save', async () => {
+    await renderTask('tblt-hsk4.u06.C.t7');
+    expect(labels()).toEqual(['action.mark_complete', 'action.next']);
+    // Nothing has been recorded yet, so Next waits — the student says when they are done.
+    expect(button('action.next')!.disabled).toBe(true);
+  });
+});

@@ -36,8 +36,25 @@ interface LastSend {
   clientMessageId: string;
 }
 
-/** One conversation: load, stream the opener, send/act/retry, auto-scroll. */
-export function ChatConversation({ conversationId }: { conversationId: string }) {
+/**
+ * One conversation: load, stream the opener, send/act/retry, auto-scroll.
+ *
+ * `embedded` is for the textbook's role-play panel (SPEC-095 C ➐, ADR-0056), which mounts this
+ * component inside a full-screen dialog over a task instead of at `/ai-chat/<id>`: the back
+ * link to the history list would leave the task, and a conversation deleted elsewhere needs a
+ * way back to "start a new chat" rather than a dead end. Nothing else differs — the same
+ * streaming, the same segments, the same actions.
+ */
+export function ChatConversation({
+  conversationId,
+  embedded = false,
+  onStartOver,
+}: {
+  conversationId: string;
+  embedded?: boolean;
+  /** Embedded only: clears a stored conversation id whose conversation no longer exists. */
+  onStartOver?: () => void;
+}) {
   const t = useT();
   const { l1, l2 } = useLanguage();
   const router = useRouter();
@@ -225,12 +242,26 @@ export function ChatConversation({ conversationId }: { conversationId: string })
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
         <p className="text-sm text-muted-foreground">{t('msg.ai_chat_not_found')}</p>
-        <Link
-          href={`/${l1.code}/${l2.code}/ai-chat`}
-          className="text-sm font-medium text-primary hover:underline"
-        >
-          {t('action.back')}
-        </Link>
+        {embedded ? (
+          // The stored id points at a conversation that has been deleted. Starting over clears
+          // it, so the task's button goes back to Start Chat instead of resuming a dead id.
+          onStartOver ? (
+            <button
+              type="button"
+              onClick={onStartOver}
+              className="text-sm font-medium text-primary hover:underline"
+            >
+              {t('action.start_chat')}
+            </button>
+          ) : null
+        ) : (
+          <Link
+            href={`/${l1.code}/${l2.code}/ai-chat`}
+            className="text-sm font-medium text-primary hover:underline"
+          >
+            {t('action.back')}
+          </Link>
+        )}
       </div>
     );
   }
@@ -277,13 +308,15 @@ export function ChatConversation({ conversationId }: { conversationId: string })
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 items-center gap-3 border-b border-border p-3">
-        <Link
-          href={`/${l1.code}/${l2.code}/ai-chat`}
-          aria-label={t('action.back')}
-          className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
+        {!embedded && (
+          <Link
+            href={`/${l1.code}/${l2.code}/ai-chat`}
+            aria-label={t('action.back')}
+            className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Link>
+        )}
         <button
           type="button"
           onClick={() => setDetailsOpen(true)}

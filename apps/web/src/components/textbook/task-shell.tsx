@@ -15,6 +15,7 @@ import {
   dialogPictureSetIds,
   inlineBankIds,
   isBlankScoreable,
+  taskControlMode,
   taskHref,
   trailingIllustrationSlot,
 } from '@langplayer/textbooks';
@@ -37,6 +38,9 @@ import { useInstructionTranslation } from './use-instruction-translation';
 import { useTaskSave } from './use-task-save';
 import { Dictation } from './dictation-field';
 import { FreeWrite, NoteCards } from './free-write';
+import { PatternNotes } from './pattern-notes';
+import { SectionMatch } from './section-match';
+import { Roleplay } from './roleplay';
 
 /** How long the Save state stays in the saving phase, so the transition is perceivable. */
 const SAVE_FEEDBACK_MS = 400;
@@ -85,38 +89,26 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
   );
 
   const banks = task.banks ?? [];
+  /**
+   * Which control group this task resolves with (SPEC-095 § Task controls and moving on).
+   *
+   * One rule in `packages/textbooks` rather than the five booleans this shell used to derive:
+   * the role-play task (C ➐) is typed into and has nothing to score, which used to read as a
+   * written task and offer a Save that would claim a submission the student never made.
+   */
+  const mode = taskControlMode(task);
   /** A mock app submits itself, from its own panel — see the controls below. */
-  const hasMockApp = (task.body ?? []).some((s) => s.kind === 'mockApp');
-  // Nothing to grade: every blank is a worked example, ungraded prose, a carried pick or a
-  // self-check answer.
+  const hasMockApp = mode === 'mockApp';
+  // Nothing to grade: every blank is a worked example, ungraded prose, a carried pick, a
+  // self-check answer or a conversation id. Kept for the banner's neutral styling.
   const hasNothingToScore = !Object.values(task.blanks ?? {}).some(isBlankScoreable);
-  /**
-   * Whether the task asks for anything at all. A self-check task (C ➌) has no input, nothing
-   * to grade and no attempt to submit — checking its answers records its completion — so
-   * Submit is not rendered rather than shown and disabled.
-   */
-  const hasAnswerable = Object.values(task.blanks ?? {}).some(
-    (b) => b.kind === 'choose' || b.kind === 'type' || b.kind === 'free',
-  );
-  /** A check-only task: questions to self-check, and nothing that could be submitted. */
-  const isSelfCheckOnly =
-    !hasAnswerable && Object.values(task.blanks ?? {}).some((b) => b.kind === 'selfCheck');
-  /**
-   * A read-only task (D ➍'s read-along, E ➌'s model post) asks nothing: no blanks, no mock app,
-   * nothing to grade and nothing to reveal. It still has to resolve — a student who has listened
-   * and read has done the task — so it is completed the same explicit way a self-check task is,
-   * rather than through an ungated Next that would leave it unticked forever.
-   */
-  const isReadOnly = !hasAnswerable && !isSelfCheckOnly && !hasMockApp;
-  /** A task whose completion the student records themselves: self-check, or nothing to answer. */
-  const needsExplicitCompletion = isSelfCheckOnly || isReadOnly;
+  /** A task whose completion the student records themselves: nothing is submitted or checked. */
+  const needsExplicitCompletion = mode === 'complete';
   const answersOnPage = Object.values(task.blanks ?? {}).filter((b) => b.kind !== 'given').length;
-  /**
-   * A task with answerable blanks but nothing to score: free writing, note cards, a recall
-   * draft. It has no verdict to show, so its control saves the answers instead of checking
-   * them (SPEC-095 § Task controls and moving on).
-   */
-  const saveOnly = hasAnswerable && hasNothingToScore;
+  /** A task with written answers and no verdict: **Save** is its control, not Check answers. */
+  const saveOnly = mode === 'save';
+  /** A task with answerable blanks and a verdict, resolved by **Check answers**. */
+  const gradable = mode === 'graded';
 
   // ── Saving a task that has nothing to check ──
   const save = useTaskSave();
@@ -242,9 +234,9 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
         </div>
       )}
 
-      {(hasAnswerable || needsExplicitCompletion || nextTask) && (
+      {(gradable || saveOnly || needsExplicitCompletion || nextTask) && (
         <div className="flex flex-wrap items-center gap-3">
-          {!hasMockApp && hasAnswerable && (
+          {!hasMockApp && (gradable || saveOnly) && (
             // A graded task is checked with this button, and re-answered at the blank: any
             // later edit clears the stored verdict (`setValue`), so the banner disappears and
             // the button re-enables. A task whose blanks are not scored saves instead — it has
@@ -425,6 +417,12 @@ export function TaskStimulus() {
             return <FreeWrite key={i} blankId={stimulus.blankId} rows={stimulus.rows} />;
           case 'noteCards':
             return <NoteCards key={i} cards={stimulus.cards} />;
+          case 'patternNotes':
+            return <PatternNotes key={i} stimulus={stimulus} />;
+          case 'sectionMatch':
+            return <SectionMatch key={i} stimulus={stimulus} />;
+          case 'roleplay':
+            return <Roleplay key={i} stimulus={stimulus} />;
           default:
             return null;
         }
