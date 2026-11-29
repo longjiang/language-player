@@ -99,7 +99,7 @@ export const TBLT_HSK4_ASSET_KEYS: string[] = [
   image('e2-d.jpg'),
 
   // ── Lesson D ➏ — the note-taking recording ──
-  audio('六D ➍.mp3'),
+  audio('六D ➍-v2.mp3'),
 
   // ── Lesson B ➍ — the workbook screenshot shown if the mock frame fails ──
   image('b4-fallback.jpg'),

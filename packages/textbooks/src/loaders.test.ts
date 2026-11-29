@@ -23,7 +23,7 @@ describe('catalogue and loaders', () => {
   it("gives D ➎'s second recording the same transcript as ➋'s", async () => {
     const book = await loadBook('tblt-hsk4');
     const byKey = transcriptsIn(book!);
-    const d5 = byKey.get('tblt-hsk4/u06/六D ➍.mp3');
+    const d5 = byKey.get('tblt-hsk4/u06/六D ➍-v2.mp3');
     const d4 = byKey.get('tblt-hsk4/u06/六D ➋.mp3');
     expect(d5).toHaveLength(4);
     expect(d5!.map((line) => line.text)).toEqual(d4!.map((line) => line.text));

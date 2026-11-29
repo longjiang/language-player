@@ -316,7 +316,44 @@ export const lessonD: LessonMeta = {
       type: 'conversation',
       sourcePage: 18,
       instructions: '看看对话中成段表达的文本。听录音，然后跟读。',
-      audio: [{ key: 'tblt-hsk4/u06/六D ➋.mp3' }],
+      // The talk's second recording (六D ➍), and the transcript it carries. The booklet
+      // prints this text on this page, so the audio row offers it; D ➎, the note-taking task
+      // on the same talk, resolves it by key rather than declaring it again.
+      audio: [
+        {
+          key: 'tblt-hsk4/u06/六D ➍-v2.mp3',
+          transcript: [
+            {
+              text:
+                '你酒店在哪儿？……哦，那容易。下了飞机以后直接上Canada Line，也就是温哥华的……' +
+                '可以说是"地铁"吧。然后你一直坐到头，在最后一站，就是Waterfront站下车。' +
+                'Gastown就在车站旁边。温哥华的"地铁"叫SkyTrain，一共就三条线：一条蓝的Expo Line，' +
+                '一条黄的Millenium Line，还有一条浅蓝色的Canada Line。' +
+                '反正你走之前用地图APP查下路线，跟着走就行了。',
+            },
+            {
+              text:
+                '然后就是票。你可以办个Compass卡，然后给里面充值。Compass卡的话，' +
+                'SkyTrain站的售票机就可以买。现金、刷卡都可以。充值的时候也用售票机充，' +
+                '也可以随时在网上充。或者不用Compass卡，你进站的时候可以直接用你信用卡碰一下就可以。' +
+                '不过就是，直接用信用卡的话会贵那么一点。',
+            },
+            {
+              text:
+                '有的站比较复杂，有好几个站台。你在站台等车的时候要仔细看屏幕，' +
+                '确定车走的方向跟你地图APP说的一样，不要坐错了。车的话，基本上每几分钟来一班，' +
+                '特别方便。最后一班车大概是凌晨1点左右。',
+            },
+            {
+              text:
+                '嗯，我想想还有什么要告诉你的……哦对了，SkyTrain是按照区域收费的。' +
+                '整个温哥华分成三个区。如果你只在一个区域坐车，就比较便宜；' +
+                '如果要经过好几个区域就会比较贵。不过，晚上6点半以后，还有周末，' +
+                '去哪儿都算一个区域，所以晚上和周末会比较便宜。',
+            },
+          ],
+        },
+      ],
       body: [
         {
           // Shadowing: the transcript and nothing to answer, so there are no blanks.
@@ -350,45 +387,9 @@ export const lessonD: LessonMeta = {
       type: 'writing',
       sourcePage: 19,
       instructions: '讲话的人主要都说了些什么？按照下面列出的话题，把讲话内容写成笔记。',
-      // 六D ➍.mp3 is a second recording of the same talk as ➋'s (this task asks for the
-      // same five topics), so it carries the same printed transcript. It is declared on
-      // this key because the book indexes transcripts by recording key, and this is the
-      // only task that plays ➍'s file.
-      audio: [
-        {
-          key: 'tblt-hsk4/u06/六D ➍.mp3',
-          transcript: [
-            {
-              text:
-                '你酒店在哪儿？……哦，那容易。下了飞机以后直接上Canada Line，也就是温哥华的……' +
-                '可以说是"地铁"吧。然后你一直坐到头，在最后一站，就是Waterfront站下车。' +
-                'Gastown就在车站旁边。温哥华的"地铁"叫SkyTrain，一共就三条线：一条蓝的Expo Line，' +
-                '一条黄的Millenium Line，还有一条浅蓝色的Canada Line。' +
-                '反正你走之前用地图APP查下路线，跟着走就行了。',
-            },
-            {
-              text:
-                '然后就是票。你可以办个Compass卡，然后给里面充值。Compass卡的话，' +
-                'SkyTrain站的售票机就可以买。现金、刷卡都可以。充值的时候也用售票机充，' +
-                '也可以随时在网上充。或者不用Compass卡，你进站的时候可以直接用你信用卡碰一下就可以。' +
-                '不过就是，直接用信用卡的话会贵那么一点。',
-            },
-            {
-              text:
-                '有的站比较复杂，有好几个站台。你在站台等车的时候要仔细看屏幕，' +
-                '确定车走的方向跟你地图APP说的一样，不要坐错了。车的话，基本上每几分钟来一班，' +
-                '特别方便。最后一班车大概是凌晨1点左右。',
-            },
-            {
-              text:
-                '嗯，我想想还有什么要告诉你的……哦对了，SkyTrain是按照区域收费的。' +
-                '整个温哥华分成三个区。如果你只在一个区域坐车，就比较便宜；' +
-                '如果要经过好几个区域就会比较贵。不过，晚上6点半以后，还有周末，' +
-                '去哪儿都算一个区域，所以晚上和周末会比较便宜。',
-            },
-          ],
-        },
-      ],
+      // The same talk and the same recording as ➍: the transcript is declared on ➍'s first
+      // use, and this task resolves it by key rather than repeating the four paragraphs.
+      audio: [{ key: 'tblt-hsk4/u06/六D ➍-v2.mp3' }],
       body: [
         {
           kind: 'noteCards',

@@ -44,7 +44,7 @@ The defining property of this content, and therefore of this feature, is that **
 | **D ➊** | 6 recordings, one per paragraph | 8 word blanks, 1 given | one combined bank A–I |
 | **D ➋** | the Vancouver recording | five topic rows dragged into the recording's order, each with its description | position blanks (written by the drag) + description bank |
 | **D ➌** | the same recording, presented as two category headings with bulleted statements | 11 typed blanks, 1 given | typed |
-| **D ➍** | the same recording + transcript | read along — no response | — |
+| **D ➍** | the talk's second recording (六D ➍) + transcript | read along — no response | — |
 | **D ➎** | the same recording | 5 note cards, 1 printed as a worked example | free text |
 | **D ➏** | — | 5 note cards (a draft) | free text |
 | **D ➐** | ➏'s draft, recalled | 1 self-check note; the recording is out of band (in-app capture is [SPEC-111](111-task-data-sync-and-recordings.md) Phase 2) | — |
@@ -825,7 +825,8 @@ vs 地铁广播) and `DialoguePassage`'s speaker-when-it-changes rule applies un
 with no `speaker` is a paragraph of continuous speech — an article read aloud, a monologue.
 
 **Attached to the recording, not to the task.** Five tasks replay someone else's file —
-A ➍ replays A ➌'s five recordings, D ➌/➍ replay D ➋'s, B ➏ replays B ➎'s, C ➍ replays
+A ➍ replays A ➌'s five recordings, D ➌ replays D ➋'s, D ➍ plays the talk's second recording
+(六D ➍-v2, the one D ➎ also uses), B ➏ replays B ➎'s, C ➍ replays
 C ➌'s — so `transcriptsIn(book)` indexes transcripts by asset key across the whole book:
 declared once where the recording is first used, found by key from every control that
 plays it. Per-task declarations would repeat the same text verbatim up to five times and
@@ -840,8 +841,9 @@ filled back in from their bank.
 **Where a transcript is available, and where it is not.** The booklet covers lessons A and
 C only, so the rest are derived from text the lesson JSONs already carry — the article of
 B ➎/➏, ➍'s shadowing text for D ➋, D ➊'s six paragraphs, E ➌'s model post — with the cloze
-blanks filled in. 六D ➍.mp3 is a second recording of ➋'s talk and carries the same transcript,
-declared on its own key; D ➎, the one task that plays it, is where it is listed.
+blanks filled in. 六D ➍-v2.mp3 is a second recording of ➋'s talk and carries the same
+transcript. Both D ➍ (its first use, where the transcript is declared) and D ➎ play it, and the
+dialog resolves the text by recording key, so the four paragraphs are authored once.
 
 One case deliberately has none, and the button is **absent** rather than disabled:
 
@@ -2048,8 +2050,8 @@ The web dialog and control are covered by `transcript-dialog.test.tsx`, which as
 transcript reaches the DOM through `TokenizedText` rather than as a string (a blob would
 pass a text assertion and still not be the feature), that a conversation keeps its
 speakers, that a translation arrives in **one** request for the whole transcript, that the
-transcript segment is absent for E ➊'s dictation recordings (and present for 六D ➍.mp3 in D ➎,
-which reuses ➋'s text), that play
+transcript segment is absent for E ➊'s dictation recordings (and present for 六D ➍-v2.mp3, which
+D ➍ declares and D ➎ reuses), that play
 and transcript share the one pill rather than standing loose, and that a numbered row
 prints number → control → blank.
 
