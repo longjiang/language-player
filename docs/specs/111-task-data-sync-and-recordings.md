@@ -80,7 +80,8 @@ Decided, not deferred:
 | State shape | `{ taskId, contentVersion, responses, attempts }` | `packages/textbooks/src/store.ts:46-52` |
 | Attempts | an array today: `submit()` voids prior entries and appends one (revision 2 makes this one row) | `packages/textbooks/src/store.ts:185-241` |
 | Completion | derived: the latest un-voided attempt's `result.complete` (becomes simply the attempt's) | `packages/textbooks/src/progress.ts` |
-| Content version gate | a response saved under an **incompatible** `contentVersion` is discarded on load; versions that only added tasks are declared compatible and load across each other (ADR-0057) | `packages/textbooks/src/store.ts`, `content-version.ts` |
+| Content gate (device copy) | **per blank**: each save stamps blank signatures + a task digest, and a changed question loses only its own answer (and the task's attempt); state saved before signatures existed falls back to version compatibility (ADR-0057 rev. 2) | `packages/textbooks/src/content-signature.ts`, `store.ts` |
+| Content gate (server rows) | rows are still filtered by an **incompatible** `contentVersion` (they carry no signature); versions that only added tasks are declared compatible so they load across each other | `packages/textbooks/src/task-sync.ts`, `content-version.ts` |
 | Hydration guard (web) | `pastHydration` via `useSyncExternalStore`; server HTML always renders unanswered | `apps/web/src/components/textbook/task-provider.tsx:61-67` |
 | Durable outbox (mobile) | `sync.db` → `outbox` + `entity_cache`, `POST /sync/push` | `apps/mobile/lib/sync-db.ts`, `apps/mobile/lib/sync-engine.ts` |
 | Durable queue (web) | SRS pending-op queue in `localStorage` (ADR-0040) | `apps/web/src/lib/srs-pending-queue.ts` |
@@ -370,7 +371,7 @@ path never sees it.
 | Same attempt pushed twice (retry, replay, offline flush) | `user_sync_ops` returns the stored response; the LWW guard on `submitted_at` makes a duplicate harmless even if it slips through |
 | Re-submit after a submit | The row is replaced: `responses`, `result`, `submitted_at`. The previous submission is not kept |
 | An older queued submit arrives after a newer one | Loses the LWW guard and is reported `dropped`; it never overwrites the newer attempt |
-| Task re-authored (new `contentVersion`) | Rows are **ignored on read**, never deleted, so a revert to old content restores them |
+| Task re-authored (new, incompatible `contentVersion`) | Rows are **ignored on read**, never deleted, so a compatible version restores them — which is how a mistaken bump is repaired without a rollback (ADR-0057) |
 | Two devices upload a file for the same slot | `live_key` unique index picks one; the loser receives `409` and keeps its local file, showing "a newer recording from another device is here" |
 | Local answer newer than the server's | The local store already wins on the same device; the queued op still drains and pushes the newer value |
 | Attribution (who is `user_id`) | Supabase JWT `sub` via `utils_auth.authenticated_user_id()`, as every other user-data route |

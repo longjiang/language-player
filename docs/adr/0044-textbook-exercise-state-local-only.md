@@ -1,7 +1,13 @@
 # ADR-0044 — Textbook exercise state is local-only, with an append-only attempt log in SRS's shape
 
-**Status:** Accepted (2026-09-11) — **superseded in part by [ADR-0053](0053-task-data-sync-and-user-files.md) (rev. 1, 2026-11-24; rev. 2, 2026-11-25)**
+**Status:** Accepted (2026-09-11) — **superseded in part by [ADR-0053](0053-task-data-sync-and-user-files.md) (rev. 1, 2026-11-24; rev. 2, 2026-11-25)**; **decision 4's gate corrected by [ADR-0057](0057-content-version-gate-compatibility.md) (2026-11-29)**
 **Superseded:** decisions 2 and 3.
+
+> **⚠️ Read [ADR-0057](0057-content-version-gate-compatibility.md) before changing a book's `contentVersion` or
+> this rule.** Decision 4 is implemented as a **compatibility** test, not `===`: adding tasks or lessons changes no
+> blank, so saved state must keep loading across it — the first attempted bump (4 → 5 for lesson C's ➎–➐) discarded
+> every saved answer in unit 6 for every student. ADR-0057 also records why a mistaken bump is repaired by declaring
+> the pair compatible, never by reverting the number.
 
 - **Decision 3** (no server table, endpoint or sync) is replaced by ADR-0053 revision 1, which keeps the local store as the device's working copy and adds the server copy this ADR declined, using the outbox + idempotency-key shape decision 3 named as the prerequisite.
 - **Decision 2** (an append-only attempt log with void semantics) is replaced by ADR-0053 revision 2: a task now has one mutable attempt row, last-write-wins on `submitted_at`. The shape was borrowed from `user_srs_review_log`, where `voided_at` means *undo* rather than *superseded*; it had no retention rule and no reader, and it grew without a bound. ADR-0053 records the reasoning.
@@ -40,6 +46,8 @@ Two constraints shape the alternatives:
 2. **Attempts are recorded as an append-only log with void semantics**, mirroring `user_srs_review_log`: each entry carries an id, the task and blank, the submitted response, whether it was correct, and a timestamp; re-answering appends a new entry and **voids** the prior one rather than mutating it. This makes "try again" lossless and keeps the door open for a future server sync and analytics without a schema rewrite.
 3. **No new server table, endpoint, or sync entity in this spec.** Textbook responses do not join `SrsProgressStore`, the outbox, or the `/srs` routes. If server persistence is wanted later, it reuses the ADR-0040 outbox pattern and the same append-only + void + idempotency-key shape, and that is a separate decision.
 4. **The store is versioned against content.** Each task carries a content version; responses are stamped with it, and a response whose version no longer matches is treated as stale and dropped. Re-authoring a task must therefore bump its version — otherwise a student's saved answer silently becomes wrong or unmatchable.
+
+   **As built (2026-11-29):** the version is **book-wide** (one number on `BookMeta`), not per task, and "no longer matches" means *not compatible* — versions that only added tasks are interchangeable, which per-task versioning would have given for free ([ADR-0057](0057-content-version-gate-compatibility.md)). The granularity is the reason a content addition could discard an entire book's state; read ADR-0057's rules before touching the number.
 5. **Textbook progress does not feed SRS.** Incorrect blanks are not auto-added to the review deck, and completing tasks creates no review cards. This is a **product decision (2026-09-11), not a deferral** — it is recorded in SPEC-095's Non-Goals so it is not reopened as an obvious win. The two systems stay separate: SRS schedules words, the textbook records answers to authored tasks.
 6. **Pro gating, if applied, is content access — not a daily cap.** ADR-0034's allowance bounds how many *new cards* a free deck introduces per day (it deliberately does not gate reviewing them); textbook tasks have pre-authored answers, are never scheduled, and cost nothing per attempt, so a cap would be a different mechanism for a different purpose and must not be borrowed by analogy.
 
@@ -48,7 +56,7 @@ Two constraints shape the alternatives:
 - **Resume works offline and across restarts**, with no network dependency and no migration. This is a property of the **store**, not of the feature: a task still needs the network to tokenize its passage on web and to fetch its audio and images (SPEC-095, ADR-0043). Textbook offline support is a degradation — saved answers stay readable — not a supported mode.
 - **No cross-device sync.** A student's textbook answers do not follow them between web and mobile. This is the same accepted gap that reading position already has, and it is the deliberate cost of not inventing a server schema mid-migration.
 - **The data model is sync-ready.** Append-only entries with stable ids and void semantics are exactly what the SRS log already proves works for outbox-based sync, idempotency, and undo, so a future sync is additive rather than a redesign.
-- **Content versioning becomes load-bearing.** Re-authoring a shipped task without bumping its content version will orphan or mis-grade saved responses; the authoring validator should flag a changed task whose version did not change.
+- **Content versioning becomes load-bearing.** Re-authoring a shipped task without bumping its content version will orphan or mis-grade saved responses; the authoring validator should flag a changed task whose version did not change. **The inverse is the more dangerous mistake:** bumping for a change that does not touch a blank discards every saved answer in the book — see [ADR-0057](0057-content-version-gate-compatibility.md) and `AGENTS.md` § *When You Make Changes*, which carry the decision procedure.
 - **Result analytics are not possible server-side** until a sync exists, so "which blanks do students get wrong" cannot be answered across users in this spec.
 - **The free-tier/Pro boundary for textbook content is left open.** Only access gating is decided; nothing about a cap.
 - **No answers are recoverable if local storage is cleared**, since there is no server copy. This is acceptable for practice content and consistent with reading position, but it must not be described to users as saved progress that follows their account.

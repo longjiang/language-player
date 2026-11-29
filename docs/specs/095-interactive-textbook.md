@@ -348,7 +348,7 @@ Two surfaces answer a task: inline **blanks**, and the free-text fields behind `
 
 **Every reader of the device copy applies the store's content-version rule.** A task's store discards state saved against an incompatible content version (ADR-0044), because a re-authored task can leave answers pointing at the wrong blanks. The recall, the TOC and carried slots read the same storage directly, so they pass the book's `contentVersion` too — before `RecallCard` did, ➐ could show notes ➏ had already discarded.
 
-**"Incompatible" is not "different".** A version that only added tasks keeps every existing task's blanks identical, so state saved under it still applies: `isCompatibleContentVersion` (`packages/textbooks/src/content-version.ts`) accepts any pair listed together in `COMPATIBLE_CONTENT_VERSIONS`, and both apps' readers and the server-row filter use it instead of equality (ADR-0057). Adding tasks should not bump the version at all; when a bump does happen it must not be added to an existing group, because discarding the old state is then the point.
+**"Incompatible" is not "different".** A version that only added tasks keeps every existing task's blanks identical, so state saved under it still applies: `isCompatibleContentVersion` (`packages/textbooks/src/content-version.ts`) accepts any pair listed together in `COMPATIBLE_CONTENT_VERSIONS`, and both apps' readers and the server-row filter use it instead of equality (ADR-0057). See [Content version and compatibility](#content-version-and-compatibility) for the decision table, the logging and the recovery procedure.
 
 **A free blank can start from `prefill`.** D ➎'s 路线 card is the workbook's worked example — two printed lines the student continues — so the field starts with them. The text is seeded only when nothing has been saved (an edit, including clearing the field, wins), it is edited like any other free response, and it never scores: `prefill` is starting text, not an answer. `validateTask` rejects `prefill` on any other blank kind, where it would be silently ignored.
 
@@ -978,6 +978,58 @@ stayed invisible to every client that had already loaded the crop.
 5. **`accept[]`** lists additional correct surface forms (see Grading).
 6. **`sourcePage`** is mandatory where the task was transcribed from the workbook, so a reviewer can audit any task against the print original.
 7. **A `mockApp` stimulus carries no `data:` and no blank answers of its own.** Its dataset, goals and expected answers live inside the app's HTML (see [The Mock App Stimulus](#the-mock-app-stimulus)). The app derives its expected answers from its own dataset with the same predicates its goals use, and `mock-app-files.test.ts` compares them against the content's answer key — the frame cannot execute the app's JS, but a test can.
+
+### Content version and compatibility
+
+Each book carries one `contentVersion` (`BookMeta`, declared in
+`packages/textbooks/src/content/tblt-hsk4/book.ts`), stamped onto every saved response and
+attempt. Readers discard state whose version is **incompatible**, because a re-authored task can
+leave an answer pointing at a blank that now means something else (ADR-0044). The gate is
+book-wide, so the number is the most dangerous field in the content model: changing it wrongly
+takes work away from students, for the whole unit at once.
+
+| You changed | Bump `contentVersion`? | Add a compatibility group? |
+|---|---|---|
+| Added a task, a lesson or a unit | **No** — nothing a student answered moved | — |
+| New media, wording, translation, instructions | **No** | — |
+| A blank's `id`, `kind` or `answer` | **Yes** — it is how the **server copy** stops adopting rows for the changed blank | **No** |
+| Bumped by mistake (users already saved under it) | Keep the number | **Yes**, the old and new versions together |
+
+**A bump no longer discards the device copy.** Every save stamps each blank's **signature**
+(its `kind` and grading identity — `answer`, `accept`, `multiple`) and a digest of those
+signatures (`content-signature.ts`). State that describes itself is filtered **per blank**: a
+changed question loses its answer and the task's verdict, unchanged answers survive whatever the
+book version says. The version stays load-bearing for two narrower things:
+
+- **Pre-signature state** — written before this mechanism existed — has no per-blank evidence, so
+  the version gate is its only test (compatible versions load, others are discarded). Reading such
+  state with the book at hand rewrites it stamped and filtered, so it becomes self-describing
+  without an edit.
+- **Server rows** name a blank but carry no signature, so they are still gated by version
+  compatibility — a structural bump means a *second device* does not adopt the old rows for a
+  changed task. The device copy is authoritative and re-syncs its surviving answers.
+- **The TOC does not need the version to be truthful.** `TocTree` ships each task's
+  `contentDigest` instead of its answers, and `statesForProgress` drops an attempt whose digest no
+  longer matches — so a changed task loses its tick even if nobody remembered to bump.
+
+- **A version that only added tasks keeps every existing task's blanks identical, so its state is
+  still valid.** `COMPATIBLE_CONTENT_VERSIONS` (`content-version.ts`) lists such versions as a
+  group and `isCompatibleContentVersion` is what every reader uses instead of `===` for the paths
+  that cannot compare signatures — legacy state and the `/tasks/state` row filter
+  ([ADR-0057](../adr/0057-content-version-gate-compatibility.md)).
+- **Never revert a version to undo a bump.** The state saved under the newer number would be
+  discarded — a second wipe in place of the first. Declaring the pair compatible is the repair.
+- **A discard is logged**: the task, the version it was saved under and the book's version. It
+  used to be silent, which is why a whole unit could disappear without a trace.
+- **`content-version.test.ts` pins the book's version.** Changing it without recording the
+  decision fails the suite, with a message naming the three cases above.
+- **Recovery, if it happens anyway:** the `/tasks/state` rows are only *filtered* on read, never
+  deleted, so a signed-in student's answers come back as soon as the versions are compatible; a
+  signed-out student's device copy is intact for any task they did not edit in the bad window.
+  The full procedure is ADR-0057 § *If it happens again*.
+- The version and the compatibility groups are **authoring history, not configuration**: the
+  groups record which past versions were interchangeable and why, and a structural bump must
+  never be added to an existing group.
 
 ### Instructions
 

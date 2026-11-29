@@ -415,6 +415,24 @@ Sidebar category names (Media, Reading, Vocab, etc.) are translated via `title.{
 - Update `docs/specs/` if you implement a new feature or change behavior
 - Update `ROADMAP.md` if you complete a planned task
 - Add ADRs in `docs/adr/` for significant architectural decisions
+- **⚠️ The textbook content version controls what saved student work is adopted — read
+  [ADR-0057](docs/adr/0057-content-version-gate-compatibility.md) before you touch it.**
+  `TBLT_HSK4_CONTENT_VERSION` (`packages/textbooks/src/content/tblt-hsk4/book.ts`) is
+  stamped onto every saved response and attempt. Since ADR-0057 rev. 2 a bump does **not** discard
+  the device copy's answers — each save also stamps per-blank **signatures**, so only a question
+  that actually changed loses its answer (and the task's verdict). The version still decides how
+  **pre-signature state** and the **server's `/tasks/state` rows** are read, and it is what
+  `packages/textbooks/src/content-version.test.ts` pins.
+  - **Adding tasks or lessons: do not bump it.** Nothing is stale, and the signatures already
+    handle it.
+  - **Changing a blank's id, kind or answer: bump it, and do not add the new version to the old
+    one's compatibility group.** The bump is what keeps the server rows of the old revision from
+    being adopted for the changed blank.
+  - **Bumped by mistake?** Add the pair to `COMPATIBLE_CONTENT_VERSIONS` and keep the
+    number — reverting discards whatever was saved under the new one, which is a second wipe.
+    Procedure: ADR-0057 § *If it happens again*.
+  - `packages/textbooks/src/content-version.test.ts` fails when the number changes without that
+    decision being recorded, so a bump cannot be accidental and unnoticed.
 - `package-lock.json` must keep cross-platform optional binaries. npm 10 prunes
   non-current-platform native packages (`@parcel/watcher-*`, `@next/swc-*`,
   `@img/sharp-*`, `@turbo/*`, etc.) when the lockfile is regenerated from

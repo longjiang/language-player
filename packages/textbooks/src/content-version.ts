@@ -1,6 +1,12 @@
 /**
  * Which saved-state content versions a book may load (ADR-0057).
  *
+ * **This is the fallback gate, since ADR-0057 rev. 2.** Saved state now describes itself —
+ * each save stamps per-blank signatures and a task digest (`content-signature.ts`), so a
+ * changed question costs that answer and the task's verdict, not the unit. The version is
+ * consulted only where there is no per-blank evidence: state written before signatures existed,
+ * and the server's `/tasks/state` rows (which carry a version and nothing else).
+ *
  * ADR-0044 gates a task's saved answers on the book's `contentVersion`, so a re-authored
  * task cannot be graded against answers the student gave for a different exercise. The
  * gate is a string equality, which is correct for a task whose blanks changed — and wrong
@@ -21,6 +27,9 @@
  *  - If a bump was made by mistake and users have already saved under it, add the pair to a
  *    group (as 4/5 is here) rather than reverting the number, which would discard the work
  *    done under the newer one.
+ *
+ * The full procedure, including detection and recovery, is ADR-0057 § "If it happens again".
+ * `content-version.test.ts` pins the book's version, so an unrecorded bump fails the suite.
  */
 export const COMPATIBLE_CONTENT_VERSIONS: readonly (readonly number[])[] = [
   // 5 added lesson C's ➎–➐ (the *Focus on Form* spread) and changed no existing task.

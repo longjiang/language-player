@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { COMPATIBLE_CONTENT_VERSIONS, isCompatibleContentVersion } from './content-version';
+import { TBLT_HSK4_CONTENT_VERSION } from './content/tblt-hsk4/book';
+
+/**
+ * The version this rule was last reviewed against (ADR-0057).
+ *
+ * Bumping the book's content version throws away students' saved answers for the whole book when
+ * the new number is not declared compatible — so a change to it is a decision, not a detail.
+ * This constant exists to make that decision impossible to take by accident: the test below fails
+ * until someone updates it, and the failure message says what to do.
+ */
+const ACKNOWLEDGED_CONTENT_VERSION = 5;
 import { TaskResponseStore } from './store';
 import type { PersistedTaskState } from './store';
 import { remoteStateForTask } from './task-sync';
@@ -13,6 +24,35 @@ const task: Task = {
   blanks: { b1: { id: 'b1', kind: 'type', answer: '那' } },
   banks: [],
 };
+
+describe('the book’s content version', () => {
+  it('changed with the decision recorded, not by accident', () => {
+    expect(
+      TBLT_HSK4_CONTENT_VERSION,
+      `The book's content version moved to ${TBLT_HSK4_CONTENT_VERSION}. Read ADR-0057 ` +
+        '§ "Rules for the next content change" before updating this constant: ' +
+        '(1) adding tasks or lessons must NOT bump it; ' +
+        '(2) changing a blank id, kind or answer must bump it, and must NOT be added to the old ' +
+        'version’s compatibility group; ' +
+        '(3) if the bump was a mistake, add both versions to one group and KEEP the number — ' +
+        'reverting discards whatever was saved under the new one. ' +
+        'Then set ACKNOWLEDGED_CONTENT_VERSION here and state which case it is in the commit.',
+    ).toBe(ACKNOWLEDGED_CONTENT_VERSION);
+  });
+
+  it('never lists the book’s own version as compatible with an older one it changed', () => {
+    // A group is history: it may contain the current version (4/5 does), but it must never be
+    // extended for a *structural* bump. Nothing here can see the blanks of a past version, so the
+    // guard is that every group is explicitly justified in `content-version.ts` — this test only
+    // fails when a group names a version beyond the acknowledged one, which no review can have
+    // covered.
+    for (const group of COMPATIBLE_CONTENT_VERSIONS) {
+      for (const version of group) {
+        expect(version).toBeLessThanOrEqual(ACKNOWLEDGED_CONTENT_VERSION);
+      }
+    }
+  });
+});
 
 describe('isCompatibleContentVersion', () => {
   it('matches a version against itself', () => {
