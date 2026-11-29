@@ -189,15 +189,28 @@ different notation for the same idea, so every variant maps to one marker.
 
 | Step | Action |
 |---|---|
-| a | Put `……`, `...`, `…`, `⋯` and `*` → placeholder marker `§` |
-| b | Replace Latin placeholder runs (`V`, `N`, `A`, `S`, `Q`, `X`, `V1`, `S2`, `DURATION`, `CLAUSE`) → `§` |
-| c | Strip disambiguation digits attached to CJK (`才4` → `才`, `由1` → `由`, `等2` → `等`) |
-| d | Drop all remaining punctuation, brackets, and whitespace |
-| e | Collapse repeated placeholders (`§§` → `§`) |
+| a | Replace Latin placeholder runs (`V`, `N`, `A`, `S`, `Q`, `X`, `V1`, `S2`, `DURATION`, `CLAUSE`) → `§`. The pattern must include trailing digits, so `V1` becomes **one** placeholder instead of a bare `V`. |
+| b | Collapse a *run* of ellipsis/asterisk forms (`……`, `…`, `⋯`, `...`, `*`, and any mixture such as `……*`) → one `§` per slot. Runs are collapsed only when the forms are adjacent, so `N & N` keeps two slots. |
+| c | Drop all punctuation, brackets, whitespace, and disambiguation digits (`才4` → `才`, `由1` → `由`, `等2` → `等`). |
 
-Order matters: **(b) before (c)** so `V1` becomes a placeholder rather than
-`V`. Steps (b) and (c) are what make `才4、就5、并1` comparable to a 2010 row
-keyed on `才`.
+> **Implementation note (2026-11-29).** An earlier draft had a separate
+> "strip trailing digits" step placed before the final filter. That step is
+> dead code: nothing but CJK and `§` survives the filter, so digits disappear
+> anyway. What is load-bearing is (a) including `[0-9]*` in the Latin-run
+> pattern. The spec was corrected to match the implementation rather than
+> keeping a step that only looked necessary.
+
+### 1b. Alternative expansion
+
+Each cell also yields variants, tried as additional candidates:
+
+- inline `X/Y` alternatives are resolved by deleting the neighbouring CJK word
+  and the slash, keeping the rest — `无论……，都/也……` gives
+  `无论……都……` and `无论……也……`. Splitting the whole string on `/` would be
+  wrong here, because the two readings share the trailing `……`;
+- parentheticals yield both the full form and the form with the bracketed part
+  removed — `（由于）……，因此……` gives both readings.
+
 
 ### 2. Candidate generation
 
