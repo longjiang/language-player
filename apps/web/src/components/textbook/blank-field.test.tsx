@@ -326,7 +326,8 @@ describe('a given picture-set cell', () => {
 
     const dialog = document.querySelector('[role="dialog"]');
     expect(dialog).not.toBeNull();
-    // The given answer is already placed: its picture is shown, and every tile is inert.
+    // The prefilled picture is shown as picked, not as an eliminated option, and every
+    // tile stays inert.
     const given = dialog!.querySelector(
       'button[aria-label="A. 乘客正在乘坐高铁"]',
     ) as HTMLButtonElement;
@@ -334,7 +335,10 @@ describe('a given picture-set cell', () => {
     // `aria-disabled` rather than `disabled`: the caption inside the tile stays lookable.
     expect(given.getAttribute('aria-disabled')).toBe('true');
     expect(given.disabled).toBe(false);
-    // Nothing is chosen in a read-only dialog; the title names the correct answer instead.
-    expect(dialog!.querySelectorAll('button[aria-pressed="true"]')).toHaveLength(0);
+    expect(given.getAttribute('aria-pressed')).toBe('true');
+    expect(given.closest('[data-used="true"]')).toBeNull();
+    expect(dialog!.querySelectorAll('button[aria-pressed="true"]')).toHaveLength(1);
+    // The dialog says why the choice is already made.
+    expect(dialog!.textContent).toContain('msg.mock_app_example_prefilled');
   });
 });

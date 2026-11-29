@@ -130,6 +130,17 @@ export function BlankChoiceProvider({ children }: { children: React.ReactNode })
   const readOnly = blank?.kind === 'given';
 
   /**
+   * A worked-example **picture** dialog shows the prefilled picture as *picked*, and says why.
+   * The student tapped the example's cell to see which picture its letter stands for, so
+   * marking it spent/eliminated hides the very thing being shown. A bank's worked example
+   * keeps the eliminated treatment: its options are shared with the other blanks.
+   */
+  const givenPicture = readOnly && Boolean(set);
+  const isSelected = (letter: string) => isChosen(letter) && (!readOnly || givenPicture);
+  const isEliminated = (letter: string) =>
+    spent.has(letter) && !(givenPicture && isChosen(letter));
+
+  /**
    * A bank with no pictures at all is a list of statements, not a grid of tiles: one option
    * per row, the marker as the pick control and the statement tokenized beside it, so the
    * student can read every option before choosing. A picture set (and a bank whose options
@@ -165,19 +176,25 @@ export function BlankChoiceProvider({ children }: { children: React.ReactNode })
       >
         <View className="flex-1 items-center justify-center bg-black/50 p-4">
           <View className="max-h-[85%] w-full max-w-2xl gap-3 rounded-xl bg-popover p-4">
-            <View className="flex-row items-center gap-2">
+            <View className="flex-row items-start gap-2">
               {/* A picture set's title is the instruction the student tapped ("Tap to choose a
                   picture"); a bank's options are words with pictures, so it asks for a choice
-                  rather than for a picture. */}
-              {/* A worked example is not asking for anything — it is being *read* — so its
-                  title names the given answer instead of inviting a pick. */}
-              <Text className="flex-1 text-base font-semibold text-foreground">
-                {set
-                  ? t('label.pick_illustration')
-                  : readOnly && blank
-                    ? t('review.spell_correct_answer', { answer: blank.answer })
-                    : t('msg.please_select_option')}
-              </Text>
+                  rather than for a picture. A worked example is not asking for anything — it is
+                  being *read* — so its title names the given answer instead of inviting a pick. */}
+              <View className="flex-1 gap-1">
+                <Text className="text-base font-semibold text-foreground">
+                  {set
+                    ? t('label.pick_illustration')
+                    : readOnly && blank
+                      ? t('review.spell_correct_answer', { answer: blank.answer })
+                      : t('msg.please_select_option')}
+                </Text>
+                {givenPicture ? (
+                  <Text className="text-sm text-muted-foreground">
+                    {t('msg.mock_app_example_prefilled')}
+                  </Text>
+                ) : null}
+              </View>
               <Pressable
                 onPress={close}
                 accessibilityRole="button"
@@ -195,10 +212,8 @@ export function BlankChoiceProvider({ children }: { children: React.ReactNode })
                   <TextOptionRow
                     key={item.letter}
                     item={item}
-                    // In a read-only (worked-example) dialog nothing is "chosen": the given
-                    // option is shown eliminated, below.
-                    selected={!readOnly && isChosen(item.letter)}
-                    used={spent.has(item.letter)}
+                    selected={isSelected(item.letter)}
+                    used={isEliminated(item.letter)}
                     disabled={readOnly}
                     onPick={choose}
                   />
@@ -208,8 +223,8 @@ export function BlankChoiceProvider({ children }: { children: React.ReactNode })
                   <View key={item.letter} className="w-[46%] h-full">
                     <PictureOptionTile
                       item={item}
-                      selected={!readOnly && isChosen(item.letter)}
-                      used={spent.has(item.letter)}
+                      selected={isSelected(item.letter)}
+                      used={isEliminated(item.letter)}
                       disabled={readOnly}
                       onPick={choose}
                     />

@@ -137,6 +137,19 @@ export function BlankChoiceProvider({ children }: { children: React.ReactNode })
   const readOnly = blank?.kind === 'given';
 
   /**
+   * A worked-example **picture** dialog shows the prefilled picture as *picked*, and says why.
+   *
+   * The student tapped 西安's A to see which picture the letter stands for, so marking A as
+   * spent/eliminated hides the very thing being shown. A bank's worked example keeps the
+   * eliminated treatment: its options are shared with the other blanks, and the point there is
+   * that the given answer is no longer available to them.
+   */
+  const givenPicture = readOnly && Boolean(set);
+  const isSelected = (letter: string) => isChosen(letter) && (!readOnly || givenPicture);
+  const isEliminated = (letter: string) =>
+    spent.has(letter) && !(givenPicture && isChosen(letter));
+
+  /**
    * A bank with no pictures at all is a list of statements, not a grid of tiles: one option
    * per row, the marker as the pick control and the statement tokenized beside it, so the
    * student can read every option before choosing. A picture set (and a bank whose options
@@ -172,9 +185,6 @@ export function BlankChoiceProvider({ children }: { children: React.ReactNode })
           <DialogHeader>
             {/* A picture set's title is the instruction the student tapped ("Tap to choose a
                 picture"); a bank's options are words with pictures, so it asks for a choice
-                rather than for a picture. */}
-            {/* A picture set's title is the instruction the student tapped ("Tap to choose a
-                picture"); a bank's options are words with pictures, so it asks for a choice
                 rather than for a picture. A worked example is not asking for anything — it is
                 being *read* — so its title names the given answer instead of inviting a pick. */}
             <DialogTitle>
@@ -184,6 +194,11 @@ export function BlankChoiceProvider({ children }: { children: React.ReactNode })
                   ? t('review.spell_correct_answer', { answer: blank.answer })
                   : t('msg.please_select_option')}
             </DialogTitle>
+            {givenPicture && (
+              <p className="text-sm text-muted-foreground">
+                {t('msg.mock_app_example_prefilled')}
+              </p>
+            )}
           </DialogHeader>
 
           {dialogOpen &&
@@ -193,10 +208,8 @@ export function BlankChoiceProvider({ children }: { children: React.ReactNode })
                   <TextOptionRow
                     key={item.letter}
                     item={item}
-                    // In a read-only (worked-example) dialog nothing is "chosen": the given
-                    // option is shown eliminated, below.
-                    selected={!readOnly && isChosen(item.letter)}
-                    used={spent.has(item.letter)}
+                    selected={isSelected(item.letter)}
+                    used={isEliminated(item.letter)}
                     disabled={readOnly}
                     onPick={choose}
                   />
@@ -208,8 +221,8 @@ export function BlankChoiceProvider({ children }: { children: React.ReactNode })
                   <PictureOptionTile
                     key={item.letter}
                     item={item}
-                    selected={!readOnly && isChosen(item.letter)}
-                    used={spent.has(item.letter)}
+                    selected={isSelected(item.letter)}
+                    used={isEliminated(item.letter)}
                     disabled={readOnly}
                     onPick={choose}
                   />
