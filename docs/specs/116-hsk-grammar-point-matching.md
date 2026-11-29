@@ -1,12 +1,20 @@
 # SPEC-116: HSK Grammar Point Matching — 2025 ↔ 2010
 
+> **Archived 2026-11-29.** This approach matched whole 2025 rows to whole 2010
+> rows and reached 304 of 593 with gold precision 0.93. It was superseded by
+> [SPEC-117](117-hsk-2025-grammar-items.md) because many 2025 rows are
+> *enumerations of several grammar points* (`需要、该、应该、愿意、得`), so a single
+> 2010 row could only ever describe one member. The output is kept under
+> `data/grammar/archive/` for reference; the scripts still run against it.
+
 ## Metadata
 
 - **Spec ID**: SPEC-116
 - **Feature**: Match every HSK 2025 grammar point to its best HSK 2010
   counterpart and emit one merged dataset
   (`hsk-2025-grammar-matched.csv`) covering all seven levels
-- **Status**: complete (2026-11-29)
+- **Status**: superseded (2026-11-29) by
+  [SPEC-117](117-hsk-2025-grammar-items.md)
 - **Created**: 2026-11-29
 - **ROADMAP Phase**: Phase 5: Content Features
 - **See also**:

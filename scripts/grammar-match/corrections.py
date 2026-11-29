@@ -59,30 +59,52 @@ class Corrections:
     def used_count(self) -> int:
         return sum(self._used.values())
 
-    def unused(self, emitted: set[tuple[str, str]] | None = None) -> list[dict]:
-        """Corrections that did not fire.
+    def _scoped(self, fields: set[str] | None) -> list[dict]:
+        """Corrections limited to the fields a given consumer applies.
 
-        `emitted` is the set of `(year, key)` pairs that actually reach the
-        output. A correction for a row that was never emitted cannot fire and is
-        harmless; a correction for an emitted row that does not fire means the
-        source text changed or the substring is wrong — that is a real failure.
+        merge.py edits `english`, `example_translation` and `examples`;
+        split_items.py edits `grammar_point`. Without this, a correction that is
+        another consumer's responsibility would make this one fail for "never
+        firing".
+        """
+        if fields is None:
+            return self.items
+        return [i for i in self.items if i["field"] in fields]
+
+    def _fired(self, item: dict) -> int:
+        return self._used[(item["year"], item["key"], item["field"], item["original"])]
+
+    def unused(self, emitted: set[tuple[str, str]] | None = None,
+               fields: set[str] | None = None) -> list[dict]:
+        """Corrections that should have fired but did not.
+
+        `emitted` is the set of `(year, key)` pairs that reach the output. A
+        correction for a row that was never emitted cannot fire and is harmless;
+        one for an emitted row that does not fire means the source text changed
+        or the substring is wrong — that is a real failure.
         """
         out = []
-        for item in self.items:
+        for item in self._scoped(fields):
             key = (item["year"], item["key"])
-            fired = self._used[(item["year"], item["key"], item["field"], item["original"])]
-            if fired:
+            if self._fired(item):
                 continue
             if emitted is None or key in emitted:
                 out.append(item)
         return out
 
-    def report(self, emitted: set[tuple[str, str]]) -> list[dict]:
+    def not_applicable(self, emitted: set[tuple[str, str]],
+                       fields: set[str] | None = None) -> list[dict]:
+        """Corrections whose target row never reached the output."""
+        return [i for i in self._scoped(fields)
+                if not self._fired(i) and (i["year"], i["key"]) not in emitted]
+
+    def report(self, emitted: set[tuple[str, str]],
+               fields: set[str] | None = None) -> list[dict]:
         """One row per correction with how many times it actually fired."""
         out = []
-        for item in self.items:
+        for item in self._scoped(fields):
             key = (item["year"], item["key"])
-            fires = self._used[(item["year"], item["key"], item["field"], item["original"])]
+            fires = self._fired(item)
             if fires:
                 status = "applied"
             elif key in emitted:
@@ -90,14 +112,4 @@ class Corrections:
             else:
                 status = "not_applicable"
             out.append({**item, "fires": fires, "status": status})
-        return out
-
-    def not_applicable(self, emitted: set[tuple[str, str]]) -> list[dict]:
-        """Corrections whose target row never reached the output."""
-        out = []
-        for item in self.items:
-            key = (item["year"], item["key"])
-            fired = self._used[(item["year"], item["key"], item["field"], item["original"])]
-            if not fired and key not in emitted:
-                out.append(item)
         return out

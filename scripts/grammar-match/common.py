@@ -24,9 +24,19 @@ DATA_DIR = BACKEND_REPO / "data" / "grammar"
 
 SOURCE_DIR = DATA_DIR / "source"
 EXTRACTED_DIR = DATA_DIR / "extracted"
-MATCHED_DIR = DATA_DIR / "matched"
-DELIVERABLE = DATA_DIR / "hsk-2025-grammar-matched.csv"
-ADJUDICATIONS = DATA_DIR / "adjudications.csv"
+
+# SPEC-117 output: one row per atomic grammar item.
+ITEMS = DATA_DIR / "hsk-2025-grammar-items.csv"
+
+# SPEC-116 was superseded on 2026-11-29; its artifacts live in archive/ so the
+# live directory holds only the items table. The old scripts still run, against
+# these paths.
+ARCHIVE_DIR = DATA_DIR / "archive"
+MATCHED_DIR = ARCHIVE_DIR / "matched"
+DELIVERABLE = ARCHIVE_DIR / "hsk-2025-grammar-matched.csv"
+ADJUDICATIONS = ARCHIVE_DIR / "adjudications.csv"
+
+# Shared by both approaches.
 CORRECTIONS = DATA_DIR / "corrections.csv"
 
 LEVELS = ("1", "2", "3", "4", "5", "6", "7-9")

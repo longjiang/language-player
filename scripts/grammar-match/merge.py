@@ -263,7 +263,8 @@ def main() -> None:
     print(f"  rows carrying 2010_review: {with_review}")
     print(f"  columns: {len(header)} ({len(OUTPUT_COLUMNS)} core + "
           f"{len(PROVENANCE_COLUMNS)} provenance)")
-    corr_report = corrections.report(emitted)
+    corr_fields = {"english", "example_translation", "examples"}
+    corr_report = corrections.report(emitted, corr_fields)
     cr_path = args.matched_dir / "corrections-applied.csv"
     with cr_path.open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=["year", "key", "field", "original",
@@ -274,8 +275,8 @@ def main() -> None:
 
     print(f"  corrections applied:  {corrections.used_count()} "
           f"({len(corrections)} defined, {sum(1 for c in corr_report if c['status'] == 'applied')} distinct)")
-    unused = corrections.unused(emitted)
-    skipped = corrections.not_applicable(emitted)
+    unused = corrections.unused(emitted, corr_fields)
+    skipped = corrections.not_applicable(emitted, corr_fields)
     if skipped:
         print(f"  corrections not applicable (row not in output): {len(skipped)}")
         for s_ in skipped:

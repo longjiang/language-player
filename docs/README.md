@@ -143,7 +143,8 @@ docs/
 | 112 | [Coupon-Driven Sales (sale = a featured coupon)](specs/112-coupon-driven-sales.md) | 10 | 🔄 In progress |
 | 114 | [Tokenized L2 Text in Dictionary Reading Surfaces](specs/114-tokenized-dictionary-surfaces.md) | 4 | ✅ Complete |
 | 115 | [AI Chat — Role-play Conversations in the L2](specs/115-ai-chat-roleplay.md) | 5 | 🔄 In progress |
-| 116 | [HSK Grammar Point Matching — 2025 ↔ 2010](specs/116-hsk-grammar-point-matching.md) | 5 | ✅ Complete |
+| 116 | [HSK Grammar Point Matching — 2025 ↔ 2010](specs/116-hsk-grammar-point-matching.md) | 5 | ⛔ Superseded |
+| 117 | [HSK 2025 Grammar Items — Atomic Splitting](specs/117-hsk-2025-grammar-items.md) | 5 | ⬜ Draft |
 
 ## ADRs
 

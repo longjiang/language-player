@@ -1,0 +1,211 @@
+"""Validate the HSK 2025 items table against SPEC-117's eleven criteria.
+
+Usage:
+    python3.10 scripts/grammar-match/validate_items.py
+    python3.10 scripts/grammar-match/validate_items.py --check-rerun
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import re
+import subprocess
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from common import EXTRACTED_DIR, LEVELS, level_num  # noqa: E402
+from split_items import COLUMNS, ITEMS, EXEMPT, TEMPLATE_MARKERS  # noqa: E402
+
+ID_SPLIT = re.compile(r"^[0-9]+\.[0-9]{2}$")
+ID_PLAIN = re.compile(r"^[0-9]+$")
+SENSE_LEFT = re.compile(r"[\u4e00-\u9fff][0-9]")
+
+
+def load(path: Path) -> list[dict]:
+    with path.open(newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--items", type=Path, default=ITEMS)
+    ap.add_argument("--extracted-dir", type=Path, default=EXTRACTED_DIR)
+    ap.add_argument("--check-rerun", action="store_true")
+    args = ap.parse_args()
+
+    if not args.items.exists():
+        raise SystemExit(f"missing {args.items}; run split_items.py first")
+
+    raw = args.items.read_bytes()
+    rows = load(args.items)
+    checks: list[tuple[str, bool, str]] = []
+    failures: list[str] = []
+
+    header = list(rows[0].keys()) if rows else []
+    checks.append(("1 columns", header == COLUMNS, f"{len(header)} columns"))
+
+    # Source parents.
+    source: dict[str, dict] = {}
+    for level in LEVELS:
+        for r in load(args.extracted_dir / f"hsk-2025-grammar-level-{level}.csv"):
+            source[r["id"]] = r
+
+    # 1. id shape and uniqueness
+    ids = [r["id"] for r in rows]
+    dupes = [i for i, n in Counter(ids).items() if n > 1]
+    bad_shape = [r["id"] for r in rows
+                 if not (ID_SPLIT.match(r["id"]) or ID_PLAIN.match(r["id"]))]
+    ok1 = not dupes and not bad_shape
+    if dupes:
+        failures.append(f"duplicate ids: {dupes[:5]}")
+    if bad_shape:
+        failures.append(f"bad id shapes: {bad_shape[:5]}")
+    checks.append(("1 ids unique/shaped", ok1,
+                   f"{len(ids)} ids, {sum(1 for i in ids if '.' in i)} split form"))
+
+    # 2/3. parent groups contiguous, indexed from 1, counts agree
+    groups: dict[str, list[dict]] = defaultdict(list)
+    order_ok = True
+    prev = -1
+    for r in rows:
+        pid = int(r["parent_id"])
+        if pid < prev:
+            order_ok = False
+        prev = pid
+        groups[r["parent_id"]].append(r)
+    ok2 = order_ok and all(pid in source for pid in groups)
+    if not order_ok:
+        failures.append("rows are not sorted by parent_id")
+    missing_parents = [p for p in groups if p not in source]
+    if missing_parents:
+        failures.append(f"unknown parents: {missing_parents[:5]}")
+    checks.append(("2 parents valid", ok2, f"{len(groups)} parent groups"))
+
+    count_ok = True
+    index_ok = True
+    for pid, members in groups.items():
+        if len(members) != int(members[0]["item_count"]):
+            count_ok = False
+            failures.append(f"parent {pid}: item_count {members[0]['item_count']} "
+                            f"!= {len(members)} rows")
+        if [int(m["item_index"]) for m in members] != list(range(1, len(members) + 1)):
+            index_ok = False
+            failures.append(f"parent {pid}: item_index is not 1..N")
+    checks.append(("3 item_count", count_ok, "matches row count per parent"))
+    checks.append(("3b item_index", index_ok, "contiguous from 1"))
+
+    # 4. policy invariants
+    pol_ok = True
+    for r in rows:
+        policy = r["split_policy"]
+        if policy == "single":
+            if r["item_count"] != "1" or r["id"] != r["parent_id"]:
+                pol_ok = False
+                failures.append(f"{r['id']}: single but count {r['item_count']} id {r['id']}")
+        elif policy == "exempt":
+            if r["item_count"] != "1":
+                pol_ok = False
+                failures.append(f"{r['id']}: exempt with item_count {r['item_count']}")
+            if r["grammar_point"] != r["source_grammar_point"]:
+                pol_ok = False
+                failures.append(f"{r['id']}: exempt row was altered")
+        elif policy != "split":
+            pol_ok = False
+            failures.append(f"{r['id']}: unknown split_policy {policy!r}")
+    counts = Counter(r["split_policy"] for r in rows)
+    checks.append(("4 policy invariants", pol_ok,
+                   f"split {counts['split']}, single {counts['single']}, exempt {counts['exempt']}"))
+
+    # 5. split parents produced >=2 items and no item retains 、
+    split_ok = True
+    for pid, members in groups.items():
+        policy = members[0]["split_policy"]
+        if policy == "split" and len(members) < 2:
+            split_ok = False
+            failures.append(f"parent {pid}: split into {len(members)} item(s)")
+    # Exempt cells keep their `、` by definition; only split rows must be clean.
+    leftovers = [r["id"] for r in rows
+                 if "、" in r["grammar_point"] and r["split_policy"] == "split"]
+    if leftovers:
+        split_ok = False
+        failures.append(f"items still containing 、: {leftovers[:5]}")
+    checks.append(("5 split completeness", split_ok, "no 、 survives in an item"))
+
+    # 6. no sense digit left on a bare lexical item. A digit inside a template
+    # (`宾语1+宾语2`) or a label (`主谓句1：…`) is a slot/numbering marker, not a
+    # sense, so those cells are out of scope for this check.
+    sense_left = [r["id"] for r in rows
+                  if not any(ch in r["grammar_point"] for ch in TEMPLATE_MARKERS)
+                  and SENSE_LEFT.search(r["grammar_point"])]
+    checks.append(("6 sense digits", not sense_left,
+                   f"{sum(1 for r in rows if r['sense_index'])} items carry a sense_index, "
+                   f"{len(sense_left)} bare items still end in a digit"))
+
+    # 7. qualifier rules
+    qual_ok = True
+    for r in rows:
+        q = r["qualifier"]
+        if "：" in q:
+            qual_ok = False
+            failures.append(f"{r['id']}: qualifier contains a colon")
+        if r["split_policy"] == "split":
+            has_colon = "：" in r["source_grammar_point"]
+            if bool(q) != has_colon:
+                qual_ok = False
+                failures.append(f"{r['id']}: qualifier {q!r} vs source colon={has_colon}")
+        elif q:
+            qual_ok = False
+            failures.append(f"{r['id']}: {r['split_policy']} row carries a qualifier")
+    checks.append(("7 qualifier", qual_ok, f"{sum(1 for r in rows if r['qualifier'])} qualified"))
+
+    # 8. every parent present exactly once
+    parents_ok = set(groups) == set(source)
+    if not parents_ok:
+        failures.append(f"parent set differs: missing {len(set(source) - set(groups))}, "
+                        f"extra {len(set(groups) - set(source))}")
+    checks.append(("8 all parents", parents_ok, f"{len(groups)} of {len(source)}"))
+
+    # 9. examples present
+    bad_examples = [r["id"] for r in rows if not r["examples"].strip()]
+    checks.append(("9 examples", not bad_examples, f"{len(bad_examples)} empty"))
+
+    # 10. reconciliation
+    split_parents = sum(1 for pid, m in groups.items() if m[0]["split_policy"] == "split")
+    split_items = sum(len(m) for m in groups.values() if m[0]["split_policy"] == "split")
+    expected = len(source) - split_parents + split_items
+    per_level = Counter(r["hsk_2025_level"] for r in rows)
+    checks.append(("10 reconciliation", len(rows) == expected,
+                   f"{len(source)} - {split_parents} + {split_items} = {expected}"))
+
+    # 11. determinism
+    if args.check_rerun:
+        before = raw
+        subprocess.run([sys.executable, str(Path(__file__).parent / "split_items.py")],
+                       check=True, capture_output=True)
+        after = args.items.read_bytes()
+        checks.append(("11 byte-identical re-run", before == after,
+                       "unchanged" if before == after else "OUTPUT CHANGED"))
+
+    print(f"{'check':<26}{'result':<8}detail")
+    print("-" * 78)
+    for name, ok, detail in checks:
+        print(f"{name:<26}{'OK' if ok else 'FAIL':<8}{detail}")
+    print("\nper level (items):", dict(sorted(per_level.items(), key=lambda kv: int(kv[0]))))
+    print("exempt parents:", len(EXEMPT))
+
+    if failures:
+        print("\nfailures:", file=sys.stderr)
+        for f in failures[:20]:
+            print("  " + f, file=sys.stderr)
+        raise SystemExit(1)
+    if not all(ok for _n, ok, _d in checks):
+        raise SystemExit(1)
+    print("\nall acceptance criteria pass")
+
+
+if __name__ == "__main__":
+    main()
