@@ -817,7 +817,7 @@ carries it.
     { "type": "narration", "text": "店员把你带到店里的一个角落。" },
     { "type": "dialogue", "text": "这些是我们的男士短裤，有您喜欢的吗？" }
   ],
-  "created_at": 1796000000000
+  "createdAt": 1796000000000
 }
 ```
 
@@ -847,7 +847,9 @@ owner-scoped policies, explicit grants to the Flask role, deny-by-default. Polic
 ## Backend API
 
 New blueprint `ai_chat_bp` (`routes/ai_chat.py`), registered in `routes/__init__.py`.
-Every route authenticates with `utils_auth.authenticated_user_id()`; every route
+Payloads and responses are **camelCase** (like `/tasks/state`); the Supabase
+columns stay snake_case. Every route authenticates with
+`utils_auth.authenticated_user_id()`; every route
 resolves the conversation by `(id, user_id)` and returns **404** when the row does not
 belong to the caller. Pro is required only on the three model-calling routes.
 
@@ -866,7 +868,7 @@ belong to the caller. Pro is required only on the three model-calling routes.
 POST /ai-chat/conversations
 { "situation": "...", "studentRole": "...", "aiRole": "...",
   "l1Code": "en", "l2Code": "zh" }
-→ 201 { "conversation": { "id": "...", "title": null, "avatar": null, "ai_role": "...", ... } }
+→ 201 { "conversation": { "id": "...", "title": null, "avatar": null, "aiRole": "...", ... } }
 ```
 
 Validation: trimmed lengths (situation 10–1 200, roles 1–100), known L1/L2 codes
