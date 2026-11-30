@@ -151,6 +151,25 @@ cells carries grammar, not enumeration:
 - **`exempt`** — the cell contains `、` but the `、` belongs to a **description**
   rather than a list. Kept whole, one row, with the reason recorded.
 
+### `/` lists (curated)
+
+`/` normally spells alternatives of one word (`动词+来/去`, `都/也`), so it is not
+a separator. Occasionally it enumerates **distinct** complements, and those cells
+do split:
+
+| Parent | Cell | Items |
+|---|---|---|
+| 120 | `简单趋向补语的趋向意义用法：动词+上/下/进/出/过/回` | 上 · 下 · 进 · 出 · 过 · 回 |
+
+The list is curated rather than inferred: telling an enumeration from a synonym
+pair is semantic. The slot label (`动词+`) is dropped from the item, because it
+names the construction; it survives in `source_grammar_point`, and the shared
+description goes to `qualifier`.
+
+Splitting this row also required moving its five example sentences to the item
+each one illustrates (`飞机飞上天了` → 上, `跑下楼了` → 下, …), and removing the
+decision that had been recorded against the now non-existent single id `120`.
+
 ### The 14 exempt cells
 
 Splitting these produces fragments, not grammar points:

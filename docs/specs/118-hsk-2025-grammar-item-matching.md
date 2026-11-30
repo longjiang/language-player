@@ -267,6 +267,18 @@ competed. The word rule does not catch it — `后` really is in `TIME 后`.
 > of `S + (所) + V + 的`. The code is right, the attached example is not. Fixing
 > it needs sense-level disambiguation, which this spec does not attempt.
 
+### What splitting 120 revealed
+
+Turning `动词+上/下/进/出/过/回` into six items made three of them match
+automatically — all wrong: `上` → `(在) N 上` "with regard to", `下` →
+`(在) SITUATION 下`, `过` → `V 过` (experiential aspect). The bare directional
+complements have no row of their own; the bank only offers compounds (`V 下来`,
+`V 出来`) and different senses. All six are therefore `none`.
+
+That is the value of splitting even when nothing matches: the single row had been
+silently inert, while its six parts each expose — and now record — why no
+counterpart exists.
+
 ## Validation and acceptance criteria
 
 1. Row count equals the items table (1,135); item columns are byte-identical to

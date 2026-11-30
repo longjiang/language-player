@@ -68,6 +68,15 @@ EXEMPT: dict[str, str] = {
 }
 
 ITEM_SEPARATOR = "、"
+
+# Cells whose `/` enumerates distinct complements rather than spelling
+# alternatives of one word. Splitting `动词+上/下/进/出/过/回` gives six atomic
+# complements; splitting `动词+来/去` (one directional pair) would not help.
+# Curated because telling an enumeration from a synonym pair is semantic, not
+# syntactic. Value = the slot label to drop from the first part (`动词+`).
+SLASH_SPLIT: dict[str, str] = {
+    "120": "动词",   # 简单趋向补语：上/下/进/出/过/回
+}
 QUALIFIER_SEPARATOR = "："
 
 # A digit (or digits) glued to the end of a CJK run is a homonym sense marker.
@@ -161,7 +170,20 @@ def build(rows: list[dict], corrections: Corrections) -> list[list]:
         qualifier, _body = split_qualifier(cell)
         policy = policy_for(pid, cell)
 
-        if policy == "split":
+        if pid in SLASH_SPLIT:
+            # `简单趋向补语…：动词+上/下/进/出/过/回` -> six complements. The slot
+            # label (动词+) describes the construction and is dropped from the
+            # item; it survives in `source_grammar_point`.
+            slot = SLASH_SPLIT[pid]
+            body = cell.split("：", 1)[1] if "：" in cell else cell
+            parts = [p.strip() for p in body.split("/") if p.strip()]
+            if parts and parts[0].startswith(f"{slot}+"):
+                parts[0] = parts[0][len(slot) + 1:].strip()
+            items = [(p, None) for p in parts]
+            count = len(items)
+            qualifier, _ = split_qualifier(cell)
+            policy = "split"
+        elif policy == "split":
             items = split_items(cell)
             count = len(items)
         elif policy == "single":
