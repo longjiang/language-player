@@ -6,7 +6,7 @@
 - **Feature**: A browse/search surface for Chinese grammar points, switching
   between the HSK 2025 item list and the HSK 2010 pattern bank, with a detail
   view that tokenizes examples and hands off to the dictionary tabs
-- **Status**: draft
+- **Status**: implemented
 - **Created**: 2026-11-30
 - **ROADMAP Phase**: Phase 5: Content Features
 - **See also**:
@@ -225,6 +225,17 @@ Examples: `即使*也*` → `即使`; `把 + O + V + result` → `把`;
 derived term is a mere slot label such as 主语/谓语/宾语, since no dictionary
 entry exists for it).
 
+Two refinements found while implementing:
+
+- The bank's `pattern` column is the **wildcard** form (`*好`, `一*也不*`), while
+  `structure` is the human-readable one (`V 好`). A wildcard-first pattern has
+  no CJK run before its placeholder, so cutting and keeping the leading run would
+  yield no term for every such row. The derivation therefore falls back to the
+  first CJK run of the whole string (`*好` → `好`).
+- The dictionary panel renders only when the lookup returns an entry. A derived
+  term that no dictionary knows has no Dictionary/Video/Corpus tabs to fill, so
+  the panel is omitted rather than opening five empty ones.
+
 ### DeepSeek context
 
 "Let DeepSeek explain" preloads the point's example sentences into the prompt so
@@ -243,6 +254,9 @@ repository and `apps/web` must not read it from disk across repositories:
 | `GET /grammar/bank` | The 1,016 bank rows after `corrections.csv`, with `review` verbatim. |
 
 - Responses are JSON arrays, cached in-process, served with a strong `ETag`.
+- The bank renames the CSV's `example_translation` to `exampleTranslation` so the
+  payload matches the field list above; the items payload carries the 22 columns
+  the browser reads rather than all 28 (scorer diagnostics stay behind).
 - The page fetches **server-side** and passes the rows to the client component,
   which filters and paginates locally — the whole corpus is 754 KB raw and both
   filters are instant at this size. If the corpus grows past ~5 MB, move the
@@ -263,17 +277,23 @@ repository and `apps/web` must not read it from disk across repositories:
 
 ## i18n
 
-New keys (all 18 locales, per AGENTS.md):
+Added (17 keys, all 18 locales, per AGENTS.md):
 
-`title.grammar`, `action.advanced_search`, `label.keyword_in_field`,
-`label.has_lecture`, `label.no_lecture`, `label.any`, `label.category`,
-`label.scale`, `action.watch_video_lecture`, `action.clear_filters`,
-`msg.no_grammar_matches`, `msg.grammar_chinese_only`,
-`title.examples_from_videos` (exists), `action.let_ai_explain` (exists).
+`title.grammar`, `label.scale`, `label.keyword`, `label.keyword_in_field`,
+`label.all_fields`, `label.has_lecture`, `label.no_lecture`, `label.lecture`,
+`label.any`, `label.id`, `label.list`, `label.categories`, `label.back_to_list`,
+`label.matched_point`, `action.watch_video_lecture`, `action.clear_filters`,
+`msg.no_grammar_matches`.
 
-Reuse `action.grammar_points`, `title.dictionary`, `title.corpus`,
-`title.examples_from_videos`, `action.let_ai_explain` rather than inventing
-duplicates.
+Reused rather than duplicated: `action.advanced_search`, `label.category`,
+`label.level`, `label.all`, `action.load_more`, `action.retry`, `action.open`,
+`action.close`, `action.previous`, `action.next`, `title.examples`,
+`action.grammar_points`, `title.dictionary`, `title.corpus`.
+
+`label.scale` reads **Syllabus** in English (the pill chooses which syllabus is
+shown, not a number scale). `msg.grammar_chinese_only` was dropped: a
+non-Chinese L2 404s exactly like `/tasks` (SPEC-095 § "Initial L2 scope"), and
+the nav item is hidden, so the notice had no surface to appear on.
 
 ## States
 
@@ -369,6 +389,41 @@ locales, typecheck and build check.
 | 2 | Category leaf: filtered list or detail? | **The leaf is the list.** The tree is a nested accordion and the innermost level expands into the points themselves. |
 | 3 | Prev/next scope? | Filtered-then-global, plus a **Back to list** affordance that restores the filters exactly. |
 | 4 | Example translations for 2025? | **LLM translation into the user's L1**, never the CSV's English. |
+
+## Implementation notes
+
+Shipped as:
+
+| Piece | Path |
+|---|---|
+| Endpoints | `zerotohero-python-server/routes/grammar.py` (`GET /grammar/items`, `GET /grammar/bank`) |
+| Domain logic | `apps/web/src/lib/grammar.ts` (field maps, filters, tree, lookup term) |
+| Scale helpers | `apps/web/src/lib/grammar-scale.ts` |
+| Server fetch | `apps/web/src/lib/grammar-data.ts` |
+| Browser | `apps/web/src/components/grammar/grammar-browser.tsx`, `grammar-row.tsx` |
+| Detail | `apps/web/src/components/grammar/grammar-detail.tsx` |
+
+Decisions worth knowing:
+
+- **The 2010 detail is keyed by the bank row `id`, not by `code`.** A code is not
+  unique — `3.06.1` has four rows — so a code-keyed URL could not say which
+  structure to show. The browser lists rows (1,016 of them), displays the `code`
+  in column 1 and in the header, and the URL carries the row id.
+- **The pages keep the static shell.** They read `params` only, never
+  `searchParams`, and load the data through a cached fetch
+  (`next: { revalidate: 300 }`); the client child owns the query string. This is
+  the constraint the `[l1]/[l2]` layout documents (SPEC-108 Phase 2), and it is
+  why the filter state lives in the browser rather than on the server.
+- **A failed data load is rendered, not thrown.** At prerender time the Flask
+  API may be unreachable; the page then shows the error state and Retry
+  (`router.refresh()`) instead of failing the build.
+- **Payload size.** The items payload is ~876 KB and the bank ~380 KB of JSON,
+  both passed as props, because filtering is local. Comfortably inside the
+  spec's stated ceiling, but it is the reason the "move filtering server-side"
+  follow-up exists.
+- **Group-header translations are lazy.** Category names are Chinese data with no
+  English column, so they are translated through `translateText` one name at a
+  time, cached per L1 for the page's life, and only for nodes actually expanded.
 
 ## Open Questions
 

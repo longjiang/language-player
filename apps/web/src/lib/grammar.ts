@@ -1,0 +1,496 @@
+/**
+ * Grammar browser domain logic (SPEC-119).
+ *
+ * Two datasets with two schemas. Everything scale-specific lives here — the
+ * field maps, the level bands, the per-scale card fields — so the components
+ * stay generic and the two schemas cannot drift apart in a JSX file.
+ *
+ * Pure functions only: the table, the filters and the category tree are all
+ * derived from the rows the server fetch passes in, which keeps them instant
+ * (the whole corpus is ~1.2 MB) and testable.
+ */
+
+import type { GrammarScale } from '@/lib/grammar-scale';
+
+export type { GrammarScale };
+
+/** One HSK 2025 atomic item (SPEC-117), with SPEC-118's 2010 payload. */
+export interface GrammarItem2025 {
+  id: string;
+  parent_id: string;
+  hsk_2025_level: number;
+  split_policy: string;
+  grammar_point: string;
+  title: string;
+  source_grammar_point: string;
+  qualifier: string;
+  category_1: string;
+  category_2: string;
+  category_3: string;
+  examples: string;
+  '2010_code': string;
+  '2010_structure': string;
+  '2010_structure_english': string;
+  '2010_wildcard': string;
+  '2010_review': string;
+  '2010_example': string;
+  '2010_example_english': string;
+  '2010_lecture_url': string;
+  scorer_status: string;
+  match_source: string;
+}
+
+/** One HSK 2010 bank row (SPEC-116's source bank). */
+export interface GrammarBank2010 {
+  id: string;
+  level: string;
+  code: string;
+  structure: string;
+  pattern: string;
+  pinyin: string;
+  english: string;
+  review: string;
+  example: string;
+  exampleTranslation: string;
+  url: string;
+}
+
+export type GrammarRow = GrammarItem2025 | GrammarBank2010;
+
+export interface GrammarData {
+  items: GrammarItem2025[];
+  bank: GrammarBank2010[];
+}
+
+export function is2025(row: GrammarRow): row is GrammarItem2025 {
+  return 'grammar_point' in row;
+}
+
+export function rowsFor(scale: GrammarScale, data: GrammarData): GrammarRow[] {
+  return scale === '2025' ? data.items : data.bank;
+}
+
+// ── Level bands ───────────────────────────────────────────────────────────
+// The bands are per scale: 2025 uses 7 for the 7-9 band, 2010 spells it 7-9.
+// They are never mixed.
+
+export const LEVELS_2025 = ['1', '2', '3', '4', '5', '6', '7'] as const;
+export const LEVELS_2010 = ['1', '2', '3', '4', '5', '6', '7-9'] as const;
+
+export function levelBands(scale: GrammarScale): readonly string[] {
+  return scale === '2025' ? LEVELS_2025 : LEVELS_2010;
+}
+
+/** The band as the syllabus prints it: 2025's `7` is the 7-9 band. */
+export function levelLabel(scale: GrammarScale, level: string): string {
+  return scale === '2025' && level === '7' ? '7-9' : level;
+}
+
+export function rowLevel(scale: GrammarScale, row: GrammarRow): string {
+  return scale === '2025'
+    ? String((row as GrammarItem2025).hsk_2025_level)
+    : (row as GrammarBank2010).level;
+}
+
+// ── Row accessors (the per-scale field map) ───────────────────────────────
+
+/** Stable key for routing: the 2025 item id, or the bank's own row id.
+ *  A 2010 `code` is not unique (one code spans several structures), so the
+ *  URL carries the row id and the code is what the reader sees. */
+export function rowKey(scale: GrammarScale, row: GrammarRow): string {
+  return row.id;
+}
+
+/** What the reader sees in the id column and the detail header. */
+export function rowCode(scale: GrammarScale, row: GrammarRow): string {
+  return scale === '2025' ? row.id : (row as GrammarBank2010).code;
+}
+
+export function rowTitle(scale: GrammarScale, row: GrammarRow): string {
+  return scale === '2025'
+    ? ((row as GrammarItem2025).title || (row as GrammarItem2025).grammar_point)
+    : (row as GrammarBank2010).structure;
+}
+
+export function rowGloss(scale: GrammarScale, row: GrammarRow): string {
+  return scale === '2025'
+    ? (row as GrammarItem2025)['2010_structure_english']
+    : (row as GrammarBank2010).english;
+}
+
+export function rowLectureUrl(scale: GrammarScale, row: GrammarRow): string {
+  return scale === '2025'
+    ? (row as GrammarItem2025)['2010_lecture_url']
+    : (row as GrammarBank2010).url;
+}
+
+/** `\n`-separated for 2025 items, one sentence for 2010 rows. */
+export function rowExamples(scale: GrammarScale, row: GrammarRow): string[] {
+  const text = scale === '2025'
+    ? (row as GrammarItem2025).examples
+    : (row as GrammarBank2010).example;
+  return (text || '').split('\n').map((s) => s.trim()).filter(Boolean);
+}
+
+/** The 2025 category trail (empty for the 2010 scale, which has none). */
+export function rowCategories(row: GrammarRow): string[] {
+  if (!is2025(row)) return [];
+  return [row.category_1, row.category_2, row.category_3].filter(Boolean);
+}
+
+/** 2025 only: the audit trail from syllabus category down to the split source. */
+export function rowBreadcrumb(row: GrammarRow): string[] {
+  if (!is2025(row)) return [];
+  const parts = [row.category_1, row.category_2, row.category_3, row.source_grammar_point];
+  return parts.map((p) => (p || '').trim()).filter(Boolean);
+}
+
+/**
+ * The pattern whose literal words are highlighted in the examples.
+ *
+ * `structure` is the human-readable form (`V 好`, `一 + M + N + 也／都 + 不 +
+ * V`); the bank's `pattern` is the wildcard form (`*好`, `一*也不*`), which has
+ * no literal words to highlight, so it is not used here.
+ */
+export function rowPattern(scale: GrammarScale, row: GrammarRow): string {
+  if (scale === '2025') {
+    const item = row as GrammarItem2025;
+    return item['2010_structure'] || item.grammar_point;
+  }
+  const bank = row as GrammarBank2010;
+  return bank.structure || bank.pattern;
+}
+
+const CJK_RUN = /[\u4e00-\u9fff]+/g;
+// `*……+／/` separate slots; the text after the first one is not the term.
+const PLACEHOLDER = /[*+／/]|……|\.\.\./;
+
+/** Grammatical role labels: not words, so a dictionary lookup is useless. */
+export const SLOT_LABELS = new Set([
+  '主语', '谓语', '宾语', '定语', '状语', '补语', '中心语', '修饰语',
+  '名词', '动词', '形容词', '副词', '数量短语', '名词性短语',
+  '动词性短语', '形容词性短语', '主谓短语', '介词短语', '量词',
+]);
+
+/**
+ * The word the dictionary panel looks up, derived from the pattern.
+ *
+ * Take the leading CJK run before the first placeholder (`即使*也*` → `即使`,
+ * `把 + O + V + result` → `把`). A wildcard-first pattern (`*好`) has no run
+ * before the placeholder, so the first run of the whole string is used instead
+ * (`好`) — otherwise every wildcard row would lose its term.
+ *
+ * Returns `null` for a bare slot label (`主语+把+宾语…` → `主语`): there is no
+ * dictionary entry for it, so the panel is hidden rather than sending the
+ * learner to a useless page.
+ */
+export function lookupTerm(scale: GrammarScale, row: GrammarRow): string | null {
+  const pattern = rowPattern(scale, row);
+  const head = pattern.split(PLACEHOLDER)[0] ?? '';
+  const first = (head.match(CJK_RUN) ?? [])[0]
+    || (pattern.match(CJK_RUN) ?? [])[0]
+    || '';
+  if (!first) return null;
+  return SLOT_LABELS.has(first) ? null : first;
+}
+
+/** Literal words of the pattern, for `TokenizedText`'s `highlightForms`. */
+export function highlightForms(scale: GrammarScale, row: GrammarRow): string[] {
+  const runs = rowPattern(scale, row).match(CJK_RUN) ?? [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const run of runs) {
+    if (SLOT_LABELS.has(run) || seen.has(run)) continue;
+    seen.add(run);
+    out.push(run);
+  }
+  return out;
+}
+
+// ── Keyword search ────────────────────────────────────────────────────────
+
+/** Fields the free-text keyword matches, per scale. */
+export const KEYWORD_FIELDS_2025 = [
+  'id', 'grammar_point', 'source_grammar_point', 'examples', '2010_code',
+  '2010_structure', '2010_structure_english', '2010_wildcard', '2010_review',
+  '2010_example', '2010_example_english',
+] as const;
+
+export const KEYWORD_FIELDS_2010 = [
+  'id', 'code', 'structure', 'pattern', 'pinyin', 'english', 'review',
+  'example', 'exampleTranslation',
+] as const;
+
+export function keywordFields(scale: GrammarScale): readonly string[] {
+  return scale === '2025' ? KEYWORD_FIELDS_2025 : KEYWORD_FIELDS_2010;
+}
+
+function fieldValue(row: GrammarRow, field: string): string {
+  const value = (row as unknown as Record<string, unknown>)[field];
+  return typeof value === 'string' ? value : String(value ?? '');
+}
+
+// ── Filters ───────────────────────────────────────────────────────────────
+
+export type LectureFilter = 'any' | 'has' | 'none';
+
+export interface GrammarFilters {
+  scale: GrammarScale;
+  level: string;
+  q: string;
+  field: string;
+  category1: string;
+  category2: string;
+  category3: string;
+  lecture: LectureFilter;
+}
+
+export const EMPTY_FILTERS: Omit<GrammarFilters, 'scale'> = {
+  level: '', q: '', field: '', category1: '', category2: '', category3: '',
+  lecture: 'any',
+};
+
+/** True when a filter other than the category one is narrowing the list. The
+ *  category tree then falls back to the flat table, because grouping a filtered
+ *  result duplicates rows across branches. */
+export function hasNonCategoryFilter(f: GrammarFilters): boolean {
+  return Boolean(f.q || f.level) || f.lecture !== 'any';
+}
+
+export function matchesFilters(
+  scale: GrammarScale,
+  row: GrammarRow,
+  f: GrammarFilters,
+): boolean {
+  if (f.level && rowLevel(scale, row) !== f.level) return false;
+
+  if (scale === '2025') {
+    const item = row as GrammarItem2025;
+    if (f.category1 && item.category_1 !== f.category1) return false;
+    if (f.category2 && item.category_2 !== f.category2) return false;
+    if (f.category3 && item.category_3 !== f.category3) return false;
+  }
+
+  if (f.lecture !== 'any') {
+    const hasLecture = Boolean(rowLectureUrl(scale, row));
+    if (f.lecture === 'has' && !hasLecture) return false;
+    if (f.lecture === 'none' && hasLecture) return false;
+  }
+
+  if (f.q) {
+    const needle = f.q.toLowerCase();
+    const fields = f.field ? [f.field] : keywordFields(scale);
+    const hit = fields.some((field) => fieldValue(row, field).toLowerCase().includes(needle));
+    if (!hit) return false;
+  }
+
+  return true;
+}
+
+/** Numeric-aware compare so `2.10` sorts after `2.9` and `10` after `9`. */
+export function naturalCompare(a: string, b: string): number {
+  const pa = a.split(/(\d+)/);
+  const pb = b.split(/(\d+)/);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const x = pa[i];
+    const y = pb[i];
+    if (x === undefined) return -1;
+    if (y === undefined) return 1;
+    const nx = Number(x);
+    const ny = Number(y);
+    if (!Number.isNaN(nx) && !Number.isNaN(ny)) {
+      if (nx !== ny) return nx - ny;
+    } else if (x !== y) {
+      return x < y ? -1 : 1;
+    }
+  }
+  return 0;
+}
+
+const LEVEL_ORDER: Record<string, number> = Object.fromEntries(
+  LEVELS_2010.map((lv, i) => [lv, i]),
+);
+
+/** Level band, then the point's own id/code. */
+export function sortRows(scale: GrammarScale, rows: GrammarRow[]): GrammarRow[] {
+  return [...rows].sort((a, b) => {
+    const la = LEVEL_ORDER[rowLevel(scale, a)] ?? 99;
+    const lb = LEVEL_ORDER[rowLevel(scale, b)] ?? 99;
+    if (la !== lb) return la - lb;
+    return naturalCompare(rowCode(scale, a), rowCode(scale, b))
+      || naturalCompare(rowKey(scale, a), rowKey(scale, b));
+  });
+}
+
+export function filterRows(
+  scale: GrammarScale,
+  rows: GrammarRow[],
+  f: GrammarFilters,
+): GrammarRow[] {
+  return sortRows(scale, rows.filter((row) => matchesFilters(scale, row, f)));
+}
+
+// ── Category tree (2025 only) ─────────────────────────────────────────────
+
+export interface CategoryNode {
+  name: string;
+  /** The category path from level 1 down to this node, e.g. ['词类','代词']. */
+  path: string[];
+  count: number;
+  children: CategoryNode[];
+  /** Items whose deepest category is this node — the leaf's points. */
+  rows: GrammarItem2025[];
+}
+
+/**
+ * Three-level tree over `category_1 → category_2 → category_3`.
+ *
+ * An item with a blank deeper category belongs to the deepest node it does
+ * have, so nothing is dropped by a gap in the syllabus labels.
+ */
+export function buildCategoryTree(items: GrammarItem2025[]): CategoryNode[] {
+  const roots: CategoryNode[] = [];
+  const index = new Map<string, CategoryNode>();
+
+  const nodeFor = (parent: CategoryNode | null, list: CategoryNode[], name: string, path: string[]) => {
+    const key = path.join('\u0000');
+    const existing = index.get(key);
+    if (existing) return existing;
+    const node: CategoryNode = { name, path, count: 0, children: [], rows: [] };
+    index.set(key, node);
+    list.push(node);
+    return node;
+  };
+
+  for (const item of items) {
+    const path = rowCategories(item);
+    if (path.length === 0) continue;
+    let parent: CategoryNode | null = null;
+    let list = roots;
+    let node: CategoryNode | null = null;
+    for (let i = 0; i < path.length; i++) {
+      node = nodeFor(parent, list, path[i]!, path.slice(0, i + 1));
+      parent = node;
+      list = node.children;
+    }
+    node!.rows.push(item);
+  }
+
+  const count = (node: CategoryNode): number => {
+    node.count = node.rows.length + node.children.reduce((n, c) => n + count(c), 0);
+    node.children.sort((a, b) => naturalCompare(a.name, b.name));
+    return node.count;
+  };
+  roots.forEach(count);
+  roots.sort((a, b) => naturalCompare(a.name, b.name));
+  return roots;
+}
+
+/** The path up to the node that actually holds the item (for the tree filter). */
+export function nodeFilterPatch(node: CategoryNode): Pick<GrammarFilters, 'category1' | 'category2' | 'category3'> {
+  return {
+    category1: node.path[0] ?? '',
+    category2: node.path[1] ?? '',
+    category3: node.path[2] ?? '',
+  };
+}
+
+// ── Query-string state ────────────────────────────────────────────────────
+// Filters live in the URL so a filtered view is shareable and survives
+// back/forward (SPEC-119 § Routes). The detail link carries the same query as
+// `return`, so returning to the list never loses state.
+
+export type GrammarView = 'list' | 'categories';
+
+export const QUERY = {
+  scale: 'scale',
+  level: 'level',
+  q: 'q',
+  field: 'field',
+  category1: 'category_1',
+  category2: 'category_2',
+  category3: 'category_3',
+  lecture: 'lecture',
+  view: 'view',
+  returnTo: 'return',
+} as const;
+
+type ParamReader = { get: (key: string) => string | null };
+
+export function filtersFromParams(
+  params: ParamReader,
+  fallbackScale: GrammarScale,
+): { filters: GrammarFilters; view: GrammarView } {
+  const rawScale = params.get(QUERY.scale);
+  const scale: GrammarScale = rawScale === '2010' ? '2010' : rawScale === '2025' ? '2025' : fallbackScale;
+  const lecture = params.get(QUERY.lecture);
+  const level = params.get(QUERY.level) ?? '';
+  return {
+    filters: {
+      scale,
+      level: (levelBands(scale) as readonly string[]).includes(level) ? level : '',
+      q: params.get(QUERY.q) ?? '',
+      field: params.get(QUERY.field) ?? '',
+      category1: params.get(QUERY.category1) ?? '',
+      category2: params.get(QUERY.category2) ?? '',
+      category3: params.get(QUERY.category3) ?? '',
+      lecture: lecture === 'has' || lecture === 'none' ? lecture : 'any',
+    },
+    view: params.get(QUERY.view) === 'categories' ? 'categories' : 'list',
+  };
+}
+
+/** Build the query string for a filter state, omitting defaults. */
+export function filtersToQuery(filters: GrammarFilters, view: GrammarView): string {
+  const params = new URLSearchParams();
+  params.set(QUERY.scale, filters.scale);
+  if (filters.level) params.set(QUERY.level, filters.level);
+  if (filters.q) params.set(QUERY.q, filters.q);
+  if (filters.field) params.set(QUERY.field, filters.field);
+  if (filters.category1) params.set(QUERY.category1, filters.category1);
+  if (filters.category2) params.set(QUERY.category2, filters.category2);
+  if (filters.category3) params.set(QUERY.category3, filters.category3);
+  if (filters.lecture !== 'any') params.set(QUERY.lecture, filters.lecture);
+  if (view === 'categories') params.set(QUERY.view, view);
+  return params.toString();
+}
+
+/** The href of one point's detail page, carrying the list state back. */
+export function detailHref(
+  l1: string,
+  l2: string,
+  scale: GrammarScale,
+  key: string,
+  listQuery: string,
+): string {
+  const params = new URLSearchParams();
+  params.set(QUERY.scale, scale);
+  if (listQuery) params.set(QUERY.returnTo, listQuery);
+  return `/${l1}/${l2}/grammar/${encodeURIComponent(key)}?${params.toString()}`;
+}
+
+/** The list href the detail page returns to. */
+export function backHref(l1: string, l2: string, returned: string | null): string {
+  return returned ? `/${l1}/${l2}/grammar?${returned}` : `/${l1}/${l2}/grammar`;
+}
+
+/** The list state a detail visit arrived from, if any. */
+export function returnedQuery(params: ParamReader): string | null {
+  return params.get(QUERY.returnTo);
+}
+
+/** Options for one category select, cascaded off its parent's value. */
+export function categoryOptions(
+  items: GrammarItem2025[],
+  key: 'category_1' | 'category_2' | 'category_3',
+  parent?: { key: 'category_1' | 'category_2'; value: string },
+): string[] {
+  const out = new Set<string>();
+  for (const item of items) {
+    if (parent?.value && item[parent.key] !== parent.value) continue;
+    const value = item[key];
+    if (value) out.add(value);
+  }
+  return [...out].sort(naturalCompare);
+}
+

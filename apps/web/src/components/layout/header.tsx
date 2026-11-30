@@ -10,7 +10,8 @@ import { LanguageSwitcher } from './language-switcher';
 import { UserMenu } from './user-menu';
 import { Logo } from '@/components/ui/logo';
 import { hasTextbookForL2 } from '@langplayer/textbooks';
-import { BookMarked, BookOpen, ChevronDown, Clapperboard, ClipboardCheck, Compass, FileText, Globe, ImageIcon, Menu, MessageCircle, RotateCcw, Search, Tv, Upload, X, Youtube } from 'lucide-react';
+import { baseCode } from '@/lib/language-data';
+import { BookMarked, BookOpen, ChevronDown, Clapperboard, ClipboardCheck, Compass, FileText, Globe, ImageIcon, Languages, Menu, MessageCircle, RotateCcw, Search, Tv, Upload, X, Youtube } from 'lucide-react';
 
 interface NavGroup {
   label: string;
@@ -23,6 +24,11 @@ interface NavGroup {
      * does not show a menu item that leads to an empty picker.
      */
     requiresTextbook?: boolean;
+    /**
+     * Only available for Chinese (SPEC-119 § Non-goals). Grammar data exists for
+     * Chinese only, so the item is hidden rather than pointing at a 404.
+     */
+    requiresChinese?: boolean;
   }[];
 }
 
@@ -50,6 +56,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Study',
     links: [
       { key: 'title.dictionary', href: 'dictionary' },
+      { key: 'title.grammar', href: 'grammar', requiresChinese: true },
       { key: 'title.review', href: 'review' },
       { key: 'title.tasks', href: 'tasks', requiresTextbook: true },
       { key: 'title.ai_chat', href: 'ai-chat' },
@@ -67,10 +74,13 @@ const NAV_GROUPS: NavGroup[] = [
  * catalogue, so a second book needs no change here.
  */
 function navGroupsFor(l2: string): NavGroup[] {
-  if (hasTextbookForL2(l2)) return NAV_GROUPS;
+  const hasTextbook = hasTextbookForL2(l2);
+  const isChinese = baseCode(l2) === 'zh';
   return NAV_GROUPS.map((group) => ({
     ...group,
-    links: group.links.filter((link) => !link.requiresTextbook),
+    links: group.links.filter((link) =>
+      (!link.requiresTextbook || hasTextbook) &&
+      (!link.requiresChinese || isChinese)),
   }));
 }
 
@@ -84,6 +94,7 @@ const NAV_ICONS: Record<string, React.ReactNode> = {
   epub: <BookOpen className="h-4 w-4" />,
   'image-reader': <ImageIcon className="h-4 w-4" />,
   dictionary: <BookMarked className="h-4 w-4" />,
+  grammar: <Languages className="h-4 w-4" />,
   review: <RotateCcw className="h-4 w-4" />,
   tasks: <ClipboardCheck className="h-4 w-4" />,
   'ai-chat': <MessageCircle className="h-4 w-4" />,
