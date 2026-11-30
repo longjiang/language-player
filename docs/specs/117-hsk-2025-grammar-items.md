@@ -107,6 +107,12 @@ A sentence may illustrate **two** items (`上课不要说话` exercises both `�
 illustrates none of the parent's items is left with an empty `item_ids` and
 survives only in `parent_examples`.
 
+**Seven rows have an empty 语法内容 cell.** Ids 46, 50, 51, 59, 108, 109 and 110
+leave the grammar content blank and put the name in 细目 (`陈述句`, `祈使句`,
+`名词性短语`…). An item with no text is useless for a lookup, so the item's
+`grammar_point` falls back to that label, while `source_grammar_point` keeps the
+blank cell verbatim.
+
 **A parent with a single item needs no attribution.** Every sentence belongs to
 its only item, so `examples` stays equal to `parent_examples`. Deriving it from
 the attribution file emptied those rows — the file only covers split parents, so

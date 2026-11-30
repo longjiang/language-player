@@ -152,6 +152,12 @@ def build(rows: list[dict], corrections: Corrections) -> list[list]:
     for row in sorted(rows, key=lambda r: int(r["id"])):
         pid = str(row["id"])
         cell = corrections.apply("2025", pid, "grammar_point", row["grammar_point"])
+        if not cell.strip():
+            # Seven source rows leave 语法内容 blank and put the name in 细目
+            # (陈述句, 祈使句, 名词性短语…). An item with no text is useless for a
+            # lookup, so the label is used instead. `source_grammar_point` still
+            # records the blank cell verbatim.
+            cell = row["detail"].strip()
         qualifier, _body = split_qualifier(cell)
         policy = policy_for(pid, cell)
 

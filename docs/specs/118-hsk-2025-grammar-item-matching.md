@@ -108,7 +108,19 @@ The scorer is reused from SPEC-116; the rules that carry over are:
    still does not reach 4.17.4 (which requires `而`, absent from both the item
    and its examples), and `不但…而且…` still does not reach 4.01.1.
 
-4. **No single-character cap at item level.** The cap from SPEC-116 is
+4. **Placeholder-form items carry no Chinese anchor.** `AA`, `AABB`, `ABAB`
+   normalise to placeholders only, so `cjk_only()` is empty and `score_pair`
+   returns 0 — they can never match automatically. They are attached by explicit
+   decision instead: verb reduplication to `4.07.3` (`V + V + O`), adjective
+   reduplication to `3.16.3` (`A + A + 的`).
+
+   > **Hazard, documented rather than fixed.** A 2010 pattern with no Chinese at
+   > all (`V + V + O`) makes `words_present` vacuously true, so it would accept
+   > *any* item. Automatic matching cannot reach it (no anchor means score 0), so
+   > only a reviewed decision can use it — but the vacuity is a property of the
+   > rule, not a safety feature.
+
+5. **No single-character cap at item level.** The cap from SPEC-116 is
    **disabled** here. At row level a single character was a fragment of a group
    cell, so capping it was right; at item level the character *is* the unit, and
    `太` → `太 A (了)` scored 0.97 but was being forced to 0.80 and left
@@ -116,7 +128,7 @@ The scorer is reused from SPEC-116; the rules that carry over are:
    single characters (`上`, `下`, `前`, `后`, `了`, `不`, `把`, `为`, `可`, `支`,
    `所`) are corrected instead by **explicit override decisions**, which take
    precedence over an automatic match.
-5. **Bare-word penalty** — a 2025 item with slots may not attach to a slotless
+6. **Bare-word penalty** — a 2025 item with slots may not attach to a slotless
    2010 row (×0.55).
 
 One rule **does not** carry over unchanged:
