@@ -45,7 +45,7 @@ MANUAL_MATCHES = DATA_DIR / "manual-matches.csv"
 
 ITEM_COLUMNS = [
     "id", "parent_id", "item_index", "item_count", "split_policy",
-    "grammar_point", "source_grammar_point", "qualifier", "sense_index",
+    "grammar_point", "title", "source_grammar_point", "qualifier", "sense_index",
     "hsk_2025_level", "category_1", "category_2", "category_3", "examples",
 ]
 
@@ -64,6 +64,23 @@ def load_items(path: Path) -> list[dict]:
         raise SystemExit(f"missing {path}; run split_items.py first")
     with path.open(newline="", encoding="utf-8") as f:
         return list(csv.DictReader(f))
+
+
+def canonical_title(item: dict) -> str:
+    """`{first of qualifier/category_3/category_2/category_1} {grammar_point}`.
+
+    The label gives the reader the class of point before the point itself
+    (`能愿动词 需要`, `专用名量词 把`); when every label is empty the title is just
+    the point.
+    """
+    point = item["grammar_point"].strip()
+    for key in ("qualifier", "category_3", "category_2", "category_1"):
+        label = (item.get(key) or "").strip()
+        # A label identical to the point adds nothing: seven rows have a blank
+        # 语法内容 whose fallback text is the same as their 细目.
+        if label and label != point:
+            return f"{label} {point}".strip()
+    return point
 
 
 def as_row(item: dict) -> dict:
@@ -189,7 +206,7 @@ def main() -> None:
 
         rows.append([
             item["id"], item["parent_id"], item["item_index"], item["item_count"],
-            item["split_policy"], item["grammar_point"],
+            item["split_policy"], item["grammar_point"], canonical_title(item),
             item["source_grammar_point"], item["qualifier"], item["sense_index"],
             item["hsk_2025_level"], item["category_1"], item["category_2"],
             item["category_3"], item["examples"],

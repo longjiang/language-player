@@ -85,7 +85,9 @@ def main() -> None:
                    f"{len(rows)} rows, {len(header)} columns"))
 
     # 1b. item columns byte-identical to source
-    keys = [k for k in ITEM_COLUMNS]
+    # `title` is derived in this table, not copied from the items table, so it
+    # is excluded from the byte-identical comparison and checked by criterion 14.
+    keys = [k for k in ITEM_COLUMNS if k != "title"]
     drift = [r["id"] for r, it in zip(rows, items)
              if any(r[k] != it[k] for k in keys)]
     checks.append(("2 item columns intact", not drift, f"{len(drift)} drifted"))
@@ -227,6 +229,23 @@ def main() -> None:
     checks.append(("9 2010_review", review_ok,
                    f"{refs} full codes referenced, {len(dangling)} dangling upstream"
                    + (f" ({', '.join(sorted(dangling))})" if dangling else "")))
+
+    # 12. canonical title (spec criterion 12). Criterion 10 — the item-level
+    # gold set and its calibration — is a process requirement this script cannot
+    # check; it is recorded as deferred in the spec.
+    title_ok = True
+    for r in rows:
+        expected = r["grammar_point"].strip()
+        for key in ("qualifier", "category_3", "category_2", "category_1"):
+            label = (r.get(key) or "").strip()
+            if label and label != expected:
+                expected = f"{label} {r['grammar_point']}".strip()
+                break
+        if r["title"] != expected:
+            title_ok = False
+            failures.append(f"{r['id']}: title {r['title']!r} != {expected!r}")
+    checks.append(("12 canonical title", title_ok,
+                   f"{sum(1 for r in rows if r['title'] != r['grammar_point'])} titles carry a label"))
 
     # 11. determinism
     if args.check_rerun:

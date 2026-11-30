@@ -1,4 +1,4 @@
-"""Validate the HSK 2025 items table against SPEC-117's eleven criteria.
+"""Validate the HSK 2025 items table against SPEC-117's criteria.
 
 Usage:
     python3.10 scripts/grammar-match/validate_items.py
@@ -190,6 +190,13 @@ def main() -> None:
     checks.append(("10 reconciliation", len(rows) == expected,
                    f"{len(source)} - {split_parents} + {split_items} = {expected}"))
 
+    # Items per parent: a one-item parent owns its whole example block, so it
+    # needs no decision row (criterion 16 pins that); only split parents, whose
+    # sentences must be assigned to members, are covered by criterion 13.
+    sizes: dict[str, int] = defaultdict(int)
+    for r in rows:
+        sizes[r["parent_id"]] += 1
+
     # 12-15. example attribution
     attr_ok = True
     unreviewed = 0
@@ -246,6 +253,10 @@ def main() -> None:
                 if i:
                     decided_for[i].add(a["sentence"])
         for r in rows:
+            # A one-item parent keeps every sentence without a decision; that
+            # state is asserted by criterion 16 instead.
+            if sizes[r["parent_id"]] == 1:
+                continue
             want = [x for x in (r["parent_examples"] or "").split("\n") if x.strip()]
             order = {x: i for i, x in enumerate(want)}
             seq = [x for x in (r["examples"] or "").split("\n") if x]
@@ -268,9 +279,6 @@ def main() -> None:
         failures.append(f"{unreviewed} attribution rows still low confidence (unreviewed)")
     # 16. a parent with one item owns every sentence; attribution must not
     #     silently drop them (that bug emptied 476 items)
-    sizes: dict[str, int] = defaultdict(int)
-    for r in rows:
-        sizes[r["parent_id"]] += 1
     owned_ok = True
     for r in rows:
         if sizes[r["parent_id"]] != 1:
@@ -284,12 +292,21 @@ def main() -> None:
     checks.append(("12-15 attribution", attr_ok,
                    f"{len(attrs)} rows, {unreviewed} unreviewed"))
 
-    # 11. determinism
+    # 11. determinism. The table is produced by two deterministic steps, so the
+    #     replay must run both: split_items.py alone writes the split rows with
+    #     empty `examples` and would silently corrupt the committed table. The
+    #     committed bytes are restored afterwards whatever the outcome, so this
+    #     check can never leave a half-generated file behind.
     if args.check_rerun:
         before = raw
-        subprocess.run([sys.executable, str(Path(__file__).parent / "split_items.py")],
-                       check=True, capture_output=True)
-        after = args.items.read_bytes()
+        try:
+            subprocess.run([sys.executable, str(Path(__file__).parent / "split_items.py")],
+                           check=True, capture_output=True)
+            subprocess.run([sys.executable, str(Path(__file__).parent / "attribute_examples.py"),
+                            "--apply"], check=True, capture_output=True)
+            after = args.items.read_bytes()
+        finally:
+            args.items.write_bytes(before)
         checks.append(("11 byte-identical re-run", before == after,
                        "unchanged" if before == after else "OUTPUT CHANGED"))
 

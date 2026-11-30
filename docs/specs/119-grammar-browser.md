@@ -105,19 +105,29 @@ A collapsible panel with:
 | Keyword in field | Keyword plus a field selector, so `example` can be searched without matching `english`. |
 | Level | Same bands as the chip row; kept in sync with it. |
 | Category | **2025 only** — three cascading selects for `category_1` → `category_2` → `category_3`, each disabled until its parent is chosen. Hidden entirely on 2010. |
-| Lecture | `Has lecture` · `No lecture` · `Any`. Applies to both scales (2025: `2010_lecture_url`; 2010: `url`). |
+| Lecture | `Has lecture` · `No lecture` · `Any`, resolved **within the active scale**: 2025 reads `2010_lecture_url`, 2010 reads `url`. `No lecture` on 2025 therefore also matches items with no 2010 payload at all (nothing to link to), which is the intended reading. |
 
 Filters combine with AND; the keyword is a case-insensitive substring test per
 field. Empty result shows a "no grammar points match" state with a **Clear
 filters** action.
 
+**Every filter is scoped to the picked scale.** Nothing cross-queries the other
+dataset, so a lecture filter can never mix "2025 item with no match" and "2010
+row with an empty URL" into one ambiguous bucket — on each scale the answer is
+simply "this scale's lecture cell".
+
 ### Category browsing (2025 only)
 
-On the 2025 scale the list can be grouped instead of flat: three folding levels
-(`category_1` → `category_2` → `category_3`), collapsed by default at levels 2
-and 3. Group headers are tokenized Chinese with the muted English translation
-below, matching the row typography. Selecting a group applies the equivalent
-category filter; the flat table and the tree show the same rows.
+On the 2025 scale the list can be grouped instead of flat: a nested accordion
+three levels deep (`category_1` → `category_2` → `category_3`), collapsed below
+level 1. Group headers are tokenized Chinese with the muted translation below,
+matching the row typography.
+
+**The innermost level expands into the list of points itself** — the leaf is not
+a link to elsewhere, it is where the rows appear. A branch shows its point count,
+so a user can see the size before opening it, and opening a branch applies the
+equivalent category filter so the tree and the flat table always describe the
+same set.
 
 When any filter other than category is active, the tree collapses to the flat
 list — grouping a filtered result duplicates rows across branches and confuses
@@ -132,7 +142,7 @@ scroll; an explicit button is cheaper and keyboard-reachable).
 |---|---|
 | 1 | The `id` (2025) or `code` (2010) as a **button** — opens the detail view. It is a button, not a link, so the lecture is not reachable from here by accident. |
 | 2 | A **play** icon button when a lecture URL exists; disabled/hidden when not. Opens the lecture in a new tab. |
-| 3 | The point itself: **tokenized Chinese**. 2025 shows `grammar_point`; 2010 shows `structure`. |
+| 3 | The point itself: **tokenized Chinese**. 2025 shows the CSV's `title` (e.g. `能愿动词 需要`); 2010 shows `structure`. |
 | 4 | English gloss: 2025 `2010_structure_english` (dash when unmatched); 2010 `english`. |
 | 5 | Level badge for the active scale. |
 | — | 2025 only: category breadcrumb (muted, second line). |
@@ -161,18 +171,38 @@ move through the **currently filtered list** (the sequence the user arrived
 from); when there is no filter context (direct visit), they move through the
 active scale's full order. First/last disable their arrow rather than wrapping.
 
+**Returning to the list is always one click away and never loses state.** The
+filters live in the query string, the detail link carries them as its `return`
+parameter, and the header title plus a visible **Back to list** button both use
+it. Browser back works too, because each navigation pushes a history entry
+rather than replacing it.
+
 ### Body
 
-1. **The point** — tokenized Chinese, with the English gloss beneath.
+1. **The point** — tokenized Chinese `title`, with the English gloss beneath.
+   **2025 additionally shows the full breadcrumb**
+   `category_1 › category_2 › category_3 › source_grammar_point` (omitting empty
+   levels), and — when the item is matched — the **matched 2010 grammar point**
+   as a labelled link to that bank row's detail. The breadcrumb is the audit
+   trail from the syllabus category down to the source cell this item was split
+   from, so a reader can see where the row came from.
 2. **Example sentences** — each sentence tokenized on its own line, with the
    pattern highlighted, and its translation below in muted italic.
-   - 2025: `examples` is a `\n`-separated list (already attributed to the item by
-     SPEC-117); translations come from the matched row's `2010_example_english`
-     **only when that row's example is the same sentence**. Without a reliable
-     pairing we show no translation rather than a wrong one.
-   - 2010: `example` + `exampleTranslation`, a single pair.
+   - 2025: `examples` is a `\n`-separated list, already attributed to the item by
+     SPEC-117.
+   - 2010: `example`, a single sentence.
    - Highlight: pass the pattern's literal words to `TokenizedText`
      (`highlightForms`) so the tokens that realise the pattern are ringed.
+
+   **Translations come from the LLM, never from the CSV.** `2010_example_english`
+   is the *2010 row's* translation and usually describes a different sentence,
+   and the learner's L1 is not necessarily English. Each sentence is translated
+   into the active `l1` with `translateText(text, l1, l2)`
+   (`apps/web/src/lib/translate.ts`, which calls the backend `/translate` and is
+   revalidated daily), rendered in muted italic under the sentence.
+
+   Failure is silent and honest: if the call fails the sentence is shown without
+   a translation rather than with the wrong one.
 3. **Watch Video Lecture** — primary button when a lecture URL exists; omitted
    otherwise (Classic rendered the button only when `url !== ''`).
 4. **Dictionary** — the existing `DictionaryEntryTabs` with
@@ -331,21 +361,18 @@ locales, typecheck and build check.
 - **Acceptance**: criterion 12 passes; no hardcoded English strings.
 - **Commit**: `web: wire grammar into Study and add translations`
 
+## Resolved decisions
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | What does "blank (both)" mean for the lecture filter? | A tri-state (`Has lecture` / `No lecture` / `Any`) whose meaning is **scoped to the picked scale**, so no cross-scale bucket exists to be ambiguous about. |
+| 2 | Category leaf: filtered list or detail? | **The leaf is the list.** The tree is a nested accordion and the innermost level expands into the points themselves. |
+| 3 | Prev/next scope? | Filtered-then-global, plus a **Back to list** affordance that restores the filters exactly. |
+| 4 | Example translations for 2025? | **LLM translation into the user's L1**, never the CSV's English. |
+
 ## Open Questions
 
-1. **"Blank (both)" for the lecture filter.** Read here as a tri-state
-   (`Has lecture` / `No lecture` / `Any`) applying to both scales. If it instead
-   means "rows whose lecture cell is literally empty, on either scale", the
-   widget needs a fourth state and a note that 2025 unmatched items and 2010
-   blank-`url` rows behave the same — worth confirming before item 2.
-2. **Should the leaf of the 2025 tree link to a filtered list or a detail?**
-   Recommended: filtered list (a category has many points).
-3. **Prev/next scope.** Recommended filtered-then-global, as described. Classic
-   used a flat global order, which loses the user's filter context.
-4. **Example translations for 2025.** `2010_example_english` describes the 2010
-   row's example, which usually differs from each item sentence. Recommended:
-   show no translation rather than a mismatched one; revisit if a translation
-   source appears.
+None blocking.
 
 ## Risks
 

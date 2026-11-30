@@ -24,14 +24,14 @@ three different problems:
 3. rows with **no** 2010 counterpart (affixes, measure-word lists).
 
 SPEC-117 removed problem 1 by splitting. This spec matches the resulting
-1,135 items, which changes the shape of the task:
+1,140 items, which changes the shape of the task:
 
 | | SPEC-116 (rows) | SPEC-118 (items) |
 |---|---|---|
-| Candidates | 593 | 1,135 |
+| Candidates | 593 | 1,140 |
 | Unit | a row, possibly 36 points | one point |
 | Group ambiguity | choose one member arbitrarily | each member matches itself |
-| Automatic at 0.85 | 195 (33%) | 391 (34%) |
+| Automatic at 0.85 | 195 (33%) | 396 (35%) |
 | `152 需要、该、应该、愿意、得` | one arbitrary member | `该`→`6.11.3`, `得`→`4.15.3`, each its own row |
 
 The single-row match was the defect: a group row could only ever attach *one*
@@ -42,34 +42,38 @@ described all of them.
 
 - Produce `hsk-2025-grammar-items-matched.csv`: one row per item, carrying its
   2010 payload when a match passes the gates.
-- Keep the gates that SPEC-116 measured as necessary, and re-calibrate the
-  thresholds on an **item-level** gold set (the row-level values do not transfer:
-  items are single words, so the placeholder and bare-word terms behave
-  differently).
+- Keep the gates that SPEC-116 measured as necessary. The item level wants its
+  own threshold, derived from an **item-level** gold set (the row-level values do
+  not transfer: items are single words, so the placeholder and bare-word terms
+  behave differently). That calibration was **deferred**; see criterion 10.
 - Make every decision auditable inline, as in SPEC-116.
 
 ## Non-goals
 
 - No changes to the items table. This spec consumes it.
-- No per-item attribution of `examples` (they remain shared with the parent; a
-  later spec may attribute them).
+- No per-item attribution of `examples` here — sentences are attributed in
+  [SPEC-117](117-hsk-2025-grammar-items.md) (criteria 12–16) and this spec
+  consumes the result.
 - No UI. This is data.
 
 ## Inputs
 
 | Path | Rows |
 |---|---|
-| `data/grammar/hsk-2025-grammar-items.csv` | 1,135 |
+| `data/grammar/hsk-2025-grammar-items.csv` | 1,140 |
 | `data/grammar/extracted/hsk-2010-grammar-level-{1..6,7-9}.csv` | 1,016 |
 
 ## Output
 
 `data/grammar/hsk-2025-grammar-items-matched.csv`
 
-All 14 item columns, unchanged, followed by:
+14 of the items table's 15 columns (all except `parent_examples`, which is an
+audit column for the splitter), then a derived `title`, then the 8 `2010_*`
+payload columns and the 5 provenance columns — **28 in total**.
 
 | Field | Meaning |
 |---|---|
+| `title` | Display title: `{first available of qualifier/category_3/category_2/category_1} {grammar_point}` — e.g. `能愿动词 需要`, `专用名量词 把`. A label identical to the point is skipped, so the seven rows whose 语法内容 was blank do not read `陈述句 陈述句`. Derived, not sourced. |
 | `2010_code` | The matched bank code, empty when unmatched. |
 | `2010_structure` | Human-readable pattern. |
 | `2010_structure_english` | Gloss. |
@@ -80,7 +84,7 @@ All 14 item columns, unchanged, followed by:
 | `2010_lecture_url` | Chinese Zero to Hero lecture. |
 | `scorer_score` | Best candidate score, 4 dp. |
 | `scorer_status` | `matched` / `needs_review` / `unmatched` — the scorer's verdict, before adjudication. |
-| `match_source` | `auto` or `adjudicated`. |
+| `match_source` | `auto`, `adjudicated` or `manual`. |
 | `confidence` | From the adjudication; empty for `auto`. |
 | `rationale` | One line; empty for `auto`. |
 
@@ -149,8 +153,10 @@ One rule **does not** carry over unchanged:
 > *pattern* attaching to a bare 2010 word was the dominant false-positive shape.
 > An item is usually a bare word, and attaching it to a 2010 *pattern*
 > (`敢` → `敢 V`) is the normal, wanted case. The penalty therefore triggers on
-> the opposite, rare direction only, and the score distribution is different —
-> which is why the threshold is re-calibrated rather than inherited.
+> the opposite, rare direction only, and the score distribution is different.
+> The threshold is nevertheless still the row-level 0.85, because the
+> item-level re-calibration was deferred (criterion 10). That is an accepted
+> weakness rather than a measured choice.
 
 ### Candidate generation
 
@@ -190,8 +196,9 @@ Progressed in three stages, all recorded in the same decisions file:
    the same word (`那儿` is not `那`; `未必` is not `非`; `根据` is not the
    measure word `根`).
 
-Final: **421 matched** (368 automatic + 53 decided), **714 unmatched**, every one
-of the 1,135 items carrying a decision.
+Final: **520 matched** (355 automatic + 113 decided + 52 manual), **620
+unmatched**. Every one of the 1,140 items carries a decision or a manual match;
+52 items have a `none` decision that `manual-matches.csv` overrides.
 
 ## Reverse sweep (2010 → 2025)
 
@@ -304,14 +311,16 @@ Two consequences worth knowing:
 
 ## Validation and acceptance criteria
 
-1. Row count equals the items table (1,135); item columns are byte-identical to
-   their source rows.
+1. Row count equals the items table (1,140); the copied item columns are
+   byte-identical to their source rows.
 2. `id` is unique and matches the items table exactly, in the same order.
 3. Every non-empty `2010_code` exists in the bank, and its payload matches one of
    that code's rows.
 4. Every matched item satisfies the word rule against **some** row of its code.
 5. `scorer_status` ∈ {matched, needs_review, unmatched}; `matched` implies
-   `scorer_score ≥ threshold` and `match_source=auto`.
+   `scorer_score ≥ threshold`. The pairing may still be an override
+   (`match_source` = `adjudicated` or `manual`): the score describes what the
+   scorer saw, not how the row was finally decided.
 6. `match_source=adjudicated` implies a decision exists whose
    `chosen_2010_code` equals `2010_code`, and a non-empty `confidence`;
    `auto` implies neither.
@@ -322,8 +331,15 @@ Two consequences worth knowing:
 9. `2010_review` is byte-identical to the matched row's `review` cell, and every
    full code it references exists in the bank.
 10. Gold set: ≥40 hand-labelled items, 6 per level, with precision and recall
-    recorded per threshold. Thresholds chosen from that table, not inherited.
+    recorded per threshold, and the threshold chosen from that table rather than
+    inherited. **Deferred — not met.** No `gold_items.csv` exists, so 0.85 is
+    still the row-level value. The row-level calibration (42 labelled rows:
+    precision 0.93, recall 0.78 at 0.85) is the interim evidence, and it does not
+    transfer. The gap is tolerable for now only because 785 items were
+    hand-decided, which leaves the 355 auto matches as the sole unreviewed
+    output — the population a future gold set should sample.
 11. Re-running produces a byte-identical file.
+12. `title` matches the derivation above for every row.
 
 ## Workplan
 
@@ -335,20 +351,23 @@ Two consequences worth knowing:
   columns; no behaviour change to the shared scorer.
 - **Commit**: `scripts: match HSK 2025 grammar items against the 2010 bank`
 
-### 2. Gold set and threshold calibration
+### 2. Gold set and threshold calibration — deferred
 
 `scripts/grammar-match/gold_items.csv` (≥40 items, 6 per level, stratified),
 plus a calibration mode that prints precision/recall per threshold.
 
-- **Acceptance**: the chosen threshold is justified by the table in the spec.
-- **Commit**: included with item 1 or 3 as one unit.
+**Not done.** The threshold is inherited from SPEC-116's row-level calibration;
+criterion 10 records the gap and what would close it. `calibrate.py` still scores
+the row-level `gold.csv` (42 rows) and is unchanged.
 
 ### 3. Adjudication and validation
 
 Bulk `none` for affix/measure-word items, individual review for the rest, then
-`validate_items_match.py` implementing the eleven criteria.
+`validate_items_match.py` implementing the data criteria above (criterion 10 is
+process-level and deferred).
 
-- **Acceptance**: all eleven pass, including byte-identical re-run.
+- **Acceptance**: every implemented criterion passes, including byte-identical
+  re-run.
 - **Commit**: `data: add item-level matches and adjudications`
 
 ## Upstream data defects encountered
