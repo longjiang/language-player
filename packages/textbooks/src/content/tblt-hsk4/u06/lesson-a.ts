@@ -568,6 +568,17 @@ export const lessonA: LessonMeta = {
       // contain. The key line is corrected here rather than carried verbatim.
       answerKeyRaw:
         '(2) ① 不管；② 还是；③ 趟；(3) ① 虽然；② 但是；③ 一般；(4) ① 趟；② 摇；③ 摇；④ 快；(5) ① 差不多；② 确实；③ 安心。',
+      // (2)'s summary is built on 不管……都/也…… — its first two blanks *are* 不管 and 还是 —
+      // so the chip carries that point with the sentences the summary already uses (SPEC-121).
+      focusOnForm: [
+        {
+          grammarPointId: '328',
+          examples: [
+            '不管东京还是大阪，都能直达。',
+            '不管去北海道，去冲绳，还是日本什么别的地方，一趟航班就到，特别方便。',
+          ],
+        },
+      ],
     },
   ],
 };

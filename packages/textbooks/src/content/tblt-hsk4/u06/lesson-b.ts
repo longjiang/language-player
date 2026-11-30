@@ -423,6 +423,14 @@ export const lessonB: LessonMeta = {
       },
       // The key writes these as 插图二 C; … which `parseAnswerKey` reads as index 2.
       answerKeyRaw: '插图二 C；插图三 D；插图四 B；插图五 F；插图六 E。',
+      // The article's tip on refreshing is an example of 也许 (SPEC-121), written out here
+      // because the syllabus sentence is about sugar and handwriting, not ticket queues.
+      focusOnForm: [
+        {
+          grammarPointId: '256.01',
+          examples: ['所以如果多刷新，也许可以买到这些没有支付的票，增加成功率。'],
+        },
+      ],
     },
     {
       id: 'tblt-hsk4.u06.B.t6',

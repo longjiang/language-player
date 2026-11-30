@@ -160,6 +160,15 @@ export const lessonD: LessonMeta = {
         },
       ],
       answerKeyRaw: '② E；③ F；④ B；⑤ H；⑥ G；⑦ C；⑧ I；⑨ D。',
+      // ➊ is about paying for the subway, which is where both points turn up: 既…还… in
+      // buying a card, and 不管…都… in the London contactless rule (SPEC-121).
+      focusOnForm: [
+        { grammarPointId: '311', examples: ['既省钱，还能多交朋友。'] },
+        {
+          grammarPointId: '328',
+          examples: ['在伦敦，不管坐公交车还是地铁，都可以直接用信用卡碰一下支付。'],
+        },
+      ],
     },
     {
       id: 'tblt-hsk4.u06.D.t2',
@@ -253,6 +262,11 @@ export const lessonD: LessonMeta = {
         },
       ],
       answerKeyRaw: '(4) 运营时刻 [ C ]；(3) 站台 [ E ]；(2) 买票、支付 [ D ]；(5) 其它需要注意的 [ B ]。',
+      // Option B of the description bank is 按照区域收费, which is the point the task turns
+      // on: the chip carries it with that phrase as the sentence (SPEC-121).
+      focusOnForm: [
+        { grammarPointId: '262.03', examples: ['按照区域收费。'] },
+      ],
     },
     {
       id: 'tblt-hsk4.u06.D.t3',
