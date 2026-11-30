@@ -2,8 +2,14 @@
 import React from 'react';
 import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
-import type { FocusOnFormPoint } from '@langplayer/textbooks';
+import {
+  TBLT_HSK4_FOCUS_ON_FORM_INSTRUCTION,
+  type FocusOnFormPoint,
+} from '@langplayer/textbooks';
 import { FocusOnFormSection } from './focus-on-form';
+
+/** The display setting the section reads; `vi.hoisted` because the mock factory is hoisted. */
+const state = vi.hoisted(() => ({ translationOn: false }));
 
 /**
  * The Focus on Form chip and its dialog (SPEC-121).
@@ -14,6 +20,11 @@ import { FocusOnFormSection } from './focus-on-form';
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
 vi.mock('@/providers/language-provider', () => ({
   useLanguage: () => ({ l1: { code: 'en', name: 'English' }, l2: { code: 'zh', name: 'Chinese' } }),
+}));
+vi.mock('@/providers/settings-provider', () => ({
+  useSettingsContext: () => ({
+    getL2: () => ({ display: { translation: state.translationOn } }),
+  }),
 }));
 // The real component tokenizes through the backend; the tests are about the chip, so the
 // text is rendered as-is.
@@ -79,7 +90,8 @@ const ITEMS: Record<string, ReturnType<typeof row>> = {
 };
 
 beforeEach(() => {
-  vi.stubGlobal('fetch', vi.fn(async (input: unknown) => {
+  state.translationOn = false;
+  vi.stubGlobal('fetch', vi.fn(async (input: unknown, init?: RequestInit) => {
     const url = String(input);
     const match = /\/grammar\/items\/([^/?]+)/.exec(url);
     if (match) {
@@ -87,6 +99,16 @@ beforeEach(() => {
       return item
         ? new Response(JSON.stringify(item), { status: 200 })
         : new Response(JSON.stringify({ error: 'nope' }), { status: 404 });
+    }
+    if (url.includes('/translate_array')) {
+      const body = JSON.parse(String((init as RequestInit | undefined)?.body ?? '{}')) as {
+        texts?: string[];
+      };
+      const texts = body.texts ?? [];
+      return new Response(
+        JSON.stringify({ translated_texts: texts.map((text) => `translated:${text}`) }),
+        { status: 200 },
+      );
     }
     if (url.includes('/dictionary/lookup')) {
       return new Response(JSON.stringify({ results: [] }), { status: 200 });
@@ -100,6 +122,29 @@ afterEach(cleanup);
 const points: FocusOnFormPoint[] = [{ grammarPointId: '328' }];
 
 describe('FocusOnFormSection (SPEC-121)', () => {
+  it('prints the section instruction in L2, tokenized', async () => {
+    render(<FocusOnFormSection points={points} />);
+    const instruction = await screen.findByText(TBLT_HSK4_FOCUS_ON_FORM_INSTRUCTION);
+    // Tokenized, like every other L2 line in a task.
+    expect(instruction.getAttribute('data-tokenized')).toBe('');
+  });
+
+  it('adds the instruction translation only when the display setting is on', async () => {
+    // Off first: the L2 line is the content, the L1 line is support.
+    const off = render(<FocusOnFormSection points={points} />);
+    await screen.findByText(TBLT_HSK4_FOCUS_ON_FORM_INSTRUCTION);
+    expect(screen.queryByText(`translated:${TBLT_HSK4_FOCUS_ON_FORM_INSTRUCTION}`)).toBeNull();
+    off.unmount();
+
+    state.translationOn = true;
+    render(<FocusOnFormSection points={points} />);
+    await waitFor(() =>
+      expect(
+        screen.getByText(`translated:${TBLT_HSK4_FOCUS_ON_FORM_INSTRUCTION}`),
+      ).toBeTruthy(),
+    );
+  });
+
   it('renders nothing when the task declares no points', () => {
     const { container } = render(<FocusOnFormSection points={[]} />);
     expect(container.innerHTML).toBe('');

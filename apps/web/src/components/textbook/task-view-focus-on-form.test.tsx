@@ -44,6 +44,8 @@ describe('Focus on Form in a task page (SPEC-121)', () => {
       expect(document.body.textContent).toContain('现在总结一下他们的谈话内容'),
     );
     expect(document.body.textContent).toContain('title.focus_on_form');
+    // The section explains itself: the instruction is part of the page, not only the chips.
+    expect(document.body.textContent).toContain('完成任务时，你注意到下面这些结构了吗？');
   });
 
   it('renders no section for A ➌, which declares none', async () => {

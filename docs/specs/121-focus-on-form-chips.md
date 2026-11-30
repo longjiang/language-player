@@ -129,8 +129,11 @@ examples in the dialog.
    wrong language (the same rule as SPEC-119's `useGrammarTranslation`).
 4. **Example.** The **first** sentence: the first custom one when the task
    supplies any, else the first of the row's `examples`. Tokenized, highlighted,
-   with its own LLM translation underneath. Only one sentence is shown, always:
-   the chip is a pointer, and the second sentence onwards belongs in the dialog.
+   with its own LLM translation underneath, and **set off by a bullet** with a
+   line of space above it — the example is a different kind of line from the
+   pattern's name, and without the break the two read as one paragraph. Only one
+   sentence is shown, always: the chip is a pointer, and the second sentence
+   onwards belongs in the dialog.
 5. **Tap target.** The chip's body is one `<button>`; tapping it opens the
    dialog. Tapping a token opens the dictionary popup and must not open the
    dialog (SPEC-119 § Tap targets — the same guard).
@@ -142,9 +145,24 @@ stays usable (the data is a reference, not an answer).
 ### Section
 
 A `<section>` after the task's own controls — the last content on the page,
-before the book-title footer — with an `h2` reading **Focus on Form**
-(`title.focus_on_form`), then the chips in a wrapping row (one column below
-`sm`). The section is omitted entirely when the task declares no points.
+before the book-title footer — containing, in order:
+
+1. an `h2` reading **Focus on Form** (`title.focus_on_form`);
+2. an **instruction in L2**, tokenized, with a machine translation underneath
+   when `display.translation` is on: 完成任务时，你注意到下面这些结构了吗？如果觉得不
+   熟悉，可以复习一下。 ("While completing the task, did you notice the following
+   structures? Review them if they are unfamiliar to you.") It is authored
+   content, not a UI string — `TBLT_HSK4_FOCUS_ON_FORM_INSTRUCTION` in
+   `packages/textbooks/src/content/tblt-hsk4/focus-on-form.ts` — so it follows
+   the instructions' rule rather than the i18n table;
+3. the chips, **one per row, full width**.
+
+The section is omitted entirely when the task declares no points.
+
+**Why the chips are full width.** A chip carries a pattern name *and* a full
+example sentence with two translations under them. Two-up on a laptop column
+broke sentences mid-line and made the two chips look like unrelated fragments;
+one column reads as a list, which is what it is.
 
 ## The dialog
 
@@ -223,6 +241,9 @@ from the browser, exactly as SPEC-119's detail page does for
 ## i18n
 
 One new key, all 18 locales: `title.focus_on_form` (English **Focus on Form**).
+The section's instruction is **not** a key: it is L2 course content
+(`TBLT_HSK4_FOCUS_ON_FORM_INSTRUCTION`), translated at read time like a task's
+instructions, so it has no per-locale authoring.
 Reused rather than duplicated: `action.watch_video_lecture` (the chip's play
 button and the dialog's lecture button), `action.close`, `title.examples`,
 `title.grammar`, `title.dictionary`, `action.mark_complete`,
@@ -250,8 +271,9 @@ detail view already uses.
 ## Acceptance criteria
 
 1. A task with `focusOnForm` renders a **Focus on Form** section after its
-   controls, one chip per declared point, in authored order; a task without it
-   renders nothing.
+   controls — heading, the L2 instruction (tokenized, translated when
+   `display.translation` is on), then one full-width chip per declared point in
+   authored order; a task without points renders nothing.
 2. A chip shows: play icon + working lecture link (new tab on web) when the row
    has a lecture URL, else a text icon; the tokenized title; its LLM translation;
    the first example (custom before default); its LLM translation.
@@ -280,6 +302,7 @@ detail view already uses.
 | Endpoint | `zerotohero-python-server/routes/grammar.py` (`GET /grammar/items/<item_id>`) |
 | Mobile equivalents | `apps/mobile/components/grammar/*` |
 | Content | `packages/textbooks/src/content/tblt-hsk4/u06/lesson-{a,b,d}.ts` |
+| Section instruction | `packages/textbooks/src/content/tblt-hsk4/focus-on-form.ts` |
 | Model + validation | `packages/textbooks/src/types.ts`, `schema.ts` |
 
 Decisions worth knowing:
