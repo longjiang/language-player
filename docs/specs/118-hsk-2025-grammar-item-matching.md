@@ -137,19 +137,24 @@ Same mechanism as SPEC-116, keyed by **item id** (`152.01`) rather than a row id
 
 The adjudicator sees the top candidate shortlist, as before.
 
-### Expected tail
+### The pass, as actually run
 
-393 items are matched automatically at the starting threshold; ~742 fall below.
-That is a large review surface, so the pass is split:
+Progressed in three stages, all recorded in the same decisions file:
 
-1. **Bulk `none`** — items whose category is `语素` (affixes) or `量词`
-   (measure words) and whose best score is below 0.70 have no counterpart in a
-   pattern bank; they are recorded as `none` with a category-level rationale
-   rather than 300 individual judgements.
-2. **Individual review** — everything else, item by item.
+1. **Forced `none`** (498 items) — score 0, meaning no candidate cleared the
+   gates. Nothing to choose between, so the decision is mechanical, recorded with
+   that rationale.
+2. **Single-character overrides** (25) — after the cap was removed, the scorer's
+   picks for ambiguous characters were corrected: 3 remapped (`了` → `V O 了`,
+   `得` → `V 得 A`, `也` → `5.A14`), 22 set to `none` (`上/下/前/后` are locative
+   nouns, not `TIME 前/后`; `把` as a measure word is not the 把 construction).
+3. **Individual review of the remaining 244** — item by item. 50 accepted, 194
+   set to `none` because the candidate was a character coincidence rather than
+   the same word (`那儿` is not `那`; `未必` is not `非`; `根据` is not the
+   measure word `根`).
 
-Both are written to the same adjudications file, so the distinction is recorded
-in the rationale text, not in a hidden policy.
+Final: **421 matched** (368 automatic + 53 decided), **714 unmatched**, every one
+of the 1,135 items carrying a decision.
 
 ## Validation and acceptance criteria
 
