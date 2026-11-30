@@ -454,7 +454,12 @@ export function DictionaryEntryCard({
     <div>
       {/* Header: head + badges, then pronunciation row (matches mobile full) */}
       <div className="mb-3">
-        <div className="flex items-start gap-3">
+        {/* `flex-wrap` is what keeps the level badges inside a narrow card: the head word,
+            its traditional form and two HSK badges are all `shrink-0`, so at phone width the
+            row used to run past the card's edge and clip the second badge (the grammar
+            detail dialog at 380 px). Wrapping moves the badges to their own, right-aligned
+            line; at normal widths nothing moves. */}
+        <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
           <HeadTag className="shrink-0 text-3xl font-bold" lang={glyphLang}>
             <RareGlyphText text={head} />
           </HeadTag>
@@ -464,8 +469,10 @@ export function DictionaryEntryCard({
             </span>
           )}
           <div className="flex-1" />
-          {badges}
-          {srsDot}
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            {badges}
+            {srsDot}
+          </div>
         </div>
 
         <div className="mt-2 flex flex-wrap items-center gap-2">

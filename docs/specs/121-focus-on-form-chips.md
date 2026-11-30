@@ -316,6 +316,14 @@ Decisions worth knowing:
 - **`matched_bank_id` is resolved on the server.** It is the one piece of the
   detail view the items payload cannot supply, and shipping the bank to a task
   page to compute it would defeat the per-id endpoint.
+- **The dialog contains its content, and that is not free.** `DialogContent` is a grid, and
+  an implicit grid column is sized to *max-content*: the examples are long CJK lines, so the
+  column grew past the dialog and the text was clipped instead of wrapping (680 px inside a
+  672 px dialog, reported from a real screenshot). `grid-cols-1` pins the track to the dialog's
+  width and `min-w-0` lets the panel shrink; `max-w-3xl` (rather than `2xl`) is what keeps the
+  dictionary's five tab labels from collapsing to icon-only once the content fits. The shared
+  dictionary card's head row also wraps now — its head word, traditional form and two HSK
+  badges were all `shrink-0` and clipped the second badge at phone width.
 - **The chips are content, not a render-time lookup.** A task that names a point
   the syllabus no longer has renders nothing for it and logs the id — an
   authoring error must not take the task down.

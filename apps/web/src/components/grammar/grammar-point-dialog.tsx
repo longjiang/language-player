@@ -44,19 +44,28 @@ export function GrammarPointDialog({
 
   return (
     <Dialog open={row !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+      {/* `grid-cols-1` is load-bearing. `DialogContent` is a grid, and a grid's implicit
+          column is sized to *max-content*: the examples are long CJK lines, so the column grew
+          to fit one unbroken line (680 px inside a 672 px dialog) and the text was clipped
+          instead of wrapping. `grid-cols-1` pins the track to `minmax(0, 1fr)`, i.e. the
+          dialog's width, and `min-w-0` lets the panel shrink below its min-content width.
+          The extra width (`max-w-3xl` rather than `2xl`) is what keeps the dictionary's five
+          tab labels from collapsing to icons once the content is contained. */}
+      <DialogContent className="max-h-[85vh] grid-cols-1 overflow-y-auto sm:max-w-3xl">
         {/* The panel prints the point as its heading; this one names the dialog for
             screen readers without repeating it on screen. */}
         <DialogTitle className="sr-only">{t('title.focus_on_form')}</DialogTitle>
         {row && (
-          <GrammarProgressProvider l2={l2.code}>
-            <GrammarPointPanel
-              row={row}
-              scale="2025"
-              extraExamples={extraExamples}
-              matchedBank={matchedBank}
-            />
-          </GrammarProgressProvider>
+          <div className="min-w-0">
+            <GrammarProgressProvider l2={l2.code}>
+              <GrammarPointPanel
+                row={row}
+                scale="2025"
+                extraExamples={extraExamples}
+                matchedBank={matchedBank}
+              />
+            </GrammarProgressProvider>
+          </div>
         )}
       </DialogContent>
     </Dialog>
