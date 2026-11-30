@@ -235,11 +235,19 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
           feedback at each step, and All Done! as the resolution that grades the task and
           records the attempt. Two submit controls for one task would be one too many, and
           the panel's is the one that knows which task is being answered. The result banner
-          above reports the outcome.
+          beside them reports the outcome.
 
           A self-check or read-only task has nothing to check: it gets Mark as complete
           instead, and the button says so once it has been recorded. Next sits beside
           whichever group applies, disabled until the task is resolved by an attempt. */}
+      {/* The task's grammar points come **before** the controls (SPEC-121), so the buttons
+          that resolve the task stay last on the page. Absent for a task with no points. */}
+      {task.focusOnForm && task.focusOnForm.length > 0 && (
+        <FocusOnFormSection points={task.focusOnForm} />
+      )}
+
+      {/* The verdict sits with the controls it came from, below the grammar section
+          (SPEC-121 moved the buttons down). */}
       {submitted && result && !written && (
         <View
           accessibilityRole="alert"
@@ -328,13 +336,6 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
             </Pressable>
           )}
         </View>
-      )}
-
-      {/* The task's grammar points, last on the page: a reference handed to the student
-          after the exercise, not part of it (SPEC-121). Tapping a chip opens the detail
-          view, so the point is explained where it was needed without leaving the task. */}
-      {task.focusOnForm && task.focusOnForm.length > 0 && (
-        <FocusOnFormSection points={task.focusOnForm} />
       )}
 
       <Text className="text-xs text-muted-foreground">{book.title}</Text>

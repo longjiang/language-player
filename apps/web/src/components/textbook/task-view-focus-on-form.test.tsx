@@ -48,6 +48,24 @@ describe('Focus on Form in a task page (SPEC-121)', () => {
     expect(document.body.textContent).toContain('完成任务时，你注意到下面这些结构了吗？');
   });
 
+  it('puts the section before the task controls, so the buttons stay last', async () => {
+    render(<TaskView bookId="tblt-hsk4" unitId="u06" lessonId="A" taskId="t4" />);
+    await waitFor(() =>
+      expect(document.body.textContent).toContain('现在总结一下他们的谈话内容'),
+    );
+
+    const heading = document.getElementById('focus-on-form-heading');
+    const checkAnswers = [...document.querySelectorAll('button')].find(
+      (button) => button.textContent === 'action.check_answers',
+    );
+    expect(heading).toBeTruthy();
+    expect(checkAnswers).toBeTruthy();
+    // `compareDocumentPosition` bit 4 = "follows": the button comes after the section.
+    expect(
+      heading!.compareDocumentPosition(checkAnswers!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it('renders no section for A ➌, which declares none', async () => {
     render(<TaskView bookId="tblt-hsk4" unitId="u06" lessonId="A" taskId="t3" />);
     await waitFor(() =>

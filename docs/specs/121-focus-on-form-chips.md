@@ -144,8 +144,11 @@ stays usable (the data is a reference, not an answer).
 
 ### Section
 
-A `<section>` after the task's own controls — the last content on the page,
-before the book-title footer — containing, in order:
+A `<section>` after the task's body **and before its controls** — so the buttons
+that resolve the task (Check answers · Mark as complete · Save · Next) remain the
+last thing on the page, with the book-title footer under them. The task's verdict
+banner travels with them — a student who presses Check answers at the foot of the
+page must see the result there. The section contains, in order:
 
 1. an `h2` reading **Focus on Form** (`title.focus_on_form`), set as a section
    heading (larger than body text) rather than a caption, with space under it;
@@ -271,10 +274,11 @@ detail view already uses.
 
 ## Acceptance criteria
 
-1. A task with `focusOnForm` renders a **Focus on Form** section after its
-   controls — heading, the L2 instruction (tokenized, translated when
-   `display.translation` is on), then one full-width chip per declared point in
-   authored order; a task without points renders nothing.
+1. A task with `focusOnForm` renders a **Focus on Form** section after its body
+   and **before its controls** — heading, the L2 instruction (tokenized,
+   translated when `display.translation` is on), then one full-width chip per
+   declared point in authored order; a task without points renders nothing, so
+   its controls keep their old position.
 2. A chip shows: play icon + working lecture link (new tab on web) when the row
    has a lecture URL, else a text icon; the tokenized title; its LLM translation;
    the first example (custom before default); its LLM translation.

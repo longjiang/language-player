@@ -225,11 +225,23 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
           feedback at each step, and All Done! as the resolution that grades the task and
           records the attempt. Two submit controls for one task would be one too many, and
           the panel's is the one that knows which task is being answered. The result banner
-          above reports the outcome.
+          beside them reports the outcome.
 
           A self-check or read-only task has nothing to check: it gets Mark as complete
           instead, and the button says so once it has been recorded. Next sits beside
           whichever group applies, disabled until the task is resolved by an attempt. */}
+      {/* The task's grammar points come **before** the controls (SPEC-121): the section is
+          part of what the student works through, so the buttons that resolve the task stay at
+          the very end of the page, after the reference they may want before checking. Absent
+          for a task that declares no points, so the footer keeps its old place everywhere
+          else. */}
+      {task.focusOnForm && task.focusOnForm.length > 0 && (
+        <FocusOnFormSection points={task.focusOnForm} />
+      )}
+
+      {/* The verdict sits with the controls it came from, below the grammar section: a
+          student who presses Check answers at the foot of the page must see the result there,
+          not somewhere above the reference (SPEC-121 moved the buttons down). */}
       {submitted && result && !written && (
         <div
           role="status"
@@ -312,14 +324,6 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
             </button>
           )}
         </div>
-      )}
-
-      {/* The task's grammar points, last on the page: they are a reference handed to the
-          student after the exercise, not part of it (SPEC-121). Tapping a chip opens the
-          SPEC-119 detail view in a dialog, so the point is explained where it was needed
-          without leaving the task. */}
-      {task.focusOnForm && task.focusOnForm.length > 0 && (
-        <FocusOnFormSection points={task.focusOnForm} />
       )}
 
       <p className="text-xs text-muted-foreground" aria-hidden>
