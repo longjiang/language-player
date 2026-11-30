@@ -217,6 +217,35 @@ Bank coverage after both directions: **361 of 1,016** 2010 rows used (341 of 607
 codes). The remainder are patterns the 2025 syllabus does not list — the 2010
 bank is broader than the current exam.
 
+## Eyeball pass over the matches
+
+Every matched pair was reviewed by reading the 2025 item against the 2010 row's
+structure and gloss, rather than trusting the score. Twelve were wrong:
+
+| item | was | why it is wrong |
+|---|---|---|
+| 242 `……了……（就）……` | `1.14.1 V O 了` | 了…就 is `3.02.1`; the V O 了 example is 他去学校了 |
+| 460.01 `后—` | `1.14.2 TIME 后` | a class prefix is not a time noun |
+| 410.02 `多—` | `2.01.3 # 几/多` | prefix vs approximate-number pattern |
+| 183/408/486 `不A不B` | `2.02.1 V不V` | reduplicative/double-negative vs the A-not-A question |
+| 332 `……，好……` | `3.01.1 V 好` | purpose marker vs the result complement |
+| 528 `X了Y，Y了X` | `3.07.1 V+了+DURATION` | reciprocal format vs duration complement |
+| 461.06 `—为` | `5.05.3 V 为 wéi N` | class suffix vs the preposition |
+| 11.01 `一` | `6.14.1 一 + M + M` | numeral vs distributive reduplication |
+| 473.06 `时时` | `7-9.066 时A时B` | "constantly" vs the alternating format |
+| 178.04 `而且` | `7-9.128 三重以上的复句` | a conjunction vs a complex-sentence heading |
+
+They share one shape: **a single-character or affix item matched a row that
+merely contains that character**, because the score was high and nothing else
+competed. The word rule does not catch it — `后` really is in `TIME 后`.
+
+> **A code can carry the wrong sibling.** `best_row_for` returns the
+> highest-scoring row of the chosen code, which need not be the right sense:
+> `279 够……的` lands on `4.14.1 V 够 (#)` (睡够八小时) instead of the sibling
+> `够 A` (够大的), and `427 所` lands on the measure-word `所` (一所大学) instead
+> of `S + (所) + V + 的`. The code is right, the attached example is not. Fixing
+> it needs sense-level disambiguation, which this spec does not attempt.
+
 ## Validation and acceptance criteria
 
 1. Row count equals the items table (1,135); item columns are byte-identical to
