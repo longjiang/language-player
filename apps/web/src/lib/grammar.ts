@@ -265,10 +265,15 @@ export function matchesFilters(
   if (f.level && rowLevel(scale, row) !== f.level) return false;
 
   if (scale === '2025') {
-    const item = row as GrammarItem2025;
-    if (f.category1 && item.category_1 !== f.category1) return false;
-    if (f.category2 && item.category_2 !== f.category2) return false;
-    if (f.category3 && item.category_3 !== f.category3) return false;
+    // Compare the *compacted* path, not the raw columns. The syllabus leaves a
+    // level blank in places (`动作的态` has no `category_2`; `变化态` sits in
+    // `category_3`), and the tree builds its nodes from the compacted path, so a
+    // positional field comparison would match nothing and empty the list.
+    const wanted = [f.category1, f.category2, f.category3].filter(Boolean);
+    if (wanted.length > 0) {
+      const path = rowCategories(row);
+      if (!wanted.every((part, index) => path[index] === part)) return false;
+    }
   }
 
   if (f.lecture !== 'any') {
@@ -479,16 +484,24 @@ export function returnedQuery(params: ParamReader): string | null {
   return params.get(QUERY.returnTo);
 }
 
-/** Options for one category select, cascaded off its parent's value. */
+/**
+ * Options for one category select, cascaded off its parent's choice.
+ *
+ * Built from the compacted path, like the tree: `level` is a position in
+ * `rowCategories(item)`, so a row that skips a syllabus level still offers its
+ * label at the level where it actually sits.
+ */
 export function categoryOptions(
   items: GrammarItem2025[],
-  key: 'category_1' | 'category_2' | 'category_3',
-  parent?: { key: 'category_1' | 'category_2'; value: string },
+  level: 1 | 2 | 3,
+  chosen?: { c1?: string; c2?: string },
 ): string[] {
   const out = new Set<string>();
   for (const item of items) {
-    if (parent?.value && item[parent.key] !== parent.value) continue;
-    const value = item[key];
+    const path = rowCategories(item);
+    if (chosen?.c1 && path[0] !== chosen.c1) continue;
+    if (chosen?.c2 && path[1] !== chosen.c2) continue;
+    const value = path[level - 1];
     if (value) out.add(value);
   }
   return [...out].sort(naturalCompare);

@@ -11,7 +11,6 @@ import {
   buildCategoryTree,
   categoryOptions,
   detailHref,
-  EMPTY_FILTERS,
   filterRows,
   filtersFromParams,
   filtersToQuery,
@@ -55,9 +54,13 @@ export function GrammarBrowser({ l1, l2, result }: GrammarBrowserProps) {
   );
 
   // Keep the component in step with back/forward and any external URL change.
+  // Depend on the query *string*, not the `searchParams` object: Next returns a
+  // fresh identity on some renders, and an object dependency re-fires this
+  // effect forever (state -> render -> new object -> effect -> state).
+  const queryString = searchParams.toString();
   useEffect(() => {
-    setState(filtersFromParams(searchParams, '2025'));
-  }, [searchParams]);
+    setState(filtersFromParams(new URLSearchParams(queryString), '2025'));
+  }, [queryString]);
 
   const { filters, view } = state;
   const scale = filters.scale;
@@ -80,6 +83,10 @@ export function GrammarBrowser({ l1, l2, result }: GrammarBrowserProps) {
         }
       }
       setLimit(PAGE_SIZE);
+      // Apply the state now and let the URL follow: the result list must not
+      // wait for the router round-trip, and the sync effect below reconciles
+      // from `searchParams` once the navigation lands.
+      setState({ filters: next, view: nextView });
       router.replace(`${pathname}?${filtersToQuery(next, nextView)}`, { scroll: false });
     },
     [filters, pathname, router, view],
@@ -121,12 +128,19 @@ export function GrammarBrowser({ l1, l2, result }: GrammarBrowserProps) {
     router.push(detailHref(l1, l2, scale, rowKey(scale, row), listQuery));
   };
 
-  const clearFilters = () => {
-    setLimit(PAGE_SIZE);
-    router.replace(`${pathname}?${filtersToQuery({ ...EMPTY_FILTERS, scale }, 'list')}`, {
-      scroll: false,
+  // Keep the view the reader was in: clearing a filter in Categories returns
+  // the whole tree, not the flat list. Routed through `update` so the state and
+  // the URL are written the same way as every other filter change.
+  const clearFilters = () =>
+    update({
+      level: '',
+      q: '',
+      field: '',
+      category1: '',
+      category2: '',
+      category3: '',
+      lecture: 'any',
     });
-  };
 
   if (!result.ok) {
     return (
@@ -365,12 +379,9 @@ function AdvancedPanel({
   const scale = filters.scale;
   const fields = keywordFields(scale);
 
-  const c2 = categoryOptions(data.items, 'category_2', {
-    key: 'category_1', value: filters.category1,
-  });
-  const c3 = categoryOptions(data.items, 'category_3', {
-    key: 'category_2', value: filters.category2,
-  });
+  const c1 = categoryOptions(data.items, 1);
+  const c2 = categoryOptions(data.items, 2, { c1: filters.category1 });
+  const c3 = categoryOptions(data.items, 3, { c1: filters.category1, c2: filters.category2 });
 
   return (
     <div className="mb-4 rounded-lg border border-border bg-card p-3">
@@ -446,7 +457,7 @@ function AdvancedPanel({
                 className={SELECT}
               >
                 <option value="">{t('label.all')}</option>
-                {categoryOptions(data.items, 'category_1').map((name) => (
+                {c1.map((name) => (
                   <option key={name} value={name}>{name}</option>
                 ))}
               </select>
@@ -497,18 +508,18 @@ function CategoryTree({
 
   const toggle = (node: CategoryNode) => {
     const key = keyOf(node);
+    const willOpen = !open.has(key);
     setOpen((prev) => {
       const next = new Set(prev);
-      if (next.has(key)) {
-        next.delete(key);
-      } else {
-        next.add(key);
-        // Opening a branch applies the equivalent category filter, so the tree
-        // and the flat list always describe the same set.
-        onOpenNode(node);
-      }
+      if (willOpen) next.add(key);
+      else next.delete(key);
       return next;
     });
+    // Outside the state updater: opening a branch also applies its category
+    // filter, and navigating from inside an updater updates `Router` while
+    // `CategoryTree` is rendering (React: "Cannot update a component while
+    // rendering a different component").
+    if (willOpen) onOpenNode(node);
   };
 
   return (
@@ -522,6 +533,7 @@ function CategoryTree({
           onToggle={toggle}
           l2Code={l2Code}
           onOpenRow={onOpenRow}
+          depth={0}
         />
       ))}
     </ul>
@@ -535,6 +547,7 @@ function TreeNode({
   onToggle,
   l2Code,
   onOpenRow,
+  depth,
 }: {
   node: CategoryNode;
   open: Set<string>;
@@ -542,6 +555,7 @@ function TreeNode({
   onToggle: (node: CategoryNode) => void;
   l2Code: string;
   onOpenRow: (row: GrammarRowData) => void;
+  depth: number;
 }) {
   const t = useT();
   const isOpen = open.has(keyOf(node));
@@ -553,7 +567,8 @@ function TreeNode({
         type="button"
         onClick={() => onToggle(node)}
         aria-expanded={isOpen}
-        className="flex w-full items-center gap-2 px-3 py-2 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        style={{ paddingLeft: 12 + depth * 18 }}
+        className="flex w-full items-center gap-2 py-2 pr-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {isOpen
           ? <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -582,6 +597,7 @@ function TreeNode({
                   onToggle={onToggle}
                   l2Code={l2Code}
                   onOpenRow={onOpenRow}
+                  depth={depth + 1}
                 />
               ))}
             </ul>

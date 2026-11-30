@@ -426,6 +426,16 @@ Decisions worth knowing:
   `v2.languageplayer.io` — the nav item looked wired to v2 even though the page
   existed. Both `/grammar` and `/grammar/:id` are web routes now; Classic's
   `/grammar/view/:id` (two segments, no web equivalent) still redirects.
+- **Category filtering follows the compacted path, not the raw columns.** The
+  syllabus leaves a level blank in places — under `动作的态` the `category_2`
+  column is empty and `变化态` sits in `category_3` — so the tree's nodes and
+  the filter both work on the compacted `[category_1, category_2, category_3]`
+  list. A positional column comparison matched nothing and emptied the list
+  (the reported "flash then No grammar points match"); the browser test asserts
+  every node's filter returns exactly its own count.
+- **A filter change applies to the list before the URL follows.** The state is
+  set optimistically and `router.replace` then records it; waiting for the
+  router round-trip made Clear filters look like it had switched views.
 - **Group-header translations are lazy.** Category names are Chinese data with no
   English column, so they are translated through `translateText` one name at a
   time, cached per L1 for the page's life, and only for nodes actually expanded.
