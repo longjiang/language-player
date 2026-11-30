@@ -24,6 +24,9 @@
   - [SPEC-114](114-tokenized-dictionary-surfaces.md) — tokenized surfaces
   - [SPEC-120](120-grammar-study-progress.md) — the per-row checkbox and the
     detail page's Mark complete button
+  - [SPEC-121](121-focus-on-form-chips.md) — the detail view reused as a dialog
+    behind the textbook's Focus on Form chips (the extraction of
+    `GrammarPointPanel` from this spec's detail page is recorded there)
 
 ## Overview
 

@@ -15,6 +15,7 @@
 - **Source content**: `tmp/interactive-text/` (workbook PDF, answer key PDF, audio transcript PDF, 47 mp3)
 - **Related ADRs**: ADR-0043 (asset hosting), ADR-0044 (exercise state & attempt recording — decisions 2 and 3 superseded by ADR-0053), ADR-0045 (mock apps as sandboxed self-contained HTML behind a bridge), ADR-0047 (mobile keyboard-aware inputs), ADR-0003 (no shared UI components), ADR-0041 (inline content seam in `TokenizedText`), ADR-0034 (Pro gating)
 - **Successor for state sync and recordings**: [SPEC-111](111-task-data-sync-and-recordings.md) adds the server copy of task state, and — with [SPEC-113](113-user-file-store.md) for the bytes — in-app audio capture. They supersede this spec's "local only" Non-Goal and the `record` capability D ➐ needs; nothing else in this spec changes.
+- **Successor for grammar reference**: [SPEC-121](121-focus-on-form-chips.md) adds a **Focus on Form** section at the foot of a task — one chip per HSK 2025 grammar point, opening the SPEC-119 detail view in a dialog. It adds `Task.focusOnForm` to the content model and does not change any existing task shape.
 
 > **Note on scope**: Classic/Nuxt (`zerotohero-nuxt/`) is treated as **out of scope** for this feature by explicit product decision. This spec is grounded in the source workbook and the active web/mobile codebase only.
 
