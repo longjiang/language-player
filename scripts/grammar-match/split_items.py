@@ -45,6 +45,7 @@ COLUMNS = [
     "id", "parent_id", "item_index", "item_count", "split_policy",
     "grammar_point", "source_grammar_point", "qualifier", "sense_index",
     "hsk_2025_level", "category_1", "category_2", "category_3", "examples",
+    "parent_examples",
 ]
 
 # Cells whose `、` belongs to a description rather than a list. Splitting them
@@ -188,6 +189,10 @@ def build(rows: list[dict], corrections: Corrections) -> list[list]:
                 row["category"],
                 row["subcategory"],
                 row["detail"],
+                # `examples` is narrowed to the sentences that illustrate this
+                # item by attribute_examples.py; `parent_examples` keeps the full
+                # set so nothing is lost when a sentence illustrates none.
+                row["examples"],
                 row["examples"],
             ])
     return out

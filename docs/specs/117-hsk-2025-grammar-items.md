@@ -82,15 +82,42 @@ Per-level: 70 / 78 / 96 / 95 / 70 / 50 / 134.
 | `category_1` | text | Parent `category`. |
 | `category_2` | text | Parent `subcategory`. |
 | `category_3` | text | Parent `detail`. |
-| `examples` | text | The parent's examples, joined with `\n`. Shared by every item of that parent — see the caveat below. |
+| `examples` | text | The example sentences **attributed to this item**, joined with `\n`. May be empty. |
+| `parent_examples` | text | The parent's full example set, joined with `\n` — kept so nothing is lost when a sentence illustrates none of the items. |
 
-### The `examples` caveat
+### Example attribution (revision 2)
 
-Examples belong to the **parent**, not to individual items, and there is no
-reliable way to attribute a sentence to one member of an enumeration. Every item
-inherits the full set, so `152.01 需要` and `152.05 得` carry the same sentences.
-A later pass could attribute them, but guessing now would silently misattribute
-example sentences, which is worse than repeating them.
+The first version gave every item of a parent the parent's whole example set, so
+`152.05 得` carried sentences about `需要`. That is wrong for a lookup surface:
+the sentence a learner sees must illustrate the item they are reading.
+
+Each sentence is therefore attributed to the item(s) it illustrates, from a
+committed input `example-attributions.csv`:
+
+| Field | Meaning |
+|---|---|
+| `parent_id` | The item group the sentence belongs to. |
+| `sentence` | The sentence, verbatim from the parent's `examples`. |
+| `item_ids` | Semicolon-separated item ids the sentence illustrates; empty when it illustrates none. |
+| `confidence` | `high` / `medium` / `low`. |
+| `rationale` | One line. |
+
+A sentence may illustrate **two** items (`上课不要说话` exercises both `上课` and
+`说话`), so `item_ids` is a list rather than a single id. A sentence that
+illustrates none of the parent's items is left with an empty `item_ids` and
+survives only in `parent_examples`.
+
+**Why attribution is judged, not matched.** Substring matching attributes 857 of
+the 1,035 sentences in split parents, but it fails in both directions:
+
+- affix items never appear literally — `小—` and `第—` are illustrated by
+  `小高` and `第一课`, so the dash must be stripped before searching;
+- 114 sentences contain several item strings, and only judgement says which they
+  exercise (or whether they exercise a sense the item does not name).
+
+So a mechanical first pass proposes attributions and an **LLM pass reviews every
+parent** — all 117, not just the ambiguous ones — and its decisions are the
+committed input. The mechanical proposal is not shipped on its own.
 
 ## Which cells split
 
@@ -209,10 +236,21 @@ it as `not_applicable` rather than failing.
 7. `qualifier` is non-empty only where the source cell contained `：` before the
    list, and never contains `：`.
 8. Every parent appears exactly once as a group; no parent is dropped.
-9. `examples` is non-empty for every row (inherited from the parent).
+9. `parent_examples` equals the source row's `examples` for every item (nothing is
+   lost). An item's own `examples` may be **empty** — with attribution, an item
+   can legitimately have no sentence of its own.
 10. Total row count equals `593 − Σ(split parents) − Σ(exempt parents) + Σ(items)`,
     and is reported per level.
 11. Re-running produces a byte-identical file.
+12. Every sentence of every parent appears exactly once across its items'
+    `examples` **or** is recorded as illustrating none of them; no sentence is
+    duplicated into two items unless a decision says so.
+13. `examples` ⊆ `parent_examples` for every row, and sentence order follows the
+    parent's order.
+14. Every `item_ids` entry in `example-attributions.csv` is an existing item of
+    that parent, and every sentence it names exists in the parent's examples.
+15. Set equality: for each parent, the union of attributed sentences plus the
+    unattributed ones equals the parent's sentence set exactly.
 
 ## Workplan
 
@@ -235,7 +273,17 @@ Run the splitter over `extracted/`, write `hsk-2025-grammar-items.csv`, and add
   byte-identical re-run.
 - **Commit**: `scripts: generate and validate the HSK 2025 grammar items table`
 
-### 3. Archive SPEC-116 and document the layout
+### 3. Example attribution
+
+`scripts/grammar-match/attribute_examples.py` plus `example-attributions.csv`:
+mechanical proposal (dash-stripped substring), then an LLM review of every
+parent, with the decisions committed as the input the splitter applies.
+
+- **Acceptance**: criteria 12–15 pass; no item carries a sentence about a
+  different item; the unattributed remainder is recorded per parent.
+- **Commit**: `data: attribute HSK 2025 example sentences to items`
+
+### 4. Archive SPEC-116 and document the layout
 
 Mark SPEC-116 superseded, point it at this spec, and update
 `data/grammar/README.md` to describe `archive/` versus the live item table.

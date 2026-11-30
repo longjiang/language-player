@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from common import EXTRACTED_DIR, LEVELS, level_num  # noqa: E402
 from split_items import COLUMNS, ITEMS, EXEMPT, TEMPLATE_MARKERS  # noqa: E402
+from attribute_examples import ATTRIBUTIONS  # noqa: E402
 
 ID_SPLIT = re.compile(r"^[0-9]+\.[0-9]{2}$")
 ID_PLAIN = re.compile(r"^[0-9]+$")
@@ -35,6 +36,9 @@ def main() -> None:
     ap.add_argument("--items", type=Path, default=ITEMS)
     ap.add_argument("--extracted-dir", type=Path, default=EXTRACTED_DIR)
     ap.add_argument("--check-rerun", action="store_true")
+    ap.add_argument("--allow-unreviewed", action="store_true",
+                    help="report attribution rows still flagged low confidence "
+                         "instead of failing; strict mode is the acceptance gate")
     args = ap.parse_args()
 
     if not args.items.exists():
@@ -169,9 +173,14 @@ def main() -> None:
                         f"extra {len(set(groups) - set(source))}")
     checks.append(("8 all parents", parents_ok, f"{len(groups)} of {len(source)}"))
 
-    # 9. examples present
-    bad_examples = [r["id"] for r in rows if not r["examples"].strip()]
-    checks.append(("9 examples", not bad_examples, f"{len(bad_examples)} empty"))
+    # 9. parent_examples preserves the source; item examples may be empty once
+    #    sentences are attributed (an item can have no example of its own)
+    src_by_id = {r["id"]: r for r in source.values()}
+    lost = [r["id"] for r in rows
+            if (r["parent_examples"] or "") != (src_by_id[r["parent_id"]]["examples"] or "")]
+    empty = sum(1 for r in rows if not (r["examples"] or "").strip())
+    checks.append(("9 examples", not lost,
+                   f"{empty} items have no attributed example; {len(lost)} lost parent text"))
 
     # 10. reconciliation
     split_parents = sum(1 for pid, m in groups.items() if m[0]["split_policy"] == "split")
@@ -180,6 +189,85 @@ def main() -> None:
     per_level = Counter(r["hsk_2025_level"] for r in rows)
     checks.append(("10 reconciliation", len(rows) == expected,
                    f"{len(source)} - {split_parents} + {split_items} = {expected}"))
+
+    # 12-15. example attribution
+    attr_ok = True
+    unreviewed = 0
+    attrs: list[dict] = []
+    if ATTRIBUTIONS.exists():
+        with ATTRIBUTIONS.open(newline="", encoding="utf-8") as f:
+            attrs = list(csv.DictReader(f))
+        unreviewed = sum(1 for a in attrs if a["confidence"] == "low")
+
+        by_parent: dict[str, list[dict]] = defaultdict(list)
+        for a in attrs:
+            by_parent[a["parent_id"]].append(a)
+        groups_by_parent: dict[str, list[dict]] = defaultdict(list)
+        for r in rows:
+            groups_by_parent[r["parent_id"]].append(r)
+
+        def parent_sentences(pid: str) -> list[str]:
+            members = groups_by_parent.get(pid) or []
+            if not members:
+                return []
+            return [x for x in (members[0]["parent_examples"] or "").split("\n") if x.strip()]
+
+        # 14. every decision names real items and a real sentence of that parent
+        for a in attrs:
+            members = groups_by_parent.get(a["parent_id"], [])
+            if not members:
+                attr_ok = False
+                failures.append(f"attribution for unknown parent {a['parent_id']}")
+                continue
+            if a["sentence"] not in parent_sentences(a["parent_id"]):
+                attr_ok = False
+                failures.append(f"parent {a['parent_id']}: unknown sentence {a['sentence'][:20]!r}")
+            valid = {m["id"] for m in members}
+            for i in (a["item_ids"] or "").split(";"):
+                if i and i not in valid:
+                    attr_ok = False
+                    failures.append(f"parent {a['parent_id']}: {i} is not its item")
+
+        # 12/15. every sentence of a split parent is decided, once, in order
+        for pid, members in groups_by_parent.items():
+            if len(members) < 2:
+                continue
+            want = parent_sentences(pid)
+            got = [a["sentence"] for a in by_parent.get(pid, [])]
+            if want != got:
+                attr_ok = False
+                failures.append(f"parent {pid}: {len(got)} decisions vs {len(want)} sentences")
+
+        # 13. examples are a subset of parent_examples, in source order, and
+        #     only where a decision says so
+        decided_for: dict[str, set[str]] = defaultdict(set)
+        for a in attrs:
+            for i in (a["item_ids"] or "").split(";"):
+                if i:
+                    decided_for[i].add(a["sentence"])
+        for r in rows:
+            want = [x for x in (r["parent_examples"] or "").split("\n") if x.strip()]
+            order = {x: i for i, x in enumerate(want)}
+            seq = [x for x in (r["examples"] or "").split("\n") if x]
+            for x in seq:
+                if x not in order:
+                    attr_ok = False
+                    failures.append(f"{r['id']}: example not in parent_examples: {x[:20]!r}")
+            idxs = [order[x] for x in seq if x in order]
+            if idxs != sorted(idxs):
+                attr_ok = False
+                failures.append(f"{r['id']}: examples out of source order")
+            if set(seq) != decided_for.get(r["id"], set()):
+                attr_ok = False
+                failures.append(f"{r['id']}: examples disagree with the decisions")
+
+    if unreviewed and args.allow_unreviewed:
+        print(f"pending review: {unreviewed} attribution rows still low confidence\n")
+    elif unreviewed:
+        attr_ok = False
+        failures.append(f"{unreviewed} attribution rows still low confidence (unreviewed)")
+    checks.append(("12-15 attribution", attr_ok,
+                   f"{len(attrs)} rows, {unreviewed} unreviewed"))
 
     # 11. determinism
     if args.check_rerun:
