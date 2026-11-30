@@ -203,6 +203,7 @@ export type { BookSummary, TocLesson, TocTask, TocTree, TocUnit } from './loader
 // Content (the pilot book). Exported so an authoring/publish script and the
 // tests can reach the manifest without importing a deep path.
 export { TBLT_HSK4_ASSET_KEYS } from './content/tblt-hsk4/assets';
+export { TBLT_HSK4_FOCUS_ON_FORM_INSTRUCTION } from './content/tblt-hsk4/focus-on-form';
 
 export {
   bookProgress,
