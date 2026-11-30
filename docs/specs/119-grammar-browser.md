@@ -1,0 +1,361 @@
+# SPEC-119: Grammar Browser (Chinese only)
+
+## Metadata
+
+- **Spec ID**: SPEC-119
+- **Feature**: A browse/search surface for Chinese grammar points, switching
+  between the HSK 2025 item list and the HSK 2010 pattern bank, with a detail
+  view that tokenizes examples and hands off to the dictionary tabs
+- **Status**: draft
+- **Created**: 2026-11-30
+- **ROADMAP Phase**: Phase 5: Content Features
+- **See also**:
+  - [SPEC-117](117-hsk-2025-grammar-items.md) — the atomic 2025 items table this
+    browser lists
+  - [SPEC-118](118-hsk-2025-grammar-item-matching.md) — the 2010 payload attached
+    to each item (gloss, example, lecture URL)
+  - [SPEC-116](116-hsk-grammar-point-matching.md) — archived; explains the two
+    syllabi's shapes
+  - `zerotohero-nuxt/components/GrammarChart.vue`,
+    `pages/_l1/_l2/grammar/index.vue`,
+    `pages/_l1/_l2/grammar/view/_id.vue`, `components/GrammarPoint.vue` — the
+    Classic implementation this replaces
+  - [SPEC-095](095-interactive-textbook.md) — the Study section this joins
+  - [SPEC-114](114-tokenized-dictionary-surfaces.md) — tokenized surfaces
+
+## Overview
+
+Chinese learners need to look up "how do I say X" and "what is this pattern
+called". Today that knowledge exists in two places, neither reachable from the
+app: the HSK 2025 item list (SPEC-117/118, 1,140 atomic items with 2010 payloads)
+and the HSK 2010 pattern bank (1,016 rows, referenced by the lecture courses).
+
+This spec adds **Study → Grammar** for Chinese: a browser with a scale switch
+(HSK 2025 / HSK 2010), filters, category browsing for 2025, and a detail view
+modelled on Classic's grammar page — tokenized examples, a "Watch lecture"
+button, and the dictionary component so a learner can go from a pattern to the
+words inside it without leaving the page.
+
+## Non-goals
+
+- **No non-Chinese L2s.** Grammar data exists for Chinese only; the Study nav
+  item is hidden for other L2s (`baseCode(l2) !== 'zh'`) rather than pointing at
+  an empty page.
+- No editing or authoring. Both datasets are read-only artifacts.
+- No mobile app work in this spec. The layout is responsive web; the mobile port
+  is a follow-up once the surface settles.
+- No drill/practice section. Classic showed Directus `drills`; that data does not
+  exist in this codebase.
+
+## Data sources
+
+| Scale | Source | Rows |
+|---|---|---|
+| HSK 2025 | `data/grammar/hsk-2025-grammar-items-matched.csv` | 1,140 items |
+| HSK 2010 | `data/grammar/source/hsk-2010-grammar.csv` + `corrections.csv` | 1,016 rows |
+
+**One scale at a time.** The pill chooses the dataset; a level filter always
+refers to that scale's own bands (2025: 1–6, 7 = the 7-9 band; 2010: 1–6, 7-9).
+Mixing them is meaningless — the same number means different content.
+
+The 2010 view reads the **raw source** and applies `corrections.csv`, so the
+typos fixed for the matched table (`untill`, `to job`, `句公斤`…) are fixed here
+too, and `review` keeps the bank's own codes.
+
+## Routes
+
+| Route | Purpose |
+|---|---|
+| `/[l1]/[l2]/grammar` | Browser (list, filters, category tree) |
+| `/[l1]/[l2]/grammar/[id]` | Detail for one point |
+
+Filter state lives in the query string (`?scale=2025&level=3&q=…&category_1=…`) so
+a filtered view is shareable and survives back/forward. `scale` defaults to
+`2025`.
+
+## Browser page
+
+### Scale switch
+
+A two-pill segmented control at the top: **HSK 2025** (default) · **HSK 2010**.
+Switching resets scale-specific filters (category tree only exists for 2025) and
+keeps the keyword.
+
+### Filters
+
+| Control | Behaviour |
+|---|---|
+| Level | Chips for the active scale's bands, plus "All". 2025 shows 1–7 (7 = 7-9); 2010 shows 1–6 and 7-9. |
+| Keyword | Substring across **all** fields of the active scale (see below), case- and tone-insensitive for pinyin-free text. |
+
+Keyword fields per scale:
+
+- **2025**: `id`, `grammar_point`, `source_grammar_point`, `examples`,
+  `2010_code`, `2010_structure`, `2010_structure_english`, `2010_wildcard`,
+  `2010_review`, `2010_example`, `2010_example_english`.
+- **2010**: `id`, `code`, `structure`, `pattern`, `pinyin`, `english`, `review`,
+  `example`, `exampleTranslation`.
+
+### Advanced search
+
+A collapsible panel with:
+
+| Field | Behaviour |
+|---|---|
+| Keyword in field | Keyword plus a field selector, so `example` can be searched without matching `english`. |
+| Level | Same bands as the chip row; kept in sync with it. |
+| Category | **2025 only** — three cascading selects for `category_1` → `category_2` → `category_3`, each disabled until its parent is chosen. Hidden entirely on 2010. |
+| Lecture | `Has lecture` · `No lecture` · `Any`. Applies to both scales (2025: `2010_lecture_url`; 2010: `url`). |
+
+Filters combine with AND; the keyword is a case-insensitive substring test per
+field. Empty result shows a "no grammar points match" state with a **Clear
+filters** action.
+
+### Category browsing (2025 only)
+
+On the 2025 scale the list can be grouped instead of flat: three folding levels
+(`category_1` → `category_2` → `category_3`), collapsed by default at levels 2
+and 3. Group headers are tokenized Chinese with the muted English translation
+below, matching the row typography. Selecting a group applies the equivalent
+category filter; the flat table and the tree show the same rows.
+
+When any filter other than category is active, the tree collapses to the flat
+list — grouping a filtered result duplicates rows across branches and confuses
+the count.
+
+### Table
+
+A responsive table, 50 rows per page with **Load more** (Classic used infinite
+scroll; an explicit button is cheaper and keyboard-reachable).
+
+| Col | Content |
+|---|---|
+| 1 | The `id` (2025) or `code` (2010) as a **button** — opens the detail view. It is a button, not a link, so the lecture is not reachable from here by accident. |
+| 2 | A **play** icon button when a lecture URL exists; disabled/hidden when not. Opens the lecture in a new tab. |
+| 3 | The point itself: **tokenized Chinese**. 2025 shows `grammar_point`; 2010 shows `structure`. |
+| 4 | English gloss: 2025 `2010_structure_english` (dash when unmatched); 2010 `english`. |
+| 5 | Level badge for the active scale. |
+| — | 2025 only: category breadcrumb (muted, second line). |
+
+**Tap targets.** Tapping anywhere on the row except a token opens the detail
+view. Tapping a token opens the dictionary popup (existing `TokenizedText`
+behaviour) — the row's click handler must ignore events that originate inside a
+token so a word lookup never navigates away.
+
+Below `sm`, the table becomes stacked cards (one card per point) with the same
+tap behaviour; the level badge and category move to a sub-line.
+
+## Detail page
+
+### Header
+
+```
+[ ‹ ]   HSK (2025) Grammar 218 (Level 3)   [ › ]
+```
+```
+[ ‹ ]   HSK (2010) Grammar 6.16.1          [ › ]
+```
+
+The title links back to the browser **with the filters preserved**. `‹` / `›`
+move through the **currently filtered list** (the sequence the user arrived
+from); when there is no filter context (direct visit), they move through the
+active scale's full order. First/last disable their arrow rather than wrapping.
+
+### Body
+
+1. **The point** — tokenized Chinese, with the English gloss beneath.
+2. **Example sentences** — each sentence tokenized on its own line, with the
+   pattern highlighted, and its translation below in muted italic.
+   - 2025: `examples` is a `\n`-separated list (already attributed to the item by
+     SPEC-117); translations come from the matched row's `2010_example_english`
+     **only when that row's example is the same sentence**. Without a reliable
+     pairing we show no translation rather than a wrong one.
+   - 2010: `example` + `exampleTranslation`, a single pair.
+   - Highlight: pass the pattern's literal words to `TokenizedText`
+     (`highlightForms`) so the tokens that realise the pattern are ringed.
+3. **Watch Video Lecture** — primary button when a lecture URL exists; omitted
+   otherwise (Classic rendered the button only when `url !== ''`).
+4. **Dictionary** — the existing `DictionaryEntryTabs` with
+   `showDefinitionTab`, giving **Dictionary · Video Examples · Let DeepSeek
+   explain · External · Corpus**, and **no Inflection tab** (the component
+   already hides it for Chinese via `isInflectable`).
+
+### Which term the dictionary looks up
+
+`grammar_point` / `structure` is a pattern, not a word, so the lookup term is
+derived:
+
+1. take the matched 2010 `pattern` if present, else `structure`;
+2. cut at the first placeholder (`……`, `*`, `+`, `／`);
+3. keep the leading CJK run; if it is shorter than 1 char, fall back to the
+   2025 `grammar_point` with the same cut.
+
+Examples: `即使*也*` → `即使`; `把 + O + V + result` → `把`;
+`主语+把+宾语+动词+了` → `主语` (a poor term — the panel is **hidden** when the
+derived term is a mere slot label such as 主语/谓语/宾语, since no dictionary
+entry exists for it).
+
+### DeepSeek context
+
+"Let DeepSeek explain" preloads the point's example sentences into the prompt so
+the model sees the realisation, not just the name. The existing `AiExplanation`
+accepts surrounding context (`contextText`); this page passes the concatenated
+examples.
+
+## API
+
+Two read-only endpoints on the Flask server, because the data lives in that
+repository and `apps/web` must not read it from disk across repositories:
+
+| Endpoint | Returns |
+|---|---|
+| `GET /grammar/items` | The 1,140 matched items, field names as in the CSV. |
+| `GET /grammar/bank` | The 1,016 bank rows after `corrections.csv`, with `review` verbatim. |
+
+- Responses are JSON arrays, cached in-process, served with a strong `ETag`.
+- The page fetches **server-side** and passes the rows to the client component,
+  which filters and paginates locally — the whole corpus is 754 KB raw and both
+  filters are instant at this size. If the corpus grows past ~5 MB, move the
+  filtering server-side and add query parameters; that is a follow-up, not a
+  pre-optimisation.
+
+## Components
+
+| Component | Change |
+|---|---|
+| `GrammarBrowser` (new) | Pill switch, filters, advanced panel, category tree, table |
+| `GrammarRow` (new) | Tokenized point, id button, play button, tap-or-token behaviour |
+| `GrammarDetail` (new) | Header arrows, examples, lecture button, dictionary panel |
+| `TokenizedText` | Reused unchanged (`highlightForms`, token popup) |
+| `DictionaryEntryTabs` | Reused unchanged (`showDefinitionTab`, Chinese hides Inflection) |
+| `ui/tabs` / `TabbedPanel` | Reused for the advanced-search and category panels |
+| `TokenSpan` | Reused for row highlighting |
+
+## i18n
+
+New keys (all 18 locales, per AGENTS.md):
+
+`title.grammar`, `action.advanced_search`, `label.keyword_in_field`,
+`label.has_lecture`, `label.no_lecture`, `label.any`, `label.category`,
+`label.scale`, `action.watch_video_lecture`, `action.clear_filters`,
+`msg.no_grammar_matches`, `msg.grammar_chinese_only`,
+`title.examples_from_videos` (exists), `action.let_ai_explain` (exists).
+
+Reuse `action.grammar_points`, `title.dictionary`, `title.corpus`,
+`title.examples_from_videos`, `action.let_ai_explain` rather than inventing
+duplicates.
+
+## States
+
+- **Loading**: skeleton table (8 rows) while the server fetch resolves; the page
+  is SSR so this is only the client transition after a scale switch.
+- **Empty**: "No grammar points match" + Clear filters.
+- **Error**: the fetch failing renders the page with an error notice and a Retry
+  button — never a blank table.
+- **Edge cases**: item with no 2010 payload (dash in gloss, no lecture button,
+  dictionary term from `grammar_point`); item whose examples are empty (the
+  detail still renders the point and dictionary); 2010 row whose `review` is
+  free text (shown verbatim); item text containing a line break (rendered as
+  separate lines, not one run-on).
+
+## Accessibility
+
+- The scale switch is a `radiogroup` with two radios, arrow-key navigable.
+- Row tap is a real `<button>` spanning the row for keyboard users; the id and
+  play buttons are nested, so the row button must not wrap them in `<button>`
+  (use a stretched-link pattern with the row's `onClick` guarding on
+  `target.closest('button')`).
+- Focus ring on the row, the id button, and the play button.
+- The detail `‹`/`›` carry `aria-label`s including the target's id.
+
+## Acceptance criteria
+
+1. Study → Grammar appears when `baseCode(l2) === 'zh'` (i.e. `zh`, `zh-Hans`,
+   `zh-Hant`) and is absent for every other L2. `baseCode` splits on `-`, so the
+   variants are one check, not three.
+2. Default view is HSK 2025, level "All", 50 rows, sorted by level then id.
+3. Switching to HSK 2010 re-renders from the bank with no 2025-only controls
+   (category tree and category filter absent).
+4. Keyword search matches across every field listed above; a keyword present only
+   in `2010_example_english` still finds the row.
+5. Advanced search: field-scoped keyword, level, category (2025 only), lecture
+   tri-state all narrow the same result set as the equivalent quick filters.
+6. Row click opens the detail; clicking a token opens the dictionary popup and
+   does **not** navigate; the id button opens the detail; the play button opens
+   the lecture URL in a new tab.
+7. Detail header shows `HSK (2025) Grammar <id> (Level <n>)` or
+   `HSK (2010) Grammar <code>`; arrows follow the filtered order and disable at
+   the ends.
+8. Examples are tokenized, the pattern's words are highlighted, and translations
+   appear only where they correspond to the sentence shown.
+9. Dictionary tabs render Dictionary · Video Examples · DeepSeek · External ·
+   Corpus; no Inflection tab; DeepSeek receives the examples as context.
+10. Filters survive reload and back/forward via the query string.
+11. Below `sm` the table renders as cards with the same tap behaviour.
+12. `npx turbo typecheck` and `npm run build:check -w apps/web` pass.
+
+## Workplan
+
+### 1. Serve the data
+
+`zerotohero-python-server/routes/grammar.py` with `GET /grammar/items` and
+`GET /grammar/bank` (corrections applied), plus cached loading and ETags.
+
+- **Acceptance**: both endpoints return the expected row counts (1,140 / 1,016);
+  spot-checked rows match the CSVs; a `curl` of each is fast (<100 ms) and
+  cacheable.
+- **Commit** (backend repo): `routes: serve HSK grammar items and bank`
+
+### 2. Browser page and table
+
+Route, pill switch, filters, advanced panel, category tree, responsive table,
+query-string state.
+
+- **Acceptance**: criteria 1–6, 10, 11 pass by hand at 375 px, 768 px and 1440 px.
+- **Commit**: `web: add the Chinese grammar browser`
+
+### 3. Detail page
+
+Header navigation, tokenized examples with highlighting, lecture button,
+dictionary tabs with DeepSeek context, lookup-term derivation.
+
+- **Acceptance**: criteria 7–9 pass; the slot-label guard hides the dictionary
+  for `主语…` rows.
+- **Commit**: `web: add the grammar detail view`
+
+### 4. Nav, i18n, verification
+
+Study → Grammar nav entry (Chinese only), the new translation keys in all 18
+locales, typecheck and build check.
+
+- **Acceptance**: criterion 12 passes; no hardcoded English strings.
+- **Commit**: `web: wire grammar into Study and add translations`
+
+## Open Questions
+
+1. **"Blank (both)" for the lecture filter.** Read here as a tri-state
+   (`Has lecture` / `No lecture` / `Any`) applying to both scales. If it instead
+   means "rows whose lecture cell is literally empty, on either scale", the
+   widget needs a fourth state and a note that 2025 unmatched items and 2010
+   blank-`url` rows behave the same — worth confirming before item 2.
+2. **Should the leaf of the 2025 tree link to a filtered list or a detail?**
+   Recommended: filtered list (a category has many points).
+3. **Prev/next scope.** Recommended filtered-then-global, as described. Classic
+   used a flat global order, which loses the user's filter context.
+4. **Example translations for 2025.** `2010_example_english` describes the 2010
+   row's example, which usually differs from each item sentence. Recommended:
+   show no translation rather than a mismatched one; revisit if a translation
+   source appears.
+
+## Risks
+
+- **Two datasets, two schemas.** Every column is scale-specific; a shared table
+  component must take a field map per scale or the two will drift. The field map
+  is explicit above and should live in one module.
+- **The 1,016-row bank is the broader syllabus**, so 2010-only points (patterns
+  the 2025 list dropped) appear in one pill and not the other. That is correct
+  but looks like a bug to a user who switches pills — the header should state
+  which syllabus is shown, not just which level.
+- **Derived lookup terms are guesses.** `即使*也*` → `即使` is right; `主语+把…`
+  → `主语` is not a word. The slot-label guard is a heuristic, and a wrong term
+  sends the learner to a useless dictionary entry.

@@ -146,6 +146,7 @@ docs/
 | 116 | [HSK Grammar Point Matching — 2025 ↔ 2010](specs/116-hsk-grammar-point-matching.md) | 5 | ⛔ Superseded |
 | 117 | [HSK 2025 Grammar Items — Atomic Splitting](specs/117-hsk-2025-grammar-items.md) | 5 | ✅ Complete |
 | 118 | [HSK 2025 Grammar Item Matching — Items ↔ 2010 Bank](specs/118-hsk-2025-grammar-item-matching.md) | 5 | 🔄 In progress |
+| 119 | [Grammar Browser (Chinese only)](specs/119-grammar-browser.md) | 5 | ⬜ Draft |
 
 ## ADRs
 
