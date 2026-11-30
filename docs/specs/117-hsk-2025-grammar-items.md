@@ -107,6 +107,11 @@ A sentence may illustrate **two** items (`上课不要说话` exercises both `�
 illustrates none of the parent's items is left with an empty `item_ids` and
 survives only in `parent_examples`.
 
+**A parent with a single item needs no attribution.** Every sentence belongs to
+its only item, so `examples` stays equal to `parent_examples`. Deriving it from
+the attribution file emptied those rows — the file only covers split parents, so
+476 items silently lost all their sentences. Criterion 16 pins this.
+
 **Why attribution is judged, not matched.** Substring matching attributes 857 of
 the 1,035 sentences in split parents, but it fails in both directions:
 

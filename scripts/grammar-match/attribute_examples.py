@@ -148,9 +148,17 @@ def do_apply(items: list[dict]) -> None:
             if i.strip():
                 per_item[i.strip()].append(row["sentence"])
 
-    rows, empty = [], 0
+    sizes = {pid: len(m) for pid, m in groups(items).items()}
+    rows, empty, owned = [], 0, 0
     for it in items:
-        mine = per_item.get(it["id"], [])
+        if sizes[it["parent_id"]] == 1:
+            # A parent with a single item needs no attribution: every sentence
+            # belongs to its only item. Setting these from `per_item` (which only
+            # covers split parents) silently emptied them.
+            mine = sentences(it)
+            owned += 1
+        else:
+            mine = per_item.get(it["id"], [])
         mine.sort(key=lambda s: order[it["parent_id"]].get(s, 0))
         if not mine:
             empty += 1
@@ -160,6 +168,7 @@ def do_apply(items: list[dict]) -> None:
 
     write_csv(ITEMS, ITEM_COLUMNS, rows)
     print(f"applied: {len(rows)} items, {len(rows) - empty} with examples, {empty} empty")
+    print(f"  {owned} single-item parents keep their full sentence set")
 
 
 def do_check(items: list[dict]) -> None:

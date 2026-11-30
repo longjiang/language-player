@@ -266,6 +266,21 @@ def main() -> None:
     elif unreviewed:
         attr_ok = False
         failures.append(f"{unreviewed} attribution rows still low confidence (unreviewed)")
+    # 16. a parent with one item owns every sentence; attribution must not
+    #     silently drop them (that bug emptied 476 items)
+    sizes: dict[str, int] = defaultdict(int)
+    for r in rows:
+        sizes[r["parent_id"]] += 1
+    owned_ok = True
+    for r in rows:
+        if sizes[r["parent_id"]] != 1:
+            continue
+        if (r["examples"] or "") != (r["parent_examples"] or ""):
+            owned_ok = False
+            failures.append(f"{r['id']}: single-item parent lost sentences")
+    checks.append(("16 single-item examples", owned_ok,
+                   f"{sum(1 for r in rows if sizes[r['parent_id']] == 1)} single-item parents"))
+
     checks.append(("12-15 attribution", attr_ok,
                    f"{len(attrs)} rows, {unreviewed} unreviewed"))
 
