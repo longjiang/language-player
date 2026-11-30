@@ -117,6 +117,22 @@ describe('the grammar browser category tree', () => {
     expect(errors).toEqual([]);
   });
 
+  it('drops the tree drill-in filter when switching back to the list', async () => {
+    renderBrowser();
+    fireEvent.click(screen.getByText('label.categories'));
+    // Drilling into a branch applies its category filter so the tree and the
+    // flat list describe the same set while the tree is open.
+    fireEvent.click(screen.getByText('动作的态'));
+
+    fireEvent.click(screen.getByText('label.list'));
+
+    // ...but it is not a filter the reader set, so the list comes back whole:
+    // the 词类 point reappears alongside 动作的态's two.
+    expect(await screen.findByText('变化态条目')).toBeTruthy();
+    expect(screen.getByText('进行态条目')).toBeTruthy();
+    expect(screen.getByText('代词条目')).toBeTruthy();
+  });
+
   it('keeps the Categories view when the filters are cleared', async () => {
     renderBrowser();
     fireEvent.click(screen.getByText('label.categories'));

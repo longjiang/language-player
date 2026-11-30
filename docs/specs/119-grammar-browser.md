@@ -133,6 +133,11 @@ When any filter other than category is active, the tree collapses to the flat
 list — grouping a filtered result duplicates rows across branches and confuses
 the count.
 
+**Leaving Categories drops the category filter the tree applied.** Drilling into
+a branch is how you navigate the tree, not a filter the reader set, so switching
+back to the flat list shows the whole level again instead of the twelve points
+left over from the last branch opened.
+
 ### Table
 
 A responsive table, 50 rows per page with **Load more** (Classic used infinite

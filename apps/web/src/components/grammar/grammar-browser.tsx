@@ -189,7 +189,21 @@ export function GrammarBrowser({ l1, l2, result }: GrammarBrowserProps) {
             {t('action.advanced_search')}
             <ChevronDown className={`h-3.5 w-3.5 transition-transform ${advancedOpen ? 'rotate-180' : ''}`} />
           </button>
-          {scale === '2025' && <ViewToggle value={view} onChange={(next) => update({}, next)} />}
+          {scale === '2025' && (
+            <ViewToggle
+              value={view}
+              onChange={(next) => {
+                // Leaving the tree drops the category filter the tree applied.
+                // Drilling into a branch is how you navigate the tree, not a
+                // filter the reader set, so the flat list comes back complete.
+                if (view === 'categories' && next === 'list') {
+                  update({ category1: '', category2: '', category3: '' }, next);
+                } else {
+                  update({}, next);
+                }
+              }}
+            />
+          )}
         </div>
       </div>
 
