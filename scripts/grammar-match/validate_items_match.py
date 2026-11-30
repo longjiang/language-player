@@ -108,15 +108,28 @@ def main() -> None:
 
     # 4. word rule holds against some row of the code
     word_ok = True
+    manual_n = 0
     for r in rows:
         code = r["2010_code"]
         if not code:
             continue
+        if r["match_source"] == "manual":
+            # The reviewer chose by meaning; a manual match is allowed to name a
+            # row whose wording the string rule would refuse.
+            manual_n += 1
+            continue
         item = item_by_id.get(r["id"])
-        if item is None or not any(word_compatible(item, c) for c in bank.get(code, [])):
+        # Automatic matches must satisfy the strict rule. A decision may rely on
+        # the item's examples, which is how correlative-pair members match.
+        allow_evidence = r["match_source"] == "adjudicated"
+        if item is None or not any(
+            word_compatible(item, c, evidence=allow_evidence)
+            for c in bank.get(code, [])
+        ):
             word_ok = False
             failures.append(f"{r['id']}: word rule violated for {code}")
-    checks.append(("4 word rule", word_ok, "checked every matched row"))
+    checks.append(("4 word rule", word_ok,
+                   f"checked every matched row; {manual_n} manual matches exempt by design"))
 
     # 5/6. provenance consistency
     prov_ok = True
@@ -150,6 +163,10 @@ def main() -> None:
             if r["id"] in decisions:
                 prov_ok = False
                 failures.append(f"{r['id']}: auto row has a decision")
+        elif source == "manual":
+            if not r["confidence"]:
+                prov_ok = False
+                failures.append(f"{r['id']}: manual match without a confidence")
         elif source != "unmatched":
             prov_ok = False
             failures.append(f"{r['id']}: unknown match_source {source!r}")

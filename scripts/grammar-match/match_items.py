@@ -38,6 +38,11 @@ from match import (  # noqa: E402
 ITEM_MATCHED = DATA_DIR / "hsk-2025-grammar-items-matched.csv"
 ITEM_ADJUDICATIONS = DATA_DIR / "item-adjudications.csv"
 
+# Reviewer-supplied matches. They take precedence over everything and are allowed
+# to name a row that the word rule would reject: a manual decision is a judgement
+# about meaning, which no string rule can reproduce.
+MANUAL_MATCHES = DATA_DIR / "manual-matches.csv"
+
 ITEM_COLUMNS = [
     "id", "parent_id", "item_index", "item_count", "split_policy",
     "grammar_point", "source_grammar_point", "qualifier", "sense_index",
@@ -70,6 +75,13 @@ def as_row(item: dict) -> dict:
     }
 
 
+def load_manual(path: Path) -> dict[str, str]:
+    if not path.exists():
+        return {}
+    with path.open(newline="", encoding="utf-8") as f:
+        return {r["id"]: r["chosen_code"].strip() for r in csv.DictReader(f)}
+
+
 def load_decisions(path: Path) -> dict[str, dict]:
     if not path.exists():
         return {}
@@ -91,6 +103,7 @@ def main() -> None:
     bank = load_2010(args.extracted_dir)
     index = CandidateIndex(bank)
     decisions = load_decisions(args.adjudications)
+    manual = load_manual(MANUAL_MATCHES)
 
     by_code: dict[str, list[dict]] = defaultdict(list)
     for row in bank:
@@ -112,8 +125,29 @@ def main() -> None:
         # A decision always wins, including over an automatic match: that is how
         # a single-character item whose auto-match is the wrong sense (`上` ->
         # `(在) N 上`) is corrected without lowering the threshold for everyone.
-        decision = decisions.get(item["id"])
-        if decision is not None:
+        if item["id"] in manual:
+            code = manual[item["id"]]
+            if code not in by_code:
+                problems.append(f"{item['id']}: manual match names unknown code {code!r}")
+                row10 = None
+            else:
+                # Prefer the word-compatible row when there is one; otherwise take
+                # the first row of the code, since the reviewer chose it by sense.
+                row10, best = best_row_for(row_for_code, by_code[code], evidence=True)
+                if row10 is None:
+                    row10 = by_code[code][0]
+                # Keep the scorer's score: it is the diagnostic for how close the
+                # row was, and overwriting it with 0 would contradict a
+                # scorer_status of `matched`.
+                score = max(score, best)
+            source, confidence = "manual", "high"
+            rationale = "manual match by reviewer"
+            decision = None
+        else:
+            decision = decisions.get(item["id"])
+        if item["id"] in manual:
+            pass
+        elif decision is not None:
             source = "adjudicated"
             confidence = decision.get("confidence", "")
             rationale = decision.get("rationale", "")
@@ -129,7 +163,10 @@ def main() -> None:
                             f"{item['id']}: {chosen} has no row with the item's words "
                             f"({item['grammar_point']!r})")
                     else:
-                        score = best
+                        # Keep the scorer's score: an evidence match has no
+                        # comparable score of its own, and zeroing it would
+                        # contradict a scorer_status of `matched`.
+                        score = max(score, best)
             else:
                 row10 = None
         elif status == MATCHED:

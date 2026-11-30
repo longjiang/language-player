@@ -279,6 +279,29 @@ That is the value of splitting even when nothing matches: the single row had bee
 silently inert, while its six parts each expose — and now record — why no
 counterpart exists.
 
+## Manual matches
+
+A reviewer-supplied match list — `data/grammar/manual-matches.csv`
+(`id, chosen_code, note`) — takes precedence over both the scorer and the
+adjudications, and is recorded with `match_source = manual`.
+
+**Manual matches are exempt from the word rule by design.** The rule is a string
+heuristic; a reviewer choosing a row by meaning may legitimately pick one whose
+wording differs (`虽然……，可是……` → `2.14.2 虽然……但是`, `三` → `1.05.2 一～九十九`).
+Applying the rule to them would reject exactly the cases the manual pass exists
+to settle. The validator therefore counts them and skips the check, so the
+exemption is visible rather than silent.
+
+Two consequences worth knowing:
+
+- a manual pair that names a code whose rows are *all* word-incompatible still
+  resolves, using the code's first row as the payload. The code is the reviewer's
+  decision; the attached example may not be the ideal sibling.
+- `scorer_score` keeps the scorer's value rather than being zeroed. An earlier
+  version overwrote it with 0 for evidence-based matches, which contradicted
+  `scorer_status = matched` and failed validation — a diagnostic column must
+  describe what the scorer saw, not what the decision used.
+
 ## Validation and acceptance criteria
 
 1. Row count equals the items table (1,135); item columns are byte-identical to
