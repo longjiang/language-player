@@ -193,6 +193,30 @@ Progressed in three stages, all recorded in the same decisions file:
 Final: **421 matched** (368 automatic + 53 decided), **714 unmatched**, every one
 of the 1,135 items carrying a decision.
 
+## Reverse sweep (2010 → 2025)
+
+Matching runs forward (each item seeks a row), which structurally cannot see a
+row whose leading word differs from the item's. A reverse pass asks the opposite
+question — *which unmatched item could this unused 2010 row belong to?* — and it
+found three holes that the forward pass had closed as `none`:
+
+| 2010 row | item | why forward missed it |
+|---|---|---|
+| `5.A10 何至于` | 537 何至于…… | scored 0.53, below threshold, then judged `none` |
+| `6.26.1 别说` | 573 别说……，都/也…… | same |
+| `3.15.2 什么` "any" | 380 动词+什么（就是）是什么 | the item leads with 动词, not 什么 |
+
+**Most of a naive reverse sweep is noise.** A single-word row like `是` "fits"
+every item containing 是, so a plain compatibility test yields 199 pairs of which
+almost none are real. The discriminating filter is *size*: restrict to unused
+rows that are a single plain word (150 of them) and to unmatched items that name
+that exact word (or contain it as a run). That reduced 199 candidates to 3, all
+genuine.
+
+Bank coverage after both directions: **361 of 1,016** 2010 rows used (341 of 607
+codes). The remainder are patterns the 2025 syllabus does not list — the 2010
+bank is broader than the current exam.
+
 ## Validation and acceptance criteria
 
 1. Row count equals the items table (1,135); item columns are byte-identical to
