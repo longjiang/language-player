@@ -206,12 +206,33 @@ found three holes that the forward pass had closed as `none`:
 | `6.26.1 别说` | 573 别说……，都/也…… | same |
 | `3.15.2 什么` "any" | 380 动词+什么（就是）是什么 | the item leads with 动词, not 什么 |
 
+A second reverse pass keyed on **exact shared words** (a run of the 2010 row
+identical to an unmatched item's word, both at least two characters) produced 34
+pairs across 6 items; 9 are genuine:
+
+| item | 2010 row |
+|---|---|
+| 214 用反问句表示强调：不是……吗？ | `2.13.2 N 不是……吗？` |
+| 126 用"还是"连接的选择问句 | `3.03.1 N1 还是 N2` |
+| 211 形容词/动词+极了/坏了 | `3.15.3 A 极了` |
+| 207 趋向补语：开始（上/起来） | `4.20.4 V 起来 'to start to V'` |
+| 208 趋向补语：持续（下去/下来） | `5.27.1 V 下来` |
+| 243 概数：用"大概"表示 | `4.13.1 大概 #` |
+| 568 假若/假使 | `7-9.109 倘若／假设／假使／若` |
+| 121 / 384 composite complement descriptions | first-listed row, `medium` |
+
 **Most of a naive reverse sweep is noise.** A single-word row like `是` "fits"
 every item containing 是, so a plain compatibility test yields 199 pairs of which
 almost none are real. The discriminating filter is *size*: restrict to unused
 rows that are a single plain word (150 of them) and to unmatched items that name
 that exact word (or contain it as a run). That reduced 199 candidates to 3, all
 genuine.
+
+> **`word_compatible` is necessary, not sufficient.** After all passes, 666 of
+> the 667 unmatched items still satisfy the word rule against *some* row — a
+> decision overrode each one because the row is the wrong *sense* (`后—` is
+> compatible with `TIME 后`, `一` with `一 + M + M`). Compatibility can never be
+> used as a precision metric on its own; only reading the gloss settles it.
 
 Bank coverage after both directions: **361 of 1,016** 2010 rows used (341 of 607
 codes). The remainder are patterns the 2025 syllabus does not list — the 2010
