@@ -103,35 +103,38 @@ def main() -> None:
 
     for item in items:
         adapter = as_row(item)
-        score, row10 = select(adapter, index)
+        # Items are atomic: no single-character cap (see match.select).
+        score, row10 = select(adapter, index, cap_single_char=False)
         status = status_for(score, args.threshold_matched, args.threshold_review)
 
-        if status == MATCHED:
+        # A decision always wins, including over an automatic match: that is how
+        # a single-character item whose auto-match is the wrong sense (`上` ->
+        # `(在) N 上`) is corrected without lowering the threshold for everyone.
+        decision = decisions.get(item["id"])
+        if decision is not None:
+            source = "adjudicated"
+            confidence = decision.get("confidence", "")
+            rationale = decision.get("rationale", "")
+            chosen = (decision.get("chosen_code") or "").strip()
+            if chosen:
+                if chosen not in by_code:
+                    problems.append(f"{item['id']}: unknown code {chosen!r}")
+                    row10 = None
+                else:
+                    row10, best = best_row_for(adapter, by_code[chosen])
+                    if row10 is None:
+                        problems.append(
+                            f"{item['id']}: {chosen} has no row with the item's words "
+                            f"({item['grammar_point']!r})")
+                    else:
+                        score = best
+            else:
+                row10 = None
+        elif status == MATCHED:
             source, confidence, rationale = "auto", "", ""
         else:
-            decision = decisions.get(item["id"])
-            if decision is None:
-                source, confidence, rationale = "unmatched", "", ""
-                row10, score = None, score
-            else:
-                source = "adjudicated"
-                confidence = decision.get("confidence", "")
-                rationale = decision.get("rationale", "")
-                chosen = (decision.get("chosen_code") or "").strip()
-                if chosen:
-                    if chosen not in by_code:
-                        problems.append(f"{item['id']}: unknown code {chosen!r}")
-                        row10 = None
-                    else:
-                        row10, best = best_row_for(adapter, by_code[chosen])
-                        if row10 is None:
-                            problems.append(
-                                f"{item['id']}: {chosen} has no row with the item's words "
-                                f"({item['grammar_point']!r})")
-                        else:
-                            score = best
-                else:
-                    row10 = None
+            source, confidence, rationale = "unmatched", "", ""
+            row10, score = None, score
 
         statuses[status] += 1
         sources[source] += 1

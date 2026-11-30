@@ -54,7 +54,7 @@ def context():
     for it in items:
         adapter = {"id": it["id"], "grammar_point": it["grammar_point"],
                    "_level": it["hsk_2025_level"]}
-        score, row10 = select(adapter, index)
+        score, row10 = select(adapter, index, cap_single_char=False)
         results[it["id"]] = (it, adapter, score, row10,
                              status_for(score, THRESHOLD, 0.70))
     return results, bank, by_code

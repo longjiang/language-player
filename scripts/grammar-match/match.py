@@ -239,7 +239,15 @@ def _rank(score: float, row: dict, level25: int) -> tuple:
 SINGLE_CHAR_CAP = 0.80
 
 
-def select(row25: dict, index: CandidateIndex) -> tuple[float, dict | None]:
+def select(row25: dict, index: CandidateIndex,
+           cap_single_char: bool = True) -> tuple[float, dict | None]:
+    """Best match for one row.
+
+    `cap_single_char` applies the polysemy cap. It belongs to row-level matching,
+    where a single character is a fragment of a group cell. At item level the
+    character *is* the unit (`太` -> `太 A (了)`), and capping it turns correct
+    matches into false negatives, so SPEC-118 disables it.
+    """
     level25 = level_num(row25["_level"])
     best_score, best_row = 0.0, None
     for variant in variants_for_2025(row25):
@@ -251,7 +259,7 @@ def select(row25: dict, index: CandidateIndex) -> tuple[float, dict | None]:
         # "得*" (must V) purely because one character lined up. Cap such a win
         # below the acceptance threshold so adjudication decides it. A bare
         # 2010 word still matches exactly (`能` -> `能`), which is correct.
-        if len(cjk_only(variant)) == 1 and P in row_variant:
+        if cap_single_char and len(cjk_only(variant)) == 1 and P in row_variant:
             score = min(score, SINGLE_CHAR_CAP)
         if best_row is None or _rank(score, row10, level25) > _rank(best_score, best_row, level25):
             best_score, best_row = score, row10

@@ -95,9 +95,14 @@ The scorer is reused from SPEC-116; the rules that carry over are:
 1. **Leading-connective gate** — first CJK character must match, else 0.
 2. **Word rule (hard)** — every Chinese word of the 2010 pattern must occur in
    the item, in order, as a subsequence. `不仅` ≠ `不但`.
-3. **Single-character cap** — a one-character item matched to a *structural*
-   2010 row is capped at 0.80 and routed to adjudication (`上` must not match
-   `上 #`).
+3. **No single-character cap at item level.** The cap from SPEC-116 is
+   **disabled** here. At row level a single character was a fragment of a group
+   cell, so capping it was right; at item level the character *is* the unit, and
+   `太` → `太 A (了)` scored 0.97 but was being forced to 0.80 and left
+   unreviewed. Capping produced 78 false negatives. The genuinely ambiguous
+   single characters (`上`, `下`, `前`, `后`, `了`, `不`, `把`, `为`, `可`, `支`,
+   `所`) are corrected instead by **explicit override decisions**, which take
+   precedence over an automatic match.
 4. **Bare-word penalty** — a 2025 item with slots may not attach to a slotless
    2010 row (×0.55).
 
@@ -123,6 +128,10 @@ Same mechanism as SPEC-116, keyed by **item id** (`152.01`) rather than a row id
 - `data/grammar/item-adjudications.csv` columns:
   `id, chosen_2010_code, confidence, rationale`.
 - Committed as an input; replayed deterministically.
+- A decision **overrides an automatic match** when one exists. This is how a
+  wrong-sense single-character match is corrected without lowering the threshold
+  for everyone else (`3.01 上` scored 0.97 against `(在) N 上`, and is overridden
+  to `none`).
 - `--update` revises an existing decision, `--prune` drops decisions for items
   the scorer now matches itself (the two sets are kept disjoint).
 
@@ -155,7 +164,9 @@ in the rationale text, not in a hidden policy.
 6. `match_source=adjudicated` implies a decision exists whose
    `chosen_2010_code` equals `2010_code`, and a non-empty `confidence`;
    `auto` implies neither.
-7. Adjudications cover exactly the below-threshold items, once each.
+7. Every below-threshold item has exactly one decision. Decisions above the
+   threshold are allowed and are treated as overrides; they must still satisfy
+   the word rule.
 8. Every row either has a `2010_code` or is listed as unmatched.
 9. `2010_review` is byte-identical to the matched row's `review` cell, and every
    full code it references exists in the bank.

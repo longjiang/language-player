@@ -126,9 +126,12 @@ def main() -> None:
         if status not in STATUSES:
             prov_ok = False
             failures.append(f"{r['id']}: bad scorer_status {status!r}")
-        if status == "matched" and (float(r["scorer_score"]) < args.threshold or source != "auto"):
+        # `matched` means the scorer cleared the bar. The pairing may still be
+        # an override (source=adjudicated) when the scorer's choice was the wrong
+        # sense of a single character, so only the score is constrained here.
+        if status == "matched" and float(r["scorer_score"]) < args.threshold:
             prov_ok = False
-            failures.append(f"{r['id']}: matched but score {r['scorer_score']} / source {source}")
+            failures.append(f"{r['id']}: matched but score {r['scorer_score']}")
         if source == "adjudicated":
             d = decisions.get(r["id"])
             if d is None:
@@ -156,16 +159,18 @@ def main() -> None:
     # 7. adjudications cover exactly the below-threshold items
     below = {r["id"] for r in rows if r["scorer_status"] != "matched"}
     missing = below - set(decisions)
-    extra = set(decisions) - below
+    # Decisions above the threshold are deliberate overrides: a single-character
+    # item whose automatic match is the wrong sense (`上` -> `(在) N 上`) is
+    # corrected by decision rather than by lowering the bar for every item.
+    overrides = set(decisions) - below
     if missing and args.allow_pending:
         print(f"pending review: {len(missing)} below-threshold items have no decision\n")
     elif missing:
         failures.append(f"{len(missing)} below-threshold items have no decision")
-    if extra:
-        failures.append(f"{len(extra)} decisions for non-below-threshold items")
-    coverage_ok = (not missing and not extra) or (args.allow_pending and not extra)
+    coverage_ok = not missing or args.allow_pending
     checks.append(("7 adjudication coverage", coverage_ok,
-                   f"{len(below)} below threshold, {len(decisions)} decisions"
+                   f"{len(below)} below threshold, {len(decisions)} decisions, "
+                   f"{len(overrides)} overrides"
                    + (f", {len(missing)} pending" if missing and args.allow_pending else "")))
 
     # 8. every row either has a code or is unmatched
