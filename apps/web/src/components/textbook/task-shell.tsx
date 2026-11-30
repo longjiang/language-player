@@ -41,6 +41,7 @@ import { FreeWrite, NoteCards } from './free-write';
 import { PatternNotes } from './pattern-notes';
 import { SectionMatch } from './section-match';
 import { Roleplay } from './roleplay';
+import { FocusOnFormSection } from '@/components/grammar/focus-on-form';
 
 /** How long the Save state stays in the saving phase, so the transition is perceivable. */
 const SAVE_FEEDBACK_MS = 400;
@@ -311,6 +312,14 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
             </button>
           )}
         </div>
+      )}
+
+      {/* The task's grammar points, last on the page: they are a reference handed to the
+          student after the exercise, not part of it (SPEC-121). Tapping a chip opens the
+          SPEC-119 detail view in a dialog, so the point is explained where it was needed
+          without leaving the task. */}
+      {task.focusOnForm && task.focusOnForm.length > 0 && (
+        <FocusOnFormSection points={task.focusOnForm} />
       )}
 
       <p className="text-xs text-muted-foreground" aria-hidden>

@@ -1,39 +1,25 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, Loader2, Play } from 'lucide-react';
-import type { DictionaryEntry } from '@langplayer/shared';
+import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useT } from '@/hooks/use-t';
 import { useLanguage } from '@/providers/language-provider';
-import { TokenizedText } from '@/components/tokenized-text';
-import { DictionaryEntryTabs } from '@/components/dictionary-entry-tabs';
-import { useGrammarTranslation } from '@/components/grammar/use-grammar-translation';
-import { useGrammarProgress } from '@/providers/grammar-progress-provider';
-import { baseCode } from '@/lib/language-data';
-import { PYTHON_API_URL } from '@/lib/api-url';
+import { GrammarPointPanel } from '@/components/grammar/grammar-point-panel';
 import { log } from '@/lib/logger';
 import {
   backHref,
   detailHref,
   filterRows,
   filtersFromParams,
-  highlightForms,
   levelLabel,
-  lookupTerm,
   returnedQuery,
-  rowBreadcrumb,
   rowCode,
-  rowExamples,
-  rowGloss,
   rowKey,
-  rowLectureUrl,
   rowLevel,
-  rowTitle,
   rowsFor,
   QUERY,
-  type GrammarBank2010,
   type GrammarData,
   type GrammarRow,
   type GrammarScale,
@@ -47,6 +33,14 @@ interface GrammarDetailProps {
   result: GrammarLoadResult;
 }
 
+/**
+ * The grammar point's detail **page** (SPEC-119 § Detail page).
+ *
+ * This file owns what belongs to the page — the header (back link, title, prev/next through the
+ * list the reader arrived from) and the error/empty states. The point itself, its examples, the
+ * dictionary and the study-progress button are `GrammarPointPanel`, because the textbook's Focus
+ * on Form chip opens the very same body in a dialog (SPEC-121).
+ */
 export function GrammarDetail({ l1, l2, id, result }: GrammarDetailProps) {
   const t = useT();
   const router = useRouter();
@@ -89,46 +83,20 @@ export function GrammarDetail({ l1, l2, id, result }: GrammarDetailProps) {
   const hrefFor = (target: GrammarRow) =>
     detailHref(l1, l2, scale, rowKey(scale, target), returnQuery ?? '');
 
-  const examples = row ? rowExamples(scale, row) : [];
-  const term = row ? lookupTerm(scale, row) : null;
-  const lecture = row ? rowLectureUrl(scale, row) : '';
-
   // The matched 2010 point, as a link to that bank row's detail (2025 only).
-  const matchedBank = useMemo<GrammarBank2010 | null>(() => {
+  const matchedBank = useMemo<{ href: string; label: string } | null>(() => {
     if (!data || scale !== '2025' || !row || !('2010_code' in row) || !row['2010_code']) return null;
     const byCode = data.bank.filter((candidate) => candidate.code === row['2010_code']);
-    return byCode.find((candidate) => candidate.structure === row['2010_structure']) ?? byCode[0] ?? null;
-  }, [data, scale, row]);
-
-  // Dictionary entry for the derived term (SPEC-119 § Which term the dictionary
-  // looks up). A slot label yields no term, so the panel stays hidden.
-  const [entry, setEntry] = useState<DictionaryEntry | null>(null);
-  useEffect(() => {
-    if (!term) {
-      setEntry(null);
-      return;
-    }
-    let cancelled = false;
-    setEntry(null);
-    fetch(`${PYTHON_API_URL}/dictionary/lookup`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: term, l2: baseCode(l2), l1: l1 }),
-    })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((payload) => {
-        if (cancelled) return;
-        const found = (payload?.results ?? []) as DictionaryEntry[];
-        setEntry(found[0] ?? null);
-        log('[LP Web] grammar lookup %s -> %d entr(ies)', term, found.length);
-      })
-      .catch(() => {
-        if (!cancelled) setEntry(null);
-      });
-    return () => {
-      cancelled = true;
+    const found =
+      byCode.find((candidate) => candidate.structure === row['2010_structure']) ??
+      byCode[0] ??
+      null;
+    if (!found) return null;
+    return {
+      href: detailHref(l1, l2, '2010', found.id, returnQuery ?? ''),
+      label: `${found.code} ${found.structure}`,
     };
-  }, [term, l1, l2]);
+  }, [data, scale, row, l1, l2, returnQuery]);
 
   if (!result.ok) {
     return (
@@ -146,6 +114,9 @@ export function GrammarDetail({ l1, l2, id, result }: GrammarDetailProps) {
   }
 
   if (!row) {
+    // A URL that no longer names a point is a normal 404-ish landing: the id can be stale
+    // (the corpus is a committed artifact) or from the other syllabus.
+    log('[LP Web] grammar detail: %s not found in %s', id, scale);
     return (
       <div className="mx-auto w-full max-w-4xl px-4 py-10 text-center">
         <p className="text-sm text-muted-foreground">{t('msg.no_grammar_matches')}</p>
@@ -158,7 +129,6 @@ export function GrammarDetail({ l1, l2, id, result }: GrammarDetailProps) {
 
   const code = rowCode(scale, row);
   const level = rowLevel(scale, row);
-  const breadcrumb = rowBreadcrumb(row);
 
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-6">
@@ -199,162 +169,11 @@ export function GrammarDetail({ l1, l2, id, result }: GrammarDetailProps) {
         </div>
       </div>
 
-      {/* 1. The point. */}
-      <div className="rounded-lg border border-border bg-card p-4">
-        <div className="text-xl text-foreground">
-          <TokenizedText
-            text={rowTitle(scale, row)}
-            l2Code={l2Lang.code}
-            highlightForms={highlightForms(scale, row)}
-            context={{ textTitle: t('title.grammar') }}
-          />
-        </div>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {rowGloss(scale, row) || '—'}
-        </p>
-
-        {breadcrumb.length > 0 && (
-          <p className="mt-2 text-[11px] text-muted-foreground/80">{breadcrumb.join(' › ')}</p>
-        )}
-
-        {matchedBank && (
-          <p className="mt-2 text-xs text-muted-foreground">
-            {t('label.matched_point')}:{' '}
-            <Link
-              href={detailHref(l1, l2, '2010', matchedBank.id, returnQuery ?? '')}
-              className="text-primary hover:underline"
-            >
-              {matchedBank.code} {matchedBank.structure}
-            </Link>
-          </p>
-        )}
-
-        {lecture && (
-          <a
-            href={lecture}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-3 inline-flex items-center gap-2 rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground transition-opacity hover:opacity-90"
-          >
-            <Play className="h-3.5 w-3.5" />
-            {t('action.watch_video_lecture')}
-          </a>
-        )}
-      </div>
-
-      {/* 2. Examples, tokenized, with an LLM translation per sentence. */}
-      {examples.length > 0 && (
-        <section className="mt-4 rounded-lg border border-border bg-card p-4">
-          <h2 className="mb-2 text-sm font-medium text-foreground">{t('title.examples')}</h2>
-          <ul className="flex flex-col gap-3">
-            {examples.map((sentence) => (
-              <GrammarExample
-                key={sentence}
-                sentence={sentence}
-                l2Code={l2Lang.code}
-                highlight={highlightForms(scale, row)}
-              />
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {/* 4. Dictionary. */}
-      {term && entry && (
-        <section className="mt-4">
-          <DictionaryEntryTabs
-            entry={entry}
-            l2Code={baseCode(l2)}
-            l1Code={l1}
-            showDefinitionTab
-            contextText={examples.join('\n')}
-            contextForm={term}
-            saveContext={{ form: term, text: examples.join('\n'), textTitle: t('title.grammar') }}
-          />
-        </section>
-      )}
-
-      {/* 5. Study progress (SPEC-120). */}
-      <div className="mt-6">
-        <GrammarCompleteButton scale={scale} pointId={rowKey(scale, row)} />
-      </div>
+      <GrammarPointPanel
+        row={row}
+        scale={scale}
+        matchedBank={matchedBank}
+      />
     </div>
-  );
-}
-
-/**
- * Mark / unmark this point as studied.
- *
- * Deliberately not optimistic: the spinner is shown while the write is in
- * flight and the label flips only once it has landed, so a failed save cannot
- * look like a completed one. For a signed-out learner the device copy is the
- * save, and it flips immediately.
- */
-function GrammarCompleteButton({ scale, pointId }: { scale: GrammarScale; pointId: string }) {
-  const t = useT();
-  const { isComplete, isPending, setComplete } = useGrammarProgress();
-  const [busy, setBusy] = useState(false);
-
-  const complete = isComplete(scale, pointId);
-  const working = busy || isPending(scale, pointId);
-
-  const onClick = async () => {
-    if (working) return;
-    setBusy(true);
-    await setComplete(scale, pointId, !complete, { optimistic: false });
-    setBusy(false);
-  };
-
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={working}
-      aria-busy={working}
-      className={
-        complete
-          ? 'inline-flex items-center gap-2 rounded-md border border-border px-4 py-2 text-sm text-foreground transition-colors hover:bg-muted disabled:opacity-60'
-          : 'inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60'
-      }
-    >
-      {working ? (
-        <Loader2 className="h-4 w-4 animate-spin" />
-      ) : complete ? (
-        <Check className="h-4 w-4" />
-      ) : null}
-      {complete ? t('action.unmark_complete') : t('action.mark_complete')}
-    </button>
-  );
-}
-
-/**
- * One example sentence: tokenized (so any word opens the dictionary), the
- * pattern's literal words ringed, and the learner's L1 translation beneath.
- *
- * The translation is the LLM's, never `2010_example_english` — that is the 2010
- * row's translation of a *different* sentence, and the learner's L1 may not be
- * English (SPEC-119 § Detail page). A failed translation renders no line at all.
- */
-function GrammarExample({
-  sentence,
-  l2Code,
-  highlight,
-}: {
-  sentence: string;
-  l2Code: string;
-  highlight: string[];
-}) {
-  const translation = useGrammarTranslation(sentence);
-  const showTranslation = translation && translation !== sentence;
-
-  return (
-    <li>
-      <div className="text-sm text-foreground">
-        <TokenizedText text={sentence} l2Code={l2Code} highlightForms={highlight} />
-      </div>
-      {showTranslation && (
-        <p className="mt-0.5 text-xs italic text-muted-foreground">{translation}</p>
-      )}
-    </li>
   );
 }
