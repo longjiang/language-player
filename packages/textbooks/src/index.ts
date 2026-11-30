@@ -64,6 +64,7 @@ export type {
   DialogueLine,
   DictationStimulus,
   DialogueStimulus,
+  FocusOnFormPoint,
   FreeWriteStimulus,
   ImageMapPin,
   ImageMapStimulus,

@@ -1125,3 +1125,39 @@ describe('validateTask — Focus on Form tasks (C ➎–➐)', () => {
     expect(errorsOf(validateTask(t)).join()).toContain('declares no chats');
   });
 });
+
+describe('validateTask — Focus on Form chips (SPEC-121)', () => {
+  it('accepts an item id with and without a custom example', () => {
+    const t = base({
+      focusOnForm: [
+        { grammarPointId: '328' },
+        { grammarPointId: '262.03', examples: ['按照区域收费。'] },
+      ],
+    });
+    expect(errorsOf(validateTask(t))).toEqual([]);
+  });
+
+  it('rejects an id that is not an HSK 2025 item id', () => {
+    const t = base({ focusOnForm: [{ grammarPointId: '262.03.1' }] });
+    expect(errorsOf(validateTask(t)).join()).toContain('is not an HSK 2025 item id');
+  });
+
+  it('rejects the same point listed twice', () => {
+    const t = base({
+      focusOnForm: [{ grammarPointId: '328' }, { grammarPointId: '328' }],
+    });
+    expect(errorsOf(validateTask(t)).join()).toContain('twice');
+  });
+
+  it('rejects an empty custom example', () => {
+    const t = base({ focusOnForm: [{ grammarPointId: '328', examples: ['  '] }] });
+    expect(errorsOf(validateTask(t)).join()).toContain('empty example');
+  });
+
+  it('rejects a blank marker inside a chip example', () => {
+    const t = base({
+      focusOnForm: [{ grammarPointId: '328', examples: ['不管{{b1}}，都行。'] }],
+    });
+    expect(errorsOf(validateTask(t)).join()).toContain('is read-only text');
+  });
+});

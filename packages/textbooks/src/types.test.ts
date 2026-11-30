@@ -5,6 +5,7 @@ import {
   dialogPictureSetIds,
   pictureSetsIn,
   recordingsIn,
+  textsIn,
   trailingIllustrationSlot,
   transcriptsIn,
 } from './types';
@@ -286,5 +287,18 @@ describe('dialogPictureSetIds', () => {
     expect(dialogPictureSetIds(t).size).toBe(0);
     // The set is still declared, and is the one thing the task body prints as pictures.
     expect([...pictureSetsIn(t).keys()]).toEqual(['vocab']);
+  });
+});
+
+describe('textsIn — Focus on Form examples (SPEC-121)', () => {
+  it('includes a chip\'s custom example so it is tokenized like any other L2 text', () => {
+    const t: Task = {
+      id: 'tblt-hsk4.u06.D.t2',
+      number: '\u278a',
+      instructions: '读一读',
+      body: [],
+      focusOnForm: [{ grammarPointId: '262.03', examples: ['按照区域收费。'] }],
+    };
+    expect(textsIn(t)).toContain('按照区域收费。');
   });
 });

@@ -767,6 +767,32 @@ export interface AudioTrack {
   transcript?: TranscriptLine[];
 }
 
+/**
+ * One grammar point offered at the foot of a task (SPEC-121).
+ *
+ * The link is **editorial, not derived**: it says "this task teaches this point", which is why
+ * it lives in the content file rather than in the HSK matched table (a pipeline rerun would drop
+ * it). The same point can appear under several tasks with different sentences — that is the
+ * reason `examples` exists.
+ */
+export interface FocusOnFormPoint {
+  /**
+   * The HSK 2025 item id — one row of `hsk-2025-grammar-items-matched.csv`.
+   *
+   * The row's own `id`, not its `parent_id`: `262.03` is 按照 while parent `262` also holds
+   * 作为 (`262.01`) and 按 (`262.02`). A bare `328` is a row that was never split.
+   */
+  grammarPointId: string;
+  /**
+   * Sentences to show *in this task's context*.
+   *
+   * The chip prints the first one; the dialog prints all of them above the point's own
+   * examples. They add to the syllabus examples, never replace them: the syllabus sentence is
+   * what the point is, this is what the task does with it.
+   */
+  examples?: string[];
+}
+
 /** A single task (one numbered activity in a lesson). */
 export interface Task {
   /** Canonical id, e.g. `tblt-hsk4.u06.B.t2`. */
@@ -797,6 +823,14 @@ export interface Task {
    * transcription error in a hand-copied answer.
    */
   answerKeyRaw?: string;
+  /**
+   * Grammar points for the **Focus on Form** section (SPEC-121).
+   *
+   * Absent means the task has no section at all. Each entry is one chip — one HSK 2025 row —
+   * and the chip opens that point's SPEC-119 detail view in a dialog. Nothing here is answered
+   * or scored: the section is a reference the task hands the student.
+   */
+  focusOnForm?: FocusOnFormPoint[];
 }
 
 export interface LessonMeta {
@@ -1085,6 +1119,11 @@ export function transcriptsIn(book: BookMeta): Map<string, TranscriptLine[]> {
 export function textsIn(task: Task): string[] {
   const out: string[] = [];
   if (task.instructions) out.push(task.instructions);
+  // Focus on Form chips render L2 sentences too (SPEC-121), so they are tokenized with
+  // everything else — a custom example missing from here would render as plain text.
+  for (const point of task.focusOnForm ?? []) {
+    for (const sentence of point.examples ?? []) if (sentence) out.push(sentence);
+  }
   for (const stimulus of task.body) {
     switch (stimulus.kind) {
       case 'passage':

@@ -821,6 +821,42 @@ export function validateTask(task: Task, options?: ValidationOptions): Validatio
     add('warning', 'Task has no answerKeyRaw, so its answers cannot be cross-checked.');
   }
 
+  // ── Focus on Form chips (SPEC-121) ──
+  // One chip is one row of the HSK 2025 matched table, so the id is an item id (`328`,
+  // `262.03`) — not the parent id of a split cell, which would name several points at
+  // once. A repeated id would render the same point twice under one task.
+  const seenPoints = new Set<string>();
+  for (const point of task.focusOnForm ?? []) {
+    if (!/^\d+(\.\d+)?$/.test(point.grammarPointId)) {
+      add(
+        'error',
+        `Focus on Form grammar point "${point.grammarPointId}" is not an HSK 2025 item id (expected e.g. 328 or 262.03).`,
+      );
+      continue;
+    }
+    if (seenPoints.has(point.grammarPointId)) {
+      add('error', `Focus on Form lists grammar point "${point.grammarPointId}" twice.`);
+    }
+    seenPoints.add(point.grammarPointId);
+    for (const sentence of point.examples ?? []) {
+      if (!sentence?.trim()) {
+        add('error', `Focus on Form point "${point.grammarPointId}" has an empty example sentence.`);
+        continue;
+      }
+      // A chip is a reference, not an exercise: it renders no blank widget, so a marker
+      // in its sentence would print as a hole the student cannot fill.
+      const markers = extractBlankMarkers(sentence).markers;
+      if (markers.length > 0) {
+        add(
+          'error',
+          `Focus on Form example for "${point.grammarPointId}" contains the blank marker(s) ${markers
+            .map((m) => m.id)
+            .join(', ')}; a chip example is read-only text.`,
+        );
+      }
+    }
+  }
+
   return issues;
 }
 
