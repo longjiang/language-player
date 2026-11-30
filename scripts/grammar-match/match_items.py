@@ -224,11 +224,16 @@ def main() -> None:
     write_csv(args.out, header, rows)
 
     codes = Counter(r[len(ITEM_COLUMNS)] for r in rows if r[len(ITEM_COLUMNS)])
+    # Address the provenance columns by name: the row is columns + payload +
+    # provenance, so counting on a negative offset silently read `scorer_status`
+    # where it meant `match_source` and always reported 0.
+    src = len(ITEM_COLUMNS) + len(PAYLOAD_COLUMNS) + PROVENANCE_COLUMNS.index("match_source")
+    code = len(ITEM_COLUMNS)
     print(f"items: {len(items)} -> columns: {len(header)}")
     print(f"  matched auto:        {statuses[MATCHED]}")
     print(f"  adjudicated:         {sources['adjudicated']}"
-          f" ({sum(1 for r in rows if r[-4] == 'adjudicated' and r[len(ITEM_COLUMNS)])} with a code)")
-    print(f"  unmatched:           {sources['unmatched'] + sum(1 for r in rows if r[-4] == 'adjudicated' and not r[len(ITEM_COLUMNS)])}")
+          f" ({sum(1 for r in rows if r[src] == 'adjudicated' and r[code])} with a code)")
+    print(f"  unmatched:           {sources['unmatched'] + sum(1 for r in rows if r[src] == 'adjudicated' and not r[code])}")
     print(f"  reused 2010 codes:   {sum(1 for n in codes.values() if n > 1)}")
     print(f"wrote {args.out}")
 

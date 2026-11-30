@@ -27,7 +27,7 @@
 
 Chinese learners need to look up "how do I say X" and "what is this pattern
 called". Today that knowledge exists in two places, neither reachable from the
-app: the HSK 2025 item list (SPEC-117/118, 1,140 atomic items with 2010 payloads)
+app: the HSK 2025 item list (SPEC-117/118, 1,144 atomic items with 2010 payloads)
 and the HSK 2010 pattern bank (1,016 rows, referenced by the lecture courses).
 
 This spec adds **Study → Grammar** for Chinese: a browser with a scale switch
@@ -51,7 +51,7 @@ words inside it without leaving the page.
 
 | Scale | Source | Rows |
 |---|---|---|
-| HSK 2025 | `data/grammar/hsk-2025-grammar-items-matched.csv` | 1,140 items |
+| HSK 2025 | `data/grammar/hsk-2025-grammar-items-matched.csv` | 1,144 items |
 | HSK 2010 | `data/grammar/source/hsk-2010-grammar.csv` + `corrections.csv` | 1,016 rows |
 
 **One scale at a time.** The pill chooses the dataset; a level filter always
@@ -239,7 +239,7 @@ repository and `apps/web` must not read it from disk across repositories:
 
 | Endpoint | Returns |
 |---|---|
-| `GET /grammar/items` | The 1,140 matched items, field names as in the CSV. |
+| `GET /grammar/items` | The 1,144 matched items, field names as in the CSV. |
 | `GET /grammar/bank` | The 1,016 bank rows after `corrections.csv`, with `review` verbatim. |
 
 - Responses are JSON arrays, cached in-process, served with a strong `ETag`.
@@ -331,7 +331,7 @@ duplicates.
 `zerotohero-python-server/routes/grammar.py` with `GET /grammar/items` and
 `GET /grammar/bank` (corrections applied), plus cached loading and ETags.
 
-- **Acceptance**: both endpoints return the expected row counts (1,140 / 1,016);
+- **Acceptance**: both endpoints return the expected row counts (1,144 / 1,016);
   spot-checked rows match the CSVs; a `curl` of each is fast (<100 ms) and
   cacheable.
 - **Commit** (backend repo): `routes: serve HSK grammar items and bank`

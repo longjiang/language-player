@@ -176,7 +176,11 @@ def main() -> None:
                    f"{sum(1 for r in rows if r['match_source'] == 'adjudicated')} adjudicated"))
 
     # 7. adjudications cover exactly the below-threshold items
-    below = {r["id"] for r in rows if r["scorer_status"] != "matched"}
+    # A reviewer-supplied manual match IS the decision, so it needs no
+    # adjudication row of its own (the ones introduced with the 156/181 splits
+    # have none, and fabricating a `none` next to them would contradict the row).
+    manual = {r["id"] for r in rows if r["match_source"] == "manual"}
+    below = {r["id"] for r in rows if r["scorer_status"] != "matched"} - manual
     missing = below - set(decisions)
     # Decisions above the threshold are deliberate overrides: a single-character
     # item whose automatic match is the wrong sense (`上` -> `(在) N 上`) is

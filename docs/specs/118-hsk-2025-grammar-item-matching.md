@@ -24,11 +24,11 @@ three different problems:
 3. rows with **no** 2010 counterpart (affixes, measure-word lists).
 
 SPEC-117 removed problem 1 by splitting. This spec matches the resulting
-1,140 items, which changes the shape of the task:
+1,144 items, which changes the shape of the task:
 
 | | SPEC-116 (rows) | SPEC-118 (items) |
 |---|---|---|
-| Candidates | 593 | 1,140 |
+| Candidates | 593 | 1,144 |
 | Unit | a row, possibly 36 points | one point |
 | Group ambiguity | choose one member arbitrarily | each member matches itself |
 | Automatic at 0.85 | 195 (33%) | 396 (35%) |
@@ -60,7 +60,7 @@ described all of them.
 
 | Path | Rows |
 |---|---|
-| `data/grammar/hsk-2025-grammar-items.csv` | 1,140 |
+| `data/grammar/hsk-2025-grammar-items.csv` | 1,144 |
 | `data/grammar/extracted/hsk-2010-grammar-level-{1..6,7-9}.csv` | 1,016 |
 
 ## Output
@@ -196,9 +196,11 @@ Progressed in three stages, all recorded in the same decisions file:
    the same word (`那儿` is not `那`; `未必` is not `非`; `根据` is not the
    measure word `根`).
 
-Final: **520 matched** (355 automatic + 113 decided + 52 manual), **620
-unmatched**. Every one of the 1,140 items carries a decision or a manual match;
-52 items have a `none` decision that `manual-matches.csv` overrides.
+Final: **526 matched** (355 automatic + 113 decided + 58 manual), **618
+unmatched**. Every one of the 1,144 items carries a decision or a manual match.
+A manual match is itself the decision: the 52 `none` adjudications that used to
+sit under the older manual rows contradicted them and were dropped, so a manual
+row now has no adjudication at all.
 
 ## Reverse sweep (2010 → 2025)
 
@@ -294,10 +296,17 @@ adjudications, and is recorded with `match_source = manual`.
 
 **Manual matches are exempt from the word rule by design.** The rule is a string
 heuristic; a reviewer choosing a row by meaning may legitimately pick one whose
-wording differs (`虽然……，可是……` → `2.14.2 虽然……但是`, `三` → `1.05.2 一～九十九`).
-Applying the rule to them would reject exactly the cases the manual pass exists
-to settle. The validator therefore counts them and skips the check, so the
-exemption is visible rather than silent.
+wording differs (`虽然……，可是……` → `2.14.2 虽然……但是`, `三` → `1.05.2 一～九十九`,
+`用动态助词“过”表示` → `2.14.1 V 过`, `疑问代词+疑问代词` →
+`3.08.2 S + Q1 + 就 + Q2`). Applying the rule to them would reject exactly the
+cases the manual pass exists to settle. The validator therefore counts them and
+skips the check, so the exemption is visible rather than silent.
+
+**A manual match is its own decision**, so it needs no adjudication row. The 58
+manual rows carry none, and criterion 7 excludes them from the set that must be
+adjudicated. The older 52 manual rows did carry a `none` adjudication from before
+the manual list existed; those contradicted the match they sat under and were
+removed.
 
 Two consequences worth knowing:
 
@@ -311,7 +320,7 @@ Two consequences worth knowing:
 
 ## Validation and acceptance criteria
 
-1. Row count equals the items table (1,140); the copied item columns are
+1. Row count equals the items table (1,144); the copied item columns are
    byte-identical to their source rows.
 2. `id` is unique and matches the items table exactly, in the same order.
 3. Every non-empty `2010_code` exists in the bank, and its payload matches one of
@@ -324,8 +333,9 @@ Two consequences worth knowing:
 6. `match_source=adjudicated` implies a decision exists whose
    `chosen_2010_code` equals `2010_code`, and a non-empty `confidence`;
    `auto` implies neither.
-7. Every below-threshold item has exactly one decision. Decisions above the
-   threshold are allowed and are treated as overrides; they must still satisfy
+7. Every below-threshold item has exactly one decision, except an item resolved
+   by a reviewer-supplied manual match, which is its own decision. Decisions above
+   the threshold are allowed and are treated as overrides; they must still satisfy
    the word rule.
 8. Every row either has a `2010_code` or is listed as unmatched.
 9. `2010_review` is byte-identical to the matched row's `review` cell, and every
@@ -335,7 +345,7 @@ Two consequences worth knowing:
     inherited. **Deferred — not met.** No `gold_items.csv` exists, so 0.85 is
     still the row-level value. The row-level calibration (42 labelled rows:
     precision 0.93, recall 0.78 at 0.85) is the interim evidence, and it does not
-    transfer. The gap is tolerable for now only because 785 items were
+    transfer. The gap is tolerable for now only because 731 items were
     hand-decided, which leaves the 355 auto matches as the sole unreviewed
     output — the population a future gold set should sample.
 11. Re-running produces a byte-identical file.

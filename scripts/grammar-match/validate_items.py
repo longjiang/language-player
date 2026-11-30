@@ -17,7 +17,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from common import EXTRACTED_DIR, LEVELS, level_num  # noqa: E402
+from common import DATA_DIR, EXTRACTED_DIR, LEVELS, level_num  # noqa: E402
+from corrections import Corrections  # noqa: E402
 from split_items import COLUMNS, ITEMS, EXEMPT, TEMPLATE_MARKERS  # noqa: E402
 from attribute_examples import ATTRIBUTIONS  # noqa: E402
 
@@ -52,10 +53,14 @@ def main() -> None:
     header = list(rows[0].keys()) if rows else []
     checks.append(("1 columns", header == COLUMNS, f"{len(header)} columns"))
 
-    # Source parents.
+    # Source parents. The `examples` cell may carry a committed correction (181's
+    # four phrases were crammed onto one 、-separated line), and `parent_examples`
+    # stores the corrected text, so criterion 9 must compare like with like.
+    corrections = Corrections(DATA_DIR / "corrections.csv")
     source: dict[str, dict] = {}
     for level in LEVELS:
         for r in load(args.extracted_dir / f"hsk-2025-grammar-level-{level}.csv"):
+            r["examples"] = corrections.apply("2025", r["id"], "examples", r["examples"] or "")
             source[r["id"]] = r
 
     # 1. id shape and uniqueness

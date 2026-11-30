@@ -45,7 +45,15 @@ def groups(items: list[dict]) -> dict[str, list[dict]]:
 
 
 def sentences(row: dict) -> list[str]:
-    return [s for s in (row["examples"] or "").split("\n") if s.strip()]
+    """The parent's full sentence list.
+
+    `parent_examples` is never narrowed by --apply, whereas `examples` is (for a
+    split parent it holds only the sentences attributed to that item). Reading
+    `examples` here made --check report "decided vs sentences" mismatches after an
+    --apply, and could reorder an item on a second --apply.
+    """
+    text = row.get("parent_examples") or row.get("examples") or ""
+    return [s for s in text.split("\n") if s.strip()]
 
 
 def probe(item: dict) -> str:

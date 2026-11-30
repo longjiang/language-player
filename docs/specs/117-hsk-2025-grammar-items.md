@@ -118,16 +118,17 @@ its only item, so `examples` stays equal to `parent_examples`. Deriving it from
 the attribution file emptied those rows — the file only covers split parents, so
 476 items silently lost all their sentences. Criterion 16 pins this.
 
-**Why attribution is judged, not matched.** Substring matching attributes 857 of
-the 1,035 sentences in split parents, but it fails in both directions:
+**Why attribution is judged, not matched.** Substring matching finds at least one
+item string in 1,008 of the 1,048 sentences in split parents, but a hit is not a
+decision:
 
 - affix items never appear literally — `小—` and `第—` are illustrated by
   `小高` and `第一课`, so the dash must be stripped before searching;
-- 114 sentences contain several item strings, and only judgement says which they
+- 115 sentences contain several item strings, and only judgement says which they
   exercise (or whether they exercise a sense the item does not name).
 
 So a mechanical first pass proposes attributions and an **LLM pass reviews every
-parent** — all 117, not just the ambiguous ones — and its decisions are the
+parent** — all 120, not just the ambiguous ones — and its decisions are the
 committed input. The mechanical proposal is not shipped on its own.
 
 ## Which cells split
@@ -145,7 +146,9 @@ cells carries grammar, not enumeration:
 
 ### `split_policy` values
 
-- **`split`** — the cell contained `、` and was split into items.
+- **`split`** — the cell was split into items. Usually it contained `、`; two
+  cells name their points some other way and are split by an explicit list
+  (see [Cells enumerated without `、`](#cells-enumerated-without-)).
 - **`single`** — the cell contained no `、`; it is already atomic and passes
   through unchanged (`id` keeps the plain parent id).
 - **`exempt`** — the cell contains `、` but the `、` belongs to a **description**
@@ -169,6 +172,36 @@ description goes to `qualifier`.
 Splitting this row also required moving its five example sentences to the item
 each one illustrates (`飞机飞上天了` → 上, `跑下楼了` → 下, …), and removing the
 decision that had been recorded against the now non-existent single id `120`.
+
+### Cells enumerated without `、`
+
+Two cells name several points without the `、` separator, so the generic splitter
+leaves each whole and the row reads as one point that nothing can match:
+
+| Parent | Cell | Items |
+|---|---|---|
+| 156 | `疑问代词的非疑问用法：任指用法：①疑问代词+都…… ②疑问代词+疑问代词` | 疑问代词+都 · 疑问代词+疑问代词 |
+| 181 | `动补短语2` | 漂亮极了 · 累坏了 · 看不懂 · 写得完 |
+
+156 enumerates with `①`/`②` and a trailing `……` instead of `、`. Its `：` label
+still yields the qualifier `疑问代词的非疑问用法`; the numbering and the ellipsis
+do not survive into the item.
+
+181 is a **type label**, not a point: what the row teaches is its four complement
+phrases, one per complement type, and they sit in its `examples` cell as a single
+`、`-separated line. Its items therefore come from the examples, and that cell is
+corrected to one phrase per line (`corrections.csv`) so each phrase is a real,
+attributable example rather than a fragment of one long line. The result is that
+each phrase can be matched on its own terms in SPEC-118:
+
+- `漂亮极了` → `3.15.3 A 极了`
+- `看不懂` → `3.06.1 V + 不 + result`
+- `写得完` → `3.06.1 V + 得 + RESULT`
+- `累坏了` → none; the bank has no `坏了` row
+
+Both lists are curated data in the splitter (`EXPLICIT_SPLIT`), like the `/`
+list: deciding that a bare label is really an enumeration is semantic, not
+syntactic.
 
 ### The 14 exempt cells
 
@@ -261,13 +294,14 @@ it as `not_applicable` rather than failing.
    contains `、`. (`exempt` rows keep their `、` by definition.)
 6. No bare item ends in `[CJK][0-9]`. Cells carrying template markers are out of
    scope: `宾语1+宾语2` and `主谓句1：…` keep their digits because those are slot
-   and numbering markers, not senses. (22 rows are in this class; 68 rows have a
+   and numbering markers, not senses. (22 rows are in this class; 67 rows have a
    `sense_index`.)
 7. `qualifier` is non-empty only where the source cell contained `：` before the
    list, and never contains `：`.
 8. Every parent appears exactly once as a group; no parent is dropped.
-9. `parent_examples` equals the source row's `examples` for every item (nothing is
-   lost). An item's own `examples` may be **empty** — with attribution, an item
+9. `parent_examples` equals the source row's `examples` for every item, after the
+   committed corrections (181's four phrases become four lines); nothing is lost.
+   An item's own `examples` may be **empty** — with attribution, an item
    can legitimately have no sentence of its own.
 10. Total row count equals `593 − Σ(split parents) − Σ(exempt parents) + Σ(items)`,
     and is reported per level.
@@ -297,9 +331,9 @@ exemption list, and the id padding.
 ### 2. Generate the items table
 
 Run the splitter over `extracted/`, write `hsk-2025-grammar-items.csv`, and add
-`validate_items.py` implementing the eleven criteria.
+`validate_items.py` implementing the criteria above.
 
-- **Acceptance**: all eleven criteria pass; per-level item counts reported;
+- **Acceptance**: all criteria pass; per-level item counts reported;
   byte-identical re-run.
 - **Commit**: `scripts: generate and validate the HSK 2025 grammar items table`
 

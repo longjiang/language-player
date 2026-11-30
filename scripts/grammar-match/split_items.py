@@ -77,6 +77,17 @@ ITEM_SEPARATOR = "、"
 SLASH_SPLIT: dict[str, str] = {
     "120": "动词",   # 简单趋向补语：上/下/进/出/过/回
 }
+
+# Cells whose grammar point is a bare type label rather than the point itself.
+# The atomic points are named by the examples (`动补短语2` -> 漂亮极了、累坏了、
+# 看不懂、写得完) or by an inner ①/② enumeration that `、` splitting cannot see
+# (`疑问代词…：任指用法：①疑问代词+都…… ②疑问代词+疑问代词`). Value = the item
+# texts in source order. A leading `P：` label still becomes the qualifier, so
+# 156 keeps `疑问代词的非疑问用法` while 181 has none (its cell has no colon).
+EXPLICIT_SPLIT: dict[str, list[str]] = {
+    "156": ["疑问代词+都", "疑问代词+疑问代词"],
+    "181": ["漂亮极了", "累坏了", "看不懂", "写得完"],
+}
 QUALIFIER_SEPARATOR = "："
 
 # A digit (or digits) glued to the end of a CJK run is a homonym sense marker.
@@ -169,8 +180,16 @@ def build(rows: list[dict], corrections: Corrections) -> list[list]:
             cell = row["detail"].strip()
         qualifier, _body = split_qualifier(cell)
         policy = policy_for(pid, cell)
+        # The examples cell carries corrections too: id 181 lists four phrases
+        # separated by `、` on one line, and each phrase is its own example.
+        examples = corrections.apply("2025", pid, "examples", row["examples"] or "")
 
-        if pid in SLASH_SPLIT:
+        if pid in EXPLICIT_SPLIT:
+            items = [(text, None) for text in EXPLICIT_SPLIT[pid]]
+            count = len(items)
+            policy = "split"
+            qualifier, _ = split_qualifier(cell)
+        elif pid in SLASH_SPLIT:
             # `简单趋向补语…：动词+上/下/进/出/过/回` -> six complements. The slot
             # label (动词+) describes the construction and is dropped from the
             # item; it survives in `source_grammar_point`.
@@ -220,8 +239,8 @@ def build(rows: list[dict], corrections: Corrections) -> list[list]:
                 # `examples` is narrowed to the sentences that illustrate this
                 # item by attribute_examples.py; `parent_examples` keeps the full
                 # set so nothing is lost when a sentence illustrates none.
-                row["examples"],
-                row["examples"],
+                examples,
+                examples,
             ])
     return out
 
