@@ -116,7 +116,8 @@ def do_apply(path: Path, update: bool) -> None:
                 problems.append(f"{rid}: unknown code {chosen!r}")
             else:
                 adapter = results[rid][1]
-                if not any(word_compatible(adapter, c) for c in by_code[chosen]):
+                relaxed = dict(adapter, examples=results[rid][0].get("examples", ""))
+                if not any(word_compatible(relaxed, c, evidence=True) for c in by_code[chosen]):
                     problems.append(f"{rid}: {chosen} violates the word rule")
         conf = (d.get("confidence") or "").strip().lower()
         if conf not in {"high", "medium", "low"}:

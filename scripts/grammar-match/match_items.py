@@ -103,6 +103,8 @@ def main() -> None:
 
     for item in items:
         adapter = as_row(item)
+        # `best_row_for` also needs the examples for evidence-corroborated pairs.
+        row_for_code = dict(adapter, examples=item.get("examples", ""))
         # Items are atomic: no single-character cap (see match.select).
         score, row10 = select(adapter, index, cap_single_char=False)
         status = status_for(score, args.threshold_matched, args.threshold_review)
@@ -121,7 +123,7 @@ def main() -> None:
                     problems.append(f"{item['id']}: unknown code {chosen!r}")
                     row10 = None
                 else:
-                    row10, best = best_row_for(adapter, by_code[chosen])
+                    row10, best = best_row_for(row_for_code, by_code[chosen], evidence=True)
                     if row10 is None:
                         problems.append(
                             f"{item['id']}: {chosen} has no row with the item's words "

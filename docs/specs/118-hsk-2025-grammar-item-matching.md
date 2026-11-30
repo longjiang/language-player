@@ -95,7 +95,20 @@ The scorer is reused from SPEC-116; the rules that carry over are:
 1. **Leading-connective gate** — first CJK character must match, else 0.
 2. **Word rule (hard)** — every Chinese word of the 2010 pattern must occur in
    the item, in order, as a subsequence. `不仅` ≠ `不但`.
-3. **No single-character cap at item level.** The cap from SPEC-116 is
+3. **Correlative pairs: evidence-corroborated matching (adjudicated only).**
+   An item that is one half of a fixed pair cannot reach the pair's row under
+   the strict rule. `所以` is the second half of `因为……所以……` (2.06.3), so the
+   leading-character gate drops the row (`因` ≠ `所`) and the word rule then
+   objects to the missing `因为`. No standalone `所以` row exists.
+
+   For **adjudicated** matches only, a word missing from the item is also
+   accepted when it occurs in the item's **examples** — the pair is literally
+   the sentence that teaches the item. Automatic matching stays strict, so this
+   cannot quietly widen the accepted set. It is deliberately narrow: `为了……`
+   still does not reach 4.17.4 (which requires `而`, absent from both the item
+   and its examples), and `不但…而且…` still does not reach 4.01.1.
+
+4. **No single-character cap at item level.** The cap from SPEC-116 is
    **disabled** here. At row level a single character was a fragment of a group
    cell, so capping it was right; at item level the character *is* the unit, and
    `太` → `太 A (了)` scored 0.97 but was being forced to 0.80 and left
@@ -103,7 +116,7 @@ The scorer is reused from SPEC-116; the rules that carry over are:
    single characters (`上`, `下`, `前`, `后`, `了`, `不`, `把`, `为`, `可`, `支`,
    `所`) are corrected instead by **explicit override decisions**, which take
    precedence over an automatic match.
-4. **Bare-word penalty** — a 2025 item with slots may not attach to a slotless
+5. **Bare-word penalty** — a 2025 item with slots may not attach to a slotless
    2010 row (×0.55).
 
 One rule **does not** carry over unchanged:

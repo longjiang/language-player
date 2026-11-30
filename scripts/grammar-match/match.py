@@ -139,21 +139,45 @@ def words_present(cell: str, pattern: str) -> bool:
     return all(_is_subsequence(run, hay) for run in _CJK_RUNS.findall(pattern))
 
 
-def word_compatible(row25: dict, row10: dict) -> bool:
+def word_compatible(row25: dict, row10: dict, evidence: bool = False) -> bool:
     """True if some reading of the 2025 cell contains every 2010 word.
 
-    Applied to adjudicated matches too: a decision may pick a code, but the
-    syllabi's words must still line up. Otherwise the rule would hold for
-    automatic matches and not for the ones a human looked at.
+    `evidence=True` additionally accepts a word that is absent from the item but
+    present in the item's **examples**. That is how a member of a correlative
+    pair can reach its entry: `所以` is the second half of `因为……所以……`, and no
+    standalone 所以 row exists, but the item's own example is
+    `因为我最近每天看手机，所以眼睛有点儿不舒服` — the pair is literally the
+    sentence that teaches it.
+
+    Evidence is used for **adjudicated** matches only. Automatic matching stays
+    strict, so the relaxation cannot quietly widen the accepted set.
     """
-    return any(
+    if any(
         words_present(v25, v10)
         for v25 in variants_for_2025(row25)
+        for v10 in row10["_variants"]
+    ):
+        return True
+    if not evidence:
+        return False
+    examples = row25.get("examples") or ""
+    if not examples:
+        return False
+    # The item's own word must occur inside the pattern (the other direction of
+    # containment: 所以 is in 因为……所以……, but not vice versa).
+    if not any(
+        words_present(v10, row25["grammar_point"])
+        for v10 in row10["_variants"]
+    ):
+        return False
+    return all(
+        words_present(examples + row25["grammar_point"], v10)
         for v10 in row10["_variants"]
     )
 
 
-def best_row_for(row25: dict, candidates: list[dict]) -> tuple[dict | None, float]:
+def best_row_for(row25: dict, candidates: list[dict],
+                 evidence: bool = False) -> tuple[dict | None, float]:
     """The most similar row of a code that still satisfies the word rule.
 
     A code spans several rows (`2.14.2` has three). Taking the first row of the
@@ -162,7 +186,7 @@ def best_row_for(row25: dict, candidates: list[dict]) -> tuple[dict | None, floa
     """
     best, best_score = None, -1.0
     for cand in candidates:
-        if not word_compatible(row25, cand):
+        if not word_compatible(row25, cand, evidence=evidence):
             continue
         score = max((score_pair(v25, v10)
                      for v25 in variants_for_2025(row25)
