@@ -60,10 +60,12 @@ export function FocusOnFormSection({ points }: { points: FocusOnFormPoint[] }) {
 
   return (
     <section className="border-t border-border pt-5" aria-labelledby="focus-on-form-heading">
-      <h2 id="focus-on-form-heading" className="text-sm font-semibold text-foreground">
+      {/* A major section, not a caption: the heading is body-size-plus so it reads as the
+          page's last stop rather than as another line of the task's prose. */}
+      <h2 id="focus-on-form-heading" className="text-2xl font-semibold tracking-tight text-foreground">
         {t('title.focus_on_form')}
       </h2>
-      <div className="mt-2 text-sm text-foreground">
+      <div className="mt-4 text-sm text-foreground">
         <TokenizedText text={TBLT_HSK4_FOCUS_ON_FORM_INSTRUCTION} l2Code={l2.code} />
       </div>
       {instructionTranslation && (

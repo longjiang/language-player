@@ -50,12 +50,15 @@ export function FocusOnFormSection({ points }: { points: FocusOnFormPoint[] }) {
 
   return (
     <View className="gap-3 border-t border-border pt-4">
-      <View className="gap-1">
-        <Text className="text-sm font-semibold text-foreground">{t('title.focus_on_form')}</Text>
-        <TokenizedText text={TBLT_HSK4_FOCUS_ON_FORM_INSTRUCTION} l2Code={l2Lang.code} />
-        {instructionTranslation && (
-          <Text className="text-xs text-muted-foreground">{instructionTranslation}</Text>
-        )}
+      <View>
+        {/* A major section, not a caption: body-size-plus, with air under it. */}
+        <Text className="text-2xl font-semibold text-foreground">{t('title.focus_on_form')}</Text>
+        <View className="mt-3 gap-1">
+          <TokenizedText text={TBLT_HSK4_FOCUS_ON_FORM_INSTRUCTION} l2Code={l2Lang.code} />
+          {instructionTranslation && (
+            <Text className="text-xs text-muted-foreground">{instructionTranslation}</Text>
+          )}
+        </View>
       </View>
       {points.map((point) => (
         <GrammarChip key={point.grammarPointId} point={point} onOpen={setOpen} />

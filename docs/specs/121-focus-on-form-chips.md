@@ -147,7 +147,8 @@ stays usable (the data is a reference, not an answer).
 A `<section>` after the task's own controls — the last content on the page,
 before the book-title footer — containing, in order:
 
-1. an `h2` reading **Focus on Form** (`title.focus_on_form`);
+1. an `h2` reading **Focus on Form** (`title.focus_on_form`), set as a section
+   heading (larger than body text) rather than a caption, with space under it;
 2. an **instruction in L2**, tokenized, with a machine translation underneath
    when `display.translation` is on: 完成任务时，你注意到下面这些结构了吗？如果觉得不
    熟悉，可以复习一下。 ("While completing the task, did you notice the following
