@@ -153,6 +153,25 @@ def word_compatible(row25: dict, row10: dict) -> bool:
     )
 
 
+def best_row_for(row25: dict, candidates: list[dict]) -> tuple[dict | None, float]:
+    """The most similar row of a code that still satisfies the word rule.
+
+    A code spans several rows (`2.14.2` has three). Taking the first row of the
+    code attaches an example that describes a different pattern, so the payload
+    must come from the row whose words actually line up.
+    """
+    best, best_score = None, -1.0
+    for cand in candidates:
+        if not word_compatible(row25, cand):
+            continue
+        score = max((score_pair(v25, v10)
+                     for v25 in variants_for_2025(row25)
+                     for v10 in cand["_variants"]), default=0.0)
+        if score > best_score:
+            best, best_score = cand, score
+    return best, best_score
+
+
 def score_pair(a: str, b: str) -> float:
     """Score two normalised skeletons; 0.0 means structurally impossible."""
     ca, cb = cjk_only(a), cjk_only(b)

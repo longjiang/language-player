@@ -1,0 +1,225 @@
+# SPEC-118: HSK 2025 Grammar Item Matching — Items ↔ 2010 Bank
+
+## Metadata
+
+- **Spec ID**: SPEC-118
+- **Feature**: Match each atomic HSK 2025 grammar item (from SPEC-117) to at most
+  one HSK 2010 bank row, producing `hsk-2025-grammar-items-matched.csv`
+- **Status**: draft
+- **Created**: 2026-11-29
+- **ROADMAP Phase**: Phase 5: Content Features
+- **Depends on**: [SPEC-117](117-hsk-2025-grammar-items.md) — the items table
+- **See also**: [SPEC-116](116-hsk-grammar-point-matching.md) — the superseded
+  row-level attempt; it contributes the gates and the calibration method, and
+  explains why row-level matching stalls
+
+## Why try again
+
+SPEC-116 matched whole 2025 rows and reached 304 of 593, with a tail that mixed
+three different problems:
+
+1. rows that were really **several** grammar points (`需要、该、应该、愿意、得`),
+2. rows that **describe** a pattern rather than quote it
+   (`处所+有+数量短语+名词`),
+3. rows with **no** 2010 counterpart (affixes, measure-word lists).
+
+SPEC-117 removed problem 1 by splitting. This spec matches the resulting
+1,135 items, which changes the shape of the task:
+
+| | SPEC-116 (rows) | SPEC-118 (items) |
+|---|---|---|
+| Candidates | 593 | 1,135 |
+| Unit | a row, possibly 36 points | one point |
+| Group ambiguity | choose one member arbitrarily | each member matches itself |
+| Automatic at 0.85 | 195 (33%) | 391 (34%) |
+| `152 需要、该、应该、愿意、得` | one arbitrary member | `该`→`6.11.3`, `得`→`4.15.3`, each its own row |
+
+The single-row match was the defect: a group row could only ever attach *one*
+2010 entry, so the deliverable presented a gloss for one member as if it
+described all of them.
+
+## Goals
+
+- Produce `hsk-2025-grammar-items-matched.csv`: one row per item, carrying its
+  2010 payload when a match passes the gates.
+- Keep the gates that SPEC-116 measured as necessary, and re-calibrate the
+  thresholds on an **item-level** gold set (the row-level values do not transfer:
+  items are single words, so the placeholder and bare-word terms behave
+  differently).
+- Make every decision auditable inline, as in SPEC-116.
+
+## Non-goals
+
+- No changes to the items table. This spec consumes it.
+- No per-item attribution of `examples` (they remain shared with the parent; a
+  later spec may attribute them).
+- No UI. This is data.
+
+## Inputs
+
+| Path | Rows |
+|---|---|
+| `data/grammar/hsk-2025-grammar-items.csv` | 1,135 |
+| `data/grammar/extracted/hsk-2010-grammar-level-{1..6,7-9}.csv` | 1,016 |
+
+## Output
+
+`data/grammar/hsk-2025-grammar-items-matched.csv`
+
+All 14 item columns, unchanged, followed by:
+
+| Field | Meaning |
+|---|---|
+| `2010_code` | The matched bank code, empty when unmatched. |
+| `2010_structure` | Human-readable pattern. |
+| `2010_structure_english` | Gloss. |
+| `2010_wildcard` | Wildcard form. |
+| `2010_review` | Bank cross-references, verbatim (as SPEC-116 §`2010_review`). |
+| `2010_example` | Example sentence. |
+| `2010_example_english` | Example translation. |
+| `2010_lecture_url` | Chinese Zero to Hero lecture. |
+| `scorer_score` | Best candidate score, 4 dp. |
+| `scorer_status` | `matched` / `needs_review` / `unmatched` — the scorer's verdict, before adjudication. |
+| `match_source` | `auto` or `adjudicated`. |
+| `confidence` | From the adjudication; empty for `auto`. |
+| `rationale` | One line; empty for `auto`. |
+
+A `2010_code` spans several rows, so the payload is taken from **the most
+similar row of that code that satisfies the word rule** — not the first row of
+the code (SPEC-116 § Implementation result records that bug).
+
+## Matching rules
+
+The scorer is reused from SPEC-116; the rules that carry over are:
+
+1. **Leading-connective gate** — first CJK character must match, else 0.
+2. **Word rule (hard)** — every Chinese word of the 2010 pattern must occur in
+   the item, in order, as a subsequence. `不仅` ≠ `不但`.
+3. **Single-character cap** — a one-character item matched to a *structural*
+   2010 row is capped at 0.80 and routed to adjudication (`上` must not match
+   `上 #`).
+4. **Bare-word penalty** — a 2025 item with slots may not attach to a slotless
+   2010 row (×0.55).
+
+One rule **does not** carry over unchanged:
+
+> **The bare-word penalty almost never fires here.** At row level, a 2025
+> *pattern* attaching to a bare 2010 word was the dominant false-positive shape.
+> An item is usually a bare word, and attaching it to a 2010 *pattern*
+> (`敢` → `敢 V`) is the normal, wanted case. The penalty therefore triggers on
+> the opposite, rare direction only, and the score distribution is different —
+> which is why the threshold is re-calibrated rather than inherited.
+
+### Candidate generation
+
+An item is already atomic, so only `variants()` applies — no `、` splitting
+(there is none left) and no qualifier handling. `X/Y` and parenthetical
+expansion still apply (`二/两`, `沿（着）`).
+
+## Adjudication
+
+Same mechanism as SPEC-116, keyed by **item id** (`152.01`) rather than a row id:
+
+- `data/grammar/item-adjudications.csv` columns:
+  `id, chosen_2010_code, confidence, rationale`.
+- Committed as an input; replayed deterministically.
+- `--update` revises an existing decision, `--prune` drops decisions for items
+  the scorer now matches itself (the two sets are kept disjoint).
+
+The adjudicator sees the top candidate shortlist, as before.
+
+### Expected tail
+
+393 items are matched automatically at the starting threshold; ~742 fall below.
+That is a large review surface, so the pass is split:
+
+1. **Bulk `none`** — items whose category is `语素` (affixes) or `量词`
+   (measure words) and whose best score is below 0.70 have no counterpart in a
+   pattern bank; they are recorded as `none` with a category-level rationale
+   rather than 300 individual judgements.
+2. **Individual review** — everything else, item by item.
+
+Both are written to the same adjudications file, so the distinction is recorded
+in the rationale text, not in a hidden policy.
+
+## Validation and acceptance criteria
+
+1. Row count equals the items table (1,135); item columns are byte-identical to
+   their source rows.
+2. `id` is unique and matches the items table exactly, in the same order.
+3. Every non-empty `2010_code` exists in the bank, and its payload matches one of
+   that code's rows.
+4. Every matched item satisfies the word rule against **some** row of its code.
+5. `scorer_status` ∈ {matched, needs_review, unmatched}; `matched` implies
+   `scorer_score ≥ threshold` and `match_source=auto`.
+6. `match_source=adjudicated` implies a decision exists whose
+   `chosen_2010_code` equals `2010_code`, and a non-empty `confidence`;
+   `auto` implies neither.
+7. Adjudications cover exactly the below-threshold items, once each.
+8. Every row either has a `2010_code` or is listed as unmatched.
+9. `2010_review` is byte-identical to the matched row's `review` cell, and every
+   full code it references exists in the bank.
+10. Gold set: ≥40 hand-labelled items, 6 per level, with precision and recall
+    recorded per threshold. Thresholds chosen from that table, not inherited.
+11. Re-running produces a byte-identical file.
+
+## Workplan
+
+### 1. Item scorer and per-item output
+
+`scripts/grammar-match/match_items.py`, reusing `match.py`'s scorer and gates.
+
+- **Acceptance**: writes the merged table with the payload and provenance
+  columns; no behaviour change to the shared scorer.
+- **Commit**: `scripts: match HSK 2025 grammar items against the 2010 bank`
+
+### 2. Gold set and threshold calibration
+
+`scripts/grammar-match/gold_items.csv` (≥40 items, 6 per level, stratified),
+plus a calibration mode that prints precision/recall per threshold.
+
+- **Acceptance**: the chosen threshold is justified by the table in the spec.
+- **Commit**: included with item 1 or 3 as one unit.
+
+### 3. Adjudication and validation
+
+Bulk `none` for affix/measure-word items, individual review for the rest, then
+`validate_items_match.py` implementing the eleven criteria.
+
+- **Acceptance**: all eleven pass, including byte-identical re-run.
+- **Commit**: `data: add item-level matches and adjudications`
+
+## Upstream data defects encountered
+
+Two defects belong to the publisher's data, not to this pipeline. Both are
+reported rather than repaired:
+
+- **Dangling `review` reference.** Bank row 365 (`究竟 Q`, code `4.20.3`) points
+  at `2.16.3` in its `review` cell, but the 2010 file has **no 2.16 section at
+  all**. `2010_review` is carried verbatim, so the dangling reference survives
+  into the output and the validator counts it instead of failing.
+- **Missing separator** in 2025 id 160 (`句公斤`), confirmed on
+  <https://www.chinesetest.cn/syllabus> and handled by `corrections.csv` (see
+  [SPEC-117](117-hsk-2025-grammar-items.md)).
+
+## Open Questions
+
+1. **Reuse across items is now expected.** One 2010 row legitimately backs several
+   items (`场`, `顿`, `趟` may all point at `# 趟`). This is the uniqueness policy
+   from SPEC-116 carried over: allow it, and report the reuse counts.
+2. **Should items with `split_policy=exempt` be matched at all?** They are
+   descriptions, and the leading-character gate usually rejects them. Recommended:
+   let the scorer decide and adjudicate them like any other item — no special case.
+
+## Risks
+
+- **~65% of items will be unmatched.** That is a property of the data: the 2010
+  bank is a pattern bank and many items are nouns, measure words or affixes it
+  never listed. The unmatched count is not a quality metric.
+- **Item-level matching multiplies the review surface** (~742 rows versus ~289
+  unmatched rows before). The bulk-`none` rule exists to keep human attention on
+  the function words where judgement actually matters.
+- **A wrong match now looks more precise.** Attaching `需要` to `需` is a
+  plausible-looking row that is not the same word; the word rule permits it
+  because `需` is a subsequence of `需要`. Adjudication must watch for
+  bound-morpheme versus free-word pairs.
