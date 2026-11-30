@@ -139,15 +139,52 @@ def words_present(cell: str, pattern: str) -> bool:
     return all(_is_subsequence(run, hay) for run in _CJK_RUNS.findall(pattern))
 
 
+_CJK_RUNS_ONLY = re.compile(r"[\u4e00-\u9fff]+")
+
+# Markers that make a 2025 cell a *pattern* rather than a lexical item. Evidence
+# corroboration is refused for these: `不但……，而且……`'s own examples quote
+# 不仅, and using that as evidence would re-introduce exactly the synonym match
+# the word rule exists to prevent.
+_PATTERN_MARKERS = ("……", "…", "*", "+", "：")
+
+
+def _anchored(item_text: str, examples: str, pattern_variant: str) -> bool:
+    """All pattern words occur in item+examples, and at least one in the item.
+
+    The second half is what keeps this honest: the item itself must carry part of
+    the pattern, so the example cannot manufacture a link on its own.
+    """
+    runs = _CJK_RUNS_ONLY.findall(pattern_variant)
+    if not runs:
+        return False  # a pattern with no Chinese is matched vacuously elsewhere
+    in_item = cjk_only(item_text)
+    in_all = cjk_only(item_text + examples)
+    # Anchoring works in either direction: 点 is inside 钟点表示法, and 多 is a
+    # prefix of 多大. What is refused is an item with no overlap at all, where
+    # only the example could supply the connection.
+    item_runs = _CJK_RUNS_ONLY.findall(item_text)
+    if not item_runs:
+        # A pure placeholder form (`AA`, `AABB`) has no Chinese to anchor on, so
+        # its examples are the only evidence available: 79.01 AA is illustrated
+        # by 高高的个子, which carries the 的 of 3.16.3.
+        return all(_is_subsequence(run, in_all) for run in runs)
+    anchored = (any(_is_subsequence(run, in_item) for run in runs)
+                or any(_is_subsequence(run, pattern_variant.replace("§", "")) for run in item_runs))
+    if not anchored:
+        return False
+    return all(_is_subsequence(run, in_all) for run in runs)
+
+
 def word_compatible(row25: dict, row10: dict, evidence: bool = False) -> bool:
     """True if some reading of the 2025 cell contains every 2010 word.
 
-    `evidence=True` additionally accepts a word that is absent from the item but
-    present in the item's **examples**. That is how a member of a correlative
-    pair can reach its entry: `所以` is the second half of `因为……所以……`, and no
-    standalone 所以 row exists, but the item's own example is
-    `因为我最近每天看手机，所以眼睛有点儿不舒服` — the pair is literally the
-    sentence that teaches it.
+    `evidence=True` additionally accepts a word absent from the item but present
+    in its **examples** — the member of a correlative pair (`所以` in
+    `因为……所以……`), or a descriptive label whose example supplies the rest
+    (`钟点表示法` → `# 点 # 分`, where the example is `两点、七点零五…（分）`).
+
+    Evidence is refused when the item is itself a pattern: a pattern's examples
+    quote sibling patterns, so corroboration would undo the word rule.
 
     Evidence is used for **adjudicated** matches only. Automatic matching stays
     strict, so the relaxation cannot quietly widen the accepted set.
@@ -160,20 +197,13 @@ def word_compatible(row25: dict, row10: dict, evidence: bool = False) -> bool:
         return True
     if not evidence:
         return False
+    item_text = row25["grammar_point"]
+    if any(marker in item_text for marker in _PATTERN_MARKERS):
+        return False
     examples = row25.get("examples") or ""
     if not examples:
         return False
-    # The item's own word must occur inside the pattern (the other direction of
-    # containment: 所以 is in 因为……所以……, but not vice versa).
-    if not any(
-        words_present(v10, row25["grammar_point"])
-        for v10 in row10["_variants"]
-    ):
-        return False
-    return all(
-        words_present(examples + row25["grammar_point"], v10)
-        for v10 in row10["_variants"]
-    )
+    return any(_anchored(item_text, examples, v10) for v10 in row10["_variants"])
 
 
 def best_row_for(row25: dict, candidates: list[dict],

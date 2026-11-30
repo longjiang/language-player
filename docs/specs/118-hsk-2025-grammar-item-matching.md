@@ -103,7 +103,19 @@ The scorer is reused from SPEC-116; the rules that carry over are:
 
    For **adjudicated** matches only, a word missing from the item is also
    accepted when it occurs in the item's **examples** — the pair is literally
-   the sentence that teaches the item. Automatic matching stays strict, so this
+   the sentence that teaches the item.
+
+   Two limits keep this from becoming a loophole:
+
+   - the item itself must anchor the pattern (at least one of its words, in
+     either direction of containment), so examples cannot manufacture a link;
+   - a **pattern-shaped item** (`不但……，而且……`) is refused outright, because a
+     pattern's own examples quote its synonyms and would otherwise re-admit the
+     match the word rule exists to prevent.
+
+   A **synonym-list row** defeats the rule the other way: `7-9.082
+   无非／不过／只不过／只是…… 而已／罢了` names six alternatives, so a single
+   member (`只是`) can never corroborate all of them. Those stay unmatched. Automatic matching stays strict, so this
    cannot quietly widen the accepted set. It is deliberately narrow: `为了……`
    still does not reach 4.17.4 (which requires `而`, absent from both the item
    and its examples), and `不但…而且…` still does not reach 4.01.1.
