@@ -213,7 +213,7 @@ its `/chinese/` and `/explore/` variants.
 | `/confirm-deletion` | Web delete flow lives in profile |
 | `/faq` | |
 | `/discussions`, `/feed` | |
-| `/grammar`, `/grammar/view/:id` | |
+| `/grammar/view/:id` | The grammar list and point detail are web routes since SPEC-119; only Classic's `/grammar/view/:id` shape (two segments, no web equivalent) still redirects |
 | `/gutenberg` (+ `:id?` `:page?` `:title?`) | |
 | `/hindi/bookmarklet` | |
 | `/klingon/keyboard` | |

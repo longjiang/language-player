@@ -421,6 +421,11 @@ Decisions worth knowing:
   both passed as props, because filtering is local. Comfortably inside the
   spec's stated ceiling, but it is the reason the "move filtering server-side"
   follow-up exists.
+- **The proxy had to learn the route.** `/grammar` was still in SPEC-071's
+  Classic-only table, so every visit was 308'd to the Nuxt app at
+  `v2.languageplayer.io` — the nav item looked wired to v2 even though the page
+  existed. Both `/grammar` and `/grammar/:id` are web routes now; Classic's
+  `/grammar/view/:id` (two segments, no web equivalent) still redirects.
 - **Group-header translations are lazy.** Category names are Chinese data with no
   English column, so they are translated through `translateText` one name at a
   time, cached per L1 for the page's life, and only for nodes actually expanded.
