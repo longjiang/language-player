@@ -29,6 +29,10 @@ import { resetSyncEngineForLogout } from '@/lib/sync-engine';
 import { clearRecentSearchesStorage } from '@/lib/recent-searches-storage';
 import { setOfflineModeEnabled } from '@/lib/offline-mode';
 import { SUBSCRIPTION_CACHE_KEY } from '@/lib/subscription-cache';
+import {
+  GRAMMAR_PROGRESS_STORAGE_KEY,
+  resetGrammarProgressCache,
+} from '@/hooks/use-grammar-progress';
 
 const SECURE_KEYS = [
   'lp_settings',               // SettingsV2
@@ -45,6 +49,7 @@ const ASYNC_EXACT_KEYS = [
   'notes_sync_queue',          // legacy notes queue (pre-sync.db)
   'lp_epub_library_v1',        // bookshelf metadata
   'lp:srs-test-cache',         // per-card test results (derived from SRS cards)
+  GRAMMAR_PROGRESS_STORAGE_KEY, // grammar study progress, device copy (SPEC-120/121)
 ];
 
 const ASYNC_PREFIXES = [
@@ -90,6 +95,9 @@ export async function wipeUserData(): Promise<void> {
     }
   }
   await clearRecentSearchesStorage();
+  // The device copy is gone above; drop the process-level copy too, so the next
+  // account's chip does not briefly show this one's marks.
+  resetGrammarProgressCache();
 
   try {
     const db = await openSyncDB();

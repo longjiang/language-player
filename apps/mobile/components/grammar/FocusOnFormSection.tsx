@@ -1,0 +1,134 @@
+import React, { useState } from 'react';
+import { Linking, Pressable, Text, View } from 'react-native';
+import { BookOpen, Play } from 'lucide-react-native';
+import type { FocusOnFormPoint } from '@langplayer/textbooks';
+import { useT } from '@/hooks/use-t';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { useTextListTranslation } from '@/hooks/use-text-list-translation';
+import { useGrammarItem } from '@/hooks/use-grammar-item';
+import { TokenizedText } from '@/components/TokenizedText';
+import { ICON_MUTED, ICON_PRIMARY } from '@/lib/theme-colors';
+import {
+  highlightForms,
+  rowExamples,
+  rowLectureUrl,
+  rowTitle,
+  type GrammarItemRow,
+} from '@/lib/grammar';
+import { GrammarPointDialog } from './GrammarPointDialog';
+
+/**
+ * The **Focus on Form** section at the foot of a task (SPEC-121), mobile port.
+ *
+ * One chip per grammar point the task declares. The chip shows the pattern, its translation and
+ * the first example sentence (the task's own when authored, else the syllabus's), and opens the
+ * detail view in a dialog.
+ *
+ * Renders nothing for the tasks that declare no points — which is most of the unit.
+ */
+export function FocusOnFormSection({ points }: { points: FocusOnFormPoint[] }) {
+  const t = useT();
+  const [open, setOpen] = useState<{ row: GrammarItemRow; examples: string[] } | null>(null);
+
+  if (points.length === 0) return null;
+
+  return (
+    <View className="gap-3 border-t border-border pt-4">
+      <Text className="text-sm font-semibold text-foreground">{t('title.focus_on_form')}</Text>
+      {points.map((point) => (
+        <GrammarChip key={point.grammarPointId} point={point} onOpen={setOpen} />
+      ))}
+      <GrammarPointDialog
+        row={open?.row ?? null}
+        extraExamples={open?.examples ?? []}
+        matchedBankLabel={
+          open?.row?.matched_bank_id && open.row['2010_code']
+            ? `${open.row['2010_code']} ${open.row['2010_structure']}`
+            : null
+        }
+        onClose={() => setOpen(null)}
+      />
+    </View>
+  );
+}
+
+/**
+ * One grammar point as a pressable card.
+ *
+ * The lecture is a **sibling** pressable, not nested inside the card's own: two targets that
+ * mean different things (open the detail vs leave for a video) cannot be one button, and nesting
+ * them makes the inner one unreachable. With no lecture the icon moves inside the card, so the
+ * whole card still opens the dialog.
+ *
+ * A chip whose row is still loading — or whose id the corpus no longer has — renders nothing.
+ */
+function GrammarChip({
+  point,
+  onOpen,
+}: {
+  point: FocusOnFormPoint;
+  onOpen: (value: { row: GrammarItemRow; examples: string[] }) => void;
+}) {
+  const t = useT();
+  const { l1Lang, l2Lang } = useLanguage();
+  const row = useGrammarItem(point.grammarPointId);
+
+  const title = row ? rowTitle(row) : '';
+  const customExamples = (point.examples ?? []).map((s) => s.trim()).filter(Boolean);
+  const example = row ? (customExamples[0] ?? rowExamples(row)[0] ?? '') : '';
+
+  // Title and sentence in one request; a pending or failed translation renders nothing.
+  const lines = [title, example].filter(Boolean);
+  const translations = useTextListTranslation(lines, l1Lang.code, l2Lang.code, true);
+  const titleTranslation = title ? translations?.[0] ?? '' : '';
+  const exampleTranslation = title && example ? translations?.[1] ?? '' : '';
+
+  if (!row) return null;
+
+  const lecture = rowLectureUrl(row);
+  const highlight = highlightForms(row);
+
+  const content = (
+    <View className="gap-1">
+      <View className="flex-row items-start gap-2">
+        {!lecture && <BookOpen size={14} color={ICON_MUTED} style={{ marginTop: 2 }} />}
+        <View className="flex-1">
+          <TokenizedText text={title} l2Code={l2Lang.code} highlightTerms={highlight} />
+        </View>
+      </View>
+      {titleTranslation !== '' && titleTranslation !== title && (
+        <Text className="text-xs text-muted-foreground">{titleTranslation}</Text>
+      )}
+      {example !== '' && (
+        <View className="mt-1">
+          <TokenizedText text={example} l2Code={l2Lang.code} highlightTerms={highlight} />
+        </View>
+      )}
+      {exampleTranslation !== '' && exampleTranslation !== example && (
+        <Text className="text-xs italic text-muted-foreground">{exampleTranslation}</Text>
+      )}
+    </View>
+  );
+
+  return (
+    <View className="flex-row items-start gap-3 rounded-lg border border-border bg-card p-3">
+      {lecture && (
+        <Pressable
+          onPress={() => void Linking.openURL(lecture)}
+          accessibilityRole="link"
+          accessibilityLabel={t('action.watch_video_lecture')}
+          className="h-8 w-8 items-center justify-center rounded-md border border-border"
+        >
+          <Play size={16} color={ICON_PRIMARY} />
+        </Pressable>
+      )}
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => onOpen({ row, examples: customExamples })}
+        className="flex-1"
+      >
+        {content}
+      </Pressable>
+    </View>
+  );
+}

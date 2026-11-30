@@ -14,6 +14,7 @@ import { useInstructionTranslation } from '@/hooks/use-instruction-translation';
 import { useTaskSave } from './use-task-save';
 import { useTextbookTask } from './task-provider';
 import { WordBank } from './WordBank';
+import { FocusOnFormSection } from '@/components/grammar/FocusOnFormSection';
 import {
   adjacentTasks,
   dialogBankIds,
@@ -327,6 +328,13 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
             </Pressable>
           )}
         </View>
+      )}
+
+      {/* The task's grammar points, last on the page: a reference handed to the student
+          after the exercise, not part of it (SPEC-121). Tapping a chip opens the detail
+          view, so the point is explained where it was needed without leaving the task. */}
+      {task.focusOnForm && task.focusOnForm.length > 0 && (
+        <FocusOnFormSection points={task.focusOnForm} />
       )}
 
       <Text className="text-xs text-muted-foreground">{book.title}</Text>
