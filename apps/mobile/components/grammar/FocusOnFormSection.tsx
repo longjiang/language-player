@@ -1,9 +1,14 @@
 import React, { useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 import { BookOpen, Play } from 'lucide-react-native';
-import type { FocusOnFormPoint } from '@langplayer/textbooks';
+import {
+  TBLT_HSK4_FOCUS_ON_FORM_INSTRUCTION,
+  type FocusOnFormPoint,
+} from '@langplayer/textbooks';
 import { useT } from '@/hooks/use-t';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useSettingsContext } from '@/contexts/SettingsContext';
+import { useInstructionTranslation } from '@/hooks/use-instruction-translation';
 import { useTextListTranslation } from '@/hooks/use-text-list-translation';
 import { useGrammarItem } from '@/hooks/use-grammar-item';
 import { TokenizedText } from '@/components/TokenizedText';
@@ -28,13 +33,30 @@ import { GrammarPointDialog } from './GrammarPointDialog';
  */
 export function FocusOnFormSection({ points }: { points: FocusOnFormPoint[] }) {
   const t = useT();
+  const { l1Lang, l2Lang } = useLanguage();
+  const { getL2 } = useSettingsContext();
   const [open, setOpen] = useState<{ row: GrammarItemRow; examples: string[] } | null>(null);
+
+  // Instructional prose follows the instructions' rule: the L2 line is the content, the L1 line
+  // under it is support, and the learner's display setting decides whether it is shown.
+  const instructionTranslation = useInstructionTranslation(
+    TBLT_HSK4_FOCUS_ON_FORM_INSTRUCTION,
+    l1Lang.code,
+    l2Lang.code,
+    getL2(l2Lang.code).display.translation,
+  );
 
   if (points.length === 0) return null;
 
   return (
     <View className="gap-3 border-t border-border pt-4">
-      <Text className="text-sm font-semibold text-foreground">{t('title.focus_on_form')}</Text>
+      <View className="gap-1">
+        <Text className="text-sm font-semibold text-foreground">{t('title.focus_on_form')}</Text>
+        <TokenizedText text={TBLT_HSK4_FOCUS_ON_FORM_INSTRUCTION} l2Code={l2Lang.code} />
+        {instructionTranslation && (
+          <Text className="text-xs text-muted-foreground">{instructionTranslation}</Text>
+        )}
+      </View>
       {points.map((point) => (
         <GrammarChip key={point.grammarPointId} point={point} onOpen={setOpen} />
       ))}
@@ -100,12 +122,20 @@ function GrammarChip({
         <Text className="text-xs text-muted-foreground">{titleTranslation}</Text>
       )}
       {example !== '' && (
-        <View className="mt-1">
-          <TokenizedText text={example} l2Code={l2Lang.code} highlightTerms={highlight} />
+        // Bulleted, with air above it, so the example reads as a quotation of the pattern
+        // rather than a continuation of its name. The translation stays inside the bullet's
+        // column so it lines up under the sentence.
+        <View className="mt-3 flex-row items-start gap-1.5">
+          <Text className="text-sm text-muted-foreground">•</Text>
+          <View className="flex-1">
+            <TokenizedText text={example} l2Code={l2Lang.code} highlightTerms={highlight} />
+            {exampleTranslation !== '' && exampleTranslation !== example && (
+              <Text className="mt-0.5 text-xs italic text-muted-foreground">
+                {exampleTranslation}
+              </Text>
+            )}
+          </View>
         </View>
-      )}
-      {exampleTranslation !== '' && exampleTranslation !== example && (
-        <Text className="text-xs italic text-muted-foreground">{exampleTranslation}</Text>
       )}
     </View>
   );
