@@ -234,6 +234,7 @@
         "undo": "Deshacer",
         "unlike_video": "Ya no me gusta el video",
         "unmark_all_not_interested": "Quitar \"No me interesa\" de todos",
+        "unmark_complete": "Quitar marca de completado",
         "unsubscribe": "Cancelar suscripción",
         "unsubscribe_all": "Cancelar suscripción a todos",
         "update_embeddings": "Actualizar embeddings ahora",

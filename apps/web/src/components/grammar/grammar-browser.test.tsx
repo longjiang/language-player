@@ -34,6 +34,15 @@ vi.mock('@/components/tokenized-text', () => ({
 vi.mock('@/components/grammar/use-grammar-translation', () => ({
   useGrammarTranslation: () => '',
 }));
+// Study progress is covered by its own test; here the rows only need a store.
+vi.mock('@/providers/grammar-progress-provider', () => ({
+  useGrammarProgress: () => ({
+    ready: true,
+    isComplete: () => false,
+    isPending: () => false,
+    setComplete: async () => true,
+  }),
+}));
 
 import { GrammarBrowser } from './grammar-browser';
 

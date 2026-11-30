@@ -3,13 +3,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, ChevronLeft, ChevronRight, Play } from 'lucide-react';
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, Loader2, Play } from 'lucide-react';
 import type { DictionaryEntry } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
 import { useLanguage } from '@/providers/language-provider';
 import { TokenizedText } from '@/components/tokenized-text';
 import { DictionaryEntryTabs } from '@/components/dictionary-entry-tabs';
 import { useGrammarTranslation } from '@/components/grammar/use-grammar-translation';
+import { useGrammarProgress } from '@/providers/grammar-progress-provider';
 import { baseCode } from '@/lib/language-data';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log } from '@/lib/logger';
@@ -272,7 +273,57 @@ export function GrammarDetail({ l1, l2, id, result }: GrammarDetailProps) {
           />
         </section>
       )}
+
+      {/* 5. Study progress (SPEC-120). */}
+      <div className="mt-6">
+        <GrammarCompleteButton scale={scale} pointId={rowKey(scale, row)} />
+      </div>
     </div>
+  );
+}
+
+/**
+ * Mark / unmark this point as studied.
+ *
+ * Deliberately not optimistic: the spinner is shown while the write is in
+ * flight and the label flips only once it has landed, so a failed save cannot
+ * look like a completed one. For a signed-out learner the device copy is the
+ * save, and it flips immediately.
+ */
+function GrammarCompleteButton({ scale, pointId }: { scale: GrammarScale; pointId: string }) {
+  const t = useT();
+  const { isComplete, isPending, setComplete } = useGrammarProgress();
+  const [busy, setBusy] = useState(false);
+
+  const complete = isComplete(scale, pointId);
+  const working = busy || isPending(scale, pointId);
+
+  const onClick = async () => {
+    if (working) return;
+    setBusy(true);
+    await setComplete(scale, pointId, !complete, { optimistic: false });
+    setBusy(false);
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={working}
+      aria-busy={working}
+      className={
+        complete
+          ? 'inline-flex items-center gap-2 rounded-md border border-border px-4 py-2 text-sm text-foreground transition-colors hover:bg-muted disabled:opacity-60'
+          : 'inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60'
+      }
+    >
+      {working ? (
+        <Loader2 className="h-4 w-4 animate-spin" />
+      ) : complete ? (
+        <Check className="h-4 w-4" />
+      ) : null}
+      {complete ? t('action.unmark_complete') : t('action.mark_complete')}
+    </button>
   );
 }
 

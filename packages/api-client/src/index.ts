@@ -25,6 +25,12 @@ export type {
   SrsReconcileResponse,
   UserSettingsResponse,
 } from './user-data-columns';
+export { getGrammarProgress, setGrammarCompletion } from './grammar-progress';
+export type {
+  GrammarCompletion,
+  GrammarProgressResponse,
+  GrammarCompletionInput,
+} from './grammar-progress';
 export { useNotes } from './notes';
 export { useInflection } from './inflection';
 export { useStreamingExplanation } from './chat';

@@ -3,12 +3,14 @@
 import { Play } from 'lucide-react';
 import { useT } from '@/hooks/use-t';
 import { TokenizedText } from '@/components/tokenized-text';
+import { useGrammarProgress } from '@/providers/grammar-progress-provider';
 import {
   highlightForms,
   levelLabel,
   rowBreadcrumb,
   rowCode,
   rowGloss,
+  rowKey,
   rowLectureUrl,
   rowLevel,
   rowTitle,
@@ -45,6 +47,14 @@ export function GrammarRow({ scale, row, l2Code, onOpen }: GrammarRowProps) {
   const breadcrumb = rowBreadcrumb(row);
   const level = rowLevel(scale, row);
 
+  // Study progress (SPEC-120). The key is the row's routing id: the 2025 item
+  // id, or the 2010 bank row id — not the 2010 `code`, which is shared by
+  // several rows.
+  const pointId = rowKey(scale, row);
+  const { isComplete, isPending, setComplete } = useGrammarProgress();
+  const complete = isComplete(scale, pointId);
+  const pending = isPending(scale, pointId);
+
   const openLecture = (event: React.MouseEvent) => {
     event.stopPropagation();
     log('[LP Web] grammar lecture opened for %s', code);
@@ -54,7 +64,7 @@ export function GrammarRow({ scale, row, l2Code, onOpen }: GrammarRowProps) {
   const handleRowClick = (event: React.MouseEvent<HTMLLIElement>) => {
     // The id/play controls handle their own clicks; a token already stopped
     // propagation before this point.
-    if ((event.target as HTMLElement).closest('button, a')) return;
+    if ((event.target as HTMLElement).closest('button, a, input, label')) return;
     onOpen();
   };
 
@@ -64,6 +74,20 @@ export function GrammarRow({ scale, row, l2Code, onOpen }: GrammarRowProps) {
       className="cursor-pointer border-b border-border transition-colors last:border-b-0 hover:bg-muted/50"
     >
       <div className="flex flex-wrap items-start gap-3 px-3 py-2.5 sm:flex-nowrap sm:items-center sm:gap-4">
+        {/* Study progress: marking a point complete never navigates. */}
+        <input
+          type="checkbox"
+          checked={complete}
+          disabled={pending}
+          onClick={(event) => event.stopPropagation()}
+          onChange={(event) => {
+            event.stopPropagation();
+            void setComplete(scale, pointId, event.target.checked);
+          }}
+          aria-label={complete ? t('action.unmark_complete') : t('action.mark_complete')}
+          className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-border accent-primary sm:mt-0"
+        />
+
         {/* Col 1 + 2: id/code button, then the lecture play control. */}
         <div className="flex w-[4.5rem] shrink-0 items-center gap-1">
           <button
@@ -129,6 +153,7 @@ export function GrammarTableHeader() {
   const t = useT();
   return (
     <div className="hidden items-center gap-4 border-b border-border bg-muted/40 px-3 py-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground sm:flex">
+      <span className="w-4 shrink-0" aria-hidden="true" />
       <span className="w-[4.5rem] shrink-0">{t('label.id')}</span>
       <span className="min-w-0 flex-1">{t('action.grammar_points')}</span>
       <span className="w-[4.5rem] shrink-0 text-right">{t('label.level')}</span>

@@ -22,6 +22,8 @@
     Classic implementation this replaces
   - [SPEC-095](095-interactive-textbook.md) — the Study section this joins
   - [SPEC-114](114-tokenized-dictionary-surfaces.md) — tokenized surfaces
+  - [SPEC-120](120-grammar-study-progress.md) — the per-row checkbox and the
+    detail page's Mark complete button
 
 ## Overview
 
@@ -145,6 +147,7 @@ scroll; an explicit button is cheaper and keyboard-reachable).
 
 | Col | Content |
 |---|---|
+| 0 | A **completion checkbox** (SPEC-120) marking the point as studied. Toggling it must not navigate. |
 | 1 | The `id` (2025) or `code` (2010) as a **button** — opens the detail view. It is a button, not a link, so the lecture is not reachable from here by accident. |
 | 2 | A **play** icon button when a lecture URL exists; disabled/hidden when not. Opens the lecture in a new tab. |
 | 3 | The point itself: **tokenized Chinese**. 2025 shows the CSV's `title` (e.g. `能愿动词 需要`); 2010 shows `structure`. |
@@ -214,6 +217,8 @@ rather than replacing it.
    `showDefinitionTab`, giving **Dictionary · Video Examples · Let DeepSeek
    explain · External · Corpus**, and **no Inflection tab** (the component
    already hides it for Chinese via `isInflectable`).
+5. **Study progress** — a **Mark complete** button below the dictionary panels
+   that turns into **Unmark complete** once saved (SPEC-120).
 
 ### Which term the dictionary looks up
 

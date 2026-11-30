@@ -9,6 +9,7 @@ const USER_LOCAL_KEYS = [
   'zthSrsProgress',            // SRS cards + daily limit
   'zthSpeechSettings',         // speech settings
   'zthSavedWords',             // saved words
+  'zthGrammarComplete',        // grammar study progress (device copy)
   'zthSavedWordsPendingOps',   // legacy saved-word queue
   'lpSavedWordsAnonMerged',    // anonymous → account merge flag
   // Legacy Classic settings keys (migrated into lp_settings):

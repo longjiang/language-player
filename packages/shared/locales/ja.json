@@ -234,6 +234,7 @@
         "undo": "元に戻す",
         "unlike_video": "動画のいいねを取り消し",
         "unmark_all_not_interested": "すべての「興味なし」を解除",
+        "unmark_complete": "完了を取り消す",
         "unsubscribe": "購読解除",
         "unsubscribe_all": "すべて登録解除",
         "update_embeddings": "埋め込みを今すぐ更新",
