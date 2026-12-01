@@ -135,18 +135,22 @@ The same report is available inside the interactive textbook, on web and mobile,
 for the two task shapes that produce student language. Both are ungraded, which
 is why the report matters: nothing else tells the student what to improve.
 
-- **Composition** (`freeWrite`, `noteCards`) — a *Corrective feedback* button
-  sits with the task controls, before the buttons that resolve the task. It
-  reads `compositionText(task, responses)` (SPEC-095 content model): the
-  free-write bodies, plus any **note-card heading the student wrote**
-  (`headingBlankId`). A printed card title is the workbook's text and is
-  excluded; `roleplay` requirements are short scene answers, not composition.
-  The button is disabled until something has been written.
-- **Role play** (`roleplay`, the AI Chat tasks) — each chat row gets a
-  *Corrective feedback* button once a conversation exists. It fetches the
-  stored conversation (`GET /ai-chat/conversations/:id`, SPEC-115) and flattens
-  it into turns: the student's dialogue and actions, the AI's dialogue and
-  narration.
+- **Composition** (`freeWrite`, `noteCards`) — a small **Corrective feedback**
+  button sits **directly below each text area, right-aligned**. It reports on
+  **that surface's text only**, which is what makes a multi-card task (D ➎/➏'s
+  note cards) work: each card is reviewed on its own, not as one concatenated
+  task. It is disabled until the surface has text. Being below the area (not
+  overlaying it) keeps the text and the textarea's resize handle clear. Printed
+  card titles and `roleplay` requirements are not writing surfaces and get no
+  button.
+- **Role play** (`roleplay`, the AI Chat tasks) — the button lives **in the chat
+  itself**, in the composer row next to Say/Do: right-aligned, the same pill
+  size, labelled *Corrective feedback*. It is shown only once the conversation exists, so
+  the chat button on the task page stays Start/Resume only. Pressing it fetches
+  the stored conversation (`GET /ai-chat/conversations/:id`, SPEC-115),
+  flattens it into turns (the student's dialogue and actions, the AI's dialogue
+  and narration) and opens the report over the chat; a load failure is reported
+  in the composer row, where the button was pressed.
 
 **Only the student's turns are corrected.** The AI's questions and the scene
 narration are *context* — they are why the learner's utterances make sense — but
@@ -433,7 +437,6 @@ The prompt itself is not translated: it instructs the model to write prose in
 | `packages/utils/src/corrective-feedback.test.ts` | unit tests for the above |
 | `apps/web/src/app/api/grammar/catalog/route.ts` | trimmed, cached catalog |
 | `apps/web/src/lib/corrective-feedback.ts` | orchestration: catalog → stage 1 → retrieval → stage 2 → merge |
-| `packages/textbooks/src/composition.ts` | `isCompositionTask` / `compositionText` (the student's prose) |
 | `apps/web/src/components/reader/corrective-feedback-dialog.tsx` | the dialog (accepts a text or chat source) |
 | `apps/web/src/components/reader/feedback-word-card.tsx` | one suggestion as a savable `DictionaryEntryCard` |
 | `apps/mobile/lib/corrective-feedback.ts` | mobile transport: Flask `/chatgpt` + `/grammar/items` (trimmed on device) |
@@ -457,11 +460,12 @@ The prompt itself is not translated: it instructs the model to write prose in
    (`溺爱`, not `溺爱我`), whose save button adds it to the vocabulary list.
 6. Mobile renders the same sections from the same shared pipeline, and a chip
    opens the SPEC-121 dialog without losing the report.
-7. A composition task shows the feedback button only when it has a
-   `freeWrite`/`noteCards` stimulus, and the report contains the student's prose
-   and not a printed note-card title.
-8. A role-play chat shows the feedback button only after a conversation exists,
-   and no issue quotes an AI turn or the narration.
+7. Every writing surface (`freeWrite` and each `noteCards` card) carries its
+   own Feedback button, disabled until that surface has text, and pressing it
+   reports on that surface only.
+8. The role-play chat shows Feedback in its composer row only after a
+   conversation exists; the task row itself offers Start/Resume only, and no
+   issue quotes an AI turn or the narration.
 6. A note shorter than 20 characters shows the empty state without a network
    call; a failed call shows the error state with Regenerate.
 7. All new strings resolve through `t()`; no hardcoded English in the UI.
@@ -476,8 +480,7 @@ The prompt itself is not translated: it instructs the model to write prose in
 | Mobile transport | `apps/mobile/lib/corrective-feedback.ts` (`/grammar/items` trimmed on device + `/chatgpt`) |
 | Web views | `apps/web/src/components/reader/corrective-feedback-dialog.tsx`, `feedback-word-card.tsx` |
 | Mobile views | `apps/mobile/components/reader/CorrectiveFeedbackDialog.tsx`, `FeedbackWordCard.tsx` |
-| Composition detection | `packages/textbooks/src/composition.ts` |
-| Task entry points | `TaskShell` (web + mobile) for composition; `Roleplay` (web + mobile) for chats |
+| Task entry points | `FreeWrite` (per text area, via `task-feedback` context) and the chat composer in `ChatConversation` / `ChatConversationView` (per conversation) |
 | Toolbar | `PaginatedReader` on each platform, `onOpenFeedback` prop, notes reader passes it |
 
 Commits: `c138a794f` (spec), `05b0ed33b` (shared primitives), `aa0d74d6e` (web),

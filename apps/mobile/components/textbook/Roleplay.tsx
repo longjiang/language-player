@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { FilePenLine, MessageCircle, RotateCcw, X } from 'lucide-react-native';
+import { MessageCircle, RotateCcw, X } from 'lucide-react-native';
 import {
   emphasisRanges,
   roleplayRequirementsReady,
@@ -73,41 +73,17 @@ export function Roleplay({ stimulus }: { stimulus: RoleplayStimulus }) {
 
   /** The chat whose panel is open, by spec id. */
   const [openChat, setOpenChat] = useState<RoleplayChatSpec | null>(null);
-  /** The report being shown (null = closed), and the chat it is loading for. */
+  /** The report being shown (null = closed), built by the chat panel. */
   const [feedbackSource, setFeedbackSource] = useState<CorrectiveFeedbackSource | null>(null);
-  const [feedbackLoadingId, setFeedbackLoadingId] = useState<string | null>(null);
-  const [feedbackErrorId, setFeedbackErrorId] = useState<string | null>(null);
-
   /**
-   * Load the conversation and report on it. The full transcript is context; the
-   * shared chat prompt corrects only the learner's turns (SPEC-122 § Tasks).
+   * Close the chat panel when its report opens: a second full-screen modal plus
+   * the report's grammar dialog is the stack that hides the chip dialog on iOS.
+   * The conversation is stored, so Resume returns to it.
    */
-  const openFeedback = useCallback(
-    async (chat: RoleplayChatSpec, conversationId: string) => {
-      setFeedbackLoadingId(chat.id);
-      setFeedbackErrorId(null);
-      try {
-        const detail = await getAiChatConversation(conversationId);
-        setFeedbackSource({
-          kind: 'chat',
-          turns: chatTurnsFromMessages(detail.messages),
-          situation: detail.conversation.situation,
-          studentRole: detail.conversation.studentRole,
-          aiRole: detail.conversation.aiRole,
-        });
-      } catch (error) {
-        logerr(
-          `[LP Mobile] roleplay feedback: could not load conversation ${conversationId}: ${
-            error instanceof Error ? error.stack ?? error.message : String(error)
-          }`,
-        );
-        setFeedbackErrorId(chat.id);
-      } finally {
-        setFeedbackLoadingId(null);
-      }
-    },
-    [],
-  );
+  const openFeedbackReport = useCallback((source: CorrectiveFeedbackSource) => {
+    setOpenChat(null);
+    setFeedbackSource(source);
+  }, []);
 
   const openPanel = useCallback(
     (chat: RoleplayChatSpec) => {
@@ -163,46 +139,20 @@ export function Roleplay({ stimulus }: { stimulus: RoleplayStimulus }) {
                   />
                 </View>
               </View>
-              <View className="flex-row gap-2">
-                {/* Only a started conversation has language to review. */}
-                {conversationId && (
-                  <Pressable
-                    onPress={() => void openFeedback(chat, conversationId)}
-                    disabled={feedbackLoadingId === chat.id}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('action.corrective_feedback')}
-                    className={`flex-row items-center gap-1.5 rounded-md border border-border px-3 py-2 ${
-                      feedbackLoadingId === chat.id ? 'opacity-50' : 'active:bg-muted'
-                    }`}
-                  >
-                    {feedbackLoadingId === chat.id ? (
-                      <ActivityIndicator size="small" color={ICON_MUTED} />
-                    ) : (
-                      <FilePenLine size={16} color={ICON_MUTED} />
-                    )}
-                    <Text className="text-sm text-foreground">
-                      {t('action.corrective_feedback')}
-                    </Text>
-                  </Pressable>
-                )}
-                <Pressable
-                  onPress={() => openPanel(chat)}
-                  disabled={!conversationId && !ready}
-                  accessibilityRole="button"
-                  className={`flex-1 items-center rounded-md bg-primary px-4 py-2 ${
-                    !conversationId && !ready ? 'opacity-50' : ''
-                  }`}
-                >
-                  <Text className="text-sm font-medium text-primary-foreground">
-                    {conversationId
-                      ? t('action.resume_chat_number', { number: chat.id })
-                      : t('action.start_chat_number', { number: chat.id })}
-                  </Text>
-                </Pressable>
-              </View>
-              {feedbackErrorId === chat.id && (
-                <Text className="text-xs text-destructive">{t('msg.feedback_failed')}</Text>
-              )}
+              <Pressable
+                onPress={() => openPanel(chat)}
+                disabled={!conversationId && !ready}
+                accessibilityRole="button"
+                className={`items-center rounded-md bg-primary px-4 py-2 ${
+                  !conversationId && !ready ? 'opacity-50' : ''
+                }`}
+              >
+                <Text className="text-sm font-medium text-primary-foreground">
+                  {conversationId
+                    ? t('action.resume_chat_number', { number: chat.id })
+                    : t('action.start_chat_number', { number: chat.id })}
+                </Text>
+              </Pressable>
             </View>
           );
         })}
@@ -239,6 +189,7 @@ export function Roleplay({ stimulus }: { stimulus: RoleplayStimulus }) {
           stimulus={stimulus}
           proLoaded={loaded}
           isPro={isPro}
+          onFeedback={openFeedbackReport}
           onClose={() => setOpenChat(null)}
         />
       ) : null}
@@ -325,12 +276,15 @@ function RoleplayChatPanel({
   stimulus,
   proLoaded,
   isPro,
+  onFeedback,
   onClose,
 }: {
   chat: RoleplayChatSpec;
   stimulus: RoleplayStimulus;
   proLoaded: boolean;
   isPro: boolean;
+  /** Receives the report source built from the loaded conversation. */
+  onFeedback: (source: CorrectiveFeedbackSource) => void;
   onClose: () => void;
 }) {
   const ctx = useTextbookTask()!;
@@ -350,7 +304,38 @@ function RoleplayChatPanel({
 
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [feedbackLoading, setFeedbackLoading] = useState(false);
+  const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const inFlight = useRef(false);
+
+  /**
+   * Load the conversation and hand its transcript to the report. The whole
+   * transcript is context; only the learner's turns are corrected (SPEC-122).
+   */
+  const requestFeedback = useCallback(async () => {
+    if (!conversationId || feedbackLoading) return;
+    setFeedbackLoading(true);
+    setFeedbackError(null);
+    try {
+      const detail = await getAiChatConversation(conversationId);
+      onFeedback({
+        kind: 'chat',
+        turns: chatTurnsFromMessages(detail.messages),
+        situation: detail.conversation.situation,
+        studentRole: detail.conversation.studentRole,
+        aiRole: detail.conversation.aiRole,
+      });
+    } catch (err) {
+      logerr(
+        `[LP Mobile] roleplay feedback: could not load conversation ${conversationId}: ${
+          err instanceof Error ? err.stack ?? err.message : String(err)
+        }`,
+      );
+      setFeedbackError(t('msg.feedback_failed'));
+    } finally {
+      setFeedbackLoading(false);
+    }
+  }, [conversationId, feedbackLoading, onFeedback, t]);
 
   const start = useCallback(async () => {
     if (inFlight.current) return;
@@ -450,6 +435,9 @@ function RoleplayChatPanel({
                 conversationId={conversationId}
                 embedded
                 onStartOver={startOver}
+                onFeedback={() => void requestFeedback()}
+                feedbackLoading={feedbackLoading}
+                feedbackError={feedbackError}
               />
             </AiChatProvider>
           </View>

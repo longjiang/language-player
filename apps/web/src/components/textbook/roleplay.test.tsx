@@ -31,9 +31,24 @@ vi.mock('@/components/ai-chat/ai-chat-provider', () => ({
   AiChatProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 vi.mock('@/components/ai-chat/chat-conversation', () => ({
-  ChatConversation: ({ conversationId, embedded }: { conversationId: string; embedded?: boolean }) => (
-    <div data-testid="conversation" data-embedded={String(Boolean(embedded))}>
-      {conversationId}
+  ChatConversation: ({
+    conversationId,
+    embedded,
+    onFeedback,
+  }: {
+    conversationId: string;
+    embedded?: boolean;
+    onFeedback?: () => void;
+  }) => (
+    <div>
+      <div data-testid="conversation" data-embedded={String(Boolean(embedded))}>
+        {conversationId}
+      </div>
+      {onFeedback && (
+        <button data-testid="chat-feedback" onClick={onFeedback}>
+          feedback
+        </button>
+      )}
     </div>
   ),
 }));
@@ -175,21 +190,13 @@ describe('六C ➐: the role-play', () => {
     expect(document.querySelector('[data-testid="conversation"]')?.textContent).toBe('conv-1');
   });
 
-  it('reports on a started conversation as a chat source with the student turns', async () => {
+  it('reports on the open conversation from the composer, student turns only', async () => {
     await renderC7();
     await fillRequirements();
     await act(async () => chatButtons()[0]!.click());
 
-    // Close the panel; the task row is behind it.
-    await act(async () =>
-      document.querySelector('[aria-label="action.close"]')!.dispatchEvent(
-        new MouseEvent('click', { bubbles: true }),
-      ),
-    );
-
-    const feedback = buttons().find(
-      (button) => button.textContent === 'action.corrective_feedback',
-    )!;
+    // The report is offered inside the conversation, next to Say/Do.
+    const feedback = document.querySelector('[data-testid="chat-feedback"]') as HTMLButtonElement;
     expect(feedback).toBeTruthy();
     await act(async () => feedback.click());
 

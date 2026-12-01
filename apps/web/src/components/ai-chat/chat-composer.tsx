@@ -12,10 +12,17 @@ export function ChatComposer({
   onSend,
   disabled,
   l2Name,
+  onFeedback,
+  feedbackLoading = false,
+  feedbackError = null,
 }: {
   onSend: (text: string, kind: AiChatMessageKind) => void;
   disabled: boolean;
   l2Name: string;
+  /** Optional: the host offers a report on the conversation (role-play task). */
+  onFeedback?: () => void;
+  feedbackLoading?: boolean;
+  feedbackError?: string | null;
 }) {
   const t = useT();
   const [text, setText] = useState('');
@@ -56,7 +63,22 @@ export function ChatComposer({
             {value === 'say' ? t('action.say') : t('action.do')}
           </button>
         ))}
+        {onFeedback && (
+          <button
+            type="button"
+            onClick={onFeedback}
+            disabled={feedbackLoading}
+            className="ml-auto rounded-full px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
+          >
+            {feedbackLoading ? (
+              <Loader2 className="inline h-3 w-3 animate-spin" aria-hidden />
+            ) : (
+              t('action.corrective_feedback')
+            )}
+          </button>
+        )}
       </div>
+      {feedbackError && <p className="mb-2 text-xs text-destructive">{feedbackError}</p>}
       <div className="flex items-end gap-2">
         <textarea
           ref={textareaRef}

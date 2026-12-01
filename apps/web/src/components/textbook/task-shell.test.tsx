@@ -39,7 +39,10 @@ const buttons = () => [...document.querySelectorAll('button')] as HTMLButtonElem
  * icon-only (their names are accessible labels, not text), so they carry no text and are left
  * out — this test is about the control group's labels.
  */
-const labels = () => buttons().map((b) => b.textContent ?? '').filter(Boolean);
+const labels = () =>
+  buttons()
+    .map((b) => b.textContent ?? '')
+    .filter((label) => Boolean(label) && label !== 'action.corrective_feedback');
 const button = (label: string) => buttons().find((b) => b.textContent === label);
 
 /** The task's attempt in its own save slot (one per task, SPEC-111). */
@@ -270,29 +273,31 @@ describe('a written task’s controls', () => {
   it('offers Mark as complete, a secondary Save, then Next', async () => {
     await renderWritten();
 
-    expect(labels()).toEqual([
-      'action.corrective_feedback',
-      'action.mark_complete',
-      'action.save',
-      'action.next',
-    ]);
-    // Completion is the primary (filled) control; the rest are the outline style.
+    expect(labels()).toEqual(['action.mark_complete', 'action.save', 'action.next']);
+    // Completion is the primary (filled) control; Save and Next are the outline style.
     expect(button('action.mark_complete')!.className).toContain('bg-primary');
-    expect(button('action.corrective_feedback')!.className).toContain('border-border');
     expect(button('action.save')!.className).toContain('border-border');
     expect(button('action.next')!.className).toContain('border-border');
-    // Nothing recorded yet, and nothing typed: the controls that need text are disabled.
+    // Nothing recorded yet, and nothing typed: both controls are disabled.
     expect(button('action.mark_complete')!.disabled).toBe(false);
-    expect(button('action.corrective_feedback')!.disabled).toBe(true);
     expect(button('action.save')!.disabled).toBe(true);
     expect(button('action.next')!.disabled).toBe(true);
   });
 
-  it('enables corrective feedback once a note is written', async () => {
+  it('attaches a feedback button to each writing surface, disabled until written', async () => {
     const { type } = await renderWritten();
+
+    const feedbackButtons = () =>
+      buttons().filter((item) => item.textContent === 'action.corrective_feedback');
+    // D ➏ is five note cards: one button per card, each reviewing its own text.
+    expect(feedbackButtons().length).toBeGreaterThan(1);
+    expect(feedbackButtons().every((item) => item.disabled)).toBe(true);
+
     await type('我的第一条笔记');
 
-    expect(button('action.corrective_feedback')!.disabled).toBe(false);
+    expect(feedbackButtons().some((item) => !item.disabled)).toBe(true);
+    // Still one per card — the button belongs to the text area, not the task.
+    expect(feedbackButtons().length).toBeGreaterThan(1);
   });
 
   it('saves with a spinner and reports Saved, without resolving the task', async () => {

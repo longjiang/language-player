@@ -49,11 +49,18 @@ export function ChatConversation({
   conversationId,
   embedded = false,
   onStartOver,
+  onFeedback,
+  feedbackLoading = false,
+  feedbackError = null,
 }: {
   conversationId: string;
   embedded?: boolean;
   /** Embedded only: clears a stored conversation id whose conversation no longer exists. */
   onStartOver?: () => void;
+  /** Embedded only: the host offers a report on this conversation (role-play task). */
+  onFeedback?: () => void;
+  feedbackLoading?: boolean;
+  feedbackError?: string | null;
 }) {
   const t = useT();
   const { l1, l2 } = useLanguage();
@@ -405,6 +412,9 @@ export function ChatConversation({
       </div>
 
       <ChatComposer
+        onFeedback={onFeedback}
+        feedbackLoading={feedbackLoading}
+        feedbackError={feedbackError}
         onSend={send}
         disabled={live.loading}
         l2Name={languageName(l2.code, l1.code)}

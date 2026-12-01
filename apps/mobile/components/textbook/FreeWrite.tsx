@@ -1,11 +1,13 @@
 import React from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
+import { FilePenLine } from 'lucide-react-native';
 import { useBlankDraft } from './use-blank-draft';
 import { TokenizedText } from '@/components/TokenizedText';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useT } from '@/hooks/use-t';
 import { glyphEms } from '@langplayer/utils';
-import { PLACEHOLDER_COLOR } from '@/lib/theme-colors';
+import { ICON_MUTED, PLACEHOLDER_COLOR } from '@/lib/theme-colors';
+import { useTaskFeedback } from './task-feedback';
 
 /**
  * An open writing surface.
@@ -16,21 +18,45 @@ import { PLACEHOLDER_COLOR } from '@/lib/theme-colors';
  */
 export function FreeWrite({ blankId, rows = 6 }: { blankId: string; rows?: number }) {
   const field = useBlankDraft(blankId);
+  const t = useT();
+  const openFeedback = useTaskFeedback();
 
   // RN has no `rows`; approximate a text area from the line height.
   const height = rows * 24 + 20;
 
   return (
-    <TextInput
-      value={field.value}
-      onChangeText={field.onChange}
-      onBlur={field.onBlur}
-      multiline
-      textAlignVertical="top"
-      placeholderTextColor={PLACEHOLDER_COLOR}
-      style={{ height }}
-      className="w-full rounded-lg border border-border bg-card p-3 text-base text-foreground"
-    />
+    <View>
+      <TextInput
+        value={field.value}
+        onChangeText={field.onChange}
+        onBlur={field.onBlur}
+        multiline
+        textAlignVertical="top"
+        placeholderTextColor={PLACEHOLDER_COLOR}
+        style={{ height }}
+        className="w-full rounded-lg border border-border bg-card p-3 text-base text-foreground"
+      />
+      {/* Per text area, not per task: a multi-card writing task reviews the card
+          this button was pressed in (SPEC-122 § Tasks). Below the area, right-aligned. */}
+      {openFeedback && (
+        <View className="mt-1.5 flex-row justify-end">
+          <Pressable
+            onPress={() => openFeedback(field.value)}
+            disabled={!field.value.trim()}
+            accessibilityRole="button"
+            accessibilityLabel={t('action.corrective_feedback')}
+            className={`flex-row items-center gap-1 rounded-md border border-border bg-card px-2 py-1 ${
+              field.value.trim() ? 'active:bg-muted' : 'opacity-40'
+            }`}
+          >
+            <FilePenLine size={12} color={ICON_MUTED} />
+            <Text className="text-[11px] font-medium text-muted-foreground">
+              {t('action.corrective_feedback')}
+            </Text>
+          </Pressable>
+        </View>
+      )}
+    </View>
   );
 }
 

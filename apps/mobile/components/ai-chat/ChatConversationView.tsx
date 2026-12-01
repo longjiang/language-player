@@ -52,6 +52,9 @@ export function ChatConversationView({
   conversationId,
   embedded = false,
   onStartOver,
+  onFeedback,
+  feedbackLoading = false,
+  feedbackError = null,
 }: {
   conversationId: string;
   /**
@@ -62,6 +65,10 @@ export function ChatConversationView({
   embedded?: boolean;
   /** Embedded only: clears a stored conversation id whose conversation no longer exists. */
   onStartOver?: () => void;
+  /** Embedded only: the host offers a report on this conversation (role-play task). */
+  onFeedback?: () => void;
+  feedbackLoading?: boolean;
+  feedbackError?: string | null;
 }) {
   const t = useT();
   const router = useRouter();
@@ -400,7 +407,7 @@ export function ChatConversationView({
         className="border-t border-border bg-background px-3 pt-2"
         style={{ paddingBottom: Math.max(12, insets.bottom) }}
       >
-        <View className="mb-2 flex-row gap-1.5">
+        <View className="mb-2 flex-row items-center gap-1.5">
           {(['say', 'action'] as const).map((value) => (
             <Pressable
               key={value}
@@ -422,7 +429,29 @@ export function ChatConversationView({
               </Text>
             </Pressable>
           ))}
+          {onFeedback && (
+            <Pressable
+              onPress={onFeedback}
+              disabled={feedbackLoading}
+              className={`ml-auto rounded-full px-2.5 py-1 ${
+                feedbackLoading ? 'opacity-50' : 'active:bg-muted'
+              }`}
+              accessibilityRole="button"
+              accessibilityLabel={t('action.corrective_feedback')}
+            >
+              {feedbackLoading ? (
+                <ActivityIndicator size="small" color={ICON_MUTED} />
+              ) : (
+                <Text className="text-xs font-medium text-muted-foreground">
+                  {t('action.corrective_feedback')}
+                </Text>
+              )}
+            </Pressable>
+          )}
         </View>
+        {feedbackError ? (
+          <Text className="mb-1 text-xs text-destructive">{feedbackError}</Text>
+        ) : null}
         <View className="flex-row items-end gap-2">
           <TextInput
             value={text}

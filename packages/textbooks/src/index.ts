@@ -27,7 +27,6 @@ export {
   transcriptsIn,
 } from './types';
 export { TASK_TYPES, taskTypeKey } from './task-types';
-export { isCompositionTask, compositionText } from './composition';
 export {
   isAppToHostMessage,
   MOCK_APP_PROTOCOL_VERSION,

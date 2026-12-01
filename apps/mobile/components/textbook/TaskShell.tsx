@@ -1,6 +1,6 @@
-import React, { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
-import { Check, FilePenLine } from 'lucide-react-native';
+import { Check } from 'lucide-react-native';
 import { ICON_MUTED, ICON_ON_PRIMARY } from '@/lib/theme-colors';
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll-view';
 import { TokenizedText } from '@/components/TokenizedText';
@@ -17,11 +17,9 @@ import { WordBank } from './WordBank';
 import { FocusOnFormSection } from '@/components/grammar/FocusOnFormSection';
 import {
   adjacentTasks,
-  compositionText,
   dialogBankIds,
   dialogPictureSetIds,
   inlineBankIds,
-  isCompositionTask,
   taskControlMode,
   trailingIllustrationSlot,
 } from '@langplayer/textbooks';
@@ -46,6 +44,7 @@ import { PatternNotes } from './PatternNotes';
 import { SectionMatch } from './SectionMatch';
 import { Roleplay } from './Roleplay';
 import { CorrectiveFeedbackDialog } from '@/components/reader/CorrectiveFeedbackDialog';
+import { TaskFeedbackProvider } from './task-feedback';
 
 /** How long the Save state stays in the saving phase, so the transition is perceivable. */
 const SAVE_FEEDBACK_MS = 400;
@@ -126,20 +125,10 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
    * an attempt, so `submitted` cannot carry this state).
    */
   const [savedSnapshot, setSavedSnapshot] = useState<Record<string, string> | null>(null);
-  /** Corrective feedback report (SPEC-122 § Tasks). */
-  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  /** The text a per-area Feedback button asked to review (null = closed). */
+  const [feedbackText, setFeedbackText] = useState<string | null>(null);
   const saved = savedSnapshot !== null && savedSnapshot === responses;
   const hasSomethingWritten = !hasBlanks || anyAnswer;
-  /**
-   * A writing task gets a corrective-feedback report (SPEC-122 § Tasks). The
-   * report reads only the student's prose — `freeWrite` bodies and the
-   * student-written note-card headings — not the printed card titles.
-   */
-  const composition = isCompositionTask(task);
-  const compositionSourceText = useMemo(
-    () => (composition ? compositionText(task, responses) : ''),
-    [composition, task, responses],
-  );
   const handleSave = useCallback(async () => {
     if (saving) return;
     setSaving(true);
@@ -212,6 +201,7 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
         keyboard covers the bottom of it. `keyboardShouldPersistTaps` so a tap
         on the next blank lands in the field instead of only dismissing the
         keyboard (SPEC-095, same convention as the review card in SPEC-066). */}
+    <TaskFeedbackProvider value={setFeedbackText}>
     <KeyboardAwareScrollView
       keyboardShouldPersistTaps="handled"
       contentContainerClassName="gap-5 pb-16"
@@ -282,22 +272,6 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
 
       {(gradable || written || needsExplicitCompletion || nextTask) && (
         <View className="flex-row flex-wrap items-center gap-3">
-          {/* A revision aid, before the controls that resolve the task. */}
-          {composition && (
-            <Pressable
-              onPress={() => setFeedbackOpen(true)}
-              disabled={!compositionSourceText.trim()}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: !compositionSourceText.trim() }}
-              className={`flex-row items-center gap-2 rounded-md border border-border px-4 py-2 ${
-                compositionSourceText.trim() ? 'active:bg-muted' : 'opacity-50'
-              }`}
-            >
-              <FilePenLine size={16} color={ICON_MUTED} />
-              <Text className="text-sm text-foreground">{t('action.corrective_feedback')}</Text>
-            </Pressable>
-          )}
-
           {!hasMockApp && gradable && (
             <Pressable
               onPress={() => ctx.store.submit()}
@@ -369,16 +343,18 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
         </View>
       )}
 
-      {composition && (
-        <CorrectiveFeedbackDialog
-          open={feedbackOpen}
-          onOpenChange={setFeedbackOpen}
-          source={{ kind: 'text', text: compositionSourceText }}
-        />
-      )}
+      {/* The source is whichever text area's button was pressed. */}
+      <CorrectiveFeedbackDialog
+        open={feedbackText !== null}
+        onOpenChange={(next) => {
+          if (!next) setFeedbackText(null);
+        }}
+        source={{ kind: 'text', text: feedbackText ?? '' }}
+      />
 
       <Text className="text-xs text-muted-foreground">{book.title}</Text>
     </KeyboardAwareScrollView>
+    </TaskFeedbackProvider>
     </TranscriptDialogProvider>
     </BlankChoiceProvider>
     </TaskAudioProvider>
