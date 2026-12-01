@@ -120,7 +120,7 @@ export function FeedbackWordCard({
         // context, like a subtitle line on a word saved from a video.
         saveContext={{
           form: state.entry.head,
-          text: item.word,
+          text: item.quote,
           textTitle: t('title.corrective_feedback'),
         }}
       />

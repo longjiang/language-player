@@ -71,7 +71,13 @@ const report = {
       },
     ],
     vocabulary: [
-      { word: '依靠性', suggestion: '依赖性', reason: '依赖性 is the standard term.' },
+      {
+        quote: '依靠性很强',
+        correction: '依赖性很强',
+        word: '依靠性',
+        suggestion: '依赖性',
+        reason: '依赖性 is the standard term.',
+      },
     ],
   },
 };

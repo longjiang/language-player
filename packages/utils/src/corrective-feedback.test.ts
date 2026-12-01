@@ -111,6 +111,38 @@ describe('parseFeedbackResponse', () => {
     expect(parsed!.grammar).toHaveLength(8);
   });
 
+  it('keeps the vocabulary span separate from the headword pair', () => {
+    const parsed = parseFeedbackResponse({
+      overall: 'x',
+      grammar: [],
+      vocabulary: [
+        {
+          quote: '父母娇惯我',
+          correction: '父母溺爱我',
+          word: '娇惯',
+          suggestion: '溺爱',
+          reason: '`溺爱` is more precise.',
+        },
+      ],
+    });
+    expect(parsed!.vocabulary[0]).toMatchObject({
+      quote: '父母娇惯我',
+      correction: '父母溺爱我',
+      word: '娇惯',
+      suggestion: '溺爱',
+    });
+  });
+
+  it('falls back to the headwords when the span is missing', () => {
+    const parsed = parseFeedbackResponse({
+      overall: 'x',
+      grammar: [],
+      vocabulary: [{ word: '反省', suggestion: '反思', reason: 'r' }],
+    });
+    expect(parsed!.vocabulary[0]!.quote).toBe('反省');
+    expect(parsed!.vocabulary[0]!.correction).toBe('反思');
+  });
+
   it('strips backticks from data fields but keeps them in prose', () => {
     const parsed = parseFeedbackResponse({
       overall: 'Use `依赖性` here.',

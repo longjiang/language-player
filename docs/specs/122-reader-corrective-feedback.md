@@ -78,8 +78,8 @@ characters the dialog opens on its empty state instead of calling the model.
    - when the matcher returns no item, the chip slot is replaced by
      `msg.no_grammar_match` in muted text — never a wrong point.
 5. **Word choice** — `label.word_choice` heading + count badge, in two parts:
-   - a **bullet list** of the issues: the misused word, an arrow, the suggestion
-     in primary, and the reason as Markdown;
+   - a **bullet list** of the issues: the span as written, an arrow, the
+     corrected span in primary, and the reason as Markdown;
    - a `label.vocabulary` sub-heading and the **saved-words grid**
      (`WordList layout="grid"`, `sm:grid-cols-2`) of `DictionaryEntryCard`s with
      a save context — the same card the saved-words page renders, so the
@@ -252,8 +252,11 @@ rules); it names no query parameter because its payload does not depend on one.
 ```
 
 Constraints in the prompt: exact substrings only; group word order / particles
-under grammar and wrong word choice under vocabulary; at most 8 of each; no
-padding. (The first live attempt returned a vocabulary item whose suggestion
+under grammar and wrong word choice under vocabulary; vocabulary `word` and
+`suggestion` are **dictionary headwords**, not corrected phrases (`娇惯` /
+`溺爱`, with the surrounding sentence in `quote` / `correction`); a suggestion
+may not be a bare function word (`在`, `了`, `把`) — a structural change is a
+grammar item; at most 8 of each; no padding. (The first live attempt returned a vocabulary item whose suggestion
 was identical to the word with the note "this is correct" — the instruction
 "only report genuine errors" and a client-side drop of
 `suggestion === word` handle that.)
@@ -296,7 +299,13 @@ export interface GrammarIssue {
 }
 
 export interface VocabularyIssue {
+  /** The span as written — display only (the diff in the list). */
+  quote: string;
+  /** The corrected span — display only. */
+  correction: string;
+  /** The misused item as a dictionary headword (`娇惯`, not `娇惯我`). */
   word: string;
+  /** The better item as a dictionary headword (`溺爱`, `反省`, `本事`). */
   suggestion: string;
   reason: string;
 }
@@ -375,9 +384,9 @@ The prompt itself is not translated: it instructs the model to write prose in
    focus-on-form chip that opens the SPEC-119 detail view with the quote as a
    custom example, or `msg.no_grammar_match`.
 4. No chip ever points at an id outside its issue's shortlist.
-5. The vocabulary section lists every issue, then renders the saved-words grid
-   of `DictionaryEntryCard`s whose save button adds the suggestion to the
-   vocabulary list.
+5. The vocabulary section lists every issue by its span, then renders the
+   saved-words grid of `DictionaryEntryCard`s keyed by the correct **headword**
+   (`溺爱`, not `溺爱我`), whose save button adds it to the vocabulary list.
 6. A note shorter than 20 characters shows the empty state without a network
    call; a failed call shows the error state with Regenerate.
 7. All new strings resolve through `t()`; no hardcoded English in the UI.

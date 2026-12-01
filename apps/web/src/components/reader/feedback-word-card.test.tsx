@@ -36,7 +36,13 @@ import { FeedbackWordCard } from './feedback-word-card';
 /** Unique terms per test: the card caches lookups for the session, which is
  *  the behaviour we want in the app but would leak between tests. */
 function makeItem(word: string, suggestion: string): VocabularyIssue {
-  return { word, suggestion, reason: '`' + suggestion + '` is more natural.' };
+  return {
+    quote: `${word}的句子`,
+    correction: `${suggestion}的句子`,
+    word,
+    suggestion,
+    reason: '`' + suggestion + '` is more natural.',
+  };
 }
 
 function mockLookup(map: Record<string, string | null>) {
@@ -61,7 +67,7 @@ describe('FeedbackWordCard', () => {
 
     await waitFor(() => expect(document.querySelector('[data-entry]')?.textContent).toContain('胸前甲'));
     expect(document.querySelector('[data-save-form]')?.textContent).toBe('胸前甲');
-    expect(document.querySelector('[data-save-text]')?.textContent).toBe('胸部甲');
+    expect(document.querySelector('[data-save-text]')?.textContent).toBe('胸部甲的句子');
   });
 
   it('falls back to the student’s own word when the suggestion has no entry', async () => {

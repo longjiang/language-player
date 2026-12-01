@@ -51,7 +51,19 @@ export interface GrammarIssue {
 }
 
 export interface VocabularyIssue {
+  /** The span as the student wrote it — display only (the diff in the list). */
+  quote: string;
+  /** The same span corrected — display only. */
+  correction: string;
+  /**
+   * The misused item as a **dictionary headword** (`娇惯`, not `娇惯我`).
+   * Lookup input and the fallback card's secondary label.
+   */
   word: string;
+  /**
+   * The better item as a **dictionary headword** (`溺爱`, `反省`, `本事`).
+   * This is what the vocabulary card looks up and what gets saved.
+   */
   suggestion: string;
   reason: string;
 }
@@ -121,8 +133,10 @@ Schema:
   ],
   "vocabulary": [
     {
-      "word": "the misused word or phrase, copied from the text",
-      "suggestion": "a better word or phrase",
+      "quote": "an EXACT substring from the text where the word is used",
+      "correction": "the same span with the better word",
+      "word": "the misused item as a dictionary headword (娇惯, 反省, 本事)",
+      "suggestion": "the better item as a dictionary headword (溺爱, 反思, 本事)",
       "reason": "1 sentence in ${l1Name}, Markdown, explaining the difference"
     }
   ]
@@ -133,6 +147,8 @@ Rules:
 - "quote" MUST be an exact substring of the text; never paraphrase it.
 - Group word order and missing/extra particles under "grammar"; wrong word choice under "vocabulary".
 - Never include a vocabulary item whose suggestion is identical to the word.
+- Vocabulary \`word\` and \`suggestion\` are DICTIONARY HEADWORDS, not sentences or corrected phrases: the shortest form a learner would look up, with no pronoun, 了 or 的 attached unless it is part of the headword. Put the surrounding sentence in \`quote\`/\`correction\` instead. Example: quote 父母娇惯我 -> correction 父母溺爱我, word 娇惯, suggestion 溺爱 — not word 娇惯我 / suggestion 溺爱我. For 反省自己了 -> 反省了自己, the headword pair is 反省 / 反思.
+- A vocabulary suggestion must be a CONTENT word or fixed expression (noun, verb, adjective, adverb, idiom, measure word). Never suggest a bare function word (的, 了, 在, 把, 被, 是, 得, 地, 过, 着) as a vocabulary fix — a structural change belongs under "grammar" instead.
 - At most ${MAX_FEEDBACK_ISSUES} grammar items and ${MAX_FEEDBACK_ISSUES} vocabulary items. Fewer is better than padding.
 - Escape double quotes inside strings.
 - "overall", "explanation" and "reason" are Markdown. Wrap every ${l2Name} word, phrase or sentence you mention in backticks, e.g. \`依赖性\` is the fixed term, so the learner can tap it for a definition. Write those three fields in ${l1Name}.
@@ -430,11 +446,19 @@ export function parseFeedbackResponse(raw: unknown): CorrectiveFeedback | null {
   const vocabulary: VocabularyIssue[] = vocabularyRaw
     .map(record)
     .filter((row): row is Record<string, unknown> => row !== null)
-    .map((row) => ({
-      word: plain(row.word),
-      suggestion: plain(row.suggestion),
-      reason: text(row.reason),
-    }))
+    .map((row) => {
+      const word = plain(row.word);
+      const suggestion = plain(row.suggestion);
+      return {
+        // The span is display; the headwords are the lookup/save keys. Falling
+        // back keeps a reply from an older prompt shape renderable.
+        quote: plain(row.quote) || word,
+        correction: plain(row.correction) || suggestion,
+        word,
+        suggestion,
+        reason: text(row.reason),
+      };
+    })
     .filter(
       (item) =>
         item.word !== '' &&

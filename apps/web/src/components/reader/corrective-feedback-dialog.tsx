@@ -201,12 +201,12 @@ export function CorrectiveFeedbackDialog({
                       <ul className="list-disc space-y-2 pl-5 text-sm marker:text-muted-foreground">
                         {feedback.vocabulary.map((item, index) => (
                           <li key={`${item.word}-${index}`}>
-                            <span className="font-medium text-foreground">{item.word}</span>
+                            <span className="font-medium text-foreground">{item.quote}</span>
                             <ArrowRight
                               className="mx-1 inline h-3.5 w-3.5 align-[-2px] text-muted-foreground"
                               aria-hidden
                             />
-                            <span className="font-medium text-primary">{item.suggestion}</span>
+                            <span className="font-medium text-primary">{item.correction}</span>
                             {item.reason && (
                               <div className="mt-0.5 text-sm text-muted-foreground">
                                 <MarkdownExplanation text={item.reason} l2Code={l2.code} />
