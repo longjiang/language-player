@@ -1,0 +1,365 @@
+# SPEC-122: Corrective feedback in the notes reader
+
+## Metadata
+
+- **Spec ID**: SPEC-122
+- **Feature**: A **Corrective feedback** button in the notes reader's toolbar that
+  analyses the open text and shows an LLM-written report — overall feedback,
+  each ungrammatical span with its rule and a matched HSK 2025 grammar point
+  (Focus on Form chip), and a grid of misused words with better suggestions
+- **Status**: draft (prototype)
+- **Created**: 2026-11-30
+- **ROADMAP Phase**: Phase 5: Content Features
+- **Depends on**: [SPEC-087](087-paginated-reader.md) — the reader chrome the button
+  joins; [SPEC-117](117-hsk-2025-grammar-items.md) — the 1,144-item catalog the
+  matcher searches; [SPEC-119](119-grammar-browser.md) — the detail view a chip
+  opens; [SPEC-121](121-focus-on-form-chips.md) — the chip → dialog interaction
+- **See also**: [SPEC-118](118-hsk-2025-grammar-item-matching.md) — the
+  pattern-to-pattern scorer whose gates this does **not** reuse (see
+  [§ Grammar matching](#grammar-matching-feasibility-and-choice)); ADR-0052 —
+  the reader's data boundary
+
+## Why
+
+A learner can paste their own writing into the notes reader, read it with the
+dictionary, and ask the AI to summarize or explain it — but nothing tells them
+what is **wrong** with it. The reader is the one surface where student-produced
+text already lives, so the correction belongs there rather than in a separate
+"writing" product.
+
+Generic LLM proofreading already exists on the open web. What this feature adds
+is the link back into the syllabus: an ungrammatical span is not just rewritten,
+it is attached to the HSK 2025 grammar point that teaches the rule, opening the
+same detail view a textbook task's Focus on Form chip opens.
+
+## Scope
+
+- **Web only.** The notes, web, EPUB and image readers share
+  `PaginatedReader`; the button is wired in the notes reader only. Mobile has a
+  separate reader chrome and is a follow-up.
+- **Whole note.** The unit of feedback is the loaded text, not the visible page:
+  page breaks are a rendering artefact, and an error at the top of page 2 is
+  often *caused* by a sentence on page 1. Capped at `MAX_FEEDBACK_CHARS`
+  (24 000) with a visible notice when the cap applies.
+- **On demand**, once per click, with a Regenerate action. Nothing is analysed in
+  the background.
+
+## User experience
+
+### Toolbar button
+
+A new icon button in the reader's bottom bar, immediately **after** the Ask AI
+sparkle, before the thumbnails button (when present). Icon:
+`FilePenLine` — a document being edited, which reads as "feedback on this
+text" rather than "spellcheck" or "summarize". `aria-label` and `title` are
+`action.corrective_feedback`.
+
+The button is shown whenever there is text to analyse. With fewer than 20
+characters the dialog opens on its empty state instead of calling the model.
+
+### Dialog
+
+`DialogContent`, `sm:max-w-2xl`, height-capped and scrollable, in this order:
+
+1. **Header** — `title.corrective_feedback`.
+2. **Loading** — `Loader2` + a status line that advances:
+   `msg.feedback_analyzing` → `msg.feedback_matching`. A second stage is real
+   work, not decoration (see the pipeline), so the two lines report it.
+3. **Overall feedback** — `label.overall_feedback` heading and the paragraph.
+4. **Grammar** — `label.grammar_issues` heading + count badge. One row per
+   issue:
+   - the quoted span with a light destructive tint and the corrected span with a
+     light success tint (side by side, wrapping);
+   - the explanation in `text-sm`;
+   - a **Focus on Form chip**: a compact `BookOpen` pill carrying the matched
+     item's id and title. Clicking it opens `GrammarPointDialog` (SPEC-121),
+     with the issue's `quote` passed as `extraExamples` so the dialog shows the
+     student's own sentence above the syllabus examples.
+   - when the matcher returns no item, the chip slot is replaced by
+     `msg.no_grammar_match` in muted text — never a wrong point.
+5. **Word choice** — `label.word_choice` heading + count badge, rendered with
+   `WordList layout="grid"` (the saved-words grid: `sm:grid-cols-2`), one card
+   per item: the misused word (large), the suggestion in primary with an arrow,
+   and the reason in `text-sm text-muted-foreground`. Same card chrome as a
+   saved-word card (`rounded-lg border bg-card p-3 shadow-sm`).
+6. **Footer** — `action.regenerate` (outline) and a muted
+   `msg.feedback_disclaimer`.
+
+### States
+
+| State | What the user sees |
+|---|---|
+| Text too short | `msg.feedback_too_short`, no call |
+| Loading | skeleton rows + the advancing status line |
+| Ready, all three sections | as above |
+| Ready, no grammar issues | grammar heading + `msg.no_grammar_issues` |
+| Ready, no vocabulary issues | word heading + `msg.no_word_issues` |
+| Call failed / unparseable | `msg.feedback_failed` + Regenerate |
+| Truncated | the `msg.feedback_truncated` notice under the header |
+
+## Grammar matching: feasibility and choice
+
+The question this spec had to answer: **is it feasible to pass a trimmed 2025
+catalog — ids, titles, example sentences — to the model and ask it to pick the
+best item, without burning tokens?**
+
+Short answer: it works technically, the *quality* is the problem, and the cost
+is avoidable. The prototype therefore uses **local retrieval + LLM
+adjudication**.
+
+### Measured on 2026-11-30
+
+Same essay (four paragraphs, ~1 100 characters), same model through
+`POST /chatgpt`, `cache: false`. The catalog is
+`hsk-2025-grammar-items-matched.csv` (1 144 rows).
+
+| | Whole catalog in one prompt | Retrieval + adjudication |
+|---|---|---|
+| Catalog sent | 1 144 rows, `id \t title \t first example` = **42 808 chars** in the prompt | **0 rows** in stage 1; 10 candidates per issue (≤ 80) in stage 2 |
+| Prompt size | 42 808 chars (~30–40k tokens) | 1 753 + 3 902 chars (~4k tokens total) |
+| Model calls | 1 | 2 |
+| Wall time | 5.6 s | 7.3 s + 1.4 s = 8.7 s cold |
+| Grammar items returned | 7 | 8 |
+| Items with a correct id | **1** (the model returned `null` for the other 6) | **7 of 8**; the 8th (介词 靠) was correctly `null` — no 2025 item exists |
+| Output-language consistency | mixed (vocabulary reasons drifted into Chinese despite an English L1) | consistent |
+
+Two conclusions, both load-bearing:
+
+- **A 1 144-item menu is a needle-in-a-haystack task, not a lookup.** The model
+  answered `null` most of the time rather than scan the list. This is the
+  documented "long context degrades selection" failure, and it is not fixed by
+  a better instruction — the winning move is to not send the haystack.
+- **Cost is not the main argument.** At current pricing 40k input tokens per
+  run is cents, and DeepSeek's automatic prefix cache would cut it further for
+  repeated calls. The argument is accuracy and latency: prefill of a 40k-token
+  prompt on every click, for a worse answer.
+
+The two-stage run is ~4k tokens and, on this sample, single-sample evidence
+only — it is enough to choose the architecture, not to certify precision.
+
+### Options considered
+
+| Approach | Cost / call | Quality signal | Verdict |
+|---|---|---|---|
+| **A. Whole trimmed catalog** | ~40k input tokens, 1 call | 1/7 ids on the sample | Rejected as the default; keep as a debug mode if the matcher ever needs re-calibration |
+| **B. Surface retrieval + LLM adjudication** | ~4k tokens, 2 calls | 7/8 on the sample | **Chosen** |
+| C. Embedding retrieval (precomputed item vectors, cosine top-k) | ~1 call, near-zero retrieval cost | Unknown; needs an embedding provider + a build artefact | Best production path once B's recall is measured; see follow-ups |
+| D. Reuse the SPEC-118 scorer (normalize → leading-char gate → word subsequence) | Free | Tuned for *pattern ↔ pattern*, not *sentence ↔ pattern*; a sentence has many chars and the gates are meaningless | Rejected for v1; its normalize rules are worth borrowing |
+| E. LLM names the point, lexical/fuzzy match on the name | ~1.5k tokens, 1 call | Depends entirely on the naming vocabulary matching CSV titles (`能愿动词` vs `助动词`) | Folded into B: the model's `grammar_hint` is exactly this name, and it is one of the retrieval signals |
+
+### Why B works on Chinese
+
+The HSK 2025 item's `grammar_point` is usually the literal morpheme or pattern
+(`了`, `把`, `比`, `因为……，所以……`). A learner's error is usually *at* that
+morpheme: a misplaced `了`, a missing `把`, a wrong `得`. So retrieval can be
+lexical without being naive, and it stays explainable — every candidate is a
+row with an id, not a vector.
+
+The retrieval score (`packages/utils/src/corrective-feedback.ts`) combines:
+
+1. **Hint containment** — the item's key (the normalized `grammar_point`, or a
+   `、`/`/`-split part of it) occurs in the model's `grammar_hint`. Strongest
+   signal (30 + 3/char), because it carries the model's judgement of *what kind*
+   of rule is involved.
+2. **Span containment** — a key of ≥ 2 characters occurs in `quote + correction`
+   (12 + 2/char). Catches the case where the hint is vague but the morpheme is
+   literally in the error.
+3. **Character overlap with the hint** — ≥ 80 % of a ≥ 2-char key's characters
+   occur in the hint (8 + overlap). Recovers `好像……似的` when the hint spells it
+   `好像似的`.
+4. **Label overlap tie-break** — characters shared by the hint and the item's
+   title (≤ 6). This is what puts `能愿动词 得` (`152.05`, the děi reading) above
+   `可能补语 动词+得/不得` when the hint says `助动词 得`; without it, title-length
+   ordering silently excluded the right row from the shortlist.
+
+Single-character keys only ever match the **hint**, never the quote. Otherwise
+every `我`, `一` and `个` in the essay pulls in pronoun and measure-word items
+and drowns the real candidate. Top 10 by score are sent to stage 2.
+
+Stage 2 sees, per issue, the quote, the correction and the shortlist with each
+candidate's title and first two examples, and must return an `item_id` from that
+list or `null`. It never invents an id; the client drops any id that is not in
+the shortlist it built.
+
+## Pipeline
+
+```
+text ──▶ 1. analyse (/chatgpt) ──▶ issues[] + hints
+                                        │
+                                        ▼
+                              2. retrieve (local, sync) ──▶ 10 candidates/issue
+                                        │
+                                        ▼
+                              3. adjudicate (/chatgpt) ──▶ item ids
+                                        │
+                                        ▼
+                              4. merge + validate ──▶ dialog
+```
+
+### Stage 0 — catalog
+
+`GET /api/grammar/catalog` (new Next route handler) fetches
+`${PYTHON_API_URL}/grammar/items` once, projects `{ id, title, grammar_point,
+examples, hsk_2025_level }`, and caches for an hour (`cachedJson`). The reader
+downloads ~100 KB, not the 1.1 MB the grammar browser uses. The browser caches
+the promise for the session, so the second feedback run fetches nothing.
+
+The route is read-only and user-independent, so it is cacheable (SPEC-108
+rules); it names no query parameter because its payload does not depend on one.
+
+### Stage 1 — analysis
+
+`buildFeedbackPrompt` (`packages/utils`) requests **JSON only**:
+
+```json
+{
+  "overall": "3–4 sentences in the learner's L1",
+  "grammar": [
+    {
+      "quote": "exact substring of the note",
+      "correction": "corrected version of that substring",
+      "explanation": "1–2 sentences in the learner's L1",
+      "grammar_hint": "the rule, in Chinese, in HSK-syllabus style"
+    }
+  ],
+  "vocabulary": [
+    { "word": "…", "suggestion": "…", "reason": "1 sentence in the learner's L1" }
+  ]
+}
+```
+
+Constraints in the prompt: exact substrings only; group word order / particles
+under grammar and wrong word choice under vocabulary; at most 8 of each; no
+padding. (The first live attempt returned a vocabulary item whose suggestion
+was identical to the word with the note "this is correct" — the instruction
+"only report genuine errors" and a client-side drop of
+`suggestion === word` handle that.)
+
+### Stage 2 — adjudication
+
+`buildGrammarMatchPrompt` batches every issue into one call; the model returns
+`{"matches":[{"issue":1,"item_id":"25","confidence":"high"}, …]}`. `null` or
+`low` confidence means no chip.
+
+### Stage 3 — merge and validate
+
+`mergeGrammarMatches` attaches ids to issues, dropping ids absent from that
+issue's shortlist. Parsing strips a Markdown fence and extracts the first
+balanced JSON object; a response that cannot be parsed is an error state, never
+a blank dialog.
+
+## Data model
+
+Shared, platform-agnostic (`packages/utils/src/corrective-feedback.ts`):
+
+```ts
+export interface GrammarIssue {
+  quote: string;
+  correction: string;
+  explanation: string;
+  /** The model's name for the rule; retrieval input, never displayed. */
+  grammarHint: string;
+  /** Resolved HSK 2025 item id, or null when no candidate fitted. */
+  itemId: string | null;
+}
+
+export interface VocabularyIssue {
+  word: string;
+  suggestion: string;
+  reason: string;
+}
+
+export interface CorrectiveFeedback {
+  overall: string;
+  grammar: GrammarIssue[];
+  vocabulary: VocabularyIssue[];
+}
+
+/** One row of the trimmed catalog, as the matcher sees it. */
+export interface GrammarCatalogItem {
+  id: string;
+  title: string;
+  grammarPoint: string;
+  examples: string;
+}
+```
+
+The id is a **SPEC-117 item id** (`25`, `152.05`) — the row the chip points at,
+not the parent. The chip then resolves the full row through
+`/grammar/items/<id>` (`useGrammarItem`), exactly as SPEC-121 does, so the
+dialog is the same detail view and not a second rendering.
+
+## Non-goals
+
+- **No persistence.** Feedback is regenerated per open; nothing is stored on the
+  note or the user. A saved report is a follow-up (it would need a row, a
+  retention policy and a version stamp).
+- **No applying corrections.** The report is reference, not an editor. Auto-fix
+  would make the model the author.
+- **No scoring, grading or progress.** No CEFR/HSK estimate, no "writing score".
+- **No Pro gate.** Ask AI is Pro-only; this prototype is not, so it can be
+  evaluated with the test accounts. Gating is a release decision.
+- **No mobile.** See Scope.
+- **No image/EPUB/web readers.** They share the chrome but not the use case.
+- **No per-error caching.** The whole-report cache is `/chatgpt`'s existing
+  `md5(prompt)` cache; it makes a re-run on unchanged text free.
+
+## i18n
+
+New keys (all 18 locales, `translations.csv` is the source of truth):
+
+`action.corrective_feedback`, `title.corrective_feedback`,
+`msg.feedback_description`, `label.overall_feedback`, `label.grammar_issues`,
+`label.word_choice`, `msg.no_grammar_issues`, `msg.no_word_issues`,
+`msg.feedback_analyzing`, `msg.feedback_matching`, `msg.feedback_failed`,
+`msg.feedback_too_short`, `msg.feedback_truncated`, `msg.no_grammar_match`,
+`msg.feedback_disclaimer`, `label.suggested`. `action.regenerate` already
+exists and is reused.
+
+The prompt itself is not translated: it instructs the model to write prose in
+`{l1Name}`, which is the same contract `prompt.summarize` uses.
+
+## Files
+
+| File | Role |
+|---|---|
+| `packages/utils/src/corrective-feedback.ts` | types, prompts, parser, retrieval, merge |
+| `packages/utils/src/corrective-feedback.test.ts` | unit tests for the above |
+| `apps/web/src/app/api/grammar/catalog/route.ts` | trimmed, cached catalog |
+| `apps/web/src/lib/corrective-feedback.ts` | orchestration: catalog → stage 1 → retrieval → stage 2 → merge |
+| `apps/web/src/components/reader/corrective-feedback-dialog.tsx` | the dialog |
+| `apps/web/src/components/reader/reader-panel.tsx` | holds dialog state, passes the button to the reader |
+| `apps/web/src/components/reader/paginated-reader.tsx` | new optional `onOpenFeedback` toolbar button |
+
+## Acceptance criteria
+
+1. The notes reader's bottom bar shows a third icon button after Ask AI, with an
+   accessible label, and no other reader gains it.
+2. Clicking it opens the dialog and produces all three sections for a
+   multi-sentence student text.
+3. Each grammar issue shows its quote, correction, explanation, and either a
+   focus-on-form chip that opens the SPEC-119 detail view with the quote as a
+   custom example, or `msg.no_grammar_match`.
+4. No chip ever points at an id outside its issue's shortlist.
+5. The vocabulary section uses the saved-words grid layout and card chrome.
+6. A note shorter than 20 characters shows the empty state without a network
+   call; a failed call shows the error state with Regenerate.
+7. All new strings resolve through `t()`; no hardcoded English in the UI.
+8. Typecheck and the new unit tests pass.
+
+## Follow-ups
+
+- **Measure B against a gold set.** The 7/8 figure is one essay. Before release,
+  run 20–30 learner texts and record id precision/recall; the SPEC-118 gold
+  methodology applies.
+- **Embedding retrieval** (option C) as a second signal, not a replacement:
+  lexical retrieval is free and explainable, embeddings recover abstract
+  errors (`了` vs "change of state") that no morpheme match finds.
+- **Persist the report** on the note (with a content version), so re-opening
+  does not re-bill.
+- **Mobile** toolbar + dialog, reusing the shared module.
+- **Pro gating** and a per-user rate limit, decided with the pricing owner.
+- **Saved-word hand-off**: a misused word's suggestion should be one tap from
+  the dictionary and the saved-words list.
+- **Long notes**: paginate the analysis or summarise per block instead of the
+  24 000-char cap.

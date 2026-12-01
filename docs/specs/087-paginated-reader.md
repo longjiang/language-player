@@ -131,7 +131,7 @@ a fixed icon box. Both platforms compute the same footprint from
 
 ### 7. Reader chrome
 
-- **Controls.** The reader shows: previous/next, the page counter, the translation toggle, and table-of-contents and search buttons (a chapter tree for books, a heading list for the notes/web reader — the TOC button is shown only when the text has headings), plus the current chapter name (books). An **Ask AI** button sits next to Search and opens the reader summary chat (see §7.1).
+- **Controls.** The reader shows: previous/next, the page counter, the translation toggle, and table-of-contents and search buttons (a chapter tree for books, a heading list for the notes/web reader — the TOC button is shown only when the text has headings), plus the current chapter name (books). An **Ask AI** button sits next to Search and opens the reader summary chat (see §7.1). The notes reader additionally shows a **Corrective feedback** button after Ask AI, which opens the feedback report (see §7.2).
 - **Empty / pending states.** A load state (pulsing skeleton) shows while a page's words and translation are prepared, so the layout doesn't jump.
 - **The load state always resolves.** A reader may show its loading state only while work is actually in progress — no reader may sit on a spinner indefinitely. When the content changes underneath a reader that is still measuring (a note body arriving in stages, an edited chapter, a translation or size change), the previous stream's measurements are dropped **and** the measuring pass that produced them is invalidated, so every block reports its size again; a measurement that makes no progress at all is recovered automatically and logged. Leaving the screen must never be the only way out. (Readers that paginate from an estimate, like the book reader, are never blocked on measurement.)
 - **Notes.** The notes reader has a sidebar to create, rename, delete, and switch between notes.
@@ -209,6 +209,15 @@ entity so it survives navigation/reload:
 transcript on mount and saves on every message change (web: `localStorage`;
 mobile: `AsyncStorage`). A **Clear conversation** button (shown when a session
 exists) resets and removes the stored copy.
+
+### 7.2 Notes reader "Corrective feedback"
+
+A button after Ask AI, on the notes reader only, opens a report on the whole
+loaded text: overall feedback, each ungrammatical span with its rule and a
+matched HSK 2025 grammar point (the chip opens the SPEC-119 detail view in a
+dialog, as in SPEC-121), and a grid of misused words with suggestions. The
+report is generated on demand and not persisted. Design, pipeline and the
+grammar-matching measurements: [SPEC-122](122-reader-corrective-feedback.md).
 
 ### 8. Search, table of contents, and place
 
