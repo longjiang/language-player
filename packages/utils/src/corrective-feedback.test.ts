@@ -26,7 +26,7 @@ const catalog: GrammarCatalogItem[] = [
 ];
 
 function issue(overrides: Partial<GrammarIssue> = {}): GrammarIssue {
-  return { quote: '', correction: '', explanation: '', grammarHint: '', itemId: null, ...overrides };
+  return { quote: '', correction: '', explanation: '', grammarHint: '', itemId: null, itemTitle: null, ...overrides };
 }
 
 describe('sliceFeedbackText', () => {
@@ -207,6 +207,7 @@ describe('mergeGrammarMatches', () => {
       candidates,
     });
     expect(merged.grammar[0]!.itemId).toBe('25');
+    expect(merged.grammar[0]!.itemTitle).toBe('动态助词 了');
   });
 
   it('drops a hallucinated id and an id borrowed from another issue', () => {

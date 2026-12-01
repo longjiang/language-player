@@ -27,7 +27,7 @@ import type { EpubBook } from '@/lib/epub-book';
 import type { BookLocation } from '@/lib/epub-book-types';
 import { READER_DEFAULT_LEADING, readerHorizontalPadding as defaultReaderHorizontalPadding } from '@/lib/reader-layout';
 import { isReaderTapSuppressed } from '@/lib/reader-tap-guard';
-import { ArrowDown, ChevronLeft, ChevronRight, LayoutGrid, List, Loader2, Search, Sparkles } from 'lucide-react';
+import { ArrowDown, ChevronLeft, ChevronRight, FilePenLine, LayoutGrid, List, Loader2, Search, Sparkles } from 'lucide-react';
 
 export type { BlockRenderCtx, ReaderLoc, ReaderPageItem } from '@/hooks/use-paginated-reader';
 
@@ -131,6 +131,9 @@ export interface PaginatedReaderProps {
   /** Immersive: renders the "Ask AI" button in the bottom bar (reader summary
    *  chat with preloaded follow-up presets). */
   onOpenAskAi?: () => void;
+  /** Immersive: renders the "Corrective feedback" button after Ask AI
+   *  (notes reader only — SPEC-122). */
+  onOpenFeedback?: () => void;
   /** Reports the current page's text (joined block text) — used by the reader's
    *  "Ask AI" summary to scope "summarize this page". */
   onPageTextChange?: (text: string) => void;
@@ -187,6 +190,7 @@ export function PaginatedReader({
   onOpenToc,
   onOpenSearch,
   onOpenAskAi,
+  onOpenFeedback,
   onPageTextChange,
   onOpenThumbnails,
   topOverlay,
@@ -706,6 +710,16 @@ export function PaginatedReader({
             title={t('action.ask_ai')}
           >
             <Sparkles className="h-4 w-4" />
+          </button>
+        )}
+        {onOpenFeedback && (
+          <button
+            onClick={onOpenFeedback}
+            className="rounded p-1 hover:bg-muted"
+            aria-label={t('action.corrective_feedback')}
+            title={t('action.corrective_feedback')}
+          >
+            <FilePenLine className="h-4 w-4" />
           </button>
         )}
         {onOpenThumbnails && (

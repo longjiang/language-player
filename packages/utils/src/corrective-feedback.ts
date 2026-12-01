@@ -45,6 +45,9 @@ export interface GrammarIssue {
   grammarHint: string;
   /** Resolved SPEC-117 item id, or null when no candidate fitted. */
   itemId: string | null;
+  /** The matched row's display title, carried so a chip can label itself before
+   *  the full row is fetched; null when there is no match. */
+  itemTitle: string | null;
 }
 
 export interface VocabularyIssue {
@@ -405,6 +408,7 @@ export function parseFeedbackResponse(raw: unknown): CorrectiveFeedback | null {
       explanation: text(row.explanation),
       grammarHint: text(row.grammar_hint) || text(row.grammarHint),
       itemId: null,
+      itemTitle: null,
     }))
     .filter((issue) => issue.quote !== '' && issue.correction !== '')
     .slice(0, MAX_FEEDBACK_ISSUES);
@@ -479,8 +483,8 @@ export function mergeGrammarMatches(opts: {
     grammar: feedback.grammar.map((issue, index) => {
       const match = byIssue.get(index + 1);
       if (!match || !match.itemId || match.confidence === 'low') return issue;
-      const allowed = new Set((candidates[index] ?? []).map((candidate) => candidate.id));
-      return allowed.has(match.itemId) ? { ...issue, itemId: match.itemId } : issue;
+      const chosen = (candidates[index] ?? []).find((candidate) => candidate.id === match.itemId);
+      return chosen ? { ...issue, itemId: chosen.id, itemTitle: chosen.title } : issue;
     }),
   };
 }

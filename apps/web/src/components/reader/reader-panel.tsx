@@ -28,6 +28,7 @@ import { blockTag, blockClass, translationClass } from '@/components/reader/shar
 import { ReaderHeadingToc, extractHeadings, type ReaderHeading } from '@/components/reader/reader-heading-toc';
 import { ReaderSearchPanel, type ReaderSearchResult } from '@/components/reader/reader-search-panel';
 import { AiExplanation } from '@/components/ai-explanation';
+import { CorrectiveFeedbackDialog } from '@/components/reader/corrective-feedback-dialog';
 import {
   READER_ASK_AI_TEXT_PRESETS,
   type ReaderAiContent,
@@ -75,6 +76,10 @@ export interface ReaderPanelProps {
   /** Ask-AI session persistence key (e.g. per note / per web page URL). When
    *  set, the reader's "Ask AI" chat transcript is persisted and restored. */
   askAiStorageKey?: string;
+  /** Show the "Corrective feedback" toolbar button and dialog (SPEC-122).
+   *  Only the notes reader opts in; the web reader shares this panel but not
+   *  the student-writing use case. */
+  enableCorrectiveFeedback?: boolean;
 }
 
 export function ReaderPanel({
@@ -96,6 +101,7 @@ export function ReaderPanel({
   initialLocation,
   onLocationChange,
   askAiStorageKey,
+  enableCorrectiveFeedback = false,
 }: ReaderPanelProps) {
   const t = useT();
   const router = useRouter();
@@ -141,6 +147,8 @@ export function ReaderPanel({
   const [searchNonce, setSearchNonce] = useState(0);
   /** Reader "Ask AI" summary chat (SPEC-087 §…): current page text + dialog. */
   const [askAiOpen, setAskAiOpen] = useState(false);
+  /** Corrective feedback report (SPEC-122) — notes reader only. */
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [currentPageText, setCurrentPageText] = useState('');
   /** Active search-match highlight (block + char range), if any. */
   const [highlight, setHighlight] = useState<{ blockIndex: number; start: number; end: number } | null>(null);
@@ -161,6 +169,7 @@ export function ReaderPanel({
   const openToc = useCallback(() => setTocOpen(true), []);
   const openSearch = useCallback(() => setSearchOpen(true), []);
   const openAskAi = useCallback(() => setAskAiOpen(true), []);
+  const openFeedback = useCallback(() => setFeedbackOpen(true), []);
   /** Open the search panel pre-filled with a query (quote chip tap). */
   const openSearchFor = useCallback((query: string) => {
     setSearchQuery(query);
@@ -367,6 +376,7 @@ export function ReaderPanel({
           onOpenToc={headings.length > 0 ? openToc : undefined}
           onOpenSearch={openSearch}
           onOpenAskAi={openAskAi}
+          onOpenFeedback={enableCorrectiveFeedback ? openFeedback : undefined}
           onPageTextChange={setCurrentPageText}
           contentClassName="[&_h1]:text-2xl [&_h1]:font-bold [&_h1]:mt-0 [&_h1]:mb-0
             [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:mt-0 [&_h2]:mb-0
@@ -516,6 +526,15 @@ export function ReaderPanel({
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* ── Corrective feedback report (SPEC-122) — notes reader only ── */}
+      {enableCorrectiveFeedback && (
+        <CorrectiveFeedbackDialog
+          open={feedbackOpen}
+          onOpenChange={setFeedbackOpen}
+          text={text}
+        />
+      )}
     </div>
   );
 }

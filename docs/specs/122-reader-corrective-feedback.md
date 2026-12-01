@@ -204,7 +204,7 @@ text ──▶ 1. analyse (/chatgpt) ──▶ issues[] + hints
 `GET /api/grammar/catalog` (new Next route handler) fetches
 `${PYTHON_API_URL}/grammar/items` once, projects `{ id, title, grammar_point,
 examples, hsk_2025_level }`, and caches for an hour (`cachedJson`). The reader
-downloads ~100 KB, not the 1.1 MB the grammar browser uses. The browser caches
+downloads ~240 KB (~80 KB gzipped), not the 1.1 MB the grammar browser uses. The browser caches
 the promise for the session, so the second feedback run fetches nothing.
 
 The route is read-only and user-independent, so it is cacheable (SPEC-108
@@ -246,10 +246,16 @@ was identical to the word with the note "this is correct" — the instruction
 
 ### Stage 3 — merge and validate
 
-`mergeGrammarMatches` attaches ids to issues, dropping ids absent from that
-issue's shortlist. Parsing strips a Markdown fence and extracts the first
-balanced JSON object; a response that cannot be parsed is an error state, never
-a blank dialog.
+`mergeGrammarMatches` attaches ids (and the row's title, for the chip label
+before the row is fetched) to issues, dropping ids absent from that issue's
+shortlist. Parsing strips a Markdown fence and extracts the first balanced JSON
+object; a response that cannot be parsed is an error state, never a blank
+dialog.
+
+A **stage-2** failure is not a dialog failure: the report renders from stage 1
+with every chip slot showing `msg.no_grammar_matches`, and the error is logged
+with its stack. Losing the chips is a degradation; losing the report because the
+second call failed would throw away work the user already waited for.
 
 ## Data model
 
@@ -264,6 +270,9 @@ export interface GrammarIssue {
   grammarHint: string;
   /** Resolved HSK 2025 item id, or null when no candidate fitted. */
   itemId: string | null;
+  /** The matched row's display title, so a chip can label itself before the
+   *  full row is fetched; null when there is no match. */
+  itemTitle: string | null;
 }
 
 export interface VocabularyIssue {

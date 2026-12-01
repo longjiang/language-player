@@ -573,6 +573,7 @@ export default function ReaderPage() {
         initialLocation={initialLocation}
         onLocationChange={handleReaderLocationChange}
         askAiStorageKey={currentNoteId != null ? `lp-ask-ai:note:${currentNoteId}` : undefined}
+        enableCorrectiveFeedback
         onLemmatize={handleLemmatize}
         onPageTranslate={handlePageTranslate}
       />
