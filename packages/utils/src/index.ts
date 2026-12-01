@@ -382,6 +382,7 @@ export {
   parseGrammarMatches,
   mergeGrammarMatches,
   extractJsonObject,
+  runCorrectiveFeedback,
 } from './corrective-feedback';
 export type {
   CorrectiveFeedback,
@@ -390,4 +391,6 @@ export type {
   GrammarIssue,
   GrammarMatch,
   VocabularyIssue,
+  FeedbackStage,
+  CorrectiveFeedbackResult,
 } from './corrective-feedback';

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   MAX_FEEDBACK_CHARS,
   buildFeedbackPrompt,
@@ -6,6 +6,7 @@ import {
   extractJsonObject,
   mergeGrammarMatches,
   parseFeedbackResponse,
+  runCorrectiveFeedback,
   parseGrammarMatches,
   retrieveGrammarCandidates,
   scoreGrammarItem,
@@ -314,5 +315,113 @@ describe('prompt builders', () => {
     expect(prompt).toContain('25 | 动态助词 了');
     expect(prompt).toContain('101 | 动态助词 过');
     expect(prompt).toContain('Never invent an id');
+  });
+});
+
+describe('runCorrectiveFeedback', () => {
+  const report = {
+    overall: 'Good.',
+    grammar: [
+      {
+        quote: '我反省自己了',
+        correction: '我反省了自己',
+        explanation: 'The 了 belongs after the verb.',
+        grammar_hint: '动态助词 了',
+      },
+    ],
+    vocabulary: [],
+  };
+
+  it('runs analysis, retrieval and adjudication in order', async () => {
+    const ask = vi
+      .fn()
+      .mockResolvedValueOnce(JSON.stringify(report))
+      .mockResolvedValueOnce(JSON.stringify({ matches: [{ issue: 1, item_id: '25', confidence: 'high' }] }));
+    const loadCatalog = vi.fn().mockResolvedValue(catalog);
+    const stages: string[] = [];
+
+    const result = await runCorrectiveFeedback({
+      text: '我反省自己了。我反省自己了。',
+      l1Name: 'English',
+      l2Name: 'Chinese',
+      ask,
+      loadCatalog,
+      onStage: (stage) => stages.push(stage),
+    });
+
+    expect(stages).toEqual(['analyzing', 'matching']);
+    expect(result.feedback.grammar[0]!.itemId).toBe('25');
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+
+  it('degrades to the stage-1 report when adjudication fails', async () => {
+    const ask = vi
+      .fn()
+      .mockResolvedValueOnce(JSON.stringify(report))
+      .mockRejectedValueOnce(new Error('adjudication down'));
+    const onDegrade = vi.fn();
+
+    const result = await runCorrectiveFeedback({
+      text: '我反省自己了。',
+      l1Name: 'English',
+      l2Name: 'Chinese',
+      ask,
+      loadCatalog: vi.fn().mockResolvedValue(catalog),
+      onDegrade,
+    });
+
+    expect(onDegrade).toHaveBeenCalledTimes(1);
+    expect(result.feedback.grammar[0]!.itemId).toBeNull();
+    expect(result.feedback.overall).toBe('Good.');
+  });
+
+  it('propagates an abort instead of degrading it', async () => {
+    const abort = Object.assign(new Error('aborted'), { name: 'AbortError' });
+    const ask = vi
+      .fn()
+      .mockResolvedValueOnce(JSON.stringify(report))
+      .mockRejectedValueOnce(abort);
+    const onDegrade = vi.fn();
+
+    await expect(
+      runCorrectiveFeedback({
+        text: '我反省自己了。',
+        l1Name: 'English',
+        l2Name: 'Chinese',
+        ask,
+        loadCatalog: vi.fn().mockResolvedValue(catalog),
+        onDegrade,
+      }),
+    ).rejects.toThrow('aborted');
+    expect(onDegrade).not.toHaveBeenCalled();
+  });
+
+  it('reports truncation and skips the catalog when there is no grammar', async () => {
+    const ask = vi.fn().mockResolvedValue(JSON.stringify({ overall: 'x', grammar: [], vocabulary: [] }));
+    const loadCatalog = vi.fn().mockResolvedValue(catalog);
+
+    const result = await runCorrectiveFeedback({
+      text: 'a'.repeat(MAX_FEEDBACK_CHARS + 10),
+      l1Name: 'English',
+      l2Name: 'Chinese',
+      ask,
+      loadCatalog,
+    });
+
+    expect(result.truncated).toBe(true);
+    expect(loadCatalog).not.toHaveBeenCalled();
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+
+  it('throws when stage 1 cannot be parsed', async () => {
+    await expect(
+      runCorrectiveFeedback({
+        text: '我反省自己了。',
+        l1Name: 'English',
+        l2Name: 'Chinese',
+        ask: vi.fn().mockResolvedValue('not json'),
+        loadCatalog: vi.fn().mockResolvedValue(catalog),
+      }),
+    ).rejects.toThrow('unparseable');
   });
 });

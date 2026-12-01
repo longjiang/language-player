@@ -13,6 +13,7 @@ import { useReaderNotes } from '@/hooks/use-reader-notes';
 import { useEpubPagination } from '@/hooks/use-epub-pagination';
 import { PaginatedReader } from '@/components/reader/PaginatedReader';
 import { ReaderAskAiSheet } from '@/components/reader/ReaderAskAiSheet';
+import { CorrectiveFeedbackDialog } from '@/components/reader/CorrectiveFeedbackDialog';
 import { READER_ASK_AI_TEXT_PRESETS, autoNoteTitle, type ReaderAiContent } from '@langplayer/utils';
 import { NotesSidebar } from '@/components/reader/NotesSidebar';
 import { useReaderTocSearch, ReaderTocSearchOverlays } from '@/components/reader/reader-toc-search';
@@ -54,6 +55,8 @@ export default function ReaderScreen() {
   const [currentBlockIndex, setCurrentBlockIndex] = useState<number | null>(null);
   /** Reader "Ask AI" summary chat. */
   const [askAiOpen, setAskAiOpen] = useState(false);
+  /** Corrective feedback report (SPEC-122). */
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [currentPageText, setCurrentPageText] = useState('');
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const savedFlashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -659,6 +662,7 @@ export default function ReaderScreen() {
                 onOpenToc={tocSearch.headings.length > 0 ? tocSearch.openToc : undefined}
                 onOpenSearch={tocSearch.openSearch}
                 onOpenAskAi={() => setAskAiOpen(true)}
+                onOpenFeedback={() => setFeedbackOpen(true)}
                 onPageTextChange={setCurrentPageText}
                 highlight={tocSearch.highlight}
                 // Saved words carry the note's title (web parity:
@@ -740,6 +744,13 @@ export default function ReaderScreen() {
           } satisfies ReaderAiContent
         }
         onQuotePress={tocSearch.openSearchFor}
+      />
+
+      {/* ── Corrective feedback report (SPEC-122) ── */}
+      <CorrectiveFeedbackDialog
+        open={feedbackOpen}
+        onOpenChange={setFeedbackOpen}
+        text={text}
       />
     </PageContainer>
   );

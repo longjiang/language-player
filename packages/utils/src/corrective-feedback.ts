@@ -526,3 +526,87 @@ export function mergeGrammarMatches(opts: {
     }),
   };
 }
+
+// ── Pipeline (shared by web and mobile) ───────────────────────────────────
+
+/** Which of the two model calls is in flight; drives the dialog's status line. */
+export type FeedbackStage = 'analyzing' | 'matching';
+
+export interface CorrectiveFeedbackResult {
+  feedback: CorrectiveFeedback;
+  /** True when the text was longer than MAX_FEEDBACK_CHARS and was cut. */
+  truncated: boolean;
+}
+
+function isAbortError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { name?: unknown }).name === 'AbortError'
+  );
+}
+
+/**
+ * Run the whole pipeline: analyse → retrieve → adjudicate.
+ *
+ * Transport is injected (`ask` and `loadCatalog`) because the web app reaches
+ * the model through its own cached route and the mobile app reaches Flask
+ * directly; everything above the I/O is identical and lives here so the two
+ * clients cannot drift.
+ *
+ * A **stage-2** failure degrades to the stage-1 report with empty chip slots:
+ * losing the chips is a degradation, throwing away the analysis the user
+ * already waited for is not. Aborts always propagate. `onDegrade` lets the
+ * caller log the failure with its own app prefix.
+ */
+export async function runCorrectiveFeedback(options: {
+  text: string;
+  l1Name: string;
+  l2Name: string;
+  ask: (prompt: string, maxTokens: number) => Promise<string>;
+  loadCatalog: () => Promise<GrammarCatalogItem[]>;
+  onStage?: (stage: FeedbackStage) => void;
+  onDegrade?: (error: unknown) => void;
+}): Promise<CorrectiveFeedbackResult> {
+  const { text, l1Name, l2Name, ask, loadCatalog, onStage, onDegrade } = options;
+  const sliced = sliceFeedbackText(text);
+
+  onStage?.('analyzing');
+  const raw = await ask(
+    buildFeedbackPrompt({ text: sliced.text, l1Name, l2Name }),
+    2000,
+  );
+
+  const parsed = parseFeedbackResponse(raw);
+  if (!parsed) throw new Error('unparseable feedback response');
+
+  let feedback = parsed;
+
+  if (parsed.grammar.length > 0) {
+    const catalog = await loadCatalog();
+    const candidates = parsed.grammar.map((issue) =>
+      retrieveGrammarCandidates(issue, catalog),
+    );
+
+    if (candidates.some((list) => list.length > 0)) {
+      onStage?.('matching');
+      try {
+        const matchesRaw = await ask(
+          buildGrammarMatchPrompt({ issues: parsed.grammar, candidates, l2Name }),
+          600,
+        );
+        feedback = mergeGrammarMatches({
+          feedback: parsed,
+          matches: parseGrammarMatches(matchesRaw),
+          candidates,
+        });
+      } catch (error) {
+        if (isAbortError(error)) throw error;
+        onDegrade?.(error);
+        feedback = parsed;
+      }
+    }
+  }
+
+  return { feedback, truncated: sliced.truncated };
+}

@@ -1,15 +1,9 @@
 import {
-  buildFeedbackPrompt,
-  buildGrammarMatchPrompt,
-  mergeGrammarMatches,
-  parseFeedbackResponse,
-  parseGrammarMatches,
-  retrieveGrammarCandidates,
-  sliceFeedbackText,
+  runCorrectiveFeedback,
   type CorrectiveFeedback,
-  type GrammarCandidate,
+  type CorrectiveFeedbackResult,
+  type FeedbackStage,
   type GrammarCatalogItem,
-  type GrammarIssue,
 } from '@langplayer/utils';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log, logerr } from '@/lib/logger';
@@ -17,24 +11,16 @@ import { log, logerr } from '@/lib/logger';
 /**
  * Reader corrective feedback — the web transport (SPEC-122).
  *
- * Two model calls and one local step:
+ * The pipeline itself (analyse → retrieve → adjudicate) lives in
+ * `@langplayer/utils` so web and mobile share it. This file only supplies I/O:
+ * the model call and the trimmed catalog.
  *
- *   1. analyse the text                     (/chatgpt, ~2k tokens)
- *   2. retrieve grammar candidates          (local, free)
- *   3. adjudicate the candidates            (/chatgpt, ~4k)
- *
- * The catalog is fetched from our own `/api/grammar/catalog` route (trimmed and
- * CDN-cached) rather than from Flask: the reader needs ~100 KB of four fields,
- * not the grammar browser's 1.1 MB row payload.
+ * The catalog comes from our own `/api/grammar/catalog` route (trimmed and
+ * CDN-cached) rather than from Flask: the reader needs four fields per row,
+ * not the grammar browser's 1.1 MB payload.
  */
 
-export type FeedbackStage = 'analyzing' | 'matching';
-
-export interface CorrectiveFeedbackResult {
-  feedback: CorrectiveFeedback;
-  /** True when the note was longer than MAX_FEEDBACK_CHARS and was cut. */
-  truncated: boolean;
-}
+export type { CorrectiveFeedbackResult, FeedbackStage };
 
 /** Session cache of the trimmed catalog; a failure is not cached. */
 let catalogPromise: Promise<GrammarCatalogItem[]> | null = null;
@@ -82,13 +68,6 @@ async function askModel(options: {
   return data.response;
 }
 
-/**
- * Generate the report.
- *
- * A stage-2 failure degrades to a report without grammar chips rather than
- * throwing away the analysis the user already paid for; the whole call only
- * fails when stage 1 does. `onStage` drives the dialog's progress line.
- */
 export async function generateCorrectiveFeedback(options: {
   text: string;
   l1Name: string;
@@ -97,57 +76,26 @@ export async function generateCorrectiveFeedback(options: {
   onStage?: (stage: FeedbackStage) => void;
 }): Promise<CorrectiveFeedbackResult> {
   const { text, l1Name, l2Name, signal, onStage } = options;
-  const sliced = sliceFeedbackText(text);
 
-  onStage?.('analyzing');
-  const raw = await askModel({
-    prompt: buildFeedbackPrompt({ text: sliced.text, l1Name, l2Name }),
-    maxTokens: 2000,
-    signal,
+  const result: CorrectiveFeedbackResult = await runCorrectiveFeedback({
+    text,
+    l1Name,
+    l2Name,
+    onStage,
+    ask: (prompt, maxTokens) => askModel({ prompt, maxTokens, signal }),
+    loadCatalog,
+    onDegrade: (error) => {
+      logerr(
+        `[LP Web] feedback: grammar matching failed, keeping the report without chips: ${
+          error instanceof Error ? error.stack ?? error.message : String(error)
+        }`,
+      );
+    },
   });
 
-  const parsed = parseFeedbackResponse(raw);
-  if (!parsed) throw new Error('unparseable feedback response');
-
-  let feedback = parsed;
-  let candidates: GrammarCandidate[][] = [];
-
-  if (parsed.grammar.length > 0) {
-    const catalog = await loadCatalog();
-    candidates = parsed.grammar.map((issue: GrammarIssue) =>
-      retrieveGrammarCandidates(issue, catalog),
-    );
-
-    if (candidates.some((list) => list.length > 0)) {
-      onStage?.('matching');
-      try {
-        const matchesRaw = await askModel({
-          prompt: buildGrammarMatchPrompt({ issues: parsed.grammar, candidates, l2Name }),
-          maxTokens: 600,
-          signal,
-        });
-        feedback = mergeGrammarMatches({
-          feedback: parsed,
-          matches: parseGrammarMatches(matchesRaw),
-          candidates,
-        });
-      } catch (error) {
-        // Deliberate degradation, not a silent one: the report still renders
-        // with every chip slot empty. The stack identifies which call failed.
-        if (error instanceof DOMException && error.name === 'AbortError') throw error;
-        logerr(
-          `[LP Web] feedback: grammar matching failed, keeping the report without chips: ${
-            error instanceof Error ? error.stack ?? error.message : String(error)
-          }`,
-        );
-        feedback = parsed;
-      }
-    }
-  }
-
+  const feedback: CorrectiveFeedback = result.feedback;
   log(
-    `[LP Web] feedback: ${sliced.text.length} chars, ${feedback.grammar.length} grammar (${feedback.grammar.filter((issue) => issue.itemId).length} matched), ${feedback.vocabulary.length} vocabulary, truncated=${sliced.truncated}`,
+    `[LP Web] feedback: ${feedback.grammar.length} grammar (${feedback.grammar.filter((issue) => issue.itemId).length} matched), ${feedback.vocabulary.length} vocabulary, truncated=${result.truncated}`,
   );
-
-  return { feedback, truncated: sliced.truncated };
+  return result;
 }
