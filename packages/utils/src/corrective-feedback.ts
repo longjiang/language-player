@@ -110,12 +110,12 @@ Analyse the text inside <text> and return ONLY a JSON object — no markdown fen
 
 Schema:
 {
-  "overall": "3-4 sentences in ${l1Name}: what works, then the 2-3 most important things to improve.",
+  "overall": "3-4 sentences in ${l1Name}, Markdown: what works, then the 2-3 most important things to improve.",
   "grammar": [
     {
       "quote": "an EXACT substring copied from the text (max 40 characters)",
       "correction": "a corrected version of that substring",
-      "explanation": "1-2 sentences in ${l1Name}: what is wrong and the rule behind it",
+      "explanation": "1-2 sentences in ${l1Name}, Markdown: what is wrong and the rule behind it",
       "grammar_hint": "the grammar rule involved, in Chinese, in the style of an HSK syllabus entry (e.g. 动态助词 了, 把字句, 比字句, 结果补语)"
     }
   ],
@@ -123,7 +123,7 @@ Schema:
     {
       "word": "the misused word or phrase, copied from the text",
       "suggestion": "a better word or phrase",
-      "reason": "1 sentence in ${l1Name} explaining the difference"
+      "reason": "1 sentence in ${l1Name}, Markdown, explaining the difference"
     }
   ]
 }
@@ -135,6 +135,8 @@ Rules:
 - Never include a vocabulary item whose suggestion is identical to the word.
 - At most ${MAX_FEEDBACK_ISSUES} grammar items and ${MAX_FEEDBACK_ISSUES} vocabulary items. Fewer is better than padding.
 - Escape double quotes inside strings.
+- "overall", "explanation" and "reason" are Markdown. Wrap every ${l2Name} word, phrase or sentence you mention in backticks, e.g. \`依赖性\` is the fixed term, so the learner can tap it for a definition. Write those three fields in ${l1Name}.
+- Do NOT put backticks or Markdown inside "quote", "correction", "word" or "suggestion": those are plain ${l2Name} strings the app looks up and saves.
 
 <text>
 ${text}
@@ -376,6 +378,18 @@ function text(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+/**
+ * For fields the app consumes as data rather than prose: `quote`,
+ * `correction`, `word`, `suggestion`, `grammar_hint`.
+ *
+ * The model is told not to wrap these in backticks, but the parser is where
+ * that promise has to hold: a stray backtick in `word` would be sent to the
+ * dictionary and a stray one in `quote` would show in the diff chip.
+ */
+function plain(value: unknown): string {
+  return text(value).replace(/`/g, '').replace(/\*\*/g, '').trim();
+}
+
 function record(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -403,10 +417,10 @@ export function parseFeedbackResponse(raw: unknown): CorrectiveFeedback | null {
     .map(record)
     .filter((row): row is Record<string, unknown> => row !== null)
     .map((row) => ({
-      quote: text(row.quote),
-      correction: text(row.correction),
+      quote: plain(row.quote),
+      correction: plain(row.correction),
       explanation: text(row.explanation),
-      grammarHint: text(row.grammar_hint) || text(row.grammarHint),
+      grammarHint: plain(row.grammar_hint) || plain(row.grammarHint),
       itemId: null,
       itemTitle: null,
     }))
@@ -417,8 +431,8 @@ export function parseFeedbackResponse(raw: unknown): CorrectiveFeedback | null {
     .map(record)
     .filter((row): row is Record<string, unknown> => row !== null)
     .map((row) => ({
-      word: text(row.word),
-      suggestion: text(row.suggestion),
+      word: plain(row.word),
+      suggestion: plain(row.suggestion),
       reason: text(row.reason),
     }))
     .filter(

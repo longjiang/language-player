@@ -23,6 +23,17 @@ vi.mock('@/lib/corrective-feedback', () => ({ generateCorrectiveFeedback: vi.fn(
 vi.mock('@/components/grammar/use-grammar-item', () => ({
   useGrammarItem: () => ({ id: '25', title: '动态助词 了' }),
 }));
+vi.mock('@/components/markdown-explanation', () => ({
+  MarkdownExplanation: ({ text }: { text: string }) => <span data-markdown="">{text}</span>,
+}));
+vi.mock('@/components/reader/feedback-word-card', () => ({
+  FeedbackWordCard: ({ item }: { item: { word: string; suggestion: string } }) => (
+    <div data-word-card="">
+      {item.suggestion}
+      <span>{item.word}</span>
+    </div>
+  ),
+}));
 vi.mock('@/components/grammar/grammar-point-dialog', () => ({
   GrammarPointDialog: ({ row, extraExamples }: { row: unknown; extraExamples: string[] }) =>
     row ? (
@@ -88,10 +99,12 @@ describe('CorrectiveFeedbackDialog', () => {
     expect(body).toContain('动态助词 了');
     // The unmatched issue says so instead of showing a wrong chip.
     expect(body).toContain('msg.no_grammar_matches');
-    // Vocabulary uses the saved-words card content.
+    // Word choice lists the issues first, then the savable dictionary grid.
     expect(body).toContain('依靠性');
     expect(body).toContain('依赖性');
     expect(body).toContain('依赖性 is the standard term.');
+    expect(body).toContain('label.vocabulary');
+    expect(document.querySelector('[data-word-card]')).toBeTruthy();
   });
 
   it('opens the SPEC-121 dialog with the student sentence as a custom example', async () => {

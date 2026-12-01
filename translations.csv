@@ -645,6 +645,7 @@ label.videos,Videos,视频,影片,مقاطع الفيديو,Videos,Videos,Vidéo
 label.views,Views,观看量,觀看數,المشاهدات,Aufrufe,Vistas,Vues,Tontonan,Visualizzazioni,再生回数,조회수,Weergaven,Wyświetlenia,Visualizações,Просмотры,ยอดชม,Görüntüleme,Lượt xem
 label.views_count,{count} views,{count} 次观看,{count} 次觀看,{count} مشاهدة,{count} Aufrufe,{count} vistas,{count} vues,{count} tayangan,{count} visualizzazioni,{count}回視聴,조회수 {count}회,{count} weergaven,{count} wyświetleń,{count} visualizações,{count} просмотров,{count} ครั้งที่รับชม,{count} görüntülenme,{count} lượt xem
 label.vocab,Vocab,,,المفردات,Vokabeln,Vocabulario,Vocabulaire,Kosakata,Vocabolario,語彙,단어장,Woordenschat,Słownictwo,Vocabulário,Словарь,คำศัพท์,Kelime,Từ vựng
+label.vocabulary,Vocabulary,词汇,詞彙,المفردات,Wortschatz,Vocabulario,Vocabulaire,Kosakata,Vocabolario,語彙,어휘,Woordenschat,Słownictwo,Vocabulário,Лексика,คำศัพท์,Kelime bilgisi,Từ vựng
 label.voice,Voice,声音,語音,صوت,Stimme,Voz,Voix,Suara,Voce,音声,음성,Stem,Głos,Voz,Голос,เสียง,Ses,Giọng nói
 label.watch_history,Watch History,观看历史,觀看紀錄,سجل المشاهدة,Wiederverlauf,Historial de visualización,Historique de visionnage,Riwayat tontonan,Cronologia di visione,視聴履歴,시청 기록,Kijkgeschiedenis,Historia oglądania,Histórico de exibição,История просмотров,ประวัติการรับชม,İzleme geçmişi,Lịch sử xem
 label.watch_screen,Watch screen,观看界面,觀看畫面,شاشة المشاهدة,Ansicht,Pantalla de visualización,Écran de visionnage,Layar menonton,Schermata di visione,視聴画面,시청 화면,Scherm bekijken,Ekran oglądania,Tela de exibição,Экран просмотра,หน้าจอรับชม,İzleme ekranı,Màn hình xem

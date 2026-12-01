@@ -111,6 +111,32 @@ describe('parseFeedbackResponse', () => {
     expect(parsed!.grammar).toHaveLength(8);
   });
 
+  it('strips backticks from data fields but keeps them in prose', () => {
+    const parsed = parseFeedbackResponse({
+      overall: 'Use `依赖性` here.',
+      grammar: [
+        {
+          quote: '`靠`别人',
+          correction: '`靠`别人做',
+          explanation: 'Drop `来` after 靠.',
+          grammar_hint: '`介词 靠`',
+        },
+      ],
+      vocabulary: [
+        { word: '`依靠性`', suggestion: '`依赖性`', reason: '`依赖性` is the standard term.' },
+      ],
+    });
+
+    expect(parsed!.grammar[0]!.quote).toBe('靠别人');
+    expect(parsed!.grammar[0]!.correction).toBe('靠别人做');
+    expect(parsed!.grammar[0]!.grammarHint).toBe('介词 靠');
+    // Prose keeps its markup so the renderer can tokenize the L2 span.
+    expect(parsed!.grammar[0]!.explanation).toBe('Drop `来` after 靠.');
+    expect(parsed!.vocabulary[0]!.word).toBe('依靠性');
+    expect(parsed!.vocabulary[0]!.suggestion).toBe('依赖性');
+    expect(parsed!.vocabulary[0]!.reason).toBe('`依赖性` is the standard term.');
+  });
+
   it('returns null for a reply that is not a report', () => {
     expect(parseFeedbackResponse('{"error":"rate limited"}')).toBeNull();
     expect(parseFeedbackResponse('not json')).toBeNull();

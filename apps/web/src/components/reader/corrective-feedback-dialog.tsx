@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, FilePenLine, Loader2, RotateCcw } from 'lucide-react';
-import type { CorrectiveFeedback, GrammarIssue, VocabularyIssue } from '@langplayer/utils';
+import type { CorrectiveFeedback, GrammarIssue } from '@langplayer/utils';
 import { useT } from '@/hooks/use-t';
 import { useLanguage } from '@/providers/language-provider';
 import { languageName } from '@/lib/language-data';
@@ -16,6 +16,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { WordList } from '@/components/dictionary/word-list';
+import { MarkdownExplanation } from '@/components/markdown-explanation';
+import { FeedbackWordCard } from '@/components/reader/feedback-word-card';
 import { useGrammarItem } from '@/components/grammar/use-grammar-item';
 import { GrammarPointDialog } from '@/components/grammar/grammar-point-dialog';
 import {
@@ -166,7 +168,9 @@ export function CorrectiveFeedbackDialog({
                 {feedback.overall && (
                   <section>
                     <SectionHeading label={t('label.overall_feedback')} />
-                    <p className="text-sm leading-relaxed text-foreground">{feedback.overall}</p>
+                    <div className="text-sm text-foreground">
+                      <MarkdownExplanation text={feedback.overall} l2Code={l2.code} />
+                    </div>
                   </section>
                 )}
 
@@ -180,6 +184,7 @@ export function CorrectiveFeedbackDialog({
                         <GrammarIssueRow
                           key={`${issue.quote}-${index}`}
                           issue={issue}
+                          l2Code={l2.code}
                           onOpenPoint={(id, quote) => setSelected({ id, quote })}
                         />
                       ))}
@@ -192,11 +197,43 @@ export function CorrectiveFeedbackDialog({
                   {feedback.vocabulary.length === 0 ? (
                     <p className="text-sm text-muted-foreground">{t('msg.no_word_issues')}</p>
                   ) : (
-                    <WordList layout="grid" columns="sm:grid-cols-2" className="gap-3">
-                      {feedback.vocabulary.map((item, index) => (
-                        <FeedbackWordCard key={`${item.word}-${index}`} item={item} />
-                      ))}
-                    </WordList>
+                    <div className="space-y-4">
+                      <ul className="list-disc space-y-2 pl-5 text-sm marker:text-muted-foreground">
+                        {feedback.vocabulary.map((item, index) => (
+                          <li key={`${item.word}-${index}`}>
+                            <span className="font-medium text-foreground">{item.word}</span>
+                            <ArrowRight
+                              className="mx-1 inline h-3.5 w-3.5 align-[-2px] text-muted-foreground"
+                              aria-hidden
+                            />
+                            <span className="font-medium text-primary">{item.suggestion}</span>
+                            {item.reason && (
+                              <div className="mt-0.5 text-sm text-muted-foreground">
+                                <MarkdownExplanation text={item.reason} l2Code={l2.code} />
+                              </div>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+
+                      <div>
+                        <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                          {t('label.vocabulary')}
+                        </p>
+                        {/* The saved-words grid + the saved-words card: each entry
+                            can be added to the vocabulary list here (SPEC-122). */}
+                        <WordList layout="grid" columns="sm:grid-cols-2" className="gap-3">
+                          {feedback.vocabulary.map((item, index) => (
+                            <FeedbackWordCard
+                              key={`${item.word}-${index}`}
+                              item={item}
+                              l1Code={l1.code}
+                              l2Code={l2.code}
+                            />
+                          ))}
+                        </WordList>
+                      </div>
+                    </div>
                   )}
                 </section>
 
@@ -271,9 +308,11 @@ function FeedbackLoading({ stage }: { stage: FeedbackStage }) {
  */
 function GrammarIssueRow({
   issue,
+  l2Code,
   onOpenPoint,
 }: {
   issue: GrammarIssue;
+  l2Code: string;
   onOpenPoint: (id: string, quote: string) => void;
 }) {
   const t = useT();
@@ -291,7 +330,9 @@ function GrammarIssueRow({
       </div>
 
       {issue.explanation && (
-        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{issue.explanation}</p>
+        <div className="mt-2 text-sm text-muted-foreground">
+          <MarkdownExplanation text={issue.explanation} l2Code={l2Code} />
+        </div>
       )}
 
       <div className="mt-2.5">
@@ -312,29 +353,6 @@ function GrammarIssueRow({
           <span className="text-xs text-muted-foreground">{t('msg.no_grammar_matches')}</span>
         )}
       </div>
-    </div>
-  );
-}
-
-/**
- * One misused word, using the saved-words grid's card chrome (border, card
- * background, compact shadow, headword at the same size).
- */
-function FeedbackWordCard({ item }: { item: VocabularyIssue }) {
-  const t = useT();
-  return (
-    <div className="rounded-lg border border-border bg-card p-3 shadow-sm">
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span className="text-lg font-bold text-foreground">{item.word}</span>
-        <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
-        <span className="text-sm font-medium text-primary">{item.suggestion}</span>
-      </div>
-      <p className="mt-0.5 text-[11px] uppercase tracking-wide text-muted-foreground/70">
-        {t('label.suggested')}
-      </p>
-      {item.reason && (
-        <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{item.reason}</p>
-      )}
     </div>
   );
 }

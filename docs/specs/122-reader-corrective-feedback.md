@@ -70,20 +70,40 @@ characters the dialog opens on its empty state instead of calling the model.
    issue:
    - the quoted span with a light destructive tint and the corrected span with a
      light success tint (side by side, wrapping);
-   - the explanation in `text-sm`;
+   - the explanation, rendered as Markdown (see [Backticked L2](#backticked-l2));
    - a **Focus on Form chip**: a compact `BookOpen` pill carrying the matched
      item's id and title. Clicking it opens `GrammarPointDialog` (SPEC-121),
      with the issue's `quote` passed as `extraExamples` so the dialog shows the
      student's own sentence above the syllabus examples.
    - when the matcher returns no item, the chip slot is replaced by
      `msg.no_grammar_match` in muted text — never a wrong point.
-5. **Word choice** — `label.word_choice` heading + count badge, rendered with
-   `WordList layout="grid"` (the saved-words grid: `sm:grid-cols-2`), one card
-   per item: the misused word (large), the suggestion in primary with an arrow,
-   and the reason in `text-sm text-muted-foreground`. Same card chrome as a
-   saved-word card (`rounded-lg border bg-card p-3 shadow-sm`).
+5. **Word choice** — `label.word_choice` heading + count badge, in two parts:
+   - a **bullet list** of the issues: the misused word, an arrow, the suggestion
+     in primary, and the reason as Markdown;
+   - a `label.vocabulary` sub-heading and the **saved-words grid**
+     (`WordList layout="grid"`, `sm:grid-cols-2`) of `DictionaryEntryCard`s with
+     a save context — the same card the saved-words page renders, so the
+     suggestion can be added to the vocabulary list without leaving the report.
+     The suggestion is looked up first, the student's own word second; an item
+     with neither keeps a simple card in the grid (no save) rather than
+     disappearing from the list.
 6. **Footer** — `action.regenerate` (outline) and a muted
    `msg.feedback_disclaimer`.
+
+### Backticked L2
+
+The model is asked to wrap every L2 word, phrase or sentence it mentions in
+backticks. The prose fields (`overall`, `explanation`, `reason`) render through
+`MarkdownExplanation` — the component the Ask AI chat uses — which swaps inline
+code for interactive `TokenizedText`, so the learner can tap a word for its
+dictionary entry. This is the same rendering path as "Let DeepSeek Explain"; the
+report does not invent a second one.
+
+The data fields (`quote`, `correction`, `word`, `suggestion`, `grammar_hint`)
+are plain strings: `quote` is a diff chip, `word`/`suggestion` are dictionary
+queries and save keys, and `grammar_hint` is the matcher's input. The prompt
+forbids markup there, and `parseFeedbackResponse` strips backticks as a
+backstop — a stray one must never reach the dictionary lookup.
 
 ### States
 
@@ -322,7 +342,8 @@ New keys (all 18 locales, `translations.csv` is the source of truth):
 
 `action.corrective_feedback`, `title.corrective_feedback`,
 `msg.feedback_description`, `label.overall_feedback`, `label.grammar_issues`,
-`label.word_choice`, `msg.no_grammar_issues`, `msg.no_word_issues`,
+`label.word_choice`, `label.vocabulary`, `msg.no_grammar_issues`,
+`msg.no_word_issues`,
 `msg.feedback_analyzing`, `msg.feedback_matching`, `msg.feedback_failed`,
 `msg.feedback_too_short`, `msg.feedback_truncated`, `msg.no_grammar_match`,
 `msg.feedback_disclaimer`, `label.suggested`. `action.regenerate` already
@@ -340,6 +361,7 @@ The prompt itself is not translated: it instructs the model to write prose in
 | `apps/web/src/app/api/grammar/catalog/route.ts` | trimmed, cached catalog |
 | `apps/web/src/lib/corrective-feedback.ts` | orchestration: catalog → stage 1 → retrieval → stage 2 → merge |
 | `apps/web/src/components/reader/corrective-feedback-dialog.tsx` | the dialog |
+| `apps/web/src/components/reader/feedback-word-card.tsx` | one suggestion as a savable `DictionaryEntryCard` |
 | `apps/web/src/components/reader/reader-panel.tsx` | holds dialog state, passes the button to the reader |
 | `apps/web/src/components/reader/paginated-reader.tsx` | new optional `onOpenFeedback` toolbar button |
 
@@ -353,7 +375,9 @@ The prompt itself is not translated: it instructs the model to write prose in
    focus-on-form chip that opens the SPEC-119 detail view with the quote as a
    custom example, or `msg.no_grammar_match`.
 4. No chip ever points at an id outside its issue's shortlist.
-5. The vocabulary section uses the saved-words grid layout and card chrome.
+5. The vocabulary section lists every issue, then renders the saved-words grid
+   of `DictionaryEntryCard`s whose save button adds the suggestion to the
+   vocabulary list.
 6. A note shorter than 20 characters shows the empty state without a network
    call; a failed call shows the error state with Regenerate.
 7. All new strings resolve through `t()`; no hardcoded English in the UI.
@@ -371,7 +395,10 @@ The prompt itself is not translated: it instructs the model to write prose in
   does not re-bill.
 - **Mobile** toolbar + dialog, reusing the shared module.
 - **Pro gating** and a per-user rate limit, decided with the pricing owner.
-- **Saved-word hand-off**: a misused word's suggestion should be one tap from
-  the dictionary and the saved-words list.
+- **Dictionary lookups** use the single-word `/dictionary/lookup` endpoint,
+  which may generate an LLM entry when no dictionary row matches (cached after
+  the first hit). If a cold report feels slow, switch the grid to
+  `/dictionary/lookup-batch` (SQL-only, no LLM) and accept English definitions,
+  or pre-warm the entries with the report.
 - **Long notes**: paginate the analysis or summarise per block instead of the
   24 000-char cap.
