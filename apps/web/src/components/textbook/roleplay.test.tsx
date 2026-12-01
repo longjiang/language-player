@@ -42,14 +42,35 @@ vi.mock('@/components/ai-chat/chat-pro-gate', () => ({
 }));
 
 const createAiChatConversation = vi.fn();
+const getAiChatConversation = vi.fn();
 vi.mock('@langplayer/api-client', () => ({
   createAiChatConversation: (...args: unknown[]) => createAiChatConversation(...args),
+  getAiChatConversation: (...args: unknown[]) => getAiChatConversation(...args),
+}));
+// The report itself is covered by the reader dialog tests; here we assert what the task hands
+// it — a chat source with the student's turns — without hitting the network.
+vi.mock('@/components/reader/corrective-feedback-dialog', () => ({
+  CorrectiveFeedbackDialog: ({ source }: any) => (
+    <div data-testid="feedback-dialog">
+      {source.kind}:
+      {source.turns.filter((turn: { speaker: string }) => turn.speaker === 'student').length}/
+      {source.turns.length}
+    </div>
+  ),
 }));
 
 beforeEach(() => {
   window.localStorage.clear();
   createAiChatConversation.mockReset();
   createAiChatConversation.mockResolvedValue({ conversation: { id: 'conv-1' } });
+  getAiChatConversation.mockReset();
+  getAiChatConversation.mockResolvedValue({
+    conversation: { situation: '在火车站买票', studentRole: '乘客', aiRole: '售票员' },
+    messages: [
+      { id: 'm1', role: 'assistant', createdAt: 1, segments: [{ type: 'narration', text: '火车站里人很多。' }, { type: 'dialogue', text: '你去哪儿？' }] },
+      { id: 'm2', role: 'user', createdAt: 2, segments: [{ type: 'action', text: '我拿出钱包。' }, { type: 'dialogue', text: '我去北京。' }] },
+    ],
+  });
   subscription.isPro = true;
   subscription.loaded = true;
 });
@@ -152,6 +173,29 @@ describe('六C ➐: the role-play', () => {
     await act(async () => chatButtons()[0]!.click());
     expect(createAiChatConversation).toHaveBeenCalledTimes(1);
     expect(document.querySelector('[data-testid="conversation"]')?.textContent).toBe('conv-1');
+  });
+
+  it('reports on a started conversation as a chat source with the student turns', async () => {
+    await renderC7();
+    await fillRequirements();
+    await act(async () => chatButtons()[0]!.click());
+
+    // Close the panel; the task row is behind it.
+    await act(async () =>
+      document.querySelector('[aria-label="action.close"]')!.dispatchEvent(
+        new MouseEvent('click', { bubbles: true }),
+      ),
+    );
+
+    const feedback = buttons().find(
+      (button) => button.textContent === 'action.corrective_feedback',
+    )!;
+    expect(feedback).toBeTruthy();
+    await act(async () => feedback.click());
+
+    expect(getAiChatConversation).toHaveBeenCalledWith('conv-1');
+    // 2 student turns (action + dialogue) out of 4 total: the AI turns are context.
+    expect(document.querySelector('[data-testid="feedback-dialog"]')?.textContent).toBe('chat:2/4');
   });
 
   it('shows the Pro gate instead of creating a conversation for a free user', async () => {

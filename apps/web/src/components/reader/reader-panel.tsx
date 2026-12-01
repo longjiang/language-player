@@ -532,7 +532,7 @@ export function ReaderPanel({
         <CorrectiveFeedbackDialog
           open={feedbackOpen}
           onOpenChange={setFeedbackOpen}
-          text={text}
+          source={{ kind: 'text', text }}
         />
       )}
     </div>

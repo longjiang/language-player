@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, FilePenLine, Loader2, RotateCcw } from 'lucide-react';
-import type { CorrectiveFeedback, GrammarIssue } from '@langplayer/utils';
+import {
+  feedbackSourceChars,
+  type CorrectiveFeedback,
+  type CorrectiveFeedbackSource,
+  type GrammarIssue,
+} from '@langplayer/utils';
 import { useT } from '@/hooks/use-t';
 import { useLanguage } from '@/providers/language-provider';
 import { languageName } from '@/lib/language-data';
@@ -47,12 +52,15 @@ type Status = 'idle' | 'loading' | 'ready' | 'error' | 'short';
 export function CorrectiveFeedbackDialog({
   open,
   onOpenChange,
-  text,
+  source,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The whole note, not the visible page (SPEC-122 § Scope). */
-  text: string;
+  /**
+   * What to analyse: a piece of writing (notes reader, composition task) or a
+   * role-play transcript (SPEC-122 § Tasks).
+   */
+  source: CorrectiveFeedbackSource;
 }) {
   const t = useT();
   const { l1, l2 } = useLanguage();
@@ -65,10 +73,18 @@ export function CorrectiveFeedbackDialog({
 
   const runIdRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
+  /**
+   * The latest source, read by `start` rather than captured in its closure.
+   * `text`/`turns` arrays are often rebuilt on each render (the reader passes a
+   * fresh object), and depending on the object would re-run the whole report on
+   * every keystroke while the dialog is open.
+   */
+  const sourceRef = useRef(source);
+  sourceRef.current = source;
 
   const start = useCallback(() => {
-    const trimmed = text.trim();
-    if (trimmed.length < MIN_FEEDBACK_CHARS) {
+    const current = sourceRef.current;
+    if (feedbackSourceChars(current) < MIN_FEEDBACK_CHARS) {
       setStatus('short');
       setResult(null);
       return;
@@ -84,7 +100,7 @@ export function CorrectiveFeedbackDialog({
     setResult(null);
 
     generateCorrectiveFeedback({
-      text: trimmed,
+      source: current,
       l1Name: languageName(l1.code, l1.code),
       l2Name: languageName(l2.code, l1.code),
       signal: controller.signal,
@@ -108,7 +124,7 @@ export function CorrectiveFeedbackDialog({
         setStatus('error');
         setResult(null);
       });
-  }, [text, l1.code, l2.code]);
+  }, [l1.code, l2.code]);
 
   useEffect(() => {
     if (!open) {
@@ -199,21 +215,32 @@ export function CorrectiveFeedbackDialog({
                   ) : (
                     <div className="space-y-4">
                       <ul className="list-disc space-y-2 pl-5 text-sm marker:text-muted-foreground">
-                        {feedback.vocabulary.map((item, index) => (
-                          <li key={`${item.word}-${index}`}>
-                            <span className="font-medium text-foreground">{item.quote}</span>
-                            <ArrowRight
-                              className="mx-1 inline h-3.5 w-3.5 align-[-2px] text-muted-foreground"
-                              aria-hidden
-                            />
-                            <span className="font-medium text-primary">{item.correction}</span>
-                            {item.reason && (
-                              <div className="mt-0.5 text-sm text-muted-foreground">
-                                <MarkdownExplanation text={item.reason} l2Code={l2.code} />
-                              </div>
-                            )}
-                          </li>
-                        ))}
+                        {feedback.vocabulary.map((item, index) => {
+                          // A word-choice fix can leave the span identical (the model
+                          // suggested a different headword but not a rewritten sentence);
+                          // showing `quote -> quote` reads as a no-op, so fall back to the
+                          // headword pair the card is about.
+                          const showsSpan = item.correction !== item.quote;
+                          return (
+                            <li key={`${item.word}-${index}`}>
+                              <span className="font-medium text-foreground">
+                                {showsSpan ? item.quote : item.word}
+                              </span>
+                              <ArrowRight
+                                className="mx-1 inline h-3.5 w-3.5 align-[-2px] text-muted-foreground"
+                                aria-hidden
+                              />
+                              <span className="font-medium text-primary">
+                                {showsSpan ? item.correction : item.suggestion}
+                              </span>
+                              {item.reason && (
+                                <div className="mt-0.5 text-sm text-muted-foreground">
+                                  <MarkdownExplanation text={item.reason} l2Code={l2.code} />
+                                </div>
+                              )}
+                            </li>
+                          );
+                        })}
                       </ul>
 
                       <div>

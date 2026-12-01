@@ -1,6 +1,7 @@
 import {
   runCorrectiveFeedback,
   type CorrectiveFeedbackResult,
+  type CorrectiveFeedbackSource,
   type FeedbackStage,
   type GrammarCatalogItem,
 } from '@langplayer/utils';
@@ -93,16 +94,16 @@ async function askModel(
 }
 
 export async function generateCorrectiveFeedback(options: {
-  text: string;
+  source: CorrectiveFeedbackSource;
   l1Name: string;
   l2Name: string;
   signal?: AbortSignal;
   onStage?: (stage: FeedbackStage) => void;
 }): Promise<CorrectiveFeedbackResult> {
-  const { text, l1Name, l2Name, signal, onStage } = options;
+  const { source, l1Name, l2Name, signal, onStage } = options;
 
   const result = await runCorrectiveFeedback({
-    text,
+    source,
     l1Name,
     l2Name,
     onStage,

@@ -91,7 +91,7 @@ beforeEach(() => {
 
 describe('CorrectiveFeedbackDialog', () => {
   it('renders the three sections and the matched chip', async () => {
-    render(<CorrectiveFeedbackDialog open onOpenChange={() => {}} text={longText} />);
+    render(<CorrectiveFeedbackDialog open onOpenChange={() => {}} source={{ kind: 'text', text: longText }} />);
 
     await waitFor(() => expect(document.body.textContent).toContain('A clear story with good structure.'));
     const body = document.body.textContent ?? '';
@@ -114,7 +114,7 @@ describe('CorrectiveFeedbackDialog', () => {
   });
 
   it('opens the SPEC-121 dialog with the student sentence as a custom example', async () => {
-    render(<CorrectiveFeedbackDialog open onOpenChange={() => {}} text={longText} />);
+    render(<CorrectiveFeedbackDialog open onOpenChange={() => {}} source={{ kind: 'text', text: longText }} />);
     await waitFor(() => expect(document.body.textContent).toContain('动态助词 了'));
 
     fireEvent.click(
@@ -128,26 +128,26 @@ describe('CorrectiveFeedbackDialog', () => {
   });
 
   it('shows the too-short state without calling the model', async () => {
-    render(<CorrectiveFeedbackDialog open onOpenChange={() => {}} text="短。" />);
+    render(<CorrectiveFeedbackDialog open onOpenChange={() => {}} source={{ kind: 'text', text: '短。' }} />);
     await waitFor(() => expect(document.body.textContent).toContain('msg.feedback_too_short'));
     expect(mockedGenerate).not.toHaveBeenCalled();
   });
 
   it('shows the failure state with a regenerate action', async () => {
     mockedGenerate.mockRejectedValue(new Error('boom'));
-    render(<CorrectiveFeedbackDialog open onOpenChange={() => {}} text={longText} />);
+    render(<CorrectiveFeedbackDialog open onOpenChange={() => {}} source={{ kind: 'text', text: longText }} />);
     await waitFor(() => expect(document.body.textContent).toContain('msg.feedback_failed'));
     expect(document.body.textContent).toContain('action.regenerate');
   });
 
   it('shows the truncation notice when the note was capped', async () => {
     mockedGenerate.mockResolvedValue({ ...report, truncated: true });
-    render(<CorrectiveFeedbackDialog open onOpenChange={() => {}} text={longText} />);
+    render(<CorrectiveFeedbackDialog open onOpenChange={() => {}} source={{ kind: 'text', text: longText }} />);
     await waitFor(() => expect(document.body.textContent).toContain('msg.feedback_truncated'));
   });
 
   it('does not generate while closed', () => {
-    render(<CorrectiveFeedbackDialog open={false} onOpenChange={() => {}} text={longText} />);
+    render(<CorrectiveFeedbackDialog open={false} onOpenChange={() => {}} source={{ kind: 'text', text: longText }} />);
     expect(mockedGenerate).not.toHaveBeenCalled();
   });
 });

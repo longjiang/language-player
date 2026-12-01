@@ -270,15 +270,29 @@ describe('a written task’s controls', () => {
   it('offers Mark as complete, a secondary Save, then Next', async () => {
     await renderWritten();
 
-    expect(labels()).toEqual(['action.mark_complete', 'action.save', 'action.next']);
-    // Completion is the primary (filled) control; Save and Next are the outline style.
+    expect(labels()).toEqual([
+      'action.corrective_feedback',
+      'action.mark_complete',
+      'action.save',
+      'action.next',
+    ]);
+    // Completion is the primary (filled) control; the rest are the outline style.
     expect(button('action.mark_complete')!.className).toContain('bg-primary');
+    expect(button('action.corrective_feedback')!.className).toContain('border-border');
     expect(button('action.save')!.className).toContain('border-border');
     expect(button('action.next')!.className).toContain('border-border');
-    // Nothing recorded yet, and nothing typed: both controls are disabled.
+    // Nothing recorded yet, and nothing typed: the controls that need text are disabled.
     expect(button('action.mark_complete')!.disabled).toBe(false);
+    expect(button('action.corrective_feedback')!.disabled).toBe(true);
     expect(button('action.save')!.disabled).toBe(true);
     expect(button('action.next')!.disabled).toBe(true);
+  });
+
+  it('enables corrective feedback once a note is written', async () => {
+    const { type } = await renderWritten();
+    await type('我的第一条笔记');
+
+    expect(button('action.corrective_feedback')!.disabled).toBe(false);
   });
 
   it('saves with a spinner and reports Saved, without resolving the task', async () => {

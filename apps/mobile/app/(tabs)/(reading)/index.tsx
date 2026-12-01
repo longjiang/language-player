@@ -750,7 +750,7 @@ export default function ReaderScreen() {
       <CorrectiveFeedbackDialog
         open={feedbackOpen}
         onOpenChange={setFeedbackOpen}
-        text={text}
+        source={{ kind: 'text', text }}
       />
     </PageContainer>
   );

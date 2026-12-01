@@ -7,11 +7,16 @@ import {
   mergeGrammarMatches,
   parseFeedbackResponse,
   runCorrectiveFeedback,
+  buildChatFeedbackPrompt,
+  chatTurnsFromMessages,
+  feedbackSourceChars,
+  sliceChatTurns,
   parseGrammarMatches,
   retrieveGrammarCandidates,
   scoreGrammarItem,
   sliceFeedbackText,
   type GrammarCatalogItem,
+  type ChatFeedbackTurn,
   type GrammarIssue,
 } from './corrective-feedback';
 
@@ -341,7 +346,7 @@ describe('runCorrectiveFeedback', () => {
     const stages: string[] = [];
 
     const result = await runCorrectiveFeedback({
-      text: '我反省自己了。我反省自己了。',
+      source: { kind: 'text', text: '我反省自己了。我反省自己了。' },
       l1Name: 'English',
       l2Name: 'Chinese',
       ask,
@@ -362,7 +367,7 @@ describe('runCorrectiveFeedback', () => {
     const onDegrade = vi.fn();
 
     const result = await runCorrectiveFeedback({
-      text: '我反省自己了。',
+      source: { kind: 'text', text: '我反省自己了。' },
       l1Name: 'English',
       l2Name: 'Chinese',
       ask,
@@ -385,7 +390,7 @@ describe('runCorrectiveFeedback', () => {
 
     await expect(
       runCorrectiveFeedback({
-        text: '我反省自己了。',
+        source: { kind: 'text', text: '我反省自己了。' },
         l1Name: 'English',
         l2Name: 'Chinese',
         ask,
@@ -401,7 +406,7 @@ describe('runCorrectiveFeedback', () => {
     const loadCatalog = vi.fn().mockResolvedValue(catalog);
 
     const result = await runCorrectiveFeedback({
-      text: 'a'.repeat(MAX_FEEDBACK_CHARS + 10),
+      source: { kind: 'text', text: 'a'.repeat(MAX_FEEDBACK_CHARS + 10) },
       l1Name: 'English',
       l2Name: 'Chinese',
       ask,
@@ -416,12 +421,109 @@ describe('runCorrectiveFeedback', () => {
   it('throws when stage 1 cannot be parsed', async () => {
     await expect(
       runCorrectiveFeedback({
-        text: '我反省自己了。',
+        source: { kind: 'text', text: '我反省自己了。' },
         l1Name: 'English',
         l2Name: 'Chinese',
         ask: vi.fn().mockResolvedValue('not json'),
         loadCatalog: vi.fn().mockResolvedValue(catalog),
       }),
     ).rejects.toThrow('unparseable');
+  });
+});
+
+describe('chat feedback', () => {
+  const turns: ChatFeedbackTurn[] = [
+    { speaker: 'ai', kind: 'dialogue', text: '你想去哪儿？' },
+    { speaker: 'student', kind: 'dialogue', text: '我要买一张去北京的票了。' },
+    { speaker: 'ai', kind: 'narration', text: '售票员敲了敲键盘。' },
+    { speaker: 'student', kind: 'action', text: '我把钱放在柜台上了。' },
+  ];
+
+  it('puts the whole conversation in the prompt but fences the student turns', () => {
+    const prompt = buildChatFeedbackPrompt({
+      turns,
+      l1Name: 'English',
+      l2Name: 'Chinese',
+      situation: '在火车站买票',
+      studentRole: '乘客',
+      aiRole: '售票员',
+    });
+
+    expect(prompt).toContain('[AI · dialogue] 你想去哪儿？');
+    expect(prompt).toContain('[AI · narration] 售票员敲了敲键盘。');
+    expect(prompt).toContain('[Student · action] 我把钱放在柜台上了。');
+    expect(prompt).toContain('Analyse ONLY the learner');
+    expect(prompt).toContain('Never quote, correct or comment on an AI turn');
+    expect(prompt).toContain('乘客');
+    expect(prompt).toContain('在火车站买票');
+  });
+
+  it('counts only the student text for the too-short test', () => {
+    expect(
+      feedbackSourceChars({
+        kind: 'chat',
+        turns: [
+          { speaker: 'ai', kind: 'dialogue', text: '长'.repeat(200) },
+          { speaker: 'student', kind: 'dialogue', text: '短' },
+        ],
+      }),
+    ).toBe(1);
+  });
+
+  it('keeps the latest turns when the transcript exceeds the cap', () => {
+    const sliced = sliceChatTurns([
+      { speaker: 'student', kind: 'dialogue', text: 'A'.repeat(MAX_FEEDBACK_CHARS - 10) },
+      { speaker: 'ai', kind: 'dialogue', text: 'B'.repeat(100) },
+      { speaker: 'student', kind: 'dialogue', text: 'last' },
+    ]);
+    expect(sliced.truncated).toBe(true);
+    expect(sliced.turns.at(-1)!.text).toBe('last');
+  });
+
+  it('maps stored messages into labelled turns', () => {
+    expect(
+      chatTurnsFromMessages([
+        {
+          id: '1',
+          role: 'assistant',
+          createdAt: 1,
+          segments: [
+            { type: 'narration', text: '雨下得很大。' },
+            { type: 'dialogue', text: '你要去哪儿？' },
+          ],
+        },
+        {
+          id: '2',
+          role: 'user',
+          createdAt: 2,
+          segments: [
+            { type: 'action', text: '我打开伞。' },
+            { type: 'dialogue', text: '我要去北京。' },
+          ],
+        },
+      ]),
+    ).toEqual([
+      { speaker: 'ai', kind: 'narration', text: '雨下得很大。' },
+      { speaker: 'ai', kind: 'dialogue', text: '你要去哪儿？' },
+      { speaker: 'student', kind: 'action', text: '我打开伞。' },
+      { speaker: 'student', kind: 'dialogue', text: '我要去北京。' },
+    ]);
+  });
+
+  it('runs the chat prompt through the pipeline', async () => {
+    const ask = vi.fn().mockResolvedValue(JSON.stringify({ overall: 'Nice.', grammar: [], vocabulary: [] }));
+    const result = await runCorrectiveFeedback({
+      source: {
+        kind: 'chat',
+        turns: [{ speaker: 'student', kind: 'dialogue', text: '我要买票。' }],
+      },
+      l1Name: 'English',
+      l2Name: 'Chinese',
+      ask,
+      loadCatalog: vi.fn(),
+    });
+
+    expect(result.feedback.overall).toBe('Nice.');
+    expect(String(ask.mock.calls[0]![0])).toContain('<conversation>');
   });
 });

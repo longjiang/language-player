@@ -7,7 +7,7 @@
   analyses the open text and shows an LLM-written report — overall feedback,
   each ungrammatical span with its rule and a matched HSK 2025 grammar point
   (Focus on Form chip), and a grid of misused words with better suggestions
-- **Status**: implemented (web + mobile prototype)
+- **Status**: implemented (web + mobile prototype; notes reader + textbook tasks)
 - **Created**: 2026-11-30
 - **ROADMAP Phase**: Phase 5: Content Features
 - **Depends on**: [SPEC-087](087-paginated-reader.md) — the reader chrome the button
@@ -34,11 +34,12 @@ same detail view a textbook task's Focus on Form chip opens.
 
 ## Scope
 
-- **Notes reader only, on both clients.** The notes, web, EPUB and image
-  readers share a `PaginatedReader` on each platform; the button is wired in
-  the notes reader only, so the other readers are unchanged. The pipeline is
-  shared (`packages/utils`); web and mobile supply only the transport and the
-  views.
+- **Notes reader and textbook tasks, on both clients.** In the readers the
+  button is wired in the notes reader only, so the web/EPUB/image readers are
+  unchanged. In the textbook the report is available for **composition** tasks
+  (`freeWrite`, `noteCards`) and **role-play / AI Chat** tasks (`roleplay`).
+  The pipeline is shared (`packages/utils`); web and mobile supply only the
+  transport and the views.
 - **Whole note.** The unit of feedback is the loaded text, not the visible page:
   page breaks are a rendering artefact, and an error at the top of page 2 is
   often *caused* by a sentence on page 1. Capped at `MAX_FEEDBACK_CHARS`
@@ -127,6 +128,39 @@ backstop — a stray one must never reach the dictionary lookup.
 | Ready, no vocabulary issues | word heading + `msg.no_word_issues` |
 | Call failed / unparseable | `msg.feedback_failed` + Regenerate |
 | Truncated | the `msg.feedback_truncated` notice under the header |
+
+### Tasks (composition and AI chat)
+
+The same report is available inside the interactive textbook, on web and mobile,
+for the two task shapes that produce student language. Both are ungraded, which
+is why the report matters: nothing else tells the student what to improve.
+
+- **Composition** (`freeWrite`, `noteCards`) — a *Corrective feedback* button
+  sits with the task controls, before the buttons that resolve the task. It
+  reads `compositionText(task, responses)` (SPEC-095 content model): the
+  free-write bodies, plus any **note-card heading the student wrote**
+  (`headingBlankId`). A printed card title is the workbook's text and is
+  excluded; `roleplay` requirements are short scene answers, not composition.
+  The button is disabled until something has been written.
+- **Role play** (`roleplay`, the AI Chat tasks) — each chat row gets a
+  *Corrective feedback* button once a conversation exists. It fetches the
+  stored conversation (`GET /ai-chat/conversations/:id`, SPEC-115) and flattens
+  it into turns: the student's dialogue and actions, the AI's dialogue and
+  narration.
+
+**Only the student's turns are corrected.** The AI's questions and the scene
+narration are *context* — they are why the learner's utterances make sense — but
+they are never marked, quoted or commented on. This is a prompt contract
+(`buildChatFeedbackPrompt`), not a UI filter: the model is told to analyse only
+`[Student]` turns, and every issue must quote an exact substring of one. A live
+transcript check on 2026-11-30 returned 2 grammar + 1 vocabulary items, all
+quoted from student turns and none from the AI.
+
+Conversations are capped like notes (`MAX_FEEDBACK_CHARS` over the transcript),
+keeping the **latest** turns when the cap applies: the end of a conversation is
+where the learner's current language is. The report also treats a one-word
+learner as too short even when the AI has written a lot — the "too short" test
+counts only student characters (`feedbackSourceChars`).
 
 ## Grammar matching: feasibility and choice
 
@@ -309,6 +343,24 @@ export interface GrammarIssue {
   itemTitle: string | null;
 }
 
+/** One turn of a role-play conversation. Only `student` turns are corrected. */
+export interface ChatFeedbackTurn {
+  speaker: 'student' | 'ai';
+  kind: 'dialogue' | 'action' | 'narration';
+  text: string;
+}
+
+/** What the report analyses: a piece of writing, or a conversation. */
+export type CorrectiveFeedbackSource =
+  | { kind: 'text'; text: string }
+  | {
+      kind: 'chat';
+      turns: ChatFeedbackTurn[];
+      situation?: string;
+      studentRole?: string;
+      aiRole?: string;
+    };
+
 export interface VocabularyIssue {
   /** The span as written — display only (the diff in the list). */
   quote: string;
@@ -381,7 +433,8 @@ The prompt itself is not translated: it instructs the model to write prose in
 | `packages/utils/src/corrective-feedback.test.ts` | unit tests for the above |
 | `apps/web/src/app/api/grammar/catalog/route.ts` | trimmed, cached catalog |
 | `apps/web/src/lib/corrective-feedback.ts` | orchestration: catalog → stage 1 → retrieval → stage 2 → merge |
-| `apps/web/src/components/reader/corrective-feedback-dialog.tsx` | the dialog |
+| `packages/textbooks/src/composition.ts` | `isCompositionTask` / `compositionText` (the student's prose) |
+| `apps/web/src/components/reader/corrective-feedback-dialog.tsx` | the dialog (accepts a text or chat source) |
 | `apps/web/src/components/reader/feedback-word-card.tsx` | one suggestion as a savable `DictionaryEntryCard` |
 | `apps/mobile/lib/corrective-feedback.ts` | mobile transport: Flask `/chatgpt` + `/grammar/items` (trimmed on device) |
 | `apps/mobile/components/reader/CorrectiveFeedbackDialog.tsx` | the mobile report |
@@ -404,6 +457,11 @@ The prompt itself is not translated: it instructs the model to write prose in
    (`溺爱`, not `溺爱我`), whose save button adds it to the vocabulary list.
 6. Mobile renders the same sections from the same shared pipeline, and a chip
    opens the SPEC-121 dialog without losing the report.
+7. A composition task shows the feedback button only when it has a
+   `freeWrite`/`noteCards` stimulus, and the report contains the student's prose
+   and not a printed note-card title.
+8. A role-play chat shows the feedback button only after a conversation exists,
+   and no issue quotes an AI turn or the narration.
 6. A note shorter than 20 characters shows the empty state without a network
    call; a failed call shows the error state with Regenerate.
 7. All new strings resolve through `t()`; no hardcoded English in the UI.
@@ -418,10 +476,13 @@ The prompt itself is not translated: it instructs the model to write prose in
 | Mobile transport | `apps/mobile/lib/corrective-feedback.ts` (`/grammar/items` trimmed on device + `/chatgpt`) |
 | Web views | `apps/web/src/components/reader/corrective-feedback-dialog.tsx`, `feedback-word-card.tsx` |
 | Mobile views | `apps/mobile/components/reader/CorrectiveFeedbackDialog.tsx`, `FeedbackWordCard.tsx` |
+| Composition detection | `packages/textbooks/src/composition.ts` |
+| Task entry points | `TaskShell` (web + mobile) for composition; `Roleplay` (web + mobile) for chats |
 | Toolbar | `PaginatedReader` on each platform, `onOpenFeedback` prop, notes reader passes it |
 
 Commits: `c138a794f` (spec), `05b0ed33b` (shared primitives), `aa0d74d6e` (web),
-`066e8d4fa` (savable grid + tokenized prose), `f0089f758` (headwords).
+`066e8d4fa` (savable grid + tokenized prose), `f0089f758` (headwords),
+`85b12e69f` (spec as-built), `6900f2fe3` (mobile), then the task integration.
 
 ## Follow-ups
 

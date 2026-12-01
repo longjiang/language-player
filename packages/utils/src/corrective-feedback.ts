@@ -21,6 +21,8 @@
  * Web and mobile share this module; only the transport and the views differ.
  */
 
+import type { AiChatMessage } from '@langplayer/shared';
+
 // ── Types ─────────────────────────────────────────────────────────────────
 
 /** One row of the trimmed catalog (SPEC-117 id + display fields). */
@@ -74,6 +76,33 @@ export interface CorrectiveFeedback {
   vocabulary: VocabularyIssue[];
 }
 
+/** One turn of a role-play conversation, as the feedback prompt sees it. */
+export interface ChatFeedbackTurn {
+  /** Who wrote it. Only `student` turns are corrected. */
+  speaker: 'student' | 'ai';
+  /** Dialogue, a learner-authored action, or the AI's scene narration. */
+  kind: 'dialogue' | 'action' | 'narration';
+  text: string;
+}
+
+/**
+ * What the report analyses: a piece of writing, or a conversation.
+ *
+ * A role-play conversation needs the **whole transcript** as context — the AI's
+ * questions and the narration are what the learner's turns answer — but only the
+ * learner's turns may be corrected (SPEC-122 § Tasks).
+ */
+export type CorrectiveFeedbackSource =
+  | { kind: 'text'; text: string }
+  | {
+      kind: 'chat';
+      turns: ChatFeedbackTurn[];
+      /** The scene the conversation was opened with. */
+      situation?: string;
+      studentRole?: string;
+      aiRole?: string;
+    };
+
 /** A catalog item plus its retrieval score. */
 export interface GrammarCandidate extends GrammarCatalogItem {
   score: number;
@@ -105,6 +134,69 @@ export const MAX_FEEDBACK_CHARS = 24_000;
 export function sliceFeedbackText(text: string): { text: string; truncated: boolean } {
   if (text.length <= MAX_FEEDBACK_CHARS) return { text, truncated: false };
   return { text: text.slice(0, MAX_FEEDBACK_CHARS), truncated: true };
+}
+
+/**
+ * Cut a transcript to the analysable length, keeping the **latest** turns.
+ *
+ * A conversation's end is where the learner's current language is; dropping the
+ * opening costs context the prompt can live without, dropping the last turns
+ * would review a conversation that never happened.
+ */
+export function sliceChatTurns(turns: ChatFeedbackTurn[]): {
+  turns: ChatFeedbackTurn[];
+  truncated: boolean;
+} {
+  const total = turns.reduce((sum, turn) => sum + turn.text.length, 0);
+  if (total <= MAX_FEEDBACK_CHARS) return { turns, truncated: false };
+
+  const kept: ChatFeedbackTurn[] = [];
+  let used = 0;
+  for (let index = turns.length - 1; index >= 0; index -= 1) {
+    const turn = turns[index]!;
+    const remaining = MAX_FEEDBACK_CHARS - used;
+    if (turn.text.length <= remaining) {
+      kept.unshift(turn);
+      used += turn.text.length;
+      continue;
+    }
+    // The newest turn alone can exceed the cap; keep its tail rather than
+    // dropping the only turn that carries the learner's current language.
+    if (kept.length === 0) {
+      kept.unshift({ ...turn, text: turn.text.slice(-MAX_FEEDBACK_CHARS) });
+    }
+    break;
+  }
+  return { turns: kept, truncated: true };
+}
+
+/**
+ * How much text the learner actually wrote — the "too short" test.
+ *
+ * For a chat this deliberately counts only the student's turns: a long AI
+ * conversation with one-word answers is still not enough to review.
+ */
+export function feedbackSourceChars(source: CorrectiveFeedbackSource): number {
+  if (source.kind === 'text') return source.text.trim().length;
+  return source.turns
+    .filter((turn) => turn.speaker === 'student')
+    .reduce((sum, turn) => sum + turn.text.trim().length, 0);
+}
+
+/** Flatten stored AI Chat messages into feedback turns (dialogue/action/narration). */
+export function chatTurnsFromMessages(messages: AiChatMessage[]): ChatFeedbackTurn[] {
+  const turns: ChatFeedbackTurn[] = [];
+  for (const message of messages) {
+    const speaker: ChatFeedbackTurn['speaker'] = message.role === 'user' ? 'student' : 'ai';
+    for (const segment of message.segments ?? []) {
+      const text = (segment.text ?? '').trim();
+      if (!text) continue;
+      const kind: ChatFeedbackTurn['kind'] =
+        segment.type === 'narration' || segment.type === 'action' ? segment.type : 'dialogue';
+      turns.push({ speaker, kind, text });
+    }
+  }
+  return turns;
 }
 
 // ── Stage 1: analysis prompt ──────────────────────────────────────────────
@@ -157,6 +249,84 @@ Rules:
 <text>
 ${text}
 </text>`;
+}
+
+// ── Stage 1 (chat): conversation prompt ───────────────────────────────────
+
+/**
+ * The role-play variant of the analysis prompt (SPEC-122 § Tasks).
+ *
+ * The model sees the whole conversation so it can follow what each learner turn
+ * was answering, but the rules fence the correction to the learner's own turns:
+ * the AI's Chinese and the scene narration are never marked, and the learner's
+ * role-play choices are not language errors.
+ */
+export function buildChatFeedbackPrompt(opts: {
+  turns: ChatFeedbackTurn[];
+  l1Name: string;
+  l2Name: string;
+  situation?: string;
+  studentRole?: string;
+  aiRole?: string;
+}): string {
+  const { turns, l1Name, l2Name, situation, studentRole, aiRole } = opts;
+  const roles =
+    studentRole || aiRole
+      ? `The learner played ${studentRole || 'their role'}; the AI played ${aiRole || 'the other role'}.`
+      : '';
+  const scenario = situation ? `Situation: ${situation}` : '';
+
+  const transcript = turns
+    .map((turn) => `[${turn.speaker === 'student' ? 'Student' : 'AI'} · ${turn.kind}] ${turn.text}`)
+    .join('\n');
+
+  return `You are a ${l2Name} writing tutor reviewing a role-play conversation between a learner and an AI partner. The learner's native language is ${l1Name}.
+${roles}
+${scenario}
+
+Analyse ONLY the learner's turns. The AI's turns and the narration are CONTEXT: use them to understand what the learner was responding to, but never correct them, never quote them, and never comment on their language.
+
+Return ONLY a JSON object — no markdown fences, no commentary.
+
+Schema:
+{
+  "overall": "3-4 sentences in ${l1Name}, Markdown: how the learner handled the conversation linguistically, then the 2-3 most important things to improve.",
+  "grammar": [
+    {
+      "quote": "an EXACT substring copied from a STUDENT turn (max 40 characters)",
+      "correction": "a corrected version of that substring",
+      "explanation": "1-2 sentences in ${l1Name}, Markdown: what is wrong and the rule behind it",
+      "grammar_hint": "the grammar rule involved, in Chinese, in the style of an HSK syllabus entry (e.g. 动态助词 了, 把字句, 比字句, 结果补语)"
+    }
+  ],
+  "vocabulary": [
+    {
+      "quote": "an EXACT substring from a STUDENT turn where the word is used",
+      "correction": "the same span with the better word",
+      "word": "the misused item as a dictionary headword (娇惯, 反省, 本事)",
+      "suggestion": "the better item as a dictionary headword (溺爱, 反思, 本事)",
+      "reason": "1 sentence in ${l1Name}, Markdown, explaining the difference"
+    }
+  ]
+}
+
+Rules:
+- Report only genuine language errors in the STUDENT turns; do not rewrite correct sentences.
+- "quote" MUST be an exact substring of a Student turn; never paraphrase it.
+- Never quote, correct or comment on an AI turn, on the narration, or on the scene itself.
+- Do not treat a role-play choice (what the learner decided to say or do) as an error; judge the language only.
+- Group word order and missing/extra particles under "grammar"; wrong word choice under "vocabulary".
+- Never include a vocabulary item whose suggestion is identical to the word.
+- Vocabulary "word" and "suggestion" are DICTIONARY HEADWORDS, not sentences or corrected phrases: the shortest form a learner would look up, with no pronoun, 了 or 的 attached unless it is part of the headword. Put the surrounding sentence in "quote"/"correction" instead. Example: quote 父母娇惯我 -> correction 父母溺爱我, word 娇惯, suggestion 溺爱.
+- A vocabulary suggestion must be a CONTENT word or fixed expression (noun, verb, adjective, adverb, idiom, measure word). Never suggest a bare function word (的, 了, 在, 把, 被, 是, 得, 地, 过, 着) as a vocabulary fix — a structural change belongs under "grammar" instead.
+- At most ${MAX_FEEDBACK_ISSUES} grammar items and ${MAX_FEEDBACK_ISSUES} vocabulary items. Fewer is better than padding.
+- Escape double quotes inside strings.
+- "overall", "explanation" and "reason" are Markdown. Wrap every ${l2Name} word, phrase or sentence you mention in backticks, e.g. \`依赖性\`, so the learner can tap it for a definition. Write those three fields in ${l1Name}.
+- Do NOT put backticks or Markdown inside "quote", "correction", "word" or "suggestion": those are plain ${l2Name} strings the app looks up and saves.
+
+<conversation>
+${transcript}
+</conversation>`;
 }
 
 // ── Stage 2: adjudication prompt ──────────────────────────────────────────
@@ -560,7 +730,7 @@ function isAbortError(error: unknown): boolean {
  * caller log the failure with its own app prefix.
  */
 export async function runCorrectiveFeedback(options: {
-  text: string;
+  source: CorrectiveFeedbackSource;
   l1Name: string;
   l2Name: string;
   ask: (prompt: string, maxTokens: number) => Promise<string>;
@@ -568,14 +738,29 @@ export async function runCorrectiveFeedback(options: {
   onStage?: (stage: FeedbackStage) => void;
   onDegrade?: (error: unknown) => void;
 }): Promise<CorrectiveFeedbackResult> {
-  const { text, l1Name, l2Name, ask, loadCatalog, onStage, onDegrade } = options;
-  const sliced = sliceFeedbackText(text);
+  const { source, l1Name, l2Name, ask, loadCatalog, onStage, onDegrade } = options;
+
+  let prompt: string;
+  let truncated: boolean;
+  if (source.kind === 'text') {
+    const sliced = sliceFeedbackText(source.text);
+    prompt = buildFeedbackPrompt({ text: sliced.text, l1Name, l2Name });
+    truncated = sliced.truncated;
+  } else {
+    const sliced = sliceChatTurns(source.turns);
+    prompt = buildChatFeedbackPrompt({
+      turns: sliced.turns,
+      l1Name,
+      l2Name,
+      situation: source.situation,
+      studentRole: source.studentRole,
+      aiRole: source.aiRole,
+    });
+    truncated = sliced.truncated;
+  }
 
   onStage?.('analyzing');
-  const raw = await ask(
-    buildFeedbackPrompt({ text: sliced.text, l1Name, l2Name }),
-    2000,
-  );
+  const raw = await ask(prompt, 2000);
 
   const parsed = parseFeedbackResponse(raw);
   if (!parsed) throw new Error('unparseable feedback response');
@@ -608,5 +793,5 @@ export async function runCorrectiveFeedback(options: {
     }
   }
 
-  return { feedback, truncated: sliced.truncated };
+  return { feedback, truncated };
 }

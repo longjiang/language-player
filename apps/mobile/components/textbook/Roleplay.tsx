@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MessageCircle, RotateCcw, X } from 'lucide-react-native';
+import { FilePenLine, MessageCircle, RotateCcw, X } from 'lucide-react-native';
 import {
   emphasisRanges,
   roleplayRequirementsReady,
@@ -9,7 +9,8 @@ import {
   type RoleplayChatSpec,
   type RoleplayStimulus,
 } from '@langplayer/textbooks';
-import { createAiChatConversation } from '@langplayer/api-client';
+import { createAiChatConversation, getAiChatConversation } from '@langplayer/api-client';
+import { chatTurnsFromMessages, type CorrectiveFeedbackSource } from '@langplayer/utils';
 import { TokenizedText } from '@/components/TokenizedText';
 import { AiChatProvider } from '@/components/ai-chat/AiChatProvider';
 import { ChatConversationView } from '@/components/ai-chat/ChatConversationView';
@@ -20,9 +21,10 @@ import { useSubscription } from '@/contexts/SubscriptionContext';
 import { useT } from '@/hooks/use-t';
 import { useInstructionTranslation } from '@/hooks/use-instruction-translation';
 import { ICON_MUTED } from '@/lib/theme-colors';
-import { log } from '@/lib/logger';
+import { log, logerr } from '@/lib/logger';
 import { useTextbookTask } from './task-provider';
 import { useBlankDraft } from './use-blank-draft';
+import { CorrectiveFeedbackDialog } from '@/components/reader/CorrectiveFeedbackDialog';
 
 /**
  * The role-play task (C ➐), and the AI Chat conversation it opens.
@@ -71,6 +73,41 @@ export function Roleplay({ stimulus }: { stimulus: RoleplayStimulus }) {
 
   /** The chat whose panel is open, by spec id. */
   const [openChat, setOpenChat] = useState<RoleplayChatSpec | null>(null);
+  /** The report being shown (null = closed), and the chat it is loading for. */
+  const [feedbackSource, setFeedbackSource] = useState<CorrectiveFeedbackSource | null>(null);
+  const [feedbackLoadingId, setFeedbackLoadingId] = useState<string | null>(null);
+  const [feedbackErrorId, setFeedbackErrorId] = useState<string | null>(null);
+
+  /**
+   * Load the conversation and report on it. The full transcript is context; the
+   * shared chat prompt corrects only the learner's turns (SPEC-122 § Tasks).
+   */
+  const openFeedback = useCallback(
+    async (chat: RoleplayChatSpec, conversationId: string) => {
+      setFeedbackLoadingId(chat.id);
+      setFeedbackErrorId(null);
+      try {
+        const detail = await getAiChatConversation(conversationId);
+        setFeedbackSource({
+          kind: 'chat',
+          turns: chatTurnsFromMessages(detail.messages),
+          situation: detail.conversation.situation,
+          studentRole: detail.conversation.studentRole,
+          aiRole: detail.conversation.aiRole,
+        });
+      } catch (error) {
+        logerr(
+          `[LP Mobile] roleplay feedback: could not load conversation ${conversationId}: ${
+            error instanceof Error ? error.stack ?? error.message : String(error)
+          }`,
+        );
+        setFeedbackErrorId(chat.id);
+      } finally {
+        setFeedbackLoadingId(null);
+      }
+    },
+    [],
+  );
 
   const openPanel = useCallback(
     (chat: RoleplayChatSpec) => {
@@ -126,20 +163,46 @@ export function Roleplay({ stimulus }: { stimulus: RoleplayStimulus }) {
                   />
                 </View>
               </View>
-              <Pressable
-                onPress={() => openPanel(chat)}
-                disabled={!conversationId && !ready}
-                accessibilityRole="button"
-                className={`items-center rounded-md bg-primary px-4 py-2 ${
-                  !conversationId && !ready ? 'opacity-50' : ''
-                }`}
-              >
-                <Text className="text-sm font-medium text-primary-foreground">
-                  {conversationId
-                    ? t('action.resume_chat_number', { number: chat.id })
-                    : t('action.start_chat_number', { number: chat.id })}
-                </Text>
-              </Pressable>
+              <View className="flex-row gap-2">
+                {/* Only a started conversation has language to review. */}
+                {conversationId && (
+                  <Pressable
+                    onPress={() => void openFeedback(chat, conversationId)}
+                    disabled={feedbackLoadingId === chat.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('action.corrective_feedback')}
+                    className={`flex-row items-center gap-1.5 rounded-md border border-border px-3 py-2 ${
+                      feedbackLoadingId === chat.id ? 'opacity-50' : 'active:bg-muted'
+                    }`}
+                  >
+                    {feedbackLoadingId === chat.id ? (
+                      <ActivityIndicator size="small" color={ICON_MUTED} />
+                    ) : (
+                      <FilePenLine size={16} color={ICON_MUTED} />
+                    )}
+                    <Text className="text-sm text-foreground">
+                      {t('action.corrective_feedback')}
+                    </Text>
+                  </Pressable>
+                )}
+                <Pressable
+                  onPress={() => openPanel(chat)}
+                  disabled={!conversationId && !ready}
+                  accessibilityRole="button"
+                  className={`flex-1 items-center rounded-md bg-primary px-4 py-2 ${
+                    !conversationId && !ready ? 'opacity-50' : ''
+                  }`}
+                >
+                  <Text className="text-sm font-medium text-primary-foreground">
+                    {conversationId
+                      ? t('action.resume_chat_number', { number: chat.id })
+                      : t('action.start_chat_number', { number: chat.id })}
+                  </Text>
+                </Pressable>
+              </View>
+              {feedbackErrorId === chat.id && (
+                <Text className="text-xs text-destructive">{t('msg.feedback_failed')}</Text>
+              )}
             </View>
           );
         })}
@@ -157,6 +220,16 @@ export function Roleplay({ stimulus }: { stimulus: RoleplayStimulus }) {
           {note ? <Text className="text-sm text-muted-foreground">{note}</Text> : null}
         </View>
       ) : null}
+
+      {feedbackSource && (
+        <CorrectiveFeedbackDialog
+          open
+          onOpenChange={(next) => {
+            if (!next) setFeedbackSource(null);
+          }}
+          source={feedbackSource}
+        />
+      )}
 
       {openChat ? (
         <RoleplayChatPanel

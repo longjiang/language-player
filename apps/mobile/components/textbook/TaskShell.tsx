@@ -1,6 +1,6 @@
-import React, { useCallback, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
-import { Check } from 'lucide-react-native';
+import { Check, FilePenLine } from 'lucide-react-native';
 import { ICON_MUTED, ICON_ON_PRIMARY } from '@/lib/theme-colors';
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll-view';
 import { TokenizedText } from '@/components/TokenizedText';
@@ -17,9 +17,11 @@ import { WordBank } from './WordBank';
 import { FocusOnFormSection } from '@/components/grammar/FocusOnFormSection';
 import {
   adjacentTasks,
+  compositionText,
   dialogBankIds,
   dialogPictureSetIds,
   inlineBankIds,
+  isCompositionTask,
   taskControlMode,
   trailingIllustrationSlot,
 } from '@langplayer/textbooks';
@@ -43,6 +45,7 @@ import { FreeWrite, NoteCards } from './FreeWrite';
 import { PatternNotes } from './PatternNotes';
 import { SectionMatch } from './SectionMatch';
 import { Roleplay } from './Roleplay';
+import { CorrectiveFeedbackDialog } from '@/components/reader/CorrectiveFeedbackDialog';
 
 /** How long the Save state stays in the saving phase, so the transition is perceivable. */
 const SAVE_FEEDBACK_MS = 400;
@@ -123,8 +126,20 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
    * an attempt, so `submitted` cannot carry this state).
    */
   const [savedSnapshot, setSavedSnapshot] = useState<Record<string, string> | null>(null);
+  /** Corrective feedback report (SPEC-122 § Tasks). */
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const saved = savedSnapshot !== null && savedSnapshot === responses;
   const hasSomethingWritten = !hasBlanks || anyAnswer;
+  /**
+   * A writing task gets a corrective-feedback report (SPEC-122 § Tasks). The
+   * report reads only the student's prose — `freeWrite` bodies and the
+   * student-written note-card headings — not the printed card titles.
+   */
+  const composition = isCompositionTask(task);
+  const compositionSourceText = useMemo(
+    () => (composition ? compositionText(task, responses) : ''),
+    [composition, task, responses],
+  );
   const handleSave = useCallback(async () => {
     if (saving) return;
     setSaving(true);
@@ -267,6 +282,22 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
 
       {(gradable || written || needsExplicitCompletion || nextTask) && (
         <View className="flex-row flex-wrap items-center gap-3">
+          {/* A revision aid, before the controls that resolve the task. */}
+          {composition && (
+            <Pressable
+              onPress={() => setFeedbackOpen(true)}
+              disabled={!compositionSourceText.trim()}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !compositionSourceText.trim() }}
+              className={`flex-row items-center gap-2 rounded-md border border-border px-4 py-2 ${
+                compositionSourceText.trim() ? 'active:bg-muted' : 'opacity-50'
+              }`}
+            >
+              <FilePenLine size={16} color={ICON_MUTED} />
+              <Text className="text-sm text-foreground">{t('action.corrective_feedback')}</Text>
+            </Pressable>
+          )}
+
           {!hasMockApp && gradable && (
             <Pressable
               onPress={() => ctx.store.submit()}
@@ -336,6 +367,14 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
             </Pressable>
           )}
         </View>
+      )}
+
+      {composition && (
+        <CorrectiveFeedbackDialog
+          open={feedbackOpen}
+          onOpenChange={setFeedbackOpen}
+          source={{ kind: 'text', text: compositionSourceText }}
+        />
       )}
 
       <Text className="text-xs text-muted-foreground">{book.title}</Text>

@@ -374,7 +374,11 @@ export {
   MAX_FEEDBACK_ISSUES,
   GRAMMAR_CANDIDATE_LIMIT,
   sliceFeedbackText,
+  sliceChatTurns,
+  feedbackSourceChars,
+  chatTurnsFromMessages,
   buildFeedbackPrompt,
+  buildChatFeedbackPrompt,
   buildGrammarMatchPrompt,
   retrieveGrammarCandidates,
   scoreGrammarItem,
@@ -393,4 +397,6 @@ export type {
   VocabularyIssue,
   FeedbackStage,
   CorrectiveFeedbackResult,
+  ChatFeedbackTurn,
+  CorrectiveFeedbackSource,
 } from './corrective-feedback';

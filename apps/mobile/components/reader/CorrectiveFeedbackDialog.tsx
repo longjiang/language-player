@@ -8,7 +8,12 @@ import {
   View,
 } from 'react-native';
 import { ArrowRight, BookOpen, FilePenLine, RotateCcw, X } from 'lucide-react-native';
-import type { CorrectiveFeedback, GrammarIssue } from '@langplayer/utils';
+import {
+  feedbackSourceChars,
+  type CorrectiveFeedback,
+  type CorrectiveFeedbackSource,
+  type GrammarIssue,
+} from '@langplayer/utils';
 import { useT } from '@/hooks/use-t';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { logerr } from '@/lib/logger';
@@ -46,12 +51,15 @@ type Status = 'idle' | 'loading' | 'ready' | 'error' | 'short';
 export function CorrectiveFeedbackDialog({
   open,
   onOpenChange,
-  text,
+  source,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The whole note, not the visible page (SPEC-122 § Scope). */
-  text: string;
+  /**
+   * What to analyse: a piece of writing (notes reader, composition task) or a
+   * role-play transcript (SPEC-122 § Tasks).
+   */
+  source: CorrectiveFeedbackSource;
 }) {
   const t = useT();
   const { l1Lang, l2Lang } = useLanguage();
@@ -65,10 +73,13 @@ export function CorrectiveFeedbackDialog({
 
   const runIdRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
+  /** The latest source, read by `start` (see the web dialog's note). */
+  const sourceRef = useRef(source);
+  sourceRef.current = source;
 
   const start = useCallback(() => {
-    const trimmed = text.trim();
-    if (trimmed.length < MIN_FEEDBACK_CHARS) {
+    const current = sourceRef.current;
+    if (feedbackSourceChars(current) < MIN_FEEDBACK_CHARS) {
       setStatus('short');
       setResult(null);
       return;
@@ -84,7 +95,7 @@ export function CorrectiveFeedbackDialog({
     setResult(null);
 
     generateCorrectiveFeedback({
-      text: trimmed,
+      source: current,
       l1Name: l1Lang.name,
       l2Name: l2Lang.name,
       signal: controller.signal,
@@ -109,7 +120,7 @@ export function CorrectiveFeedbackDialog({
         setStatus('error');
         setResult(null);
       });
-  }, [text, l1Lang.name, l2Lang.name]);
+  }, [l1Lang.name, l2Lang.name]);
 
   useEffect(() => {
     if (!open) {
@@ -236,7 +247,11 @@ export function CorrectiveFeedbackDialog({
                     ) : (
                       <View className="gap-4">
                         <View className="gap-2">
-                          {feedback.vocabulary.map((item, index) => (
+                          {feedback.vocabulary.map((item, index) => {
+                            // See the web dialog: an unchanged span falls back to the
+                            // headword pair rather than showing `quote -> quote`.
+                            const showsSpan = item.correction !== item.quote;
+                            return (
                             <View
                               key={`${item.quote}-${index}`}
                               className="flex-row items-start gap-2"
@@ -245,11 +260,11 @@ export function CorrectiveFeedbackDialog({
                               <View className="flex-1">
                                 <View className="flex-row flex-wrap items-center gap-x-2">
                                   <Text className="text-sm font-medium text-foreground">
-                                    {item.quote}
+                                    {showsSpan ? item.quote : item.word}
                                   </Text>
                                   <ArrowRight size={13} color={ICON_MUTED} />
                                   <Text className="text-sm font-medium text-primary">
-                                    {item.correction}
+                                    {showsSpan ? item.correction : item.suggestion}
                                   </Text>
                                 </View>
                                 {!!item.reason && (
@@ -262,7 +277,8 @@ export function CorrectiveFeedbackDialog({
                                 )}
                               </View>
                             </View>
-                          ))}
+                            );
+                          })}
                         </View>
 
                         <View>
