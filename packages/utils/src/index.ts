@@ -369,3 +369,25 @@ export {
   trimConversationMirror,
 } from './ai-chat';
 
+export {
+  MAX_FEEDBACK_CHARS,
+  MAX_FEEDBACK_ISSUES,
+  GRAMMAR_CANDIDATE_LIMIT,
+  sliceFeedbackText,
+  buildFeedbackPrompt,
+  buildGrammarMatchPrompt,
+  retrieveGrammarCandidates,
+  scoreGrammarItem,
+  parseFeedbackResponse,
+  parseGrammarMatches,
+  mergeGrammarMatches,
+  extractJsonObject,
+} from './corrective-feedback';
+export type {
+  CorrectiveFeedback,
+  GrammarCatalogItem,
+  GrammarCandidate,
+  GrammarIssue,
+  GrammarMatch,
+  VocabularyIssue,
+} from './corrective-feedback';

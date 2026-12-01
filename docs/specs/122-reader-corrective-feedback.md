@@ -157,10 +157,13 @@ row with an id, not a vector.
 
 The retrieval score (`packages/utils/src/corrective-feedback.ts`) combines:
 
-1. **Hint containment** — the item's key (the normalized `grammar_point`, or a
-   `、`/`/`-split part of it) occurs in the model's `grammar_hint`. Strongest
-   signal (30 + 3/char), because it carries the model's judgement of *what kind*
-   of rule is involved.
+1. **Hint containment** — the item's key (the normalized `grammar_point`, or the
+   whole title) occurs in the model's `grammar_hint`. Strongest signal
+   (30 + 3/char), because it carries the model's judgement of *what kind* of
+   rule is involved. Both fields are indexed **whole**: splitting a pattern's
+   `/` alternatives turned `动词+得/不得` into the fragment `动词得`, which is a
+   substring of the hint `助动词 得` and ranked a potential-complement row above
+   the modal verb the learner had actually misused.
 2. **Span containment** — a key of ≥ 2 characters occurs in `quote + correction`
    (12 + 2/char). Catches the case where the hint is vague but the morpheme is
    literally in the error.

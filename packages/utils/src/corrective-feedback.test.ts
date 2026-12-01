@@ -1,0 +1,259 @@
+import { describe, it, expect } from 'vitest';
+import {
+  MAX_FEEDBACK_CHARS,
+  buildFeedbackPrompt,
+  buildGrammarMatchPrompt,
+  extractJsonObject,
+  mergeGrammarMatches,
+  parseFeedbackResponse,
+  parseGrammarMatches,
+  retrieveGrammarCandidates,
+  scoreGrammarItem,
+  sliceFeedbackText,
+  type GrammarCatalogItem,
+  type GrammarIssue,
+} from './corrective-feedback';
+
+const catalog: GrammarCatalogItem[] = [
+  { id: '25', title: '动态助词 了', grammarPoint: '了', examples: '今天我们学了十个汉字。\n我买了一些苹果。' },
+  { id: '26.02', title: '语气助词 了', grammarPoint: '了', examples: '八点了，起床吧。\n她病了，在家休息呢。' },
+  { id: '101', title: '动态助词 过', grammarPoint: '过', examples: '你学过中文吗？' },
+  { id: '152.05', title: '能愿动词 得', grammarPoint: '得', examples: '要上课了，咱们得快点儿走。' },
+  { id: '100.01', title: '结构助词 得', grammarPoint: '得', examples: '他汉语说得很好。' },
+  { id: '215', title: '“把”字句1 主语+把+宾语+动词+在/到+处所', grammarPoint: '主语+把+宾语+动词+在/到+处所', examples: '你把箱子放在这儿吧。' },
+  { id: '77', title: '人称代词 自己', grammarPoint: '自己', examples: '下午我有事，你自己去，可以吗？' },
+  { id: '9.01', title: '人称代词 我', grammarPoint: '我', examples: '我是学生。' },
+];
+
+function issue(overrides: Partial<GrammarIssue> = {}): GrammarIssue {
+  return { quote: '', correction: '', explanation: '', grammarHint: '', itemId: null, ...overrides };
+}
+
+describe('sliceFeedbackText', () => {
+  it('passes a short note through untouched', () => {
+    expect(sliceFeedbackText('你好。')).toEqual({ text: '你好。', truncated: false });
+  });
+
+  it('caps a long note and reports the cut', () => {
+    const result = sliceFeedbackText('a'.repeat(MAX_FEEDBACK_CHARS + 10));
+    expect(result.text).toHaveLength(MAX_FEEDBACK_CHARS);
+    expect(result.truncated).toBe(true);
+  });
+});
+
+describe('extractJsonObject', () => {
+  it('ignores a markdown fence and surrounding prose', () => {
+    expect(extractJsonObject('Here you go:\n```json\n{"a":1}\n```')).toEqual({ a: 1 });
+  });
+
+  it('does not stop at a brace inside a string', () => {
+    expect(extractJsonObject('{"overall":"use {braces} here"}')).toEqual({
+      overall: 'use {braces} here',
+    });
+  });
+
+  it('handles an escaped quote before a closing brace', () => {
+    expect(extractJsonObject('{"a":"she said \\"x\\"}"}')).toEqual({ a: 'she said "x"}' });
+  });
+
+  it('returns null when there is no object', () => {
+    expect(extractJsonObject('no json here')).toBeNull();
+  });
+});
+
+describe('parseFeedbackResponse', () => {
+  it('parses and normalises a full reply', () => {
+    const parsed = parseFeedbackResponse({
+      overall: '  Good work.  ',
+      grammar: [
+        { quote: '讲一个故事了', correction: '讲了一个故事', explanation: '了 follows the verb.', grammar_hint: '动态助词 了' },
+      ],
+      vocabulary: [{ word: '依靠性', suggestion: '依赖性', reason: '依靠性 is not a word.' }],
+    });
+
+    expect(parsed).not.toBeNull();
+    expect(parsed!.overall).toBe('Good work.');
+    expect(parsed!.grammar).toHaveLength(1);
+    expect(parsed!.grammar[0]!.grammarHint).toBe('动态助词 了');
+    expect(parsed!.grammar[0]!.itemId).toBeNull();
+    expect(parsed!.vocabulary[0]!.suggestion).toBe('依赖性');
+  });
+
+  it('drops a vocabulary item whose suggestion repeats the word', () => {
+    const parsed = parseFeedbackResponse({
+      overall: 'x',
+      grammar: [],
+      vocabulary: [{ word: '娇惯', suggestion: '娇惯 ', reason: 'fine' }],
+    });
+    expect(parsed!.vocabulary).toEqual([]);
+  });
+
+  it('drops grammar rows without a quote or correction', () => {
+    const parsed = parseFeedbackResponse({
+      overall: 'x',
+      grammar: [
+        { quote: '', correction: 'y', explanation: 'e', grammar_hint: '' },
+        { quote: 'a', correction: '', explanation: 'e', grammar_hint: '' },
+      ],
+      vocabulary: [],
+    });
+    expect(parsed!.grammar).toEqual([]);
+  });
+
+  it('caps each section at the issue limit', () => {
+    const rows = Array.from({ length: 20 }, (_, i) => ({
+      quote: `q${i}`,
+      correction: `c${i}`,
+      explanation: 'e',
+      grammar_hint: 'h',
+    }));
+    const parsed = parseFeedbackResponse({ overall: 'x', grammar: rows, vocabulary: [] });
+    expect(parsed!.grammar).toHaveLength(8);
+  });
+
+  it('returns null for a reply that is not a report', () => {
+    expect(parseFeedbackResponse('{"error":"rate limited"}')).toBeNull();
+    expect(parseFeedbackResponse('not json')).toBeNull();
+  });
+});
+
+describe('scoreGrammarItem / retrieveGrammarCandidates', () => {
+  it('ranks the hint over stray characters in the span', () => {
+    const candidates = retrieveGrammarCandidates(
+      issue({ quote: '我弟弟也替我做我的自己做的事情', correction: '我弟弟也替我做我自己做的事情', grammarHint: '代词 自己' }),
+      catalog,
+    );
+    expect(candidates[0]!.id).toBe('77');
+  });
+
+  it('puts the correct sense of 了 first when the hint names it', () => {
+    const candidates = retrieveGrammarCandidates(
+      issue({ quote: '我反省自己了', correction: '我反省了自己', grammarHint: '动态助词 了' }),
+      catalog,
+    );
+    expect(candidates[0]!.id).toBe('25');
+    expect(candidates.map((c) => c.id)).toContain('26.02');
+  });
+
+  it('does not let a bare pronoun in the quote outrank the hinted point', () => {
+    const candidates = retrieveGrammarCandidates(
+      issue({ quote: '我买了一件T恤', correction: '我买了一件T恤', grammarHint: '动态助词 了' }),
+      catalog,
+    );
+    const pronounIndex = candidates.findIndex((c) => c.id === '9.01');
+    const leIndex = candidates.findIndex((c) => c.id === '25');
+    expect(leIndex).toBeGreaterThanOrEqual(0);
+    expect(pronounIndex === -1 || pronounIndex > leIndex).toBe(true);
+  });
+
+  it('finds a long pattern row whose hint is a substring of it', () => {
+    const candidates = retrieveGrammarCandidates(
+      issue({ quote: '我把书放桌子上了', correction: '我把书放在桌子上了', grammarHint: '把字句' }),
+      catalog,
+    );
+    expect(candidates.map((c) => c.id)).toContain('215');
+  });
+
+  it('prefers the 能愿动词 reading of 得 over the 结构助词 one', () => {
+    const candidates = retrieveGrammarCandidates(
+      issue({ quote: '得自己做的', correction: '自己的事得自己做', grammarHint: '助动词 得' }),
+      catalog,
+    );
+    expect(candidates[0]!.id).toBe('152.05');
+  });
+
+  it('is deterministic and caps the list', () => {
+    const input = issue({ quote: '了', correction: '了', grammarHint: '了' });
+    const first = retrieveGrammarCandidates(input, catalog, 2);
+    const second = retrieveGrammarCandidates(input, catalog, 2);
+    expect(first).toEqual(second);
+    expect(first).toHaveLength(2);
+  });
+
+  it('scores an unrelated hint at zero', () => {
+    expect(scoreGrammarItem(catalog[0]!, issue({ quote: '天气', correction: '天气', grammarHint: '颜色' }))).toBe(0);
+  });
+});
+
+describe('parseGrammarMatches', () => {
+  it('reads ids, nulls and confidence', () => {
+    expect(parseGrammarMatches({ matches: [{ issue: 1, item_id: '25', confidence: 'high' }, { issue: 2, item_id: null, confidence: 'low' }] })).toEqual([
+      { issue: 1, itemId: '25', confidence: 'high' },
+      { issue: 2, itemId: null, confidence: 'low' },
+    ]);
+  });
+
+  it('defaults an unknown confidence to low', () => {
+    expect(parseGrammarMatches({ matches: [{ issue: 1, item_id: '25', confidence: 'certain' }] })[0]!.confidence).toBe('low');
+  });
+
+  it('returns an empty list for garbage', () => {
+    expect(parseGrammarMatches('no json')).toEqual([]);
+  });
+});
+
+describe('mergeGrammarMatches', () => {
+  const feedback = {
+    overall: 'x',
+    grammar: [issue({ quote: 'a', correction: 'b' }), issue({ quote: 'c', correction: 'd' }), issue({ quote: 'e', correction: 'f' })],
+    vocabulary: [],
+  };
+  const candidates = [[{ ...catalog[0]!, score: 40 }], [{ ...catalog[3]!, score: 40 }], [{ ...catalog[2]!, score: 40 }]];
+
+  it('attaches an id that is in that issue’s shortlist', () => {
+    const merged = mergeGrammarMatches({
+      feedback,
+      matches: [{ issue: 1, itemId: '25', confidence: 'high' }],
+      candidates,
+    });
+    expect(merged.grammar[0]!.itemId).toBe('25');
+  });
+
+  it('drops a hallucinated id and an id borrowed from another issue', () => {
+    const merged = mergeGrammarMatches({
+      feedback,
+      matches: [
+        { issue: 1, itemId: '999', confidence: 'high' },
+        { issue: 2, itemId: '25', confidence: 'high' },
+      ],
+      candidates,
+    });
+    expect(merged.grammar[0]!.itemId).toBeNull();
+    expect(merged.grammar[1]!.itemId).toBeNull();
+  });
+
+  it('refuses a low-confidence match', () => {
+    const merged = mergeGrammarMatches({
+      feedback,
+      matches: [{ issue: 1, itemId: '25', confidence: 'low' }],
+      candidates,
+    });
+    expect(merged.grammar[0]!.itemId).toBeNull();
+  });
+
+  it('leaves issues the model did not answer untouched', () => {
+    const merged = mergeGrammarMatches({ feedback, matches: [], candidates });
+    expect(merged.grammar.map((g) => g.itemId)).toEqual([null, null, null]);
+  });
+});
+
+describe('prompt builders', () => {
+  it('carries the text and the learner language into stage 1', () => {
+    const prompt = buildFeedbackPrompt({ text: '我的作文。', l1Name: 'English', l2Name: 'Chinese' });
+    expect(prompt).toContain('<text>\n我的作文。\n</text>');
+    expect(prompt).toContain('in English');
+    expect(prompt).toContain('grammar_hint');
+  });
+
+  it('lists every shortlist id and the issue number in stage 2', () => {
+    const prompt = buildGrammarMatchPrompt({
+      issues: [issue({ quote: 'q1', correction: 'c1', grammarHint: 'h1' }), issue({ quote: 'q2', correction: 'c2', grammarHint: 'h2' })],
+      candidates: [[{ ...catalog[0]!, score: 40 }], [{ ...catalog[2]!, score: 30 }]],
+      l2Name: 'Chinese',
+    });
+    expect(prompt).toContain('Issue 1');
+    expect(prompt).toContain('25 | 动态助词 了');
+    expect(prompt).toContain('101 | 动态助词 过');
+    expect(prompt).toContain('Never invent an id');
+  });
+});
