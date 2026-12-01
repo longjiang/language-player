@@ -7,7 +7,7 @@
   analyses the open text and shows an LLM-written report — overall feedback,
   each ungrammatical span with its rule and a matched HSK 2025 grammar point
   (Focus on Form chip), and a grid of misused words with better suggestions
-- **Status**: draft (prototype)
+- **Status**: implemented (web + mobile prototype)
 - **Created**: 2026-11-30
 - **ROADMAP Phase**: Phase 5: Content Features
 - **Depends on**: [SPEC-087](087-paginated-reader.md) — the reader chrome the button
@@ -34,9 +34,11 @@ same detail view a textbook task's Focus on Form chip opens.
 
 ## Scope
 
-- **Web only.** The notes, web, EPUB and image readers share
-  `PaginatedReader`; the button is wired in the notes reader only. Mobile has a
-  separate reader chrome and is a follow-up.
+- **Notes reader only, on both clients.** The notes, web, EPUB and image
+  readers share a `PaginatedReader` on each platform; the button is wired in
+  the notes reader only, so the other readers are unchanged. The pipeline is
+  shared (`packages/utils`); web and mobile supply only the transport and the
+  views.
 - **Whole note.** The unit of feedback is the loaded text, not the visible page:
   page breaks are a rendering artefact, and an error at the top of page 2 is
   often *caused* by a sentence on page 1. Capped at `MAX_FEEDBACK_CHARS`
@@ -56,6 +58,15 @@ text" rather than "spellcheck" or "summarize". `aria-label` and `title` are
 
 The button is shown whenever there is text to analyse. With fewer than 20
 characters the dialog opens on its empty state instead of calling the model.
+
+**Mobile.** The same button sits after Ask AI in the mobile reader bar
+(`apps/mobile/components/reader/PaginatedReader.tsx`). The report is a centered
+`Modal` read by a `ScrollView` (the reader's dialog shape), not a sheet: it is a
+report to read top-to-bottom. The grammar detail is a **sibling** dialog rather
+than a child of the report modal — on iOS, presenting a dialog inside a React
+Native `Modal` is the nesting case that clips or fails, so tapping a chip hides
+the report, opens SPEC-121's dialog, and the report returns on close. The
+component stays mounted, so nothing is regenerated.
 
 ### Dialog
 
@@ -340,10 +351,11 @@ dialog is the same detail view and not a second rendering.
 - **No scoring, grading or progress.** No CEFR/HSK estimate, no "writing score".
 - **No Pro gate.** Ask AI is Pro-only; this prototype is not, so it can be
   evaluated with the test accounts. Gating is a release decision.
-- **No mobile.** See Scope.
 - **No image/EPUB/web readers.** They share the chrome but not the use case.
 - **No per-error caching.** The whole-report cache is `/chatgpt`'s existing
   `md5(prompt)` cache; it makes a re-run on unchanged text free.
+- **No mobile grammar browser.** The report links to a point's detail view, as
+  SPEC-121 does; the follow-up SPEC-119 records still stands.
 
 ## i18n
 
@@ -365,12 +377,15 @@ The prompt itself is not translated: it instructs the model to write prose in
 
 | File | Role |
 |---|---|
-| `packages/utils/src/corrective-feedback.ts` | types, prompts, parser, retrieval, merge |
+| `packages/utils/src/corrective-feedback.ts` | types, prompts, parser, retrieval, merge, the shared pipeline |
 | `packages/utils/src/corrective-feedback.test.ts` | unit tests for the above |
 | `apps/web/src/app/api/grammar/catalog/route.ts` | trimmed, cached catalog |
 | `apps/web/src/lib/corrective-feedback.ts` | orchestration: catalog → stage 1 → retrieval → stage 2 → merge |
 | `apps/web/src/components/reader/corrective-feedback-dialog.tsx` | the dialog |
 | `apps/web/src/components/reader/feedback-word-card.tsx` | one suggestion as a savable `DictionaryEntryCard` |
+| `apps/mobile/lib/corrective-feedback.ts` | mobile transport: Flask `/chatgpt` + `/grammar/items` (trimmed on device) |
+| `apps/mobile/components/reader/CorrectiveFeedbackDialog.tsx` | the mobile report |
+| `apps/mobile/components/reader/FeedbackWordCard.tsx` | the mobile savable card |
 | `apps/web/src/components/reader/reader-panel.tsx` | holds dialog state, passes the button to the reader |
 | `apps/web/src/components/reader/paginated-reader.tsx` | new optional `onOpenFeedback` toolbar button |
 
@@ -387,10 +402,26 @@ The prompt itself is not translated: it instructs the model to write prose in
 5. The vocabulary section lists every issue by its span, then renders the
    saved-words grid of `DictionaryEntryCard`s keyed by the correct **headword**
    (`溺爱`, not `溺爱我`), whose save button adds it to the vocabulary list.
+6. Mobile renders the same sections from the same shared pipeline, and a chip
+   opens the SPEC-121 dialog without losing the report.
 6. A note shorter than 20 characters shows the empty state without a network
    call; a failed call shows the error state with Regenerate.
 7. All new strings resolve through `t()`; no hardcoded English in the UI.
 8. Typecheck and the new unit tests pass.
+
+## Implementation (as built)
+
+| Piece | Where |
+|---|---|
+| Pipeline (analyse → retrieve → adjudicate, degradation, truncation) | `packages/utils/src/corrective-feedback.ts` (`runCorrectiveFeedback`) |
+| Web transport | `apps/web/src/lib/corrective-feedback.ts` (`/api/grammar/catalog` + `/chatgpt`) |
+| Mobile transport | `apps/mobile/lib/corrective-feedback.ts` (`/grammar/items` trimmed on device + `/chatgpt`) |
+| Web views | `apps/web/src/components/reader/corrective-feedback-dialog.tsx`, `feedback-word-card.tsx` |
+| Mobile views | `apps/mobile/components/reader/CorrectiveFeedbackDialog.tsx`, `FeedbackWordCard.tsx` |
+| Toolbar | `PaginatedReader` on each platform, `onOpenFeedback` prop, notes reader passes it |
+
+Commits: `c138a794f` (spec), `05b0ed33b` (shared primitives), `aa0d74d6e` (web),
+`066e8d4fa` (savable grid + tokenized prose), `f0089f758` (headwords).
 
 ## Follow-ups
 
@@ -402,8 +433,10 @@ The prompt itself is not translated: it instructs the model to write prose in
   errors (`了` vs "change of state") that no morpheme match finds.
 - **Persist the report** on the note (with a content version), so re-opening
   does not re-bill.
-- **Mobile** toolbar + dialog, reusing the shared module.
 - **Pro gating** and a per-user rate limit, decided with the pricing owner.
+- **Lean mobile catalog**: mobile trims the 1.1 MB `/grammar/items` payload on
+  device once per session. Add a `/grammar/catalog` endpoint (or reuse web's
+  route through a server) if that download matters on cellular.
 - **Dictionary lookups** use the single-word `/dictionary/lookup` endpoint,
   which may generate an LLM entry when no dictionary row matches (cached after
   the first hit). If a cold report feels slow, switch the grid to
