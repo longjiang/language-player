@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import type { DictionaryEntry } from '@langplayer/shared';
-import type { VocabularyIssue } from '@langplayer/utils';
+import { baseCode, type VocabularyIssue } from '@langplayer/utils';
 import { useT } from '@/hooks/use-t';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log } from '@/lib/logger';
@@ -30,14 +30,16 @@ async function lookupEntry(
   const trimmed = term.trim();
   if (!trimmed) return null;
 
-  const key = `${l2Code}:${l1Code}:${trimmed}`;
+  // API language codes are base codes (`zh`, not `zh-Hans`).
+  const base = baseCode(l2Code);
+  const key = `${base}:${l1Code}:${trimmed}`;
   const cached = entryCache.get(key);
   if (cached) return cached;
 
   const pending = fetch(`${PYTHON_API_URL}/dictionary/lookup`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text: trimmed, l2: l2Code, l1: l1Code }),
+    body: JSON.stringify({ text: trimmed, l2: base, l1: l1Code }),
   })
     .then(async (response) => {
       if (!response.ok) return null;
