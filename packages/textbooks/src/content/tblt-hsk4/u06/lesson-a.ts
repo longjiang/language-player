@@ -11,6 +11,7 @@ export const lessonA: LessonMeta = {
   letter: 'A',
   title: '你是怎么去的',
   canDo: '能听懂日常交谈中关于交通出行的问题和介绍。',
+  canDoIntro: '你已经学完了六A！本课的学习目标是：',
   tasks: [
     {
       id: 'tblt-hsk4.u06.A.t1',

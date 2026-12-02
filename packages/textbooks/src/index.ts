@@ -193,6 +193,8 @@ export {
   findLesson,
   findTask,
   hasTextbookForL2,
+  isLastTaskOfLesson,
+  lessonForTask,
   loadBook,
   taskHref,
   taskPathParts,

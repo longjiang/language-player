@@ -17,6 +17,7 @@
 - **Successor for state sync and recordings**: [SPEC-111](111-task-data-sync-and-recordings.md) adds the server copy of task state, and — with [SPEC-113](113-user-file-store.md) for the bytes — in-app audio capture. They supersede this spec's "local only" Non-Goal and the `record` capability D ➐ needs; nothing else in this spec changes.
 - **Successor for corrective feedback**: [SPEC-122](122-reader-corrective-feedback.md) adds a **Corrective feedback** report to composition tasks (`freeWrite`, `noteCards`) and to role-play chats. It adds `compositionText`/`isCompositionTask` to this content model but no new task or blank shape.
 - **Successor for grammar reference**: [SPEC-121](121-focus-on-form-chips.md) adds a **Focus on Form** section at the foot of a task — one chip per HSK 2025 grammar point, opening the SPEC-119 detail view in a dialog. It adds `Task.focusOnForm` to the content model and does not change any existing task shape.
+- **Successor for the lesson CAN-DO statement**: [SPEC-123](123-can-do-section.md) adds a **Can-Do** section to the last task of every lesson, printing the lesson's `canDo` (and a new authored `canDoIntro`) in a card. It adds `LessonMeta.canDoIntro` and does not change any existing task shape.
 
 > **Note on scope**: Classic/Nuxt (`zerotohero-nuxt/`) is treated as **out of scope** for this feature by explicit product decision. This spec is grounded in the source workbook and the active web/mobile codebase only.
 
@@ -132,7 +133,7 @@ book        tblt-hsk4                     Tasks for Life in China (HSK 4)
 
 Canonical task key: `tblt-hsk4.u06.A.t4`.
 
-Each lesson carries a **CAN-DO statement** (the workbook prints one per lesson, e.g. *能听懂日常交谈中关于交通出行的问题和介绍*). It is content, not chrome, and is displayed at the top of the lesson.
+Each lesson carries a **CAN-DO statement** (the workbook prints one per lesson, e.g. *能听懂日常交谈中关于交通出行的问题和介绍*). It is content, not chrome. There is no lesson page, so it is displayed in two places: under the lesson in the book's table of contents, and — since [SPEC-123](123-can-do-section.md) — in a **Can-Do** section on the lesson's last task.
 
 ## Task Types
 

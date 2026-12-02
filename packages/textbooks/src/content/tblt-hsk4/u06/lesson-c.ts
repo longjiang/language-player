@@ -11,6 +11,7 @@ export const lessonC: LessonMeta = {
   letter: 'C',
   title: '有商务座吗',
   canDo: '能询问交通出行的情况，回答关于交通出行的有一定复杂度的问题。',
+  canDoIntro: '你已经学完了六C！本课的学习目标是：',
   tasks: [
     {
       id: 'tblt-hsk4.u06.C.t1',

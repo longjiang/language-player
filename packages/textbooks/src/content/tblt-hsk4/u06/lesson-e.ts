@@ -11,6 +11,7 @@ export const lessonE: LessonMeta = {
   letter: 'E',
   title: '完全不用排队',
   canDo: '能写出一段话简单分享自己的出行经历和感受。',
+  canDoIntro: '你已经学完了六E！本课的学习目标是：',
   tasks: [
     {
       id: 'tblt-hsk4.u06.E.t1',

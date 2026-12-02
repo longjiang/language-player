@@ -11,6 +11,7 @@ export const lessonB: LessonMeta = {
   letter: 'B',
   title: '开票一秒就空了',
   canDo: '能看懂关于交通出行内容的一般性介绍或短文故事。',
+  canDoIntro: '你已经学完了六B！本课的学习目标是：',
   tasks: [
     {
       id: 'tblt-hsk4.u06.B.t1',

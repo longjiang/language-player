@@ -15,6 +15,8 @@ import {
   dialogPictureSetIds,
   inlineBankIds,
   isBlankScoreable,
+  isLastTaskOfLesson,
+  lessonForTask,
   taskControlMode,
   taskHref,
   trailingIllustrationSlot,
@@ -42,6 +44,7 @@ import { PatternNotes } from './pattern-notes';
 import { SectionMatch } from './section-match';
 import { Roleplay } from './roleplay';
 import { FocusOnFormSection } from '@/components/grammar/focus-on-form';
+import { CanDoSection } from './can-do-section';
 import { TaskFeedbackProvider } from './task-feedback';
 import { CorrectiveFeedbackDialog } from '@/components/reader/corrective-feedback-dialog';
 
@@ -92,6 +95,17 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
   );
 
   const banks = task.banks ?? [];
+  /**
+   * The lesson this task closes, when it is the lesson's last task (SPEC-123).
+   *
+   * Resolved from the book rather than passed in, because the task page deliberately sends only
+   * the route ids (SPEC-095 § The task page sends ids, not the book) and the shell already holds
+   * the loaded book. `isLastTaskOfLesson` owns the rule so web and mobile cannot disagree about
+   * which task ends a lesson.
+   */
+  const canDoLesson = isLastTaskOfLesson(book, task.id)
+    ? lessonForTask(book, task.id)?.lesson ?? null
+    : null;
   /**
    * Which control group this task resolves with (SPEC-095 § Task controls and moving on).
    *
@@ -243,6 +257,11 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
       {task.focusOnForm && task.focusOnForm.length > 0 && (
         <FocusOnFormSection points={task.focusOnForm} />
       )}
+
+      {/* The lesson's CAN-DO statement closes the page on its last task (SPEC-123): after the
+          grammar reference, before the controls, so the buttons that resolve the task and move
+          on stay last — the placement SPEC-121 established. */}
+      {canDoLesson && <CanDoSection lesson={canDoLesson} />}
 
       {/* The verdict sits with the controls it came from, below the grammar section: a
           student who presses Check answers at the foot of the page must see the result there,

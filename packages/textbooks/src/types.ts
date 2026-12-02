@@ -840,6 +840,15 @@ export interface LessonMeta {
   title: string;
   /** The workbook's CAN-DO statement for the lesson. */
   canDo?: string;
+  /**
+   * The L2 line printed above the CAN-DO statement at the end of the lesson (SPEC-123).
+   *
+   * Authored rather than templated from the letter: the workbook labels lessons 六A–六E, so the
+   * sentence has to carry the unit's own numeral (`六`) as well as the letter, and a second unit
+   * must not have it computed wrong at render time. It is content, like `canDo` itself, so it
+   * follows the instructions' rule — tokenized, with a machine translation underneath.
+   */
+  canDoIntro?: string;
   tasks: Task[];
 }
 

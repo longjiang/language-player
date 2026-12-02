@@ -13,7 +13,7 @@
 import { requiredRecordingSlotsIn } from './recordings';
 import { tasksIn } from './types';
 import { taskContentDigest } from './content-signature';
-import type { BookMeta, LessonMeta, Task } from './types';
+import type { BookMeta, LessonMeta, Task, UnitMeta } from './types';
 
 /** A book's shape without loading its tasks — enough to render the picker. */
 export interface BookSummary {
@@ -87,6 +87,40 @@ export function findLesson(book: BookMeta, lessonId: string): LessonMeta | null 
     if (lesson) return lesson;
   }
   return null;
+}
+
+/**
+ * The unit and lesson a task belongs to, resolved from its canonical id.
+ *
+ * `findLesson` takes a bare lesson id (`A`), which is only unique *within* a unit — a second
+ * unit would have its own A. A task id already carries the unit (`tblt-hsk4.u06.A.t4`), so this
+ * resolves both together and cannot return another unit's lesson with the same letter.
+ */
+export function lessonForTask(
+  book: BookMeta,
+  taskId: string,
+): { unit: UnitMeta; lesson: LessonMeta } | null {
+  const parts = taskPathParts(taskId);
+  if (!parts) return null;
+  const unit = book.units.find((candidate) => candidate.id === parts.unitId);
+  const lesson = unit?.lessons.find((candidate) => candidate.id === parts.lessonId);
+  if (!unit || !lesson) return null;
+  // The id must name a task this lesson actually holds: a hand-edited URL that keeps the
+  // lesson segment but not the task must not resolve to the lesson's last task.
+  return lesson.tasks.some((task) => task.id === taskId) ? { unit, lesson } : null;
+}
+
+/**
+ * Whether `taskId` is the last task of its lesson.
+ *
+ * The **Can-Do** section (SPEC-123) appears only here: it closes the lesson, so it must not
+ * follow every task, and it must follow the lesson's *own* last task even when the book has a
+ * next lesson to move on to.
+ */
+export function isLastTaskOfLesson(book: BookMeta, taskId: string): boolean {
+  const found = lessonForTask(book, taskId);
+  if (!found) return false;
+  return found.lesson.tasks[found.lesson.tasks.length - 1]?.id === taskId;
 }
 
 export function findTask(book: BookMeta, taskId: string): Task | null {

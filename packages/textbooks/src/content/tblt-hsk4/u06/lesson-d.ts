@@ -13,6 +13,7 @@ export const lessonD: LessonMeta = {
   letter: 'D',
   title: '那边的地铁好不好坐啊',
   canDo: '能比较流利地介绍自己的出行情况。',
+  canDoIntro: '你已经学完了六D！本课的学习目标是：',
   tasks: [
     {
       id: 'tblt-hsk4.u06.D.t1',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {TEXTBOOK_CATALOGUE, adjacentTasks, allTasks, bookLoaders, booksForL2, buildTocTree, findLesson, findTask, hasTextbookForL2, loadBook, taskHref, taskPathParts} from './loaders';
+import {TEXTBOOK_CATALOGUE, adjacentTasks, allTasks, bookLoaders, booksForL2, buildTocTree, findLesson, findTask, hasTextbookForL2, isLastTaskOfLesson, lessonForTask, loadBook, taskHref, taskPathParts} from './loaders';
 import { transcriptsIn } from './types';
 
 describe('catalogue and loaders', () => {
@@ -107,6 +107,45 @@ describe('lookups', () => {
     const { prev, next } = adjacentTasks(book, tasks[1]!.id);
     expect(prev?.id).toBe(tasks[0]!.id);
     expect(adjacentTasks(book, tasks[0]!.id).prev).toBeNull();
+  });
+});
+
+describe('lesson of a task (SPEC-123)', () => {
+  it('resolves the unit and lesson a task belongs to', async () => {
+    const book = (await loadBook('tblt-hsk4'))!;
+    const found = lessonForTask(book, 'tblt-hsk4.u06.C.t2');
+    expect(found?.unit.id).toBe('u06');
+    expect(found?.lesson.id).toBe('C');
+  });
+
+  it('refuses an id whose task is not in the lesson it names', async () => {
+    const book = (await loadBook('tblt-hsk4'))!;
+    // A real lesson with a task that does not exist in it must not fall through to its last task.
+    expect(lessonForTask(book, 'tblt-hsk4.u06.A.t99')).toBeNull();
+    expect(lessonForTask(book, 'tblt-hsk4.u99.A.t1')).toBeNull();
+  });
+
+  it('marks exactly the last task of each lesson', async () => {
+    const book = (await loadBook('tblt-hsk4'))!;
+    const finals = book.units.flatMap((unit) =>
+      unit.lessons.map((lesson) => lesson.tasks[lesson.tasks.length - 1]!.id),
+    );
+    expect(finals).toEqual([
+      'tblt-hsk4.u06.A.t4',
+      'tblt-hsk4.u06.B.t6',
+      'tblt-hsk4.u06.C.t7',
+      'tblt-hsk4.u06.D.t7',
+      'tblt-hsk4.u06.E.t4',
+    ]);
+    for (const unit of book.units) {
+      for (const lesson of unit.lessons) {
+        for (const task of lesson.tasks) {
+          expect(isLastTaskOfLesson(book, task.id)).toBe(
+            task.id === lesson.tasks[lesson.tasks.length - 1]!.id,
+          );
+        }
+      }
+    }
   });
 });
 
