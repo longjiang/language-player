@@ -306,20 +306,46 @@ export const lessonD: LessonMeta = {
           ],
         },
       ],
+      // The phrases, printed as one pool at the foot of the task (A ➍'s shape, but at task
+      // level because a `bulletNotes` block cannot print a pool of its own yet — see SPEC).
+      // D ➌ was the unit's only typed task with no pool, and its answers are multi-character
+      // chunks recalled from fast speech: 坐到头, 给里面充值, 按照区域. Two are HSK 5 (站台,
+      // 充值) and 站台 had not appeared earlier in the unit. The pool turns free recall into
+      // cued recall; hearing *which* phrase belongs in which blank is untouched. The pool is
+      // exactly the answer set, like A ➍'s three-word summaries; adding two or three
+      // audio-only distractors is the knob if it proves too easy.
+      banks: [
+        {
+          id: 'd3-pool',
+          items: [
+            '坐到头',
+            '一共',
+            '跟着走',
+            '给里面充值',
+            '站台',
+            '方向',
+            '坐错了',
+            '按照区域',
+            '经过',
+            '去哪儿',
+            '便宜',
+          ],
+        },
+      ],
       blanks: {
         // ① is printed in the transcript as the worked example.
         b1: { id: 'b1', kind: 'given', answer: '直接上' },
-        b2: { id: 'b2', kind: 'type', answer: '坐到头' },
-        b3: { id: 'b3', kind: 'type', answer: '一共' },
-        b4: { id: 'b4', kind: 'type', answer: '跟着走' },
-        b5: { id: 'b5', kind: 'type', answer: '给里面充值' },
-        b6: { id: 'b6', kind: 'type', answer: '站台' },
-        b7: { id: 'b7', kind: 'type', answer: '方向' },
-        b8: { id: 'b8', kind: 'type', answer: '坐错了' },
-        b9: { id: 'b9', kind: 'type', answer: '按照区域' },
-        b10: { id: 'b10', kind: 'type', answer: '经过' },
-        b11: { id: 'b11', kind: 'type', answer: '去哪儿' },
-        b12: { id: 'b12', kind: 'type', answer: '便宜' },
+        b2: { id: 'b2', kind: 'type', bank: 'd3-pool', answer: '坐到头' },
+        b3: { id: 'b3', kind: 'type', bank: 'd3-pool', answer: '一共' },
+        b4: { id: 'b4', kind: 'type', bank: 'd3-pool', answer: '跟着走' },
+        b5: { id: 'b5', kind: 'type', bank: 'd3-pool', answer: '给里面充值' },
+        b6: { id: 'b6', kind: 'type', bank: 'd3-pool', answer: '站台' },
+        b7: { id: 'b7', kind: 'type', bank: 'd3-pool', answer: '方向' },
+        b8: { id: 'b8', kind: 'type', bank: 'd3-pool', answer: '坐错了' },
+        b9: { id: 'b9', kind: 'type', bank: 'd3-pool', answer: '按照区域' },
+        b10: { id: 'b10', kind: 'type', bank: 'd3-pool', answer: '经过' },
+        b11: { id: 'b11', kind: 'type', bank: 'd3-pool', answer: '去哪儿' },
+        b12: { id: 'b12', kind: 'type', bank: 'd3-pool', answer: '便宜' },
       },
       answerKeyRaw:
         '② 坐到头；③ 一共；④ 跟着走；⑤ 给里面充值；⑥ 站台；⑦ 方向；⑧ 坐错了；⑨ 按照区域；⑩ 经过；⑪ 去哪儿；⑫ 便宜。',
