@@ -391,7 +391,8 @@ Regression test: `test_dictionary.py::TestFrequencyLevelCodes`.
 
 Note that this only makes the thresholds match the documented scheme; the CEFR
 label is still a frequency band, not curriculum data — only `zh` (HSK) carries
-canonical levels today.
+canonical levels today. See [SPEC-124](../specs/124-curriculum-word-levels.md)
+for sourcing real curriculum levels per language.
 
 ---
 
