@@ -142,6 +142,12 @@ National/exam lists (Goethe, Cervantes, Camões, JLPT, TOPIK, TÖMER) are usuall
 copyrighted and often not officially published at all — each needs the same
 review before use.
 
+Open Russian is the exception: its [dictionary data](https://en.openrussian.org/dictionary-data)
+is **CC BY-SA 4.0**, which allows commercial use with attribution — but the
+share-alike term means any derived level data must be published under
+CC BY-SA too. That is a product decision (open-sourcing our Russian levels),
+not just a legal one.
+
 ## Source inventory
 
 ### Tier 1 — already in the database
