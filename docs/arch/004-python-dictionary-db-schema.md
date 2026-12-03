@@ -375,6 +375,24 @@ Word levels mirror Classic's `FrequencyAssigner`:
 The fixed global Zipf table is retained only as a runtime fallback when the
 per-language CSV is missing; it is not the assignment Classic uses.
 
+**ISO 639-3 normalization.** The Wiktionary loaders are constructed with
+ISO 639-3 codes (`WiktionaryLoader('fra')`) and pass that code to
+`_enrich_entry`, while the Zipf CSVs are named by ISO 639-1
+(`zipf_frequency_list_fr.csv`). `_frequency_code()` normalizes the code before
+the lookup (`_get_level_thresholds` / `_load_frequency_list`). Until
+2026-12-04 there was no normalization, so every Wiktionary-backed language
+(French, German, Spanish, Italian, Portuguese, Dutch, Polish, …) missed its own
+thresholds and silently used the fixed global table: French `bonjour`
+(Zipf 5.12) showed A1 instead of A2, and German `Regierung` (5.27) showed A1.
+Only `zh`, `ja`, `ko` — dedicated loaders constructed with 2-letter codes —
+were unaffected. The fix shifts levels for every affected language by up to
+±3 bands, so expect saved-word ordering and phonetics filters to change.
+Regression test: `test_dictionary.py::TestFrequencyLevelCodes`.
+
+Note that this only makes the thresholds match the documented scheme; the CEFR
+label is still a frequency band, not curriculum data — only `zh` (HSK) carries
+canonical levels today.
+
 ---
 
 ## Indexes
