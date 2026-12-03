@@ -39,15 +39,26 @@ measured before a curated label replaces a frequency one. French is the pilot.
 | Language | Curriculum data in DB | What the badge shows today |
 |---|---|---|
 | `zh` (also `lzh`) | HSK 2010 + HSK 2025 in `cedict.level` — 12,316 rows | Real HSK level |
-| `ru` | Open Russian CEFR A1–C2 in `open_russian.level` — 5,224 rows | Frequency band, **not** the stored CEFR (see below) |
+| `ru` | Open Russian A1/A2 handpicked (~320 rows) + B1–C2 frequency-derived (5,224 total) | Frequency band, **not** the stored level (see below) |
 | `ja` | `edict.level` exists but is **empty** (0 rows) | Frequency band, labelled like JLPT |
 | `ko` | `kengdic.level` exists but is **empty** (0 rows) | Frequency band, labelled like TOPIK |
 | 40 other Wiktionary languages | `wiktionary.level` is **empty for every language** | Frequency band, labelled CEFR |
 
+**Open Russian is not a curriculum source beyond A1/A2.** Their own
+[TORFL page](https://en.openrussian.org/torfl) says: of ~91,000 words, about
+5,300 have a level, and *"We handpicked the A1 and A2 words and the B1 to C2
+words follow how often they are actually used."* The local dump matches that
+shape — 86 A1, 233 A2, 482 B1, 980 B2, 1,474 C1, 1,969 C2 — so the 1,969 C2
+rows are the rarest slice of a usage-frequency ranking, not a C2 lexicon. For
+scale, the official TORFL lexical minima are 780 (A1), ~1,300 (A2), 2,300 (B1),
+up to 10,000 (B2), ~11,000 (C1), and there is no C2 list at all (the source
+books say a C2 list makes no sense). Treat `ru` as: manual data for A1/A2,
+provisional frequency bands for B1–C2.
+
 Two facts make the current label worse than it looks:
 
-1. **The Russian CEFR data is masked.** `_enrich_entry` attaches a frequency
-   level to every entry; `_enrich_russian` only polyfills its CEFR level
+1. **The Russian stored levels are masked.** `_enrich_entry` attaches a
+   frequency level to every entry; `_enrich_russian` only polyfills its level
    `if not entry.get("levels")`, which never fires. Documented in
    [ARCH-004](../arch/004-python-dictionary-db-schema.md) and still true.
 2. **`ja`/`ko` are levelled by frequency only.** `level_mapping.EXAMS` lists
@@ -138,7 +149,7 @@ review before use.
 | Language | Source | State |
 |---|---|---|
 | `zh`/`lzh` | HSK 2010/2025 (`cedict.level`) | Works; keep |
-| `ru` | Open Russian CEFR (`open_russian.level`, 5,224) | Present but masked by frequency; fix precedence |
+| `ru` | Open Russian (`open_russian.level`, 5,224 = ~320 handpicked A1/A2 + B1–C2 by usage frequency) | Masked by frequency; fix precedence. Only A1/A2 are curriculum-quality |
 
 ### Tier 2 — CEFRLex family (same non-commercial licence)
 
@@ -248,7 +259,8 @@ replaces, or it should not ship.
       source on hover/detail.
 - [ ] `frequencyLevel` is never rendered as a CEFR level for a language in the
       `provisional` or `none` state.
-- [ ] Russian Open Russian CEFR levels survive enrichment (regression test).
+- [ ] Russian stored levels survive enrichment (regression test; A1/A2 are
+      the only curriculum-quality ones today).
 - [ ] Coverage and unmatched-word reports exist for every ingested source.
 - [ ] Offline export excludes non-redistributable sources (test).
 - [ ] Gold-set metrics are met and recorded before a language flips to

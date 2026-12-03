@@ -390,9 +390,11 @@ were unaffected. The fix shifts levels for every affected language by up to
 Regression test: `test_dictionary.py::TestFrequencyLevelCodes`.
 
 Note that this only makes the thresholds match the documented scheme; the CEFR
-label is still a frequency band, not curriculum data — only `zh` (HSK) carries
-canonical levels today. See [SPEC-124](../specs/124-curriculum-word-levels.md)
-for sourcing real curriculum levels per language.
+label is still a frequency band, not curriculum data. Today only `zh` (HSK)
+carries curriculum levels; Open Russian's A1/A2 are handpicked (322 rows) but
+its B1–C2 follow usage frequency, so `ru` is not a curriculum source either.
+See [SPEC-124](../specs/124-curriculum-word-levels.md) for sourcing real
+curriculum levels per language.
 
 ---
 
