@@ -5,8 +5,7 @@
 - **Spec ID**: SPEC-124
 - **Feature**: Register-aware word frequency tables (OpenSubtitles / platform subtitles / web) and
   coverage-based, cross-language-consistent frequency bands for dictionary ordering and badges
-- **Status**: in-progress (French pilot implemented end-to-end; other languages, the unbanded rule
-  and full-corpus runs pending)
+- **Status**: in-progress (implementation complete; data rollout partial — see §Remaining work)
 - **Created**: 2026-12-04
 - **Last Updated**: 2026-12-04 (rev. 3 — French pilot implemented and served; curriculum levels and
   the ordinal model deferred, see [§Deferred](#deferred--curriculum-levels-and-the-ordinal-model))
@@ -582,6 +581,53 @@ Rules:
   carries the noise.
 - **Licensing of the output.** Sketch Engine corpora are licensed for use through the subscription;
   redistributing derived frequency tables in the app needs the same review as any corpus-derived data.
+
+## Remaining work (as of 2026-12-04)
+
+**Sketch Engine quota is the blocker.** The fair-use policy denies requests above **100/minute, 900/hour
+and 2,000/day** ([SLA](https://www.sketchengine.eu/service-level-agreement/)); the account key has returned
+429 for more than nine hours, so it is the *daily* cap, not a rate window. Remaining SE work needs the
+daily reset or a raised fair-use limit from Sketch Engine support.
+
+Registers still to fetch:
+
+- `es`, `it`, `pt`, `ru` have only the 5 k pivot sample (or nothing) for `spoken_film`; fetch 20 k each.
+- `en`'s web register came back empty under `ententen15_tt21` (mapped now to `elexis_ententen20_tt31`)
+  and has not been refetched.
+- `de`'s web register failed on 429.
+- `ru`, `ja`, `zh`, `ko` were banded from the platform register alone and are skewed (ko band 1 = 139
+  lemmas against fr's 150 at the same target). They need spoken registers and a re-band.
+- Platform registers exist for fr, en, es, de, it, ru, pt, ja, zh, ko (all above the 1 M guard). No other
+  language has one.
+
+Data state:
+
+- French dictionary coverage is **83.5 %** of scored heads. 2,110 heads carry `source = 'targeted'`.
+  2,768 scored heads remain unbanded: roughly 500 were never attempted before the quota ran out, the rest
+  have no counts in any register and stay on the Zipf fallback by design.
+- Re-running `bands` wipes that version's backfilled rows **and** its attempts, so `backfill` must run
+  after a re-band, never before.
+
+Operational:
+
+- The band map is cached per Flask process — restart Flask after any `bands`/`backfill` run.
+- `backfill` and `platform` need `arch -arm64` in this shell (the `wordfreq`/`regex` wheel is arm64-only).
+
+## Production rollout
+
+The code is committed; the database is not (gitignored). To ship what exists:
+
+1. Push `zerotohero-python-server` to its GitLab remote **on the branch the host deploys** (the README
+   documents `master` vs `end_result`; confirm which one runs).
+2. Put `data/word_frequency.db` on the host: copy the local file (~50 MB: the French three-register pilot
+   plus ten platform registers) or rebuild it there with `import_word_frequency.py` (needs Supabase, the
+   spaCy models and SE quota).
+3. `data/word_bands/band_definition_cov-2026-12.csv` is committed and ships with the code.
+4. Restart Flask/gunicorn so `_load_word_bands` reloads.
+5. Verify: `POST /dictionary/lookup {"text":"cuillère","l1":"en","l2":"fr"}` →
+   `basis: "provisional"`, `source: "cov-2026-12"`, `frequencyLevel: 5`.
+
+Web and mobile need no change: the fields are additive and the badge label is unchanged.
 
 ## Open questions
 
