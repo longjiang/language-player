@@ -5,6 +5,8 @@ export default function VocabLayout() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="saved-words" />
+      {/* Study → Word List (SPEC-126). */}
+      <Stack.Screen name="word-list" />
       <Stack.Screen name="review" />
       <Stack.Screen name="word/[entryId]" />
       {/* AI Chat (SPEC-115). */}

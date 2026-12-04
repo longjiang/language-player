@@ -50,8 +50,8 @@ export type SidebarSource =
       kind: 'wordlist';
       items: { head: string; dictionaryId: string; entryId: string; id: string; pronunciation?: string; definition?: string }[];
       currentId: string;
-      /** Origin of the wordlist — used for the sidebar title ('corpus' → "Related"). */
-      source?: 'search' | 'saved' | 'corpus';
+      /** Origin of the wordlist — used for the sidebar title ('corpus' → "Related", 'wordlist' → "Word List"). */
+      source?: 'search' | 'saved' | 'corpus' | 'wordlist';
     };
 
 // ── Download state ──────────────────────────

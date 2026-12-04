@@ -1,0 +1,54 @@
+import React from 'react';
+import { View, Text } from 'react-native';
+import type { WordListWord } from '@langplayer/shared';
+import { DictionaryEntryCard } from '@/components/dictionary/DictionaryEntryCard';
+
+interface WordListCardProps {
+  word: WordListWord;
+  l1Code: string;
+  l2Code: string;
+  onPress: (word: WordListWord) => void;
+}
+
+/**
+ * One word on the Word List grid (SPEC-126 § Word card).
+ *
+ * The card *is* the saved-words card: the same `DictionaryEntryCard` compact
+ * variant, fed by the entry the endpoint already resolved. `hideSourceName` /
+ * `hideGoogleImages` make it a word card rather than a dictionary
+ * advertisement — no dictionary name, Bing Images only (ADR-0046's
+ * 2026-12-04 amendment).
+ *
+ * `entry` is typed nullable, but the endpoint only indexes headwords its
+ * dictionary has; the fallback is for a row whose entry disappeared between
+ * indexing and the request.
+ */
+export function WordListCard({ word, l1Code, l2Code, onPress }: WordListCardProps) {
+  if (!word.entry) {
+    return (
+      <View className="rounded-xl border border-border bg-card px-4 py-3">
+        <Text className="text-lg font-bold text-foreground" numberOfLines={1}>
+          {word.head}
+        </Text>
+        {!!word.pronunciation && (
+          <Text className="mt-0.5 text-sm text-muted-foreground" numberOfLines={1}>
+            {word.pronunciation}
+          </Text>
+        )}
+      </View>
+    );
+  }
+
+  return (
+    <DictionaryEntryCard
+      entry={word.entry}
+      variant="compact"
+      l2Code={l2Code}
+      l1Code={l1Code}
+      onPress={() => onPress(word)}
+      saveContext={{ form: word.head, text: word.head, textTitle: '' }}
+      hideSourceName
+      hideGoogleImages
+    />
+  );
+}

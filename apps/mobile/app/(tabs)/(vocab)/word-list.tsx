@@ -1,0 +1,588 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  View,
+  Text,
+  ScrollView,
+  FlatList,
+  ActivityIndicator,
+} from 'react-native';
+import { useRouter } from 'expo-router';
+import { ChevronDown, ChevronRight } from 'lucide-react-native';
+import {
+  defaultWordListFilters,
+  isHskWordListL2,
+  keywordFields,
+  posLabelKey,
+  scaleHasPos,
+  wordListScalesFor,
+  type WordListFilters,
+  type WordListKeywordField,
+  type WordListPosGroup,
+  type WordListResponse,
+  type WordListScaleValue,
+  type WordListWord,
+} from '@langplayer/shared';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { useDictionaryContext } from '@/contexts/DictionaryContext';
+import { useT } from '@/hooks/use-t';
+import { useResponsive } from '@/hooks/use-responsive';
+import { gridColumnCount } from '@/lib/constants';
+import { ICON_MUTED } from '@/lib/theme-colors';
+import { PageContainer } from '@/components/layout/PageContainer';
+import { OfflineFeatureNotice } from '@/components/OfflineFeatureNotice';
+import { SearchBar } from '@/components/ui/search-bar';
+import { Pressable } from '@/components/ui/pressable';
+import { ErrorNotice } from '@/components/ui/error-notice';
+import { WordListCard } from '@/components/word-list/WordListCard';
+import { fetchWordListPage, WORD_LIST_PAGE_SIZE } from '@/lib/word-list';
+
+interface CategoryState {
+  open: boolean;
+  loading: boolean;
+  words: WordListWord[];
+  total: number;
+}
+
+/**
+ * Study → Word List (SPEC-126), mobile port.
+ *
+ * The chrome mirrors the grammar browser (scale pills, level pills, keyword,
+ * advanced panel, list/category toggle) with the same two deliberate
+ * differences as web: the rows are word cards, and there is no completion
+ * checkbox. The filters are local state — a native screen has no shareable
+ * query string — but the request itself is the shared
+ * `wordListQueryString`, so both clients hit the same endpoint shape.
+ */
+export default function WordListScreen() {
+  const { l1Lang, l2Lang } = useLanguage();
+  const { setDetailHead, setSidebarSource, setCameFromSearch } = useDictionaryContext();
+  const router = useRouter();
+  const t = useT();
+  const { width } = useResponsive();
+  const numColumns = gridColumnCount(width);
+  const l2 = l2Lang.code;
+
+  const [filters, setFilters] = useState<WordListFilters>(() => defaultWordListFilters(l2));
+  const [data, setData] = useState<WordListResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [categories, setCategories] = useState<Record<string, CategoryState>>({});
+  // Debounced keyword: each keystroke would otherwise hit the endpoint.
+  const [keyword, setKeyword] = useState(filters.q);
+
+  const isHsk = isHskWordListL2(l2);
+  const showViewToggle = scaleHasPos(filters.scale);
+
+  // A language switch starts the screen over (the previous L2's bands and
+  // categories mean nothing for the new one).
+  useEffect(() => {
+    setFilters(defaultWordListFilters(l2));
+    setData(null);
+    setError(null);
+    setCategories({});
+  }, [l2]);
+
+  // One fetch per filter set (the view is cosmetic and does not refetch).
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    fetchWordListPage(l2, { ...filters, view: 'list' }, 0)
+      .then((next) => {
+        if (cancelled) return;
+        setData(next);
+      })
+      .catch((cause: unknown) => {
+        if (cancelled) return;
+        setError(cause instanceof Error ? cause.message : String(cause));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the view is not a data filter
+  }, [l2, filters.scale, filters.level, filters.q, filters.field, filters.pos]);
+
+  const update = useCallback(
+    (patch: Partial<WordListFilters>) => {
+      setFilters((prev) => {
+        let next: WordListFilters = { ...prev, ...patch };
+        if (next.scale !== prev.scale) {
+          // Bands differ per scale, POS exists only on 2025, and pinyin is not
+          // a CEFR field (SPEC-126 § Scale switch).
+          next = {
+            ...next,
+            scale: next.scale,
+            level: '',
+            pos: '',
+            field: '',
+            view: 'list',
+          };
+        }
+        if (next.view === 'categories' && !scaleHasPos(next.scale)) {
+          next = { ...next, view: 'list' };
+        }
+        return next;
+      });
+      setCategories({});
+    },
+    [],
+  );
+
+  useEffect(() => {
+    setKeyword(filters.q);
+  }, [filters.q]);
+
+  useEffect(() => {
+    if (keyword === filters.q) return;
+    const timer = setTimeout(() => update({ q: keyword }), 300);
+    return () => clearTimeout(timer);
+  }, [keyword, filters.q, update]);
+
+  const words = data?.words ?? [];
+
+  const rows = useMemo(() => {
+    const out: WordListWord[][] = [];
+    for (let index = 0; index < words.length; index += numColumns) {
+      out.push(words.slice(index, index + numColumns));
+    }
+    return out;
+  }, [words, numColumns]);
+
+  const loadMore = useCallback(async () => {
+    if (!data || loading || loadingMore) return;
+    if (data.words.length >= data.total) return;
+    setLoadingMore(true);
+    try {
+      const next = await fetchWordListPage(
+        l2,
+        { ...filters, view: 'list' },
+        data.words.length,
+        WORD_LIST_PAGE_SIZE,
+      );
+      setData((prev) =>
+        prev ? { ...next, words: [...prev.words, ...next.words] } : next,
+      );
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [data, filters, l2, loading, loadingMore]);
+
+  const retry = useCallback(() => {
+    setError(null);
+    setLoading(true);
+    fetchWordListPage(l2, { ...filters, view: 'list' }, 0)
+      .then((next) => setData(next))
+      .catch((cause: unknown) =>
+        setError(cause instanceof Error ? cause.message : String(cause)),
+      )
+      .finally(() => setLoading(false));
+  }, [filters, l2]);
+
+  /** Open the entry detail page with this grid as the sidebar's nav source. */
+  const openWord = useCallback(
+    (word: WordListWord) => {
+      const entry = word.entry;
+      if (!entry) return;
+
+      const items = (data?.words ?? [])
+        .flatMap((item) =>
+          item.entry
+            ? [
+                {
+                  id: item.entry.id,
+                  head: item.entry.head,
+                  dictionaryId: item.entry.dictionary?.id ?? 'unknown',
+                  entryId: item.entry.id,
+                },
+              ]
+            : [],
+        );
+      if (!items.some((item) => item.id === entry.id)) {
+        items.push({
+          id: entry.id,
+          head: entry.head,
+          dictionaryId: entry.dictionary?.id ?? 'unknown',
+          entryId: entry.id,
+        });
+      }
+
+      setDetailHead(entry.head);
+      setSidebarSource({
+        kind: 'wordlist',
+        items,
+        currentId: entry.id,
+        source: 'wordlist',
+      });
+      setCameFromSearch(false);
+      router.push(`word/${entry.id.replace(/,/g, '~')}` as any);
+    },
+    [data, router, setCameFromSearch, setDetailHead, setSidebarSource],
+  );
+
+  const toggleCategory = useCallback(
+    async (group: WordListPosGroup) => {
+      const existing = categories[group.key];
+      if (existing?.open) {
+        setCategories((prev) => ({
+          ...prev,
+          [group.key]: { ...existing, open: false },
+        }));
+        return;
+      }
+      if (existing && existing.words.length > 0) {
+        setCategories((prev) => ({
+          ...prev,
+          [group.key]: { ...existing, open: true },
+        }));
+        return;
+      }
+
+      setCategories((prev) => ({
+        ...prev,
+        [group.key]: { open: true, loading: true, words: [], total: group.count },
+      }));
+      try {
+        const next = await fetchWordListPage(
+          l2,
+          { ...filters, pos: group.key, view: 'list' },
+          0,
+        );
+        setCategories((prev) => ({
+          ...prev,
+          [group.key]: {
+            open: true,
+            loading: false,
+            words: next.words,
+            total: next.total,
+          },
+        }));
+      } catch (cause) {
+        setCategories((prev) => ({
+          ...prev,
+          [group.key]: { open: true, loading: false, words: [], total: group.count },
+        }));
+        setError(cause instanceof Error ? cause.message : String(cause));
+      }
+    },
+    [categories, filters, l2],
+  );
+
+  const loadMoreCategory = useCallback(
+    async (group: WordListPosGroup) => {
+      const state = categories[group.key];
+      if (!state) return;
+      try {
+        const next = await fetchWordListPage(
+          l2,
+          { ...filters, pos: group.key, view: 'list' },
+          state.words.length,
+        );
+        setCategories((prev) => ({
+          ...prev,
+          [group.key]: { ...state, words: [...state.words, ...next.words] },
+        }));
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : String(cause));
+      }
+    },
+    [categories, filters, l2],
+  );
+
+  const scaleOptions = wordListScalesFor(l2).map((scale) => ({
+    value: scale.value,
+    label: scale.label,
+  }));
+
+  const levelOptions = [
+    { value: '', label: t('label.all') },
+    ...(data?.levels ?? []).map((level) => ({ value: level.value, label: level.label })),
+  ];
+
+  const fieldOptions = keywordFields(l2).map((field) => ({
+    value: field,
+    label:
+      field === 'head'
+        ? t('label.headword')
+        : field === 'pinyin'
+          ? t('label.pinyin')
+          : t('label.all_fields'),
+  }));
+
+  const posOptions = [
+    { value: '', label: t('label.all') },
+    ...(data?.posGroups ?? []).map((group) => ({
+      value: group.key,
+      label: t(posLabelKey(group.key)),
+    })),
+  ];
+
+  return (
+    <PageContainer maxWidth="7xl">
+      <OfflineFeatureNotice l2Code={l2} requiresDictionary />
+      <View className="flex-row items-center justify-between gap-2 px-4 pt-4 pb-2">
+        <Text className="flex-1 text-3xl font-bold text-foreground">
+          {t('title.word_list')}
+        </Text>
+        {isHsk && (
+          <Pills
+            options={scaleOptions}
+            value={filters.scale}
+            onChange={(scale) => update({ scale: scale as WordListScaleValue })}
+            label={t('label.scale')}
+          />
+        )}
+      </View>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 4, gap: 6 }}
+      >
+        {levelOptions.map((level) => (
+          <Pill
+            key={level.value || 'all'}
+            label={level.label}
+            active={filters.level === level.value}
+            onPress={() => update({ level: level.value })}
+          />
+        ))}
+      </ScrollView>
+
+      <View className="flex-row items-center gap-2 px-4 pt-2 pb-2">
+        <View className="min-w-0 flex-1">
+          <SearchBar
+            value={keyword}
+            onChangeText={setKeyword}
+            placeholder={t('label.keyword')}
+          />
+        </View>
+        <Pressable
+          onPress={() => setAdvancedOpen((open) => !open)}
+          accessibilityRole="button"
+          accessibilityLabel={t('action.advanced_search')}
+          accessibilityState={{ expanded: advancedOpen }}
+          className="flex-row items-center gap-1 rounded-md border border-border px-2.5 py-1.5"
+        >
+          <Text className="text-sm text-muted-foreground">{t('action.advanced_search')}</Text>
+          <ChevronDown size={14} color={ICON_MUTED} />
+        </Pressable>
+      </View>
+
+      {advancedOpen && (
+        <View className="gap-2 px-4 pb-2">
+          <Text className="text-xs text-muted-foreground">{t('label.keyword_in_field')}</Text>
+          <Pills
+            options={fieldOptions}
+            value={filters.field}
+            onChange={(field) => update({ field: field as WordListKeywordField })}
+            label={t('label.keyword_in_field')}
+          />
+          {data?.hasPos && (
+            <>
+              <Text className="text-xs text-muted-foreground">{t('label.part_of_speech')}</Text>
+              <Pills
+                options={posOptions}
+                value={filters.pos}
+                onChange={(pos) => update({ pos })}
+                label={t('label.part_of_speech')}
+              />
+            </>
+          )}
+        </View>
+      )}
+
+      <View className="flex-row items-center justify-between px-4 pb-2">
+        <Text className="text-xs text-muted-foreground">
+          {t('label.words', { count: data?.total ?? 0 })}
+        </Text>
+        {showViewToggle && (
+          <Pills
+            options={[
+              { value: 'list', label: t('label.list') },
+              { value: 'categories', label: t('label.categories') },
+            ]}
+            value={filters.view}
+            onChange={(view) => update({ view: view as WordListFilters['view'] })}
+          />
+        )}
+      </View>
+
+      {error && (
+        <View className="px-4 pb-2">
+          <ErrorNotice message={error} />
+          <Pressable onPress={retry} className="mt-2 self-start rounded-md border border-border px-3 py-1.5">
+            <Text className="text-sm text-foreground">{t('action.retry')}</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {loading && !data ? (
+        <View className="flex-1 items-center justify-center py-12">
+          <ActivityIndicator size="large" color={ICON_MUTED} />
+        </View>
+      ) : words.length === 0 && !loading ? (
+        <View className="mx-4 mt-4 items-center rounded-lg border border-dashed border-border p-8">
+          <Text className="text-sm text-muted-foreground">{t('msg.no_results')}</Text>
+        </View>
+      ) : filters.view === 'categories' && showViewToggle ? (
+        <ScrollView contentContainerStyle={{ paddingBottom: 24 }} className="flex-1">
+          {(data?.posGroups ?? []).map((group) => {
+            const state = categories[group.key];
+            return (
+              <View key={group.key} className="mx-4 mb-3 overflow-hidden rounded-xl border border-border bg-card">
+                <Pressable
+                  onPress={() => void toggleCategory(group)}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: Boolean(state?.open) }}
+                  className="flex-row items-center gap-2 px-3 py-3"
+                >
+                  <ChevronRight
+                    size={16}
+                    color={ICON_MUTED}
+                    style={{ transform: [{ rotate: state?.open ? '90deg' : '0deg' }] }}
+                  />
+                  <Text className="text-sm text-foreground">{t(posLabelKey(group.key))}</Text>
+                  <Text className="ml-auto text-xs text-muted-foreground">{group.count}</Text>
+                </Pressable>
+                {state?.open && (
+                  <View className="border-t border-border p-3">
+                    {state.loading ? (
+                      <View className="items-center py-6">
+                        <ActivityIndicator color={ICON_MUTED} />
+                      </View>
+                    ) : (
+                      <>
+                        <View className="flex-row flex-wrap">
+                          {state.words.map((word) => (
+                            <View
+                              key={`${word.head}-${word.level}`}
+                              style={{ width: `${100 / numColumns}%` as `${number}%` }}
+                              className="p-0.5"
+                            >
+                              <WordListCard
+                                word={word}
+                                l1Code={l1Lang.code}
+                                l2Code={l2}
+                                onPress={openWord}
+                              />
+                            </View>
+                          ))}
+                        </View>
+                        {state.words.length < state.total && (
+                          <Pressable
+                            onPress={() => void loadMoreCategory(group)}
+                            className="mt-3 self-center rounded-md border border-border px-4 py-2"
+                          >
+                            <Text className="text-sm text-foreground">{t('action.load_more')}</Text>
+                          </Pressable>
+                        )}
+                      </>
+                    )}
+                  </View>
+                )}
+              </View>
+            );
+          })}
+        </ScrollView>
+      ) : (
+        <FlatList
+          data={rows}
+          keyExtractor={(row, index) => `${row[0]?.head ?? 'row'}-${row[0]?.level ?? ''}-${index}`}
+          contentContainerStyle={{ paddingBottom: 24 }}
+          onEndReached={() => void loadMore()}
+          onEndReachedThreshold={0.4}
+          renderItem={({ item }) => (
+            <View className="mb-3 flex-row px-4" style={numColumns > 1 ? { gap: 8 } : { gap: 0 }}>
+              {item.map((word) => (
+                <View
+                  key={`${word.head}-${word.level}`}
+                  style={{ width: `${100 / numColumns}%` as `${number}%` }}
+                  className="px-0.5"
+                >
+                  <WordListCard
+                    word={word}
+                    l1Code={l1Lang.code}
+                    l2Code={l2}
+                    onPress={openWord}
+                  />
+                </View>
+              ))}
+            </View>
+          )}
+          ListFooterComponent={
+            loadingMore ? (
+              <View className="items-center py-4">
+                <ActivityIndicator color={ICON_MUTED} />
+              </View>
+            ) : null
+          }
+        />
+      )}
+    </PageContainer>
+  );
+}
+
+// ── Small controls ────────────────────────────────────────────────────────
+
+function Pill({
+  label,
+  active,
+  onPress,
+}: {
+  label: string;
+  active: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: active }}
+      className={`rounded-full border px-2.5 py-1 ${
+        active ? 'border-primary bg-primary' : 'border-border'
+      }`}
+    >
+      <Text
+        className={`text-xs ${active ? 'text-primary-foreground' : 'text-muted-foreground'}`}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+function Pills<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+}: {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (next: T) => void;
+  label?: string;
+}) {
+  return (
+    <View
+      className="flex-row flex-wrap gap-1.5"
+      accessibilityRole="radiogroup"
+      accessibilityLabel={label}
+    >
+      {options.map((option) => (
+        <Pill
+          key={option.value || 'all'}
+          label={option.label}
+          active={value === option.value}
+          onPress={() => onChange(option.value)}
+        />
+      ))}
+    </View>
+  );
+}

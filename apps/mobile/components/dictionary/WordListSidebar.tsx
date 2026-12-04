@@ -40,7 +40,7 @@ interface WordListSidebarProps {
   /** Composite id of the entry currently being viewed (highlight + prev/next). */
   currentEntryId?: string | null;
   /** Called with a source-list item when the user taps a neighbouring entry. */
-  onNavigate?: (items: SidebarListItem[], currentId: string, source?: 'search' | 'saved' | 'corpus') => void;
+  onNavigate?: (items: SidebarListItem[], currentId: string, source?: 'search' | 'saved' | 'corpus' | 'wordlist') => void;
 }
 
 /**
@@ -82,6 +82,7 @@ function sidebarTitle(source: SidebarSource, t: (k: string, vars?: any) => strin
   if (source.kind === 'saved') return t('title.saved_words');
   if (source.kind === 'wordlist' && source.source === 'corpus') return t('title.related');
   if (source.kind === 'wordlist' && source.source === 'saved') return t('title.saved_words');
+  if (source.kind === 'wordlist' && source.source === 'wordlist') return t('title.word_list');
   const count = source.kind === 'results' ? source.items.length : source.kind === 'wordlist' ? source.items.length : 0;
   return t('msg.result_count', { count });
 }

@@ -7,11 +7,12 @@ import { Pressable } from '@/components/ui/pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useT } from '@/hooks/use-t';
-import { BookMarked, BookOpen, Clapperboard, ClipboardCheck, Compass, FileText, Globe, ImageIcon, MessageCircle, RotateCcw, Tv, Upload } from 'lucide-react-native';
+import { BookMarked, BookOpen, BookText, Clapperboard, ClipboardCheck, Compass, FileText, Globe, ImageIcon, MessageCircle, RotateCcw, Tv, Upload } from 'lucide-react-native';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { SIDEBAR_EDGE_MARGIN } from '@/components/ui/sidebar';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { hasTextbookForL2 } from '@langplayer/textbooks';
+import { supportsWordList } from '@langplayer/shared';
 
 const ICON_COLOR = ICON_MUTED;
 
@@ -28,6 +29,11 @@ interface NavGroup {
      * not show an item that leads to an empty picker.
      */
     requiresTextbook?: boolean;
+    /**
+     * Only available when the L2 has Word List data (SPEC-126): HSK for
+     * `zh`/`lzh`, CEFR bands for `WORD_LIST_BAND_L2S`. Mirrors web's nav rule.
+     */
+    requiresWordList?: boolean;
   }[];
 }
 
@@ -55,6 +61,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Study',
     links: [
       { key: 'title.dictionary', href: '/(tabs)/(vocab)' },
+      { key: 'title.word_list', href: '/(tabs)/(vocab)/word-list', requiresWordList: true },
       { key: 'title.review', href: '/(tabs)/(vocab)/review' },
       { key: 'title.tasks', href: '/(tabs)/(vocab)/tasks', requiresTextbook: true },
       { key: 'title.ai_chat', href: '/(tabs)/(vocab)/ai-chat' },
@@ -68,10 +75,15 @@ const NAV_GROUPS: NavGroup[] = [
  * scope").
  */
 function navGroupsFor(l2: string): NavGroup[] {
-  if (hasTextbookForL2(l2)) return NAV_GROUPS;
+  const hasTextbook = hasTextbookForL2(l2);
+  const hasWordList = supportsWordList(l2);
   return NAV_GROUPS.map((group) => ({
     ...group,
-    links: group.links.filter((link) => !link.requiresTextbook),
+    links: group.links.filter(
+      (link) =>
+        (!link.requiresTextbook || hasTextbook) &&
+        (!link.requiresWordList || hasWordList),
+    ),
   }));
 }
 
@@ -91,6 +103,7 @@ const NAV_ICONS: Record<string, React.JSX.Element> = {
   epub: <BookOpen size={16} color={ICON_COLOR} />,
   'image-reader': <ImageIcon size={16} color={ICON_COLOR} />,
   dictionary: <BookMarked size={16} color={ICON_COLOR} />,
+  'word-list': <BookText size={16} color={ICON_COLOR} />,
   review: <RotateCcw size={16} color={ICON_COLOR} />,
   'ai-chat': <MessageCircle size={16} color={ICON_COLOR} />,
 };

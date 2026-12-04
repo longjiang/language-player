@@ -212,7 +212,11 @@ export default function WordDetailScreen() {
 
   // Navigate to a neighbouring item in the source list. Preserves the list so
   // the sidebar stays available (matches web's updateCurrentEntryId + route).
-  const handleSidebarNavigate = (items: SidebarListItem[], currentId: string, source?: 'search' | 'saved' | 'corpus') => {
+  const handleSidebarNavigate = (
+    items: SidebarListItem[],
+    currentId: string,
+    source?: 'search' | 'saved' | 'corpus' | 'wordlist',
+  ) => {
     setSidebarSource({ kind: 'wordlist', items, currentId, source });
     const safeId = currentId.replace(/,/g, '~');
     // Replace the current detail page so the stack stays Search → Detail —
