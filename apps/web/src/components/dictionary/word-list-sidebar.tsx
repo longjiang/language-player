@@ -69,9 +69,11 @@ export function WordListSidebar({
   const title =
     source.source === 'saved'
       ? t('title.saved_words')
-      : source.source === 'corpus'
-        ? t('title.related')
-        : t('msg.result_count', { count: source.items.length });
+      : source.source === 'wordlist'
+        ? t('title.word_list')
+        : source.source === 'corpus'
+          ? t('title.related')
+          : t('msg.result_count', { count: source.items.length });
 
   // Prev/next over the source list, relative to the entry being viewed.
   const currentIdx = source.items.findIndex((it) => it.id === source.currentId);

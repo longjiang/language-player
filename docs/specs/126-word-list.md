@@ -1,0 +1,316 @@
+# SPEC-126: Word List
+
+## Metadata
+
+- **Spec ID**: SPEC-126
+- **Feature**: Study → Word List — browse the vocabulary of one proficiency level
+  as a grid of word cards, with an HSK 2025 / HSK 2010 (or CEFR) scale switch,
+  level pills, keyword search, an advanced panel, and a list/category view that
+  folds by part of speech
+- **Status**: in-progress (web, mobile and Flask implemented; live pass pending)
+- **Created**: 2026-12-04
+- **ROADMAP Phase**: Phase 5 — Content Features (Study)
+- **See also**:
+  - [SPEC-119 — Grammar Browser](119-grammar-browser.md) — the surface this
+    mirrors: scale switch, level chips, keyword + advanced search, list/category
+    toggle, query-string state. This spec reuses those interaction patterns and
+    deliberately drops the completion checkbox (SPEC-120).
+  - [SPEC-124 — Word Frequency Bands](124-word-frequency-bands.md) — the CEFR
+    band family and the `word_frequency.db` artifact every non-HSK language
+    reads.
+  - [SPEC-034 — Saved Words](034-saved-words-supabase-migration.md),
+    [ARCH-014 — Saved Words Data Flow](../arch/014-saved-words-data-flow.md) —
+    the card, save button and entry navigation the grid reuses.
+  - [ADR-0046 — China-blocked hosts](../adr/0046-china-blocked-third-party-hosts.md)
+    (2026-12-04 amendment) — why the compact card keeps only Bing Images.
+  - `zerotohero-nuxt/pages/_l1/_l2/levels.vue`, `components/CourseBrowser.vue` —
+    Classic's "Levels" page, the feature this replaces. Its UI (a course-browser
+    chart) is **not** reused; only the intent to browse words per level is.
+
+## Overview
+
+The app can tell a learner what a word means, but not *which words to learn
+next*. The dictionary is a lookup box, saved-words is a scrapbook, and the
+grammar browser reads the syllabus while the vocabulary half of the syllabus
+stays invisible. This spec adds **Study → Word List**: pick a syllabus (HSK 2025
+or HSK 2010 for Chinese; CEFR bands elsewhere), pick a level, and browse that
+level as the same word cards the saved-words page already renders.
+
+The surface is the grammar browser's chrome with a vocabulary payload: scale
+pills, level pills, keyword, advanced panel, and a List / Categories toggle where
+Categories folds the words by part of speech. There is **no "mark as complete"
+checkbox** — this is a browsing surface, not a course tracker.
+
+## Non-goals
+
+- **No study progress.** No completion checkbox, no per-word state. SPEC-120's
+  grammar progress stays grammar-only.
+- **No editing.** The word lists are read-only artifacts.
+- **No new dictionary data.** Words come from the dictionaries that already
+  exist; the Word List only re-slices them by level.
+- **No new card design.** The card *is* `DictionaryEntryCard` (compact), the
+  component the saved-words grid uses. This spec changes its footer (see below),
+  not its layout.
+- **No CEFR list for a language whose bands have not been imported.** The nav
+  item is hidden and the route 404s rather than showing an empty grid.
+
+## Data sources
+
+| Family | Languages | Source | Rows |
+|---|---|---|---|
+| HSK 2025 | `zh`, `lzh` | `cedict.level` (`hsk_2025:N`) + `data/dictionaries/hsk_3.0_2025.csv` for POS | 12,008 (380 at level 1 … 5,948 at 7-9) |
+| HSK 2010 | `zh`, `lzh` | `cedict.level` (`hsk_2010:N`) | 5,654 (levels 1–6 only) |
+| CEFR | `fr`, `de`, `es`, `it`, `pt`, `en`, `ru`, `ja`, `ko` | `word_band` in `data/word_frequency.db` (serving ladder `cov-2026-12`), collapsed to the easiest band per lemma | 9,482 (ko) – 22,134 (fr) after the dictionary-headword filter |
+
+Two deliberate data decisions:
+
+1. **Only one scale is live at a time.** The 2025 and 2010 syllabi number the
+   same words differently; mixing them in one list would be meaningless. The
+   pill chooses the dataset and the level pills follow it (same rule as
+   SPEC-119 § "One scale at a time").
+2. **Banded lemmas are filtered to dictionary headwords.** The band table also
+   carries inflected forms and corpus noise (`auszuruhen`, `l&#39;indiqu`).
+   A word list whose cards have no definition is not a word list, so an index
+   row survives only if the language's dictionary has an entry for it. That is
+   what makes the CEFR totals (22k French) lower than the raw band counts (37k).
+
+## Routes
+
+| Route | Purpose |
+|---|---|
+| `/[l1]/[l2]/word-list` | The browser (scale, filters, list/category, card grid) |
+
+Filter state lives in the query string — `?scale=hsk_2025&level=3&q=…&pos=verb`
+— so a filtered view is shareable and survives back/forward, exactly like
+SPEC-119. `scale` defaults to `hsk_2025` for HSK languages and `cefr` otherwise.
+
+The route 404s for an L2 that is not in `WORD_LIST_HSK_L2S` /
+`WORD_LIST_BAND_L2S` (`@langplayer/shared`), mirroring `/grammar`.
+
+## Browser page
+
+### Scale switch
+
+A two-pill segmented control, **HSK 2025** (default) · **HSK 2010**, shown only
+for HSK languages. Switching resets scale-specific filters (the level band and
+the POS category, which only exists on 2025) and keeps the keyword. CEFR
+languages have one scale, so no switch is rendered.
+
+### Filters
+
+| Control | Behaviour |
+|---|---|
+| Level | Pills for the active scale's bands plus "All". HSK: 1–6 and 7-9 (the 2010 list has no 7-9 band, so that pill is absent there). CEFR: Pre-A1, A1, A2, B1, B2, C1, C2. |
+| Keyword | Case-insensitive substring of the headword; for HSK it also matches tone-less pinyin (`ai` finds 爱 and 买). |
+| Advanced | Collapsible panel: field-scoped keyword (All fields / Headword / Pinyin — pinyin is HSK-only, since the banded datasets have no reading field), level select, and the POS select. Filters combine with AND. |
+| View | **List** (flat grid) / **Categories** (POS accordion). Categories is hidden when the scale has no POS data (HSK 2010). |
+
+Facets are computed against the *other* filters, so a level pill never reads
+"0" because of the filter it is about to clear. The count line above the grid
+(`N words`) reflects the current result set.
+
+### Category view
+
+A flat accordion (not a tree): one section per POS key with its word count,
+collapsed by default, the innermost level being the cards themselves — the same
+"the leaf is the list" rule as SPEC-119. Opening a section applies the matching
+POS filter in List view, so the two views always describe the same set.
+
+POS keys are stable (`noun`, `verb`, `measure_word`, …) and localised with
+`pos.*` translation keys. The HSK 2025 CSV writes Chinese labels (`名`, `动`,
+`形`, `动、名`); only the **first** POS is used, because a word placed in every
+category it can take makes the fold useless.
+
+### Grid
+
+The word cards are laid out like the saved-words grid: one column on phones,
+2 at `sm`, 3 at `lg`, 4 at `xl`. Paging is **Load more** in batches of 60
+(server-side `offset`/`limit`). There is no infinite scroll and no completion
+checkbox.
+
+## Word card
+
+The grid renders `DictionaryEntryCard` in its compact variant, fed by the entry
+the endpoint resolved for each word. Two footer changes apply **to this card
+only** (saved-words grid included, since it is the same card):
+
+- **No dictionary name.** The "HSK CEDICT" label is removed — the card is the
+  word, not an advertisement for its source. The full entry page and the
+  dictionary search results keep it.
+- **Bing Images only.** The Google Images link is removed from the card footer;
+  Bing stays because it is reachable from mainland China. `external.google_images`
+  remains in the catalogue for the External Search panel and the entry page.
+
+Both are opt-in props (`hideSourceName`, `hideGoogleImages`) on the shared card,
+recorded as a scoped amendment to ADR-0046's 2026-10-05 amendment.
+
+Tapping a card opens the entry detail page (`/[l1]/[l2]/dictionary/entry/…`)
+with the word list as the sidebar's nav source, matching saved-words.
+
+## API
+
+One read-only endpoint on the Flask server, because the level data lives in that
+repository and the clients never read its files (AGENTS.md § Architecture Rules):
+
+`GET /dictionary/word-list?l2=zh&scale=hsk_2025&level=3&q=&field=&pos=&offset=0&limit=60`
+
+| Field | Meaning |
+|---|---|
+| `available` | False when the L2 has no level data; the page shows its empty state. |
+| `scale`, `scales` | Active scale and the pills for it (`hsk_2025`, `hsk_2010`, or `cefr`). |
+| `levels` | `{value, label, numeric, count}` per band present in the scale. |
+| `hasPos`, `posGroups` | Whether the scale has POS data, and `{key, count}` per POS. |
+| `total`, `offset`, `limit` | Paging; `limit` is clamped to 200. |
+| `words` | `{head, pronunciation, level, numeric, pos, entry}` — `entry` is the enriched `DictionaryEntry` the card renders. |
+
+`q` is a case-insensitive substring match; `field` scopes it to `head` or
+`pinyin` (empty = both). Definitions are deliberately **not** searchable here:
+they live behind the dictionary loaders, not in the level index, and pulling
+every definition into the index would multiply its memory for a filter nobody
+asked for.
+
+Why server-side filtering and paging instead of SPEC-119's client-side model:
+the HSK lists are ~12k rows and the banded lists ~22k, which is too much to
+ship as a prop. The index is built once per process per (language, scale),
+cached, and invalidated when `dictionaries.db` / `word_frequency.db` change; the
+first banded request for a language costs a few seconds, later ones are instant.
+
+A language whose bands are missing returns `available: false` with HTTP 200
+rather than a 500, so a data rollback degrades to the empty state.
+
+## Components
+
+| Component | Change |
+|---|---|
+| `WordListBrowser` (new, web) | Scale pills, level pills, keyword, advanced panel, view toggle, grid, Load more |
+| `WordListCard` (new, web + mobile) | Renders `DictionaryEntryCard` from the API's entry; click → entry page with the list as nav source |
+| `DictionaryEntryCard` | New `hideSourceName` / `hideGoogleImages` props (compact card); default behaviour unchanged |
+| `SavedWordEntryCard` (web + mobile) | Passes both props, so saved-words matches the Word List |
+| `WordListScreen` (new, mobile) | The same controls as `WordListBrowser`, with the mobile primitives (SearchBar, pill row, FlatList grid) |
+| `TokenizedText`, `TokenSpan` | Not used: word heads are data, not sentences — the card already renders the head in the L2 script |
+
+## i18n
+
+New keys (all 18 locales):
+
+`title.word_list`, `msg.word_list_desc`, `msg.no_words_match`,
+`label.words`, `label.part_of_speech`, and the POS keys
+`pos.noun`, `pos.verb`, `pos.adjective`, `pos.adverb`, `pos.pronoun`,
+`pos.numeral`, `pos.measure_word`, `pos.quantifier`, `pos.conjunction`,
+`pos.adposition`, `pos.auxiliary`, `pos.determiner`, `pos.particle`,
+`pos.interjection`, `pos.onomatopoeia`, `pos.prefix`, `pos.suffix`,
+`pos.proper_noun`, `pos.other`.
+
+Reused rather than duplicated: `label.scale`, `label.level`, `label.all`,
+`label.keyword`, `label.keyword_in_field`, `label.all_fields`, `label.list`,
+`label.categories`, `action.advanced_search`, `action.load_more`,
+`action.clear_filters`, `action.save_word`, `action.remove_from_saved`,
+`external.bing_images`, `action.retry`.
+
+## States
+
+- **Loading**: skeleton cards while the first page is in flight (SSR covers the
+  first paint; the skeleton is for scale/filter round-trips).
+- **Empty (no matches)**: "No words match" + **Clear filters**.
+- **Empty (language unsupported)**: a short notice and a link to the dictionary;
+  the nav item is not rendered for that L2 at all.
+- **Error**: the fetch failing renders the page with an error notice and a
+  Retry button — never a blank grid.
+- **Edge cases**: HSK 2010 (no POS → no Categories toggle); a word with no
+  definition (impossible after the headword filter — the API guarantees an
+  entry); a keyword that matches pinyin only; a level with more words than one
+  page (Load more).
+
+## Accessibility
+
+- Scale switch is a `radiogroup` with two radios, arrow-key navigable (reuses
+  SPEC-119's pattern).
+- Level pills are `aria-pressed` buttons; the view toggle likewise.
+- Cards are links to the entry page with the headword as their accessible name;
+  the save button and image link stop propagation so they never navigate.
+- Category sections are disclosure buttons with `aria-expanded` and the count in
+  their label.
+- Focus ring on every control; no colour-only state.
+
+## Acceptance criteria
+
+1. Study → Word List appears for `zh`, `lzh`, and every banded L2
+   (`de`, `en`, `es`, `fr`, `it`, `ja`, `ko`, `pt`, `ru`); absent for the rest.
+2. Default view is the newest scale, level "All", 60 cards, sorted by level then
+   headword (HSK) or band then frequency (CEFR).
+3. HSK languages show the HSK 2025 / HSK 2010 toggle; switching rescales the
+   level pills and drops the POS category on 2010.
+4. CEFR languages show no toggle and Pre-A1…C2 pills.
+5. Keyword matches the headword and, for HSK, tone-less pinyin; advanced search
+   narrows to a field, a level and a POS.
+6. Categories folds by POS with per-group counts and opens the matching POS
+   filter in List view; the toggle is absent on HSK 2010.
+7. Every rendered card has a definition and the compact card's footer shows
+   Bing Images only — no dictionary name, no Google Images link.
+8. There is no completion checkbox anywhere on the page.
+9. Filters live in the query string and survive reload/back/forward.
+10. Load more appends the next 60 without duplicating or skipping a word.
+11. An L2 with no data 404s (web) / shows the empty notice (mobile).
+12. `npx turbo typecheck` passes; the web build check passes when run with the
+    user's consent; the Flask tests pass.
+
+## Workplan
+
+### 1. Word card footer
+
+`DictionaryEntryCard` props + both saved-word cards + the ADR-0046 amendment.
+
+- **Commit**: `web, mobile: strip the dictionary name and Google Images from the word card`
+
+### 2. Serve the data
+
+`routes/word_list.py` with `GET /dictionary/word-list`, the HSK/CEFR indexes,
+the POS mapping and tests.
+
+- **Acceptance**: both families return words with entries; facets sum to the
+  totals; paging is disjoint; `available: false` for an unknown L2.
+- **Commit** (backend repo): `dictionary: serve the Study → Word List data (SPEC-126)`
+
+### 3. Web page
+
+Route, browser component, grid, nav entry, translations.
+
+- **Acceptance**: criteria 1–11 pass by hand at 375 px, 768 px and 1440 px.
+- **Commit**: `web: add the Study → Word List browser`
+
+### 4. Mobile screen
+
+The same controls with RN primitives, its own card wrapper, drawer entry.
+
+- **Acceptance**: the same criteria pass on a simulator.
+- **Commit**: `mobile: add the Study → Word List screen`
+
+## Resolved decisions
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Which languages? | **All languages that have level data**: HSK for `zh`/`lzh`, CEFR bands for every language with a band slice. No placeholder pages. |
+| 2 | Where does the card change apply? | **The compact word card only** (saved-words grid + Word List). The full entry page and search results keep the dictionary name and both image links. |
+| 3 | Route? | `/[l1]/[l2]/word-list` under Study, next to Grammar. |
+| 4 | Category source? | **HSK 2025 POS column, first POS only**, localised. HSK 2010 has no POS, so no category view there. |
+| 5 | Which level scale? | **HSK for Chinese, CEFR bands elsewhere** — one toggle, never mixed. |
+| 6 | Completion checkboxes? | None. Browsing only. |
+
+## Open Questions
+
+None blocking.
+
+## Risks
+
+- **The band data is a frequency inference, not a curriculum.** For every
+  language except Chinese, a word's band is speculative (SPEC-124). The card
+  badge already says so with its provenance; the Word List inherits that and
+  must not imply exam placement.
+- **First-request latency.** A banded language's index takes ~4–6 s to build on
+  a cold process. It is cached, but a deploy restarts the cache; if that becomes
+  visible, precompute the index into `word_frequency.db` at import time.
+- **CEFR lists are top-heavy.** Most words land in C2 (~16k French), which is
+  correct for a frequency tail but makes "C2" the least useful pill. A
+  sub-banding of C2 is a data question, not a UI one.
+- **The dictionary name is gone from saved-words.** A learner who wants to know
+  which dictionary a definition came from must open the entry page.

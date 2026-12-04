@@ -152,6 +152,7 @@ docs/
 | 122 | [Corrective feedback in the notes reader](specs/122-reader-corrective-feedback.md) | 5 | ✅ Complete |
 | 123 | [Lesson Can-Do section](specs/123-can-do-section.md) | 5 | ✅ Complete |
 | 124 | [Word Frequency Bands — Register-Aware Frequency Tables and Cross-Language Banding](specs/124-word-frequency-bands.md) | 4 | ⬜ Draft |
+| 126 | [Word List — browse the vocabulary of a proficiency level as cards](specs/126-word-list.md) | 5 | 🔄 In progress |
 
 ## ADRs
 

@@ -10,8 +10,9 @@ import { LanguageSwitcher } from './language-switcher';
 import { UserMenu } from './user-menu';
 import { Logo } from '@/components/ui/logo';
 import { hasTextbookForL2 } from '@langplayer/textbooks';
+import { supportsWordList } from '@langplayer/shared';
 import { baseCode } from '@/lib/language-data';
-import { BookMarked, BookOpen, ChevronDown, Clapperboard, ClipboardCheck, Compass, FileText, Globe, ImageIcon, Languages, Menu, MessageCircle, RotateCcw, Search, Tv, Upload, X, Youtube } from 'lucide-react';
+import { BookMarked, BookOpen, BookText, ChevronDown, Clapperboard, ClipboardCheck, Compass, FileText, Globe, ImageIcon, Languages, Menu, MessageCircle, RotateCcw, Search, Tv, Upload, X, Youtube } from 'lucide-react';
 
 interface NavGroup {
   label: string;
@@ -29,6 +30,12 @@ interface NavGroup {
      * Chinese only, so the item is hidden rather than pointing at a 404.
      */
     requiresChinese?: boolean;
+    /**
+     * Only available when the L2 has Word List data (SPEC-126): HSK for
+     * `zh`/`lzh`, CEFR bands for the languages in `WORD_LIST_BAND_L2S`. The
+     * route 404s for anything else, so the item is hidden rather than dead.
+     */
+    requiresWordList?: boolean;
   }[];
 }
 
@@ -57,6 +64,7 @@ const NAV_GROUPS: NavGroup[] = [
     links: [
       { key: 'title.dictionary', href: 'dictionary' },
       { key: 'title.grammar', href: 'grammar', requiresChinese: true },
+      { key: 'title.word_list', href: 'word-list', requiresWordList: true },
       { key: 'title.review', href: 'review' },
       { key: 'title.tasks', href: 'tasks', requiresTextbook: true },
       { key: 'title.ai_chat', href: 'ai-chat' },
@@ -76,11 +84,13 @@ const NAV_GROUPS: NavGroup[] = [
 function navGroupsFor(l2: string): NavGroup[] {
   const hasTextbook = hasTextbookForL2(l2);
   const isChinese = baseCode(l2) === 'zh';
+  const hasWordList = supportsWordList(l2);
   return NAV_GROUPS.map((group) => ({
     ...group,
     links: group.links.filter((link) =>
       (!link.requiresTextbook || hasTextbook) &&
-      (!link.requiresChinese || isChinese)),
+      (!link.requiresChinese || isChinese) &&
+      (!link.requiresWordList || hasWordList)),
   }));
 }
 
@@ -95,6 +105,7 @@ const NAV_ICONS: Record<string, React.ReactNode> = {
   'image-reader': <ImageIcon className="h-4 w-4" />,
   dictionary: <BookMarked className="h-4 w-4" />,
   grammar: <Languages className="h-4 w-4" />,
+  'word-list': <BookText className="h-4 w-4" />,
   review: <RotateCcw className="h-4 w-4" />,
   tasks: <ClipboardCheck className="h-4 w-4" />,
   'ai-chat': <MessageCircle className="h-4 w-4" />,
