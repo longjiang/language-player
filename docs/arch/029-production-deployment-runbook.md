@@ -236,6 +236,15 @@ Run each command and stop on failure. If `git pull` conflicts with local
 changes, inspect before discarding anything — the checkout may contain
 server-only config (`.env`) that must be preserved.
 
+> **Data artifacts are not in git.** Large generated databases are gitignored,
+> so `git pull` does not ship them. The SPEC-124 word bands live in
+> `data/word_frequency.db` (~50 MB): copy it from a development checkout
+> (`scp`/`rsync`) or rebuild it on the host with
+> `import_word_frequency.py` (needs Supabase, the spaCy models and Sketch
+> Engine quota). `data/word_bands/*.csv` is committed and arrives with the
+> pull. The gunicorn restart above is also what clears the per-process band
+> cache (`_load_word_bands`) — without it, new bands are not served.
+
 ### 3.2 Verify
 
 ```bash
