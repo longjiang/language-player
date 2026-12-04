@@ -224,12 +224,13 @@ discrimination), and polysemy (a learner who knows one sense is marked wrong).
 | **D2** | **2-PL-shaped model with fixed a = 1.2, c = 0.25, band-seeded difficulty on a 1.2-logit ladder, marginalised over the band→difficulty noise.** No calibration, no per-item learning. | Frequency explains only ~22 % of item difficulty (§ evidence). The engine therefore *integrates* the item's difficulty over N(0, 1 logit) instead of pretending the band is the item, which keeps the reported interval honest. The 1.2-logit spacing is the measured optimum: at 1.0 logit adjacent levels are too close relative to SE and exact-level accuracy falls from 62 % to 60 % ⟨sim⟩. Rejected: raw 3-PL (needs 1 000 responses/item), Elo updates (cannot produce a defensible SE at 24 items), per-band proportions only (huge variance; see D5). Accepted limit: only calibrated item difficulties would improve the 62 % exact-level figure, and calibration needs a response sample this spec does not collect. |
 | **D3** | **One method: choose.** No Know / Don't know path, no self-report result, no mixed mode. | Dropped on 2026-12-05 after the research. Reveal-then-rate is self-report *after* the definition is on screen — the condition in which self-assessment is weakest, and one LexTALE group's self-ratings failed outright. A second result type would be a second-class number users could confuse for the real one, and it would double the UI, the states and the i18n for a claim the evidence does not support. Rejected: recall as a router (the adaptive band already routes), recall as an offline path (D6). |
 | **D4** | **Every item measures.** A run's estimate rests on all 24 answers; there is no partial-measurement state. | The consequence of D3, and it simplifies the contract: the result's `answered` count differs from 24 only when a run ends early on pool exhaustion or a quit — a skipped or replaced item never shortens the run's evidence. |
-| **D5** | **Report a bounded benchmark count, not a total vocabulary size.** The count is over a fixed doubling ladder (≈1 k / 2 k / 4 k / 8 k / 16 k headwords) and carries its 90 % interval from the θ posterior; the rung is the largest the learner covers ≥ 75 % of. | Measured: an unbounded total from 24 items cannot carry a usable interval — the top band alone holds 7 764 headwords, so a ±0.7-logit uncertainty swings the total by thousands of words. A bounded count at a **75 %-covered** rung gives a median 90 % interval of **±35 %** of the estimate, which is presentable and true. The rung must *not* be chosen at the ability boundary (≥ 50 % coverage): there the count interval is ±63 % and the coverage percentage is ±38 **points** ⟨sim⟩, i.e. unusable. Rejected: total size without an interval (dishonest), total with its real interval (unusable), a coverage percentage as the headline (needs a ±38-point interval at 24 items; the band strip shows that shape qualitatively instead). |
+| **D5** | **Report a bounded benchmark count, not a total vocabulary size.** The count is over a fixed doubling ladder (≈1 k / 2 k / 4 k / 8 k / 16 k headwords) and carries its 90 % interval from the θ posterior; the rung is the largest the learner covers ≥ 75 % of. | Measured: an unbounded total from 24 items cannot carry a usable interval — the top band alone holds 7 764 headwords, so a ±0.7-logit uncertainty swings the total by thousands of words. A bounded count at a **75 %-covered** rung gives a median 90 % interval of **±35 %** of the estimate, which is presentable and true. The rung must *not* be chosen at the ability boundary (≥ 50 % coverage): there the count interval is ±63 % and the coverage percentage is ±38 **points** ⟨sim⟩, i.e. unusable. Rejected: total size without an interval (dishonest), total with its real interval (unusable), a coverage percentage as the headline (needs a ±38-point interval at 24 items; the band strip shows that shape qualitatively instead). **The noun follows the data** (D11). |
 | **D6** | **Confounds are LLM-generated, validated client-side, cached per item; there is no programmatic fallback.** A failed generation replaces the item instead. | The offline fallback in SPEC-066 exists because a review card must be rateable offline. A *test* cannot substitute easier distractors without biasing the measurement upward, so the honest move is a different headword. Offline the test therefore cannot run at all, and says so rather than starting something it cannot finish. |
 | **D7** | **The result is a suggestion; the stored level changes only on an explicit tap.** | User decision. Prevents a bad session (noise, a tired learner, a plane) from silently degrading the video filter, hard-word highlighting and review ordering. |
 | **D8** | **Results are device-local; only the accepted level syncs** (existing `PUT /progress`). | User decision. No migration, no new table. Cross-device history would need a new endpoint and is out of scope. |
 | **D9** | **No Pro gate; retakes have a 7-day cooldown per L2.** | The test feeds free features. The cooldown exists for item hygiene (memorisation) and to keep the result meaningful, not to sell retries. |
 | **D10** | **Scale labels follow the app's existing convention**, `formatNumericLevel(n, primaryScale(l2))`, with a provenance line. | Chinese shows HSK, Japanese JLPT, Korean TOPIK, others CEFR — the same labels as every other surface. For `ja`/`ko` the leveled data is CEFR frequency bands, so the result carries "based on CEFR frequency bands (provisional)" and never implies an official JLPT/TOPIK word list (there is none). |
+| **D11** | **The count's denominator is described in the terms its data actually has: a frequency rank for banded languages, a syllabus position for Chinese.** Two wordings, selected by `denominator`, never interchanged. | The HSK roster is a syllabus, not a corpus: its level-4 boundary is "the first 2 000 words the syllabus introduces", not "the 2 000 most frequent words in Chinese". Calling it "most common" would be a false claim about the data (SPEC-124 makes the same distinction for bands), and the number is already an estimate without a fabricated provenance. The distinction is one branch in the result component and two string keys, not two code paths. |
 
 ## The test
 
@@ -336,18 +337,31 @@ interval: [L_lo, L_hi] from the 5th/95th posterior percentiles mapped to level u
 
 ### The result
 
+Frequency wording — `denominator: 'frequency'`, every banded language:
+
 ```
 Your level is B2                                  ← level_test.result_level (h2, large)
 probably B1–B2 · 90%                              ← level_test.result_range
-┌──────────────────────────────────────────────┐
-│  ≈ 2 900 words                               │  ← bounded benchmark count (D5)
-│  from the 3 900 most common · likely 2 300–3 500 │  ← level_test.result_size_range
-└──────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────┐
+│  ≈ 2 900 words                                       │  ← bounded count (D5)
+│  from the 3 900 most common · likely 2 300–3 500     │  ← size_frequency + range (D11)
+└──────────────────────────────────────────────────────┘
 Pre-A1  A1  A2  B1  [B2]  C1  C2                 ← band strip, bar per band
   ▓▓    ▓▓  ▓▓  ▓▓   ██    ░    ░                ← filled = share known in that band
 Measured on 24 items · 3 min 41 s
 [ Use B2 as my level ]  [ See the B2 word list ]  [ Retake in 7 days ]
 An estimate from a 24-item test, not an exam result.   ← level_test.disclaimer
+```
+
+Syllabus wording — `denominator: 'syllabus'`, Chinese (`zh`, `lzh`); same screen, one block
+different:
+
+```
+┌──────────────────────────────────────────────────────┐
+│  ≈ 1 800 words                                       │
+│  from the first 3 900 words of the HSK 2025 syllabus │  ← size_syllabus + range (D11)
+│  · likely 1 300–2 300                                │
+└──────────────────────────────────────────────────────┘
 ```
 
 - **Benchmark choice** (D5): the largest rung of the doubling ladder at which the learner's
@@ -360,12 +374,17 @@ An estimate from a 24-item test, not an exam result.   ← level_test.disclaimer
   percentage points depending on the rung — a percentage that imprecise is worse than none. The
   count carries the number; the band strip carries the shape qualitatively.
 - The count is rounded to 2 significant figures; the interval is never hidden, and the denominator
-  is always printed ("from the 3 900 most common") so the number is a fraction the learner can read.
+  is always printed so the number is a fraction the learner can read.
+- **The denominator's noun comes from `denominator`** (D11): "the 3 900 most common words" for a banded
+  language, "the first 3 900 words of the HSK 2025 syllabus" for Chinese (`hsk_2010` for the older
+  roster, and `lzh` uses the same HSK list). Chinese never says "most common", and a banded
+  language never says "syllabus"; the ladder itself is the same cumulative count either way.
 - **Band strip** shows the posterior knowing-probability per band as a bar (no per-band number),
   so the shape of the result is visible ("strong at B1, nothing above C1") rather than a single
   opaque label.
-- **Provenance line** under the strip: the scale actually used and its `basis` — for a banded
-  language, "CEFR bands (provisional, `cov-2026-12`)" (SPEC-124); for Chinese, "HSK 2025 syllabus".
+- **Provenance line** under the strip: the scale actually used and the level's `basis`
+  (`curriculum` | `provisional`, SPEC-124) — for a banded language, "CEFR bands (provisional,
+  `cov-2026-12`)"; for Chinese, "HSK 2025 syllabus".
 - Actions: **Use this level** (D7), **See the word list** (deep link to
   `/[l1]/[l2]/word-list?scale=…&level=…`), **Retake** (cooldown-aware, D9).
 
@@ -473,7 +492,7 @@ export interface LevelTestSizeEstimate {
   low: number;            // 5th percentile of the count
   high: number;           // 95th percentile
   coverage: number;       // known / benchmark, 0..1 — internal only (rung choice), never rendered as a number
-  basis: 'banded-heads';  // HSK uses the roster counts with the same basis
+  denominator: 'frequency' | 'syllabus';  // which noun the count's denominator takes (D11)
 }
 
 export interface LevelTestResult {
@@ -633,9 +652,9 @@ work item; the ones with format arguments are:
 | `level_test.choose_prompt` | `{word}` | app-owned question text |
 | `level_test.result_level` | `{level}` | level label already localized by `formatNumericLevel` |
 | `level_test.result_range` | `{low}`, `{high}` | both labels, never a bare number |
-| `level_test.result_size` | `{known}` | ICU plural on `known` for the word count |
-| `level_test.result_size_range` | `{low}`, `{high}` | the 90 % interval, always shown |
-| `level_test.result_size_denominator` | `{benchmark}` | "from the 3 900 most common" |
+| `level_test.size_frequency` | `{known}`, `{benchmark}` | "≈ {known} words, from the {benchmark} most common" — `denominator: 'frequency'` |
+| `level_test.size_syllabus` | `{known}`, `{benchmark}`, `{scale}` | "≈ {known} words, from the first {benchmark} words of the {scale} syllabus" — `denominator: 'syllabus'` |
+| `level_test.result_size_range` | `{low}`, `{high}` | the 90 % interval, always shown, shared by both wordings |
 | `level_test.progress` | `{current}`, `{total}` | 24 |
 | `level_test.retake_wait` | `{days, plural, …}` | ICU plural |
 | `level_test.measured_on` | `{count}` | ICU plural |
@@ -709,9 +728,10 @@ does not collect (D8). That work is not planned here.
    bounded count; `answered` is 24 unless the run ended early on pool exhaustion or a quit.
 4. No self-reported level, no "not counted" item and no partial-measurement state exists: the
    result's interval is derived from every answered item.
-5. The bounded benchmark count is reported with its 90 % interval and its denominator;
-   **no unbounded total vocabulary size and no coverage percentage is computed or rendered
-   anywhere**.
+5. The bounded benchmark count is reported with its 90 % interval and its denominator, using the
+   **frequency** wording for a banded L2 and the **syllabus** wording for Chinese; neither noun
+   appears for the other family. **No unbounded total vocabulary size and no coverage percentage
+   is computed or rendered anywhere.**
 6. "Use this level" is the only path that writes `progress[l2].level`; nothing writes it
    automatically; the button is inert when the level already matches.
 7. Items come only from the level index, are single-token dictionary headwords with an L1
@@ -731,13 +751,9 @@ does not collect (D8). That work is not planned here.
 
 ## Open questions
 
-1. **Benchmark framing for Chinese.** The HSK roster's cumulative counts (300 / … / 10 959) are a
-   syllabus, not a frequency ladder, so "of the 3 900 most common words" is the wrong noun — the
-   spec says "of the first 3 900 HSK 2025 words". A Chinese-specific wording review is needed
-   before Phase 3 ships.
-2. **Cognates.** A French learner testing English gets help from transparent cognates, inflating
+1. **Cognates.** A French learner testing English gets help from transparent cognates, inflating
    their band. A per-L1 cognate filter (or an L1-specific `b` offset) needs response data this
    spec does not collect; for now the interval absorbs it and the disclaimer covers it.
-3. **Polysemy.** The key is the entry's primary definition; a learner who knows a secondary sense
+2. **Polysemy.** The key is the entry's primary definition; a learner who knows a secondary sense
    is marked wrong. The prompt forbids another sense as a *distractor*, but not as a *key*.
    Multi-sense keys ("any listed sense counts") need answer-capture UI and are deferred.
