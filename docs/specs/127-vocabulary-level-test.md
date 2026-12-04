@@ -1,0 +1,813 @@
+# SPEC-127: Vocabulary Level Test — estimate a learner's level from a 24-item adaptive test
+
+## Metadata
+
+- **Spec ID**: SPEC-127
+- **Feature**: Study → Level Test — a 24-item adaptive vocabulary test that places a learner on
+  the app's 1–7 proficiency scale (CEFR / HSK / JLPT labels), reports an honest interval and a
+  bounded word-count benchmark, and offers the result as the learner's level (opt-in)
+- **Status**: draft (design + research complete; no code)
+- **Created**: 2026-12-05
+- **ROADMAP Phase**: Phase 5 — Content Features (Study)
+- **See also**:
+  - [SPEC-124 — Word Frequency Bands](124-word-frequency-bands.md) — the per-band headword
+    counts, the serving ladder and its `provisional` provenance; this spec consumes them as
+    item difficulty and as the word-count denominator.
+  - [SPEC-126 — Word List](126-word-list.md) — the same level index (`/dictionary/word-list`),
+    the scale switch, and the "which words are at level N" answer that the result screen links to.
+  - [SPEC-066 — SRS Review Page](066-srs-review-page.md) — the recall card front/back, the
+    choose-mode question shape, `SrsTestManager`'s single-flight + cache + retry patterns, and
+    the definition-confounder validation rules this feature reuses.
+  - [ADR-0006](../adr/0006-consolidated-lexical-data-types.md) — `levels[]` /
+    `ProficiencyLevel` shape; [ARCH-004](../arch/004-python-dictionary-db-schema.md) § Word
+    Level Assignment.
+  - `zerotohero-nuxt/pages/_l1/_l2/set-language-level.vue` and
+    `zerotohero-nuxt/components/LanguageLevel.vue` — Classic's level picker: a **self-report
+    only**. No assessment surface exists on any platform today (see § *The gap*).
+
+## Overview
+
+Every difficulty surface in the product is driven by one number: the learner's level, 1–7
+(`progress[l2].level`, `ProgressStore`). The video level filter, the hard-word highlight in
+subtitles and the reader, the recommendation queue, and SPEC-066's new-card ordering all read
+it. Today that number is *asked for* — a dropdown, with the user's honest guess — and a guess
+is the weakest input the app takes.
+
+This spec adds a **measured** replacement: a 24-item adaptive vocabulary test, in the same
+Study family as Word List and Review. Each item is one headword drawn from the level index, and
+the learner answers it with one of **two methods**, chosen like Review's mode:
+
+| Method | What the learner does | What it measures |
+|---|---|---|
+| **Recall** | Sees the headword, taps to reveal the dictionary panels, then taps **Know** / **Do not know** | *Self-reported familiarity* — see the research below |
+| **Choose** | Sees the headword and picks 1 of 4 definitions (3 are LLM-generated plausible-but-wrong confounds) | Recognition of meaning, correctable for guessing |
+
+The test is **adaptive in content, fixed in length**: 24 items for everyone, with the band each
+item comes from chosen from the running ability estimate. At the end it reports a level with a
+90 % interval, a bounded word-count benchmark, and per-band detail — then offers, with one tap,
+to make that the learner's level.
+
+The research (§ *What the evidence says*) is the reason for the shape, and it is also the reason
+for two things that will look odd at first: **recall does not feed the measured level**, and the
+**word count is bounded** rather than a total vocabulary size. Both are consequences of measured
+limits, not taste.
+
+## The gap
+
+No ADR, spec or arch doc covers vocabulary assessment. Classic has
+`set-language-level.vue` → `LanguageLevel.vue`, a picker; the Next.js app has the same picker on
+the profile page (`apps/web/src/app/[l1]/[l2]/profile/page.tsx`) and `language-level-select.tsx`.
+`docs/specs/124-word-frequency-bands.md` supplies the frequency data and says explicitly that a
+band is **not** a curriculum level; nothing turns item responses into a level. This spec is the
+missing piece, and records the decisions that make the claim honest.
+
+**No new ADR is proposed.** The feature adds no dependency, no boundary crossing and no storage
+technology: items come from the existing dictionary/level index, confounds from the existing
+`/chatgpt` proxy, results live on the device plus the existing `/progress` level. The one
+decision with architectural weight — *no IRT calibration and no server-side item bank in v1* —
+is recorded here as D2 with its upgrade path, because it is a property of this feature, not of
+the system.
+
+## Non-goals
+
+- **No second measured test length.** 24 items is the product decision (2026-12-05). An
+  SE-based early stop and a 12-item "quick" variant were both rejected — see D1.
+- **No total vocabulary-size claim.** The unbounded total ("you know 11 000 words") cannot carry
+  an honest interval at 24 items: the interval spans several thousand words either way, because
+  the top band alone holds 7 764 headwords. A *bounded* benchmark count is reported instead (D5).
+- **No grammar, listening, reading, speaking or writing assessment.** This is vocabulary
+  recognition only; its output is a placement, not an exam result.
+- **No certificate, badge, leaderboard or share card.**
+- **No server-side item bank, calibration run, or per-item difficulty learning in v1.** The
+  upgrade path is Phase 6.
+- **No new database table or migration.** Results are device-local; only the chosen level syncs
+  through the existing `/progress` endpoint.
+- **No pro gating.** The test is free for every account: it is the input to features that
+  otherwise start from a guess (ADR-0034's "try then pay" treats it as acquisition, not a
+  feature to sell).
+- **No nonword (pseudo-word) stage.** It is the standard validity trick for yes/no tests, but it
+  requires per-script nonword generation and a fake dictionary panel to be believable — both
+  out of scope, and unnecessary once recall is not measured from (D3).
+- **No cloze/C-test, no translation-production scoring, no depth (collocation) items.**
+
+## What the evidence says
+
+This section is the research the design rests on. Numbers are quoted from the cited sources;
+arithmetic the spec performs itself is marked ⟨calc⟩. It exists so the next reader does not have
+to re-derive why the feature looks like this.
+
+### Formats, and what they are actually good at
+
+| Instrument | Format | Items | Time | Validates against | Limit |
+|---|---|---|---|---|---|
+| TestYourVocab ([archive](https://web.archive.org/web/20171229062702/http://testyourvocab.com/details)) | yes/no checklist, 2-stage | ~160 | 2–3 min | frequency-midpoint rule | site now redirects to Preply; method is a heuristic, ±10 % claim |
+| LexTALE ([Lemhöfer & Broersma 2012](https://www.lextale.com/pdf/Lemhofer_Broersma_2012.pdf)) | yes/no lexical decision, 40 words + 20 nonwords | 60 | ~3.5 min | translation, QPT, TOEIC | measures **form** recognition, not meaning |
+| Vocabulary Levels Test ([Schmitt, Schmitt & Clapham 2001](https://doi.org/10.1177/026553220101800103)) | 6 words → 3 definitions, clusters of 3 | 30/band | 20+ min | — | score mismatched true knowledge in ≈10 % of takers ([Gyllstad et al. 2021](https://doi.org/10.1177/0265532220979562)) |
+| Vocabulary Size Test ([Nation & Beglar 2007](https://lextutor.ca/tests/nation_beglar_size_2007.pdf)) | 4-option MC, 10 per 1 000-band | 140 | 20–30 min | Rasch reliability ≈ .96 | ±592 words at 1 SE ⟨calc⟩ |
+| CATSS ([Laufer & Levitzky-Aviad 2019](https://doi.org/10.1080/15434303.2019.1649409)) | adaptive, 4 modalities, graded credit | 150 | ~20 min | Rasch, α, n=453 | needs a calibrated pool |
+| DET ([scoring whitepaper](https://duolingo-papers.s3.us-east-1.amazonaws.com/reports/Duolingo_whitepaper_test_scoring_current.pdf)) | adaptive, mixed | ~70–90 | ~1 h | test–retest r = .93 ([LaFlair 2022](https://ueca.edu.au/wp-content/uploads/2022/12/UECA_LTF_DUOLINGO.pdf)) | certified score, not a placement |
+
+The pattern that matters: **recognition tests (yes/no) buy speed per item; definition-matching
+buys validity per item.** LexTALE's 60 items fit in 3.5 min because a yes/no decision costs
+~3.5 s; a 4-option definition decision costs 8–12 s.
+
+### Efficiency vs accuracy — the arithmetic
+
+For *n* items with a true pass rate *p*:
+
+```
+SE(p̂) = √(p(1−p)/n)            at p = .5:  SE = 0.5/√n
+```
+
+| n | SE at p=.5 | 95 % CI half-width |
+|---|---|---|
+| 12 | 14.4 pp | ±28 pp |
+| 24 | 10.2 pp | ±20 pp |
+| 40 | 7.9 pp | ±15 pp |
+
+Sampling a frequency band is the same binomial. Nation's 10-per-1 000 rule gives a per-band
+±158 words at 1 SE and ±310 at 95 % ⟨calc⟩; Gyllstad, McLean & Stewart (2021) show 10 items per
+band is **not** enough and recommend ≥30 per band with fewer bands — but that argument is about
+*size estimation* from per-band proportions. It does not apply the same way to *placement*,
+where the question is which side of a boundary the learner is on, and items are chosen near
+that boundary. This distinction is the reason 24 items can place a learner while 24 items
+cannot size a vocabulary (D5).
+
+### Guessing
+
+4-option MC has a 25 % floor. Un-guess with
+
+```
+p_known = (p̂ − c) / (1 − c) = (4p̂ − 1) / 3,   c = 0.25
+```
+
+and the SE inflates by 1/(1−c) = 1.33× ⟨calc⟩. A 3-PL item at its own difficulty loses
+`1 − (1−c)/(1+c)` of its information — **40 % at c = .25** — which is why the engine fixes `c`
+and spends its items near the learner's ability instead of fighting the asymptote everywhere.
+
+Direction of bias is *not* uniform: Mochida & Harrington (2006) found yes/no and VLT scores
+correlating at r ≈ .8 with person-specific false-alarm rates above 5 %, while Meara & Buxton's
+original case for checklists was that MC *inflates* through guessing. The practical consequence
+is the one this spec acts on: a uniform guessing floor is correctable; **a self-report bias is
+not**, because it is person-specific and correlates with proficiency.
+
+### Frequency as item difficulty — the binding constraint
+
+The app has no calibrated item parameters, and cannot get them cheaply. The best available
+estimate of how far a frequency band can stand in for item difficulty
+([Hashimoto 2016](https://scholarsarchive.byu.edu/etd/5958), 501 Rasch-calibrated items):
+**r = .474 (r² = .225)** against COCA rank, dropping to **r = .306 (r² = .094)** against
+1 000-word bands. Frequency is a prior that orders items; it is not a calibration.
+
+That single number governs the whole feature: with a residual SD of ~1 logit on item difficulty,
+a band's items range from "easy for that band" to "hard for that band", and no test length fully
+removes it. § *Simulation* shows the curve flattening: 48 items buy ~8 points of exact-level
+accuracy for twice the sitting, and 12 items already name the same level 60 % of the time.
+
+### Mapping level to scale — where the claim must be hedged
+
+| Scale | Anchor | Notes |
+|---|---|---|
+| CEFR (English) | A1 < 1 500 · A2 1 500–2 500 · B1 2 500–3 250 | Milton ([EM01](https://eurosla.org/monographs/EM01/211-232Milton.pdf), [EM02](https://eurosla.org/monographs/EM02/Milton.pdf)) |
+| Coverage | 4 000–5 000 families → 95 % · 8 000 → 98 % | Laufer & Ravenhorst-Kalovski (2010) |
+| HSK 2010 | 150 / 300 / 600 / 1 200 / 2 500 / 5 000 cumulative | the app's `hsk_2010.csv` roster |
+| HSK 2025 | **300** at level 1 … 10 959 cards | the app's `hsk_3.0_2025.csv` roster (SPEC-126) — the *revised* 2025 syllabus, not the 2021 draft whose level 1 held 500 |
+| JLPT | **no official vocabulary list**; official score→CEFR table only | any per-level JLPT word count in circulation is unofficial |
+
+CEFR is skills-based, not word-based; the levels were defined by what learners *can do*, and a
+learner can sit at several levels on a size measure (Milton 2009). A vocabulary test therefore
+places a learner on a vocabulary continuum and *labels* it with the nearest scale level. Every
+surface in this feature is worded as an estimate for exactly this reason.
+
+### What consumer products ship, and what they claim
+
+| Product | Format | Items | Time | Adaptive | Output | Published accuracy |
+|---|---|---|---|---|---|---|
+| EF SET 50 | MCQ reading + listening | not published; practice form 20 | 50 min | yes | CEFR band | "comparably low" SEM, no number; its own 20-item practice test is "not predictive" and may land in a different CEFR band |
+| Duolingo English Test | adaptive, mixed | ~70–90 | ~1 h | yes, length adapts to confidence | 0–160 + subscores | test–retest r = .93 |
+| hsklevel.com | adaptive MCQ | 60 (to 300) | ~5 min | yes | HSK 2.0 / 3.0 / TOCFL | developer claims 60 is "accurate"; no interval published |
+| hanzii / nestchinese / graphchinese / hsk.training | adaptive MCQ | 20 / 15 / 28 / 8 | 3–10 min | yes | HSK band | none published |
+| LingQ | inferred from reading, not tested | — | — | — | known-word count | no CEFR label — its own forum notes Intermediate 2 ≠ B2 |
+| Migaku | inferred from SRS interval ≤ 21 d | — | — | — | 5 word statuses | none |
+| Oxford Online Placement | adaptive, Use of English + Listening | ~45 | 50 min | yes | /120, Pre-A1–C2 | not published as classification accuracy |
+| Cambridge CEPT | adaptive | no fixed count | ~30 min | yes, stops when determined | level | not published |
+
+Two takeaways. **The de-facto phone placement is 10–20 items / 3–5 min for a label**, and 60+
+items only appears when the product also wants a *number*. And **nobody publishing a placement
+score publishes its classification accuracy** — the honest ones (EF) admit a 20-item test can
+land a whole band away.
+
+### Verdict on the two proposed methods
+
+**Recall (reveal, then Know / Don't know).** Fastest possible (one tap), needs no LLM, works
+offline — but it is *self-report after reveal*: the learner reads the definition and then rates
+their own familiarity. That is the condition in which self-assessment is weakest, and in
+LexTALE's validation self-ratings failed outright for one of two L1 groups. Adding items does not
+average the bias out, because the bias is person-specific. It cannot carry a measurement, but it
+is an excellent **router**: cheap evidence of where to spend the expensive items, and an
+immediate answer for someone who will not sit through 4 minutes.
+
+**Choose (4 definitions).** Real verification: correctable guessing, no self-report bias, and the
+item difficulty prior is at least in the right region. Costs ~2.5× the seconds per item and one
+LLM call per item, and inherits three hazards that the prompt and validator must handle:
+implausible distractors (the floor is not really 25 %), near-synonym distractors (the item tests
+semantic discrimination), and polysemy (a learner who knows one sense is marked wrong).
+
+**Hybrid, 24 fixed items, adaptive band selection, measured from choose only, with recall as a
+router and an optional 12-item confirmation.** That is what this spec specifies.
+
+## Decisions
+
+| # | Decision | Why (and what was rejected) |
+|---|---|---|
+| **D1** | **24 items, fixed length.** No quick variant, no SE-based early stop. | User decision (2026-12-05) after the length research. The measured answer is not the intuitive one: **12 items already place the same label 60 % of the time** ⟨sim⟩, so the extra 12 items are bought for the *interval*, not the label — SE falls 0.79 → 0.66 and within-±1 rises 98.6 % → 99.3 %. 24 is the shortest length whose interval keeps 99 % of runs within one level. Rejected: a 12-item quick mode (same label, materially worse interval — it would be a second product for no accuracy), SE-based stopping (the user asked for a predictable length, and 48 items only buy ~8 points of exactness — § *Simulation*). |
+| **D2** | **2-PL-shaped model with fixed a = 1.2, c = 0.25, band-seeded difficulty on a 1.2-logit ladder, marginalised over the band→difficulty noise.** No calibration, no per-item learning. | Frequency explains only ~22 % of item difficulty (§ evidence). The engine therefore *integrates* the item's difficulty over N(0, 1 logit) instead of pretending the band is the item, which keeps the reported interval honest. The 1.2-logit spacing is the measured optimum: at 1.0 logit adjacent levels are too close relative to SE and exact-level accuracy falls from 62 % to 60 % ⟨sim⟩. Rejected: raw 3-PL (needs 1 000 responses/item), Elo updates (cannot produce a defensible SE at 24 items), per-band proportions only (huge variance; see D5). Upgrade path: Phase 6 calibrates from collected responses. |
+| **D3** | **Recall is self-report and never enters θ.** A recall run reports a *self-reported band*, plus a one-tap **Confirm with 12 questions** that converts it into a measured result. | Self-report after reveal is the least valid condition (§ evidence). Options were to reinterpret the flow (judge-before-reveal) or to return an unreliable number; the user chose to keep the flow and label the claim honestly. The confirmation step buys a measured result at SE ≈ 0.8 ⟨sim⟩ for ~90 s. |
+| **D4** | **In a mixed run, only choose items update θ**; recall items are logged, shown in the run, and reported separately. | Follows from D3. The UI states "not counted toward your result" on every recall item and the result shows "measured on N of 24 items". |
+| **D5** | **Report a bounded benchmark count, not a total vocabulary size.** The count is over a fixed doubling ladder (≈1 k / 2 k / 4 k / 8 k / 16 k headwords) and carries its 90 % interval from the θ posterior; the rung is the largest the learner covers ≥ 75 % of. | Measured: an unbounded total from 24 items cannot carry a usable interval — the top band alone holds 7 764 headwords, so a ±0.7-logit uncertainty swings the total by thousands of words. A bounded count at a **75 %-covered** rung gives a median 90 % interval of **±35 %** of the estimate, which is presentable and true. The rung must *not* be chosen at the ability boundary (≥ 50 % coverage): there the count interval is ±63 % and the coverage percentage is ±38 **points** ⟨sim⟩, i.e. unusable. Rejected: total size without an interval (dishonest), total with its real interval (unusable), a coverage percentage as the headline (needs a ±38-point interval at 24 items; the band strip shows that shape qualitatively instead). |
+| **D6** | **Confounds are LLM-generated, validated client-side, cached per item; there is no programmatic fallback.** A failed generation replaces the item instead. | The offline fallback in SPEC-066 exists because a review card must be rateable offline. A *test* cannot substitute easier distractors without biasing the measurement upward, so the honest move is a different headword. Offline, choose is unavailable and the test offers recall (D3) instead. |
+| **D7** | **The result is a suggestion; the stored level changes only on an explicit tap.** | User decision. Prevents a bad session (noise, a tired learner, a plane) from silently degrading the video filter, hard-word highlighting and review ordering. |
+| **D8** | **Results are device-local; only the accepted level syncs** (existing `PUT /progress`). | User decision. No migration, no new table. Cross-device history is a Phase 6 option, together with the calibration telemetry it would need. |
+| **D9** | **No Pro gate; measured retakes have a 7-day cooldown per L2.** | The test feeds free features. The cooldown exists for item hygiene (memorisation) and to keep the result meaningful, not to sell retries. Recall runs and the confirmation step are not cooldown-limited beyond their own run. |
+| **D10** | **Scale labels follow the app's existing convention**, `formatNumericLevel(n, primaryScale(l2))`, with a provenance line. | Chinese shows HSK, Japanese JLPT, Korean TOPIK, others CEFR — the same labels as every other surface. For `ja`/`ko` the leveled data is CEFR frequency bands, so the result carries "based on CEFR frequency bands (provisional)" and never implies an official JLPT/TOPIK word list (there is none). |
+
+## The test
+
+### Scope
+
+| L2 | Item source | Band ladder | Item pool |
+|---|---|---|---|
+| `zh`, `lzh` | `hsk_2025` (default) or `hsk_2010` roster × CEDICT entry | the roster's levels 1–6 and 7-9 | 10 959 (2025) / 4 989 (2010) cards |
+| `de`, `en`, `es`, `fr`, `it`, `ja`, `ko`, `pt`, `ru` | `word_band` slice (`cov-2026-12` ladder) | the seven CEFR bands | 9 482 (ko) – 22 134 (fr) |
+
+Gated exactly like Word List: `supportsWordList(l2)` in `@langplayer/shared`. An L2 with no level
+index has no Level Test — the nav item is hidden and the route 404s, the same rule as `/grammar`
+and `/word-list`.
+
+### Item eligibility
+
+An item is a headword from the level index that **must** also be:
+
+1. **a dictionary headword with at least one definition in the learner's L1** — the definition is
+   the correct option, so a card without one cannot be an item (SPEC-126 already filters banded
+   lemmas to dictionary headwords for the same reason);
+2. **a single token** — no phrases or hyphenated multiword heads;
+3. **a content word** — the level index already excludes proper nouns, letters, symbols and
+   abbreviations (SPEC-124);
+4. **not saved by the learner** — a word already in their deck is not a sample of their
+   vocabulary, and testing it would reward Review;
+5. **not tested in the last 180 days** on this device (§ *Run persistence, cooldowns, exposure*),
+   except when the pool is exhausted (§ *Degenerate cases*);
+6. **not a duplicate of another item in the same run** — by head, by lemma, and by entry id.
+
+Choices are built for item *n* from the headword and its primary definition only — the sentence
+context that SPEC-066 uses is deliberately absent: this is a vocabulary test, not a reading test.
+
+### The two methods
+
+#### Recall
+
+```
+┌───────────────────────────────────────────┐
+│  安逸                                        │   ← headword, large, centered
+│  ānyì  ·  adjective                          │   ← pronunciation + POS (optional line)
+│                                            │
+│  [ Show meaning ]                           │   ← until tapped; nothing else is shown
+└───────────────────────────────────────────┘
+        ↓ tap (or Space / Enter)
+┌───────────────────────────────────────────┐
+│  安逸 · ānyì · adjective                     │
+│  ┌─────────────────────────────────────┐   │
+│  │ DictionaryEntryTabs (embedded)       │   │   ← the same panels Review shows
+│  └─────────────────────────────────────┘   │
+│                                            │
+│  [   I know it   ]   [   I don't   ]        │
+└───────────────────────────────────────────┘
+```
+
+- One tap reveals the panels; then exactly two answers. No rating scale, no timing score.
+- The panels are `DictionaryEntryTabs` (`showDefinitionTab`, `embedded`) on web and
+  `DictionaryEntryTabs` on mobile — the component Review already uses, so a word's own entry,
+  examples and pronunciation behave identically.
+- `Know` records `{ kind: 'recall', known: true }`. It is **familiarity data**: it routes the
+  next band and produces the self-reported band, and it is never fed to the estimator (D3).
+- Works with no network beyond the word list and the dictionary entry, so recall is the offline
+  method.
+
+#### Choose
+
+```
+┌───────────────────────────────────────────┐
+│  What does 安逸 mean?                        │   ← level_test.choose_prompt, app-owned
+│                                            │
+│  ○ to feel at ease and free of worry        │
+│  ○ to be strict about small details         │
+│  ○ to move somewhere for a short time       │
+│  ○ to refuse an offer politely              │
+└───────────────────────────────────────────┘
+```
+
+- The question text is **app-owned and localized** (`level_test.choose_prompt`, `{word}`), never
+  model-generated — the same rule as SPEC-066's pronunciation and offline definition prompts.
+- The correct option is the entry's own primary definition, trimmed and L1-localized. The model
+  supplies **three confounders only**; the app inserts the key, so the key can never be mislabelled.
+- Options are shuffled per item; order is not preserved from the model.
+- One tap answers and advances. No "Check" button: a test should not let the learner probe.
+
+#### Method per item, and mixed runs
+
+The run's mode is chosen before the first item — **Choose** (default), **Recall**, or **Mixed** —
+and can be switched mid-run from a control in the header, exactly as Review exposes its mode. In
+a mixed run the learner picks the method per item.
+
+Because only choose items measure (D3/D4), every recall item carries the quiet label
+`level_test.not_counted` ("Not counted toward your result"), and a mixed run's result states
+`measured on N of 24 items`. This is the one place the feature deliberately tells the learner
+that a choice costs accuracy; hiding it would make the result a lie.
+
+### Band selection
+
+Bands are the seven levels on a **1.2-logit ladder**: `b_L = 1.2·(L − 4)`, so band 4 (B1) is 0
+and the ladder spans ±3.6. (Adjacent CEFR levels differ by roughly a level of word knowledge;
+at 1.2 logits the boundary spacing is large enough relative to the test's SE that the label stops
+flipping — the measured exact-level rate is 62 % here versus 57 % at 1.0 ⟨sim⟩.) The engine holds
+a posterior over ability θ on a grid `θ ∈ [−5.5, 5.5]`, step 0.05.
+
+```
+prior:        θ ~ N(b_start, 1.5²)          b_start = the learner's stored level, else 4
+likelihood:   P(correct | θ, band L) = ∫ p3( a·(θ − (b_L + ε)) ) φ(ε; 0, 1) dε
+              p3(x) = c + (1 − c)/(1 + e^(−x)),  a = 1.2,  c = 0.25
+              ε integrated on a 71-point grid over N(0, 1)
+```
+
+- **Alternative chosen band** = the band whose `b_L` is nearest the posterior mean, subject to a
+  cap of **5 items per band**. The cap keeps the run's evidence spread across the ladder (needed
+  for the benchmark count) and is an exposure control; its measured cost is ≈ 0.02 logits of SE,
+  i.e. nothing (§ *Simulation*).
+- **First two items** are placed at `b_start − 1` and `b_start + 1`, so an unlucky start does not
+  waste a block of items on the wrong band. The simulation assumes the start band is within one
+  level of truth; a learner who self-reports two levels off loses ~1 point of exact-level accuracy
+  and still lands within ±1 level 98.8 % of the time.
+- **Exhaustion** — if no eligible headword remains in the chosen band, widen to the nearest band
+  with stock; if three consecutive bands are empty, end the run early and report the SE actually
+  achieved rather than padding with repeats.
+- **Ties** break toward the band the run has used least, then toward the lower band.
+
+No maximum-information search, no a-stratification, no Sympson–Hetter exposure control: with a
+seven-item band grid and a cap of five, those add machinery without adding precision.
+
+### Estimation and classification
+
+```
+EAP:      θ̂ = Σ θ·L(θ)π(θ) / Σ L(θ)π(θ)          (posterior on the grid)
+SD:       posterior SD, reported as the interval — not 1/√(Σ I), which would overstate precision
+level:    L̂ = clamp(round(θ̂ / 1.2 + 4), 1, 7)
+interval: [L_lo, L_hi] from the 5th/95th posterior percentiles mapped to level units, inward
+```
+
+- The prior contributes information, so the EAP posterior SD is **smaller** than the
+  likelihood-only SE. It is the honest quantity for a 24-item test and it is what the UI shows.
+- **Boundary rule:** when the 90 % interval spans a boundary, the headline shows both labels
+  (`B1–B2`, `HSK 3–4`), not the point estimate alone. Only an interval that falls inside one band
+  is stated as a single level.
+- **Clamped extremes** are their own case: an interval starting at 1 reports "at or below Pre-A1"
+  rather than "Pre-A1 ± 0"; likewise at 7.
+
+### The result
+
+```
+Your level is B2                                  ← level_test.result_level (h2, large)
+probably B1–B2 · 90%                              ← level_test.result_range
+┌──────────────────────────────────────────────┐
+│  ≈ 2 900 words                               │  ← bounded benchmark count (D5)
+│  from the 3 900 most common · likely 2 300–3 500 │  ← level_test.result_size_range
+└──────────────────────────────────────────────┘
+Pre-A1  A1  A2  B1  [B2]  C1  C2                 ← band strip, bar per band
+  ▓▓    ▓▓  ▓▓  ▓▓   ██    ░    ░                ← filled = share known in that band
+Measured on 24 items · 3 min 41 s
+[ Use B2 as my level ]  [ See the B2 word list ]  [ Retake in 7 days ]
+An estimate from a 24-item test, not an exam result.   ← level_test.disclaimer
+```
+
+- **Benchmark choice** (D5): the largest rung of the doubling ladder at which the learner's
+  estimated coverage is **≥ 75 %**, where the ladder is the cumulative band boundary of the
+  *serving* language (fr: 236 / 473 / 957 / 1 927 / 3 867 / 7 772 / 15 536 headwords). The rung is
+  fixed at the point estimate, so the interval never mixes denominators; the 75 % threshold is
+  what keeps the interval at ≈ ±35 % instead of ±63 % (a rung at the ability boundary is where the
+  count is least stable).
+- **No coverage percentage is stated as a number.** At 24 items its 90 % interval is ±16–38
+  percentage points depending on the rung — a percentage that imprecise is worse than none. The
+  count carries the number; the band strip carries the shape qualitatively.
+- The count is rounded to 2 significant figures; the interval is never hidden, and the denominator
+  is always printed ("from the 3 900 most common") so the number is a fraction the learner can read.
+- **Band strip** shows the posterior knowing-probability per band as a bar (no per-band number),
+  so the shape of the result is visible ("strong at B1, nothing above C1") rather than a single
+  opaque label.
+- **Provenance line** under the strip: the scale actually used and its `basis` — for a banded
+  language, "CEFR bands (provisional, `cov-2026-12`)" (SPEC-124); for Chinese, "HSK 2025 syllabus".
+- Actions: **Use this level** (D7), **See the word list** (deep link to
+  `/[l1]/[l2]/word-list?scale=…&level=…`), **Retake** (cooldown-aware, D9).
+
+#### Self-reported results (recall runs)
+
+A recall-only run replaces the headline with `level_test.self_report_title` ("You recognized the
+words at this level") and reports the **highest band with ≥ ⅔ Know answers and ≥ 3 answers**, no
+θ, no interval, and no count — plus the primary action **Confirm with 12 questions**, which
+starts a 12-item choose run seeded at `band − 1 / band / band + 1` (4 each) and produces a
+measured result labelled `level_test.confirmed` with its own interval.
+
+#### Applying the level
+
+`Use this level` calls the existing `setLevel(L)` from `useProgress` (SPEC-039 row API →
+debounced `PUT /progress`), shows a confirmation toast, and disables itself once applied. It
+never fires automatically, and the button reads "Already your level" when `progress[l2].level`
+already equals `L̂`.
+
+### Run persistence, cooldowns, exposure
+
+| Concern | Rule |
+|---|---|
+| In-progress run | Persisted after every answer (`zthLevelTest:<l2>:run`), so a closed tab or a backgrounded app resumes. Resume offers *Continue* or *Start over*. |
+| Completed runs | Last 20 kept per L2 in `zthLevelTest:<l2>:history`; the profile shows the latest with its date. |
+| Exposure | Heads tested in the last 180 days, capped at 2 000 entries, in `zthLevelTestExposure:<l2>`; sent to the item endpoint as `exclude` (≤ 400 per request). |
+| Retake cooldown | A **measured** run cannot start within 7 days of the last completed measured run for the same L2. The result screen shows the remaining days. Self-report and confirmation runs are outside the cooldown. |
+| Clock skew | A `completedAt` in the future is treated as "now" and logged; it never blocks a run forever. |
+| Sign-out | Device-local results survive (they are not user-scoped), so a shared device keeps the last test on it. Accepted: a result holds no identity, only a level, a count and the heads tested. |
+
+### Degenerate cases
+
+| Case | Behaviour |
+|---|---|
+| Pool cannot supply 24 unused heads | Relax the cooldown to 90 → 30 → 0 days, log `level-test pool relaxed`, and finish with whatever N was possible (never below 12; below 12 the run aborts with `level_test.not_enough_items`). |
+| Learner answers all 24 correctly at band 7 | Report level 7 with a one-sided interval ("C2 or above"); no extra items (D1). |
+| Learner answers all 24 wrong | Report level 1 with "Pre-A1 or below"; the result offers recall instead of a count. |
+| Every choose generation fails | After 3 consecutive failures the run pauses with `level_test.generation_paused` and Retry; the measured items are kept, and the run can be resumed later. |
+| Mid-run navigation | The run is saved and the guard dialog asks before leaving. |
+| L1 has no definition for a head | The head is not eligible (§ *Item eligibility*), never a fallback to the L2 definition. |
+
+## Confound generation
+
+The one model dependency. It reuses the existing `/chatgpt` transport
+(`packages/api-client/src/chat.ts`) and the contract shape of SPEC-066's definition test.
+
+**Prompt contract** (`buildLevelTestChoicesPrompt`, shared, L1-aware):
+
+| Directive | Reason |
+|---|---|
+| Return exactly three definitions, JSON `{ "confounders": [string, string, string] }` | The app owns the key (D6) |
+| Same part of speech and same register as the headword | POS is a competing predictor of item difficulty ([Hiebert et al. 2019](https://doi.org/10.3390/educsci9010008)) |
+| Plausible for a word at the given frequency band, not for the given word | Distractors from the wrong band are trivially eliminable and the 25 % floor stops being real |
+| Never a synonym, hypernym, meronym, inflection or derivative of the target; never another sense of the target | Turns a knowledge item into a semantic-discrimination or polysemy trap |
+| Every option comparable in length and precision (±30 %); no option may be the unique longest or most technical | Answer-length cueing is the classic MC giveaway (SPEC-066 adopted the same rule after its own experience) |
+| Options in the learner's L1, concrete, no proper nouns, no headword quoted inside an option | — |
+| Language-specific line: short, naming the L2 | Terse prompts beat rules salad (SPEC-066's lesson) |
+
+**Validation** (`validateLevelTestChoices`, shared, pure): 3 distinct confounders after
+normalization; none equal to, containing, or contained by the correct answer; none a transcript
+variant of the headword (`scriptVariants`); length-mix guard rejecting a unique-longest correct
+answer ≥ 1.5× the next-longest; no duplicate stems. A rejection triggers **one** retry that
+carries the rejection reason back to the model (the SPEC-066 lesson: a retry must be a different
+request), then the item is **replaced** (D6).
+
+**Cache** — `LevelTestChoiceManager` (shared), mirroring `SrsTestManager`: single-flight priority
+queue (user-initiated retry > current item > prefetch of the next 3), per-item cache keyed
+`l2:l1:head:band:keyHash` in `localStorage` / `AsyncStorage`, 180-day TTL, one-shot automatic
+retry. A separate manager rather than an extension of `SrsTestManager`, whose keys and prefetch
+are card-based; generalizing the two is a follow-up if a third caller appears.
+
+**Cost** — 24 calls per measured run, of which the prefetch hides ~20 behind answering; a
+180-day cache makes a retest nearly free. Logged as `level-test llm` with item id, attempts and
+latency so `/chatgpt` cost is observable.
+
+## Data model
+
+```ts
+// packages/shared/src/level-test.ts
+
+export type LevelTestMethod = 'choose' | 'recall';
+export type LevelTestMethodMode = 'choose' | 'recall' | 'mixed';
+export type LevelTestClaim = 'measured' | 'confirmed' | 'self-report';
+
+export interface LevelTestBandCount {
+  value: string;      // "A1", "3", "7-9"
+  label: string;      // localized by the client, never stored
+  numeric: number;    // 1..7
+  count: number;      // headwords in this band
+  cumulative: number; // headwords at this band and below (the D5 ladder)
+}
+
+export interface LevelTestItem {
+  id: string;          // `${band}:${head}`
+  head: string;
+  band: number;        // 1..7
+  pos?: string;
+  pronunciation?: string;
+  entryId?: string;
+  dictId?: string;
+  kind: LevelTestMethod;
+  choices?: { id: string; text: string }[];  // 4, shuffled; choose only
+  correctChoiceId?: string;                   // choose only
+  choiceSource?: 'llm';                       // no fallback (D6)
+}
+
+export interface LevelTestResponse {
+  itemId: string;
+  head: string;
+  band: number;
+  kind: LevelTestMethod;
+  correct?: boolean;      // choose only
+  known?: boolean;        // recall only
+  choiceId?: string;
+  elapsedMs: number;
+  answeredAt: string;
+}
+
+export interface LevelTestSizeEstimate {
+  benchmark: number;      // cumulative headwords at the chosen rung
+  known: number;          // point estimate, 2 significant figures when rendered
+  low: number;            // 5th percentile of the count
+  high: number;           // 95th percentile
+  coverage: number;       // known / benchmark, 0..1 — internal only (rung choice), never rendered as a number
+  basis: 'banded-heads';  // HSK uses the roster counts with the same basis
+}
+
+export interface LevelTestResult {
+  engine: 'level-test-2pl-v1';
+  l2: string;
+  scale: string;          // 'cefr' | 'hsk_2025' | 'hsk_2010'
+  scaleVersion?: string;  // 'cov-2026-12' for banded languages
+  method: LevelTestMethodMode;
+  claim: LevelTestClaim;
+  theta?: number;         // measured/confirmed only
+  se?: number;            // posterior SD
+  level: number;          // 1..7
+  levelLow: number;       // 1..7 inclusive
+  levelHigh: number;
+  size?: LevelTestSizeEstimate;   // measured/confirmed only
+  bands: { numeric: number; items: number; correct: number; known: number; p: number }[];
+  measuredItems: number;
+  recallItems: number;
+  startedAt: string;
+  completedAt: string;
+  durationMs: number;
+}
+```
+
+Storage keys (device-local, D8):
+
+| Key | Contents |
+|---|---|
+| `zthLevelTest:<l2>:run` | the in-progress run (items, responses, posterior summary) |
+| `zthLevelTest:<l2>:history` | last 20 `LevelTestResult`, newest first |
+| `zthLevelTestExposure:<l2>` | `{ head: testedAt }[]`, pruned at 180 days, capped at 2 000 |
+| `zthLevelTestChoices` | the confounder cache (D6), keyed per item, 180-day TTL |
+
+`LevelTestResult` holds no PII — heads tested are vocabulary, not identity — which is what makes
+the sign-out row above acceptable rather than a leak.
+
+## API
+
+One new Flask endpoint, alongside `/dictionary/word-list` and reusing its index and
+`_attach_entries`:
+
+```
+GET /dictionary/level-test/items
+    ?l2=zh & scale=hsk_2025 & bands=3,4,5 & perBand=2
+    & exclude=head1,head2,… (≤400) & l1=en & seed=<run-id>
+```
+
+Response:
+
+```json
+{
+  "available": true,
+  "l2": "zh", "scale": "hsk_2025",
+  "bands": [ { "value": "1", "numeric": 1, "count": 300, "cumulative": 300 }, … ],
+  "items": [ { "head": "安逸", "numeric": 4, "pos": "adjective",
+               "pronunciation": "ānyì", "entry": { … } } ]
+}
+```
+
+- **Sampling is server-side** because the client cannot page through 10 000 rows per band; the
+  endpoint draws `perBand` heads per requested band, uniformly at random with the `seed`, minus
+  `exclude`, and returns the full entry so the client can build the question without a second
+  lookup.
+- `bands` carries the counts and the cumulative ladder, which is the denominator of D5 — so one
+  call supplies both the items and the arithmetic. The endpoint names a band `numeric`, matching
+  `/dictionary/word-list` and `ProficiencyLevel`; the client maps it to `LevelTestItem.band`.
+- No new endpoint for confounds: choose calls `/chatgpt` as Review does.
+- `available: false` for an L2 without a level index, mirroring `/dictionary/word-list`.
+
+The endpoint is added to `packages/api-client` as `dictionary.levelTestItems(...)`, typed by the
+shared interface above.
+
+## Routes, components, files
+
+| Piece | Path |
+|---|---|
+| Route (web) | `apps/web/src/app/[l1]/[l2]/level-test/page.tsx` |
+| Nav entry | `apps/web/src/components/layout/header.tsx` — Study group, `title.level_test`, gated on `supportsWordList` |
+| Intro / method picker | `apps/web/src/components/level-test/level-test-intro.tsx` |
+| Item card (both methods) | `apps/web/src/components/level-test/level-test-item.tsx` |
+| Result | `apps/web/src/components/level-test/level-test-result.tsx` |
+| Engine hook | `apps/web/src/hooks/use-level-test.ts` (delegates to the shared engine) |
+| Engine | `packages/utils/src/level-test.ts` — pure: selection, posterior, classification, benchmark, recall routing |
+| Prompt + validator | `packages/utils/src/level-test-choices.ts` |
+| Choice manager | `packages/utils/src/level-test-manager.ts` |
+| Types + gate | `packages/shared/src/level-test.ts` (`supportsLevelTest` = `supportsWordList`) |
+| Mobile screens | `apps/mobile/app/(tabs)/(vocab)/level-test.tsx`, `level-test-result.tsx` |
+| Mobile components | `apps/mobile/components/level-test/{Intro,Item,Result}.tsx` |
+| Mobile nav | `apps/mobile/components/layout/HamburgerDrawer.tsx` + `(vocab)/_layout.tsx` |
+| Endpoint | `zerotohero-python-server/routes/word_list.py` (same blueprint, same index) |
+| Tests | `packages/utils/src/level-test.test.ts`, `level-test-choices.test.ts`, `apps/web/src/components/level-test/*.test.tsx`, `zerotohero-python-server/test_level_test.py` |
+
+The nav entry sits next to Word List: both answer "what vocabulary belongs to my level", one by
+browsing and one by testing. The profile page's `LanguageLevelSelect` gains a "Not sure? Test my
+level" link beneath it; the Word List header gains the same link (`level_test.cta_from_word_list`).
+
+## Simulation — the numbers this spec claims
+
+Before writing any UI, the engine was simulated (θ ~ N(0, 1.7), the start band taken as a
+self-report within one level of truth, responses generated with a *true* per-item difficulty of
+`b_L + N(0, 1)` — i.e. the frequency noise the real items will have — and scored by the engine
+above with prior SD 1.5 and the 5-per-band cap). The figures below are what the spec promises;
+Phase 1's tests must reproduce them within ±3 points.
+
+| n | SE (mean) | exact level | within ±1 | 90 % interval coverage |
+|---|---|---|---|---|
+| 12 | 0.79 | 60 % | 98.6 % | 92.5 % |
+| **24** | **0.66** | **62 %** | **99.3 %** | **91.8 %** |
+| 30 | 0.65 | 64 % | 99.6 % | 91.5 % |
+| 48 | 0.50 | 70 % | 99.9 % | 90.0 % |
+
+Four things this table settles:
+
+1. **±1 level is the product promise, not the exact label.** Three learners in five land exactly
+   on their level; 99 % land within one. The UI is written to make the interval, not the point,
+   the claim ("B2, probably B1–B2").
+2. **The length buys the interval, not the label.** 12 items already name the same level 60 % of
+   the time — the extra 12 are bought to halve the chance of being *two* levels off and to narrow
+   the sentence's uncertainty, which is the honest reading of the numbers and the reason a
+   "quick 12" was not shipped as a second product (D1).
+3. **More items stop paying.** Doubling to 48 buys 8 points of exactness for twice the sitting,
+   because the binding constraint is the band→difficulty noise (r² = .09), not test length. That
+   is the measured case for stopping at 24 instead of 40+.
+4. **The interval is calibrated** (90–92 % coverage for a nominal 90 %), which is the right
+   direction for a placement test: conservative, not flattering.
+
+The count and its interval were simulated on the French ladder for the same runs:
+
+| Estimator | median 90 % interval width |
+|---|---|
+| Unbounded total vocabulary | spans **400 – 11 500 words** — unusable (rejected, D5) |
+| Bounded count, rung at ≥ 50 % coverage | ±63 % ⟨sim⟩, and the coverage % is ±38 **points** — unusable |
+| **Bounded count, rung at ≥ 75 % coverage (this spec)** | **±35 %** (mean ±39 %), e.g. "≈2 900 (2 300–3 500)" |
+
+Phase 1 must also pin the three guardrails that keep this honest: an **unbounded total is never
+computed or rendered**, the benchmark rung is chosen only from the point estimate (never
+re-chosen inside its own interval), and **no coverage percentage is rendered as a number**.
+
+## States
+
+| State | What the learner sees |
+|---|---|
+| **Loading** | Skeleton card: headword bar + four option bars (or the panel placeholder for recall). First items are fetched in one call before the intro dismisses. |
+| **Generating** | The 4 options are being written: three shimmering bars and `level_test.generating` ("Writing the choices…"), with a progress bar for the item. Prefetch keeps this under ~300 ms on a warm cache. |
+| **Error (item)** | `review.test_error`-style box with **Retry** and **Skip item**, plus the small **Diagnostic** disclosure SPEC-066 uses (kind, head, attempts, prompt, raw response, error) and a Copy action. A skipped item is replaced, not counted. |
+| **Paused** | 3 consecutive generation failures → `level_test.generation_paused` with Retry; answers so far are kept. |
+| **Empty (no level data)** | The route 404s, like `/word-list` and `/grammar` — no empty state to design. |
+| **Offline** | Choose is unavailable: the intro says so (`level_test.offline_choose`) and offers Recall. A run that loses the network mid-way pauses and can resume. |
+| **Insufficient items** | `level_test.not_enough_items` (fewer than 12 possible) with a link to Word List. |
+| **Resume** | `level_test.resume_prompt` with Continue / Start over, showing how many of 24 are answered. |
+| **Result — self-report** | D3's self-report card with the confirmation CTA and no count. |
+
+## i18n
+
+~26 new keys, all 18 locales, `level_test.*` + `title.level_test` (English **Level Test**;
+zh-Hans 水平测试, ja レベルテスト, de Einstufungstest, …). The full list is in the Phase 3
+work item; the ones with format arguments are:
+
+| Key | Argument | Note |
+|---|---|---|
+| `level_test.choose_prompt` | `{word}` | app-owned question text |
+| `level_test.result_level` | `{level}` | level label already localized by `formatNumericLevel` |
+| `level_test.result_range` | `{low}`, `{high}` | both labels, never a bare number |
+| `level_test.result_size` | `{known}` | ICU plural on `known` for the word count |
+| `level_test.result_size_range` | `{low}`, `{high}` | the 90 % interval, always shown |
+| `level_test.result_size_denominator` | `{benchmark}` | "from the 3 900 most common" |
+| `level_test.progress` | `{current}`, `{total}` | 24 |
+| `level_test.retake_wait` | `{days, plural, …}` | ICU plural |
+| `level_test.measured_on` | `{count}` | ICU plural |
+
+No L2 content is a key: headwords and definitions are data. No hardcoded English anywhere
+(AGENTS.md § i18n); regenerate `packages/shared/locales/*.json` from `translations.csv`.
+
+## Accessibility & input
+
+- **Keyboard (web):** `1`–`4` answer choose items, `K` / `D` answer recall, `Space`/`Enter`
+  reveals or advances, `Esc` opens the quit guard. The keys are listed in a hint line until the
+  first answer.
+- **Screen readers:** the option list is a `radiogroup` with the headword as its label; the band
+  strip is a `list` with each band's coverage in its accessible name; the result headline is a
+  heading, and the interval is read as part of it.
+- **Targets:** ≥ 44 px, options full-width with ≥ 12 px separation (no accidental double taps).
+- **Motion:** no confetti, no count-up; a bar that fills respects `prefers-reduced-motion`.
+- **Text scale:** the option list and the headword wrap; no fixed-height cards (mobile Dynamic
+  Type up to 200 % must not clip a definition).
+- **Contrast:** level colors come from `LEVEL_HEX_COLORS`; the badge uses primary-foreground on
+  the level color, which is contrast-checked for the six HSK hues. Long definitions are the
+  stress case — verified against `bg-card`.
+
+## Performance & cost
+
+| Path | Budget |
+|---|---|
+| Intro → first item | < 1.5 s warm, < 4 s cold (one endpoint call) |
+| Item → next item | < 100 ms (queue pre-filled) |
+| Confounds | 24 `/chatgpt` calls per measured run, ~20 hidden by prefetch; < 300 ms per cached item |
+| Run | 24 × ~8–10 s ≈ 3.5–4 min (choose); ~2.5 min (recall) |
+| Endpoint | 6 items per call (3 bands × `perBand=2`), 4 calls + prefetch; each row carries its entry, so no N+1 |
+
+## Testing
+
+| Level | What is pinned |
+|---|---|
+| Engine (unit) | Posterior updates; classification and the boundary rule; benchmark rung selection across the 75 % boundary; recall routing; band cap and exhaustion; a 4 000-learner simulation reproducing § *Simulation* within ±3 points (seeded RNG, fixed expectations) |
+| Choices (unit) | Every validation rejection path; retry carries the reason; length guard; no duplicate/stem distractors; the correct option is always the entry's definition |
+| Manager (unit) | Single-flight ordering; cache TTL; prefetch cancels on item change; one-shot retry |
+| Endpoint (pytest) | Sampling respects `bands`, `perBand`, `exclude`, `seed`; counts and cumulative ladder match the index; `available: false`; no N+1 (entry attached) |
+| Web (component) | Intro → 24 answers → result; method switch mid-run; recall label; self-report result → confirmation; apply level calls `setLevel`; resume; keyboard path |
+| Mobile (component) | Same flow, plus Dynamic Type 200 % and the offline path (recall only) |
+| Manual | One full run per method on web and on a device, against a mental model of the learner's real level; screenshot the result card |
+
+`npx turbo typecheck` and `npm run build:check -w apps/web` gate every phase (AGENTS.md §
+Commands; no production build in this work).
+
+## Phases
+
+| Phase | Work | Gate |
+|---|---|---|
+| **0** | This spec, its README/ROADMAP rows, and the decisions D1–D10 | reviewed |
+| **1** | `packages/shared/src/level-test.ts` types + `packages/utils/src/level-test.ts` engine + the simulation test | simulation table reproduced; typecheck |
+| **2** | `/dictionary/level-test/items` in `word_list.py` + `api-client` method + pytest | endpoint tests; cached index reused; no N+1 |
+| **3** | Web: route, intro/method picker, item card (both methods), result, cooldown/exposure, apply-level, i18n keys, keyboard | component tests; `build:check`; one live run |
+| **4** | Mobile parity from the web files, rule for rule (participation, method switch, resume, Dynamic Type, offline recall) | component tests; one device run |
+| **5** | `level_test.self_report` + confirmation run; profile and Word List entry points; result history on the profile | flows verified both platforms |
+| **6** *(follow-up, not this spec)* | Anonymous response telemetry → 2-PL calibration (500 responses/item, 24 items = 12 000 responses) → replace the band prior with measured `b`; then the size estimate and the interval both tighten | a calibration report; a decision on whether to keep the benchmark framing |
+
+Phase 6 is deliberately out of scope but recorded, because it is the only path that improves the
+62 % exact-level figure: adding items does not.
+
+## Acceptance criteria
+
+1. A Chinese learner and a French learner can each start a test from Study → Level Test, answer
+   24 items with Choose, Recall, or Mixed, and receive a level 1–7 rendered in the app's own scale
+   labels with a 90 % interval.
+2. Every measured result states its interval; a single level is shown as one label **only** when
+   the interval lies inside one band; a straddling interval shows both labels.
+3. A recall run reports a self-reported band, shows no count and no θ, and offers the 12-item
+   confirmation; a completed confirmation reports `claim: 'confirmed'` with its own interval.
+4. In a mixed run, recall items are visibly marked "not counted toward your result", the result
+   states "measured on N of 24", and the θ/interval derives only from choose items.
+5. The bounded benchmark count is reported with its 90 % interval and its denominator;
+   **no unbounded total vocabulary size and no coverage percentage is computed or rendered
+   anywhere**.
+6. "Use this level" is the only path that writes `progress[l2].level`; nothing writes it
+   automatically; the button is inert when the level already matches.
+7. Items come only from the level index, are single-token dictionary headwords with an L1
+   definition, exclude the learner's saved words and the last 180 days' exposure, and never
+   repeat within a run.
+8. Confounds are model-generated, validated client-side (length mix, no synonyms/other senses,
+   no duplicate stems, correct option = the entry's definition), retried **once** with the
+   rejection reason, and the item is replaced on failure — there is no programmatic fallback.
+9. A measured retake is refused for 7 days per L2 with the remaining days shown; recall and
+   confirmation runs are not blocked.
+10. The run survives a tab close or app background and resumes; the quit guard asks first.
+11. Every string is a `level_test.*` key present in all 18 locales; no hardcoded English.
+12. The result is fully operable by keyboard and by screen reader on web; the item card survives
+    200 % Dynamic Type on mobile.
+13. `npx turbo typecheck`, `npm run build:check -w apps/web`, the package/unit tests and the
+    endpoint pytest all pass.
+14. The § *Simulation* table is reproduced by the Phase 1 test within ±3 points.
+
+## Open questions
+
+1. **Benchmark framing for Chinese.** The HSK roster's cumulative counts (300 / … / 10 959) are a
+   syllabus, not a frequency ladder, so "of the 3 900 most common words" is the wrong noun — the
+   spec says "of the first 3 900 HSK 2025 words". A Chinese-specific wording review is needed
+   before Phase 3 ships.
+2. **Cognates.** A French learner testing English gets help from transparent cognates, inflating
+   their band. A per-L1 cognate filter (or an L1-specific `b` offset) is Phase 6 work with data;
+   for now the interval absorbs it and the disclaimer covers it.
+3. **Polysemy.** The key is the entry's primary definition; a learner who knows a secondary sense
+   is marked wrong. The prompt forbids another sense as a *distractor*, but not as a *key*.
+   Multi-sense keys ("any listed sense counts") need answer-capture UI and are deferred.
+4. **Recall's reveal cost.** Recall's seconds-per-item depends on how long the learner reads the
+   panels, which the spec does not measure. If telemetry shows recall runs are not faster than
+   choose runs, recall's reason to exist narrows to offline and self-report.
+5. **Calibration telemetry (Phase 6).** Device-local results (D8) give no calibration sample. The
+   Phase 6 decision is whether an anonymous response event is acceptable — it changes the privacy
+   story, so it is not assumed here.
+6. **Should the test appear in onboarding?** It would replace the level guess at signup, but it
+   costs 4 minutes before the first video. Not in this spec; a two-item "quick placement" is the
+   cheaper alternative and was explicitly rejected as a separate product (D1).
