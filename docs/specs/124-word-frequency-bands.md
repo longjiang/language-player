@@ -109,20 +109,38 @@ Data in the pilot database:
 | web | `preloaded/frwac1_1_ws` | 20,000 | 1.33 B |
 | platform | 3,000 videos from `subs_l2` | 122,167 | 4.76 M |
 
-Merged: 135,463 `lemma+POS` entries at weights **0.30 spoken / 0.50 platform / 0.20 web**; ladder
-**57.8 / 68.9 / 75.2 / 81.3 / 86.6 / 90.7 / 93.8 %**; bands **150 / 350 / 500 / 1,000 / 2,000 / 4,000 /
-127,463**. The pivot gate passes on `spoken_film` across en/fr/de/es/it/pt (Spearman 0.81–0.88, 96–98 %
-within ±1 on 46 concepts).
+Merged: 135,463 `lemma+POS` entries at weights **0.30 spoken / 0.50 platform / 0.20 web**. The evidence
+policy (§4) drops 89,394 thin platform-only entries, leaving **46,069 banded entries**; ladder
+**57.8 / 68.9 / 75.2 / 81.3 / 86.6 / 90.7 / 93.8 %**; bands **150 / 350 / 500 / 1,000 / 2,000 / 3,989 /
+38,080**. Dictionary coverage is **83.2 %** of the 16,750 French heads; the rest are resolved by
+`backfill` (§Targeted backfill) rather than by the Zipf ruler. The pivot gate passes on `spoken_film`
+across en/fr/de/es/it/pt (Spearman 0.81–0.88, 96–98 % within ±1 on 46 concepts).
 
 Serving contract (verified live): `POST /dictionary/lookup {"text":"cuillère","l1":"en","l2":"fr"}`
 returns `levels: [{scale: "cefr", value: "B2", numeric: 5, basis: "provisional", source:
 "cov-2026-12"}]`, `frequencyLevel: 5`, `levelBasis: "provisional"`. A lemma's POS rows are collapsed to
 its easiest band; languages without a `word_band` slice fall back to the Zipf path.
 
+**Targeted backfill.** `backfill` closes the coverage gap without falling back to the Zipf ruler. It
+lemmatizes each unbanded head: if the lemma already has a band, the head inherits it (no network
+call); otherwise it resolves the lemma with batched wordlist queries — the `lemma` attribute first,
+then the lowercased surface attribute (`lc`) for forms the lemma query misses. Rows are written to
+`word_band` with `source = 'lemma' | 'targeted'`.
+
+**Failure handling.** Sketch Engine responses are classified: 401/403 is `SketchAuthError` (no retry;
+the operator is told to check the key/subscription), 429/5xx/timeouts retry with exponential backoff
+and become `SketchTransientError`, and a rejected request (unknown corpus, bad parameter) is
+`SketchRequestError`. `fetch` exits 3 or 4 without writing a partial register; `backfill` aborts
+without writing on auth and after three consecutive transient failures; `rollout` aborts on auth but
+skips a language whose corpus does not exist.
+
+**Rollout.** `rollout` fetches and bands a language list (or `--all`), skipping registers that already
+meet the target. Spoken corpora fall back to the `preloaded/OS_<code>` convention; web corpora are
+never guessed. `--dry-run` lists the plan.
+
 Known gaps:
 
-- The **unbanded rule** (§4) is not enforced: every fetched entry receives a band, so the C2 tail holds
-  127 k entries, most of them rare or POS noise. A `docfreq`/dispersion floor is the next change.
+- The French backfill has only been exercised on spot checks; the full head list still needs a run.
 - The platform register is a 3,000-video sample, not the full catalog (4.76 M of ~600 k videos).
 - Only French has depth beyond 5 k. The pivot languages' C1/C2 bands are empty until their registers
   are fetched to the C2 boundary.
@@ -258,9 +276,10 @@ corpus_stats (
 
 band_run (
   lang, version,
-  registers      text not null,      -- e.g. 'spoken_film,platform,web'
-  weights        text not null,      -- JSON of the *renormalised* weights actually used
-  merged_entries integer not null,
+  registers       text not null,     -- e.g. 'spoken_film,platform,web'
+  weights         text not null,     -- JSON of the *renormalised* weights actually used
+  evidence_policy text,              -- JSON of the thresholds applied
+  merged_entries  integer not null,
   ladder_path    text,
   created_at     text not null,
   primary key (lang, version)
@@ -506,14 +525,16 @@ Rules:
   20 k entries for `spoken_film` and `web` with the tie-safe paging walk.
 - **P2 — Platform register. ✅ (pilot)** Batch job over `youtube_videos.subs_l2`, cache-aware, with
   per-video document frequency; 3,000-video sample stored. The full-catalog run is still a one-liner.
-- **P3 — Bands. ✅ (rule pending)** Coverage ladder, calibration, merge weights and band assignment are
-  implemented and recorded (`band_run`). **The unbanded rule is not yet enforced.**
+- **P3 — Bands. ✅** Coverage ladder, calibration, merge weights, the evidence policy and band
+  assignment are implemented and recorded (`band_run`).
 - **P4 — Pivot + gate. ✅** 47-concept inventory, Spearman/±1 gate and isotonic fit; passes for six
   languages on the spoken register.
 - **P5 — Serve. ✅** Bands are served with `basis`/`source`/`levelBasis`; the card label is unchanged;
-  the Russian precedence bug and the `ja`/`ko` exam metadata are fixed.
-- **P6 — Roll out. ⏳** Other languages need their registers fetched (20 k per register, to the C2
-  boundary); without a usable corpus they stay on the Zipf ordering, explicitly.
+  the Russian precedence bug and the `ja`/`ko` exam metadata are fixed. Targeted backfill keeps
+  unbanded dictionary heads off the Zipf ruler.
+- **P6 — Roll out. ✅ (command) / ⏳ (execution)** `rollout` fetches and bands languages, skipping
+  existing registers and aborting cleanly on auth failures. Running it over the remaining languages
+  is a data operation, not a code change.
 
 ## Acceptance criteria
 
@@ -533,8 +554,11 @@ Rules:
       8,000 / 16,000 cumulative).
 - [x] Russian stored levels survive enrichment (regression test).
 - [x] ARCH-004 reflects the band model, the provenance fields and the precedence rule.
-- [ ] **Unbanded rule**: entries below a minimum token/document frequency get no band instead of
-      joining the C2 tail.
+- [x] **Evidence policy**: platform-only entries below 5 tokens over 3 videos get no band; entries in
+      a fetched web/spoken list always keep one.
+- [ ] Full French backfill run over every unbanded head (the command is implemented and spot-checked).
+- [x] Sketch Engine failure handling: auth aborts without partial writes, transient retries, request
+      errors skip the corpus, and the rollout reports per language.
 - [ ] Ladder re-measured on at least two more typologically different languages before the version is
       frozen.
 - [ ] Every language with three usable registers fetched to the C2 boundary (P6).
@@ -561,9 +585,7 @@ Rules:
 
 ## Open questions
 
-1. **Unbanded thresholds.** Minimum tokens and document frequency before an entry gets no band. The
-   obvious start is `docfreq >= 2` plus a small token floor; it needs measuring against the C2 tail.
-2. **When to freeze the ladder.** The French calibration must be reproduced on at least two
+1. **When to freeze the ladder.** The French calibration must be reproduced on at least two
    typologically different languages; if coverage diverges much, the ladder becomes per-language
    (`band_definition.lang` already supports it).
 3. **Platform corpus size.** 3,000 videos is a sample; the full pass is ~600 k videos. Does the
