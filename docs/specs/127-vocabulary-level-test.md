@@ -752,8 +752,20 @@ does not collect (D8). That work is not planned here.
 ## Open questions
 
 1. **Cognates.** A French learner testing English gets help from transparent cognates, inflating
-   their band. A per-L1 cognate filter (or an L1-specific `b` offset) needs response data this
-   spec does not collect; for now the interval absorbs it and the disclaimer covers it.
+   their band. Simulated ⟨sim⟩: with 25 % of the run's items cognates and each 0.8 logits easier,
+   the estimate moves **+0.16 logits (≈ +0.13 of a level)**; with 50 % cognates and 1.2 logits
+   easier — a pessimistic case — **+0.46 logits (≈ +0.37 of a level)**, and the exact-level rate
+   falls from 65 % to 54 %. Both sit inside the reported ±1 interval, which is why nothing is
+   corrected today (D2 already integrates N(0, 1) of item-difficulty noise, and this is a bias,
+   not noise).
+   A **detector** would be cheap: for Latin-script pairs a pure orthographic score (diacritic
+   folding, `ph`/`f`, `-tion`/`-ción`, normalized edit distance over ≥ 4 characters) is ~50 lines
+   in `packages/utils`, and for cross-script pairs one boolean added to the existing confound
+   prompt covers it without an extra call. A **correction** is the expensive half: the effect is
+   L1-specific and its size needs the response data D8 does not collect, while dropping flagged
+   items simply biases in the opposite direction (the band's remaining items are harder for that
+   L1). Recommendation: no filter; if disclosure is wanted later, flag the item and show one line
+   when ≥ 6 of 24 items were flagged.
 2. **Polysemy.** The key is the entry's primary definition; a learner who knows a secondary sense
    is marked wrong. The prompt forbids another sense as a *distractor*, but not as a *key*.
    Multi-sense keys ("any listed sense counts") need answer-capture UI and are deferred.
