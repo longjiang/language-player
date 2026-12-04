@@ -58,8 +58,8 @@ checkbox** — this is a browsing surface, not a course tracker.
 
 | Family | Languages | Source | Rows |
 |---|---|---|---|
-| HSK 2025 | `zh`, `lzh` | `cedict.level` (`hsk_2025:N`) + `data/dictionaries/hsk_3.0_2025.csv` for POS | 12,008 (380 at level 1 … 5,948 at 7-9) |
-| HSK 2010 | `zh`, `lzh` | `cedict.level` (`hsk_2010:N`) | 5,654 (levels 1–6 only) |
+| HSK 2025 | `zh`, `lzh` | `data/dictionaries/hsk_3.0_2025.csv` (the syllabus roster: head, pinyin, level, POS), each word matched to its CEDICT entry | 11,000 syllabus rows → 10,959 cards (300 at level 1 … 5,578 at 7-9) |
+| HSK 2010 | `zh`, `lzh` | `data/dictionaries/hsk_2010.csv` (same roster role), each word matched to its CEDICT entry | 5,000 rows → 4,989 cards (levels 1–6 only) |
 | CEFR | `fr`, `de`, `es`, `it`, `pt`, `en`, `ru`, `ja`, `ko` | `word_band` in `data/word_frequency.db` (serving ladder `cov-2026-12`), collapsed to the easiest band per lemma | 9,482 (ko) – 22,134 (fr) after the dictionary-headword filter |
 
 Two deliberate data decisions:
@@ -68,7 +68,16 @@ Two deliberate data decisions:
    same words differently; mixing them in one list would be meaningless. The
    pill chooses the dataset and the level pills follow it (same rule as
    SPEC-119 § "One scale at a time").
-2. **Banded lemmas are filtered to dictionary headwords.** The band table also
+2. **HSK words come from the syllabus roster, not from every CEDICT row that
+   carries the band.** CEDICT tags every homograph and variant of a head at the
+   same level — `台`, `臺`, `檯` and `颱` all say `hsk_2025:4`, and `着` has four
+   readings — so a level taken straight from `cedict.level` showed 380 "words"
+   at HSK 2025 level 1 instead of the syllabus' 300, with `着` repeated up to
+   eight times. The roster (CSV) is the authority; each row is matched to the
+   CEDICT entry whose reading matches its pinyin (variants and surname rows
+   deprioritised), and duplicates within a band collapse to one card. A roster
+   word the dictionary does not have is dropped — 41 of 11,000 today.
+3. **Banded lemmas are filtered to dictionary headwords.** The band table also
    carries inflected forms and corpus noise (`auszuruhen`, `l&#39;indiqu`).
    A word list whose cards have no definition is not a word list, so an index
    row survives only if the language's dictionary has an entry for it. That is
@@ -170,7 +179,7 @@ every definition into the index would multiply its memory for a filter nobody
 asked for.
 
 Why server-side filtering and paging instead of SPEC-119's client-side model:
-the HSK lists are ~12k rows and the banded lists ~22k, which is too much to
+the HSK lists are ~11k rows and the banded lists ~22k, which is too much to
 ship as a prop. The index is built once per process per (language, scale),
 cached, and invalidated when `dictionaries.db` / `word_frequency.db` change; the
 first banded request for a language costs a few seconds, later ones are instant.
@@ -209,8 +218,9 @@ Reused rather than duplicated: `label.scale`, `label.level`, `label.all`,
 
 ## States
 
-- **Loading**: skeleton cards while the first page is in flight (SSR covers the
-  first paint; the skeleton is for scale/filter round-trips).
+- **Loading**: the first page is server-rendered, so the initial paint is real
+  cards; a scale/filter change keeps the current cards visible with a spinner
+  in the count line until the next page arrives.
 - **Empty (no matches)**: "No words match" + **Clear filters**.
 - **Empty (language unsupported)**: a short notice and a link to the dictionary;
   the nav item is not rendered for that L2 at all.
