@@ -100,6 +100,8 @@ export function SavedWordEntryCard({
       l1Code={l1Code}
       saveContext={safeCtx}
       onPress={onClick}
+      hideSourceName
+      hideGoogleImages
     />
   );
 }

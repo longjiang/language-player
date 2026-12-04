@@ -43,6 +43,20 @@ interface DictionaryEntryCardProps {
   l1Code?: string;
   /** WAI-ARIA heading level for the headword (full mode defaults to h1). */
   headingLevel?: 'h1' | 'h2' | 'h3';
+  /**
+   * Hide the dictionary/source name in the footer (e.g. "HSK CEDICT").
+   * The saved-words grid and the Word List (SPEC-126) set this: the card is
+   * the word, not an advertisement for which dictionary it came from. The
+   * full entry page keeps the attribution.
+   */
+  hideSourceName?: boolean;
+  /**
+   * Hide the Google Images link, keeping Bing Images (SPEC-126 § Word card).
+   * ADR-0046's 2026-10-05 amendment put both engines on entry cards; the
+   * compact word card keeps only Bing because Google is blocked in mainland
+   * China and the second link is noise on a browsing grid.
+   */
+  hideGoogleImages?: boolean;
 }
 
 /**
@@ -107,6 +121,8 @@ export function DictionaryEntryCard({
   l2Code,
   l1Code,
   headingLevel = 'h1',
+  hideSourceName = false,
+  hideGoogleImages = false,
 }: DictionaryEntryCardProps) {
   const t = useT();
   const { l1, l2 } = useLanguage();
@@ -265,10 +281,17 @@ export function DictionaryEntryCard({
   // bug this exists to prevent ("pies" is pastry in English, feet in Spanish).
   const imageSearchL2 = baseCode(l2Code || l2.code);
   const imageSearch = buildImageSearchUrls(entry.head, imageSearchL2);
+  const imageLinks = ([['bing-images', imageSearch.bing, 'external.bing_images'],
+    ['google-images', imageSearch.google, 'external.google_images']] as const)
+    .filter(([key]) => !(hideGoogleImages && key === 'google-images'));
   const sourceLine = (
     <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-      <BookOpen className="h-3 w-3" />
-      <span>{displaySource}</span>
+      {!hideSourceName && (
+        <>
+          <BookOpen className="h-3 w-3" />
+          <span>{displaySource}</span>
+        </>
+      )}
       {isFull && onClick && (
         <button
           type="button"
@@ -281,9 +304,9 @@ export function DictionaryEntryCard({
         </button>
       )}
       {/* Both engines, each scoped to the L2 (ADR-0046 2026-10-05 amendment).
-          Bing first: it is reachable from mainland China, where Google is not. */}
-      {([['bing-images', imageSearch.bing, 'external.bing_images'],
-         ['google-images', imageSearch.google, 'external.google_images']] as const).map(
+          Bing first: it is reachable from mainland China, where Google is not.
+          SPEC-126: the compact word card keeps only Bing (hideGoogleImages). */}
+      {imageLinks.map(
         ([key, href, titleKey]) => (
           <a
             key={key}

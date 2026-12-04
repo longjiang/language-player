@@ -44,6 +44,20 @@ interface DictionaryEntryCardProps {
   saveContext?: SavedWordContext;
   /** Pre-formatted pronunciation override. Uses formatPronunciation if omitted. */
   pronunciation?: string | null;
+  /**
+   * Hide the dictionary/source name in the footer (e.g. "HSK CEDICT").
+   * The saved-words grid and the Word List (SPEC-126) set this: the card is
+   * the word, not an advertisement for which dictionary it came from. The
+   * full entry page keeps the attribution.
+   */
+  hideSourceName?: boolean;
+  /**
+   * Hide the Google Images link, keeping Bing Images (SPEC-126 § Word card).
+   * ADR-0046's 2026-10-05 amendment put both engines on entry cards; the
+   * compact word card keeps only Bing because Google is blocked in mainland
+   * China and the second link is noise on a browsing grid.
+   */
+  hideGoogleImages?: boolean;
 }
 
 /** Cap a source title to 5 space-delimited words or 15 characters, whichever is shorter. */
@@ -104,6 +118,8 @@ export function DictionaryEntryCard({
   saveButton,
   saveContext,
   pronunciation: pronunciationOverride,
+  hideSourceName = false,
+  hideGoogleImages = false,
 }: DictionaryEntryCardProps) {
   // Imperative `router` (not useRouter): the compact variant renders inside
   // sheets/dialogs (dictionary sidebar, popup) whose rendering context varies
@@ -258,20 +274,23 @@ export function DictionaryEntryCard({
   // language context — scoping the term to the wrong language is exactly the
   // bug this exists to prevent ("pies" is pastry in English, feet in Spanish).
   const imageSearchUrls = buildImageSearchUrls(entry.head, baseCode(l2Code || l2Lang.code));
-  const imageSearchLinks = [
+  const imageSearchLinks = ([
     { key: 'bing-images', url: imageSearchUrls.bing, titleKey: 'external.bing_images' },
     { key: 'google-images', url: imageSearchUrls.google, titleKey: 'external.google_images' },
-  ] as const;
+  ] as const).filter(({ key }) => !(hideGoogleImages && key === 'google-images'));
   const sourceLine = (
     <View className="flex-row flex-wrap items-center gap-2">
-      <Text className="text-xs text-muted-foreground/50">
-        {displaySource}
-        {entry.match_type && entry.match_type !== 'exact' && (
-          <Text className="text-xs text-amber-600"> · {entry.match_type}</Text>
-        )}
-      </Text>
+      {!hideSourceName && (
+        <Text className="text-xs text-muted-foreground/50">
+          {displaySource}
+          {entry.match_type && entry.match_type !== 'exact' && (
+            <Text className="text-xs text-amber-600"> · {entry.match_type}</Text>
+          )}
+        </Text>
+      )}
       {/* Both engines, each scoped to the L2 (ADR-0046 2026-10-05 amendment).
-          Bing first: it is reachable from mainland China, where Google is not. */}
+          Bing first: it is reachable from mainland China, where Google is not.
+          SPEC-126: the compact word card keeps only Bing (hideGoogleImages). */}
       {imageSearchLinks.map(({ key, url, titleKey }) => (
         <Pressable
           key={key}

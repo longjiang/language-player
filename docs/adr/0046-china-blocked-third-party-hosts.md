@@ -434,3 +434,26 @@ link and no Bing alternative.
 - The audit distinguished "own host" from "blocked host" deliberately:
   `server.chinesezerotohero.com` (textbook media) and the Flask API are ours, and
   their reachability from China was **not** tested here.
+
+### Amendment — 2026-12-04: the compact word card keeps only Bing
+
+The 2026-10-05 amendment says both apps' entry cards render the Bing + Google
+pair. **That still holds for the full entry page and for dictionary search
+results**, but the *compact word card* — the grid card on `/saved-words` and the
+Word List (SPEC-126) — now renders **Bing only**, and drops the dictionary name
+(“HSK CEDICT”) from its footer as well.
+
+Why the scope is narrow rather than a reversal:
+
+- Those grids are for browsing words, not for auditing where a definition came
+  from. A second image engine next to every one of hundreds of cards is noise,
+  and on a China network the Google link is dead weight the learner has to skip.
+- Provenance stays visible where it is actually used: the full entry page and
+  the dictionary search results keep the dictionary name and both image links,
+  and the External Search panel still offers the whole `Images` group.
+- `external.google_images` remains in `translations.csv`; nothing was deleted.
+
+Implementation: `DictionaryEntryCard` accepts `hideSourceName` /
+`hideGoogleImages`, and `SavedWordEntryCard` (web + mobile) passes both. A future
+surface that hides the Google link for some other reason should reuse those
+props rather than fork the card.
