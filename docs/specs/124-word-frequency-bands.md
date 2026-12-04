@@ -109,11 +109,13 @@ Data in the pilot database:
 | platform | 3,000 videos from `subs_l2` | 122,167 | 4.76 M |
 
 Merged: 135,463 `lemma+POS` entries at weights **0.30 spoken / 0.50 platform / 0.20 web**. The evidence
-policy (§4) drops 89,394 thin platform-only entries, leaving **46,069 banded entries**; ladder
-**57.8 / 68.9 / 75.2 / 81.3 / 86.6 / 90.7 / 93.8 %**; bands **150 / 350 / 500 / 1,000 / 2,000 / 3,989 /
-38,080**. Dictionary coverage is **83.2 %** of the 16,750 French heads; the rest are resolved by
-`backfill` (§Targeted backfill) rather than by the Zipf ruler. The pivot gate passes on `spoken_film`
-across en/fr/de/es/it/pt (Spearman 0.81–0.88, 96–98 % within ±1 on 46 concepts).
+policy (§4) drops 89,394 thin platform-only entries, leaving **46,069 banded entries**. The ladder is
+calibrated on **dictionary heads** with a doubling progression (250 / 500 / 1,000 / 2,000 / 4,000 /
+8,000 / 16,000, scaled to each language's reachable heads) and stored per language; band 7 is bounded
+at the last boundary, so the corpus tail is unclassified rather than C2. French vocabulary
+distribution: **236 / 237 / 484 / 970 / 1,940 / 3,905 / 7,764** heads (cumulative ~15.5 k). Proper
+nouns, letters, symbols and abbreviations get no level. The pivot gate passes on `spoken_film` across
+en/fr/de/es/it/pt (Spearman 0.81–0.88, 96–98 % within ±1 on 46 concepts).
 
 Serving contract (verified live): `POST /dictionary/lookup {"text":"cuillère","l1":"en","l2":"fr"}`
 returns `levels: [{scale: "cefr", value: "B2", numeric: 5, basis: "provisional", source:
@@ -428,34 +430,36 @@ ladder 60/70/78/85/90/94/97 % lands on French subtitles at:
 | 97 % | > 10,000 (not reached in the sample) |
 
 That is not curriculum-shaped: the first band would hold 60 lemmas, and the last would not fit in the
-10,000 fetched. Pinning the curve to the vocabulary-size benchmarks instead:
+10,000 fetched, so the ladder is calibrated on **dictionary heads** instead, with a doubling progression:
 
-| band | target lemmas | coverage at that rank (merged fr pilot) |
+| band | target heads | coverage at that rank (fr) |
 |---|---|---|
-| Pre-A1 | 150 | 57.8 % |
-| A1 | 500 | 68.9 % |
-| A2 | 1,000 | 75.2 % |
-| B1 | 2,000 | 81.3 % |
-| B2 | 4,000 | 86.6 % |
-| C1 | 8,000 | 90.7 % |
-| C2 | 16,000 | 93.8 % |
+| Pre-A1 | 250 | 65.1 % |
+| A1 | 500 | 70.9 % |
+| A2 | 1,000 | 77.1 % |
+| B1 | 2,000 | 83.1 % |
+| B2 | 4,000 | 88.4 % |
+| C1 | 8,000 | 92.7 % |
+| C2 | 16,000 | 95.9 % |
 
-The coverage column is the **calibration output**, not a guess: `calibrate` reads the coverage reached at
-each benchmark rank on the merged list and writes it to the ladder. It is lower than the subtitle-only
-curve above because the platform and web registers add a long tail of diverse vocabulary. The French
-pilot (spoken + platform + web, 135,463 merged entries) lands at exactly
-150/500/1,000/2,000/4,000/8,000/16,000 cumulative entries; the tail beyond 16,000 stays in C2. The
-values must be recalculated whenever a register is added or its depth changes — the first calibration
-(60.5 % at 150) was measured before the platform register existed.
+The coverage column is the **calibration output**: `calibrate --basis dictionary` walks the merged list
+counting distinct dictionary heads and records the coverage where each cumulative head target is
+reached. Corpus-entry counting produced the "sudden 16 k C2" — a full lexicon has a long tail that all
+landed in the last band.
 
-**Decision (2026-12-04)**: bands are calibrated from the vocabulary-size benchmarks, not from the
-round-number ladder. The coverage column becomes the **cumulative target for each band** (band 1 ends
-at 57.8 % of tokens, band 2 at 68.9 %, …, band 7 at 93.8 %), so the rule produces curriculum-shaped band
-sizes while coverage stays the thing that keeps languages comparable. The benchmarks are
-order-of-magnitude figures and are themselves debated: treat the ladder as a calibrated starting point,
-not a truth. The values are a **French calibration** and must be re-measured on at least three
-typologically different languages (one Romance, one agglutinative, one isolating/segmented) before the
-version is frozen; `import_word_frequency.py calibrate` is the command that produces them.
+**Decision (2026-12-04, revised)**: three rules keep the scale meaningful:
+
+1. **Dictionary-head calibration** with the doubling targets above; a language with fewer reachable
+   heads scales the targets down to its own population instead of collapsing into one band.
+2. **Band 7 is bounded**: entries past the last boundary get no band. They are not "more than C2"; they
+   are outside the scale. The tail is not folded into the last band.
+3. **No Zipf fallback for a language that has bands.** The Zipf ruler is a different scale and would
+   relabel exactly the tail the bands leave unclassified. Uncovered heads stay unclassified; only
+   languages without a band table keep the legacy fallback.
+
+Per-language ladders (`band_definition_<version>_<lang>.csv`) follow from (1): the same doubling shape for
+every language, at that language's own coverage values. Cross-language band equality is therefore
+approximate in coverage terms and exact in shape.
 
 Implementation details:
 
@@ -516,6 +520,11 @@ Rules:
   `level_source = NULL` means frequency-derived.
 - `provisional` changes provenance, not presentation: the card label stays the same, and the API/exports
   keep the distinction so support, legal and the offline export can act on it.
+- **Non-vocabulary heads get no level.** Proper nouns, single letters, symbols and abbreviations
+  (`Jean`, `E`, `X`, `Mo`, `TTC`) are frequent tokens but not vocabulary a learner studies; they are
+  filtered by `part_of_speech`/definitions and head length.
+- **No Zipf fallback for a banded language.** Heads the bands do not cover are unclassified
+  (`levels: null`); the legacy fallback exists only for languages with no band table.
 - Offline exports filter `redistributable = 0` sources.
 
 ## Implementation plan
@@ -555,6 +564,11 @@ Rules:
 - [x] ARCH-004 reflects the band model, the provenance fields and the precedence rule.
 - [x] **Evidence policy**: platform-only entries below 5 tokens over 3 videos get no band; entries in
       a fetched web/spoken list always keep one.
+- [x] **Bounded C2**: entries past the last boundary get no band, and a banded language does not fall
+      back to the Zipf ruler.
+- [x] **Non-vocabulary filter**: proper nouns, letters, symbols and abbreviations get no level.
+- [x] **Per-language doubling ladders** calibrated on dictionary heads; each language's bands double
+      instead of collapsing into the last band.
 - [ ] Full French backfill run over every unbanded head (the command is implemented and spot-checked).
 - [x] Sketch Engine failure handling: auth aborts without partial writes, transient retries, request
       errors skip the corpus, and the rollout reports per language.
@@ -604,7 +618,7 @@ Data state:
 
 - French dictionary coverage is **83.5 %** of scored heads. 2,110 heads carry `source = 'targeted'`.
   2,768 scored heads remain unbanded: roughly 500 were never attempted before the quota ran out, the rest
-  have no counts in any register and stay on the Zipf fallback by design.
+  have no counts in any register and stay unclassified by design.
 - Re-running `bands` wipes that version's backfilled rows **and** its attempts, so `backfill` must run
   after a re-band, never before.
 
