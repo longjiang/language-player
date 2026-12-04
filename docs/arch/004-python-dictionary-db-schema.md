@@ -395,8 +395,9 @@ carries curriculum levels; Open Russian's A1/A2 are handpicked (322 rows) but
 its B1–C2 follow usage frequency, so `ru` is not a curriculum source either.
 See [SPEC-124](../specs/124-word-frequency-bands.md) for the register-aware
 frequency tables and coverage-based bands that replace the single Zipf cut.
-Sourcing real curriculum levels per language is deferred there; the CEFRLex
-family is published under CC BY-NC-SA, which a paid tier cannot ship.
+The badge label stays the same; only the data behind it changes. Sourcing
+real curriculum levels per language is deferred there — the CEFRLex family
+is published under CC BY-NC-SA, which a paid tier cannot ship.
 
 ---
 
