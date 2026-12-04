@@ -104,24 +104,30 @@ back to the rich single-word chain (`fuzzy`/LLM) when the batch has no exact
 entry, while web is exact-only. Web must not run an LLM generation on every
 popup of an inflected word; mobile keeps its existing fallback untouched.
 
-## Accepted trade-off — noise for common homographs
+## Accepted trade-off — extra cards on inflected words
 
-Because the surface lookup is unfiltered, a very common inflected word that also
-has an unrelated head gains extra cards **below** the correct lemma card:
+Because the surface lookup is unfiltered, any surface form that Wiktionary
+indexes as its own head gains cards **below** the correct lemma card. Wiktionary
+indexes *most* inflected forms, so this is common on Latin-script languages, not
+just on homographs:
 
 | Token | Lemma card (stays first) | Appended surface cards |
 |---|---|---|
 | `liasse` | `lier` — to link | `liasse` — wad, bundle; *imperfect subjunctive of lier* |
 | `porte` | `porter` — to carry | `porte` — door, gate |
 | `fait` | `faire` — to do | `fait` — fact; *past participle of faire* |
+| `manges` | `manger` — to eat | `manges` — *second-person singular present indicative/subjunctive of manger* |
 | `a` | `avoir` — to have | `a` — letter A; name of the letter A; *alternative form of elle*; *form of avoir* |
 | `est` | `être` — to be | `est` — east |
 
-`liasse`, `porte`, and `fait` are exactly the wins this spec is for. `a` and
-`est` are the cost, accepted knowingly: the leading card is unchanged, and the
-learner can ignore the extras. Filtering the appended list (drop form-of and
+`liasse`, `porte`, and `fait` are the wins this spec is for. `manges` (a
+redundant form-of card on an ordinary verb form), `a` and `est` are the cost,
+accepted knowingly: the leading card is unchanged, and the learner can ignore
+the extras. Mobile has shipped this behavior for French since the surface merge
+landed; web now matches it. Filtering the appended list (drop form-of and
 letter-name entries, or require a different part of speech) is listed as an
-open question rather than guessed at here.
+open question rather than guessed at here — it would remove the `manges`/`a`/
+`est` noise while keeping `liasse`/`porte`/`fait`.
 
 ## Non-goals
 
@@ -139,13 +145,27 @@ open question rather than guessed at here.
 | # | Criterion |
 |---|---|
 | G1 | Tapping `liasse` in a French line renders a `liasse` card (noun, *wad, bundle*) **in addition to** the `lier` card, with `lier` still first. |
-| G2 | The appended cards are exact head matches only on web: an ordinary inflected form whose surface is not a dictionary head (e.g. `manges`, unless Wiktionary has the head) adds no card and triggers no fuzzy/LLM call. |
+| G2 | The appended cards are exact head matches only on web: a surface form that is not a dictionary head adds no card and triggers no fuzzy/LLM call (the batch endpoint is exact SQL; a miss is negative-cached). Note that Wiktionary indexes most inflected forms as heads, so many inflections do add a form-of card — that is the accepted behavior, not a miss. |
 | G3 | An entry id present in both lists renders once. |
 | G4 | When the lemma lookup finds nothing, the surface form is still looked up through the existing rich path — behavior unchanged. |
 | G5 | With a non-English L1, appended cards are shown with L1 definitions (background upgrade), and the cards render immediately without waiting for it. |
 | G6 | `POPUP-LOOKUP` logs `primary=` and `surface=` (ids + heads) on both platforms at info level. |
 | G7 | Mobile order and behavior are unchanged: lemma cards, then surface cards. |
 | G8 | `mergePopupEntries` is covered by unit tests (order, dedupe by id, entries without an id, no input mutation). |
+
+## Implementation
+
+| Piece | File | Commit |
+|---|---|---|
+| Shared merge helper + tests | `packages/utils/src/popup-entries.ts`, `popup-entries.test.ts` | `a1764fcbd` |
+| Web popup: surface lookup, merge, L1 upgrade, log | `apps/web/src/components/dictionary-popup.tsx` | `a1764fcbd` |
+| Mobile popup: shared merge, surface-group log, comments | `apps/mobile/components/dictionary/DictionaryPopup.tsx` | `8e5fa2521` |
+
+Both apps typecheck (`npx turbo typecheck --filter=@langplayer/web`,
+`--filter=@langplayer/mobile`, `--filter=@langplayer/utils`) and the helper's
+unit tests pass. The popups have no component-test harness, so their wiring is
+verified by the `POPUP-LOOKUP` log (`primary=` / `surface=`) on a real popup
+open rather than by an automated test.
 
 ## Open questions
 
