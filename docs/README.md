@@ -147,6 +147,11 @@ docs/
 | 117 | [HSK 2025 Grammar Items — Atomic Splitting](specs/117-hsk-2025-grammar-items.md) | 5 | ✅ Complete |
 | 118 | [HSK 2025 Grammar Item Matching — Items ↔ 2010 Bank](specs/118-hsk-2025-grammar-item-matching.md) | 5 | 🔄 In progress |
 | 119 | [Grammar Browser (Chinese only)](specs/119-grammar-browser.md) | 5 | ⬜ Draft |
+| 120 | [Grammar study progress](specs/120-grammar-study-progress.md) | 5 | ✅ Complete |
+| 121 | [Focus on Form chips in tasks](specs/121-focus-on-form-chips.md) | 5 | ✅ Complete |
+| 122 | [Corrective feedback in the notes reader](specs/122-reader-corrective-feedback.md) | 5 | ✅ Complete |
+| 123 | [Lesson Can-Do section](specs/123-can-do-section.md) | 5 | ✅ Complete |
+| 124 | [Word Frequency Bands — Register-Aware Frequency Tables and Cross-Language Banding](specs/124-word-frequency-bands.md) | 4 | ⬜ Draft |
 
 ## ADRs
 
