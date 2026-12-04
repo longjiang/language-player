@@ -223,7 +223,7 @@ discrimination), and polysemy (a learner who knows one sense is marked wrong).
 | **D1** | **24 items, fixed length.** No quick variant, no SE-based early stop. | User decision (2026-12-05) after the length research. The measured answer is not the intuitive one: **12 items already place the same label 60 % of the time** ⟨sim⟩, so the extra 12 items are bought for the *interval*, not the label — SE falls 0.79 → 0.66 and within-±1 rises 98.6 % → 99.3 %. 24 is the shortest length whose interval keeps 99 % of runs within one level. Rejected: a 12-item quick mode (same label, materially worse interval — it would be a second product for no accuracy), SE-based stopping (the user asked for a predictable length, and 48 items only buy ~8 points of exactness — § *Simulation*). |
 | **D2** | **2-PL-shaped model with fixed a = 1.2, c = 0.25, band-seeded difficulty on a 1.2-logit ladder, marginalised over the band→difficulty noise.** No calibration, no per-item learning. | Frequency explains only ~22 % of item difficulty (§ evidence). The engine therefore *integrates* the item's difficulty over N(0, 1 logit) instead of pretending the band is the item, which keeps the reported interval honest. The 1.2-logit spacing is the measured optimum: at 1.0 logit adjacent levels are too close relative to SE and exact-level accuracy falls from 62 % to 60 % ⟨sim⟩. Rejected: raw 3-PL (needs 1 000 responses/item), Elo updates (cannot produce a defensible SE at 24 items), per-band proportions only (huge variance; see D5). Accepted limit: only calibrated item difficulties would improve the 62 % exact-level figure, and calibration needs a response sample this spec does not collect. |
 | **D3** | **One method: choose.** No Know / Don't know path, no self-report result, no mixed mode. | Dropped on 2026-12-05 after the research. Reveal-then-rate is self-report *after* the definition is on screen — the condition in which self-assessment is weakest, and one LexTALE group's self-ratings failed outright. A second result type would be a second-class number users could confuse for the real one, and it would double the UI, the states and the i18n for a claim the evidence does not support. Rejected: recall as a router (the adaptive band already routes), recall as an offline path (D6). |
-| **D4** | **Every item measures.** A run's estimate rests on all 24 answers; there is no partial-measurement state. | The consequence of D3, and it simplifies the contract: the result's `answered` count differs from 24 only when a run ends early on pool exhaustion or a quit, never because of the learner's format choice. |
+| **D4** | **Every item measures.** A run's estimate rests on all 24 answers; there is no partial-measurement state. | The consequence of D3, and it simplifies the contract: the result's `answered` count differs from 24 only when a run ends early on pool exhaustion or a quit — a skipped or replaced item never shortens the run's evidence. |
 | **D5** | **Report a bounded benchmark count, not a total vocabulary size.** The count is over a fixed doubling ladder (≈1 k / 2 k / 4 k / 8 k / 16 k headwords) and carries its 90 % interval from the θ posterior; the rung is the largest the learner covers ≥ 75 % of. | Measured: an unbounded total from 24 items cannot carry a usable interval — the top band alone holds 7 764 headwords, so a ±0.7-logit uncertainty swings the total by thousands of words. A bounded count at a **75 %-covered** rung gives a median 90 % interval of **±35 %** of the estimate, which is presentable and true. The rung must *not* be chosen at the ability boundary (≥ 50 % coverage): there the count interval is ±63 % and the coverage percentage is ±38 **points** ⟨sim⟩, i.e. unusable. Rejected: total size without an interval (dishonest), total with its real interval (unusable), a coverage percentage as the headline (needs a ±38-point interval at 24 items; the band strip shows that shape qualitatively instead). |
 | **D6** | **Confounds are LLM-generated, validated client-side, cached per item; there is no programmatic fallback.** A failed generation replaces the item instead. | The offline fallback in SPEC-066 exists because a review card must be rateable offline. A *test* cannot substitute easier distractors without biasing the measurement upward, so the honest move is a different headword. Offline the test therefore cannot run at all, and says so rather than starting something it cannot finish. |
 | **D7** | **The result is a suggestion; the stored level changes only on an explicit tap.** | User decision. Prevents a bad session (noise, a tired learner, a plane) from silently degrading the video filter, hard-word highlighting and review ordering. |
@@ -428,7 +428,7 @@ queue (user-initiated retry > current item > prefetch of the next 3), per-item c
 retry. A separate manager rather than an extension of `SrsTestManager`, whose keys and prefetch
 are card-based; generalizing the two is a follow-up if a third caller appears.
 
-**Cost** — 24 calls per measured run, of which the prefetch hides ~20 behind answering; a
+**Cost** — 24 calls per run, of which the prefetch hides ~20 behind answering; a
 180-day cache makes a retest nearly free. Logged as `level-test llm` with item id, attempts and
 latency so `/chatgpt` cost is observable.
 
@@ -488,6 +488,7 @@ export interface LevelTestResult {
   levelHigh: number;
   size: LevelTestSizeEstimate;
   bands: { numeric: number; items: number; correct: number; p: number }[];
+  answered: number;       // 24 unless the run ended early on pool exhaustion or a quit
   startedAt: string;
   completedAt: string;
   durationMs: number;
@@ -647,7 +648,7 @@ No L2 content is a key: headwords and definitions are data. No hardcoded English
 - **Keyboard (web):** `1`–`4` answer the item, `Esc` opens the quit guard. The keys are listed in
   a hint line until the first answer.
 - **Screen readers:** the option list is a `radiogroup` with the headword as its label; the band
-  strip is a `list` with each band's coverage in its accessible name; the result headline is a
+  strip is a `list` with each band's strength in its accessible name; the result headline is a
   heading, and the interval is read as part of it.
 - **Targets:** ≥ 44 px, options full-width with ≥ 12 px separation (no accidental double taps).
 - **Motion:** no confetti, no count-up; a bar that fills respects `prefers-reduced-motion`.
