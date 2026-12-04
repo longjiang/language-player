@@ -596,36 +596,29 @@ Rules:
 - **Licensing of the output.** Sketch Engine corpora are licensed for use through the subscription;
   redistributing derived frequency tables in the app needs the same review as any corpus-derived data.
 
-## Remaining work (as of 2026-12-04)
+## Remaining work (as of 2026-12-05)
 
-**Sketch Engine quota is the blocker.** The fair-use policy denies requests above **100/minute, 900/hour
-and 2,000/day** ([SLA](https://www.sketchengine.eu/service-level-agreement/)); the account key has returned
-429 for more than nine hours, so it is the *daily* cap, not a rate window. Remaining SE work needs the
-daily reset or a raised fair-use limit from Sketch Engine support.
+The rollout wave completed after the daily quota reset: `es`, `it`, `pt` and `ru` now have 20 k-entry
+spoken registers, `en` its web register (`elexis_ententen20_tt31`, 1.0 B tokens) and `de` its web
+register. All ten languages were recalibrated against their new register mixes and re-banded.
 
-Registers still to fetch:
+French state: **1,260** further heads banded by the backfill (866 inherited from a lemma, 394
+targeted), **84 %** of the 16,750 scored heads banded. The word list now reads
+**292 / 281 / 572 / 1,146 / 2,191 / 4,239 / 8,416** (17,137 vocabulary entries) — a doubling
+progression ending at C2, versus 2,625 / 16,350 before this work.
 
-- `es`, `it`, `pt`, `ru` have only the 5 k pivot sample (or nothing) for `spoken_film`; fetch 20 k each.
-- `en`'s web register came back empty under `ententen15_tt21` (mapped now to `elexis_ententen20_tt31`)
-  and has not been refetched.
-- `de`'s web register failed on 429.
-- `ru`, `ja`, `zh`, `ko` were banded from the platform register alone and are skewed (ko band 1 = 139
-  lemmas against fr's 150 at the same target). They need spoken registers and a re-band.
-- Platform registers exist for fr, en, es, de, it, ru, pt, ja, zh, ko (all above the 1 M guard). No other
-  language has one.
+Still open:
 
-Data state:
-
-- French dictionary coverage is **83.5 %** of scored heads. 2,110 heads carry `source = 'targeted'`.
-  2,768 scored heads remain unbanded: roughly 500 were never attempted before the quota ran out, the rest
-  have no counts in any register and stay unclassified by design.
-- Re-running `bands` wipes that version's backfilled rows **and** its attempts, so `backfill` must run
-  after a re-band, never before.
-
-Operational:
-
-- The band map is cached per Flask process — restart Flask after any `bands`/`backfill` run.
-- `backfill` and `platform` need `arch -arm64` in this shell (the `wordfreq`/`regex` wheel is arm64-only).
+- **Remaining languages.** Only fr, en, es, de, it, pt, ru, ja, zh and ko have registers. `rollout --all`
+  covers the rest but must run in waves: the fair-use limit is 100/min, 900/h, 2,000/day, and a full
+  42-language, 20 k/register pass is ~900 requests.
+- **Platform registers** exist for those ten languages only; other languages need a `platform` run,
+  which is local (Supabase + spaCy) and unaffected by the SE quota.
+- **Ladder validation.** The per-language ladders are calibrated on each language's own head
+  population; the doubling shape is consistent, but the coverage values have not been validated
+  against a second family of languages (agglutinative / isolating) as §5 asks.
+- **Unbanded tail.** ~16 % of scored French heads remain unbanded because no register covers them;
+  they are unclassified by design and show no badge.
 
 ## Production rollout
 
