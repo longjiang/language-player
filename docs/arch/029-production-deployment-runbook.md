@@ -285,10 +285,9 @@ and the Can-Do section in textbook tasks, corrective feedback in composition
 and role-play tasks, spoken-answer recording, and the popup-dictionary fixes;
 the archive needed the Hermes `import()` fix in SPEC-048 § "Problems
 encountered" § 4) ·
-**b32 tester note:** not written by script — `LP_ASC_KEY_PATH` in
-`scripts/.env.upload` points at a `.p8` that is not on this machine, so
-`scripts/appstore-beta-note.mjs` cannot run until that key is restored; § 4.3.1
-applies as soon as it is ·
+**b32 tester note:** set with `scripts/appstore-beta-note.mjs 3.11.0 32`
+(2026-12-04, 1,758 chars, read back and verified) once the ASC API key was
+restored at `scripts/AuthKey_27QTP89G4X.p8` ·
 **in review:** nothing as of 2026-12-04 — 3.7.3 build 28 was submitted
 2026-10-26 (review submission `b61afc68`, release type `AFTER_APPROVAL`, so it
 went live by itself once approved; see **live**) ·
