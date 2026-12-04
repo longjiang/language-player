@@ -79,6 +79,7 @@
 - ✅ Literary Chinese (`lzh`) — CEDICT definitions, HSK levels, modern-Chinese translation (SPEC-103)
 - ✅ Rare-Han codepoints via on-demand font subsets + chip fallback (SPEC-104)
 - ✅ Subs-search result rows and the entry card's textbook example render tokenized L2 text — Chinese script preference (simp/trad) and phonetics now apply; result rows are display-only (no dictionary popup, no saved-word highlight, no interlinear gloss), textbook examples stay tappable (SPEC-114)
+- ✅ Popup dictionary shows the clicked word's own entry as well as its lemma's — `liasse` (noun: a wad/bundle) no longer resolves to only `lier` (verb); lemma cards stay first, the surface form's exact entries are appended (SPEC-125)
 
 ## Phase 5: Content Features
 

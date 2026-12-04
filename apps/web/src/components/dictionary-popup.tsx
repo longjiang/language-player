@@ -15,11 +15,11 @@ import { useT } from '@/hooks/use-t';
 import { useSavedWordsContext } from '@/providers/saved-words-provider';
 import { removeCardFromStorage } from '@/hooks/use-srs';
 import { baseCode } from '@/lib/language-data';
-import { formatPronunciation, DEFAULT_AI_FOLLOW_UPS } from '@langplayer/utils';
+import { formatPronunciation, DEFAULT_AI_FOLLOW_UPS, mergePopupEntries } from '@langplayer/utils';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log, logwarn } from '@/lib/logger';
 import { suppressReaderTap } from '@/lib/reader-tap-guard';
-import { getCachedEntries, setCachedEntries, subscribeToCache, getL1CachedEntries, setL1CachedEntry } from '@/lib/dictionary-cache';
+import { getCachedEntries, setCachedEntries, subscribeToCache, getL1CachedEntries, setL1CachedEntry, bulkLookupWords } from '@/lib/dictionary-cache';
 import { lookupL1Text } from '@/lib/l1-lookup';
 import { WordList } from '@/components/dictionary/word-list';
 import { ExternalSearch } from '@/components/dictionary/external-search';
@@ -321,6 +321,9 @@ export function DictionaryPopup({
 
       const allEntries: DictionaryEntry[] = [];
       let cacheHit = false;
+      // Which text produced allEntries ('' when nothing was found). Needed to
+      // decide whether the clicked surface form still deserves its own lookup.
+      let primaryText = '';
 
       // ── Check cache first ──
       for (const text of texts) {
@@ -333,6 +336,7 @@ export function DictionaryPopup({
           }
           allEntries.push(...cached);
           cacheHit = true;
+          primaryText = text;
           break; // use first matching cached result
         }
       }
@@ -361,51 +365,79 @@ export function DictionaryPopup({
             }
             allEntries.push(...results);
           }
-          if (allEntries.length > 0) break;
+          if (allEntries.length > 0) {
+            primaryText = text;
+            break;
+          }
+        }
+      }
+
+      // ── The clicked surface form's own entries (SPEC-125) ──
+      // A token is looked up through its lemma, so a homograph surface form —
+      // French "liasse" (noun: wad, bundle of notes) lemmatized as "lier"
+      // (verb: to link) — would otherwise never show its own sense. When the
+      // primary lookup resolved through a lemma, also look the surface form up
+      // and append its entries below the lemma's cards.
+      //
+      // Exact head matches only: bulkLookupWords posts to
+      // /dictionary/lookup-batch, which is SQL-exact and never runs the
+      // fuzzy/LLM fallback, so an ordinary inflected form (whose surface is no
+      // head of its own) adds nothing instead of a generated card. TokenizedText
+      // has normally already queued this exact text, so this is usually a cache
+      // read; a miss was already negative-cached by the batch and re-queues as a
+      // no-op.
+      let surfaceEntries: DictionaryEntry[] = [];
+      if (primaryText && primaryText !== token.text) {
+        const base = baseCode(l2Code);
+        surfaceEntries = getCachedEntries(base, token.text) ?? [];
+        if (surfaceEntries.length === 0) {
+          await bulkLookupWords([{ text: token.text, l2Code: base }], PYTHON_API_URL);
+          surfaceEntries = getCachedEntries(base, token.text) ?? [];
         }
       }
 
       if (!cancelled) {
-        const seen = new Set<string>();
-        const deduped = allEntries.filter((e) => {
-          if (seen.has(e.id)) return false;
-          seen.add(e.id);
-          return true;
-        });
-        setEntries(deduped);
+        const merged = mergePopupEntries(allEntries, surfaceEntries);
+        setEntries(merged);
         setLoading(false);
-        log(`🎙 POPUP-LOOKUP word=${JSON.stringify(token.text)} lemma=${JSON.stringify(token.lemmas[0]?.lemma ?? null)} pron=${JSON.stringify(token.pronunciation ?? null)} entries=${JSON.stringify(deduped.map((e) => ({ id: e.id, head: e.head })))}`);
-      }
+        log(`🎙 POPUP-LOOKUP word=${JSON.stringify(token.text)} lemma=${JSON.stringify(token.lemmas[0]?.lemma ?? null)} pron=${JSON.stringify(token.pronunciation ?? null)} primary=${JSON.stringify(primaryText || null)} entries=${JSON.stringify(merged.map((e) => ({ id: e.id, head: e.head })))} surface=${JSON.stringify(surfaceEntries.map((e) => ({ id: e.id, head: e.head })))}`);
 
-      // ── Cache hit + non-English L1: fetch L1-translated definitions in background ──
-      // Batch lookup returns English-only definitions for speed. When the user
-      // clicks a word and their L1 is not English, fetch translated definitions
-      // and replace the displayed entries once they arrive.
-      if (cacheHit && l1Code !== 'en' && !cancelled) {
-        // Reuse L1-translated entries already fetched (e.g. by the review back
-        // side) — keyed by entry id, so the same entry's definitions are
-        // translated only once instead of on every lookup.
-        const l2 = baseCode(l2Code);
-        const currentIds = allEntries.map((e) => e.id).filter(Boolean);
-        const cachedL1 = getL1CachedEntries(l2, l1Code, currentIds);
-        if (cachedL1.length > 0) {
-          const cachedL1Ids = new Set(cachedL1.map((e) => e.id));
-          setEntries([
-            ...cachedL1,
-            ...allEntries.filter((e) => !cachedL1Ids.has(e.id)),
-          ]);
-        } else {
-          // lookupL1Text dedupes concurrent fetches (the review back side
-          // shares this path) and caches every result by entry id.
-          for (const text of texts) {
-            if (cancelled) break;
-            const results = await lookupL1Text(text, l2Code, l1Code);
-            if (cancelled || results.length === 0) continue;
-            // Swap in L1-translated versions of the displayed entries; keep any
-            // entry the lookup didn't translate.
-            const byId = new Map(results.map((e) => [e.id, e]));
-            setEntries(allEntries.map((e) => byId.get(e.id) ?? e));
-            break;
+        // ── Non-English L1: fetch translated definitions in background ──
+        // Batch lookups return English-only definitions for speed, and the
+        // appended surface entries always come from the batch cache. When the
+        // user's L1 is not English, fetch translated definitions and replace
+        // the displayed entries once they arrive. Translation must never block
+        // the cards.
+        //
+        // One source text per group: the text that produced the primary
+        // entries (only when it came from the cache — a single-word lookup
+        // already sent l1) and the surface form when it contributed cards.
+        const translatedSources = [
+          ...(cacheHit && primaryText ? [primaryText] : []),
+          ...(surfaceEntries.length > 0 ? [token.text] : []),
+        ];
+        if (l1Code !== 'en' && translatedSources.length > 0) {
+          // Reuse L1-translated entries already fetched (e.g. by the review
+          // back side) — keyed by entry id, so the same entry's definitions
+          // are translated only once instead of on every lookup.
+          const l2 = baseCode(l2Code);
+          const byId = new Map<string, DictionaryEntry>();
+          for (const e of getL1CachedEntries(l2, l1Code, merged.map((x) => x.id).filter(Boolean))) {
+            if (e.id) byId.set(e.id, e);
+          }
+          if (merged.some((e) => e.id && !byId.has(e.id))) {
+            // lookupL1Text dedupes concurrent fetches (the review back side
+            // shares this path) and caches every result by entry id.
+            for (const text of translatedSources) {
+              if (cancelled) break;
+              const results = await lookupL1Text(text, l2Code, l1Code);
+              for (const e of results) if (e?.id) byId.set(e.id, e);
+            }
+          }
+          // Swap in L1-translated versions of the displayed entries; keep any
+          // entry the lookup didn't translate.
+          if (!cancelled && byId.size > 0) {
+            setEntries(merged.map((e) => byId.get(e.id) ?? e));
           }
         }
       }
