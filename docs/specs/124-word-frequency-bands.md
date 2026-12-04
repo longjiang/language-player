@@ -619,7 +619,7 @@ The code is committed; the database is not (gitignored). To ship what exists:
 
 1. Push `zerotohero-python-server` to its GitLab remote **on the branch the host deploys** (the README
    documents `master` vs `end_result`; confirm which one runs).
-2. Put `data/word_frequency.db` on the host: copy the local file (~50 MB: the French three-register pilot
+2. Put `data/word_frequency.db` on the host: copy the local file (~300 MB: the French three-register pilot
    plus ten platform registers) or rebuild it there with `import_word_frequency.py` (needs Supabase, the
    spaCy models and SE quota).
 3. `data/word_bands/band_definition_cov-2026-12.csv` is committed and ships with the code.

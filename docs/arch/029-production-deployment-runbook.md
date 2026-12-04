@@ -238,7 +238,7 @@ server-only config (`.env`) that must be preserved.
 
 > **Data artifacts are not in git.** Large generated databases are gitignored,
 > so `git pull` does not ship them. The SPEC-124 word bands live in
-> `data/word_frequency.db` (~50 MB): copy it from a development checkout
+> `data/word_frequency.db` (~300 MB with the ten platform registers): copy it from a development checkout
 > (`scp`/`rsync`) or rebuild it on the host with
 > `import_word_frequency.py` (needs Supabase, the spaCy models and Sketch
 > Engine quota). `data/word_bands/*.csv` is committed and arrives with the
@@ -249,9 +249,13 @@ server-only config (`.env`) that must be preserved.
 
 ```bash
 systemctl --user status gunicorn      # active (running)
-curl -sSI https://pythonvps.zerotohero.ca/ | head -5
-curl -sS https://pythonvps.zerotohero.ca/api/python/health -o /dev/null -w "%{http_code}\n"
+curl -s -o /dev/null -w "%{http_code}\n" https://pythonvps.zerotohero.ca/          # 200
+curl -s -o /dev/null -w "%{http_code}\n" -X POST https://pythonvps.zerotohero.ca/dictionary/lookup \
+  -H 'Content-Type: application/json' -d '{"text":"eau","l1":"en","l2":"fr"}'       # 200
 ```
+
+> The old `/api/python/health` check returns 404 on the host directly (2026-12-04);
+> use the root and a dictionary lookup instead.
 
 Then smoke-test the endpoints the web/mobile apps depend on (login, saved
 words, dictionary lookup) from the deployed web app — the mobile builds embed
