@@ -279,21 +279,29 @@ Restart with the previous dependency set if a new requirement broke the app
 
 **Store record:** App Store Connect app ID `6520385296` · bundle ID
 `ca.zerotohero.go` · full build/QA/upload details in [SPEC-048 § 3](../specs/048-mobile-release-plan.md) ·
-**last upload:** 3.10.0 build 31 → App Store Connect / TestFlight (uploaded
-2026-11-09 — multi-select forms filter and relabeled content pills in subtitle
-search, most-frequent-first new-card ordering in review) ·
-**in review:** nothing as of 2026-11-09 — 3.7.3 build 28 was submitted
+**last upload:** 3.11.0 build 32 → App Store Connect / TestFlight (uploaded
+2026-12-04 — AI Chat screens, the Study → Word List screen, Focus on Form chips
+and the Can-Do section in textbook tasks, corrective feedback in composition
+and role-play tasks, spoken-answer recording, and the popup-dictionary fixes;
+the archive needed the Hermes `import()` fix in SPEC-048 § "Problems
+encountered" § 4) ·
+**b32 tester note:** not written by script — `LP_ASC_KEY_PATH` in
+`scripts/.env.upload` points at a `.p8` that is not on this machine, so
+`scripts/appstore-beta-note.mjs` cannot run until that key is restored; § 4.3.1
+applies as soon as it is ·
+**in review:** nothing as of 2026-12-04 — 3.7.3 build 28 was submitted
 2026-10-26 (review submission `b61afc68`, release type `AFTER_APPROVAL`, so it
 went live by itself once approved; see **live**) ·
 **live:** 3.7.3 build 28 is `READY_FOR_SALE` (checked 2026-11-08;
 `upload.mjs appstore status` lists it alongside 3.7.0). Its binary is the
 2026-10-05 upload, so everything merged after `c44aafd2` is *not* in it —
-3.8.0 (b29), 3.9.0 (b30) and 3.10.0 (b31) carry that work to testers only.
+3.8.0 (b29), 3.9.0 (b30), 3.10.0 (b31) and 3.11.0 (b32) carry that work to
+testers only.
 3.7.0 build 25 was approved earlier (checked 2026-10-01; submitted 2026-09-25,
 review submission `6b81745f`, release type `AFTER_APPROVAL`). Note 3.5.0–3.6.2
-and 3.7.1 (b26), 3.7.2 (b27), 3.8.0 (b29), 3.9.0 (b30) and 3.10.0 (b31) were
-TestFlight-only, and 3.4.0 was the previous public version before 3.7.x, so the
-listing copy covers everything since then.
+and 3.7.1 (b26), 3.7.2 (b27), 3.8.0 (b29), 3.9.0 (b30), 3.10.0 (b31) and
+3.11.0 (b32) were TestFlight-only, and 3.4.0 was the previous public version
+before 3.7.x, so the listing copy covers everything since then.
 
 ### 4.1 Version gate
 
