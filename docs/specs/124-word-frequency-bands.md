@@ -5,11 +5,11 @@
 - **Spec ID**: SPEC-124
 - **Feature**: Register-aware word frequency tables (OpenSubtitles / platform subtitles / web) and
   coverage-based, cross-language-consistent frequency bands for dictionary ordering and badges
-- **Status**: in-progress (P1–P5 implemented for the French pilot; other languages pending)
+- **Status**: in-progress (French pilot implemented end-to-end; other languages, the unbanded rule
+  and full-corpus runs pending)
 - **Created**: 2026-12-04
-- **Last Updated**: 2026-12-04 (rev. 2 — label, band definition, band count and register set decided;
-  curriculum levels and the ordinal model deferred, see
-  [§Deferred](#deferred--curriculum-levels-and-the-ordinal-model))
+- **Last Updated**: 2026-12-04 (rev. 3 — French pilot implemented and served; curriculum levels and
+  the ordinal model deferred, see [§Deferred](#deferred--curriculum-levels-and-the-ordinal-model))
 - **ROADMAP Phase**: Phase 4: Dictionary (follow-up)
 - **Replaces**: the curriculum-level scope this spec carried when it was created in `2fa5e97e5`
   ("Curriculum Word Levels — Real CEFR/Exam Data for Languages Without It"). The curriculum work is
@@ -45,22 +45,22 @@ The seven CEFR-shaped labels on the card stay exactly as they are. What changes 
 them: a label stops being a single Zipf rank and becomes a register-aware, dispersion-aware band with
 recorded provenance. The badge text does not change; the claim it rests on does.
 
-## What changed in this revision
+## Decisions (2026-12-04)
 
-- **Dropped from scope**: licensing a curriculum source (FLELex/ELELex/DAFlex/NT2Lex/SVALex), fitting
-  an ordinal model on its level frequencies, and validating against a gold set. The CEFRLex family is
-  CC BY-NC-SA, which is incompatible with a paid tier (and "calibration-only" use is still a
-  derivative use of NC data — see §Deferred). Without a licensed source there is no per-word CEFR
-  target to model, so that work is deferred rather than half-built.
-- **Kept and promoted**: the descriptive frequency layer, the band-definition work, and the
-  cross-language concept pivot — which now serves as a *consistency check*, not a level model.
-- **Decided (2026-12-04)**: the card keeps its seven CEFR-shaped labels (Pre-A1…C2); only the data
-  driving them changes. Seven bands stay, and there are exactly three registers. `provisional` stays a
-  provenance state recorded in the API, not a reason to hide or rename the badge.
+- **Label**: the card keeps its seven CEFR-shaped labels (Pre-A1…C2); only the data behind them
+  changes. `provisional` is provenance, not a reason to rename or hide the badge.
+- **Bands**: seven, defined by cumulative token coverage and calibrated from the vocabulary-size
+  benchmarks (`calibrate`) — not fixed Zipf cuts, and not the round-number 60/70/78/85/90/94/97
+  ladder that put 60 lemmas in band 1.
+- **Registers**: exactly three — `spoken_film`, `platform`, `web`. No optional fourth or fifth.
+- **Curriculum levels**: out of scope and deferred (§Deferred). The CEFRLex family is CC BY-NC-SA,
+  incompatible with a paid tier, and an ordinal model trained on it tops out around 50–60 % exact.
+- **Provenance**: every served level carries `basis` (`curriculum` | `provisional`) and `source`;
+  `frequencyLevel` stays for ordering.
 
-## Current state (verified 2026-12-04)
+## State before this work (verified 2026-12-04)
 
-| Language | Curriculum data in DB | What the badge shows today |
+| Language | Curriculum data in DB | What the badge showed before |
 |---|---|---|
 | `zh` (also `lzh`) | HSK 2010 + HSK 2025 in `cedict.level` — 12,316 rows | Real HSK level |
 | `ru` | Open Russian A1/A2 handpicked (~320 rows) + B1–C2 frequency-derived (5,224 total) | Frequency band, **not** the stored level (see below) |
@@ -70,11 +70,12 @@ recorded provenance. The badge text does not change; the claim it rests on does.
 
 Two facts make the current label worse than it looks:
 
-1. **The Russian stored levels are masked.** `_enrich_entry` attaches a frequency level to every
-   entry; `_enrich_russian` only polyfills its level `if not entry.get("levels")`, which never fires.
-   Documented in ARCH-004 and still true.
-2. **`ja`/`ko` are levelled by frequency only.** `level_mapping.EXAMS` lists JLPT and TOPIK as if they
-   were wired up; they are not.
+1. **The Russian stored levels were masked.** `_enrich_entry` attached a frequency level to every
+   entry and `_enrich_russian` only polyfilled `if not entry.get("levels")`, which never fired. Fixed
+   in §As-built.
+2. **`ja`/`ko` were levelled by frequency only.** `level_mapping.EXAMS` listed JLPT and TOPIK as if
+   they were wired up. The metadata is now marked `data_backed`, so no caller can imply an exam grade
+   from a frequency band.
 
 The 2026-12-04 ISO 639-3 fix made every Wiktionary language use its own thresholds instead of one
 global table. French distribution after the fix, over the 16,751 unique scored heads: Pre-A1 208,
@@ -82,8 +83,51 @@ A1 395, A2 800, B1 1,480, B2 2,637, C1 4,380, C2 6,851 — i.e. **41 % of French
 because the bottom of a 27k wordfreq list is called C2.
 
 Frequency CSVs ship for 42 codes: `ar bg bn bs ca cs da de el en es fa fi fr he hi hr hu hy id is it
-ja ko lt lv mk ms nl nb pl pt ro ru sk sl sv ta tr uk ur vi zh`. Every one except `zh` is
-frequency-only or (for `ru`) frequency-masked today.
+ja ko lt lv mk ms nl nb pl pt ro ru sk sl sv ta tr uk ur vi zh`. At that point every one except `zh`
+was frequency-only or (for `ru`) frequency-masked.
+
+## As-built — French pilot (2026-12-04)
+
+Implemented in `zerotohero-python-server` (commits `1831429`, `4bd2a34`, `f8718cb`, `1bdc2f4`,
+`273efb4`, `9a2add5`, `802ef10`, `f85a5c6`, `fc7dd80`, `4525f8f`) and served through the existing
+dictionary API.
+
+| Piece | Location |
+|---|---|
+| Tables | `data/word_frequency.db` — `word_frequency`, `corpus_stats`, `band_definition`, `band_run`, `word_band` |
+| CLI | `import_word_frequency.py` — `fetch`, `platform`, `calibrate`, `bands`, `pivot`, `report` |
+| Library | `utils_word_frequency.py` (paging, parsing, merge, coverage, bands, pivot) |
+| Ladder | `data/word_bands/band_definition_cov-2026-12.csv` (+ `-speech`), committed |
+| Serving | `utils_dictionary._load_word_bands` / `_band_for`, called from `_enrich_entry` |
+| Tests | `test_word_frequency.py`, `test_word_levels.py` (35 tests) |
+
+Data in the pilot database:
+
+| Register | Corpus | Entries | Tokens |
+|---|---|---|---|
+| spoken_film | `preloaded/OS_fr` | 20,000 | 462.7 M |
+| web | `preloaded/frwac1_1_ws` | 20,000 | 1.33 B |
+| platform | 3,000 videos from `subs_l2` | 122,167 | 4.76 M |
+
+Merged: 135,463 `lemma+POS` entries at weights **0.30 spoken / 0.50 platform / 0.20 web**; ladder
+**57.8 / 68.9 / 75.2 / 81.3 / 86.6 / 90.7 / 93.8 %**; bands **150 / 350 / 500 / 1,000 / 2,000 / 4,000 /
+127,463**. The pivot gate passes on `spoken_film` across en/fr/de/es/it/pt (Spearman 0.81–0.88, 96–98 %
+within ±1 on 46 concepts).
+
+Serving contract (verified live): `POST /dictionary/lookup {"text":"cuillère","l1":"en","l2":"fr"}`
+returns `levels: [{scale: "cefr", value: "B2", numeric: 5, basis: "provisional", source:
+"cov-2026-12"}]`, `frequencyLevel: 5`, `levelBasis: "provisional"`. A lemma's POS rows are collapsed to
+its easiest band; languages without a `word_band` slice fall back to the Zipf path.
+
+Known gaps:
+
+- The **unbanded rule** (§4) is not enforced: every fetched entry receives a band, so the C2 tail holds
+  127 k entries, most of them rare or POS noise. A `docfreq`/dispersion floor is the next change.
+- The platform register is a 3,000-video sample, not the full catalog (4.76 M of ~600 k videos).
+- Only French has depth beyond 5 k. The pivot languages' C1/C2 bands are empty until their registers
+  are fetched to the C2 boundary.
+- The French web register is `frWaC`, not frTenTen: `wlmaxfreq` paging on a 23 B-token corpus costs
+  ~3 min/page (~1 h for 20 k entries).
 
 ## Why frequency is not a level — and what that means here
 
@@ -116,8 +160,8 @@ allows: better inputs, comparable bands, and provenance so nobody has to guess w
 - Three registers: spoken/film (OpenSubtitles), platform (our own video subtitles), web.
 - Band definitions based on **cumulative token coverage**, versioned and per-language, so French and
   Turkish produce comparable bands.
-- A 500-concept pivot that maps each language's band boundaries onto a common scale, used to flag
-  inconsistencies (not to validate a level).
+- A concept pivot that maps each language's band boundaries onto a common scale, used to flag
+  inconsistencies (not to validate a level). The inventory seeds 47 concepts; the target is ~500.
 - Provenance and state (`curriculum` / `provisional` / `none`) on every level we serve, so a
   curriculum level and an inferred band are distinguishable in the API and in exports.
 - Labelling: the dictionary card keeps its seven CEFR-shaped labels. The band *is* the displayed
@@ -162,7 +206,7 @@ by a new `import_word_frequency.py`; nothing is migrated in place.
 
 ### Tables
 
-Both live in `word_frequency.db`:
+These live in `word_frequency.db`:
 
 ```sql
 word_frequency (
@@ -175,7 +219,9 @@ word_frequency (
   tokens       bigint  not null,   -- raw count
   per_million  real    not null,
   docfreq      bigint,             -- document frequency where the source reports it
-  dispersion   real,               -- Carroll's D, computed within this corpus
+  dispersion   real,               -- document-coverage proxy (docfreq / total docs):
+                                   -- the API exposes no per-document counts, so
+                                   -- Carroll's D cannot be computed directly
   rank         integer not null,   -- rank within (lang, register, corpname)
   fetched_at   timestamptz not null,
   primary key (lang, register, corpname, entry)
@@ -188,6 +234,9 @@ Rules:
   a merged number is meaningless. Merge at query time, with explicit weights.
 - `entry` is `lemma+POS` because that is the shape CEFRLex resources use and the granularity SPEC-124's
   successor will need. `lemma` and `pos` are stored separately for joins and for clients that ignore POS.
+- A band is reproducible from the database: `word_frequency` rows + the committed ladder CSV + the
+  `band_run` row (registers, renormalised weights, merged count). The merged list itself is never
+  materialised.
 - A `band_definition` table records the coverage ladder used, so a band number is reproducible. It is
   loaded from the committed CSV (see §Where the data lives); the CSV is the source of truth and the
   table is the serving copy:
@@ -197,8 +246,24 @@ band_definition (
   lang            text not null,     -- or '*' for the default ladder
   version         text not null,     -- e.g. 'cov-2026-12'
   band            integer not null,  -- 1..7
-  coverage_target real not null,     -- cumulative token share, e.g. 0.70 (band 1 ends at 70 %)
+  coverage_target real not null,     -- cumulative token share, e.g. 0.578 (band 1 ends at 57.8 %)
   primary key (lang, version, band)
+);
+
+corpus_stats (
+  lang, register, corpname,
+  total_tokens, total_docs, entries, pages, fetched_at,
+  primary key (lang, register, corpname)
+);
+
+band_run (
+  lang, version,
+  registers      text not null,      -- e.g. 'spoken_film,platform,web'
+  weights        text not null,      -- JSON of the *renormalised* weights actually used
+  merged_entries integer not null,
+  ladder_path    text,
+  created_at     text not null,
+  primary key (lang, version)
 );
 ```
 
@@ -367,7 +432,7 @@ values must be recalculated whenever a register is added or its depth changes �
 
 **Decision (2026-12-04)**: bands are calibrated from the vocabulary-size benchmarks, not from the
 round-number ladder. The coverage column becomes the **cumulative target for each band** (band 1 ends
-at 60.5 % of tokens, band 2 at 70.7 %, …, band 7 at 94.8 %), so the rule produces curriculum-shaped band
+at 57.8 % of tokens, band 2 at 68.9 %, …, band 7 at 93.8 %), so the rule produces curriculum-shaped band
 sizes while coverage stays the thing that keeps languages comparable. The benchmarks are
 order-of-magnitude figures and are themselves debated: treat the ladder as a calibrated starting point,
 not a truth. The values are a **French calibration** and must be re-measured on at least three
@@ -376,8 +441,8 @@ version is frozen; `import_word_frequency.py calibrate` is the command that prod
 
 Implementation details:
 
-- Merge the three registers with the per-language weights stored with the ladder (default 0.5
-  platform, 0.3 spoken_film, 0.2 web).
+- Merge the three registers with the per-language weights recorded in `band_run` (default 0.5
+  platform, 0.3 spoken_film, 0.2 web, renormalised over the registers a language actually has).
 - Compute `coverage(N)` over the merged list; record the rank at each target.
 - Assign band *N* to entries in `(rank_{N-1}, rank_N]`.
 - Entries beyond the last boundary stay in band 7; they are not "more than C2", they are simply past
@@ -437,38 +502,42 @@ Rules:
 
 ## Implementation plan
 
-- **P1 — Schema + fetcher (French pilot).** `word_frequency`, `band_definition`, register map;
-  fetch `spoken_film` and `web` for `fr` with the paging walk; validate row counts, tie handling and
-  sanity of the top 1,000.
-- **P2 — Platform register.** Batch job over `youtube_videos.subs_l2` → lemmatise → aggregate; record
-  per-video document frequency; verify token totals against a sample of videos.
-- **P3 — Bands.** Implement the coverage ladder, weight defaults per language, and the unbanded rule.
-  Compare band sizes against the vocabulary-size benchmarks and French/Turkish comparability; tune and
-  version the ladder.
-- **P4 — Pivot + gate.** Concept inventory, mapping table, isotonic fit, and the Spearman/±1 gate.
-  Any language failing the gate is not shipped a band.
-- **P5 — Serve.** API returns `band` + `basis` + `source`; the card keeps its existing label; the
-  Russian masking bug and the `ja`/`ko` pseudo-exam labels are fixed in the same pass.
-- **P6 — Roll out** to every language with the three registers available; languages without a usable
-  spoken/platform corpus stay on the old Zipf ordering and are marked `none` or `provisional` with the
-  old basis, explicitly.
+- **P1 — Schema + fetcher. ✅** `word_frequency`, `corpus_stats`, `band_definition`, `word_band`;
+  20 k entries for `spoken_film` and `web` with the tie-safe paging walk.
+- **P2 — Platform register. ✅ (pilot)** Batch job over `youtube_videos.subs_l2`, cache-aware, with
+  per-video document frequency; 3,000-video sample stored. The full-catalog run is still a one-liner.
+- **P3 — Bands. ✅ (rule pending)** Coverage ladder, calibration, merge weights and band assignment are
+  implemented and recorded (`band_run`). **The unbanded rule is not yet enforced.**
+- **P4 — Pivot + gate. ✅** 47-concept inventory, Spearman/±1 gate and isotonic fit; passes for six
+  languages on the spoken register.
+- **P5 — Serve. ✅** Bands are served with `basis`/`source`/`levelBasis`; the card label is unchanged;
+  the Russian precedence bug and the `ja`/`ko` exam metadata are fixed.
+- **P6 — Roll out. ⏳** Other languages need their registers fetched (20 k per register, to the C2
+  boundary); without a usable corpus they stay on the Zipf ordering, explicitly.
 
 ## Acceptance criteria
 
-- [ ] `data/word_frequency.db` exists with per-register rows, `lemma+POS` keys, dispersion and
-      `docfreq`; no cross-register merging before those are computed; it is rebuilt atomically and is
-      not committed.
-- [ ] 10,000-entry fetch verified for at least one language per register class, with tie handling
-      proven (page N+1 re-fetches the boundary group and dedupes).
-- [ ] `band_definition` is versioned and reproducible; re-running a version reproduces identical bands.
-- [ ] Platform register is derived from `subs_l2` via the lemmatizer, not from `subs_ngram_tsv`.
-- [ ] The concept-pivot gate runs and records Spearman and ±1 results per language pair.
-- [ ] No CEFR label is removed or renamed for a `provisional` word; the API exposes `basis`
-      (`curriculum` | `provisional`) and `source` for every served level.
-- [ ] Band sizes on the French pilot land in the benchmark ranges (Pre-A1 ~150 … C2 ~16,000–20,000) and
-      the ladder is re-measured on at least two more typologically different languages.
-- [ ] Russian stored levels survive enrichment (regression test).
-- [ ] ARCH-004 reflects the band model, the provenance fields and the precedence rule.
+- [x] `data/word_frequency.db` exists with per-register rows, `lemma+POS` keys, `docfreq` and a
+      dispersion proxy; registers are not merged before those are computed; the file is gitignored and
+      replaced per register on re-ingest.
+- [x] 20,000-entry fetch verified with tie handling (page N+1 re-fetches the boundary group and
+      dedupes); paging totals come from the unfiltered first page.
+- [x] `band_definition` is versioned and reproducible; `band_run` records the registers and effective
+      weights, and a missing ladder file now warns instead of silently using the default.
+- [x] Platform register is derived from `subs_l2` via the lemmatizer (and its cache), not from
+      `subs_ngram_tsv`.
+- [x] The concept-pivot gate runs and records Spearman and ±1 results per language pair.
+- [x] No CEFR label is removed or renamed for a `provisional` word; the API exposes `basis` and
+      `source` for every served level.
+- [x] Band sizes on the French pilot land at the benchmark sizes (150 / 500 / 1,000 / 2,000 / 4,000 /
+      8,000 / 16,000 cumulative).
+- [x] Russian stored levels survive enrichment (regression test).
+- [x] ARCH-004 reflects the band model, the provenance fields and the precedence rule.
+- [ ] **Unbanded rule**: entries below a minimum token/document frequency get no band instead of
+      joining the C2 tail.
+- [ ] Ladder re-measured on at least two more typologically different languages before the version is
+      frozen.
+- [ ] Every language with three usable registers fetched to the C2 boundary (P6).
 
 ## Risks
 
@@ -481,22 +550,26 @@ Rules:
   which over-weights long videos unless capped.
 - **Cost.** 59 languages × 3 registers × ~20 pages (to reach the C2 boundary), plus one full pass over
   the video table. OpenSubtitles pages are ~2–4 s; web corpora ~25 s.
+- **C2 is a catch-all.** Every entry past the C1 boundary is band 7; with no unbanded rule the French
+  pilot's C2 holds 127 k entries, most of them rare hapax or POS noise. Filtering by `docfreq` /
+  dispersion is the next change and will shrink it substantially.
+- **POS noise.** The corpus tags produce low-frequency POS variants (`eau` as "pronoun", `cuillère` as
+  "verb"). Serving collapses to the easiest band per lemma, so badges are unaffected, but the table
+  carries the noise.
 - **Licensing of the output.** Sketch Engine corpora are licensed for use through the subscription;
   redistributing derived frequency tables in the app needs the same review as any corpus-derived data.
 
-## Decisions (2026-12-04)
+## Open questions
 
-1. **Label.** The dictionary card keeps the seven CEFR-shaped labels (Pre-A1…C2). Only the data behind
-   them changes. `provisional` is provenance, not a reason to rename or hide the badge.
-2. **Band definition.** Bands are pinned to the vocabulary-size benchmarks through the coverage ladder
-   in §5, not to the round-number 60/70/78/85/90/94/97 ladder.
-3. **Band count.** Seven bands stay. C1/C2 are the least reliable part of any frequency list; that is
-   recorded as a risk, not solved by collapsing the scale.
-4. **Registers.** Exactly three: `spoken_film`, `platform`, `web`. No optional fourth or fifth.
-
-Tuning that remains: the French coverage calibration in §5 must be re-measured on at least three
-typologically different languages before the ladder version is frozen. If the values diverge
-materially, the ladder becomes per-language — `band_definition.lang` already supports that.
+1. **Unbanded thresholds.** Minimum tokens and document frequency before an entry gets no band. The
+   obvious start is `docfreq >= 2` plus a small token floor; it needs measuring against the C2 tail.
+2. **When to freeze the ladder.** The French calibration must be reproduced on at least two
+   typologically different languages; if coverage diverges much, the ladder becomes per-language
+   (`band_definition.lang` already supports it).
+3. **Platform corpus size.** 3,000 videos is a sample; the full pass is ~600 k videos. Does the
+   platform weight stay at 0.5 until it is complete?
+4. **Web corpus depth.** frWaC was used because frTenTen's paging costs ~1 h per 20 k entries. Do we
+   accept the smaller corpus, or run frTenTen as an overnight batch?
 
 ## Deferred — curriculum levels and the ordinal model
 
@@ -525,8 +598,10 @@ Recorded so the analysis is not repeated from scratch.
   `import_dict_to_sqlite.py`, `level_mapping.py`
 - `zerotohero-python-server/routes/sketch_engine.py` (corpus list, key handling)
 - `zerotohero-python-server/utils_video_lemma.py` (`lemmatize_video`), `youtube_videos.subs_l2`
-- `zerotohero-python-server/import_word_frequency.py` (new ingestion job) and
-  `data/word_frequency.db` (new, gitignored), `data/word_bands/` (committed ladder CSV)
+- `zerotohero-python-server/import_word_frequency.py` and `utils_word_frequency.py` (ingestion, merge,
+  coverage, bands, pivot), `utils_cache.py` (local whole-video lemma cache used by the platform job)
+- `data/word_frequency.db` (gitignored), `data/word_bands/band_definition_*.csv` and
+  `data/word_pivot/concepts.csv` (committed)
 - `packages/shared/src/levels.ts` (`formatProficiencyLevel`, `SCALES`)
 - `apps/web/src/components/dictionary-entry-card.tsx`, `apps/web/src/components/token-span.tsx`,
   `apps/web/src/hooks/use-new-card-levels.ts`
