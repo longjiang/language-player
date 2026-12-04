@@ -26,7 +26,7 @@ import { popupLogger } from '@/lib/logger';
 import { suppressReaderTap } from '@/lib/reader-tap-guard';
 import { ErrorNotice } from '@/components/ui/error-notice';
 import { TOKENIZER_CONFIG, type DictionaryEntry } from '@langplayer/shared';
-import { baseCode, DEFAULT_AI_FOLLOW_UPS } from '@langplayer/utils';
+import { baseCode, DEFAULT_AI_FOLLOW_UPS, mergePopupEntries } from '@langplayer/utils';
 import { useRouter } from 'expo-router';
 import { useDictionaryContext } from '@/contexts/DictionaryContext';
 import { useSyncStatus } from '@/contexts/SyncStatusContext';
@@ -370,6 +370,10 @@ export function DictionaryPopup({
 
     const l1 = l1Lang.code;
     const lookupWord = lemma && lemma !== word ? lemma : word;
+    // The clicked surface form is looked up as well as its lemma (SPEC-125):
+    // a homograph can be a dictionary head in its own right — French "liasse"
+    // (noun: wad, bundle) lemmatizes to "lier" (verb: to link), and the noun is
+    // the sense in the sentence.
     const alsoLookupSurface = lookupWord !== word;
     const textBatch = alsoLookupSurface ? [lookupWord, word] : [lookupWord];
 
@@ -390,10 +394,20 @@ export function DictionaryPopup({
 
     // Log what the popup resolved for a token (surface, lemma, pronunciation,
     // and the entry ids/heads) so lookup mismatches traceable from Metro.
-    const publishResults = (merged: DictionaryEntry[], source: string) => {
+    //
+    // `primary` is always the lemma's list and `surface` the clicked surface
+    // form's own entries (SPEC-125): they are merged here, lemma cards first
+    // and deduped by entry id, so a homograph such as French "liasse" (noun:
+    // wad, bundle) is shown alongside the "lier" its lemma resolved to.
+    const publishResults = (
+      primary: DictionaryEntry[],
+      surface: DictionaryEntry[],
+      source: string,
+    ) => {
+      const merged = mergePopupEntries(primary, surface);
       for (const e of merged) if (e.id) setCachedEntryById(l2, e);
       if (!cancelled) {
-        log(`🎙 POPUP-LOOKUP word=${JSON.stringify(word)} lemma=${JSON.stringify(lookupWord)} pron=${JSON.stringify(tokenPron ?? null)} entries=${JSON.stringify(merged.map((e) => ({ id: e.id, head: e.head })))} (${source})`);
+        log(`🎙 POPUP-LOOKUP word=${JSON.stringify(word)} lemma=${JSON.stringify(lookupWord)} pron=${JSON.stringify(tokenPron ?? null)} entries=${JSON.stringify(merged.map((e) => ({ id: e.id, head: e.head })))} primary=${JSON.stringify(primary.map((e) => ({ id: e.id, head: e.head })))} surface=${JSON.stringify(surface.map((e) => ({ id: e.id, head: e.head })))} (${source})`);
         if (popupLookupStartRef.current !== null) {
           log(`[DictionaryPopup] ⏱ LOOKUP-READY ${source} latency=${Date.now() - popupLookupStartRef.current}ms entries=${merged.length}`);
         }
@@ -405,27 +419,14 @@ export function DictionaryPopup({
     const run = async () => {
       if (allCached) {
         const primaryResults = getCachedEntries(l2, lookupWord) ?? [];
-        const surfaceResults = alsoLookupSurface
-          ? (getCachedEntries(l2, word) ?? []).filter(
-              (entry: DictionaryEntry) => !primaryResults.some((p: DictionaryEntry) => p.id === entry.id),
-            )
-          : [];
-        const merged = [...primaryResults, ...surfaceResults];
-        publishResults(merged, 'cache');
+        const surfaceResults = alsoLookupSurface ? (getCachedEntries(l2, word) ?? []) : [];
+        publishResults(primaryResults, surfaceResults, 'cache');
         return;
       }
 
       // Cache miss — fetch from server
       setLoading(true);
       try {
-        const seenIds = new Set<string>();
-        const dedupe = (list: DictionaryEntry[]) => list.filter((e) => {
-          if (!e.id) return true;
-          if (seenIds.has(e.id)) return false;
-          seenIds.add(e.id);
-          return true;
-        });
-
         // Offline SQLite first (precompiled file or legacy central table).
         // Popup uses exact-only lookups so substring heads (но/ст inside
         // "остановиться") never pollute the cards — mirroring web's exact
@@ -439,11 +440,10 @@ export function DictionaryPopup({
         const offlineMap = await lookupOfflineManyByL2(l2, textBatch);
         const offlinePrimary = offlineMap.get(lookupWord) ?? [];
         const offlineSurface = alsoLookupSurface ? (offlineMap.get(word) ?? []) : [];
-        const offlineExact = dedupe([...offlinePrimary, ...offlineSurface]);
-        if (offlineExact.length > 0) {
+        if (offlinePrimary.length > 0 || offlineSurface.length > 0) {
           if (offlinePrimary.length > 0) setCachedEntries(l2, lookupWord, offlinePrimary);
           if (alsoLookupSurface && offlineSurface.length > 0) setCachedEntries(l2, word, offlineSurface);
-          publishResults(offlineExact, 'offline-exact');
+          publishResults(offlinePrimary, offlineSurface, 'offline-exact');
           return;
         }
 
@@ -456,11 +456,10 @@ export function DictionaryPopup({
             ? lookupOfflineByL2(l2, word).then((r) => r ?? [])
             : Promise.resolve([]),
         ]);
-        const offlineMerged = dedupe([...offlinePrimaryFuzzy, ...offlineSurfaceFuzzy]);
-        if (offlineMerged.length > 0) {
+        if (offlinePrimaryFuzzy.length > 0 || offlineSurfaceFuzzy.length > 0) {
           setCachedEntries(l2, lookupWord, offlinePrimaryFuzzy);
           if (alsoLookupSurface) setCachedEntries(l2, word, offlineSurfaceFuzzy);
-          publishResults(offlineMerged, 'offline');
+          publishResults(offlinePrimaryFuzzy, offlineSurfaceFuzzy, 'offline');
           return;
         }
 
@@ -486,7 +485,11 @@ export function DictionaryPopup({
           }
         }
 
-        // Also individually fetch the surface form if it wasn't in the batch
+        // Also individually fetch the surface form if it wasn't in the batch.
+        // Unlike web (exact-head batch only), mobile keeps its richer chain
+        // here: when the batch has no exact head for the surface, this is what
+        // lets a missing form still show a card. Divergence recorded in
+        // SPEC-125 § Open questions.
         let surfaceResults: DictionaryEntry[] = [];
         if (alsoLookupSurface) {
           const surfaceCached = getCachedEntries(l2, word);
@@ -497,13 +500,9 @@ export function DictionaryPopup({
             surfaceResults = surfaceRes.results ?? [];
             setCachedEntries(l2, word, surfaceResults);
           }
-          surfaceResults = surfaceResults.filter(
-            (entry: DictionaryEntry) => !primaryResults.some((p: DictionaryEntry) => p.id === entry.id),
-          );
         }
 
-        const merged = [...primaryResults, ...surfaceResults];
-        publishResults(merged, 'online');
+        publishResults(primaryResults, surfaceResults, 'online');
       } catch (e: any) {
         if (!cancelled) {
           setError(localizedError(tRef.current, e));
