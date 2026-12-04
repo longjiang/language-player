@@ -784,9 +784,8 @@ cd android && ./gradlew bundleRelease
 
 ## Problems encountered
 
-Two real failures were hit on 2026-08-06 while producing the first App
-Store–ready archive. Both are documented so they are not re-diagnosed from
-scratch.
+Several real failures were hit while producing App Store–ready archives.
+They are documented so they are not re-diagnosed from scratch.
 
 ### 1. RNSVG `RNSVGForeignObjectManager.mm` compile failure under `-jobs 4` (transient)
 
@@ -847,6 +846,46 @@ production run (verified: `NODE_ENV=production` → loads `.env.production.local
 `xcodebuild` bundle phase can hit a stale bundle path, the file must be treated
 as a **defense-in-depth fallback, never the primary mechanism**. The explicit
 command-line env var is the source of truth for release builds.
+
+### 4. Release archive fails at "Bundle React Native code and images": `import()` cannot be compiled by Hermes
+
+**Symptom** (3.11.0 / build 32, 2026-12-04, Xcode 27.2): the archive compiles
+every pod, bundles the JS (`iOS Bundled … (4597 modules)`), and then dies in
+the `Bundle React Native code and images` phase with:
+
+```text
+main.jsbundle:428083:26: error: Invalid expression encountered
+          var fs = await import(/* webpackIgnore: true */
+                                ^~~~~~~~~~~~~~~~~~~~~~~~
+main.jsbundle:428085:32: error: Invalid expression encountered
+          var nodePath = await import(/* webpackIgnore: true */
+Emitted 2 errors. exiting.
+** ARCHIVE FAILED **
+```
+
+**Diagnosis:** Hermes' bytecode compiler in this toolchain has **no support for
+dynamic `import()`** — `hermesc` rejects it in isolation too
+(`printf 'var x = await import("fs")' | hermesc -emit-binary`) — and Babel
+leaves a dependency's `import()` untouched because Metro reports that the
+runtime supports it, so hermesc is the first tool to complain. The two calls
+belong to `kuromoji-ko`'s bundled `dist` (`loadArrayBuffer`'s Node branch:
+`await import("fs/promises")`, `await import("path")`). That branch is guarded
+by `typeof process !== "undefined" && process.versions?.node`, so it is dead in
+React Native and already has a `try/catch` that falls back to `fetch()`.
+Debug builds never surface this: they serve JS from Metro and are never
+bytecode-compiled, which is why every dev build on the same tree worked.
+
+**Fix (committed, not a node_modules patch):** a Babel plugin in
+`apps/mobile/babel.config.js` rewrites `import()` into a rejected promise for
+files under `node_modules` only (app code keeps its lazy `import()` semantics),
+so the dead branch still throws into the same `catch` and the `fetch()` path is
+unchanged. No dependency is forked, and Android's Release bundle gets the same
+protection.
+
+**Do not** "fix" this by removing Korean tokenization, by `-jobs 1`, or by
+disabling Hermes (`expo.jsEngine` in `ios/Podfile.properties.json` is
+`hermes`). If a future dependency's dynamic import is on a live path, rewrite
+that call site — a rejected promise would only be correct for a dead branch.
 
 ## Release checklist (per release — tick these for each new release)
 
