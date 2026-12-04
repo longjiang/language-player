@@ -132,7 +132,37 @@ allows: better inputs, comparable bands, and provenance so nobody has to guess w
 
 ## Data model
 
-New table, written by the ingestion jobs:
+### Where the data lives
+
+| Artifact | Location | Committed? |
+|---|---|---|
+| `word_frequency` / `band_definition` rows | `zerotohero-python-server/data/word_frequency.db` (SQLite) | no — built |
+| Ladder source of truth | `zerotohero-python-server/data/word_bands/band_definition_<version>.csv` | yes, in the Python repo |
+| Raw fetch output per corpus | `zerotohero-python-server/data/word_frequency/{lang}/{register}.csv` | no |
+| Platform token counts | Supabase `youtube_videos.subs_l2`, read during ingestion only | n/a |
+
+**Not Supabase.** Everything here is derived, static, and read on every dictionary lookup — and that
+lookup already runs in the Flask process against a local SQLite file (`data/dictionaries.db`, opened
+`mode=ro` by `utils_dictionary.py`). Putting ~3.5 M rows in Postgres would add a network hop to each
+lookup, a migration and an RLS surface, for no benefit. The only Supabase access is the ingestion read
+of `subs_l2`.
+
+**Not inside `dictionaries.db`.** That file is 1.5 GB and is rebuilt by `import_dict_to_sqlite.py`;
+word frequency has a different refresh cadence (corpora change monthly, dictionaries rarely) and wants
+an atomic rebuild: write `word_frequency.db.tmp`, then `os.replace`. The loader opens it as a second
+read-only connection. If the two-file split ever gets in the way, the tables can move without an API
+change because `utils_dictionary` hides the path.
+
+**The ladder is config, not data.** It is committed as a small CSV next to `data/frequency-lists/`
+(42 CSVs already live there) and loaded into `band_definition` at build time. The monorepo ignores the
+whole Python server directory (AGENTS.md), so that commit belongs in the Python server repo.
+
+Volume: ~59 languages × 3 registers × 20,000 entries ≈ 3.5 M rows, roughly 0.5 GB with indexes. Built
+by a new `import_word_frequency.py`; nothing is migrated in place.
+
+### Tables
+
+Both live in `word_frequency.db`:
 
 ```sql
 word_frequency (
@@ -158,15 +188,16 @@ Rules:
   a merged number is meaningless. Merge at query time, with explicit weights.
 - `entry` is `lemma+POS` because that is the shape CEFRLex resources use and the granularity SPEC-124's
   successor will need. `lemma` and `pos` are stored separately for joins and for clients that ignore POS.
-- A `band_definition` table (or a versioned JSON in the server) records the coverage ladder used, so a
-  band number is reproducible:
+- A `band_definition` table records the coverage ladder used, so a band number is reproducible. It is
+  loaded from the committed CSV (see §Where the data lives); the CSV is the source of truth and the
+  table is the serving copy:
 
 ```sql
 band_definition (
   lang            text not null,     -- or '*' for the default ladder
   version         text not null,     -- e.g. 'cov-2026-12'
   band            integer not null,  -- 1..7
-  coverage_target real not null,     -- cumulative token share, e.g. 0.60
+  coverage_target real not null,     -- cumulative token share, e.g. 0.70 (band 1 ends at 70 %)
   primary key (lang, version, band)
 );
 ```
@@ -416,8 +447,9 @@ Rules:
 
 ## Acceptance criteria
 
-- [ ] `word_frequency` exists with per-register rows, `lemma+POS` keys, dispersion and `docfreq`;
-      no cross-register merging before those are computed.
+- [ ] `data/word_frequency.db` exists with per-register rows, `lemma+POS` keys, dispersion and
+      `docfreq`; no cross-register merging before those are computed; it is rebuilt atomically and is
+      not committed.
 - [ ] 10,000-entry fetch verified for at least one language per register class, with tie handling
       proven (page N+1 re-fetches the boundary group and dedupes).
 - [ ] `band_definition` is versioned and reproducible; re-running a version reproduces identical bands.
@@ -485,6 +517,8 @@ Recorded so the analysis is not repeated from scratch.
   `import_dict_to_sqlite.py`, `level_mapping.py`
 - `zerotohero-python-server/routes/sketch_engine.py` (corpus list, key handling)
 - `zerotohero-python-server/utils_video_lemma.py` (`lemmatize_video`), `youtube_videos.subs_l2`
+- `zerotohero-python-server/import_word_frequency.py` (new ingestion job) and
+  `data/word_frequency.db` (new, gitignored), `data/word_bands/` (committed ladder CSV)
 - `packages/shared/src/levels.ts` (`formatProficiencyLevel`, `SCALES`)
 - `apps/web/src/components/dictionary-entry-card.tsx`, `apps/web/src/components/token-span.tsx`,
   `apps/web/src/hooks/use-new-card-levels.ts`
