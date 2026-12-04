@@ -349,19 +349,21 @@ That is not curriculum-shaped: the first band would hold 60 lemmas, and the last
 
 | band | target lemmas | coverage at that rank (merged fr pilot) |
 |---|---|---|
-| Pre-A1 | 150 | 60.5 % |
-| A1 | 500 | 70.7 % |
-| A2 | 1,000 | 76.9 % |
-| B1 | 2,000 | 83.0 % |
-| B2 | 4,000 | 88.2 % |
-| C1 | 8,000 | 92.1 % |
-| C2 | 16,000 | 94.8 % |
+| Pre-A1 | 150 | 57.8 % |
+| A1 | 500 | 68.9 % |
+| A2 | 1,000 | 75.2 % |
+| B1 | 2,000 | 81.3 % |
+| B2 | 4,000 | 86.6 % |
+| C1 | 8,000 | 90.7 % |
+| C2 | 16,000 | 93.8 % |
 
 The coverage column is the **calibration output**, not a guess: `calibrate` reads the coverage reached at
 each benchmark rank on the merged list and writes it to the ladder. It is lower than the subtitle-only
-curve above because the web register adds a long tail of diverse vocabulary. The French pilot
-(spoken + web, 30,539 merged entries) lands at exactly 150/500/1,000/2,000/4,000/8,000/16,000
-cumulative entries; the tail beyond 16,000 stays in C2.
+curve above because the platform and web registers add a long tail of diverse vocabulary. The French
+pilot (spoken + platform + web, 135,463 merged entries) lands at exactly
+150/500/1,000/2,000/4,000/8,000/16,000 cumulative entries; the tail beyond 16,000 stays in C2. The
+values must be recalculated whenever a register is added or its depth changes — the first calibration
+(60.5 % at 150) was measured before the platform register existed.
 
 **Decision (2026-12-04)**: bands are calibrated from the vocabulary-size benchmarks, not from the
 round-number ladder. The coverage column becomes the **cumulative target for each band** (band 1 ends
