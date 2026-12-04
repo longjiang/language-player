@@ -219,7 +219,7 @@ which are unreliable here (`preloaded/OS_fr` is tagged `non_web, specialized`, n
 | Register | Source | Notes |
 |---|---|---|
 | `spoken_film` | `preloaded/OS_<code>` | 60 corpora / **59 languages** in the cached list; aligned with 49–59 languages |
-| `web` | `preloaded/<lang>ten<year>` (e.g. `frtenten22_fl3`) | broad, high-volume; prefer the `main`-access corpus over the `trial` one |
+| `web` | `preloaded/<lang>ten<year>` (e.g. `frtenten22_fl3`) | broad, high-volume; prefer the `main`-access corpus over the `trial` one. The French pilot uses `preloaded/frwac1_1_ws`: `wlmaxfreq` paging on frTenTen costs ~3 min/page (~1 h for 20k), while frWaC pages in ~3 s |
 | `platform` | our own `youtube_videos.subs_l2` | the register learners actually consume; see §2 |
 
 Exactly three registers — no optional fourth/fifth (decided 2026-12-04). Each extra corpus costs a
@@ -347,24 +347,30 @@ ladder 60/70/78/85/90/94/97 % lands on French subtitles at:
 That is not curriculum-shaped: the first band would hold 60 lemmas, and the last would not fit in the
 10,000 fetched. Pinning the curve to the vocabulary-size benchmarks instead:
 
-| band | target lemmas | coverage reached (French subtitles) |
+| band | target lemmas | coverage at that rank (merged fr pilot) |
 |---|---|---|
-| Pre-A1 | ~150 | ~70 % |
-| A1 | ~500 | 81 % |
-| A2 | ~1,000 | 86 % |
-| B1 | ~2,000 | 90 % |
-| B2 | ~4,000 | 94 % |
-| C1 | ~8,000 | 96 % |
-| C2 | ~16,000–20,000 | ~97.5 % (estimate beyond the 10k sample) |
+| Pre-A1 | 150 | 60.5 % |
+| A1 | 500 | 70.7 % |
+| A2 | 1,000 | 76.9 % |
+| B1 | 2,000 | 83.0 % |
+| B2 | 4,000 | 88.2 % |
+| C1 | 8,000 | 92.1 % |
+| C2 | 16,000 | 94.8 % |
+
+The coverage column is the **calibration output**, not a guess: `calibrate` reads the coverage reached at
+each benchmark rank on the merged list and writes it to the ladder. It is lower than the subtitle-only
+curve above because the web register adds a long tail of diverse vocabulary. The French pilot
+(spoken + web, 30,539 merged entries) lands at exactly 150/500/1,000/2,000/4,000/8,000/16,000
+cumulative entries; the tail beyond 16,000 stays in C2.
 
 **Decision (2026-12-04)**: bands are calibrated from the vocabulary-size benchmarks, not from the
-round-number ladder. The coverage column above becomes the **cumulative target for each band** (band 1
-ends at ~70 % of tokens, band 2 at 81 %, …, band 7 at ~97.5 %), so the rule produces curriculum-shaped
-band sizes while coverage stays the thing that keeps languages comparable. The benchmarks are
+round-number ladder. The coverage column becomes the **cumulative target for each band** (band 1 ends
+at 60.5 % of tokens, band 2 at 70.7 %, …, band 7 at 94.8 %), so the rule produces curriculum-shaped band
+sizes while coverage stays the thing that keeps languages comparable. The benchmarks are
 order-of-magnitude figures and are themselves debated: treat the ladder as a calibrated starting point,
-not a truth. Those numbers are a **French calibration**; they must be re-measured on at least three
+not a truth. The values are a **French calibration** and must be re-measured on at least three
 typologically different languages (one Romance, one agglutinative, one isolating/segmented) before the
-version is frozen.
+version is frozen; `import_word_frequency.py calibrate` is the command that produces them.
 
 Implementation details:
 
