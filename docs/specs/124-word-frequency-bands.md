@@ -5,7 +5,7 @@
 - **Spec ID**: SPEC-124
 - **Feature**: Register-aware word frequency tables (OpenSubtitles / platform subtitles / web) and
   coverage-based, cross-language-consistent frequency bands for dictionary ordering and badges
-- **Status**: draft
+- **Status**: in-progress (P1–P5 implemented for the French pilot; other languages pending)
 - **Created**: 2026-12-04
 - **Last Updated**: 2026-12-04 (rev. 2 — label, band definition, band count and register set decided;
   curriculum levels and the ordinal model deferred, see

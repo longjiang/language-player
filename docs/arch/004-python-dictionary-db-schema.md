@@ -357,8 +357,17 @@ Word levels mirror Classic's `FrequencyAssigner`:
 
 1. **Canonical DB levels win.** If the dictionary row has canonical levels
    (e.g. HSK for Chinese), they are returned as-is and `frequencyLevel` is
-   `null` — frequency never overrides them.
-2. **Otherwise, per-language rank-based thresholds.** The level is derived
+   `null` — the band never overrides them. Each level item carries
+   `basis: "curriculum"`.
+2. **A serving band, when one exists (SPEC-124).** `_enrich_entry` asks
+   `data/word_frequency.db` (`word_band`, ladder `cov-2026-12`) for the
+   headword. A hit sets `frequencyLevel` to that band (1–7) and returns a CEFR
+   label marked `basis: "provisional"` with the ladder version as `source`.
+   Lookups are case-insensitive, and a lemma's multiple POS rows collapse to
+   the easiest band. The table is process-cached and read-only: if the file
+   or the language's rows are missing, the lookup falls through to step 3, so
+   a partial rollout cannot break the API.
+3. **Otherwise, per-language rank-based thresholds.** The level is derived
    from the language's own Zipf list using Classic's doubling-bucket scheme:
    the list is split into 127 shares (`2^0 + … + 2^6`), level 1 gets 1 share,
    level 2 gets 2, … level 7 gets 64, and each level's threshold is the Zipf
@@ -368,7 +377,7 @@ Word levels mirror Classic's `FrequencyAssigner`:
    Implemented in `utils_dictionary.py`
    (`_derive_level_thresholds` / `_frequency_to_level`), computing the
    thresholds once per language from the same CSVs and caching them.
-3. **No frequency → no level.** Words without a Zipf score get
+4. **No frequency → no level.** Words without a band or a Zipf score get
    `frequencyLevel: null` and `levels: null` (never "level 7"); they are
    "unclassified" and treated as hard by the `hardWords` phonetics filter.
 
@@ -389,15 +398,23 @@ were unaffected. The fix shifts levels for every affected language by up to
 ±3 bands, so expect saved-word ordering and phonetics filters to change.
 Regression test: `test_dictionary.py::TestFrequencyLevelCodes`.
 
-Note that this only makes the thresholds match the documented scheme; the CEFR
-label is still a frequency band, not curriculum data. Today only `zh` (HSK)
-carries curriculum levels; Open Russian's A1/A2 are handpicked (322 rows) but
-its B1–C2 follow usage frequency, so `ru` is not a curriculum source either.
-See [SPEC-124](../specs/124-word-frequency-bands.md) for the register-aware
-frequency tables and coverage-based bands that replace the single Zipf cut.
-The badge label stays the same; only the data behind it changes. Sourcing
-real curriculum levels per language is deferred there — the CEFRLex family
-is published under CC BY-NC-SA, which a paid tier cannot ship.
+**Provenance.** Every served level carries `basis` (`curriculum` |
+`provisional`) and a `source`; the entry carries `levelBasis` summarising
+them. Canonical levels are `curriculum`; bands and Zipf levels are
+`provisional`. This is what lets an export or support tool distinguish a real
+curriculum level from a frequency inference without changing the badge.
+
+**Russian precedence (fixed 2026-12-04).** Open Russian's stored A1/A2 now
+overrides the frequency-derived level instead of being masked by it — the old
+`if not entry.get("levels")` guard was dead code because `_enrich_entry`
+always attached a level first. `frequencyLevel` is retained for ordering.
+
+The badge label is unchanged: it is still a frequency-derived band for every
+language except `zh` (HSK) and the handpicked `ru` A1/A2. What SPEC-124
+changed is the data behind it — register-aware frequencies, dispersion,
+coverage-based bands — plus the provenance above. Sourcing real curriculum
+levels is deferred there: the CEFRLex family is published under CC BY-NC-SA,
+which a paid tier cannot ship.
 
 ---
 
