@@ -401,3 +401,29 @@ export type {
   ChatFeedbackTurn,
   CorrectiveFeedbackSource,
 } from './corrective-feedback';
+
+export {
+  LEVEL_TEST_ITEM_COUNT,
+  LEVEL_TEST_BAND_SPACING,
+  LEVEL_TEST_COVERAGE_THRESHOLD,
+  LEVEL_TEST_ENGINE,
+  LEVEL_TEST_MAX_PER_BAND,
+  bandDifficulty,
+  classifyLevelTest,
+  createLevelTestState,
+  estimateLevelTestSize,
+  levelFromTheta,
+  levelInterval,
+  levelTestBandOutcomes,
+  levelTestCorrectProbability,
+  levelTestKnowingProbability,
+  levelTestPosterior,
+  nextLevelTestBand,
+  recordLevelTestResponse,
+  roundToSignificant,
+} from './level-test';
+export type {
+  LevelTestClassification,
+  LevelTestPosterior,
+  LevelTestState,
+} from './level-test';

@@ -332,6 +332,11 @@ interval: [L_lo, L_hi] from the 5th/95th posterior percentiles mapped to level u
 - **Boundary rule:** when the 90 % interval spans a boundary, the headline shows both labels
   (`B1–B2`, `HSK 3–4`), not the point estimate alone. Only an interval that falls inside one band
   is stated as a single level.
+- **The interval normally spans two labels.** SE ≈ 0.66 is wider than half a 1.2-logit level, so
+  ~99 % of simulated runs report an adjacent pair ("B1–B2"); a single label is the exception, for a
+  confident run whose interval falls inside one band. That is the honest shape of a 24-item
+  placement, and the reason the point estimate — not the interval — is what "Use this level"
+  writes (D7).
 - **Clamped extremes** are their own case: an interval starting at 1 reports "at or below Pre-A1"
   rather than "Pre-A1 ± 0"; likewise at 7.
 
