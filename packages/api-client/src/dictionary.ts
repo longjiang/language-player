@@ -1,9 +1,11 @@
 import { apiClient } from './client';
+import { levelTestItemsQuery } from '@langplayer/shared';
 import type {
   DictionaryLookupResponse,
   DictionaryAutocompleteResponse,
   DictionaryEntry,
   DictionaryDownloadResponse,
+  LevelTestItemsResponse,
   Token,
   LemmatizeResponse,
 } from '@langplayer/shared';
@@ -61,6 +63,25 @@ export function useDictionary() {
       apiClient.delete<void>('/dictionary/save', {
         params: { word, lang },
       }),
+
+    /**
+     * A block of Level Test items (SPEC-127). GET /dictionary/level-test/items
+     *
+     * The server samples from the Word List index; the client sends the bands
+     * it wants next, the heads it has already tested, and a per-run seed.
+     */
+    levelTestItems: (params: {
+      l2: string;
+      scale: string;
+      l1: string;
+      bands: number[];
+      perBand: number;
+      exclude?: string[];
+      seed: string;
+    }) =>
+      apiClient.get<LevelTestItemsResponse>(
+        `/dictionary/level-test/items?${levelTestItemsQuery(params)}`,
+      ),
 
     /** Download offline dictionary data. GET /dictionary/download */
     downloadDictionary: (l2: string, l1?: string, limit?: number) =>
