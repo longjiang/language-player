@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import JSZip from 'jszip';
 import {
   findSpineIndex,
@@ -79,10 +80,27 @@ describe('imageArchiveKey (inline image resolution)', () => {
   });
 
   it('every <img>/<image> src in real books resolves to a real zip entry', async () => {
+    const dir = 'tmp/testing-assets/epub/ja';
+    // macOS stores Japanese file names in NFD, so an NFC literal misses a file
+    // that is present on disk. Resolve by normalized comparison, and skip only
+    // what is genuinely absent (the corpus is local and not committed).
+    const onDisk = new Map<string, string>();
+    if (existsSync(dir)) {
+      for (const name of readdirSync(dir)) onDisk.set(name.normalize('NFC'), join(dir, name));
+    }
     const files = [
-      'tmp/testing-assets/epub/ja/2009 村上春樹 - 1Q84 BOOK2.epub',
-      'tmp/testing-assets/epub/ja/2016 村田沙耶香 - コンビニ人間.epub',
-    ];
+      '2009 村上春樹 - 1Q84 BOOK2.epub',
+      '2016 村田沙耶香 - コンビニ人間.epub',
+    ]
+      .map((name) => onDisk.get(name.normalize('NFC')))
+      .filter((path): path is string => path !== undefined);
+
+    if (files.length === 0) {
+      // No local corpus: nothing to verify, rather than a hard failure that
+      // looks like a regression.
+      return;
+    }
+
     for (const file of files) {
       const zip = await JSZip.loadAsync(readFileSync(file));
       const container = await zip.file('META-INF/container.xml')!.async('text');
