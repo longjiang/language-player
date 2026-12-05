@@ -26,6 +26,8 @@ const RUN_KEY = (l2: string) => `zthLevelTest:${l2}:run`;
 const HISTORY_KEY = (l2: string) => `zthLevelTest:${l2}:history`;
 const EXPOSURE_KEY = (l2: string) => `zthLevelTestExposure:${l2}`;
 const CHOICES_KEY = 'zthLevelTestChoices';
+const RETURN_KEY = 'zthLevelTest:returnTo';
+const RETURN_TTL_MS = 30 * 60 * 1000;
 
 async function readJson<T>(key: string, fallback: T): Promise<T> {
   try {
@@ -153,4 +155,31 @@ export function getLevelTestChoiceManager(): Promise<LevelTestChoiceManager> {
     })();
   }
   return managerPromise;
+}
+
+/**
+ * Remember where a learner was before taking the test (onboarding or the
+ * level step after switching), so applying the level can finish that step.
+ * One-shot: reading clears it, and a stale entry is ignored.
+ */
+export async function setLevelTestReturnTo(path: string): Promise<void> {
+  try {
+    await AsyncStorage.setItem(RETURN_KEY, JSON.stringify({ path, at: Date.now() }));
+  } catch {
+    // Storage unavailable: the learner stays on the result screen, as before.
+  }
+}
+
+export async function takeLevelTestReturnTo(): Promise<string | undefined> {
+  try {
+    const raw = await AsyncStorage.getItem(RETURN_KEY);
+    await AsyncStorage.removeItem(RETURN_KEY);
+    if (!raw) return undefined;
+    const parsed = JSON.parse(raw) as { path?: string; at?: number };
+    if (!parsed?.path) return undefined;
+    if (typeof parsed.at === 'number' && Date.now() - parsed.at > RETURN_TTL_MS) return undefined;
+    return parsed.path;
+  } catch {
+    return undefined;
+  }
 }

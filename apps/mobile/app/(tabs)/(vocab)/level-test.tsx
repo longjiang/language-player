@@ -13,6 +13,7 @@ import { PageContainer } from '@/components/layout/PageContainer';
 import { Button } from '@/components/ui/button';
 import { Pressable } from '@/components/ui/pressable';
 import { ICON_MUTED } from '@/lib/theme-colors';
+import { takeLevelTestReturnTo } from '@/lib/level-test';
 
 /**
  * Study → Level Test (SPEC-127), mobile port.
@@ -61,8 +62,13 @@ export default function LevelTestScreen() {
     (level: number) => {
       setLevel(level);
       Toast.show({ type: 'success', text1: t('level_test.applied_toast', { level: label(level) }) });
+      // Finishes onboarding / the switch prompt when the test was opened from
+      // a level step; from the drawer there is no target and we stay.
+      void takeLevelTestReturnTo().then((target) => {
+        if (target) router.replace(target as never);
+      });
     },
-    [label, setLevel, t],
+    [label, router, setLevel, t],
   );
 
   const onSeeWords = useCallback(

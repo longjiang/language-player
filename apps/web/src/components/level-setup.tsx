@@ -17,6 +17,7 @@ import { useProgress } from '@/hooks/use-progress';
 import { useT } from '@/hooks/use-t';
 import { languageName } from '@/lib/language-data';
 import { supportsLevelTest } from '@langplayer/shared';
+import { setLevelTestReturnTo } from '@/lib/level-test';
 
 interface LevelSetupProps {
   l1: string;
@@ -51,6 +52,7 @@ export function LevelSetup({ l1, l2, onDone, primaryLabelKey = 'action.continue'
       {supportsLevelTest(l2) && (
         <Link
           href={`/${l1}/${l2}/level-test`}
+          onClick={() => setLevelTestReturnTo(`/${l1}/${l2}/explore`)}
           className="mt-3 inline-block text-sm text-primary underline-offset-2 hover:underline"
         >
           {t('level_test.cta_profile')}

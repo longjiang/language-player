@@ -20,6 +20,7 @@ import { useProgress } from '@/hooks/use-progress';
 import { useT } from '@/hooks/use-t';
 import { useLevelTest } from '@/hooks/use-level-test';
 import { LevelTestResultView } from './level-test-result';
+import { takeLevelTestReturnTo } from '@/lib/level-test';
 
 export function LevelTestView() {
   const { l1, l2 } = useLanguage();
@@ -59,8 +60,13 @@ export function LevelTestView() {
     (level: number) => {
       setLevel(level);
       toast.success(t('level_test.applied_toast', { level: label(level) }));
+      // Onboarding and the switch prompt send the learner here *as a step*;
+      // applying the level finishes that step. From the Study menu there is no
+      // target and the result screen stays put.
+      const target = takeLevelTestReturnTo();
+      if (target) router.replace(target);
     },
-    [label, setLevel, t],
+    [label, router, setLevel, t],
   );
 
   const onSeeWords = useCallback(

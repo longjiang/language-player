@@ -109,7 +109,7 @@ which door it came through.
 | Title | `level_setup.title` — "What's your level?" |
 | Body | `msg.set_level_for_recommendations` — "Set your current {l2} level for personalized video recommendations." |
 | Select | `LanguageLevelSelect`, all seven levels, the L2's primary scale (HSK / JLPT / TOPIK / IELTS / CEFR) with CEFR fallback |
-| Test offer | `level_test.cta_profile` — "Not sure? Test my level" → `/[l1]/[l2]/level-test`; **rendered only when `supportsLevelTest(l2)`**, because the test route 404s otherwise |
+| Test offer | `level_test.cta_profile` — "Not sure? Test my level" → `/[l1]/[l2]/level-test`; **rendered only when `supportsLevelTest(l2)`**, because the test route 404s otherwise. Clicking it records `/[l1]/[l2]/explore` as the return target (one-shot session key, 30-minute TTL), so applying a level at the end of the test finishes the step instead of stranding the learner on the result |
 | Primary | `action.continue` — enabled only once a level is chosen; writes `progress[l2].level` on selection, so Skip never undoes a choose-then-change |
 | Secondary | `action.skip` — always available, writes nothing |
 
@@ -246,7 +246,9 @@ already carries the test on that page.
 6. The Word List header shows no test link on either platform, and no locale contains
    `level_test.cta_from_word_list`.
 7. The level step is centred on a wide viewport and the onboarding picker is clamped.
-8. `npx turbo typecheck` passes for both apps; `npm run build:check -w apps/web` lists
+8. Taking the test from the level step and applying a level returns to Explore (web and mobile);
+   taking it from the Study menu leaves the result on screen.
+9. `npx turbo typecheck` passes for both apps; `npm run build:check -w apps/web` lists
    `/[l1]/[l2]/level-setup` for each supported pair.
 
 ## Accepted gaps (reviewed 2026-12-05)
@@ -274,5 +276,6 @@ Every question this spec raised has been answered. What remains is accepted, not
 | Level step (mobile) | `apps/mobile/app/level-setup.tsx`, `apps/mobile/components/settings/LevelPicker.tsx` |
 | Switcher (mobile) | `apps/mobile/components/layout/LanguageSwitcher.tsx` |
 | Level read (mobile) | `apps/mobile/hooks/use-progress-level.ts` — `readStoredLevel` |
+| Return target | `apps/web/src/lib/level-test.ts` / `apps/mobile/lib/level-test.ts` — `setLevelTestReturnTo` / `takeLevelTestReturnTo` |
 | Picker (both) | `apps/web/src/components/language-picker*.tsx`, `apps/mobile/components/LanguagePicker.tsx` (ADR-0017) |
 | Last-pair fallback | `apps/web/src/lib/last-language-pair.ts` |

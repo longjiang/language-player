@@ -385,6 +385,12 @@ An estimate from a 24-item test, not an exam result.   ← level_test.disclaimer
   `cov-2026-12`)"; for Chinese, "HSK 2025 syllabus".
 - Actions: **Use this level** (D7), **See the word list** (deep link to
   `/[l1]/[l2]/word-list?scale=…&level=…`), **Retake** (always available, D9).
+- **Applying finishes the step that offered the test.** When the test was opened from a level step
+  (onboarding, or the prompt after switching), "Use this level" writes the level and then replaces
+  the result with `/[l1]/[l2]/explore` (web) or the media tab (mobile). The step records that
+  destination in a one-shot session key before navigating — no query parameter, because the route
+  is static — and the result consumes it once, ignoring anything older than 30 minutes. From the
+  Study menu there is no recorded target, so the result screen stays where it is.
 
 #### Applying the level
 

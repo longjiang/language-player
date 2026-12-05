@@ -10,6 +10,7 @@ import { View, Text } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { baseCode } from '@langplayer/utils';
+import { setLevelTestReturnTo } from '@/lib/level-test';
 import { supportsLevelTest } from '@langplayer/shared';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useProgress } from '@/hooks/use-progress';
@@ -56,7 +57,11 @@ export default function LevelSetupScreen() {
         {supportsLevelTest(l2Code) && (
           <Pressable
             className="mt-3 items-center"
-            onPress={() => router.push('/(tabs)/(vocab)/level-test' as never)}
+            onPress={() => {
+              void setLevelTestReturnTo('/(tabs)/(media)').then(() =>
+                router.push('/(tabs)/(vocab)/level-test' as never),
+              );
+            }}
             accessibilityRole="button"
           >
             <Text className="text-sm text-primary underline">{t('level_test.cta_profile')}</Text>

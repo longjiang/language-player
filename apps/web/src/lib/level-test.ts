@@ -110,6 +110,45 @@ export function recordLevelTestExposure(l2: string, heads: string[]): void {
   writeJson(EXPOSURE_KEY(l2), [...byHead.values()].slice(0, EXPOSURE_LIMIT));
 }
 
+// ── Return after applying (onboarding / switch prompt) ───────────────────
+
+const RETURN_KEY = 'zthLevelTest:returnTo';
+const RETURN_TTL_MS = 30 * 60 * 1000;
+
+/**
+ * Remember where a learner was before they took the test.
+ *
+ * The level step is the only surface that offers the test *as a step in
+ * something else* (onboarding, or the prompt after switching), so finishing it
+ * has to come back. A session key rather than a query param: the route is
+ * static and a `?next=` would make it dynamic (SPEC-128 D7).
+ */
+export function setLevelTestReturnTo(path: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(RETURN_KEY, JSON.stringify({ path, at: Date.now() }));
+  } catch {
+    // Session storage unavailable (private mode): the learner simply stays on
+    // the result screen, which is the pre-existing behaviour.
+  }
+}
+
+/** Read and clear the target; undefined when absent or stale. */
+export function takeLevelTestReturnTo(): string | undefined {
+  if (typeof window === 'undefined') return undefined;
+  try {
+    const raw = window.sessionStorage.getItem(RETURN_KEY);
+    window.sessionStorage.removeItem(RETURN_KEY);
+    if (!raw) return undefined;
+    const parsed = JSON.parse(raw) as { path?: string; at?: number };
+    if (!parsed?.path) return undefined;
+    if (typeof parsed.at === 'number' && Date.now() - parsed.at > RETURN_TTL_MS) return undefined;
+    return parsed.path;
+  } catch {
+    return undefined;
+  }
+}
+
 // ── Choice generation ─────────────────────────────────────────────────────
 
 const choiceStorage = {
