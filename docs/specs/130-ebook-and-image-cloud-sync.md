@@ -255,28 +255,50 @@ Other entries keep their current behaviour, with the deletion rules in § Deleti
 
 ### First enable: existing books and images (migration)
 
-When a user first gets this feature (once per account, per app), existing local books and images
-with no server row are not uploaded silently. Before anything runs, the app shows the prompt:
+When a user first gets this feature (once per account, per app), existing local books and
+images with no server row are not uploaded silently. **Books and images get separate dialogs
+and separate processes** (revised 2026-12-05): a book is large and rare, an image is small and
+frequent, and pairing them in one dialog made a two-button decision cover two different
+verdicts.
 
-> Sync your shelf to the cloud? N books and M images will be uploaded so they show up on your
-> other devices. Items over your plan limit, or too large to upload, will be removed from this
-> device's shelf. You will see the list first.
->
-> **[Review list]**   **[Delete all]**   *(Not now — ask me later)*
+The prompt opens with the version it starts from (`PRODUCT_VERSION`, § Version in the copy), so
+the user knows the change is tied to a release rather than to something they did. It cannot be
+dismissed: there is no close button, and Escape or a click outside does nothing. The only ways
+out are the two actions, so nothing is left silently unsynced and nothing is deleted without
+the user reading the consequence.
 
-- **Review list** — shows, per language and per kind, what will upload, what is over the limit,
-  and what is too large (over the 32 MiB ebook cap or the image cap). The user confirms from
-  that list.
-- **Sync all** (from the review list) — per language and per kind, uploads the items that fit
-  the size cap, up to that pool's limit. The rest are **removed from the shelf** (D9). Removal
-  is local to this device's shelf, but the copy is gone from this device, so the confirmation
-  names the count.
-- **Delete all** — every existing local book and image is removed from this device, after a
-  second confirmation. Nothing is uploaded.
-- **Not now** — nothing changes; the prompt returns on the next launch until answered.
+**Books dialog** (copy from § Dialog copy):
 
-Removed items that were over the limit are not on the server. They are gone from this device.
-The user is warned before this runs, not after.
+1. The heading sentence: books are stored on the cloud and synced from version `{version}`.
+2. The plan sentence, one of two: Pro keeps `{n_pro}` books per language, up to `{size}` MB
+   each; free keeps `{n_free}`, up to the same size, with the upgrade line naming `{n_pro}`.
+3. The consequence sentence: books that do not qualify will be removed from the shelf.
+4. A **scrollable list of books that will be uploaded**, each row the book's name and file size.
+   Grouped by language, because the limit is per language (§ Pro Gate), with each group's
+   verdict shown once in the group header.
+5. A **scrollable list of books that will be removed**, each row the name, the file size, and
+   **the reason** — over the language's plan limit, or larger than the size cap.
+6. Two actions only: **Remove all** and **Upload all**. There is no skip and no separate
+   "review" step; the lists are the review.
+
+**Images dialog** — the same shape for images, as its own process: upload the qualifying
+images up to the language's limit and remove the rest, or remove all of them. Its size verdicts
+are exact, because an image's stored copy is the downscaled OCR payload (ADR-0058 decision 8):
+the dialog downscales each pending image to measure what would actually be uploaded, and marks
+it removed only when that measured size exceeds the cap. The measuring pass is why the image
+dialog reports progress while it opens.
+
+**Upload all** — uploads exactly the rows listed as uploading, then removes exactly the rows
+listed as removed. Nothing outside those two lists is touched. Per language and per kind the
+work is capped by that pool's limit and the byte cap, and the lists are computed from those same
+rules, so what the dialog promised is what happens.
+
+**Remove all** — removes every pending local book (or image) from this device, after a second
+confirmation. Nothing is uploaded.
+
+Both outcomes are recorded per account, so the dialog does not return once answered. An item that
+fails to upload is listed as failed and **kept locally**; it is never removed because an upload
+failed.
 
 ## Pro Gate
 
@@ -472,9 +494,12 @@ Do not log book titles, file names or content. Hashes and file ids are fine.
   are unchanged; the green check follows the local copy.
 - **Import progress**: one bar; stages in order; a failed upload leaves the item usable locally with
   **Upload failed**; a duplicate skips the upload stage.
-- **First enable**: the prompt is shown once; "not now" re-prompts on next launch; the review list
-  matches the server limits and size caps; "sync all" uploads only what fits, removes the rest after
-  confirmation; "delete all" needs a second confirmation and removes only local copies.
+- **First enable**: books and images open separate dialogs, once per account; the dialog cannot be
+  dismissed by Escape, a close button or an outside click; the upload and removal lists name every
+  item with its size, and every removal states its reason; the lists match the server limit and the
+  byte cap per language and kind; "Upload all" uploads exactly the upload list and removes exactly
+  the removal list; "Remove all" needs a second confirmation and removes only local copies; an item
+  that fails to upload stays local and appears as failed, never as removed.
 - **Mobile migration**: an `md5-` id is replaced by its SHA-256; progress is preserved; a missing file
   keeps position and skips sync.
 - **Deletion**: removing a shelf entry tombstones it and deletes the bytes when no other live row
@@ -494,7 +519,7 @@ Do not log book titles, file names or content. Hashes and file ids are fine.
 | A3 | The action menu offers "Make available offline" / "Make online only" and changes only the current device |
 | A4 | The same bytes uploaded twice by one user produce one stored file and one shelf entry; the second upload is rejected and reconciled |
 | A5 | The server recomputes SHA-256 on complete; a wrong client hash is refused |
-| A6 | First enable shows the prompt before anything runs; "Review list" shows the exact counts before any removal |
+| A6 | First enable shows the prompt before anything runs, with separate book and image dialogs; every listed removal carries its reason, and the dialog cannot be dismissed without choosing |
 | A7 | A free user cannot add a fourth ebook or a fourth image in one language; the two pools are separate |
 | A8 | A Pro user can keep up to 50 ebooks and 50 images per language; a trial user is treated as Pro |
 | A9 | A user over the limit keeps existing items; only adding is blocked |
@@ -561,6 +586,10 @@ authoritative answers; the reasons are kept so future readers can see why.
   another device cannot show the full-resolution original. No 2048 px display copy.
 - **Downgrade removal.** Removal is immediate. No grace period.
 - **Trial.** A trial is a Pro subscription and counts as Pro everywhere in this spec.
+- **Separate dialogs (2026-12-05).** Books and images are two dialogs and two processes. The prompt
+  quotes the product version it starts from, lists exactly what will upload and what will be
+  removed (name, size, reason), and offers only **Remove all** / **Upload all**. It cannot be
+  dismissed. See § First enable.
 
 ## Implementation Status (2026-12-05)
 

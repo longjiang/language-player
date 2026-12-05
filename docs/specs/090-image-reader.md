@@ -150,6 +150,23 @@ The paragraph below describes the **web** store only; mobile has no equivalent, 
 It saves each image's base64 + OCR result + title and the current selection,
 and restores them on mount. Images without a stored result are re-OCR'd lazily.
 
+### The gallery is per language (revised 2026-12-05)
+
+The gallery belongs to the **L2 the user is reading in**, not to the account as a whole. Before
+this revision the web store kept one global gallery, so an image added under Chinese appeared
+under Japanese, and — once images sync to the shelf (SPEC-130) — the per-language shelf limit had
+no language to count an existing image against.
+
+- **Web**: the IndexedDB record is keyed by L2 (`gallery:<l2>`) instead of one `state` key, so
+  each language opens with its own images and its own current selection.
+- **Migration**: the single pre-revision `state` record is adopted by the language the user is in
+  when it is first read, and removed once adopted, so no image is lost and none is duplicated.
+- **Mobile** (when it gains a persisted gallery, SPEC-130 Phase 0): the same per-L2 file layout
+  the EPUB library already uses.
+
+An image is therefore tagged with its L2 at the moment it is added, which is also the `l2` the
+shelf row carries.
+
 ## Saved-word context
 
 The **LLM-generated** image title (falling back to the file name only if the
