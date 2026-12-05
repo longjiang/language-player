@@ -14,6 +14,7 @@ import { useT } from '@/hooks/use-t';
 import { toast } from 'sonner';
 import { LanguageLevelSelect } from '@/components/language-level-select';
 import { baseCode, languageName } from '@/lib/language-data';
+import { supportsLevelTest } from '@langplayer/shared';
 import {
   Dialog,
   DialogContent,
@@ -187,12 +188,20 @@ export default function ProfilePage() {
           <p className="mb-3 text-sm text-muted-foreground">
             {t('msg.set_level_for_recommendations', { l2: languageName(l2.code, l1.code) })}
           </p>
-          <div className="max-w-xs">
+          <div className="max-w-xs space-y-2">
             <LanguageLevelSelect
               l2Code={baseCode(l2.code)}
               value={userLevel}
               onChange={setLevel}
             />
+            {supportsLevelTest(l2.code) && (
+              <Link
+                href={`/${l1.code}/${l2.code}/level-test`}
+                className="inline-block text-sm text-primary underline-offset-2 hover:underline"
+              >
+                {t('level_test.cta_profile')}
+              </Link>
+            )}
           </div>
         </div>
       </section>

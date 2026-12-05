@@ -427,3 +427,22 @@ export type {
   LevelTestPosterior,
   LevelTestState,
 } from './level-test';
+
+export {
+  LEVEL_TEST_CONFOUNDER_COUNT,
+  LevelTestChoiceManager,
+  assembleLevelTestChoices,
+  buildLevelTestChoicesPrompt,
+  levelTestChoiceCacheKey,
+  levelTestChoiceHash,
+  levelTestNeedsModelKey,
+  parseLevelTestChoices,
+  validateLevelTestChoices,
+} from './level-test-choices';
+export type {
+  GeneratedLevelTestChoices,
+  LevelTestChoiceRequest,
+  LevelTestChoiceStorage,
+  LevelTestChoiceTransport,
+  LevelTestChoiceValidation,
+} from './level-test-choices';

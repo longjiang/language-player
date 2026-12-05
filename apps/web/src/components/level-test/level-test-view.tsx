@@ -1,0 +1,206 @@
+'use client';
+
+/**
+ * Study → Level Test (SPEC-127).
+ *
+ * The shell around the run: the intro, the item on screen, the pause/error
+ * states, and the result. All psychometrics live in `use-level-test` and the
+ * shared estimator; this file is the surface.
+ */
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
+import { formatNumericLevel, primaryScale } from '@langplayer/shared';
+import { baseCode } from '@langplayer/utils';
+import { Button } from '@/components/ui/button';
+import { Loader2 } from 'lucide-react';
+import { useLanguage } from '@/providers/language-provider';
+import { useProgress } from '@/hooks/use-progress';
+import { useT } from '@/hooks/use-t';
+import { useLevelTest } from '@/hooks/use-level-test';
+import { LevelTestResultView } from './level-test-result';
+
+export function LevelTestView() {
+  const { l1, l2 } = useLanguage();
+  const t = useT();
+  const router = useRouter();
+  const l2Code = baseCode(l2.code);
+  const { level: appliedLevel, setLevel } = useProgress(l2Code);
+  const controller = useLevelTest({
+    l2: l2Code,
+    l1: l1.code,
+    l2Name: l2.name,
+    l1Name: l1.name,
+    startBand: appliedLevel,
+  });
+  const [confirmQuit, setConfirmQuit] = useState(false);
+  const itemStartedAt = useRef<number>(Date.now());
+  const answeredRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    itemStartedAt.current = Date.now();
+    answeredRef.current = null;
+  }, [controller.item?.id]);
+
+  const scaleId = primaryScale(l2Code);
+  const label = (numeric: number) => formatNumericLevel(numeric, scaleId).short;
+
+  const onAnswer = useCallback(
+    (choiceId: string) => {
+      if (!controller.item || answeredRef.current === controller.item.id) return;
+      answeredRef.current = controller.item.id;
+      controller.answer(choiceId, Date.now() - itemStartedAt.current);
+    },
+    [controller],
+  );
+
+  const onApply = useCallback(
+    (level: number) => {
+      setLevel(level);
+      toast.success(t('level_test.applied_toast', { level: label(level) }));
+    },
+    [label, setLevel, t],
+  );
+
+  const onSeeWords = useCallback(
+    (level: number) => {
+      const rung = controller.result?.ladder.find((entry) => entry.numeric === level);
+      const params = new URLSearchParams();
+      if (rung) params.set('level', rung.value);
+      router.push(`/${l1.code}/${l2.code}/word-list?${params.toString()}`);
+    },
+    [controller.result, l1.code, l2.code, router],
+  );
+
+  // ── Result ──
+  if (controller.phase === 'finished' && controller.result) {
+    return (
+      <LevelTestResultView
+        result={controller.result}
+        l2Code={l2Code}
+        l1Code={l1.code}
+        appliedLevel={appliedLevel}
+        cooldownDays={controller.cooldownDays}
+        onApply={onApply}
+        onSeeWords={onSeeWords}
+        onRetake={controller.start}
+      />
+    );
+  }
+
+  // ── Intro ──
+  if (controller.phase === 'idle') {
+    return (
+      <div className="mx-auto w-full max-w-xl space-y-6 py-8 text-center">
+        <h1 className="text-2xl font-semibold text-foreground">{t('title.level_test')}</h1>
+        <p className="text-sm text-muted-foreground">{t('level_test.intro_body')}</p>
+        <p className="text-xs text-muted-foreground">{t('level_test.intro_meta')}</p>
+
+        {controller.cooldownDays > 0 ? (
+          <p className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
+            {t('level_test.retake_wait', { days: controller.cooldownDays })}
+          </p>
+        ) : (
+          <div className="flex flex-col gap-2">
+            {controller.hasSavedRun && (
+              <Button size="lg" onClick={controller.resume}>
+                {t('level_test.resume')}
+              </Button>
+            )}
+            <Button
+              size="lg"
+              variant={controller.hasSavedRun ? 'outline' : 'default'}
+              onClick={controller.start}
+            >
+              {controller.hasSavedRun ? t('level_test.start_over') : t('level_test.start')}
+            </Button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ── Paused / error ──
+  if (controller.phase === 'paused' || controller.phase === 'error') {
+    return (
+      <div className="mx-auto w-full max-w-xl space-y-4 py-8 text-center">
+        <p className="text-sm text-muted-foreground">
+          {controller.phase === 'paused' ? t('level_test.paused') : t('level_test.generating_failed')}
+        </p>
+        <div className="flex justify-center gap-2">
+          <Button onClick={controller.retryItem}>{t('action.retry')}</Button>
+          <Button variant="outline" onClick={controller.skipItem}>
+            {t('action.skip')}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Running / loading ──
+  const progress = Math.min(controller.total, controller.answered + 1);
+  return (
+    <div className="mx-auto w-full max-w-xl space-y-6 py-6">
+      <div className="space-y-2">
+        <div className="flex items-center justify-between text-xs text-muted-foreground">
+          <span>{t('level_test.progress', { current: progress, total: controller.total })}</span>
+          {confirmQuit ? (
+            <span className="flex items-center gap-2">
+              <span className="text-foreground">{t('level_test.quit_confirm')}</span>
+              <button className="underline" onClick={controller.quit}>
+                {t('level_test.quit')}
+              </button>
+              <button className="underline" onClick={() => setConfirmQuit(false)}>
+                {t('action.cancel')}
+              </button>
+            </span>
+          ) : (
+            <button className="underline" onClick={() => setConfirmQuit(true)}>
+              {t('level_test.quit')}
+            </button>
+          )}
+        </div>
+        <div className="h-1.5 w-full overflow-hidden rounded bg-muted">
+          <div
+            className="h-full bg-primary transition-all"
+            style={{ width: `${Math.round((controller.answered / controller.total) * 100)}%` }}
+          />
+        </div>
+      </div>
+
+      {controller.item && controller.item.choices ? (
+        <>
+          <h2 className="text-center text-2xl font-semibold text-foreground">
+            {t('level_test.choose_prompt', { word: controller.item.head })}
+          </h2>
+          {controller.item.pronunciation && (
+            <p className="text-center text-sm text-muted-foreground">
+              {controller.item.pronunciation}
+            </p>
+          )}
+          <div className="space-y-2" role="radiogroup" aria-label={controller.item.head}>
+            {controller.item.choices.map((choice, index) => (
+              <button
+                key={choice.id}
+                type="button"
+                role="radio"
+                aria-checked={false}
+                onClick={() => onAnswer(choice.id)}
+                className="flex w-full items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 text-left text-sm text-foreground transition-colors hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="text-xs text-muted-foreground">{index + 1}</span>
+                <span>{choice.text}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      ) : (
+        <div className="flex flex-col items-center gap-3 py-16 text-center">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+          <p className="text-sm text-muted-foreground">{t('level_test.generating')}</p>
+        </div>
+      )}
+    </div>
+  );
+}

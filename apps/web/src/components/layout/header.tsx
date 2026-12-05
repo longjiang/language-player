@@ -12,7 +12,7 @@ import { Logo } from '@/components/ui/logo';
 import { hasTextbookForL2 } from '@langplayer/textbooks';
 import { supportsWordList } from '@langplayer/shared';
 import { baseCode } from '@/lib/language-data';
-import { BookMarked, BookOpen, BookText, ChevronDown, Clapperboard, ClipboardCheck, Compass, FileText, Globe, ImageIcon, Languages, Menu, MessageCircle, RotateCcw, Search, Tv, Upload, X, Youtube } from 'lucide-react';
+import { BookMarked, BookOpen, BookText, ChevronDown, Gauge, Clapperboard, ClipboardCheck, Compass, FileText, Globe, ImageIcon, Languages, Menu, MessageCircle, RotateCcw, Search, Tv, Upload, X, Youtube } from 'lucide-react';
 
 interface NavGroup {
   label: string;
@@ -65,6 +65,7 @@ const NAV_GROUPS: NavGroup[] = [
       { key: 'title.dictionary', href: 'dictionary' },
       { key: 'title.grammar', href: 'grammar', requiresChinese: true },
       { key: 'title.word_list', href: 'word-list', requiresWordList: true },
+      { key: 'title.level_test', href: 'level-test', requiresWordList: true },
       { key: 'title.review', href: 'review' },
       { key: 'title.tasks', href: 'tasks', requiresTextbook: true },
       { key: 'title.ai_chat', href: 'ai-chat' },
@@ -106,6 +107,7 @@ const NAV_ICONS: Record<string, React.ReactNode> = {
   dictionary: <BookMarked className="h-4 w-4" />,
   grammar: <Languages className="h-4 w-4" />,
   'word-list': <BookText className="h-4 w-4" />,
+  'level-test': <Gauge className="h-4 w-4" />,
   review: <RotateCcw className="h-4 w-4" />,
   tasks: <ClipboardCheck className="h-4 w-4" />,
   'ai-chat': <MessageCircle className="h-4 w-4" />,

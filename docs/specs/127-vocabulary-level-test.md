@@ -439,6 +439,15 @@ The one model dependency. It reuses the existing `/chatgpt` transport
 | Options in the learner's L1, concrete, no proper nouns, no headword quoted inside an option | — |
 | Language-specific line: short, naming the L2 | Terse prompts beat rules salad (SPEC-066's lesson) |
 
+**Deviation — the key's source depends on the learner's L1.** "The app owns the key" holds when
+the learner reads English: the key is the entry's own first definition, and the model supplies
+confounders only. The dictionary's definitions are English for every L2, so for the other 17
+interface languages the key cannot be the entry's text without a second translation call per item
+(the run already makes 24). Those runs therefore ask the model for the key *and* the confounders
+(`{"correct", "confounders"}`) and mark the item `keySource: 'model'`. The validator is unchanged,
+and the result screen never distinguishes the two — but a model-rendered key can drift from the
+entry's sense in a way an entry-owned key cannot. Recorded as a limitation, not a design choice.
+
 **Validation** (`validateLevelTestChoices`, shared, pure): 3 distinct confounders after
 normalization; none equal to, containing, or contained by the correct answer; none a transcript
 variant of the headword (`scriptVariants`); length-mix guard rejecting a unique-longest correct
@@ -648,7 +657,7 @@ re-chosen inside its own interval), and **no coverage percentage is rendered as 
 
 ## i18n
 
-~18 new keys, all 18 locales, `level_test.*` + `title.level_test` (English **Level Test**;
+31 new keys, all 18 locales, `level_test.*` + `title.level_test` (English **Level Test**;
 zh-Hans 水平测试, ja レベルテスト, de Einstufungstest, …). The full list is in the Phase 3
 work item; the ones with format arguments are:
 

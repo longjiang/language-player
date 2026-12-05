@@ -24,6 +24,25 @@ export interface LevelTestBandCount {
   cumulative: number;
 }
 
+/** The parts of a dictionary entry an item needs. */
+export interface LevelTestEntrySummary {
+  definitions?: string[];
+  pronunciation?: string;
+  dictionary?: { id?: string; name?: string };
+}
+
+/** One served row: what the endpoint returns before the client builds options. */
+export interface LevelTestServedItem {
+  head: string;
+  /** Universal 1–7 level (the endpoint's `numeric`). */
+  numeric: number;
+  pos?: string;
+  pronunciation?: string;
+  entryId?: string | null;
+  dictId?: string | null;
+  entry?: LevelTestEntrySummary | null;
+}
+
 /** One item: the headword, its band, and (once generated) its four options. */
 export interface LevelTestItem {
   /** `${band}:${head}` — stable across a run so a resumed run can dedupe. */
@@ -41,6 +60,8 @@ export interface LevelTestItem {
   correctChoiceId?: string;
   /** Where the key came from. English L1 uses the entry's own definition (D6). */
   keySource?: 'entry' | 'model';
+  /** The entry the item was built from (kept so a resumed run can regenerate). */
+  entry?: LevelTestEntrySummary | null;
 }
 
 export interface LevelTestChoice {
@@ -121,7 +142,7 @@ export interface LevelTestItemsResponse {
   scale: string;
   scaleVersion?: string;
   bands: LevelTestBandCount[];
-  items: LevelTestItem[];
+  items: LevelTestServedItem[];
 }
 
 /** An L2 has a Level Test exactly when it has a Word List — the same index. */
