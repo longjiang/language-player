@@ -698,6 +698,13 @@ the count naturally, but manually guessing labels to make the residual zero is o
   validated doubling bands (bg, ca, cs, da, el, es, fr, hr, hu, hy, id, is, it, ja, ko, lt, lv, mk,
   ms, nb, nl, pl, pt, ro, sk, sl, sv, uk, vi). Live checks across 14 languages return
   `source: cov-2026-12`, with Chinese correctly returning its HSK curriculum level.
+  A fourth deployment (2.59 GB, 1.66 M band rows) added German and Russian, bringing the
+  full-catalog set to 32 languages: bg, ca, cs, da, de, el, es, fi, fr, hr, hu, hy, id, is, it, ja,
+  ko, lt, lv, mk, ms, nb, nl, pl, pt, ro, ru, sk, sl, sv, uk, vi. The full-catalog recalibration is
+  visible in served output: German `Wasser` moved Pre-A1 → A1 and Russian `вода` → Pre-A1.
+  Two data-integrity guards were added after real failures during the rollout: a run can no longer
+  replace a larger register with a smaller one, and the heartbeat can no longer lower the audit
+  figures (a stray restart had briefly rewritten Danish and Romanian as partial).
 
 ## Acceptance criteria
 
