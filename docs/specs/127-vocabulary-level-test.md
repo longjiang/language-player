@@ -259,7 +259,13 @@ An item is a headword from the level index that **must** also be:
    vocabulary, and testing it would reward Review;
 5. **not tested in the last 180 days** on this device (§ *Run persistence, cooldowns, exposure*),
    except when the pool is exhausted (§ *Degenerate cases*);
-6. **not a duplicate of another item in the same run** — by head, by lemma, and by entry id.
+6. **not a duplicate of another item in the same run** — by head, by lemma, and by entry id;
+7. **not a cross-reference** — a first definition like "plural of neige", "past participle of
+   répéter" or "see …" is a pointer to another word, so the item would test an inflection rather
+   than a meaning (found in the live pass, 2026-12-05);
+8. **a content-word part of speech** — but only where the index actually carries one. The Chinese
+   and CEFR indexes do; the Japanese and Korean ones do not, and requiring POS there would empty
+   the pool (the same reason the Word List hides its POS facet for them).
 
 Choices are built for item *n* from the headword and its primary definition only — the sentence
 context that SPEC-066 uses is deliberately absent: this is a vocabulary test, not a reading test.
@@ -451,7 +457,13 @@ entry's sense in a way an entry-owned key cannot. Recorded as a limitation, not 
 **Validation** (`validateLevelTestChoices`, shared, pure): 3 distinct confounders after
 normalization; none equal to, containing, or contained by the correct answer; none a transcript
 variant of the headword (`scriptVariants`); length-mix guard rejecting a unique-longest correct
-answer ≥ 1.5× the next-longest; no duplicate stems. A rejection triggers **one** retry that
+answer; no duplicate stems.
+
+**Option lengths are script-aware.** A two-character Chinese gloss (记者, 编辑) *is* a definition,
+and counting characters against the alphabetic minimum rejected valid items in the live pass; the
+minimum is 2 for Han/kana/hangul text and 3 otherwise, and the "unique longest" ratio is 2.0 for
+those scripts instead of 1.5, because a four-character gloss beside two-character words is normal
+prose, not a cue. A rejection triggers **one** retry that
 carries the rejection reason back to the model (the SPEC-066 lesson: a retry must be a different
 request), then the item is **replaced** (D6).
 
@@ -772,7 +784,7 @@ does not collect (D8). That work is not planned here.
 | 3 — web | ✅ | `/[l1]/[l2]/level-test`, nav item, profile and Word List entry points, 31 i18n keys |
 | 4 — mobile | ✅ | `(tabs)/(vocab)/level-test`, drawer item, profile and Word List entry points |
 | 5 — entries + history | ✅ | profile and Word List links on both platforms; history and cooldown from device storage |
-| Live pass | ⬜ | needs the Flask server running (raise it with `python3.10 app.py`) and a signed-in session |
+| Live pass | ✅ | run 2026-12-05 against the running server: the endpoint served zh/fr/de/ja blocks, and confound generation produced valid items for an English L1 (fr), a Chinese L1 (fr) and a Chinese L1 (zh) |
 | Device run | ⬜ | one full run on a device, including Dynamic Type 200 % |
 
 Three implementation notes belong here rather than in the body:
@@ -783,9 +795,13 @@ Three implementation notes belong here rather than in the body:
 2. **Backend tests cannot collect in this working copy.** `routes/__init__.py` imports whisper,
    whose bundled torch is arm64 while the interpreter runs as x86_64, so `pytest` fails before
    reaching any test (the pre-existing `test_word_list.py` fails the same way). The level-test
-   assertions were executed against the module directly and the file compiles; it runs wherever
-   the suite itself runs.
-3. **Mobile has no component tests in this repo.** The vitest config only collects
+   assertions were executed against the module directly (twice: after the first implementation and
+   after the eligibility fix) and the file compiles; it runs wherever the suite itself runs.
+3. **The live pass changed two rules.** It found cross-reference keys and "other" POS items in the
+   real pools (both now rejected at the endpoint), and it found the validator rejecting valid
+   two-character Chinese definitions (lengths are script-aware now). All three were fixed and
+   tested before this status line was written.
+4. **Mobile has no component tests in this repo.** The vitest config only collects
    `apps/mobile/lib/**`, so the mobile screen is verified by the device run; its storage layer is
    plain functions the web tests' logic already covers.
 

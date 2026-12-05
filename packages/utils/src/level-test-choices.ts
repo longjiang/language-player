@@ -34,8 +34,28 @@ export function levelTestNeedsModelKey(l1Code: string): boolean {
 }
 
 export const LEVEL_TEST_CONFOUNDER_COUNT = 3;
+/** Minimum characters for a spaced (alphabetic) script. */
 const MIN_OPTION_LENGTH = 3;
+/** Han, kana and hangul pack a word into 1–2 characters; a 2-character gloss is
+ *  a definition, not a fragment (a live Chinese run rejected 记者/编辑/律师). */
+const MIN_OPTION_LENGTH_CJK = 2;
 const MAX_OPTION_LENGTH = 160;
+const CJK_OR_KANA = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]/;
+
+/** Length in user-perceived characters, so one Chinese character counts once. */
+function optionLength(text: string): number {
+  return [...text.trim()].length;
+}
+
+function minimumOptionLength(text: string): number {
+  return CJK_OR_KANA.test(text) ? MIN_OPTION_LENGTH_CJK : MIN_OPTION_LENGTH;
+}
+
+/** Length-ratio guard: a canonical form is not a length cue, but a chengyu
+ *  gloss next to 2-character words is one, so the threshold is looser for CJK. */
+function lengthCueRatio(text: string): number {
+  return CJK_OR_KANA.test(text) ? 2 : 1.5;
+}
 
 /**
  * The prompt.
@@ -49,7 +69,9 @@ export function buildLevelTestChoicesPrompt(
   retryReason?: string,
 ): string {
   const needsKey = levelTestNeedsModelKey(request.l1Code);
-  const pos = request.pos ? ` (${request.pos})` : '';
+  // A banded index without POS data reports "other"; do not offer it to the
+  // model as if it were a grammatical class.
+  const pos = request.pos && request.pos !== 'other' ? ` (${request.pos})` : '';
   const shape = needsKey
     ? '{"correct": "...", "confounders": ["...", "...", "..."]}'
     : '{"confounders": ["...", "...", "..."]}';
@@ -143,10 +165,10 @@ export function validateLevelTestChoices(args: {
   }
 
   const options = [correct, ...args.confounders].map((option) => option.trim());
-  if (options.some((option) => option.length < MIN_OPTION_LENGTH)) {
+  if (options.some((option) => optionLength(option) < minimumOptionLength(option))) {
     return { ok: false, reason: 'an option is too short' };
   }
-  if (options.some((option) => option.length > MAX_OPTION_LENGTH)) {
+  if (options.some((option) => optionLength(option) > MAX_OPTION_LENGTH)) {
     return { ok: false, reason: 'an option is too long' };
   }
 
@@ -167,9 +189,12 @@ export function validateLevelTestChoices(args: {
   }
 
   // Answer-length cue: the key must not be the unique longest line.
-  const lengths = args.confounders.map((option) => option.trim().length).sort((a, b) => b - a);
+  const lengths = args.confounders
+    .map((option) => optionLength(option))
+    .sort((a, b) => b - a);
   const longestConfounder = lengths[0] ?? 0;
-  if (correct.length > longestConfounder * 1.5 && longestConfounder > 0) {
+  const correctLength = optionLength(correct);
+  if (correctLength > longestConfounder * lengthCueRatio(correct) && longestConfounder > 0) {
     return { ok: false, reason: 'the correct answer is the longest option' };
   }
 
