@@ -6,7 +6,7 @@ import { useT } from '@/hooks/use-t';
 import { EpubUpload } from '@/components/reader/epub-upload';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
-import { BookOpen, Check, CloudDownload, Loader2, MoreVertical, Search, Trash2, TriangleAlert, WifiOff, X } from 'lucide-react';
+import { BookOpen, Check, Cloud, CloudDownload, Loader2, MoreVertical, Search, Trash2, TriangleAlert, X } from 'lucide-react';
 import type { ShelfItem } from '@langplayer/shared';
 import type { EpubSummary } from '@/lib/epub-store';
 import type { EpubUploadResult } from '@/components/reader/epub-upload';
@@ -43,10 +43,24 @@ interface EpubBookshelfProps {
   /** Download an online-only book onto this device, or drop the local copy. */
   onMakeOffline?: (item: ShelfItem) => void;
   onMakeOnlineOnly?: (item: ShelfItem) => void;
+  /** True when the item is on the account's shelf (so it has a server copy). */
+  isOnShelf?: (sha256: string) => boolean;
+  /** Remote card tap: download and then open the book. */
+  onOpenRemote?: (item: ShelfItem) => void;
   /** Download in flight, keyed by sha256 (0–1). */
   downloadProgress?: Record<string, number>;
   /** The sha256 currently being materialised, if any. */
   downloadingSha?: string | null;
+}
+
+/**
+ * True when an event came from inside a card's own action menu. The menu stops
+ * its events itself; this is the guard that keeps a future non-portaled render
+ * (or a keyboard activation) from opening the book behind the menu.
+ */
+function fromCardMenu(event: React.SyntheticEvent): boolean {
+  const target = event.target as HTMLElement | null;
+  return Boolean(target?.closest?.('[data-book-menu]'));
 }
 
 /** A local book as the shelf API sees it, for the availability toggle. */
@@ -68,25 +82,36 @@ function asShelfItem(book: EpubSummary): ShelfItem {
 }
 
 /**
- * "..." action menu for a book card: the device availability toggle (Dropbox
- * style, SPEC-130) plus Remove + Cancel. The toggle only appears for an item
- * that is on the account's shelf — a local-only book has no server copy yet.
+ * "..." action menu for a book card.
+ *
+ * There is exactly ONE availability entry, and it only appears when the action
+ * makes sense: a book that is on the account's shelf and held on this device can
+ * be made online-only, and one that is on the shelf but not held here can be
+ * made available offline. A local-only book (never uploaded) has no availability
+ * action at all — offering "make online only" there would delete its only copy.
+ *
+ * Every row stops the event at the menu, so choosing an item never reaches the
+ * card's own click/key handlers (which open the book).
  */
 function BookActionsMenu({
   onRemove,
-  offline,
-  onMakeOffline,
-  onMakeOnlineOnly,
+  availability,
 }: {
   onRemove: () => void;
-  offline?: { isAvailable: boolean; onToggle: () => void };
-  onMakeOffline?: () => void;
-  onMakeOnlineOnly?: () => void;
+  availability?: { availableOffline: boolean; onToggle: () => void };
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
 
+  const choose = (run: () => void) => (event: React.MouseEvent) => {
+    event.stopPropagation();
+    event.preventDefault();
+    setOpen(false);
+    run();
+  };
+
   return (
+    <span data-book-menu className="contents" onClick={(e) => e.stopPropagation()}>
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
@@ -94,51 +119,40 @@ function BookActionsMenu({
           aria-label={t('action.more')}
           title={t('action.more')}
           onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
           className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
           <MoreVertical className="h-3.5 w-3.5" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-56 p-1">
-        {offline && (
+      <PopoverContent
+        align="end"
+        className="w-56 p-1"
+        // The card underneath is clickable; nothing inside this menu may
+        // activate it, by click or by key.
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
+        {availability && (
           <button
             type="button"
-            onClick={() => { setOpen(false); offline.onToggle(); }}
+            onClick={choose(availability.onToggle)}
             className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-xs text-foreground transition-colors hover:bg-muted"
           >
-            {offline.isAvailable ? (
-              <WifiOff className="h-3.5 w-3.5" />
+            {availability.availableOffline ? (
+              <Cloud className="h-3.5 w-3.5" />
             ) : (
               <CloudDownload className="h-3.5 w-3.5" />
             )}
-            {offline.isAvailable
+            {availability.availableOffline
               ? t('action.make_online_only')
               : t('action.make_available_offline')}
           </button>
         )}
-        {onMakeOffline && !offline && (
-          <button
-            type="button"
-            onClick={() => { setOpen(false); onMakeOffline(); }}
-            className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-xs text-foreground transition-colors hover:bg-muted"
-          >
-            <CloudDownload className="h-3.5 w-3.5" />
-            {t('action.make_available_offline')}
-          </button>
-        )}
-        {onMakeOnlineOnly && (
-          <button
-            type="button"
-            onClick={() => { setOpen(false); onMakeOnlineOnly(); }}
-            className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-xs text-foreground transition-colors hover:bg-muted"
-          >
-            <WifiOff className="h-3.5 w-3.5" />
-            {t('action.make_online_only')}
-          </button>
-        )}
         <button
           type="button"
-          onClick={() => { setOpen(false); onRemove(); }}
+          onClick={choose(onRemove)}
           className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-xs text-destructive transition-colors hover:bg-muted"
         >
           <Trash2 className="h-3.5 w-3.5" />
@@ -146,7 +160,7 @@ function BookActionsMenu({
         </button>
         <button
           type="button"
-          onClick={() => setOpen(false)}
+          onClick={(e) => { e.stopPropagation(); setOpen(false); }}
           className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted"
         >
           <X className="h-3.5 w-3.5" />
@@ -154,6 +168,7 @@ function BookActionsMenu({
         </button>
       </PopoverContent>
     </Popover>
+    </span>
   );
 }
 
@@ -171,6 +186,8 @@ export function EpubBookshelf({
   isOffline,
   onMakeOffline,
   onMakeOnlineOnly,
+  isOnShelf,
+  onOpenRemote,
   downloadProgress,
   downloadingSha,
 }: EpubBookshelfProps) {
@@ -294,9 +311,12 @@ export function EpubBookshelf({
                   tabIndex={0}
                   aria-disabled={openingId !== null}
                   title={book.fileName || displayName}
-                  onClick={() => { if (openingId === null) onOpenBook(book.id); }}
+                  onClick={(e) => {
+                    if (openingId !== null || fromCardMenu(e)) return;
+                    onOpenBook(book.id);
+                  }}
                   onKeyDown={(e) => {
-                    if (openingId !== null) return;
+                    if (openingId !== null || fromCardMenu(e)) return;
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
                       onOpenBook(book.id);
@@ -347,24 +367,19 @@ export function EpubBookshelf({
                     </span>
                     <BookActionsMenu
                       onRemove={() => onRemoveBook(book.id)}
-                      onMakeOffline={() => onMakeOffline?.(asShelfItem(book))}
-                      onMakeOnlineOnly={
-                        isOffline?.(book.id)
-                          ? () => onMakeOnlineOnly?.(asShelfItem(book))
-                          : undefined
-                      }
-                      offline={
-                        onMakeOnlineOnly && isOffline?.(book.id)
+                      availability={
+                        // Only an item on the account's shelf can move between
+                        // "offline copy" and "online only". A local-only book
+                        // gets no availability action (see BookActionsMenu).
+                        isOnShelf?.(book.id)
                           ? {
-                              isAvailable: true,
-                              onToggle: () => onMakeOnlineOnly(asShelfItem(book)),
+                              availableOffline: isOffline?.(book.id) ?? false,
+                              onToggle: () =>
+                                isOffline?.(book.id)
+                                  ? onMakeOnlineOnly?.(asShelfItem(book))
+                                  : onMakeOffline?.(asShelfItem(book)),
                             }
-                          : onMakeOffline && !isOffline?.(book.id)
-                            ? {
-                                isAvailable: false,
-                                onToggle: () => onMakeOffline(asShelfItem(book)),
-                              }
-                            : undefined
+                          : undefined
                       }
                     />
                   </div>
@@ -409,12 +424,15 @@ export function EpubBookshelf({
                   role="button"
                   tabIndex={0}
                   title={item.title || item.fileId}
-                  onClick={() => { if (!busy) onMakeOffline?.(item); }}
+                  onClick={(e) => {
+                    if (busy || fromCardMenu(e)) return;
+                    (onOpenRemote ?? onMakeOffline)?.(item);
+                  }}
                   onKeyDown={(e) => {
-                    if (busy) return;
+                    if (busy || fromCardMenu(e)) return;
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      onMakeOffline?.(item);
+                      (onOpenRemote ?? onMakeOffline)?.(item);
                     }
                   }}
                   className="group flex cursor-pointer flex-col items-start gap-2 rounded-lg p-2 transition-colors hover:bg-muted/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -435,7 +453,10 @@ export function EpubBookshelf({
                     </span>
                     <BookActionsMenu
                       onRemove={() => onRemoveBook(item.sha256)}
-                      onMakeOffline={() => onMakeOffline?.(item)}
+                      availability={{
+                        availableOffline: false,
+                        onToggle: () => onMakeOffline?.(item),
+                      }}
                     />
                   </div>
                   {busy && progress !== undefined ? (

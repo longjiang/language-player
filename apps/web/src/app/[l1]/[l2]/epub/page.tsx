@@ -562,11 +562,28 @@ export default function EpubPage() {
     await shelf.refresh();
   }, [epub, shelf, handleRemoveBooks]);
 
-  /** Download an online-only book onto this device, then open it. */
+  /** Is this book on the account's shelf (i.e. does it have a server copy)? */
+  const isOnShelf = useCallback(
+    (sha256: string) => shelf.items.some((entry) => entry.sha256 === sha256),
+    [shelf.items],
+  );
+
+  /**
+   * Download an online-only book onto this device. The action-menu path stops
+   * here (SPEC-130: "runs the same download with no reader open"); opening is
+   * the card tap's job, in handleOpenRemote below.
+   */
   const handleMakeOffline = useCallback(async (item: ShelfItem) => {
     const ok = await shelf.makeAvailableOffline(item);
     if (!ok) return;
     // The bytes are local now; the bookshelf list must pick them up.
+    await epub.refreshBooks?.();
+  }, [shelf, epub]);
+
+  /** Card tap on an online-only book: download it, then open the reader. */
+  const handleOpenRemote = useCallback(async (item: ShelfItem) => {
+    const ok = await shelf.makeAvailableOffline(item);
+    if (!ok) return;
     await epub.refreshBooks?.();
     handleOpenBook(item.sha256);
   }, [shelf, epub, handleOpenBook]);
@@ -906,6 +923,8 @@ export default function EpubPage() {
                 remoteBooks={shelf.remote}
                 isOffline={shelf.isOffline}
                 onMakeOffline={(item) => { void handleMakeOffline(item); }}
+                onOpenRemote={(item) => { void handleOpenRemote(item); }}
+                isOnShelf={isOnShelf}
                 onMakeOnlineOnly={(item) => handleMakeOnlineOnly(item)}
                 downloadProgress={shelf.downloadProgress}
                 downloadingSha={shelf.downloadingSha}

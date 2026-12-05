@@ -246,12 +246,24 @@ Availability is **device state**, not synced. The offline set is not written to 
 
 ### Action menu
 
+The menu holds **exactly one availability entry**, and only for an item that is on the account's
+shelf. It is a toggle, so the same row never appears twice:
+
 - **Make available offline** — for an *Online only* item; downloads it to this device.
 - **Make online only** — for an *Available offline* item; deletes the **local** copy on this
   device only. The server copy and other devices are untouched. The green check goes away.
 
-Other entries keep their current behaviour, with the deletion rules in § Deletion. For a
-*Local only* item the offline entries are hidden until it has been uploaded.
+A *Local only* item (never uploaded) shows **no** availability entry: it has no server copy, so
+"make online only" would delete the only copy there is. Both icons are clouds
+(`CloudDownload` / `Cloud`) — the action is about where the copy lives, not about connectivity.
+
+**Opening is a card tap, never a menu action.** A menu choice downloads or removes without
+opening the reader; on an *Online only* card, tapping the card itself downloads and then opens.
+Menu rows stop their own click, pointer and key events, and the card's handlers additionally
+ignore any event that originated inside the menu, so choosing "remove" or "cancel" can never
+open the book behind it.
+
+Other entries keep their current behaviour, with the deletion rules in § Deletion.
 
 ### First enable: existing books and images (migration)
 
