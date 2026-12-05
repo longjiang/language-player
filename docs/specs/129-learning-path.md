@@ -48,20 +48,23 @@ seven proficiency stops as a vertical route, in the same visual language as Clas
 The page deliberately shows **only the plan**, not a catalogue:
 
 ```
-●  Beginner I (1*) level
-│  Time investment: 100 hours
-│  Vocabulary & Syntax: 50 hours
-│  Input by Audio & Text: 25 hours
-│  Conversation Practice: 25 hours
-│  🏆 Milestone: Pass the Chinese Proficiency Test (HSK) Level 1 exam
+●  Beginner I — HSK 1 (2025)
+│  Time investment: 50–200 hours
+│  Vocabulary & Syntax: ≈50 hours
+│  Input by Audio & Text: ≈25 hours
+│  Conversation Practice: ≈25 hours
+│  🏆 Milestone: Pass the Chinese Proficiency Test (HSK) Level 1 (2025) exam
 │
-◉  Beginner II (2*) level          ← pulses when this is the learner's level
+◉  Beginner II — HSK 2 (2025)      ← pulses when this is the learner's level
 │  ...
 ```
 
+Every hour figure is an estimate: each stop's time investment and the total are shown
+as ranges, and the activity split carries `≈` (D8).
+
 Chinese learners can switch the syllabus the labels are drawn from — **HSK 2025**
 (levels 1–6 plus the advanced `7-9` band) or **HSK 2010** (levels 1–6, with the
-seventh stop shown as CEFR C2). The switch changes the labels and the milestones,
+seventh stop shown as C2). The switch changes the labels and the milestones,
 not the time estimate (see D3 and § *How the hours were estimated*).
 
 The learner's own stop — `progress[l2].level`, the same 1–7 value every difficulty
@@ -76,12 +79,12 @@ Reference: `zerotohero-nuxt/pages/_l1/_l2/learning-path.vue`.
 |---|---|---|
 | Route | `/{l1}/{l2}/learning-path` | the same URL, now a web + mobile page |
 | Stops | 7 (`LEVELS` 1–7) | 7, from the same scale registry |
-| Stop title | `{category} ({exam}*) level`, links to level-filtered media | the same title, plain text (no card/link) |
-| Hours | `l2.hours` from the Directus-era languages table, loaded from `hours.csv.txt` | a shared FSI-derived table (§ *Data sources*) |
+| Stop title | `{category} ({exam}*) level`, links to level-filtered media | `{category} — {exam label}`, plain text (no card/link) |
+| Hours | `l2.hours` from the Directus-era languages table, loaded from `hours.csv.txt` | a shared FSI-derived table, shown as ranges (§ *Data sources*, D8) |
 | Activity rows | time investment, vocabulary & syntax, input, conversation | kept — these are the page |
 | Cards | phrasebooks, courses, "watch videos", iTalki, books, resources | **removed** |
 | Exams | Directus `exams` fetch at runtime; `level: "all"` rows repeat at every stop | Flask `/content/exams`, exact-level rows only, with an HSK scale |
-| HSK scale | none — Chinese level 7 always read "7-9" | HSK 2025 / HSK 2010 pills |
+| HSK scale | none — Chinese level 7 always read "7-9" | HSK 2025 / HSK 2010 pills, year in the label |
 | Current level | none | pulsing "you are here" dot |
 | Hero image | per-language background image + flag | no hero; a title line only |
 
@@ -128,7 +131,8 @@ stop has no HSK label and falls back to CEFR **C2** via
 already shows for level 7. It also has no milestone, because HSK 2010 has no level 7
 exam.
 
-Under HSK 2025 the seventh stop is **HSK 7-9** (`SCALES.hsk_2025.labels[7]`).
+Under HSK 2025 the seventh stop is **HSK 7-9 (2025)**
+(`SCALES.hsk_2025.labels[7]` plus the scale's version).
 
 Keeping the geometry identical at seven stops means the pulse always lands on a
 stop, and a level-7 learner under HSK 2010 is placed at C2 rather than falling off
@@ -149,15 +153,25 @@ The pills follow the grammar browser and word list exactly:
   to 2025 on each open (the word-list screen's behaviour).
 
 The labels come from the existing scale registry
-(`formatNumericLevel` / `getLevelLabelWithFallback`), not from new strings.
+(`formatNumericLevel` / `getLevelLabelWithFallback`), not from new strings. For
+Chinese the label carries the year so the two syllabi never look alike:
+**`HSK 3 (2025)`**, **`HSK 3 (2010)`**, **`HSK 7-9 (2025)`**. The 2010 seventh stop
+is the CEFR fallback and reads **`C2`** (no year — it is not an HSK level). Other
+languages use the scale prefix (`JLPT N5`, `TOPIK 2`, `IELTS 6.5`), with CEFR shown
+bare (`B1`).
 
 ### D3 — One time model for both syllabi
 
 The hour figures are a property of the **language**, not of the HSK revision: both
 syllabi describe the same road from zero to C2. Changing the syllabus therefore
-changes the stop labels (`HSK 7-9` vs `CEFR C2`) and the milestone rows, but not
-"100 hours" or "50 hours". Per-scale hours would need per-scale word/grammar counts
-and a second estimate; that is a separate decision.
+changes the stop labels (`HSK 7-9 (2025)` vs `C2`) and the milestone rows, but not
+the hours. Per-scale hours would need per-scale word/grammar counts and a second
+estimate; that is a separate decision.
+
+The C2 stage (stop 7) is **2× the C1 stage**. This is an extrapolation, not an FSI
+finding — FSI's published course lengths stop at 3/3 (C1) — and is kept for now;
+§ *How the hours were estimated* records it explicitly so it can be revisited when
+better data exists.
 
 ### D4 — Milestones come from `exams`, with a `scale` column
 
@@ -168,9 +182,11 @@ existing Chinese rows are backfilled as `hsk_2010`, and seven HSK 2025 rows are
 seeded. See § *The exams table change*.
 
 The row's `title` and `url` are used verbatim; the page renders
-`Pass the {title} exam`. Rows whose `level` is `all` are ignored (see § *Non-goals*). If a
-stop has no matching row, the milestone line is omitted — no placeholder, no "no
-exam" copy inside the stop.
+`Pass the {title} exam`. For Chinese, both scales' titles carry the year — the
+existing 2010 rows are retitled `… (2010)` and the seeded 2025 rows read `… (2025)` —
+so editorial views and the milestone both distinguish them. Rows whose `level` is
+`all` are ignored (see § *Non-goals*). If a stop has no matching row, the milestone
+line is omitted — no placeholder, no "no exam" copy inside the stop.
 
 ### D5 — "You are here" is the learner's level, and it is not the only cue
 
@@ -214,6 +230,34 @@ The stop title is not a link. Classic linked it to level-filtered media, which w
 require a new `level` query parameter on Explore; browsing already has its own
 surfaces. The only interactive element inside a stop is the milestone's external
 exam link.
+
+### D8 — Hour figures are one-significant-digit ranges
+
+The numbers are a rough budget, not a measurement, so the page does not print
+`6,160`. Each stop's time investment and the total are shown as a range, derived
+from the point estimate:
+
+```
+R    = round to one significant digit          // 6,160 -> 6,000; 1,540 -> 2,000
+p    = 10^floor(log10(R))                      // the digit's place value
+low  = max(R - p, p / 2)                       // floor avoids "0-200" for 100
+high = R + p
+```
+
+| Unrounded stage | Shown as |
+|---|---|
+| 96.25 (stop 1) | 50–200 hours |
+| 192.5 (stop 3) | 100–300 hours |
+| 385 (stop 4) | 300–500 hours |
+| 770 (stop 5) | 700–900 hours |
+| 1,540 (stop 6) | 1,000–3,000 hours |
+| 3,080 (stop 7) | 2,000–4,000 hours |
+| 6,160 (total) | 5,000–7,000 hours |
+
+The three activity lines keep Classic's point estimates (rounded to 10) prefixed with
+`≈`: they are the split of the point estimate, not independent ranges, and a range on
+each would not sum to the stop's range. The uncertainty lives on the stop and the
+total, with a one-line "all hour figures are rough estimates" note under the header.
 
 ## How the hours were estimated
 
@@ -273,7 +317,8 @@ For a language with `W` FSI weeks:
 C1 hours      = W × 35
 base hours    = C1 hours / 2                    // the C1 stage is half of the total to C1
 stage hours   = base × [1/16, 1/16, 1/8, 1/4, 1/2, 1, 2]   // stops 1..7
-display hours = ceil(stage / 10) × 10
+point hours   = ceil(stage / 10) × 10           // the activity split uses this
+shown range   = one-significant-digit range (D8)
 ```
 
 Why the stages halve: FSI reports a **total** to 3/3, not a per-level breakdown. The
@@ -282,33 +327,36 @@ half of the cumulative 3/3 time, each stage below halves again, and C2 (stop 7)
 doubles the C1 stage. Stops 1 and 2 share the `1/16` step so the first stop is not a
 ~50-hour fragment.
 
-Cumulatively, stops 1–6 therefore sum to exactly `W × 35` = the FSI time to 3/3 (the
-discrepancy in the table below is only the per-stop rounding).
+Cumulatively, stops 1–6 therefore sum to exactly `W × 35` = the FSI time to 3/3
+(before the per-stop rounding, which only affects the point estimates).
 
 ### 5. Worked example: Chinese (FSI Category IV)
 
 `W = 88` → C1 = 88 × 35 = **3,080 hours**; base = 1,540.
 
-| Stop | Label (2025 / 2010) | Stage hours | Unrounded | Cumulative (displayed) |
+| Stop | Label (2025 / 2010) | Stage (unrounded) | Point estimate | Shown as |
 |---|---|---|---|---|
-| 1 | HSK 1 / HSK 1 | 100 | 96.25 | 100 |
-| 2 | HSK 2 / HSK 2 | 100 | 96.25 | 200 |
-| 3 | HSK 3 / HSK 3 | 200 | 192.5 | 400 |
-| 4 | HSK 4 / HSK 4 | 390 | 385 | 790 |
-| 5 | HSK 5 / HSK 5 | 770 | 770 | 1,560 |
-| 6 | HSK 6 / HSK 6 | 1,540 | 1,540 | 3,100 |
-| 7 | HSK 7-9 / C2 | 3,080 | 3,080 | 6,180 |
+| 1 | HSK 1 (2025) / HSK 1 (2010) | 96.25 | 100 | 50–200 h |
+| 2 | HSK 2 (2025) / HSK 2 (2010) | 96.25 | 100 | 50–200 h |
+| 3 | HSK 3 (2025) / HSK 3 (2010) | 192.5 | 200 | 100–300 h |
+| 4 | HSK 4 (2025) / HSK 4 (2010) | 385 | 390 | 300–500 h |
+| 5 | HSK 5 (2025) / HSK 5 (2010) | 770 | 770 | 700–900 h |
+| 6 | HSK 6 (2025) / HSK 6 (2010) | 1,540 | 1,540 | 1,000–3,000 h |
+| 7 | HSK 7-9 (2025) / C2 | 3,080 | 3,080 | 2,000–4,000 h |
+| total | — | 6,160 | — | 5,000–7,000 h |
 
 Notes:
 
-- The C1 anchor is the **unrounded** 3,080 (levels 1–6 before rounding). Because each
-  stop is rounded up to the next 10 for display, the visible cumulative at stop 6 is
-  3,100, and the visible total is 6,180 instead of the model's 6,160. The page shows
-  the sum of the displayed values so its own arithmetic adds up.
+- The total is `2 × C1` = 6,160 (stops 1–6 are the C1 half, stop 7 is the C2 doubling).
+  It is shown as **5,000–7,000 hours** (D8), not as a sum of the rounded stops — the
+  rounded stops sum to 6,180, which is exactly the kind of false precision this
+  avoids.
 - **Stop 7 is an extrapolation.** FSI's published course lengths stop at 3/3 (C1);
   doubling the C1 stage is the heuristic stated in this spec, not an FSI finding.
 - FSI's 88 weeks include the second year at a field school abroad; the 35 h/week figure
   is the FSI classroom year. The estimate treats both years as 35-hour weeks.
+- The point estimate and the range are shown for every stop; the activity lines
+  under it use the point estimate (§ 7).
 
 ### 6. Other languages
 
@@ -325,8 +373,9 @@ Classic loaded into `l2.hours`) already encodes exactly `weeks × 35 / 2` in its
 | Arabic, Japanese, Chinese, Korean | 88 | 3,080 | 1,540 |
 | English (as an L2) | 70 | 2,450 | 1,225 |
 
-Languages with no row keep Classic's 1,100-hour fallback (≈ an unclassified middle
-point), which is **not** an FSI figure. This is recorded as an open question.
+Languages with no row default to **FSI Category III** (44 weeks → C1 1,540, base
+770), decided 2026-12-05. Classic's 1,100-hour fallback is dropped because it was not
+an FSI figure.
 
 ### 7. How the stage hours split into activities
 
@@ -339,8 +388,10 @@ conversation = ceil(vocab / 2)  for stops 1–2;  = vocab  from stop 3 on
 input        = stage - vocab - conversation
 ```
 
-For Chinese stop 1 (100 h): vocabulary 50, conversation 25, input 25 — the numbers in
-the screenshot. For stop 4 (390 h): vocabulary 100, conversation 100, input 190.
+For Chinese stop 1: vocabulary 50, conversation 25, input 25 — the numbers in the
+screenshot, shown with `≈`. For stop 4: vocabulary 100, conversation 100, input 190.
+The activities split the stop's **point estimate**; the stop's range expresses the
+uncertainty around it (D8).
 
 This split is a heuristic about how the time is spent (vocabulary-heavy early,
 input-heavy late), not an FSI finding. It is kept because it is the shape Classic
@@ -355,7 +406,7 @@ shipped, so the numbers match what learners have already seen.
 - They are not per-scale: HSK 2025's bigger vocabulary does not raise the estimate
   (D3).
 - They are not cumulative per stop; each stop shows its **stage** hours, and the
-  total line sums them.
+  total is `2 × C1` (the C1 half plus the C2 doubling), shown as a range.
 
 ## Data sources
 
@@ -365,9 +416,13 @@ shipped, so the numbers match what learners have already seen.
 scale, labels and colours (`SCALES`, `getLevelLabelWithFallback`,
 `LEVEL_HEX_COLORS`, `primaryScale`). No new level data.
 
-For the route's stop label, use the **bare label** (not `formatNumericLevel().short`):
+For the route's stop label, start from
 `getLevelLabelWithFallback(numeric, scaleId).label` → `"3"`, `"7-9"`, `"C2"`, `"B1"`,
-`"N3"`. The stop title then reads `Beginner I (1*) level`, like Classic.
+`"N3"`. For Chinese, compose it with the scale's `version`: `HSK 3 (2025)`,
+`HSK 3 (2010)`, `HSK 7-9 (2025)`; the 2010 seventh stop is `C2`. For other languages
+use the scale's short prefix (`JLPT N3`, `TOPIK 2`, `IELTS 6.5`), except CEFR, which is
+shown bare (`B1`) — matching the level picker's labels. The stop title reads
+`Beginner I — HSK 1 (2025)`.
 
 `level.name` (existing ICU key) localises the category.
 
@@ -381,10 +436,12 @@ A new data module in shared, `packages/shared/src/learning-path-hours.ts`:
   `yue → yue`, `lzh` not present, …). The `hours` column equals `weeks × 35 / 2` and
   is the value Classic used; store the weeks and derive the base so the FSI
   relationship stays visible.
-- `DEFAULT_BASE_HOURS = 1100` — Classic's fallback for unlisted languages.
+- `DEFAULT_FSI_WEEKS = 44` — FSI Category III for languages with no row (2026-12-05
+  decision, replacing Classic's 1,100-hour fallback).
 
-The module exports `baseHours(l2)`, `stageHours(l2, numeric)` and
-`activityHours(l2, numeric)` so web and mobile compute identically.
+The module exports `baseHours(l2)`, `stageHours(l2, numeric)`,
+`stageRange(l2, numeric)`, `activityHours(l2, numeric)` and `totalRange(l2)` so web
+and mobile compute identically.
 
 ### Milestones
 
@@ -427,18 +484,25 @@ update public.exams
  where scale is null
    and title ilike '%HSK%';
 
+-- Year in the title, so the two syllabi are distinguishable in editorial views
+-- as well as on the page (2026-12-05 decision).
+update public.exams
+   set title = title || ' (2010)'
+ where scale = 'hsk_2010'
+   and title not like '%(2010)%';
+
 -- The 2025 syllabus: levels 1-6 plus the advanced 7-9 band.
 insert into public.exams (status, created_by, created_on, title, l2, level, url, scale)
 select 'draft', 1, now(), v.title, 'zh', v.level,
        'http://www.chinesetest.cn/gosign.do?id=1&lid=0#', 'hsk_2025'
   from (values
-    ('1',   'Chinese Proficiency Test (HSK) Level 1'),
-    ('2',   'Chinese Proficiency Test (HSK) Level 2'),
-    ('3',   'Chinese Proficiency Test (HSK) Level 3'),
-    ('4',   'Chinese Proficiency Test (HSK) Level 4'),
-    ('5',   'Chinese Proficiency Test (HSK) Level 5'),
-    ('6',   'Chinese Proficiency Test (HSK) Level 6'),
-    ('7-9', 'Chinese Proficiency Test (HSK) Level 7-9')
+    ('1',   'Chinese Proficiency Test (HSK) Level 1 (2025)'),
+    ('2',   'Chinese Proficiency Test (HSK) Level 2 (2025)'),
+    ('3',   'Chinese Proficiency Test (HSK) Level 3 (2025)'),
+    ('4',   'Chinese Proficiency Test (HSK) Level 4 (2025)'),
+    ('5',   'Chinese Proficiency Test (HSK) Level 5 (2025)'),
+    ('6',   'Chinese Proficiency Test (HSK) Level 6 (2025)'),
+    ('7-9', 'Chinese Proficiency Test (HSK) Level 7-9 (2025)')
   ) as v(level, title)
  where not exists (
    select 1 from public.exams e
@@ -535,23 +599,26 @@ time) and `scripts/sync-translations.mjs csv-to-json`:
 |---|---|
 | `title.learning_path` | Learning Path |
 | `path.title` | {l2} Learning Path |
-| `path.level_title` | {category} ({level}*) level |
+| `path.level_title` | {category} — {level} |
 | `path.time_investment` | Time investment |
 | `path.vocabulary_syntax` | Vocabulary & Syntax |
 | `path.input_audio_text` | Input by Audio & Text |
 | `path.conversation_practice` | Conversation Practice |
 | `path.milestone` | Milestone |
 | `path.pass_exam` | Pass the {exam} exam |
-| `path.hours` | {num} hours |
+| `path.hours_approx` | ≈{num} hours |
+| `path.hours_range` | {low}–{high} hours |
+| `path.estimate_note` | All hour figures are rough estimates. |
 | `path.you_are_here` | You are here |
 | `path.set_level` | Set your level to see where you are |
-| `path.total` | From zero to {l2} mastery: {hours} hours |
+| `path.total` | From zero to {l2} mastery: {low}–{high} hours |
 | `path.note_2025` | HSK 2025 is the new syllabus: levels 1–6 plus the advanced 7–9 band. |
 | `path.note_2010` | HSK 2010 has six levels. Level 7 is C2 mastery beyond HSK 6, with no HSK exam. |
 | `path.hsk_definition` | HSK (汉语水平考试, hànyǔ shuǐpíng kǎoshì) is the Chinese Proficiency Test. |
 
 `{category}` is passed already-localised from `t('level.name', { level })`; `{level}`
-is the bare scale label (`3`, `7-9`, `C2`).
+is the stop's label (`HSK 3 (2025)`, `HSK 3 (2010)`, `C2`, `B1`, `JLPT N4`). `{low}`
+and `{high}` are the range endpoints (D8).
 
 ## Mobile
 
@@ -576,7 +643,7 @@ is the bare scale label (`3`, `7-9`, `C2`).
 | Case | Behaviour |
 |---|---|
 | `level` 7 under HSK 2010 | Pulse on the C2 stop; no milestone; footnote explains |
-| `level` 7 under HSK 2025 | Pulse on HSK 7-9; milestone "…Level 7-9" |
+| `level` 7 under HSK 2025 | Pulse on HSK 7-9; milestone "…Level 7-9 (2025)" |
 | No level | No pulse; prompt; map still complete |
 | Guest with a local level | Pulse works (localStorage/SecureStore) |
 | `level` stored as `"4"` | Parsed; pulse on 4 |
@@ -592,12 +659,14 @@ is the bare scale label (`3`, `7-9`, `C2`).
 ## Testing and verification
 
 1. **Shared unit tests** (`packages/shared/src/learning-path.test.ts`):
-   - Chinese stage hours `[100, 100, 200, 390, 770, 1540, 3080]`;
-   - Chinese cumulative at stop 6 = 3,080 unrounded / 3,100 displayed;
+   - Chinese point estimates `[100, 100, 200, 390, 770, 1540, 3080]`;
+   - ranges: stop 1 `50–200`, stop 6 `1,000–3,000`, stop 7 `2,000–4,000`,
+     total `5,000–7,000`;
    - activity split for stop 1 `50/25/25` and stop 4 `100/100/190`;
-   - labels: 2025 stop 7 `7-9`, 2010 stop 7 `C2`;
+   - labels: `HSK 3 (2025)`, `HSK 3 (2010)`, 2025 stop 7 `HSK 7-9 (2025)`,
+     2010 stop 7 `C2`;
    - other languages (ja → N-labels, en → C2 with Cambridge milestone mapping);
-   - unknown L2 → 1,100 base.
+   - unknown L2 → Category III (44 weeks, 770 base).
 2. **Content API** (Flask): `GET /content/exams?filter[l2][eq]=zh&filter[scale][eq]=hsk_2025`
    returns 7 rows; `hsk_2010` returns 6; an unknown scale returns `[]`.
 3. **Web**: component test for pulse target given `level` and scale; manual pass at
@@ -623,13 +692,9 @@ is the bare scale label (`3`, `7-9`, `C2`).
 
 ## Open questions
 
-1. **Unlisted languages** — keep Classic's 1,100-hour fallback, or default them to FSI
-   Category III (770)? The current spec keeps 1,100 for continuity.
-2. **Stop 7 extrapolation** — is doubling the C1 stage the right C2 estimate, or should
-   the route stop at C1 + a separate "mastery" coda?
-3. **Total line** — show the displayed sum (6,180 for Chinese) or omit the total
-   entirely? The spec shows it because it makes the ladder legible.
-4. **Stop links** — should a stop link to level-filtered Explore (adds a `level` query
-   parameter) or stay plain? The spec keeps it plain.
-5. **HSK 2025 exam titles** — the seeded rows repeat the 2010 wording without the year;
-   is the `scale` column enough to tell them apart in editorial views?
+1. **C2 extrapolation** — doubling the C1 stage is the decision for now (2026-12-05),
+   documented in § *How the hours were estimated*. Revisit only if a source publishes
+   hours beyond FSI's 3/3 goal; do not silently change the multiplier.
+2. **Range width for small stops** — the one-significant-digit rule gives stops 1 and
+   2 the same 50–200 band. If that reads as too wide, the alternative is a fixed ±25%
+   band, at the cost of not matching the 5,000–7,000 total rule.
