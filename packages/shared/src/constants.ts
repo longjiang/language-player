@@ -368,3 +368,56 @@ export const LEMMA_TABLE_CAPPED_LANGS: ReadonlySet<string> = new Set([
   'pl', // Polish   ~173 MB raw JSON
   'tr', // Turkish  ~60 MB raw JSON
 ]);
+
+/**
+ * Reader shelf limits (SPEC-130, ADR-0058).
+ *
+ * A per-language, per-kind count of items on the reader shelf — ebooks and
+ * images have separate pools. The backend enforces the same numbers at upload
+ * init (`FREE_SHELF_PER_LANGUAGE` / `PRO_SHELF_PER_LANGUAGE` in
+ * `utils_user_book_files.py`); if they change, the pricing copy
+ * (`pricing.free_books` / `pricing.pro_books`) changes with them.
+ */
+export const FREE_SHELF_PER_LANGUAGE = 3;
+export const PRO_SHELF_PER_LANGUAGE = 50;
+
+/** The shelf kinds, and the store's owner_type for each. */
+export const SHELF_KINDS = ['ebook', 'image'] as const;
+export type ShelfKind = (typeof SHELF_KINDS)[number];
+
+/** An image syncs as the OCR-size copy, so its cap is the payload budget. */
+export const IMAGE_SYNC_MAX_BYTES = 2_000_000;
+
+/** An ebook/PDF cap, matching the server's kind cap (32 MiB). */
+export const EBOOK_SYNC_MAX_BYTES = 32 * 1024 * 1024;
+
+export interface ShelfItem {
+  kind: ShelfKind;
+  /** SHA-256 of the bytes; the shelf key and the dedupe key. */
+  sha256: string;
+  fileId: string;
+  l2: string;
+  title: string;
+  author: string;
+  /** Images only: the OCR text, so another device need not re-run /vision. */
+  ocrMarkdown: string | null;
+  byteSize: number;
+  mime: string;
+  addedAt: number;
+  lastOpenedAt: number | null;
+  updatedAt: number;
+}
+
+export interface ShelfResponse {
+  items: ShelfItem[];
+  /** The caller's effective limit for each kind, per language. */
+  limit: number;
+  isPro: boolean;
+  /** "<kind>:<l2>" → live item count, for the shelf's own counters. */
+  counts: Record<string, number>;
+}
+
+/** `pricing.*` copy must agree with these (AGENTS.md § Pricing Tiers). */
+export function shelfLimitFor(isPro: boolean): number {
+  return isPro ? PRO_SHELF_PER_LANGUAGE : FREE_SHELF_PER_LANGUAGE;
+}

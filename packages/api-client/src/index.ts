@@ -32,6 +32,8 @@ export type {
   GrammarCompletionInput,
 } from './grammar-progress';
 export { useNotes } from './notes';
+export { useUserBooks } from './user-books';
+export type { ShelfInitResponse, ShelfCompleteBody } from './user-books';
 export { useInflection } from './inflection';
 export { useStreamingExplanation } from './chat';
 export type { StreamState, StreamActions, StreamDiagnostics, StreamHistoryTurn } from './chat';
