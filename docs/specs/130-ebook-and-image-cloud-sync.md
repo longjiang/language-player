@@ -567,7 +567,7 @@ authoritative answers; the reasons are kept so future readers can see why.
 | Area | State | Where |
 |---|---|---|
 | ADR-0058 + amendments (SPEC-065, SPEC-113, ADR-0053, AGENTS.md) | **done** | `628581d6b` |
-| `user_book_files` migration | **written, not applied** | `supabase/migrations/202612050002_user_book_files.sql` |
+| `user_book_files` migration | **applied to the live database (2026-12-05)**, verified empty with RLS on | `supabase/migrations/202612050002_user_book_files.sql` |
 | Server: two kinds, container detection, dedupe, limits, downgrade, `/books/*`, `user_book` sync handler | **done, unit-tested** | `utils_user_book_files.py`, `routes/user_books.py`; 43 tests pass |
 | Shared: constants, `ShelfItem`, `/books` client | **done** | `packages/shared/src/constants.ts`, `packages/api-client/src/user-books.ts` |
 | Web: upload on import, remote shelf cards, availability + green check, first-enable prompt, limit message | **done, typechecked, unit-tested** | `apps/web/src/lib/shelf-sync.ts` (+ test), `hooks/use-shelf.ts`, `epub-bookshelf.tsx`, `epub-first-sync-prompt.tsx` |
@@ -576,9 +576,12 @@ authoritative answers; the reasons are kept so future readers can see why.
 | Mobile: everything (Phase 0 image store, upload, remote cards, green check, prompts, id migration) | **not started** | § Phasing |
 | Host probe (one EPUB + one PNG) | **not run** | SPEC-113 § Verification |
 
-Two steps must happen before the web half works against a live backend: **apply the
-migration** (the endpoints answer `500` without the table) and **run the host probe** (store
-credentials and the two kinds' container detection on the real host).
+The **migration is applied** and the live table was verified (column set, RLS, the owner
+policies, the `(user_id, kind, sha256)` primary key rejecting a duplicate, and the digest check
+rejecting a malformed hash) in a transaction that was rolled back afterwards, so the table is
+empty. One step remains before the web half works end to end: **run the host probe** (store
+credentials and the two kinds' container detection against the real host) — it needs the Flask
+server running, which is the operator's to start.
 
 ## Phasing
 
