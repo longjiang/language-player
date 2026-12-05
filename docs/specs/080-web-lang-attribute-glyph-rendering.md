@@ -197,6 +197,34 @@ check. The reader already does this (`dir={l2.direction === 'rtl' ? 'rtl' :
 'ltr'}`); apply the same pairing everywhere `lang` is set on an L2 container.
 Do not drive `dir` off the L1 when the container's content is L2.
 
+### Rule 9 — Non-CJK L2 text gets its own font stack, never the L1 UI family
+
+Rule 6 covers Han and Hangul containers. The same leak happens for every
+other L2 script: `apps/web` sets the sans family from the **L1** through
+`--lp-ui-font-family` (`html[data-ui-lang]`), so a French span inside a
+`zh-Hans` UI inherited `"PingFang SC", …` and rendered Latin letters in a
+Chinese face.
+
+Rule:
+
+- Every L2-tagged element sets its own font family, including elements with
+  no `font-*` class (they would otherwise inherit the UI family from `body`).
+- Latin, Cyrillic, Greek and Vietnamese use `--lp-font-latin` (Inter, then
+  Noto Sans). Arabic/Persian/Urdu, Hebrew, Thai and Devanagari (Hindi, Marathi,
+  Nepali) use one dedicated face each. Each stack ends in a generic family.
+- No non-CJK stack may contain a Han face, so the stack can never decide a
+  Han glyph.
+- The `serif` typeFace setting (SPEC-088 exception) uses `--lp-font-latin-serif`
+  for Latin. Scripts without a serif face reuse their sans stack.
+- CJK tags keep their Rule 6 stacks. The rules for them have higher specificity.
+- Mobile keeps the system font with the language tag (SPEC-088): iOS
+  Core Text and Android `textLocale` pick the per-script fallback. Mobile
+  adds no explicit family for these scripts.
+
+Implemented in `apps/web/src/app/globals.css` (`body [lang]` rules). Verify
+with a French L2 inside a `zh-Hans` L1: the span's computed `font-family`
+must start with `Inter`, not `PingFang SC`.
+
 ## Implementation Plan (Next.js)
 
 ### Helper

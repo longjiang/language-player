@@ -21,6 +21,16 @@
     --lp-font-zh-hans-serif: "Songti SC", "SimSun", "Noto Serif SC", "Noto Serif CJK SC", var(--lp-font-zh-hans);
     --lp-font-zh-hant-serif: "Songti TC", "Noto Serif TC", "Noto Serif CJK TC", var(--lp-font-zh-hant);
     --lp-font-ko-serif: "Nanum Myeongjo", "Noto Serif KR", "Noto Serif CJK KR", var(--lp-font-ko);
+    /* Non-CJK L2 (SPEC-080 Rule 9). Latin, Cyrillic and Greek use Inter, then
+       Noto Sans as a cross-script fallback. Scripts Inter does not cover get
+       a dedicated face. None of these lists contains a Han face, so the L1
+       UI family (PingFang etc.) can never leak into French, Russian, Arabic
+       and so on. */
+    --lp-font-latin-serif: ui-serif, Georgia, "Noto Serif", serif;
+    --lp-font-arabic: "Geeza Pro", "Noto Sans Arabic", "Segoe UI", sans-serif;
+    --lp-font-hebrew: "Arial Hebrew", "Noto Sans Hebrew", sans-serif;
+    --lp-font-thai: "Thonburi", "Noto Sans Thai", sans-serif;
+    --lp-font-devanagari: "Kohinoor Devanagari", "Noto Sans Devanagari", sans-serif;
     --background: 0 0% 100%;
     --foreground: 222 47% 11%;
     --card: 0 0% 100%;
@@ -104,6 +114,42 @@
   :root .font-serif[lang^="zh-Hans-"] { font-family: var(--lp-font-zh-hans-serif); }
   :root .font-serif[lang="zh-Hant"],
   :root .font-serif[lang^="zh-Hant-"] { font-family: var(--lp-font-zh-hant-serif); }
+
+  /* Non-CJK L2 (SPEC-080 Rule 9). Any L2-tagged element — including ones
+     without a font-* class — sets its own family, so an inherited L1 UI
+     family never reaches it. Specificity (0,1,1) is below the CJK rules
+     above (0,2,1), so Han-script tags keep their own stacks. The per-script
+     rules come after the generic one so they win at equal specificity. */
+  /* --font-inter is set on <body> by app/layout.tsx (next/font), not on :root.
+     A var(--font-inter) reference declared on :root resolves to nothing, the
+     custom property becomes invalid, and font-family silently inherits the
+     body's L1 UI stack (PingFang). Declare the latin stack where the variable
+     exists. */
+  body {
+    --lp-font-latin: var(--font-inter), "Noto Sans", system-ui, sans-serif;
+  }
+  body [lang] { font-family: var(--lp-font-latin); }
+  body [lang^="ar"] { font-family: var(--lp-font-arabic); }
+  body [lang^="fa"] { font-family: var(--lp-font-arabic); }
+  body [lang^="ur"] { font-family: var(--lp-font-arabic); }
+  body [lang^="he"] { font-family: var(--lp-font-hebrew); }
+  body [lang^="th"] { font-family: var(--lp-font-thai); }
+  body [lang^="hi"] { font-family: var(--lp-font-devanagari); }
+  body [lang^="mr"] { font-family: var(--lp-font-devanagari); }
+  body [lang^="ne"] { font-family: var(--lp-font-devanagari); }
+
+  /* Serif setting on non-CJK L2 (Latin serif). Scripts without a serif
+     face reuse their sans stack, so a 'serif' choice never loses the script
+     face. Placed after the sans rules: same specificity, later wins. */
+  body .font-serif[lang] { font-family: var(--lp-font-latin-serif); }
+  body .font-serif[lang^="ar"],
+  body .font-serif[lang^="fa"],
+  body .font-serif[lang^="ur"] { font-family: var(--lp-font-arabic); }
+  body .font-serif[lang^="he"] { font-family: var(--lp-font-hebrew); }
+  body .font-serif[lang^="th"] { font-family: var(--lp-font-thai); }
+  body .font-serif[lang^="hi"],
+  body .font-serif[lang^="mr"],
+  body .font-serif[lang^="ne"] { font-family: var(--lp-font-devanagari); }
 }
 
 @layer base {
