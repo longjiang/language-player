@@ -1035,9 +1035,6 @@
         "resume": "继续测试",
         "retake": "重新测试",
         "see_words": "查看 {level} 词汇表",
-        "size_frequency": "约 {known} 个词，来自最常用的 {benchmark} 个",
-        "size_range": "可能在 {low}–{high}",
-        "size_syllabus": "约 {known} 个词，来自 {scale} 大纲的前 {benchmark} 个词",
         "start": "开始测试",
         "start_over": "重新开始"
     },

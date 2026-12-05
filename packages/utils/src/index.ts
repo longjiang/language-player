@@ -405,13 +405,11 @@ export type {
 export {
   LEVEL_TEST_ITEM_COUNT,
   LEVEL_TEST_BAND_SPACING,
-  LEVEL_TEST_COVERAGE_THRESHOLD,
   LEVEL_TEST_ENGINE,
   LEVEL_TEST_MAX_PER_BAND,
   bandDifficulty,
   classifyLevelTest,
   createLevelTestState,
-  estimateLevelTestSize,
   levelFromTheta,
   levelInterval,
   levelTestBandOutcomes,
@@ -421,7 +419,6 @@ export {
   nextLevelTestBand,
   recordLevelTestResponse,
   levelTestSourceDefinition,
-  roundToSignificant,
   trimLevelTestDefinition,
 } from './level-test';
 export type {

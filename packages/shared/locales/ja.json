@@ -1048,9 +1048,6 @@
         "resume": "テストを続ける",
         "retake": "もう一度受ける",
         "see_words": "{level} の単語リストを見る",
-        "size_frequency": "約 {known} 語（最も一般的な {benchmark} 語のうち）",
-        "size_range": "おそらく {low}–{high}",
-        "size_syllabus": "約 {known} 語（{scale} シラバスの最初の {benchmark} 語のうち）",
         "start": "テストを始める",
         "start_over": "最初からやり直す"
     },

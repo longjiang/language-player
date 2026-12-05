@@ -5,7 +5,6 @@
 import { Button } from '@/components/ui/button';
 import { useT } from '@/hooks/use-t';
 import { formatNumericLevel, primaryScale } from '@langplayer/shared';
-import { roundToSignificant } from '@langplayer/utils';
 import type { StoredLevelTestResult } from '@/lib/level-test';
 
 interface LevelTestResultProps {
@@ -30,22 +29,6 @@ export function LevelTestResultView({
   const scaleId = primaryScale(l2Code);
   const label = (numeric: number) => formatNumericLevel(numeric, scaleId).short;
 
-  const size = result.size;
-  const known = size ? roundToSignificant(size.known) : 0;
-  const sizeLow = size ? roundToSignificant(size.low) : 0;
-  const sizeHigh = size ? roundToSignificant(size.high) : 0;
-  const sizeText = !size
-    ? ''
-    : size.denominator === 'syllabus'
-      ? t('level_test.size_syllabus', {
-          known: String(known),
-          benchmark: String(size.benchmark),
-          scale: result.scale === 'hsk_2010' ? 'HSK 2010' : 'HSK 2025',
-        })
-      : t('level_test.size_frequency', {
-          known: String(known),
-          benchmark: String(size.benchmark),
-        });
   const alreadyApplied = appliedLevel === result.level;
 
   return (
@@ -63,15 +46,6 @@ export function LevelTestResultView({
           </p>
         )}
       </div>
-
-      {size && (
-        <div className="rounded-lg border border-border bg-card p-4 text-center">
-          <p className="text-lg font-medium text-foreground">{sizeText}</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t('level_test.size_range', { low: String(sizeLow), high: String(sizeHigh) })}
-          </p>
-        </div>
-      )}
 
       <div className="space-y-2">
         <div className="flex items-end justify-between gap-1" aria-hidden>

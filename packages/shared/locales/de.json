@@ -1048,9 +1048,6 @@
         "resume": "Test fortsetzen",
         "retake": "Wiederholen",
         "see_words": "{level}-Wortliste ansehen",
-        "size_frequency": "≈ {known} Wörter, von den {benchmark} häufigsten",
-        "size_range": "wahrscheinlich {low}–{high}",
-        "size_syllabus": "≈ {known} Wörter, aus den ersten {benchmark} Wörtern des {scale}-Lehrplans",
         "start": "Test starten",
         "start_over": "Neu starten"
     },

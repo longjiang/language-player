@@ -1048,9 +1048,6 @@
         "resume": "Продолжить тест",
         "retake": "Пройти заново",
         "see_words": "Список слов уровня {level}",
-        "size_frequency": "≈ {known} слов из {benchmark} самых частых",
-        "size_range": "вероятно {low}–{high}",
-        "size_syllabus": "≈ {known} слов из первых {benchmark} слов программы {scale}",
         "start": "Начать тест",
         "start_over": "Начать заново"
     },

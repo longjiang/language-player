@@ -3,7 +3,7 @@ import { View, Text, ScrollView, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 import { formatNumericLevel, primaryScale } from '@langplayer/shared';
-import { baseCode, roundToSignificant } from '@langplayer/utils';
+import { baseCode } from '@langplayer/utils';
 import Toast from 'react-native-toast-message';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useProgress } from '@/hooks/use-progress';
@@ -86,19 +86,6 @@ export default function LevelTestScreen() {
   // ── Result ──
   if (controller.phase === 'finished' && controller.result) {
     const result = controller.result;
-    const size = result.size;
-    const sizeText = !size
-      ? ''
-      : size.denominator === 'syllabus'
-        ? t('level_test.size_syllabus', {
-            known: String(roundToSignificant(size.known)),
-            benchmark: String(size.benchmark),
-            scale: result.scale === 'hsk_2010' ? 'HSK 2010' : 'HSK 2025',
-          })
-        : t('level_test.size_frequency', {
-            known: String(roundToSignificant(size.known)),
-            benchmark: String(size.benchmark),
-          });
     const alreadyApplied = appliedLevel === result.level;
     return (
       <PageContainer>
@@ -117,18 +104,6 @@ export default function LevelTestScreen() {
               </Text>
             )}
           </View>
-
-          {size ? (
-            <View className="mt-4 rounded-lg border border-border bg-card p-4">
-              <Text className="text-center text-base font-medium text-foreground">{sizeText}</Text>
-              <Text className="mt-1 text-center text-sm text-muted-foreground">
-                {t('level_test.size_range', {
-                  low: String(roundToSignificant(size.low)),
-                  high: String(roundToSignificant(size.high)),
-                })}
-              </Text>
-            </View>
-          ) : null}
 
           <View className="mt-4 flex-row items-end justify-between gap-1">
             {result.bands.map((band) => {

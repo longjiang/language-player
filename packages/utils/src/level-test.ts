@@ -20,7 +20,6 @@ import type {
   LevelTestBandOutcome,
   LevelTestEntrySummary,
   LevelTestResponse,
-  LevelTestSizeEstimate,
 } from '@langplayer/shared';
 
 // ── Model constants (SPEC-127 § Band selection, § Estimation) ─────────────
@@ -39,8 +38,6 @@ export const LEVEL_TEST_BAND_NOISE_SD = 1;
 export const LEVEL_TEST_PRIOR_SD = 1.5;
 /** At most this many items from one band in a run. */
 export const LEVEL_TEST_MAX_PER_BAND = 5;
-/** The count's rung must be covered at least this well (D5). */
-export const LEVEL_TEST_COVERAGE_THRESHOLD = 0.75;
 /** Ability grid. */
 const GRID_MIN = -5.5;
 const GRID_MAX = 5.5;
@@ -278,73 +275,6 @@ export function levelInterval(
   return { levelLow, levelHigh: Math.max(levelLow, levelHigh) };
 }
 
-// ── The bounded count (D5) ────────────────────────────────────────────────
-
-/**
- * Which rung of the ladder to count over, and how many of it the learner knows.
- *
- * The rung is the largest cumulative boundary the learner covers at least
- * 75 % of; below 75 % the interval doubles in width (the boundary is where the
- * count is least stable). The rung is chosen once, from the point estimate, so
- * the interval never mixes two denominators.
- */
-export function estimateLevelTestSize(
-  posterior: LevelTestPosterior,
-  ladder: LevelTestBandCount[],
-  denominator: 'frequency' | 'syllabus',
-): LevelTestSizeEstimate | undefined {
-  const rungs = ladder
-    .filter((rung) => rung.cumulative > 0 && rung.count > 0)
-    .sort((a, b) => a.numeric - b.numeric);
-  if (rungs.length === 0) return undefined;
-
-  const coverageAt = (theta: number, rung: LevelTestBandCount): number => {
-    let known = 0;
-    for (const band of rungs) {
-      if (band.numeric > rung.numeric) break;
-      known += band.count * levelTestKnowingProbability(theta, band.numeric);
-    }
-    return known / rung.cumulative;
-  };
-
-  const covered = rungs.filter(
-    (rung) => coverageAt(posterior.mean, rung) >= LEVEL_TEST_COVERAGE_THRESHOLD,
-  );
-  // All-wrong and near-beginner runs never clear the smallest rung: report no
-  // count rather than a number that says "you know 0 words" (D5).
-  if (covered.length === 0) return undefined;
-
-  const rung = covered[covered.length - 1]!;
-  const coverage = coverageAt(posterior.mean, rung);
-  const known = rung.cumulative * coverage;
-
-  // Interval: hold the rung fixed and vary θ over the posterior.
-  const counts = GRID.map((theta) => rung.cumulative * coverageAt(theta, rung));
-  const low = weightedQuantileOf(posterior.weights, counts, 0.05);
-  const high = weightedQuantileOf(posterior.weights, counts, 0.95);
-
-  return {
-    benchmark: rung.cumulative,
-    known,
-    low: Math.min(low, known),
-    high: Math.max(high, known),
-    coverage,
-    denominator,
-  };
-}
-
-/** Weighted quantile of an arbitrary per-grid-point quantity. */
-function weightedQuantileOf(weights: number[], values: number[], q: number): number {
-  const pairs = values.map((value, index) => ({ value, weight: weights[index] ?? 0 }));
-  pairs.sort((a, b) => a.value - b.value);
-  let cumulative = 0;
-  for (const pair of pairs) {
-    cumulative += pair.weight ?? 0;
-    if (cumulative >= q) return pair.value;
-  }
-  return pairs[pairs.length - 1]?.value ?? 0;
-}
-
 /** Knowing probability and answer counts per band, for the result strip. */
 export function levelTestBandOutcomes(
   state: LevelTestState,
@@ -371,7 +301,6 @@ export interface LevelTestClassification {
   level: number;
   levelLow: number;
   levelHigh: number;
-  size?: LevelTestSizeEstimate;
   bands: LevelTestBandOutcome[];
   answered: number;
 }
@@ -380,7 +309,6 @@ export interface LevelTestClassification {
 export function classifyLevelTest(
   state: LevelTestState,
   ladder: LevelTestBandCount[],
-  denominator: 'frequency' | 'syllabus',
 ): LevelTestClassification {
   const posterior = levelTestPosterior(state);
   const maxBand = ladder.reduce((max, band) => Math.max(max, band.numeric), 7);
@@ -392,18 +320,9 @@ export function classifyLevelTest(
     level: levelFromTheta(posterior.mean, maxBand),
     levelLow,
     levelHigh,
-    size: estimateLevelTestSize(posterior, ladder, denominator),
     bands: levelTestBandOutcomes(state, posterior.mean, ladder),
     answered: state.responses.length,
   };
-}
-
-/** Round a count to 2 significant figures, as the result screen renders it. */
-export function roundToSignificant(value: number, digits = 2): number {
-  if (!Number.isFinite(value) || value === 0) return 0;
-  const magnitude = Math.floor(Math.log10(Math.abs(value)));
-  const factor = 10 ** (digits - 1 - magnitude);
-  return Math.round(value * factor) / factor;
 }
 
 // ── Item text helpers (shared by web and mobile) ──────────────────────────

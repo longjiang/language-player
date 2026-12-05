@@ -1048,9 +1048,6 @@
         "resume": "ทำแบบทดสอบต่อ",
         "retake": "ทำใหม่",
         "see_words": "ดูรายการคำศัพท์ {level}",
-        "size_frequency": "ประมาณ {known} คำ จาก {benchmark} คำที่พบบ่อยที่สุด",
-        "size_range": "น่าจะ {low}–{high}",
-        "size_syllabus": "ประมาณ {known} คำ จาก {benchmark} คำแรกของหลักสูตร {scale}",
         "start": "เริ่มแบบทดสอบ",
         "start_over": "เริ่มใหม่"
     },

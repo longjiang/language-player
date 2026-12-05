@@ -1048,9 +1048,6 @@
         "resume": "Tiếp tục bài kiểm tra",
         "retake": "Làm lại",
         "see_words": "Xem danh sách từ {level}",
-        "size_frequency": "≈ {known} từ, trong {benchmark} từ phổ biến nhất",
-        "size_range": "có thể là {low}–{high}",
-        "size_syllabus": "≈ {known} từ, trong {benchmark} từ đầu tiên của chương trình {scale}",
         "start": "Bắt đầu bài kiểm tra",
         "start_over": "Làm lại từ đầu"
     },

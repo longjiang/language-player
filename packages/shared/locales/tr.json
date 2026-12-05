@@ -1048,9 +1048,6 @@
         "resume": "Teste devam et",
         "retake": "Tekrar",
         "see_words": "{level} kelime listesini gör",
-        "size_frequency": "≈ {known} kelime, en yaygın {benchmark} kelimeden",
-        "size_range": "muhtemelen {low}–{high}",
-        "size_syllabus": "≈ {known} kelime, {scale} müfredatının ilk {benchmark} kelimesinden",
         "start": "Teste başla",
         "start_over": "Baştan başla"
     },

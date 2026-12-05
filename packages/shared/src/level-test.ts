@@ -20,7 +20,7 @@ export interface LevelTestBandCount {
   numeric: number;
   /** Headwords in this band. */
   count: number;
-  /** Headwords in this band and every easier one — the count's denominator (D5). */
+  /** Headwords in this band and every easier one. */
   cumulative: number;
 }
 
@@ -80,29 +80,6 @@ export interface LevelTestResponse {
   answeredAt: string;
 }
 
-/**
- * The word-count estimate (D5).
- *
- * The count is over a fixed doubling rung of the ladder, never a total
- * vocabulary size: the unbounded total cannot carry a usable interval at 24
- * items. `coverage` is internal (it picks the rung) and is never rendered as a
- * number.
- */
-export interface LevelTestSizeEstimate {
-  /** Cumulative headwords at the chosen rung. */
-  benchmark: number;
-  /** Point estimate of words recognized among that rung. */
-  known: number;
-  /** 5th percentile of `known`. */
-  low: number;
-  /** 95th percentile of `known`. */
-  high: number;
-  /** `known / benchmark`, 0..1 — internal only. */
-  coverage: number;
-  /** Which noun the denominator takes: "most common" vs "syllabus" (D11). */
-  denominator: 'frequency' | 'syllabus';
-}
-
 /** Per-band outcome, for the result strip. `p` is the model's knowing probability. */
 export interface LevelTestBandOutcome {
   numeric: number;
@@ -126,7 +103,6 @@ export interface LevelTestResult {
   level: number;
   levelLow: number;
   levelHigh: number;
-  size?: LevelTestSizeEstimate;
   bands: LevelTestBandOutcome[];
   /** 24 unless the run ended early on pool exhaustion or a quit. */
   answered: number;

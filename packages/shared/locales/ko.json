@@ -1048,9 +1048,6 @@
         "resume": "테스트 이어하기",
         "retake": "다시 하기",
         "see_words": "{level} 단어 목록 보기",
-        "size_frequency": "약 {known}개 단어(가장 흔한 {benchmark}개 중)",
-        "size_range": "아마 {low}–{high}",
-        "size_syllabus": "약 {known}개 단어({scale} 교육과정 첫 {benchmark}개 중)",
         "start": "테스트 시작",
         "start_over": "처음부터 다시"
     },

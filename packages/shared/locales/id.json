@@ -1048,9 +1048,6 @@
         "resume": "Lanjutkan tes",
         "retake": "Ulangi",
         "see_words": "Lihat daftar kata {level}",
-        "size_frequency": "≈ {known} kata, dari {benchmark} kata paling umum",
-        "size_range": "kemungkinan {low}–{high}",
-        "size_syllabus": "≈ {known} kata, dari {benchmark} kata pertama silabus {scale}",
         "start": "Mulai tes",
         "start_over": "Mulai ulang"
     },

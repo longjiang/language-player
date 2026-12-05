@@ -1048,9 +1048,6 @@
         "resume": "تابع اختبارك",
         "retake": "إعادة الاختبار",
         "see_words": "عرض قائمة كلمات {level}",
-        "size_frequency": "نحو {known} كلمة من أكثر {benchmark} شيوعًا",
-        "size_range": "على الأرجح {low}–{high}",
-        "size_syllabus": "نحو {known} كلمة من أول {benchmark} كلمة في منهج {scale}",
         "start": "ابدأ الاختبار",
         "start_over": "البدء من جديد"
     },

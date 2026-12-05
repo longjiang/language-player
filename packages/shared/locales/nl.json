@@ -1048,9 +1048,6 @@
         "resume": "Test hervatten",
         "retake": "Opnieuw",
         "see_words": "{level}-woordenlijst bekijken",
-        "size_frequency": "≈ {known} woorden, van de {benchmark} meest voorkomende",
-        "size_range": "waarschijnlijk {low}–{high}",
-        "size_syllabus": "≈ {known} woorden, van de eerste {benchmark} woorden van het {scale}-programma",
         "start": "Start de test",
         "start_over": "Opnieuw beginnen"
     },

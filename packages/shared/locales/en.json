@@ -1081,9 +1081,6 @@
         "resume": "Continue your test",
         "retake": "Retake",
         "see_words": "See the {level} word list",
-        "size_frequency": "≈ {known} words, from the {benchmark} most common",
-        "size_range": "likely {low}–{high}",
-        "size_syllabus": "≈ {known} words, from the first {benchmark} words of the {scale} syllabus",
         "start": "Start the test",
         "start_over": "Start over"
     },

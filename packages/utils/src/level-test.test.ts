@@ -4,14 +4,12 @@ import {
   bandDifficulty,
   classifyLevelTest,
   createLevelTestState,
-  estimateLevelTestSize,
   levelFromTheta,
   levelInterval,
   levelTestCorrectProbability,
   levelTestPosterior,
   nextLevelTestBand,
   recordLevelTestResponse,
-  roundToSignificant,
 } from './level-test';
 
 /** French serving ladder (SPEC-124 / SPEC-126): counts per band + cumulative. */
@@ -137,54 +135,25 @@ describe('classification', () => {
       Array.from({ length: 24 }, (_, index) => ({ band: 7, correct: true, index })),
       7,
     );
-    const result = classifyLevelTest(state, LADDER, 'frequency');
+    const result = classifyLevelTest(state, LADDER);
     expect(result.level).toBe(7);
     expect(result.levelHigh).toBe(7);
     expect(result.answered).toBe(24);
   });
 
-  it('reports level 1 and no count for an all-wrong run', () => {
+  it('reports level 1 for an all-wrong run', () => {
     const state = stateWith(
       Array.from({ length: 24 }, (_, index) => ({ band: 1, correct: false, index })),
       1,
     );
-    const result = classifyLevelTest(state, LADDER, 'frequency');
+    const result = classifyLevelTest(state, LADDER);
     expect(result.level).toBe(1);
-    expect(result.size).toBeUndefined();
   });
 
   it('ignores a replayed response', () => {
     const state = stateWith([{ band: 4, correct: true }], 4);
     const again = recordLevelTestResponse(state, response(4, true, 0));
     expect(again.responses).toHaveLength(1);
-  });
-});
-
-// ── The bounded count ────────────────────────────────────────────────────
-
-describe('bounded count', () => {
-  it('counts over a rung at 75 % coverage and keeps the interval around it', () => {
-    const state = stateWith(
-      Array.from({ length: 24 }, (_, index) => ({ band: 4, correct: index % 4 !== 0 })),
-      4,
-    );
-    const posterior = levelTestPosterior(state);
-    const size = estimateLevelTestSize(posterior, LADDER, 'syllabus');
-    expect(size).toBeDefined();
-    if (!size) return;
-    expect(size.denominator).toBe('syllabus');
-    expect(size.benchmark).toBeGreaterThan(0);
-    expect(size.known).toBeLessThanOrEqual(size.benchmark);
-    expect(size.low).toBeLessThanOrEqual(size.known);
-    expect(size.high).toBeGreaterThanOrEqual(size.known);
-    expect(size.coverage).toBeGreaterThanOrEqual(0.75);
-    expect(size.coverage).toBeLessThanOrEqual(1);
-  });
-
-  it('rounds a rendered count to two significant figures', () => {
-    expect(roundToSignificant(2913)).toBe(2900);
-    expect(roundToSignificant(137)).toBe(140);
-    expect(roundToSignificant(0)).toBe(0);
   });
 });
 
@@ -237,7 +206,7 @@ describe('simulation', () => {
       }
 
       const posterior = levelTestPosterior(state);
-      const result = classifyLevelTest(state, LADDER, 'frequency');
+      const result = classifyLevelTest(state, LADDER);
       if (result.level === trueLevel) exact += 1;
       if (Math.abs(result.level - trueLevel) <= 1) within += 1;
       if (result.levelLow <= trueLevel && trueLevel <= result.levelHigh) covered += 1;

@@ -1048,9 +1048,6 @@
         "resume": "Continua il test",
         "retake": "Ripeti",
         "see_words": "Vedi l'elenco di parole {level}",
-        "size_frequency": "≈ {known} parole, tra le {benchmark} più comuni",
-        "size_range": "probabilmente {low}–{high}",
-        "size_syllabus": "≈ {known} parole, tra le prime {benchmark} del programma {scale}",
         "start": "Inizia il test",
         "start_over": "Ricomincia"
     },

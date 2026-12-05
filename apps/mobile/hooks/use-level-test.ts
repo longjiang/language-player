@@ -88,8 +88,6 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
   const busyRef = useRef(false);
 
   const scale = levelTestScale(args.l2);
-  const denominator =
-    args.l2.startsWith('zh') || args.l2.startsWith('lzh') ? 'syllabus' : 'frequency';
 
   useEffect(() => {
     void (async () => {
@@ -167,7 +165,7 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
 
   const finish = useCallback(
     async (run: LevelTestRunSnapshot) => {
-      const classification = classifyLevelTest(run.state, run.ladder, denominator);
+      const classification = classifyLevelTest(run.state, run.ladder);
       const stored: StoredLevelTestResult = {
         engine: 'level-test-2pl-v1',
         l2: run.l2,
@@ -178,7 +176,6 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
         level: classification.level,
         levelLow: classification.levelLow,
         levelHigh: classification.levelHigh,
-        size: classification.size,
         bands: classification.bands,
         answered: classification.answered,
         startedAt: run.startedAt,
@@ -201,7 +198,7 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
         answered: stored.answered,
       });
     },
-    [denominator],
+    [],
   );
 
   const advance = useCallback(
