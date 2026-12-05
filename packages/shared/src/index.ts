@@ -30,3 +30,4 @@ export * from './external-search';
 export * from './saved-word-context';
 export * from './word-list';
 export * from './level-test';
+export * from './learning-path';
