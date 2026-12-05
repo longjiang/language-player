@@ -7,7 +7,7 @@ import { Pressable } from '@/components/ui/pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useT } from '@/hooks/use-t';
-import { BookMarked, BookOpen, BookText, Clapperboard, Gauge, ClipboardCheck, Compass, FileText, Globe, ImageIcon, MessageCircle, RotateCcw, Tv, Upload } from 'lucide-react-native';
+import { BookMarked, BookOpen, BookText, Clapperboard, Gauge, ClipboardCheck, Compass, FileText, Globe, ImageIcon, MessageCircle, RotateCcw, Route, Tv, Upload } from 'lucide-react-native';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { SIDEBAR_EDGE_MARGIN } from '@/components/ui/sidebar';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -63,6 +63,7 @@ const NAV_GROUPS: NavGroup[] = [
       { key: 'title.dictionary', href: '/(tabs)/(vocab)' },
       { key: 'title.word_list', href: '/(tabs)/(vocab)/word-list', requiresWordList: true },
       { key: 'title.level_test', href: '/(tabs)/(vocab)/level-test', requiresWordList: true },
+      { key: 'title.learning_path', href: '/(tabs)/(vocab)/learning-path' },
       { key: 'title.review', href: '/(tabs)/(vocab)/review' },
       { key: 'title.tasks', href: '/(tabs)/(vocab)/tasks', requiresTextbook: true },
       { key: 'title.ai_chat', href: '/(tabs)/(vocab)/ai-chat' },
@@ -106,6 +107,7 @@ const NAV_ICONS: Record<string, React.JSX.Element> = {
   dictionary: <BookMarked size={16} color={ICON_COLOR} />,
   'word-list': <BookText size={16} color={ICON_COLOR} />,
   'level-test': <Gauge size={16} color={ICON_COLOR} />,
+  'learning-path': <Route size={16} color={ICON_COLOR} />,
   review: <RotateCcw size={16} color={ICON_COLOR} />,
   'ai-chat': <MessageCircle size={16} color={ICON_COLOR} />,
 };
