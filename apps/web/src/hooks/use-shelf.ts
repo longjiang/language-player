@@ -1,0 +1,269 @@
+'use client';
+
+/**
+ * The reader shelf for the web reader (SPEC-130).
+ *
+ * Owns the account's shelf list and the per-device availability map, and keeps
+ * the two consistent: an item is "available offline" only while this device
+ * holds its bytes and the book is still on the shelf.
+ *
+ * The shelf is additive to the local library. A book can be:
+ *   local only (imported here, upload failed or over the limit),
+ *   available offline (server + local copy — the green check),
+ *   online only (server, no local copy — listed, downloaded on tap).
+ */
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ShelfItem } from '@langplayer/shared';
+import { log } from '@/lib/logger';
+import { loadEpub, saveEpub } from '@/lib/epub-store';
+import {
+  downloadShelfFile,
+  initShelfUpload,
+  isAvailableOffline,
+  listShelf,
+  removeShelfItem,
+  setAvailableOffline,
+  sha256OfBlob,
+  ShelfError,
+  uploadShelfFile,
+} from '@/lib/shelf-sync';
+
+export interface UseShelfResult {
+  /** Items on the account's shelf, as the server reports them. */
+  items: ShelfItem[];
+  /** Items this device does not hold, for the shelf's remote cards. */
+  remote: ShelfItem[];
+  limit: number;
+  isPro: boolean;
+  loading: boolean;
+  /** Set when an import was refused because the language is at its limit. */
+  limitHit: { kind: string; limit: number } | null;
+  clearLimitHit: () => void;
+  /** sha256 → 0–1 while a download is in flight. */
+  downloadProgress: Record<string, number>;
+  downloadingSha: string | null;
+  /** Re-read the shelf (after an import, a delete, or a plan change). */
+  refresh: () => Promise<void>;
+  /** True when this device holds the bytes for a sha256. */
+  isOffline: (sha256: string) => boolean;
+  /**
+   * Upload one imported book. Called from the import path, inside the import
+   * progress bar. Never throws: a failure leaves the book local-only with an
+   * `error`, because a failed sync must not lose the book.
+   */
+  syncImportedBook: (input: {
+    sha256: string;
+    bytes: ArrayBuffer;
+    fileName: string;
+    l2: string;
+    mime: string;
+    title?: string;
+    onProgress?: (fraction: number) => void;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  /** Download an online-only item onto this device (does not open it). */
+  makeAvailableOffline: (item: ShelfItem) => Promise<boolean>;
+  /** Drop this device's copy. The server copy and other devices are untouched. */
+  makeOnlineOnly: (item: ShelfItem) => void;
+  /** Remove from every device (server + bytes). */
+  removeItem: (item: ShelfItem) => Promise<void>;
+}
+
+function keyOf(item: Pick<ShelfItem, 'sha256'>): string {
+  return item.sha256;
+}
+
+export function useShelf(): UseShelfResult {
+  const [items, setItems] = useState<ShelfItem[]>([]);
+  const [limit, setLimit] = useState(0);
+  const [isPro, setIsPro] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState<Record<string, number>>({});
+  const [downloadingSha, setDownloadingSha] = useState<string | null>(null);
+  const [limitHit, setLimitHit] = useState<{ kind: string; limit: number } | null>(null);
+  /** Bumped whenever the local library changes, so availability re-renders. */
+  const [localVersion, setLocalVersion] = useState(0);
+  const inFlight = useRef<Set<string>>(new Set());
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    try {
+      const list = await listShelf();
+      setItems(list.items);
+      setLimit(list.limit);
+      setIsPro(list.isPro);
+    } catch (err) {
+      // Signed out, offline, or the house said no: the local library still works.
+      log('[LP Web] Shelf: list failed (local library unaffected)', { err: String(err) });
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  /**
+   * Availability is device state, so it is re-read from the local store rather
+   * than from the server. `localVersion` forces a re-render after a change.
+   */
+  const isOffline = useCallback(
+    (sha256: string) => isAvailableOffline(sha256),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [localVersion],
+  );
+
+  const remote = useMemo(
+    () => items.filter((item) => !isAvailableOffline(item.sha256)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [items, localVersion],
+  );
+
+  const syncImportedBook = useCallback(
+    async (input: {
+      sha256: string;
+      bytes: ArrayBuffer;
+      fileName: string;
+      l2: string;
+      mime: string;
+      title?: string;
+      onProgress?: (fraction: number) => void;
+    }): Promise<{ ok: boolean; error?: string }> => {
+      const { sha256, bytes, fileName, l2: bookL2, mime, title, onProgress } = input;
+      let serverLimit: number | undefined;
+      try {
+        onProgress?.(0.05);
+        const init = await initShelfUpload({
+          kind: 'ebook',
+          sha256,
+          l2: bookL2,
+          byteSize: bytes.byteLength,
+          title: title ?? fileName.replace(/\.[^.]+$/, ''),
+        });
+        serverLimit = init.limit;
+        if (init.duplicate) {
+          // The same book is already on the shelf: nothing to upload, and the
+          // local copy makes it available offline on this device.
+          setAvailableOffline(sha256, true);
+          setLocalVersion((n) => n + 1);
+          log('[LP Web] Shelf: import reconciled with an existing item', {
+            sha256: sha256.slice(0, 12),
+          });
+          await refresh();
+          onProgress?.(1);
+          return { ok: true };
+        }
+        await uploadShelfFile({
+          kind: 'ebook',
+          sha256,
+          mime,
+          bytes: new Blob([bytes], { type: mime }),
+          l2: bookL2,
+          title: title ?? fileName.replace(/\.[^.]+$/, ''),
+          onProgress: (fraction) => onProgress?.(0.05 + fraction * 0.95),
+        });
+        setAvailableOffline(sha256, true);
+        setLocalVersion((n) => n + 1);
+        await refresh();
+        return { ok: true };
+      } catch (err) {
+        const code = err instanceof ShelfError ? err.code : null;
+        log('[LP Web] Shelf: import upload failed (book stays local-only)', {
+          sha256: sha256.slice(0, 12),
+          code,
+          err: String(err),
+        });
+        if (code === 'book_limit_reached') {
+          setLimitHit({ kind: 'ebook', limit: serverLimit ?? 0 });
+        }
+        return { ok: false, error: code ?? 'msg.sync_failed' };
+      }
+    },
+    [refresh],
+  );
+
+  const makeAvailableOffline = useCallback(
+    async (item: ShelfItem): Promise<boolean> => {
+      if (inFlight.current.has(item.sha256)) return false;
+      // Already on this device: nothing to fetch.
+      if (await loadEpub(item.sha256).catch(() => null)) {
+        setAvailableOffline(item.sha256, true);
+        setLocalVersion((n) => n + 1);
+        return true;
+      }
+      inFlight.current.add(item.sha256);
+      setDownloadingSha(item.sha256);
+      setDownloadProgress((prev) => ({ ...prev, [item.sha256]: 0 }));
+      try {
+        const { bytes } = await downloadShelfFile(item.sha256, item.kind);
+        setDownloadProgress((prev) => ({ ...prev, [item.sha256]: 0.8 }));
+        await saveEpub(item.sha256, bytes, {
+          id: item.sha256,
+          fileName: item.title || `${item.sha256.slice(0, 8)}.${item.mime === 'application/pdf' ? 'pdf' : 'epub'}`,
+          format: item.mime === 'application/pdf' ? 'pdf' : 'epub',
+          language: item.l2 || null,
+        });
+        setAvailableOffline(item.sha256, true);
+        setLocalVersion((n) => n + 1);
+        log('[LP Web] Shelf: downloaded to this device', { sha256: item.sha256.slice(0, 12) });
+        return true;
+      } catch (err) {
+        log('[LP Web] Shelf: download failed', {
+          sha256: item.sha256.slice(0, 12),
+          err: String(err),
+        });
+        return false;
+      } finally {
+        inFlight.current.delete(item.sha256);
+        setDownloadingSha(null);
+        setDownloadProgress((prev) => {
+          const next = { ...prev };
+          delete next[item.sha256];
+          return next;
+        });
+      }
+    },
+    [],
+  );
+
+  const makeOnlineOnly = useCallback((item: ShelfItem) => {
+    // Only the local copy is dropped: unmarking is what the reader and the
+    // green check key off, and the local record is removed by the caller where
+    // it owns that record (the reader's own delete path).
+    setAvailableOffline(item.sha256, false);
+    setLocalVersion((n) => n + 1);
+    log('[LP Web] Shelf: made online-only on this device', {
+      sha256: item.sha256.slice(0, 12),
+    });
+  }, []);
+
+  const removeItem = useCallback(
+    async (item: ShelfItem) => {
+      await removeShelfItem(item.sha256, item.kind);
+      setItems((prev) => prev.filter((entry) => keyOf(entry) !== item.sha256));
+      setLocalVersion((n) => n + 1);
+    },
+    [],
+  );
+
+  const clearLimitHit = useCallback(() => setLimitHit(null), []);
+
+  return {
+    items,
+    remote,
+    limitHit,
+    clearLimitHit,
+    limit,
+    isPro,
+    loading,
+    downloadProgress,
+    downloadingSha,
+    refresh,
+    isOffline,
+    syncImportedBook,
+    makeAvailableOffline,
+    makeOnlineOnly,
+    removeItem,
+  };
+}

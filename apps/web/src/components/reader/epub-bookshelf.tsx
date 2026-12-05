@@ -6,7 +6,8 @@ import { useT } from '@/hooks/use-t';
 import { EpubUpload } from '@/components/reader/epub-upload';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
-import { BookOpen, Loader2, MoreVertical, Search, Trash2, TriangleAlert, X } from 'lucide-react';
+import { BookOpen, Check, CloudDownload, Loader2, MoreVertical, Search, Trash2, TriangleAlert, WifiOff, X } from 'lucide-react';
+import type { ShelfItem } from '@langplayer/shared';
 import type { EpubSummary } from '@/lib/epub-store';
 import type { EpubUploadResult } from '@/components/reader/epub-upload';
 import type { EpubUnavailableKind } from '@/hooks/use-epub';
@@ -34,10 +35,54 @@ interface EpubBookshelfProps {
   unreadable?: Record<string, EpubUnavailableKind>;
   /** Error message to display (e.g. parse failure from parent). */
   error?: string | null;
+  /** Items on the account's shelf that this device does not hold (SPEC-130).
+   *  Rendered after the local books: tap to download and open. */
+  remoteBooks?: ShelfItem[];
+  /** This device holds the bytes for a sha256 (the green check). */
+  isOffline?: (sha256: string) => boolean;
+  /** Download an online-only book onto this device, or drop the local copy. */
+  onMakeOffline?: (item: ShelfItem) => void;
+  onMakeOnlineOnly?: (item: ShelfItem) => void;
+  /** Download in flight, keyed by sha256 (0–1). */
+  downloadProgress?: Record<string, number>;
+  /** The sha256 currently being materialised, if any. */
+  downloadingSha?: string | null;
 }
 
-/** "..." action menu for a book card: Remove + Cancel. */
-function BookActionsMenu({ onRemove }: { onRemove: () => void }) {
+/** A local book as the shelf API sees it, for the availability toggle. */
+function asShelfItem(book: EpubSummary): ShelfItem {
+  return {
+    kind: 'ebook',
+    sha256: book.id,
+    fileId: book.id,
+    l2: book.language ?? '',
+    title: book.fileName ?? '',
+    author: '',
+    ocrMarkdown: null,
+    byteSize: book.fileSize,
+    mime: book.format === 'pdf' ? 'application/pdf' : 'application/epub+zip',
+    addedAt: book.addedAt,
+    lastOpenedAt: book.lastReadAt ?? null,
+    updatedAt: book.addedAt,
+  };
+}
+
+/**
+ * "..." action menu for a book card: the device availability toggle (Dropbox
+ * style, SPEC-130) plus Remove + Cancel. The toggle only appears for an item
+ * that is on the account's shelf — a local-only book has no server copy yet.
+ */
+function BookActionsMenu({
+  onRemove,
+  offline,
+  onMakeOffline,
+  onMakeOnlineOnly,
+}: {
+  onRemove: () => void;
+  offline?: { isAvailable: boolean; onToggle: () => void };
+  onMakeOffline?: () => void;
+  onMakeOnlineOnly?: () => void;
+}) {
   const t = useT();
   const [open, setOpen] = useState(false);
 
@@ -54,7 +99,43 @@ function BookActionsMenu({ onRemove }: { onRemove: () => void }) {
           <MoreVertical className="h-3.5 w-3.5" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-44 p-1">
+      <PopoverContent align="end" className="w-56 p-1">
+        {offline && (
+          <button
+            type="button"
+            onClick={() => { setOpen(false); offline.onToggle(); }}
+            className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-xs text-foreground transition-colors hover:bg-muted"
+          >
+            {offline.isAvailable ? (
+              <WifiOff className="h-3.5 w-3.5" />
+            ) : (
+              <CloudDownload className="h-3.5 w-3.5" />
+            )}
+            {offline.isAvailable
+              ? t('action.make_online_only')
+              : t('action.make_available_offline')}
+          </button>
+        )}
+        {onMakeOffline && !offline && (
+          <button
+            type="button"
+            onClick={() => { setOpen(false); onMakeOffline(); }}
+            className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-xs text-foreground transition-colors hover:bg-muted"
+          >
+            <CloudDownload className="h-3.5 w-3.5" />
+            {t('action.make_available_offline')}
+          </button>
+        )}
+        {onMakeOnlineOnly && (
+          <button
+            type="button"
+            onClick={() => { setOpen(false); onMakeOnlineOnly(); }}
+            className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-xs text-foreground transition-colors hover:bg-muted"
+          >
+            <WifiOff className="h-3.5 w-3.5" />
+            {t('action.make_online_only')}
+          </button>
+        )}
         <button
           type="button"
           onClick={() => { setOpen(false); onRemove(); }}
@@ -86,6 +167,12 @@ export function EpubBookshelf({
   openingId,
   unreadable,
   error,
+  remoteBooks,
+  isOffline,
+  onMakeOffline,
+  onMakeOnlineOnly,
+  downloadProgress,
+  downloadingSha,
 }: EpubBookshelfProps) {
   const t = useT();
   const locale = useLocale();
@@ -239,6 +326,18 @@ export function EpubBookshelf({
                         <Loader2 className="h-6 w-6 animate-spin text-primary" />
                       </div>
                     )}
+                    {/* Available offline on this device (SPEC-130). Device
+                        state, not the account's: another device may not hold
+                        the copy. */}
+                    {isOffline?.(book.id) && (
+                      <span
+                        className="absolute bottom-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-background/90 text-primary shadow-sm"
+                        title={t('msg.available_offline')}
+                        aria-label={t('msg.available_offline')}
+                      >
+                        <Check className="h-3 w-3" strokeWidth={3} />
+                      </span>
+                    )}
                   </div>
 
                   {/* Title + "..." action menu */}
@@ -246,7 +345,28 @@ export function EpubBookshelf({
                     <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
                       {displayName}
                     </span>
-                    <BookActionsMenu onRemove={() => onRemoveBook(book.id)} />
+                    <BookActionsMenu
+                      onRemove={() => onRemoveBook(book.id)}
+                      onMakeOffline={() => onMakeOffline?.(asShelfItem(book))}
+                      onMakeOnlineOnly={
+                        isOffline?.(book.id)
+                          ? () => onMakeOnlineOnly?.(asShelfItem(book))
+                          : undefined
+                      }
+                      offline={
+                        onMakeOnlineOnly && isOffline?.(book.id)
+                          ? {
+                              isAvailable: true,
+                              onToggle: () => onMakeOnlineOnly(asShelfItem(book)),
+                            }
+                          : onMakeOffline && !isOffline?.(book.id)
+                            ? {
+                                isAvailable: false,
+                                onToggle: () => onMakeOffline(asShelfItem(book)),
+                              }
+                            : undefined
+                      }
+                    />
                   </div>
 
                   {/* Unreadable record: the card is badged (warning icon +
@@ -274,6 +394,64 @@ export function EpubBookshelf({
                         />
                       </span>
                     </span>
+                  )}
+                </div>
+              );
+            })}
+            {/* Online-only books on this account's shelf (SPEC-130). They are
+                listed with no bytes on this device; a tap downloads and opens. */}
+            {(remoteBooks ?? []).map((item) => {
+              const progress = downloadProgress?.[item.sha256];
+              const busy = downloadingSha === item.sha256;
+              return (
+                <div
+                  key={item.sha256}
+                  role="button"
+                  tabIndex={0}
+                  title={item.title || item.fileId}
+                  onClick={() => { if (!busy) onMakeOffline?.(item); }}
+                  onKeyDown={(e) => {
+                    if (busy) return;
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onMakeOffline?.(item);
+                    }
+                  }}
+                  className="group flex cursor-pointer flex-col items-start gap-2 rounded-lg p-2 transition-colors hover:bg-muted/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <div className="relative aspect-[2/3] w-full overflow-hidden rounded-md border border-border bg-muted">
+                    <div className="flex h-full w-full items-center justify-center">
+                      <CloudDownload className="h-8 w-8 text-muted-foreground/50" />
+                    </div>
+                    {busy && (
+                      <div className="absolute inset-0 flex items-center justify-center bg-background/60">
+                        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex w-full items-center gap-1">
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+                      {item.title || item.fileId.slice(0, 8)}
+                    </span>
+                    <BookActionsMenu
+                      onRemove={() => onRemoveBook(item.sha256)}
+                      onMakeOffline={() => onMakeOffline?.(item)}
+                    />
+                  </div>
+                  {busy && progress !== undefined ? (
+                    <span className="w-full">
+                      <span className="mb-1 block text-xs text-muted-foreground">
+                        {t('msg.downloading', { pct: Math.round(progress * 100) })}
+                      </span>
+                      <span className="block h-1 w-full overflow-hidden rounded-full bg-muted">
+                        <span
+                          className="block h-full rounded-full bg-primary"
+                          style={{ width: `${Math.round(progress * 100)}%` }}
+                        />
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">{t('msg.online_only')}</span>
                   )}
                 </div>
               );

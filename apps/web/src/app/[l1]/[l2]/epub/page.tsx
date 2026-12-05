@@ -15,6 +15,13 @@ import { EpubChapterSidebar } from '@/components/reader/epub-chapter-sidebar';
 import { EpubSearchPanel } from '@/components/reader/epub-search-panel';
 import { normalizeLanguageCode } from '@/lib/epub-book';
 import { useEpub, markerForLocation } from '@/hooks/use-epub';
+import { useShelf } from '@/hooks/use-shelf';
+import { sha256OfBlob } from '@/lib/shelf-sync';
+import { EpubFirstSyncPrompt } from '@/components/reader/epub-first-sync-prompt';
+import type { ShelfItem } from '@langplayer/shared';
+import { EBOOK_SYNC_MAX_BYTES, FREE_SHELF_PER_LANGUAGE, PRO_SHELF_PER_LANGUAGE } from '@langplayer/shared';
+import { loadEpub } from '@/lib/epub-store';
+import type { FirstSyncCounts } from '@/components/reader/epub-first-sync-prompt';
 import type { BookLocation, TocMarker } from '@/lib/epub-book-types';
 import type { EpubFileError, EpubUploadResult } from '@/components/reader/epub-upload';
 import type { EpubSearchMatch, EpubSearchResult } from '@/hooks/use-epub';
@@ -30,7 +37,7 @@ import { CONTENT_CONTAINER_WIDTH, READER_DEFAULT_LEADING, readerLeadingPx } from
 import { Header } from '@/components/layout/header';
 import { ReaderChromeProvider, useReaderChrome } from '@/providers/reader-chrome-provider';
 import {
-  ArrowLeft, BookOpen, ChevronLeft, ChevronRight, Loader2, PanelTopOpen, Trash2, TriangleAlert, X,
+  ArrowLeft, BookOpen, ChevronLeft, ChevronRight, CloudOff, Loader2, PanelTopOpen, Trash2, TriangleAlert, X,
 } from 'lucide-react';
 import { epubLog, epubStorageErr } from '@/lib/epub-log';
 import { isReaderTapSuppressed, suppressReaderTap } from '@/lib/reader-tap-guard';
@@ -63,6 +70,7 @@ export default function EpubPage() {
   const t = useT();
   const router = useRouter();
   const epub = useEpub();
+  const shelf = useShelf();
   const { setImmersed, registerCloseReader } = useReaderChrome();
   const { tokenizedText } = useSettingsContext();
 
@@ -369,9 +377,26 @@ export default function EpubPage() {
     const failed: EpubFileError[] = [...failures];
     for (const file of files) {
       try {
+        // Import is one operation (SPEC-130 / ADR-0058 decision 4): store the
+        // book locally, hash it, upload it to the shelf, then parse it. The
+        // book is on the server by the time it appears on the shelf, and a
+        // failed upload leaves the local copy usable (local-only).
+        const sha256 = await sha256OfBlob(new Blob([file.data]));
         const added = await epub.addBook(file.data, file.fileName, l2.code);
         if (!added) {
           failed.push({ fileName: file.fileName, fileSize: file.fileSize, reasonKey: 'msg.epub_parse_error' });
+          continue;
+        }
+        const synced = await shelf.syncImportedBook({
+          sha256,
+          bytes: file.data,
+          fileName: file.fileName,
+          l2: l2.code,
+          mime: file.fileName.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'application/epub+zip',
+        });
+        if (!synced.ok) {
+          // Not a parse failure: the book opened fine, it is just not synced.
+          epubLog(`import "${file.fileName}": not synced (${synced.error ?? 'unknown'})`);
         }
       } catch (err) {
         epubStorageErr(`import of "${file.fileName}" failed: ${errMsg(err)}`);
@@ -380,7 +405,7 @@ export default function EpubPage() {
     }
     epub.clearError();
     setImportFailures(failed);
-  }, [epub, l2.code]);
+  }, [epub, l2.code, shelf]);
 
   // Close the book and return to the bookshelf (the handle is kept).
   const handleClose = useCallback(async () => {
@@ -455,6 +480,102 @@ export default function EpubPage() {
       epubStorageErr(`could not remove ${ids.length} book(s): ${errMsg(err)}`);
     }
   }, [epub]);
+
+  /**
+   * What the first-enable prompt reports (SPEC-130 § First enable). Counted
+   * per language against the pool limit, so "will upload" and "will remove"
+   * match what "Sync all" will actually do.
+   */
+  const firstSyncCounts = useMemo<FirstSyncCounts | null>(() => {
+    const books = epub.books.filter((b) => !shelf.isOffline(b.id));
+    if (books.length === 0) return null;
+    const perLanguage: Record<string, number> = {};
+    for (const book of books) {
+      const key = normalizeLanguageCode(book.language ?? l2.code) ?? l2.code;
+      perLanguage[key] = (perLanguage[key] ?? 0) + 1;
+    }
+    const limit = shelf.limit || FREE_SHELF_PER_LANGUAGE;
+    let willUpload = 0;
+    let willRemove = 0;
+    let overSize = 0;
+    for (const count of Object.values(perLanguage)) {
+      willUpload += Math.min(count, limit);
+      willRemove += Math.max(0, count - limit);
+    }
+    // A book over the byte cap cannot upload at all, so it is removed too.
+    for (const book of books) {
+      if (book.fileSize > EBOOK_SYNC_MAX_BYTES) {
+        overSize += 1;
+        willUpload = Math.max(0, willUpload - 1);
+        willRemove += 1;
+      }
+    }
+    return { books: perLanguage, images: {}, willUpload, willRemove, overSize };
+  }, [epub.books, l2.code, shelf]);
+
+  /** "Sync all": upload what fits, remove the rest (after the review list). */
+  const handleFirstSyncAll = useCallback(async () => {
+    const pending = epub.books.filter((b) => !shelf.isOffline(b.id));
+    const perLanguage: Record<string, number> = {};
+    // Most recently added first: they are the ones the user is most likely
+    // to want kept when a language is over its limit.
+    const ordered = [...pending].sort((a, b) => b.addedAt - a.addedAt);
+    for (const book of ordered) {
+      const key = normalizeLanguageCode(book.language ?? l2.code) ?? l2.code;
+      const already = perLanguage[key] ?? 0;
+      const limit = shelf.limit || FREE_SHELF_PER_LANGUAGE;
+      const fits = already < limit && book.fileSize <= EBOOK_SYNC_MAX_BYTES;
+      if (!fits) {
+        await handleRemoveBook(book.id);
+        continue;
+      }
+      perLanguage[key] = already + 1;
+      try {
+        const stored = await loadEpub(book.id);
+        if (!stored) continue;
+        await shelf.syncImportedBook({
+          sha256: book.id,
+          bytes: stored.data,
+          fileName: book.fileName ?? '',
+          l2: key,
+          mime: book.format === 'pdf' ? 'application/pdf' : 'application/epub+zip',
+        });
+      } catch (err) {
+        epubStorageErr(`first sync of ${book.id.slice(0, 12)} failed: ${errMsg(err)}`);
+      }
+    }
+    await shelf.refresh();
+  }, [epub, shelf, l2.code, handleRemoveBook]);
+
+  /** "Delete all": remove every local book (nothing is uploaded). */
+  const handleFirstSyncDeleteAll = useCallback(async () => {
+    const ids = epub.books.map((b) => b.id);
+    await handleRemoveBooks(ids);
+    await shelf.refresh();
+  }, [epub, handleRemoveBooks, shelf]);
+
+  /** Download an online-only book onto this device, then open it. */
+  const handleMakeOffline = useCallback(async (item: ShelfItem) => {
+    const ok = await shelf.makeAvailableOffline(item);
+    if (!ok) return;
+    // The bytes are local now; the bookshelf list must pick them up.
+    await epub.refreshBooks?.();
+    handleOpenBook(item.sha256);
+  }, [shelf, epub, handleOpenBook]);
+
+  /** Drop this device's copy. The account's shelf and other devices keep it. */
+  const handleMakeOnlineOnly = useCallback((item: ShelfItem) => {
+    void epub.removeBook(item.sha256).catch((err) => {
+      epubStorageErr(`could not drop the local copy of ${item.sha256.slice(0, 12)}: ${errMsg(err)}`);
+    });
+    shelf.makeOnlineOnly(item);
+  }, [epub, shelf]);
+
+  /** Remove from the shelf on every device, and free the bytes. */
+  const handleRemoveShelfItem = useCallback(async (item: ShelfItem) => {
+    await shelf.removeItem(item);
+    await handleRemoveBook(item.sha256);
+  }, [shelf, handleRemoveBook]);
 
   // Dismiss the recovery notice without removing the book.
   const dismissOpenFailure = useCallback(() => {
@@ -728,6 +849,32 @@ export default function EpubPage() {
             )}
 
             {!epub.openBookId ? (
+              <>
+              <EpubFirstSyncPrompt
+                counts={firstSyncCounts}
+                onSyncAll={handleFirstSyncAll}
+                onDeleteAll={handleFirstSyncDeleteAll}
+              />
+              {shelf.limitHit && (
+                <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/40 p-3">
+                  <CloudOff className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <p className="min-w-0 flex-1 text-xs text-foreground">
+                    {t('msg.book_limit_reached', {
+                      kind: shelf.limitHit.kind === 'image' ? t('title.images') : t('title.my_books'),
+                      limit: shelf.limitHit.limit,
+                      proLimit: PRO_SHELF_PER_LANGUAGE,
+                    })}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={shelf.clearLimitHit}
+                    aria-label={t('action.close')}
+                    className="rounded p-0.5 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
               <EpubBookshelf
                 books={epub.books}
                 l2Code={l2.code}
@@ -738,7 +885,14 @@ export default function EpubPage() {
                 openingId={openingId}
                 unreadable={epub.unreadable}
                 error={failedOpenId ? null : epub.error ? t(epub.error) : null}
+                remoteBooks={shelf.remote}
+                isOffline={shelf.isOffline}
+                onMakeOffline={(item) => { void handleMakeOffline(item); }}
+                onMakeOnlineOnly={(item) => handleMakeOnlineOnly(item)}
+                downloadProgress={shelf.downloadProgress}
+                downloadingSha={shelf.downloadingSha}
               />
+              </>
             ) : openingId ? (
               <div className="flex min-h-[40vh] items-center justify-center">
                 <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
