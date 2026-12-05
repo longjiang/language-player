@@ -154,6 +154,7 @@ docs/
 | 124 | [Word Frequency Bands — Register-Aware Frequency Tables and Cross-Language Banding](specs/124-word-frequency-bands.md) | 4 | ⬜ Draft |
 | 126 | [Word List — browse the vocabulary of a proficiency level as cards](specs/126-word-list.md) | 5 | 🔄 In progress |
 | 127 | [Vocabulary Level Test — 24-item adaptive placement on the 1–7 scale](specs/127-vocabulary-level-test.md) | 5 | 🔄 In progress |
+| 128 | [Onboarding & Level Setup — the language sequence and the level prompt](specs/128-onboarding-and-level-setup.md) | 2 | ✅ Complete |
 
 ## ADRs
 

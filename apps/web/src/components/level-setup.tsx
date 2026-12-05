@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { useProgress } from '@/hooks/use-progress';
 import { useT } from '@/hooks/use-t';
 import { languageName } from '@/lib/language-data';
+import { supportsLevelTest } from '@langplayer/shared';
 
 interface LevelSetupProps {
   l1: string;
@@ -37,7 +38,7 @@ export function LevelSetup({ l1, l2, onDone, primaryLabelKey = 'action.continue'
   };
 
   return (
-    <div className="w-full max-w-xl rounded-xl border border-border bg-card p-6 text-center">
+    <div className="mx-auto w-full max-w-xl rounded-xl border border-border bg-card p-6 text-center">
       <h1 className="text-2xl font-semibold text-foreground">{t('level_setup.title')}</h1>
       <p className="mt-2 text-sm text-muted-foreground">
         {t('msg.set_level_for_recommendations', { l2: languageName(l2, l1) })}
@@ -47,12 +48,14 @@ export function LevelSetup({ l1, l2, onDone, primaryLabelKey = 'action.continue'
         <LanguageLevelSelect l2Code={l2} value={selected} onChange={choose} />
       </div>
 
-      <Link
-        href={`/${l1}/${l2}/level-test`}
-        className="mt-3 inline-block text-sm text-primary underline-offset-2 hover:underline"
-      >
-        {t('level_test.cta_profile')}
-      </Link>
+      {supportsLevelTest(l2) && (
+        <Link
+          href={`/${l1}/${l2}/level-test`}
+          className="mt-3 inline-block text-sm text-primary underline-offset-2 hover:underline"
+        >
+          {t('level_test.cta_profile')}
+        </Link>
+      )}
 
       <div className="mt-6 flex flex-col-reverse justify-center gap-2 sm:flex-row">
         <Button variant="ghost" onClick={() => onDone(undefined)}>

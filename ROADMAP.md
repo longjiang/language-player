@@ -34,6 +34,7 @@
 - ✅ URL-based language routing (`/[l1]/[l2]/...`)
 - ✅ Dashboard stub with feature links
 - ✅ Login, Register, Forgot Password, Language Select pages
+- ✅ Onboarding level step and the level prompt on switching to a language with no level, on web and mobile (SPEC-128)
 
 ## Phase 3: Explore + Video Player ✅
 
