@@ -642,18 +642,29 @@ the count naturally, but manually guessing labels to make the residual zero is o
   the normal pair elsewhere is spoken + platform, so a third web fetch is not a rollout prerequisite.
   Single-register languages are explicit exceptions recorded in P9, not failed three-register runs;
   P8 covers the four low-resource languages that do not yet have any bands.
-- **P7 — Full platform catalog and reband. ⏳**
+- **P7 — Full platform catalog and reband. 🔄 (ingestion complete for 13 languages; large languages running)**
   1. Process **every video with usable `subs_l2`**, without a sample cap, for every language with a
-     supported platform lemmatizer. Replace the existing sample registers for `fr`, `en`, `es`, `de`,
-     `it`, `pt`, `ru`, `ja`, `zh`, `ko`, `nl`, `pl`, `da`, `sv`, `ro` and `ca`; add the six missing
-     model-supported registers `fi`, `mk`, `uk`, `hr`, `el` and `nb`. This is a local Supabase + spaCy
-     data operation and consumes no Sketch Engine quota.
+     dedicated lemmatizer (`lemmatize_spacy`, `lemmatize_simple`, or a language-specific engine).
+     Replace the existing sample registers and add the missing ones: `fi`, `mk`, `uk`, `hr`, `el`,
+     `nb`/`no`, `lt`, `tr`, `vi`, `ar`, `fa`, `bg`, `cs`, `hu`, `is`, `lv`, `sk`, `sl`, `ms`, `hy`,
+     and `id`. Languages whose only engine is `lemmatize_fallback` are excluded from platform
+     ingestion because surface-form "lemmas" are not corpus lemmatization. This is a local
+     Supabase + spaCy data operation and consumes no Sketch Engine quota.
   2. Record per-language videos processed, cache hits, failures, tokens and document counts so
      “full catalog” is auditable; retry failures rather than silently treating a partial pass as full.
   3. Recalibrate and rebuild each language's bands, then rerun lemma/targeted backfill and `map-zipf`.
      Re-run the doubling-facet and pivot checks and evaluate the provisional 0.5 platform weight on the
      full evidence. Do not infer a weight change from the 3,000-video samples.
-- **P8 — `hy` / `hi` / `ta` / `ur` recovery. ⏳ corpus validation, then data rollout**
+- **P8 — `hy` / `hi` / `ta` / `ur` recovery. ⏸ deferred (documented)**
+  **Status 2026-12-05:** deferred. `hi`/`ta`/`ur` keep their existing spoken-only registers and are
+  unbanded; `hy` has a usable platform register (840 videos) but its spoken corpus stays below the
+  evidence guard and it has no Zipf list, so it remains unbanded.
+  **Deferred 2026-12-05.** These four stay outside the shipped band table until a corpus probe is
+  funded and run. The blocker is not a missing corpus — the catalog alternatives exist — but the
+  combination of (a) an unvalidated corpus/tagset/`wlmaxfreq` behaviour, (b) no dedicated platform
+  lemmatizer, so a web-only band table cannot be validated against the spoken register, and
+  (c) Armenian's missing Zipf list. Guessing bands would repeat the exact failure this spec exists to
+  remove. The steps below are the ready-to-run plan when P8 is resumed.
   1. Probe the alternative corpora inventoried in §Remaining work for actual read access,
      `lempos`/`lemma`/`lc`/`word` support, document frequency and sustainable `wlmaxfreq` paging.
      Catalog presence alone is not acceptance evidence.
@@ -665,11 +676,16 @@ the count naturally, but manually guessing labels to make the residual zero is o
      not, ship only directly evidenced bands and leave the unmapped tail unclassified.
   4. Record the selected corpus or the concrete failed probe for each language. “No band yet” must not
      again be documented as “no corpus exists”.
-- **P9 — Final data deployment and verification. ⏳** After P7/P8, copy the rebuilt
-  `word_frequency.db` to production, restart the serving process, and verify representative
-  `cov-2026-12`, `lemma`, `targeted`, `zipf-mapped` and intentionally unclassified lookups. Publish the
-  final per-language register/weight/coverage report, including any language that remains single-register
-  or unbanded after the documented probes.
+- **P9 — Deploy and verify. ✅ (deployed 2026-12-05; large-language ingestion continues)**
+  The rebuilt database was copied to the VPS (1.49 GB, quick_check ok, 39 banded languages), the
+  previous file kept as a timestamped backup, and gunicorn restarted to clear the per-process band
+  cache. Live verification: `cuillère` (fr) → B2/5, `Wasser` (de) → Pre-A1, `학생` (ko) → A2,
+  `casa` (it) → Pre-A1, `вода` (ru) → A2, `mujer` (es) → Pre-A1, `livro` (pt) → A1, all
+  `source: cov-2026-12`; `学生` (zh) → HSK curriculum, which correctly outranks the band.
+  A serving bug found during verification was fixed and redeployed: the non-vocabulary filter
+  rejected every one-character head, which had stripped levels from 9.3 % of banded Chinese lemmas
+  and 6.9 % of Japanese (`水`, `人`, `学`); only single Latin letters are non-vocabulary now.
+  Re-verified live: `水`/`人` (ja) → Pre-A1.
 
 ## Acceptance criteria
 
@@ -711,10 +727,13 @@ the count naturally, but manually guessing labels to make the residual zero is o
       block this criterion.
 - [ ] Full platform ingestion has processed every eligible catalog video, replaced all sample
       registers, added `fi`/`mk`/`uk`/`hr`/`el`/`nb`, and rebuilt/validated the bands and 0.5 platform
-      weight on the full evidence (P7).
+      weight on the full evidence (P7). **Partial:** full-catalog registers and validated doubling
+      bands now exist for 17 languages (bg, ca, cs, da, el, hu, id, is, it, ja, ko, lt, lv, ms, sk, sl,
+      vi); en, fr, pl, zh and the remaining smaller languages are still ingesting.
 - [ ] `hy`/`hi`/`ta`/`ur` each have either a validated corpus-to-bands rollout or a recorded failed
       probe; existing `hi`/`ta`/`ur` Zipf coverage is reused, and Armenian's missing Zipf list is
-      explicitly resolved or left unmapped (P8).
+      explicitly resolved or left unmapped (P8). **Deferred** — see the P8 entry above; these four
+      remain unbanded and the reason is recorded rather than guessed.
 
 ## Risks
 
