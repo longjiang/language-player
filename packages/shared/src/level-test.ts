@@ -76,8 +76,21 @@ export interface LevelTestResponse {
   band: number;
   correct: boolean;
   choiceId: string;
+  /** The option's text, kept for the "show answers" review. */
+  chosen?: string;
+  /** The key's text, kept for the same review. */
+  answer?: string;
   elapsedMs: number;
   answeredAt: string;
+}
+
+/** One row of the post-run review: what was asked, what was said, what it was. */
+export interface LevelTestReviewEntry {
+  head: string;
+  band: number;
+  correct: boolean;
+  chosen?: string;
+  answer: string;
 }
 
 /** Per-band outcome, for the result strip. `p` is the model's knowing probability. */
@@ -104,6 +117,8 @@ export interface LevelTestResult {
   levelLow: number;
   levelHigh: number;
   bands: LevelTestBandOutcome[];
+  /** Every answered item, for the result's "show answers" review. */
+  responses?: LevelTestReviewEntry[];
   /** 24 unless the run ended early on pool exhaustion or a quit. */
   answered: number;
   startedAt: string;

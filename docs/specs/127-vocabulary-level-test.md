@@ -369,13 +369,21 @@ interval: [L_lo, L_hi] from the 5th/95th posterior percentiles mapped to level u
 
 ```
 Your level is B2                                  ← level_test.result_level (h2, large)
-probably B1–B2 · 90%                              ← level_test.result_range
+probably B1–B2                                    ← level_test.result_range
+Nine times out of ten, your true level is inside that range.
+                                                  ← level_test.range_note
 Pre-A1  A1  A2  B1  [B2]  C1  C2                 ← band strip, bar per band
   ▓▓    ▓▓  ▓▓  ▓▓   ██    ░    ░                ← filled = share known in that band
-Measured on 24 items · 3 min 41 s
-[ Use B2 as my level ]  [ See the B2 word list ]  [ Retake ]
+Measured on 24 items
+[ Use B2 as my level ]  [ See the B2 word list ]
+         [ Show answers ⌄ ]   [ Retake ]
 An estimate from a 24-item test, not an exam result.   ← level_test.disclaimer
+Based on how often words appear in real content — a frequency estimate,
+not an official CEFR placement.                        ← level_test.provenance_bands
 ```
+
+**Show answers** expands an inline list of the run — every answered word with the option the learner
+chose and, when it was wrong, the key. It is the run's own record, not a second estimate.
 
 - **No vocabulary-size number** (D5): not a total, not a bounded count. The level and its
   interval are the claim; the strip is the shape.
@@ -384,9 +392,15 @@ An estimate from a 24-item test, not an exam result.   ← level_test.disclaimer
   opaque label.
 - **Measured on N items** is the run's own count of answers — the one number the screen states,
   because it is data, not an estimate.
-- **Provenance line** under the strip: the scale actually used and the level's `basis`
-  (`curriculum` | `provisional`, SPEC-124) — for a banded language, "CEFR bands (provisional,
-  `cov-2026-12`)"; for Chinese, "HSK 2025 syllabus".
+- **The confidence is a sentence, not a percentage.** "90 %" next to a range explained nothing; the
+  range now carries a plain line ("nine times out of ten…") and the number is gone.
+- **Provenance is a statement, not an id.** No ladder version, no date: a banded language says the
+  level rests on how often words appear in real content and is not an official CEFR placement; a
+  Chinese result says it rests on the HSK vocabulary list. The `cov-2026-12` stamp stays in the
+  stored result for diagnostics, never on screen.
+- **One scale for the whole screen.** Japanese and Korean have no level-7 label, so a result whose
+  top level is 7 used to read "JLPT N1–CEFR C2" and mix strip labels; when any of the three levels
+  needs the CEFR fallback, all labels on the screen use CEFR.
 - Actions: **Use this level** (D7), **See the word list** (deep link to
   `/[l1]/[l2]/word-list?scale=…&level=…`), **Retake** (always available, D9).
 - **Applying finishes the step that offered the test.** When the test was opened from a level step
@@ -669,6 +683,9 @@ work item; the ones with format arguments are:
 | `level_test.choose_prompt` | `{word}` | app-owned question text |
 | `level_test.result_level` | `{level}` | level label already localized by `formatNumericLevel` |
 | `level_test.result_range` | `{low}`, `{high}` | both labels, never a bare number |
+| `level_test.range_note` | — | "Nine times out of ten, your true level is inside that range." |
+| `level_test.show_answers` / `hide_answers` | — | the review toggle |
+| `level_test.answer_chosen` / `answer_key` | — | the review rows |
 | `level_test.progress` | `{current}`, `{total}` | 24 |
 | `level_test.measured_on` | `{count}` | ICU plural |
 
@@ -743,6 +760,8 @@ does not collect (D8). That work is not planned here.
    result's interval is derived from every answered item.
 5. **No vocabulary-size number and no coverage percentage is computed or rendered anywhere** —
    the result is the level, its 90 % interval, the band strip and the answered count.
+5b. "Show answers" lists every answered word with the chosen option and the key; the provenance
+   line contains no version id or date, and the confidence is stated in words.
 6. "Use this level" is the only path that writes `progress[l2].level`; nothing writes it
    automatically; the button is inert when the level already matches.
 7. Items come only from the level index, are single-token dictionary headwords with an L1

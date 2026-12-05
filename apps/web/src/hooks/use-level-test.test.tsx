@@ -114,6 +114,27 @@ describe('useLevelTest (SPEC-127)', () => {
     expect(result.current.item?.head).not.toBe('calme');
   });
 
+  it('keeps the chosen and correct option texts for the answer review', async () => {
+    const { result } = renderHook(() =>
+      useLevelTest({ l2: 'fr', l1: 'en', l2Name: 'French', l1Name: 'English', startBand: 4 }),
+    );
+    act(() => {
+      result.current.start();
+    });
+    await waitFor(() => expect(result.current.item).not.toBeNull(), { timeout: 4000 });
+
+    act(() => {
+      result.current.answer(result.current.item!.choices![0]!.id, 900);
+    });
+    await waitFor(() => expect(result.current.answered).toBe(1), { timeout: 4000 });
+
+    const raw = window.localStorage.getItem('zthLevelTest:fr:run');
+    expect(raw).toBeTruthy();
+    const run = JSON.parse(raw!) as { state: { responses: { chosen?: string; answer?: string }[] } };
+    expect(run.state.responses[0]?.chosen).toBeTruthy();
+    expect(run.state.responses[0]?.answer).toBeTruthy();
+  });
+
   it('surfaces a generation failure as a retryable error instead of hanging', async () => {
     mocks.generate.mockRejectedValue(new Error('HTTP 500'));
     const { result } = renderHook(() =>

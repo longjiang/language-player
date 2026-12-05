@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, ScrollView, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ChevronLeft } from 'lucide-react-native';
-import { formatNumericLevel, primaryScale } from '@langplayer/shared';
+import { Check, ChevronDown, ChevronLeft, ChevronUp, X } from 'lucide-react-native';
+import { formatNumericLevel, getLevelLabelWithFallback, primaryScale } from '@langplayer/shared';
 import { baseCode } from '@langplayer/utils';
 import Toast from 'react-native-toast-message';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -35,6 +35,7 @@ export default function LevelTestScreen() {
     startBand: appliedLevel,
   });
   const [confirmQuit, setConfirmQuit] = useState(false);
+  const [showAnswers, setShowAnswers] = useState(false);
   const itemStartedAt = useRef<number>(Date.now());
   const answeredRef = useRef<string | null>(null);
 
@@ -43,7 +44,10 @@ export default function LevelTestScreen() {
     answeredRef.current = null;
   }, [controller.item?.id]);
 
-  const scaleId = primaryScale(l2Code);
+  const primary = primaryScale(l2Code);
+  const needsFallback = [controller.result?.level, controller.result?.levelLow, controller.result?.levelHigh]
+    .some((numeric) => typeof numeric === 'number' && getLevelLabelWithFallback(numeric, primary).sourceScaleId !== primary);
+  const scaleId = needsFallback ? 'cefr' : primary;
   const label = useCallback(
     (numeric: number) => formatNumericLevel(numeric, scaleId).short,
     [scaleId],
@@ -102,12 +106,15 @@ export default function LevelTestScreen() {
               {t('level_test.result_title', { level: label(result.level) })}
             </Text>
             {result.levelLow !== result.levelHigh && (
-              <Text className="text-sm text-muted-foreground">
-                {t('level_test.result_range', {
-                  low: label(result.levelLow),
-                  high: label(result.levelHigh),
-                })}
-              </Text>
+              <>
+                <Text className="text-sm text-muted-foreground">
+                  {t('level_test.result_range', {
+                    low: label(result.levelLow),
+                    high: label(result.levelHigh),
+                  })}
+                </Text>
+                <Text className="text-xs text-muted-foreground">{t('level_test.range_note')}</Text>
+              </>
             )}
           </View>
 
@@ -140,17 +147,50 @@ export default function LevelTestScreen() {
             <Button variant="outline" onPress={() => onSeeWords(result.level)}>
               {t('level_test.see_words', { level: label(result.level) })}
             </Button>
+            {result.responses && result.responses.length > 0 && (
+              <Button variant="ghost" onPress={() => setShowAnswers((open) => !open)}>
+                <View className="flex-row items-center gap-1">
+                  <Text className="text-sm font-medium text-foreground">
+                    {showAnswers ? t('level_test.hide_answers') : t('level_test.show_answers')}
+                  </Text>
+                  {showAnswers ? <ChevronUp size={16} color={ICON_MUTED} /> : <ChevronDown size={16} color={ICON_MUTED} />}
+                </View>
+              </Button>
+            )}
             <Button variant="ghost" onPress={controller.start}>
               {t('level_test.retake')}
             </Button>
           </View>
+
+          {showAnswers && result.responses && (
+            <View className="mt-4 gap-1.5">
+              {result.responses.map((row) => (
+                <View
+                  key={`${row.head}-${row.band}`}
+                  className="flex-row gap-3 rounded-lg border border-border bg-card px-3 py-2.5"
+                >
+                  {row.correct ? <Check size={16} color={ICON_MUTED} /> : <X size={16} color={ICON_MUTED} />}
+                  <View className="min-w-0 flex-1 gap-0.5">
+                    <Text className="text-sm font-medium text-foreground">{row.head}</Text>
+                    <Text className="text-sm text-muted-foreground">{row.chosen ?? '—'}</Text>
+                    {!row.correct && (
+                      <Text className="text-sm text-foreground">
+                        <Text className="text-muted-foreground">{t('level_test.answer_key')}: </Text>
+                        {row.answer}
+                      </Text>
+                    )}
+                  </View>
+                </View>
+              ))}
+            </View>
+          )}
 
           <Text className="mt-4 text-center text-xs text-muted-foreground">
             {t('level_test.disclaimer')}
           </Text>
           <Text className="mt-1 text-center text-xs text-muted-foreground">
             {result.scale === 'cefr'
-              ? t('level_test.provenance_bands', { version: result.scaleVersion ?? '' })
+              ? t('level_test.provenance_bands')
               : t('level_test.provenance_syllabus', {
                   scale: result.scale === 'hsk_2010' ? 'HSK 2010' : 'HSK 2025',
                 })}

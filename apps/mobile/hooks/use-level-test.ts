@@ -177,6 +177,13 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
         levelLow: classification.levelLow,
         levelHigh: classification.levelHigh,
         bands: classification.bands,
+        responses: run.state.responses.map((entry) => ({
+          head: entry.head,
+          band: entry.band,
+          correct: entry.correct,
+          chosen: entry.chosen,
+          answer: entry.answer ?? '',
+        })),
         answered: classification.answered,
         startedAt: run.startedAt,
         completedAt: new Date().toISOString(),
@@ -320,12 +327,16 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
     (choiceId: string, elapsedMs: number) => {
       const run = runRef.current;
       if (!run || !item) return;
+      const correctChoice = item.choices?.find((choice) => choice.id === item.correctChoiceId);
+      const chosenChoice = item.choices?.find((choice) => choice.id === choiceId);
       const response: LevelTestResponse = {
         itemId: item.id,
         head: item.head,
         band: item.band,
         correct: item.correctChoiceId === choiceId,
         choiceId,
+        chosen: chosenChoice?.text,
+        answer: correctChoice?.text,
         elapsedMs,
         answeredAt: new Date().toISOString(),
       };
