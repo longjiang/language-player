@@ -249,21 +249,17 @@ already carries the test on that page.
 8. `npx turbo typecheck` passes for both apps; `npm run build:check -w apps/web` lists
    `/[l1]/[l2]/level-setup` for each supported pair.
 
-## Open questions
+## Accepted gaps (reviewed 2026-12-05)
 
-1. **Returning to the destination.** A learner who switches languages mid-video loses the video
-   (D7). Carrying the target through a session storage key rather than the URL would fix it without
-   making the route dynamic.
-2. **Asking on an L1-only switch** when the *current* L2 has no level. Today that is only caught on
-   an L2 change or through the profile link; a learner who never changes L2 never sees the step.
-3. **Mobile screen tests.** The two mobile screens are covered by typecheck and nothing else; the
-   repo has no component-test harness for RN (SPEC-127 § *Implementation status*).
-4. **Wording.** The step's title is a question ("What's your level?") while the offer is
-   "Not sure? Test my level". They may read better as one sentence pair; a copy pass, not a code
-   change.
-5. **Onboarding length.** Step 2 is a second screen for a question the picker could carry inline
-   (a level pill row under the L2 list). Not done: the inline version competes with the picker's
-   own controls, and the split keeps the test offer next to an explicit question.
+Every question this spec raised has been answered. What remains is accepted, not pending.
+
+| Question | Decision | Why |
+|---|---|---|
+| **Returning to the destination.** Switching languages mid-video drops the destination, because the step carries no `next` (D7). | **Accepted.** | The alternative — carrying the target in a session-storage key — removes the loss without touching the static route, but it is a second navigation mechanism for a five-second question. If a learner complains about losing a video, that is the moment to build it. |
+| **The never-switchers.** A learner who never changes L2 never meets the step; only the profile link catches them. | **Accepted, documented.** | The profile link is permanent and the switch prompt covers everyone who changes language. A prompt on Explore mount would fire for the segment least likely to want it and would need its own "already asked" state to stay quiet. |
+| **Mobile screen tests.** The two mobile screens are covered by typecheck only. | **Accepted for now.** | The repo has no RN component-test harness (SPEC-127 § *Implementation status*); adding one is its own piece of work, not a rider on this flow. |
+| **Wording.** The title is a question, the offer is "Not sure? Test my level". | **Keep as is.** | The offer stays directly under the dropdown, in the position a learner looks after deciding the dropdown is hard. The title/offer split reads as question-then-escape, not as two offers. |
+| **Onboarding length.** Step 2 is a screen the picker could carry inline. | **Keep the second step.** | Inline would save one screen, but it puts a third control group inside the picker's own layout (two panes, search, popular list, script toggle), makes the commit button ambiguous for an optional answer, and leaves no room for a test link that navigates away mid-flow. On mobile, where screens cost more, the inline row is the natural compression if this ever needs shortening. |
 
 ## Implementation notes
 
