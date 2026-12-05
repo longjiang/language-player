@@ -693,6 +693,11 @@ the count naturally, but manually guessing labels to make the residual zero is o
   bs 115/148/291/797/1,790/4,461/12,392). Those bands are stored but cannot be served yet because
   `hr`/`bs` have no dictionary rows at all — lookups for them fall through to LLM entries, which is
   a separate dictionary-coverage gap, not a banding one.
+  A third deployment (2.11 GB, 1.65 M band rows) added Spanish, Portuguese, Swedish, Romanian,
+  Ukrainian and Dutch full-catalog registers. 29 languages now have full-catalog registers and
+  validated doubling bands (bg, ca, cs, da, el, es, fr, hr, hu, hy, id, is, it, ja, ko, lt, lv, mk,
+  ms, nb, nl, pl, pt, ro, sk, sl, sv, uk, vi). Live checks across 14 languages return
+  `source: cov-2026-12`, with Chinese correctly returning its HSK curriculum level.
 
 ## Acceptance criteria
 
