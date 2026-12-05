@@ -55,6 +55,7 @@ export const FSI_WEEKS_BY_L2: Readonly<Record<string, number>> = {
   ms: 36,
   my: 44,
   nan: 88,
+  nb: 24,
   ne: 44,
   nl: 24,
   no: 24,
