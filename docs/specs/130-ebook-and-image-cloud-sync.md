@@ -4,62 +4,64 @@
 
 - **Spec ID**: SPEC-130
 - **Feature**: Ebook and image reader content sync. Books and images the user adds are
-  uploaded to the user's private store on first open, appear on every device as
-  online-only entries, and can be made available offline per device (Dropbox-style).
-  The server dedupes by MD5. Free users are limited to 3 ebooks per language on the
-  shelf; Pro users get 50 per language.
-- **Status**: **draft — proposed, not approved.** No code. Three decisions below
-  (§ Decisions Needed) block implementation; one required ADR (§ Documentation
-  Impact) must be accepted first.
+  uploaded to the user's private store during import, appear on every device as online-only
+  entries, and can be made available offline per device (Dropbox-style). The server dedupes
+  by SHA-256 per user. Free users keep 3 ebooks and 3 images per language on the shelf; Pro
+  users keep 50 of each per language.
+- **Status**: **draft — decisions D1–D10 resolved 2026-12-05; not approved for implementation.**
+  One required ADR (ADR-0058) must be accepted before Phase 2. One conflict is open (§ Open
+  Questions 1).
 - **Created**: 2026-12-05
+- **Updated**: 2026-12-05 (decisions D1–D10 recorded)
 - **ROADMAP Phase**: Phase 5 (Content Features — Reading); the store it builds on is cross-cutting
 - **Governing decisions**: [ADR-0053](../adr/0053-task-data-sync-and-user-files.md) (rev. 1–4, the user-file store), [ADR-0034](../adr/0034-pro-gating-freemium-strategy.md) (pro gating)
-- **Builds on**: [SPEC-113](113-user-file-store.md) (private store, chunked upload, `Range`, ownership), [SPEC-065](065-epub-progress-sync.md) (per-book progress rows, `epub_book` sync entity), [SPEC-053](053-mobile-offline-mode.md) (mobile sync engine)
-- **Amends (must be marked superseded in the same change — see § Documentation Impact)**: SPEC-065 §Non-Goals ("no EPUB binary upload", "remote-only bookshelf entries in v1"); SPEC-053 Phase 2 (EPUB shelf local-only); SPEC-113 § Future kinds (reader content "local-only … not planned"); SPEC-085 / SPEC-089 / SPEC-090 persistence sections; ADR-0053 decision 11 ("file storage is bounded by retention policy, not by plan"); ADR-0034 D5 ("paywalling core content: rejected") if the shelf limit is adopted
-- **Related**: [SPEC-082](082-mobile-web-parity-reader-subs-sync.md) (mobile/web reader parity), [SPEC-049](049-mobile-feature-parity.md), [ADR-0049](../adr/0049-unreadable-epub-record-recovery.md) (unreadable-file recovery), [SPEC-041](041-delete-account.md) (account deletion), [AGENTS.md](../../AGENTS.md) § Pricing Tiers
+- **Builds on**: [SPEC-113](113-user-file-store.md) (private store, chunked upload, `Range`, ownership), [SPEC-065](065-epub-progress-sync.md) (per-book progress rows, `epub_book` sync entity), [SPEC-053](053-mobile-offline-mode.md) (mobile sync engine), [SPEC-090](090-image-reader.md) (downscaled OCR copy, OCR cache)
+- **Amends (superseded in part by ADR-0058 — see § Documentation Impact)**: SPEC-065 § Non-Goals ("no EPUB binary upload", "remote-only bookshelf entries in v1"); SPEC-053 Phase 2 (EPUB shelf local-only); SPEC-113 § Future kinds (reader content "local-only … not planned"); SPEC-085 / SPEC-089 / SPEC-090 persistence sections; ADR-0053 decision 11 ("file storage is bounded by retention policy, not by plan"); ADR-0034 D5 ("paywalling core content: rejected")
+- **Related**: [SPEC-082](082-mobile-web-parity-reader-subs-sync.md), [SPEC-049](049-mobile-feature-parity.md), [ADR-0049](../adr/0049-unreadable-epub-record-recovery.md) (unreadable-file recovery), [SPEC-041](041-delete-account.md) (account deletion), [AGENTS.md](../../AGENTS.md) § Pricing Tiers
 
 ## Documentation Verdict
 
-Read before drafting, per the docs-first change workflow (rule 1: read governing docs, record a verdict per document).
+Recorded per document, per the docs-first change workflow (rule 1).
 
 | Document | Verdict | Passage | Consequence |
 |---|---|---|---|
-| [SPEC-113](113-user-file-store.md) § Overview, § Non-Goals, § Future kinds | **Silent on ebooks/images as kinds; contradicts "reader content stays local-only" as a plan** | "EPUB … and **PDF** … must be `attachment`-only"; "Moving it server-side is a feature … supersedes parts of SPEC-085/089/090/053"; "Hosting user-supplied books also raises a copyright question" | Ebook and image sync *is* the feature SPEC-113 deferred. This spec uses the store's mechanism unchanged and adds two kinds; the copyright question is a decision (D3). |
-| [SPEC-065](065-epub-progress-sync.md) § Non-Goals | **Contradicts** | "**No EPUB binary upload.**" and "**Remote-only bookshelf entries in v1.** A device only materializes books it already has locally." | This spec requires both. SPEC-065 must be amended to point here. |
-| [SPEC-065](065-epub-progress-sync.md) § Dedupe | **Contradicts the requested hash** | Server sync key is **SHA-256** (`bookId` = SHA-256 of bytes). Mobile already uses **MD5** locally; web uses SHA-256 in IndexedDB. | Requested server dedupe is MD5. See D1. |
+| [SPEC-113](113-user-file-store.md) § Overview, § Non-Goals, § Future kinds | **Silent on ebooks/images as kinds; contradicts "reader content stays local-only" as a plan** | "Moving it server-side is a feature … supersedes parts of SPEC-085/089/090/053"; "Hosting user-supplied books also raises a copyright question" | Ebook and image sync is the feature SPEC-113 deferred. This spec uses the store's mechanism unchanged and adds two kinds. Copyright: D3 (accepted: private, owner-only). |
+| [SPEC-065](065-epub-progress-sync.md) § Non-Goals | **Contradicts** | "**No EPUB binary upload.**" and "**Remote-only bookshelf entries in v1.**" | This spec requires both. SPEC-065 is amended to point here. |
+| [SPEC-065](065-epub-progress-sync.md) § Dedupe / `bookId` | **Consistent with D1 (SHA-256)** for the server sync key. **Mobile's local id is `md5-…`** (`apps/mobile/hooks/use-epub.ts`) and must migrate. | SPEC-065 § Dedupe: `bookId` = SHA-256 of bytes | Mobile migrates its local id to SHA-256 (§ Migration). |
 | [SPEC-053](053-mobile-offline-mode.md) Phase 2 | **Contradicts** (EPUB shelf local-only) | SPEC-065 § Context repeats it | Amended with SPEC-065. |
-| [SPEC-085](085-ebook-reader-interface.md) § Shelf | **Silent on sync; persistence is device-only** | Metadata mirror and recovery paths are per-device | Shelf states and the "unreadable" path (ADR-0049) must cover remote-only books. |
-| [SPEC-089](089-pdf-and-image-reader.md) | **In-progress; mobile PDF does not exist** | Metadata status: "Mobile PDF support was reverted" | PDFs sync on web only in v1 (D5). |
-| [SPEC-090](090-image-reader.md) § Persistence | **Contradicts "sync works the same as ebook" on mobile** | "Mobile: **not persisted** … lost on restart" | A mobile image shelf must first be persisted. This is a prerequisite task item (§ Phasing, Phase 0). |
-| [ADR-0053](../adr/0053-task-data-sync-and-user-files.md) decision 11 | **Contradicts for the shelf limit** | "Pro gating is content access, never a per-attempt or per-byte allowance. File storage is bounded by retention policy, not by plan." | A **per-language book count** is neither per-attempt nor per-byte, but "bounded by plan" is exactly what the limit does. Requires an amendment (D2). |
-| [ADR-0034](../adr/0034-pro-gating-freemium-strategy.md) D5 | **Contradicts if read broadly** | "Paywalling core content: rejected" | The reader is core; a 3-book free cap is a limit on core content. Justified in § Pro Gate only if D2 is accepted with an explicit exception. |
+| [SPEC-085](085-ebook-reader-interface.md) § Shelf / import | **Silent on upload; import pipeline is device-only** | Import = copy → parse → cover → save (mobile `importing` phase) | The import progress bar gains upload and hash stages (§ Import Progress). Unreadable-record recovery (ADR-0049) must cover remote-only books. |
+| [SPEC-089](089-pdf-and-image-reader.md) | **In progress; mobile PDF does not exist** | "Mobile PDF support was reverted" | PDFs sync on web only in v1 (D5). |
+| [SPEC-090](090-image-reader.md) § Persistence, § Vision pipeline | **Contradicts "sync works the same as ebook" on mobile** | "Mobile: **not persisted**" | Mobile image shelf must be persisted first (Phase 0). The OCR copy is the downscaled one, so the synced image is the downscaled copy (D4). |
+| [ADR-0053](../adr/0053-task-data-sync-and-user-files.md) decision 11 | **Contradicts for the shelf limit** | "Pro gating is content access, never a per-attempt or per-byte allowance. File storage is bounded by retention policy, not by plan." | A per-language **count** on the shelf is neither per-attempt nor per-byte. Accepted by product owner (D2); exception recorded in ADR-0058. |
+| [ADR-0034](../adr/0034-pro-gating-freemium-strategy.md) D5 | **Contradicts if read broadly** | "Paywalling core content: rejected" | Accepted as a shelf-count exception (D2). Reading, opening and deleting stay free on every plan. Recorded in ADR-0058. |
 | [SPEC-037](037-two-tier-remote-cache-offload.md), [ADR-0023](../adr/0023-proxy-supabase-auth-through-flask.md), [ADR-0046](../adr/0046-china-blocked-third-party-hosts.md) | Consistent | Flask-only gateway; no client-addressable storage | Upload, download and delete all go through Flask. |
 | [ADR-0043](../adr/0043-textbook-media-hosted-on-shared-host.md) | Consistent | Authored media is public; user files are not | User books are never on the public tree. |
-| [AGENTS.md](../../AGENTS.md) § Pricing Tiers | **Gap** | Lists free/pro features; does not mention any shelf limit | The advertised comparison must be extended (§ Pro Gate). |
+| [AGENTS.md](../../AGENTS.md) § Pricing Tiers | **Gap** | No shelf limit listed | Added with the pricing copy (§ Pro Gate). |
 
-**Undocumented in full:** the offline-copy state, the first-open auto-sync migration, the
-per-language shelf limit, and the image shelf on mobile. An ADR is needed (§ Documentation Impact).
+**Undocumented in full:** the unified import progress bar, the first-enable prompt, the shelf
+count limit, the per-language downgrade rule, and the image shelf on mobile. ADR-0058 covers the
+policy items; the rest go into the spec amendments (§ Documentation Impact).
 
 ## Overview
 
-Today a user's ebooks and images live only on the device they were added on. A book
-imported on a laptop is not on the phone; clearing browser storage loses it. This spec
-makes the user's shelf follow them:
+Today a user's ebooks and images live only on the device they were added on. A book imported
+on a laptop is not on the phone, and clearing browser storage loses it. This spec makes the
+user's shelf follow them:
 
-- Adding a book or image is local-first, as now. When the user **opens** it in the reader,
-  the bytes are uploaded to the user's private store (SPEC-113). Once uploaded, the item
-  is on the shelf of every signed-in device.
-- Other devices show the item as **online only**: listed, not downloaded. Tapping it
-  downloads it (streamed through Flask) and opens it. The user can also choose
-  **make available offline** from the action menu, which keeps a local copy on that
-  device. A small green check marks items that have a local copy on this device.
-- The server stores each file once per user, keyed by MD5. Adding the same bytes twice,
-  under two names, or on two devices never creates two stored copies.
-- Free users keep at most **3 ebooks per language** on the shelf, counting books that are
-  synced and books that are not. Pro users get **50 per language**.
+- **Importing** a book or image is one operation with one progress bar: copy, hash, upload,
+  then process (parse, cover or thumbnail, title). The book is on the server when the bar
+  completes.
+- Other devices show the item as **online only**: listed, not downloaded. Tapping it downloads
+  it (streamed through Flask) and opens it. The user can also choose **make available offline**
+  from the action menu, which keeps a local copy on that device. A small green check marks items
+  that have a local copy on this device.
+- The server stores each file once per user, keyed by **SHA-256** of the bytes. Adding the same
+  bytes again, under another name or on another device, never creates a second copy.
+- Free users keep at most **3 ebooks and 3 images per language** on the shelf. Pro users keep
+  **50 ebooks and 50 images per language**. The two pools are separate.
 
-This spec is about **content** on the shelf. Reading progress already syncs by SPEC-065;
-it is unchanged except that its `epub_book` rows now refer to an uploaded file.
+This spec is about **content** on the shelf. Reading progress is SPEC-065, unchanged except that
+its `epub_book` rows are keyed by the same SHA-256.
 
 ## User Stories
 
@@ -67,34 +69,35 @@ it is unchanged except that its `epub_book` rows now refer to an uploaded file.
 - As a student, I want to open a book on my phone without downloading the whole file, so the first open is quick and my storage is not filled.
 - As a student on a plane, I want the books I marked "make available offline" to open with no network.
 - As a student who imported the same book twice under different names, I want one copy on the shelf and one copy on the server.
-- As a free user, I want to know exactly how many books I can keep per language, and to be shown the Pro option before I hit the limit.
-- As an existing user upgrading to this feature, I want to decide whether my current books are uploaded or deleted, with nothing done without my choice.
+- As a free user, I want to know exactly how many books and images I can keep per language, and to be shown the Pro option before I hit the limit.
+- As an existing user upgrading to this feature, I want to decide whether my current books are uploaded or deleted, and to know exactly which ones before anything is deleted.
 
 ## Scope
 
 **In scope**
 
 - Ebook shelf sync on web and mobile: EPUB (both platforms) and PDF (web only; mobile has no PDF reader — SPEC-089).
-- Image reader sync on web and mobile, with a persisted mobile image shelf as a prerequisite (Phase 0).
-- MD5 dedupe per user on the server.
+- Image reader sync on web and mobile, with a persisted mobile image shelf as a prerequisite (Phase 0). The synced image is the downscaled copy used for OCR (D4).
+- SHA-256 dedupe per user.
+- One import progress bar covering copy, hash, upload and processing.
 - Per-device offline availability and the green check.
-- One-time first-enable migration of existing books and images, with a sync-or-delete prompt.
-- The per-language shelf limit: free 3, Pro 50, enforced on the device and on the server.
+- The first-enable prompt for existing books and images, with an over-limit rule.
+- Per-language shelf limits, separate for ebooks and images: free 3, Pro 50.
 - Advertising the limit wherever free and Pro are compared.
 
 **Non-goals**
 
-- **No sharing.** A book is visible to its owner only (SPEC-113 G2). No public links, no shared shelves.
-- **No cross-user dedupe.** Dedupe is per user. Two users uploading the same book store two copies. Cross-user dedupe would reveal whether another user holds a given file, and would make deletion depend on other users.
+- **No sharing.** A file is visible to its owner only (SPEC-113 G2). No public links, no shared shelves. This is private storage, like a personal Dropbox.
+- **No cross-user dedupe.** Dedupe is per user. Cross-user dedupe would reveal whether another user holds a file.
 - **No text or highlight sync.** Notes, highlights and per-word state stay on the device (SPEC-065 § Non-Goals still applies to them).
-- **No conversion.** EPUB/PDF/PNG/JPEG/WebP are stored as uploaded.
-- **No server-side reading of content.** No OCR, parsing or indexing on the server. The image OCR result is a separate question (D7).
-- **No quota in bytes.** The per-kind byte cap (SPEC-113) is the only storage bound. The shelf limit is a count, not a byte quota (D2).
+- **No conversion.** EPUB, PDF, PNG, JPEG and WebP are stored as uploaded (images are stored as the already-downscaled OCR copy; see D4).
+- **No server-side reading of content.** No parsing or indexing on the server. The OCR result is produced on the device and synced as text (D7).
+- **No quota in bytes.** The per-kind byte cap is the only storage bound. The shelf limit is a count (D2).
 - **No auto-download.** A remote-only book is never downloaded in the background.
 
 ## Data Model
 
-Two new kinds in the SPEC-113 registry; one new shelf table for per-book metadata. No new
+Two new kinds in the SPEC-113 registry, and one shelf table for per-book metadata. No new
 upload, download or delete path (SPEC-113 G8).
 
 ### Registry entries (Flask, `utils_user_files.py`)
@@ -104,8 +107,8 @@ FILE_KINDS['ebook'] = FileKind(
     owner_types=('book',),
     mimes=('application/epub+zip', 'application/pdf'),
     magic=(b'PK\x03\x04', b'%PDF-'),     # EPUB is a ZIP; the mimetype entry is checked on the head
-    max_bytes=EBOOK_MAX_BYTES,            # D4; default proposal 128 MiB
-    replaces_slot=False,                  # a book is identified by md5, not a slot
+    max_bytes=32 * 1024 * 1024,           # D4: 32 MiB, the SPEC-113 default
+    replaces_slot=False,                  # a book is identified by sha256, not a slot
     disposition='attachment',             # EPUB/PDF may embed script: never inline (SPEC-113)
 )
 
@@ -113,443 +116,478 @@ FILE_KINDS['image'] = FileKind(
     owner_types=('image',),
     mimes=('image/png', 'image/jpeg', 'image/webp'),   # raster only; no SVG, no HEIC (SPEC-090)
     magic=(b'\x89PNG\r\n\x1a\n', b'\xff\xd8\xff', b'RIFF'),  # RIFF is checked with 'WEBP' at offset 8
-    max_bytes=IMAGE_MAX_BYTES,            # default proposal 16 MiB
+    max_bytes=IMAGE_SYNC_MAX_BYTES,       # D4: 2 MiB, the post-downscale size (see § Image Sync)
     replaces_slot=False,
     disposition='inline',                 # raster only, nosniff always
 )
 ```
 
 `ebook` and `image` are both appending kinds: many live files per owner, no `live_key`.
-The shelf's "one row per book" is enforced by the `md5` rule below, not by the store.
 
-### `public.user_book_files` — the per-user MD5 index
+### `public.user_book_files` — the per-user shelf index
 
-The store's `user_files.file_id` is client-generated (SPEC-113). Dedupe needs a
-server-computed key, so a metadata row is added alongside it. One row per (user, kind, md5)
-live file.
+The store's `user_files.file_id` is client-generated (SPEC-113). Dedupe needs a server-computed
+key, so a metadata row is added alongside it. One row per live (user, kind, sha256).
 
 ```sql
 create table public.user_book_files (
   user_id      uuid   not null references auth.users(id) on delete cascade,
   kind         text   not null,                 -- 'ebook' | 'image'
-  md5          text   not null check (md5 ~ '^[0-9a-f]{32}$'),  -- computed by the server on complete
+  sha256       text   not null check (sha256 ~ '^[0-9a-f]{64}$'),  -- computed by the server on complete
   file_id      text   not null,                 -- the user_files row that holds the bytes
-  l2           text   not null,                 -- language the book belongs to ('' for images in v1, D6)
+  l2           text   not null,                 -- language the item belongs to
   title        text   not null default '',
   author       text   not null default '',
+  ocr_markdown text,                            -- images only: the OCR result (D7); null for ebooks
   byte_size    integer not null,
   mime         text   not null,
   added_at     bigint not null,                 -- client clock, ms
+  last_opened_at bigint,                        -- client clock, ms; used by the downgrade rule (D10)
   updated_at   bigint not null,                 -- server clock, ms (LWW)
   deleted_at   bigint,                          -- shelf tombstone (SPEC-065 pattern)
-  primary key (user_id, kind, md5)
+  primary key (user_id, kind, sha256)
 );
 
--- the per-language limit is a count over live shelf rows
+-- the per-language limit is a count over live shelf rows, per kind
 create index user_book_files_shelf
   on public.user_book_files (user_id, kind, l2) where deleted_at is null;
 ```
 
 Why this shape:
 
-- **The key is `(user_id, kind, md5)`.** That is the dedupe rule, in the schema. A second
-  upload of the same bytes for the same user and kind is a conflict that resolves to the
-  existing row (§ Dedupe), never a second row.
-- **A book is a shelf entry; a file is bytes.** Several shelf entries can never point at
-  one file, because the key is the md5. So the 1:1 mapping is kept and deletion is simple:
-  a shelf delete tombstones the row and the bytes are removed with it (§ Deletion).
-- **`l2` is on the row**, so the per-language limit is a single indexed count, and the
-  server does not need to parse the file to know the language.
+- **The key is `(user_id, kind, sha256)`.** That is the dedupe rule, in the schema. A second
+  upload of the same bytes for the same user and kind resolves to the existing row (§ Dedupe).
+- **A shelf entry is one file.** The key is the hash, so several shelf entries cannot point at
+  one file. Deletion is simple: tombstone the row and delete its bytes.
+- **`l2` is on the row**, so the per-language limit is a single indexed count, and the server
+  does not parse the file to know the language.
+- **`last_opened_at`** is needed for the downgrade rule (D10), which keeps the most recently
+  accessed books.
 - **RLS**: owner-only, the same policy shape as `user_files` (SPEC-113 § RLS and grants).
 
-Reading progress stays in SPEC-065's `epub_book` rows, keyed by the same `md5` (it
-replaces the local `bookId`; see D1).
+Reading progress stays in SPEC-065's `epub_book` rows, keyed by the same `sha256` as the shelf
+entry.
 
-## Dedupe (MD5, server side)
+## Dedupe (SHA-256, server side)
 
-The requirement is that dedupe happens on the server. The rule:
+One key everywhere: **SHA-256 of the file bytes**. It is the server dedupe key, the integrity
+check, and the sync key for `epub_book`. There is no separate MD5.
 
-1. **Client computes MD5 before upload** and sends it with the file's byte size in the
-   upload **init** call. (Web: a pure-JS MD5 — `crypto.subtle` has no MD5. Mobile: the
-   same digest already computed for local dedupe in `apps/mobile/lib/epub-store.ts`.)
-2. **Server checks** `user_book_files` for `(user_id, kind, md5)` with `deleted_at is null`.
-   - **Hit**: the server answers `200 { "duplicate": true, "fileId": … }`. No bytes are
-     sent. The client adds the shelf row pointing at the existing file. (A hit on a
-     tombstoned row un-tombstones it: the user is re-adding a book they removed.)
-   - **Miss**: the server answers `202 { "upload": true }` and the normal chunked upload
-     runs (SPEC-113 § Long takes).
-3. **Server re-hashes on complete.** The client's MD5 is a claim. `complete` computes the
-   MD5 of the assembled bytes while streaming (`md5_file` on the assembled temp file, in
-   the same pass as the sha256 check). A mismatch is `422 file_hash_mismatch` and the
-   parts are kept (SPEC-113). Only the server-computed MD5 is written to
-   `user_book_files`.
-4. **The unique key makes a race safe.** Two devices uploading the same book at once: the
-   loser's insert hits `23505` and resolves to the winner's row, and its duplicate bytes
-   are swept (the same best-effort delete SPEC-113 uses for a voided row).
+1. **Client computes SHA-256 before upload.** Web: `crypto.subtle` on a secure context, with the
+   existing `sha256Hex` fallback in `apps/web/src/lib/epub-store.ts`. Mobile: a SHA-256 over the
+   file (`js-sha256` supports chunked update, SPEC-065). The hash is computed in the import
+   progress bar (§ Import Progress).
+2. **Upload init** sends `{ kind, sha256, byteSize, mime, l2, title, author, addedAt, fileId }`.
+   The server checks `user_book_files` for `(user_id, kind, sha256)`:
+   - **Hit, live**: the upload is **rejected** with `200 { "duplicate": true, "fileId": … }`.
+     No bytes are sent. The client reconciles: the local item is merged into the existing shelf
+     entry, and no second entry is created (D10).
+   - **Hit, tombstoned**: the row is un-tombstoned, and the existing bytes are reused, with no
+     upload and no new count. The user is re-adding a book they removed. The limit check (§ Pro
+     Gate) still applies, because the row becomes live again.
+   - **Miss**: `202 { "upload": true }`; the chunked upload runs (SPEC-113 § Long takes).
+3. **Server re-hashes on complete.** The client's hash is a claim. `complete` computes SHA-256 of
+   the assembled bytes while streaming. SPEC-113 already does this for its integrity check, so
+   the same pass produces the stored value. A mismatch is `422 file_hash_mismatch` and the parts
+   are kept (SPEC-113). Only the server-computed value is written to `user_book_files`.
+4. **The unique key makes a race safe.** Two devices uploading the same book at once: the loser's
+   insert hits `23505` and reconciles to the winner's row, and its duplicate bytes are swept.
 
-The pre-check trusts the client's MD5 only to find *the user's own* row. A wrong claim can
-only make the device reference a file with different bytes than the user expects — the
-device's own book, on its own account. The re-hash at complete is what keeps the stored
-MD5 honest.
-
-Dedupe is **per user and per kind.** An ebook and an image with the same bytes are not
-merged (they are different kinds with different rules).
+Dedupe is **per user and per kind.** An ebook and an image with the same bytes are not merged.
 
 ## Lifecycle
+
+### Import progress (one bar)
+
+Importing is one operation with one progress bar. Stages, in order:
+
+1. **Copy** the picked file into the app's library (mobile: `epub_library/`; web: read into memory).
+2. **Hash** — SHA-256 of the bytes.
+3. **Upload** — init, then chunked upload (4 MiB parts). Skipped on a duplicate hit (reconciled).
+4. **Process** — parse, cover or thumbnail, title, and for images the OCR (see § Image Sync).
+
+The bar shows one overall value 0–1 and the current stage label. Mobile already has an
+`importing` state with a 0–1 phase over copy → parse → cover → save (`apps/mobile/hooks/use-epub.ts`);
+hash and upload are added as stages in that same value, and no second bar is introduced. Web's
+import indicator is aligned to the same stages.
+
+The reading-progress bar (SPEC-065 `progress`) is unchanged. It is not part of this bar.
+
+An import that fails at upload leaves the item **Upload failed** and keeps the local copy. It
+retries on next open and when the app next has a connection. The bar shows the failed stage,
+and the item stays usable locally.
 
 ### States of a shelf item (per device)
 
 | State | Meaning | Shown as |
 |---|---|---|
-| **Local only** | Added on this device; not yet uploaded | No cloud icon; counts toward the limit (see Pro Gate) |
-| **Uploading** | Upload in progress (chunked) | Progress indicator on the card (D8) |
+| **Local only** | On this device; not uploaded (for example, a failed upload or an over-limit item) | No cloud icon; counts toward the device-side limit |
+| **Importing** | In the import progress bar | The single progress bar on the card |
 | **Online only** | On the server; no local copy on this device | Cloud icon; tap downloads then opens |
 | **Available offline** | Server copy and a local copy on this device | **Small green check** |
 | **Upload failed** | Upload stopped; retried on next open or when online | Warning icon with retry; the local copy still works |
 | **Unreadable** | Local copy missing or corrupt, server copy present | Re-downloads on open; ADR-0049 path if the server copy also fails |
+| **Over plan limit** | Local only and over the limit for its language (§ Pro Gate) | "Over your plan limit — upgrade to sync" |
 
-Availability is **device state**, not synced. Two devices can differ: a book can be
-available offline on the phone and online-only on the laptop. The offline set is not
-written to the server.
-
-### Upload on open
-
-When the user **opens** a local-only book in the reader:
-
-1. The reader opens immediately from the local copy. Uploading does not block reading.
-2. The client runs the upload init (§ Dedupe). A duplicate completes at once.
-3. Otherwise the file uploads in 4 MiB parts while the user reads (SPEC-113 § Long takes).
-4. On success the item is **Online only** on this device **plus** it keeps its local copy,
-   so it is **Available offline** on this device. The green check is shown. (The check
-   means "a local copy exists here", so uploading a book the user opened also gives it a
-   check on the device that uploaded it.)
-5. On failure the item stays **Upload failed**. It retries on the next open and when the
-   app next has a connection. No upload runs for a book that is only on the shelf and
-   never opened — that is the "on open" rule.
-
-Upload progress: shown on the shelf card and in the reader's header while in flight
-(D8). The reading-progress bar (SPEC-065 `progress`) is unchanged.
+Availability is **device state**, not synced. The offline set is not written to the server.
 
 ### Opening a remote-only book
 
 1. Tapping an **Online only** card downloads the bytes from `GET /files/<file_id>?…`
    (Range-capable, SPEC-113), with progress on the card.
-2. The download is written to the local store, the item becomes **Available offline** on
-   this device, and the reader opens.
-3. A download that fails leaves the card **Online only** with an error and a retry. No
-   partial file is kept as readable.
+2. The download is written to the local store, the item becomes **Available offline** on this
+   device, and the reader opens.
+3. A failed download leaves the card **Online only** with an error and a retry. No partial file
+   is kept as readable.
 
-Making a book available offline from the action menu runs the same download with no
-reader open.
+"Make available offline" from the action menu runs the same download with no reader open.
 
 ### Action menu
 
-The item action menu gains one entry that toggles the device's availability:
-
 - **Make available offline** — for an *Online only* item; downloads it to this device.
-- **Make online only** — for an *Available offline* item; deletes the **local** copy on
-  this device only. The server copy and other devices are untouched. The green check
-  goes away.
+- **Make online only** — for an *Available offline* item; deletes the **local** copy on this
+  device only. The server copy and other devices are untouched. The green check goes away.
 
-Other menu items (remove from shelf, etc.) keep their current behaviour, with the
-deletion rules in § Deletion. For a *Local only* item the entry is hidden until the item
-has been uploaded.
+Other entries keep their current behaviour, with the deletion rules in § Deletion. For a
+*Local only* item the offline entries are hidden until it has been uploaded.
 
-### First enable: existing books (migration)
+### First enable: existing books and images (migration)
 
-When a user first gets this feature (on each app, once per account), existing local books
-and images that have no server row are not uploaded silently. Before anything uploads, the
-app shows a prompt:
+When a user first gets this feature (once per account, per app), existing local books and images
+with no server row are not uploaded silently. Before anything runs, the app shows the prompt:
 
-> Sync your books to the cloud? Your N books and M images will be uploaded so they show up
-> on your other devices.
+> Sync your shelf to the cloud? N books and M images will be uploaded so they show up on your
+> other devices. Items over your plan limit, or too large to upload, will be removed from this
+> device's shelf. You will see the list first.
 >
-> **[Sync all]**   **[Delete all]**   *(Not now — ask me later)*
+> **[Review list]**   **[Delete all]**   *(Not now — ask me later)*
 
-- **Sync all** — every local book and image runs the upload path above, in the background,
-  with the shelf showing progress. (Explicit, so it uploads everything, not just opened items.)
-- **Delete all** — every existing local book and image is removed from this device. The
-  prompt says so, and asks for a second confirmation because it is irreversible.
+- **Review list** — shows, per language and per kind, what will upload, what is over the limit,
+  and what is too large (over the 32 MiB ebook cap or the image cap). The user confirms from
+  that list.
+- **Sync all** (from the review list) — per language and per kind, uploads the items that fit
+  the size cap, up to that pool's limit. The rest are **removed from the shelf** (D9). Removal
+  is local to this device's shelf, but the copy is gone from this device, so the confirmation
+  names the count.
+- **Delete all** — every existing local book and image is removed from this device, after a
+  second confirmation. Nothing is uploaded.
 - **Not now** — nothing changes; the prompt returns on the next launch until answered.
 
-Consequences to decide (D9): whether "Sync all" respects the free limit (it must — see the
-Pro gate), and what happens to books over the limit.
-
-Shelf counts in the prompt are the device's local counts. Books already on the shelf above
-the free limit are handled by the rule in § Pro Gate, not by this prompt.
+Removed items that were over the limit are not on the server. They are gone from this device.
+The user is warned before this runs, not after.
 
 ## Pro Gate
 
 ### Rule
 
-- **Free**: at most **3 ebooks per language** on the shelf.
-- **Pro (and trial)**: at most **50 ebooks per language**.
-- The count is **all ebooks on the shelf for that language**, whether synced, local-only,
-  or online-only. "Synced or not" is explicit in the requirement, so a local-only book
-  counts.
-- Images are not counted (D6 — recommended default; to be decided).
-- Languages count separately. Free: 3 Spanish + 3 Japanese is allowed.
+Two separate pools, each per language:
+
+| Pool | Free | Pro (and trial) |
+|---|---|---|
+| Ebooks per language | 3 | 50 |
+| Images per language | 3 | 50 |
+
+- The count is **all items of that kind on the shelf for that language**, whether synced,
+  local-only or online-only. Ebooks and images do not share a pool.
+- Languages count separately. Free: 3 Spanish ebooks, 3 Spanish images, 3 Japanese ebooks and
+  3 Japanese images are all allowed.
+- Duplicates do not count (D10).
 
 ### Enforcement
 
-- **On the device, at add time.** Adding a fourth free book in a language is blocked with an
-  explanation and the Pro option. This is the only check for an unsynced local book.
-- **On the server, at upload init.** `POST` init for a new `(user, kind='ebook', md5)` row
-  counts live `user_book_files` rows for `(user, l2)` against the plan's limit. At the limit
-  it answers `403 { "error": "…", "code": "book_limit_reached", "limit": 3, "count": 3 }`.
-  A duplicate hit is **not** a new book and is allowed at the limit (it does not grow the
-  shelf) — no, see D10.
-- **Plan lookup**: the plan comes from the same subscription check the rest of Flask uses.
-  Trial counts as Pro (ADR-0034 § Free Trial, SPEC-039 M1). Pro state is not trusted from
-  the client.
+- **On the device, at add time.** Adding a fourth free ebook in a language is blocked with the
+  upgrade explanation. This is the only check for a local-only item.
+- **On the server, at upload init.** A new `(user, kind, sha256)` row counts live
+  `user_book_files` rows for `(user, kind, l2)` against the plan's limit. At the limit it answers
+  `403 { "code": "book_limit_reached", "kind": "ebook", "limit": 3, "count": 3 }`.
+- **Duplicates never count.** A duplicate hit does not create a row, so it is allowed at the
+  limit (D10).
+- **Plan lookup**: the plan comes from the same subscription check the rest of Flask uses. Trial
+  counts as Pro (ADR-0034, SPEC-039 M1). The client's Pro state is not trusted.
 
-### Over the limit (existing or downgraded users)
+### Downgrade (D10)
 
-- Books already on the shelf are **never removed** by the limit. Reading them, syncing
-  them and keeping them stays allowed.
-- The limit blocks **adding** a book to a language at or above it. Adding is the only
-  blocked action.
-- A downgraded user (Pro → free) with 10 Spanish books keeps all 10 and cannot add another
-  Spanish book until they are back to fewer than 3 (D10).
+A user who drops from Pro to free keeps only their **3 most recently accessed** items per
+language, per kind. The rest are **deleted from the shelf** (their bytes removed from the server
+when no other row refers to them). This runs with an explicit warning that lists what will be
+removed.
+
+- "Most recently accessed" is `last_opened_at`, falling back to `added_at`.
+- Downgrade cleanup runs on the server when the subscription changes, and each device shows the
+  result on next sync.
+
+### Over the limit (not a downgrade)
+
+- Items already on the shelf are not removed by the limit itself. The limit blocks **adding**.
+- A local-only item over the limit is shown as **Over plan limit** and is not uploaded.
 
 ### Advertising (required wherever free and Pro are compared)
 
-The limit must appear in every free-vs-Pro comparison. Known locations, from a search of
-`apps/web/src` and the CSV:
+Known locations, from a search of `apps/web/src` and `translations.csv`:
 
-- `apps/web/src/app/[l1]/[l2]/go-pro/page.tsx` — the Pro page comparison table.
+- `apps/web/src/app/[l1]/[l2]/go-pro/page.tsx` — the Pro comparison table.
 - `apps/web/src/components/landing/pricing-section.tsx` — the landing pricing table.
-- `translations.csv` keys `pricing.feature_library`, `pricing.free_transcripts`,
-  `pricing.pro_transcripts`, `pricing.feature_*`. New keys:
+- `translations.csv`: new keys, all 18 locales:
   - `pricing.feature_books` — "Books on your shelf (per language)"
+  - `pricing.feature_images` — "Images on your shelf (per language)"
   - `pricing.free_books` — "3 per language"
   - `pricing.pro_books` — "50 per language"
-  All 18 locales are required (AGENTS.md § Internationalization). `pricing.free_word_examples`
-  is the precedent: "5 per word" must match the constant (D2 of ADR-0034).
-- `apps/web/src/components/ai-chat/chat-pro-gate.tsx` and `sale-notice.tsx` only if they
-  list features; check before editing.
-- The **limit reached** message on web and mobile (new key `msg.book_limit_reached`): it
-  names the language, the count and the Pro limit, and offers the upgrade.
-- AGENTS.md § Pricing Tiers: add the line to both the Free and Pro lists.
+  - `pricing.free_images` / `pricing.pro_images` — the same values for images
+  - `msg.book_limit_reached` — the blocked-add message, naming the kind, language and limit
+  - `msg.shelf_downgrade_warning` — the downgrade warning, with the count to be removed
+  - `msg.first_sync_prompt` — the first-enable prompt
+  The existing `pricing.free_word_examples` is the precedent: the copy must match the constant.
+- `apps/web/src/components/ai-chat/chat-pro-gate.tsx` and `sale-notice.tsx` only if they list
+  features; check before editing.
+- AGENTS.md § Pricing Tiers: add the shelf line to both the Free and Pro lists.
 
-The constants (`FREE_BOOKS_PER_LANGUAGE = 3`, `PRO_BOOKS_PER_LANGUAGE = 50`) are defined
-once in `packages/shared/src/constants.ts` and read by the Flask check. If the number changes,
-the CSV keys change with it, the same rule as `pricing.free_word_examples`.
+Constants: `FREE_SHELF_PER_LANGUAGE = 3` and `PRO_SHELF_PER_LANGUAGE = 50` in
+`packages/shared/src/constants.ts`, read by the Flask check. If the number changes, the CSV
+keys change with it.
+
+## Image Sync
+
+The image reader's shelf is the gallery (SPEC-090). Sync differs from ebooks in three ways.
+
+- **Kind `image`**, its own pool (3 free / 50 Pro per language), and its own cap (D4).
+- **The synced file is the downscaled copy.** SPEC-090 sends a downscaled copy to OCR (longest
+  side ≤ `IMAGE_OCR_MAX_DIM`, PNG kept lossless for text, JPEG otherwise, stepped down to ≤
+  `IMAGE_OCR_MAX_PAYLOAD_BYTES`). That copy is what is uploaded and what the reader displays.
+  The full-resolution original is not uploaded. The consequence is that the stored image is
+  smaller than the original. (Open Questions 2.)
+- **The OCR result is synced** (D7). The OCR markdown is stored as `ocr_markdown` on the image row,
+  so another device does not re-run `/vision`. The server's `/vision` cache is keyed by image
+  bytes and by prompt. The uploaded bytes are the same for every device, so the server cache
+  would now also help; the synced row is the authoritative copy.
+
+**Image cap (D4).** The cap is the post-downscale size budget, `IMAGE_OCR_MAX_PAYLOAD_BYTES`
+(2 MB as a data URL). The binary limit is **2 MiB**. A file that cannot be downscaled under it is
+not uploaded and is shown as **Over plan limit** or **Too large**, as with ebooks.
+
+**Prerequisite (Phase 0):** mobile's image gallery is not persisted (SPEC-090 § Persistence). It
+must gain a persistent store (file-backed, like `epub_library/`) before it can sync. Web already
+persists in IndexedDB (`image-reader-store.ts`).
+
+## Migration: mobile local ids
+
+Mobile's local `bookId` is currently `md5-<md5(base64 of the file)>` (`apps/mobile/hooks/use-epub.ts`).
+Under D1 the key is SHA-256. Migration:
+
+- On first launch of the new version, each local book's SHA-256 is computed from its stored file
+  and written as `bookId`. The old `md5-` id is kept only for the duration of the migration, to
+  match existing references.
+- Reading progress rows are keyed by the new id. A local progress row whose id cannot be migrated
+  (file missing) keeps its position but is not synced until the file is restored.
+- Web's local IndexedDB id is already SHA-256 (`apps/web/src/lib/epub-store.ts`), so no migration
+  is needed there.
 
 ## API
 
 All endpoints are Flask, authenticated with the user's bearer JWT
-(`utils_auth.authenticated_user_id()`), and extend the SPEC-113 surface rather than add a
-second upload path.
+(`utils_auth.authenticated_user_id()`), and extend the SPEC-113 surface rather than add a second
+upload path.
 
 | Method | Path | Purpose | Notes |
 |---|---|---|---|
-| POST | `/books/init` | Upload init: `{ kind, md5, byteSize, mime, l2, title, author, addedAt, fileId }` → `200 duplicate` / `202 upload` / `403 book_limit_reached` / `409` | The dedupe and limit check happen here |
-| POST | `/books/<file_id>/complete` | Verify, re-hash, write row | Wraps SPEC-113 `complete` (sha256 + md5) |
-| GET | `/books?kind=ebook\|image` | The user's live shelf | Returns metadata for all devices |
-| GET | `/books/<md5>/url` | Short-lived download URL | SPEC-113 `url`; 300 s TTL |
-| PUT | `/books/<md5>` | Update title/author/`updatedAt` (LWW) | Shelf metadata only |
-| DELETE | `/books/<md5>` | Remove from shelf (tombstone) and delete bytes if no other row refers to them | Owner only |
+| POST | `/books/init` | Upload init: `{ kind, sha256, byteSize, mime, l2, title, author, addedAt, fileId }` → `200 duplicate` / `202 upload` / `403 book_limit_reached` | Dedupe and limit checks happen here |
+| POST | `/books/<file_id>/complete` | Verify, re-hash, write row | Wraps SPEC-113 `complete` (sha256 check and stored value) |
+| GET | `/books?kind=ebook\|image` | The user's live shelf | Metadata for all devices |
+| GET | `/books/<sha256>/url` | Short-lived download URL | SPEC-113 `url`; 300 s TTL |
+| PUT | `/books/<sha256>` | Update title, author, `last_opened_at`, `ocr_markdown` (LWW) | Shelf metadata only |
+| DELETE | `/books/<sha256>` | Remove from shelf (tombstone); delete bytes if no other row refers to them | Owner only |
+| POST | `/books/downgrade` | Apply the downgrade rule (keep 3 most recent per language and kind) | Runs on subscription change; returns the list removed |
 
 Chunk upload (`/files/<file_id>/chunk`, `/chunks`) is reused unchanged from SPEC-113.
 
-Sync: shelf rows are appended to `user_sync_log` (entity `user_book`), so other devices learn
-about adds, renames and removes through `/sync/pull`. Tombstones are required (a stale
-offline PUT must not resurrect a removed book, SPEC-065). Reading progress uses SPEC-065's
-`epub_book` entity, now keyed by `md5`.
+Sync: shelf rows are appended to `user_sync_log` (entity `user_book`), so other devices learn about
+adds, renames and removes through `/sync/pull`. Tombstones are required so a stale offline PUT cannot
+resurrect a removed item (SPEC-065). Reading progress uses SPEC-065's `epub_book` entity, keyed by
+`sha256`.
 
-Error codes: `403 book_limit_reached`, `409 book_conflict` (the same md5 under another kind
-is not a conflict; reserved), `413 file_too_large` (SPEC-113), `415 file_type_mismatch`,
+Error codes: `403 book_limit_reached`, `413 file_too_large` (SPEC-113), `415 file_type_mismatch`,
 `422 file_hash_mismatch`, `502 file_store_unavailable`.
-
-## Image Reader Sync
-
-The image reader's shelf is the gallery (SPEC-090): per image, the bytes, a title, the OCR
-markdown and the selection. Sync treats each image like a book with three differences:
-
-- **Kind `image`**, not `ebook`; its own cap (D4), no language limit (D6).
-- **Downscaled copy vs original.** SPEC-090 sends a downscaled copy to OCR but keeps the
-  full-resolution original for display. Only the **original** is uploaded. The downscaled
-  copy is regenerated on each device as needed.
-- **OCR result.** The OCR markdown is text and small. Syncing it means a second device
-  does not re-run a paid `/vision` call (D7).
-
-**Prerequisite (Phase 0):** mobile's image gallery is not persisted (SPEC-090 §
-Persistence). It must gain a persistent store (file-backed, like `epub_library/`) before
-it can sync. Web already persists in IndexedDB (`image-reader-store.ts`).
-
-## Phasing
-
-Each phase is a task item (docs-first workflow: one commit per item).
-
-0. **Mobile image shelf persistence** — the file-backed image store on mobile, with a
-   migration of the in-memory gallery. Web: unchanged. Nothing synced yet.
-1. **Doc supersession** — ADR-0058 (see § Documentation Impact) and the amendments to
-   SPEC-065, SPEC-053, SPEC-113 and ADR-0053. No code.
-2. **Server registry + `user_book_files`** — two kinds, the table, RLS, the MD5
-   re-hash at complete, the `book_limit_reached` check, and unit tests (no host needed).
-3. **Server endpoints** — `/books/*`, sync entity `user_book`, the `epub_book` move to md5.
-4. **Web ebook sync** — MD5 in the browser, upload on open, remote-only cards,
-   "make available offline", green check, first-enable prompt.
-5. **Mobile ebook sync** — the same on mobile, on the existing sync engine.
-6. **Image sync** — web then mobile, after Phase 0.
-7. **Pro gate UI and advertising** — limit messages, the pricing and Pro copy in 18 locales.
-
-Phases 4–7 each need a host round-trip probe (SPEC-113 § Verification) before the next starts.
 
 ## Documentation Impact
 
-These changes are part of this feature, in the same commit as the behaviour they describe
-(AGENTS.md § When You Make Changes):
+These changes belong to this feature, in the same commit as the behaviour they describe
+(AGENTS.md § When You Make Changes).
 
-1. **New ADR-0058 — "Reader content syncs through the user-file store; the shelf limit"**.
-   It supersedes, in part: SPEC-065 § Non-Goals (binary upload; remote-only entries), SPEC-053
-   Phase 2 (EPUB shelf local-only), SPEC-113 § Future kinds (reader content), and ADR-0053
-   decision 11 (storage bounded by retention, not plan — amended to allow the per-language
-   count). It also restates ADR-0034 D5 with the reader exception, if D2 is accepted. Add the
-   Metadata block and a row in `docs/adr/README.md`.
-2. **Amend SPEC-065**: replace the Non-Goals and the "Dedupe" paragraph with a pointer to
-   SPEC-130; state the sync key moves from SHA-256 to MD5 (D1).
-3. **Amend SPEC-113**: move reader content from "Future kinds" to a Kind Rules entry that
-   points at SPEC-130; add the `ebook` and `image` registry entries.
-4. **Amend SPEC-085 / SPEC-089 / SPEC-090**: Persistence sections now describe the synced
-   shelf; mobile image persistence (Phase 0) is recorded.
-5. **Amend AGENTS.md § Pricing Tiers** and the pricing copy (§ Advertising).
+1. **New ADR-0058 — "Reader content syncs through the user-file store; per-language shelf limits"**.
+   It records: the exception to ADR-0053 decision 11 (a per-language count on the shelf, not bytes
+   or attempts); the restatement of ADR-0034 D5 with the shelf exception; the rule that reading,
+   opening and deleting are free on every plan. It supersedes, in part, SPEC-065 § Non-Goals,
+   SPEC-053 Phase 2 and SPEC-113 § Future kinds (reader content). Add the Metadata block and a row in
+   `docs/adr/README.md`.
+2. **Amend SPEC-065**: replace the Non-Goals with a pointer to SPEC-130; state the server key is
+   SHA-256 (already its design); note the mobile `md5-` migration.
+3. **Amend SPEC-113**: move reader content from "Future kinds" to a Kind Rules entry that points at
+   SPEC-130; add the `ebook` and `image` registry entries.
+4. **Amend SPEC-085 / SPEC-089 / SPEC-090**: import progress bar (one bar, four stages); persistence
+   sections describe the synced shelf; mobile image persistence (Phase 0) is recorded; SPEC-090's
+   upload copy is the downscaled one.
+5. **Amend AGENTS.md § Pricing Tiers** and the pricing copy.
 6. **ROADMAP.md**: add the feature under Phase 5 when Phase 2 starts.
-7. **User docs** (`apps/web/content/docs/`): a short "Sync your shelf" page, written for a
-   learner, with the limit stated. Translations regenerated per AGENTS.md.
+7. **User docs** (`apps/web/content/docs/`): a short "Sync your shelf" page, written for a learner,
+   with the limits and the downgrade rule stated. Translations regenerated per AGENTS.md.
+8. **Privacy copy (SPEC-113 § Privacy)**: state that books and images are private and owner-only,
+   deleted immediately from live storage, and may remain in host backups for up to about two weeks.
 
 ## Logging
 
-All logs use the app's logger with the bracketed prefix (`[LP Web]`, `[LP Mobile]`,
-`[LP Admin]` for admin). Info level (`log()`) by default. Log at least:
+All logs use the app's logger with the bracketed prefix (`[LP Web]`, `[LP Mobile]`). Info level
+(`log()`) by default. Log at least:
 
-- the upload init decision: `duplicate` / `upload` / `book_limit_reached`, with `md5`, `kind`,
+- the import stage transitions with timings (copy, hash, upload, process), and the final stage reached;
+- the upload init decision: `duplicate` / `upload` / `book_limit_reached`, with `sha256`, `kind`,
   `l2`, the current count and the limit;
-- the server MD5 vs the client MD5 at complete, and any `422`;
-- each state transition of a shelf item (local → uploading → online-only → offline);
-- the first-enable prompt outcome (`sync all` / `delete all` / `not now`) with the counts;
+- the server SHA-256 vs the client SHA-256 at complete, and any `422`;
+- each state transition of a shelf item;
+- the first-enable prompt outcome (`review` / `sync all` / `delete all` / `not now`) with counts;
+- the downgrade result: how many kept, how many removed, per language and kind;
 - every download start, end and failure, with byte count and duration.
 
-Do not log book titles, file names or any content. MD5 and file ids are fine.
+Do not log book titles, file names or content. Hashes and file ids are fine.
 
 ## Testing
 
-- **Dedupe**: same bytes twice → one row, one file, `duplicate: true` on the second; a
-  client MD5 that does not match the bytes → `422`, nothing written; two concurrent inits for
-  the same md5 → one row (`23505` resolved); a tombstoned md5 is re-added on a duplicate hit.
-- **Limit**: free: the 4th ebook in a language → `403`; the same book again is not a new
-  book; another language is counted separately; Pro: the 51st → `403`; trial counts as Pro;
-  a downgraded user keeps all books and cannot add one.
-- **Ownership**: another user's `md5` → `404`, never bytes; the dedupe is not visible across users.
-- **Kinds**: an EPUB whose bytes are not a ZIP → `415`; a PDF with an EPUB MIME → `415`;
-  an SVG as image → `415`; `ebook` is always `attachment`; `image` is `inline` with `nosniff`.
-- **Offline state**: "make online only" deletes only the local copy; the server row and the
-  other device are unchanged; the green check follows the local copy, not the server.
-- **Remote-only open**: a failed download leaves the card online-only with retry; no partial
-  file is readable; a download interrupted and resumed uses the chunk path.
-- **First enable**: the prompt is shown once; "not now" re-prompts on next launch; "sync all"
-  uploads every local book and image; "delete all" needs the second confirmation and removes
-  only local copies.
-- **Deletion**: removing a shelf entry tombstones it and deletes the bytes when no other live
-  row refers to them; account deletion (SPEC-041) removes the user's `user_book_files` rows
-  and the objects (`delete_all_for_user`, SPEC-113).
-- **Host probe** (SPEC-113 § Verification): init → upload → complete → download (`206`) →
-  delete, for one EPUB and one PNG, with the real host.
-- **Typecheck and build**: `npx turbo typecheck`, `npm run build:check -w apps/web`. No native
-  build without explicit consent (AGENTS.md § Commands).
+- **Dedupe**: the same bytes twice → one row and one file; the second is `duplicate: true`, is not
+  uploaded, and reconciles to the existing entry; a client hash that does not match the bytes →
+  `422`, nothing written; two concurrent inits for the same hash → one row (`23505` reconciled); a
+  tombstoned hash is un-tombstoned on a hit and counted again.
+- **Pools**: free: the 4th ebook in a language → `403`, and the 4th image in a language → `403`; an
+  ebook and an image do not share a count; another language is counted separately; Pro: the 51st
+  of either kind → `403`; trial counts as Pro.
+- **Downgrade**: a Pro user with 10 Spanish ebooks drops to free → 3 most recently accessed are kept,
+  7 are removed, bytes deleted when no other row refers to them; the warning lists the 7 before
+  confirmation.
+- **Ownership**: another user's `sha256` → `404`, never bytes; dedupe is not visible across users.
+- **Kinds**: an EPUB whose bytes are not a ZIP → `415`; a PDF with an EPUB MIME → `415`; an SVG as
+  image → `415`; `ebook` is always `attachment`; `image` is `inline` with `nosniff`; an image over
+  2 MiB → `413` (the device should not send it).
+- **Image sync**: the uploaded bytes are the downscaled copy; the OCR markdown is stored and returned
+  to a second device without a `/vision` call.
+- **Offline state**: "make online only" deletes only the local copy; the server row and other devices
+  are unchanged; the green check follows the local copy.
+- **Import progress**: one bar; stages in order; a failed upload leaves the item usable locally with
+  **Upload failed**; a duplicate skips the upload stage.
+- **First enable**: the prompt is shown once; "not now" re-prompts on next launch; the review list
+  matches the server limits and size caps; "sync all" uploads only what fits, removes the rest after
+  confirmation; "delete all" needs a second confirmation and removes only local copies.
+- **Mobile migration**: an `md5-` id is replaced by its SHA-256; progress is preserved; a missing file
+  keeps position and skips sync.
+- **Deletion**: removing a shelf entry tombstones it and deletes the bytes when no other live row
+  refers to them; account deletion (SPEC-041) removes the user's `user_book_files` rows and objects
+  (`delete_all_for_user`, SPEC-113).
+- **Host probe** (SPEC-113 § Verification): init → upload → complete → download (`206`) → delete,
+  for one EPUB and one PNG, against the real host.
+- **Typecheck and build**: `npx turbo typecheck`, `npm run build:check -w apps/web`. No native build
+  without explicit consent (AGENTS.md § Commands).
 
 ## Acceptance Criteria
 
 | # | Criterion |
 |---|---|
-| A1 | Opening a local-only book uploads it; the shelf shows it on another signed-in device as online-only |
-| A2 | Tapping an online-only book downloads it and opens it; it then shows the green check on that device |
+| A1 | Importing a book runs one progress bar through copy, hash, upload and process; the book is on the server when it completes |
+| A2 | A book on one signed-in device shows on another as online-only; tapping it downloads and opens it |
 | A3 | The action menu offers "Make available offline" / "Make online only" and changes only the current device |
-| A4 | The same bytes uploaded twice by one user produce one stored file and one shelf row |
-| A5 | The server recomputes MD5 on complete; a wrong client MD5 is refused |
-| A6 | First enable shows the sync-or-delete prompt before anything uploads; nothing uploads without a choice |
-| A7 | A free user cannot add a fourth book in one language, counting synced and unsynced books |
-| A8 | A Pro user can add up to 50 per language; a trial user is treated as Pro |
-| A9 | A user over the limit keeps all books; only adding is blocked |
-| A10 | The limit is stated in the Free and Pro comparison on the Pro page, the landing pricing table, and AGENTS.md |
-| A11 | Image sync works on web and mobile; mobile images persist across restarts |
-| A12 | No client ever receives a shared-host URL or a store key |
-| A13 | Deleting a book on one device removes it from every device and frees its bytes when no other row refers to it |
+| A4 | The same bytes uploaded twice by one user produce one stored file and one shelf entry; the second upload is rejected and reconciled |
+| A5 | The server recomputes SHA-256 on complete; a wrong client hash is refused |
+| A6 | First enable shows the prompt before anything runs; "Review list" shows the exact counts before any removal |
+| A7 | A free user cannot add a fourth ebook or a fourth image in one language; the two pools are separate |
+| A8 | A Pro user can keep up to 50 ebooks and 50 images per language; a trial user is treated as Pro |
+| A9 | A user over the limit keeps existing items; only adding is blocked |
+| A10 | A downgrade keeps the 3 most recently accessed items per language and kind, after a warning that lists what will be removed |
+| A11 | The per-language limits are stated in the Free and Pro comparison on the Pro page, the landing pricing table, and AGENTS.md |
+| A12 | Images sync as the downscaled OCR copy with the OCR markdown; a second device shows the same text without re-running OCR |
+| A13 | Mobile images persist across restarts |
+| A14 | No client ever receives a shared-host URL or a store key |
+| A15 | Deleting a book on one device removes it from every device and frees its bytes when no other row refers to it |
 
 ## Risks and Mitigations
 
 | Risk | Mitigation |
 |---|---|
-| MD5 is not collision-resistant | MD5 is used only as a per-user dedupe key; integrity is the sha256 check at complete (SPEC-113) plus the server re-hash. A collision would require one user to craft a file that matches another of their own books |
-| Large EPUB/PDF exceed the 32 MiB SPEC-113 default | `EBOOK_MAX_BYTES` is a separate decision (D4); the chunk path already handles the host envelope |
-| Offline device adds books past the limit | Device enforces at add time; server enforces at init; the over-limit upload is refused and the book stays local-only with a clear state (D10) |
-| Uploading on open surprises a user on mobile data | Open does not block; the upload progress shows; a Wi-Fi-only setting is an open question (D8) |
-| Users lose local books on "delete all" | Second confirmation; the prompt states the loss; the default is "not now" |
-| A book whose local file is lost on one device | "Unreadable" re-downloads from the server; ADR-0049 path only if the server copy also fails |
+| Hashing a large EPUB on a phone is slow | Hash is a stage in the single import bar; it runs once per import and is cached per file |
+| The synced image is lower-resolution than the original | Accepted (D4); the OCR-quality copy is what the reader shows. Open Question 2 |
+| "Sync all" or downgrade removes books the user wanted | Warning lists the exact items before any removal; delete-all needs a second confirmation |
+| Offline device adds books past the limit | Device enforces at add time; server enforces at upload init; the over-limit item stays local with a clear state |
 | EPUB embedding script | `attachment` disposition only; the reader renders its own content (SPEC-113 Future kinds) |
-| Copyright of user-supplied books stored on our host | Decision D3; storage is private and owner-only, but ownership of the content question is for the product owner |
+| Copyright of user-supplied books stored on our host | Accepted (D3): private, owner-only storage, stated in the privacy copy; the product owner confirms the legal position |
+| Mobile `md5-` ids in existing data | One-time migration to SHA-256 (§ Migration) |
 
-## Decisions Needed
+## Decisions
 
-Each has a recommended default. The spec cannot move past draft until D1–D3 are decided.
+Resolved on 2026-12-05 by the product owner. The decision records below are the
+authoritative answers; the reasons are kept so future readers can see why.
 
-1. **D1 — Dedupe key.** MD5 (requested) is the server dedupe key. The SPEC-065 sync key is
-   SHA-256, and web's IndexedDB id is SHA-256. **Recommended:** MD5 as the server dedupe key
-   (per user); keep SHA-256 as the integrity check at complete; move `epub_book.bookId` to MD5
-   and keep the local SHA-256 id on web as a local-only key. Note that web needs a pure-JS MD5
-   (no `crypto.subtle` support).
-2. **D2 — Is a per-language book count a plan gate the architecture allows?** ADR-0053 decision
-   11 says storage is bounded by retention, not plan; ADR-0034 D5 says core content is not
-   paywalled. **Recommended:** accept it as a count limit on the shelf (not bytes, not attempts),
-   record the exception in ADR-0058, and keep reading, opening and deleting free for every
-   plan. If the product owner rejects it, the gate is removed and the free plan is unlimited.
-3. **D3 — Hosting user books server-side.** SPEC-113 flags a copyright question for hosting
-   user-supplied books; the store is private and owner-only. **Recommended:** proceed with
-   private owner-only storage and state it in the privacy copy (SPEC-113 § Privacy), with the
-   product owner confirming the legal position.
-4. **D4 — Per-kind byte caps.** SPEC-113 default is 32 MiB. **Recommended:** `ebook` 128 MiB,
-   `image` 16 MiB. Both are chunked, so the host ceiling (512 MB) is not reached.
-5. **D5 — PDFs in scope?** PDFs are on the web shelf only (SPEC-089; mobile has no PDF reader).
-   **Recommended:** include PDFs on web in v1; mobile PDF sync is deferred until a mobile PDF
-   reader exists.
-6. **D6 — Do images count toward the limit?** The requirement limits ebooks only.
-   **Recommended:** images are not counted and have no language limit in v1; revisit with
-   real usage.
-7. **D7 — Sync the OCR result?** **Recommended:** yes, store the OCR markdown with the image row
-   (text, small), so another device does not re-run `/vision`. It is cache-keyed by bytes, and
-   the downscaled bytes differ per device, so the server cache would not help.
-8. **D8 — Upload progress and Wi-Fi.** The requirement says "the progress bar should now
-   reflect that". The existing reader progress bar shows reading position, so this is
-   ambiguous. **Recommended:** a separate upload indicator on the card and in the reader header;
-   the reading progress bar is unchanged. Also ask: upload on Wi-Fi only, with a setting?
-   **Recommended:** upload on any connection by default, with a Wi-Fi-only toggle later.
-9. **D9 — First-enable prompt for over-limit users.** A free user with 10 Spanish books: "Sync
-   all" uploads them? **Recommended:** "Sync all" uploads up to the limit for each language and
-   leaves the rest local-only with a "Over your plan limit — upgrade to sync" state. "Delete all"
-   is unaffected.
-10. **D10 — Limit on duplicates and downgrades.** **Recommended:** a duplicate of an existing
-    book never counts (it does not grow the shelf), so it is allowed at the limit. A downgraded
-    user keeps all books and cannot add until below the limit.
+1. **D1 — Dedupe key: SHA-256 everywhere.** One key for dedupe, integrity, and the `epub_book`
+   sync key. SHA-256 is the cryptographic hash, MD5 has known collisions, and the server already
+   streams a SHA-256 at complete, so there is no extra pass. Web keeps `crypto.subtle`; no pure-JS
+   MD5 is needed. *Deviates from the original "MD5 requested" wording; the owner's direction was to
+   use one key, and this is the one that keeps integrity.*
+2. **D2 — Per-language shelf count is a plan gate, accepted.** Recorded as an exception to ADR-0053
+   decision 11 and ADR-0034 D5 in ADR-0058. The gate counts items on the shelf; it does not limit
+   bytes or attempts. Reading, opening and deleting stay free on every plan.
+3. **D3 — Private, owner-only storage, accepted.** Like a personal Dropbox. The privacy copy states
+   it (SPEC-113 § Privacy). The legal position is the product owner's to confirm.
+4. **D4 — Byte caps.** Ebook: 32 MiB. Image: 2 MiB, the post-downscale OCR size; the original is
+   not uploaded, so the stored image is the downscaled copy.
+5. **D5 — PDFs on web only in v1.** Mobile PDF sync waits for a mobile PDF reader.
+6. **D6 — Separate pools for ebooks and images.** Free 3 and Pro 50 each, per language, not shared.
+7. **D7 — Sync the OCR result.** Stored as `ocr_markdown` on the image row, so other devices do not
+   re-run `/vision`.
+8. **D8 — One import progress bar.** The bar covers copy, hash, upload and process. It is the
+   import/loading bar, not the reading-progress bar. Wi-Fi-only upload is deferred.
+9. **D9 — First-enable "Sync all".** Per language and kind, uploads the items that fit the size cap
+   up to the pool limit. The rest are removed from the shelf. The review list shows the exact
+   counts before anything runs.
+10. **D10 — Duplicates and downgrades.** A duplicate upload is rejected and reconciled into the
+    existing shelf entry; it does not count. On downgrade, the 3 most recently accessed items per
+    language and kind are kept, and the rest are removed after a warning.
 
 ## Open Questions
 
-1. **Unsynced books on a second device.** If a book is only on the laptop and never opened,
-   it is not on the phone. Is that the intended "on open" behaviour, or should "Sync all" run
-   on every device? (Current spec: opening is the trigger, as requested.)
-2. **Trial.** Recommended: trial counts as Pro (ADR-0034). Confirm.
-3. **Deleting from the shelf vs making online only.** Current spec: "remove from shelf" deletes
-   the server copy for everyone; "make online only" touches only this device. Confirm that
-   removing a book on any device removes it everywhere (it is the Dropbox-style reading of
-   "delete"), which is irreversible after the grace window.
+1. **Conflict: when does upload happen?** The original requirement says a book uploads **when the
+   user opens it**. D8 says uploads happen **during import**, in the loading bar. This spec follows
+   D8 (upload during import) and keeps open-triggered upload only for items that failed or were not
+   uploaded. The product owner should confirm this, because it changes what "upload on open" means.
+2. **Downscaled image as the only copy.** Storing only the OCR-size image means the shelf cannot
+   show the full-resolution original on another device. Confirm that is acceptable, or whether a
+   larger display copy (e.g. longest side 2048 px at 2 MiB) is wanted.
+3. **Downgrade removal.** Removal is immediate in the current rule. Should there be a grace period
+   (e.g. 30 days) during which the items are offline-only and can be restored by re-upgrading?
+4. **Trial.** Recommended: trial counts as Pro (ADR-0034). Confirm.
+5. **Removing a book on one device.** Current spec: "remove from shelf" removes the server copy for
+   everyone, which is irreversible after a grace window. Confirm the Dropbox-style reading.
+
+## Phasing
+
+Each phase is one or more task items (docs-first workflow: one commit per item).
+
+0. **Mobile image shelf persistence** — the file-backed image store on mobile, with migration of the
+   in-memory gallery. Nothing synced yet.
+1. **Documentation** — ADR-0058 and the amendments to SPEC-065, SPEC-053, SPEC-113, SPEC-085, SPEC-089,
+   SPEC-090, and ADR-0053 decision 11 pointer. No code.
+2. **Server registry + `user_book_files`** — the two kinds, the table, RLS, the SHA-256 re-hash at
+   complete, the pool limits and downgrade endpoint, and unit tests (no host needed).
+3. **Server endpoints** — `/books/*`, sync entity `user_book`, `epub_book` keyed by sha256.
+4. **Mobile id migration** — `md5-` → SHA-256 with progress preserved.
+5. **Web ebook sync** — import progress bar, upload, remote-only cards, "make available offline", green
+   check, first-enable prompt.
+6. **Mobile ebook sync** — the same, on the existing sync engine.
+7. **Image sync** — web then mobile, after Phase 0; downscaled copy and `ocr_markdown`.
+8. **Pro gate UI and advertising** — limit messages, downgrade warning, pricing copy in 18 locales.
+
+Phases 5–8 each need a host round-trip probe (SPEC-113 § Verification) before the next starts.
 
 ## Dependencies
 
-- **SPEC-113** — the store, the chunked upload, `Range`, ownership and the sweep. This spec adds two registry entries and one table.
+- **SPEC-113** — the store, chunked upload, `Range`, ownership and the sweep. This spec adds two
+  registry entries and one table.
 - **SPEC-065** — `epub_book` progress rows and the sync entity. Its non-goals are superseded here.
 - **SPEC-053** — the mobile sync engine (`sync.db`, outbox, pull). The shelf rides it.
-- **SPEC-090 / SPEC-089 / SPEC-085** — the reader surfaces and their persistence. Phase 0 changes the mobile image gallery.
+- **SPEC-090 / SPEC-089 / SPEC-085** — the reader surfaces and their persistence and import pipeline.
 - **ADR-0049** — unreadable-file recovery, reused for the "unreadable" state.
-- **ADR-0034 / ADR-0053** — the pro-gate and storage decisions amended by D2.
+- **ADR-0034 / ADR-0053** — the pro-gate and storage decisions amended in ADR-0058.
 - **SPEC-041** — account deletion must remove shelf rows and bytes.
 - **SPEC-039 / ADR-0023** — Flask is the only gateway, and the subscription check is the plan source.
