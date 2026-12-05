@@ -686,6 +686,13 @@ the count naturally, but manually guessing labels to make the residual zero is o
   rejected every one-character head, which had stripped levels from 9.3 % of banded Chinese lemmas
   and 6.9 % of Japanese (`水`, `人`, `学`); only single Latin letters are non-vocabulary now.
   Re-verified live: `水`/`人` (ja) → Pre-A1.
+  A second deployment (1.69 GB) added the French and Polish full-catalog registers and corrected
+  Croatian/Bosnian: their dictionary rows live under the Serbo-Croatian code `hbs`, so
+  `_dictionary_heads` returned zero and calibration had silently produced synthetic 250/250/500
+  bands. With the alias they calibrate on real heads (hr 202/208/415/844/1,996/5,713/22,903;
+  bs 115/148/291/797/1,790/4,461/12,392). Those bands are stored but cannot be served yet because
+  `hr`/`bs` have no dictionary rows at all — lookups for them fall through to LLM entries, which is
+  a separate dictionary-coverage gap, not a banding one.
 
 ## Acceptance criteria
 
