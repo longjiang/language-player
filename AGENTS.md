@@ -179,6 +179,7 @@ accounts are live and confirmed on production.
 - See collocations, example sentences, verb inflections, and Chinese character decomposition in the dictionary
 - See only first 10 lines of interactive transcripts with English translation
 - See only 5 examples of words in videos
+- Keep up to 3 books and 3 images per language on your shelf (synced across devices)
 - 14-day money-back guarantee
 
 **Pro Account:**
@@ -186,6 +187,7 @@ accounts are live and confirmed on production.
 - See collocations, example sentences, verb inflections, and Chinese character decomposition in the dictionary
 - See complete interactive transcripts with English translation
 - See hundreds of examples of words in videos, or in particular TV shows
+- Keep up to 50 books and 50 images per language on your shelf (synced across devices)
 
 **Pricing Plans:**
 

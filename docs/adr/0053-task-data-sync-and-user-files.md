@@ -241,6 +241,10 @@ by Flask. Both are general mechanisms, not one-off features.**
 11. **Unchanged from ADR-0044:** textbook performance does not feed SRS (D5), and
     Pro gating is content access, never a per-attempt or per-byte allowance (D6).
     File storage is bounded by retention policy, not by plan.
+    **Amended (2026-12-05) by [ADR-0058](0058-reader-content-sync-and-shelf-limits.md):** the
+    reader shelf is the one plan-bounded store — 3 items per language free, 50 Pro, per kind —
+    because a shelf is a countable set of items, not a stream of bytes. Bytes, attempts and
+    per-file allowances are still never gated.
 
 ## Consequences
 

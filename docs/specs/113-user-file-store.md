@@ -508,15 +508,14 @@ spec does not rediscover them.
 - **User avatars** — small raster images, one per user, replacing. The catch is access:
   every read today is owner-scoped (G2), and an avatar is read by *other* users or the
   public. That needs an explicit per-kind read scope, which the store does not have.
-- **Reader content (EPUB, PDF, images)** — currently **local-only**: web keeps books in
-  IndexedDB (`epub-store.ts`, `image-reader-store.ts`), mobile as files under
-  `documentDirectory/epub_library/`, and SPEC-053 lists the EPUB shelf and progress as
-  local-only. Moving it server-side is a feature (library listing, dedupe, shelf,
-  progress), not just a registry entry, and it supersedes parts of SPEC-085/089/090/053.
-  Two hazards are known up front: **EPUB is a ZIP of HTML/CSS/JS** and **PDF can embed
-  JavaScript**, so both must be `attachment`-only and rendered by our own reader; images
-  must stay raster (no SVG). Hosting user-supplied books also raises a copyright
-  question that keeping them on the device does not.
+- **Reader content (EPUB, PDF, images)** — **now a registered kind (2026-12-05).** What was a
+  deferred idea is [SPEC-130](130-ebook-and-image-cloud-sync.md) and
+  [ADR-0058](../adr/0058-reader-content-sync-and-shelf-limits.md): the two hazards named here are
+  answered by policy rather than avoidance — `ebook` is `attachment`-only and rendered by our own
+  reader, `image` is raster-only and `inline`, and `nosniff` is always set. G8 was tested for the
+  first time: the store needed no new endpoint, table or deletion path. The shelf adds one
+  metadata table (`user_book_files`) for per-user SHA-256 dedupe and per-language limits, which is
+  consumer metadata of the kind SPEC-111's shaped read also adds.
 - **Attachments and exports** — appending kinds with `attachment` disposition, several
   live files per owner.
 

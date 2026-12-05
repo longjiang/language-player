@@ -51,8 +51,13 @@ Key finding: the server already has a `/bookshelf` endpoint and a `bookshelf` sy
 
 ## Non-Goals
 
-- **Uploading the EPUB binary.** The server stores progress metadata, not book files or covers.
-- **Remote-only bookshelf entries in v1.** A device only materializes books it already has locally. Server rows for books not on this device are kept in the sync cache and applied when the book is imported later.
+- ~~**Uploading the EPUB binary.**~~ ~~**Remote-only bookshelf entries in v1.**~~ **Superseded
+  (2026-12-05) by [ADR-0058](../adr/0058-reader-content-sync-and-shelf-limits.md) and
+  [SPEC-130](130-ebook-and-image-cloud-sync.md)**: the EPUB/PDF/image bytes now upload to the
+  SPEC-113 user-file store at import, and a shelf entry exists on a device that does not hold the
+  bytes (online-only, downloaded on open). This spec still owns the **progress** rows; SPEC-130
+  owns the file and the shelf. The sync key below is unchanged: `bookId` is the SHA-256 of the
+  bytes, and mobile's former `md5-…` local id migrates to it (SPEC-130 § Migration).
 - **Unifying Classic's `/bookshelf` with this feature.** Classic/Gutenberg continues to use `user_bookshelf` untouched.
 - **Syncing annotations, highlights, or per-word state.** Only shelf membership + reading position/progress.
 - **Real-time collaboration / CRDTs.** Row-level LWW is sufficient (SPEC-053 rationale).

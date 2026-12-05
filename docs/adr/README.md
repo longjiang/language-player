@@ -74,3 +74,4 @@ Every ADR carries a Metadata block with **Date** and **Status** (`accepted`, `su
 | 0055 | [AI Chat: server-side role-play conversations, one shared chat core, Pro-only](0055-ai-chat-roleplay.md) | accepted | 2026-11-29 |
 | 0056 | [A textbook role-play task runs AI Chat's own conversation surface, and the conversation id is a task response](0056-textbook-roleplay-uses-ai-chat.md) | accepted | 2026-11-29 |
 | 0057 | [Saved task state is discarded only when the task itself changed](0057-content-version-gate-compatibility.md) | accepted | 2026-11-29 |
+| 0058 | [Reader content syncs through the user-file store, and the shelf is bounded per language](0058-reader-content-sync-and-shelf-limits.md) | accepted | 2026-12-05 |
