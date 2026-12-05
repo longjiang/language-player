@@ -319,6 +319,16 @@ listed as removed. Nothing outside those two lists is touched. Per language and 
 work is capped by that pool's limit and the byte cap, and the lists are computed from those same
 rules, so what the dialog promised is what happens.
 
+**No dialog when there is nothing to decide.** If no item qualifies for upload and none would be
+removed, the dialog does not open at all — an empty dialog with a disabled "Upload all" and a
+"no results" line asks the user nothing and reads as a fault. The answer is recorded anyway, so
+the caller stops recomputing the lists (for images, that stops re-downscaling the gallery on every
+launch).
+
+**The copy matches the kind.** Books and images read differently ("your books" / "your images",
+"books" / "images" in the plan sentence and the removal consequence), so each dialog uses its own
+strings rather than one shared sentence with the wrong noun.
+
 **Remove all** — removes every pending local book (or image) from this device, after a second
 confirmation. Nothing is uploaded.
 

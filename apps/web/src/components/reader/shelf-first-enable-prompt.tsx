@@ -84,8 +84,34 @@ export interface ShelfRemoval extends ShelfCandidate {
   reason: 'limit' | 'size';
 }
 
+/**
+ * Which shelf this dialog is about. Books and images are separate processes
+ * with separate pools, and they read differently ("your books" vs "your
+ * images"), so the copy is chosen here rather than by the caller.
+ */
+export type FirstEnableSubject = 'books' | 'images';
+
+/** The copy for one subject: title, intro, plan (Pro / free) and consequence. */
+const COPY = {
+  books: {
+    titleKey: 'title.sync_your_shelf',
+    introKey: 'msg.sync_shelf_intro',
+    planProKey: 'msg.sync_shelf_plan_pro',
+    planFreeKey: 'msg.sync_shelf_plan_free',
+    consequenceKey: 'msg.sync_shelf_consequence',
+  },
+  images: {
+    titleKey: 'title.sync_your_images',
+    introKey: 'msg.sync_images_intro',
+    planProKey: 'msg.sync_images_plan_pro',
+    planFreeKey: 'msg.sync_images_plan_free',
+    consequenceKey: 'msg.sync_images_consequence',
+  },
+} as const;
+
 export interface FirstEnablePromptProps {
-  titleKey: string;
+  /** Books or images — decides every noun in the copy. */
+  subject: FirstEnableSubject;
   /** Whether these are books or images — only the vocabulary differs. */
   uploading: ShelfCandidate[];
   removing: ShelfRemoval[];
@@ -121,7 +147,7 @@ function groupByLanguage<T extends { l2: string }>(items: T[]): [string, T[]][] 
 }
 
 export function FirstEnablePrompt({
-  titleKey,
+  subject,
   uploading,
   removing,
   ready,
@@ -134,8 +160,20 @@ export function FirstEnablePrompt({
   onAnswered,
 }: FirstEnablePromptProps) {
   const t = useT();
+  const copy = COPY[subject];
   const [busy, setBusy] = useState<'upload' | 'remove' | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
+
+  /**
+   * Nothing to decide: no item qualifies for upload and nothing is being
+   * removed. There is no question to ask, so the dialog does not appear — and
+   * the answer is recorded, which stops the caller re-computing the lists on
+   * every launch (for images that means re-downscaling the whole gallery).
+   */
+  const nothingToDo = ready && uploading.length === 0 && removing.length === 0;
+  useEffect(() => {
+    if (nothingToDo) onAnswered?.();
+  }, [nothingToDo, onAnswered]);
 
   const handleUpload = useCallback(async () => {
     setBusy('upload');
@@ -157,6 +195,8 @@ export function FirstEnablePrompt({
     }
   }, [onRemoveAll, onAnswered]);
 
+  if (nothingToDo) return null;
+
   return (
     <Dialog open>
       <DialogContent
@@ -169,21 +209,21 @@ export function FirstEnablePrompt({
         onPointerDownOutside={(event) => event.preventDefault()}
       >
         <DialogHeader>
-          <DialogTitle>{t(titleKey)}</DialogTitle>
+          <DialogTitle>{t(copy.titleKey)}</DialogTitle>
         </DialogHeader>
 
         <div className="max-h-[85vh] min-w-0 space-y-3 overflow-y-auto overflow-x-hidden">
           <p className="break-words text-sm text-foreground">
-            {t('msg.sync_shelf_intro', { version: PRODUCT_VERSION })}
+            {t(copy.introKey, { version: PRODUCT_VERSION })}
           </p>
           <p className="break-words text-sm text-muted-foreground">
             {isPro
-              ? t('msg.sync_shelf_plan_pro', { n: proLimit, size: maxMb })
-              : t('msg.sync_shelf_plan_free', { n: limit, size: maxMb, pro: proLimit })}
+              ? t(copy.planProKey, { n: proLimit, size: maxMb })
+              : t(copy.planFreeKey, { n: limit, size: maxMb, pro: proLimit })}
           </p>
           {removing.length > 0 && (
             <p className="break-words text-sm text-destructive">
-              {t('msg.sync_shelf_consequence')}
+              {t(copy.consequenceKey)}
             </p>
           )}
 
@@ -258,9 +298,6 @@ export function FirstEnablePrompt({
                 </section>
               )}
 
-              {uploading.length === 0 && removing.length === 0 && (
-                <p className="break-words text-sm text-muted-foreground">{t('msg.no_results')}</p>
-              )}
             </>
           )}
 

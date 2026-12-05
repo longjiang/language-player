@@ -682,7 +682,7 @@ export default function ImageReaderPage() {
     <div className="flex h-[calc(100vh-57px)] flex-col">
       {imagesFirstEnable[0] && (
         <FirstEnablePrompt
-          titleKey="title.sync_your_images"
+          subject="images"
           uploading={imagePlan?.upload ?? []}
           removing={imagePlan?.remove ?? []}
           ready={imagePlan !== null}

@@ -877,7 +877,7 @@ export default function EpubPage() {
               <>
               {booksFirstEnable[0] && (
                 <FirstEnablePrompt
-                  titleKey="title.sync_your_shelf"
+                  subject="books"
                   uploading={bookPlan.upload}
                   removing={bookPlan.remove}
                   ready
