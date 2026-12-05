@@ -1612,6 +1612,25 @@
         "word_of_mouth": "الكلام المنقول",
         "youtube": "يوتيوب"
     },
+    "path": {
+        "conversation_practice": "تدريب المحادثة",
+        "estimate_note": "جميع الأرقام الزمنية تقديرات تقريبية.",
+        "hours_approx": "≈{num} ساعة",
+        "hours_range": "{low}–{high} ساعة",
+        "hsk_definition": "HSK (汉语水平考试، hànyǔ shuǐpíng kǎoshì) هو اختبار الكفاءة في اللغة الصينية.",
+        "input_audio_text": "الإدخال بالصوت والنص",
+        "level_title": "{category} — {level}",
+        "milestone": "محطة إنجاز",
+        "note_2010": "يتكون HSK 2010 من ستة مستويات. المستوى 7 هو إتقان C2 بعد HSK 6، دون امتحان HSK.",
+        "note_2025": "HSK 2025 هو المنهج الجديد: المستويات 1–6 بالإضافة إلى النطاق المتقدم 7–9.",
+        "pass_exam": "اجتز امتحان {exam}",
+        "set_level": "حدّد مستواك لترى موقعك",
+        "time_investment": "الوقت المستثمر",
+        "title": "مسار تعلّم {l2}",
+        "total": "من الصفر إلى إتقان {l2}: {low}–{high} ساعة",
+        "vocabulary_syntax": "المفردات والتركيب",
+        "you_are_here": "أنت هنا"
+    },
     "payment": {
         "alipay": "Alipay",
         "apple_app_store": "Apple App Store",
@@ -2013,6 +2032,7 @@
         "language_check": "فحص اللغة",
         "language_settings": "إعدادات اللغة",
         "learning_label": "تعلم:",
+        "learning_path": "مسار التعلّم",
         "leftContext": "السياق الأيسر",
         "length": "المدة",
         "level_test": "اختبار المستوى",

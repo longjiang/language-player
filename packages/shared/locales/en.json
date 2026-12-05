@@ -1659,6 +1659,25 @@
         "word_of_mouth": "Word of Mouth",
         "youtube": "YouTube"
     },
+    "path": {
+        "conversation_practice": "Conversation Practice",
+        "estimate_note": "All hour figures are rough estimates.",
+        "hours_approx": "≈{num} hours",
+        "hours_range": "{low}–{high} hours",
+        "hsk_definition": "HSK (汉语水平考试, hànyǔ shuǐpíng kǎoshì) is the Chinese Proficiency Test.",
+        "input_audio_text": "Input by Audio & Text",
+        "level_title": "{category} — {level}",
+        "milestone": "Milestone",
+        "note_2010": "HSK 2010 has six levels. Level 7 is C2 mastery beyond HSK 6, with no HSK exam.",
+        "note_2025": "HSK 2025 is the new syllabus: levels 1–6 plus the advanced 7–9 band.",
+        "pass_exam": "Pass the {exam} exam",
+        "set_level": "Set your level to see where you are",
+        "time_investment": "Time investment",
+        "title": "{l2} Learning Path",
+        "total": "From zero to {l2} mastery: {low}–{high} hours",
+        "vocabulary_syntax": "Vocabulary & Syntax",
+        "you_are_here": "You are here"
+    },
     "payment": {
         "alipay": "Alipay",
         "apple_app_store": "Apple App Store",
@@ -2062,6 +2081,7 @@
         "language_check": "Language check",
         "language_settings": "Language Settings",
         "learning_label": "Learning:",
+        "learning_path": "Learning Path",
         "leftContext": "Left Context",
         "length": "Length",
         "level_test": "Level Test",

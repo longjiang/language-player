@@ -1612,6 +1612,25 @@
         "word_of_mouth": "การบอกต่อ",
         "youtube": "YouTube"
     },
+    "path": {
+        "conversation_practice": "ฝึกสนทนา",
+        "estimate_note": "ตัวเลขชั่วโมงทั้งหมดเป็นการประมาณการคร่าว ๆ",
+        "hours_approx": "ประมาณ {num} ชั่วโมง",
+        "hours_range": "{low}–{high} ชั่วโมง",
+        "hsk_definition": "HSK (汉语水平考试, hànyǔ shuǐpíng kǎoshì) คือการสอบวัดระดับภาษาจีน",
+        "input_audio_text": "การรับเข้าทางเสียงและข้อความ",
+        "level_title": "{category} — {level}",
+        "milestone": "เป้าหมายสำคัญ",
+        "note_2010": "HSK 2010 มีหกระดับ ระดับ 7 คือความเชี่ยวชาญ C2 ที่เกินกว่า HSK 6 โดยไม่มีข้อสอบ HSK",
+        "note_2025": "HSK 2025 เป็นหลักสูตรใหม่: ระดับ 1–6 พร้อมช่วงขั้นสูง 7–9",
+        "pass_exam": "สอบผ่าน{exam}",
+        "set_level": "ตั้งระดับของคุณเพื่อดูว่าคุณอยู่ตรงไหน",
+        "time_investment": "เวลาที่ต้องใช้",
+        "title": "เส้นทางการเรียน{l2}",
+        "total": "จากศูนย์ถึงความเชี่ยวชาญ{l2}: {low}–{high} ชั่วโมง",
+        "vocabulary_syntax": "คำศัพท์และไวยากรณ์",
+        "you_are_here": "คุณอยู่ที่นี่"
+    },
     "payment": {
         "alipay": "อาลีเพย์",
         "apple_app_store": "แอปสโตร์ของ Apple",
@@ -2013,6 +2032,7 @@
         "language_check": "ตรวจสอบภาษา",
         "language_settings": "การตั้งค่าภาษา",
         "learning_label": "การเรียนรู้:",
+        "learning_path": "เส้นทางการเรียน",
         "leftContext": "บริบทซ้าย",
         "length": "ความยาว",
         "level_test": "แบบทดสอบระดับ",

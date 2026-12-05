@@ -1612,6 +1612,25 @@
         "word_of_mouth": "Сарафанное радио",
         "youtube": "YouTube"
     },
+    "path": {
+        "conversation_practice": "Практика разговора",
+        "estimate_note": "Все значения часов — приблизительные оценки.",
+        "hours_approx": "≈{num} ч",
+        "hours_range": "{low}–{high} ч",
+        "hsk_definition": "HSK (汉语水平考试, hànyǔ shuǐpíng kǎoshì) — экзамен на знание китайского языка.",
+        "input_audio_text": "Аудио- и текстовый ввод",
+        "level_title": "{category} — {level}",
+        "milestone": "Этап",
+        "note_2010": "В HSK 2010 шесть уровней. Уровень 7 — это владение на уровне C2 сверх HSK 6, без экзамена HSK.",
+        "note_2025": "HSK 2025 — новая программа: уровни 1–6 плюс продвинутый диапазон 7–9.",
+        "pass_exam": "Сдайте экзамен {exam}",
+        "set_level": "Укажите свой уровень, чтобы увидеть, где вы находитесь",
+        "time_investment": "Затраты времени",
+        "title": "Путь обучения {l2}",
+        "total": "С нуля до владения {l2}: {low}–{high} ч",
+        "vocabulary_syntax": "Лексика и синтаксис",
+        "you_are_here": "Вы здесь"
+    },
     "payment": {
         "alipay": "Alipay",
         "apple_app_store": "Apple App Store",
@@ -2013,6 +2032,7 @@
         "language_check": "Проверка языка",
         "language_settings": "Настройки языка",
         "learning_label": "Обучение:",
+        "learning_path": "Путь обучения",
         "leftContext": "Левый контекст",
         "length": "Длина",
         "level_test": "Тест уровня",

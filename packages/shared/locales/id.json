@@ -1612,6 +1612,25 @@
         "word_of_mouth": "Rekomendasi dari mulut ke mulut",
         "youtube": "YouTube"
     },
+    "path": {
+        "conversation_practice": "Latihan percakapan",
+        "estimate_note": "Semua angka jam adalah perkiraan kasar.",
+        "hours_approx": "≈{num} jam",
+        "hours_range": "{low}–{high} jam",
+        "hsk_definition": "HSK (汉语水平考试, hànyǔ shuǐpíng kǎoshì) adalah Ujian Kemahiran Bahasa Mandarin.",
+        "input_audio_text": "Masukan audio & teks",
+        "level_title": "{category} — {level}",
+        "milestone": "Tonggak",
+        "note_2010": "HSK 2010 memiliki enam level. Level 7 adalah penguasaan C2 di atas HSK 6, tanpa ujian HSK.",
+        "note_2025": "HSK 2025 adalah silabus baru: level 1–6 ditambah tingkat lanjut 7–9.",
+        "pass_exam": "Lulus ujian {exam}",
+        "set_level": "Atur levelmu untuk melihat posisimu",
+        "time_investment": "Investasi waktu",
+        "title": "Jalur belajar {l2}",
+        "total": "Dari nol hingga mahir {l2}: {low}–{high} jam",
+        "vocabulary_syntax": "Kosakata & tata bahasa",
+        "you_are_here": "Kamu di sini"
+    },
     "payment": {
         "alipay": "Alipay",
         "apple_app_store": "Apple App Store",
@@ -2013,6 +2032,7 @@
         "language_check": "Pemeriksaan bahasa",
         "language_settings": "Pengaturan Bahasa",
         "learning_label": "Pembelajaran:",
+        "learning_path": "Jalur belajar",
         "leftContext": "Konteks Kiri",
         "length": "Panjang",
         "level_test": "Tes Level",

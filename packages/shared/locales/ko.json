@@ -1612,6 +1612,25 @@
         "word_of_mouth": "구전",
         "youtube": "YouTube"
     },
+    "path": {
+        "conversation_practice": "회화 연습",
+        "estimate_note": "모든 시간은 대략적인 추정치입니다.",
+        "hours_approx": "약 {num}시간",
+        "hours_range": "{low}–{high}시간",
+        "hsk_definition": "HSK(汉语水平考试, hànyǔ shuǐpíng kǎoshì)는 중국어 능력 시험입니다.",
+        "input_audio_text": "오디오 및 텍스트 입력",
+        "level_title": "{category} — {level}",
+        "milestone": "이정표",
+        "note_2010": "HSK 2010은 6개 급으로 구성됩니다. 7급은 HSK 6을 넘어선 C2 숙달 수준이며 HSK 시험이 없습니다.",
+        "note_2025": "HSK 2025는 새로운 교육 과정으로, 1–6급에 고급 7–9급이 더해집니다.",
+        "pass_exam": "{exam} 시험 합격하기",
+        "set_level": "레벨을 설정하면 현재 위치를 볼 수 있습니다",
+        "time_investment": "투자 시간",
+        "title": "{l2} 학습 경로",
+        "total": "제로에서 {l2} 숙달까지: {low}–{high}시간",
+        "vocabulary_syntax": "어휘와 문법",
+        "you_are_here": "현재 위치"
+    },
     "payment": {
         "alipay": "알리페이",
         "apple_app_store": "애플 앱 스토어",
@@ -2013,6 +2032,7 @@
         "language_check": "언어 확인",
         "language_settings": "언어 설정",
         "learning_label": "학습:",
+        "learning_path": "학습 경로",
         "leftContext": "왼쪽 문맥",
         "length": "길이",
         "level_test": "레벨 테스트",

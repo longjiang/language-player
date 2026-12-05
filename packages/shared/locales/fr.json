@@ -1612,6 +1612,25 @@
         "word_of_mouth": "Bouche à oreille",
         "youtube": "YouTube"
     },
+    "path": {
+        "conversation_practice": "Pratique de la conversation",
+        "estimate_note": "Tous les chiffres horaires sont des estimations approximatives.",
+        "hours_approx": "≈{num} heures",
+        "hours_range": "{low}–{high} heures",
+        "hsk_definition": "Le HSK (汉语水平考试, hànyǔ shuǐpíng kǎoshì) est l'examen de compétence en chinois.",
+        "input_audio_text": "Apport audio et texte",
+        "level_title": "{category} — {level}",
+        "milestone": "Étape clé",
+        "note_2010": "Le HSK 2010 comporte six niveaux. Le niveau 7 correspond à la maîtrise C2 au-delà du HSK 6, sans examen HSK.",
+        "note_2025": "HSK 2025 est le nouveau programme : niveaux 1–6 plus le palier avancé 7–9.",
+        "pass_exam": "Réussissez l'examen {exam}",
+        "set_level": "Définissez votre niveau pour voir où vous en êtes",
+        "time_investment": "Temps à investir",
+        "title": "Parcours d'apprentissage en {l2}",
+        "total": "De zéro à la maîtrise du {l2} : {low}–{high} heures",
+        "vocabulary_syntax": "Vocabulaire et syntaxe",
+        "you_are_here": "Vous êtes ici"
+    },
     "payment": {
         "alipay": "Alipay",
         "apple_app_store": "Apple App Store",
@@ -2013,6 +2032,7 @@
         "language_check": "Vérification de la langue",
         "language_settings": "Paramètres de langue",
         "learning_label": "Apprentissage :",
+        "learning_path": "Parcours d'apprentissage",
         "leftContext": "Contexte gauche",
         "length": "Longueur",
         "level_test": "Test de niveau",

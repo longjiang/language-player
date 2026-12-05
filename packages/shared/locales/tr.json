@@ -1612,6 +1612,25 @@
         "word_of_mouth": "Ağızdan ağıza",
         "youtube": "YouTube"
     },
+    "path": {
+        "conversation_practice": "Konuşma pratiği",
+        "estimate_note": "Tüm saat değerleri kaba tahminlerdir.",
+        "hours_approx": "≈{num} saat",
+        "hours_range": "{low}–{high} saat",
+        "hsk_definition": "HSK (汉语水平考试, hànyǔ shuǐpíng kǎoshì) Çince yeterlilik sınavıdır.",
+        "input_audio_text": "Sesli ve yazılı girdi",
+        "level_title": "{category} — {level}",
+        "milestone": "Kilometre taşı",
+        "note_2010": "HSK 2010 altı seviyeden oluşur. 7. seviye, HSK 6'nın ötesindeki C2 ustalığıdır ve HSK sınavı yoktur.",
+        "note_2025": "HSK 2025 yeni müfredattır: 1–6 seviyeleri artı ileri 7–9 aralığı.",
+        "pass_exam": "{exam} sınavını geç",
+        "set_level": "Nerede olduğunu görmek için seviyeni belirle",
+        "time_investment": "Zaman yatırımı",
+        "title": "{l2} öğrenme yolu",
+        "total": "Sıfırdan {l2} ustalığına: {low}–{high} saat",
+        "vocabulary_syntax": "Kelime ve sözdizimi",
+        "you_are_here": "Buradasın"
+    },
     "payment": {
         "alipay": "Alipay",
         "apple_app_store": "Apple App Store",
@@ -2013,6 +2032,7 @@
         "language_check": "Dil denetimi",
         "language_settings": "Dil Ayarları",
         "learning_label": "Öğrenme:",
+        "learning_path": "Öğrenme yolu",
         "leftContext": "Sol Bağlam",
         "length": "Uzunluk",
         "level_test": "Seviye Testi",

@@ -1612,6 +1612,25 @@
         "word_of_mouth": "Truyền miệng",
         "youtube": "YouTube"
     },
+    "path": {
+        "conversation_practice": "Luyện hội thoại",
+        "estimate_note": "Mọi con số giờ đều là ước tính thô.",
+        "hours_approx": "≈{num} giờ",
+        "hours_range": "{low}–{high} giờ",
+        "hsk_definition": "HSK (汉语水平考试, hànyǔ shuǐpíng kǎoshì) là kỳ thi năng lực tiếng Trung.",
+        "input_audio_text": "Đầu vào qua âm thanh và văn bản",
+        "level_title": "{category} — {level}",
+        "milestone": "Cột mốc",
+        "note_2010": "HSK 2010 có sáu cấp. Cấp 7 là trình độ thành thạo C2 vượt trên HSK 6, không có kỳ thi HSK.",
+        "note_2025": "HSK 2025 là giáo trình mới: cấp 1–6 cùng nhóm nâng cao 7–9.",
+        "pass_exam": "Thi đỗ kỳ thi {exam}",
+        "set_level": "Đặt trình độ của bạn để xem bạn đang ở đâu",
+        "time_investment": "Thời gian đầu tư",
+        "title": "Lộ trình học {l2}",
+        "total": "Từ con số không đến thành thạo {l2}: {low}–{high} giờ",
+        "vocabulary_syntax": "Từ vựng và cú pháp",
+        "you_are_here": "Bạn đang ở đây"
+    },
     "payment": {
         "alipay": "Alipay",
         "apple_app_store": "Apple App Store",
@@ -2013,6 +2032,7 @@
         "language_check": "Kiểm tra ngôn ngữ",
         "language_settings": "Cài đặt ngôn ngữ",
         "learning_label": "Đang học:",
+        "learning_path": "Lộ trình học",
         "leftContext": "Ngữ cảnh trái",
         "length": "Độ dài",
         "level_test": "Bài kiểm tra trình độ",

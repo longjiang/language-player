@@ -1612,6 +1612,25 @@
         "word_of_mouth": "Boca a boca",
         "youtube": "YouTube"
     },
+    "path": {
+        "conversation_practice": "Prática de conversação",
+        "estimate_note": "Todos os números de horas são estimativas aproximadas.",
+        "hours_approx": "≈{num} horas",
+        "hours_range": "{low}–{high} horas",
+        "hsk_definition": "O HSK (汉语水平考试, hànyǔ shuǐpíng kǎoshì) é o exame de proficiência em chinês.",
+        "input_audio_text": "Entrada por áudio e texto",
+        "level_title": "{category} — {level}",
+        "milestone": "Marco",
+        "note_2010": "O HSK 2010 tem seis níveis. O nível 7 é o domínio C2 além do HSK 6, sem exame HSK.",
+        "note_2025": "O HSK 2025 é o novo programa: níveis 1–6 mais a faixa avançada 7–9.",
+        "pass_exam": "Passe no exame {exam}",
+        "set_level": "Defina seu nível para ver onde você está",
+        "time_investment": "Tempo de dedicação",
+        "title": "Percurso de aprendizagem de {l2}",
+        "total": "Do zero ao domínio de {l2}: {low}–{high} horas",
+        "vocabulary_syntax": "Vocabulário e sintaxe",
+        "you_are_here": "Você está aqui"
+    },
     "payment": {
         "alipay": "Alipay",
         "apple_app_store": "Apple App Store",
@@ -2013,6 +2032,7 @@
         "language_check": "Verificação de idioma",
         "language_settings": "Configurações de Idioma",
         "learning_label": "Aprendizado:",
+        "learning_path": "Percurso de aprendizagem",
         "leftContext": "Contexto à Esquerda",
         "length": "Comprimento",
         "level_test": "Teste de nível",

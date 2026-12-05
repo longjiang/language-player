@@ -1612,6 +1612,25 @@
         "word_of_mouth": "Mundpropaganda",
         "youtube": "YouTube"
     },
+    "path": {
+        "conversation_practice": "Konversationsübung",
+        "estimate_note": "Alle Stundenangaben sind grobe Schätzungen.",
+        "hours_approx": "≈{num} Stunden",
+        "hours_range": "{low}–{high} Stunden",
+        "hsk_definition": "HSK (汉语水平考试, hànyǔ shuǐpíng kǎoshì) ist die Chinesisch-Sprachprüfung.",
+        "input_audio_text": "Input durch Audio & Text",
+        "level_title": "{category} — {level}",
+        "milestone": "Meilenstein",
+        "note_2010": "HSK 2010 hat sechs Stufen. Stufe 7 ist C2-Meisterschaft jenseits von HSK 6, ohne HSK-Prüfung.",
+        "note_2025": "HSK 2025 ist der neue Lehrplan: Stufen 1–6 plus die fortgeschrittene Stufe 7–9.",
+        "pass_exam": "Bestehe die Prüfung {exam}",
+        "set_level": "Lege dein Niveau fest, um zu sehen, wo du stehst",
+        "time_investment": "Zeitaufwand",
+        "title": "Lernpfad {l2}",
+        "total": "Von null bis zur {l2}-Meisterschaft: {low}–{high} Stunden",
+        "vocabulary_syntax": "Wortschatz & Syntax",
+        "you_are_here": "Du bist hier"
+    },
     "payment": {
         "alipay": "Alipay",
         "apple_app_store": "Apple App Store",
@@ -2013,6 +2032,7 @@
         "language_check": "Sprachprüfung",
         "language_settings": "Spracheinstellungen",
         "learning_label": "Lernen:",
+        "learning_path": "Lernpfad",
         "leftContext": "Linker Kontext",
         "length": "Länge",
         "level_test": "Einstufungstest",

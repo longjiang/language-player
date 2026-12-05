@@ -1612,6 +1612,25 @@
         "word_of_mouth": "Mond-tot-mondreclame",
         "youtube": "YouTube"
     },
+    "path": {
+        "conversation_practice": "Gespreksoefening",
+        "estimate_note": "Alle urenspecificaties zijn ruwe schattingen.",
+        "hours_approx": "≈{num} uur",
+        "hours_range": "{low}–{high} uur",
+        "hsk_definition": "HSK (汉语水平考试, hànyǔ shuǐpíng kǎoshì) is het Chinees taalvaardigheidsexamen.",
+        "input_audio_text": "Input via audio en tekst",
+        "level_title": "{category} — {level}",
+        "milestone": "Mijlpaal",
+        "note_2010": "HSK 2010 heeft zes niveaus. Niveau 7 is C2-beheersing voorbij HSK 6, zonder HSK-examen.",
+        "note_2025": "HSK 2025 is het nieuwe programma: niveaus 1–6 plus de gevorderde band 7–9.",
+        "pass_exam": "Slaag voor het {exam}-examen",
+        "set_level": "Stel je niveau in om te zien waar je staat",
+        "time_investment": "Tijdsinvestering",
+        "title": "Leerpad {l2}",
+        "total": "Van nul tot {l2}-beheersing: {low}–{high} uur",
+        "vocabulary_syntax": "Woordenschat & syntaxis",
+        "you_are_here": "Je bent hier"
+    },
     "payment": {
         "alipay": "Alipay",
         "apple_app_store": "Apple App Store",
@@ -2013,6 +2032,7 @@
         "language_check": "Taalcontrole",
         "language_settings": "Taalinstellingen",
         "learning_label": "Leren:",
+        "learning_path": "Leerpad",
         "leftContext": "Linker context",
         "length": "Lengte",
         "level_test": "Niveautest",

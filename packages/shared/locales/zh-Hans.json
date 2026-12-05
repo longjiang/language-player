@@ -1590,6 +1590,25 @@
         "word_of_mouth": "口碑推荐",
         "youtube": "YouTube"
     },
+    "path": {
+        "conversation_practice": "会话练习",
+        "estimate_note": "所有小时数均为粗略估计。",
+        "hours_approx": "约{num}小时",
+        "hours_range": "{low}–{high}小时",
+        "hsk_definition": "HSK（汉语水平考试）即中国汉语水平考试。",
+        "input_audio_text": "听读输入",
+        "level_title": "{category} — {level}",
+        "milestone": "里程碑",
+        "note_2010": "HSK 2010 有六个等级。第 7 级是 HSK 6 之后的 C2 精通水平，没有对应的 HSK 考试。",
+        "note_2025": "HSK 2025 是新大纲：1–6 级，加上高级 7–9 级。",
+        "pass_exam": "通过{exam}考试",
+        "set_level": "设置你的水平，查看你所在的位置",
+        "time_investment": "时间投入",
+        "title": "{l2}学习路径",
+        "total": "从零到{l2}精通：{low}–{high}小时",
+        "vocabulary_syntax": "词汇与语法",
+        "you_are_here": "你在这里"
+    },
     "payment": {
         "alipay": "支付宝",
         "apple_app_store": "Apple App Store",
@@ -1990,6 +2009,7 @@
         "language_check": "语言检查",
         "language_settings": "语言设置",
         "learning_label": "正在学习：",
+        "learning_path": "学习路径",
         "leftContext": "左侧上下文",
         "length": "长度",
         "level_test": "水平测试",

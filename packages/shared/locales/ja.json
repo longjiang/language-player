@@ -1612,6 +1612,25 @@
         "word_of_mouth": "口コミ",
         "youtube": "YouTube"
     },
+    "path": {
+        "conversation_practice": "会話練習",
+        "estimate_note": "時間の数値はすべておおよその目安です。",
+        "hours_approx": "約{num}時間",
+        "hours_range": "{low}–{high}時間",
+        "hsk_definition": "HSK（汉语水平考试、hànyǔ shuǐpíng kǎoshì）は中国語能力試験です。",
+        "input_audio_text": "音声・テキスト入力",
+        "level_title": "{category} — {level}",
+        "milestone": "マイルストーン",
+        "note_2010": "HSK 2010 は6レベルです。レベル7はHSK 6を超えるC2の習熟度で、対応するHSK試験はありません。",
+        "note_2025": "HSK 2025 は新しいシラバスです：レベル1–6に上級の7–9を加えたものです。",
+        "pass_exam": "{exam}試験に合格する",
+        "set_level": "レベルを設定すると現在地がわかります",
+        "time_investment": "学習時間の目安",
+        "title": "{l2}の学習パス",
+        "total": "ゼロから{l2}習得まで：{low}–{high}時間",
+        "vocabulary_syntax": "語彙と文法",
+        "you_are_here": "現在ここ"
+    },
     "payment": {
         "alipay": "支付宝",
         "apple_app_store": "Apple App Store",
@@ -2013,6 +2032,7 @@
         "language_check": "言語チェック",
         "language_settings": "言語設定",
         "learning_label": "学習：",
+        "learning_path": "学習パス",
         "leftContext": "左文脈",
         "length": "長さ",
         "level_test": "レベルテスト",
