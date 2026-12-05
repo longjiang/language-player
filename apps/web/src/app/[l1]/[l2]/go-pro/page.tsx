@@ -54,7 +54,7 @@ const PLANS: PlanCard[] = [
     price: '$10',
     intervalKey: 'interval.monthly',
     descKey: 'plan.monthly_desc',
-    benefitKeys: ['plan.interactive_transcripts', 'plan.unlimited_examples', 'plan.all_pro_features'],
+    benefitKeys: ['plan.interactive_transcripts', 'plan.unlimited_examples', 'plan.shelf_books', 'plan.all_pro_features'],
     planKey: 'monthly',
   },
   {
@@ -62,7 +62,7 @@ const PLANS: PlanCard[] = [
     price: '$90',
     intervalKey: 'interval.annual',
     descKey: 'plan.annual_desc',
-    benefitKeys: ['plan.interactive_transcripts', 'plan.unlimited_examples', 'plan.all_pro_features', 'title.best_value'],
+    benefitKeys: ['plan.interactive_transcripts', 'plan.unlimited_examples', 'plan.shelf_books', 'plan.all_pro_features', 'title.best_value'],
     planKey: 'annual',
   },
   {
@@ -70,7 +70,7 @@ const PLANS: PlanCard[] = [
     price: '$169',
     intervalKey: null,
     descKey: 'plan.lifetime_desc',
-    benefitKeys: ['plan.interactive_transcripts', 'plan.unlimited_examples', 'plan.all_pro_features', 'msg.pay_once_forever'],
+    benefitKeys: ['plan.interactive_transcripts', 'plan.unlimited_examples', 'plan.shelf_books', 'plan.all_pro_features', 'msg.pay_once_forever'],
     planKey: 'lifetime',
   },
 ];

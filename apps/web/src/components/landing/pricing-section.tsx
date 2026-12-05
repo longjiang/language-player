@@ -47,6 +47,16 @@ const FEATURE_ROWS: FeatureRow[] = [
     pro: { kind: 'text', key: 'pricing.pro_word_examples' },
   },
   {
+    labelKey: 'pricing.feature_books',
+    free: { kind: 'text', key: 'pricing.free_books' },
+    pro: { kind: 'text', key: 'pricing.pro_books' },
+  },
+  {
+    labelKey: 'pricing.feature_images',
+    free: { kind: 'text', key: 'pricing.free_images' },
+    pro: { kind: 'text', key: 'pricing.pro_images' },
+  },
+  {
     labelKey: 'pricing.feature_ai_explanations',
     free: { kind: 'none' },
     pro: { kind: 'check' },
