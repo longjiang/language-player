@@ -1,0 +1,635 @@
+# SPEC-129: Learning Path — the route map, the HSK scale switch and "you are here"
+
+## Metadata
+
+- **Spec ID**: SPEC-129
+- **Feature**: Study → Learning Path — a vertical "train route" of the seven proficiency
+  stops. Each stop shows only the study activities (time investment, vocabulary &
+  syntax, input, conversation) and its milestone — no phrasebook, course, video,
+  iTalki or resource cards. Chinese gets an HSK 2025 / HSK 2010 switch; the
+  learner's current stop pulses as "you are here".
+- **Status**: draft (proposed 2026-12-05; not implemented)
+- **Created**: 2026-12-05
+- **ROADMAP Phase**: Phase 5 — Content Features (Study)
+- **See also**:
+  - [SPEC-119 — Grammar Browser](119-grammar-browser.md) — the HSK 2025 / HSK 2010
+    scale-pill pattern (query-string state, one scale at a time, 2025 default) this
+    spec reuses.
+  - [SPEC-126 — Word List](126-word-list.md) — the same scale switch, the HSK
+    level bands (`7-9`), and the "Study" surface family.
+  - [SPEC-127 — Vocabulary Level Test](127-vocabulary-level-test.md) and
+    [SPEC-128 — Onboarding & Level Setup](128-onboarding-and-level-setup.md) — the
+    `progress[l2].level` value (1–7) that drives the pulse, and the level picker
+    the empty state links to.
+  - [SPEC-071 — Classic Route Redirect Adapter](071-classic-route-redirect-adapter.md) —
+    `/learning-path` is currently a Classic-only redirect; this spec removes that
+    row (a web equivalent now exists).
+  - [ADR-0051 — The `[l1]/[l2]` app shell is static](../adr/0051-cacheable-app-shell.md) —
+    why the page is a client component: the shell stays static, the level and the
+    exams come from the client.
+  - `zerotohero-nuxt/pages/_l1/_l2/learning-path.vue`,
+    `zerotohero-nuxt/lib/utils/language-levels.js`,
+    `zerotohero-nuxt/static/data/languages/hours.csv.txt` — the Classic
+    implementation and the two data tables this spec ports.
+  - **Hours methodology**: Red & North (2016), Jackson & Kaplan (1999), Vandergrift
+    (2006) — see § *How the hours were estimated*.
+
+## Overview
+
+Every other Study surface answers a narrow question: what does this word mean, which
+words are at this level, what grammar is in this syllabus. None of them answers the
+question a learner actually asks before starting: **what does the whole road look
+like, and where am I on it?**
+
+This spec adds **Study → Learning Path**: one page per language pair showing the
+seven proficiency stops as a vertical route, in the same visual language as Classic's
+"train route map" — a coloured rail, a dot per stop, level-coloured segments.
+
+The page deliberately shows **only the plan**, not a catalogue:
+
+```
+●  Beginner I (1*) level
+│  Time investment: 100 hours
+│  Vocabulary & Syntax: 50 hours
+│  Input by Audio & Text: 25 hours
+│  Conversation Practice: 25 hours
+│  🏆 Milestone: Pass the Chinese Proficiency Test (HSK) Level 1 exam
+│
+◉  Beginner II (2*) level          ← pulses when this is the learner's level
+│  ...
+```
+
+Chinese learners can switch the syllabus the labels are drawn from — **HSK 2025**
+(levels 1–6 plus the advanced `7-9` band) or **HSK 2010** (levels 1–6, with the
+seventh stop shown as CEFR C2). The switch changes the labels and the milestones,
+not the time estimate (see D3 and § *How the hours were estimated*).
+
+The learner's own stop — `progress[l2].level`, the same 1–7 value every difficulty
+surface reads — is marked by a pulsing halo and a "You are here" label, with a
+non-animated fallback for reduced-motion users.
+
+## What Classic does, and what this keeps
+
+Reference: `zerotohero-nuxt/pages/_l1/_l2/learning-path.vue`.
+
+| Aspect | Classic | This spec |
+|---|---|---|
+| Route | `/{l1}/{l2}/learning-path` | the same URL, now a web + mobile page |
+| Stops | 7 (`LEVELS` 1–7) | 7, from the same scale registry |
+| Stop title | `{category} ({exam}*) level`, links to level-filtered media | the same title, plain text (no card/link) |
+| Hours | `l2.hours` from the Directus-era languages table, loaded from `hours.csv.txt` | a shared FSI-derived table (§ *Data sources*) |
+| Activity rows | time investment, vocabulary & syntax, input, conversation | kept — these are the page |
+| Cards | phrasebooks, courses, "watch videos", iTalki, books, resources | **removed** |
+| Exams | Directus `exams` fetch at runtime; `level: "all"` rows repeat at every stop | Flask `/content/exams`, exact-level rows only, with an HSK scale |
+| HSK scale | none — Chinese level 7 always read "7-9" | HSK 2025 / HSK 2010 pills |
+| Current level | none | pulsing "you are here" dot |
+| Hero image | per-language background image + flag | no hero; a title line only |
+
+The cards are removed on purpose. They mixed a curriculum plan with affiliate and
+product placements, so the page read as a storefront. This surface is the plan; the
+dictionary, grammar browser, word list and explore page already exist for browsing.
+
+## Non-goals
+
+- **No cards, links or affiliate placements.** No phrasebooks, courses, videos,
+  iTalki, books, or "resources". The only external link is the milestone's exam.
+- **No completion tracking.** The route does not record which stops are finished;
+  "passed" is derived from the learner's level, not stored.
+- **No per-scale hours.** HSK 2025 and HSK 2010 share one time model (D3); the
+  syllabus switch does not re-estimate study time.
+- **No new exam data model.** One `scale` column and seven seeded rows on the
+  existing `exams` table; no new table, no admin editor.
+- **No `level: "all"` exam rows.** They would repeat at every stop; only exact-level
+  rows are used.
+- **No changes to the level itself.** The page reads `progress[l2].level`; setting it
+  stays on the level picker / Level Test.
+
+## User stories
+
+- As a learner, I want to see the whole road from beginner to mastery, so I know what
+  I am committing to before I start.
+- As a Chinese learner, I want to choose the HSK syllabus I am following (2025 or
+  2010), so the level names and milestones match my exam.
+- As a learner with a level set, I want the map to show where I am, so the plan feels
+  like progress rather than a list.
+- As a learner without a level, I want to be told why the map has no marker and where
+  to set my level.
+- As a mobile learner, I want the same map in the drawer, so I can check the road
+  from my phone.
+
+## Decisions
+
+### D1 — Seven stops for every scale; the 2010 route ends at C2
+
+The app's proficiency scale is 1–7 everywhere (level picker, Level Test, video
+filter), so the route is always seven stops. For Chinese under HSK 2010 the seventh
+stop has no HSK label and falls back to CEFR **C2** via
+`getLevelLabelWithFallback(7, 'hsk_2010')` — exactly what `LanguageLevelSelect`
+already shows for level 7. It also has no milestone, because HSK 2010 has no level 7
+exam.
+
+Under HSK 2025 the seventh stop is **HSK 7-9** (`SCALES.hsk_2025.labels[7]`).
+
+Keeping the geometry identical at seven stops means the pulse always lands on a
+stop, and a level-7 learner under HSK 2010 is placed at C2 rather than falling off
+the end of the map.
+
+### D2 — The scale switch is for modern Chinese only, default 2025
+
+The pills follow the grammar browser and word list exactly:
+
+- The switch appears only when `baseCode(l2) === 'zh'` (so `zh`, `zh-Hans`,
+  `zh-Hant`); HSK is a modern-Mandarin exam. Literary Chinese (`lzh`) keeps the
+  HSK 2010 labels and has no switch and no milestones.
+- Default is **HSK 2025**, matching SPEC-119 and SPEC-126.
+- On web the choice lives in the query string — `?scale=2025` / `?scale=2010`,
+  omitted for the default — so a view is shareable and survives back/forward
+  (the grammar browser's rule). An unrecognised value falls back to 2025.
+- On mobile there is no shareable URL; the choice is local screen state, defaulting
+  to 2025 on each open (the word-list screen's behaviour).
+
+The labels come from the existing scale registry
+(`formatNumericLevel` / `getLevelLabelWithFallback`), not from new strings.
+
+### D3 — One time model for both syllabi
+
+The hour figures are a property of the **language**, not of the HSK revision: both
+syllabi describe the same road from zero to C2. Changing the syllabus therefore
+changes the stop labels (`HSK 7-9` vs `CEFR C2`) and the milestone rows, but not
+"100 hours" or "50 hours". Per-scale hours would need per-scale word/grammar counts
+and a second estimate; that is a separate decision.
+
+### D4 — Milestones come from `exams`, with a `scale` column
+
+Milestones are the existing editorial exam rows (`public.exams`), read through the
+Flask content API (`GET /content/exams`). To distinguish the two HSK syllabi the
+table gains a nullable `scale` column (`hsk_2010` / `hsk_2025` / `NULL`), the six
+existing Chinese rows are backfilled as `hsk_2010`, and seven HSK 2025 rows are
+seeded. See § *The exams table change*.
+
+The row's `title` and `url` are used verbatim; the page renders
+`Pass the {title} exam`. Rows whose `level` is `all` are ignored (see § *Non-goals*). If a
+stop has no matching row, the milestone line is omitted — no placeholder, no "no
+exam" copy inside the stop.
+
+### D5 — "You are here" is the learner's level, and it is not the only cue
+
+The marker is `progress[l2].level` (1–7). It is rendered only once that value is
+loaded; before then, no pulse (never a pulse on the wrong stop). With no level set,
+the page shows a quiet inline prompt linking to the level picker instead
+(`/[l1]/[l2]/level-setup` on web, the `/level-setup` modal on mobile).
+
+The pulse is never the only indicator:
+
+- the dot is filled with the stop's level colour, and the "You are here" text sits
+  beside it;
+- `aria-current="step"` is set on the stop;
+- `prefers-reduced-motion: reduce` (web) or `AccessibilityInfo.isReduceMotionEnabled()`
+  (mobile) turns the animation off and keeps a static double ring.
+
+Stops below the level are drawn as passed (solid dot, full-opacity rail); stops above
+are ahead (hollow dot, dimmed rail). Both states are derived from the level, not
+stored.
+
+### D6 — Study → Learning Path, at the Classic URL
+
+- Web route: `/[l1]/[l2]/learning-path`, a `'use client'` page (the shell stays
+  static per ADR-0051; `searchParams` is read only on the client).
+- Web nav: a new **Learning Path** item in the **Study** group
+  (`apps/web/src/components/layout/header.tsx`), icon `Route` (lucide).
+- Mobile route: `apps/mobile/app/(tabs)/(vocab)/learning-path.tsx`, a **Learning Path**
+  item in the drawer's Study group
+  (`apps/mobile/components/layout/HamburgerDrawer.tsx`), icon `Route`.
+- `learning-path` is added to `UNIVERSAL_PAGE_PATTERNS` in
+  `apps/web/src/lib/language-data.ts`, so switching L2 stays on the path instead of
+  bouncing to Explore.
+- `/:l1/:l2/learning-path` is removed from `CLASSIC_ONLY_PATTERNS`
+  (`apps/web/src/lib/classic-route-redirect.ts`) and from its test, because the web
+  now has the equivalent route (SPEC-071's rule). Without this the proxy redirects
+  before the page renders.
+
+### D7 — The stop is a plan line, not a link
+
+The stop title is not a link. Classic linked it to level-filtered media, which would
+require a new `level` query parameter on Explore; browsing already has its own
+surfaces. The only interactive element inside a stop is the milestone's external
+exam link.
+
+## How the hours were estimated
+
+This is the part that needs the most care, because the page presents the numbers as
+fact. They are an **estimate** built on FSI's published findings, with one explicit
+heuristic and one allocation model. Everything below is reproducible from the
+constants in `packages/shared/src/learning-path.ts`.
+
+### 1. The anchor: FSI's 3/3 goal is CEFR C1
+
+The US Foreign Service Institute trains officers to **ILR Speaking 3 / Reading 3**
+("general professional proficiency"). The mapping used for this estimate:
+
+> S/R-3 ≙ CEFR C1 (and JLPT N1, HSK 6) — Vandergrift (2006), *Proposal for a common
+> framework of reference for languages for Canada*.
+
+That gives the model a fixed point: **level 6 (C1) is the FSI endpoint**.
+
+### 2. How long FSI takes to get there
+
+Red & North (2016), *Language learning at the Foreign Service Institute*, p. 174:
+
+> Category IV languages, the "super hard languages", require 88 weeks of study for a
+> 3/3 — double the time of Category III languages. Four languages fall in this group —
+> Arabic, Japanese, Chinese, and Korean.
+
+The four categories and their weeks to 3/3 (the same figures FSI publishes on its
+website; the paper is cited here as the source of record):
+
+| FSI category | Weeks to 3/3 | Languages (examples) |
+|---|---|---|
+| I — world languages | 24–30 (French reclassified to 30 in 2011) | Spanish, Portuguese, Danish, Swedish, French |
+| II | 36 | German, Indonesian, Malay, Swahili |
+| III — hard | 44 | Hungarian, Finnish, Vietnamese, Hindi, Turkish, Russian |
+| IV — super hard | 88 | Arabic, Japanese, Chinese, Korean |
+
+### 3. How many hours a week
+
+Jackson & Kaplan (1999), *Lessons learned from fifty years of theory and practice in
+government language teaching*:
+
+> At FSI, we have found that it requires at least four class hours a day — usually
+> more — for five days a week, plus three or more additional hours a day of
+> independent study.
+
+The **lower bound** of that sentence is 4 class + 3 independent = **7 hours a day,
+35 hours a week**. (Red & North p. 175 independently say "five hours of instruction
+a day, five days a week" and "several hours a day" outside class; using five class
+hours would give ~3,520 hours to C1. The estimate deliberately uses the smaller
+number so it is not inflated.)
+
+### 4. The formula
+
+For a language with `W` FSI weeks:
+
+```
+C1 hours      = W × 35
+base hours    = C1 hours / 2                    // the C1 stage is half of the total to C1
+stage hours   = base × [1/16, 1/16, 1/8, 1/4, 1/2, 1, 2]   // stops 1..7
+display hours = ceil(stage / 10) × 10
+```
+
+Why the stages halve: FSI reports a **total** to 3/3, not a per-level breakdown. The
+model treats the seven stops as a geometric ladder anchored at C1: the C1 stage is
+half of the cumulative 3/3 time, each stage below halves again, and C2 (stop 7)
+doubles the C1 stage. Stops 1 and 2 share the `1/16` step so the first stop is not a
+~50-hour fragment.
+
+Cumulatively, stops 1–6 therefore sum to exactly `W × 35` = the FSI time to 3/3 (the
+discrepancy in the table below is only the per-stop rounding).
+
+### 5. Worked example: Chinese (FSI Category IV)
+
+`W = 88` → C1 = 88 × 35 = **3,080 hours**; base = 1,540.
+
+| Stop | Label (2025 / 2010) | Stage hours | Unrounded | Cumulative (displayed) |
+|---|---|---|---|---|
+| 1 | HSK 1 / HSK 1 | 100 | 96.25 | 100 |
+| 2 | HSK 2 / HSK 2 | 100 | 96.25 | 200 |
+| 3 | HSK 3 / HSK 3 | 200 | 192.5 | 400 |
+| 4 | HSK 4 / HSK 4 | 390 | 385 | 790 |
+| 5 | HSK 5 / HSK 5 | 770 | 770 | 1,560 |
+| 6 | HSK 6 / HSK 6 | 1,540 | 1,540 | 3,100 |
+| 7 | HSK 7-9 / C2 | 3,080 | 3,080 | 6,180 |
+
+Notes:
+
+- The C1 anchor is the **unrounded** 3,080 (levels 1–6 before rounding). Because each
+  stop is rounded up to the next 10 for display, the visible cumulative at stop 6 is
+  3,100, and the visible total is 6,180 instead of the model's 6,160. The page shows
+  the sum of the displayed values so its own arithmetic adds up.
+- **Stop 7 is an extrapolation.** FSI's published course lengths stop at 3/3 (C1);
+  doubling the C1 stage is the heuristic stated in this spec, not an FSI finding.
+- FSI's 88 weeks include the second year at a field school abroad; the 35 h/week figure
+  is the FSI classroom year. The estimate treats both years as 35-hour weeks.
+
+### 6. Other languages
+
+The same formula runs from each language's FSI weeks. `hours.csv.txt` (the table
+Classic loaded into `l2.hours`) already encodes exactly `weeks × 35 / 2` in its
+`hours` column, which is why the Chinese base is 1,540:
+
+| Language | FSI weeks | C1 hours | Base (stage 6) |
+|---|---|---|---|
+| Spanish | 24 | 840 | 420 |
+| French | 30 | 1,050 | 525 |
+| German | 36 | 1,260 | 630 |
+| Hungarian, Russian, Vietnamese, Hindi, Turkish | 44 | 1,540 | 770 |
+| Arabic, Japanese, Chinese, Korean | 88 | 3,080 | 1,540 |
+| English (as an L2) | 70 | 2,450 | 1,225 |
+
+Languages with no row keep Classic's 1,100-hour fallback (≈ an unclassified middle
+point), which is **not** an FSI figure. This is recorded as an open question.
+
+### 7. How the stage hours split into activities
+
+The four activity lines are Classic's split of the stage, preserved verbatim:
+
+```
+vocab        = ceil(stage × 0.5 / 10) × 10
+if stop >= 3: vocab = ceil(vocab × 0.7^(stop-2) / 10) × 10
+conversation = ceil(vocab / 2)  for stops 1–2;  = vocab  from stop 3 on
+input        = stage - vocab - conversation
+```
+
+For Chinese stop 1 (100 h): vocabulary 50, conversation 25, input 25 — the numbers in
+the screenshot. For stop 4 (390 h): vocabulary 100, conversation 100, input 190.
+
+This split is a heuristic about how the time is spent (vocabulary-heavy early,
+input-heavy late), not an FSI finding. It is kept because it is the shape Classic
+shipped, so the numbers match what learners have already seen.
+
+### 8. What the numbers are not
+
+- They are not a promise or a prediction for an individual learner. FSI students are
+  adults in small classes, in an immersion environment, with an assignment waiting;
+  a self-directed app learner's hours-to-level will differ.
+- They are not CEFR's official hour guidance (CEFR does not publish one).
+- They are not per-scale: HSK 2025's bigger vocabulary does not raise the estimate
+  (D3).
+- They are not cumulative per stop; each stop shows its **stage** hours, and the
+  total line sums them.
+
+## Data sources
+
+### Level spine
+
+`packages/shared/src/levels.ts` is already the single source of truth for the 1–7
+scale, labels and colours (`SCALES`, `getLevelLabelWithFallback`,
+`LEVEL_HEX_COLORS`, `primaryScale`). No new level data.
+
+For the route's stop label, use the **bare label** (not `formatNumericLevel().short`):
+`getLevelLabelWithFallback(numeric, scaleId).label` → `"3"`, `"7-9"`, `"C2"`, `"B1"`,
+`"N3"`. The stop title then reads `Beginner I (1*) level`, like Classic.
+
+`level.name` (existing ICU key) localises the category.
+
+### Base hours
+
+A new data module in shared, `packages/shared/src/learning-path-hours.ts`:
+
+- `FSI_WEEKS_BY_L2: Record<string, number>` — ported from
+  `zerotohero-nuxt/static/data/languages/hours.csv.txt` (81 rows), keyed by the app's
+  L2 code (the CSV is keyed by ISO 639-3; `zho → zh`, `jpn → ja`, `kor → ko`,
+  `yue → yue`, `lzh` not present, …). The `hours` column equals `weeks × 35 / 2` and
+  is the value Classic used; store the weeks and derive the base so the FSI
+  relationship stays visible.
+- `DEFAULT_BASE_HOURS = 1100` — Classic's fallback for unlisted languages.
+
+The module exports `baseHours(l2)`, `stageHours(l2, numeric)` and
+`activityHours(l2, numeric)` so web and mobile compute identically.
+
+### Milestones
+
+`GET {PYTHON_API_URL}/content/exams?filter[l2][eq]={l2}&limit=50`, plus
+`&filter[scale][eq]=hsk_2025|hsk_2010` for Chinese. Response shape is
+`{ data: [{ level, title, url, scale }] }`; validate that `data` is an array and drop
+malformed rows. Fetch client-side after hydration; no request-time API under
+`[l1]/[l2]` (ADR-0051).
+
+Mapping canonical stop → exam `level`:
+- Chinese 2025: `1..6` → `"1".."6"`, stop 7 → `"7-9"`.
+- Chinese 2010: `1..6` → `"1".."6"`, stop 7 → none.
+- Other L2s: `String(numeric)`; rows with `level === "all"` are ignored.
+
+### The learner's level
+
+`useProgress(l2).level` / `useProgressLevel(l2)` (web), `useProgress(l2Code)` (mobile).
+`parseLevel` already rejects `0`, `8` and junk.
+
+## The exams table change
+
+### Migration
+
+New file `supabase/migrations/202612050001_exam_scale.sql` (the same directory as the
+AI Chat migration, and applied before the API/client deploy):
+
+```sql
+begin;
+
+alter table public.exams add column if not exists scale text;
+
+alter table public.exams drop constraint if exists exams_scale_check;
+alter table public.exams
+  add constraint exams_scale_check
+  check (scale is null or scale in ('hsk_2010', 'hsk_2025'));
+
+-- The six existing Chinese HSK rows are the 2010 syllabus.
+update public.exams
+   set scale = 'hsk_2010'
+ where scale is null
+   and title ilike '%HSK%';
+
+-- The 2025 syllabus: levels 1-6 plus the advanced 7-9 band.
+insert into public.exams (status, created_by, created_on, title, l2, level, url, scale)
+select 'draft', 1, now(), v.title, 'zh', v.level,
+       'http://www.chinesetest.cn/gosign.do?id=1&lid=0#', 'hsk_2025'
+  from (values
+    ('1',   'Chinese Proficiency Test (HSK) Level 1'),
+    ('2',   'Chinese Proficiency Test (HSK) Level 2'),
+    ('3',   'Chinese Proficiency Test (HSK) Level 3'),
+    ('4',   'Chinese Proficiency Test (HSK) Level 4'),
+    ('5',   'Chinese Proficiency Test (HSK) Level 5'),
+    ('6',   'Chinese Proficiency Test (HSK) Level 6'),
+    ('7-9', 'Chinese Proficiency Test (HSK) Level 7-9')
+  ) as v(level, title)
+ where not exists (
+   select 1 from public.exams e
+    where e.l2 = 'zh' and e.level = v.level and e.scale = 'hsk_2025'
+ );
+
+commit;
+```
+
+`exams.l2` stores the language **code** (`'zh'`); the content API converts it to the
+legacy numeric id in responses, so seed rows use the code. `status = 'draft'` matches
+the existing rows (the content API does not filter drafts). The backend role's grants
+are table-level, so the new column needs no extra `grant`.
+
+### Content API
+
+`zerotohero-python-server/utils_content.py` — add `"scale"` to
+`CONTENT_COLUMNS["exams"]`. The filter validator builds from that list, so
+`filter[scale][eq]=hsk_2025` then works and `scale` appears in responses.
+
+No other backend change: the table already exists in the content wrapper's table map.
+
+### Deploy order
+
+1. Migration (column + backfill + seed).
+2. Flask (`CONTENT_COLUMNS`).
+3. Web and mobile clients.
+
+If a client ships before step 2 it gets a 400 from the `scale` filter; the page treats
+that as "no milestones" (never a broken map).
+
+## Web
+
+### Route and composition
+
+`apps/web/src/app/[l1]/[l2]/learning-path/page.tsx` — `'use client'`; no server
+`searchParams`, no request-time API.
+
+```
+LearningPathPage (client)
+├─ reads useSearchParams().scale, useProgress(l2).level, fetch exams
+├─ header: flag + "{l2} Learning Path" + HSK pills (zh only)
+├─ <RouteMap>
+│   └─ <LevelStop> ×7      — dot, title, four activity lines, milestone
+└─ summary: total hours + HSK footnote (zh only)
+```
+
+Components live in `apps/web/src/components/learning-path/`:
+`learning-path-view.tsx` (data + state), `route-map.tsx` (rail + stops),
+`level-stop.tsx` (one stop), `hsk-scale-pills.tsx` (the two pills).
+
+Rail design (ported from Classic):
+
+- the rail is a 8px (`0.5rem`) line on the inline-start side; each stop's segment is
+  `LEVEL_HEX_COLORS[numeric]`, dimmed for stops ahead of the learner;
+- the stop dot is 32px (`2rem`), filled for passed/current stops, hollow otherwise;
+- milestone dots are 20px (`1.25rem`);
+- text and icons use semantic tokens (`text-foreground`, `text-muted-foreground`);
+  only the rail/dot use the shared level hex (via `level-colors.ts`);
+- use logical CSS (`border-inline-start`, `inset-inline-start`) so RTL mirrors;
+- the page column is `max-w-3xl`; on mobile it fills the width.
+
+Motion: add a `@keyframes path-pulse` to `apps/web/src/app/globals.css` (two expanding
+rings, 2s loop) and a `@media (prefers-reduced-motion: reduce)` rule that disables it.
+The "You are here" chip stays visible in both cases.
+
+### States
+
+| State | Behaviour |
+|---|---|
+| Progress loading | No pulse, no prompt |
+| No level (guest or never set) | No pulse; inline prompt "Set your level to see where you are" + link to `/[l1]/[l2]/level-setup` |
+| Level set | Pulse on that stop, passed/ahead styling, `aria-current="step"` |
+| Exams loading | Activity lines render; milestone lines appear when loaded |
+| Exams error / no row | Milestone line omitted; `logwarn('[LP Web] exams fetch failed', err)` with the non-info marker |
+| Invalid `scale` | 2025 |
+
+### Nav
+
+Add to the Study group in `header.tsx`:
+
+```ts
+{ key: 'title.learning_path', href: 'learning-path' },
+```
+
+and `'learning-path': <Route className="h-4 w-4" />` to `NAV_ICONS`.
+
+### i18n keys
+
+All 18 locales, added through `scripts/add-translation-key.mjs` (one payload at a
+time) and `scripts/sync-translations.mjs csv-to-json`:
+
+| Key | English |
+|---|---|
+| `title.learning_path` | Learning Path |
+| `path.title` | {l2} Learning Path |
+| `path.level_title` | {category} ({level}*) level |
+| `path.time_investment` | Time investment |
+| `path.vocabulary_syntax` | Vocabulary & Syntax |
+| `path.input_audio_text` | Input by Audio & Text |
+| `path.conversation_practice` | Conversation Practice |
+| `path.milestone` | Milestone |
+| `path.pass_exam` | Pass the {exam} exam |
+| `path.hours` | {num} hours |
+| `path.you_are_here` | You are here |
+| `path.set_level` | Set your level to see where you are |
+| `path.total` | From zero to {l2} mastery: {hours} hours |
+| `path.note_2025` | HSK 2025 is the new syllabus: levels 1–6 plus the advanced 7–9 band. |
+| `path.note_2010` | HSK 2010 has six levels. Level 7 is C2 mastery beyond HSK 6, with no HSK exam. |
+| `path.hsk_definition` | HSK (汉语水平考试, hànyǔ shuǐpíng kǎoshì) is the Chinese Proficiency Test. |
+
+`{category}` is passed already-localised from `t('level.name', { level })`; `{level}`
+is the bare scale label (`3`, `7-9`, `C2`).
+
+## Mobile
+
+`apps/mobile/app/(tabs)/(vocab)/learning-path.tsx`, with components in
+`apps/mobile/components/learning-path/`:
+
+- same shared `learningPathStops()` output as web — no platform-specific hours or
+  labels;
+- `View` rail (width 8) with `position: 'absolute'` dots, `LEVEL_HEX_COLORS` from
+  shared via `lib/level-colors.ts`;
+- pulse: `Animated.loop` on opacity/scale, `useNativeDriver: true`, stopped and
+  replaced by a static ring when `AccessibilityInfo.isReduceMotionEnabled()` is true;
+  cleanup on unmount;
+- scale pills as a two-`Pressable` segmented row (local state, default 2025);
+- drawer item + `Route` icon in `HamburgerDrawer.tsx`;
+- level prompt uses `router.push('/level-setup')`;
+- no URL state and no deep-link mapping in v1 (the Study screens are not in the
+  universal-link table).
+
+## Edge cases
+
+| Case | Behaviour |
+|---|---|
+| `level` 7 under HSK 2010 | Pulse on the C2 stop; no milestone; footnote explains |
+| `level` 7 under HSK 2025 | Pulse on HSK 7-9; milestone "…Level 7-9" |
+| No level | No pulse; prompt; map still complete |
+| Guest with a local level | Pulse works (localStorage/SecureStore) |
+| `level` stored as `"4"` | Parsed; pulse on 4 |
+| `level` 0 / 8 / junk | Treated as unset |
+| `?scale=x` | 2025 |
+| `zh-Hans` / `zh-Hant` | Switch shown; labels identical (same HSK) |
+| `lzh` | 2010 labels, no switch, no milestones |
+| L2 switch | Stays on the path (`UNIVERSAL_PAGE_PATTERNS`), level is per-L2 |
+| Exams 400/500/timeout | No milestones; map intact |
+| Reduced motion | No pulse; static ring + text |
+| RTL UI | Rail on the inline-start side |
+
+## Testing and verification
+
+1. **Shared unit tests** (`packages/shared/src/learning-path.test.ts`):
+   - Chinese stage hours `[100, 100, 200, 390, 770, 1540, 3080]`;
+   - Chinese cumulative at stop 6 = 3,080 unrounded / 3,100 displayed;
+   - activity split for stop 1 `50/25/25` and stop 4 `100/100/190`;
+   - labels: 2025 stop 7 `7-9`, 2010 stop 7 `C2`;
+   - other languages (ja → N-labels, en → C2 with Cambridge milestone mapping);
+   - unknown L2 → 1,100 base.
+2. **Content API** (Flask): `GET /content/exams?filter[l2][eq]=zh&filter[scale][eq]=hsk_2025`
+   returns 7 rows; `hsk_2010` returns 6; an unknown scale returns `[]`.
+3. **Web**: component test for pulse target given `level` and scale; manual pass at
+   `/en/zh/learning-path` and `/en/ja/learning-path`, with and without a level.
+4. **Mobile**: simulator pass on the drawer item, both scales, level set/unset,
+   reduced motion.
+5. **Redirect**: `/en/zh/learning-path` renders the page (not v2) and
+   `classic-route-redirect.test.ts` no longer lists it.
+6. `npx turbo typecheck`; `npm run build:check -w apps/web` (web change); mobile
+   typecheck per AGENTS.
+
+## Rollout checklist
+
+- [ ] `packages/shared/src/learning-path-hours.ts` + `learning-path.ts` + tests;
+      export from `packages/shared/src/index.ts`.
+- [ ] Migration `202612050001_exam_scale.sql` applied.
+- [ ] `utils_content.py` exposes `scale`; content API verified.
+- [ ] i18n keys added and locale JSONs regenerated.
+- [ ] Web page, components, nav item, `UNIVERSAL_PAGE_PATTERNS`, redirect removal,
+      pulse keyframes.
+- [ ] Mobile screen, drawer item, animation.
+- [ ] SPEC-071 row removed; this spec status → implemented; ROADMAP Phase 5 entry.
+
+## Open questions
+
+1. **Unlisted languages** — keep Classic's 1,100-hour fallback, or default them to FSI
+   Category III (770)? The current spec keeps 1,100 for continuity.
+2. **Stop 7 extrapolation** — is doubling the C1 stage the right C2 estimate, or should
+   the route stop at C1 + a separate "mastery" coda?
+3. **Total line** — show the displayed sum (6,180 for Chinese) or omit the total
+   entirely? The spec shows it because it makes the ladder legible.
+4. **Stop links** — should a stop link to level-filtered Explore (adds a `level` query
+   parameter) or stay plain? The spec keeps it plain.
+5. **HSK 2025 exam titles** — the seeded rows repeat the 2010 wording without the year;
+   is the `scale` column enough to tell them apart in editorial views?
