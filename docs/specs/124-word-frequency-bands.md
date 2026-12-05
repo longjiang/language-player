@@ -5,10 +5,11 @@
 - **Spec ID**: SPEC-124
 - **Feature**: Register-aware word frequency tables (OpenSubtitles / platform subtitles / web) and
   coverage-based, cross-language-consistent frequency bands for dictionary ordering and badges
-- **Status**: in-progress (implementation complete; data rollout partial — see §Remaining work)
+- **Status**: in-progress (core pipeline implemented; full-catalog and low-resource data rollout pending — see §Remaining work)
 - **Created**: 2026-12-04
-- **Last Updated**: 2026-12-04 (rev. 3 — French pilot implemented and served; curriculum levels and
-  the ordinal model deferred, see [§Deferred](#deferred--curriculum-levels-and-the-ordinal-model))
+- **Last Updated**: 2026-12-05 (rev. 4 — rollout decisions reconciled: full platform catalog required,
+  frWaC retained, per-language ladders confirmed, French residual tail closed; remaining data work is
+  phased in [§Implementation plan](#implementation-plan))
 - **ROADMAP Phase**: Phase 4: Dictionary (follow-up)
 - **Replaces**: the curriculum-level scope this spec carried when it was created in `2fa5e97e5`
   ("Curriculum Word Levels — Real CEFR/Exam Data for Languages Without It"). The curriculum work is
@@ -57,6 +58,23 @@ recorded provenance. The badge text does not change; the claim it rests on does.
 - **Provenance**: every served level carries `basis` (`curriculum` | `provisional`) and `source`;
   `frequencyLevel` stays for ordering.
 
+## Rollout decisions (2026-12-05)
+
+- **Platform depth**: the 3,000-video registers are samples, not the final corpus. Process every
+  catalog video with usable `subs_l2` for every language the platform lemmatizer supports, including
+  reprocessing the languages that already have a sample. The configured platform weight remains 0.5
+  for the full ingestion and reband, but final sign-off includes checking that weight against the
+  full-catalog result; the sample alone cannot approve it.
+- **French web corpus**: keep `frWaC`. It is large enough for the 20 k web register and pages roughly
+  60× faster than `frTenTen` in the measured fetch. No frTenTen overnight batch is planned; see
+  [§French web register: frWaC, not frTenTen](#french-web-register-frwac-not-frtenten).
+- **Ladder freeze**: closed. The design is a per-language ladder with a common doubling shape, not a
+  single frozen cross-language ladder. The shape is validated on Romance (`fr`, `es`), agglutinative
+  (`tr`), segmented (`ja`) and isolating (`vi`) languages.
+- **French residual tail**: closed for `cov-2026-12`. Backfill covers the scored population, the
+  evidenced Zipf map covers the eligible remainder, and heads without a defensible label stay
+  unclassified. Zero residual is not an acceptance goal; see [§Zipf-mapped tail](#zipf-mapped-tail).
+
 ## State before this work (verified 2026-12-04)
 
 | Language | Curriculum data in DB | What the badge showed before |
@@ -81,9 +99,10 @@ global table. French distribution after the fix, over the 16,751 unique scored h
 A1 395, A2 800, B1 1,480, B2 2,637, C1 4,380, C2 6,851 — i.e. **41 % of French words are called "C2"**
 because the bottom of a 27k wordfreq list is called C2.
 
-Frequency CSVs ship for 42 codes: `ar bg bn bs ca cs da de el en es fa fi fr he hi hr hu hy id is it
-ja ko lt lv mk ms nl nb pl pt ro ru sk sl sv ta tr uk ur vi zh`. At that point every one except `zh`
-was frequency-only or (for `ru`) frequency-masked.
+Frequency CSVs ship for 42 codes: `ar bg bn bs ca cs da de el en es fa fi fr he hi hr hu id is it
+ja ko lt lv mk ms nl nb pl pt ro ru sk sl sv ta tr uk ur vi zh`. Armenian (`hy`) is **not** present;
+the earlier inclusion of `hy` in this list was a documentation error (verified 2026-12-05). At the
+start of this work every listed language except `zh` was frequency-only or (for `ru`) frequency-masked.
 
 ## As-built — French pilot (2026-12-04)
 
@@ -94,7 +113,7 @@ dictionary API.
 | Piece | Location |
 |---|---|
 | Tables | `data/word_frequency.db` — `word_frequency`, `corpus_stats`, `band_definition`, `band_run`, `word_band` |
-| CLI | `import_word_frequency.py` — `fetch`, `platform`, `calibrate`, `bands`, `pivot`, `report` |
+| CLI | `import_word_frequency.py` — `fetch`, `platform`, `calibrate`, `bands`, `backfill`, `map-zipf`, `rollout`, `pivot`, `report` |
 | Library | `utils_word_frequency.py` (paging, parsing, merge, coverage, bands, pivot) |
 | Ladder | `data/word_bands/band_definition_cov-2026-12.csv` (+ `-speech`), committed |
 | Serving | `utils_dictionary._load_word_bands` / `_band_for`, called from `_enrich_entry` |
@@ -139,14 +158,16 @@ skips a language whose corpus does not exist.
 meet the target. Spoken corpora fall back to the `preloaded/OS_<code>` convention; web corpora are
 never guessed. `--dry-run` lists the plan.
 
-Known gaps:
+Current gaps after the first rollout (2026-12-05):
 
-- The French backfill has only been exercised on spot checks; the full head list still needs a run.
-- The platform register is a 3,000-video sample, not the full catalog (4.76 M of ~600 k videos).
-- Only French has depth beyond 5 k. The pivot languages' C1/C2 bands are empty until their registers
-  are fetched to the C2 boundary.
-- The French web register is `frWaC`, not frTenTen: `wlmaxfreq` paging on a 23 B-token corpus costs
-  ~3 min/page (~1 h for 20 k entries).
+- Platform registers are still based on video samples. The full-catalog pass must both replace those
+  samples and add the six remaining model-supported languages (`fi`, `mk`, `uk`, `hr`, `el`, `nb`).
+- The broad spoken rollout is complete where OpenSubtitles passes the evidence guard, but `hy`, `hi`,
+  `ta` and `ur` still have no bands. Their catalog alternatives and Zipf coverage are inventoried in
+  [§Remaining work](#remaining-work-as-of-2026-12-05); these are pending corpus-validation tasks, not
+  languages with no possible data path.
+- Only `fr`, `en` and `de` have a web register. Other banded languages use spoken + platform, or a
+  single usable register where that is all the evidence supports.
 
 ## Why frequency is not a level — and what that means here
 
@@ -304,12 +325,37 @@ which are unreliable here (`preloaded/OS_fr` is tagged `non_web, specialized`, n
 | Register | Source | Notes |
 |---|---|---|
 | `spoken_film` | `preloaded/OS_<code>` | 60 corpora / **59 languages** in the cached list; aligned with 49–59 languages |
-| `web` | `preloaded/<lang>ten<year>` (e.g. `frtenten22_fl3`) | broad, high-volume; prefer the `main`-access corpus over the `trial` one. The French pilot uses `preloaded/frwac1_1_ws`: `wlmaxfreq` paging on frTenTen costs ~3 min/page (~1 h for 20k), while frWaC pages in ~3 s |
+| `web` | explicit per-language web corpus | broad, high-volume; prefer `main` access over `trial` when both are usable. French is fixed to `preloaded/frwac1_1_ws` by the decision below; never substitute a larger corpus by naming convention alone |
 | `platform` | our own `youtube_videos.subs_l2` | the register learners actually consume; see §2 |
 
 Exactly three registers — no optional fourth/fifth (decided 2026-12-04). Each extra corpus costs a
 full fetch round and adds a noisy dispersion estimate, and the band definition only needs enough
-register spread to separate "what you hear" from "what you read".
+register spread to separate "what you hear" from "what you read". A language need not have all three:
+weights are renormalised over the usable registers it actually has.
+
+#### French web register: frWaC, not frTenTen
+
+**Decision (2026-12-05): frWaC is good enough and is the production choice for `cov-2026-12`.** This
+is a deliberate depth/cost trade-off, not a temporary pilot shortcut.
+
+| | frWaC | frTenTen23 |
+|---|---|---|
+| Catalog corpus | `preloaded/frwac1_1_ws` (`French Web 2010`) | `preloaded/frtenten22_fl3` (`French Web 2023`) |
+| Collection | French websites from the `.fr` domain, seeded with medium-frequency *Le Monde Diplomatique* words and basic French vocabulary | Broad Internet crawl from 2022–2023, including European, Canadian and African French, with spam/poor-quality domains filtered |
+| Size | 1.33 B words / 1.63 B tokens | About 23 B words / 27 B tokens; the exact count is release-dependent |
+| Annotation | TreeTagger lemmas and POS | FreeLing lemmas and POS; genre/topic metadata on a subset |
+| Measured `wlmaxfreq` cost | ~3 s per 1,000-entry page | ~3 min per page, ~1 h for 20 k entries |
+
+Sources: Sketch Engine's [frWaC corpus description](https://www.sketchengine.eu/frwac-french-corpus/)
+and [frTenTen corpus description](https://www.sketchengine.eu/frtenten-french-corpus/). The frWaC size
+is the rollout catalog value; frTenTen is rounded because Sketch Engine publishes multiple revisions.
+
+For this pipeline the required output is a 20 k-entry web register with lemma/POS and document
+frequency, not an exhaustive web lexicon. frWaC already provides that at billion-word scale and at
+about one sixtieth of the measured paging time. The larger, newer and more varied frTenTen crawl would
+be useful for a future corpus study, but its extra depth does not justify another fetch and reband for
+this version. Revisit only if band validation shows a concrete frWaC sampling bias, not merely because
+a larger corpus exists.
 
 ### 2. Fetching — the 1,000-item cap
 
@@ -334,10 +380,11 @@ GET /bonito/run.cgi/wordlist
   [&wlmaxfreq=<min freq of previous page>]
 ```
 
-Observed cost: ~2–4 s per 1,000 on OpenSubtitles (~460 M tokens), ~25 s per 1,000 on frTenTen
-(~23 B tokens). The Flask `/sketch-engine-proxy` has a 30 s upstream timeout, so the web register
-must not go through it as-is; either raise the timeout for a dedicated endpoint or run the batch job
-directly with the key from `.env`.
+Observed cost: ~2–4 s per 1,000 on OpenSubtitles (~460 M tokens) and ~3 s on frWaC. An initial
+frTenTen page took ~25 s, but sustained `wlmaxfreq` paging on the ~23 B-word corpus cost ~3 min/page;
+the 20 k budget is therefore ~1 h, which is why frTenTen is not used. The Flask `/sketch-engine-proxy`
+has a 30 s upstream timeout, so large web-register jobs must not go through it as-is; run the batch job
+directly with the key from `.env` or use a dedicated endpoint with an appropriate timeout.
 
 The `platform` register is not a Sketch Engine query: select `youtube_id, subs_l2` from
 `youtube_videos` where `l2 = <code>` and `subs_l2` is not empty, replay each row through
@@ -453,9 +500,10 @@ landed in the last band.
    heads scales the targets down to its own population instead of collapsing into one band.
 2. **Band 7 is bounded**: entries past the last boundary get no band. They are not "more than C2"; they
    are outside the scale. The tail is not folded into the last band.
-3. **No Zipf fallback for a language that has bands.** The Zipf ruler is a different scale and would
-   relabel exactly the tail the bands leave unclassified. Uncovered heads stay unclassified; only
-   languages without a band table keep the legacy fallback.
+3. **No implicit runtime Zipf fallback for a language that has bands.** The Zipf ruler is a different
+   scale and must not silently relabel exactly the tail the bands leave unclassified. The explicit,
+   learned `zipf-mapped` write in [§Zipf-mapped tail](#zipf-mapped-tail) is the only exception; heads
+   it cannot map stay unclassified. Languages without a band table keep the legacy runtime fallback.
 
 Per-language ladders (`band_definition_<version>_<lang>.csv`) follow from (1): the same doubling shape for
 every language, at that language's own coverage values. Cross-language band equality is therefore
@@ -467,8 +515,9 @@ Implementation details:
   platform, 0.3 spoken_film, 0.2 web, renormalised over the registers a language actually has).
 - Compute `coverage(N)` over the merged list; record the rank at each target.
 - Assign band *N* to entries in `(rank_{N-1}, rank_N]`.
-- Entries beyond the last boundary stay in band 7; they are not "more than C2", they are simply past
-  the sampled list. Never label a word as easier or harder than the brackets allow.
+- Entries beyond the last boundary receive no fetched band; they are not "more than C2" and are not
+  folded into band 7. A dictionary head can subsequently acquire a `lemma`, `targeted` or evidenced
+  `zipf-mapped` row, but the runtime never guesses a label from the raw Zipf ruler.
 - The ladder is versioned. A new version re-bands every word, so it gets a changelog and a "bands
   changed" note in the release.
 
@@ -523,8 +572,9 @@ Rules:
 - **Non-vocabulary heads get no level.** Proper nouns, single letters, symbols and abbreviations
   (`Jean`, `E`, `X`, `Mo`, `TTC`) are frequent tokens but not vocabulary a learner studies; they are
   filtered by `part_of_speech`/definitions and head length.
-- **No Zipf fallback for a banded language.** Heads the bands do not cover are unclassified
-  (`levels: null`); the legacy fallback exists only for languages with no band table.
+- **No implicit Zipf fallback for a banded language.** Heads with no fetched, backfilled or explicitly
+  Zipf-mapped row are unclassified (`levels: null`); the legacy runtime fallback exists only for
+  languages with no band table.
 - **`source` records provenance**: `cov-2026-12` (fetched), `lemma`, `targeted`, or `zipf-mapped`.
 - Offline exports filter `redistributable = 0` sources.
 
@@ -552,25 +602,74 @@ grew from 8,384 to 9,227; `cathédral`/`recroître` → C1, `sexer`/`légiférer
 `source: zipf-mapped`; `autorise`/`déborde`/`incorporé` stay unclassified. The same command ran for every
 banded language (~60 k heads), each with its own learned map.
 
-**Residual.** ~120 scored heads remain unclassified — proper names the POS filter misses (`nicol`), and
-levels with no map entry. They are the honest floor of the current data.
+**Residual — closed (accepted evidence/metadata floor).** The completed rollout report leaves roughly
+120 scored French heads unclassified. This is not a request for another indiscriminate backfill. The
+residual contains heads for which the available evidence still cannot justify a band:
+
+- **Dictionary metadata leaks non-vocabulary.** Some proper names, for example `nicol`, are not tagged
+  as `name` and have no definition that identifies them as such. The automatic POS/definition filter
+  therefore cannot distinguish them from learner vocabulary. Assigning a frequency badge would make
+  that metadata error visible as a second, false “vocabulary level” claim.
+- **The evidence runs out.** A head can miss the fetched C2 boundary, receive no usable targeted count,
+  and have no evidenced Zipf-level-to-band mapping. The map is learned only from bands actually
+  observed at a Zipf level; it must not invent a mapping for an unattested level or force every rare
+  head into C2.
+
+Those heads deliberately serve `levels: null`. The separate inflected/variant exclusions above are also
+intentional: the lemma, not the inflected dictionary row, carries the band. **No further French residual
+backfill is planned for `cov-2026-12`.** A later full-catalog rebuild can supply new evidence and change
+the count naturally, but manually guessing labels to make the residual zero is out of scope.
 
 ## Implementation plan
 
 - **P1 — Schema + fetcher. ✅** `word_frequency`, `corpus_stats`, `band_definition`, `word_band`;
   20 k entries for `spoken_film` and `web` with the tie-safe paging walk.
-- **P2 — Platform register. ✅ (pilot)** Batch job over `youtube_videos.subs_l2`, cache-aware, with
-  per-video document frequency; 3,000-video sample stored. The full-catalog run is still a one-liner.
+- **P2 — Platform pipeline. ✅ code / ⏳ full data.** The cache-aware batch job over
+  `youtube_videos.subs_l2`, including per-video document frequency, is implemented and sampled.
+  Sampling is not rollout completion; the full-catalog work is P7.
 - **P3 — Bands. ✅** Coverage ladder, calibration, merge weights, the evidence policy and band
   assignment are implemented and recorded (`band_run`).
 - **P4 — Pivot + gate. ✅** 47-concept inventory, Spearman/±1 gate and isotonic fit; passes for six
-  languages on the spoken register.
-- **P5 — Serve. ✅** Bands are served with `basis`/`source`/`levelBasis`; the card label is unchanged;
-  the Russian precedence bug and the `ja`/`ko` exam metadata are fixed. Targeted backfill keeps
-  unbanded dictionary heads off the Zipf ruler.
-- **P6 — Roll out. ✅ (command) / ⏳ (execution)** `rollout` fetches and bands languages, skipping
-  existing registers and aborting cleanly on auth failures. Running it over the remaining languages
-  is a data operation, not a code change.
+  languages on the spoken register. Per-language ladder shape is additionally validated on
+  `fr`/`es`/`tr`/`ja`/`vi`; there is no outstanding single-ladder freeze task.
+- **P5 — Serve and close the French tail. ✅** Bands are served with `basis`/`source`/`levelBasis`;
+  the card label is unchanged; the Russian precedence bug and the `ja`/`ko` exam metadata are fixed.
+  Scored-population backfill, lemma inheritance and the evidenced Zipf map are complete. The residual
+  unclassified class is accepted and documented rather than chased to zero.
+- **P6 — Usable-register rollout. ✅ command / ⏳ execution.** `rollout` fetches and bands languages,
+  skipping existing registers and aborting cleanly on auth failures. Finish every language with a
+  **usable register pair** to the C2 boundary. The web register exists only for `fr`, `en` and `de`;
+  the normal pair elsewhere is spoken + platform, so a third web fetch is not a rollout prerequisite.
+  Single-register languages are explicit exceptions recorded in P9, not failed three-register runs;
+  P8 covers the four low-resource languages that do not yet have any bands.
+- **P7 — Full platform catalog and reband. ⏳**
+  1. Process **every video with usable `subs_l2`**, without a sample cap, for every language with a
+     supported platform lemmatizer. Replace the existing sample registers for `fr`, `en`, `es`, `de`,
+     `it`, `pt`, `ru`, `ja`, `zh`, `ko`, `nl`, `pl`, `da`, `sv`, `ro` and `ca`; add the six missing
+     model-supported registers `fi`, `mk`, `uk`, `hr`, `el` and `nb`. This is a local Supabase + spaCy
+     data operation and consumes no Sketch Engine quota.
+  2. Record per-language videos processed, cache hits, failures, tokens and document counts so
+     “full catalog” is auditable; retry failures rather than silently treating a partial pass as full.
+  3. Recalibrate and rebuild each language's bands, then rerun lemma/targeted backfill and `map-zipf`.
+     Re-run the doubling-facet and pivot checks and evaluate the provisional 0.5 platform weight on the
+     full evidence. Do not infer a weight change from the 3,000-video samples.
+- **P8 — `hy` / `hi` / `ta` / `ur` recovery. ⏳ corpus validation, then data rollout**
+  1. Probe the alternative corpora inventoried in §Remaining work for actual read access,
+     `lempos`/`lemma`/`lc`/`word` support, document frequency and sustainable `wlmaxfreq` paging.
+     Catalog presence alone is not acceptance evidence.
+  2. Map a validated broad web corpus explicitly as `web`, fetch it to the C2 boundary and calibrate a
+     per-language ladder. A web-only language uses a renormalised 100 % web weight; do not relabel web
+     or mixed OPUS text as `spoken_film`, and do not bypass the 1 M-word evidence guard silently.
+  3. For `hi`, `ta` and `ur`, reuse the existing Zipf lists for the learned tail map after banding.
+     For `hy`, first determine whether a usable Armenian Zipf list can be generated and imported; if
+     not, ship only directly evidenced bands and leave the unmapped tail unclassified.
+  4. Record the selected corpus or the concrete failed probe for each language. “No band yet” must not
+     again be documented as “no corpus exists”.
+- **P9 — Final data deployment and verification. ⏳** After P7/P8, copy the rebuilt
+  `word_frequency.db` to production, restart the serving process, and verify representative
+  `cov-2026-12`, `lemma`, `targeted`, `zipf-mapped` and intentionally unclassified lookups. Publish the
+  final per-language register/weight/coverage report, including any language that remains single-register
+  or unbanded after the documented probes.
 
 ## Acceptance criteria
 
@@ -586,26 +685,36 @@ levels with no map entry. They are the honest floor of the current data.
 - [x] The concept-pivot gate runs and records Spearman and ±1 results per language pair.
 - [x] No CEFR label is removed or renamed for a `provisional` word; the API exposes `basis` and
       `source` for every served level.
-- [x] Band sizes on the French pilot land at the benchmark sizes (150 / 500 / 1,000 / 2,000 / 4,000 /
-      8,000 / 16,000 cumulative).
+- [x] Band sizes on the French pilot land at the calibrated cumulative dictionary-head targets
+      (250 / 500 / 1,000 / 2,000 / 4,000 / 8,000 / 16,000, subject to the reachable-head population).
 - [x] Russian stored levels survive enrichment (regression test).
 - [x] ARCH-004 reflects the band model, the provenance fields and the precedence rule.
 - [x] **Evidence policy**: platform-only entries below 5 tokens over 3 videos get no band; entries in
       a fetched web/spoken list always keep one.
-- [x] **Bounded C2**: entries past the last boundary get no band, and a banded language does not fall
-      back to the Zipf ruler.
+- [x] **Bounded C2**: entries past the last boundary get no fetched band, and a banded language has
+      no implicit runtime Zipf fallback; only an explicitly learned `zipf-mapped` row can cover the tail.
 - [x] **Non-vocabulary filter**: proper nouns, letters, symbols and abbreviations get no level.
 - [x] **Per-language doubling ladders** calibrated on dictionary heads; each language's bands double
       instead of collapsing into the last band.
-- [x] **Zipf-mapped tail**: uncovered heads get the modal band for their Zipf level (`source:
-      zipf-mapped`), learned per language and forced monotone.
+- [x] **Zipf-mapped tail**: eligible uncovered heads get the modal band for their Zipf level (`source:
+      zipf-mapped`), learned per language and forced monotone; unattested levels stay unclassified.
 - [x] **Inflection filter**: inflected/variant heads never carry a band (the lemma does).
-- [ ] Full French backfill run over every unbanded head (the command is implemented and spot-checked).
+- [x] **French scored-population coverage closed**: lemma/targeted backfill handles the scored
+      population, the evidenced Zipf map handles the eligible remainder, and inflected/variant heads
+      plus the documented evidence/metadata residual stay unclassified by design (§Zipf-mapped tail).
 - [x] Sketch Engine failure handling: auth aborts without partial writes, transient retries, request
       errors skip the corpus, and the rollout reports per language.
-- [ ] Ladder re-measured on at least two more typologically different languages before the version is
-      frozen.
-- [ ] Every language with three usable registers fetched to the C2 boundary (P6).
+- [x] **Ladder question closed**: the common doubling shape is validated on `fr`/`es`, `tr`, `ja` and
+      `vi`, and per-language ladders replace the proposed single frozen cross-language ladder.
+- [ ] Every language with a **usable register pair** has both registers fetched to the C2 boundary
+      (P6). Web is not required beyond `fr`/`en`/`de`; documented single-register exceptions do not
+      block this criterion.
+- [ ] Full platform ingestion has processed every eligible catalog video, replaced all sample
+      registers, added `fi`/`mk`/`uk`/`hr`/`el`/`nb`, and rebuilt/validated the bands and 0.5 platform
+      weight on the full evidence (P7).
+- [ ] `hy`/`hi`/`ta`/`ur` each have either a validated corpus-to-bands rollout or a recorded failed
+      probe; existing `hi`/`ta`/`ur` Zipf coverage is reused, and Armenian's missing Zipf list is
+      explicitly resolved or left unmapped (P8).
 
 ## Risks
 
@@ -616,11 +725,13 @@ levels with no map entry. They are the honest floor of the current data.
   uneven quality; the web corpus is adult written language. The weighted mix is a judgement, not a fact.
 - **Sentence-level platform data.** Our subtitles are per-video CSV; document frequency is per video,
   which over-weights long videos unless capped.
-- **Cost.** 59 languages × 3 registers × ~20 pages (to reach the C2 boundary), plus one full pass over
-  the video table. OpenSubtitles pages are ~2–4 s; web corpora ~25 s.
-- **C2 is a catch-all.** Every entry past the C1 boundary is band 7; with no unbanded rule the French
-  pilot's C2 holds 127 k entries, most of them rare hapax or POS noise. Filtering by `docfreq` /
-  dispersion is the next change and will shrink it substantially.
+- **Cost.** The remaining C2-depth register pairs and one full pass over ~600 k videos are substantial
+  data operations. OpenSubtitles pages are ~2–4 s and frWaC ~3 s, while sustained paging on a large
+  TenTen corpus can take minutes per page. The platform pass uses no Sketch Engine quota but does use
+  local NLP compute and storage.
+- **Mapped-tail confidence.** Bounded C2 prevents the corpus tail from becoming a catch-all, but a
+  `zipf-mapped` band is still a learned modal inference rather than direct register evidence. The
+  `source` field keeps that distinction visible; heads outside the learned map remain unclassified.
 - **POS noise.** The corpus tags produce low-frequency POS variants (`eau` as "pronoun", `cuillère` as
   "verb"). Serving collapses to the easiest band per lemma, so badges are unaffected, but the table
   carries the noise.
@@ -629,10 +740,11 @@ levels with no map entry. They are the honest floor of the current data.
 
 ## Remaining work (as of 2026-12-05)
 
-**Rollout**: 38 languages now have a 20 k spoken register. The OpenSubtitles set is covered except
-`hy`, `hi`, `ta`, `ur` (their corpora are too small for the 1 M-token guard) and `zh` (its corpus is not
-named `OS_zh`). Corpora without a `lempos` attribute (`ar`, `bn`, `bs`, `fa`, `hi`) fall back through
-`lemma` → `lc` → `word`; Norwegian maps to `OS_no`. Platform registers were added for `nl`, `pl`, `da`, `sv`, `ro` and `ca`.
+**Rollout snapshot**: 38 languages have a 20 k spoken register. The OpenSubtitles convention is covered
+except `hy`, `hi`, `ta`, `ur` (below the evidence guard) and `zh` (not named `OS_zh`; Chinese retains
+its canonical HSK levels). Corpora without `lempos` fall back through `lemma` → `lc` → `word`;
+Norwegian maps to `OS_no`. Sixteen languages have platform samples; only `fr`, `en` and `de` have web.
+No `word_band` rows exist yet for `hy`, `hi`, `ta` or `ur`.
 
 **Validation** (production word-list facets — every band should roughly double):
 
@@ -645,16 +757,44 @@ named `OS_zh`). Corpora without a `lempos` attribute (`ar`, `bn`, `bs`, `fa`, `h
 | vi (isolating) | 61 / 61 / 121 / 244 / 486 / 973 / 1,951 |
 
 Each family doubles, which is what the per-language ladders are calibrated for. Absolute sizes scale
-with the number of reachable heads for that language.
+with the number of reachable heads for that language. This closes the old ladder-freeze question.
 
-Still open:
+The outstanding execution is now explicit:
 
-- **Platform registers** for languages other than fr, en, es, de, it, pt, ru, ja, zh, ko, nl, pl, da,
-  sv, ro, ca; the job is local (Supabase + spaCy) and unaffected by the SE quota.
-- **No usable spoken corpus**: `hy`, `hi`, `ta`, `ur`, `zh` keep platform-only or no bands.
-- **Unclassified tail**: mitigated by the Zipf map — 2,105 of the 2,650 uncovered heads now carry a
-  `zipf-mapped` band; ~425 inflected forms and ~120 edge cases (proper names the POS filter misses) stay
-  unclassified by design.
+1. **P6:** finish C2-depth register pairs, without requiring a web corpus for every language.
+2. **P7:** replace all platform samples with full-catalog registers, add `fi`, `mk`, `uk`, `hr`, `el`
+   and `nb`, then recalibrate/reband and validate the 0.5 platform weight.
+3. **P8:** probe and, where viable, ingest the low-resource alternatives below; resolve Armenian's
+   missing Zipf list or explicitly ship without a Zipf-mapped tail.
+4. **P9:** deploy the resulting database and verify the final coverage/provenance report.
+
+The French residual is **not** remaining work: it is closed under the evidence policy in
+[§Zipf-mapped tail](#zipf-mapped-tail).
+
+### Low-resource corpus and Zipf inventory
+
+The earlier “no path to bands” conclusion was too strong. The cached Sketch Engine catalog
+(snapshot 2026-11-26, inspected 2026-12-05) contains the following alternatives. Sizes below are
+**words**, because that is the catalog measure the importer stores as `total_tokens` and checks against
+the 1 M guard. None of these alternatives has been fetched or validated yet.
+
+| L2 | OpenSubtitles, excluded by the guard | Other catalog corpora (catalog words) | Zipf data actually present |
+|---|---|---|---|
+| `hy` | `OS_hy`: 24,216 | `hywiki20`: 51.35 M Wikipedia words, explicitly **not lemmatized/tagged**; `trends_hy`: 48.10 M news/web words | **No Armenian Zipf CSV**; 0 of 17,846 Armenian dictionary rows has a frequency |
+| `hi` | `OS_hi`: 675,322 | `opus2_hi`: 0.855 M mixed-domain words (subtitles, medical and technical text), still below the guard; `hindiwac4`: 107.96 M; `hitenten13`: 351.29 M; `hitenten17_siv`: 1.228 B; `hitenten21_siv`: 792.40 M; `trends_hi`: 635.02 M | 26,604-entry CSV; 8,603 of 15,638 dictionary rows have a frequency |
+| `ta` | `OS_ta`: 132,055 | `tamilwac`: 26.75 M; `tatenten21_rft`: 823.84 M; `trends_ta`: 126.20 M | 40,000-entry CSV; 2,143 of 4,446 dictionary rows have a frequency |
+| `ur` | `OS_ur`: 229,947 | `urduwac`: 53.27 M; `urtenten18`: 245.66 M; `urtenten21_rft1`: 328.80 M; `trends_ur`: 110.58 M | 23,113-entry CSV; 2,571 of 4,323 dictionary rows have a frequency |
+
+This inventory covers every distinct catalog corpus family above 1 M words for these languages, plus
+OPUS Hindi because its 1.64 M **tokens** can make it look eligible even though its 0.855 M **words** do
+not pass the current guard. The tiny CHILDES Tamil corpus (15,490 words) is not a viable substitute.
+
+For P8, probe the broad WaC/TenTen candidates before Trends, whose news-only composition can skew core
+vocabulary. Armenian requires an additional surface-form/lemmatization decision: `hywiki20` is explicitly
+untagged, the generic Trends corpus still needs an attribute probe, and no Armenian Zipf list is currently
+generated. None of the four has a supported platform spaCy lemmatizer, so a usable web corpus would produce
+a **web-only** band table, not a platform register. The existing `hi`/`ta`/`ur` Zipf data can support
+`map-zipf` after such a table exists.
 
 ## Production rollout
 
@@ -662,9 +802,9 @@ The code is committed; the database is not (gitignored). To ship what exists:
 
 1. Push `zerotohero-python-server` to its GitLab remote **on the branch the host deploys** (the README
    documents `master` vs `end_result`; confirm which one runs).
-2. Put `data/word_frequency.db` on the host: copy the local file (~300 MB: the French three-register pilot
-   plus ten platform registers) or rebuild it there with `import_word_frequency.py` (needs Supabase, the
-   spaCy models and SE quota).
+2. Put `data/word_frequency.db` on the host: copy the local generated file (about 300 MB in the sampled
+   rollout; expect the full-catalog build to be larger) or rebuild it there with
+   `import_word_frequency.py` (needs Supabase, the spaCy models and SE quota).
 3. `data/word_bands/band_definition_cov-2026-12.csv` is committed and ships with the code.
 4. Restart Flask/gunicorn so `_load_word_bands` reloads.
 5. Verify: `POST /dictionary/lookup {"text":"cuillère","l1":"en","l2":"fr"}` →
@@ -674,13 +814,17 @@ Web and mobile need no change: the fields are additive and the badge label is un
 
 ## Open questions
 
-1. **When to freeze the ladder.** The French calibration must be reproduced on at least two
-   typologically different languages; if coverage diverges much, the ladder becomes per-language
-   (`band_definition.lang` already supports it).
-3. **Platform corpus size.** 3,000 videos is a sample; the full pass is ~600 k videos. Does the
-   platform weight stay at 0.5 until it is complete?
-4. **Web corpus depth.** frWaC was used because frTenTen's paging costs ~1 h per 20 k entries. Do we
-   accept the smaller corpus, or run frTenTen as an overnight batch?
+No open product decisions remain in the current SPEC-124 scope.
+
+- The ladder question is resolved by per-language ladders and the `fr`/`es`/`tr`/`ja`/`vi` validation.
+- frWaC is the accepted French web corpus; frTenTen is not a pending batch.
+- The French residual is closed by the no-forced-label policy.
+- Platform sampling is resolved by the requirement to process the full catalog. The 0.5 weight remains
+  the configured input to P7 and is validated against the resulting full evidence; that measurement is
+  a completion check, not a reason to continue sampling.
+
+Corpus selection for `hy`/`hi`/`ta`/`ur` is an execution-time validation task (P8), not an unanswered
+question about whether any corpus or Zipf data exists.
 
 ## Deferred — curriculum levels and the ordinal model
 

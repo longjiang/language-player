@@ -7,7 +7,7 @@
 - **Type**: runbook / reference
 - **Status**: draft
 - **Created**: 2026-08-14
-- **Last Updated**: 2026-11-09
+- **Last Updated**: 2026-12-05
 - **ROADMAP Phase**: Cross-cutting (all phases)
 - **Scope**: Classic web (v2), Next.js web (v3), admin console (`apps/admin`), iOS App Store, Google Play, Chrome Web Store, Flask backend
 - **See also**:
@@ -238,8 +238,8 @@ server-only config (`.env`) that must be preserved.
 
 > **Data artifacts are not in git.** Large generated databases are gitignored,
 > so `git pull` does not ship them. The SPEC-124 word bands live in
-> `data/word_frequency.db` (~300 MB with the ten platform registers): copy it from a development checkout
-> (`scp`/`rsync`) or rebuild it on the host with
+> `data/word_frequency.db` (generated; its size depends on the completed register ingestion and will grow
+> with the full platform catalog): copy it from a development checkout (`scp`/`rsync`) or rebuild it on the host with
 > `import_word_frequency.py` (needs Supabase, the spaCy models and Sketch
 > Engine quota). `data/word_bands/*.csv` is committed and arrives with the
 > pull. The gunicorn restart above is also what clears the per-process band

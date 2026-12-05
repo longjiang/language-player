@@ -7,7 +7,7 @@
 - **Type**: schema
 - **Status**: accepted
 - **Created**: 2026-07-24
-- **Last Updated**: 2026-10-18
+- **Last Updated**: 2026-12-05
 - **ROADMAP Phase**: Phase 4 — Dictionary
 - **Scope**: `zerotohero-python-server/` (Flask, active)
 
@@ -362,11 +362,15 @@ Word levels mirror Classic's `FrequencyAssigner`:
 2. **A serving band, when one exists (SPEC-124).** `_enrich_entry` asks
    `data/word_frequency.db` (`word_band`, ladder `cov-2026-12`) for the
    headword. A hit sets `frequencyLevel` to that band (1–7) and returns a CEFR
-   label marked `basis: "provisional"` with the ladder version as `source`.
-   Lookups are case-insensitive, and a lemma's multiple POS rows collapse to
-   the easiest band. The table is process-cached and read-only: if the file
-   or the language's rows are missing, the lookup falls through to step 3, so
-   a partial rollout cannot break the API.
+   label marked `basis: "provisional"`; `source` is the ladder version for a
+   fetched row, or `lemma`, `targeted` / `zipf-mapped` for the explicit tail
+   pipelines. Lookups are case-insensitive, and a lemma's multiple POS rows
+   collapse to the easiest band. The table is process-cached and read-only: if
+   the file or the language's rows are missing, the lookup falls through to
+   step 3, so a partial rollout cannot break the API. An individual head miss
+   in a language that does have bands returns no level; there is no implicit
+   per-head Zipf fallback. Only an explicitly learned `zipf-mapped` row may
+   cover that tail.
 3. **Otherwise, per-language rank-based thresholds.** The level is derived
    from the language's own Zipf list using Classic's doubling-bucket scheme:
    the list is split into 127 shares (`2^0 + … + 2^6`), level 1 gets 1 share,
