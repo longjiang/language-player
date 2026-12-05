@@ -1047,7 +1047,6 @@
         "result_title": "ระดับของคุณคือ {level}",
         "resume": "ทำแบบทดสอบต่อ",
         "retake": "ทำใหม่",
-        "retake_wait": "{days, plural, other {ทำใหม่ได้ในอีก # วัน}}",
         "see_words": "ดูรายการคำศัพท์ {level}",
         "size_frequency": "ประมาณ {known} คำ จาก {benchmark} คำที่พบบ่อยที่สุด",
         "size_range": "น่าจะ {low}–{high}",

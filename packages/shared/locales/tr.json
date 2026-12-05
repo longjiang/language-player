@@ -1047,7 +1047,6 @@
         "result_title": "Seviyen {level}",
         "resume": "Teste devam et",
         "retake": "Tekrar",
-        "retake_wait": "{days, plural, one {# gün sonra tekrar} other {# gün sonra tekrar}}",
         "see_words": "{level} kelime listesini gör",
         "size_frequency": "≈ {known} kelime, en yaygın {benchmark} kelimeden",
         "size_range": "muhtemelen {low}–{high}",

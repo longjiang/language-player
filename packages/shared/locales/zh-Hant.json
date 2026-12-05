@@ -1034,7 +1034,6 @@
         "result_title": "你的等級是 {level}",
         "resume": "繼續測試",
         "retake": "重新測試",
-        "retake_wait": "{days, plural, other {# 天後可重測}}",
         "see_words": "查看 {level} 詞彙表",
         "size_frequency": "約 {known} 個詞，來自最常用的 {benchmark} 個",
         "size_range": "可能在 {low}–{high}",

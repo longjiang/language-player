@@ -1047,7 +1047,6 @@
         "result_title": "Jouw niveau is {level}",
         "resume": "Test hervatten",
         "retake": "Opnieuw",
-        "retake_wait": "{days, plural, one {Opnieuw over # dag} other {Opnieuw over # dagen}}",
         "see_words": "{level}-woordenlijst bekijken",
         "size_frequency": "≈ {known} woorden, van de {benchmark} meest voorkomende",
         "size_range": "waarschijnlijk {low}–{high}",

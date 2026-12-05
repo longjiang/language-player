@@ -35,7 +35,6 @@ import {
   createLevelTestRunId,
   fetchLevelTestItems,
   getLevelTestChoiceManager,
-  levelTestDaysUntilRetake,
   loadLevelTestExposure,
   loadLevelTestRun,
   recordLevelTestExposure,
@@ -66,7 +65,6 @@ export interface LevelTestController {
   total: number;
   result: StoredLevelTestResult | null;
   error: string | null;
-  cooldownDays: number;
   hasSavedRun: boolean;
   start: () => void;
   resume: () => void;
@@ -100,7 +98,6 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
   const [answered, setAnswered] = useState(0);
   const [result, setResult] = useState<StoredLevelTestResult | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [cooldownDays, setCooldownDays] = useState(0);
   const [hasSavedRun, setHasSavedRun] = useState(false);
 
   const runRef = useRef<LevelTestRunSnapshot | null>(null);
@@ -111,10 +108,9 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
   const denominator =
     args.l2.startsWith('zh') || args.l2.startsWith('lzh') ? 'syllabus' : 'frequency';
 
-  // On mount: surface a resumable run and the retake cooldown.
+  // On mount: surface a resumable run.
   useEffect(() => {
     setHasSavedRun(Boolean(loadLevelTestRun(args.l2)));
-    setCooldownDays(levelTestDaysUntilRetake(args.l2));
   }, [args.l2]);
 
   const persist = useCallback((next: LevelTestRunSnapshot) => {
@@ -208,7 +204,6 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
       setResult(stored);
       setItem(null);
       setAnswered(classification.answered);
-      setCooldownDays(levelTestDaysUntilRetake(run.l2));
       setPhase('finished');
       setHasSavedRun(false);
       log('[LP Web] level-test finished', {
@@ -422,7 +417,6 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
       total: LEVEL_TEST_ITEM_COUNT,
       result,
       error,
-      cooldownDays,
       hasSavedRun,
       start: () => void start(),
       resume: () => void resume(),
@@ -434,7 +428,6 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
     [
       answered,
       answer,
-      cooldownDays,
       error,
       hasSavedRun,
       item,

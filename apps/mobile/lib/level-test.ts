@@ -17,7 +17,6 @@ import type {
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log, logwarn } from '@/lib/logger';
 
-export const LEVEL_TEST_RETAKE_DAYS = 7;
 export const LEVEL_TEST_EXPOSURE_DAYS = 180;
 const EXPOSURE_LIMIT = 2000;
 const HISTORY_LIMIT = 20;
@@ -99,17 +98,6 @@ export async function recordLevelTestExposure(l2: string, heads: string[]): Prom
   const byHead = new Map((await loadLevelTestExposure(l2)).map((entry) => [entry.head, entry]));
   for (const head of heads) byHead.set(head, { head, testedAt: now });
   await writeJson(EXPOSURE_KEY(l2), [...byHead.values()].slice(0, EXPOSURE_LIMIT));
-}
-
-/** Whole days until a retake is allowed; 0 when it is allowed now. */
-export async function levelTestDaysUntilRetake(l2: string): Promise<number> {
-  const latest = await latestLevelTestResult(l2);
-  if (!latest) return 0;
-  const completed = Date.parse(latest.completedAt);
-  if (!Number.isFinite(completed)) return 0;
-  const at = completed + LEVEL_TEST_RETAKE_DAYS * 24 * 60 * 60 * 1000;
-  const remaining = at - Date.now();
-  return remaining <= 0 ? 0 : Math.ceil(remaining / (24 * 60 * 60 * 1000));
 }
 
 /** How many heads to send as `exclude` (the endpoint caps at 400). */

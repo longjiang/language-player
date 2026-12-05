@@ -1047,7 +1047,6 @@
         "result_title": "Tu nivel es {level}",
         "resume": "Continuar la prueba",
         "retake": "Repetir",
-        "retake_wait": "{days, plural, one {Repetir en # día} other {Repetir en # días}}",
         "see_words": "Ver la lista de palabras de {level}",
         "size_frequency": "≈ {known} palabras, de las {benchmark} más comunes",
         "size_range": "probablemente {low}–{high}",

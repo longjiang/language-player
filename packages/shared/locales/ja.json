@@ -1047,7 +1047,6 @@
         "result_title": "あなたのレベルは {level}",
         "resume": "テストを続ける",
         "retake": "もう一度受ける",
-        "retake_wait": "{days, plural, other {# 日後に再受験できます}}",
         "see_words": "{level} の単語リストを見る",
         "size_frequency": "約 {known} 語（最も一般的な {benchmark} 語のうち）",
         "size_range": "おそらく {low}–{high}",

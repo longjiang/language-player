@@ -1,7 +1,7 @@
 /**
  * Web side of the Vocabulary Level Test (SPEC-127 Phase 3).
  *
- * Storage (all device-local, D8), the retake cooldown (D9), the item-block
+ * Storage (all device-local, D8), the item-block
  * fetch, and the choice-generator singleton wired to `/chatgpt`.
  *
  * Nothing here computes the outcome: the estimator is
@@ -24,7 +24,6 @@ import { log, logwarn } from '@/lib/logger';
 
 // ── Constants ─────────────────────────────────────────────────────────────
 
-export const LEVEL_TEST_RETAKE_DAYS = 7;
 export const LEVEL_TEST_EXPOSURE_DAYS = 180;
 const EXPOSURE_LIMIT = 2000;
 const HISTORY_LIMIT = 20;
@@ -109,24 +108,6 @@ export function recordLevelTestExposure(l2: string, heads: string[]): void {
   const byHead = new Map(loadLevelTestExposure(l2).map((entry) => [entry.head, entry]));
   for (const head of heads) byHead.set(head, { head, testedAt: now });
   writeJson(EXPOSURE_KEY(l2), [...byHead.values()].slice(0, EXPOSURE_LIMIT));
-}
-
-// ── Retake cooldown (D9) ──────────────────────────────────────────────────
-
-export function levelTestRetakeAvailableAt(l2: string): Date | null {
-  const latest = latestLevelTestResult(l2);
-  if (!latest) return null;
-  const completed = Date.parse(latest.completedAt);
-  if (!Number.isFinite(completed)) return null;
-  return new Date(completed + LEVEL_TEST_RETAKE_DAYS * 24 * 60 * 60 * 1000);
-}
-
-/** Whole days until a retake is allowed; 0 when it is allowed now. */
-export function levelTestDaysUntilRetake(l2: string): number {
-  const at = levelTestRetakeAvailableAt(l2);
-  if (!at) return 0;
-  const ms = at.getTime() - Date.now();
-  return ms <= 0 ? 0 : Math.ceil(ms / (24 * 60 * 60 * 1000));
 }
 
 // ── Choice generation ─────────────────────────────────────────────────────

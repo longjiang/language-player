@@ -159,10 +159,8 @@ export default function LevelTestScreen() {
             <Button variant="outline" onPress={() => onSeeWords(result.level)}>
               {t('level_test.see_words', { level: label(result.level) })}
             </Button>
-            <Button variant="ghost" onPress={controller.start} disabled={controller.cooldownDays > 0}>
-              {controller.cooldownDays > 0
-                ? t('level_test.retake_wait', { days: controller.cooldownDays })
-                : t('level_test.retake')}
+            <Button variant="ghost" onPress={controller.start}>
+              {t('level_test.retake')}
             </Button>
           </View>
 
@@ -194,20 +192,14 @@ export default function LevelTestScreen() {
             <Text className="text-center text-xs text-muted-foreground">
               {t('level_test.intro_meta')}
             </Text>
-            {controller.cooldownDays > 0 ? (
-              <Text className="rounded-lg border border-border bg-muted/40 p-3 text-center text-sm text-muted-foreground">
-                {t('level_test.retake_wait', { days: controller.cooldownDays })}
-              </Text>
-            ) : (
-              <View className="w-full gap-2 pt-2">
-                {controller.hasSavedRun && (
-                  <Button onPress={controller.resume}>{t('level_test.resume')}</Button>
-                )}
-                <Button variant={controller.hasSavedRun ? 'outline' : 'default'} onPress={controller.start}>
-                  {controller.hasSavedRun ? t('level_test.start_over') : t('level_test.start')}
-                </Button>
-              </View>
-            )}
+            <View className="w-full gap-2 pt-2">
+              {controller.hasSavedRun && (
+                <Button onPress={controller.resume}>{t('level_test.resume')}</Button>
+              )}
+              <Button variant={controller.hasSavedRun ? 'outline' : 'default'} onPress={controller.start}>
+                {controller.hasSavedRun ? t('level_test.start_over') : t('level_test.start')}
+              </Button>
+            </View>
           </View>
         </ScrollView>
       </PageContainer>

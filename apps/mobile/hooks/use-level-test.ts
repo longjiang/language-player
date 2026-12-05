@@ -30,7 +30,6 @@ import {
   clearLevelTestRun,
   createLevelTestRunId,
   getLevelTestChoiceManager,
-  levelTestDaysUntilRetake,
   levelTestExcludeHeads,
   loadLevelTestExposure,
   loadLevelTestRun,
@@ -62,7 +61,6 @@ export interface LevelTestController {
   total: number;
   result: StoredLevelTestResult | null;
   error: string | null;
-  cooldownDays: number;
   hasSavedRun: boolean;
   start: () => void;
   resume: () => void;
@@ -83,7 +81,6 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
   const [answered, setAnswered] = useState(0);
   const [result, setResult] = useState<StoredLevelTestResult | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [cooldownDays, setCooldownDays] = useState(0);
   const [hasSavedRun, setHasSavedRun] = useState(false);
 
   const runRef = useRef<LevelTestRunSnapshot | null>(null);
@@ -97,7 +94,6 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
   useEffect(() => {
     void (async () => {
       setHasSavedRun(Boolean(await loadLevelTestRun(args.l2)));
-      setCooldownDays(await levelTestDaysUntilRetake(args.l2));
     })();
   }, [args.l2]);
 
@@ -196,7 +192,6 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
       setResult(stored);
       setItem(null);
       setAnswered(classification.answered);
-      setCooldownDays(await levelTestDaysUntilRetake(run.l2));
       setPhase('finished');
       setHasSavedRun(false);
       log('[LP Mobile] level-test finished', {
@@ -395,7 +390,6 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
       total: LEVEL_TEST_ITEM_COUNT,
       result,
       error,
-      cooldownDays,
       hasSavedRun,
       start: () => void start(),
       resume: () => void resume(),
@@ -407,7 +401,6 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
     [
       answered,
       answer,
-      cooldownDays,
       error,
       hasSavedRun,
       item,

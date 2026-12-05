@@ -1047,7 +1047,6 @@
         "result_title": "Ваш уровень — {level}",
         "resume": "Продолжить тест",
         "retake": "Пройти заново",
-        "retake_wait": "{days, plural, one {Повтор через # день} few {Повтор через # дня} many {Повтор через # дней} other {Повтор через # дня}}",
         "see_words": "Список слов уровня {level}",
         "size_frequency": "≈ {known} слов из {benchmark} самых частых",
         "size_range": "вероятно {low}–{high}",

@@ -1047,7 +1047,6 @@
         "result_title": "Levelmu {level}",
         "resume": "Lanjutkan tes",
         "retake": "Ulangi",
-        "retake_wait": "{days, plural, other {Ulangi dalam # hari}}",
         "see_words": "Lihat daftar kata {level}",
         "size_frequency": "≈ {known} kata, dari {benchmark} kata paling umum",
         "size_range": "kemungkinan {low}–{high}",

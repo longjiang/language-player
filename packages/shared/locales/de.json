@@ -1047,7 +1047,6 @@
         "result_title": "Dein Niveau ist {level}",
         "resume": "Test fortsetzen",
         "retake": "Wiederholen",
-        "retake_wait": "{days, plural, one {Wiederholung in # Tag} other {Wiederholung in # Tagen}}",
         "see_words": "{level}-Wortliste ansehen",
         "size_frequency": "≈ {known} Wörter, von den {benchmark} häufigsten",
         "size_range": "wahrscheinlich {low}–{high}",

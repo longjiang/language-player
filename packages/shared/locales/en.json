@@ -1080,7 +1080,6 @@
         "result_title": "Your level is {level}",
         "resume": "Continue your test",
         "retake": "Retake",
-        "retake_wait": "{days, plural, one {Retake in # day} other {Retake in # days}}",
         "see_words": "See the {level} word list",
         "size_frequency": "≈ {known} words, from the {benchmark} most common",
         "size_range": "likely {low}–{high}",

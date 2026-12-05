@@ -81,7 +81,6 @@ export function LevelTestView() {
         l2Code={l2Code}
         l1Code={l1.code}
         appliedLevel={appliedLevel}
-        cooldownDays={controller.cooldownDays}
         onApply={onApply}
         onSeeWords={onSeeWords}
         onRetake={controller.start}
@@ -97,26 +96,20 @@ export function LevelTestView() {
         <p className="text-sm text-muted-foreground">{t('level_test.intro_body')}</p>
         <p className="text-xs text-muted-foreground">{t('level_test.intro_meta')}</p>
 
-        {controller.cooldownDays > 0 ? (
-          <p className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
-            {t('level_test.retake_wait', { days: controller.cooldownDays })}
-          </p>
-        ) : (
-          <div className="flex flex-col gap-2">
-            {controller.hasSavedRun && (
-              <Button size="lg" onClick={controller.resume}>
-                {t('level_test.resume')}
-              </Button>
-            )}
-            <Button
-              size="lg"
-              variant={controller.hasSavedRun ? 'outline' : 'default'}
-              onClick={controller.start}
-            >
-              {controller.hasSavedRun ? t('level_test.start_over') : t('level_test.start')}
+        <div className="flex flex-col gap-2">
+          {controller.hasSavedRun && (
+            <Button size="lg" onClick={controller.resume}>
+              {t('level_test.resume')}
             </Button>
-          </div>
-        )}
+          )}
+          <Button
+            size="lg"
+            variant={controller.hasSavedRun ? 'outline' : 'default'}
+            onClick={controller.start}
+          >
+            {controller.hasSavedRun ? t('level_test.start_over') : t('level_test.start')}
+          </Button>
+        </div>
       </div>
     );
   }

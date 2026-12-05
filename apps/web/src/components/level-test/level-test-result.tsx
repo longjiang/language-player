@@ -13,7 +13,6 @@ interface LevelTestResultProps {
   l2Code: string;
   l1Code: string;
   appliedLevel: number | undefined;
-  cooldownDays: number;
   onApply: (level: number) => void;
   onSeeWords: (level: number) => void;
   onRetake: () => void;
@@ -23,7 +22,6 @@ export function LevelTestResultView({
   result,
   l2Code,
   appliedLevel,
-  cooldownDays,
   onApply,
   onSeeWords,
   onRetake,
@@ -49,7 +47,6 @@ export function LevelTestResultView({
           benchmark: String(size.benchmark),
         });
   const alreadyApplied = appliedLevel === result.level;
-  const canRetake = cooldownDays === 0;
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-6">
@@ -115,8 +112,8 @@ export function LevelTestResultView({
       </div>
 
       <div className="flex flex-col items-center gap-1">
-        <Button variant="ghost" onClick={onRetake} disabled={!canRetake}>
-          {canRetake ? t('level_test.retake') : t('level_test.retake_wait', { days: cooldownDays })}
+        <Button variant="ghost" onClick={onRetake}>
+          {t('level_test.retake')}
         </Button>
         <p className="text-center text-xs text-muted-foreground">{t('level_test.disclaimer')}</p>
         <p className="text-center text-xs text-muted-foreground">

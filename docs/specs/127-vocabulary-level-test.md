@@ -228,7 +228,7 @@ discrimination), and polysemy (a learner who knows one sense is marked wrong).
 | **D6** | **Confounds are LLM-generated, validated client-side, cached per item; there is no programmatic fallback.** A failed generation replaces the item instead. | The offline fallback in SPEC-066 exists because a review card must be rateable offline. A *test* cannot substitute easier distractors without biasing the measurement upward, so the honest move is a different headword. Offline the test therefore cannot run at all, and says so rather than starting something it cannot finish. |
 | **D7** | **The result is a suggestion; the stored level changes only on an explicit tap.** | User decision. Prevents a bad session (noise, a tired learner, a plane) from silently degrading the video filter, hard-word highlighting and review ordering. |
 | **D8** | **Results are device-local; only the accepted level syncs** (existing `PUT /progress`). | User decision. No migration, no new table. Cross-device history would need a new endpoint and is out of scope. |
-| **D9** | **No Pro gate; retakes have a 7-day cooldown per L2.** | The test feeds free features. The cooldown exists for item hygiene (memorisation) and to keep the result meaningful, not to sell retries. |
+| **D9** | **No Pro gate; no retake cooldown — a learner can test whenever they want.** | The test feeds free features, and the cooldown was a product default rather than a psychometric one (the 180-day exposure list already keeps a retake from repeating words). The 7-day rule was removed on 2026-12-05: it mostly added friction, and the cost it guarded against — a re-rolled label — is already covered by the result being a suggestion the learner must accept (D7). What it *did* defend is now stated plainly: a retake is a fresh sample, not a truer one. |
 | **D10** | **Scale labels follow the app's existing convention**, `formatNumericLevel(n, primaryScale(l2))`, with a provenance line. | Chinese shows HSK, Japanese JLPT, Korean TOPIK, others CEFR — the same labels as every other surface. For `ja`/`ko` the leveled data is CEFR frequency bands, so the result carries "based on CEFR frequency bands (provisional)" and never implies an official JLPT/TOPIK word list (there is none). |
 | **D11** | **The count's denominator is described in the terms its data actually has: a frequency rank for banded languages, a syllabus position for Chinese.** Two wordings, selected by `denominator`, never interchanged. | The HSK roster is a syllabus, not a corpus: its level-4 boundary is "the first 2 000 words the syllabus introduces", not "the 2 000 most frequent words in Chinese". Calling it "most common" would be a false claim about the data (SPEC-124 makes the same distinction for bands), and the number is already an estimate without a fabricated provenance. The distinction is one branch in the result component and two string keys, not two code paths. |
 
@@ -265,7 +265,12 @@ An item is a headword from the level index that **must** also be:
    than a meaning (found in the live pass, 2026-12-05);
 8. **a content-word part of speech** — but only where the index actually carries one. The Chinese
    and CEFR indexes do; the Japanese and Korean ones do not, and requiring POS there would empty
-   the pool (the same reason the Word List hides its POS facet for them).
+   the pool (the same reason the Word List hides its POS facet for them);
+9. **not English-transparent** — for every L2 except English. "Journaliste", "calme",
+   "gouvernement", "technique" and "restaurant" are easy for anyone who reads English, whatever
+   their L1, so the band's difficulty does not describe the item (see § *What the evidence says*,
+   and D9's cognate note below). An **English vocabulary test is the exception**: there an
+   English-looking word *is* the test.
 
 Choices are built for item *n* from the headword and its primary definition only — the sentence
 context that SPEC-066 uses is deliberately absent: this is a vocabulary test, not a reading test.
@@ -397,7 +402,7 @@ different:
   (`curriculum` | `provisional`, SPEC-124) — for a banded language, "CEFR bands (provisional,
   `cov-2026-12`)"; for Chinese, "HSK 2025 syllabus".
 - Actions: **Use this level** (D7), **See the word list** (deep link to
-  `/[l1]/[l2]/word-list?scale=…&level=…`), **Retake** (cooldown-aware, D9).
+  `/[l1]/[l2]/word-list?scale=…&level=…`), **Retake** (always available, D9).
 
 #### Applying the level
 
@@ -413,7 +418,6 @@ already equals `L̂`.
 | In-progress run | Persisted after every answer (`zthLevelTest:<l2>:run`), so a closed tab or a backgrounded app resumes. Resume offers *Continue* or *Start over*. |
 | Completed runs | Last 20 kept per L2 in `zthLevelTest:<l2>:history`; the profile shows the latest with its date. |
 | Exposure | Heads tested in the last 180 days, capped at 2 000 entries, in `zthLevelTestExposure:<l2>`; sent to the item endpoint as `exclude` (≤ 400 per request). |
-| Retake cooldown | A run cannot start within 7 days of the last completed run for the same L2. The result screen shows the remaining days (D9). |
 | Clock skew | A `completedAt` in the future is treated as "now" and logged; it never blocks a run forever. |
 | Sign-out | Device-local results survive (they are not user-scoped), so a shared device keeps the last test on it. Accepted: a result holds no identity, only a level, a count and the heads tested. |
 
@@ -669,7 +673,7 @@ re-chosen inside its own interval), and **no coverage percentage is rendered as 
 
 ## i18n
 
-31 new keys, all 18 locales, `level_test.*` + `title.level_test` (English **Level Test**;
+30 new keys, all 18 locales, `level_test.*` + `title.level_test` (English **Level Test**;
 zh-Hans 水平测试, ja レベルテスト, de Einstufungstest, …). The full list is in the Phase 3
 work item; the ones with format arguments are:
 
@@ -682,7 +686,6 @@ work item; the ones with format arguments are:
 | `level_test.size_syllabus` | `{known}`, `{benchmark}`, `{scale}` | "≈ {known} words, from the first {benchmark} words of the {scale} syllabus" — `denominator: 'syllabus'` |
 | `level_test.result_size_range` | `{low}`, `{high}` | the 90 % interval, always shown, shared by both wordings |
 | `level_test.progress` | `{current}`, `{total}` | 24 |
-| `level_test.retake_wait` | `{days, plural, …}` | ICU plural |
 | `level_test.measured_on` | `{count}` | ICU plural |
 
 No L2 content is a key: headwords and definitions are data. No hardcoded English anywhere
@@ -766,7 +769,7 @@ does not collect (D8). That work is not planned here.
 8. Confounds are model-generated, validated client-side (length mix, no synonyms/other senses,
    no duplicate stems, correct option = the entry's definition), retried **once** with the
    rejection reason, and the item is replaced on failure — there is no programmatic fallback.
-9. A retake is refused for 7 days per L2 with the remaining days shown.
+9. A retake can be started at any time; no cooldown is enforced and no countdown is shown.
 10. The run survives a tab close or app background and resumes; the quit guard asks first.
 11. Every string is a `level_test.*` key present in all 18 locales; no hardcoded English.
 12. The result is fully operable by keyboard and by screen reader on web; the item card survives
@@ -801,27 +804,33 @@ Three implementation notes belong here rather than in the body:
    real pools (both now rejected at the endpoint), and it found the validator rejecting valid
    two-character Chinese definitions (lengths are script-aware now). All three were fixed and
    tested before this status line was written.
-4. **Mobile has no component tests in this repo.** The vitest config only collects
+4. **The retake cooldown was removed (2026-12-05).** `level_test.retake_wait` went with it; the
+   result's Retake button is always available. The exposure list still keeps a retake from
+   repeating the words already seen, so a second run is a fresh sample rather than a truer one.
+5. **Mobile has no component tests in this repo.** The vitest config only collects
    `apps/mobile/lib/**`, so the mobile screen is verified by the device run; its storage layer is
    plain functions the web tests' logic already covers.
 
 ## Open questions
 
-1. **Cognates.** A French learner testing English gets help from transparent cognates, inflating
-   their band. Simulated ⟨sim⟩: with 25 % of the run's items cognates and each 0.8 logits easier,
-   the estimate moves **+0.16 logits (≈ +0.13 of a level)**; with 50 % cognates and 1.2 logits
-   easier — a pessimistic case — **+0.46 logits (≈ +0.37 of a level)**, and the exact-level rate
-   falls from 65 % to 54 %. Both sit inside the reported ±1 interval, which is why nothing is
-   corrected today (D2 already integrates N(0, 1) of item-difficulty noise, and this is a bias,
-   not noise).
-   A **detector** would be cheap: for Latin-script pairs a pure orthographic score (diacritic
-   folding, `ph`/`f`, `-tion`/`-ción`, normalized edit distance over ≥ 4 characters) is ~50 lines
-   in `packages/utils`, and for cross-script pairs one boolean added to the existing confound
-   prompt covers it without an extra call. A **correction** is the expensive half: the effect is
-   L1-specific and its size needs the response data D8 does not collect, while dropping flagged
-   items simply biases in the opposite direction (the band's remaining items are harder for that
-   L1). Recommendation: no filter; if disclosure is wanted later, flag the item and show one line
-   when ≥ 6 of 24 items were flagged.
+1. **Cognates (partly resolved, 2026-12-05).** English-transparent heads are now *filtered*, for
+   every L2 except English (§ *Item eligibility* rule 9): the entry's English gloss is compared with
+   the head, and a head that is either a common English word ("technique", "option") or a close
+   subsequence of its gloss ("journaliste" → journalist, "gouvernement" → government) never becomes
+   an item. That closes the bridge-language inflation the first live result showed (a Chinese L1
+   sitting French C1 partly on "parc", "calme", "journaliste").
+   Two things it does **not** do, and both are deliberate:
+   - **It biases the other way.** Removing easy items leaves harder ones, so a cognate-rich learner
+     is placed slightly *low*. Simulated ⟨sim⟩, the original effect was +0.13 of a level at a 25 %
+     cognate share and +0.37 at a pessimistic 50 %; the filter trades that for a smaller, uniform
+     downward bias, which is the safer direction for a placement that selects content.
+   - **It only covers English.** A French L1 learning Spanish still gets French–Spanish cognates
+     for free, and no L1 pair is modelled. That needs either a per-pair detector (the gloss
+     comparison already exists and could be run against the *learner's* L1 gloss, which the
+     dictionary does not carry) or an L1-specific difficulty offset and the response data D8 does
+     not collect. Open.
+   False friends ("pain", "chat", "même") are filtered too, on purpose: an English reader believes
+   they know them, so their difficulty is not the band's difficulty either.
 2. **Polysemy.** The key is the entry's primary definition; a learner who knows a secondary sense
    is marked wrong. The prompt forbids another sense as a *distractor*, but not as a *key*.
    Multi-sense keys ("any listed sense counts") need answer-capture UI and are deferred.

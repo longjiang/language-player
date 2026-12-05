@@ -1047,7 +1047,6 @@
         "result_title": "مستواك هو {level}",
         "resume": "تابع اختبارك",
         "retake": "إعادة الاختبار",
-        "retake_wait": "{days, plural, one {إعادة الاختبار خلال # يوم} two {إعادة الاختبار خلال يومين} few {إعادة الاختبار خلال # أيام} many {إعادة الاختبار خلال # يومًا} other {إعادة الاختبار خلال # يوم}}",
         "see_words": "عرض قائمة كلمات {level}",
         "size_frequency": "نحو {known} كلمة من أكثر {benchmark} شيوعًا",
         "size_range": "على الأرجح {low}–{high}",

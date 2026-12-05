@@ -1047,7 +1047,6 @@
         "result_title": "Trình độ của bạn là {level}",
         "resume": "Tiếp tục bài kiểm tra",
         "retake": "Làm lại",
-        "retake_wait": "{days, plural, other {Làm lại sau # ngày}}",
         "see_words": "Xem danh sách từ {level}",
         "size_frequency": "≈ {known} từ, trong {benchmark} từ phổ biến nhất",
         "size_range": "có thể là {low}–{high}",
