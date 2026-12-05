@@ -333,6 +333,11 @@
         "user_info_not_found": "사용자 정보를 찾을 수 없습니다",
         "verification_failed": "인증에 실패했습니다."
     },
+    "exam": {
+        "cambridge": "Cambridge {name}",
+        "hsk_level": "중국어 능력 시험(HSK) {level}급 ({year})",
+        "jlpt": "일본어 능력 시험(JLPT) {level}"
+    },
     "external": {
         "baidu_baike": "Baidu Baike",
         "bing_images": "Bing 이미지",

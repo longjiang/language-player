@@ -31,3 +31,4 @@ export * from './saved-word-context';
 export * from './word-list';
 export * from './level-test';
 export * from './learning-path';
+export * from './learning-path-exams';

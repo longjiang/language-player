@@ -333,6 +333,11 @@
         "user_info_not_found": "Kullanıcı bilgisi bulunamadı",
         "verification_failed": "Doğrulama başarısız oldu."
     },
+    "exam": {
+        "cambridge": "Cambridge {name}",
+        "hsk_level": "Çince yeterlilik sınavı (HSK) seviye {level} ({year})",
+        "jlpt": "JLPT {level}"
+    },
     "external": {
         "baidu_baike": "Baidu Baike",
         "bing_images": "Bing Görseller",

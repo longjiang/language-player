@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
@@ -9,7 +9,6 @@ import {
   learningPathStops,
   learningPathTotalRange,
   supportsHskScale,
-  type LearningPathExam,
   type LearningPathScale,
 } from '@langplayer/shared';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -18,8 +17,6 @@ import { useProgress } from '@/hooks/use-progress';
 import { Pressable } from '@/components/ui/pressable';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { LearningPathRouteMap } from '@/components/learning-path/LearningPathRouteMap';
-import { fetchLearningPathExams } from '@/lib/learning-path';
-import { log, logwarn } from '@/lib/logger';
 
 /**
  * Study → Learning Path (SPEC-129), mobile.
@@ -35,23 +32,7 @@ export default function LearningPathScreen() {
   const l2 = baseCode(l2Lang.code);
   const { level, loaded } = useProgress(l2);
   const [scale, setScale] = useState<LearningPathScale>('2025');
-  const [exams, setExams] = useState<LearningPathExam[]>([]);
   const showScale = supportsHskScale(l2);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setExams([]);
-    fetchLearningPathExams(l2, scale, controller.signal)
-      .then((rows) => {
-        log('learning path exams loaded', { l2, scale, count: rows.length });
-        setExams(rows);
-      })
-      .catch((error: unknown) => {
-        if ((error as { name?: string } | null)?.name === 'AbortError') return;
-        logwarn('learning path exams fetch failed', error); // non-info-level: network failure — stack trace needed
-      });
-    return () => controller.abort();
-  }, [l2, scale]);
 
   const stops = useMemo(() => learningPathStops(l2, scale), [l2, scale]);
   const total = learningPathTotalRange(l2);
@@ -85,13 +66,7 @@ export default function LearningPathScreen() {
           )}
         </View>
 
-        <LearningPathRouteMap
-          l2={l2}
-          scale={scale}
-          stops={stops}
-          level={level}
-          exams={exams}
-        />
+        <LearningPathRouteMap l2={l2} scale={scale} stops={stops} level={level} />
 
         <View className="mt-4 border-t border-border pt-6">
           <Text className="text-base font-medium text-foreground">

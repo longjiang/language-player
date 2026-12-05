@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ChevronRight } from 'lucide-react';
@@ -14,12 +14,7 @@ import { useT } from '@/hooks/use-t';
 import { useLanguage } from '@/providers/language-provider';
 import { useProgress } from '@/hooks/use-progress';
 import { flagEmoji, languageName } from '@/lib/language-data';
-import {
-  fetchLearningPathExams,
-  scaleFromSearchParams,
-  type LearningPathExam,
-} from '@/lib/learning-path';
-import { log, logwarn } from '@/lib/logger';
+import { scaleFromSearchParams } from '@/lib/learning-path';
 import { HskScalePills } from './hsk-scale-pills';
 import { LearningPathRouteMap } from './route-map';
 
@@ -31,10 +26,10 @@ interface LearningPathViewProps {
 /**
  * Study → Learning Path (SPEC-129).
  *
- * A client view so the level (localStorage/SecureStore-backed `progress`) and
- * the milestone rows can load after hydration without adding a request-time
- * API to the `[l1]/[l2]` shell (ADR-0051). The stops, labels and hours come
- * from the shared model; the scale is the URL's `?scale=` (D2).
+ * A client view so the learner's level (`progress`, hydrated from localStorage or
+ * the server) can load after hydration without adding a request-time API to the
+ * `[l1]/[l2]` shell (ADR-0051). The stops, labels, hours and milestones all come
+ * from shared code; the scale is the URL's `?scale=` (D2).
  */
 export function LearningPathView({ l1, l2 }: LearningPathViewProps) {
   const t = useT();
@@ -43,22 +38,6 @@ export function LearningPathView({ l1, l2 }: LearningPathViewProps) {
   const scale = scaleFromSearchParams(searchParams);
   const l2Code = baseCode(l2);
   const { level, loaded } = useProgress(l2Code);
-  const [exams, setExams] = useState<LearningPathExam[]>([]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setExams([]);
-    fetchLearningPathExams(l2, scale, controller.signal)
-      .then((rows) => {
-        log('learning path exams loaded', { l2, scale, count: rows.length });
-        setExams(rows);
-      })
-      .catch((error: unknown) => {
-        if ((error as { name?: string } | null)?.name === 'AbortError') return;
-        logwarn('learning path exams fetch failed', error); // non-info-level: network failure — stack trace needed
-      });
-    return () => controller.abort();
-  }, [l2, scale]);
 
   const stops = useMemo(() => learningPathStops(l2, scale), [l2, scale]);
   const total = learningPathTotalRange(l2);
@@ -89,13 +68,7 @@ export function LearningPathView({ l1, l2 }: LearningPathViewProps) {
         )}
       </header>
 
-      <LearningPathRouteMap
-        l2={l2}
-        scale={scale}
-        stops={stops}
-        level={level}
-        exams={exams}
-      />
+      <LearningPathRouteMap l2={l2} scale={scale} stops={stops} level={level} />
 
       <footer className="mt-6 border-t border-border pt-6">
         <p className="text-base font-medium text-foreground">

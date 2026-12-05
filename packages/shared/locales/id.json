@@ -333,6 +333,11 @@
         "user_info_not_found": "Info pengguna tidak ditemukan",
         "verification_failed": "Verifikasi gagal."
     },
+    "exam": {
+        "cambridge": "Cambridge {name}",
+        "hsk_level": "Ujian Kemahiran Bahasa Mandarin (HSK) Level {level} ({year})",
+        "jlpt": "JLPT {level}"
+    },
     "external": {
         "baidu_baike": "Baidu Baike",
         "bing_images": "Bing Gambar",

@@ -345,6 +345,11 @@
         "user_info_not_found": "User info not found",
         "verification_failed": "Verification failed."
     },
+    "exam": {
+        "cambridge": "Cambridge {name}",
+        "hsk_level": "Chinese Proficiency Test (HSK) Level {level} ({year})",
+        "jlpt": "JLPT {level}"
+    },
     "external": {
         "baidu_baike": "Baidu Baike",
         "bing_images": "Bing Images",

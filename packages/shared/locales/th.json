@@ -333,6 +333,11 @@
         "user_info_not_found": "ไม่พบข้อมูลผู้ใช้",
         "verification_failed": "การตรวจสอบล้มเหลว"
     },
+    "exam": {
+        "cambridge": "Cambridge {name}",
+        "hsk_level": "การสอบวัดระดับภาษาจีน (HSK) ระดับ {level} ({year})",
+        "jlpt": "JLPT {level}"
+    },
     "external": {
         "baidu_baike": "Baidu Baike",
         "bing_images": "ภาพ Bing",

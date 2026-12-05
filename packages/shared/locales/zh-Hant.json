@@ -325,6 +325,11 @@
         "user_info_not_found": "找不到使用者資料耶",
         "verification_failed": "驗證失敗。"
     },
+    "exam": {
+        "cambridge": "Cambridge {name}",
+        "hsk_level": "漢語水平考試（HSK）{level}級（{year}）",
+        "jlpt": "日語能力考試（JLPT）{level}"
+    },
     "external": {
         "baidu_baike": "Baidu Baike",
         "bing_images": "Bing 圖片",

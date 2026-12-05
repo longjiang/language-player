@@ -333,6 +333,11 @@
         "user_info_not_found": "Gebruikersinformatie niet gevonden",
         "verification_failed": "Verificatie mislukt."
     },
+    "exam": {
+        "cambridge": "Cambridge {name}",
+        "hsk_level": "Chinees taalvaardigheidsexamen (HSK) niveau {level} ({year})",
+        "jlpt": "JLPT {level}"
+    },
     "external": {
         "baidu_baike": "Baidu Baike",
         "bing_images": "Bing Afbeeldingen",

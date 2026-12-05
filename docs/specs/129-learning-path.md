@@ -8,7 +8,7 @@
   syntax, input, conversation) and its milestone — no phrasebook, course, video,
   iTalki or resource cards. Chinese gets an HSK 2025 / HSK 2010 switch; the
   learner's current stop pulses as "you are here".
-- **Status**: implemented (2026-12-05; web, mobile, Flask and the exams migration are in; a live visual pass is open)
+- **Status**: implemented (2026-12-05; web and mobile; exams moved into code the same day; a live visual pass is open)
 - **Created**: 2026-12-05
 - **ROADMAP Phase**: Phase 5 — Content Features (Study)
 - **See also**:
@@ -25,8 +25,8 @@
     `/learning-path` is currently a Classic-only redirect; this spec removes that
     row (a web equivalent now exists).
   - [ADR-0051 — The `[l1]/[l2]` app shell is static](../adr/0051-cacheable-app-shell.md) —
-    why the page is a client component: the shell stays static, the level and the
-    exams come from the client.
+    why the page is a client component: the shell stays static and the level
+    comes from the client; exam names are code constants.
   - `zerotohero-nuxt/pages/_l1/_l2/learning-path.vue`,
     `zerotohero-nuxt/lib/utils/language-levels.js`,
     `zerotohero-nuxt/static/data/languages/hours.csv.txt` — the Classic
@@ -83,7 +83,7 @@ Reference: `zerotohero-nuxt/pages/_l1/_l2/learning-path.vue`.
 | Hours | `l2.hours` from the Directus-era languages table, loaded from `hours.csv.txt` | a shared FSI-derived table, shown as ranges (§ *Data sources*, D8) |
 | Activity rows | time investment, vocabulary & syntax, input, conversation | kept — these are the page |
 | Cards | phrasebooks, courses, "watch videos", iTalki, books, resources | **removed** |
-| Exams | Directus `exams` fetch at runtime; `level: "all"` rows repeat at every stop | Flask `/content/exams`, exact-level rows only, with an HSK scale |
+| Exams | Directus `exams` fetch at runtime; `level: "all"` rows repeat at every stop | shared code table (offline), i18n name keys, exact-level entries |
 | HSK scale | none — Chinese level 7 always read "7-9" | HSK 2025 / HSK 2010 pills, year in the label |
 | Current level | none | pulsing "you are here" dot |
 | Hero image | per-language background image + flag | no hero; a title line only |
@@ -100,10 +100,10 @@ dictionary, grammar browser, word list and explore page already exist for browsi
   "passed" is derived from the learner's level, not stored.
 - **No per-scale hours.** HSK 2025 and HSK 2010 share one time model (D3); the
   syllabus switch does not re-estimate study time.
-- **No new exam data model.** One `scale` column and seven seeded rows on the
-  existing `exams` table; no new table, no admin editor.
-- **No `level: "all"` exam rows.** They would repeat at every stop; only exact-level
-  rows are used.
+- **No DB dependency for exams.** Milestones are code constants; the `exams`
+  table stays for Classic and is not read here.
+- **No `level: "all"` exams.** They would repeat at every stop; the code table is
+  keyed by exact stop level.
 - **No changes to the level itself.** The page reads `progress[l2].level`; setting it
   stays on the level picker / Level Test.
 
@@ -173,20 +173,24 @@ finding — FSI's published course lengths stop at 3/3 (C1) — and is kept for 
 § *How the hours were estimated* records it explicitly so it can be revisited when
 better data exists.
 
-### D4 — Milestones come from `exams`, with a `scale` column
+### D4 — Milestones are code constants, not rows (revised 2026-12-05)
 
-Milestones are the existing editorial exam rows (`public.exams`), read through the
-Flask content API (`GET /content/exams`). To distinguish the two HSK syllabi the
-table gains a nullable `scale` column (`hsk_2010` / `hsk_2025` / `NULL`), the six
-existing Chinese rows are backfilled as `hsk_2010`, and seven HSK 2025 rows are
-seeded. See § *The exams table change*.
+The first implementation read the `exams` content table through Flask. Exam names and
+URLs change rarely, and that fetch cost the page its offline behaviour and left the
+names as English rows. Milestones now live in
+`packages/shared/src/learning-path-exams.ts`: a small table of
+`{ l2, scale?, level, titleKey, titleValues, url }` covering HSK 2025 (1–6, 7-9),
+HSK 2010 (1–6), JLPT (2–6) and the Cambridge exams (2–7).
 
-The row's `title` and `url` are used verbatim; the page renders
-`Pass the {title} exam`. For Chinese, both scales' titles carry the year — the
-existing 2010 rows are retitled `… (2010)` and the seeded 2025 rows read `… (2025)` —
-so editorial views and the milestone both distinguish them. Rows whose `level` is
-`all` are ignored (see § *Non-goals*). If a stop has no matching row, the milestone
-line is omitted — no placeholder, no "no exam" copy inside the stop.
+The page resolves the name through translations — `exam.hsk_level`
+(`… Level {level} ({year})`), `exam.jlpt` and `exam.cambridge` — so the milestone is
+localised, and renders `Pass the {exam} exam`. No network request is involved: the
+path works offline.
+
+The DB `exams` table is **kept** because Classic still reads it; the `scale` column
+and the 2025 rows added in the first pass remain but are no longer read by this
+feature. Stops with no definition (most non-Chinese L2s, and the 2010 C2 stop) show
+no milestone line — no placeholder, no "no exam" copy.
 
 ### D5 — "You are here" is the learner's level, and it is not the only cue
 
@@ -451,28 +455,30 @@ and mobile compute identically.
 
 ### Milestones
 
-`GET {PYTHON_API_URL}/content/exams?filter[l2][eq]={l2}&limit=50`, plus
-`&filter[scale][eq]=hsk_2025|hsk_2010` for Chinese. Response shape is
-`{ data: [{ level, title, url, scale }] }`; validate that `data` is an array and drop
-malformed rows. Fetch client-side after hydration; no request-time API under
-`[l1]/[l2]` (ADR-0051).
+`LEARNING_PATH_EXAMS` in `packages/shared/src/learning-path-exams.ts` is the only
+source. `learningPathExamForStop(l2, numeric, scale)` maps the stop to the
+`exams.level` key and returns `{ level, titleKey, titleValues, url }`, or `null`.
 
-Mapping canonical stop → exam `level`:
+Stop → level mapping:
 - Chinese 2025: `1..6` → `"1".."6"`, stop 7 → `"7-9"`.
 - Chinese 2010: `1..6` → `"1".."6"`, stop 7 → none.
-- Other L2s: `String(numeric)`; rows with `level === "all"` are ignored.
+- Other L2s: `String(numeric)`; the table decides which stops have an exam.
+
+No fetch, so the page has no loading or error state for milestones and works offline.
 
 ### The learner's level
 
 `useProgress(l2).level` / `useProgressLevel(l2)` (web), `useProgress(l2Code)` (mobile).
 `parseLevel` already rejects `0`, `8` and junk.
 
-## The exams table change
+## The `exams` table (kept for Classic, no longer read by this feature)
 
-### Migration
+### Migration (applied 2026-12-05, now legacy)
 
-New file `supabase/migrations/202612050001_exam_scale.sql` (the same directory as the
-AI Chat migration, and applied before the API/client deploy):
+`supabase/migrations/202612050001_exam_scale.sql` was applied during the first pass
+and is retained: it adds `exams.scale`, retitles the six 2010 rows and seeds the
+seven 2025 rows. Classic still reads the table; the Learning Path does not. The 2025
+rows are unused by any client today and can be removed later if desired.
 
 ```sql
 begin;
@@ -523,33 +529,24 @@ legacy numeric id in responses, so seed rows use the code. `status = 'draft'` ma
 the existing rows (the content API does not filter drafts). The backend role's grants
 are table-level, so the new column needs no extra `grant`.
 
-### Content API
+### Content API (legacy)
 
-`zerotohero-python-server/utils_content.py` — add `"scale"` to
-`CONTENT_COLUMNS["exams"]`. The filter validator builds from that list, so
-`filter[scale][eq]=hsk_2025` then works and `scale` appears in responses.
-
-No other backend change: the table already exists in the content wrapper's table map.
-
-### Deploy order
-
-1. Migration (column + backfill + seed).
-2. Flask (`CONTENT_COLUMNS`).
-3. Web and mobile clients.
-
-If a client ships before step 2 it gets a 400 from the `scale` filter; the page treats
-that as "no milestones" (never a broken map).
+`zerotohero-python-server/utils_content.py` still exposes `scale` in
+`CONTENT_COLUMNS["exams"]` from the first pass. It is harmless and retained for
+Classic/other callers; the Learning Path no longer requests exam rows, so there is no
+deploy-order dependency between the migration, Flask and the clients.
 
 ## Web
 
 ### Route and composition
 
-`apps/web/src/app/[l1]/[l2]/learning-path/page.tsx` — `'use client'`; no server
-`searchParams`, no request-time API.
+`apps/web/src/app/[l1]/[l2]/learning-path/page.tsx` — a server page that hands the
+pair to a client view; no server `searchParams`, no request-time API, no network for
+milestones.
 
 ```
-LearningPathPage (client)
-├─ reads useSearchParams().scale, useProgress(l2).level, fetch exams
+LearningPathView (client)
+├─ reads useSearchParams().scale, useProgress(l2).level
 ├─ header: flag + "{l2} Learning Path" + HSK pills (zh only)
 ├─ <RouteMap>
 │   └─ <LevelStop> ×7      — dot, title, four activity lines, milestone
@@ -582,8 +579,7 @@ The "You are here" chip stays visible in both cases.
 | Progress loading | No pulse, no prompt |
 | No level (guest or never set) | No pulse; inline prompt "Set your level to see where you are" + link to `/[l1]/[l2]/level-setup` |
 | Level set | Pulse on that stop, passed/ahead styling, `aria-current="step"` |
-| Exams loading | Activity lines render; milestone lines appear when loaded |
-| Exams error / no row | Milestone line omitted; `logwarn('[LP Web] exams fetch failed', err)` with the non-info marker |
+| No exam definition | Milestone line omitted |
 | Invalid `scale` | 2025 |
 
 ### Nav
@@ -612,6 +608,9 @@ time) and `scripts/sync-translations.mjs csv-to-json`:
 | `path.conversation_practice` | Conversation Practice |
 | `path.milestone` | Milestone |
 | `path.pass_exam` | Pass the {exam} exam |
+| `exam.hsk_level` | Chinese Proficiency Test (HSK) Level {level} ({year}) |
+| `exam.jlpt` | JLPT {level} |
+| `exam.cambridge` | Cambridge {name} |
 | `path.hours_approx` | ≈{num} hours |
 | `path.hours_range` | {low}–{high} hours |
 | `path.estimate_note` | All hour figures are rough estimates. |
@@ -673,8 +672,9 @@ and `{high}` are the range endpoints (D8).
      2010 stop 7 `C2`;
    - other languages (ja → N-labels, en → C2 with Cambridge milestone mapping);
    - unknown L2 → Category III (44 weeks, 770 base).
-2. **Content API** (Flask): `GET /content/exams?filter[l2][eq]=zh&filter[scale][eq]=hsk_2025`
-   returns 7 rows; `hsk_2010` returns 6; an unknown scale returns `[]`.
+2. **Exams in code**: the shared table has 7 HSK 2025 + 6 HSK 2010 entries, the
+   level lookup handles the 2010 C2 stop, and JLPT/Cambridge stops resolve to their
+   name keys. No network call is made (offline-safe).
 3. **Web**: component test for pulse target given `level` and scale; manual pass at
    `/en/zh/learning-path` and `/en/ja/learning-path`, with and without a level.
 4. **Mobile**: simulator pass on the drawer item, both scales, level set/unset,
@@ -689,8 +689,8 @@ and `{high}` are the range endpoints (D8).
 - [x] `packages/shared/src/learning-path-hours.ts` + `learning-path.ts` + tests;
       export from `packages/shared/src/index.ts`.
 - [x] Migration `202612050001_exam_scale.sql` applied.
-- [x] `utils_content.py` exposes `scale`; content API verified (7 rows for 2025,
-      6 for 2010).
+- [x] `utils_content.py` exposes `scale` (retained for Classic; the path no longer
+      calls it).
 - [x] i18n keys added and locale JSONs regenerated.
 - [x] Web page, components, nav item, `UNIVERSAL_PAGE_PATTERNS`, redirect removal,
       pulse keyframes.

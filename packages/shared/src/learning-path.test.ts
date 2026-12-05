@@ -5,7 +5,6 @@ import {
   hoursRange,
   learningPathActivityHours,
   learningPathBaseHours,
-  learningPathExamLevel,
   learningPathFsiWeeks,
   learningPathLevelLabel,
   learningPathStops,
@@ -95,13 +94,6 @@ describe('learning path labels', () => {
     expect(learningPathLevelLabel('en', 5)).toBe('IELTS 6.5');
     expect(learningPathLevelLabel('fr', 4)).toBe('B1');
     expect(learningPathLevelLabel('ja', 7)).toBe('C2');
-  });
-
-  it('maps stops to the exam row level, with no 2010 level-7 exam', () => {
-    expect(learningPathExamLevel('zh', 3, '2025')).toBe('3');
-    expect(learningPathExamLevel('zh', 7, '2025')).toBe('7-9');
-    expect(learningPathExamLevel('zh', 7, '2010')).toBeNull();
-    expect(learningPathExamLevel('ja', 4)).toBe('4');
   });
 
   it('labels every stop with the canonical colour', () => {

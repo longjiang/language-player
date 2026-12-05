@@ -333,6 +333,11 @@
         "user_info_not_found": "Không tìm thấy thông tin người dùng",
         "verification_failed": "Xác minh thất bại."
     },
+    "exam": {
+        "cambridge": "Cambridge {name}",
+        "hsk_level": "Kỳ thi năng lực tiếng Trung (HSK) cấp {level} ({year})",
+        "jlpt": "JLPT {level}"
+    },
     "external": {
         "baidu_baike": "Baidu Baike",
         "bing_images": "Bing Hình ảnh",

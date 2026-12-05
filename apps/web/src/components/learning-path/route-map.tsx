@@ -9,11 +9,12 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import {
+  learningPathExamForStop,
+  type LearningPathExam,
   type LearningPathScale,
   type LearningPathStop,
 } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
-import { examForStop, type LearningPathExam } from '@/lib/learning-path';
 
 interface RouteMapProps {
   l2: string;
@@ -21,7 +22,6 @@ interface RouteMapProps {
   stops: LearningPathStop[];
   /** The learner's 1–7 level, or undefined when none is set. */
   level: number | undefined;
-  exams: LearningPathExam[];
 }
 
 /**
@@ -30,15 +30,15 @@ interface RouteMapProps {
  * Only the rail and dots use the level palette — text and icons use the
  * semantic tokens.
  */
-export function LearningPathRouteMap({ l2, scale, stops, level, exams }: RouteMapProps) {
+export function LearningPathRouteMap({ l2, scale, stops, level }: RouteMapProps) {
   return (
     <ol className="relative m-0 list-none p-0">
       {stops.map((stop, index) => (
         <RouteStop
           key={stop.numeric}
           stop={stop}
+          exam={learningPathExamForStop(l2, stop.numeric, scale)}
           level={level}
-          exam={examForStop(exams, l2, stop.numeric, scale)}
           isLast={index === stops.length - 1}
         />
       ))}
@@ -66,14 +66,16 @@ function RouteStop({
       data-level={stop.numeric}
       className={`relative ps-12 ${isLast ? '' : 'pb-10'}`}
     >
-      {/* Rail segment from this dot to the next stop. */}
-      {!isLast && (
-        <span
-          aria-hidden="true"
-          className="absolute start-[14px] top-8 bottom-0 w-1 rounded-full"
-          style={{ backgroundColor: stop.hexColor, opacity: passed || current || level === undefined ? 1 : 0.35 }}
-        />
-      )}
+      {/* Rail segment: from this dot to the next, and alongside the last block. */}
+      <span
+        aria-hidden="true"
+        data-rail={stop.numeric}
+        className="absolute start-[14px] top-8 bottom-0 w-1 rounded-full"
+        style={{
+          backgroundColor: stop.hexColor,
+          opacity: level === undefined || passed || current ? 1 : 0.35,
+        }}
+      />
 
       {/* The stop dot. */}
       <span
@@ -149,7 +151,9 @@ function RouteStop({
                 rel="noopener noreferrer"
                 className="text-primary underline underline-offset-2"
               >
-                {t('path.pass_exam', { exam: exam.title })}
+                {t('path.pass_exam', {
+                  exam: t(exam.titleKey, exam.titleValues),
+                })}
               </a>
             </span>
           </div>

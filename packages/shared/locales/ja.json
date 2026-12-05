@@ -333,6 +333,11 @@
         "user_info_not_found": "ユーザー情報が見つかりません",
         "verification_failed": "確認に失敗しました。"
     },
+    "exam": {
+        "cambridge": "Cambridge {name}",
+        "hsk_level": "中国語能力試験（HSK）{level}級（{year}）",
+        "jlpt": "日本語能力試験 {level}"
+    },
     "external": {
         "baidu_baike": "Baidu Baike",
         "bing_images": "Bing 画像",

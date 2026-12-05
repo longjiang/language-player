@@ -333,6 +333,11 @@
         "user_info_not_found": "لم يتم العثور على معلومات المستخدم",
         "verification_failed": "فشل التحقق."
     },
+    "exam": {
+        "cambridge": "Cambridge {name}",
+        "hsk_level": "اختبار الكفاءة في اللغة الصينية (HSK) المستوى {level} ({year})",
+        "jlpt": "JLPT {level}"
+    },
     "external": {
         "baidu_baike": "Baidu Baike",
         "bing_images": "صور Bing",

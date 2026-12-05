@@ -3,7 +3,6 @@ import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { learningPathStops } from '@langplayer/shared';
-import type { LearningPathExam } from '@/lib/learning-path';
 
 vi.mock('@/hooks/use-t', () => ({
   useT: () => (key: string, values?: Record<string, unknown>) => {
@@ -12,21 +11,14 @@ vi.mock('@/hooks/use-t', () => ({
     if (key === 'path.hours_range') return `${values?.low}–${values?.high} hours`;
     if (key === 'path.hours_approx') return `≈${values?.num} hours`;
     if (key === 'path.pass_exam') return `Pass the ${values?.exam} exam`;
+    if (key === 'exam.hsk_level') return `HSK ${values?.level} (${values?.year})`;
+    if (key === 'exam.jlpt') return `JLPT ${values?.level}`;
+    if (key === 'exam.cambridge') return `Cambridge ${values?.name}`;
     return key;
   },
 }));
 
 import { LearningPathRouteMap } from './route-map';
-
-function examsFor2025(): LearningPathExam[] {
-  return [
-    { level: '1', title: 'HSK 1 (2025)', url: 'https://example.com/1' },
-    { level: '2', title: 'HSK 2 (2025)', url: 'https://example.com/2' },
-    { level: '3', title: 'HSK 3 (2025)', url: 'https://example.com/3' },
-    { level: '4', title: 'HSK 4 (2025)', url: 'https://example.com/4' },
-    { level: '7-9', title: 'HSK 7-9 (2025)', url: 'https://example.com/79' },
-  ];
-}
 
 describe('learning path route map', () => {
   it('marks exactly one stop as the current one', () => {
@@ -36,7 +28,6 @@ describe('learning path route map', () => {
         scale="2025"
         stops={learningPathStops('zh', '2025')}
         level={4}
-        exams={examsFor2025()}
       />,
     );
     expect(screen.getAllByText('path.you_are_here')).toHaveLength(1);
@@ -51,31 +42,41 @@ describe('learning path route map', () => {
         scale="2025"
         stops={learningPathStops('zh', '2025')}
         level={4}
-        exams={examsFor2025()}
       />,
     );
     expect(container.querySelectorAll('.learning-path-pulse')).toHaveLength(1);
     expect(
       screen.getByText('Pass the HSK 4 (2025) exam').closest('a')?.getAttribute('href'),
-    ).toBe('https://example.com/4');
-    // Stops without an exam row (5 and 6 here) show no milestone line.
-    expect(screen.queryByText('Pass the HSK 5 (2025) exam')).toBeNull();
-    // HSK 2025 shows the 7-9 milestone.
+    ).toBe('http://www.chinesetest.cn/gosign.do?id=1&lid=0#');
     expect(screen.getByText('Pass the HSK 7-9 (2025) exam')).not.toBeNull();
   });
 
-  it('draws no level-7 milestone under HSK 2010', () => {
-    render(
+  it('draws a rail for every stop, including the final C2 block', () => {
+    const { container } = render(
       <LearningPathRouteMap
         l2="zh"
         scale="2010"
         stops={learningPathStops('zh', '2010')}
-        level={undefined}
-        exams={[{ level: '3', title: 'HSK 3 (2010)', url: 'https://example.com/3' }]}
+        level={7}
       />,
     );
+    const rails = container.querySelectorAll('[data-rail]');
+    expect(rails).toHaveLength(7);
+    // The last rail carries the C2 stop's emerald colour.
+    expect((rails[6] as HTMLElement).style.backgroundColor).toBe('rgb(16, 185, 129)');
+    // HSK 2010 has no level-7 exam, so the C2 stop has no milestone.
     expect(screen.queryByText(/Pass the .*7-9/)).toBeNull();
-    // No level set: nothing is current.
+  });
+
+  it('shows no marker when no level is set', () => {
+    render(
+      <LearningPathRouteMap
+        l2="zh"
+        scale="2025"
+        stops={learningPathStops('zh', '2025')}
+        level={undefined}
+      />,
+    );
     expect(screen.queryByText('path.you_are_here')).toBeNull();
   });
 });

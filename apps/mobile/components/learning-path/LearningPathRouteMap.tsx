@@ -33,11 +33,10 @@ interface RouteMapProps {
   scale: LearningPathScale;
   stops: LearningPathStop[];
   level: number | undefined;
-  exams: LearningPathExam[];
 }
 
 /** The vertical "train route" (SPEC-129), mobile port of the web map. */
-export function LearningPathRouteMap({ l2, scale, stops, level, exams }: RouteMapProps) {
+export function LearningPathRouteMap({ l2, scale, stops, level }: RouteMapProps) {
   return (
     <View>
       {stops.map((stop, index) => (
@@ -45,7 +44,7 @@ export function LearningPathRouteMap({ l2, scale, stops, level, exams }: RouteMa
           key={stop.numeric}
           stop={stop}
           level={level}
-          exam={learningPathExamForStop(exams, l2, stop.numeric, scale)}
+          exam={learningPathExamForStop(l2, stop.numeric, scale)}
           isLast={index === stops.length - 1}
         />
       ))}
@@ -78,20 +77,18 @@ function StopRow({
 
   return (
     <View className={`relative pl-12 ${isLast ? '' : 'pb-10'}`}>
-      {!isLast && (
-        <View
-          style={{
-            position: 'absolute',
-            left: DOT / 2 - RAIL / 2,
-            top: DOT,
-            bottom: 0,
-            width: RAIL,
-            borderRadius: RAIL / 2,
-            backgroundColor: stop.hexColor,
-            opacity: dim ? 0.35 : 1,
-          }}
-        />
-      )}
+      <View
+        style={{
+          position: 'absolute',
+          left: DOT / 2 - RAIL / 2,
+          top: DOT,
+          bottom: 0,
+          width: RAIL,
+          borderRadius: RAIL / 2,
+          backgroundColor: stop.hexColor,
+          opacity: dim ? 0.35 : 1,
+        }}
+      />
 
       <View
         style={{
@@ -166,7 +163,9 @@ function StopRow({
             <Text className="flex-1 text-sm text-foreground">
               <Text className="font-medium">{t('path.milestone')}: </Text>
               <Text className="text-primary underline" onPress={openExam}>
-                {t('path.pass_exam', { exam: exam.title })}
+                {t('path.pass_exam', {
+                  exam: t(exam.titleKey, exam.titleValues),
+                })}
               </Text>
             </Text>
           </View>
