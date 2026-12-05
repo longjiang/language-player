@@ -398,9 +398,12 @@ chose and, when it was wrong, the key. It is the run's own record, not a second 
   level rests on how often words appear in real content and is not an official CEFR placement; a
   Chinese result says it rests on the HSK vocabulary list. The `cov-2026-12` stamp stays in the
   stored result for diagnostics, never on screen.
-- **One scale for the whole screen.** Japanese and Korean have no level-7 label, so a result whose
-  top level is 7 used to read "JLPT N1–CEFR C2" and mix strip labels; when any of the three levels
-  needs the CEFR fallback, all labels on the screen use CEFR.
+- **Labels are per level, not one scale per screen.** Each level is formatted on the L2's own scale
+  (`formatNumericLevel(n, primaryScale(l2))`), and CEFR stands in **only where that scale has no
+  label** — so a Japanese result whose top level is 7 reads "JLPT N1–CEFR C2" and its strip ends
+  `… N1, C2`. That mix is intended (D10): the far end genuinely has no JLPT equivalent, and
+  switching the whole screen to CEFR to avoid the mix would relabel levels that JLPT *does* name.
+  Recorded after the first implementation got this wrong (2026-12-05).
 - Actions: **Use this level** (D7), **See the word list** (deep link to
   `/[l1]/[l2]/word-list?scale=…&level=…`), **Retake** (always available, D9).
 - **Applying finishes the step that offered the test.** When the test was opened from a level step

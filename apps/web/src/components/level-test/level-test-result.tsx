@@ -13,7 +13,7 @@ import { useState } from 'react';
 import { Check, ChevronDown, ChevronUp, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/hooks/use-t';
-import { formatNumericLevel, getLevelLabelWithFallback, primaryScale } from '@langplayer/shared';
+import { formatNumericLevel, primaryScale } from '@langplayer/shared';
 import type { StoredLevelTestResult } from '@/lib/level-test';
 
 interface LevelTestResultProps {
@@ -76,14 +76,10 @@ export function LevelTestResultView({
   const t = useT();
   const [showAnswers, setShowAnswers] = useState(false);
 
-  // One scale for the whole screen. Japanese and Korean have no level-7 label,
-  // so mixing their scale with CEFR at the top produced "JLPT N1–CEFR C2";
-  // when any of the three levels falls back, all of them speak CEFR.
-  const primary = primaryScale(l2Code);
-  const needsFallback = [result.level, result.levelLow, result.levelHigh].some(
-    (numeric) => getLevelLabelWithFallback(numeric, primary).sourceScaleId !== primary,
-  );
-  const scaleId = needsFallback ? 'cefr' : primary;
+  // Labels are per level, on the L2's own scale, with CEFR standing in only
+  // where that scale has no label (JLPT level 7 → C2, hence "N1–C2"). That mix
+  // is intended: the far end genuinely has no JLPT equivalent.
+  const scaleId = primaryScale(l2Code);
   const label = (numeric: number) => formatNumericLevel(numeric, scaleId).short;
 
   const alreadyApplied = appliedLevel === result.level;

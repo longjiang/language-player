@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, ScrollView, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Check, ChevronDown, ChevronLeft, ChevronUp, X } from 'lucide-react-native';
-import { formatNumericLevel, getLevelLabelWithFallback, primaryScale } from '@langplayer/shared';
+import { formatNumericLevel, primaryScale } from '@langplayer/shared';
 import { baseCode } from '@langplayer/utils';
 import Toast from 'react-native-toast-message';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -44,10 +44,8 @@ export default function LevelTestScreen() {
     answeredRef.current = null;
   }, [controller.item?.id]);
 
-  const primary = primaryScale(l2Code);
-  const needsFallback = [controller.result?.level, controller.result?.levelLow, controller.result?.levelHigh]
-    .some((numeric) => typeof numeric === 'number' && getLevelLabelWithFallback(numeric, primary).sourceScaleId !== primary);
-  const scaleId = needsFallback ? 'cefr' : primary;
+  // Per-level labels on the L2's own scale; CEFR only where it has no label.
+  const scaleId = primaryScale(l2Code);
   const label = useCallback(
     (numeric: number) => formatNumericLevel(numeric, scaleId).short,
     [scaleId],
