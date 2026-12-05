@@ -601,7 +601,7 @@ Rules:
 **Rollout**: 38 languages now have a 20 k spoken register. The OpenSubtitles set is covered except
 `hy`, `hi`, `ta`, `ur` (their corpora are too small for the 1 M-token guard) and `zh` (its corpus is not
 named `OS_zh`). Corpora without a `lempos` attribute (`ar`, `bn`, `bs`, `fa`, `hi`) fall back through
-`lemma` → `lc` → `word`; Norwegian maps to `OS_no`. Platform registers were added for `nl` and `pl`.
+`lemma` → `lc` → `word`; Norwegian maps to `OS_no`. Platform registers were added for `nl`, `pl`, `da`, `sv`, `ro` and `ca`.
 
 **Validation** (production word-list facets — every band should roughly double):
 
@@ -618,8 +618,8 @@ with the number of reachable heads for that language.
 
 Still open:
 
-- **Platform registers** for languages other than fr, en, es, de, it, pt, ru, ja, zh, ko, nl, pl; the
-  job is local (Supabase + spaCy) and unaffected by the SE quota.
+- **Platform registers** for languages other than fr, en, es, de, it, pt, ru, ja, zh, ko, nl, pl, da,
+  sv, ro, ca; the job is local (Supabase + spaCy) and unaffected by the SE quota.
 - **No usable spoken corpus**: `hy`, `hi`, `ta`, `ur`, `zh` keep platform-only or no bands.
 - **Unclassified tail**: ~16 % of scored French heads have no register coverage and show no badge, by
   design.
