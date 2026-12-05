@@ -8,9 +8,11 @@
   entries, and can be made available offline per device (Dropbox-style). The server dedupes
   by SHA-256 per user. Free users keep 3 ebooks and 3 images per language on the shelf; Pro
   users keep 50 of each per language.
-- **Status**: **draft — decisions D1–D10 resolved 2026-12-05; not approved for implementation.**
-  One required ADR (ADR-0058) must be accepted before Phase 2. One question is open: whether removing a
-  book on one device removes it everywhere (§ Open Questions 1).
+- **Status**: **in progress (2026-12-05).** ADR-0058 accepted; decisions D1–D10 and all four
+  follow-ups resolved. Backend, shared packages and **web** are implemented (§ Implementation
+  Status). **Mobile is not implemented**, including Phase 0 (the persisted mobile image shelf), and
+  no host round-trip probe has been run. One question is open: whether removing a book on one
+  device removes it everywhere (§ Open Questions 1).
 - **Created**: 2026-12-05
 - **Updated**: 2026-12-05 (decisions D1–D10 recorded)
 - **ROADMAP Phase**: Phase 5 (Content Features — Reading); the store it builds on is cross-cutting
@@ -560,23 +562,44 @@ authoritative answers; the reasons are kept so future readers can see why.
 - **Downgrade removal.** Removal is immediate. No grace period.
 - **Trial.** A trial is a Pro subscription and counts as Pro everywhere in this spec.
 
+## Implementation Status (2026-12-05)
+
+| Area | State | Where |
+|---|---|---|
+| ADR-0058 + amendments (SPEC-065, SPEC-113, ADR-0053, AGENTS.md) | **done** | `628581d6b` |
+| `user_book_files` migration | **written, not applied** | `supabase/migrations/202612050002_user_book_files.sql` |
+| Server: two kinds, container detection, dedupe, limits, downgrade, `/books/*`, `user_book` sync handler | **done, unit-tested** | `utils_user_book_files.py`, `routes/user_books.py`; 43 tests pass |
+| Shared: constants, `ShelfItem`, `/books` client | **done** | `packages/shared/src/constants.ts`, `packages/api-client/src/user-books.ts` |
+| Web: upload on import, remote shelf cards, availability + green check, first-enable prompt, limit message | **done, typechecked, unit-tested** | `apps/web/src/lib/shelf-sync.ts` (+ test), `hooks/use-shelf.ts`, `epub-bookshelf.tsx`, `epub-first-sync-prompt.tsx` |
+| Web: image upload after OCR (downscaled copy + `ocr_markdown`) | **done** | `image-reader/page.tsx`, `use-shelf.ts` |
+| Web: advertised limits, 18 locales | **done** | `pricing-section.tsx`, go-pro benefit lists, `translations.csv` |
+| Mobile: everything (Phase 0 image store, upload, remote cards, green check, prompts, id migration) | **not started** | § Phasing |
+| Host probe (one EPUB + one PNG) | **not run** | SPEC-113 § Verification |
+
+Two steps must happen before the web half works against a live backend: **apply the
+migration** (the endpoints answer `500` without the table) and **run the host probe** (store
+credentials and the two kinds' container detection on the real host).
+
 ## Phasing
 
 Each phase is one or more task items (docs-first workflow: one commit per item).
 
-0. **Mobile image shelf persistence** — the file-backed image store on mobile, with migration of the
-   in-memory gallery. Nothing synced yet.
-1. **Documentation** — ADR-0058 and the amendments to SPEC-065, SPEC-053, SPEC-113, SPEC-085, SPEC-089,
-   SPEC-090, and ADR-0053 decision 11 pointer. No code.
-2. **Server registry + `user_book_files`** — the two kinds, the table, RLS, the SHA-256 re-hash at
-   complete, the pool limits and downgrade endpoint, and unit tests (no host needed).
-3. **Server endpoints** — `/books/*`, sync entity `user_book`, `epub_book` keyed by sha256.
-4. **Mobile id migration** — `md5-` → SHA-256 with progress preserved.
-5. **Web ebook sync** — import progress bar, upload, remote-only cards, "make available offline", green
-   check, first-enable prompt.
-6. **Mobile ebook sync** — the same, on the existing sync engine.
-7. **Image sync** — web then mobile, after Phase 0; downscaled copy and `ocr_markdown`.
-8. **Pro gate UI and advertising** — limit messages, downgrade warning, pricing copy in 18 locales.
+- **Phase 1 (documentation): done.**
+- **Phase 2 (server registry + `user_book_files`): done**, unit-tested.
+- **Phase 3 (server endpoints + `user_book`): done.**
+- **Phase 5 (web ebook sync): done.**
+- **Phase 7, web half (image sync): done.**
+- **Phase 8, copy half (advertised limits): done.**
+
+Still to do, in order:
+
+0. **Mobile image shelf persistence** — the file-backed image store on mobile, migrating the
+   in-memory gallery. The prerequisite for any mobile image sync.
+4. **Mobile id migration** — `md5-` → SHA-256, with progress preserved.
+6. **Mobile ebook sync** — upload at import, remote-only cards, availability and green check,
+   first-enable prompt, on the existing sync engine.
+7. **Mobile image sync** — after Phase 0.
+- **Apply the migration and run the host probe** before the web half is pointed at a live backend.
 
 Phases 5–8 each need a host round-trip probe (SPEC-113 § Verification) before the next starts.
 
