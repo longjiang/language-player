@@ -1,0 +1,113 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { EpubBookshelf } from './epub-bookshelf';
+import type { EpubSummary } from '@/lib/epub-store';
+import type { ShelfItem } from '@langplayer/shared';
+
+vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
+vi.mock('next-intl', () => ({ useLocale: () => 'en' }));
+vi.mock('@/lib/language-data', () => ({
+  displayLanguageName: (_code: string, _locale: string) => 'Français',
+}));
+// The upload tile pulls in the file picker and the EPUB parser; neither is
+// relevant to what this test pins.
+vi.mock('@/components/reader/epub-upload', () => ({
+  EpubUpload: () => null,
+}));
+
+function localBook(overrides: Partial<EpubSummary> = {}): EpubSummary {
+  return {
+    id: 'a'.repeat(64),
+    fileName: 'local-book.epub',
+    fileSize: 1024,
+    format: 'epub',
+    language: 'fr',
+    coverUrl: null,
+    lastLocation: null,
+    locationFormatVersion: 1,
+    lastChapterHref: null,
+    lastChapterTitle: null,
+    lastAnchor: null,
+    lastAnchorOffset: 0,
+    totalChars: 0,
+    readChars: 0,
+    lastReadAt: 1,
+    addedAt: 1,
+    ...overrides,
+  };
+}
+
+function shelfItem(overrides: Partial<ShelfItem> = {}): ShelfItem {
+  return {
+    kind: 'ebook',
+    sha256: 'b'.repeat(64),
+    fileId: 'b'.repeat(64),
+    l2: 'fr',
+    title: 'online-only-book',
+    author: '',
+    ocrMarkdown: null,
+    byteSize: 2048,
+    mime: 'application/epub+zip',
+    addedAt: 1,
+    lastOpenedAt: null,
+    updatedAt: 1,
+    ...overrides,
+  };
+}
+
+function renderShelf(props: Partial<React.ComponentProps<typeof EpubBookshelf>> = {}) {
+  return render(
+    <EpubBookshelf
+      books={[]}
+      l2Code="fr"
+      onOpenBook={() => {}}
+      onRemoveBook={() => {}}
+      onRemoveBooks={() => {}}
+      onFilesProcessed={() => {}}
+      openingId={null}
+      isOffline={() => false}
+      {...props}
+    />,
+  );
+}
+
+describe('EpubBookshelf — online-only items', () => {
+  /**
+   * The regression: making a book online-only removes its local copy, and the
+   * shelf used to fall through to "no books yet" because only local books
+   * counted as shelf contents. The book must stay listed as a cloud card.
+   */
+  it('lists an online-only book even when no local books remain', () => {
+    renderShelf({ books: [], remoteBooks: [shelfItem()] });
+
+    expect(screen.getByText('online-only-book')).toBeTruthy();
+    expect(screen.getByText('msg.online_only')).toBeTruthy();
+    // The empty-library copy must not appear: the shelf is not empty.
+    expect(screen.queryByText('msg.epub_library_empty')).toBeNull();
+  });
+
+  it('still shows the empty state when there is nothing at all', () => {
+    renderShelf({ books: [], remoteBooks: [] });
+    expect(screen.getByText('msg.epub_library_empty')).toBeTruthy();
+  });
+
+  it('shows only the online-only books of the current language', () => {
+    renderShelf({
+      remoteBooks: [
+        shelfItem({ sha256: 'c'.repeat(64), title: 'french-cloud-book', l2: 'fr' }),
+        shelfItem({ sha256: 'd'.repeat(64), title: 'japanese-cloud-book', l2: 'ja' }),
+      ],
+    });
+
+    expect(screen.getByText('french-cloud-book')).toBeTruthy();
+    expect(screen.queryByText('japanese-cloud-book')).toBeNull();
+  });
+
+  it('renders local and online-only books side by side', () => {
+    renderShelf({ books: [localBook()], remoteBooks: [shelfItem()] });
+    expect(screen.getByText('local-book')).toBeTruthy();
+    expect(screen.getByText('online-only-book')).toBeTruthy();
+  });
+});

@@ -214,6 +214,17 @@ export function EpubBookshelf({
       })
     : visibleBooks;
 
+  /**
+   * Online-only items for this language (SPEC-130). They are shelf contents for
+   * the same reason local books are: making a book online-only is supposed to
+   * replace its local card with a cloud card, not remove it from the shelf. An
+   * untagged shelf item shows in every language, like an untagged local book.
+   */
+  const remoteVisible = (remoteBooks ?? []).filter(
+    (item) => !item.l2 || normalizeLanguageCode(item.l2) === l2Primary,
+  );
+  const shelfIsEmpty = visibleBooks.length === 0 && remoteVisible.length === 0;
+
   // Books on screen whose record cannot be read. The bulk action only appears
   // for two or more: a single broken book has its own Remove on the card.
   const unreadableIds = filteredBooks
@@ -222,7 +233,7 @@ export function EpubBookshelf({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-auto">
-      {books.length === 0 ? (
+      {books.length === 0 && remoteVisible.length === 0 ? (
         <>
           {/* Empty library — full-width upload row */}
           <EpubUpload onFilesProcessed={onFilesProcessed} error={error} compact />
@@ -230,7 +241,7 @@ export function EpubBookshelf({
             {t('msg.epub_library_empty')}
           </p>
         </>
-      ) : visibleBooks.length === 0 ? (
+      ) : shelfIsEmpty ? (
         <>
           {/* Books exist, but none match the current learning language */}
           <EpubUpload onFilesProcessed={onFilesProcessed} error={error} compact />
@@ -415,7 +426,7 @@ export function EpubBookshelf({
             })}
             {/* Online-only books on this account's shelf (SPEC-130). They are
                 listed with no bytes on this device; a tap downloads and opens. */}
-            {(remoteBooks ?? []).map((item) => {
+            {remoteVisible.map((item) => {
               const progress = downloadProgress?.[item.sha256];
               const busy = downloadingSha === item.sha256;
               return (
