@@ -276,7 +276,18 @@ An item is a headword from the level index that **must** also be:
    "gouvernement", "technique" and "restaurant" are easy for anyone who reads English, whatever
    their L1, so the band's difficulty does not describe the item (see § *What the evidence says*,
    and D9's cognate note below). An **English vocabulary test is the exception**: there an
-   English-looking word *is* the test.
+   English-looking word *is* the test;
+10. **not script-transparent for this L1** — Japanese only, because that is where the script
+    carries meaning for a specific reader:
+    - **L1 English** → words written only in katakana are excluded (チョップ = "chop", コーヒー =
+      coffee): loanwords an English reader already has.
+    - **L1 Chinese** (`zh`, `zh-Hans`, `zh-Hant`, `lzh`) → words written only in Han characters are
+      excluded (大规模 = "large-scale", 学生 = student). A word with any kana is Japanese-specific
+      and stays.
+
+    Both were live-run reports (2026-12-05), and both are the same argument as rule 9 with the
+    signal taken from the writing system rather than from spelling. The endpoint already receives
+    `l1`, so no client knows about this.
 
 Choices are built for item *n* from the headword and **one** definition — the sentence context
 that SPEC-066 uses is deliberately absent: this is a vocabulary test, not a reading test.
@@ -851,6 +862,10 @@ Three implementation notes belong here rather than in the body:
      not collect. Open.
    False friends ("pain", "chat", "même") are filtered too, on purpose: an English reader believes
    they know them, so their difficulty is not the band's difficulty either.
+   The same idea now runs on **script** for Japanese (rule 10): katakana words for an English L1,
+   kanji-only words for a Chinese one. Both were live-run reports, and together they show the rule
+   generalises: transparency is a property of *(L1, item)*, not of the test, so any future filter
+   belongs in the same place — the item pool, selected per learner.
 2. **Polysemy.** Partly addressed: the key is now the plainest sense (dictionary order, idioms
    skipped), so `tête` no longer asks about "a bright spark". It is still one sense, and a learner
    who knows a different one is marked wrong — "any listed sense counts" needs answer-capture UI
