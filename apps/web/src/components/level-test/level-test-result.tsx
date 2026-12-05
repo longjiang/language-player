@@ -32,7 +32,7 @@ export function LevelTestResultView({
   const alreadyApplied = appliedLevel === result.level;
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-6">
+    <div className="mx-auto w-full max-w-2xl space-y-6 pt-8 sm:pt-10">
       <div className="space-y-1 text-center">
         <h1 className="text-3xl font-semibold text-foreground">
           {t('level_test.result_title', { level: label(result.level) })}
