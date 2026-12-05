@@ -17,11 +17,16 @@ import { normalizeLanguageCode } from '@/lib/epub-book';
 import { useEpub, markerForLocation } from '@/hooks/use-epub';
 import { useShelf } from '@/hooks/use-shelf';
 import { sha256OfBlob } from '@/lib/shelf-sync';
-import { EpubFirstSyncPrompt } from '@/components/reader/epub-first-sync-prompt';
+import {
+  FirstEnablePrompt,
+  useFirstEnable,
+  type ShelfCandidate,
+  type ShelfRemoval,
+} from '@/components/reader/shelf-first-enable-prompt';
 import type { ShelfItem } from '@langplayer/shared';
 import { EBOOK_SYNC_MAX_BYTES, FREE_SHELF_PER_LANGUAGE, PRO_SHELF_PER_LANGUAGE } from '@langplayer/shared';
+import type { EpubSummary } from '@/lib/epub-store';
 import { loadEpub } from '@/lib/epub-store';
-import type { FirstSyncCounts } from '@/components/reader/epub-first-sync-prompt';
 import type { BookLocation, TocMarker } from '@/lib/epub-book-types';
 import type { EpubFileError, EpubUploadResult } from '@/components/reader/epub-upload';
 import type { EpubSearchMatch, EpubSearchResult } from '@/hooks/use-epub';
@@ -71,6 +76,7 @@ export default function EpubPage() {
   const router = useRouter();
   const epub = useEpub();
   const shelf = useShelf();
+  const booksFirstEnable = useFirstEnable('books');
   const { setImmersed, registerCloseReader } = useReaderChrome();
   const { tokenizedText } = useSettingsContext();
 
@@ -482,77 +488,79 @@ export default function EpubPage() {
   }, [epub]);
 
   /**
-   * What the first-enable prompt reports (SPEC-130 § First enable). Counted
-   * per language against the pool limit, so "will upload" and "will remove"
-   * match what "Sync all" will actually do.
+   * The book lists for the first-enable dialog (SPEC-130 § First enable).
+   *
+   * Computed from the same rules the upload path applies, so the lists are a
+   * promise: per language, the most recently added books that fit the byte cap
+   * and the plan limit upload, and everything else is removed with its reason.
    */
-  const firstSyncCounts = useMemo<FirstSyncCounts | null>(() => {
-    const books = epub.books.filter((b) => !shelf.isOffline(b.id));
-    if (books.length === 0) return null;
-    const perLanguage: Record<string, number> = {};
-    for (const book of books) {
-      const key = normalizeLanguageCode(book.language ?? l2.code) ?? l2.code;
-      perLanguage[key] = (perLanguage[key] ?? 0) + 1;
-    }
+  const bookPlan = useMemo<{ upload: ShelfCandidate[]; remove: ShelfRemoval[] }>(() => {
+    const pending = epub.books.filter((b) => !shelf.isOffline(b.id));
     const limit = shelf.limit || FREE_SHELF_PER_LANGUAGE;
-    let willUpload = 0;
-    let willRemove = 0;
-    let overSize = 0;
-    for (const count of Object.values(perLanguage)) {
-      willUpload += Math.min(count, limit);
-      willRemove += Math.max(0, count - limit);
+    const byLanguage = new Map<string, EpubSummary[]>();
+    for (const book of pending) {
+      const key = normalizeLanguageCode(book.language ?? l2.code) ?? l2.code;
+      const list = byLanguage.get(key) ?? [];
+      list.push(book);
+      byLanguage.set(key, list);
     }
-    // A book over the byte cap cannot upload at all, so it is removed too.
-    for (const book of books) {
-      if (book.fileSize > EBOOK_SYNC_MAX_BYTES) {
-        overSize += 1;
-        willUpload = Math.max(0, willUpload - 1);
-        willRemove += 1;
+    const upload: ShelfCandidate[] = [];
+    const remove: ShelfRemoval[] = [];
+    for (const [key, books] of byLanguage) {
+      // Most recently added first: the ones a user is most likely to keep.
+      const ordered = [...books].sort((a, b) => b.addedAt - a.addedAt);
+      let accepted = 0;
+      for (const book of ordered) {
+        const candidate: ShelfCandidate = {
+          id: book.id,
+          name: book.fileName ?? book.id.slice(0, 8),
+          byteSize: book.fileSize,
+          l2: key,
+        };
+        if (book.fileSize > EBOOK_SYNC_MAX_BYTES) {
+          remove.push({ ...candidate, reason: 'size' });
+        } else if (accepted >= limit) {
+          remove.push({ ...candidate, reason: 'limit' });
+        } else {
+          accepted += 1;
+          upload.push(candidate);
+        }
       }
     }
-    return { books: perLanguage, images: {}, willUpload, willRemove, overSize };
+    return { upload, remove };
   }, [epub.books, l2.code, shelf]);
 
-  /** "Sync all": upload what fits, remove the rest (after the review list). */
-  const handleFirstSyncAll = useCallback(async () => {
-    const pending = epub.books.filter((b) => !shelf.isOffline(b.id));
-    const perLanguage: Record<string, number> = {};
-    // Most recently added first: they are the ones the user is most likely
-    // to want kept when a language is over its limit.
-    const ordered = [...pending].sort((a, b) => b.addedAt - a.addedAt);
-    for (const book of ordered) {
-      const key = normalizeLanguageCode(book.language ?? l2.code) ?? l2.code;
-      const already = perLanguage[key] ?? 0;
-      const limit = shelf.limit || FREE_SHELF_PER_LANGUAGE;
-      const fits = already < limit && book.fileSize <= EBOOK_SYNC_MAX_BYTES;
-      if (!fits) {
-        await handleRemoveBook(book.id);
-        continue;
-      }
-      perLanguage[key] = already + 1;
+  /** Upload exactly the listed books, then remove exactly the listed ones. */
+  const handleFirstSyncUploadAll = useCallback(async () => {
+    for (const candidate of bookPlan.upload) {
       try {
-        const stored = await loadEpub(book.id);
+        const stored = await loadEpub(candidate.id);
         if (!stored) continue;
-        await shelf.syncImportedBook({
-          sha256: book.id,
+        const book = epub.books.find((b) => b.id === candidate.id);
+        const result = await shelf.syncImportedBook({
+          sha256: candidate.id,
           bytes: stored.data,
-          fileName: book.fileName ?? '',
-          l2: key,
-          mime: book.format === 'pdf' ? 'application/pdf' : 'application/epub+zip',
+          fileName: candidate.name,
+          l2: candidate.l2,
+          mime: book?.format === 'pdf' ? 'application/pdf' : 'application/epub+zip',
         });
+        if (!result.ok) {
+          // A failed upload keeps the book: it was never in the removal list.
+          epubLog(`first sync: "${candidate.name}" stayed local (${result.error ?? 'upload failed'})`);
+        }
       } catch (err) {
-        epubStorageErr(`first sync of ${book.id.slice(0, 12)} failed: ${errMsg(err)}`);
+        epubStorageErr(`first sync of ${candidate.id.slice(0, 12)} failed: ${errMsg(err)}`);
       }
     }
+    await handleRemoveBooks(bookPlan.remove.map((item) => item.id));
     await shelf.refresh();
-  }, [epub, shelf, l2.code, handleRemoveBook]);
+  }, [bookPlan, epub, shelf, handleRemoveBooks]);
 
-  /** "Delete all": remove every local book (nothing is uploaded). */
-  const handleFirstSyncDeleteAll = useCallback(async () => {
-    const ids = epub.books.map((b) => b.id);
-    await handleRemoveBooks(ids);
+  /** Remove every pending local book; nothing is uploaded. */
+  const handleFirstSyncRemoveAll = useCallback(async () => {
+    await handleRemoveBooks(epub.books.filter((b) => !shelf.isOffline(b.id)).map((b) => b.id));
     await shelf.refresh();
-  }, [epub, handleRemoveBooks, shelf]);
+  }, [epub, shelf, handleRemoveBooks]);
 
   /** Download an online-only book onto this device, then open it. */
   const handleMakeOffline = useCallback(async (item: ShelfItem) => {
@@ -850,11 +858,21 @@ export default function EpubPage() {
 
             {!epub.openBookId ? (
               <>
-              <EpubFirstSyncPrompt
-                counts={firstSyncCounts}
-                onSyncAll={handleFirstSyncAll}
-                onDeleteAll={handleFirstSyncDeleteAll}
-              />
+              {booksFirstEnable[0] && (
+                <FirstEnablePrompt
+                  titleKey="title.sync_your_shelf"
+                  uploading={bookPlan.upload}
+                  removing={bookPlan.remove}
+                  ready
+                  isPro={shelf.isPro}
+                  limit={shelf.limit || FREE_SHELF_PER_LANGUAGE}
+                  proLimit={PRO_SHELF_PER_LANGUAGE}
+                  maxMb={Math.round(EBOOK_SYNC_MAX_BYTES / (1024 * 1024))}
+                  onUploadAll={handleFirstSyncUploadAll}
+                  onRemoveAll={handleFirstSyncRemoveAll}
+                  onAnswered={booksFirstEnable[1]}
+                />
+              )}
               {shelf.limitHit && (
                 <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/40 p-3">
                   <CloudOff className="h-4 w-4 shrink-0 text-muted-foreground" />
