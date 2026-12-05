@@ -525,7 +525,35 @@ Rules:
   filtered by `part_of_speech`/definitions and head length.
 - **No Zipf fallback for a banded language.** Heads the bands do not cover are unclassified
   (`levels: null`); the legacy fallback exists only for languages with no band table.
+- **`source` records provenance**: `cov-2026-12` (fetched), `lemma`, `targeted`, or `zipf-mapped`.
 - Offline exports filter `redistributable = 0` sources.
+
+## Zipf-mapped tail
+
+A head that no register covers has no band, and the serving contract deliberately does not fall back to
+the Zipf ruler (a different scale). That left **2,650 of the 16,750 scored French heads (15.8 %)** without
+a badge. The tail is not uniform: **425** of them are inflected or variant dictionary entries
+(`autorise` = *first/third-person singular of autoriser*, `règlementation` = *alternative form of
+réglementation*), which must never get a band of their own — the lemma carries it.
+
+**Inflection filter.** `is_inflected_definition` matches the first definition against
+`first/third-person`, `past participle of`, `feminine singular of`, `plural of`, `alternative form of`,
+`obsolete/archaic form of`, `gerund of`, … Those heads are excluded from the calibration head
+population, the backfill, the Word List index and the badge.
+
+**The map.** `map-zipf` learns the relationship from the heads that *do* have both a band and a wordfreq
+Zipf score: for each Zipf level it takes the modal band, then forces the result monotone (a rarer level
+cannot map to an easier band). The map is stored in `zipf_band_map` and applied by writing `word_band`
+rows with `source = 'zipf-mapped'`, so the band, the Word List and the exports all see them. The served
+level carries the row's own source, so a mapped word is distinguishable from a counted one.
+
+French map: `{1:1, 2:2, 3:4, 4:5, 5:6, 6:7, 7:7}`; **2,105 heads** mapped. Effect on the Word List: C2
+grew from 8,384 to 9,227; `cathédral`/`recroître` → C1, `sexer`/`légiférer` → C2, all with
+`source: zipf-mapped`; `autorise`/`déborde`/`incorporé` stay unclassified. The same command ran for every
+banded language (~60 k heads), each with its own learned map.
+
+**Residual.** ~120 scored heads remain unclassified — proper names the POS filter misses (`nicol`), and
+levels with no map entry. They are the honest floor of the current data.
 
 ## Implementation plan
 
@@ -569,6 +597,9 @@ Rules:
 - [x] **Non-vocabulary filter**: proper nouns, letters, symbols and abbreviations get no level.
 - [x] **Per-language doubling ladders** calibrated on dictionary heads; each language's bands double
       instead of collapsing into the last band.
+- [x] **Zipf-mapped tail**: uncovered heads get the modal band for their Zipf level (`source:
+      zipf-mapped`), learned per language and forced monotone.
+- [x] **Inflection filter**: inflected/variant heads never carry a band (the lemma does).
 - [ ] Full French backfill run over every unbanded head (the command is implemented and spot-checked).
 - [x] Sketch Engine failure handling: auth aborts without partial writes, transient retries, request
       errors skip the corpus, and the rollout reports per language.
@@ -621,8 +652,9 @@ Still open:
 - **Platform registers** for languages other than fr, en, es, de, it, pt, ru, ja, zh, ko, nl, pl, da,
   sv, ro, ca; the job is local (Supabase + spaCy) and unaffected by the SE quota.
 - **No usable spoken corpus**: `hy`, `hi`, `ta`, `ur`, `zh` keep platform-only or no bands.
-- **Unclassified tail**: ~16 % of scored French heads have no register coverage and show no badge, by
-  design.
+- **Unclassified tail**: mitigated by the Zipf map — 2,105 of the 2,650 uncovered heads now carry a
+  `zipf-mapped` band; ~425 inflected forms and ~120 edge cases (proper names the POS filter misses) stay
+  unclassified by design.
 
 ## Production rollout
 
