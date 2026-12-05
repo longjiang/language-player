@@ -599,9 +599,11 @@ authoritative answers; the reasons are kept so future readers can see why.
 | `user_book_files` migration | **applied to the live database (2026-12-05)**, verified empty with RLS on | `supabase/migrations/202612050002_user_book_files.sql` |
 | Server: two kinds, container detection, dedupe, limits, downgrade, `/books/*`, `user_book` sync handler | **done, unit-tested** | `utils_user_book_files.py`, `routes/user_books.py`; 43 tests pass |
 | Shared: constants, `ShelfItem`, `/books` client | **done** | `packages/shared/src/constants.ts`, `packages/api-client/src/user-books.ts` |
-| Web: upload on import, remote shelf cards, availability + green check, first-enable prompt, limit message | **done, typechecked, unit-tested** | `apps/web/src/lib/shelf-sync.ts` (+ test), `hooks/use-shelf.ts`, `epub-bookshelf.tsx`, `epub-first-sync-prompt.tsx` |
+| Web: upload on import, remote shelf cards, availability + green check, limit message | **done, typechecked, unit-tested** | `apps/web/src/lib/shelf-sync.ts` (+ test), `hooks/use-shelf.ts`, `epub-bookshelf.tsx`, `epub-first-sync-prompt.tsx` |
 | Web: image upload after OCR (downscaled copy + `ocr_markdown`) | **done** | `image-reader/page.tsx`, `use-shelf.ts` |
 | Web: advertised limits, 18 locales | **done** | `pricing-section.tsx`, go-pro benefit lists, `translations.csv` |
+| Web: separate book and image first-enable dialogs (version-quoted copy, itemised upload/removal lists with reasons, non-dismissible, only Remove all / Upload all) | **done, typechecked, lint-clean** | `shelf-first-enable-prompt.tsx`; wired in `epub/page.tsx` and `image-reader/page.tsx` |
+| Web: per-language image gallery (SPEC-090) | **done** | `image-reader-store.ts` (keyed `gallery:<l2>`, legacy record adopted once) |
 | Mobile: everything (Phase 0 image store, upload, remote cards, green check, prompts, id migration) | **not started** | § Phasing |
 | Host probe (one EPUB + one PNG) | **passed 18/18 (2026-12-05)** against the real host and the live table | `scripts/probe-user-books.sh` |
 
