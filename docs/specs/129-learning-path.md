@@ -259,6 +259,11 @@ The three activity lines keep Classic's point estimates (rounded to 10) prefixed
 each would not sum to the stop's range. The uncertainty lives on the stop and the
 total, with a one-line "all hour figures are rough estimates" note under the header.
 
+Stops 1 and 2 share the 50–200 band. A fixed ±25% band was compared on 2026-12-05
+(it would show 72–120 for those stops, 1,200–1,900 for stop 6, and 4,600–7,700 for the
+total) and rejected: the one-significant-digit rule keeps round endpoints and the
+5,000–7,000 total, which is worth more than tightening the two smallest stops.
+
 ## How the hours were estimated
 
 This is the part that needs the most care, because the page presents the numbers as
@@ -695,6 +700,3 @@ and `{high}` are the range endpoints (D8).
 1. **C2 extrapolation** — doubling the C1 stage is the decision for now (2026-12-05),
    documented in § *How the hours were estimated*. Revisit only if a source publishes
    hours beyond FSI's 3/3 goal; do not silently change the multiplier.
-2. **Range width for small stops** — the one-significant-digit rule gives stops 1 and
-   2 the same 50–200 band. If that reads as too wide, the alternative is a fixed ±25%
-   band, at the cost of not matching the 5,000–7,000 total rule.
