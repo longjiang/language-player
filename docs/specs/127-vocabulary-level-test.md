@@ -606,7 +606,7 @@ shared interface above.
 | Mobile components | `apps/mobile/components/level-test/{Intro,Item,Result}.tsx` |
 | Mobile nav | `apps/mobile/components/layout/HamburgerDrawer.tsx` + `(vocab)/_layout.tsx` |
 | Endpoint | `zerotohero-python-server/routes/word_list.py` (same blueprint, same index) |
-| Tests | `packages/utils/src/level-test.test.ts`, `level-test-choices.test.ts`, `apps/web/src/components/level-test/*.test.tsx`, `zerotohero-python-server/test_level_test.py` |
+| Tests | `packages/utils/src/level-test.test.ts`, `level-test-choices.test.ts`, `apps/web/src/hooks/use-level-test.test.tsx` (start → item → answer), `zerotohero-python-server/test_level_test.py` |
 
 The nav entry sits next to Word List: both answer "what vocabulary belongs to my level", one by
 browsing and one by testing. The profile page's `LanguageLevelSelect` gains a "Not sure? Test my

@@ -150,15 +150,23 @@ export function getLevelTestChoiceManager(): LevelTestChoiceManager {
   if (!manager) {
     manager = new LevelTestChoiceManager(
       async (prompt, options) => {
-        const response = await fetch(`${PYTHON_API_URL}/chatgpt`, {
-          method: 'POST',
-          cache: options.cache ? 'default' : 'no-store',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(options.cache ? {} : { 'Cache-Control': 'no-cache', Pragma: 'no-cache' }),
-          },
-          body: JSON.stringify({ prompt, cache: options.cache, max_tokens: options.maxTokens }),
-        });
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 25_000);
+        let response: Response;
+        try {
+          response = await fetch(`${PYTHON_API_URL}/chatgpt`, {
+            method: 'POST',
+            cache: options.cache ? 'default' : 'no-store',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(options.cache ? {} : { 'Cache-Control': 'no-cache', Pragma: 'no-cache' }),
+            },
+            body: JSON.stringify({ prompt, cache: options.cache, max_tokens: options.maxTokens }),
+            signal: controller.signal,
+          });
+        } finally {
+          clearTimeout(timer);
+        }
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const payload = await response.json();
         return String(payload?.response ?? '');

@@ -326,6 +326,9 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
         items: run.queue.length,
       });
       failuresRef.current = 0;
+      // advance() owns the guard; hand it over instead of holding it, or the
+      // first item would never be prepared (the stuck-on-"generating" bug).
+      busyRef.current = false;
       await advance(run);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause);
