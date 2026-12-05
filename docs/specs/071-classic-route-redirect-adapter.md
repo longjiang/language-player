@@ -219,7 +219,7 @@ its `/chinese/` and `/explore/` variants.
 | `/klingon/keyboard` | |
 | `/language-info` | |
 | `/learn` (+ `:method?` `:argsProp?` `:index?`) | |
-| `/learning-path`, `/levels` | |
+| `/levels` | `/learning-path` became a web route in SPEC-129 |
 | `/minimal-pairs` | |
 | `/dictionary/hsk/:hskId` | |
 | `/reader/:method/:arg` | Only for methods web does not support (`share`, etc.) |

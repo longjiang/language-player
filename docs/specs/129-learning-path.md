@@ -8,7 +8,7 @@
   syntax, input, conversation) and its milestone — no phrasebook, course, video,
   iTalki or resource cards. Chinese gets an HSK 2025 / HSK 2010 switch; the
   learner's current stop pulses as "you are here".
-- **Status**: draft (proposed 2026-12-05; not implemented)
+- **Status**: implemented (2026-12-05; web, mobile, Flask and the exams migration are in; a live visual pass is open)
 - **Created**: 2026-12-05
 - **ROADMAP Phase**: Phase 5 — Content Features (Study)
 - **See also**:
@@ -209,8 +209,9 @@ stored.
 
 ### D6 — Study → Learning Path, at the Classic URL
 
-- Web route: `/[l1]/[l2]/learning-path`, a `'use client'` page (the shell stays
-  static per ADR-0051; `searchParams` is read only on the client).
+- Web route: `/[l1]/[l2]/learning-path` — a server page that hands the pair to a
+  client view (the shell stays static per ADR-0051; `params` only on the server,
+  `searchParams` read only on the client).
 - Web nav: a new **Learning Path** item in the **Study** group
   (`apps/web/src/components/layout/header.tsx`), icon `Route` (lucide).
 - Mobile route: `apps/mobile/app/(tabs)/(vocab)/learning-path.tsx`, a **Learning Path**
@@ -556,8 +557,8 @@ LearningPathPage (client)
 ```
 
 Components live in `apps/web/src/components/learning-path/`:
-`learning-path-view.tsx` (data + state), `route-map.tsx` (rail + stops),
-`level-stop.tsx` (one stop), `hsk-scale-pills.tsx` (the two pills).
+`learning-path-view.tsx` (header, data + state), `route-map.tsx` (the rail, the
+stops and the pulse), `hsk-scale-pills.tsx` (the two pills).
 
 Rail design (ported from Classic):
 
@@ -685,15 +686,16 @@ and `{high}` are the range endpoints (D8).
 
 ## Rollout checklist
 
-- [ ] `packages/shared/src/learning-path-hours.ts` + `learning-path.ts` + tests;
+- [x] `packages/shared/src/learning-path-hours.ts` + `learning-path.ts` + tests;
       export from `packages/shared/src/index.ts`.
-- [ ] Migration `202612050001_exam_scale.sql` applied.
-- [ ] `utils_content.py` exposes `scale`; content API verified.
-- [ ] i18n keys added and locale JSONs regenerated.
-- [ ] Web page, components, nav item, `UNIVERSAL_PAGE_PATTERNS`, redirect removal,
+- [x] Migration `202612050001_exam_scale.sql` applied.
+- [x] `utils_content.py` exposes `scale`; content API verified (7 rows for 2025,
+      6 for 2010).
+- [x] i18n keys added and locale JSONs regenerated.
+- [x] Web page, components, nav item, `UNIVERSAL_PAGE_PATTERNS`, redirect removal,
       pulse keyframes.
-- [ ] Mobile screen, drawer item, animation.
-- [ ] SPEC-071 row removed; this spec status → implemented; ROADMAP Phase 5 entry.
+- [x] Mobile screen, drawer item, animation.
+- [x] SPEC-071 row removed; this spec status → implemented; ROADMAP Phase 5 entry.
 
 ## Open questions
 
