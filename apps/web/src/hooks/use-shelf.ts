@@ -27,6 +27,7 @@ import {
   sha256OfBlob,
   ShelfError,
   uploadShelfFile,
+  updateShelfMetadata,
 } from '@/lib/shelf-sync';
 
 export interface UseShelfResult {
@@ -61,12 +62,34 @@ export interface UseShelfResult {
     title?: string;
     onProgress?: (fraction: number) => void;
   }) => Promise<{ ok: boolean; error?: string }>;
+  /**
+   * Upload one image after its OCR. The bytes are the downscaled copy the
+   * reader displays (SPEC-130 / ADR-0058 decision 8), and the OCR text rides
+   * the shelf row so another device does not pay for /vision again.
+   */
+  syncImage: (input: {
+    payloadDataUrl: string;
+    l2: string;
+    title?: string;
+    ocrMarkdown: string;
+    onProgress?: (fraction: number) => void;
+  }) => Promise<{ ok: boolean; sha256?: string; error?: string }>;
   /** Download an online-only item onto this device (does not open it). */
   makeAvailableOffline: (item: ShelfItem) => Promise<boolean>;
   /** Drop this device's copy. The server copy and other devices are untouched. */
   makeOnlineOnly: (item: ShelfItem) => void;
   /** Remove from every device (server + bytes). */
   removeItem: (item: ShelfItem) => Promise<void>;
+}
+
+/** A data URL (the downscaled OCR payload) as the bytes the store receives. */
+function dataUrlToBlob(dataUrl: string): Blob {
+  const [header = '', base64 = ''] = dataUrl.split(',');
+  const mime = /data:([^;]+)/.exec(header)?.[1] ?? 'image/jpeg';
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
 }
 
 function keyOf(item: Pick<ShelfItem, 'sha256'>): string {
@@ -183,6 +206,59 @@ export function useShelf(): UseShelfResult {
     [refresh],
   );
 
+  const syncImage = useCallback(
+    async (input: {
+      payloadDataUrl: string;
+      l2: string;
+      title?: string;
+      ocrMarkdown: string;
+      onProgress?: (fraction: number) => void;
+    }): Promise<{ ok: boolean; sha256?: string; error?: string }> => {
+      try {
+        const blob = dataUrlToBlob(input.payloadDataUrl);
+        const sha256 = await sha256OfBlob(blob);
+        const init = await initShelfUpload({
+          kind: 'image',
+          sha256,
+          l2: input.l2,
+          byteSize: blob.size,
+          title: input.title ?? '',
+        });
+        if (init.duplicate) {
+          // Already on the shelf: keep the OCR text current on the existing row.
+          await updateShelfMetadata(sha256, 'image', {
+            title: input.title ?? '',
+            ocrMarkdown: input.ocrMarkdown,
+          }).catch(() => undefined);
+          setLocalVersion((n) => n + 1);
+          await refresh();
+          return { ok: true, sha256 };
+        }
+        await uploadShelfFile({
+          kind: 'image',
+          sha256,
+          mime: blob.type || 'image/jpeg',
+          bytes: blob,
+          l2: input.l2,
+          title: input.title ?? '',
+          ocrMarkdown: input.ocrMarkdown,
+          onProgress: input.onProgress,
+        });
+        setLocalVersion((n) => n + 1);
+        await refresh();
+        return { ok: true, sha256 };
+      } catch (err) {
+        const code = err instanceof ShelfError ? err.code : null;
+        log('[LP Web] Shelf: image upload failed (image stays local)', {
+          code,
+          err: String(err),
+        });
+        return { ok: false, error: code ?? 'msg.sync_failed' };
+      }
+    },
+    [refresh],
+  );
+
   const makeAvailableOffline = useCallback(
     async (item: ShelfItem): Promise<boolean> => {
       if (inFlight.current.has(item.sha256)) return false;
@@ -262,6 +338,7 @@ export function useShelf(): UseShelfResult {
     refresh,
     isOffline,
     syncImportedBook,
+    syncImage,
     makeAvailableOffline,
     makeOnlineOnly,
     removeItem,

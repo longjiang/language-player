@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { IMAGE_READER_OCR_PROMPT, type SavedWordContext } from '@langplayer/shared';
 import { useLanguage } from '@/providers/language-provider';
+import { useShelf } from '@/hooks/use-shelf';
 import { useT } from '@/hooks/use-t';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { translateTextsKeyed } from '@/lib/translate';
@@ -116,6 +117,7 @@ function imageFilesFromItems(items: DataTransferItemList | DataTransferItem[]): 
 
 export default function ImageReaderPage() {
   const { l1, l2 } = useLanguage();
+  const shelf = useShelf();
   const t = useT();
 
   const [images, setImages] = useState<ImageEntry[]>([]);
@@ -286,6 +288,18 @@ export default function ImageReaderPage() {
           ? { ...im, title: title ?? im.title, md: content, blocks: parseMarkdown(content), converting: false, detail: undefined }
           : im
       )));
+      // Sync the image to the shelf (SPEC-130): the bytes are the downscaled
+      // copy the reader displays, and the OCR text rides the row so another
+      // device does not pay for /vision again. Failure is non-fatal — the
+      // image stays in this device's gallery.
+      void shelf.syncImage({
+        payloadDataUrl: payload,
+        l2: l2.code,
+        title: title ?? entry.name,
+        ocrMarkdown: content,
+      }).then((synced) => {
+        if (!synced.ok) epubLog(`image reader: not synced (${synced.error ?? 'unknown'})`);
+      });
     } catch (err) {
       const detail = (err as Error)?.name === 'AbortError'
         ? `Timed out after ${Math.round(OCR_TIMEOUT_MS / 1000)}s`
@@ -296,7 +310,7 @@ export default function ImageReaderPage() {
       clearTimeout(timer);
       ocrInFlight.current.delete(id);
     }
-  }, []);
+  }, [l2.code, shelf]);
 
   /** Retry a failed OCR for the given image, without the user having to pick
    *  the file again (or reselect the thumbnail). The failed entry comes from the
