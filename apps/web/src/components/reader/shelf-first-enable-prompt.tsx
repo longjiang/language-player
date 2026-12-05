@@ -160,7 +160,7 @@ export function FirstEnablePrompt({
   return (
     <Dialog open>
       <DialogContent
-        className="max-w-lg"
+        className="max-h-[92vh] min-w-0 overflow-hidden sm:max-w-lg"
         // Blocking by construction: no close button, and Escape/outside click
         // are refused while the user has not chosen.
         showCloseButton={false}
@@ -172,17 +172,19 @@ export function FirstEnablePrompt({
           <DialogTitle>{t(titleKey)}</DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-3">
-          <p className="text-sm text-foreground">
+        <div className="max-h-[85vh] min-w-0 space-y-3 overflow-y-auto overflow-x-hidden">
+          <p className="break-words text-sm text-foreground">
             {t('msg.sync_shelf_intro', { version: PRODUCT_VERSION })}
           </p>
-          <p className="text-sm text-muted-foreground">
+          <p className="break-words text-sm text-muted-foreground">
             {isPro
               ? t('msg.sync_shelf_plan_pro', { n: proLimit, size: maxMb })
               : t('msg.sync_shelf_plan_free', { n: limit, size: maxMb, pro: proLimit })}
           </p>
           {removing.length > 0 && (
-            <p className="text-sm text-destructive">{t('msg.sync_shelf_consequence')}</p>
+            <p className="break-words text-sm text-destructive">
+              {t('msg.sync_shelf_consequence')}
+            </p>
           )}
 
           {!ready ? (
@@ -193,13 +195,13 @@ export function FirstEnablePrompt({
           ) : (
             <>
               {uploading.length > 0 && (
-                <section className="space-y-1">
+                <section className="min-w-0 space-y-1">
                   <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     {t('msg.sync_shelf_will_upload')}
                   </h3>
-                  <div className="max-h-40 overflow-auto rounded-md border border-border bg-muted/30 p-2">
+                  <div className="max-h-40 min-w-0 overflow-y-auto overflow-x-hidden rounded-md border border-border bg-muted/30 p-2">
                     {groupByLanguage(uploading).map(([l2, items]) => (
-                      <div key={l2} className="mb-2 last:mb-0">
+                      <div key={l2} className="mb-2 min-w-0 last:mb-0">
                         <p className="text-xs font-medium text-foreground">{l2}</p>
                         <ul className="space-y-0.5">
                           {items.map((item) => (
@@ -207,7 +209,9 @@ export function FirstEnablePrompt({
                               key={item.id}
                               className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground"
                             >
-                              <span className="min-w-0 truncate">{item.name}</span>
+                              <span className="min-w-0 truncate" title={item.name}>
+                                {item.name}
+                              </span>
                               <span className="shrink-0 tabular-nums">
                                 {formatSize(item.byteSize)}
                               </span>
@@ -221,19 +225,21 @@ export function FirstEnablePrompt({
               )}
 
               {removing.length > 0 && (
-                <section className="space-y-1">
+                <section className="min-w-0 space-y-1">
                   <h3 className="text-xs font-semibold uppercase tracking-wide text-destructive">
                     {t('msg.sync_shelf_will_remove')}
                   </h3>
-                  <div className="max-h-40 overflow-auto rounded-md border border-destructive/30 bg-destructive/5 p-2">
+                  <div className="max-h-40 min-w-0 overflow-y-auto overflow-x-hidden rounded-md border border-destructive/30 bg-destructive/5 p-2">
                     {groupByLanguage(removing).map(([l2, items]) => (
-                      <div key={l2} className="mb-2 last:mb-0">
+                      <div key={l2} className="mb-2 min-w-0 last:mb-0">
                         <p className="text-xs font-medium text-foreground">{l2}</p>
                         <ul className="space-y-0.5">
                           {items.map((item) => (
                             <li key={item.id} className="text-xs">
                               <span className="flex items-baseline justify-between gap-2 text-muted-foreground">
-                                <span className="min-w-0 truncate">{item.name}</span>
+                                <span className="min-w-0 truncate" title={item.name}>
+                                {item.name}
+                              </span>
                                 <span className="shrink-0 tabular-nums">
                                   {formatSize(item.byteSize)}
                                 </span>
@@ -253,7 +259,7 @@ export function FirstEnablePrompt({
               )}
 
               {uploading.length === 0 && removing.length === 0 && (
-                <p className="text-sm text-muted-foreground">{t('msg.no_results')}</p>
+                <p className="break-words text-sm text-muted-foreground">{t('msg.no_results')}</p>
               )}
             </>
           )}

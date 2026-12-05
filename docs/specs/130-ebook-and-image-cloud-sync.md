@@ -281,6 +281,15 @@ the user reading the consequence.
 6. Two actions only: **Remove all** and **Upload all**. There is no skip and no separate
    "review" step; the lists are the review.
 
+**The dialog never overflows its panel.** The panel is capped at `sm:max-w-lg` (the shared
+`DialogContent` carries `sm:max-w-sm`, which a plain `max-w-lg` cannot override), its content
+column sets `min-w-0` so a long filename cannot widen the grid track past the panel, and it
+scrolls vertically inside `85vh` on a short screen. These two rules are load-bearing because a
+book name is arbitrary user data: an unbreaking CJK filename is what made the list box paint
+outside the dialog. A truncated name keeps its full text in a `title` tooltip. The mobile port
+needs the same containment (a `min-width: 0` on the scroll container's parent), not just a
+narrower max width.
+
 **Images dialog** — the same shape for images, as its own process: upload the qualifying
 images up to the language's limit and remove the rest, or remove all of them. Its size verdicts
 are exact, because an image's stored copy is the downscaled OCR payload (ADR-0058 decision 8):
