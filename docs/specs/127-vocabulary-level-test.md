@@ -260,10 +260,14 @@ An item is a headword from the level index that **must** also be:
 6. **not a duplicate of another item in the same run** — by head, by lemma, and by entry id;
 7. **not a cross-reference or a description of the notation** — "plural of neige", "past
    participle of répéter", "first-person singular … of teter", "Clipping of mathématiques",
-   "the name of the Latin-script letter Q". These describe a form or a symbol rather than a
-   meaning, and the live pass shipped all three shapes before the rule existed (2026-12-05). The
-   scan applies anywhere in the first 160 characters, not only at the start, because the letter
-   name sat behind "cue,";
+   "the name of the Latin-script letter Q", "erhua variant of 打盹[da3 dun3]", "离谱[li2 pu3]".
+   These describe a form, a symbol or another entry rather than a meaning, and the live pass
+   shipped every one of those shapes before the rule existed (2026-12-05). The scan applies
+   anywhere in the first 160 characters, not only at the start, because the letter name sat
+   behind "cue,". A variant or bare-head reference is **followed once** to the base word instead
+   of being dropped: 打盹儿 → "to doze off", 离谱儿 → "inappropriate; improper; out of place".
+   That keeps a class of real colloquial words (erhua forms) in the pool with an honest key; an
+   unresolvable reference is still dropped;
 8. **a content-word part of speech, agreeing with the entry's** — where the index carries one at
    all (the Japanese and Korean ones do not, the same reason the Word List hides its POS facet for
    them). A name is never an item, and a disagreement between the band row's POS and the entry's
