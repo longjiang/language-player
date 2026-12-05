@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Text } from 'react-native';
+import { Linking, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { getConnectivity } from '@/lib/connectivity';
@@ -10,15 +10,25 @@ import { log } from '@/lib/logger';
 /**
  * The "how these hours were estimated" note (SPEC-129), mobile.
  *
- * English source; when the UI is another language it is translated by the
- * existing LLM endpoint once and cached in AsyncStorage for 30 days. Offline or
- * in Offline Mode it stays English.
+ * English source; when the UI is another language the method sentence is
+ * translated by the existing LLM endpoint once and cached in AsyncStorage for
+ * 30 days. Offline or in Offline Mode it stays English. The sources line is
+ * always English and links to the DOI / the GURT PDF.
  */
 const SOURCE_NOTE =
-  'Estimated from FSI: 88 weeks × 35 h/week ≈ 3,080 h to C1, halved for each level below and doubled for C2. Sources: Red & North (2016); Jackson & Kaplan (1999).';
+  'Estimated from FSI: 88 weeks × 35 h/week ≈ 3,080 h to C1, halved for each level below and doubled for C2.';
 
-const CACHE_PREFIX = 'lp.learningPath.note.v1.';
+const RED_NORTH_URL = 'https://doi.org/10.1057/9781137528506_9';
+const JACKSON_KAPLAN_URL = 'http://sealang.net/archives/sla/gurt_1999_07.pdf';
+
+const CACHE_PREFIX = 'lp.learningPath.note.v2.';
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+function openSource(url: string) {
+  Linking.openURL(url).catch(() => {
+    log('learning path source link failed', { url });
+  });
+}
 
 export function MethodologyNote() {
   const { l1Lang } = useLanguage();
@@ -84,6 +94,25 @@ export function MethodologyNote() {
   }, [locale]);
 
   return (
-    <Text className="mt-4 text-xs leading-relaxed text-muted-foreground">{note}</Text>
+    <View className="mt-4">
+      <Text className="text-xs leading-relaxed text-muted-foreground">{note}</Text>
+      <Text className="mt-1 text-xs leading-relaxed text-muted-foreground">
+        Sources:{' '}
+        <Text
+          className="text-primary underline"
+          onPress={() => openSource(RED_NORTH_URL)}
+        >
+          Red &amp; North (2016, pp. 174–175)
+        </Text>
+        {'; '}
+        <Text
+          className="text-primary underline"
+          onPress={() => openSource(JACKSON_KAPLAN_URL)}
+        >
+          Jackson &amp; Kaplan (1999, p. 76)
+        </Text>
+        .
+      </Text>
+    </View>
   );
 }

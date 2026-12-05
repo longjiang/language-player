@@ -8,14 +8,19 @@ import { log } from '@/lib/logger';
 /**
  * The one-paragraph "how these hours were estimated" note (SPEC-129).
  *
- * Deliberately not a translations.csv key: the source is English, and when the
- * UI is another language the note is translated by the existing LLM endpoint
- * once and cached for 30 days. Offline (or on any failure) it stays English.
+ * The method sentence is deliberately not a translations.csv key: the source is
+ * English, and when the UI is another language it is translated by the existing
+ * LLM endpoint once and cached for 30 days. Offline (or on any failure) it stays
+ * English. The sources line is always English — citations and links do not
+ * translate — and points at the DOI / the GURT PDF.
  */
 const SOURCE_NOTE =
-  'Estimated from FSI: 88 weeks × 35 h/week ≈ 3,080 h to C1, halved for each level below and doubled for C2. Sources: Red & North (2016); Jackson & Kaplan (1999).';
+  'Estimated from FSI: 88 weeks × 35 h/week ≈ 3,080 h to C1, halved for each level below and doubled for C2.';
 
-const CACHE_PREFIX = 'lp.learningPath.note.v1.';
+const RED_NORTH_URL = 'https://doi.org/10.1057/9781137528506_9';
+const JACKSON_KAPLAN_URL = 'http://sealang.net/archives/sla/gurt_1999_07.pdf';
+
+const CACHE_PREFIX = 'lp.learningPath.note.v2.';
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 export function MethodologyNote() {
@@ -68,5 +73,30 @@ export function MethodologyNote() {
     };
   }, [locale]);
 
-  return <p className="mt-4 text-xs leading-relaxed text-muted-foreground">{note}</p>;
+  return (
+    <div className="mt-4 text-xs leading-relaxed text-muted-foreground">
+      <p>{note}</p>
+      <p className="mt-1">
+        Sources:{' '}
+        <a
+          href={RED_NORTH_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline underline-offset-2 hover:text-foreground"
+        >
+          Red &amp; North (2016, pp. 174–175)
+        </a>
+        {'; '}
+        <a
+          href={JACKSON_KAPLAN_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline underline-offset-2 hover:text-foreground"
+        >
+          Jackson &amp; Kaplan (1999, p. 76)
+        </a>
+        .
+      </p>
+    </div>
+  );
 }

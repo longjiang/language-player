@@ -288,7 +288,7 @@ That gives the model a fixed point: **level 6 (C1) is the FSI endpoint**.
 
 ### 2. How long FSI takes to get there
 
-Red & North (2016), *Language learning at the Foreign Service Institute*, p. 174:
+Red & North (2016), *Language learning at the Foreign Service Institute*, p. 174 ([DOI](https://doi.org/10.1057/9781137528506_9)):
 
 > Category IV languages, the "super hard languages", require 88 weeks of study for a
 > 3/3 — double the time of Category III languages. Four languages fall in this group —
@@ -307,7 +307,7 @@ website; the paper is cited here as the source of record):
 ### 3. How many hours a week
 
 Jackson & Kaplan (1999), *Lessons learned from fifty years of theory and practice in
-government language teaching*:
+government language teaching*, p. 76 ([GURT 1999 PDF](http://sealang.net/archives/sla/gurt_1999_07.pdf)):
 
 > At FSI, we have found that it requires at least four class hours a day — usually
 > more — for five days a week, plus three or more additional hours a day of
@@ -628,12 +628,19 @@ is the stop's label (`HSK 3 (2025)`, `HSK 3 (2010)`, `C2`, `B1`, `JLPT N4`). `{l
 and `{high}` are the range endpoints (D8).
 
 The footer's methodology note is the one English-source string that is **not** a
-translations.csv key (2026-12-05 decision): it cites Red & North (2016) and Jackson &
-Kaplan (1999) in one sentence. When the UI locale is not English it is translated by
-the existing `/translate` LLM endpoint once per locale and cached for 30 days
-(localStorage on web, AsyncStorage on mobile); offline, in Offline Mode, or on any
-failure it stays English. That keeps the note out of the 18-locale CSV workflow
-without breaking the offline guarantee.
+translations.csv key (2026-12-05 decision). It has two parts:
+
+- the **method sentence** ("88 weeks × 35 h/week ≈ 3,080 h to C1 …"), which is
+  translated by the existing `/translate` LLM endpoint once per locale and cached for
+  30 days (localStorage on web, AsyncStorage on mobile); offline, in Offline Mode, or
+  on any failure it stays English;
+- the **sources line**, always English and linked: Red & North (2016, pp. 174–175) →
+  `https://doi.org/10.1057/9781137528506_9`; Jackson & Kaplan (1999, p. 76) →
+  `http://sealang.net/archives/sla/gurt_1999_07.pdf`. Citations and links are not sent
+  through the LLM.
+
+That keeps the note out of the 18-locale CSV workflow without breaking the offline
+guarantee.
 
 ## Mobile
 
