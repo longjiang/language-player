@@ -8,13 +8,16 @@
  * `@langplayer/utils/level-test` and the hook is the only caller.
  */
 
-import { LevelTestChoiceManager, type LevelTestState } from '@langplayer/utils';
+import {
+  LevelTestChoiceManager,
+  levelTestSourceDefinition,
+  type LevelTestState,
+} from '@langplayer/utils';
 import type {
-  LevelTestBandCount,
   LevelTestChoice,
-  LevelTestItem,
   LevelTestItemsResponse,
-  LevelTestResult,
+  LevelTestRunSnapshot,
+  StoredLevelTestResult,
 } from '@langplayer/shared';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log, logwarn } from '@/lib/logger';
@@ -33,25 +36,6 @@ const EXPOSURE_KEY = (l2: string) => `zthLevelTestExposure:${l2}`;
 const CHOICES_KEY = 'zthLevelTestChoices';
 
 // ── Types ─────────────────────────────────────────────────────────────────
-
-/** A run in progress. Answers live in `state` so the estimator can replay them. */
-export interface PersistedLevelTestRun {
-  id: string;
-  l2: string;
-  scale: string;
-  scaleVersion?: string;
-  ladder: LevelTestBandCount[];
-  state: LevelTestState;
-  /** Items already fetched and not yet answered. */
-  queue: LevelTestItem[];
-  startedAt: string;
-}
-
-/** A stored result plus the little the history screen needs. */
-export interface StoredLevelTestResult extends LevelTestResult {
-  /** Band labels as served, so history renders without the endpoint. */
-  ladder: Pick<LevelTestBandCount, 'value' | 'numeric'>[];
-}
 
 // ── Storage ───────────────────────────────────────────────────────────────
 
@@ -78,12 +62,14 @@ export function createLevelTestRunId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export function loadLevelTestRun(l2: string): PersistedLevelTestRun | null {
-  const run = readJson<PersistedLevelTestRun | null>(RUN_KEY(l2), null);
+export type { StoredLevelTestResult };
+
+export function loadLevelTestRun(l2: string): LevelTestRunSnapshot | null {
+  const run = readJson<LevelTestRunSnapshot | null>(RUN_KEY(l2), null);
   return run && run.l2 === l2 && Array.isArray(run.queue) ? run : null;
 }
 
-export function saveLevelTestRun(run: PersistedLevelTestRun): void {
+export function saveLevelTestRun(run: LevelTestRunSnapshot): void {
   writeJson(RUN_KEY(run.l2), run);
 }
 
@@ -182,34 +168,6 @@ export function getLevelTestChoiceManager(): LevelTestChoiceManager {
     );
   }
   return manager;
-}
-
-// ── Definition trimming ───────────────────────────────────────────────────
-
-/**
- * The entry's first definition, cut to one clause.
- *
- * A dictionary definition is often a list of senses ("to be; to have"), which
- * would make the key the longest option and trip the length guard for a reason
- * that is not the model's fault.
- */
-export function trimLevelTestDefinition(raw: string | undefined): string {
-  const text = String(raw ?? '').trim();
-  if (!text) return '';
-  const firstClause = text.split(/[;|]/)[0] ?? text;
-  const withoutGloss = firstClause.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
-  if (withoutGloss.length <= 110) return withoutGloss;
-  const cut = withoutGloss.slice(0, 110);
-  const lastSpace = cut.lastIndexOf(' ');
-  return `${(lastSpace > 60 ? cut.slice(0, lastSpace) : cut).trim()}…`;
-}
-
-/** The definition the item is built from, or '' when the entry has none. */
-export function levelTestSourceDefinition(item: LevelTestItem): string {
-  const definitions = (item as LevelTestItem & { entry?: { definitions?: string[] } }).entry
-    ?.definitions;
-  const first = Array.isArray(definitions) ? definitions[0] : '';
-  return trimLevelTestDefinition(first);
 }
 
 // ── Item fetch ────────────────────────────────────────────────────────────

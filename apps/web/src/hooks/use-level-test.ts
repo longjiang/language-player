@@ -17,6 +17,7 @@ import {
   LEVEL_TEST_ITEM_COUNT,
   classifyLevelTest,
   createLevelTestState,
+  levelTestSourceDefinition,
   nextLevelTestBand,
   recordLevelTestResponse,
 } from '@langplayer/utils';
@@ -25,6 +26,8 @@ import type {
   LevelTestItem,
   LevelTestItemsResponse,
   LevelTestResponse,
+  LevelTestRunSnapshot,
+  StoredLevelTestResult,
 } from '@langplayer/shared';
 import { log, logwarn } from '@/lib/logger';
 import {
@@ -33,14 +36,11 @@ import {
   fetchLevelTestItems,
   getLevelTestChoiceManager,
   levelTestDaysUntilRetake,
-  levelTestSourceDefinition,
   loadLevelTestExposure,
   loadLevelTestRun,
   recordLevelTestExposure,
   saveLevelTestResult,
   saveLevelTestRun,
-  type PersistedLevelTestRun,
-  type StoredLevelTestResult,
 } from '@/lib/level-test';
 import { levelTestScale as resolveLevelTestScale } from '@langplayer/shared';
 
@@ -103,7 +103,7 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
   const [cooldownDays, setCooldownDays] = useState(0);
   const [hasSavedRun, setHasSavedRun] = useState(false);
 
-  const runRef = useRef<PersistedLevelTestRun | null>(null);
+  const runRef = useRef<LevelTestRunSnapshot | null>(null);
   const failuresRef = useRef(0);
   const busyRef = useRef(false);
 
@@ -117,7 +117,7 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
     setCooldownDays(levelTestDaysUntilRetake(args.l2));
   }, [args.l2]);
 
-  const persist = useCallback((next: PersistedLevelTestRun) => {
+  const persist = useCallback((next: LevelTestRunSnapshot) => {
     runRef.current = next;
     setLadder(next.ladder);
     setAnswered(next.state.responses.length);
@@ -130,7 +130,7 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
    */
   const fetchBlock = useCallback(
     async (
-      run: PersistedLevelTestRun,
+      run: LevelTestRunSnapshot,
       bands: number[],
     ): Promise<{ items: LevelTestItem[]; response: LevelTestItemsResponse }> => {
       const used = new Set<string>([
@@ -182,7 +182,7 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
   );
 
   const finish = useCallback(
-    (run: PersistedLevelTestRun) => {
+    (run: LevelTestRunSnapshot) => {
       const classification = classifyLevelTest(run.state, run.ladder, denominator);
       const stored: StoredLevelTestResult = {
         engine: 'level-test-2pl-v1',
@@ -226,7 +226,7 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
 
   /** Keep exactly one item on screen; replenish the queue when it runs low. */
   const advance = useCallback(
-    async (run: PersistedLevelTestRun) => {
+    async (run: LevelTestRunSnapshot) => {
       if (busyRef.current) return;
       busyRef.current = true;
       let candidate: LevelTestItem | null = null;
@@ -247,7 +247,7 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
         candidate = queue.shift() ?? null;
         if (!candidate) throw new Error('no items');
         const ready = await prepareItem(candidate);
-        const nextRun: PersistedLevelTestRun = { ...run, queue };
+        const nextRun: LevelTestRunSnapshot = { ...run, queue };
         persist(nextRun);
 
         // Prefetch the next few options while the learner reads this one.
@@ -299,7 +299,7 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
       setResult(null);
       setPhase('loading');
       const startBand = args.startBand ?? 4;
-      const run: PersistedLevelTestRun = {
+      const run: LevelTestRunSnapshot = {
         id: createLevelTestRunId(),
         l2: args.l2,
         scale,
@@ -359,7 +359,7 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
         elapsedMs,
         answeredAt: new Date().toISOString(),
       };
-      const nextRun: PersistedLevelTestRun = {
+      const nextRun: LevelTestRunSnapshot = {
         ...run,
         state: recordLevelTestResponse(run.state, response),
       };

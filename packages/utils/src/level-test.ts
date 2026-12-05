@@ -18,6 +18,7 @@
 import type {
   LevelTestBandCount,
   LevelTestBandOutcome,
+  LevelTestEntrySummary,
   LevelTestResponse,
   LevelTestSizeEstimate,
 } from '@langplayer/shared';
@@ -403,4 +404,31 @@ export function roundToSignificant(value: number, digits = 2): number {
   const magnitude = Math.floor(Math.log10(Math.abs(value)));
   const factor = 10 ** (digits - 1 - magnitude);
   return Math.round(value * factor) / factor;
+}
+
+// ── Item text helpers (shared by web and mobile) ──────────────────────────
+
+/**
+ * The entry's first definition, cut to one clause.
+ *
+ * A dictionary definition is often a list of senses ("to be; to have"), which
+ * would make the key the longest option and trip the length guard for a reason
+ * that is not the model's fault.
+ */
+export function trimLevelTestDefinition(raw: string | undefined): string {
+  const text = String(raw ?? '').trim();
+  if (!text) return '';
+  const firstClause = text.split(/[;|]/)[0] ?? text;
+  const withoutGloss = firstClause.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+  if (withoutGloss.length <= 110) return withoutGloss;
+  const cut = withoutGloss.slice(0, 110);
+  const lastSpace = cut.lastIndexOf(' ');
+  return `${(lastSpace > 60 ? cut.slice(0, lastSpace) : cut).trim()}…`;
+}
+
+/** The definition an item is built from, or '' when the entry has none. */
+export function levelTestSourceDefinition(item: { entry?: LevelTestEntrySummary | null }): string {
+  const definitions = item.entry?.definitions;
+  const first = Array.isArray(definitions) ? definitions[0] : undefined;
+  return trimLevelTestDefinition(first);
 }

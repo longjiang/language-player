@@ -6,7 +6,7 @@
 - **Feature**: Study → Level Test — a 24-item adaptive vocabulary test that places a learner on
   the app's 1–7 proficiency scale (CEFR / HSK / JLPT labels), reports an honest interval and a
   bounded word-count benchmark, and offers the result as the learner's level (opt-in)
-- **Status**: draft (design + research complete; no code)
+- **Status**: in-progress (engine, endpoint and both clients implemented; a live pass and a device run are open — see § *Implementation status*)
 - **Created**: 2026-12-05
 - **ROADMAP Phase**: Phase 5 — Content Features (Study)
 - **See also**:
@@ -710,7 +710,7 @@ No L2 content is a key: headwords and definitions are data. No hardcoded English
 | Manager (unit) | Single-flight ordering; cache TTL; prefetch cancels on item change; one-shot retry |
 | Endpoint (pytest) | Sampling respects `bands`, `perBand`, `exclude`, `seed`; counts and cumulative ladder match the index; `available: false`; no N+1 (entry attached) |
 | Web (component) | Intro → 24 answers → result; a failed generation replaces the item; apply level calls `setLevel`; resume; offline start is refused; keyboard path |
-| Mobile (component) | Same flow, plus Dynamic Type 200 % |
+| Mobile (lib) | The mobile storage layer (exposure pruning, cooldown, history cap) — the screen itself is covered by the manual device run below |
 | Manual | One full run on web and on a device, against a mental model of the learner's real level; screenshot the result card |
 
 `npx turbo typecheck` and `npm run build:check -w apps/web` gate every phase (AGENTS.md §
@@ -762,6 +762,32 @@ does not collect (D8). That work is not planned here.
 13. `npx turbo typecheck`, `npm run build:check -w apps/web`, the package/unit tests and the
     endpoint pytest all pass.
 14. The § *Simulation* table is reproduced by the Phase 1 test within ±3 points.
+
+## Implementation status (2026-12-05)
+
+| Phase | State | Where |
+|---|---|---|
+| 1 — types + engine | ✅ | `packages/shared/src/level-test.ts`, `packages/utils/src/level-test.ts`, 16 tests including the 1 200-learner simulation |
+| 2 — endpoint | ✅ | `GET /dictionary/level-test/items` in `zerotohero-python-server/routes/word_list.py`, `test_level_test.py`, `useDictionary().levelTestItems()` |
+| 3 — web | ✅ | `/[l1]/[l2]/level-test`, nav item, profile and Word List entry points, 31 i18n keys |
+| 4 — mobile | ✅ | `(tabs)/(vocab)/level-test`, drawer item, profile and Word List entry points |
+| 5 — entries + history | ✅ | profile and Word List links on both platforms; history and cooldown from device storage |
+| Live pass | ⬜ | needs the Flask server running (raise it with `python3.10 app.py`) and a signed-in session |
+| Device run | ⬜ | one full run on a device, including Dynamic Type 200 % |
+
+Three implementation notes belong here rather than in the body:
+
+1. **The non-English key path is live.** For the 17 non-English interface languages the model
+   renders the key, as recorded in § *Confound generation*. An English run uses the entry's own
+   definition, so the two paths coexist in the same build; a run never mixes them.
+2. **Backend tests cannot collect in this working copy.** `routes/__init__.py` imports whisper,
+   whose bundled torch is arm64 while the interpreter runs as x86_64, so `pytest` fails before
+   reaching any test (the pre-existing `test_word_list.py` fails the same way). The level-test
+   assertions were executed against the module directly and the file compiles; it runs wherever
+   the suite itself runs.
+3. **Mobile has no component tests in this repo.** The vitest config only collects
+   `apps/mobile/lib/**`, so the mobile screen is verified by the device run; its storage layer is
+   plain functions the web tests' logic already covers.
 
 ## Open questions
 

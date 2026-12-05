@@ -153,7 +153,7 @@ docs/
 | 123 | [Lesson Can-Do section](specs/123-can-do-section.md) | 5 | ✅ Complete |
 | 124 | [Word Frequency Bands — Register-Aware Frequency Tables and Cross-Language Banding](specs/124-word-frequency-bands.md) | 4 | ⬜ Draft |
 | 126 | [Word List — browse the vocabulary of a proficiency level as cards](specs/126-word-list.md) | 5 | 🔄 In progress |
-| 127 | [Vocabulary Level Test — 24-item adaptive placement on the 1–7 scale](specs/127-vocabulary-level-test.md) | 5 | ⬜ Draft |
+| 127 | [Vocabulary Level Test — 24-item adaptive placement on the 1–7 scale](specs/127-vocabulary-level-test.md) | 5 | 🔄 In progress |
 
 ## ADRs
 

@@ -420,7 +420,9 @@ export {
   levelTestPosterior,
   nextLevelTestBand,
   recordLevelTestResponse,
+  levelTestSourceDefinition,
   roundToSignificant,
+  trimLevelTestDefinition,
 } from './level-test';
 export type {
   LevelTestClassification,

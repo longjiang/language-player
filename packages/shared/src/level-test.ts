@@ -135,6 +135,25 @@ export interface LevelTestResult {
   durationMs: number;
 }
 
+/** A run in progress, as both clients persist it (device-local, D8). */
+export interface LevelTestRunSnapshot {
+  id: string;
+  l2: string;
+  scale: string;
+  scaleVersion?: string;
+  ladder: LevelTestBandCount[];
+  /** Structurally `LevelTestState` from `@langplayer/utils`. */
+  state: { startBand: number; responses: LevelTestResponse[] };
+  /** Items already fetched and not yet answered. */
+  queue: LevelTestItem[];
+  startedAt: string;
+}
+
+/** A stored result plus the band labels history needs without the endpoint. */
+export interface StoredLevelTestResult extends LevelTestResult {
+  ladder: Pick<LevelTestBandCount, 'value' | 'numeric'>[];
+}
+
 /** `GET /dictionary/level-test/items` payload. */
 export interface LevelTestItemsResponse {
   available: boolean;

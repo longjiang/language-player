@@ -17,7 +17,7 @@ import { useResponsive } from '@/hooks/use-responsive';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { baseCode } from '@langplayer/utils';
-import { primaryScale, getLevelLabelWithFallback } from '@langplayer/shared';
+import { primaryScale, getLevelLabelWithFallback, supportsLevelTest } from '@langplayer/shared';
 import { useStorePricing } from '@/hooks/use-store-pricing';
 import { ICON_MUTED, ICON_PRIMARY, ICON_DESTRUCTIVE, ICON_ON_PRIMARY, PLACEHOLDER_COLOR } from '@/lib/theme-colors';
 import { User, Mail, Clock, BookOpen, Crown, Star, ArrowRight, Check, ChevronDown, Trash2, AlertTriangle, ListVideo, Heart, Bookmark, RotateCcw } from 'lucide-react-native';
@@ -223,6 +223,15 @@ export default function ProfileScreen() {
             {t('msg.set_level_for_recommendations', { l2: l2Lang.name })}
           </Text>
           <LevelPicker l2Code={l2Code} value={userLevel} onChange={setLevel} t={t} />
+          {supportsLevelTest(l2Code) ? (
+            <Pressable
+              onPress={() => router.push('/(tabs)/(vocab)/level-test' as never)}
+              className="mt-3"
+              accessibilityRole="button"
+            >
+              <Text className="text-sm text-primary underline">{t('level_test.cta_profile')}</Text>
+            </Pressable>
+          ) : null}
         </View>
       </View>
 

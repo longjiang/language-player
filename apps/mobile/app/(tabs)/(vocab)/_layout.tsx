@@ -7,6 +7,8 @@ export default function VocabLayout() {
       <Stack.Screen name="saved-words" />
       {/* Study → Word List (SPEC-126). */}
       <Stack.Screen name="word-list" />
+      {/* Study → Level Test (SPEC-127). */}
+      <Stack.Screen name="level-test" />
       <Stack.Screen name="review" />
       <Stack.Screen name="word/[entryId]" />
       {/* AI Chat (SPEC-115). */}
