@@ -4,13 +4,25 @@
  * Persists the image reader's gallery (each loaded image's base64 data URL +
  * OCR result + human-readable title, and the current selection) so it survives
  * navigating away or a page refresh. Images can be large (base64), so the
- * gallery is stored as a single IndexedDB record rather than localStorage.
+ * gallery is stored as one IndexedDB record rather than localStorage.
+ *
+ * A gallery belongs to the L2 it was added under (SPEC-090 § The gallery is per
+ * language): an image read under Chinese must not appear under Japanese, and the
+ * per-language shelf limit (SPEC-130) needs to know which language an image
+ * counts against. Records are keyed `gallery:<l2>`; the single pre-revision
+ * `state` record is adopted by whichever language first reads it, then removed.
  */
 
 const DB_NAME = 'lp-image-reader';
 const DB_VERSION = 1;
 const STORE_NAME = 'gallery';
-const STATE_KEY = 'state';
+/** The pre-revision single record — adopted once, by the language that reads first. */
+const LEGACY_STATE_KEY = 'state';
+
+/** One record per language, so each language keeps its own gallery. */
+function galleryKey(l2: string): string {
+  return `gallery:${l2}`;
+}
 
 function openDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -47,12 +59,15 @@ export interface PersistedImageGallery {
   currentId: string | null;
 }
 
-export async function saveImageGallery(gallery: PersistedImageGallery): Promise<void> {
+export async function saveImageGallery(
+  l2: string,
+  gallery: PersistedImageGallery,
+): Promise<void> {
   const db = await openDB();
   try {
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).put(gallery, STATE_KEY);
+      tx.objectStore(STORE_NAME).put(gallery, galleryKey(l2));
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
       tx.onabort = () => reject(tx.error);
@@ -75,17 +90,49 @@ export async function saveImageGallery(gallery: PersistedImageGallery): Promise<
  * classifies it (`isUnreadableRecordError`) and tells the user; the next save
  * simply overwrites the dead record, so the gallery recovers by itself.
  */
-export async function loadImageGallery(): Promise<PersistedImageGallery | null> {
+export async function loadImageGallery(l2: string): Promise<PersistedImageGallery | null> {
   const db = await openDB();
   try {
-    return await new Promise<PersistedImageGallery | null>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readonly');
-      const req = tx.objectStore(STORE_NAME).get(STATE_KEY);
-      req.onsuccess = () => resolve((req.result as PersistedImageGallery) ?? null);
-      req.onerror = () => reject(req.error);
-      tx.onabort = () => reject(tx.error ?? req.error ?? new Error('gallery read aborted'));
-    });
+    const own = await read<PersistedImageGallery>(db, galleryKey(l2));
+    if (own) return own;
+    return await adoptLegacyGallery(db, l2);
   } finally {
     db.close();
   }
+}
+
+function read<T>(db: IDBDatabase, key: string): Promise<T | null> {
+  return new Promise<T | null>((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readonly');
+    const req = tx.objectStore(STORE_NAME).get(key);
+    req.onsuccess = () => resolve((req.result as T) ?? null);
+    req.onerror = () => reject(req.error);
+    tx.onabort = () => reject(tx.error ?? req.error ?? new Error('gallery read aborted'));
+  });
+}
+
+/**
+ * Adopt the pre-revision single gallery the first time any language opens it.
+ *
+ * The old record held images added before galleries were per-language, so it
+ * cannot be attributed to the language the user was in at the time. Giving it to
+ * the language that opens first keeps every image reachable; removing the
+ * legacy key afterwards means a second language cannot adopt the same images
+ * again (which would duplicate them across shelves).
+ */
+async function adoptLegacyGallery(
+  db: IDBDatabase,
+  l2: string,
+): Promise<PersistedImageGallery | null> {
+  const legacy = await read<PersistedImageGallery>(db, LEGACY_STATE_KEY);
+  if (!legacy || legacy.entries.length === 0) return null;
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    tx.objectStore(STORE_NAME).put({ ...legacy }, galleryKey(l2));
+    tx.objectStore(STORE_NAME).delete(LEGACY_STATE_KEY);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+  return legacy;
 }

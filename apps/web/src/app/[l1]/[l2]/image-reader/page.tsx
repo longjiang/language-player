@@ -143,12 +143,37 @@ export default function ImageReaderPage() {
     [images, previewId],
   );
 
+  /**
+   * Which language's gallery is currently in memory. Switching L2 (the route
+   * keeps this component mounted) must swap the gallery, not append to it: an
+   * image read under Chinese belongs to Chinese (SPEC-090 § per language).
+   */
+  const loadedL2 = useRef<string | null>(null);
+
+  // Drop the in-memory gallery when the language changes, so the load effect
+  // below restores the new language's own images.
+  useEffect(() => {
+    if (loadedL2.current === null) {
+      loadedL2.current = l2.code;
+      return;
+    }
+    if (loadedL2.current === l2.code) return;
+    epubLog(`image reader: switching gallery ${loadedL2.current} -> ${l2.code}`);
+    loadedL2.current = l2.code;
+    // `initialized` false stops the save effect from writing an empty gallery
+    // over the language we are leaving before its own load completes.
+    setInitialized(false);
+    setImages([]);
+    setCurrentId(null);
+    setPreviewId(null);
+  }, [l2.code]);
+
   // Restore the persisted gallery on mount (survives navigation/refresh).
   useEffect(() => {
     if (initialized) return;
     (async () => {
       try {
-        const g = await loadImageGallery();
+        const g = await loadImageGallery(l2.code);
         if (g && g.entries.length > 0) {
           const entries = g.entries.map((e) => ({
             id: e.id,
@@ -183,12 +208,12 @@ export default function ImageReaderPage() {
     })();
     // `t` only changes with the UI locale; the `initialized` guard makes a
     // re-run a no-op.
-  }, [initialized, t]);
+  }, [initialized, t, l2.code]);
 
   // Persist the gallery whenever it changes (after the initial restore).
   useEffect(() => {
     if (!initialized) return;
-    void saveImageGallery({
+    void saveImageGallery(l2.code, {
       entries: images.map((e) => ({
         id: e.id,
         name: e.name,
@@ -204,7 +229,7 @@ export default function ImageReaderPage() {
       epubStorageErr(`image reader gallery could not be saved: ${errMsg(err)}`);
       setNotice(t('msg.failed_to_load_images'));
     });
-  }, [images, currentId, initialized, t]);
+  }, [images, currentId, initialized, t, l2.code]);
 
   /** Ids with an OCR request in flight. The `converting` flag lives in state
    *  (and only reaches `imagesRef` a render later), so a retry clicked twice —
