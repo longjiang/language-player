@@ -16,6 +16,7 @@ import { useProgress } from '@/hooks/use-progress';
 import { flagEmoji, languageName } from '@/lib/language-data';
 import { scaleFromSearchParams } from '@/lib/learning-path';
 import { HskScalePills } from './hsk-scale-pills';
+import { MethodologyNote } from './methodology-note';
 import { LearningPathRouteMap } from './route-map';
 
 interface LearningPathViewProps {
@@ -80,6 +81,7 @@ export function LearningPathView({ l1, l2 }: LearningPathViewProps) {
             {t('path.hsk_definition')}
           </p>
         )}
+        <MethodologyNote />
       </footer>
     </div>
   );

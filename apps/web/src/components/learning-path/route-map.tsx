@@ -15,6 +15,7 @@ import {
   type LearningPathStop,
 } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
+import { levelTextStyle } from '@/lib/level-colors';
 
 interface RouteMapProps {
   l2: string;
@@ -101,7 +102,7 @@ function RouteStop({
 
       <div aria-current={current ? 'step' : undefined}>
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-lg font-semibold text-foreground">
+          <h2 className="text-lg font-semibold" style={levelTextStyle(stop.numeric)}>
             {t('path.level_title', {
               category: t('level.name', { level: stop.numeric }),
               level: stop.label,

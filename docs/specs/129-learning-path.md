@@ -564,7 +564,9 @@ Rail design (ported from Classic):
 - the stop dot is 32px (`2rem`), filled for passed/current stops, hollow otherwise;
 - milestone dots are 20px (`1.25rem`);
 - text and icons use semantic tokens (`text-foreground`, `text-muted-foreground`);
-  only the rail/dot use the shared level hex (via `level-colors.ts`);
+  the rail/dot use the shared level fills (`LEVEL_HEX_COLORS`), while the stop
+  heading uses the brighter **text** palette (`LEVEL_TEXT_HEX_COLORS`, ported from
+  Classic's `[data-level]` colours, e.g. HSK 5 `#2c6acd` instead of the rail navy);
 - use logical CSS (`border-inline-start`, `inset-inline-start`) so RTL mirrors;
 - the page column is `max-w-3xl`; on mobile it fills the width.
 
@@ -625,6 +627,14 @@ time) and `scripts/sync-translations.mjs csv-to-json`:
 is the stop's label (`HSK 3 (2025)`, `HSK 3 (2010)`, `C2`, `B1`, `JLPT N4`). `{low}`
 and `{high}` are the range endpoints (D8).
 
+The footer's methodology note is the one English-source string that is **not** a
+translations.csv key (2026-12-05 decision): it cites Red & North (2016) and Jackson &
+Kaplan (1999) in one sentence. When the UI locale is not English it is translated by
+the existing `/translate` LLM endpoint once per locale and cached for 30 days
+(localStorage on web, AsyncStorage on mobile); offline, in Offline Mode, or on any
+failure it stays English. That keeps the note out of the 18-locale CSV workflow
+without breaking the offline guarantee.
+
 ## Mobile
 
 `apps/mobile/app/(tabs)/(vocab)/learning-path.tsx`, with components in
@@ -637,6 +647,9 @@ and `{high}` are the range endpoints (D8).
 - pulse: `Animated.loop` on opacity/scale, `useNativeDriver: true`, stopped and
   replaced by a static ring when `AccessibilityInfo.isReduceMotionEnabled()` is true;
   cleanup on unmount;
+- the same heading text palette and the same cached LLM-translated methodology note
+  as web (the note stays English when `getConnectivity()` is offline or Offline Mode
+  is on);
 - scale pills as a two-`Pressable` segmented row (local state, default 2025);
 - drawer item + `Route` icon in `HamburgerDrawer.tsx`;
 - level prompt uses `router.push('/level-setup')`;

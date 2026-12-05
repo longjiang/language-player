@@ -1,4 +1,4 @@
-import { LEVEL_HEX_COLORS } from '@langplayer/shared';
+import { LEVEL_HEX_COLORS, LEVEL_TEXT_HEX_COLORS } from '@langplayer/shared';
 
 /**
  * Web-specific level color helpers.
@@ -64,5 +64,10 @@ export function levelHexStyle(numeric: number): { backgroundColor: string; color
   return { backgroundColor: hex, color: '#fff' };
 }
 
+/** Inline style for level-coloured text (Classic's brighter text palette). */
+export function levelTextStyle(numeric: number): { color: string } {
+  return { color: LEVEL_TEXT_HEX_COLORS[numeric] ?? '#6b7280' };
+}
+
 /** Re-export the canonical hex colors from shared. */
-export { LEVEL_HEX_COLORS };
+export { LEVEL_HEX_COLORS, LEVEL_TEXT_HEX_COLORS };

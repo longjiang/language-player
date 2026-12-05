@@ -17,6 +17,7 @@ import { useProgress } from '@/hooks/use-progress';
 import { Pressable } from '@/components/ui/pressable';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { LearningPathRouteMap } from '@/components/learning-path/LearningPathRouteMap';
+import { MethodologyNote } from '@/components/learning-path/MethodologyNote';
 
 /**
  * Study → Learning Path (SPEC-129), mobile.
@@ -78,6 +79,7 @@ export default function LearningPathScreen() {
               {t('path.hsk_definition')}
             </Text>
           )}
+          <MethodologyNote />
         </View>
       </ScrollView>
     </PageContainer>

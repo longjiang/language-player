@@ -16,6 +16,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import {
+  LEVEL_TEXT_HEX_COLORS,
   learningPathExamForStop,
   type LearningPathExam,
   type LearningPathScale,
@@ -123,7 +124,10 @@ function StopRow({
 
       <View accessibilityState={{ selected: current }}>
         <View className="flex-row flex-wrap items-center gap-2">
-          <Text className="text-lg font-semibold text-foreground">
+          <Text
+            className="text-lg font-semibold"
+            style={{ color: LEVEL_TEXT_HEX_COLORS[stop.numeric] }}
+          >
             {t('path.level_title', {
               category: t('level.name', { level: stop.numeric }),
               level: stop.label,

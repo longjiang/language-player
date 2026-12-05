@@ -12,6 +12,23 @@ export const LEVEL_HEX_COLORS: Record<number, string> = {
   7: '#10b981',  // emerald-500
 };
 
+/**
+ * Text-friendly level colours (Classic's `.levelN` / `[data-level]` palette).
+ *
+ * The rail/badge colours above are tuned for fills; these brighter variants are
+ * tuned for coloured text on a dark background (HSK 5 is the clearest case: the
+ * rail navy would be unreadable as heading text).
+ */
+export const LEVEL_TEXT_HEX_COLORS: Record<number, string> = {
+  1: '#eeb42d',  // gold
+  2: '#1e7e94',  // teal
+  3: '#fa6234',  // orange
+  4: '#ec3333',  // red
+  5: '#2c6acd',  // blue
+  6: '#9d5add',  // purple
+  7: '#28a745',  // green
+};
+
 // ── Scale Registry ────────────────────────────
 
 export interface ScaleMeta {
