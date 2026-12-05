@@ -211,6 +211,7 @@ const UNIVERSAL_PAGE_PATTERNS = [
   /^\/[^/]+\/[^/]+\/dictionary$/,
   /^\/[^/]+\/[^/]+\/saved-words$/,
   /^\/[^/]+\/[^/]+\/review$/,
+  /^\/[^/]+\/[^/]+\/learning-path$/,
   /^\/[^/]+\/[^/]+\/settings$/,
   /^\/[^/]+\/[^/]+\/profile$/,
   /^\/[^/]+\/[^/]+\/search$/,

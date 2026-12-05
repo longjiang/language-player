@@ -181,3 +181,32 @@ rt {
   left: 50% !important;
   transform: translateX(-50%) !important;
 }
+
+/* ── Learning Path "you are here" pulse (SPEC-129) ── */
+@keyframes learning-path-pulse {
+  0% {
+    opacity: 0.65;
+    transform: scale(1);
+  }
+  70% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+.learning-path-pulse {
+  animation: learning-path-pulse 2s ease-out infinite;
+}
+
+/* Keep a static ring when motion is reduced; the dot still marks the stop. */
+@media (prefers-reduced-motion: reduce) {
+  .learning-path-pulse {
+    animation: none;
+    opacity: 0.45;
+    transform: scale(1.35);
+  }
+}

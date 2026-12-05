@@ -355,7 +355,6 @@ const CLASSIC_ONLY_PATTERNS = [
   '/:l1/:l2/klingon/keyboard',
   '/:l1/:l2/language-info',
   '/:l1/:l2/learn/:rest*',
-  '/:l1/:l2/learning-path',
   '/:l1/:l2/levels',
   '/:l1/:l2/minimal-pairs',
   '/:l1/:l2/dictionary/hsk/:hskId',

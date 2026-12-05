@@ -284,7 +284,6 @@ describe('classicRouteAction', () => {
       '/en/ja/klingon/keyboard',
       '/en/ja/language-info',
       '/en/ja/learn',
-      '/en/ja/learning-path',
       '/en/ja/levels',
       '/en/ja/minimal-pairs',
       '/en/ja/dictionary/hsk/123',

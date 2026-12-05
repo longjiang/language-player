@@ -189,3 +189,67 @@ export function learningPathStops(
     hexColor: LEVEL_HEX_COLORS[numeric] ?? '#6b7280',
   }));
 }
+
+/**
+ * The `exams.level` value a stop's milestone comes from, or `null` when the
+ * scale has no exam for that stop (HSK 2010 has no level-7 exam).
+ */
+export function learningPathExamLevel(
+  l2: string,
+  numeric: number,
+  scale: LearningPathScale = DEFAULT_LEARNING_PATH_SCALE,
+): string | null {
+  if (supportsHskScale(l2)) {
+    if (numeric === 7) return scale === '2010' ? null : '7-9';
+  }
+  return String(numeric);
+}
+
+export interface LearningPathExam {
+  level: string;
+  title: string;
+  url: string;
+}
+
+/**
+ * The query string for the exams content API (`/content/exams`). Chinese is
+ * scoped to one syllabus; every other L2 has a single exam set.
+ */
+export function learningPathExamsQuery(
+  l2: string,
+  scale: LearningPathScale = DEFAULT_LEARNING_PATH_SCALE,
+): string {
+  const params = [`filter[l2][eq]=${encodeURIComponent(base(l2))}`, 'limit=100'];
+  if (supportsHskScale(l2)) {
+    params.push(`filter[scale][eq]=${scale === '2010' ? 'hsk_2010' : 'hsk_2025'}`);
+  }
+  return `?${params.join('&')}`;
+}
+
+/** Validate the content API's `{ data: [...] }` shape without trusting it. */
+export function parseLearningPathExams(payload: unknown): LearningPathExam[] {
+  if (!payload || typeof payload !== 'object') return [];
+  const data = (payload as { data?: unknown }).data;
+  if (!Array.isArray(data)) return [];
+  const exams: LearningPathExam[] = [];
+  for (const row of data) {
+    if (!row || typeof row !== 'object') continue;
+    const { level, title, url } = row as Record<string, unknown>;
+    if (typeof level !== 'string' || typeof title !== 'string') continue;
+    if (typeof url !== 'string' || !url.startsWith('http')) continue;
+    exams.push({ level, title, url });
+  }
+  return exams;
+}
+
+/** The milestone for one stop, or null when the scale has no exam there. */
+export function learningPathExamForStop(
+  exams: LearningPathExam[],
+  l2: string,
+  numeric: number,
+  scale: LearningPathScale = DEFAULT_LEARNING_PATH_SCALE,
+): LearningPathExam | null {
+  const level = learningPathExamLevel(l2, numeric, scale);
+  if (level === null) return null;
+  return exams.find((exam) => exam.level === level) ?? null;
+}
