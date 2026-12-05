@@ -574,14 +574,17 @@ authoritative answers; the reasons are kept so future readers can see why.
 | Web: image upload after OCR (downscaled copy + `ocr_markdown`) | **done** | `image-reader/page.tsx`, `use-shelf.ts` |
 | Web: advertised limits, 18 locales | **done** | `pricing-section.tsx`, go-pro benefit lists, `translations.csv` |
 | Mobile: everything (Phase 0 image store, upload, remote cards, green check, prompts, id migration) | **not started** | § Phasing |
-| Host probe (one EPUB + one PNG) | **not run** | SPEC-113 § Verification |
+| Host probe (one EPUB + one PNG) | **passed 18/18 (2026-12-05)** against the real host and the live table | `scripts/probe-user-books.sh` |
 
 The **migration is applied** and the live table was verified (column set, RLS, the owner
 policies, the `(user_id, kind, sha256)` primary key rejecting a duplicate, and the digest check
 rejecting a malformed hash) in a transaction that was rolled back afterwards, so the table is
-empty. One step remains before the web half works end to end: **run the host probe** (store
-credentials and the two kinds' container detection against the real host) — it needs the Flask
-server running, which is the operator's to start.
+empty. The **host probe passes 18/18** against the real shared host and the live database: an EPUB
+uploads in chunks, completes, lists, dedupes on a second init (no second row), downloads
+byte-for-byte, and deletes to `404`; an image completes with its OCR text; and the free limit
+answers `403 book_limit_reached` with `count 4, limit 3`. It found one real defect, now fixed:
+`/books/<sha256>/url` omitted the owner (`u`) from the signed URL, so `/files/<id>` fell back to
+JWT auth and every download answered `401` (`18fa2a8`).
 
 ## Phasing
 
