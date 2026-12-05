@@ -598,27 +598,31 @@ Rules:
 
 ## Remaining work (as of 2026-12-05)
 
-The rollout wave completed after the daily quota reset: `es`, `it`, `pt` and `ru` now have 20 k-entry
-spoken registers, `en` its web register (`elexis_ententen20_tt31`, 1.0 B tokens) and `de` its web
-register. All ten languages were recalibrated against their new register mixes and re-banded.
+**Rollout**: 38 languages now have a 20 k spoken register. The OpenSubtitles set is covered except
+`hy`, `hi`, `ta`, `ur` (their corpora are too small for the 1 M-token guard) and `zh` (its corpus is not
+named `OS_zh`). Corpora without a `lempos` attribute (`ar`, `bn`, `bs`, `fa`, `hi`) fall back through
+`lemma` → `lc` → `word`; Norwegian maps to `OS_no`. Platform registers were added for `nl` and `pl`.
 
-French state: **1,260** further heads banded by the backfill (866 inherited from a lemma, 394
-targeted), **84 %** of the 16,750 scored heads banded. The word list now reads
-**292 / 281 / 572 / 1,146 / 2,191 / 4,239 / 8,416** (17,137 vocabulary entries) — a doubling
-progression ending at C2, versus 2,625 / 16,350 before this work.
+**Validation** (production word-list facets — every band should roughly double):
+
+| language | bands 1→7 |
+|---|---|
+| fr (Romance) | 250 / 250 / 501 / 999 / 1,984 / 3,965 / 7,866 |
+| es (Romance) | 217 / 215 / 431 / 863 / 1,723 / 3,451 / 6,905 |
+| tr (agglutinative) | 78 / 78 / 156 / 315 / 624 / 1,250 / 2,505 |
+| ja (segmented) | 209 / 188 / 408 / 772 / 1,568 / 3,372 / 7,802 |
+| vi (isolating) | 61 / 61 / 121 / 244 / 486 / 973 / 1,951 |
+
+Each family doubles, which is what the per-language ladders are calibrated for. Absolute sizes scale
+with the number of reachable heads for that language.
 
 Still open:
 
-- **Remaining languages.** Only fr, en, es, de, it, pt, ru, ja, zh and ko have registers. `rollout --all`
-  covers the rest but must run in waves: the fair-use limit is 100/min, 900/h, 2,000/day, and a full
-  42-language, 20 k/register pass is ~900 requests.
-- **Platform registers** exist for those ten languages only; other languages need a `platform` run,
-  which is local (Supabase + spaCy) and unaffected by the SE quota.
-- **Ladder validation.** The per-language ladders are calibrated on each language's own head
-  population; the doubling shape is consistent, but the coverage values have not been validated
-  against a second family of languages (agglutinative / isolating) as §5 asks.
-- **Unbanded tail.** ~16 % of scored French heads remain unbanded because no register covers them;
-  they are unclassified by design and show no badge.
+- **Platform registers** for languages other than fr, en, es, de, it, pt, ru, ja, zh, ko, nl, pl; the
+  job is local (Supabase + spaCy) and unaffected by the SE quota.
+- **No usable spoken corpus**: `hy`, `hi`, `ta`, `ur`, `zh` keep platform-only or no bands.
+- **Unclassified tail**: ~16 % of scored French heads have no register coverage and show no badge, by
+  design.
 
 ## Production rollout
 
