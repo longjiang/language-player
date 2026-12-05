@@ -258,20 +258,32 @@ An item is a headword from the level index that **must** also be:
 5. **not tested in the last 180 days** on this device (§ *Run persistence, cooldowns, exposure*),
    except when the pool is exhausted (§ *Degenerate cases*);
 6. **not a duplicate of another item in the same run** — by head, by lemma, and by entry id;
-7. **not a cross-reference** — a first definition like "plural of neige", "past participle of
-   répéter" or "see …" is a pointer to another word, so the item would test an inflection rather
-   than a meaning (found in the live pass, 2026-12-05);
-8. **a content-word part of speech** — but only where the index actually carries one. The Chinese
-   and CEFR indexes do; the Japanese and Korean ones do not, and requiring POS there would empty
-   the pool (the same reason the Word List hides its POS facet for them);
+7. **not a cross-reference or a description of the notation** — "plural of neige", "past
+   participle of répéter", "first-person singular … of teter", "Clipping of mathématiques",
+   "the name of the Latin-script letter Q". These describe a form or a symbol rather than a
+   meaning, and the live pass shipped all three shapes before the rule existed (2026-12-05). The
+   scan applies anywhere in the first 160 characters, not only at the start, because the letter
+   name sat behind "cue,";
+8. **a content-word part of speech, agreeing with the entry's** — where the index carries one at
+   all (the Japanese and Korean ones do not, the same reason the Word List hides its POS facet for
+   them). A name is never an item, and a disagreement between the band row's POS and the entry's
+   (a verb form filed as a noun, 3 % of entries) means they are not describing the same word;
 9. **not English-transparent** — for every L2 except English. "Journaliste", "calme",
    "gouvernement", "technique" and "restaurant" are easy for anyone who reads English, whatever
    their L1, so the band's difficulty does not describe the item (see § *What the evidence says*,
    and D9's cognate note below). An **English vocabulary test is the exception**: there an
    English-looking word *is* the test.
 
-Choices are built for item *n* from the headword and its primary definition only — the sentence
-context that SPEC-066 uses is deliberately absent: this is a vocabulary test, not a reading test.
+Choices are built for item *n* from the headword and **one** definition — the sentence context
+that SPEC-066 uses is deliberately absent: this is a vocabulary test, not a reading test.
+
+**Which definition** matters as much as the filter. An entry's senses are not ordered by
+everydayness (`tête` opens with "a bright spark, a quick study" and `jour` with "daylight"), so the
+key is the first sense that is not an idiom: one that does not open with an article, from the
+entry's own order. That yields chapeau → "hat", debout → "standing", jour → "day", tête → "head
+(part of the body)", sang → "blood". The chosen sense is moved to the front of the item's own
+entry copy, so the prompt and the learner see it first; the loader's shared entry is never
+mutated (the Word List reads it too).
 
 ### The item
 
@@ -753,10 +765,16 @@ Three implementation notes belong here rather than in the body:
 4. **The retake cooldown was removed (2026-12-05).** `level_test.retake_wait` went with it; the
    result's Retake button is always available. The exposure list still keeps a retake from
    repeating the words already seen, so a second run is a fresh sample rather than a truer one.
-5. **The vocabulary count was withdrawn (2026-12-05).** The bounded-count estimator, its three
+5. **The item pool needed three more rules after a live run (2026-12-05).** Beyond the
+   cross-reference filter, the endpoint now rejects form/notation descriptions anywhere in the
+   definition, heads under three characters or containing digits, proper nouns, and POS
+   disagreements; and it chooses the plainest sense rather than the first line of the entry.
+   Those were `tete` (a verb form), `maths` (a clipping), `ku` (a letter name), `flo` (a name),
+   `chapeau`/`debout` (secondary senses).
+6. **The vocabulary count was withdrawn (2026-12-05).** The bounded-count estimator, its three
    strings and the result block are gone; the level and interval remain. It was the least
    defensible claim in the feature and the most confusing part of the screen.
-6. **Mobile has no component tests in this repo.** The vitest config only collects
+7. **Mobile has no component tests in this repo.** The vitest config only collects
    `apps/mobile/lib/**`, so the mobile screen is verified by the device run; its storage layer is
    plain functions the web tests' logic already covers.
 
@@ -780,6 +798,7 @@ Three implementation notes belong here rather than in the body:
      not collect. Open.
    False friends ("pain", "chat", "même") are filtered too, on purpose: an English reader believes
    they know them, so their difficulty is not the band's difficulty either.
-2. **Polysemy.** The key is the entry's primary definition; a learner who knows a secondary sense
-   is marked wrong. The prompt forbids another sense as a *distractor*, but not as a *key*.
-   Multi-sense keys ("any listed sense counts") need answer-capture UI and are deferred.
+2. **Polysemy.** Partly addressed: the key is now the plainest sense (dictionary order, idioms
+   skipped), so `tête` no longer asks about "a bright spark". It is still one sense, and a learner
+   who knows a different one is marked wrong — "any listed sense counts" needs answer-capture UI
+   and is deferred.
