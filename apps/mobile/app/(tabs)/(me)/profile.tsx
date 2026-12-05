@@ -11,6 +11,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useSubscription } from '@/contexts/SubscriptionContext';
 import { useProgress } from '@/hooks/use-progress';
+import { LevelPicker } from '@/components/settings/LevelPicker';
 import { useChannelPreferences } from '@/hooks/use-channel-preferences';
 import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
@@ -37,45 +38,6 @@ const PLANS = [
 /** Language level selector — shows all 7 levels (1–7).
  *  Falls back to CEFR labels when the language's primary exam scale does not
  *  cover a level (e.g. JLPT has no N1+ level → level 7 shows "CEFR C2"). */
-function LevelPicker({ l2Code, value, onChange, t }: {
-  l2Code: string; value: number | undefined; onChange: (level: number) => void; t: (key: string) => string;
-}) {
-  const scaleId = primaryScale(l2Code);
-
-  const options = useMemo(() => {
-    // Show all 7 levels, using CEFR fallback for levels missing from the primary scale
-    const result = [];
-    for (let num = 1; num <= 7; num++) {
-      const { label, prefix } = getLevelLabelWithFallback(num, scaleId);
-      result.push({ value: num, label: `${prefix} ${label}` });
-    }
-    return result;
-  }, [scaleId]);
-
-  const selectedLabel = value ? options.find((o) => o.value === value)?.label : null;
-
-  // Native menu actions; `state: 'on'` shows a checkmark on the selected level.
-  const actions = options.map((opt) => ({
-    id: String(opt.value),
-    title: opt.label,
-    state: (value === opt.value ? 'on' : 'off') as 'on' | 'off',
-  }));
-
-  return (
-    <MenuView
-      onPressAction={({ nativeEvent }) => onChange(Number(nativeEvent.event))}
-      actions={actions}
-    >
-      <Pressable className="flex-row items-center justify-between rounded-lg border border-border bg-card px-3 py-2.5">
-        <Text className={`text-sm ${selectedLabel ? 'text-foreground' : 'text-muted-foreground'}`}>
-          {selectedLabel ?? t('msg.select_your_level')}
-        </Text>
-        <ChevronDown size={16} color={ICON_MUTED} />
-      </Pressable>
-    </MenuView>
-  );
-}
-
 export default function ProfileScreen() {
   const { user, logout } = useAuth();
   const { l1Lang, l2Lang } = useLanguage();

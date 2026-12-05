@@ -8,6 +8,7 @@ import { useResponsive } from '@/hooks/use-responsive';
 import * as Dialog from '@/components/ui/dialog';
 import { LanguagePicker } from '@/components/LanguagePicker';
 import { ICON_MUTED } from '@/lib/theme-colors';
+import { readStoredLevel } from '@/hooks/use-progress-level';
 
 /** True when the user is already on the Explore tab (media index). */
 function isExplore(segments: string[]): boolean {
@@ -40,6 +41,11 @@ export function LanguageSwitcher() {
     await setL1Lang(l1);
     await setL2Lang(l2);
     setOpen(false);
+    // Ask once on the way into a language that has no level yet.
+    if (l2Changed && (await readStoredLevel(l2)) === undefined) {
+      router.push('/level-setup' as never);
+      return;
+    }
     // Changing L2 invalidates the current page's content, so always return
     // to Explore. An L1-only change keeps the user on the same page.
     if (l2Changed && !isExplore(segments)) {

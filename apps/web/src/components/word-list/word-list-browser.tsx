@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { ChevronDown, ChevronRight, Loader2, Search, X } from 'lucide-react';
 import {
@@ -321,17 +320,9 @@ export function WordListBrowser({ l1, l2, result }: WordListBrowserProps) {
     <div className="mx-auto w-full max-w-7xl px-4 py-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-foreground">{t('title.word_list')}</h1>
-        <div className="flex flex-wrap items-center gap-3">
-          <Link
-            href={`/${l1}/${l2}/level-test`}
-            className="text-sm text-primary underline-offset-2 hover:underline"
-          >
-            {t('level_test.cta_from_word_list')}
-          </Link>
-          {isHsk && (
-            <ScalePills l2={l2} value={filters.scale} onChange={(scale) => update({ scale })} />
-          )}
-        </div>
+        {isHsk && (
+          <ScalePills l2={l2} value={filters.scale} onChange={(scale) => update({ scale })} />
+        )}
       </div>
 
       <div className="mb-3 flex flex-col gap-3">

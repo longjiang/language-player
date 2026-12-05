@@ -340,13 +340,6 @@ export default function WordListScreen() {
         )}
       </View>
 
-      <Pressable
-        onPress={() => router.push('/(tabs)/(vocab)/level-test' as never)}
-        className="px-4 pb-2"
-        accessibilityRole="button"
-      >
-        <Text className="text-sm text-primary underline">{t('level_test.cta_from_word_list')}</Text>
-      </Pressable>
 
       <ScrollView
         horizontal

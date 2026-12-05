@@ -1010,12 +1010,14 @@
         "name": "{level, select, 1{初級一} 2{初級二} 3{初級三} 4{中級一} 5{中級二} 6{高級一} 7{高級二} other{{level}}}",
         "topik": "{1:TOPIK準1級,2:TOPIK 1級,3:TOPIK 2級,4:TOPIK 3級,5:TOPIK 4級,6:TOPIK 5級,7:TOPIK 6級}"
     },
+    "level_setup": {
+        "title": "你的水準如何？"
+    },
     "level_test": {
         "applied": "已經是你的等級",
         "applied_toast": "你的等級現在是 {level}",
         "apply": "將 {level} 設為我的等級",
         "choose_prompt": "「{word}」是什麼意思？",
-        "cta_from_word_list": "不確定自己在哪個等級？做個測試",
         "cta_profile": "不確定？測一下我的水平",
         "disclaimer": "這是 24 題測試的估算，不是考試成績。",
         "generating": "正在產生選項…",

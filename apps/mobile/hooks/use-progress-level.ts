@@ -44,6 +44,21 @@ function parseLevel(raw: unknown): number | undefined {
  *
  * Cloud sync is handled separately by useProgress() at the page/layout level.
  */
+/** Async read for a handler (onboarding, language switch) before navigating. */
+export async function readStoredLevel(l2Code: string): Promise<number | undefined> {
+  if (levelCache.has(l2Code)) return levelCache.get(l2Code);
+  try {
+    const raw = await SecureStore.getItemAsync(STORAGE_KEY);
+    if (!raw) return undefined;
+    const store = JSON.parse(raw) as Record<string, { level?: unknown } | null>;
+    const level = parseLevel(store?.[l2Code]?.level);
+    levelCache.set(l2Code, level);
+    return level;
+  } catch {
+    return undefined;
+  }
+}
+
 export function useProgressLevel(l2Code: string): number | undefined {
   const cacheGenRef = useRef(cacheGeneration);
   const [level, setLevel] = useState<number | undefined>(

@@ -1023,12 +1023,14 @@
         "name": "{level, select, 1{초급 I} 2{초급 II} 3{초급 III} 4{중급 I} 5{중급 II} 6{고급 I} 7{고급 II} other{{level}}}",
         "topik": "{1:TOPIK 1급 이전,2:TOPIK 1급,3:TOPIK 2급,4:TOPIK 3급,5:TOPIK 4급,6:TOPIK 5급,7:TOPIK 6급}"
     },
+    "level_setup": {
+        "title": "당신의 레벨은?"
+    },
     "level_test": {
         "applied": "이미 내 레벨입니다",
         "applied_toast": "이제 레벨은 {level}입니다",
         "apply": "{level}을(를) 내 레벨로 설정",
         "choose_prompt": "“{word}”은(는) 무슨 뜻인가요?",
-        "cta_from_word_list": "내 레벨이 궁금하다면? 테스트 보기",
         "cta_profile": "잘 모르겠다면? 내 레벨 측정",
         "disclaimer": "24문항 테스트의 추정치이며 시험 결과가 아닙니다.",
         "generating": "선택지 작성 중…",

@@ -13,6 +13,7 @@ import { router } from 'expo-router';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { LanguagePicker } from '@/components/LanguagePicker';
 import { e2e } from '@/lib/e2e';
+import { readStoredLevel } from '@/hooks/use-progress-level';
 
 export default function SelectLanguageScreen() {
   const { setL1Lang, setL2Lang } = useLanguage();
@@ -21,6 +22,13 @@ export default function SelectLanguageScreen() {
   async function handleConfirm(l1: string, l2: string) {
     await setL1Lang(l1);
     await setL2Lang(l2);
+    // The level drives the video filter, hard-word highlighting and review
+    // ordering, so a language with no level gets asked once before the tabs.
+    const level = await readStoredLevel(l2);
+    if (level === undefined) {
+      router.replace('/level-setup' as any);
+      return;
+    }
     // Land on Explore (media tab) after onboarding, not the bare tabs stack.
     router.replace('/(tabs)/(media)' as any);
   }

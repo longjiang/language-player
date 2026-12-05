@@ -20,6 +20,25 @@ function parseLevel(raw: unknown): number | undefined {
 }
 
 /**
+ * Read a stored level synchronously, without the hook.
+ *
+ * Used where a decision must be made *before* navigating — the language
+ * switcher and the onboarding flow both need to know whether this L2 has a
+ * level yet, and a hook cannot be called from those callbacks.
+ */
+export function readStoredLevel(l2Code: string): number | undefined {
+  if (typeof window === 'undefined') return undefined;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return undefined;
+    const store: ProgressStore = JSON.parse(raw);
+    return parseLevel(store[l2Code]?.level);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Lightweight hook that reads the user's proficiency level for a given L2
  * from localStorage ONLY — no cloud fetch, no sync.
  */

@@ -193,6 +193,7 @@ export default function RootLayout() {
                         <Stack.Screen name="login" options={{ presentation: 'modal' }} />
                         <Stack.Screen name="register" options={{ presentation: 'modal' }} />
                         <Stack.Screen name="select-language" options={{ presentation: 'modal' }} />
+                        <Stack.Screen name="level-setup" options={{ presentation: 'modal' }} />
                         <Stack.Screen name="go-pro-error" />
                         <Stack.Screen name="go-pro-success" />
                       </Stack>

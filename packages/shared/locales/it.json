@@ -1023,12 +1023,14 @@
         "name": "{level, select, 1{Principiante I} 2{Principiante II} 3{Principiante III} 4{Intermedio I} 5{Intermedio II} 6{Avanzato I} 7{Avanzato II} other{{level}}}",
         "topik": "{1:Pre-TOPIK 1,2:TOPIK 1,3:TOPIK 2,4:TOPIK 3,5:TOPIK 4,6:TOPIK 5,7:TOPIK 6}"
     },
+    "level_setup": {
+        "title": "Qual è il tuo livello?"
+    },
     "level_test": {
         "applied": "È già il tuo livello",
         "applied_toast": "Il tuo livello ora è {level}",
         "apply": "Usa {level} come mio livello",
         "choose_prompt": "Cosa significa «{word}»?",
-        "cta_from_word_list": "Non sai che livello hai? Fai il test",
         "cta_profile": "Non sei sicuro? Metti alla prova il mio livello",
         "disclaimer": "Una stima da 24 domande, non un risultato d'esame.",
         "generating": "Scrittura delle opzioni…",

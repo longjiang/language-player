@@ -1023,12 +1023,14 @@
         "name": "{level, select, 1{初心者 I} 2{初心者 II} 3{初心者 III} 4{中級 I} 5{中級 II} 6{上級 I} 7{上級 II} other{{level}}}",
         "topik": "{1:Pre-TOPIK 1,2:TOPIK 1,3:TOPIK 2,4:TOPIK 3,5:TOPIK 4,6:TOPIK 5,7:TOPIK 6}"
     },
+    "level_setup": {
+        "title": "あなたのレベルは？"
+    },
     "level_test": {
         "applied": "すでにあなたのレベルです",
         "applied_toast": "レベルを {level} に設定しました",
         "apply": "{level} を自分のレベルにする",
         "choose_prompt": "「{word}」の意味は？",
-        "cta_from_word_list": "自分のレベルがわからない？テストを受ける",
         "cta_profile": "わからない？レベルを測る",
         "disclaimer": "24問のテストによる推定で、試験の結果ではありません。",
         "generating": "選択肢を作成中…",

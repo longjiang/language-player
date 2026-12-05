@@ -569,6 +569,7 @@ shared interface above.
 | Piece | Path |
 |---|---|
 | Route (web) | `apps/web/src/app/[l1]/[l2]/level-test/page.tsx` |
+| Level step (web) | `apps/web/src/components/level-setup.tsx`, used by `apps/web/src/app/(public)/language-select/language-select-flow.tsx` (onboarding, step 2) and `apps/web/src/app/[l1]/[l2]/level-setup/page.tsx` (after switching) |
 | Nav entry | `apps/web/src/components/layout/header.tsx` — Study group, `title.level_test`, gated on `supportsWordList` |
 | Intro / start screen | `apps/web/src/components/level-test/level-test-intro.tsx` |
 | Item card | `apps/web/src/components/level-test/level-test-item.tsx` |
@@ -578,15 +579,27 @@ shared interface above.
 | Prompt + validator | `packages/utils/src/level-test-choices.ts` |
 | Choice manager | `packages/utils/src/level-test-manager.ts` |
 | Types + gate | `packages/shared/src/level-test.ts` (`supportsLevelTest` = `supportsWordList`) |
-| Mobile screens | `apps/mobile/app/(tabs)/(vocab)/level-test.tsx`, `level-test-result.tsx` |
+| Mobile screens | `apps/mobile/app/(tabs)/(vocab)/level-test.tsx`, `level-test-result.tsx`, `apps/mobile/app/level-setup.tsx` |
+| Level step (mobile) | `apps/mobile/components/settings/LevelPicker.tsx`, used by `select-language.tsx`, `level-setup.tsx` and the profile |
 | Mobile components | `apps/mobile/components/level-test/{Intro,Item,Result}.tsx` |
 | Mobile nav | `apps/mobile/components/layout/HamburgerDrawer.tsx` + `(vocab)/_layout.tsx` |
 | Endpoint | `zerotohero-python-server/routes/word_list.py` (same blueprint, same index) |
 | Tests | `packages/utils/src/level-test.test.ts`, `level-test-choices.test.ts`, `apps/web/src/hooks/use-level-test.test.tsx` (start → item → answer), `zerotohero-python-server/test_level_test.py` |
 
 The nav entry sits next to Word List: both answer "what vocabulary belongs to my level", one by
-browsing and one by testing. The profile page's `LanguageLevelSelect` gains a "Not sure? Test my
-level" link beneath it; the Word List header gains the same link (`level_test.cta_from_word_list`).
+browsing and one by testing. **Where the offer lives** (2026-12-05, after the first live runs):
+
+| Surface | What |
+|---|---|
+| Study nav (web) / drawer (mobile) | the test itself |
+| Profile, under the level picker | "Not sure? Test my level" |
+| **Onboarding**, step 2 after choosing languages | a level picker + the same test link, asked only when this L2 has no level yet |
+| **Switching** to an L2 with no level (web switcher, mobile switcher) | the same level step, then explore |
+
+The Word List header link was **removed** on 2026-12-05: the Study menu already offers the test on
+the page it appears on (`level_test.cta_from_word_list` went with it), and two different wordings
+for one offer read as two different features. The level step is deliberately not only onboarding —
+switching languages is the other moment a level is missing, and every difficulty surface reads it.
 
 ## Simulation — the numbers this spec claims
 
@@ -636,7 +649,8 @@ computed or rendered anywhere** — the estimator has no size function at all (D
 
 ## i18n
 
-27 new keys, all 18 locales, `level_test.*` + `title.level_test` (English **Level Test**;
+27 new keys, all 18 locales, `level_test.*` + `title.level_test` + `level_setup.title` (English
+**Level Test**, **What's your level?**;
 zh-Hans 水平测试, ja レベルテスト, de Einstufungstest, …). The full list is in the Phase 3
 work item; the ones with format arguments are:
 
@@ -728,6 +742,8 @@ does not collect (D8). That work is not planned here.
    no duplicate stems, correct option = the entry's definition), retried **once** with the
    rejection reason, and the item is replaced on failure — there is no programmatic fallback.
 9. A retake can be started at any time; no cooldown is enforced and no countdown is shown.
+9b. Onboarding asks for the level once, after the language pair and only when that L2 has none;
+   switching to an L2 with no level shows the same step. The Word List header shows no test link.
 10. The run survives a tab close or app background and resumes; the quit guard asks first.
 11. Every string is a `level_test.*` key present in all 18 locales; no hardcoded English.
 12. The result is fully operable by keyboard and by screen reader on web; the item card survives
@@ -774,7 +790,12 @@ Three implementation notes belong here rather than in the body:
 6. **The vocabulary count was withdrawn (2026-12-05).** The bounded-count estimator, its three
    strings and the result block are gone; the level and interval remain. It was the least
    defensible claim in the feature and the most confusing part of the screen.
-7. **Mobile has no component tests in this repo.** The vitest config only collects
+7. **Onboarding and switching now ask for the level (2026-12-05).** Web: step 2 of
+   `/language-select`, plus `/[l1]/[l2]/level-setup` reached from the switcher. Mobile: the same
+   step in `select-language.tsx` and `level-setup.tsx`, triggered from the drawer switcher. Both
+   read the stored level before navigating, so a language that already has one is never asked
+   twice.
+8. **Mobile has no component tests in this repo.** The vitest config only collects
    `apps/mobile/lib/**`, so the mobile screen is verified by the device run; its storage layer is
    plain functions the web tests' logic already covers.
 

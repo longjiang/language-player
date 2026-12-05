@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useLanguage } from '@/providers/language-provider';
 import { useT } from '@/hooks/use-t';
 import { languageName, pickRedirectTarget } from '@/lib/language-data';
+import { readStoredLevel } from '@/hooks/use-progress';
 import { ChevronDown } from 'lucide-react';
 import { LanguagePicker } from '@/components/language-picker';
 import {
@@ -22,8 +23,12 @@ export function LanguageSwitcher() {
   const [open, setOpen] = useState(false);
 
   function handleConfirm(newL1: string, newL2: string) {
-    const target = pickRedirectTarget(pathname);
-    setLanguagePair(newL1, newL2, target ?? 'explore');
+    const target = pickRedirectTarget(pathname) ?? 'explore';
+    // An L2 with no level gets asked once, on the way in: the level drives the
+    // video filter, hard-word highlighting and review ordering, so switching
+    // into a language without one would silently fall back to defaults.
+    const needsLevel = readStoredLevel(newL2) === undefined;
+    setLanguagePair(newL1, newL2, needsLevel ? 'level-setup' : target);
     setOpen(false);
   }
 
