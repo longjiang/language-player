@@ -9,8 +9,8 @@
   by SHA-256 per user. Free users keep 3 ebooks and 3 images per language on the shelf; Pro
   users keep 50 of each per language.
 - **Status**: **draft — decisions D1–D10 resolved 2026-12-05; not approved for implementation.**
-  One required ADR (ADR-0058) must be accepted before Phase 2. One conflict is open (§ Open
-  Questions 1).
+  One required ADR (ADR-0058) must be accepted before Phase 2. One question is open: whether removing a
+  book on one device removes it everywhere (§ Open Questions 1).
 - **Created**: 2026-12-05
 - **Updated**: 2026-12-05 (decisions D1–D10 recorded)
 - **ROADMAP Phase**: Phase 5 (Content Features — Reading); the store it builds on is cross-cutting
@@ -354,7 +354,7 @@ The image reader's shelf is the gallery (SPEC-090). Sync differs from ebooks in 
   side ≤ `IMAGE_OCR_MAX_DIM`, PNG kept lossless for text, JPEG otherwise, stepped down to ≤
   `IMAGE_OCR_MAX_PAYLOAD_BYTES`). That copy is what is uploaded and what the reader displays.
   The full-resolution original is not uploaded. The consequence is that the stored image is
-  smaller than the original. (Open Questions 2.)
+  smaller than the original. This is accepted by the product owner (Resolved Questions).
 - **The OCR result is synced** (D7). The OCR markdown is stored as `ocr_markdown` on the image row,
   so another device does not re-run `/vision`. The server's `/vision` cache is keyed by image
   bytes and by prompt. The uploaded bytes are the same for every device, so the server cache
@@ -508,7 +508,7 @@ Do not log book titles, file names or content. Hashes and file ids are fine.
 | Risk | Mitigation |
 |---|---|
 | Hashing a large EPUB on a phone is slow | Hash is a stage in the single import bar; it runs once per import and is cached per file |
-| The synced image is lower-resolution than the original | Accepted (D4); the OCR-quality copy is what the reader shows. Open Question 2 |
+| The synced image is lower-resolution than the original | Accepted by the product owner (D4); the OCR-quality copy is what the reader shows on every device |
 | "Sync all" or downgrade removes books the user wanted | Warning lists the exact items before any removal; delete-all needs a second confirmation |
 | Offline device adds books past the limit | Device enforces at add time; server enforces at upload init; the over-limit item stays local with a clear state |
 | EPUB embedding script | `attachment` disposition only; the reader renders its own content (SPEC-113 Future kinds) |
@@ -547,18 +547,18 @@ authoritative answers; the reasons are kept so future readers can see why.
 
 ## Open Questions
 
-1. **Conflict: when does upload happen?** The original requirement says a book uploads **when the
-   user opens it**. D8 says uploads happen **during import**, in the loading bar. This spec follows
-   D8 (upload during import) and keeps open-triggered upload only for items that failed or were not
-   uploaded. The product owner should confirm this, because it changes what "upload on open" means.
-2. **Downscaled image as the only copy.** Storing only the OCR-size image means the shelf cannot
-   show the full-resolution original on another device. Confirm that is acceptable, or whether a
-   larger display copy (e.g. longest side 2048 px at 2 MiB) is wanted.
-3. **Downgrade removal.** Removal is immediate in the current rule. Should there be a grace period
-   (e.g. 30 days) during which the items are offline-only and can be restored by re-upgrading?
-4. **Trial.** Recommended: trial counts as Pro (ADR-0034). Confirm.
-5. **Removing a book on one device.** Current spec: "remove from shelf" removes the server copy for
-   everyone, which is irreversible after a grace window. Confirm the Dropbox-style reading.
+1. **Removing a book on one device — open.** Current spec: "remove from shelf" removes the server
+   copy for every device. No grace window is defined, so it is immediate and irreversible. Confirm
+   that this Dropbox-style reading is intended, or specify a grace period.
+
+## Resolved Questions (2026-12-05)
+
+- **Upload trigger.** "Open" means **import**. Upload happens during import in the single progress
+  bar (D8). The open-triggered path applies only to items that failed or were never uploaded.
+- **Image copy.** The downscaled OCR-size image is the only copy. The product owner accepts that
+  another device cannot show the full-resolution original. No 2048 px display copy.
+- **Downgrade removal.** Removal is immediate. No grace period.
+- **Trial.** A trial is a Pro subscription and counts as Pro everywhere in this spec.
 
 ## Phasing
 
