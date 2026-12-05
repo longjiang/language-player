@@ -17,6 +17,13 @@ import { loadImageGallery, saveImageGallery } from '@/lib/image-reader-store';
 import { isUnreadableRecordError } from '@/lib/epub-store';
 import { epubStorageErr } from '@/lib/epub-log';
 import { downscaleImage } from '@/lib/downscale-image';
+import {
+  FirstEnablePrompt,
+  useFirstEnable,
+  type ShelfCandidate,
+  type ShelfRemoval,
+} from '@/components/reader/shelf-first-enable-prompt';
+import { IMAGE_SYNC_MAX_BYTES, FREE_SHELF_PER_LANGUAGE, PRO_SHELF_PER_LANGUAGE } from '@langplayer/shared';
 import { logerr, logwarn } from '@/lib/logger';
 import {
   ImageIcon, Loader2, Clipboard, Upload, X, Plus, PanelRight, PanelRightClose, TriangleAlert, RefreshCw,
@@ -118,6 +125,7 @@ function imageFilesFromItems(items: DataTransferItemList | DataTransferItem[]): 
 export default function ImageReaderPage() {
   const { l1, l2 } = useLanguage();
   const shelf = useShelf();
+  const imagesFirstEnable = useFirstEnable('images');
   const t = useT();
 
   const [images, setImages] = useState<ImageEntry[]>([]);
@@ -132,6 +140,116 @@ export default function ImageReaderPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   /** True once the persisted gallery has been loaded. Persisting is a no-op until then. */
   const [initialized, setInitialized] = useState(false);
+
+  /**
+   * The image dialog's lists (SPEC-130 § First enable).
+   *
+   * An image's stored copy is the downscaled OCR payload, so its size is only
+   * known after downscaling. The dialog measures each pending image once, then
+   * applies the same rules as the upload: per language, the newest images that
+   * fit the byte cap and the plan limit upload; the rest are removed with the
+   * reason that disqualified them.
+   */
+  const [imagePlan, setImagePlan] = useState<{
+    upload: ShelfCandidate[];
+    remove: ShelfRemoval[];
+  } | null>(null);
+  const measuring = useRef(false);
+
+  // Only the boolean gates this effect: `imagesFirstEnable` is a fresh tuple
+  // each render, so depending on it would cancel the measuring pass on every
+  // render and it would never finish.
+  const imagesFirstEnableNeeded = imagesFirstEnable[0];
+  useEffect(() => {
+    if (!imagesFirstEnableNeeded || measuring.current) return;
+    const pending = images.filter((im) => im.dataUrl);
+    if (pending.length === 0) {
+      setImagePlan({ upload: [], remove: [] });
+      return;
+    }
+    measuring.current = true;
+    let cancelled = false;
+    (async () => {
+      const limit = shelf.limit || FREE_SHELF_PER_LANGUAGE;
+      // Newest first, matching the book rule's "most recently added kept".
+      const ordered = [...pending].reverse();
+      const accepted: Record<string, number> = {};
+      const upload: ShelfCandidate[] = [];
+      const remove: ShelfRemoval[] = [];
+      for (const entry of ordered) {
+        let byteSize: number;
+        try {
+          // The exact copy that would be uploaded, so the size verdict is real.
+          const payload = await downscaleImage(entry.dataUrl);
+          byteSize = Math.ceil((payload.length * 3) / 4);
+        } catch (err) {
+          epubLog(`image sync: could not measure "${entry.name}": ${errMsg(err)}`);
+          byteSize = entry.dataUrl.length;
+        }
+        if (cancelled) return;
+        const candidate: ShelfCandidate = {
+          id: entry.id,
+          name: entry.title || entry.name,
+          byteSize,
+          l2: l2.code,
+        };
+        const already = accepted[l2.code] ?? 0;
+        if (byteSize > IMAGE_SYNC_MAX_BYTES) {
+          remove.push({ ...candidate, reason: 'size' });
+        } else if (already >= limit) {
+          remove.push({ ...candidate, reason: 'limit' });
+        } else {
+          accepted[l2.code] = already + 1;
+          upload.push(candidate);
+        }
+      }
+      if (!cancelled) setImagePlan({ upload, remove });
+    })();
+    return () => {
+      cancelled = true;
+      measuring.current = false;
+    };
+    // Deliberately not re-run when the gallery changes: the lists are measured
+    // once when the dialog opens, and re-measuring on every OCR update would
+    // make the dialog flicker its verdicts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [imagesFirstEnableNeeded, l2.code, shelf.limit]);
+
+  /** Upload the listed images, then remove the listed ones. */
+  const handleImagesUploadAll = useCallback(async () => {
+    if (!imagePlan) return;
+    for (const candidate of imagePlan.upload) {
+      const entry = images.find((im) => im.id === candidate.id);
+      if (!entry) continue;
+      try {
+        const payload = await downscaleImage(entry.dataUrl);
+        const result = await shelf.syncImage({
+          payloadDataUrl: payload,
+          l2: candidate.l2,
+          title: candidate.name,
+          ocrMarkdown: entry.md ?? '',
+        });
+        if (!result.ok) {
+          epubLog(`image sync: "${candidate.name}" stayed local (${result.error ?? 'upload failed'})`);
+        }
+      } catch (err) {
+        epubLog(`image sync of "${candidate.name}" failed: ${errMsg(err)}`);
+      }
+    }
+    const removeIds = new Set(imagePlan.remove.map((item) => item.id));
+    if (removeIds.size > 0) {
+      setImages((prev) => prev.filter((im) => !removeIds.has(im.id)));
+    }
+    setImagePlan(null);
+  }, [imagePlan, images, shelf]);
+
+  /** Remove every pending image from this device; nothing is uploaded. */
+  const handleImagesRemoveAll = useCallback(async () => {
+    setImages([]);
+    setCurrentId(null);
+    setPreviewId(null);
+    setImagePlan(null);
+  }, []);
 
   const current = useMemo(
     () => images.find((im) => im.id === currentId) ?? null,
@@ -562,6 +680,21 @@ export default function ImageReaderPage() {
 
   return (
     <div className="flex h-[calc(100vh-57px)] flex-col">
+      {imagesFirstEnable[0] && (
+        <FirstEnablePrompt
+          titleKey="title.sync_your_images"
+          uploading={imagePlan?.upload ?? []}
+          removing={imagePlan?.remove ?? []}
+          ready={imagePlan !== null}
+          isPro={shelf.isPro}
+          limit={shelf.limit || FREE_SHELF_PER_LANGUAGE}
+          proLimit={PRO_SHELF_PER_LANGUAGE}
+          maxMb={Math.round(IMAGE_SYNC_MAX_BYTES / (1024 * 1024))}
+          onUploadAll={handleImagesUploadAll}
+          onRemoveAll={handleImagesRemoveAll}
+          onAnswered={imagesFirstEnable[1]}
+        />
+      )}
       <div className="mx-auto mb-4 flex w-full max-w-7xl items-center gap-3 px-4 pt-6">
         {/* Title — human-readable LLM title, then file name. */}
         <h1 className="min-w-0 flex-1 truncate text-xl font-bold text-foreground">
