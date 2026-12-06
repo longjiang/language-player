@@ -22,6 +22,12 @@ PUT per book on open and on every page turn, a flush on page hide, a DELETE when
 the book is removed, and a pull on `refreshBooks()` that adopts a remote row only
 when it is newer than the device's own `lastReadAt`.
 
+Verified end to end against the live server (2026-12-06): an upsert returns
+`progress 0.42` and keeps the portable location (hash, href, label); a further
+read recomputes it to `0.84`; a stale replay (`lastReadAt` behind the stored row)
+is rejected and the position is kept; a delete tombstones the row and the next
+pull no longer lists it.
+
 Two decisions taken during implementation, both deviations from the text below:
 
 1. **Last-write-wins is on the server clock.** This spec says LWW by the
