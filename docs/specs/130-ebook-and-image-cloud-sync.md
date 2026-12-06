@@ -640,7 +640,9 @@ authoritative answers; the reasons are kept so future readers can see why.
 | Web: advertised limits, 18 locales | **done** | `pricing-section.tsx`, go-pro benefit lists, `translations.csv` |
 | Web: separate book and image first-enable dialogs (version-quoted copy, itemised upload/removal lists with reasons, non-dismissible, only Remove all / Upload all) | **done, typechecked, lint-clean** | `shelf-first-enable-prompt.tsx`; wired in `epub/page.tsx` and `image-reader/page.tsx` |
 | Web: per-language image gallery (SPEC-090) | **done** | `image-reader-store.ts` (keyed `gallery:<l2>`, legacy record adopted once) |
-| Mobile: everything (Phase 0 image store, upload, remote cards, green check, prompts, id migration) | **not started** | § Phasing |
+| Mobile: persisted per-language image gallery + last-image restore (Phase 0) | **done, typechecked, unit-tested** | `apps/mobile/lib/image-reader-store.ts` (+ test), `image-reader.tsx` |
+| Mobile: SHA-256 `bookId` and the `md5-` migration (progress sync prerequisite) | **done** | `apps/mobile/lib/book-hash.ts`, `sha256.ts`, `epub-store.ts` |
+| Mobile: shelf **upload/download**, remote cards, availability + green check, first-enable dialogs | **not started** | § Phasing |
 | Host probe (one EPUB + one PNG) | **passed 18/18 (2026-12-05)** against the real host and the live table | `scripts/probe-user-books.sh` |
 
 The **migration is applied** and the live table was verified (column set, RLS, the owner

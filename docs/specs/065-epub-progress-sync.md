@@ -11,7 +11,7 @@
 
 ## Status (2026-12-06)
 
-**Web is implemented; mobile is in progress.** The server half is live:
+**Web and mobile are implemented; runtime/device verification is outstanding.** The server half is live:
 `user_epub_books` is applied to the database, `/epub-books` (GET/PUT/DELETE) and
 the `epub_book` `/sync/push` handler share one rules module, and 27 server tests
 pin them. The shared portable-location helpers and the `epub_book` sync entity
@@ -21,6 +21,18 @@ Web sends progress from `apps/web/src/lib/epub-sync.ts`: a debounced, coalesced
 PUT per book on open and on every page turn, a flush on page hide, a DELETE when
 the book is removed, and a pull on `refreshBooks()` that adopts a remote row only
 when it is newer than the device's own `lastReadAt`.
+
+Mobile rides the durable outbox (`apps/mobile/lib/epub-sync.ts`): progress is
+enqueued on page turn, close and app background, coalesced per book, pulled back
+through the `epub_book` bridge, and reconciled at import. `bookId` is now the
+SHA-256 of the bytes (the old md5 digest survives as a local-only
+`contentDigest`), migrated in the background for existing books. The portable
+codec lives in `apps/mobile/lib/epub-portable-codec.ts` and uses the shared
+helpers, so both apps agree on the position model.
+
+Both readers now resume the book that was open when they were last left, and an
+explicit close clears that intent. On mobile the record is `lp_epub_last_open_v1`
+(per L2); on web it is a session-storage latch.
 
 Verified end to end against the live server (2026-12-06): an upsert returns
 `progress 0.42` and keeps the portable location (hash, href, label); a further
