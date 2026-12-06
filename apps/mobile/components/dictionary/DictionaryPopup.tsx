@@ -31,6 +31,7 @@ import { useRouter } from 'expo-router';
 import { useDictionaryContext } from '@/contexts/DictionaryContext';
 import { useSyncStatus } from '@/contexts/SyncStatusContext';
 import { useT } from '@/hooks/use-t';
+import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { useResponsive } from '@/hooks/use-responsive';
 import { ExternalLink, Copy, Check, Globe, X, ChevronDown, ChevronUp, Quote } from 'lucide-react-native';
 import { ICON_MUTED, ICON_PRIMARY } from '@/lib/theme-colors';
@@ -266,6 +267,10 @@ export function DictionaryPopup({
   // (e.g. "zh" not "zh-Hans"). Using the regional code here misses the cache
   // TokenizedText has already populated and can make the popup look empty.
   const l2 = baseCode(l2Lang.code);
+  // SPEC-080 Rule 10 (mobile parity): the phonetic reading is L2 content and is
+  // tagged like every other L2 run so the platform substitutes a face that can
+  // position its combining marks.
+  const glyphLang = useGlyphLang(l2Lang.code);
   const dict = useDictionary();
   const t = useT();
   const { status } = useSyncStatus();
@@ -731,11 +736,11 @@ export function DictionaryPopup({
                         : <Copy size={14} color={ICON_MUTED} />}
                     </Pressable>
                     {tokenPron ? (
-                      <Text className="text-sm text-muted-foreground">[{tokenPron}]</Text>
+                      <Text className="text-sm text-muted-foreground" lang={glyphLang}>[{tokenPron}]</Text>
                     ) : extractPhrases && phrasePronunciation ? (
                       /* Selection popup: the LLM pronunciation of the selected
                          phrase, next to the header (web parity). */
-                      <Text className="text-sm text-muted-foreground">[{phrasePronunciation}]</Text>
+                      <Text className="text-sm text-muted-foreground" lang={glyphLang}>[{phrasePronunciation}]</Text>
                     ) : null}
                   </View>
                   {lemmaForm && (

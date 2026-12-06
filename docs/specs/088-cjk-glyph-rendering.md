@@ -33,6 +33,18 @@ Decouple the two by using a **system font base + language tag**:
 
 3. **Readings are tagged too.** The furigana/kana reading runs (via `CTRubyAnnotation`) get the same language tag so kana/diacritics render in the right script.
 
+4. **Dictionary phonetic rows are tagged as well.** `DictionaryEntryCard` (compact
+   and full), `DictionaryPopup`'s header reading, and `WordListCard`'s fallback
+   pass `lang={glyphLang}` on the phonetic `Text`. The readings are IPA,
+   pinyin, jyutping, romaji or kana — L2 content, never UI text — so they must
+   be tagged like every other L2 run rather than inheriting the UI locale.
+   This is the mobile half of [SPEC-080](./080-web-lang-attribute-glyph-rendering.md)
+   Rule 10 (web counterpart: the untagged span inherited PingFang SC there and
+   drew the French nasal tilde after the vowel). RN has no `dir` attribute;
+   transcription is LTR, which is the default. `WordList` and the level-test
+   pronunciation row still render untagged readings because those components
+   carry no L2 code yet — a known gap, not a second fix.
+
 The result: line spacing comes from the system font (uniform), glyph shapes come from the language-tagged fallback font (correct variants), and the language tag bridges the two. This preserves the earlier "language-specific glyph rendering" behavior — it just moves it from *forcing a font* to *tagging the language*.
 
 ## How it works on iOS

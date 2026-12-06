@@ -266,6 +266,11 @@ Rule:
 - **Add the tag; do not add a font.** `--lp-font-latin` (Inter → Noto Sans)
   already ships zero-width combining marks with `GPOS` anchors. Tagging is
   what reaches it, and it keeps Rule 7's "one pure helper" surface intact.
+- **Mobile mirrors it.** The native cards, popup header and word-list fallback
+  tag the same readings with `lang={glyphLang}`; see
+  [SPEC-088](./088-cjk-glyph-rendering.md) § 4. RN has no `dir` attribute — a
+  transcription is LTR by default. (`WordList` and the level-test row still
+  render an untagged reading because those components carry no L2 code.)
 - **Codepoint coverage is not mark support.** When auditing a stack (Rule 6),
   confirm the mark's advance is `0` and a MarkToBase anchor exists for the
   base/mark pair — `cmap` membership alone proves nothing.

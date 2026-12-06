@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text } from 'react-native';
 import type { WordListWord } from '@langplayer/shared';
 import { DictionaryEntryCard } from '@/components/dictionary/DictionaryEntryCard';
+import { useGlyphLang } from '@/hooks/use-glyph-lang';
 
 interface WordListCardProps {
   word: WordListWord;
@@ -24,6 +25,8 @@ interface WordListCardProps {
  * indexing and the request.
  */
 export function WordListCard({ word, l1Code, l2Code, onPress }: WordListCardProps) {
+  // SPEC-080 Rule 10 (mobile parity): tag the fallback's phonetic reading.
+  const glyphLang = useGlyphLang(l2Code);
   if (!word.entry) {
     return (
       <View className="rounded-xl border border-border bg-card px-4 py-3">
@@ -31,7 +34,7 @@ export function WordListCard({ word, l1Code, l2Code, onPress }: WordListCardProp
           {word.head}
         </Text>
         {!!word.pronunciation && (
-          <Text className="mt-0.5 text-sm text-muted-foreground" numberOfLines={1}>
+          <Text className="mt-0.5 text-sm text-muted-foreground" numberOfLines={1} lang={glyphLang}>
             {word.pronunciation}
           </Text>
         )}

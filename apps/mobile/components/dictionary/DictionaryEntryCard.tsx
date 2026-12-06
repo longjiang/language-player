@@ -345,8 +345,12 @@ export function DictionaryEntryCard({
               <Text className="text-xs text-muted-foreground" lang={glyphLang}><RareGlyphText text={displayAlternate} /></Text>
             )}
             <SpeakButton text={displayHead} l2Code={l2Code} size={14} />
+            {/* SPEC-080 Rule 10 (mobile parity, SPEC-088): the phonetic row is
+                L2 content and carries the reading's language tag like every
+                other L2 run, so Core Text / textLocale substitute the right
+                face for its combining marks (e.g. the French nasal `ɑ̃`). */}
             {formattedPron ? (
-              <Text className="text-sm text-muted-foreground">{formattedPron}</Text>
+              <Text className="text-sm text-muted-foreground" lang={glyphLang}>{formattedPron}</Text>
             ) : null}
           </View>
           {badges}
@@ -501,7 +505,7 @@ export function DictionaryEntryCard({
       <View className="mt-2 flex-row flex-wrap items-center gap-2">
         <SpeakButton text={head} l2Code={l2Code} size={18} />
         {formattedPron && (
-          <Text className="text-base text-muted-foreground">{formattedPron}</Text>
+          <Text className="text-base text-muted-foreground" lang={glyphLang}>{formattedPron}</Text>
         )}
       </View>
 
