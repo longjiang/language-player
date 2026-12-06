@@ -1407,6 +1407,7 @@
         "pages_processed": "已处理 {count} 页",
         "paid_via": "通过 {processor} 支付",
         "password_reset_sent": "如果存在账户 {email}，我们已发送密码重置链接。",
+        "paste_image_here": "长按方框，然后选择“粘贴”。",
         "paste_youtube_url": "您也可以粘贴YouTube网址以导入。",
         "pay_once_forever": "一次支付，永久使用。",
         "payment_issue_desc": "您的付款出现问题。这可能是由于网络问题或支付方式问题。",

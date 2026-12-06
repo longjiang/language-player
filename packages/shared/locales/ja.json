@@ -1425,6 +1425,7 @@
         "pages_processed": "{count} ページ処理しました",
         "paid_via": "{processor}で支払い済み",
         "password_reset_sent": "{email}のアカウントが存在する場合、パスワードリセットリンクを送信しました。",
+        "paste_image_here": "ボックスを長押しして、「貼り付け」を選んでください。",
         "paste_youtube_url": "YouTubeのURLを貼り付けてインポートすることもできます。",
         "pay_once_forever": "一度支払えば、永久にアクセスできます。",
         "payment_issue_desc": "お支払いに問題が発生しました。ネットワークの問題やお支払い方法の不具合が原因である可能性があります。",

@@ -1470,6 +1470,7 @@
         "pages_processed": "{count} pages processed",
         "paid_via": "Paid via {processor}",
         "password_reset_sent": "If an account exists for {email}, we've sent a password reset link.",
+        "paste_image_here": "Press and hold the box, then choose Paste.",
         "paste_youtube_url": "You can also paste in YouTube URL to import.",
         "pay_once_forever": "Pay once, access forever.",
         "payment_issue_desc": "There was a problem with your payment. This could be due to a network issue or a problem with your payment method.",

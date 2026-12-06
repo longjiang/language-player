@@ -1425,6 +1425,7 @@
         "pages_processed": "{count} Seiten verarbeitet",
         "paid_via": "Bezahlt über {processor}",
         "password_reset_sent": "Falls ein Konto für {email} existiert, haben wir einen Link zum Zurücksetzen des Passworts gesendet.",
+        "paste_image_here": "Halte das Feld gedrückt und wähle „Einfügen“.",
         "paste_youtube_url": "Sie können auch eine YouTube-URL zum Importieren einfügen.",
         "pay_once_forever": "Einmal zahlen, lebenslangen Zugriff erhalten.",
         "payment_issue_desc": "Es gab ein Problem mit Ihrer Zahlung. Dies kann an einem Netzwerkproblem oder einem Problem mit Ihrer Zahlungsmethode liegen.",

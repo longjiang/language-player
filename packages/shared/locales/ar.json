@@ -1425,6 +1425,7 @@
         "pages_processed": "تمت معالجة {count} صفحة",
         "paid_via": "تم الدفع عبر {processor}",
         "password_reset_sent": "إذا كان هناك حساب لـ {email}، فقد أرسلنا رابط إعادة تعيين كلمة المرور.",
+        "paste_image_here": "اضغط مطولاً على المربع ثم اختر «لصق».",
         "paste_youtube_url": "يمكنك أيضًا لصق عنوان URL من YouTube للاستيراد.",
         "pay_once_forever": "ادفع مرة واحدة، وصول دائم.",
         "payment_issue_desc": "حدثت مشكلة في الدفع. قد يكون بسبب مشكلة في الشبكة أو طريقة الدفع.",

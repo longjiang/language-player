@@ -1425,6 +1425,7 @@
         "pages_processed": "Przetworzono {count} stron",
         "paid_via": "Opłacone przez {processor}",
         "password_reset_sent": "Jeśli konto dla {email} istnieje, wysłaliśmy link do resetowania hasła.",
+        "paste_image_here": "Przytrzymaj pole, a następnie wybierz „Wklej”.",
         "paste_youtube_url": "Możesz również wkleić adres URL YouTube, aby zaimportować.",
         "pay_once_forever": "Zapłać raz, dostęp na zawsze.",
         "payment_issue_desc": "Wystąpił problem z Twoją płatnością. Może to być spowodowane problemem sieciowym lub problemem z Twoją metodą płatności.",

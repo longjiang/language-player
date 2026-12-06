@@ -1425,6 +1425,7 @@
         "pages_processed": "{count} sayfa işlendi",
         "paid_via": "{processor} üzerinden ödendi",
         "password_reset_sent": "{email} için bir hesap varsa, şifre sıfırlama bağlantısı gönderdik.",
+        "paste_image_here": "Kutuyu basılı tutun ve “Yapıştır” seçeneğini seçin.",
         "paste_youtube_url": "İçe aktarmak için YouTube URL'sini de yapıştırabilirsiniz.",
         "pay_once_forever": "Bir kez ödeyin, süresiz erişin.",
         "payment_issue_desc": "Ödemenizle ilgili bir sorun oluştu. Bu, bir ağ sorunundan veya ödeme yönteminizle ilgili bir problemden kaynaklanıyor olabilir.",

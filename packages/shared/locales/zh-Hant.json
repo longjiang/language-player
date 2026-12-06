@@ -1406,6 +1406,7 @@
         "pages_processed": "已處理 {count} 頁",
         "paid_via": "透過 {processor} 付款",
         "password_reset_sent": "如果 {email} 有帳戶存在，我們已傳送密碼重設連結。",
+        "paste_image_here": "長按方框，然後選擇「貼上」。",
         "paste_youtube_url": "您也可以貼上YouTube網址來匯入。",
         "pay_once_forever": "一次付款，永久存取。",
         "payment_issue_desc": "付款出現問題。可能是網路問題或付款方式有誤。",

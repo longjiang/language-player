@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ClipboardEvent as ReactClipboardEvent } from 'react';
 import { IMAGE_READER_OCR_PROMPT, type SavedWordContext } from '@langplayer/shared';
 import { useLanguage } from '@/providers/language-provider';
 import { useShelf } from '@/hooks/use-shelf';
@@ -24,7 +24,7 @@ import {
   type ShelfRemoval,
 } from '@/components/reader/shelf-first-enable-prompt';
 import { IMAGE_SYNC_MAX_BYTES, FREE_SHELF_PER_LANGUAGE, PRO_SHELF_PER_LANGUAGE } from '@langplayer/shared';
-import { logerr, logwarn } from '@/lib/logger';
+import { log, logerr, logwarn } from '@/lib/logger';
 import {
   ImageIcon, Loader2, Clipboard, Upload, X, Plus, PanelRight, PanelRightClose, TriangleAlert, RefreshCw,
 } from 'lucide-react';
@@ -122,6 +122,73 @@ function imageFilesFromItems(items: DataTransferItemList | DataTransferItem[]): 
   return files;
 }
 
+/**
+ * Image files from a clipboard payload: `items` (desktop Chromium) plus
+ * `files` (iOS Safari fills `files` even when `items` carries no image — the
+ * paste event only exposes a copied photo this way). Deduplicated by identity,
+ * because the same `File` usually appears in both lists.
+ */
+function imageFilesFromClipboard(data: DataTransfer | null): File[] {
+  if (!data) return [];
+  const files: File[] = [];
+  const seen = new Set<File>();
+  const add = (file: File | null) => {
+    if (!file || seen.has(file) || !file.type.startsWith('image/')) return;
+    seen.add(file);
+    files.push(file);
+  };
+  for (const file of imageFilesFromItems(data.items ?? [])) add(file);
+  for (const file of Array.from(data.files ?? [])) add(file);
+  return files;
+}
+
+/** `items=[kind:type, …] files=<n>` for a paste event's payload — the only
+ *  evidence of what a device actually put on the clipboard. */
+function clipboardPayloadShape(data: DataTransfer | null): string {
+  const kinds: string[] = [];
+  const items = data?.items;
+  if (items) {
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      if (item) kinds.push(`${item.kind}:${item.type || '(none)'}`);
+    }
+  }
+  return `items=[${kinds.join(', ')}] files=${data?.files?.length ?? 0}`;
+}
+
+/** Decode a `data:image/…;base64,…` URL into a File (null when it is not one
+ *  or the base64 payload is unusable). */
+function fileFromDataUrl(dataUrl: string): File | null {
+  const match = /^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i.exec(dataUrl);
+  if (!match) return null;
+  try {
+    const binary = atob(match[2]!);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    const type = match[1]!;
+    return new File([bytes], `clipboard-${Date.now()}.${type.split('/')[1] || 'png'}`, { type });
+  } catch {
+    return null;
+  }
+}
+
+/** First image embedded as a `data:` URL in an HTML clipboard payload. Safari
+ *  sometimes exposes the copied photo only through `text/html`. */
+async function imageFromHtmlItems(items: ClipboardItem[]): Promise<File | null> {
+  for (const item of items) {
+    if (!item.types.includes('text/html')) continue;
+    try {
+      const html = await (await item.getType('text/html')).text();
+      const dataUrl = /src\s*=\s*["'](data:image\/[^"']+)["']/i.exec(html)?.[1];
+      const file = dataUrl ? fileFromDataUrl(dataUrl) : null;
+      if (file) return file;
+    } catch (err) {
+      log(`image reader paste: text/html payload unreadable — ${errMsg(err)}`);
+    }
+  }
+  return null;
+}
+
 export default function ImageReaderPage() {
   const { l1, l2 } = useLanguage();
   const shelf = useShelf();
@@ -134,6 +201,12 @@ export default function ImageReaderPage() {
   const [notice, setNotice] = useState<string | null>(null);
   /** Id of the image whose full-size preview dialog is open (current image). */
   const [previewId, setPreviewId] = useState<string | null>(null);
+  /** True while the paste-target dialog is open (the iOS Safari fallback —
+   *  `navigator.clipboard.read()` cannot deliver a copied photo there). */
+  const [pasteTargetOpen, setPasteTargetOpen] = useState(false);
+  /** True after a paste into that dialog's box produced no image. */
+  const [pasteTargetEmpty, setPasteTargetEmpty] = useState(false);
+  const pasteBoxRef = useRef<HTMLDivElement>(null);
   // Standard right-side sidebar: persistent collapsible panel on desktop, sheet on mobile.
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -528,36 +601,104 @@ export default function ImageReaderPage() {
 
   /** Triggered by window paste (Ctrl/Cmd+V) — read image from the clipboard. */
   const handlePaste = useCallback((e: ClipboardEvent) => {
-    const files = imageFilesFromItems(e.clipboardData?.items ?? []);
+    const files = imageFilesFromClipboard(e.clipboardData);
     if (files.length === 0) return;
     e.preventDefault();
+    log(`image reader paste: image via paste-event (${files.length} file(s)) ${clipboardPayloadShape(e.clipboardData)}`);
+    addFiles(files);
+    // A paste that lands outside the fallback dialog's box still counts, so the
+    // dialog must not stay open over the image it just added.
+    setPasteTargetOpen(false);
+  }, [addFiles]);
+
+  /**
+   * Paste into the fallback dialog's box — the iOS Safari path.
+   *
+   * A paste **event** is the documented cross-device way to receive a copied
+   * photo, but iOS only fills `clipboardData` when the paste target is editable
+   * (a `<textarea>` would receive text only), so the box is `contentEditable`.
+   */
+  const pasteIntoBox = useCallback((e: ReactClipboardEvent<HTMLDivElement>) => {
+    log(`image reader paste event: ${clipboardPayloadShape(e.clipboardData)}`);
+    const files = imageFilesFromClipboard(e.clipboardData);
+    // iOS inserts the pasted image into the box when the default is not
+    // prevented; the files are already in hand, so suppress it.
+    e.preventDefault();
+    // The window handler above listens on `window`, and React's synthetic
+    // event calls the native `stopPropagation` too — without this the same
+    // image would be added twice.
+    e.stopPropagation();
+    if (files.length === 0) {
+      setPasteTargetEmpty(true);
+      return;
+    }
+    log(`image reader paste: image via paste-event (${files.length} file(s))`);
+    setPasteTargetEmpty(false);
+    setPasteTargetOpen(false);
+    if (pasteBoxRef.current) pasteBoxRef.current.textContent = '';
     addFiles(files);
   }, [addFiles]);
 
-  /** Paste button — read the clipboard asynchronously (Chromium). */
+  /**
+   * Paste button. Tries the Clipboard API first (reliable on desktop
+   * Chromium/Android Chrome), then the HTML payload, and only then falls back
+   * to a paste-target dialog — iOS Safari commonly exposes no `image/*` type
+   * and rejects `navigator.clipboard.read()`, so the paste event is the only
+   * route that works there (SPEC-090 § Revision, 2026-12-06).
+   */
   const pasteFromButton = useCallback(async () => {
-    try {
-      const items = await navigator.clipboard.read();
-      for (const item of items) {
-        const imageType = item.types.find((type) => type.startsWith('image/'));
-        if (imageType) {
-          const blob = await item.getType(imageType);
-          const file = new File([blob], `clipboard-${Date.now()}.${imageType.split('/')[1] || 'png'}`, { type: imageType });
-          addFiles([file]);
+    const canRead = typeof navigator.clipboard?.read === 'function';
+    log(`image reader paste: navigator.clipboard.read=${canRead ? 'available' : 'unavailable'}`);
+    if (canRead) {
+      try {
+        const items = await navigator.clipboard.read();
+        for (const item of items) {
+          log(`image reader paste: item types=[${item.types.join(', ')}]`);
+          const imageType = item.types.find((type) => type.startsWith('image/'));
+          if (imageType) {
+            const blob = await item.getType(imageType);
+            const file = new File([blob], `clipboard-${Date.now()}.${imageType.split('/')[1] || 'png'}`, { type: imageType });
+            log(`image reader paste: image via api (${imageType})`);
+            addFiles([file]);
+            return;
+          }
+        }
+        const htmlFile = await imageFromHtmlItems(items);
+        if (htmlFile) {
+          log(`image reader paste: image via html-data-url (${htmlFile.type})`);
+          addFiles([htmlFile]);
           return;
         }
+        log(`image reader paste: no image in ${items.length} clipboard item(s); falling back to paste target`);
+      } catch (err) {
+        // non-info-level: the Clipboard API itself failed (iOS Safari, a
+        // permission denial, or no user gesture) — the stack is the only
+        // evidence of which, and this is the device-only failure the fallback
+        // exists for.
+        logerr(`image reader paste: navigator.clipboard.read failed — ${errMsg(err)}`);
+        log('image reader paste: falling back to paste target after a clipboard.read error');
       }
-      setNotice(t('msg.no_image_in_clipboard'));
-    } catch {
-      setNotice(t('msg.no_image_in_clipboard'));
+    } else {
+      log('image reader paste: falling back to paste target (no clipboard.read)');
     }
-  }, [addFiles, t]);
+    setPasteTargetEmpty(false);
+    setPasteTargetOpen(true);
+  }, [addFiles]);
 
   // Global Ctrl/Cmd+V handler — intercept image pastes on all OSes.
   useEffect(() => {
     window.addEventListener('paste', handlePaste as EventListener);
     return () => window.removeEventListener('paste', handlePaste as EventListener);
   }, [handlePaste]);
+
+  // Radix focuses the dialog's close button on open, but the paste box is the
+  // whole point of this dialog — and iOS only offers its Paste menu on a
+  // focused editable target.
+  useEffect(() => {
+    if (!pasteTargetOpen) return;
+    const timer = window.setTimeout(() => pasteBoxRef.current?.focus(), 50);
+    return () => window.clearTimeout(timer);
+  }, [pasteTargetOpen]);
 
   const handleDrop = useCallback((e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -893,6 +1034,53 @@ export default function ImageReaderPage() {
           <DialogTitle className="sr-only">
             {previewEntry?.title || previewEntry?.name || t('title.image_reader')}
           </DialogTitle>
+        </DialogContent>
+      </Dialog>
+
+      {/* Paste target — the fallback for a clipboard the API cannot read (iOS
+          Safari). The user long-presses the box and taps Paste; the paste event
+          then delivers the photo. Desktop never reaches this. */}
+      <Dialog
+        open={pasteTargetOpen}
+        onOpenChange={(o) => {
+          setPasteTargetOpen(o);
+          if (!o) {
+            setPasteTargetEmpty(false);
+            if (pasteBoxRef.current) pasteBoxRef.current.textContent = '';
+          }
+        }}
+      >
+        <DialogContent overlayClassName="z-[70]">
+          <DialogTitle>{t('action.paste')}</DialogTitle>
+          <div className="space-y-3">
+            <p className="text-xs text-muted-foreground">{t('msg.paste_image_here')}</p>
+            <div
+              ref={pasteBoxRef}
+              contentEditable
+              suppressContentEditableWarning
+              role="textbox"
+              aria-label={t('msg.paste_image_here')}
+              tabIndex={0}
+              onPaste={pasteIntoBox}
+              className="min-h-[6rem] w-full cursor-text rounded-lg border border-dashed border-border bg-muted/30 p-4 text-xs text-foreground outline-none focus:border-primary"
+            />
+            {pasteTargetEmpty && (
+              <p className="text-xs text-destructive">{t('msg.no_image_in_clipboard')}</p>
+            )}
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setPasteTargetOpen(false);
+                  fileInputRef.current?.click();
+                }}
+                className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                {t('action.select_images')}
+              </button>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

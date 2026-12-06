@@ -1425,6 +1425,7 @@
         "pages_processed": "{count} páginas processadas",
         "paid_via": "Pago via {processor}",
         "password_reset_sent": "Se existir uma conta para {email}, enviamos um link de redefinição de senha.",
+        "paste_image_here": "Mantenha a caixa pressionada e escolha “Colar”.",
         "paste_youtube_url": "Você também pode colar o URL do YouTube para importar.",
         "pay_once_forever": "Pague uma vez, acesse para sempre.",
         "payment_issue_desc": "Houve um problema com seu pagamento. Isso pode ser devido a um problema de rede ou com seu método de pagamento.",

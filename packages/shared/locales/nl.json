@@ -1425,6 +1425,7 @@
         "pages_processed": "{count} pagina's verwerkt",
         "paid_via": "Betaald via {processor}",
         "password_reset_sent": "Als er een account bestaat voor {email}, hebben we een wachtwoordherstellink gestuurd.",
+        "paste_image_here": "Houd het vak ingedrukt en kies “Plakken”.",
         "paste_youtube_url": "Je kunt ook een YouTube-URL plakken om te importeren.",
         "pay_once_forever": "Eenmalig betalen, levenslang toegang.",
         "payment_issue_desc": "Er was een probleem met uw betaling. Dit kan komen door een netwerkprobleem of een probleem met uw betalingsmethode.",

@@ -108,7 +108,10 @@ paginated reader, with a thumbnail sidebar for multi-image navigation. It is
   `expo-image-picker` plugin is configured with `microphonePermission: false`,
   so no RECORD_AUDIO / NSMicrophoneUsageDescription is added.
 - **Paste** button + global **Ctrl/Cmd+V** clipboard-image paste: web `paste`
-  event / `navigator.clipboard.read()`; mobile `expo-clipboard` `getImageAsync`.
+  event / `navigator.clipboard.read()` / a `data:` image inside a `text/html`
+  clipboard payload, with a **paste-target dialog** fallback when the Clipboard
+  API yields nothing (iOS Safari — see § Revision, 2026-12-06); mobile
+  `expo-clipboard` `getImageAsync`.
 - **OS file-open** routing — **unimplemented / removed.** Previously the mobile
   `lib/file-open.ts` sent OS-opened images here (consumed on focus), but the
   OS file-open feature was **discarded** because a Release build black-screens
@@ -186,7 +189,8 @@ unaffected because `IMAGE_OCR_PROMPT` is byte-frozen.
 
 Keys: `title.image_reader`, `msg.drop_images_here`, `msg.image_reader_supported`,
 `msg.image_reader_empty`, `msg.image_reader_ocr_error`,
-`msg.no_image_in_clipboard`, `action.select_images`, `action.paste`. (All locales.)
+`msg.no_image_in_clipboard`, `msg.paste_image_here`, `action.select_images`,
+`action.paste`. (All locales.)
 
 Mobile-only keys (the source menu): `action.take_photo`,
 `action.photo_library`, `action.choose_files`, and
@@ -251,11 +255,25 @@ the default-off `epubLog` gate): the HTTP status, the server's `message`, and
 the first 300 bytes of the body — an empty 200 is reported too, since that is
 what "recognized nothing" actually looks like in the response.
 
+Paste is logged on the same app-wide channel, so a device-only paste failure can
+be diagnosed from the logs: whether `navigator.clipboard.read` exists, the
+`types` of every clipboard item returned, which branch produced the image
+(`api` / `html-data-url` / `paste-event`), and — for a paste event — the
+`items` kinds/types and `files.length`. A `clipboard.read` that throws is logged
+on the error channel with its error name and message. See § Revision, 2026-12-06.
+
 ## Verification
 
 - Load images via picker / drop / paste (OS file-open is unimplemented) →
   thumbnails appear, the first new image opens **and starts OCR immediately**
   (no thumbnail tap needed), and blocks render in the paginated reader.
+- Paste with an image on the clipboard: on desktop the Paste button adds and
+  OCRs it through `navigator.clipboard.read()` (the log says `image via api`).
+  Where that API is unavailable or returns no image — iOS Safari — the
+  **paste-target dialog** opens instead: focusing its box, pasting (iOS:
+  long-press → Paste) adds the image (`image via paste-event`), and a clipboard
+  with no image reports `msg.no_image_in_clipboard` **inside** the dialog rather
+  than failing the paste.
 - The in-progress indicator reads "Recognizing text…".
 - A failed `/vision` call (HTTP error, empty response, or timeout) shows
   `msg.image_reader_ocr_error` plus the diagnostic detail — never a blank
@@ -275,6 +293,26 @@ what "recognized nothing" actually looks like in the response.
 
 ## Revision
 
+- **Paste works on iOS Safari (2026-12-06)**: the Paste button read the clipboard
+  only through `navigator.clipboard.read()`. That is reliable on desktop
+  Chromium and Android Chrome but **not on iOS Safari**, which commonly exposes
+  no `image/*` type or rejects the read — so a photo copied in the Photos app
+  produced "No image found in the clipboard" and paste never worked on iOS. The
+  button keeps the Clipboard API as its first attempt and additionally reads an
+  embedded `data:` image out of a `text/html` clipboard payload; when neither
+  yields an image it opens a **paste-target dialog** instead of reporting
+  failure. The documented cross-device route is the classic `paste` **event** on
+  an editable element, so the dialog holds an auto-focused `contentEditable`
+  box: iOS delivers the photo through `clipboardData.files`/`items` when the
+  user long-presses the box and chooses Paste (a `<textarea>` would receive text
+  only). The dialog also offers `action.select_images` as an alternative route
+  out. Desktop never reaches it, because the API path succeeds there. Paste is
+  now logged on the app-wide info channel: whether `navigator.clipboard.read`
+  exists, every clipboard item's `types`, which branch produced the image
+  (`api` / `html-data-url` / `paste-event`), and for a paste event the `items`
+  kinds/types plus `files.length`; a thrown `clipboard.read` is logged on the
+  error channel with its error name and message, since that device-only failure
+  is exactly what the fallback exists for.
 - **LLM-generated image title (2026-11-01)**: the image reader no longer falls
   back to the file name for a normal image. `IMAGE_READER_OCR_PROMPT` (new,
   `packages/shared/src/markdown/vision.ts`) now opens with a **mandatory**

@@ -1425,6 +1425,7 @@
         "pages_processed": "Đã xử lý {count} trang",
         "paid_via": "Đã thanh toán qua {processor}",
         "password_reset_sent": "Nếu tài khoản tồn tại cho {email}, chúng tôi đã gửi một liên kết đặt lại mật khẩu.",
+        "paste_image_here": "Nhấn và giữ ô này, rồi chọn “Dán”.",
         "paste_youtube_url": "Bạn cũng có thể dán URL YouTube để nhập.",
         "pay_once_forever": "Thanh toán một lần, truy cập vĩnh viễn.",
         "payment_issue_desc": "Đã xảy ra sự cố với thanh toán của bạn. Điều này có thể do lỗi mạng hoặc vấn đề với phương thức thanh toán.",
