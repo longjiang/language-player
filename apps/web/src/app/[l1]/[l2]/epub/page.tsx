@@ -70,6 +70,42 @@ function errMsg(err: unknown): string {
   return `${String(e.name ?? 'Error')}: ${String(e.message ?? '')}`;
 }
 
+/**
+ * "Where was I?" latch for the reader (device state, not synced).
+ *
+ * The book that was open is remembered so returning to the reader resumes it,
+ * and an explicit close clears the intent so the shelf stays put. Session
+ * storage is the right scope: a new tab is a fresh decision, and the synced
+ * progress row already carries the position across devices.
+ */
+const LAST_OPEN_BOOK_KEY = 'lp:epub:last-open';
+const LAST_BOOK_CLOSED_KEY = 'lp:epub:closed';
+
+function readLastOpenId(): string | null {
+  try {
+    return window.sessionStorage.getItem(LAST_OPEN_BOOK_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** True when the user closed the book they had open — do not auto-open again. */
+function readClosedLatch(): boolean {
+  try {
+    return window.sessionStorage.getItem(LAST_BOOK_CLOSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markClosedLatch(): void {
+  try {
+    window.sessionStorage.setItem(LAST_BOOK_CLOSED_KEY, '1');
+  } catch {
+    /* private mode */
+  }
+}
+
 export default function EpubPage() {
   const { l1, l2 } = useLanguage();
   const t = useT();
@@ -210,6 +246,23 @@ export default function EpubPage() {
     gotoLocation(loc);
   }, [pushHistory, gotoLocation, location]);
 
+  // Which book this device last opened, and whether the user closed it.
+  //
+  // Auto-open is a convenience for "I was reading this a moment ago", not a
+  // replacement for the shelf: once the user closes the book they asked to go
+  // back to the shelf, so reopening the reader must not fight them by reopening
+  // it. The flag lives per device (it describes what this screen was doing), not
+  // in the synced progress row.
+  useEffect(() => {
+    if (!epub.openBookId) return;
+    try {
+      window.sessionStorage.setItem(LAST_OPEN_BOOK_KEY, epub.openBookId);
+      window.sessionStorage.removeItem(LAST_BOOK_CLOSED_KEY);
+    } catch {
+      /* private mode: auto-open simply does not happen */
+    }
+  }, [epub.openBookId]);
+
   // Load the bookshelf on mount and auto-open the last-read book in the
   // current L2 (books are tagged with the L2 they were uploaded under — same
   // filter the bookshelf uses) instead of landing on the shelf. Opens
@@ -227,10 +280,16 @@ export default function EpubPage() {
         const list = await epub.refreshBooks();
         if (cancelled) return;
         const l2Primary = normalizeLanguageCode(l2.code);
-        const last = [...list]
+        const closed = readClosedLatch();
+        const lastOpenId = readLastOpenId();
+        const candidates = [...list]
           .sort((a, b) => (b.lastReadAt ?? 0) - (a.lastReadAt ?? 0))
-          .find((b) => !b.language || normalizeLanguageCode(b.language) === l2Primary);
-        if (last) {
+          .filter((b) => !b.language || normalizeLanguageCode(b.language) === l2Primary);
+        // Resume the book that was open when the reader was last left — but only
+        // when the user did not close it. A close means "take me to the shelf",
+        // so reopening the reader must leave the shelf alone.
+        const last = candidates.find((b) => b.id === lastOpenId) ?? candidates[0];
+        if (last && !closed) {
           // Quiet: a failure badges the card and is logged, but does not raise a
           // recovery notice for a book the user did not ask for (that read as
           // "cannot read this file" about nothing in particular).
@@ -415,6 +474,7 @@ export default function EpubPage() {
 
   // Close the book and return to the bookshelf (the handle is kept).
   const handleClose = useCallback(async () => {
+    markClosedLatch();
     setChromeVisible(false);
     setTocOpen(false);
     setSearchOpen(false);

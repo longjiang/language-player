@@ -1,0 +1,178 @@
+/**
+ * Web side of EPUB progress sync (SPEC-065).
+ *
+ * Web is online-first, so it uses the `/epub-books` row endpoints directly
+ * instead of a durable outbox. Mobile uses the outbox; both write the same rows.
+ *
+ * What is synced, and why it is shaped this way:
+ *
+ * - **The position travels as a portable location** (`PortableEpubLocation`), not
+ *   as web's native `{ spineIndex, blockIndex, offset }`. Mobile has no spine
+ *   index, so the portable shape carries the block text's hash plus the chapter
+ *   href and the fraction — the three fallbacks the other device can resolve.
+ * - **`progress` is not sent.** The server recomputes it from the character
+ *   counts, because web's epubjs model and mobile's block stream disagree about
+ *   `totalChars` for the same file.
+ * - **Writes are debounced and coalesced per book.** A page turn must not become
+ *   a request per pixel of scrolling; the latest position wins, and a flush
+ *   happens on `pagehide`/`visibilitychange` so closing the tab does not lose it.
+ * - **Everything is best-effort.** A signed-out or offline user keeps the local
+ *   shelf exactly as before; sync never blocks reading.
+ */
+
+import { PYTHON_API_URL } from '@/lib/api-url';
+import { authenticatedFetch } from '@/lib/authenticated-fetch';
+import { log } from '@/lib/logger';
+import { hashBlockText, type PortableEpubLocation } from '@langplayer/utils';
+
+/** One row as the server stores it. */
+export interface EpubBookRow {
+  bookId: string;
+  l2: string;
+  title: string;
+  author: string;
+  fileName: string;
+  fileSize: number;
+  location: PortableEpubLocation | Record<string, never>;
+  totalChars: number;
+  readChars: number;
+  progress: number;
+  addedAt: number;
+  lastReadAt: number;
+  updatedAt: number;
+}
+
+/** What the client may send (no progress, no server fields). */
+export interface EpubBookUpsert {
+  bookId: string;
+  l2: string;
+  title: string;
+  author: string;
+  fileName: string;
+  fileSize: number;
+  location: PortableEpubLocation;
+  totalChars: number;
+  readChars: number;
+  lastReadAt: number;
+  addedAt: number;
+}
+
+const DEBOUNCE_MS = 2000;
+
+/** bookId → the payload waiting to be sent, plus its timer. */
+const pending = new Map<string, { payload: EpubBookUpsert; timer: ReturnType<typeof setTimeout> }>();
+
+function isPortableLocation(value: unknown): value is PortableEpubLocation {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as Partial<PortableEpubLocation>;
+  return candidate.formatVersion === 1 && typeof candidate.blockIndex === 'number';
+}
+
+/** Build the portable position from web's native one. */
+export function toPortableLocation(input: {
+  location: { spineIndex: number; blockIndex: number; offset: number };
+  blockText?: string | null;
+  chapterHref?: string | null;
+  chapterLabel?: string | null;
+}): PortableEpubLocation {
+  return {
+    formatVersion: 1,
+    spineIndex: input.location.spineIndex,
+    blockIndex: input.location.blockIndex,
+    offset: input.location.offset,
+    chapterHref: input.chapterHref ?? null,
+    chapterLabel: input.chapterLabel ?? null,
+    blockTextHash: input.blockText ? hashBlockText(input.blockText) : null,
+  };
+}
+
+export function portableFromRow(row: EpubBookRow): PortableEpubLocation | null {
+  return isPortableLocation(row.location) ? row.location : null;
+}
+
+async function send(payload: EpubBookUpsert): Promise<void> {
+  const res = await authenticatedFetch(`${PYTHON_API_URL}/epub-books`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    // Non-fatal by design: the local IndexedDB copy is the source of truth for
+    // this device and another attempt follows on the next turn or open.
+    log('[LP Web] Progress sync: upsert failed', { bookId: payload.bookId.slice(0, 12), status: res.status });
+  }
+}
+
+/** Queue a progress write; coalesced per book, sent after a short pause. */
+export function queueProgress(payload: EpubBookUpsert): void {
+  const existing = pending.get(payload.bookId);
+  if (existing) clearTimeout(existing.timer);
+  const timer = setTimeout(() => {
+    pending.delete(payload.bookId);
+    void send(payload).catch((err) => {
+      log('[LP Web] Progress sync: upsert threw', { err: String(err) });
+    });
+  }, DEBOUNCE_MS);
+  pending.set(payload.bookId, { payload, timer });
+}
+
+/** Send everything queued now (page hide, close, explicit flush). */
+export async function flushProgress(): Promise<void> {
+  const entries = [...pending.values()];
+  pending.clear();
+  for (const entry of entries) {
+    clearTimeout(entry.timer);
+    try {
+      await send(entry.payload);
+    } catch (err) {
+      log('[LP Web] Progress sync: flush failed', { err: String(err) });
+    }
+  }
+}
+
+/** All live rows for the user (optionally one language). */
+export async function fetchProgress(l2?: string): Promise<EpubBookRow[]> {
+  const query = l2 ? `?l2=${encodeURIComponent(l2)}` : '';
+  const res = await authenticatedFetch(`${PYTHON_API_URL}/epub-books${query}`, {
+    cache: 'no-store',
+  });
+  if (!res.ok) {
+    log('[LP Web] Progress sync: fetch failed', { status: res.status });
+    return [];
+  }
+  const body = (await res.json().catch(() => ({}))) as { books?: EpubBookRow[] };
+  const books = Array.isArray(body.books) ? body.books : [];
+  log('[LP Web] Progress sync: fetched', { count: books.length, l2: l2 ?? 'all' });
+  return books;
+}
+
+export async function deleteProgress(bookId: string): Promise<void> {
+  try {
+    const res = await authenticatedFetch(
+      `${PYTHON_API_URL}/epub-books/${encodeURIComponent(bookId)}`,
+      { method: 'DELETE' },
+    );
+    if (!res.ok) {
+      log('[LP Web] Progress sync: delete failed', { bookId: bookId.slice(0, 12), status: res.status });
+    }
+  } catch (err) {
+    log('[LP Web] Progress sync: delete threw', { err: String(err) });
+  }
+}
+
+/**
+ * Flush on tab hide/close so the last few pages are not lost to the debounce.
+ * Registered once, idempotently, from the reader mount.
+ */
+let unloadHooked = false;
+export function installProgressFlushHooks(): void {
+  if (unloadHooked || typeof window === 'undefined') return;
+  unloadHooked = true;
+  const flush = () => {
+    void flushProgress();
+  };
+  window.addEventListener('pagehide', flush);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flush();
+  });
+}

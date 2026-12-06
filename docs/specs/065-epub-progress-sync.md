@@ -9,6 +9,32 @@
 - **ROADMAP Phase**: Phase 6 (User Features) / Phase 9 (Backend Consolidation)
 - **See also**: [SPEC-032 (EPUB Reader Re-Engineering)](032-epub-reader-re-engineering.md) · [SPEC-049 §9 (EPUB parity)](049-mobile-feature-parity.md) · [SPEC-053 (Mobile Offline Mode & Offline Sync)](053-mobile-offline-mode.md) · [SPEC-034 (Saved Words row migration)](034-saved-words-supabase-migration.md) · [SPEC-039 (Full DB migration)](039-full-database-migration-supabase.md) · [ADR-0022 (epubjs whole-book model)](../adr/0022-epub-web-book-model-on-epubjs.md) · [ARCH-013 (EPUB Reader Architecture)](../arch/013-epub-reader-architecture.md)
 
+## Status (2026-12-06)
+
+**Web is implemented; mobile is in progress.** The server half is live:
+`user_epub_books` is applied to the database, `/epub-books` (GET/PUT/DELETE) and
+the `epub_book` `/sync/push` handler share one rules module, and 27 server tests
+pin them. The shared portable-location helpers and the `epub_book` sync entity
+are in `packages/utils`.
+
+Web sends progress from `apps/web/src/lib/epub-sync.ts`: a debounced, coalesced
+PUT per book on open and on every page turn, a flush on page hide, a DELETE when
+the book is removed, and a pull on `refreshBooks()` that adopts a remote row only
+when it is newer than the device's own `lastReadAt`.
+
+Two decisions taken during implementation, both deviations from the text below:
+
+1. **Last-write-wins is on the server clock.** This spec says LWW by the
+   client's `updated_at`, but the row endpoint's delete has no body to carry one,
+   so upserts (client time) and deletes (server time) would land in different
+   clock domains — one device's delete would then outrank another's later read
+   forever. The server now stamps every write and an upsert whose `lastReadAt`
+   predates the stored row is dropped as a stale replay.
+2. **Auto-open is a device latch, not a data field.** The reader resumes the book
+   that was open when it was last left, and an explicit close clears that intent
+   so returning to the reader shows the shelf. This is session state; the synced
+   row still carries the position for other devices.
+
 ## Overview
 
 The web and mobile EPUB readers are currently **local-only**: each device stores its own bookshelf and reading position (web in IndexedDB, mobile in AsyncStorage + files), and SPEC-053 Phase 2 deliberately left the EPUB bookshelf out of the sync contract. This spec adds a server-side record of the user's EPUB books and reading progress so the same uploaded book can be resumed on another device — including on mobile while it is offline, using the existing durable outbox engine.

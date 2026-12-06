@@ -25,6 +25,11 @@ import type {
   TocMarker,
   TocNode,
 } from './epub-book-types';
+import {
+  hashBlockText,
+  portableLocationMatches,
+  type PortableEpubLocation,
+} from '@langplayer/utils';
 import { epubLog, epubWarn } from '@/lib/epub-log';
 
 // ── Pure path helpers ──────────────────────────────────────────────────────
@@ -724,6 +729,109 @@ export class EpubBook {
       return total;
     })();
     return this.totalCharsPromise;
+  }
+
+  /**
+   * This position as the portable shape another device can resolve (SPEC-065).
+   *
+   * Carries the block text's hash so the receiving reader can tell whether the
+   * block at that index is still the same block, plus the chapter href and label
+   * as the first fallback. The character fraction is added by the caller, which
+   * knows the book's totals.
+   */
+  async toPortableLocation(location: BookLocation): Promise<PortableEpubLocation> {
+    let blockText: string | null = null;
+    try {
+      const blocks = await this.getBlocks(location.spineIndex);
+      const block = blocks[location.blockIndex];
+      blockText = block && block.kind === 'text' ? block.text : null;
+    } catch {
+      /* an unparseable spine item still yields a usable href/fraction position */
+    }
+    const spineItem = this.spine[location.spineIndex];
+    const label = await this.chapterLabelAt(location).catch(() => '');
+    return {
+      formatVersion: 1,
+      spineIndex: location.spineIndex,
+      blockIndex: location.blockIndex,
+      offset: location.offset,
+      chapterHref: spineItem?.href ?? null,
+      chapterLabel: label || null,
+      blockTextHash: blockText ? hashBlockText(blockText) : null,
+    };
+  }
+
+  /**
+   * Resolve a portable position into this copy of the book (SPEC-065 § Portable
+   * location), in the documented order:
+   *
+   * 1. the exact block, when its text still hashes the same;
+   * 2. the chapter href, resolved against this book's spine;
+   * 3. the character fraction, mapped to the nearest block.
+   *
+   * Returns null only when none of the three can be resolved.
+   */
+  async resolvePortableLocation(
+    portable: PortableEpubLocation,
+    fraction?: number,
+  ): Promise<BookLocation | null> {
+    if (portable.spineIndex >= 0 && portable.spineIndex < this.spine.length) {
+      const { starts } = await this.spineTextData(portable.spineIndex).catch(() => ({
+        text: '',
+        starts: [] as number[],
+      }));
+      const inRange = portable.blockIndex >= 0 && portable.blockIndex < starts.length;
+      if (portableLocationMatches(portable, await this.blockTextAt(portable))) {
+        if (inRange) {
+          return {
+            spineIndex: portable.spineIndex,
+            blockIndex: portable.blockIndex,
+            offset: portable.offset,
+          };
+        }
+      }
+    }
+    if (portable.chapterHref) {
+      const resolved = await this.resolveHref(portable.chapterHref).catch(() => null);
+      if (resolved) return resolved;
+    }
+    const pct = fraction ?? 0;
+    if (pct <= 0) return null;
+    return this.locationAtProgress(pct);
+  }
+
+  /** The text of the block a portable position points at, or null. */
+  private async blockTextAt(portable: PortableEpubLocation): Promise<string | null> {
+    try {
+      const blocks = await this.getBlocks(portable.spineIndex);
+      const block = blocks[portable.blockIndex];
+      return block && block.kind === 'text' ? block.text : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Nearest location to a 0–1 character fraction (the last fallback). */
+  async locationAtProgress(fraction: number): Promise<BookLocation | null> {
+    const total = await this.totalTextLength().catch(() => 0);
+    if (total <= 0) return null;
+    const target = Math.max(0, Math.min(1, fraction)) * total;
+    let consumed = 0;
+    for (let spineIndex = 0; spineIndex < this.spine.length; spineIndex++) {
+      const { text } = await this.spineTextData(spineIndex);
+      if (consumed + text.length >= target) {
+        const { starts } = await this.spineTextData(spineIndex);
+        const within = target - consumed;
+        let blockIndex = 0;
+        for (let i = 0; i < starts.length; i++) {
+          if ((starts[i] ?? 0) <= within) blockIndex = i;
+        }
+        return { spineIndex, blockIndex, offset: 0 };
+      }
+      consumed += text.length;
+    }
+    const last = Math.max(0, this.spine.length - 1);
+    return { spineIndex: last, blockIndex: 0, offset: 0 };
   }
 
   /** Chapter label for a location (nearest preceding TOC entry). */
