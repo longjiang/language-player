@@ -57,4 +57,19 @@ describe('lineOffsets', () => {
       { start: 6, end: 10 },
     ]);
   });
+
+  it('keeps offsets indexing the unindented text when the first line carries the indent', () => {
+    // The side-by-side translation mirrors a book paragraph's first-line indent
+    // by measuring its wrapping probe WITH a leading ideographic space
+    // (U+3000), so the probe's first line text starts with that space. The
+    // offsets slice the unindented translation, so line 0 must still map to
+    // [0, cut) and the rendered row re-adds the indent itself.
+    const text = '他们对塞西尔命运所知的那一点点，让我不堪重负。';
+    const cut = 14;
+    const lines = [{ text: `\u3000${text.slice(0, cut)}` }, { text: text.slice(cut) }];
+    expect(lineOffsets(text, lines)).toEqual([
+      { start: 0, end: cut },
+      { start: cut, end: text.length },
+    ]);
+  });
 });

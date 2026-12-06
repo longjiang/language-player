@@ -1501,6 +1501,7 @@ function renderBlock(
           text={translation ?? ''}
           l2Lines={l2Grid}
           trFontSize={trFontSize}
+          firstLineIndent={!!indentPrefix}
           className="text-muted-foreground"
           highlight={trHighlightRange}
         />

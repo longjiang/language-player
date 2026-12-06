@@ -29,6 +29,12 @@
  *     lines and the column keeps a single, unbroken line pitch. Rendering
  *     them at the translation's own natural leading instead made the tail of
  *     the translation visibly tighter than the lines above it.
+ *   - With `firstLineIndent`, the translation's FIRST line starts with one
+ *     ideographic space (U+3000) at the translation font size — the same
+ *     first-line indent the stacked translation renders, mirroring the L2
+ *     paragraph's indent (SPEC-087 §2/§3). The wrapping probe measures WITH
+ *     that space, so the first line wraps around the indent instead of
+ *     overflowing the column.
  *
  * Rows are only rendered once the probe has measured (the same measure-then-
  * render two-phase the web component uses); until then, a plain paragraph
@@ -62,6 +68,12 @@ export interface AlignedTranslationProps {
   l2Lines: GridLine[];
   /** Translation font size (px) — the column's existing size. */
   trFontSize: number;
+  /** Mirror the L2 paragraph's first-line indent on the translation's FIRST
+   *  line — one ideographic space (U+3000) at the translation font size, the
+   *  same indent the stacked translation renders. The probe measures WITH the
+   *  indent so the first line wraps around it exactly like the rendered row
+   *  (the indent costs the first line the space it occupies). */
+  firstLineIndent?: boolean;
   /** Tailwind color class for the translation text (e.g. text-muted-foreground). */
   className?: string;
   /** Active translation-sentence char range in `text` (SPEC-082 Task 4 tap
@@ -90,6 +102,7 @@ function AlignedTranslationImpl({
   text,
   l2Lines,
   trFontSize,
+  firstLineIndent = false,
   className = 'text-muted-foreground',
   highlight = null,
 }: AlignedTranslationProps) {
@@ -114,7 +127,15 @@ function AlignedTranslationImpl({
       : l2Lines.length === 1
         ? l2Lines[0]!.height
         : 0;
-  const probeKey = `${text}:${trFontSize}:${lh2}`;
+  // The text the probe measures: with the first-line indent on, the leading
+  // space is part of what wraps, so the first line loses exactly the width the
+  // indent takes (otherwise the rendered first line would overflow and clip
+  // at the column edge). The offsets below stay indices into `text` — the
+  // ideographic space is whitespace, so `lineOffsets`' trimmed search matches
+  // line 0's content at position 0 either way.
+  const indentPrefix = firstLineIndent ? '\u3000' : '';
+  const probeText = `${indentPrefix}${text}`;
+  const probeKey = `${probeText}:${trFontSize}:${lh2}`;
   const handleProbeLayout = useCallback(
     (e: TextLayoutEvent) => {
       const lines = e.nativeEvent.lines;
@@ -163,7 +184,7 @@ function AlignedTranslationImpl({
       className={className}
       onTextLayout={handleProbeLayout}
     >
-      {text}
+      {probeText}
     </Text>
   );
 
@@ -192,13 +213,13 @@ function AlignedTranslationImpl({
   const alignmentReady = ready && naturalAscent != null;
 
   if (!alignmentReady) {
-    // One-frame stand-in: same size and line spacing as the aligned rows, so
-    // the swap to sliced rows is layout-neutral.
+    // One-frame stand-in: same size, line spacing and first-line indent as the
+    // aligned rows, so the swap to sliced rows is layout-neutral.
     return (
       <View>
         {probeEl}
         {naturalProbeEl}
-        <Text className={className} style={{ fontSize: trFontSize, lineHeight: lh2 }}>{text}</Text>
+        <Text className={className} style={{ fontSize: trFontSize, lineHeight: lh2 }}>{indentPrefix}{text}</Text>
       </View>
     );
   }
@@ -236,6 +257,11 @@ function AlignedTranslationImpl({
           log(`[AlignedTranslation] trLines=${probe!.lines.length} l2Lines=${l2Lines.length} overflow=${Math.max(0, probe!.lines.length - l2Lines.length)} pitch=${lh2} trFontSize=${trFontSize} l2Asc0=${lineBaselineOffset(l2Lines[0]!)} l2Asc1=${l2Prev} trNaturalAsc=${naturalAscent} shift0=${shift}`);
         }
         const hl = highlight && highlight.start < off.end && highlight.end > off.start;
+        // Mirror the L2 paragraph's first-line indent (one ideographic space at
+        // the translation font size) on the FIRST line only — the probe
+        // measured with it, so `indent + lineText` is exactly the line it
+        // wrapped to.
+        const rowIndent = j === 0 ? indentPrefix : '';
         return (
           // Rows stack at the L2 line PITCH (lh2): RN's reported line
           // `height` can exceed the pitch by a few px on iOS, so rows sized
@@ -249,6 +275,7 @@ function AlignedTranslationImpl({
               className={className}
               style={{ fontSize: trFontSize, marginTop: shift }}
             >
+              {rowIndent}
               {hl ? (
                 <>
                   {off.start < highlight!.start && (
