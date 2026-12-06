@@ -244,6 +244,23 @@ server-only config (`.env`) that must be preserved.
 > Engine quota). `data/word_bands/*.csv` is committed and arrives with the
 > pull. The gunicorn restart above is also what clears the per-process band
 > cache (`_load_word_bands`) — without it, new bands are not served.
+>
+> **Keep the checkout clean enough to pull.** Before a deployment, run
+> `git status --short` on the host. The recurring offenders are
+> `data/word_frequency.db.bak-*` backups from each rollout: they are gitignored
+> now (`.gitignore`), but a host pulled before that change still shows them as
+> untracked. Delete the superseded ones after the live database is verified —
+> keeping the single newest backup — because each is 0.8–2.9 GB.
+>
+> `passenger_wsgi.py` is a **dead DreamHost/Passenger artifact**: nothing on the
+> VPS runs it (there is no `.htaccess`, gunicorn serves the app, and the
+> committed `INTERP` path `/home/dh_6gj25p/...` does not exist under
+> `dh_rqe96h`). If it shows as modified, `git checkout -- passenger_wsgi.py`
+> rather than committing a host-specific interpreter path.
+>
+> `utils_dictionary.py` showing as modified usually means the host is behind the
+> commit that changed it (for example the CJK single-character fix `e457b14`).
+> Stash and `git pull --ff-only` instead of discarding, or the fix is lost.
 
 ### 3.2 Verify
 
