@@ -22,6 +22,13 @@
  *   - Each translation line renders in a row of exactly its L2 line box,
  *     shifted by `l2Line.ascender − lineAscender` so its baseline coincides
  *     with the L2 line's baseline, whatever the two fonts' metrics are.
+ *   - EVERY translation line gets such a row, including the lines beyond the
+ *     L2 paragraph's line count (the translation usually wraps to more lines
+ *     than the L2 paragraph). Those extra lines pair with the LAST L2 line,
+ *     so they inherit the same row height and baseline shift as the aligned
+ *     lines and the column keeps a single, unbroken line pitch. Rendering
+ *     them at the translation's own natural leading instead made the tail of
+ *     the translation visibly tighter than the lines above it.
  *
  * Rows are only rendered once the probe has measured (the same measure-then-
  * render two-phase the web component uses); until then, a plain paragraph
@@ -55,10 +62,6 @@ export interface AlignedTranslationProps {
   l2Lines: GridLine[];
   /** Translation font size (px) — the column's existing size. */
   trFontSize: number;
-  /** Translation line height (px) — used for translation lines that flow
-   *  below the aligned L2 grid (when the translation wraps to more lines than
-   *  the L2 paragraph). Defaults to `round(trFontSize × READER_DEFAULT_LEADING)`. */
-  trLineHeight?: number;
   /** Tailwind color class for the translation text (e.g. text-muted-foreground). */
   className?: string;
   /** Active translation-sentence char range in `text` (SPEC-082 Task 4 tap
@@ -87,11 +90,9 @@ function AlignedTranslationImpl({
   text,
   l2Lines,
   trFontSize,
-  trLineHeight,
   className = 'text-muted-foreground',
   highlight = null,
 }: AlignedTranslationProps) {
-  const naturalTrLineHeight = trLineHeight ?? Math.round(trFontSize * 1.625);
   const [probe, setProbe] = useState<ProbeState | null>(null);
   // The TRANSLATION font's raw single-line ascent. The wrapping probe below
   // pins `lineHeight: lh2`, so its reported per-line `ascender` includes the
@@ -202,43 +203,37 @@ function AlignedTranslationImpl({
     );
   }
 
-  // The translation typically wraps to MORE visual lines than the L2
-  // paragraph (the L2 column is wider and the translation is narrower). Pair
-  // the first `l2Lines.length` translation lines 1:1 with the L2 lines so
-  // they stay baseline-aligned, and let any REMAINING translation lines flow
-  // tightly below at the translation's natural line height. This shows the
-  // whole translation (SPEC-087 §3) without the old all-rows-at-lh2 pile-up
-  // that produced huge blank gaps between lines.
-  const alignedCount = Math.min(probe!.lines.length, l2Lines.length);
-  const leftoverStart = alignedCount < probe!.lines.length
-    ? (offsets[alignedCount - 1]?.end ?? text.length)
-    : text.length;
-  const leftover = leftoverStart < text.length ? text.slice(leftoverStart) : '';
-  const leftoverHl =
-    highlight && leftoverStart < text.length && highlight.end > leftoverStart
-      ? {
-          start: Math.max(0, highlight.start - leftoverStart),
-          end: Math.min(leftover.length, highlight.end - leftoverStart),
-        }
-      : null;
-
+  // The translation usually wraps to MORE visual lines than the L2 paragraph
+  // (the L2 column is wider and the translation is narrower). Render EVERY
+  // translation line as a row on the L2 grid: lines past the L2 paragraph's
+  // line count pair with the LAST L2 line, so they keep the same row height
+  // (`lh2`) and baseline shift as the aligned lines above them. That keeps
+  // one unbroken line pitch down the whole column — rendering the overflow at
+  // the translation's own natural leading made those lines visibly tighter
+  // than the ones they continue (SPEC-087 §3: the remaining lines flow
+  // directly below the aligned ones).
   return (
     <View>
       {probeEl}
       {naturalProbeEl}
-      {probe!.lines.slice(0, alignedCount).map((ln, j) => {
+      {probe!.lines.map((ln, j) => {
         const off = offsets[j] ?? { start: 0, end: 0 };
         const lineText = text.slice(off.start, off.end);
-        // This row pairs with L2 line j (per-line — the ruby band can shift
-        // the first line differently from the rest). The shift puts the
-        // translation line's single-line baseline on the L2 line's baseline.
-        // We subtract the SINGLE-LINE baseline (naturalAscent), not the
-        // wrapping probe's half-leading-inflated ascender.
+        // This row pairs with L2 line j — clamped to the LAST L2 line for the
+        // translation lines past the end of the L2 paragraph (per-line, since
+        // the ruby band can shift the first line differently from the rest).
+        // The shift puts the translation line's single-line baseline on the
+        // L2 line's baseline. We subtract the SINGLE-LINE baseline
+        // (naturalAscent), not the wrapping probe's half-leading-inflated
+        // ascender.
         const l2Line = l2Lines[Math.min(j, l2Lines.length - 1)] ?? l2Lines[l2Lines.length - 1]!;
         const shift = lineBaselineOffset(l2Line) - naturalAscent!;
         if (j === 0) {
           const l2Prev = j + 1 < l2Lines.length ? lineBaselineOffset(l2Lines[j + 1]!) : null;
-          log(`[AlignedTranslation] trLines=${probe!.lines.length} l2Lines=${l2Lines.length} trFontSize=${trFontSize} lh2=${lh2} l2Asc0=${lineBaselineOffset(l2Lines[0]!)} l2Asc1=${l2Prev} trNaturalAsc=${naturalAscent} shift0=${shift}`);
+          // Rows are all `lh2` tall, so the rendered pitch IS lh2; `overflow`
+          // counts the translation lines past the L2 grid (those pair with
+          // the last L2 line and must keep the same pitch).
+          log(`[AlignedTranslation] trLines=${probe!.lines.length} l2Lines=${l2Lines.length} overflow=${Math.max(0, probe!.lines.length - l2Lines.length)} pitch=${lh2} trFontSize=${trFontSize} l2Asc0=${lineBaselineOffset(l2Lines[0]!)} l2Asc1=${l2Prev} trNaturalAsc=${naturalAscent} shift0=${shift}`);
         }
         const hl = highlight && highlight.start < off.end && highlight.end > off.start;
         return (
@@ -279,21 +274,6 @@ function AlignedTranslationImpl({
           </View>
         );
       })}
-      {leftover ? (
-        <Text className={className} style={{ fontSize: trFontSize, lineHeight: naturalTrLineHeight }}>
-          {leftoverHl ? (
-            <>
-              {leftoverHl.start > 0 && <Text>{leftover.slice(0, leftoverHl.start)}</Text>}
-              <Text className={HIGHLIGHT_CLASS}>
-                {leftover.slice(leftoverHl.start, leftoverHl.end)}
-              </Text>
-              {leftoverHl.end < leftover.length && <Text>{leftover.slice(leftoverHl.end)}</Text>}
-            </>
-          ) : (
-            leftover
-          )}
-        </Text>
-      ) : null}
     </View>
   );
 }
