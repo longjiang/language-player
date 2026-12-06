@@ -49,6 +49,44 @@ import { isOfflineModeError } from '@/lib/offline-mode';
 /** One SHA-256 backfill per app session, however often the shelf reloads. */
 let bookIdMigrationStarted = false;
 
+/**
+ * The shelf upload stage of an import (SPEC-130 § Import progress, ADR-0058
+ * decision 4).
+ *
+ * The import pipeline is one operation with one progress bar: copy, hash,
+ * upload, then process. The upload is handed in from the screen so this hook
+ * stays free of shelf state, and it is called *inside* the same `importing`
+ * phase — a second progress bar would be a second thing to watch.
+ */
+export interface ImportedBookUpload {
+  /** SHA-256 of the stored bytes (`meta.bookId`); null when it could not be
+   *  computed (the book then stays local-only). */
+  sha256: string | null;
+  /** `file://` URI of the stored book. */
+  fileUri: string;
+  fileName: string;
+  /** Language the book counts against on the shelf. */
+  l2: string;
+  title: string;
+  /** 0–1 fraction of the upload stage. */
+  onProgress: (fraction: number) => void;
+}
+
+export interface ImportedBookUploadResult {
+  ok: boolean;
+  error?: string;
+}
+
+export type ImportedBookUploader = (
+  input: ImportedBookUpload,
+) => Promise<ImportedBookUploadResult>;
+
+export interface UseEpubOptions {
+  /** Upload a book that has just been stored locally. A failure must never
+   *  throw and must never lose the book — it stays local-only (SPEC-130). */
+  uploadBook?: ImportedBookUploader;
+}
+
 /** Reuse the persisted cover only while its file still exists; otherwise
  *  return null so openEpubBook re-extracts the cover from the EPUB. */
 async function coverUriIfExists(coverUri: string | null): Promise<string | null> {
@@ -196,14 +234,14 @@ export interface UseEpubReturn {
   clearOpenFailure: () => void;
 }
 
-export function useEpub(l2Code?: string): UseEpubReturn {
+export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubReturn {
   const t = useT();
   const [books, setBooks] = useState<EpubSummary[]>([]);
   const [openBookId, setOpenBookId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  /** In-flight imports (one skeleton card per picked file). Phase is a
-   *  coarse 0–1 progress over the import pipeline (copy → parse → cover →
-   *  save); the parser itself is a single inspect pass with no incremental
+  /** In-flight imports (one skeleton card per picked file). Phase is the
+   *  overall 0–1 progress over the import pipeline (copy → parse → cover → save
+   *  → upload); the parser itself is a single inspect pass with no incremental
    *  callback, so finer granularity isn't available. */
   const [importing, setImporting] = useState<Array<{ id: string; fileName: string; phase: number }>>([]);
   const [error, setError] = useState<string | null>(null);
@@ -253,6 +291,12 @@ export function useEpub(l2Code?: string): UseEpubReturn {
   const openBookIdRef = useRef<string | null>(null);
   const openLoadingRef = useRef(false);
   const migratedRef = useRef(false);
+  /** Latest uploader, kept in a ref so `pickFile`'s identity (and therefore the
+   *  screen's handlers) do not change on every render of the shelf hook. */
+  const uploadBookRef = useRef<ImportedBookUploader | undefined>(options?.uploadBook);
+  useEffect(() => {
+    uploadBookRef.current = options?.uploadBook;
+  }, [options?.uploadBook]);
 
   const setCurrentModel = useCallback((m: EpubBookModel, id: string, skipCover: boolean, resume: BookLocation | null) => {
     log('[epub] setCurrentModel', { id, skipCover, hadModel: Boolean(modelRef.current), prevId: openBookIdRef.current });
@@ -599,10 +643,42 @@ export function useEpub(l2Code?: string): UseEpubReturn {
           // as it is imported, so a multi-file pick shows books appearing one
           // at a time instead of a single long spinner.
           await loadBooks();
-          dropSkeleton();
+          // The parser's temp files are no longer needed — free them before the
+          // upload so a large book is not held twice while it uploads.
           await m.cleanup();
+          // ── Upload stage (SPEC-130 / ADR-0058 decision 4) ──
+          // The book is on the server by the time the bar completes. A failed
+          // upload is not an import failure: the book stays usable locally and
+          // the item is simply local-only until the next import of the same
+          // bytes (the store is keyed by the sha256, so a retry overwrites).
+          phaseOf(skeletonId, 0.65);
+          const upload = uploadBookRef.current;
+          if (upload) {
+            try {
+              const result = await upload({
+                sha256: bookId,
+                fileUri: dest,
+                fileName: displayName,
+                l2: fallbackLanguage ?? l2Ref.current,
+                title: reconciled.title || displayName.replace(/\.[^.]+$/, ''),
+                onProgress: (fraction) => phaseOf(skeletonId, 0.65 + fraction * 0.35),
+              });
+              if (!result.ok) {
+                log(
+                  `[LP Mobile] 📚 import "${asset.name}": upload skipped/failed `
+                  + `(${result.error ?? 'unknown'}) — book stays local-only`,
+                );
+              }
+            } catch (err) {
+              // The uploader is supposed to swallow its own failures; if it
+              // still throws, the import must not lose the book over it.
+              log(`[LP Mobile] 📚 import "${asset.name}": uploader threw (${(err as Error)?.message ?? err}) — book stays local-only`);
+            }
+            phaseOf(skeletonId, 1);
+          }
+          dropSkeleton();
           importedCount++;
-          log(`[LP Mobile] 📚 import done "${asset.name}" total=${Date.now() - assetStart}ms (copy+unwrap+inspect+cover+save)`);
+          log(`[LP Mobile] 📚 import done "${asset.name}" total=${Date.now() - assetStart}ms (copy+unwrap+inspect+cover+save+upload)`);
         } catch (e: any) {
           // Log the real reason; the user-facing string is a translation key.
           log(`[LP Mobile] 📚 import FAILED "${asset.name}" elapsed=${Date.now() - assetStart}ms err=${e?.message ?? e}`);

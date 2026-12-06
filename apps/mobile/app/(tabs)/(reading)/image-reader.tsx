@@ -15,9 +15,15 @@ import { useEpubPagination } from '@/hooks/use-epub-pagination';
 import { PaginatedReader } from '@/components/reader/PaginatedReader';
 import { ReaderAskAiSheet } from '@/components/reader/ReaderAskAiSheet';
 import { useReaderTocSearch, ReaderTocSearchOverlays } from '@/components/reader/reader-toc-search';
+import { ShelfFirstEnablePrompt, useFirstEnable } from '@/components/reader/ShelfFirstEnablePrompt';
 import { ContextMenu } from '@/components/ui/context-menu';
 import { READER_ASK_AI_TEXT_PRESETS, baseCode, type ReaderAiContent } from '@langplayer/utils';
-import { IMAGE_READER_OCR_PROMPT } from '@langplayer/shared';
+import {
+  FREE_SHELF_PER_LANGUAGE,
+  IMAGE_READER_OCR_PROMPT,
+  IMAGE_SYNC_MAX_BYTES,
+  PRO_SHELF_PER_LANGUAGE,
+} from '@langplayer/shared';
 import { downscaleImage } from '@/lib/downscale-image';
 import {
   loadImageGallery,
@@ -25,6 +31,15 @@ import {
   readImageDataUrl,
   type PersistedImageGallery,
 } from '@/lib/image-reader-store';
+import { useShelf } from '@/hooks/use-shelf';
+import {
+  base64ByteLength,
+  maxSizeMb,
+  parseDataUrl,
+  planShelfItems,
+  type ShelfCandidate,
+  type ShelfRemoval,
+} from '@/lib/shelf-plan';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log, logerr, logwarn } from '@/lib/logger';
 import { ICON_MUTED } from '@/lib/theme-colors';
@@ -162,6 +177,14 @@ export default function ImageReaderScreen() {
   const showTranslation = getL2(l2Lang.code).display.translation;
   const router = useRouter();
   const { isMd } = useResponsive();
+  // The account's shelf (SPEC-130): images are uploaded as the downscaled OCR
+  // copy, with the OCR markdown, so another device does not pay for /vision.
+  const shelf = useShelf();
+  const imagesFirstEnable = useFirstEnable('images');
+  /** Latest shelf handle for `runOcr`, whose identity must stay stable (the
+   *  gallery-restore effect depends on it). */
+  const shelfRef = useRef(shelf);
+  useEffect(() => { shelfRef.current = shelf; }, [shelf]);
 
   const [images, setImages] = useState<ImageEntry[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(null);
@@ -207,6 +230,10 @@ export default function ImageReaderScreen() {
     if (!entry || entry.md || entry.converting) return;
     if (ocrInFlight.current.has(id)) return;
     ocrInFlight.current.add(id);
+    // The language this image belongs to, captured before the request: an OCR
+    // pass can outlive an L2 switch, and the shelf row must be tagged with the
+    // gallery it actually came from.
+    const l2AtStart = galleryKeyRef.current;
     setImages((prev) => prev.map((im) => (
       im.id === id ? { ...im, converting: true, error: false, detail: undefined } : im
     )));
@@ -279,6 +306,18 @@ export default function ImageReaderScreen() {
       setImages((prev) => prev.map((im) => (
         im.id === id ? { ...im, md: content, title: title ?? im.title, converting: false, detail: undefined } : im
       )));
+      // Sync the image to the shelf (SPEC-130 § Image Sync): the bytes are the
+      // downscaled copy the reader displays (ADR-0058 decision 8), and the OCR
+      // text rides the row so another device does not pay for /vision again.
+      // Non-fatal: the image stays in this device's gallery either way.
+      void shelfRef.current.syncImage({
+        payloadDataUrl: payload,
+        l2: l2AtStart,
+        title: title ?? entry.name,
+        ocrMarkdown: content,
+      }).then((synced) => {
+        if (!synced.ok) log(`[image-reader] not synced (${synced.error ?? 'unknown'})`);
+      });
     } catch (err) {
       const detail = (err as Error)?.name === 'AbortError'
         ? `Timed out after ${Math.round(OCR_TIMEOUT_MS / 1000)}s`
@@ -587,6 +626,123 @@ export default function ImageReaderScreen() {
     setNotice(null);
   }, []);
 
+  // ── First enable for images (SPEC-130 § First enable) ──
+  /**
+   * The image dialog's lists.
+   *
+   * An image's stored shelf copy is the downscaled OCR payload, so its size is
+   * only known after downscaling. The dialog measures each pending image once
+   * (re-reading a restored entry's bytes from disk first), then applies the
+   * same rules as the upload: per language, the newest images that fit the byte
+   * cap and the plan limit upload; the rest are removed with the reason that
+   * disqualified them.
+   */
+  const [imagePlan, setImagePlan] = useState<{
+    upload: ShelfCandidate[];
+    remove: ShelfRemoval[];
+  } | null>(null);
+  const measuring = useRef(false);
+  /** Only the boolean gates the effect: `imagesFirstEnable` is a fresh object
+   *  each render, so depending on it would cancel the measuring pass. */
+  const imagesFirstEnableNeeded = imagesFirstEnable.needed;
+
+  useEffect(() => {
+    if (!imagesFirstEnableNeeded || !galleryReady || measuring.current) return;
+    if (imagesRef.current.length === 0) {
+      setImagePlan({ upload: [], remove: [] });
+      return;
+    }
+    measuring.current = true;
+    let cancelled = false;
+    void (async () => {
+      const measured: Array<{
+        id: string;
+        name: string;
+        byteSize: number;
+        l2: string;
+        addedAt: number;
+      }> = [];
+      for (const entry of imagesRef.current) {
+        if (cancelled) return;
+        try {
+          // The exact copy that would be uploaded, so the size verdict is real.
+          const source = entry.dataUrl ?? (await readImageDataUrl(entry.uri));
+          if (!source) continue; // unreadable: it cannot be judged, so leave it
+          const payload = await downscaleImage(source);
+          measured.push({
+            id: entry.id,
+            name: entry.title || entry.name,
+            byteSize: base64ByteLength(parseDataUrl(payload).base64),
+            l2: galleryKeyRef.current,
+            addedAt: entry.addedAt,
+          });
+        } catch (err) {
+          // A failed measurement is not a verdict: skip the image rather than
+          // listing it for removal on a size we could not compute.
+          log(`[image-reader] first sync: could not measure "${entry.name}": ${(err as Error)?.message ?? err}`);
+        }
+      }
+      if (cancelled) return;
+      setImagePlan(planShelfItems(measured, {
+        limit: shelfRef.current.limit || FREE_SHELF_PER_LANGUAGE,
+        maxBytes: IMAGE_SYNC_MAX_BYTES,
+      }));
+    })().finally(() => {
+      measuring.current = false;
+    });
+    return () => {
+      cancelled = true;
+      measuring.current = false;
+    };
+    // Deliberately not re-run when the gallery changes: the lists are measured
+    // once when the dialog opens, and re-measuring on every OCR update would
+    // make the dialog flicker its verdicts. `shelf.limit` is a dependency
+    // because it arrives asynchronously (0 → 3 → 50 for a Pro account) and a
+    // Pro user's dialog must judge against the Pro pool, not the free fallback.
+  }, [imagesFirstEnableNeeded, galleryReady, shelf.limit]);
+
+  /** Upload the listed images, then remove the listed ones. */
+  const handleImagesUploadAll = useCallback(async () => {
+    if (!imagePlan) return;
+    for (const candidate of imagePlan.upload) {
+      const entry = imagesRef.current.find((im) => im.id === candidate.id);
+      if (!entry) continue;
+      try {
+        const source = entry.dataUrl ?? (await readImageDataUrl(entry.uri));
+        if (!source) continue;
+        const payload = await downscaleImage(source);
+        const result = await shelf.syncImage({
+          payloadDataUrl: payload,
+          l2: candidate.l2,
+          title: candidate.name,
+          ocrMarkdown: entry.md ?? '',
+        });
+        if (!result.ok) {
+          log(`[image-reader] first sync: "${candidate.name}" stayed local (${result.error ?? 'upload failed'})`);
+        }
+      } catch (err) {
+        log(`[image-reader] first sync of "${candidate.name}" failed: ${(err as Error)?.message ?? err}`);
+      }
+    }
+    const removeIds = new Set(imagePlan.remove.map((item) => item.id));
+    if (removeIds.size > 0) {
+      setImages((prev) => {
+        const next = prev.filter((im) => !removeIds.has(im.id));
+        setCurrentId((cur) => (cur && removeIds.has(cur) ? next[0]?.id ?? null : cur));
+        return next;
+      });
+    }
+    setImagePlan(null);
+  }, [imagePlan, shelf]);
+
+  /** Remove every pending image from this device; nothing is uploaded. */
+  const handleImagesRemoveAll = useCallback(async () => {
+    setImages([]);
+    setCurrentId(null);
+    setNotice(null);
+    setImagePlan(null);
+  }, []);
+
   // ── Pagination for the current image's OCR'd markdown ──
   const pagination = useEpubPagination({
     text: current?.md ?? '',
@@ -611,6 +767,27 @@ export default function ImageReaderScreen() {
     currentBlockIndex: undefined,
   });
 
+  // ── First enable (SPEC-130 § First enable): the images dialog ──
+  // Nothing is rendered until the stored answer has been read, and the dialog
+  // never appears when there is nothing to decide (it records that answer).
+  // `ready={false}` while the measuring pass runs, so it shows its loading state
+  // instead of guessing at sizes it has not measured.
+  const firstEnablePrompt = imagesFirstEnable.loaded && imagesFirstEnable.needed ? (
+    <ShelfFirstEnablePrompt
+      subject="images"
+      uploading={imagePlan?.upload ?? []}
+      removing={imagePlan?.remove ?? []}
+      ready={imagePlan !== null}
+      isPro={shelf.isPro}
+      limit={shelf.limit || FREE_SHELF_PER_LANGUAGE}
+      proLimit={PRO_SHELF_PER_LANGUAGE}
+      maxMb={maxSizeMb(IMAGE_SYNC_MAX_BYTES)}
+      onUploadAll={handleImagesUploadAll}
+      onRemoveAll={handleImagesRemoveAll}
+      onAnswered={imagesFirstEnable.answer}
+    />
+  ) : null;
+
   // ── Restoring the stored gallery ──
   // The persisted gallery for this L2 is read on mount, so show a spinner rather
   // than the "no images" empty state (which would flash for a gallery that is
@@ -618,6 +795,7 @@ export default function ImageReaderScreen() {
   if (!galleryReady) {
     return (
       <View className="flex-1 items-center justify-center bg-background">
+        {firstEnablePrompt}
         <ActivityIndicator size="large" color={ICON_MUTED} />
       </View>
     );
@@ -627,6 +805,7 @@ export default function ImageReaderScreen() {
   if (images.length === 0) {
     return (
       <View className="flex-1 bg-background">
+        {firstEnablePrompt}
         <View className="flex-row items-center gap-2 border-b border-border px-4 py-3">
           <Pressable
             onPress={() => router.back()}
@@ -688,6 +867,29 @@ export default function ImageReaderScreen() {
   // ── Loaded state: thumbnail rail + OCR'd reader ──
   return (
     <View className="flex-1 bg-background">
+      {firstEnablePrompt}
+      {/* An OCR-synced image was refused because the language is at its plan
+          limit (SPEC-130 § Pro Gate): the image stays in this device's gallery. */}
+      {shelf.limitHit && (
+        <View className="mx-4 mt-3 flex-row items-center gap-3 rounded-lg border border-border bg-muted/40 p-3">
+          <Text className="flex-1 text-xs text-foreground">
+            {t('msg.book_limit_reached', {
+              kind: shelf.limitHit.kind === 'image' ? t('title.images') : t('title.my_books'),
+              limit: shelf.limitHit.limit,
+              proLimit: PRO_SHELF_PER_LANGUAGE,
+            })}
+          </Text>
+          <Pressable
+            onPress={shelf.clearLimitHit}
+            hitSlop={8}
+            className="rounded p-1 active:bg-muted"
+            accessibilityRole="button"
+            accessibilityLabel={t('action.close')}
+          >
+            <X size={14} color={ICON_MUTED} />
+          </Pressable>
+        </View>
+      )}
       <View className="flex-row items-center gap-2 border-b border-border px-4 py-3">
         <Pressable
           onPress={() => router.back()}

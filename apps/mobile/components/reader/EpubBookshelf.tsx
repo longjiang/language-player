@@ -2,13 +2,29 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Image, ScrollView, Alert, ActivityIndicator, Animated, Platform, TextInput } from 'react-native';
 import { MenuView } from '@react-native-menu/menu';
 import { Pressable } from '@/components/ui/pressable';
-import { BookOpen, MoreVertical, Search, Trash2, TriangleAlert, Upload, X } from 'lucide-react-native';
+import {
+  BookOpen, Check, Cloud, CloudDownload, MoreVertical, Search, Trash2, TriangleAlert, Upload, X,
+} from 'lucide-react-native';
 import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
 import { baseCode } from '@langplayer/utils';
-import { ICON_MUTED, ICON_DESTRUCTIVE } from '@/lib/theme-colors';
+import type { ShelfItem } from '@langplayer/shared';
+import { ICON_MUTED, ICON_DESTRUCTIVE, ICON_PRIMARY } from '@/lib/theme-colors';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import type { EpubSummary } from '@/lib/epub-store';
+
+/**
+ * What one availability menu choice means. `localBookId` is the local handle of
+ * the book this action is about (empty for an online-only card): mobile's local
+ * id is name-derived, not the sha256, so the caller needs it to drop exactly
+ * this device's copy.
+ */
+export interface AvailabilityToggle {
+  sha256: string;
+  /** True when the menu row was "Make online only" (this device holds the bytes). */
+  availableOffline: boolean;
+  localBookId: string;
+}
 
 interface EpubBookshelfProps {
   /** Stored books (metadata only), sorted by last read. */
@@ -33,6 +49,23 @@ interface EpubBookshelfProps {
   onAddBook: () => void;
   /** True while the shelf is loading for the first time. */
   loading?: boolean;
+  /** Items on the account's shelf that this device does not hold (SPEC-130).
+   *  Rendered after the local books: tap to download and open. */
+  remoteBooks?: ShelfItem[];
+  /** This device holds the bytes for a sha256 (the green check). */
+  isOffline?: (sha256: string) => boolean;
+  /** True when the item is on the account's shelf (so it has a server copy). */
+  isOnShelf?: (sha256: string) => boolean;
+  /** The single availability menu entry (download, or drop the local copy). */
+  onToggleAvailability?: (toggle: AvailabilityToggle) => void;
+  /** Remote card tap: download and then open the book. */
+  onOpenRemote?: (item: ShelfItem) => void;
+  /** Remove an online-only item from the account's shelf on every device. */
+  onRemoveShelfItem?: (item: ShelfItem) => void;
+  /** Download in flight, keyed by sha256 (0–1). */
+  downloadProgress?: Record<string, number>;
+  /** The sha256 currently being materialised, if any. */
+  downloadingSha?: string | null;
 }
 
 /**
@@ -42,6 +75,10 @@ interface EpubBookshelfProps {
  * only shows books tagged with the current L2 (books are tagged with the L2
  * they were uploaded under — no OPF language sniffing; only legacy untagged
  * books appear everywhere so they never disappear).
+ *
+ * SPEC-130 adds the account's shelf: online-only cards (cloud icon, tap
+ * downloads then opens), a small green check on items this device holds, and
+ * exactly ONE availability entry in the action menu.
  */
 export function EpubBookshelf({
   books,
@@ -55,6 +92,14 @@ export function EpubBookshelf({
   onRemoveBooks,
   onAddBook,
   loading = false,
+  remoteBooks,
+  isOffline,
+  isOnShelf,
+  onToggleAvailability,
+  onOpenRemote,
+  onRemoveShelfItem,
+  downloadProgress,
+  downloadingSha,
 }: EpubBookshelfProps) {
   const t = useT();
   const { width: windowWidth } = useResponsive();
@@ -78,8 +123,19 @@ export function EpubBookshelf({
     (b) => !b.language || baseCode(b.language) === baseCode(l2Code),
   );
 
+  /**
+   * Online-only items for this language (SPEC-130). They are shelf contents for
+   * the same reason local books are: making a book online-only is supposed to
+   * replace its local card with a cloud card, not remove it from the shelf. An
+   * untagged shelf item shows in every language, like an untagged local book.
+   */
+  const remoteVisible = (remoteBooks ?? []).filter(
+    (item) => !item.l2 || baseCode(item.l2) === baseCode(l2Code),
+  );
+
   // Name filter: case-insensitive match against the file name with the
-  // extension stripped, so "Botchan" finds "botchan.epub".
+  // extension stripped, so "Botchan" finds "botchan.epub". Online-only items
+  // are filtered by their title, so one query narrows the whole shelf.
   const q = filter.trim().toLowerCase();
   const filteredBooks = q
     ? visibleBooks.filter((b) => {
@@ -87,6 +143,12 @@ export function EpubBookshelf({
         return name.includes(q) || b.fileName.toLowerCase().includes(q);
       })
     : visibleBooks;
+  const filteredRemote = q
+    ? remoteVisible.filter((item) => {
+        const name = (item.title || item.fileId).toLowerCase();
+        return name.includes(q);
+      })
+    : remoteVisible;
 
   if (loading) {
     return (
@@ -96,12 +158,14 @@ export function EpubBookshelf({
     );
   }
 
-  // The "no books yet" empty states must not hide in-flight import skeletons.
+  // The "no books yet" empty states must not hide in-flight import skeletons,
+  // and an online-only item is a book on the shelf like any other.
   // Books on screen whose stored file can no longer be read.
   const unreadableIds = filteredBooks.filter((b) => b.unavailable).map((b) => b.id);
 
-  const showEmptyState = books.length === 0 && importing.length === 0;
-  const showNoLanguage = !showEmptyState && books.length > 0 && visibleBooks.length === 0 && importing.length === 0;
+  const shelfIsEmpty = visibleBooks.length === 0 && remoteVisible.length === 0;
+  const showEmptyState = books.length === 0 && importing.length === 0 && remoteVisible.length === 0;
+  const showNoLanguage = !showEmptyState && shelfIsEmpty && importing.length === 0;
 
   /** One-click recovery for a book whose file can no longer be read: remove
    *  the entry (the file is already gone), then import it again. */
@@ -112,6 +176,22 @@ export function EpubBookshelf({
       [
         { text: t('action.cancel'), style: 'cancel' },
         { text: t('action.remove'), style: 'destructive', onPress: () => onRemoveBook(book.id) },
+      ],
+    );
+  };
+
+  /** Remove an online-only item from the account's shelf (every device). */
+  const confirmRemoveRemote = (item: ShelfItem) => {
+    Alert.alert(
+      item.title || item.sha256.slice(0, 8),
+      t('msg.confirm_delete_book'),
+      [
+        { text: t('action.cancel'), style: 'cancel' },
+        {
+          text: t('action.remove'),
+          style: 'destructive',
+          onPress: () => onRemoveShelfItem?.(item),
+        },
       ],
     );
   };
@@ -188,7 +268,7 @@ export function EpubBookshelf({
             </View>
           )}
 
-          {q && filteredBooks.length === 0 ? (
+          {q && filteredBooks.length === 0 && filteredRemote.length === 0 ? (
             <Text className="py-8 text-center text-sm text-muted-foreground">{t('msg.no_results')}</Text>
           ) : (
           <View className="flex-row flex-wrap" style={{ gap }}>
@@ -196,6 +276,11 @@ export function EpubBookshelf({
               const pct = book.totalChars > 0
                 ? Math.min(100, Math.round((book.readChars / book.totalChars) * 100))
                 : null;
+              // Availability is keyed by the SHA-256 (the shelf key), which a
+              // local book carries as `bookId` — not by its local handle.
+              const sha256 = book.bookId ?? '';
+              const availableOffline = sha256 ? isOffline?.(sha256) ?? false : false;
+              const onShelf = sha256 ? isOnShelf?.(sha256) ?? false : false;
               return (
                 <View key={book.id} style={{ width: cardWidth }}>
                   <Pressable
@@ -234,6 +319,17 @@ export function EpubBookshelf({
                       {openingId === book.id && (
                         <View className="absolute inset-0 items-center justify-center bg-background/60">
                           <ActivityIndicator size="small" color={ICON_MUTED} />
+                        </View>
+                      )}
+                      {/* Available offline on this device (SPEC-130). Device
+                          state, not the account's: another device may not hold
+                          the copy. */}
+                      {availableOffline && (
+                        <View
+                          className="absolute bottom-1 right-1 h-5 w-5 items-center justify-center rounded-full bg-background/90"
+                          accessibilityLabel={t('msg.available_offline')}
+                        >
+                          <Check size={12} color={ICON_PRIMARY} strokeWidth={3} />
                         </View>
                       )}
                     </View>
@@ -277,9 +373,138 @@ export function EpubBookshelf({
                   >
                     <MenuView
                       onPressAction={({ nativeEvent }) => {
-                        if (nativeEvent.event === 'remove') confirmRemove(book);
+                        if (nativeEvent.event === 'availability') {
+                          // Exactly ONE availability entry: a book that is on
+                          // the account's shelf and held here can be made
+                          // online-only, one that is on the shelf but not held
+                          // here can be made available offline. A local-only
+                          // book gets no entry at all — "make online only"
+                          // there would delete its only copy.
+                          onToggleAvailability?.({
+                            sha256,
+                            availableOffline,
+                            localBookId: book.id,
+                          });
+                        } else if (nativeEvent.event === 'remove') {
+                          confirmRemove(book);
+                        }
                       }}
                       actions={[
+                        ...(onShelf
+                          ? [{
+                              id: 'availability',
+                              title: availableOffline
+                                ? t('action.make_online_only')
+                                : t('action.make_available_offline'),
+                              image: sf(availableOffline ? 'cloud' : 'icloud.and.arrow.down'),
+                              imageColor: ICON_MUTED,
+                            }]
+                          : []),
+                        {
+                          id: 'remove',
+                          title: t('action.remove'),
+                          attributes: { destructive: true },
+                          image: sf('trash'),
+                          imageColor: ICON_DESTRUCTIVE,
+                        },
+                      ]}
+                    >
+                      <Pressable
+                        className="rounded p-1 active:bg-muted"
+                        hitSlop={8}
+                        accessibilityRole="button"
+                        accessibilityLabel={t('action.more')}
+                      >
+                        <MoreVertical size={14} color={ICON_MUTED} />
+                      </Pressable>
+                    </MenuView>
+                  </View>
+                </View>
+              );
+            })}
+
+            {/* Online-only books on this account's shelf (SPEC-130). They are
+                listed with no bytes on this device; a tap downloads and opens. */}
+            {filteredRemote.map((item) => {
+              const progress = downloadProgress?.[item.sha256];
+              const busy = downloadingSha === item.sha256;
+              return (
+                <View key={`remote-${item.sha256}`} style={{ width: cardWidth }}>
+                  <Pressable
+                    onPress={() => {
+                      // Opening is the card tap's job; a download in flight must
+                      // not start a second one.
+                      if (busy || openingId !== null) return;
+                      onOpenRemote?.(item);
+                    }}
+                    disabled={busy}
+                    accessibilityRole="button"
+                    accessibilityLabel={item.title || item.sha256.slice(0, 8)}
+                    className="rounded-lg p-2 active:bg-muted"
+                  >
+                    <View
+                      className="relative w-full overflow-hidden rounded-md border border-border bg-muted"
+                      style={{ aspectRatio: 2 / 3 }}
+                    >
+                      <View className="h-full w-full items-center justify-center">
+                        <CloudDownload size={32} color={ICON_MUTED} style={{ opacity: 0.5 }} />
+                      </View>
+                      {busy && (
+                        <View className="absolute inset-0 items-center justify-center bg-background/60">
+                          <ActivityIndicator size="small" color={ICON_MUTED} />
+                        </View>
+                      )}
+                    </View>
+
+                    <View className="mt-2 flex-row items-center">
+                      <Text
+                        className="min-w-0 flex-1 truncate pr-7 text-sm font-medium text-foreground"
+                        numberOfLines={1}
+                      >
+                        {item.title || item.sha256.slice(0, 8)}
+                      </Text>
+                    </View>
+
+                    {busy && progress !== undefined ? (
+                      <View className="mt-2 w-full">
+                        <Text className="mb-1 text-xs text-muted-foreground">
+                          {t('msg.downloading', { pct: Math.round(progress * 100) })}
+                        </Text>
+                        <View className="h-1 w-full overflow-hidden rounded-full bg-muted">
+                          <View
+                            className="h-full rounded-full bg-primary"
+                            style={{ width: `${Math.round(progress * 100)}%` }}
+                          />
+                        </View>
+                      </View>
+                    ) : (
+                      <Text className="mt-1 text-xs text-muted-foreground">{t('msg.online_only')}</Text>
+                    )}
+                  </Pressable>
+
+                  <View
+                    className="absolute z-10"
+                    style={{ right: 8, top: 16 + (cardWidth - 16) * 1.5 }}
+                  >
+                    <MenuView
+                      onPressAction={({ nativeEvent }) => {
+                        if (nativeEvent.event === 'availability') {
+                          onToggleAvailability?.({
+                            sha256: item.sha256,
+                            availableOffline: false,
+                            localBookId: '',
+                          });
+                        } else if (nativeEvent.event === 'remove') {
+                          confirmRemoveRemote(item);
+                        }
+                      }}
+                      actions={[
+                        {
+                          id: 'availability',
+                          title: t('action.make_available_offline'),
+                          image: sf('icloud.and.arrow.down'),
+                          imageColor: ICON_MUTED,
+                        },
                         {
                           id: 'remove',
                           title: t('action.remove'),
@@ -304,8 +529,8 @@ export function EpubBookshelf({
             })}
 
             {/* In-flight imports — one pulsating placeholder card each, with
-                the title from the file name (known immediately). Phase is a
-                coarse copy→parse→save progress over the import pipeline. */}
+                the title from the file name (known immediately). Phase is the
+                overall 0–1 import pipeline (copy → parse → save → upload). */}
             {importing.map((item) => (
               <ImportingBookCard key={`importing-${item.id}`} width={cardWidth} item={item} />
             ))}
@@ -319,6 +544,7 @@ export function EpubBookshelf({
     </ScrollView>
   );
 }
+
 
 function AddBookTile({
   width,
@@ -347,8 +573,8 @@ function AddBookTile({
 /**
  * Pulsating placeholder card for a book being imported: the cover area is a
  * muted placeholder that pulses (opacity animation), the title comes from
- * the file name (known immediately), and a progress bar tracks the coarse
- * import phases (copy → parse → cover → save) inside the cover.
+ * the file name (known immediately), and a progress bar tracks the overall
+ * import pipeline (copy → parse → save → upload) inside the cover.
  */
 function ImportingBookCard({
   width,

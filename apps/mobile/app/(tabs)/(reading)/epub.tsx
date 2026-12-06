@@ -9,19 +9,34 @@ import { useResponsive } from '@/hooks/use-responsive';
 import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useEpub } from '@/hooks/use-epub';
+import { useShelf } from '@/hooks/use-shelf';
 import { useEpubPagination } from '@/hooks/use-epub-pagination';
 import { readerLeadingPx, READER_DEFAULT_LEADING, CONTENT_CONTAINER_WIDTH } from '@/lib/reader-layout';
 import { EpubChapterSidebar } from '@/components/reader/epub-chapter-sidebar';
 import { EpubSearchPanel } from '@/components/reader/EpubSearchPanel';
 import { EpubCover } from '@/components/reader/EpubCover';
-import { EpubBookshelf } from '@/components/reader/EpubBookshelf';
+import { EpubBookshelf, type AvailabilityToggle } from '@/components/reader/EpubBookshelf';
+import { ShelfFirstEnablePrompt, useFirstEnable } from '@/components/reader/ShelfFirstEnablePrompt';
 import { PaginatedReader } from '@/components/reader/PaginatedReader';
 import { ReaderAskAiSheet } from '@/components/reader/ReaderAskAiSheet';
 import { READER_ASK_AI_EPUB_PRESETS, type ReaderAiContent } from '@langplayer/utils';
 import { Header } from '@/components/layout/Header';
 import { ReaderChromeProvider, useReaderChrome } from '@/contexts/ReaderChromeContext';
-import { PanelTopOpen, X, ChevronLeft, ChevronRight, ArrowLeft, Trash2 } from 'lucide-react-native';
+import { PanelTopOpen, X, ChevronLeft, ChevronRight, ArrowLeft, Trash2, CloudOff } from 'lucide-react-native';
 import { baseCode } from '@langplayer/utils';
+import {
+  EBOOK_SYNC_MAX_BYTES,
+  FREE_SHELF_PER_LANGUAGE,
+  PRO_SHELF_PER_LANGUAGE,
+  type ShelfItem,
+} from '@langplayer/shared';
+import { libraryFileUri } from '@/lib/epub-store';
+import {
+  maxSizeMb,
+  planShelfItems,
+  type ShelfCandidate,
+  type ShelfRemoval,
+} from '@/lib/shelf-plan';
 import { ICON_MUTED, ICON_DESTRUCTIVE } from '@/lib/theme-colors';
 import { translationLogger, log, logwarn } from '@/lib/logger';
 import { isReaderTapSuppressed, suppressReaderTap } from '@/lib/reader-tap-guard';
@@ -38,7 +53,12 @@ export default function EpubReaderScreen() {
   const t = useT();
   // Translation lines are PER-L2 (`l2[code].display.translation`).
   const showTranslation = getL2(l2Lang.code).display.translation;
-  const epub = useEpub(l2Lang.code);
+  // The account's shelf (SPEC-130). Created before `useEpub` because the import
+  // pipeline uploads through it: the book is on the server by the time the
+  // import progress bar completes.
+  const shelf = useShelf();
+  const booksFirstEnable = useFirstEnable('books');
+  const epub = useEpub(l2Lang.code, { uploadBook: shelf.syncImportedBook });
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { setImmersed } = useReaderChrome();
@@ -432,6 +452,110 @@ export default function EpubReaderScreen() {
     void epub.removeBook(id);
   }, [epub]);
 
+  // ── The reader shelf (SPEC-130) ──
+
+  /**
+   * The book lists for the first-enable dialog (SPEC-130 § First enable).
+   *
+   * Computed from the same rules the upload path applies, so the lists are a
+   * promise: per language, the most recently added books that fit the byte cap
+   * and the plan limit upload, and everything else is removed with its reason.
+   *
+   * A book with no SHA-256 (`bookId`) cannot be described to the server, so it
+   * is in neither list and neither action touches it — "nothing outside the two
+   * lists is touched". It keeps its place on the device.
+   */
+  const bookPlan = useMemo<{ upload: ShelfCandidate[]; remove: ShelfRemoval[] }>(() => {
+    const pending = epub.books.filter(
+      (book) => Boolean(book.bookId) && !shelf.isOffline(book.bookId!),
+    );
+    return planShelfItems(
+      pending.map((book) => ({
+        id: book.id,
+        name: book.fileName || book.id.slice(0, 8),
+        byteSize: book.fileSize,
+        l2: baseCode(book.language ?? l2Lang.code),
+        addedAt: book.addedAt,
+      })),
+      {
+        limit: shelf.limit || FREE_SHELF_PER_LANGUAGE,
+        maxBytes: EBOOK_SYNC_MAX_BYTES,
+      },
+    );
+  }, [epub.books, shelf, l2Lang.code]);
+
+  /** Upload exactly the listed books, then remove exactly the listed ones. */
+  const handleFirstSyncUploadAll = useCallback(async () => {
+    for (const candidate of bookPlan.upload) {
+      const book = epub.books.find((b) => b.id === candidate.id);
+      if (!book?.bookId) continue;
+      const result = await shelf.syncImportedBook({
+        sha256: book.bookId,
+        fileUri: libraryFileUri(book.id),
+        fileName: book.fileName,
+        l2: candidate.l2,
+        title: book.title,
+      });
+      if (!result.ok) {
+        // A failed upload keeps the book: it was never in the removal list.
+        log(`[epub] first sync: "${candidate.name}" stayed local (${result.error ?? 'upload failed'})`);
+      }
+    }
+    if (bookPlan.remove.length > 0) {
+      await epub.removeBooks(bookPlan.remove.map((item) => item.id));
+    }
+    await shelf.refresh();
+  }, [bookPlan, epub, shelf]);
+
+  /** Remove every pending local book; nothing is uploaded. */
+  const handleFirstSyncRemoveAll = useCallback(async () => {
+    const pending = epub.books
+      .filter((book) => Boolean(book.bookId) && !shelf.isOffline(book.bookId!))
+      .map((book) => book.id);
+    await epub.removeBooks(pending);
+    await shelf.refresh();
+  }, [epub, shelf]);
+
+  /**
+   * The single availability action (SPEC-130 § Action menu).
+   *
+   * "Make online only" deletes THIS device's copy only — the account's shelf
+   * and every other device keep theirs. "Make available offline" runs the same
+   * download the card tap does, with no reader open.
+   */
+  const handleToggleAvailability = useCallback((toggle: AvailabilityToggle) => {
+    if (toggle.availableOffline) {
+      if (toggle.localBookId) void epub.removeBook(toggle.localBookId);
+      shelf.makeOnlineOnly(toggle.sha256);
+      return;
+    }
+    const item = shelf.items.find((entry) => entry.sha256 === toggle.sha256);
+    if (!item) {
+      log(`[epub] availability: ${toggle.sha256.slice(0, 12)} is not on the shelf — nothing to download`);
+      return;
+    }
+    void shelf.makeAvailableOffline(item).then(async (localId) => {
+      if (localId) await epub.refreshBooks();
+    });
+  }, [epub, shelf]);
+
+  /** Card tap on an online-only book: download it, then open the reader. */
+  const handleOpenRemote = useCallback(async (item: ShelfItem) => {
+    const localId = await shelf.makeAvailableOffline(item);
+    if (!localId) return;
+    await epub.refreshBooks();
+    await handleOpenBook(localId);
+  }, [shelf, epub, handleOpenBook]);
+
+  /** Remove an online-only item from the account's shelf on every device. */
+  const handleRemoveShelfItem = useCallback(async (item: ShelfItem) => {
+    try {
+      await shelf.removeItem(item);
+    } catch (err) {
+      log(`[epub] could not remove ${item.sha256.slice(0, 12)} from the shelf: ${String(err)}`);
+    }
+  }, [shelf]);
+
   // ── Header metadata ──
   const nearestMarker = useMemo(() => {
     if (!location || epub.markers.length === 0) return null;
@@ -528,6 +652,46 @@ export default function EpubReaderScreen() {
         <View className="px-4 py-5">
           <Text className="text-xl font-bold text-foreground">{t('title.epub_reader')}</Text>
         </View>
+        {/* First enable (SPEC-130 § First enable): asks once per account whether
+            the books already on this device are uploaded or removed. It renders
+            nothing when there is nothing to decide, and records that answer. */}
+        {booksFirstEnable.loaded && booksFirstEnable.needed && (
+          <ShelfFirstEnablePrompt
+            subject="books"
+            uploading={bookPlan.upload}
+            removing={bookPlan.remove}
+            ready
+            isPro={shelf.isPro}
+            limit={shelf.limit || FREE_SHELF_PER_LANGUAGE}
+            proLimit={PRO_SHELF_PER_LANGUAGE}
+            maxMb={maxSizeMb(EBOOK_SYNC_MAX_BYTES)}
+            onUploadAll={handleFirstSyncUploadAll}
+            onRemoveAll={handleFirstSyncRemoveAll}
+            onAnswered={booksFirstEnable.answer}
+          />
+        )}
+        {/* An import was refused because the language is at its plan limit. */}
+        {shelf.limitHit && (
+          <View className="mx-4 mb-3 flex-row items-center gap-3 rounded-lg border border-border bg-muted/40 p-3">
+            <CloudOff size={16} color={ICON_MUTED} />
+            <Text className="flex-1 text-xs text-foreground">
+              {t('msg.book_limit_reached', {
+                kind: shelf.limitHit.kind === 'image' ? t('title.images') : t('title.my_books'),
+                limit: shelf.limitHit.limit,
+                proLimit: PRO_SHELF_PER_LANGUAGE,
+              })}
+            </Text>
+            <Pressable
+              onPress={shelf.clearLimitHit}
+              hitSlop={8}
+              className="rounded p-1 active:bg-muted"
+              accessibilityRole="button"
+              accessibilityLabel={t('action.close')}
+            >
+              <X size={14} color={ICON_MUTED} />
+            </Pressable>
+          </View>
+        )}
         <EpubBookshelf
           books={epub.books}
           l2Code={l2Lang.code}
@@ -539,6 +703,14 @@ export default function EpubReaderScreen() {
           onRemoveBook={handleRemoveBook}
           onRemoveBooks={handleRemoveBooks}
           onAddBook={handleAddBook}
+          remoteBooks={shelf.remote}
+          isOffline={shelf.isOffline}
+          isOnShelf={shelf.isOnShelf}
+          onToggleAvailability={handleToggleAvailability}
+          onOpenRemote={(item) => { void handleOpenRemote(item); }}
+          onRemoveShelfItem={(item) => { void handleRemoveShelfItem(item); }}
+          downloadProgress={shelf.downloadProgress}
+          downloadingSha={shelf.downloadingSha}
         />
       </View>
     );
