@@ -642,7 +642,7 @@ authoritative answers; the reasons are kept so future readers can see why.
 | Web: per-language image gallery (SPEC-090) | **done** | `image-reader-store.ts` (keyed `gallery:<l2>`, legacy record adopted once) |
 | Mobile: persisted per-language image gallery + last-image restore (Phase 0) | **done, typechecked, unit-tested** | `apps/mobile/lib/image-reader-store.ts` (+ test), `image-reader.tsx` |
 | Mobile: SHA-256 `bookId` and the `md5-` migration (progress sync prerequisite) | **done** | `apps/mobile/lib/book-hash.ts`, `sha256.ts`, `epub-store.ts` |
-| Mobile: shelf **upload/download**, remote cards, availability + green check, first-enable dialogs | **not started** | § Phasing |
+| Mobile: shelf upload at import and after OCR, online-only cards, availability + green check, both first-enable dialogs, limit message | **done, typechecked, unit-tested (no device run)** | `apps/mobile/lib/shelf-{plan,availability,sync}.ts`, `hooks/use-shelf.ts`, `components/reader/ShelfFirstEnablePrompt.tsx`, `EpubBookshelf.tsx` |
 | Host probe (one EPUB + one PNG) | **passed 18/18 (2026-12-05)** against the real host and the live table | `scripts/probe-user-books.sh` |
 
 The **migration is applied** and the live table was verified (column set, RLS, the owner
@@ -677,10 +677,17 @@ Done since this list was written (2026-12-06):
 
 Still to do:
 
-6. **Mobile ebook sync UI** — upload at import, remote-only cards, availability and green check,
-   first-enable prompt.
-7. **Mobile image sync UI** — the same for images, on top of the persisted gallery.
-- **Runtime/device verification for both apps** — no simulator run has been done for any of this.
+- **Runtime/device verification for both apps.** No simulator or device run has been done for any
+  of this feature; everything is typecheck, unit tests, and the server-side host probe.
+
+Known gaps recorded rather than hidden:
+
+- **No upload-retry on open on mobile.** A book whose upload failed stays local-only and is only
+  retried if the same bytes are imported again. Web behaves the same way (no retry UI on either).
+- **No per-image online-only cards or availability toggle.** The image side is upload plus the
+  first-enable dialog; the shelf-UI section of this spec covers books.
+- **The account-level "answered" latch is per device.** Answering while signed out records the
+  answer locally, so the dialog does not return after signing in.
 
 Phases 5–8 each need a host round-trip probe (SPEC-113 § Verification) before the next starts.
 
