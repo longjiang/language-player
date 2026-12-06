@@ -6,7 +6,7 @@ import * as Clipboard from 'expo-clipboard';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSubscription } from '@/contexts/SubscriptionContext';
 import { useSettingsContext } from '@/contexts/SettingsContext';
-import { useStreamingExplanation, type StreamHistoryTurn } from '@langplayer/api-client';
+import { useStreamingExplanation, type StreamDiagnostics, type StreamHistoryTurn } from '@langplayer/api-client';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useT } from '@/hooks/use-t';
 import { MarkdownExplanation } from '@/components/dictionary/MarkdownExplanation';
@@ -208,7 +208,38 @@ export function AiExplanation({ word, contextForm, contextText, entryFound, auto
   const { getL2 } = useSettingsContext();
   // Translation lines are PER-L2 (`l2[code].display.translation`).
   const showTranslation = getL2(baseCode(l2Lang.code)).display.translation;
-  const { text: explanation, error, loading, stream, reset } = useStreamingExplanation();
+  const { text: explanation, error, loading, stream, reset } = useStreamingExplanation(
+    // SSE-level diagnostics (web parity, SPEC-035): reveals whether an empty
+    // assistant bubble came from an empty server response, malformed SSE, an
+    // HTTP error, an abort, or something else. `chars === 0` with no error is
+    // the signature of a genuinely empty reply — which the server caches (see
+    // app_chatgpt.py) unless it is fixed there.
+    useCallback(
+      (d: StreamDiagnostics) => {
+        const base = {
+          word,
+          chars: d.chars,
+          sseLines: d.sseLines,
+          parsedChunks: d.parsedChunks,
+          skippedPayloads: d.skippedPayloads,
+          malformedLines: d.malformedLines,
+          sawDone: d.sawDone,
+          httpStatus: d.httpStatus,
+          durationMs: d.durationMs,
+          aborted: d.aborted,
+          error: d.error,
+        };
+        if (d.error) {
+          askAiLogger.logwarn('AI explain stream diagnostics (error)', base);
+        } else if (d.chars === 0) {
+          askAiLogger.logwarn('AI explain stream diagnostics (EMPTY, no error)', base);
+        } else {
+          askAiLogger.log('AI explain stream diagnostics', base);
+        }
+      },
+      [word],
+    ),
+  );
   const [showAi, setShowAi] = useState(demandMode);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [streamingId, setStreamingId] = useState<number | null>(null);
@@ -233,6 +264,24 @@ export function AiExplanation({ word, contextForm, contextText, entryFound, auto
   const [restoreComplete, setRestoreComplete] = useState(false);
   const messageIdRef = useRef(0);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** One-shot guard for the automatic first stream. Without it the guarding
+   *  condition has to be a piece of state (`messages.length === 0`), and an
+   *  effect re-run that happens while that state is still empty starts a
+   *  SECOND stream — whose start aborts the first, permanently stranding the
+   *  first (empty) assistant bubble on screen. Web fixed the same bug
+   *  (SPEC-035); this is the mobile half.
+   *  Reset on unmount and when the looked-up word changes, so a remount /
+   *  re-target can auto-fetch again instead of showing nothing. */
+  const initialStreamStartedRef = useRef(false);
+  /** Id of the newest empty assistant placeholder. A retry — or the re-run of
+   *  the automatic stream after an abort — reuses it instead of appending a
+   *  second empty bubble. */
+  const emptyAssistantIdRef = useRef<number | null>(null);
+  /** The word the live transcript belongs to (see the word-change reset). */
+  const prevWordRef = useRef(word);
+  /** Empty assistant bubbles already reported, so one per render pass is
+   *  logged instead of one per re-render. */
+  const loggedEmptyBubbleRef = useRef<Set<number>>(new Set());
 
   // ── Persisted session (storageKey) ─────────────────────────────────────────
   // When a storageKey is supplied (per note / web page / book / video), the
@@ -322,6 +371,11 @@ export function AiExplanation({ word, contextForm, contextText, entryFound, auto
     setDroppedByRegenerate(0);
     setFreeFormText('');
     setRestoreComplete(true);
+    // The transcript is gone, so the automatic first stream may run again and
+    // there is no placeholder left to reuse.
+    initialStreamStartedRef.current = false;
+    emptyAssistantIdRef.current = null;
+    loggedEmptyBubbleRef.current = new Set();
     askAiLogger.log('session clear: user cleared the chat', { storageKey });
     if (storageKey) {
       askAiLogger.log('session clear: clearing persisted messages', { storageKey });
@@ -351,11 +405,30 @@ export function AiExplanation({ word, contextForm, contextText, entryFound, auto
   const appendMessage = useCallback((message: Omit<ChatMessage, 'id'>) => {
     const id = messageIdRef.current++;
     setMessages((prev) => [...prev, { ...message, id }]);
+    if (message.role === 'assistant' && !message.text) {
+      emptyAssistantIdRef.current = id;
+    }
     return id;
   }, []);
 
   const updateMessage = useCallback((id: number, patch: Partial<ChatMessage>) => {
-    setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, ...patch } : m)));
+    setMessages((prev) =>
+      prev.map((m) => {
+        if (m.id !== id) return m;
+        const next = { ...m, ...patch };
+        // Keep the empty-placeholder pointer in step with the transcript, so a
+        // bubble that never received text stays reusable and one that did is
+        // never reused.
+        if (next.role === 'assistant') {
+          if (next.text) {
+            if (emptyAssistantIdRef.current === id) emptyAssistantIdRef.current = null;
+          } else {
+            emptyAssistantIdRef.current = id;
+          }
+        }
+        return next;
+      }),
+    );
   }, []);
 
   const buildPrompt = useCallback((): string => {
@@ -490,8 +563,33 @@ export function AiExplanation({ word, contextForm, contextText, entryFound, auto
   }, [appendMessage, stream]);
 
   const fetchExplanation = useCallback(() => {
-    startStream(initialPreset ? buildPresetPrompt(initialPreset) : buildPrompt());
-  }, [startStream, buildPrompt, buildPresetPrompt, initialPreset]);
+    // Reader "Ask AI": stream the initial preset instead of the word explain.
+    const prompt = initialPreset ? buildPresetPrompt(initialPreset) : buildPrompt();
+    // Reuse the newest empty assistant placeholder (a retry after a failed or
+    // aborted stream) instead of stacking a second empty bubble. Tracked in a
+    // ref because an effect re-run reads this with a stale `messages` closure.
+    const existingEmptyId = emptyAssistantIdRef.current;
+    let targetId: number;
+    if (existingEmptyId !== null) {
+      targetId = existingEmptyId;
+      updateMessage(targetId, { text: '', prompt });
+    } else {
+      targetId = appendMessage({ role: 'assistant', text: '', prompt });
+    }
+    setStreamingId(targetId);
+    // The initial turn had no prompt logging at all, which left the
+    // empty-bubble report undiagnosable: only the follow-up and free-form
+    // paths logged what they sent.
+    askAiLogger.log('AI explain initial stream start', {
+      word,
+      targetId,
+      reusingEmptyPlaceholder: existingEmptyId !== null,
+      initialPresetKey: initialPreset?.promptKey ?? null,
+      promptChars: prompt.length,
+      prompt,
+    });
+    void stream(prompt);
+  }, [buildPrompt, buildPresetPrompt, initialPreset, word, appendMessage, updateMessage, stream]);
 
   /**
    * The request to re-issue when a reply is regenerated.
@@ -895,23 +993,64 @@ export function AiExplanation({ word, contextForm, contextText, entryFound, auto
       return;
     }
     if (wasLoadingRef.current) {
+      // A stream that finished with no text and no error is the empty-bubble
+      // bug reported from the field: report it with the numbers that separate
+      // "server sent nothing" from "the client dropped it" (SPEC-035).
+      if (!explanation && !error) {
+        askAiLogger.logwarn('AI explain stream finished EMPTY without error', {
+          word,
+          chars: explanation.length,
+        });
+      } else {
+        askAiLogger.log('AI explain stream finished', {
+          word,
+          chars: explanation.length,
+          error: error ?? undefined,
+        });
+      }
       wasLoadingRef.current = false;
       setStreamingId(null);
     }
-  }, [loading]);
+  }, [loading, explanation, error, word]);
 
   // Fetch when `showAi` is toggled, or when autoLoad + Pro resolve.
   useEffect(() => {
     if (demandMode) return; // reader Ask-AI: no auto response — user must act
-    if ((showAi || autoLoad) && isPro && subLoaded && messages.length === 0 && !loading) {
+    // The one-shot ref (not `messages.length === 0`) is what keeps a second
+    // effect run from starting a second stream: `stream()` aborts the previous
+    // one, which strands an empty assistant bubble with no way back.
+    if ((showAi || autoLoad) && isPro && subLoaded && !loading) {
+      if (initialStreamStartedRef.current) return;
+      initialStreamStartedRef.current = true;
       fetchExplanation();
     }
-  }, [demandMode, showAi, autoLoad, isPro, subLoaded, messages.length, loading, fetchExplanation]);
+  }, [demandMode, showAi, autoLoad, isPro, subLoaded, loading, fetchExplanation]);
 
   useEffect(() => () => {
     if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     reset();
+    // Let a remount start the automatic stream again instead of reusing the
+    // guard set by the aborted previous instance (web parity, SPEC-035).
+    initialStreamStartedRef.current = false;
   }, [reset]);
+
+  // When the same component instance is reused for a different word (the
+  // dictionary popup re-renders it rather than remounting), drop the previous
+  // transcript so the new word can auto-fetch and cannot be answered with the
+  // old word's reply. A persisted session is keyed by its entity, not by the
+  // word, so it is left alone.
+  useEffect(() => {
+    if (prevWordRef.current === word) return;
+    prevWordRef.current = word;
+    if (storageKey) return;
+    initialStreamStartedRef.current = false;
+    emptyAssistantIdRef.current = null;
+    loggedEmptyBubbleRef.current = new Set();
+    setMessages([]);
+    setStreamingId(null);
+    setDroppedByRegenerate(0);
+    reset();
+  }, [word, reset, storageKey]);
 
   // Pro gate — still loading subscription
   if (!subLoaded) return null;
@@ -1009,6 +1148,28 @@ export function AiExplanation({ word, contextForm, contextText, entryFound, auto
                     </View>
                   ) : loading && message.id === streamingId && !message.text ? (
                     <ActivityIndicator size="small" color={ICON_MUTED} />
+                  ) : !message.text && (message.examples?.length ?? 0) === 0 ? (
+                    // A finished reply with no text at all used to render as a
+                    // silent empty bubble (the reported bug). Say so instead,
+                    // and leave the regenerate button as the way out.
+                    (() => {
+                      if (!loggedEmptyBubbleRef.current.has(message.id)) {
+                        loggedEmptyBubbleRef.current.add(message.id);
+                        askAiLogger.logwarn('AI explain rendered empty assistant bubble', {
+                          id: message.id,
+                          word,
+                          loading,
+                          streamingId,
+                          error: error ?? undefined,
+                          messages: messages.length,
+                        });
+                      }
+                      return (
+                        <Text className="text-sm text-muted-foreground">
+                          {t('msg.ai_chat_reply_failed')}
+                        </Text>
+                      );
+                    })()
                   ) : quoteChips && onQuotePress && message.text ? (
                     renderInlineQuotes(message.text)
                   ) : onTimestampPress && message.text ? (

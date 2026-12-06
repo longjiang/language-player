@@ -348,3 +348,50 @@ every later reply on screen.
     dropped turn frees its button again.
 - **Not changed:** the Chrome extension's `DictionaryCard` AI chat has no
   regenerate control and no multi-turn `messages` history, so it is unaffected.
+
+### Empty replies: web had the fix, mobile did not (2026-12-06)
+
+Reported from a dev build: "Let DeepSeek Explain" from the tokenized-text ⋯
+action menu sometimes leaves a **finished, empty assistant bubble** (just the
+regenerate/copy icons, no text, no error).
+
+The web card had already been hardened against exactly this; mobile had only
+part of the machinery, so the fixes below bring it to parity (and remove the
+one remaining way a reply can be cached as empty).
+
+- **One-shot auto-start.** The automatic first stream was guarded by
+  `messages.length === 0`. That is *state*, so an effect re-run that happens
+  before the appended placeholder commits starts a **second** stream, and
+  `stream()` aborts the first — leaving the first (empty) bubble stranded
+  forever, because the guard now sees a non-empty transcript and never
+  re-fetches. Mobile now uses web's `initialStreamStartedRef`, reset on unmount
+  (so a remount can start again) and on word change.
+- **Placeholder reuse.** The auto-start reuses the newest empty assistant
+  placeholder (`emptyAssistantIdRef`) instead of appending another empty
+  bubble, so a retry cannot stack empty bubbles. Follow-up, free-form, and
+  regenerate turns still always append.
+- **Diagnostics.** Mobile now passes `useStreamingExplanation`'s diagnostics
+  callback (as web does) and logs `chars` / `sseLines` / `parsedChunks` /
+  `skippedPayloads` / `malformedLines` / `sawDone` / `httpStatus` /
+  `durationMs` / `aborted` / `error`. `chars === 0` with no error is the
+  signature of a genuinely empty reply as opposed to an abort or an HTTP
+  failure. The initial turn's exact prompt is logged too — previously only the
+  follow-up and free-form turns logged theirs, which is why this report had
+  nothing to diagnose from.
+- **Visible failure.** A finished assistant turn with no text (and no video
+  examples) now renders `msg.ai_chat_reply_failed` ("Couldn't get a reply.")
+  instead of a silent empty bubble, with regenerate still available.
+- **A word change drops the old transcript.** When the same card instance is
+  reused for a different word (dictionary popup), the previous transcript is
+  cleared so the new word auto-fetches rather than showing the old answer. A
+  `storageKey` session is keyed by its entity, not the word, and is left alone.
+- **The server no longer caches an empty reply** (`zerotohero-python-server/
+  app_chatgpt.py`). `save_to_cache` skipped empty content, and the read path
+  (`get_cached`) treats a stored empty entry as a miss. Previously
+  `''.join(chunks)` was cached unconditionally, and a hit replay is
+  `for i in range(0, len(cached), 4)`, so a stored `''` replayed **zero**
+  chunks: the stream ended successfully with no text and no error, and the
+  empty answer was then served for that prompt forever — a one-off empty model
+  response became a permanent empty bubble. Empty entries already in the cache
+  are now skipped and overwritten by the next real response (no cache purge
+  needed).
