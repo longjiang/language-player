@@ -705,6 +705,12 @@ the count naturally, but manually guessing labels to make the residual zero is o
   Two data-integrity guards were added after real failures during the rollout: a run can no longer
   replace a larger register with a smaller one, and the heartbeat can no longer lower the audit
   figures (a stray restart had briefly rewritten Danish and Romanian as partial).
+  A fifth deployment (2.76 GB) completed **English**: all 154,897 catalog videos were ingested across
+  three ID shards (826,475 entries, 226 M tokens) and merged, giving English the exact
+  250/250/500/1,000/2,000/4,000/8,000 ladder. 33 languages now have full-catalog registers and
+  validated doubling bands. Remaining: Chinese (partial), and Turkish/Arabic/Persian, whose
+  per-line engines run at 0.2–0.8 videos/sec and cannot finish a full catalog in a single session;
+  `scripts/wf-finish-remaining.sh` resumes any of them.
 
 ## Acceptance criteria
 
