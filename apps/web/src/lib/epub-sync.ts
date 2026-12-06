@@ -90,11 +90,32 @@ export function portableFromRow(row: EpubBookRow): PortableEpubLocation | null {
   return isPortableLocation(row.location) ? row.location : null;
 }
 
+/**
+ * The wire payload. `progress` is deliberately absent: the server recomputes it
+ * from the character counts, and sending one would invite a client to disagree.
+ * Anything else a caller tacks on is dropped here rather than trusted upstream.
+ */
+function wireBody(payload: EpubBookUpsert): EpubBookUpsert {
+  return {
+    bookId: payload.bookId,
+    l2: payload.l2,
+    title: payload.title,
+    author: payload.author,
+    fileName: payload.fileName,
+    fileSize: payload.fileSize,
+    location: payload.location,
+    totalChars: payload.totalChars,
+    readChars: payload.readChars,
+    lastReadAt: payload.lastReadAt,
+    addedAt: payload.addedAt,
+  };
+}
+
 async function send(payload: EpubBookUpsert): Promise<void> {
   const res = await authenticatedFetch(`${PYTHON_API_URL}/epub-books`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
+    body: JSON.stringify(wireBody(payload)),
   });
   if (!res.ok) {
     // Non-fatal by design: the local IndexedDB copy is the source of truth for
