@@ -1,0 +1,286 @@
+/**
+ * The reader shelf, client side (SPEC-130, mobile).
+ *
+ * Ported from `apps/web/src/lib/shelf-sync.ts`. Three concerns, deliberately
+ * separate:
+ *
+ * - **The server shelf** (this file) — the list of items the user has on every
+ *   device, plus dedupe, the per-language limit and the OCR text.
+ * - **The local library** (`epub-store.ts`, `image-reader-store.ts`) — the
+ *   bytes on this device. A book is in it because it was imported here or
+ *   downloaded from the shelf; that is what "available offline" means.
+ * - **Availability** (`shelf-availability.ts`) — the per-device map from
+ *   sha256 to whether this device holds the bytes. It is never synced.
+ *
+ * Upload happens at import (ADR-0058 decision 4), inside the import progress
+ * bar, so a book is on the server by the time it appears on the shelf. A failed
+ * upload leaves the local copy usable (local-only) and retries on the next
+ * import of the same bytes — the store keys objects by the sha256 itself, so a
+ * retry writes the same object rather than a second copy.
+ *
+ * Platform difference from web: web holds the bytes in memory as a `Blob` and
+ * slices them. Mobile has the file on disk (`expo-file-system`), so the caller
+ * reads it into a `Uint8Array` once (`readFileBytes`) and the same 4 MiB
+ * slicing happens over that buffer. React Native's fetch accepts an
+ * `ArrayBuffer`/typed-array body and hands it to the native layer as bytes,
+ * which is what the chunk endpoint's raw-body read expects.
+ */
+
+import { File } from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
+import type { ShelfItem, ShelfKind } from '@langplayer/shared';
+import { PYTHON_API_URL } from '@/lib/api-url';
+import { authenticatedFetch } from '@/lib/authenticated-fetch';
+import { log } from '@/lib/logger';
+import { sha256Hex } from '@/lib/sha256';
+import {
+  SHELF_CHUNK_BYTES,
+  buildShelfCompletePayload,
+  buildShelfInitPayload,
+  buildShelfMetadataPayload,
+  shelfChunkCount,
+  shelfChunkQuery,
+  shelfChunkRange,
+  shelfKindQuery,
+} from '@/lib/shelf-plan';
+
+export { SHELF_CHUNK_BYTES };
+
+/** A shelf call that the server answered with an error status. */
+export class ShelfError extends Error {
+  status: number;
+  /** The server's machine-readable code, when it sent one (`book_limit_reached`). */
+  code: string | null;
+  constructor(message: string, status: number, code: string | null = null) {
+    super(message);
+    this.name = 'ShelfError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+async function shelfJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await authenticatedFetch(`${PYTHON_API_URL}${path}`, init);
+  const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!res.ok) {
+    throw new ShelfError(
+      typeof body.error === 'string' ? body.error : `HTTP ${res.status}`,
+      res.status,
+      typeof body.code === 'string' ? body.code : null,
+    );
+  }
+  return body as T;
+}
+
+export interface ShelfList {
+  items: ShelfItem[];
+  limit: number;
+  isPro: boolean;
+  counts: Record<string, number>;
+}
+
+export async function listShelf(kind?: ShelfKind): Promise<ShelfList> {
+  const query = kind ? shelfKindQuery(kind) : '';
+  const body = await shelfJson<ShelfList>(`/books${query}`);
+  log(
+    `[LP Mobile] Shelf: list kind=${kind ?? 'all'} items=${body.items.length} `
+    + `limit=${body.limit} isPro=${body.isPro}`,
+  );
+  return body;
+}
+
+export interface ShelfInit {
+  duplicate: boolean;
+  upload: boolean;
+  item?: ShelfItem;
+  count?: number;
+  limit?: number;
+  isPro?: boolean;
+}
+
+export async function initShelfUpload(input: {
+  kind: ShelfKind;
+  sha256: string;
+  l2: string;
+  byteSize: number;
+  title?: string;
+  author?: string;
+  addedAt?: number;
+}): Promise<ShelfInit> {
+  const body = await shelfJson<ShelfInit>('/books/init', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(buildShelfInitPayload(input)),
+  });
+  log(
+    `[LP Mobile] Shelf: init kind=${input.kind} sha=${input.sha256.slice(0, 12)} `
+    + `duplicate=${body.duplicate} upload=${body.upload} count=${body.count} limit=${body.limit}`,
+  );
+  return body;
+}
+
+/**
+ * Upload one file to the SPEC-113 store, then write the shelf row.
+ *
+ * The store keys objects by `file_id`; here that is the sha256 itself, so a
+ * retry writes the same object rather than a second copy. Returns the shelf
+ * item. `onProgress` is a 0–1 fraction across the parts + complete.
+ */
+export async function uploadShelfFile(input: {
+  kind: ShelfKind;
+  sha256: string;
+  mime: string;
+  bytes: Uint8Array;
+  l2: string;
+  title?: string;
+  author?: string;
+  ocrMarkdown?: string | null;
+  addedAt?: number;
+  onProgress?: (fraction: number) => void;
+}): Promise<ShelfItem> {
+  const { kind, sha256, mime, bytes, onProgress } = input;
+  const total = shelfChunkCount(bytes.byteLength);
+
+  for (let index = 0; index < total; index++) {
+    const { start, end } = shelfChunkRange(index, bytes.byteLength);
+    const params = shelfChunkQuery({ index, total, kind, mime });
+    // A subarray view, not a copy: only one 4 MiB part is in flight at a time.
+    const part = bytes.subarray(start, end);
+    const res = await authenticatedFetch(
+      `${PYTHON_API_URL}/files/${sha256}/chunk?${params}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/octet-stream' },
+        // React Native turns a typed-array body into raw bytes for the native
+        // layer; the DOM `BodyInit` type does not describe that, hence the cast.
+        body: part as unknown as BodyInit,
+      },
+    );
+    if (!res.ok) throw new ShelfError(`part ${index} failed`, res.status);
+    onProgress?.(((index + 1) / total) * 0.8);
+  }
+
+  const completed = await shelfJson<{ item: ShelfItem }>(`/books/${sha256}/complete`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(
+      buildShelfCompletePayload({
+        kind,
+        mime,
+        total,
+        byteSize: bytes.byteLength,
+        l2: input.l2,
+        title: input.title,
+        author: input.author,
+        ocrMarkdown: input.ocrMarkdown,
+        addedAt: input.addedAt,
+      }),
+    ),
+  });
+  onProgress?.(1);
+  log(
+    `[LP Mobile] Shelf: uploaded kind=${kind} sha=${sha256.slice(0, 12)} `
+    + `bytes=${bytes.byteLength} parts=${total}`,
+  );
+  return completed.item;
+}
+
+/** Read a `file://` URI into the bytes the upload path slices. Throws when the
+ *  file cannot be read (the caller reports it and keeps the item local-only). */
+export async function readFileBytes(uri: string): Promise<Uint8Array> {
+  const buffer = await new File(uri).arrayBuffer();
+  return new Uint8Array(buffer);
+}
+
+/** SHA-256 hex of raw bytes (images are only ever in memory, never a file). */
+export async function sha256Bytes(bytes: Uint8Array): Promise<string> {
+  return sha256Hex(bytes);
+}
+
+/**
+ * Download one shelf file onto this device.
+ *
+ * The URL from `/books/<sha>/url` is a Flask path carrying a short-lived signed
+ * token, so the byte fetch needs no auth header and is streamed straight to
+ * disk by `expo-file-system` (a 32 MiB book must not be base64'd through the
+ * JS bridge). It is written to `<targetUri>.part` and only moved into place
+ * once the whole file has landed, so a failed download never leaves a partial
+ * file that the reader could treat as readable.
+ */
+export async function downloadShelfFile(
+  sha256: string,
+  kind: ShelfKind,
+  targetUri: string,
+): Promise<{ uri: string; mime: string; byteSize: number }> {
+  const { url, mime, byteSize } = await shelfJson<{
+    url: string;
+    mime: string;
+    byteSize: number;
+  }>(`/books/${sha256}/url${shelfKindQuery(kind)}`);
+
+  const partialUri = `${targetUri}.part`;
+  await FileSystem.deleteAsync(partialUri, { idempotent: true }).catch(() => {});
+  try {
+    const res = await FileSystem.downloadAsync(`${PYTHON_API_URL}${url}`, partialUri);
+    if (res.status < 200 || res.status >= 300) {
+      throw new ShelfError(`download failed`, res.status);
+    }
+    // A re-download of the same item reuses its local path, so clear the old
+    // copy before the move (a move onto an existing file is not portable).
+    await FileSystem.deleteAsync(targetUri, { idempotent: true }).catch(() => {});
+    await FileSystem.moveAsync({ from: partialUri, to: targetUri });
+  } catch (err) {
+    await FileSystem.deleteAsync(partialUri, { idempotent: true }).catch(() => {});
+    throw err;
+  }
+  log(
+    `[LP Mobile] Shelf: downloaded kind=${kind} sha=${sha256.slice(0, 12)} bytes=${byteSize}`,
+  );
+  return { uri: targetUri, mime, byteSize };
+}
+
+/** Access time only feeds the server's downgrade rule; never block a read on
+ *  it, so a failure is logged and swallowed. */
+export async function touchShelfItem(
+  sha256: string,
+  kind: ShelfKind,
+  lastOpenedAt = Date.now(),
+): Promise<void> {
+  try {
+    await shelfJson<{ item: ShelfItem }>(`/books/${sha256}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(buildShelfMetadataPayload({ kind, lastOpenedAt })),
+    });
+  } catch (err) {
+    log(`[LP Mobile] Shelf: touch failed (ignored) sha=${sha256.slice(0, 12)} err=${String(err)}`);
+  }
+}
+
+export async function updateShelfMetadata(
+  sha256: string,
+  kind: ShelfKind,
+  fields: { title?: string; author?: string; ocrMarkdown?: string },
+): Promise<{ item: ShelfItem }> {
+  return shelfJson<{ item: ShelfItem }>(`/books/${sha256}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(buildShelfMetadataPayload({ kind, ...fields })),
+  });
+}
+
+/**
+ * Remove from the shelf on every device and free the bytes. This is the
+ * "delete" action, not "make online only" (which touches this device only).
+ */
+export async function removeShelfItem(sha256: string, kind: ShelfKind): Promise<void> {
+  await shelfJson<{ deleted: boolean }>(`/books/${sha256}${shelfKindQuery(kind)}`, {
+    method: 'DELETE',
+  });
+  log(`[LP Mobile] Shelf: removed kind=${kind} sha=${sha256.slice(0, 12)}`);
+}
+
+/** Apply the downgrade rule (keep the most recently accessed per language). */
+export async function applyShelfDowngrade(): Promise<{ removed: ShelfItem[]; kept: number }> {
+  return shelfJson<{ removed: ShelfItem[]; kept: number }>('/books/downgrade', { method: 'POST' });
+}
