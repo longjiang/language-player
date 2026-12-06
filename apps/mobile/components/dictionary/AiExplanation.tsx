@@ -321,6 +321,17 @@ export function AiExplanation({ word, contextForm, contextText, entryFound, auto
       setDroppedByRegenerate(0);
       reset();
       setRestoreComplete(true);
+      // The automatic first stream is allowed only when the session turned out
+      // to be empty — a restored transcript is the answer, and re-streaming
+      // over it would discard what the user had.
+      initialStreamStartedRef.current = restored.length > 0;
+      // A restored transcript that ends in an empty assistant turn still owns
+      // that placeholder, so a retry reuses it instead of stacking a new bubble.
+      const restoredLast = restored[restored.length - 1];
+      emptyAssistantIdRef.current =
+        restoredLast && restoredLast.role === 'assistant' && !restoredLast.text
+          ? restoredLast.id
+          : null;
       askAiLogger.log('session restore: restored messages into state', {
         storageKey,
         restoredCount: restored.length,
