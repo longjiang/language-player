@@ -1,20 +1,45 @@
+const os = require('node:os');
 const createNextIntlPlugin = require('next-intl/plugin');
 
 const withNextIntl = createNextIntlPlugin('./src/i18n.ts');
 
+/**
+ * Hostnames allowed to load dev-only assets and open the HMR socket from
+ * `next dev`. Only the `Origin` header's **hostname** is matched (scheme, port
+ * and path are ignored — see `block-cross-site-dev.js` in the installed Next),
+ * so entries are bare hosts.
+ *
+ * Computed at config load instead of hardcoded: this default used to list one
+ * fixed address, and when DHCP moved this Mac from `192.168.1.130` to
+ * `192.168.1.70` every other device (iPad) silently lost its chunks and HMR
+ * with "Blocked cross-origin request…" — a failure that looks like a broken
+ * bundle, not a config problem. Auto-detecting the machine's current LAN
+ * addresses keeps working across network changes; `ALLOWED_DEV_ORIGINS`
+ * (comma-separated) adds anything else (a tunnel host, `*.local` name).
+ *
+ * Inert in production: `allowedDevOrigins` is read by the dev server only, so
+ * a production `next build` / `next start` cannot serve dev resources at all.
+ */
+function devOrigins() {
+  const hosts = new Set();
+  for (const raw of (process.env.ALLOWED_DEV_ORIGINS ?? '').split(',')) {
+    const host = raw.trim();
+    if (host) hosts.add(host);
+  }
+  for (const addresses of Object.values(os.networkInterfaces())) {
+    for (const address of addresses ?? []) {
+      const isV4 = address.family === 'IPv4' || address.family === 4;
+      if (isV4 && !address.internal) hosts.add(address.address);
+    }
+  }
+  return [...hosts];
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
-  // Dev-only: let browsers on other devices (e.g. an iPad on the same LAN)
-  // load the app via the machine's LAN IP. `next dev` blocks requests to
-  // /_next/* and the HMR websocket when the Origin host isn't localhost
-  // (block-cross-site-dev.js); listing the LAN IP here unblocks it. If the
-  // machine's IP changes (DHCP), override via ALLOWED_DEV_ORIGINS
-  // (comma-separated) instead of editing this array.
-  allowedDevOrigins: (process.env.ALLOWED_DEV_ORIGINS ?? '192.168.1.130')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean),
+  // Dev-only; see devOrigins() above.
+  allowedDevOrigins: devOrigins(),
   // When BUILD_CHECK=1, output to a separate directory so the build
   // doesn't corrupt the dev server's .next/ cache.  This lets you run
   // `npm run build:check -w apps/web` to verify the build while `next dev`

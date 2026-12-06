@@ -167,6 +167,35 @@ login, video/channel APIs, and subtitle fetching.
 - Log in with the test credentials (Mary: `tester.mary@zerotohero.ca`, password
   in `.env.e2e` as `E2E_MARY_PASS`)
 
+### Testing from a phone or tablet on the LAN
+
+Open the dev server from another device at `http://<mac-lan-ip>:3000`
+(`ipconfig getifaddr en0` prints the address). Three separate things have to
+line up, and each fails with its own error:
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `⚠ Blocked cross-origin request to Next.js dev resource /_next/… from "192.168.1.70"` in the dev terminal; the page loads but unstyled/unscripted, and HMR never connects | `next dev` blocks dev-only assets and the HMR socket unless the `Origin` **hostname** is allowed | nothing — `apps/web/next.config.js` derives `allowedDevOrigins` from the machine's current LAN addresses when the config loads. Only needed for an address that is not a local interface (a tunnel, a `.local` name): `ALLOWED_DEV_ORIGINS=dev.example.com npm run dev -w apps/web`. **Restart the dev server** after a network change. |
+| API calls fail with a browser CORS error while the page itself loads | Flask's allowlist has no LAN origin — the browser's origin is `http://<mac-lan-ip>:3000`, not `localhost:3000` | nothing when Flask runs with `FLASK_ENV=development`: `app.py` appends `http://<lan-ip>:{3000,3001,3100}` (see `extra_origins()`). **Restart Flask** after a network change. |
+| Every API call fails to connect (`ERR_CONNECTION_REFUSED`), and nothing appears in the Flask log | `NEXT_PUBLIC_API_URL` is `http://127.0.0.1:5001`, which on the device means *the device itself* | point it at the LAN address for that session: `NEXT_PUBLIC_API_URL=http://<mac-lan-ip>:5001 npm run dev -w apps/web` (Next does not override a variable already set in the shell, so this wins over `.env.local`). It is inlined into the client bundle, so restart the dev server to change it. |
+
+`AUTH_URL` must also match how the device reaches the app
+(`AUTH_URL=http://<mac-lan-ip>:3000`), or NextAuth's redirect/callback breaks
+when signing in from that device.
+
+Two consequences of the LAN origin being plain **http** (not a secure context):
+`navigator.clipboard.read()` is unavailable, so the image reader's Paste button
+falls back to its paste-target dialog (SPEC-090) — expected there, not a bug —
+and service workers / `crypto.subtle` are unavailable too.
+
+Both allowlists are dev-only and cannot leak into production:
+`allowedDevOrigins` is read by `next dev` alone (a production build never serves
+dev resources), and Flask's LAN origins are added only when
+`FLASK_ENV=development`, the same switch that binds `0.0.0.0` and enables the
+debugger. The production Flask allowlist in `ALLOWED_ORIGINS` is matched as
+**exact strings** (no wildcards, no suffix matching), so `languageplayer.io`
+cannot be spoofed by `languageplayer.io.example.com`.
+
 ### Logs
 
 Next.js prints to the terminal running the dev server. App logs use the
