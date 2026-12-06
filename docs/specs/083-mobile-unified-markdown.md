@@ -214,6 +214,11 @@ for text blocks so L2 tokenization, translations, and formats keep working):
   Questions); `CodeBlock` (mono + muted bg); `ThematicBreakBlock` (1px rule);
   `TableBlock` (reuse `PaginatedReader`'s table markup); `ImageBlock`
   (contain, 60% width); `HtmlBlock` (muted mono source).
+  A list item's text column sizes from its **content** (`flexGrow` +
+  `flexShrink`, default `flexBasis`) rather than `flex-1`: the zero flex-basis
+  of `flex-1` mislays the text inside a container whose own width is
+  content-derived, which is what the AI explanation bubble is (see Revision,
+  2026-12-06).
 - Inline formats → `TokenizedText` `formats` (add `strikethrough` →
   line-through in `TokenizedText.tsx`'s `tokenFormatMap`).
 - Props: `blocks`, `l2Code?`, `streaming?`, `onOpenLink?`, `textScale?`,
@@ -312,3 +317,27 @@ for text blocks so L2 tokenization, translations, and formats keep working):
    disappears).
 5. **Live markdown while streaming AI replies** — keep plain-line streaming
    (recommended — avoids re-parse flicker per token) or throttle-parse?
+
+## Revision
+
+- **List items no longer escape the AI explanation bubble (2026-12-06).**
+  Reported from a dev build: in the DeepSeek chat, any reply containing bullets
+  sometimes painted its last lines **below the bubble's own rounded
+  background** (the text overlapped the follow-up preset buttons), and
+  sometimes a bulleted reply showed nothing at all. Every list item is a
+  `flex-row` of a marker plus a content column, and that column used `flex-1` —
+  `flexGrow: 1, flexShrink: 1, flexBasis: 0`. A zero flex-basis makes Yoga lay
+  the text out from a zero basis while the row's own width is still being
+  derived from its content, and the assistant bubble **is** such a
+  content-sized container (`items-start` + `max-w-[95%]`, so the bubble width
+  comes from its children, unlike the readers and docs where the container
+  width is definite). The result was a bubble measured shorter than the list it
+  contains. The content column now sizes from its content (`flexGrow: 1,
+  flexShrink: 1, minWidth: 0`, default flex-basis), which measures the text
+  first and then shrinks it to the available width, so the bubble's height
+  always equals what it paints. The marker's line box also now matches the item
+  text (`fontSize × lineHeightScale` instead of a hardcoded `26 × textScale`),
+  so the glyph shares the first line's baseline. Verified against the reported
+  screenshots; the renderer is otherwise unchanged, and the readers/docs are
+  unaffected because their list rows already live in a definite-width
+  container.

@@ -253,24 +253,69 @@ function TextBlockView({
         </View>
       );
 
-    case 'list-item': {
-      const indent = (block.listDepth ?? 0) * 16;
-      const marker = block.ordered
-        ? `${orderedNumber ?? block.start ?? 1}.`
-        : BULLETS[Math.min(block.listDepth ?? 0, BULLETS.length - 1)];
+    case 'list-item':
       return (
-        <View className="mb-1 flex-row" style={{ paddingLeft: 8 + indent }}>
-          <Text className="mr-2 text-muted-foreground" style={{ fontSize: 16 * textScale, lineHeight: 26 * textScale }}>
-            {marker}
-          </Text>
-          <View className="flex-1">{wrapped}</View>
-        </View>
+        <ListRow
+          block={block}
+          marker={
+            block.ordered
+              ? `${orderedNumber ?? block.start ?? 1}.`
+              : BULLETS[Math.min(block.listDepth ?? 0, BULLETS.length - 1)]!
+          }
+          textScale={textScale}
+          lineHeightScale={lineHeightScale}
+        >
+          {wrapped}
+        </ListRow>
       );
-    }
 
     default:
       return <View className="mb-3">{wrapped}</View>;
   }
+}
+
+/**
+ * One list item: the glyph/number in a fixed-width gutter and the item text
+ * beside it, so a wrapped line hangs under the text (not under the marker).
+ *
+ * Layout note (SPEC-083): the content column sizes from its **content**
+ * (`flexGrow` + `flexShrink`, default `flexBasis: auto`) rather than `flex-1`,
+ * whose zero flex-basis makes Yoga lay the text child out from a zero basis
+ * inside a container whose width is itself content-derived. The AI explanation
+ * bubble is exactly that case (`items-start` + `max-w-[95%]`), and its list
+ * items painted below the bubble's own background — a bubble shorter than what
+ * it renders. Measuring the text first and then shrinking it to the available
+ * width keeps the bubble's height equal to what it paints.
+ */
+function ListRow({
+  block,
+  marker,
+  textScale,
+  lineHeightScale,
+  children,
+}: {
+  block: TextBlock;
+  marker: string;
+  textScale: number;
+  lineHeightScale: number;
+  children: React.ReactNode;
+}) {
+  const indent = (block.listDepth ?? 0) * 16;
+  const fontSize = 16 * textScale;
+  // Same line box as the item text, so the marker shares its baseline.
+  const lineHeight = fontSize * lineHeightScale;
+
+  return (
+    <View className="mb-1 flex-row" style={{ paddingLeft: 8 + indent }}>
+      <Text
+        className="mr-2 text-muted-foreground"
+        style={{ fontSize, lineHeight }}
+      >
+        {marker}
+      </Text>
+      <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 0 }}>{children}</View>
+    </View>
+  );
 }
 
 /** TokenizedText through the lazy boundary (breaks the require cycle). */
