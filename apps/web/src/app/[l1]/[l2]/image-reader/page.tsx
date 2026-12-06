@@ -1,8 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ClipboardEvent as ReactClipboardEvent } from 'react';
-import { IMAGE_READER_OCR_PROMPT, type SavedWordContext } from '@langplayer/shared';
+import {
+  imageReaderOcrPrompt,
+  IMAGE_READER_OCR_PROMPT_REVISION,
+  type SavedWordContext,
+} from '@langplayer/shared';
 import { useLanguage } from '@/providers/language-provider';
+import { languageName } from '@/lib/language-data';
 import { useShelf } from '@/hooks/use-shelf';
 import { useT } from '@/hooks/use-t';
 import { PYTHON_API_URL } from '@/lib/api-url';
@@ -53,6 +58,11 @@ interface ImageEntry {
    *  deliberately untranslated). Kept in memory only — the persisted record
    *  stores just the `error` flag, and a retry regenerates the detail. */
   detail?: string;
+  /** `IMAGE_READER_OCR_PROMPT_REVISION` this text came from. An entry stored by
+   *  an older prompt holds text the current rules would not produce — e.g. the
+   *  pre-L2-only result contains every language in the image (SPEC-090 §
+   *  Cache) — so it is re-read instead of shown. */
+  ocrRevision?: number;
 }
 
 function isSupportedImage(file: File): boolean {
@@ -103,7 +113,15 @@ function extractTitle(md: string): { title: string | null; body: string } {
   return { title: null, body: md };
 }
 
+/** True when the entry already holds a result the CURRENT prompt revision would
+ *  produce. Text from an older revision is treated as absent so it is re-read
+ *  instead of displayed (SPEC-090 § Cache). */
+function hasCurrentText(entry: ImageEntry): boolean {
+  return Boolean(entry.md) && entry.ocrRevision === IMAGE_READER_OCR_PROMPT_REVISION;
+}
+
 let counter = 0;
+
 function nextId(): string {
   counter += 1;
   return `img-${Date.now()}-${counter}`;
@@ -194,6 +212,12 @@ export default function ImageReaderPage() {
   const shelf = useShelf();
   const imagesFirstEnable = useFirstEnable('images');
   const t = useT();
+
+  // OCR transcribes only the L2 being read (SPEC-090 § OCR is limited to the
+  // L2), so the prompt names the language in English — the form the model
+  // recognises most reliably. `l2` is the route's language, so the prompt
+  // changes with the URL and the server-side `/vision` cache stays per language.
+  const ocrPrompt = useMemo(() => imageReaderOcrPrompt(languageName(l2.code, 'en')), [l2.code]);
 
   const [images, setImages] = useState<ImageEntry[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(null);
@@ -300,7 +324,10 @@ export default function ImageReaderPage() {
           payloadDataUrl: payload,
           l2: candidate.l2,
           title: candidate.name,
-          ocrMarkdown: entry.md ?? '',
+          // Never upload text an older prompt produced (SPEC-090 § Cache); an
+          // empty body makes the other device re-read the image instead of
+          // inheriting multilingual text.
+          ocrMarkdown: hasCurrentText(entry) ? entry.md : '',
         });
         if (!result.ok) {
           epubLog(`image sync: "${candidate.name}" stayed local (${result.error ?? 'upload failed'})`);
@@ -375,6 +402,7 @@ export default function ImageReaderPage() {
             blocks: e.md ? parseMarkdown(e.md) : null,
             converting: false,
             error: e.error,
+            ocrRevision: e.ocrRevision,
           }));
           setImages(entries);
           const curId = g.currentId && entries.some((e) => e.id === g.currentId) ? g.currentId : entries[0]!.id;
@@ -412,6 +440,7 @@ export default function ImageReaderPage() {
         title: e.title,
         md: e.md,
         error: e.error,
+        ocrRevision: e.ocrRevision,
       })),
       currentId,
     }).catch((err) => {
@@ -433,7 +462,11 @@ export default function ImageReaderPage() {
    *  without waiting for the images ref to catch up, and so the error state's
    *  Retry button can re-run the failed image without a re-selection. */
   const runOcr = useCallback(async (entry: ImageEntry) => {
-    if (!entry || entry.md || entry.converting) return;
+    // Text from an older prompt revision is not shown: the current rules would
+    // not produce it (the pre-L2-only result holds every language in the
+    // image), so it is re-read rather than displayed (SPEC-090 § Cache).
+    if (!entry || entry.converting) return;
+    if (hasCurrentText(entry)) return;
     const { id } = entry;
     if (ocrInFlight.current.has(id)) return;
     ocrInFlight.current.add(id);
@@ -456,7 +489,7 @@ export default function ImageReaderPage() {
       const res = await fetch(`${PYTHON_API_URL}/vision`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ image: payload, prompt: IMAGE_READER_OCR_PROMPT }),
+        body: JSON.stringify({ image: payload, prompt: ocrPrompt }),
         signal: controller.signal,
       });
       // Read the body once, as text. A failed request must be reported, never
@@ -490,7 +523,7 @@ export default function ImageReaderPage() {
         return;
       }
       // Diagnostics: log the exact prompt sent and the full markdown returned.
-      epubLog(`image reader OCR prompt: ${IMAGE_READER_OCR_PROMPT}`);
+      epubLog(`image reader OCR prompt: ${ocrPrompt}`);
       epubLog(`image reader OCR response:\n${md}`);
       const { title, body } = extractTitle(md);
       // A title-only OCR (e.g. an image that is just a chapter heading) must
@@ -501,7 +534,15 @@ export default function ImageReaderPage() {
       epubLog(`image reader OCR sample: ${content.slice(0, 160).replace(/\n/g, ' ⏎ ')}`);
       setImages((prev) => prev.map((im) => (
         im.id === id
-          ? { ...im, title: title ?? im.title, md: content, blocks: parseMarkdown(content), converting: false, detail: undefined }
+          ? {
+            ...im,
+            title: title ?? im.title,
+            md: content,
+            blocks: parseMarkdown(content),
+            converting: false,
+            detail: undefined,
+            ocrRevision: IMAGE_READER_OCR_PROMPT_REVISION,
+          }
           : im
       )));
       // Sync the image to the shelf (SPEC-130): the bytes are the downscaled
@@ -526,7 +567,7 @@ export default function ImageReaderPage() {
       clearTimeout(timer);
       ocrInFlight.current.delete(id);
     }
-  }, [l2.code, shelf]);
+  }, [l2.code, shelf, ocrPrompt]);
 
   /** Retry a failed OCR for the given image, without the user having to pick
    *  the file again (or reselect the thumbnail). The failed entry comes from the
@@ -536,11 +577,11 @@ export default function ImageReaderPage() {
     void runOcr(entry);
   }, [runOcr]);
 
-  // After restore, OCR the current image if it has no result yet.
+  // After restore, OCR the current image if it has no current result yet.
   useEffect(() => {
     if (!initialized) return;
     const cur = images.find((im) => im.id === currentId);
-    if (cur && !cur.md && !cur.converting && !cur.error) void runOcr(cur);
+    if (cur && !hasCurrentText(cur) && !cur.converting && !cur.error) void runOcr(cur);
   }, [initialized, currentId, images, runOcr]);
 
   // Keep a ref to `images` so selectImage can read the latest entry without the
@@ -594,7 +635,7 @@ export default function ImageReaderPage() {
   const selectImage = useCallback((id: string) => {
     setCurrentId(id);
     const entry = imagesRef.current.find((im) => im.id === id);
-    if (entry && !entry.md && !entry.converting) {
+    if (entry && !hasCurrentText(entry) && !entry.converting) {
       void runOcr(entry);
     }
   }, [runOcr]);
@@ -899,7 +940,7 @@ export default function ImageReaderPage() {
           {/* OCR result (tokenized text) */}
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border">
             {current ? (
-              current.converting ? (
+              current.converting || (!current.error && !hasCurrentText(current)) ? (
                 <div className="flex min-h-[40vh] flex-1 items-center justify-center gap-2">
                   <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                   <span className="text-sm text-muted-foreground">{t('msg.recognizing_text')}</span>

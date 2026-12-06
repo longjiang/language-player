@@ -25,6 +25,17 @@ const LANGUAGE_NAMES: Record<string, string> = {
   si: 'Sinhala', sk: 'Slovak', sl: 'Slovenian', so: 'Somali',
   tl: 'Tagalog', uz: 'Uzbek', cy: 'Welsh', yo: 'Yoruba',
   zu: 'Zulu', la: 'Latin', eo: 'Esperanto',
+  ami: 'Amis', as: 'Assamese', ase: 'American Sign Language', bo: 'Tibetan',
+  br: 'Breton', ceb: 'Cebuano', ckb: 'Central Kurdish', cnr: 'Montenegrin',
+  fo: 'Faroese', gd: 'Scottish Gaelic', grc: 'Ancient Greek',
+  gsw: 'Alemannic German', hak: 'Hakka Chinese',
+  hsh: 'Hungarian Sign Language', ins: 'Indian Sign Language', jv: 'Javanese',
+  kac: 'Jingpho', ku: 'Kurdish', ky: 'Kyrgyz', lb: 'Luxembourgish',
+  lzh: 'Classical Chinese', mg: 'Malagasy', mi: 'Maori', nan: 'Min Nan',
+  nsl: 'Norwegian Sign Language', och: 'Old Chinese', qu: 'Quechua',
+  sa: 'Sanskrit', sm: 'Samoan', su: 'Sundanese',
+  svk: 'Slovakian Sign Language', tlh: 'Klingon', tt: 'Tatar', wo: 'Wolof',
+  yue: 'Cantonese',
 };
 
 /** Get the English name for a language code. */

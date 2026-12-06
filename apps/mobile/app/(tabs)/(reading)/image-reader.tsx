@@ -17,12 +17,13 @@ import { ReaderAskAiSheet } from '@/components/reader/ReaderAskAiSheet';
 import { useReaderTocSearch, ReaderTocSearchOverlays } from '@/components/reader/reader-toc-search';
 import { ShelfFirstEnablePrompt, useFirstEnable } from '@/components/reader/ShelfFirstEnablePrompt';
 import { ContextMenu } from '@/components/ui/context-menu';
-import { READER_ASK_AI_TEXT_PRESETS, baseCode, type ReaderAiContent } from '@langplayer/utils';
+import { READER_ASK_AI_TEXT_PRESETS, baseCode, languageNameFromCode, type ReaderAiContent } from '@langplayer/utils';
 import {
   FREE_SHELF_PER_LANGUAGE,
-  IMAGE_READER_OCR_PROMPT,
+  IMAGE_READER_OCR_PROMPT_REVISION,
   IMAGE_SYNC_MAX_BYTES,
   PRO_SHELF_PER_LANGUAGE,
+  imageReaderOcrPrompt,
 } from '@langplayer/shared';
 import { downscaleImage } from '@/lib/downscale-image';
 import {
@@ -70,8 +71,20 @@ interface ImageEntry {
    *  actionable without a device-console capture (diagnostic text, not prose:
    *  deliberately untranslated). */
   detail?: string;
+  /** `IMAGE_READER_OCR_PROMPT_REVISION` that produced `md`. Text from an older
+   *  prompt holds what the current rules would not produce — the pre-L2-only
+   *  result contains every language in the image — so it is re-read instead of
+   *  shown (SPEC-090 § Cache). */
+  ocrRevision?: number;
   /** Unix ms when the image was added (keeps gallery order stable). */
   addedAt: number;
+}
+
+/** True when the entry already holds a result the CURRENT prompt revision would
+ *  produce. Older text is treated as absent so it is re-read rather than shown
+ *  (SPEC-090 § Cache). */
+function hasCurrentText(entry: ImageEntry): boolean {
+  return Boolean(entry.md) && entry.ocrRevision === IMAGE_READER_OCR_PROMPT_REVISION;
 }
 
 /** How long the gallery is written this long after the last change (an OCR
@@ -227,18 +240,26 @@ export default function ImageReaderScreen() {
    *  taps its thumbnail. */
   const runOcr = useCallback(async (id: string, known?: ImageEntry) => {
     const entry = known ?? imagesRef.current.find((im) => im.id === id);
-    if (!entry || entry.md || entry.converting) return;
+    // Text from an older prompt revision is not shown: the current rules would
+    // not produce it (the pre-L2-only result holds every language in the
+    // image), so it is re-read instead of displayed (SPEC-090 § Cache).
+    if (!entry || entry.converting) return;
+    if (hasCurrentText(entry)) return;
     if (ocrInFlight.current.has(id)) return;
     ocrInFlight.current.add(id);
     // The language this image belongs to, captured before the request: an OCR
     // pass can outlive an L2 switch, and the shelf row must be tagged with the
     // gallery it actually came from.
     const l2AtStart = galleryKeyRef.current;
+    // OCR transcribes only the L2 being read (SPEC-090 § OCR is limited to the
+    // L2), named in English so the prompt — and the server-side `/vision` cache
+    // key — does not change with the user's interface language.
+    const ocrPrompt = imageReaderOcrPrompt(languageNameFromCode(baseCode(l2AtStart)));
     setImages((prev) => prev.map((im) => (
       im.id === id ? { ...im, converting: true, error: false, detail: undefined } : im
     )));
     const url = `${PYTHON_API_URL}/vision`;
-    log('[image-reader] OCR start', { name: entry.name, url });
+    log('[image-reader] OCR start', { name: entry.name, url, l2: l2AtStart, prompt: ocrPrompt });
     /** Put the image into the failed state, keeping the reason for the UI. */
     const fail = (detail: string) => {
       setImages((prev) => prev.map((im) => (
@@ -262,7 +283,7 @@ export default function ImageReaderScreen() {
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ image: payload, prompt: IMAGE_READER_OCR_PROMPT }),
+        body: JSON.stringify({ image: payload, prompt: ocrPrompt }),
         signal: controller.signal,
       });
       // Read the body once, as text. A failed request must be reported, never
@@ -295,7 +316,7 @@ export default function ImageReaderScreen() {
         return;
       }
       // Diagnostics: log the exact prompt sent and the full markdown returned.
-      log('[image-reader] OCR prompt: ' + IMAGE_READER_OCR_PROMPT);
+      log('[image-reader] OCR prompt: ' + ocrPrompt);
       log('[image-reader] OCR response:\n' + md);
       const { title, body } = extractTitle(md);
       // A title-only OCR (e.g. an image that is just a chapter heading) must
@@ -304,7 +325,16 @@ export default function ImageReaderScreen() {
       const content = body.trim() ? body : md;
       log(`[image-reader] OCR md length=${md.length} title=${title ?? '(none)'}`);
       setImages((prev) => prev.map((im) => (
-        im.id === id ? { ...im, md: content, title: title ?? im.title, converting: false, detail: undefined } : im
+        im.id === id
+          ? {
+            ...im,
+            md: content,
+            title: title ?? im.title,
+            converting: false,
+            detail: undefined,
+            ocrRevision: IMAGE_READER_OCR_PROMPT_REVISION,
+          }
+          : im
       )));
       // Sync the image to the shelf (SPEC-130 § Image Sync): the bytes are the
       // downscaled copy the reader displays (ADR-0058 decision 8), and the OCR
@@ -355,6 +385,7 @@ export default function ImageReaderScreen() {
         dataUrl: im.dataUrl,
         error: im.error,
         detail: im.detail,
+        ocrRevision: im.ocrRevision,
         addedAt: im.addedAt,
       })),
       currentId: currentIdRef.current,
@@ -431,6 +462,7 @@ export default function ImageReaderScreen() {
         converting: false,
         error: e.error,
         detail: e.detail,
+        ocrRevision: e.ocrRevision,
         addedAt: e.addedAt,
       }));
       setImages(restored);
@@ -442,7 +474,9 @@ export default function ImageReaderScreen() {
       // An image restored without an OCR result is read lazily — a completed one
       // costs nothing, since the markdown is part of the stored gallery.
       const currentEntry = restored.find((e) => e.id === selected);
-      if (currentEntry && !currentEntry.md && !currentEntry.error) void runOcr(currentEntry.id, currentEntry);
+      if (currentEntry && !hasCurrentText(currentEntry) && !currentEntry.error) {
+        void runOcr(currentEntry.id, currentEntry);
+      }
     })();
     return () => { cancelled = true; };
   }, [galleryL2, persistGallery, runOcr]);
@@ -451,7 +485,7 @@ export default function ImageReaderScreen() {
   const selectImage = useCallback((id: string) => {
     setCurrentId(id);
     const entry = imagesRef.current.find((im) => im.id === id);
-    if (entry && !entry.md && !entry.converting) void runOcr(id);
+    if (entry && !hasCurrentText(entry) && !entry.converting) void runOcr(id);
   }, [runOcr]);
 
   /** Retry a failed OCR for this image, without the user having to pick the
@@ -715,7 +749,9 @@ export default function ImageReaderScreen() {
           payloadDataUrl: payload,
           l2: candidate.l2,
           title: candidate.name,
-          ocrMarkdown: entry.md ?? '',
+          // Never upload text an older prompt produced (SPEC-090 § Cache): an
+          // empty body makes the other device re-read the image.
+          ocrMarkdown: hasCurrentText(entry) ? entry.md : '',
         });
         if (!result.ok) {
           log(`[image-reader] first sync: "${candidate.name}" stayed local (${result.error ?? 'upload failed'})`);
@@ -744,8 +780,10 @@ export default function ImageReaderScreen() {
   }, []);
 
   // ── Pagination for the current image's OCR'd markdown ──
+  // Stale text (an older prompt revision) is neither displayed nor paginated.
+  const currentText = current && hasCurrentText(current) ? current.md : '';
   const pagination = useEpubPagination({
-    text: current?.md ?? '',
+    text: currentText,
     l1Code: l1Lang.code,
     l2Code: l2Lang.code,
     showTranslation,
@@ -972,7 +1010,7 @@ export default function ImageReaderScreen() {
 
       {/* OCR result (tokenized text) */}
       <View className="flex-1">
-        {current ? (current.converting ? (
+        {current ? (current.converting || (!current.error && !hasCurrentText(current)) ? (
           <View className="flex-1 items-center justify-center">
             <ActivityIndicator size="large" color={ICON_MUTED} />
             <Text className="mt-3 text-sm text-muted-foreground">{t('msg.recognizing_text')}</Text>
@@ -1055,7 +1093,7 @@ export default function ImageReaderScreen() {
         storageKey={currentId ? `lp-ask-ai:image:${currentId}` : undefined}
         content={
           {
-            text: current?.md ?? '',
+            text: currentText,
             page: currentPageText,
             chapter: null,
             bookUpToChapter: null,

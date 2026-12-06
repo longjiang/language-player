@@ -52,6 +52,10 @@ export interface ImageReaderPersistedEntry {
   title?: string;
   md: string;
   error?: boolean;
+  /** `IMAGE_READER_OCR_PROMPT_REVISION` that produced `md`. Absent on entries
+   *  written before revisions existed, which is exactly what marks them stale
+   *  (SPEC-090 § Cache). */
+  ocrRevision?: number;
 }
 
 export interface PersistedImageGallery {

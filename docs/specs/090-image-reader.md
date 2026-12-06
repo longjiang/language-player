@@ -52,8 +52,10 @@ paginated reader, with a thumbnail sidebar for multi-image navigation. It is
    prompt + image bytes. The request is aborted after 90s (`OCR_TIMEOUT_MS`) on
    **both** apps, so the spinner can never hang forever and there is always a
    failure state to retry from.
-3. **OCR prompt** (`IMAGE_READER_OCR_PROMPT`, `packages/shared/src/markdown/
-   vision.ts`) requests clean markdown in the original language. It opens with
+3. **OCR prompt** (`imageReaderOcrPrompt(l2Name)` /
+   `IMAGE_READER_OCR_PROMPT`, `packages/shared/src/markdown/vision.ts`)
+   requests clean markdown in the **L2 only** (§ OCR is limited to the L2 below).
+   It opens with
    a mandatory single `# <title>` line — **the only text the model may add** —
    and then emits **only** the text literally present in the image, reflowed
    like normal reading while preserving structure. Each logical element (a
@@ -170,6 +172,41 @@ no language to count an existing image against.
 An image is therefore tagged with its L2 at the moment it is added, which is also the `l2` the
 shelf row carries.
 
+## OCR is limited to the L2 (2026-12-06)
+
+A multilingual image — a French/English photocopy, a Japanese page with English
+citations — used to return **every** language in it, so the tokenized reader
+filled with text the user was not learning. OCR now transcribes **only the L2**:
+
+- **The prompt is built per language.** `imageReaderOcrPrompt(l2Name)` returns the
+  original prompt with an added rule naming the L2, and both apps pass the name
+  of the L2 they are reading in (`l2.name` on web, `l2Lang.name` on mobile, both
+  resolved to English). The exported constant `IMAGE_READER_OCR_PROMPT` remains
+  the language-agnostic prompt (its title line is now language-neutral) and is
+  what `imageReaderOcrPrompt` decorates.
+- **Scope.** A block is kept when it is written in the L2; a block wholly in
+  another language is **dropped** (not translated, not summarised). A block that
+  mixes the L2 with a word or phrase of another language — a loanword, a proper
+  name, a quoted foreign term — stays **as-is**: stripping inside a sentence
+  would corrupt the very text the user is reading.
+- **The title line stays in the image's main language** — it is metadata, not
+  transcription, so it is not subject to the L2 filter.
+- **An image with no L2 text at all** (e.g. an English-only receipt opened in the
+  Japanese reader) OCRs to its title line only and renders that heading as the
+  body, like any other title-only result. This is deliberate: the reader shows
+  the image was read, and the user is not handed text in the wrong language.
+- **Script-only filtering was rejected.** Dropping lines by Unicode script can
+  separate `zh`/`ja`/`ko` from Latin text, but it cannot separate French from
+  English (shared Latin script), which is the common case. The language decision
+  is made by the model, which can tell them apart.
+- **`/vision` is told explicitly when cache does not apply.** The server keys its
+  cache by prompt + image bytes, so passing the L2 name in the prompt is enough
+  to keep languages apart; no cache-disable flag is needed.
+- **Existing images are re-read once.** A gallery entry stored by the older
+  prompt holds text in every language in the image, so the stores mark entries
+  read before this revision as **stale** and re-OCR them on next open — see
+  § Cache.
+
 ## Saved-word context
 
 The **LLM-generated** image title (falling back to the file name only if the
@@ -184,6 +221,13 @@ bytes), so re-opening an image is instant and free. The image reader's prompt
 changed when the mandatory title line was added, so image-reader entries created
 with the older prompt miss once and are re-OCR'd; PDF page entries are
 unaffected because `IMAGE_OCR_PROMPT` is byte-frozen.
+
+Because the prompt now names the L2, each language's images cache separately and
+re-read once more after this revision. The clients also treat a **stored result
+from before this revision as stale**: the persisted gallery records the prompt
+revision each result was produced under, and an entry whose revision is older is
+re-OCR'd when it is next opened, replacing the multilingual text it still holds.
+PDF page entries are still unaffected (`IMAGE_OCR_PROMPT` is unchanged).
 
 ## i18n
 
@@ -293,6 +337,19 @@ on the error channel with its error name and message. See § Revision, 2026-12-0
 
 ## Revision
 
+- **OCR limited to the L2 (2026-12-06)**: the prompt used to say "transcribe ALL
+  text written in this image", so a multilingual image returned text in every
+  language it contained and the tokenized reader filled with languages the user
+  is not learning. The image reader now builds its prompt with the L2's English
+  name (`imageReaderOcrPrompt(l2Name)`) and keeps only L2 text: a block wholly in
+  another language is dropped, a block that mixes the L2 with a foreign word or
+  quoted term stays as-is, and the generated title line remains in the image's
+  main language. An image with no L2 text OCRs to its title line only and
+  renders that heading as its body. Script-based post-filtering was rejected —
+  it cannot separate French from English. Gallery entries read before this
+  revision are marked stale and re-OCR'd on next open (§ Cache). The
+  language-agnostic `IMAGE_READER_OCR_PROMPT` constant stays (its title line is
+  now language-neutral) and `imageReaderOcrPrompt` decorates it.
 - **Paste works on iOS Safari (2026-12-06)**: the Paste button read the clipboard
   only through `navigator.clipboard.read()`. That is reliable on desktop
   Chromium and Android Chrome but **not on iOS Safari**, which commonly exposes

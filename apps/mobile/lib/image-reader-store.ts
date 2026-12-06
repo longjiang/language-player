@@ -42,6 +42,10 @@ export interface PersistedImageEntry {
   error?: boolean;
   /** Untranslated diagnostic shown under the error text. */
   detail?: string;
+  /** `IMAGE_READER_OCR_PROMPT_REVISION` that produced `md`. Absent on entries
+   *  written before revisions existed, which is what marks them stale
+   *  (SPEC-090 § Cache). */
+  ocrRevision?: number;
   /** Unix ms when the image was added — stable ordering on restore. */
   addedAt: number;
 }
@@ -66,6 +70,8 @@ export interface SaveImageEntry {
   uri?: string | null;
   error?: boolean;
   detail?: string;
+  /** `IMAGE_READER_OCR_PROMPT_REVISION` the entry's `md` came from. */
+  ocrRevision?: number;
   /** Preserved from a restored entry so re-saving does not reset the order. */
   addedAt?: number;
 }
@@ -241,6 +247,7 @@ export function saveImageGallery(
         uri,
         ...(entry.error ? { error: true } : {}),
         ...(entry.detail ? { detail: entry.detail } : {}),
+        ...(entry.ocrRevision ? { ocrRevision: entry.ocrRevision } : {}),
         addedAt: entry.addedAt ?? Date.now(),
       });
     }

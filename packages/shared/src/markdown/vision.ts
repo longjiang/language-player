@@ -68,6 +68,37 @@ const COMIC_RULE =
   'numbers, reading-order notes, sound-effect labels, or annotations.\n' +
   '\n';
 
+/** Opening line of the language-agnostic image-reader prompt. */
+const IMAGE_READER_OPENER =
+  'Transcribe ALL text written in this image into clean Markdown, in the ' +
+  'original language.\n' +
+  '\n';
+
+/** The mandatory generated `# <title>` line, the only text the model may add. */
+const IMAGE_READER_TITLE_RULE =
+  'START your output with a single "# " line holding a short, human-readable ' +
+  "title for this image, in the same language as the image's main text. If " +
+  'the image shows an obvious document title (a heading, a receipt or ' +
+  'business name, a sign, a book or chapter title, a comic title), use that ' +
+  'title. Otherwise write a concise descriptive title of what the image shows ' +
+  '(for example "A cafe receipt", "A page of a letter"), at most 8 words. ' +
+  'That title line is the ONLY text you may add - it is metadata, not ' +
+  'transcription.\n' +
+  '\n';
+
+/** The transcription body rule: literal text only, no added prose. */
+const IMAGE_READER_BODY_RULE =
+  'After the title line, output ONLY the text literally present in the image, ' +
+  'and nothing else. Do not write an intro, a summary, a description, a ' +
+  'translation, or guesses about blurry or cut-off text. Do not add page ' +
+  'numbers, panel numbers, or labels such as "page 1", "panel 3", or "sound ' +
+  'effect". Do not wrap the output in a code fence.\n' +
+  '\n';
+
+/** Closing line, shared by every image-reader prompt. */
+const IMAGE_READER_CLOSER =
+  'Output the title line first, then the transcribed text as Markdown.';
+
 /**
  * Image-reader OCR prompt: a mandatory generated `# <title>` line, then the
  * literal transcription (SPEC-090).
@@ -79,30 +110,74 @@ const COMIC_RULE =
  * pulls that first line out (`extractTitle`) and uses it for the title bar, the
  * sidebar, and the saved-word context, so a raw filename is no longer the
  * fallback title. Everything after the title line stays strictly literal.
+ *
+ * This is the LANGUAGE-AGNOSTIC form. Readers call `imageReaderOcrPrompt(name)`
+ * to add the L2-only rule (SPEC-090 § OCR is limited to the L2); the constant
+ * stays exported so the language-neutral wording keeps a single definition.
  */
 export const IMAGE_READER_OCR_PROMPT =
-  'Transcribe ALL text written in this image into clean Markdown, in the ' +
-  'original language.\n' +
-  '\n' +
-  'START your output with a single "# " line holding a short, human-readable ' +
-  "title for this image, in the same language as the image's main text. If " +
-  'the image shows an obvious document title (a heading, a receipt or ' +
-  'business name, a sign, a book or chapter title, a comic title), use that ' +
-  'title. Otherwise write a concise descriptive title of what the image shows ' +
-  '(for example "A cafe receipt", "A page of a letter"), at most 8 words. ' +
-  'That title line is the ONLY text you may add - it is metadata, not ' +
-  'transcription.\n' +
-  '\n' +
-  'After the title line, output ONLY the text literally present in the image, ' +
-  'and nothing else. Do not write an intro, a summary, a description, a ' +
-  'translation, or guesses about blurry or cut-off text. Do not add page ' +
-  'numbers, panel numbers, or labels such as "page 1", "panel 3", or "sound ' +
-  'effect". Do not wrap the output in a code fence.\n' +
-  '\n' +
+  IMAGE_READER_OPENER +
+  IMAGE_READER_TITLE_RULE +
+  IMAGE_READER_BODY_RULE +
   REFLOW_RULES +
   STRUCTURE_RULE +
   COMIC_RULE +
-  'Output the title line first, then the transcribed text as Markdown.';
+  IMAGE_READER_CLOSER;
+
+/**
+ * Revision of the image-reader OCR prompt, stamped onto every stored result
+ * (SPEC-090 § Cache). A stored result from an older revision was produced by a
+ * prompt with different output rules — the L2-only rule (revision 2) is an
+ * output change, so pre-revision text can contain other languages and must be
+ * re-read. PDF page results are not stamped: `IMAGE_OCR_PROMPT` is frozen.
+ */
+export const IMAGE_READER_OCR_PROMPT_REVISION = 2;
+
+/** Scoped opener: states the L2 restriction before anything else, so the prompt
+ *  never opens with "transcribe ALL text" and then narrows it. */
+function l2Opener(l2Name: string): string {
+  return (
+    `Transcribe the text written in this image into clean Markdown, but ONLY ` +
+    `the text written in ${l2Name}.\n` +
+    '\n'
+  );
+}
+
+/** The L2-only rule inserted into the image-reader prompt (SPEC-090). */
+function l2OnlyRule(l2Name: string): string {
+  return (
+    `The reader is learning ${l2Name}. This image may also contain text in ` +
+    `other languages (for example English captions, notes, or a facing ` +
+    `translation) - omit every element written entirely in another language. ` +
+    `Do not translate it, summarise it, or replace it with a note saying it ` +
+    `was omitted. Keep an element that mixes ${l2Name} with a foreign word, ` +
+    `name, or quoted term exactly as written rather than editing inside it. ` +
+    `If the image contains no ${l2Name} text at all, output only the title ` +
+    `line.\n` +
+    '\n'
+  );
+}
+
+/**
+ * Image-reader OCR prompt scoped to one L2 (SPEC-090 § OCR is limited to the
+ * L2). `l2Name` is the language's English name (e.g. "French", "Japanese"),
+ * which is the form the model recognises most reliably.
+ *
+ * Only the body is restricted: the generated `# <title>` line stays in the
+ * image's main language, because it is metadata rather than transcription.
+ */
+export function imageReaderOcrPrompt(l2Name: string): string {
+  return (
+    l2Opener(l2Name) +
+    l2OnlyRule(l2Name) +
+    IMAGE_READER_TITLE_RULE +
+    IMAGE_READER_BODY_RULE +
+    REFLOW_RULES +
+    STRUCTURE_RULE +
+    COMIC_RULE +
+    IMAGE_READER_CLOSER
+  );
+}
 
 /**
  * PDF page → markdown OCR prompt (web PDF reader only). Title-less, because

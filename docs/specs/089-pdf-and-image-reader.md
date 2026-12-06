@@ -72,10 +72,15 @@ when it has one, otherwise a short **LLM-generated** descriptive title in the
 image's own language. The reader extracts that heading for the title bar, the
 thumbnail label and the saved-word context, so a raw filename is no longer the
 title of a normal image (it is only the last-resort fallback). The title line is
-the single allowed addition to the transcription. There is **no** client-side
-post-processing of the OCR body. The PDF page→markdown path uses the same body
-rules minus the title heading (`IMAGE_OCR_PROMPT`), because an invented heading
-per page would read as book content.
+the single allowed addition to the transcription. The image reader transcribes
+**only the L2** — the prompt is built per language (`imageReaderOcrPrompt(l2Name)`)
+and blocks wholly in another language are omitted, so a multilingual image does
+not fill the reader with languages the user is not learning (SPEC-090 § OCR is
+limited to the L2). There is **no** client-side post-processing of the OCR body.
+The PDF page→markdown path uses the same body rules minus the title heading
+(`IMAGE_OCR_PROMPT`), because an invented heading per page would read as book
+content; it is **not** restricted by language, since a book page belongs to the
+book it is opened from.
 
 > **Full detail moved to [SPEC-090 — Image Reader](090-image-reader.md).** This
 > section is a summary; the standalone image reader (routes, entry surfaces,
