@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, ActivityIndicator, Modal, Animated, ScrollView, useWindowDimensions, Linking, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, ActivityIndicator, Modal, Animated, ScrollView, useWindowDimensions, Linking, KeyboardAvoidingView, Platform, AppState } from 'react-native';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { Pressable } from '@/components/ui/pressable';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -134,22 +134,39 @@ export default function EpubReaderScreen() {
 
 
   /** Persist the current position — debounced so rapid flipping doesn't write
-   *  the location to disk on every turn. Flushed on close/unmount. */
-  const flushSaveLocation = useCallback(() => {
+   *  the location to disk on every turn. Flushed on close/unmount/background.
+   *  Returns the in-flight write so a caller (close) can await it before the
+   *  book's final progress row is queued. */
+  const flushSaveLocation = useCallback((): Promise<void> => {
     if (saveLocationTimerRef.current) {
       clearTimeout(saveLocationTimerRef.current);
       saveLocationTimerRef.current = null;
       const cur = locationRef.current;
-      if (cur) void epub.saveLocation(cur);
+      if (cur) return epub.saveLocation(cur);
     }
+    return Promise.resolve();
   }, [epub]);
 
   // Flush any pending save when the screen unmounts (tab switch).
   useEffect(() => {
     return () => {
-      flushSaveLocation();
+      void flushSaveLocation();
     };
   }, [flushSaveLocation]);
+
+  // Flush on background too (`flushSaveLocation` gets a new identity each render
+  // because it closes over the hook object, so it is reached through a ref: the
+  // AppState subscription must not be torn down and re-added on every render).
+  const flushSaveLocationRef = useRef(flushSaveLocation);
+  useEffect(() => {
+    flushSaveLocationRef.current = flushSaveLocation;
+  }, [flushSaveLocation]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') void flushSaveLocationRef.current();
+    });
+    return () => sub.remove();
+  }, []);
 
   const hasBook = epub.openBookId != null;
 
@@ -264,16 +281,17 @@ export default function EpubReaderScreen() {
     }
   }, [epub]);
 
-  // Auto-open the last-read book in the current L2 once the shelf is ready —
-  // returning to the epub screen resumes reading instead of showing the
-  // bookshelf. Same language filter as the bookshelf (legacy untagged books
-  // count everywhere); opens straight to content like a card tap. Fires once
-  // per mount so an explicit Close keeps the shelf for this session.
+  // Auto-open the book the user left open in the current L2, once the shelf is
+  // ready — returning to the epub screen resumes reading instead of showing the
+  // bookshelf.
   //
-  // Explicit close ALSO latches (persisted per-L2, `epub.readerClosed`): a
-  // book closed by the reader's close button stays closed across tab
-  // navigation AND app relaunch — no auto-open — until the user opens a book
-  // again (user request; ARCH-013 Rule B amended).
+  // The auto-open is GATED on the persisted "last open book" record (SPEC-065 §
+  // Resume behaviour): it is written when a book is opened and cleared by an
+  // explicit close, so a reader that was closed (or that has never been used in
+  // this language) stays on the bookshelf instead of snapping into a book the
+  // user did not have open. The per-L2 `readerClosed` latch remains as the
+  // companion guard. Fires once per mount so an explicit Close keeps the shelf
+  // for this session.
   useEffect(() => {
     if (autoOpenedRef.current || !epub.ready || epub.openBookId != null) return;
     if (epub.readerClosed) {
@@ -281,22 +299,36 @@ export default function EpubReaderScreen() {
       log('[epub] auto-open skipped — reader explicitly closed (persisted latch)');
       return;
     }
+    // Wait for the persisted open-book record: `null` is a real "closed" answer,
+    // so deciding before the read resolves would latch the shelf for this mount
+    // even when a book was left open.
+    if (!epub.lastOpenBookLoaded) return;
+    const lastOpenId = epub.lastOpenBookId;
+    if (!lastOpenId) {
+      autoOpenedRef.current = true;
+      log('[epub] auto-open skipped — no book left open in this language');
+      return;
+    }
     autoOpenedRef.current = true;
     const l2Primary = baseCode(l2Lang.code);
-    const last = [...epub.books]
-      .sort((a, b) => (b.lastReadAt ?? 0) - (a.lastReadAt ?? 0))
-      .find((b) => !b.language || baseCode(b.language) === l2Primary);
-    log('[epub] auto-open (keep book open on return)', {
+    // Same language filter as the bookshelf (legacy untagged books count
+    // everywhere). The book must still exist: a removed book leaves nothing to
+    // resume, and the shelf is the right screen then.
+    const last = epub.books.find(
+      (b) => b.id === lastOpenId && (!b.language || baseCode(b.language) === l2Primary),
+    );
+    log('[epub] auto-open (book left open on return)', {
       ready: epub.ready,
       openBookId: epub.openBookId,
-      lastId: last?.id ?? null,
+      lastOpenId,
+      found: Boolean(last),
       lastLabel: last?.fileName ?? null,
       books: epub.books.length,
     });
     // Quiet: a failure badges the card (and is logged) instead of raising a
     // banner about a book the user did not ask for.
     if (last) void handleOpenBook(last.id, { quiet: true });
-  }, [epub.ready, epub.books, epub.openBookId, epub.readerClosed, l2Lang.code, handleOpenBook]);
+  }, [epub.ready, epub.books, epub.openBookId, epub.readerClosed, epub.lastOpenBookId, epub.lastOpenBookLoaded, l2Lang.code, handleOpenBook]);
 
   const handleAddBook = useCallback(async () => {
     setLocation(null);
@@ -313,7 +345,9 @@ export default function EpubReaderScreen() {
 
   const handleClose = useCallback(async () => {
     log('[epub] handleClose (book close / return to bookshelf)', { openBookId: epub.openBookId });
-    flushSaveLocation(); // persist the final position before the book closes
+    // Persist the final position BEFORE closing: close() queues the book's last
+    // progress row from the stored metadata, so the write has to have landed.
+    await flushSaveLocation();
     setLocation(null);
     historyRef.current = [];
     historyPageRef.current = [];
