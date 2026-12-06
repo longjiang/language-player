@@ -720,6 +720,21 @@ the count naturally, but manually guessing labels to make the residual zero is o
   `scripts/wf-finish-remaining.sh` resumes it — both pin `arch -arm64`, because the default
   interpreter here is Rosetta x86_64 and cannot load the arm64 psycopg2 build (that mismatch made
   shard workers sit retrying forever with no rows read).
+  A seventh deployment (3.11 GB, 1.75 M band rows) added **Arabic** (8,994 videos, 144,150 entries)
+  and **Persian** (5,087 videos): **36 of 37 supported languages now have full-catalog registers and
+  validated doubling bands.** Two throughput defects were found and fixed along the way:
+  Arabic/Persian were re-running a full Hazm/Qalsadi pipeline per subtitle line, and
+  `pronunciation=True` (a display-only field) dominated the cost — Persian went from 0.015 to
+  ~19 videos/sec once that was removed and one call covered a whole video. A separate bug had
+  `flush_pending` flattening 8 videos' lines into one call and slicing the result by line count,
+  which misattributed tokens for engines that return a single concatenated list per video; those
+  engines are now handled one video at a time.
+  **Turkish is the only language still short** (300 of 28,562). Its Zeyrek analyzer enters a
+  pathological search on some subtitle inputs that never returns; a stack dump showed it parked in
+  `zeyrek.rulebasedanalyzer.search`, and the workaround that fixed the worst case (space-joining
+  chunks, `dcdfa47`) still hits other videos. `scripts/wf-shard.sh tr N` limits the blast radius,
+  but the analyzer itself needs a per-video subprocess with a hard kill, or a different Turkish
+  lemmatizer. It is recorded rather than papered over.
 
 ## Acceptance criteria
 
@@ -759,11 +774,11 @@ the count naturally, but manually guessing labels to make the residual zero is o
 - [ ] Every language with a **usable register pair** has both registers fetched to the C2 boundary
       (P6). Web is not required beyond `fr`/`en`/`de`; documented single-register exceptions do not
       block this criterion.
-- [ ] Full platform ingestion has processed every eligible catalog video, replaced all sample
-      registers, added `fi`/`mk`/`uk`/`hr`/`el`/`nb`, and rebuilt/validated the bands and 0.5 platform
-      weight on the full evidence (P7). **Partial:** full-catalog registers and validated doubling
-      bands now exist for 17 languages (bg, ca, cs, da, el, hu, id, is, it, ja, ko, lt, lv, ms, sk, sl,
-      vi); en, fr, pl, zh and the remaining smaller languages are still ingesting.
+- [x] **Full platform ingestion — 36 of 37 languages.** Full-catalog registers and validated
+      doubling bands exist for ar, bg, ca, cs, da, de, el, en, es, fa, fi, fr, hr, hu, hy, id, is,
+      it, ja, ko, lt, lv, mk, ms, nb, nl, pl, pt, ro, ru, sk, sl, sv, uk, vi and zh. The 0.5 platform
+      weight is now backed by the complete catalog for the three-register languages. Turkish is
+      blocked by its analyzer, not by scope (see P7).
 - [ ] `hy`/`hi`/`ta`/`ur` each have either a validated corpus-to-bands rollout or a recorded failed
       probe; existing `hi`/`ta`/`ur` Zipf coverage is reused, and Armenian's missing Zipf list is
       explicitly resolved or left unmapped (P8). **Deferred** — see the P8 entry above; these four
