@@ -4,7 +4,7 @@
 
 - **Spec ID**: SPEC-131
 - **Feature**: Phonetic readings (IPA, pinyin, jyutping, romaji, kana) render with a typeface that can position their combining marks, tone letters and modifier symbols — on web, the Chrome extension and mobile
-- **Status**: in progress — web complete (2026-12-06); Chrome extension and mobile pending
+- **Status**: in progress — web and Chrome extension complete (2026-12-06); mobile pending
 - **Created**: 2026-12-06
 - **ROADMAP Phase**: Phase 4 — Dictionary
 - **Governing decisions**: [ADR-0059](../adr/0059-phonetic-transcription-typeface.md) (vendor an IPA typeface), [SPEC-080](080-web-lang-attribute-glyph-rendering.md) Rule 10 (phonetic spans are L2 content and carry `lang` + `dir`), [ARCH-007](../arch/007-nextjs-dictionary-architecture.md) § Pronunciation Display (how the reading is produced)
@@ -121,7 +121,7 @@ over* its base, and no glyph falls back to another family.
 | Web — popup header | `components/dictionary-popup.tsx` | done |
 | Web — inline definition | `components/dictionary/inline-definition.tsx` | done |
 | Web — word list | `components/word-list/word-list-card.tsx` | done |
-| Extension — dictionary card | `src/components/DictionaryCard.tsx` (`.lpv-dict-card-pron`) | pending |
+| Extension — dictionary card | `src/components/DictionaryCard.tsx` (`.lpv-dict-card-pron`, `.lpv-dict-pron-small`) | done |
 | Mobile — card | `components/dictionary/DictionaryEntryCard.tsx` | pending |
 | Mobile — popup header | `components/dictionary/DictionaryPopup.tsx` | pending |
 | Mobile — word list | `components/word-list/WordListCard.tsx` | pending |

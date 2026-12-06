@@ -15,7 +15,7 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import type { LemmatizedToken, DictionaryEntry, SavedWordContext, SavedLexicalItemRecord, SavedLexicalItemInstance } from '@langplayer/shared';
 import { formatProficiencyLevel, primaryScale, shouldShowLevel, isHanLanguage, glyphLangTag } from '@langplayer/shared';
-import { baseCode, formatPronunciation, getCachedEntries, setCachedEntries, getL1CachedEntries, setL1CachedEntry, subscribeToCache } from '@langplayer/utils';
+import { baseCode, formatPronunciation, getCachedEntries, setCachedEntries, getL1CachedEntries, setL1CachedEntry, subscribeToCache, isLatinPhonetic } from '@langplayer/utils';
 import { useSavedWords } from './SavedWordsProvider';
 import { API_BASE } from '../api-config';
 import { fetchInflectedForms } from '../saved-words';
@@ -460,7 +460,15 @@ const EntryRow: React.FC<EntryRowProps> = React.memo(({ entry, l1Code, l2Code, t
             <Volume2 size={14} />
           </button>
           {formattedPronunciation && (
-            <span className="lpv-dict-pron-small">{formattedPronunciation}</span>
+            /* SPEC-131: Latin/IPA readings take the phonetic face; a kana
+               reading keeps the UI face and appends it (lpv-ipa-tail). */
+            <span
+              className={`lpv-dict-pron-small ${isLatinPhonetic(formattedPronunciation) ? 'lpv-ipa' : 'lpv-ipa-tail'}`}
+              lang={glyphLang}
+              dir="ltr"
+            >
+              {formattedPronunciation}
+            </span>
           )}
           {levelBadges.length > 0 && (
             <span className="lpv-dict-entry-badges">
@@ -593,6 +601,10 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   const { savedWords, saveWord, removeSavedWord, isLoggedIn } = useSavedWords();
+  // SPEC-131: the header's reading is tagged like EntryRow's. The traditional
+  // Han toggle is passed as false on purpose — it selects Han glyph variants,
+  // and ja (the only kana reading) is exempt from that mapping (SPEC-080 R3).
+  const phoneticLang = glyphLangTag(baseCode(l2Code), false);
 
   // ── Explain state ──
   const [explainText, setExplainText] = useState<string | null>(null);
@@ -882,7 +894,13 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
         <div className="lpv-dict-card-header-left">
           <span className="lpv-dict-card-word">{token.text}</span>
           {token.pronunciation && (
-            <span className="lpv-dict-card-pron">[{token.pronunciation}]</span>
+            <span
+              className={`lpv-dict-card-pron ${isLatinPhonetic(token.pronunciation) ? 'lpv-ipa' : 'lpv-ipa-tail'}`}
+              lang={phoneticLang}
+              dir="ltr"
+            >
+              [{token.pronunciation}]
+            </span>
           )}
           {token.lemmas.length > 0 && token.lemmas[0]!.lemma !== token.text && (
             <span className="lpv-dict-card-lemma">

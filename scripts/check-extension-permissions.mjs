@@ -72,6 +72,12 @@ if (JSON.stringify(sorted(resourceRule.resources)) !== JSON.stringify(sorted([
   'dist/page-dictionary.css',
   'dist/page-dictionary-frame.js',
   '_locales/*.json',
+  // SPEC-131 / ADR-0059: the phonetic face. A packaged static asset, not a
+  // permission — it widens no origin (the `matches` list is unchanged) and
+  // raises no Chrome Web Store warning. It has to be listed because the
+  // content-script stylesheet is injected into the page context, which can
+  // only fetch the font through web_accessible_resources.
+  'fonts/LPPhonetic-Regular.woff2',
 ]))) {
   throw new Error('web_accessible_resources.resources changed');
 }

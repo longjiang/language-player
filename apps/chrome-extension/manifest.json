@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_appName__",
-  "version": "1.0.110.145",
+  "version": "1.0.110.146",
   "default_locale": "en",
   "description": "__MSG_extensionDescription__",
   "permissions": [
@@ -89,6 +89,7 @@
         "src/language-player-logo-64.png",
         "dist/netflix-main-world.js",
         "src/page-dictionary-frame.html",
+        "fonts/LPPhonetic-Regular.woff2",
         "dist/content.css",
         "dist/sidepanel.css",
         "dist/page-dictionary.css",
