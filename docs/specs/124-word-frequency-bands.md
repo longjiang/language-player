@@ -711,6 +711,15 @@ the count naturally, but manually guessing labels to make the residual zero is o
   validated doubling bands. Remaining: Chinese (partial), and Turkish/Arabic/Persian, whose
   per-line engines run at 0.2–0.8 videos/sec and cannot finish a full catalog in a single session;
   `scripts/wf-finish-remaining.sh` resumes any of them.
+  A sixth deployment (3.03 GB, 1.69 M band rows) completed **Chinese**: all 121,870 catalog videos
+  across four merged ID shards (919,887 entries, 185 M tokens), giving it the exact
+  250/250/500/1,000/2,000/4,000/8,000 ladder. Norwegian's full register (11,607 videos) was also
+  added and rebanded. **34 languages now have full-catalog registers and validated doubling bands**;
+  the only ones still short are Turkish, Arabic and Persian, whose per-line engines run at
+  0.2–0.8 videos/sec. `scripts/wf-shard.sh <lang> <n>` shards and merges any language, and
+  `scripts/wf-finish-remaining.sh` resumes it — both pin `arch -arm64`, because the default
+  interpreter here is Rosetta x86_64 and cannot load the arm64 psycopg2 build (that mismatch made
+  shard workers sit retrying forever with no rows read).
 
 ## Acceptance criteria
 
