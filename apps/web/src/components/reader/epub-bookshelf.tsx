@@ -47,6 +47,9 @@ interface EpubBookshelfProps {
   isOnShelf?: (sha256: string) => boolean;
   /** Remote card tap: download and then open the book. */
   onOpenRemote?: (item: ShelfItem) => void;
+  /** Remove an online-only item from the shelf on every device (it has no local
+   *  record, so the local delete path cannot remove it). */
+  onRemoveRemote?: (item: ShelfItem) => void;
   /** Download in flight, keyed by sha256 (0–1). */
   downloadProgress?: Record<string, number>;
   /** The sha256 currently being materialised, if any. */
@@ -188,6 +191,7 @@ export function EpubBookshelf({
   onMakeOnlineOnly,
   isOnShelf,
   onOpenRemote,
+  onRemoveRemote,
   downloadProgress,
   downloadingSha,
 }: EpubBookshelfProps) {
@@ -463,7 +467,7 @@ export function EpubBookshelf({
                       {item.title || item.fileId.slice(0, 8)}
                     </span>
                     <BookActionsMenu
-                      onRemove={() => onRemoveBook(item.sha256)}
+                      onRemove={() => (onRemoveRemote ?? (() => onRemoveBook(item.sha256)))?.(item)}
                       availability={{
                         availableOffline: false,
                         onToggle: () => onMakeOffline?.(item),

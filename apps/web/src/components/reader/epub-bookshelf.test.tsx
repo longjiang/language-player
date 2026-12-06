@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { EpubBookshelf } from './epub-bookshelf';
 import type { EpubSummary } from '@/lib/epub-store';
 import type { ShelfItem } from '@langplayer/shared';
@@ -109,5 +109,30 @@ describe('EpubBookshelf — online-only items', () => {
     renderShelf({ books: [localBook()], remoteBooks: [shelfItem()] });
     expect(screen.getByText('local-book')).toBeTruthy();
     expect(screen.getByText('online-only-book')).toBeTruthy();
+  });
+});
+
+describe('EpubBookshelf — remote item actions', () => {
+  it('removes an online-only item through the shelf, not the local delete path', async () => {
+    // The regression: the remote card's Remove called the local delete with the
+    // sha256, which finds no local record, so the row survived and the card
+    // reappeared. The shelf delete is the only path that removes it everywhere.
+    const onRemoveRemote = vi.fn();
+    const onRemoveBook = vi.fn();
+    const item = shelfItem();
+
+    renderShelf({
+      books: [],
+      remoteBooks: [item],
+      onRemoveRemote,
+      onRemoveBook,
+    });
+
+    // Open the card's action menu ("action.more" is the trigger's label).
+    fireEvent.click(screen.getByLabelText('action.more'));
+    fireEvent.click(await screen.findByText('action.remove'));
+
+    expect(onRemoveRemote).toHaveBeenCalledWith(item);
+    expect(onRemoveBook).not.toHaveBeenCalled();
   });
 });

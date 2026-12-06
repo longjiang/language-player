@@ -984,6 +984,7 @@ export default function EpubPage() {
                 isOffline={shelf.isOffline}
                 onMakeOffline={(item) => { void handleMakeOffline(item); }}
                 onOpenRemote={(item) => { void handleOpenRemote(item); }}
+                onRemoveRemote={(item) => { void handleRemoveShelfItem(item); }}
                 isOnShelf={isOnShelf}
                 onMakeOnlineOnly={(item) => handleMakeOnlineOnly(item)}
                 downloadProgress={shelf.downloadProgress}
