@@ -736,6 +736,22 @@ the count naturally, but manually guessing labels to make the residual zero is o
   but the analyzer itself needs a per-video subprocess with a hard kill, or a different Turkish
   lemmatizer. It is recorded rather than papered over.
 
+  **Turkish resolution (2026-12-06).** The "hang" was diagnosed rather than worked around. Three
+  findings: (1) `lemmatize_turkish` has **no pronunciation parameter**, so that lever does not apply
+  to Turkish (it was a Persian/Arabic cost); (2) there is **no Turkish lemmatization cache** on this
+  machine — neither `zeyrek-v2` per-line entries nor whole-video `lemmatized_subs/tur` — so the cache
+  path has nothing to reuse and a cold pass must lemmatize everything; (3) the real cost is **video
+  size, not a hang**: videos with >500 lines are 7 % of the catalog and consume 62 % of the time
+  (7.3 s each), and a `SIGALRM` cannot interrupt Zeyrek's C analyzer, so an in-process timeout never
+  fires and one huge video stalls the whole run. Capping lines was rejected — a 150-line cap costs
+  60 % of tokens. `lemmatize_simple` is 34× faster but returns verb **stems** (`oku`, `git`, `gel`)
+  where dictionary headwords are infinitives (`okumak`, `gitmek`), so it would not match lookups.
+  The adopted fix is `scripts/tur_worker.py` + `scripts/tur_supervise.sh`: four ID shards, each in a
+  child process the supervisor **SIGKILLs** when its checkpoint stops advancing, with the worker
+  claiming each video *before* processing it so a kill skips that video instead of looping. Measured
+  ~9.5 videos/sec across four shards versus 1–2 single-process, with zero watchdog kills needed in
+  the steady state.
+
 ## Acceptance criteria
 
 - [x] `data/word_frequency.db` exists with per-register rows, `lemma+POS` keys, `docfreq` and a
