@@ -77,6 +77,7 @@
 - ✅ Corpus tab in the web dictionary (Sketch Engine collocations, examples, related words, and Chinese learner mistakes) (SPEC-047)
 - ✅ External search panel — dictionary popup and entry tabs (SPEC-094)
 - ✅ Glyph rendering — `lang` attributes and per-script font stacks (SPEC-080, SPEC-088)
+- ✅ Phonetic transcription rendering — readings are typeset with a vendored IPA face (LP Phonetic, a renamed Andika subset) so combining marks (`ɔ̃`, `œ̃`), tone letters and `ꜜ` position correctly on web, extension and mobile (SPEC-131, ADR-0059)
 - ✅ Literary Chinese (`lzh`) — CEDICT definitions, HSK levels, modern-Chinese translation (SPEC-103)
 - ✅ Rare-Han codepoints via on-demand font subsets + chip fallback (SPEC-104)
 - ✅ Subs-search result rows and the entry card's textbook example render tokenized L2 text — Chinese script preference (simp/trad) and phonetics now apply; result rows are display-only (no dictionary popup, no saved-word highlight, no interlinear gloss), textbook examples stay tappable (SPEC-114)
