@@ -71,6 +71,24 @@ const SYNC_ENTITY_DEFS: Record<string, SyncEntityDef> = {
     schema: { taskId: 'string', contentVersion: 'number', responses: 'object', submittedAt: 'number' },
     coalesce: (_prev, next) => next,
   },
+  // SPEC-065 — EPUB reading progress, one row per (user, book). Whole row;
+  // `progress` is not in the contract because the server recomputes it.
+  epub_book: {
+    entity: 'epub_book',
+    schema: {
+      bookId: 'string',
+      l2: 'string',
+      title: 'string',
+      author: 'string',
+      fileName: 'string',
+      location: 'object',
+      totalChars: 'number',
+      readChars: 'number',
+      lastReadAt: 'number',
+      addedAt: 'number',
+    },
+    coalesce: (_prev, next) => next,
+  },
 };
 
 /** Safe defaults for optional schema fields (used to heal legacy payloads). */

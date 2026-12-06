@@ -445,3 +445,4 @@ export type {
   LevelTestChoiceTransport,
   LevelTestChoiceValidation,
 } from './level-test-choices';
+export * from './epub-location';
