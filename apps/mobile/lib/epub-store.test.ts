@@ -50,9 +50,12 @@ vi.mock('@/lib/logger', () => ({
 
 import {
   EpubLibraryUnreadableError,
+  clearLastOpenBook,
   deleteEpub,
+  getLastOpenBook,
   listEpubs,
   saveEpub,
+  setLastOpenBook,
   updateEpubMeta,
   type EpubMeta,
 } from './epub-store';
@@ -146,5 +149,36 @@ describe('mobile EPUB library metadata', () => {
     await saveEpub(book('b2'));
     await deleteEpub(book('b1'));
     expect((await listEpubs()).map((b) => b.id)).toEqual(['b2']);
+  });
+});
+
+/**
+ * SPEC-065 § Resume behaviour: the reader may auto-open a book on mount only
+ * when the user left one open. These pin the persisted record's lifecycle —
+ * written when a book opens, cleared by an explicit close, per language.
+ */
+describe('last open book record', () => {
+  it('remembers which book was left open', async () => {
+    await setLastOpenBook('ja', 'botchan.epub');
+    expect(await getLastOpenBook('ja')).toBe('botchan.epub');
+  });
+
+  it('is cleared by an explicit close (the shelf must show on the next launch)', async () => {
+    await setLastOpenBook('ja', 'botchan.epub');
+    await clearLastOpenBook('ja');
+    expect(await getLastOpenBook('ja')).toBeNull();
+  });
+
+  it('is per language (a book open in Japanese does not auto-open in Chinese)', async () => {
+    await setLastOpenBook('ja', 'botchan.epub');
+    expect(await getLastOpenBook('zh')).toBeNull();
+    // Closing a different language's reader must not clear this one.
+    await clearLastOpenBook('zh');
+    expect(await getLastOpenBook('ja')).toBe('botchan.epub');
+  });
+
+  it('ignores a corrupt record instead of throwing', async () => {
+    store.set('lp_epub_last_open_v1', '{not json');
+    await expect(getLastOpenBook('ja')).resolves.toBeNull();
   });
 });

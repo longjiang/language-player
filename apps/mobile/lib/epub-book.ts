@@ -10,6 +10,8 @@ import {
   type EpubManifestItem,
 } from '@/lib/epub-parser';
 import type { ContentBlock, TextBlock, ImageBlock } from '@/lib/parse-markdown';
+import type { PortableEpubLocation } from '@langplayer/utils';
+import { createPortableLocationCodec } from '@/lib/epub-portable-codec';
 import { log } from '@/lib/logger';
 
 /** A position in the whole-book block stream (SPEC-049 §9.1). */
@@ -53,8 +55,26 @@ export interface EpubBookModel {
   chapterLabels: { blockIndex: number; label: string }[];
   /** Prefix sums of blockLengths — chars read before a block index. */
   prefixChars: number[];
+  /** Global block index where each spine item's blocks begin (SPEC-065
+   *  portable locations need the spine↔block mapping). Empty spine items share
+   *  the next spine's start, so this is a start table, not a size table. */
+  spineStarts: number[];
+  /** Spine item index for every global block index, parallel to `blocks` —
+   *  exact when spine items convert to zero blocks. */
+  blockSpine: number[];
   close: () => Promise<void>;
   resolveHref: (href: string, fromHref?: string) => Promise<BookLocation | null>;
+  /** Convert a native whole-book location into the cross-device payload shape
+   *  (SPEC-065 § Portable location). */
+  toPortableLocation: (location: BookLocation) => PortableEpubLocation;
+  /** Resolve a portable location back to a native one. Falls back exact block →
+   *  chapter href → `progress` (0–1) over `prefixChars`; null when nothing
+   *  matches. `progress` is the payload's `progress` and is only used by the
+   *  last step. */
+  resolvePortableLocation: (
+    portable: PortableEpubLocation | null | undefined,
+    progress?: number | null,
+  ) => BookLocation | null;
 }
 
 /** Recursively add a directory's files into a JSZip instance. */
@@ -504,6 +524,28 @@ export async function openEpubBook(
   log(`[LP Mobile] 📖 EPUB open ${fileName}: ${meta.spine.length} spines, ${blocks.length} blocks, ${totalChars} chars, ${markers.length} TOC markers`);
   log(`[LP Mobile] ⏱️ epub open "${fileName}": spine→blocks ${Date.now() - tBlocks}ms, total ${Date.now() - t0}ms (unzip+parse+images+blocks)`);
 
+  // ── Portable (cross-device) location mapping (SPEC-065) ──
+  // spineStarts: where each spine item begins in the global block stream.
+  // blockSpine: the inverse, exact even when a spine item converts to no blocks.
+  const spineStarts = spineData.map((s) => s.globalStart);
+  const blockSpine: number[] = new Array(blocks.length).fill(0);
+  for (let si = 0; si < spineStarts.length; si++) {
+    const start = spineStarts[si]!;
+    const end = si + 1 < spineStarts.length ? spineStarts[si + 1]! : blocks.length;
+    for (let b = start; b < end; b++) blockSpine[b] = si;
+  }
+  const portable = createPortableLocationCodec({
+    fileName,
+    blocks,
+    spineStarts,
+    blockSpine,
+    spineHrefs: spineData.map((s) => s.href),
+    chapterLabels,
+    prefixChars,
+    totalChars,
+    resolveHrefSync: (href) => resolveHrefInModel(href, undefined, spineData),
+  });
+
   return {
     fileName,
     title: meta.title,
@@ -517,11 +559,15 @@ export async function openEpubBook(
     coverUrl,
     chapterLabels,
     prefixChars,
+    spineStarts,
+    blockSpine,
     close: async () => {
       await Promise.allSettled(tempPaths.map((p) => FileSystem.deleteAsync(p)));
       try { await FileSystem.deleteAsync(tempDir); } catch { /* already gone */ }
     },
     resolveHref: async (href, fromHref) => resolveHrefInModel(href, fromHref, spineData),
+    toPortableLocation: portable.toPortableLocation,
+    resolvePortableLocation: portable.resolvePortableLocation,
   };
 }
 

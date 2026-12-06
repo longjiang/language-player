@@ -10,6 +10,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system/legacy';
 import type { BookLocation } from '@/lib/epub-book';
+import type { PortableEpubLocation } from '@langplayer/utils';
 import { log, logerr } from '@/lib/logger';
 
 /**
@@ -24,10 +25,16 @@ function epubStoreErr(message: string, ...args: unknown[]): void {
 export interface EpubMeta {
   /** Stable id derived from the file name (re-import updates the handle). */
   id: string;
-  /** Content digest (md5 of the stored file bytes, base64-encoded) used to
-   *  dedupe imports so a renamed copy never creates a duplicate shelf handle
-   *  (SPEC-065 "bookId"); absent on legacy/pre-hash imports. */
+  /** Cross-device book key: the SHA-256 hex digest of the stored EPUB bytes
+   *  (SPEC-065 § Book Identity, SPEC-130 D1). This is what sync rows are keyed
+   *  by and what web's IndexedDB id already is. Absent on books imported before
+   *  the SHA-256 migration, and on books whose file can no longer be read —
+   *  such a book keeps its local progress but is not synced. */
   bookId?: string;
+  /** Local-only content digest used to dedupe imports (`md5-…`, the value that
+   *  used to live in `bookId`). Never synced; kept so pre-migration dedupe
+   *  keeps working. */
+  contentDigest?: string;
   fileName: string;
   fileSize: number;
   /** L2 the book was uploaded under (normalized primary subtag), or null
@@ -39,6 +46,13 @@ export interface EpubMeta {
   author: string;
   /** Last reading position in the whole-book block stream. */
   lastLocation: BookLocation | null;
+  /** Last reading position in the portable (web/mobile-neutral) shape. Kept
+   *  alongside `lastLocation` so a resume survives a parser difference on the
+   *  other device (SPEC-065 § Portable location). */
+  syncLocation?: PortableEpubLocation | null;
+  /** LWW clock for the server row (SPEC-065 § Local metadata): bumped on every
+   *  local mutation — import, progress save, delete. */
+  syncUpdatedAt?: number;
   /** Total plain-text characters in the book. */
   totalChars: number;
   /** Characters read so far (prefix of blocks + offset). */
@@ -114,6 +128,52 @@ export async function isReaderClosed(l2Code: string): Promise<boolean> {
     return parsed?.l2 === l2Code;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Which book the user had open, per L2 (SPEC-065 resume behaviour).
+ *
+ * The reader may only auto-open a book on mount when the user left one open:
+ * this is written when a book is opened and cleared when the user explicitly
+ * closes the book (the reader's close button, which returns to the shelf). A
+ * fresh install, a fresh language, or a closed reader shows the shelf instead of
+ * snapping back into a book the user never had open.
+ *
+ * Companion to the `readerClosed` latch above: the latch records "closed" for a
+ * language, this records "open, and which book" — so the auto-open also lands on
+ * the book that was actually open rather than merely the most recently read one.
+ */
+const LAST_OPEN_KEY = 'lp_epub_last_open_v1';
+
+/** Record that the book with local handle `handleId` is open for this L2. */
+export async function setLastOpenBook(l2Code: string, handleId: string): Promise<void> {
+  try {
+    await AsyncStorage.setItem(LAST_OPEN_KEY, JSON.stringify({ l2: l2Code, id: handleId }));
+  } catch { /* non-critical */ }
+}
+
+/** Clear the open-book record (the user explicitly closed the reader). */
+export async function clearLastOpenBook(l2Code: string): Promise<void> {
+  try {
+    const raw = await AsyncStorage.getItem(LAST_OPEN_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as { l2?: string };
+    if (parsed?.l2 === l2Code) await AsyncStorage.removeItem(LAST_OPEN_KEY);
+  } catch { /* non-critical */ }
+}
+
+/** The local handle id of the book left open for this L2, or null when the
+ *  reader was closed (or no book has ever been opened in this language). */
+export async function getLastOpenBook(l2Code: string): Promise<string | null> {
+  try {
+    const raw = await AsyncStorage.getItem(LAST_OPEN_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { l2?: string; id?: string };
+    if (parsed?.l2 !== l2Code || typeof parsed.id !== 'string') return null;
+    return parsed.id;
+  } catch {
+    return null;
   }
 }
 
@@ -259,6 +319,12 @@ export async function saveEpub(meta: EpubMeta, merge = true): Promise<void> {
           lastLocation: meta.lastLocation ?? existing.lastLocation,
           readChars: meta.readChars || existing.readChars,
           totalChars: meta.totalChars || existing.totalChars,
+          // Identity/sync fields are never wiped by an import that could not
+          // compute them (a failed hash, or a caller building a fresh meta).
+          bookId: meta.bookId ?? existing.bookId,
+          contentDigest: meta.contentDigest ?? existing.contentDigest,
+          syncLocation: meta.syncLocation ?? existing.syncLocation,
+          syncUpdatedAt: meta.syncUpdatedAt ?? existing.syncUpdatedAt,
           addedAt: existing.addedAt,
         }
       : meta;
@@ -266,6 +332,12 @@ export async function saveEpub(meta: EpubMeta, merge = true): Promise<void> {
     items.unshift(updated);
   }
   await writeAll(items);
+}
+
+/** One stored book by local handle id, or null when it is not in the library. */
+export async function getEpub(id: string): Promise<EpubMeta | null> {
+  const items = await readAll();
+  return items.find((b) => b.id === id) ?? null;
 }
 
 /** Update metadata fields without touching the rest. */

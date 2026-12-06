@@ -14,6 +14,8 @@ import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { isOfflineModeEnabled } from '@/lib/offline-mode';
 import { isExpectedSyncRejection } from '@/lib/sync-rejection';
 import { splitOutboxRows } from '@/lib/outbox-payload';
+import { deleteEpub, listEpubs, updateEpubMeta } from '@/lib/epub-store';
+import { EPUB_SYNC_ENTITY, patchFromPayload } from '@/lib/epub-sync-merge';
 import {
   getConnectivity,
   subscribeConnectivity,
@@ -256,6 +258,61 @@ async function pullChanges(userId: string): Promise<void> {
   log(`[sync] pull complete user=${userId} applied=${totalApplied} skipped=${totalSkipped} cursor=${next}`);
 }
 
+/**
+ * Apply a merged `epub_book` change to the local bookshelf (SPEC-065 § Pull/
+ * merge).
+ *
+ * The engine's generic merge already decided LWW and wrote `entity_cache`; this
+ * bridge mirrors the winning row into the EPUB metadata, which is what the
+ * bookshelf and the resume path actually read:
+ *
+ * - **local book exists** (matched by `bookId`): write the portable location and
+ *   `readChars` (derived from `progress` against the local `totalChars`) plus
+ *   `syncUpdatedAt` back into `lp_epub_library_v1`;
+ * - **local book does not exist**: leave the row in `entity_cache` only — v1
+ *   shows no remote-only shelf card, and import-time reconciliation applies it
+ *   when the book is imported on this device;
+ * - **tombstone**: remove the local shelf entry when nothing newer is held here.
+ *
+ * A failure is logged and swallowed: a bad row must never abort a sync cycle.
+ */
+async function applyEpubBookChange(
+  bookId: string,
+  payload: Record<string, unknown>,
+  updatedAt: number,
+  deleted: boolean,
+): Promise<void> {
+  try {
+    const books = await listEpubs();
+    const local = books.find((b) => b.bookId === bookId || b.id === bookId);
+    if (!local) {
+      log(`[sync] epub_book ${bookId.slice(0, 12)}… has no local book — kept in the entity cache for import reconciliation`);
+      return;
+    }
+    if (deleted) {
+      if ((local.syncUpdatedAt ?? 0) <= updatedAt) {
+        await deleteEpub(local);
+        log(`[sync] epub_book ${bookId.slice(0, 12)}… tombstoned — removed the local shelf entry`);
+      }
+      return;
+    }
+    // Local progress newer than the row: it is queued in the outbox and will be
+    // pushed, so do not let this row overwrite it.
+    if ((local.syncUpdatedAt ?? 0) > updatedAt) {
+      log(`[sync] epub_book ${bookId.slice(0, 12)}… local is newer (${local.syncUpdatedAt} > ${updatedAt}) — keeping local`);
+      return;
+    }
+    const patch = patchFromPayload(local, payload, updatedAt);
+    if (!patch) return;
+    await updateEpubMeta(local.id, patch);
+    log(`[sync] epub_book ${bookId.slice(0, 12)}… applied remote progress readChars=${patch.readChars ?? local.readChars} loc=${JSON.stringify(patch.syncLocation ?? null)}`);
+  } catch (err) {
+    // non-info-level: a caught storage exception in the merge bridge — stack
+    // trace needed to tell a bad payload from an unreadable library.
+    logwarn(`[sync] epub_book ${bookId.slice(0, 12)}… could not apply the remote row: ${(err as Error)?.message ?? err}`);
+  }
+}
+
 async function mergeChange(change: {
   entity: string;
   entity_id: string;
@@ -270,6 +327,7 @@ async function mergeChange(change: {
   if (deleted) {
     if (!existing || (existing.deleted_at ?? 0) < updatedAt) {
       await setEntityCacheDeleted(entity, entityId, updatedAt);
+      if (entity === EPUB_SYNC_ENTITY) await applyEpubBookChange(entityId, {}, updatedAt, true);
       notifyEntity(entity, entityId);
       return 'applied';
     }
@@ -287,6 +345,9 @@ async function mergeChange(change: {
     updatedAt,
     null,
   );
+  if (entity === EPUB_SYNC_ENTITY) {
+    await applyEpubBookChange(entityId, change.payload ?? {}, updatedAt, false);
+  }
   notifyEntity(entity, entityId);
   return 'applied';
 }

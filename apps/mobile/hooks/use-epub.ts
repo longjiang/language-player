@@ -16,6 +16,7 @@ import {
   listEpubs,
   updateEpubMeta,
   deleteEpub,
+  getEpub,
   readLegacyState,
   clearLegacyState,
   ensureLibraryDir,
@@ -24,14 +25,29 @@ import {
   setReaderClosed,
   clearReaderClosed,
   isReaderClosed,
+  setLastOpenBook,
+  clearLastOpenBook,
+  getLastOpenBook,
   type EpubMeta,
   type EpubSummary,
 } from '@/lib/epub-store';
+import { sha256FileHex } from '@/lib/book-hash';
+import {
+  enqueueEpubBookDelete,
+  enqueueEpubBookUpsert,
+  migrateEpubBookIds,
+  reconcileImportedBook,
+} from '@/lib/epub-sync';
+import { EPUB_SYNC_ENTITY } from '@/lib/epub-sync-merge';
+import { subscribeEntity } from '@/lib/sync-engine';
 import type { TocItem } from '@/lib/epub-parser';
 import type { ContentBlock } from '@/lib/parse-markdown';
 import { log, logerr } from '@/lib/logger';
 import { useT } from '@/hooks/use-t';
 import { isOfflineModeError } from '@/lib/offline-mode';
+
+/** One SHA-256 backfill per app session, however often the shelf reloads. */
+let bookIdMigrationStarted = false;
 
 /** Reuse the persisted cover only while its file still exists; otherwise
  *  return null so openEpubBook re-extracts the cover from the EPUB. */
@@ -42,20 +58,52 @@ async function coverUriIfExists(coverUri: string | null): Promise<string | null>
 }
 
 /**
- * Content digest of a stored book file (SPEC-065 "bookId"), used to dedupe
- * imports by content. Reads the file as base64 and hashes that string, so the
- * same bytes always produce the same digest regardless of file name. Returns
- * null if the file cannot be read (no dedupe for that import).
+ * Content keys for a stored book file.
+ *
+ * `digest` is the local-only MD5 content id used to dedupe imports (the value
+ * `bookId` used to hold); `sha256` is the cross-device book key SPEC-065/SPEC-130
+ * settled on. Both are over the bytes that will actually be stored, so the same
+ * file always produces the same keys regardless of its name.
  */
-async function hashBookContent(uri: string): Promise<string | null> {
+async function hashBookContent(uri: string): Promise<{ digest: string | null; sha256: string | null }> {
+  const sha256 = await sha256FileHex(uri);
   try {
     const b64 = await FileSystem.readAsStringAsync(uri, {
       encoding: FileSystem.EncodingType.Base64,
     });
-    return `md5-${md5(b64)}`;
+    return { digest: `md5-${md5(b64)}`, sha256 };
   } catch {
-    return null;
+    return { digest: null, sha256 };
   }
+}
+
+/**
+ * Where to resume a book: the portable (cross-device) position first — that is
+ * what a pull from another device updates — then the native position, then the
+ * first TOC marker (SPEC-065 § Portable location § resolution order).
+ *
+ * `fromSync` tells the caller the portable position won, so the native
+ * location/char progress can be brought in line before the first page turn.
+ */
+function resolveResumeLocation(
+  meta: EpubMeta,
+  m: EpubBookModel,
+): { location: BookLocation | null; fromSync: boolean } {
+  if (meta.syncLocation) {
+    const progress = meta.totalChars > 0 ? meta.readChars / meta.totalChars : null;
+    const portable = m.resolvePortableLocation(meta.syncLocation, progress);
+    if (portable && portable.blockIndex < m.blocks.length) {
+      return { location: portable, fromSync: true };
+    }
+    log(`[LP Mobile] 📖 portable location for "${meta.fileName}" did not resolve — using the local position`);
+  }
+  if (meta.lastLocation && meta.lastLocation.blockIndex < m.blocks.length) {
+    return { location: meta.lastLocation, fromSync: false };
+  }
+  return {
+    location: m.markers[0]?.location ?? (m.blocks.length > 0 ? { blockIndex: 0, offset: 0 } : null),
+    fromSync: false,
+  };
 }
 
 /** Recursively copy a directory (used for unzipped EPUB folder packages). */
@@ -89,6 +137,14 @@ export interface UseEpubReturn {
    *  the bookshelf must NOT auto-open the last book until a book is opened
    *  again (user request: closed stays closed across nav + relaunch). */
   readerClosed: boolean;
+  /** The book the user left open in this L2, persisted when a book is opened and
+   *  cleared by an explicit close. The mount-time auto-open runs only when this
+   *  is set, so the reader never snaps into a book the user never had open. */
+  lastOpenBookId: string | null;
+  /** True once the persisted record above has been READ for this L2. The
+   *  auto-open must wait for it: `null` is a valid "closed" answer, so a decision
+   *  taken before the read resolves would latch the shelf for the whole mount. */
+  lastOpenBookLoaded: boolean;
   /** Nested TOC items of the open book. */
   toc: TocItem[];
   /** Flattened TOC entries resolved to whole-book locations. */
@@ -161,6 +217,10 @@ export function useEpub(l2Code?: string): UseEpubReturn {
   /** Persisted "reader closed" latch for this L2 — true after an explicit
    *  close, blocks the mount-time auto-open until a book is opened again. */
   const [readerClosed, setReaderClosedState] = useState(false);
+  /** Book left open in this L2 (see `lastOpenBookId`). */
+  const [lastOpenBookId, setLastOpenBookState] = useState<string | null>(null);
+  /** Whether the persisted open-book record for this L2 has been read yet. */
+  const [lastOpenBookLoaded, setLastOpenBookLoaded] = useState(false);
   /** Keep the latest L2 available to close()/openBook() without re-creating
    *  them (their identities must stay stable). */
   const l2Ref = useRef('');
@@ -173,6 +233,18 @@ export function useEpub(l2Code?: string): UseEpubReturn {
     if (!l2Code) { setReaderClosedState(false); return; }
     void isReaderClosed(l2Code).then((closed) => {
       if (!cancelled) setReaderClosedState(closed);
+    });
+    return () => { cancelled = true; };
+  }, [l2Code]);
+  // Load the "which book is open" record the mount-time auto-open gates on.
+  useEffect(() => {
+    let cancelled = false;
+    setLastOpenBookLoaded(false);
+    if (!l2Code) { setLastOpenBookState(null); setLastOpenBookLoaded(true); return; }
+    void getLastOpenBook(l2Code).then((id) => {
+      if (cancelled) return;
+      setLastOpenBookState(id);
+      setLastOpenBookLoaded(true);
     });
     return () => { cancelled = true; };
   }, [l2Code]);
@@ -305,11 +377,29 @@ export function useEpub(l2Code?: string): UseEpubReturn {
     }
     await loadBooks();
     setReady(true);
+    // Give pre-SHA-256 shelf books the cross-device key (SPEC-130 § Migration).
+    // Runs in the background: hashing a library must never delay the shelf, and
+    // it is a no-op once every book has one.
+    if (!bookIdMigrationStarted) {
+      bookIdMigrationStarted = true;
+      void migrateEpubBookIds().then((count) => {
+        if (count > 0) void loadBooks();
+      });
+    }
   }, [loadBooks]);
 
   useEffect(() => {
     void refreshBooks();
   }, [refreshBooks]);
+
+  // Apply pulled `epub_book` rows to the shelf (SPEC-065 § Pull/merge): the sync
+  // engine mirrors the winning row into the library metadata, so re-read it
+  // whenever one lands. Signed out, no rows ever arrive and nothing changes.
+  useEffect(() => {
+    return subscribeEntity(EPUB_SYNC_ENTITY, () => {
+      void loadBooks();
+    });
+  }, [loadBooks]);
 
   /** Import one or more EPUBs from the document picker. A single selection
    *  opens immediately; multiple selections are added to the bookshelf. */
@@ -413,18 +503,21 @@ export function useEpub(l2Code?: string): UseEpubReturn {
             displayName = unwrappedName;
           }
 
-          // Content-hash dedupe (SPEC-065 "bookId"): skip files whose bytes
+          // Content dedupe (SPEC-065 § Book Identity): skip files whose bytes
           // already match a shelf book, so a renamed copy never creates a
-          // duplicate handle. The hash is computed after copy/unwrap so it is
-          // over the content that will actually be stored. On a duplicate the
-          // just-written file is removed and we move on — no re-parse, no new
-          // shelf entry.
-          const contentHash = await hashBookContent(staging);
-          const duplicate = contentHash
-            ? books.some((b) => b.bookId === contentHash) || importedBookIds.has(contentHash)
-            : false;
+          // duplicate handle. The keys are computed after copy/unwrap so they are
+          // over the content that will actually be stored. `sha256` is the
+          // cross-device book key; `digest` is the older local-only MD5 id (still
+          // stored on pre-migration books, and still the dedupe key there). On a
+          // duplicate the just-written file is removed and we move on — no
+          // re-parse, no new shelf entry.
+          const { digest: contentDigest, sha256: bookId } = await hashBookContent(staging);
+          const duplicate = books.some(
+            (b) => (contentDigest && (b.contentDigest === contentDigest || b.bookId === contentDigest))
+              || (bookId && b.bookId === bookId),
+          ) || importedBookIds.has(contentDigest ?? '') || importedBookIds.has(bookId ?? '');
           if (duplicate) {
-            log(`[LP Mobile] ⏭️ skipping "${asset.name}" — already in library (${contentHash})`);
+            log(`[LP Mobile] ⏭️ skipping "${asset.name}" — already in library (sha256=${bookId ?? '(none)'}, md5=${contentDigest ?? '(none)'})`);
             // Drop the staged copy only: `dest` is the previously imported file
             // (the same path when this is the same book), and deleting it left
             // the shelf entry without its file.
@@ -440,7 +533,8 @@ export function useEpub(l2Code?: string): UseEpubReturn {
           }
           await FileSystem.moveAsync({ from: staging, to: dest });
           stagingPath = null;
-          if (contentHash) importedBookIds.add(contentHash);
+          if (contentDigest) importedBookIds.add(contentDigest);
+          if (bookId) importedBookIds.add(bookId);
 
           // Diagnostic (import perf): attribute copy+unwrap vs parse. The
           // parse itself logs unzip/images/blocks/cover sub-phases separately.
@@ -470,9 +564,12 @@ export function useEpub(l2Code?: string): UseEpubReturn {
             : null;
           const meta: EpubMeta = {
             id,
-            // Content digest for dedupe (SPEC-065). Null when the file could
-            // not be read, in which case no content dedupe applies.
-            bookId: contentHash ?? undefined,
+            // Cross-device key (SPEC-065 § Book Identity): SHA-256 of the bytes.
+            // Null when the file could not be hashed, in which case the book
+            // stays local-only until it is hashed again.
+            bookId: bookId ?? undefined,
+            // Local-only MD5 dedupe id (the value `bookId` used to hold).
+            contentDigest: contentDigest ?? undefined,
             fileName: displayName,
             fileSize: info.exists ? (info as { size: number }).size : 0,
             // Books are scoped to the L2 they were uploaded under — no OPF
@@ -489,8 +586,15 @@ export function useEpub(l2Code?: string): UseEpubReturn {
             readChars: 0,
             lastReadAt: Date.now(),
             addedAt: Date.now(),
+            syncUpdatedAt: Date.now(),
           };
-          await saveEpub(meta);
+          // A book another device read already has a cached progress row: adopt
+          // it before the first open (SPEC-065 § Import-time reconciliation).
+          const reconciled = await reconcileImportedBook(meta);
+          await saveEpub(reconciled);
+          // Publish the whole row so the reading position follows the book to
+          // the user's other devices (durable outbox; offline-friendly).
+          void enqueueEpubBookUpsert(reconciled);
           // Web parity (SPEC-049 §7): publish each book to the shelf as soon
           // as it is imported, so a multi-file pick shows books appearing one
           // at a time instead of a single long spinner.
@@ -593,15 +697,36 @@ export function useEpub(l2Code?: string): UseEpubReturn {
         return null;
       }
       const m = await openEpubBook(fileUri, meta.fileName, { coverUri: await coverUriIfExists(meta.coverUrl) });
-      const resume = meta.lastLocation && meta.lastLocation.blockIndex < m.blocks.length
-        ? meta.lastLocation
-        : (m.markers[0]?.location ?? (m.blocks.length > 0 ? { blockIndex: 0, offset: 0 } : null));
+      // Resume from the portable (cross-device) position when it resolves; it is
+      // the only position a pull from another device updates. Falls back to the
+      // native location, then the first TOC marker.
+      const { location: resume, fromSync } = resolveResumeLocation(meta, m);
       setCurrentModel(m, id, skipCover, resume);
       clearUnavailable(id);
+      // Remember WHICH book is open, now that it really opened: the mount-time
+      // auto-open only runs while this is set, and `close()` clears it
+      // (SPEC-065 § Resume behaviour). A failed open never records it, so a
+      // broken book does not retry on every launch.
+      if (l2Ref.current) {
+        void setLastOpenBook(l2Ref.current, id).then(() => setLastOpenBookState(id));
+      }
       // totalChars is only known here (full openEpubBook conversion); the lazy
       // import set it to 0, so persist it now so the shelf's progress bar works.
-      await updateEpubMeta(id, { lastReadAt: Date.now(), totalChars: m.totalChars });
-      setBooks(prev => prev.map((b) => (b.id === id ? { ...b, lastReadAt: Date.now() } : b)));
+      const openedAt = Date.now();
+      const patch: Partial<EpubMeta> = { lastReadAt: openedAt, totalChars: m.totalChars };
+      if (fromSync && resume) {
+        // The portable position won: bring the native location and the character
+        // progress in line with it, so the shelf percentage and the next save are
+        // consistent before the first page turn.
+        patch.lastLocation = resume;
+        patch.readChars = Math.min(
+          m.totalChars,
+          (m.prefixChars[resume.blockIndex] ?? 0) + resume.offset,
+        );
+        log(`[LP Mobile] 📖 resumed "${meta.fileName}" from the synced location: block ${resume.blockIndex} (readChars=${patch.readChars}/${m.totalChars})`);
+      }
+      await updateEpubMeta(id, patch);
+      setBooks(prev => prev.map((b) => (b.id === id ? { ...b, ...patch } : b)));
       log('[epub] openBook finish', { id, openBookIdRef: openBookIdRef.current, skipCover });
       return resume;
     } catch (e: any) {
@@ -621,11 +746,28 @@ export function useEpub(l2Code?: string): UseEpubReturn {
   }, [books, initialLocation, setCurrentModel, markUnavailable, clearUnavailable]);
 
   const close = useCallback(async () => {
-    log('[epub] close() — reset open book', { openBookIdRef: openBookIdRef.current });
+    const closingId = openBookIdRef.current;
+    log('[epub] close() — reset open book', { openBookIdRef: closingId });
     // Latch the reader closed for this L2 — persisted, so the bookshelf stays
     // put across tab navigation AND app relaunch (no auto-open on return)
     // until the user opens a book again (user request).
     void setReaderClosed(l2Ref.current).then(() => setReaderClosedState(true));
+    // Forget which book was open: an explicit close means the next launch shows
+    // the bookshelf, not the book (SPEC-065 § Resume behaviour).
+    if (l2Ref.current) {
+      void clearLastOpenBook(l2Ref.current).then(() => setLastOpenBookState(null));
+    }
+    // Queue the final progress row for the closed book. The screen flushes its
+    // debounced location before calling close(), so this row is up to date; the
+    // outbox coalesces it with any pending one.
+    if (closingId) {
+      try {
+        const meta = await getEpub(closingId);
+        if (meta) await enqueueEpubBookUpsert(meta);
+      } catch (err) {
+        log(`[LP Mobile] 📚 could not queue the closing position: ${(err as Error)?.message ?? err}`);
+      }
+    }
     await modelRef.current?.close().catch(() => {});
     modelRef.current = null;
     openBookIdRef.current = null;
@@ -653,8 +795,18 @@ export function useEpub(l2Code?: string): UseEpubReturn {
       m.totalChars,
       (m.prefixChars[loc.blockIndex] ?? 0) + loc.offset,
     );
+    const savedAt = Date.now();
+    // The portable position is the cross-device payload (SPEC-065): computed from
+    // the open model's spine↔block mapping, so another parser can resolve it.
+    const syncLocation = m.toPortableLocation(loc);
     try {
-      await updateEpubMeta(id, { lastLocation: loc, readChars, lastReadAt: Date.now() });
+      await updateEpubMeta(id, {
+        lastLocation: loc,
+        readChars,
+        lastReadAt: savedAt,
+        syncLocation,
+        syncUpdatedAt: savedAt,
+      });
     } catch (err) {
       // Called fire-and-forget on every page turn: a failed progress write must
       // not become an unhandled rejection (the reader keeps working).
@@ -662,8 +814,18 @@ export function useEpub(l2Code?: string): UseEpubReturn {
       return;
     }
     setBooks(prev => prev.map((b) =>
-      b.id === id ? { ...b, lastLocation: loc, readChars, lastReadAt: Date.now() } : b,
+      b.id === id
+        ? { ...b, lastLocation: loc, readChars, lastReadAt: savedAt, syncLocation, syncUpdatedAt: savedAt }
+        : b,
     ));
+    // Queue the whole row for the other devices. Coalesced in the outbox (one
+    // row per book), so a page turn is cheap and offline is invisible.
+    try {
+      const meta = await getEpub(id);
+      if (meta) await enqueueEpubBookUpsert(meta);
+    } catch (err) {
+      log(`[LP Mobile] 📚 could not queue the reading progress: ${(err as Error)?.message ?? err}`);
+    }
   }, []);
 
   const resolveHref = useCallback(async (href: string, fromHref?: string) => {
@@ -681,6 +843,9 @@ export function useEpub(l2Code?: string): UseEpubReturn {
         // remove is worse than a stale record the next load prunes.
         logerr(`[LP Mobile] 📚 could not delete "${meta?.fileName ?? id}": ${(err as Error)?.message ?? err}`); // non-info-level: caught storage exception — stack needed
       }
+      // Tombstone the server row so the book does not come back on another
+      // device (SPEC-065 § Write path § removeBook).
+      if (meta) void enqueueEpubBookDelete(meta);
       if (openBookIdRef.current === id) await close();
       clearUnavailable(id);
     }
@@ -702,6 +867,10 @@ export function useEpub(l2Code?: string): UseEpubReturn {
     error,
     /** Persisted explicit-close latch for this L2 (blocks auto-open). */
     readerClosed,
+    /** Book left open in this L2 (the auto-open gate), or null. */
+    lastOpenBookId,
+    /** Whether that record has been read yet (the auto-open waits for it). */
+    lastOpenBookLoaded,
     importing,
     toc: model?.toc ?? [],
     markers: model?.markers ?? [],
