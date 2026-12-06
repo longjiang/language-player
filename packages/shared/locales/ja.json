@@ -1174,6 +1174,8 @@
         "content_tailored": "あなたに合わせたコンテンツ",
         "copy_success": "テキストがクリップボードにコピーされました",
         "could_not_open_link": "リンクを開けませんでした。",
+        "coupon_lifetime_only": "このプランではクーポンコードを使用できません。",
+        "coupon_mobile_unavailable": "モバイルアプリでの購入にはクーポンコードを適用できません。",
         "cover_hint": "カバーは YouTube ID です。インポートは空のときだけ設定します。",
         "creating_account": "アカウントを作成中...",
         "days_remaining": "残り {n} 日",

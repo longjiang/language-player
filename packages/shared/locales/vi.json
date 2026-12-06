@@ -1174,6 +1174,8 @@
         "content_tailored": "Nội dung được điều chỉnh cho bạn",
         "copy_success": "Đã sao chép văn bản vào bộ nhớ tạm",
         "could_not_open_link": "Không thể mở liên kết.",
+        "coupon_lifetime_only": "Không thể sử dụng mã giảm giá cho gói này.",
+        "coupon_mobile_unavailable": "Không thể áp dụng mã giảm giá cho các giao dịch mua qua ứng dụng di động.",
         "cover_hint": "Ảnh bìa là ID YouTube; nhập chỉ đặt khi còn trống.",
         "creating_account": "Đang tạo tài khoản...",
         "days_remaining": "Còn {n} ngày",

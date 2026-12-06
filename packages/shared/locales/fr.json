@@ -1174,6 +1174,8 @@
         "content_tailored": "Contenu personnalisé pour vous",
         "copy_success": "Texte copié dans le presse-papiers",
         "could_not_open_link": "Impossible d'ouvrir le lien.",
+        "coupon_lifetime_only": "Les codes promo ne peuvent pas être utilisés pour ce forfait.",
+        "coupon_mobile_unavailable": "Les codes promo ne peuvent pas être appliqués aux achats via l'application mobile.",
         "cover_hint": "La couverture est un id YouTube ; les imports ne la définissent que si elle est vide.",
         "creating_account": "Création du compte...",
         "days_remaining": "{n} {n, plural, one {jour} other {jours}} restants",

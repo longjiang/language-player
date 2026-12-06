@@ -1174,6 +1174,8 @@
         "content_tailored": "Treści dostosowane do Ciebie",
         "copy_success": "Tekst skopiowany do schowka",
         "could_not_open_link": "Nie można otworzyć linku.",
+        "coupon_lifetime_only": "Kodów rabatowych nie można używać w tym planie.",
+        "coupon_mobile_unavailable": "Kodów rabatowych nie można stosować do zakupów przez aplikację mobilną.",
         "cover_hint": "Okładka to identyfikator YouTube; import ustawia ją tylko, gdy jest pusta.",
         "creating_account": "Tworzenie konta...",
         "days_remaining": "{n} {n, plural, one {dzień} few {dni} other {dni}} pozostało",

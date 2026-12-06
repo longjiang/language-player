@@ -1101,8 +1101,14 @@ transactions screen.
   the server-computed price. Pass coupon/affiliate ids in `custom_id` or
   metadata.
 - **Apple IAP / Play / CNY Payment Links:** no coupon field and no coupon
-  discount. The UI must say “Coupons are available on web card/PayPal
-  purchases only.”
+  discount. Since coupons are lifetime-only and web-only, both apps state the
+  limit **at the spot where the coupon box would otherwise appear** instead of
+  offering an input that would fail:
+  - Web, monthly/annual selected: `msg.coupon_lifetime_only` — "Coupon codes
+    cannot be used for this plan." (the lifetime plan keeps the input).
+  - Mobile (all plans, since the app only sells lifetime via store billing):
+    `msg.coupon_mobile_unavailable` — "Coupon codes cannot be applied for
+    purchases through the mobile app."
 - **Sale interaction:** no stacking. If a lifetime sale is active, coupons are
   disabled for that purchase; show the sale price. Document in admin UI.
 - **Affiliate interaction:** a purchase may have both an affiliate and a

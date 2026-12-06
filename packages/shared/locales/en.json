@@ -1214,6 +1214,8 @@
         "could_not_open_link": "Could not open the link.",
         "coupon_applied": "Coupon applied",
         "coupon_invalid": "That coupon is not valid.",
+        "coupon_lifetime_only": "Coupon codes cannot be used for this plan.",
+        "coupon_mobile_unavailable": "Coupon codes cannot be applied for purchases through the mobile app.",
         "coupon_not_with_sale": "Coupons cannot be combined with a sale.",
         "coupon_usd_only": "This coupon applies to the USD card checkout only.",
         "cover_hint": "The cover is a YouTube id; imports only set it when it is empty.",

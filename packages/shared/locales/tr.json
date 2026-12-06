@@ -1174,6 +1174,8 @@
         "content_tailored": "Size Özel İçerik",
         "copy_success": "Metin panoya kopyalandı",
         "could_not_open_link": "Bağlantı açılamadı.",
+        "coupon_lifetime_only": "Kupon kodları bu plan için kullanılamaz.",
+        "coupon_mobile_unavailable": "Kupon kodları mobil uygulama üzerinden yapılan satın alımlarda uygulanamaz.",
         "cover_hint": "Kapak bir YouTube kimliğidir; içe aktarma yalnızca boşsa ayarlar.",
         "creating_account": "Hesap oluşturuluyor...",
         "days_remaining": "{n} {n, plural, one {gün} other {gün}} kaldı",

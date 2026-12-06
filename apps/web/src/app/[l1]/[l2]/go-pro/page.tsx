@@ -361,6 +361,11 @@ export default function GoProPage() {
             </div>
           ) : (
           <div className="space-y-3">
+            {selectedPlan !== 'lifetime' && (
+              <p className="rounded-lg border border-border bg-muted/30 p-4 text-sm text-muted-foreground">
+                {t('msg.coupon_lifetime_only')}
+              </p>
+            )}
             {selectedPlan === 'lifetime' && (
               <div className="rounded-lg border border-border bg-muted/30 p-4">
                 <p className="mb-2 text-sm font-medium">{t('msg.have_coupon')}</p>

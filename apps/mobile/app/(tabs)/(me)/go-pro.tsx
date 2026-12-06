@@ -478,6 +478,10 @@ export default function GoProScreen() {
               </View>
             ) : (
               <View className="gap-3">
+                {/* Coupons are web-only on the lifetime plan (SPEC-102 v1). */}
+                <Text className="rounded-lg border border-border bg-muted/30 p-4 text-sm text-muted-foreground">
+                  {t('msg.coupon_mobile_unavailable')}
+                </Text>
                 {/* Store billing (lifetime): Apple IAP on iOS, Play Billing on Android */}
                 <Pressable
                   onPress={handleIapPurchase}

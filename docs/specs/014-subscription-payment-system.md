@@ -238,7 +238,7 @@ The two halves of "50% off until Dec 1" come from different authorities:
 | Surface | Web | Mobile |
 |---|---|---|
 | Sale banner | Thin strip above the header on every web page, from `/coupons/featured`; dismissible per session and hidden for lifetime Pro; links to go-pro with the code prefilled | None |
-| go-pro page | Offer strip; coupon input prefilled/validated; checkout sends `coupon_code` | No coupon entry; the store price only |
+| go-pro page | Offer strip; coupon input prefilled/validated for lifetime, and "Coupon codes cannot be used for this plan" on monthly/annual; checkout sends `coupon_code` | No coupon entry; states "Coupon codes cannot be applied for purchases through the mobile app" in the purchase card, plus the store price |
 | Pricing list | Landing section shows the coupon's regular/final price | Profile plan list shows the store price |
 | Upgrade prompts | `SaleNotice` renders the campaign from `/coupons/featured` | No sale chrome |
 | Discount claim | Shown; checkout charges the coupon-discounted amount | Never claimed; the app shows exactly what the store will charge |
@@ -254,6 +254,10 @@ is, and coupon-driven sales do not appear there.
 
 - **CNY cannot use a coupon.** The prebuilt Stripe Payment Links (WeChat/Alipay)
   carry no discount; a coupon sale is USD-only (Stripe card and PayPal).
+- **Coupons are lifetime-only and web-only, and the UI says so where the input
+  would be.** Web shows `msg.coupon_lifetime_only` when monthly/annual is
+  selected; mobile shows `msg.coupon_mobile_unavailable`, because every store
+  purchase goes through the app.
 - **Stripe test mode works**, unlike the old `type=sale` price rows: coupons
   have `stripe_coupon_id_test` and `ensure_stripe_coupon(test=True)` caches it.
 - **A refunded coupon purchase cannot be re-used** (unique

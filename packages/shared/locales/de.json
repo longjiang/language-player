@@ -1174,6 +1174,8 @@
         "content_tailored": "Auf Sie zugeschnittene Inhalte",
         "copy_success": "Text in die Zwischenablage kopiert",
         "could_not_open_link": "Link konnte nicht geöffnet werden.",
+        "coupon_lifetime_only": "Rabattcodes können für diesen Plan nicht verwendet werden.",
+        "coupon_mobile_unavailable": "Rabattcodes können bei Käufen über die mobile App nicht angewendet werden.",
         "cover_hint": "Das Cover ist eine YouTube-ID; Importe setzen es nur, wenn es leer ist.",
         "creating_account": "Konto wird erstellt...",
         "days_remaining": "{n} {n, plural, one {Tag} other {Tage}} verbleibend",

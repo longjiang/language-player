@@ -1174,6 +1174,8 @@
         "content_tailored": "Op maat gemaakte inhoud voor jou",
         "copy_success": "Tekst gekopieerd naar klembord",
         "could_not_open_link": "Kon de link niet openen.",
+        "coupon_lifetime_only": "Kortingscodes kunnen niet worden gebruikt voor dit abonnement.",
+        "coupon_mobile_unavailable": "Kortingscodes kunnen niet worden toegepast op aankopen via de mobiele app.",
         "cover_hint": "De cover is een YouTube-id; imports zetten die alleen als hij leeg is.",
         "creating_account": "Account aanmaken...",
         "days_remaining": "{n} {n, plural, one {dag} other {dagen}} resterend",

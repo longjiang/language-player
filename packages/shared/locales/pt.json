@@ -1174,6 +1174,8 @@
         "content_tailored": "Conteúdo personalizado para você",
         "copy_success": "Texto copiado para a área de transferência",
         "could_not_open_link": "Não foi possível abrir o link.",
+        "coupon_lifetime_only": "Os códigos de cupom não podem ser usados para este plano.",
+        "coupon_mobile_unavailable": "Os códigos de cupom não podem ser aplicados a compras pelo aplicativo móvel.",
         "cover_hint": "A capa é um id do YouTube; as importações só a definem se estiver vazia.",
         "creating_account": "Criando conta...",
         "days_remaining": "{n} {n, plural, one {dia} other {dias}} restantes",

@@ -1174,6 +1174,8 @@
         "content_tailored": "Contenido adaptado para ti",
         "copy_success": "Texto copiado al portapapeles",
         "could_not_open_link": "No se pudo abrir el enlace.",
+        "coupon_lifetime_only": "Los códigos de cupón no se pueden usar para este plan.",
+        "coupon_mobile_unavailable": "Los códigos de cupón no se pueden aplicar a compras en la app móvil.",
         "cover_hint": "La portada es un id de YouTube; las importaciones solo la fijan si está vacía.",
         "creating_account": "Creando cuenta...",
         "days_remaining": "{n} {n, plural, one {día} other {días}} restantes",

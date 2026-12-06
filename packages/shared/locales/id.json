@@ -1174,6 +1174,8 @@
         "content_tailored": "Konten yang Disesuaikan untuk Anda",
         "copy_success": "Teks disalin ke clipboard",
         "could_not_open_link": "Tidak dapat membuka tautan.",
+        "coupon_lifetime_only": "Kode kupon tidak dapat digunakan untuk paket ini.",
+        "coupon_mobile_unavailable": "Kode kupon tidak dapat diterapkan pada pembelian melalui aplikasi seluler.",
         "cover_hint": "Sampul adalah ID YouTube; impor hanya mengisinya jika kosong.",
         "creating_account": "Membuat akun...",
         "days_remaining": "{n} {n, plural, other {hari}} tersisa",

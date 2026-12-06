@@ -1160,6 +1160,8 @@
         "content_tailored": "为您量身定制的内容",
         "copy_success": "文本已复制到剪贴板",
         "could_not_open_link": "无法打开链接。",
+        "coupon_lifetime_only": "优惠码不能用于此方案。",
+        "coupon_mobile_unavailable": "通过移动应用进行的购买无法使用优惠码。",
         "cover_hint": "封面是一个 YouTube ID；只有在为空时导入才会设置它。",
         "creating_account": "正在创建账户...",
         "days_remaining": "剩余 {n} 天",

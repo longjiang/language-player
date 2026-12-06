@@ -1160,6 +1160,8 @@
         "content_tailored": "為您量身定制的內容",
         "copy_success": "已經複製到剪貼簿囉",
         "could_not_open_link": "無法開啟連結。",
+        "coupon_lifetime_only": "優惠碼不能用於此方案。",
+        "coupon_mobile_unavailable": "透過行動應用程式進行的購買無法使用優惠碼。",
         "cover_hint": "封面是一個 YouTube ID；只有在為空時匯入才會設定。",
         "creating_account": "正在建立帳戶...",
         "days_remaining": "剩餘 {n} 天",
