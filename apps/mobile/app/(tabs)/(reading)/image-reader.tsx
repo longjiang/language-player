@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View, Text, ScrollView, ActivityIndicator, Pressable, Image, Linking,
+  View, Text, ScrollView, ActivityIndicator, Pressable, Image, Linking, AppState,
 } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
@@ -16,9 +16,15 @@ import { PaginatedReader } from '@/components/reader/PaginatedReader';
 import { ReaderAskAiSheet } from '@/components/reader/ReaderAskAiSheet';
 import { useReaderTocSearch, ReaderTocSearchOverlays } from '@/components/reader/reader-toc-search';
 import { ContextMenu } from '@/components/ui/context-menu';
-import { READER_ASK_AI_TEXT_PRESETS, type ReaderAiContent } from '@langplayer/utils';
+import { READER_ASK_AI_TEXT_PRESETS, baseCode, type ReaderAiContent } from '@langplayer/utils';
 import { IMAGE_READER_OCR_PROMPT } from '@langplayer/shared';
 import { downscaleImage } from '@/lib/downscale-image';
+import {
+  loadImageGallery,
+  saveImageGallery,
+  readImageDataUrl,
+  type PersistedImageGallery,
+} from '@/lib/image-reader-store';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log, logerr, logwarn } from '@/lib/logger';
 import { ICON_MUTED } from '@/lib/theme-colors';
@@ -30,8 +36,12 @@ import {
 interface ImageEntry {
   id: string;
   name: string;
-  /** Thumbnail + OCR source (base64 data URL). */
-  dataUrl: string;
+  /** OCR source data URL. Absent once the image's bytes are on disk (a
+   *  restored entry): `uri` then holds the `file://` copy and the data URL is
+   *  rebuilt from it only when an OCR retry needs one. */
+  dataUrl: string | null;
+  /** Thumbnail source — a `data:` URL while the image is only in memory, then
+   *  the stored `file://` URI (SPEC-090 § Persistence). */
   uri: string;
   /** OCR markdown with the leading `# title` heading stripped. */
   md: string;
@@ -45,7 +55,14 @@ interface ImageEntry {
    *  actionable without a device-console capture (diagnostic text, not prose:
    *  deliberately untranslated). */
   detail?: string;
+  /** Unix ms when the image was added (keeps gallery order stable). */
+  addedAt: number;
 }
+
+/** How long the gallery is written this long after the last change (an OCR
+ *  result landing, a selection, a removal) — one file write per image, not one
+ *  per keystroke-level state change. */
+const GALLERY_SAVE_DEBOUNCE_MS = 500;
 
 let counter = 0;
 function nextId(): string {
@@ -90,7 +107,9 @@ async function entryFromAsset(asset: ImagePicker.ImagePickerAsset): Promise<Imag
   const name = asset.fileName ?? `photo-${Date.now()}.jpg`;
   const mime = asset.mimeType ?? mimeFor(name);
   const dataUrl = `data:${mime};base64,${base64}`;
-  return { id: nextId(), name, dataUrl, uri: dataUrl, md: '', title: null, converting: false };
+  return {
+    id: nextId(), name, dataUrl, uri: dataUrl, md: '', title: null, converting: false, addedAt: Date.now(),
+  };
 }
 
 /** One OCR request must not spin forever. The vision model can take ~30s for a
@@ -152,6 +171,20 @@ export default function ImageReaderScreen() {
   const [currentPageText, setCurrentPageText] = useState('');
   const imagesRef = useRef<ImageEntry[]>([]);
   useEffect(() => { imagesRef.current = images; }, [images]);
+  const currentIdRef = useRef<string | null>(null);
+  useEffect(() => { currentIdRef.current = currentId; }, [currentId]);
+
+  /** The gallery belongs to the L2 the user is reading in (SPEC-090 § The
+   *  gallery is per language), so the persisted store is keyed by it. */
+  const galleryL2 = baseCode(l2Lang.code);
+  /** False until the stored gallery for `galleryL2` has been restored — the
+   *  empty initial state must never be written over an existing gallery. */
+  const [galleryReady, setGalleryReady] = useState(false);
+  const galleryReadyRef = useRef(false);
+  /** Key whose gallery currently sits in `images` (a save landing after an L2
+   *  switch must not write the new language's gallery under the old one). */
+  const galleryKeyRef = useRef(galleryL2);
+  const gallerySaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const current = useMemo(
     () => images.find((im) => im.id === currentId) ?? null,
@@ -188,7 +221,16 @@ export default function ImageReaderScreen() {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), OCR_TIMEOUT_MS);
     try {
-      const payload = await downscaleWithTimeout(entry.dataUrl, DOWNSCALE_TIMEOUT_MS);
+      // A restored image only has its stored file, so the OCR payload is rebuilt
+      // from it. (The gallery stores the markdown result, so this only happens
+      // for an image whose OCR never completed, e.g. it failed before the app
+      // was closed.)
+      const source = entry.dataUrl ?? await readImageDataUrl(entry.uri);
+      if (!source) {
+        fail('Stored image could not be read');
+        return;
+      }
+      const payload = await downscaleWithTimeout(source, DOWNSCALE_TIMEOUT_MS);
       log(`[image-reader] OCR payload bytes=${payload.length}`);
       const res = await fetch(url, {
         method: 'POST',
@@ -249,6 +291,123 @@ export default function ImageReaderScreen() {
     }
   }, []);
 
+  /**
+   * Write the in-memory gallery to disk now (SPEC-090 § Persistence).
+   *
+   * Called debounced on every change, and immediately on unmount, on an app
+   * background and before an L2 switch. Reads the refs synchronously, so a flush
+   * triggered by an L2 change still writes the gallery that belonged to the old
+   * language.
+   */
+  const persistGallery = useCallback(async () => {
+    if (gallerySaveTimerRef.current) {
+      clearTimeout(gallerySaveTimerRef.current);
+      gallerySaveTimerRef.current = null;
+    }
+    const key = galleryKeyRef.current;
+    if (!key || !galleryReadyRef.current) return;
+    const stored: PersistedImageGallery | null = await saveImageGallery(key, {
+      entries: imagesRef.current.map((im) => ({
+        id: im.id,
+        name: im.name,
+        title: im.title,
+        md: im.md,
+        uri: im.uri,
+        dataUrl: im.dataUrl,
+        error: im.error,
+        detail: im.detail,
+        addedAt: im.addedAt,
+      })),
+      currentId: currentIdRef.current,
+    });
+    if (!stored || galleryKeyRef.current !== key) return;
+    // A new image's bytes now live in the gallery directory: point the entry at
+    // that file and drop the base64 copy (an OCR retry re-reads it from disk).
+    setImages((prev) => {
+      let changed = false;
+      const next = prev.map((im) => {
+        const savedEntry = stored.entries.find((e) => e.id === im.id);
+        if (!savedEntry || !im.dataUrl || savedEntry.uri === im.uri) return im;
+        changed = true;
+        return { ...im, uri: savedEntry.uri, dataUrl: null };
+      });
+      return changed ? next : prev;
+    });
+  }, []);
+
+  // Flush the gallery when the app is backgrounded or the screen unmounts — the
+  // debounced write must not be lost when iOS suspends the process.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') void persistGallery();
+    });
+    return () => {
+      sub.remove();
+      void persistGallery();
+    };
+  }, [persistGallery]);
+
+  // Persist on change, debounced (one write for a burst of state changes).
+  useEffect(() => {
+    if (!galleryReady) return;
+    if (gallerySaveTimerRef.current) clearTimeout(gallerySaveTimerRef.current);
+    gallerySaveTimerRef.current = setTimeout(() => {
+      gallerySaveTimerRef.current = null;
+      void persistGallery();
+    }, GALLERY_SAVE_DEBOUNCE_MS);
+    return () => {
+      if (gallerySaveTimerRef.current) {
+        clearTimeout(gallerySaveTimerRef.current);
+        gallerySaveTimerRef.current = null;
+      }
+    };
+  }, [images, currentId, galleryReady, persistGallery]);
+
+  // Restore the stored gallery for this L2, on mount and on every language
+  // switch. The in-memory gallery is REPLACED, never appended to: an image added
+  // under Chinese must not show up under Japanese (SPEC-090 § The gallery is per
+  // language). The saved selection is restored too, so reopening the reader
+  // lands on the image the user last viewed in that language (the store falls
+  // back to the first image when it no longer exists).
+  useEffect(() => {
+    // Flush the previous language's gallery before swapping the memory.
+    void persistGallery();
+    let cancelled = false;
+    setImages([]);
+    setCurrentId(null);
+    setNotice(null);
+    setGalleryReady(false);
+    galleryReadyRef.current = false;
+    galleryKeyRef.current = galleryL2;
+    void (async () => {
+      const gallery: PersistedImageGallery | null = await loadImageGallery(galleryL2);
+      if (cancelled) return;
+      const restored: ImageEntry[] = (gallery?.entries ?? []).map((e) => ({
+        id: e.id,
+        name: e.name,
+        title: e.title,
+        md: e.md,
+        uri: e.uri,
+        dataUrl: null,
+        converting: false,
+        error: e.error,
+        detail: e.detail,
+        addedAt: e.addedAt,
+      }));
+      setImages(restored);
+      const selected = gallery?.currentId ?? restored[0]?.id ?? null;
+      setCurrentId(selected);
+      galleryReadyRef.current = true;
+      setGalleryReady(true);
+      log(`[image-reader] gallery loaded for "${galleryL2}": ${restored.length} image(s), current=${selected ?? '(none)'}`);
+      // An image restored without an OCR result is read lazily — a completed one
+      // costs nothing, since the markdown is part of the stored gallery.
+      const currentEntry = restored.find((e) => e.id === selected);
+      if (currentEntry && !currentEntry.md && !currentEntry.error) void runOcr(currentEntry.id, currentEntry);
+    })();
+    return () => { cancelled = true; };
+  }, [galleryL2, persistGallery, runOcr]);
+
   /** Switch current image; lazily OCR it if not yet read. */
   const selectImage = useCallback((id: string) => {
     setCurrentId(id);
@@ -306,6 +465,7 @@ export default function ImageReaderScreen() {
           md: '',
           title: null,
           converting: false,
+          addedAt: Date.now(),
         });
       } catch (err) {
         // A picked file that can no longer be read (a purged cache copy, a
@@ -405,6 +565,7 @@ export default function ImageReaderScreen() {
         md: '',
         title: null,
         converting: false,
+        addedAt: Date.now(),
       }]);
     } catch (err) {
       logwarn('[image-reader] clipboard paste failed:', (err as Error)?.message ?? err);
@@ -449,6 +610,18 @@ export default function ImageReaderScreen() {
     goToBlock: pagination.goToBlock,
     currentBlockIndex: undefined,
   });
+
+  // ── Restoring the stored gallery ──
+  // The persisted gallery for this L2 is read on mount, so show a spinner rather
+  // than the "no images" empty state (which would flash for a gallery that is
+  // about to be restored).
+  if (!galleryReady) {
+    return (
+      <View className="flex-1 items-center justify-center bg-background">
+        <ActivityIndicator size="large" color={ICON_MUTED} />
+      </View>
+    );
+  }
 
   // ── Empty state ──
   if (images.length === 0) {
