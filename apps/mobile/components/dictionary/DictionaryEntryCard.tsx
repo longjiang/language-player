@@ -350,7 +350,11 @@ export function DictionaryEntryCard({
                 other L2 run, so Core Text / textLocale substitute the right
                 face for its combining marks (e.g. the French nasal `ɑ̃`). */}
             {formattedPron ? (
-              <Text className="text-sm text-muted-foreground" lang={glyphLang}>{formattedPron}</Text>
+              /* `font-ipa` (SPEC-131): the system font cannot position these
+                 marks, so the reading is set in the phonetic face. RN has no
+                 font stacks; the platform falls back per glyph, which is what
+                 keeps a kana reading readable and still supplies ꜜ. */
+              <Text className="text-sm text-muted-foreground font-ipa" lang={glyphLang}>{formattedPron}</Text>
             ) : null}
           </View>
           {badges}
@@ -505,7 +509,7 @@ export function DictionaryEntryCard({
       <View className="mt-2 flex-row flex-wrap items-center gap-2">
         <SpeakButton text={head} l2Code={l2Code} size={18} />
         {formattedPron && (
-          <Text className="text-base text-muted-foreground" lang={glyphLang}>{formattedPron}</Text>
+          <Text className="text-base text-muted-foreground font-ipa" lang={glyphLang}>{formattedPron}</Text>
         )}
       </View>
 

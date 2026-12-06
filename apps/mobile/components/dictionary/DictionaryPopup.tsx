@@ -736,11 +736,11 @@ export function DictionaryPopup({
                         : <Copy size={14} color={ICON_MUTED} />}
                     </Pressable>
                     {tokenPron ? (
-                      <Text className="text-sm text-muted-foreground" lang={glyphLang}>[{tokenPron}]</Text>
+                      <Text className="text-sm text-muted-foreground font-ipa" lang={glyphLang}>[{tokenPron}]</Text>
                     ) : extractPhrases && phrasePronunciation ? (
                       /* Selection popup: the LLM pronunciation of the selected
                          phrase, next to the header (web parity). */
-                      <Text className="text-sm text-muted-foreground" lang={glyphLang}>[{phrasePronunciation}]</Text>
+                      <Text className="text-sm text-muted-foreground font-ipa" lang={glyphLang}>[{phrasePronunciation}]</Text>
                     ) : null}
                   </View>
                   {lemmaForm && (

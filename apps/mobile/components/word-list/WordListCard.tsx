@@ -34,7 +34,7 @@ export function WordListCard({ word, l1Code, l2Code, onPress }: WordListCardProp
           {word.head}
         </Text>
         {!!word.pronunciation && (
-          <Text className="mt-0.5 text-sm text-muted-foreground" numberOfLines={1} lang={glyphLang}>
+          <Text className="mt-0.5 text-sm text-muted-foreground font-ipa" numberOfLines={1} lang={glyphLang}>
             {word.pronunciation}
           </Text>
         )}

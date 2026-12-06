@@ -1,8 +1,9 @@
 import { useFonts } from 'expo-font';
 
 /**
- * Locally vendored Inter font files (SIL OFL 1.1 — see
- * assets/fonts/LICENSE_FONT). The same files are vendored in apps/web
+ * Locally vendored fonts: Inter (SIL OFL 1.1 — see assets/fonts/LICENSE_FONT)
+ * and LP Phonetic, the IPA face for dictionary readings (SPEC-131, ADR-0059 —
+ * see assets/fonts/OFL_LPPhonetic.txt). The same files are vendored in apps/web
  * (src/app/fonts/) because each bundler requires fonts inside its own app
  * directory (next/font/local rejects paths outside apps/web).
  * These are static weight files, so each weight is registered under its own
@@ -15,11 +16,17 @@ import { useFonts } from 'expo-font';
  * assets/fonts/ (here) and apps/web/src/app/fonts/, register it here, and map
  * it in tailwind.config.js.
  */
-const INTER_FONTS = {
+const APP_FONTS = {
   Inter_400Regular: require('@/assets/fonts/Inter_400Regular.ttf'),
   Inter_500Medium: require('@/assets/fonts/Inter_500Medium.ttf'),
   Inter_600SemiBold: require('@/assets/fonts/Inter_600SemiBold.ttf'),
   Inter_700Bold: require('@/assets/fonts/Inter_700Bold.ttf'),
+  /**
+   * Phonetic readings only (`font-ipa` in tailwind.config.js). The system font
+   * has no MarkToBase anchor for ɔ/œ/ɑ/ɛ, so the French nasals drew their
+   * tilde after the vowel, and it has no ꜜ (U+A71C) or ˨ — SPEC-131 R6.
+   */
+  LPPhonetic: require('@/assets/fonts/LPPhonetic-Regular.ttf'),
 } as const;
 
 /**
@@ -27,5 +34,5 @@ const INTER_FONTS = {
  * When loading fails the app falls back to system fonts rather than crashing.
  */
 export function useAppFonts() {
-  return useFonts(INTER_FONTS);
+  return useFonts(APP_FONTS);
 }

@@ -49,6 +49,8 @@ module.exports = {
         semibold: ['Inter_600SemiBold'],
         bold: ['Inter_700Bold'],
         mono: ['JetBrains Mono'],
+        // Phonetic readings (SPEC-131): the IPA face, never the system font.
+        ipa: ['LPPhonetic'],
       },
     },
   },

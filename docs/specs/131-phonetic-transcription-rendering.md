@@ -4,7 +4,7 @@
 
 - **Spec ID**: SPEC-131
 - **Feature**: Phonetic readings (IPA, pinyin, jyutping, romaji, kana) render with a typeface that can position their combining marks, tone letters and modifier symbols — on web, the Chrome extension and mobile
-- **Status**: in progress — web and Chrome extension complete (2026-12-06); mobile pending
+- **Status**: complete (2026-12-06) — web and extension verified in a browser; mobile implemented and typechecked, not yet run on a device
 - **Created**: 2026-12-06
 - **ROADMAP Phase**: Phase 4 — Dictionary
 - **Governing decisions**: [ADR-0059](../adr/0059-phonetic-transcription-typeface.md) (vendor an IPA typeface), [SPEC-080](080-web-lang-attribute-glyph-rendering.md) Rule 10 (phonetic spans are L2 content and carry `lang` + `dir`), [ARCH-007](../arch/007-nextjs-dictionary-architecture.md) § Pronunciation Display (how the reading is produced)
@@ -78,6 +78,14 @@ kana and mixing two faces inside one word is worse than either.
 
 The helper is the only place this decision is made; no component re-derives it.
 
+**On mobile there is no font stack to build.** React Native takes one
+`fontFamily`, so `font-ipa` sets the phonetic face on the reading and lets the
+platform fall back per glyph — the same two-tier intent reached the other way
+round: kana still comes from a CJK face, and `ꜜ` now comes from the phonetic
+one instead of from whatever the system picked. Measured on macOS, the system
+font has no anchor at all for `ɑ̃`, `ɔ̃`, `œ̃`, `ɛ̃` and no `ꜜ`/`˨`, so mobile
+had the defect too — it was never only a web problem.
+
 ### R4 — Never rewrite the data
 
 No precomposition, substitution, insertion of dotted circles or mark reordering.
@@ -122,9 +130,9 @@ over* its base, and no glyph falls back to another family.
 | Web — inline definition | `components/dictionary/inline-definition.tsx` | done |
 | Web — word list | `components/word-list/word-list-card.tsx` | done |
 | Extension — dictionary card | `src/components/DictionaryCard.tsx` (`.lpv-dict-card-pron`, `.lpv-dict-pron-small`) | done |
-| Mobile — card | `components/dictionary/DictionaryEntryCard.tsx` | pending |
-| Mobile — popup header | `components/dictionary/DictionaryPopup.tsx` | pending |
-| Mobile — word list | `components/word-list/WordListCard.tsx` | pending |
+| Mobile — card | `components/dictionary/DictionaryEntryCard.tsx` (`font-ipa`) | done |
+| Mobile — popup header | `components/dictionary/DictionaryPopup.tsx` (`font-ipa`) | done |
+| Mobile — word list | `components/word-list/WordListCard.tsx` (`font-ipa`) | done |
 | Generic mobile lists | `components/dictionary/WordList.tsx`, level-test row | **out of scope** — no L2 code in the component (see § Non-goals) |
 
 ## Verification
