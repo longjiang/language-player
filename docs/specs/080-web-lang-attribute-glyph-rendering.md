@@ -8,6 +8,10 @@
 - **Created**: (today)
 - **ROADMAP Phase**: Web polish
 - **See also**: [SPEC-104 — Rare Han glyph subsets + chip fallback](./104-rare-han-glyph-subsets.md)
+- **Amended**: 2026-12-06 — Rule 10 added (phonetic transcriptions are L2
+  content; combining marks are not guaranteed by a UI face). Triggered by a
+  French nasal-vowel defect: `fʁwas.mɑ̃` rendered with the tilde *after* the
+  vowel in the popup dictionary under a zh-Hans interface.
 
 ## Overview
 
@@ -225,6 +229,56 @@ Implemented in `apps/web/src/app/globals.css` (`body [lang]` rules). Verify
 with a French L2 inside a `zh-Hans` L1: the span's computed `font-family`
 must start with `Inter`, not `PingFang SC`.
 
+### Rule 10 — Phonetic transcriptions are L2 content, and combining marks are not free
+
+Rule 9 is about the *shape* of Latin letters. Phonetic transcriptions have a
+second, sharper failure mode: **combining marks**. Many transcriptions encode
+a diacritic as a separate codepoint whose placement comes from the font's
+`GPOS` mark-to-base table. A face that never intended to typeset those
+sequences may still *contain* the codepoint — as an ordinary spacing glyph
+with a real advance width — so the browser happily draws it as the next
+character.
+
+Concrete case (French, 2026-12-06, the defect that added this rule). The
+Wiktionary reading of *froissement* is `fʁwas.mɑ̃`: `U+0251 LATIN SMALL LETTER
+ALPHA` + `U+0303 COMBINING TILDE`. Unicode has **no precomposed `ɑ̃`**, so the
+tilde only lands over the vowel if the font positions it as a mark:
+
+| Face | `U+0303` | `ɑ` MarkToBase anchor | Rendered |
+|---|---|---|---|
+| Inter (`--lp-font-latin`) | zero-width mark (`tildecomb`) | `(615, 1118)` | `ɑ̃` — tilde over the vowel |
+| PingFang SC (zh-Hans UI face) | **spacing glyph, advance 500** | none | `ɑ` then a floating tilde |
+
+The popup's phonetic span carried no `lang`, so it inherited the L1 UI family
+(PingFang SC under a Chinese interface) and rendered the tilde *after* the
+vowel. The full-size entry card already tagged the same span, which is why
+only the popup showed the defect.
+
+Rule:
+
+- **Every element that renders a phonetic reading** — the `formatPronunciation`
+  output, `phonetic_detail.*` values, and raw `token.pronunciation` — carries
+  `lang={glyphLang}` **and** `dir="ltr"`.
+- **`dir` is always `ltr`.** A phonetic reading is IPA, pinyin, jyutping, romaji
+  or kana; none is RTL, so the reading must not inherit an RTL direction from
+  an Arabic/Hebrew page (Rule 8's coupling still holds — the value is simply
+  constant for this content type).
+- **Add the tag; do not add a font.** `--lp-font-latin` (Inter → Noto Sans)
+  already ships zero-width combining marks with `GPOS` anchors. Tagging is
+  what reaches it, and it keeps Rule 7's "one pure helper" surface intact.
+- **Codepoint coverage is not mark support.** When auditing a stack (Rule 6),
+  confirm the mark's advance is `0` and a MarkToBase anchor exists for the
+  base/mark pair — `cmap` membership alone proves nothing.
+- **Known gap.** An L2 whose script stack is not Latin (`ar`, `hi`, `th`) but
+  whose reading falls back to `phonetic_detail.ipa` still routes to that
+  script's face. Closing it needs a script choice driven by the *text* rather
+  than the L2; tracked as follow-up work, not implemented here.
+
+Verification: the phonetic spans in `dictionary-entry-card.tsx` (compact and
+full), `dictionary-popup.tsx`, `dictionary/inline-definition.tsx` and
+`word-list/word-list-card.tsx` carry the tag, and
+`dictionary-entry-card.test.tsx` fails if either attribute is dropped.
+
 ## Implementation Plan (Next.js)
 
 ### Helper
@@ -245,7 +299,7 @@ must start with `Inter`, not `PingFang SC`.
   transform installs it for every app `<Text>` element; `TokenizedText` also
   passes its resolved L2 tag to the native ruby/plain-text paths.
 
-### Components (Rules 1–8)
+### Components (Rules 1–8, 10)
 
 Apply to every place that renders L2 text — tag the L2 container with the
 preference-resolved `lang` **and** its matching `dir` (Rule 8), leaving L1 UI
@@ -258,7 +312,8 @@ text to `<html lang>`:
 - `components/dictionary-entry-card.tsx` and `components/dictionary/*`
   (examples, collocations, related, mistakes, word-list-sidebar,
   saved-word-entry-card, inline-definition) — L2 heads, examples, related
-  forms (preference-resolved per Rule 3).
+  forms (preference-resolved per Rule 3). The bracketed phonetic row also
+  carries `lang` + `dir="ltr"` (Rule 10).
 - `components/inflection-table.tsx` — L2 inflected forms.
 - `components/reader/*` and epub reader — already set `lang` + `dir`; route
   the `lang` through the preference-resolved tag for Han codes.
@@ -290,3 +345,5 @@ tags, not per-leaf changes.
   confirming the expected glyph per language.
 - Grep that no bare `lang="zh"` remains in `apps/web/src` (should all be
   script-tagged per Rule 3/Rule 5).
+- `apps/web/src/components/dictionary-entry-card.test.tsx` pins Rule 10: the
+  compact and full phonetic spans must carry the L2 `lang` and `dir="ltr"`.

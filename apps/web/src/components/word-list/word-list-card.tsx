@@ -2,6 +2,7 @@
 
 import type { WordListWord } from '@langplayer/shared';
 import { DictionaryEntryCard } from '@/components/dictionary-entry-card';
+import { useGlyphLang } from '@/hooks/use-glyph-lang';
 
 interface WordListCardProps {
   word: WordListWord;
@@ -23,12 +24,15 @@ interface WordListCardProps {
  * row whose dictionary entry vanished between indexing and the request.
  */
 export function WordListCard({ word, l1Code, l2Code, onClick }: WordListCardProps) {
+  // SPEC-080 Rule 10: tag the fallback's phonetic reading so combining marks
+  // reach the IPA-capable latin stack instead of the L1 UI family.
+  const glyphLang = useGlyphLang(l2Code);
   if (!word.entry) {
     return (
       <div className="rounded-lg border bg-card p-3 text-sm shadow-sm">
         <span className="text-lg font-bold text-foreground">{word.head}</span>
         {word.pronunciation && (
-          <span className="ml-2 text-sm text-muted-foreground">{word.pronunciation}</span>
+          <span className="ml-2 text-sm text-muted-foreground" lang={glyphLang} dir="ltr">{word.pronunciation}</span>
         )}
       </div>
     );

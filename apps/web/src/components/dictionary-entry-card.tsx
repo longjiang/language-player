@@ -376,7 +376,14 @@ export function DictionaryEntryCard({
             )}
             <SpeakButton text={head} l2Code={l2Code ?? ''} size="sm" />
             {formattedPron && (
-              <span className="text-sm text-muted-foreground">{formattedPron}</span>
+              /* SPEC-080 Rule 10: the phonetic row is L2 content, not UI text.
+                 Untagged it inherits the L1 UI family — under a zh-Hans UI
+                 that is PingFang SC, whose U+0303 is a spacing glyph with no
+                 mark anchor, so the French nasal tilde (`ɑ` + U+0303, no
+                 precomposed codepoint exists) is drawn *after* the vowel. */
+              <span className="text-sm text-muted-foreground" lang={glyphLang} dir="ltr">
+                {formattedPron}
+              </span>
             )}
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -501,7 +508,7 @@ export function DictionaryEntryCard({
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <SpeakButton text={entry.head} l2Code={l2Code ?? ''} size="default" />
           {formattedPron && (
-            <span className="text-base text-muted-foreground" lang={glyphLang}>
+            <span className="text-base text-muted-foreground" lang={glyphLang} dir="ltr">
               {formattedPron}
             </span>
           )}

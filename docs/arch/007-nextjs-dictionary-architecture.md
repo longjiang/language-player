@@ -309,6 +309,14 @@ Return ONLY valid JSON — a single object with these fields:
 
 Every entry card renders its bracketed pronunciation row from one shared helper — `formatPronunciation(entry, l2Code)` in `packages/utils/src/pronunciation.ts` — so web (`DictionaryEntryCard`, `DictionaryPopup`, entry detail page), mobile (`DictionaryEntryCard`, `DictionaryPopup`), and the Chrome extension (`DictionaryCard`) always agree. The raw `entry.pronunciation` field is never displayed directly. `entryReading()` in the same file supplies the separate, unbracketed ruby reading (see [ARCH-017](017-tokenization-batch-lookup-pipeline.md#reading-source-ruby-phonetics--saved-word-override)).
 
+The bracketed row is rendered in a span tagged with the L2's glyph-safe `lang`
+and `dir="ltr"` ([SPEC-080](../specs/080-web-lang-attribute-glyph-rendering.md)
+Rule 10). The tag is what routes a phonetic reading to the IPA-capable
+`--lp-font-latin` stack: IPA nasal vowels such as `ɑ̃` are `U+0251` + `U+0303`
+with no precomposed codepoint, and a CJK UI face (PingFang SC) contains
+`U+0303` only as a spacing glyph with no mark anchor, which draws the tilde
+*after* the vowel instead of over it.
+
 Per-language precedence as built:
 
 | L2 | Displayed pronunciation |

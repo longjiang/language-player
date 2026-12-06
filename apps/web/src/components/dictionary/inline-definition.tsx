@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { baseCode } from '@/lib/language-data';
+import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { decomposeWordId } from '@langplayer/shared';
 
@@ -58,6 +59,7 @@ export function InlineDefinition({
   const [def, setDef] = useState<{ definition: string; pronunciation: string; partOfSpeech?: string } | null | undefined>(
     () => definitionCache.get(wordId),
   );
+  const glyphLang = useGlyphLang(l2Code);
   const sentinelRef = useRef<HTMLSpanElement>(null);
   const fetchedRef = useRef(def !== undefined);
 
@@ -101,7 +103,9 @@ export function InlineDefinition({
   return (
     <p className="mt-0.5 truncate text-xs text-muted-foreground/80">
       {def.pronunciation && (
-        <span className="mr-1.5 text-muted-foreground/50">{def.pronunciation}</span>
+        // SPEC-080 Rule 10: phonetic reading is L2 content — tagged so it
+        // reaches the IPA-capable latin stack, not the L1 UI family.
+        <span className="mr-1.5 text-muted-foreground/50" lang={glyphLang} dir="ltr">{def.pronunciation}</span>
       )}
       {def.partOfSpeech && (
         <span className="mr-1 text-muted-foreground/50 italic">{def.partOfSpeech}</span>

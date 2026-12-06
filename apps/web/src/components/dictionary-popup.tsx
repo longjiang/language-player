@@ -12,6 +12,7 @@ import { TokenizedText } from '@/components/tokenized-text';
 import { TextActionMenu } from '@/components/text-action-menu';
 import { translateText } from '@/lib/translate';
 import { useT } from '@/hooks/use-t';
+import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { useSavedWordsContext } from '@/providers/saved-words-provider';
 import { removeCardFromStorage } from '@/hooks/use-srs';
 import { baseCode } from '@/lib/language-data';
@@ -153,6 +154,8 @@ export function DictionaryPopup({
 }: DictionaryPopupProps) {
   const router = useRouter();
   const t = useT();
+  // SPEC-080 Rule 10: glyph-safe tag for the phonetic readings rendered here.
+  const glyphLang = useGlyphLang(l2Code);
   const [entries, setEntries] = useState<DictionaryEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -575,13 +578,15 @@ export function DictionaryPopup({
                 {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
               </button>
             </span>
+            {/* SPEC-080 Rule 10: tag the phonetic reading as L2 content, or it
+                inherits the L1 UI family and its combining marks misplace. */}
             {token.pronunciation && (
-              <span className="ml-2 text-sm text-muted-foreground">
+              <span className="ml-2 text-sm text-muted-foreground" lang={glyphLang} dir="ltr">
                 [{token.pronunciation}]
               </span>
             )}
             {!token.pronunciation && phrasePronunciation && (
-              <span className="ml-2 text-sm text-muted-foreground">
+              <span className="ml-2 text-sm text-muted-foreground" lang={glyphLang} dir="ltr">
                 [{phrasePronunciation}]
               </span>
             )}
