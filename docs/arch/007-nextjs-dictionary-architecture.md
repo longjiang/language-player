@@ -311,11 +311,17 @@ Every entry card renders its bracketed pronunciation row from one shared helper 
 
 The bracketed row is rendered in a span tagged with the L2's glyph-safe `lang`
 and `dir="ltr"` ([SPEC-080](../specs/080-web-lang-attribute-glyph-rendering.md)
-Rule 10). The tag is what routes a phonetic reading to the IPA-capable
-`--lp-font-latin` stack: IPA nasal vowels such as `ɑ̃` are `U+0251` + `U+0303`
-with no precomposed codepoint, and a CJK UI face (PingFang SC) contains
-`U+0303` only as a spacing glyph with no mark anchor, which draws the tilde
-*after* the vowel instead of over it.
+Rule 10) **and** typeset with the phonetic face rather than the body face
+([SPEC-131](../specs/131-phonetic-transcription-rendering.md),
+[ADR-0059](../adr/0059-phonetic-transcription-typeface.md)). Both halves are
+needed: the tag stops the span inheriting the L1 UI family (a CJK UI face
+holds `U+0303` only as a spacing glyph, which draws the tilde *after* the
+vowel), and the face supplies the mark anchors and symbols the text faces
+lack — Inter has no anchor for `ɔ`/`œ` and no glyph for `ꜜ`, `̚`, `̩`,
+so `kɔ.lɔ̃b` and `wat̚` stayed broken with the tag alone. Latin/IPA readings
+use `--lp-font-ipa` (`LP Phonetic`, a renamed Andika subset); readings with
+kana keep the Japanese stack with that face appended. The choice is made by
+`isLatinPhonetic()` — never per component.
 
 Per-language precedence as built:
 

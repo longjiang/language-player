@@ -7,7 +7,7 @@ import { BookmarkCheck, BookOpen, Circle, ExternalLink, Play, Video } from 'luci
 import { SubsSearchPlaybackModal } from '@/components/video/subs-search-playback-modal';
 import { SaveButton } from './save-button';
 import { SpeakButton } from './speak-button';
-import { baseCode, formatPronunciation, getSrsReviewStatus } from '@langplayer/utils';
+import { baseCode, formatPronunciation, getSrsReviewStatus, isLatinPhonetic } from '@langplayer/utils';
 import { useT } from '@/hooks/use-t';
 import { useScriptPreference } from '@/hooks/use-script-preference';
 import { useGlyphLang } from '@/hooks/use-glyph-lang';
@@ -162,6 +162,9 @@ export function DictionaryEntryCard({
   const formattedPron = pronunciation !== undefined
     ? pronunciation
     : formatPronunciation(entry, l2Code ?? '');
+  // SPEC-131 R3: Latin/IPA readings take the phonetic face; a kana reading keeps
+  // its Japanese stack with that face appended. One decision for both variants.
+  const phoneticClass = isLatinPhonetic(formattedPron) ? 'font-ipa' : 'font-ipa-tail';
 
   const displayAlternate = getAlternateScript({ ...entry, head, alternate });
 
@@ -381,7 +384,7 @@ export function DictionaryEntryCard({
                  that is PingFang SC, whose U+0303 is a spacing glyph with no
                  mark anchor, so the French nasal tilde (`ɑ` + U+0303, no
                  precomposed codepoint exists) is drawn *after* the vowel. */
-              <span className="text-sm text-muted-foreground" lang={glyphLang} dir="ltr">
+              <span className={`text-sm text-muted-foreground ${phoneticClass}`} lang={glyphLang} dir="ltr">
                 {formattedPron}
               </span>
             )}
@@ -508,7 +511,7 @@ export function DictionaryEntryCard({
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <SpeakButton text={entry.head} l2Code={l2Code ?? ''} size="default" />
           {formattedPron && (
-            <span className="text-base text-muted-foreground" lang={glyphLang} dir="ltr">
+            <span className={`text-base text-muted-foreground ${phoneticClass}`} lang={glyphLang} dir="ltr">
               {formattedPron}
             </span>
           )}

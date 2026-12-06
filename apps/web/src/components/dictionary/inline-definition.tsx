@@ -5,6 +5,7 @@ import { baseCode } from '@/lib/language-data';
 import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { decomposeWordId } from '@langplayer/shared';
+import { isLatinPhonetic } from '@langplayer/utils';
 
 // ── Definition cache (module-level, lives for the lifetime of the page) ──
 const definitionCache = new Map<string, { definition: string; pronunciation: string; partOfSpeech?: string } | null>();
@@ -105,7 +106,7 @@ export function InlineDefinition({
       {def.pronunciation && (
         // SPEC-080 Rule 10: phonetic reading is L2 content — tagged so it
         // reaches the IPA-capable latin stack, not the L1 UI family.
-        <span className="mr-1.5 text-muted-foreground/50" lang={glyphLang} dir="ltr">{def.pronunciation}</span>
+        <span className={`mr-1.5 text-muted-foreground/50 ${isLatinPhonetic(def.pronunciation) ? 'font-ipa' : 'font-ipa-tail'}`} lang={glyphLang} dir="ltr">{def.pronunciation}</span>
       )}
       {def.partOfSpeech && (
         <span className="mr-1 text-muted-foreground/50 italic">{def.partOfSpeech}</span>

@@ -263,9 +263,12 @@ Rule:
   or kana; none is RTL, so the reading must not inherit an RTL direction from
   an Arabic/Hebrew page (Rule 8's coupling still holds — the value is simply
   constant for this content type).
-- **Add the tag; do not add a font.** `--lp-font-latin` (Inter → Noto Sans)
-  already ships zero-width combining marks with `GPOS` anchors. Tagging is
-  what reaches it, and it keeps Rule 7's "one pure helper" surface intact.
+- **Add the tag; the face is chosen separately.** Tagging is what stops the
+  span inheriting the L1 UI family, and it keeps Rule 7's "one pure helper"
+  surface intact. Which face the reading is then typeset with — including the
+  fact that Inter is not an IPA font — is
+  [SPEC-131](./131-phonetic-transcription-rendering.md)'s `--lp-font-ipa`
+  token, not an extra concern of this rule.
 - **Mobile mirrors it.** The native cards, popup header and word-list fallback
   tag the same readings with `lang={glyphLang}`; see
   [SPEC-088](./088-cjk-glyph-rendering.md) § 4. RN has no `dir` attribute — a
@@ -274,10 +277,13 @@ Rule:
 - **Codepoint coverage is not mark support.** When auditing a stack (Rule 6),
   confirm the mark's advance is `0` and a MarkToBase anchor exists for the
   base/mark pair — `cmap` membership alone proves nothing.
-- **Known gap.** An L2 whose script stack is not Latin (`ar`, `hi`, `th`) but
-  whose reading falls back to `phonetic_detail.ipa` still routes to that
-  script's face. Closing it needs a script choice driven by the *text* rather
-  than the L2; tracked as follow-up work, not implemented here.
+- **A face can pass this rule and still fail the reading.** Tagging routes the
+  span correctly, but Inter has no anchor for `ɔ`/`œ` and no glyph for `ꜜ`,
+  `̚`, `̩`, so French `kɔ.lɔ̃b` and Thai `wat̚` still broke after tagging alone.
+  The phonetic face and the script-aware stack choice are
+  [SPEC-131](./131-phonetic-transcription-rendering.md) (ADR-0059). Rule 10's
+  "L2 whose stack is not Latin but whose reading is IPA" gap is closed there by
+  deciding from the *text*, not the L2.
 
 Verification: the phonetic spans in `dictionary-entry-card.tsx` (compact and
 full), `dictionary-popup.tsx`, `dictionary/inline-definition.tsx` and

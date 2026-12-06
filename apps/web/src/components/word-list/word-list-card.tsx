@@ -3,6 +3,7 @@
 import type { WordListWord } from '@langplayer/shared';
 import { DictionaryEntryCard } from '@/components/dictionary-entry-card';
 import { useGlyphLang } from '@/hooks/use-glyph-lang';
+import { isLatinPhonetic } from '@langplayer/utils';
 
 interface WordListCardProps {
   word: WordListWord;
@@ -32,7 +33,7 @@ export function WordListCard({ word, l1Code, l2Code, onClick }: WordListCardProp
       <div className="rounded-lg border bg-card p-3 text-sm shadow-sm">
         <span className="text-lg font-bold text-foreground">{word.head}</span>
         {word.pronunciation && (
-          <span className="ml-2 text-sm text-muted-foreground" lang={glyphLang} dir="ltr">{word.pronunciation}</span>
+          <span className={`ml-2 text-sm text-muted-foreground ${isLatinPhonetic(word.pronunciation) ? 'font-ipa' : 'font-ipa-tail'}`} lang={glyphLang} dir="ltr">{word.pronunciation}</span>
         )}
       </div>
     );

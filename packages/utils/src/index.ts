@@ -40,6 +40,7 @@ export {
   savedEntryReading,
 } from './pronunciation';
 export { rawByeonggi, normalizeByeonggi, resolveByeonggi } from './han-script';
+export { isLatinPhonetic } from './phonetic-script';
 export {
   buildFallbackTestQuestion,
   rankSimilarWords,

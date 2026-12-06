@@ -16,7 +16,7 @@ import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { useSavedWordsContext } from '@/providers/saved-words-provider';
 import { removeCardFromStorage } from '@/hooks/use-srs';
 import { baseCode } from '@/lib/language-data';
-import { formatPronunciation, DEFAULT_AI_FOLLOW_UPS, mergePopupEntries } from '@langplayer/utils';
+import { formatPronunciation, DEFAULT_AI_FOLLOW_UPS, mergePopupEntries, isLatinPhonetic } from '@langplayer/utils';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log, logwarn } from '@/lib/logger';
 import { suppressReaderTap } from '@/lib/reader-tap-guard';
@@ -581,12 +581,12 @@ export function DictionaryPopup({
             {/* SPEC-080 Rule 10: tag the phonetic reading as L2 content, or it
                 inherits the L1 UI family and its combining marks misplace. */}
             {token.pronunciation && (
-              <span className="ml-2 text-sm text-muted-foreground" lang={glyphLang} dir="ltr">
+              <span className={`ml-2 text-sm text-muted-foreground ${isLatinPhonetic(token.pronunciation) ? 'font-ipa' : 'font-ipa-tail'}`} lang={glyphLang} dir="ltr">
                 [{token.pronunciation}]
               </span>
             )}
             {!token.pronunciation && phrasePronunciation && (
-              <span className="ml-2 text-sm text-muted-foreground" lang={glyphLang} dir="ltr">
+              <span className={`ml-2 text-sm text-muted-foreground ${isLatinPhonetic(phrasePronunciation) ? 'font-ipa' : 'font-ipa-tail'}`} lang={glyphLang} dir="ltr">
                 [{phrasePronunciation}]
               </span>
             )}

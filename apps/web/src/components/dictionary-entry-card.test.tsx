@@ -51,13 +51,14 @@ const FROISSEMENT = {
 } as unknown as DictionaryEntry;
 
 /**
- * Every phonetic reading must land on the L2 font stack (SPEC-080 Rule 10).
+ * Every phonetic reading must be tagged (SPEC-080 Rule 10) *and* typeset with
+ * the phonetic face (SPEC-131 / ADR-0059).
  *
- * `ɑ` + U+0303 is the shape that exposed the bug: Unicode has no precomposed
- * `ɑ̃`, so the tilde is a combining mark, and a CJK UI face (PingFang SC) has
- * it only as a *spacing* glyph with no mark anchor — the browser then draws
- * the tilde after the vowel instead of over it. The tag is what routes the
- * span to `--lp-font-latin` (Inter), whose tilde is a real zero-width mark.
+ * Two separate defects meet on this span. `ɑ` + U+0303 has no precomposed form,
+ * so the tilde is a combining mark; a CJK UI face (PingFang SC) holds it only
+ * as a *spacing* glyph with no anchor, drawing it after the vowel — fixed by
+ * the tag. And the tag alone lands on Inter, which has no anchor at all for
+ * `ɔ`/`œ`, so `kɔ.lɔ̃b` stayed broken — fixed by the `font-ipa` class.
  */
 describe('DictionaryEntryCard phonetic row', () => {
   it('tags the compact (popup) pronunciation with the L2 lang and LTR direction', () => {
@@ -69,6 +70,8 @@ describe('DictionaryEntryCard phonetic row', () => {
     expect(span.tagName).toBe('SPAN');
     expect(span.getAttribute('lang')).toBe('fr');
     expect(span.getAttribute('dir')).toBe('ltr');
+    expect(span.className).toContain('font-ipa');
+    expect(span.className).not.toContain('font-ipa-tail');
   });
 
   it('tags the full-variant pronunciation with the L2 lang and LTR direction', () => {
@@ -79,5 +82,24 @@ describe('DictionaryEntryCard phonetic row', () => {
     const span = getByText('[fʁwas.mɑ̃, fʁwɑs.mɑ̃]');
     expect(span.getAttribute('lang')).toBe('fr');
     expect(span.getAttribute('dir')).toBe('ltr');
+    expect(span.className).toContain('font-ipa');
+  });
+
+  it('keeps a kana reading on its script stack and only appends the IPA face', () => {
+    // A Latin-only face has no kana, so ja readings take the tail class instead
+    // (SPEC-131 R3). This is the other half of the isLatinPhonetic() decision.
+    const { getByText } = render(
+      <DictionaryEntryCard
+        entry={FROISSEMENT}
+        variant="compact"
+        l1Code="zh-Hans"
+        l2Code="ja"
+        pronunciation="[のこりꜜ, nokorí]③"
+      />,
+    );
+
+    const span = getByText('[のこりꜜ, nokorí]③');
+    expect(span.className).toContain('font-ipa-tail');
+    expect(span.className).not.toContain('font-ipa ');
   });
 });

@@ -127,6 +127,18 @@
      exists. */
   body {
     --lp-font-latin: var(--font-inter), "Noto Sans", system-ui, sans-serif;
+    /* Phonetic readings (SPEC-131, ADR-0059). Inter is not an IPA font: it has
+       no mark-to-base anchor for ɔ (U+0254) or œ (U+0153), so the French nasals
+       kɔ.lɔ̃b / bʁœ̃ drew the tilde after the vowel, and it has no glyph for ꜜ
+       (U+A71C), ̚ (U+031A) or ̩ (U+0329). --font-ipa-face is next/font's
+       LP Phonetic (a renamed Andika subset). "Andika" follows it so a user with
+       the upstream face installed gets the same design instead of a fallback.
+       Declared on body for the same reason as --font-inter: next/font puts the
+       variable there. */
+    --lp-font-ipa: var(--font-ipa-face), "Andika", "Charis SIL", "Doulos SIL", "DejaVu Sans", "Noto Sans", sans-serif;
+    /* A kana reading keeps Hiragino for the kana and appends the IPA face for
+       what Hiragino lacks — notably the pitch downstep ꜜ (U+A71C). */
+    --lp-font-ja-ipa: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", "Noto Sans JP", var(--lp-font-ipa), sans-serif;
   }
   body [lang] { font-family: var(--lp-font-latin); }
   body [lang^="ar"] { font-family: var(--lp-font-arabic); }
@@ -150,6 +162,18 @@
   body .font-serif[lang^="hi"],
   body .font-serif[lang^="mr"],
   body .font-serif[lang^="ne"] { font-family: var(--lp-font-devanagari); }
+
+  /* Phonetic readings (SPEC-131). Two classes, one decision, made by
+     isLatinPhonetic() — never by a component.
+       .font-ipa       Latin/IPA reading  → the phonetic face.
+       .font-ipa-tail  reading in another script (kana) → its script stack with
+                       the phonetic face appended, for what that face lacks.
+     `[lang]` is in every selector so the specificity (0,2,1)/(0,3,1) beats the
+     script stacks above regardless of source order; a Tagalog-style Latin
+     reading under a CJK tag must still land on the IPA face. */
+  body .font-ipa,
+  body .font-ipa[lang] { font-family: var(--lp-font-ipa); }
+  :root [lang="ja"].font-ipa-tail { font-family: var(--lp-font-ja-ipa); }
 }
 
 @layer base {
