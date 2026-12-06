@@ -666,15 +666,21 @@ Each phase is one or more task items (docs-first workflow: one commit per item).
 - **Phase 7, web half (image sync): done.**
 - **Phase 8, copy half (advertised limits): done.**
 
-Still to do, in order:
+Done since this list was written (2026-12-06):
 
-0. **Mobile image shelf persistence** — the file-backed image store on mobile, migrating the
-   in-memory gallery. The prerequisite for any mobile image sync.
-4. **Mobile id migration** — `md5-` → SHA-256, with progress preserved.
-6. **Mobile ebook sync** — upload at import, remote-only cards, availability and green check,
-   first-enable prompt, on the existing sync engine.
-7. **Mobile image sync** — after Phase 0.
-- **Apply the migration and run the host probe** before the web half is pointed at a live backend.
+- **Phase 0 (mobile image persistence)** — the gallery is file-backed, per language, and restores
+  the last opened image (PR: mobile gallery + resume).
+- **Phase 4 (mobile `md5-` → SHA-256)** — `bookId` is the SHA-256 of the bytes; the md5 digest is
+  kept as a local-only `contentDigest`, migrated in the background.
+- **Migration and host probe** — `user_book_files` and `user_epub_books` are applied, and
+  `scripts/probe-user-books.sh` passes 18/18 against the real host.
+
+Still to do:
+
+6. **Mobile ebook sync UI** — upload at import, remote-only cards, availability and green check,
+   first-enable prompt.
+7. **Mobile image sync UI** — the same for images, on top of the persisted gallery.
+- **Runtime/device verification for both apps** — no simulator run has been done for any of this.
 
 Phases 5–8 each need a host round-trip probe (SPEC-113 § Verification) before the next starts.
 
