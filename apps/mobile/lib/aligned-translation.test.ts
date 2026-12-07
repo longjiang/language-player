@@ -72,4 +72,29 @@ describe('lineOffsets', () => {
       { start: cut, end: text.length },
     ]);
   });
+
+  it('maps hard-break lines to ranges that exclude the breaks', () => {
+    // A block's hard line breaks are structure (SPEC-087 §3, SPEC-006): the
+    // backend returns the translation with the same lines, RN's Text breaks at
+    // each '\n' and its layout reports one line per hard line WITHOUT the
+    // break. Each row must slice exactly its own line's text, so the breaks
+    // never end up inside a rendered row (they are the row boundaries).
+    const text = '阿尔忒弥斯与一只母鹿\n公元前125-100年\n大理石';
+    const lines = [
+      { text: '阿尔忒弥斯与一只母鹿' },
+      { text: '公元前125-100年' },
+      { text: '大理石' },
+    ];
+    const offsets = lineOffsets(text, lines);
+    expect(offsets.map((o) => text.slice(o.start, o.end))).toEqual([
+      '阿尔忒弥斯与一只母鹿',
+      '公元前125-100年',
+      '大理石',
+    ]);
+    // Each row's range stops before its break, so the break stays a row
+    // boundary rather than text inside a row.
+    for (const offset of offsets) {
+      expect(text[offset.end] === undefined || text[offset.end] === '\n').toBe(true);
+    }
+  });
 });
