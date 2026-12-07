@@ -15,6 +15,7 @@ import { useSavedWordsContext } from '@/providers/saved-words-provider';
 import { removeCardFromStorage } from '@/hooks/use-srs';
 import { normalizeInstances } from '@/hooks/use-saved-words';
 import { decomposeWordId } from '@langplayer/shared';
+import type { SrsReviewStatus } from '@langplayer/utils';
 import type { DictionaryEntry, SavedLexicalItemRecord, SavedWordContext } from '@langplayer/shared';
 import { DictionaryEntryCard } from '@/components/dictionary-entry-card';
 
@@ -124,6 +125,9 @@ interface SavedWordEntryCardProps {
   word: SavedLexicalItemRecord;
   l1Code: string;
   l2Code: string;
+  /** Review status resolved once by the page's SRS store (see page.tsx) — passed
+   *  down so each card does not mount its own useSrs() / GET /srs. */
+  srsStatus?: SrsReviewStatus;
   onClick: () => void;
 }
 
@@ -139,6 +143,7 @@ export function SavedWordEntryCard({
   word,
   l1Code,
   l2Code,
+  srsStatus,
   onClick,
 }: SavedWordEntryCardProps) {
   const t = useT();
@@ -241,6 +246,7 @@ export function SavedWordEntryCard({
       l1Code={l1Code}
       hideSourceName
       hideGoogleImages
+      srsStatus={srsStatus}
     />
   );
 }

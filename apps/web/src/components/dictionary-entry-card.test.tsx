@@ -14,10 +14,16 @@ vi.mock('@/providers/language-provider', () => ({
     l2: { code: 'fr', direction: 'ltr' },
   }),
 }));
+// Saved words drive the SRS dot: the card only asks for a status when the
+// entry is in the user's saved list.
+let savedWordIds: string[] = [];
 vi.mock('@/providers/saved-words-provider', () => ({
-  useSavedWordsContext: () => ({ getSavedWords: () => [] }),
+  useSavedWordsContext: () => ({
+    getSavedWords: () => savedWordIds.map((id) => ({ id, forms: ['x'] })),
+  }),
 }));
-vi.mock('@/hooks/use-srs', () => ({ useSrs: () => ({ getCard: () => null }) }));
+const useSrsMock = vi.fn(() => ({ getCard: () => null }));
+vi.mock('@/hooks/use-srs', () => ({ useSrs: () => useSrsMock() }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
 vi.mock('@/hooks/use-script-preference', () => ({
   useScriptPreference: () => ({
@@ -83,6 +89,30 @@ describe('DictionaryEntryCard phonetic row', () => {
     expect(span.getAttribute('lang')).toBe('fr');
     expect(span.getAttribute('dir')).toBe('ltr');
     expect(span.className).toContain('font-ipa');
+  });
+
+  it('does not mount the SRS hook when the container supplies the status', () => {
+    // Every useSrs() instance hydrates the whole deck with its own GET /srs
+    // (ADR-0040), so a list page resolves the dot once and passes it down.
+    savedWordIds = [FROISSEMENT.id];
+    useSrsMock.mockClear();
+    const { rerender } = render(
+      <DictionaryEntryCard
+        entry={FROISSEMENT}
+        variant="compact"
+        l1Code="zh-Hans"
+        l2Code="fr"
+        srsStatus="review"
+      />,
+    );
+    expect(useSrsMock).not.toHaveBeenCalled();
+    expect(document.querySelector('[aria-label="msg.srs_status_review"]')).not.toBeNull();
+
+    // Without the prop the card still falls back to the hook.
+    rerender(
+      <DictionaryEntryCard entry={FROISSEMENT} variant="compact" l1Code="zh-Hans" l2Code="fr" />,
+    );
+    expect(useSrsMock).toHaveBeenCalled();
   });
 
   it('keeps a kana reading on its script stack and only appends the IPA face', () => {

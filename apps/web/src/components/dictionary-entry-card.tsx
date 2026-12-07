@@ -8,6 +8,7 @@ import { SubsSearchPlaybackModal } from '@/components/video/subs-search-playback
 import { SaveButton } from './save-button';
 import { SpeakButton } from './speak-button';
 import { baseCode, formatPronunciation, getSrsReviewStatus, isLatinPhonetic } from '@langplayer/utils';
+import type { SrsReviewStatus } from '@langplayer/utils';
 import { useT } from '@/hooks/use-t';
 import { useScriptPreference } from '@/hooks/use-script-preference';
 import { useGlyphLang } from '@/hooks/use-glyph-lang';
@@ -57,6 +58,15 @@ interface DictionaryEntryCardProps {
    * China and the second link is noise on a browsing grid.
    */
   hideGoogleImages?: boolean;
+  /**
+   * SRS review status supplied by a list container that already owns the SRS
+   * store (e.g. the saved-words page). When present the card renders the dot
+   * from this value and does NOT call `useSrs()` — each hook instance hydrates
+   * with its own full `GET /srs`, so a per-card hook turned an 80-word list
+   * into 80 deck fetches (ADR-0040 § "one-time GET /srs hydration per page
+   * load"). `null` means "looked up, no card".
+   */
+  srsStatus?: SrsReviewStatus;
 }
 
 /**
@@ -108,6 +118,48 @@ const SRS_STATUS_LABEL_KEY: Record<'new' | 'learning' | 'review', string> = {
   review: 'msg.srs_status_review',
 };
 
+/**
+ * The SRS review-status dot beside an entry's level badges.
+ *
+ * A card that receives `srsStatus` from its container renders it directly. A
+ * card without one falls back to the SRS hook — kept in a child component so
+ * that fallback mounts only for cards that actually need it: `useSrs()` is not
+ * free, every instance hydrates the whole deck with its own `GET /srs`
+ * (ADR-0040), so a list of N cards must supply the status once at the top.
+ */
+function SrsStatusDot({
+  l2Code,
+  entryId,
+  srsStatus,
+}: {
+  l2Code: string;
+  entryId: string;
+  srsStatus: SrsReviewStatus | undefined;
+}) {
+  return srsStatus !== undefined
+    ? <SrsStatusDotView status={srsStatus} />
+    : <SrsStatusDotFromHook l2Code={l2Code} entryId={entryId} />;
+}
+
+function SrsStatusDotFromHook({ l2Code, entryId }: { l2Code: string; entryId: string }) {
+  const { getCard } = useSrs();
+  return <SrsStatusDotView status={getSrsReviewStatus(getCard(l2Code, entryId))} />;
+}
+
+function SrsStatusDotView({ status }: { status: SrsReviewStatus }) {
+  const t = useT();
+  if (!status) return null;
+  return (
+    <span
+      title={t(SRS_STATUS_LABEL_KEY[status])}
+      aria-label={t(SRS_STATUS_LABEL_KEY[status])}
+      className="flex-shrink-0"
+    >
+      <Circle className={`h-2.5 w-2.5 ${SRS_STATUS_DOT_CLASSES[status]}`} />
+    </span>
+  );
+}
+
 /** Renders the entry details for a dictionary lookup result — compact in popups, full on detail pages.
  *  No tabs. Use DictionaryEntryTabs to wrap this card with tabbed sections (Examples, DeepSeek, etc.). */
 export function DictionaryEntryCard({
@@ -123,11 +175,11 @@ export function DictionaryEntryCard({
   headingLevel = 'h1',
   hideSourceName = false,
   hideGoogleImages = false,
+  srsStatus: srsStatusProp,
 }: DictionaryEntryCardProps) {
   const t = useT();
   const { l1, l2 } = useLanguage();
   const { getSavedWords } = useSavedWordsContext();
-  const { getCard } = useSrs();
   const { apply, getAlternateScript } = useScriptPreference(l2Code ?? '');
   // SPEC-080: glyph-safe lang for the L2 head/related forms.
   const glyphLang = useGlyphLang(l2Code ?? '');
@@ -244,17 +296,8 @@ export function DictionaryEntryCard({
   // with an SRS card). Uses the shared getSrsReviewStatus and matches the
   // review page's blue/red/green deck-count indicator. Rendered beside the
   // level badges in BOTH compact and full mode.
-  const srsStatus = l2Code && savedRecord
-    ? getSrsReviewStatus(getCard(l2Code, entry.id))
-    : null;
-  const srsDot = srsStatus ? (
-    <span
-      title={t(SRS_STATUS_LABEL_KEY[srsStatus])}
-      aria-label={t(SRS_STATUS_LABEL_KEY[srsStatus])}
-      className="flex-shrink-0"
-    >
-      <Circle className={`h-2.5 w-2.5 ${SRS_STATUS_DOT_CLASSES[srsStatus]}`} />
-    </span>
+  const srsDot = l2Code && savedRecord ? (
+    <SrsStatusDot l2Code={l2Code} entryId={entry.id} srsStatus={srsStatusProp} />
   ) : null;
 
   // ── Shared: level badges ──

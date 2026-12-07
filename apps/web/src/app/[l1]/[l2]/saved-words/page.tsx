@@ -25,6 +25,9 @@ import { setWordListNav, savedWordToNavItem, buildEntryRouteWithList } from '@/l
 import { decomposeWordId } from '@langplayer/shared';
 import type { SavedLexicalItemRecord } from '@langplayer/shared';
 import { normalizeInstances } from '@/hooks/use-saved-words';
+import { useSrs } from '@/hooks/use-srs';
+import { getSrsReviewStatus } from '@langplayer/utils';
+import type { SrsReviewStatus } from '@langplayer/utils';
 import { log } from '@/lib/logger';
 
 const STORAGE_KEY = 'zthSavedWords';
@@ -46,11 +49,21 @@ export default function SavedWordsPage() {
   const { savedWords, getSavedWords, clearSavedWords, loaded } = useSavedWordsContext();
   const router = useRouter();
   const t = useT();
+  // One SRS store for the whole page: each useSrs() instance hydrates the deck
+  // with its own GET /srs, so the cards must not call the hook themselves
+  // (a word-per-card hook turned this page into one deck fetch per word).
+  const { getCard } = useSrs();
 
   const [filterText, setFilterText] = useState('');
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
   const allWords = useMemo(() => getSavedWords(l2.code), [getSavedWords, l2.code]);
+
+  const srsStatusByWordId = useMemo(() => {
+    const map = new Map<string, SrsReviewStatus>();
+    for (const w of allWords) map.set(w.id, getSrsReviewStatus(getCard(l2.code, w.id)));
+    return map;
+  }, [allWords, getCard, l2.code]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -219,6 +232,7 @@ export default function SavedWordsPage() {
                 words={today}
                 l1Code={l1.code}
                 l2Code={l2.code}
+                srsStatusByWordId={srsStatusByWordId}
                 onWordClick={handleWordClick}
               />
             )}
@@ -229,6 +243,7 @@ export default function SavedWordsPage() {
                 words={earlier}
                 l1Code={l1.code}
                 l2Code={l2.code}
+                srsStatusByWordId={srsStatusByWordId}
                 onWordClick={handleWordClick}
               />
             )}
@@ -271,12 +286,14 @@ function SavedWordGroup({
   words,
   l1Code,
   l2Code,
+  srsStatusByWordId,
   onWordClick,
 }: {
   label: string;
   words: SavedLexicalItemRecord[];
   l1Code: string;
   l2Code: string;
+  srsStatusByWordId: Map<string, SrsReviewStatus>;
   onWordClick: (word: SavedLexicalItemRecord) => void;
 }) {
   return (
@@ -293,6 +310,7 @@ function SavedWordGroup({
           word={word}
           l1Code={l1Code}
           l2Code={l2Code}
+          srsStatus={srsStatusByWordId.get(word.id)}
           onClick={() => onWordClick(word)}
         />
       ))}
