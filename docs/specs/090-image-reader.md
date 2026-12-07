@@ -392,6 +392,18 @@ on the error channel with its error name and message. See § Revision, 2026-12-0
      (`imageFileFromSrc`). The box is then emptied so the next paste starts
      clean. When a browser *does* put the file on the event, that takes
      precedence and the insertion is suppressed.
+  3. **The dialog must not dismiss when focus leaves it.** The box lives in a
+     Radix `Dialog`, which by default closes a modal when focus moves outside
+     its layer — and on iOS focus leaves constantly while the user works inside
+     an editable (the keyboard taking first responder, then the text
+     interaction menu). That dismissed the dialog the instant the box was
+     tapped or long-pressed, taking the very Paste bubble the user was reaching
+     for with it. The content now cancels `onFocusOutside`, and an interaction
+     that Radix scores as "outside" but whose target is inside the box is
+     cancelled too. Closing stays available where intent is explicit: the ×
+     button, `Select images`, Escape, and a tap on the overlay (pointer-down
+     outside). `onInteractOutside` logs the interaction and whether it hit the
+     box, so a device report of "it closed again" names its own cause.
 
   An earlier revision the same day concluded from the same iPad report that
   pasting an image is impossible on iOS and removed the box, hiding the Paste

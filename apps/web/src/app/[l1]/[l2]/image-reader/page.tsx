@@ -1241,6 +1241,7 @@ export default function ImageReaderPage() {
       <Dialog
         open={pasteTargetOpen}
         onOpenChange={(o) => {
+          log(`image reader paste box: dialog ${o ? 'open' : 'close'}`);
           setPasteTargetOpen(o);
           if (!o) {
             setPasteTargetEmpty(false);
@@ -1253,6 +1254,34 @@ export default function ImageReaderPage() {
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             pasteBoxRef.current?.focus();
+          }}
+          onFocusOutside={(event) => {
+            // Radix dismisses a modal dialog when focus leaves its layer, and on
+            // iOS focus leaves constantly while the user works inside an
+            // editable: the keyboard taking first responder, then the text
+            // interaction menu (the Paste bubble). That dismissed this dialog
+            // the moment the user tapped or long-pressed the box — taking the
+            // very edit menu they were reaching for with it.
+            //
+            // Focus moving is not a dismiss intent here. The × button, the
+            // "Select images" button, and a tap outside (pointer-down outside,
+            // still enabled) are.
+            event.preventDefault();
+            log('image reader paste box: focus left the dialog — kept open');
+          }}
+          onInteractOutside={(event) => {
+            // Evidence, not behaviour: if the box still closes on a device, this
+            // line says which interaction Radix treated as "outside" (a tap it
+            // scored against the overlay rather than the box, say).
+            const target = event.target as Node | null;
+            const insideBox = !!target && !!pasteBoxRef.current?.contains(target);
+            log('image reader paste box: interaction outside the dialog', {
+              type: event.type,
+              insideBox,
+            });
+            // An interaction that reached the box is never a dismiss intent,
+            // whatever Radix concluded from the target it saw.
+            if (insideBox) event.preventDefault();
           }}
         >
           <DialogTitle>{t('action.paste')}</DialogTitle>
