@@ -233,6 +233,11 @@ and the item stays usable locally.
 
 Availability is **device state**, not synced. The offline set is not written to the server.
 
+**An empty local device still shows its shelf.** The reader's "nothing here" state is decided by
+local images **plus** shelf items this device could download — testing only the local count hides
+the cloud cards on exactly the device that needs them. `shelfSurfaceHasContent` is the one
+definition of that rule, so the book shelf and the image reader cannot drift apart.
+
 **Each surface lists only its own kind.** The book shelf shows `ebook` items and the image reader
 shows `image` items, even though both read the same account shelf — an image on the book shelf (or
 a book in the image sidebar) is a rendering bug, not a feature. Language and kind are both filters,

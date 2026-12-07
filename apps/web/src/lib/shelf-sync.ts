@@ -294,3 +294,15 @@ export interface ShelfItemLike {
   sha256: string;
   l2: string;
 }
+
+/**
+ * Whether the image reader has anything to show: local images, or shelf images
+ * this device could download (SPEC-130).
+ *
+ * A gate that tests only the local count hides the cloud cards on exactly the
+ * device that needs them — a fresh one. The book shelf made the same mistake
+ * with its empty state, so the rule is one function both can point at.
+ */
+export function shelfSurfaceHasContent(localCount: number, remoteCount: number): boolean {
+  return localCount + remoteCount > 0;
+}
