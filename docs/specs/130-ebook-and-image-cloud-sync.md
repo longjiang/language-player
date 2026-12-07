@@ -233,6 +233,13 @@ and the item stays usable locally.
 
 Availability is **device state**, not synced. The offline set is not written to the server.
 
+**The kind/language/"do we have it" rule is shared, not re-derived.** `remoteShelfItems(items,
+localKeys, kind, l2)` and `shelfSurfaceHasContent(localCount, remoteCount)` in
+`packages/shared` are the only definitions: each surface asks for its own kind, and "empty" means
+nothing locally *and* nothing on the shelf. Both apps had to learn this the hard way — an image
+rendered as a book card, and a fresh device hiding its shelf — so the rules live in one place and
+are tested there.
+
 **An empty local device still shows its shelf.** The reader's "nothing here" state is decided by
 local images **plus** shelf items this device could download — testing only the local count hides
 the cloud cards on exactly the device that needs them. `shelfSurfaceHasContent` is the one
@@ -653,7 +660,7 @@ authoritative answers; the reasons are kept so future readers can see why.
 | Web: per-language image gallery (SPEC-090) | **done** | `image-reader-store.ts` (keyed `gallery:<l2>`, legacy record adopted once) |
 | Mobile: persisted per-language image gallery + last-image restore (Phase 0) | **done, typechecked, unit-tested** | `apps/mobile/lib/image-reader-store.ts` (+ test), `image-reader.tsx` |
 | Mobile: SHA-256 `bookId` and the `md5-` migration (progress sync prerequisite) | **done** | `apps/mobile/lib/book-hash.ts`, `sha256.ts`, `epub-store.ts` |
-| Mobile: shelf upload at import and after OCR, online-only cards, availability + green check, both first-enable dialogs, limit message | **done, typechecked, unit-tested (no device run)** | `apps/mobile/lib/shelf-{plan,availability,sync}.ts`, `hooks/use-shelf.ts`, `components/reader/ShelfFirstEnablePrompt.tsx`, `EpubBookshelf.tsx` |
+| Mobile: shelf upload at import and after OCR, online-only book cards, availability + green check, both first-enable dialogs, limit message | **done, typechecked, unit-tested (no device run)** | `apps/mobile/lib/shelf-{plan,availability,sync}.ts`, `hooks/use-shelf.ts`, `components/reader/ShelfFirstEnablePrompt.tsx`, `EpubBookshelf.tsx` |
 | Host probe (one EPUB + one PNG) | **passed 18/18 (2026-12-05)** against the real host and the live table | `scripts/probe-user-books.sh` |
 
 The **migration is applied** and the live table was verified (column set, RLS, the owner
