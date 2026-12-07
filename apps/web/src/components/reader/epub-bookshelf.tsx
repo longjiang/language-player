@@ -225,7 +225,11 @@ export function EpubBookshelf({
    * untagged shelf item shows in every language, like an untagged local book.
    */
   const remoteVisible = (remoteBooks ?? []).filter(
-    (item) => !item.l2 || normalizeLanguageCode(item.l2) === l2Primary,
+    // Books only: the caller passes the account's whole shelf, and images are
+    // the image reader's shelf (SPEC-130) — they must not appear as book cards.
+    (item) =>
+      item.kind === 'ebook' &&
+      (!item.l2 || normalizeLanguageCode(item.l2) === l2Primary),
   );
   const shelfIsEmpty = visibleBooks.length === 0 && remoteVisible.length === 0;
 

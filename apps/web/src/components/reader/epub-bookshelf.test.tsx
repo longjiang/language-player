@@ -136,3 +136,30 @@ describe('EpubBookshelf — remote item actions', () => {
     expect(onRemoveBook).not.toHaveBeenCalled();
   });
 });
+
+describe('EpubBookshelf — kind separation', () => {
+  /**
+   * The reported bug: the caller passes the whole account shelf, so image rows
+   * arrived here too and rendered as book cards with cloud icons.
+   */
+  it('never shows a shelf image as a book card', () => {
+    renderShelf({
+      books: [],
+      remoteBooks: [
+        shelfItem({ sha256: 'e'.repeat(64), title: 'a book', kind: 'ebook' }),
+        shelfItem({ sha256: 'f'.repeat(64), title: 'a museum photo', kind: 'image' }),
+      ],
+    });
+
+    expect(screen.getByText('a book')).toBeTruthy();
+    expect(screen.queryByText('a museum photo')).toBeNull();
+  });
+
+  it('treats a shelf holding only images as empty for this reader', () => {
+    renderShelf({
+      books: [],
+      remoteBooks: [shelfItem({ title: 'a museum photo', kind: 'image' })],
+    });
+    expect(screen.getByText('msg.epub_library_empty')).toBeTruthy();
+  });
+});

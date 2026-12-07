@@ -233,6 +233,11 @@ and the item stays usable locally.
 
 Availability is **device state**, not synced. The offline set is not written to the server.
 
+**Each surface lists only its own kind.** The book shelf shows `ebook` items and the image reader
+shows `image` items, even though both read the same account shelf — an image on the book shelf (or
+a book in the image sidebar) is a rendering bug, not a feature. Language and kind are both filters,
+and the kind filter belongs in the surface, not in the caller that happens to pass the full list.
+
 **Shelf contents are local copies *and* online-only items.** An online-only item is on the shelf
 exactly as a local one is: making a book online-only replaces its card with a cloud card, it does
 not remove the book. The empty state ("no books yet") only applies when both lists are empty for
