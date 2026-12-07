@@ -5,6 +5,8 @@
 - **Feature**: Subs search forms filter — All forms / lemma pills + multi-select dialog
 - **Status**: complete
 - **Created**: 2026-11-08
+- **Revised**: 2026-12-07 — added "Result replacement" (one search per word,
+  in-place enrichment refresh) after a duplicate-search / results-vanish bug.
 - **ROADMAP Phase**: Media — Subtitle Search
 
 ## Overview
@@ -64,7 +66,9 @@ dictionary entry tabs (`apps/web/src/components/dictionary-entry-tabs.tsx`,
 4. The component joins the result with commas into the existing
    `terms=` query parameter of `GET /subs-search`. Selecting a subset of the
    last fetched term set is served from a local cache (no request); a wider
-   selection re-queries.
+   selection re-queries. The first query waits until step 1 has resolved, and a
+   term set that only grows afterwards refreshes the results in place — see
+   [Result replacement](#result-replacement-one-search-per-word).
 
 ### Selection Semantics
 Category-list semantics (matching `label.all_categories` behavior):
@@ -103,12 +107,42 @@ Category-list semantics (matching `label.all_categories` behavior):
   (`formsLoading` or fewer than two forms); the content pills stay usable.
 - **Empty**: the nav bar (forms group + content pills) stays visible so the
   learner can widen the selection.
-- **Error**: unchanged (error text only).
+- **Error**: unchanged (error text only). A failed *refresh* of results that
+  already belong to the current word keeps those results on screen (the failure
+  is logged); only a failed first search replaces the panel with the error.
 - **Edge cases**: a selected group with no terms (e.g. conjugations before they
   load) falls back to the head so the request never stalls; only Japanese shows
   the Kana row, and only when the kana differs from the head; the Conjugations
   row appears only when the language has conjugated forms; the **…** button is
   highlighted whenever a custom (non-all, non-lemma) selection is active.
+
+## Result replacement (one search per word)
+The Examples tab must not replace a result set the learner is already reading.
+Two rules produce that guarantee:
+
+1. **No search before the form list resolves.** `SubsSearchResults` waits while
+   `formsLoading` is true. Searching earlier can only query the entry's head
+   (`terms=rituels`), and the resolved list would immediately trigger a second,
+   wider search — two requests and a skeleton flash for a word the learner never
+   changed. The inflection fetch is therefore bounded (10 s) so `loading` always
+   resolves and the examples can never be stuck on the skeleton.
+2. **A term set that only grows is an enrichment refresh, not a new search.**
+   When the resolved conjugations arrive, or `TokenizedText` reports a
+   corpus-discovered surface form (SPEC's "other" category), the new `terms`
+   set is a superset of the fetched one. The refreshed pool replaces the visible
+   one in place: the list stays on screen (no skeleton), the playback modal stays
+   open, and the selected video is restored by `youtube_id` because the new
+   matches can re-rank the pool. A failed enrichment keeps the previous results.
+
+Everything else — a different word, a form selection, advanced filters — is a
+new search: the playback modal closes and the selection goes back to the top of
+the new list. The skeleton only appears when the panel has no results for the
+current word, so even a user-initiated re-search of the *same* word keeps the
+previous results up until the new ones land.
+
+Diagnostics (info level, `NEXT_PUBLIC_LOG_LEVEL=3`): `[subsSearch] search
+deferred until forms resolve`, `[subsSearch] forms resolved`,
+`[subsSearch] forms filter` (with `enrichment`), `[subsSearch] results applied`.
 
 ## Internationalization
 - New key: `label.forms_to_include` ("Forms to include") — dialog title and the
@@ -126,6 +160,12 @@ Category-list semantics (matching `label.all_categories` behavior):
 - Manual mobile: same flow in the sheet dialog; confirm conjugations appear for
   inflectable languages (e.g. English, Japanese) and that the row is absent for
   Chinese.
+- Manual web (result replacement): open a French entry's Examples tab with
+  `NEXT_PUBLIC_LOG_LEVEL=3` and watch the console — exactly one
+  `/subs-search` request, sent after `[subsSearch] forms resolved`, and no
+  skeleton flash after the rows appear. When a corpus-discovered form arrives
+  the console shows `enrichment: true` and a second request while the rows stay
+  on screen.
 
 ## Open Questions
 - None.

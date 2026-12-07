@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { isInflectable } from '@langplayer/shared';
 import { PYTHON_API_URL } from '@/lib/api-url';
+import { log } from '@/lib/logger';
 import { baseCode } from '@/lib/language-data';
 import {
   reduceSearchTerms,
@@ -29,6 +30,9 @@ export interface UseInflectedSearchTermsResult {
 
 // The inflection endpoint map lives in @langplayer/utils so web and mobile
 // request exactly the same conjugations (SPEC-109).
+
+/** Give up on /inflect-* after this long so `loading` always resolves. */
+const INFLECTION_TIMEOUT_MS = 10_000;
 
 // ── Corpus-discovered forms store (category "other") ──────────────────
 // TokenizedText reports the surface form of every token that resolves to a
@@ -117,12 +121,18 @@ export function useInflectedSearchTerms(
       const variants = writtenFormVariants(e, base);
 
       // 2. Inflected forms from Python backend
+      //    Bounded: `loading` gates the subs search (SPEC-109), so a request
+      //    that never answers would leave the Examples tab on its skeleton
+      //    forever. On timeout we fall back to the written variants.
       let inflected: string[] = [];
       const endpoint = inflectionEndpoint(base);
       if (isInflectable(base) && endpoint) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), INFLECTION_TIMEOUT_MS);
         try {
           const res = await fetch(
             `${PYTHON_API_URL}${endpoint}?text=${encodeURIComponent(e.head)}&lang=${base}`,
+            { signal: controller.signal },
           );
           if (res.ok) {
             const data = await res.json();
@@ -141,6 +151,8 @@ export function useInflectedSearchTerms(
           }
         } catch {
           // Inflection unavailable — use variants only
+        } finally {
+          clearTimeout(timer);
         }
       }
 
@@ -154,6 +166,15 @@ export function useInflectedSearchTerms(
       setAllTerms(all);
       setInflectedForms(inflected);
       setLoading(false);
+      // The resolved term set is what the subs search waits for (SPEC-109);
+      // log it so a second/duplicate search can be traced to its cause.
+      log('[subsSearch] forms resolved', {
+        head: e.head,
+        base,
+        variants: variants.length,
+        inflected: inflected.length,
+        terms: all.length,
+      });
     }
 
     expand();

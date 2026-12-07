@@ -422,6 +422,11 @@ export function SubsSearchResults({
 
   const currentVideo = filteredVideos[currentIndex] ?? null;
 
+  // Latest selection, so a pool that gets replaced in place (an enrichment
+  // refresh, see the fetch effect) can keep the learner on the same video.
+  const selectedYoutubeIdRef = useRef('');
+  selectedYoutubeIdRef.current = currentVideo?.youtube_id ?? '';
+
   // Fetch the complete transcript for the current video. The player element
   // depends only on youtube_id, so this never reloads it; we don't seek, so
   // the playhead stays unchanged. The shared playback modal consumes the
@@ -465,12 +470,27 @@ export function SubsSearchResults({
     [searchTerm],
   );
 
+  // The word the visible `pool` belongs to. A same-word re-search (§ enrichment
+  // below) replaces the pool in place, so the list must stay on screen instead
+  // of falling back to the skeleton.
+  const poolHeadRef = useRef('');
+  const headTermRef = useRef(headTerm);
+  headTermRef.current = headTerm;
+
+  // Set just before an enrichment refresh replaces the pool, so the selection
+  // can be restored to the same video afterwards (ranks shift when new matches
+  // join the list).
+  const anchorYoutubeIdRef = useRef('');
+
   const applyVideos = useCallback((all: SubsSearchVideo[]) => {
     setTotalHits(all.length);
     // A new search starts with a clean skip list.
     const freshSkips = new Set<string>();
     skippedIdsRef.current = freshSkips;
     setSkippedIds(freshSkips);
+    // Remember which word this pool answers, so a same-word refresh can keep
+    // the list on screen (see the loading branch below).
+    poolHeadRef.current = headTermRef.current;
     setPool(all);
   }, []);
 
@@ -484,14 +504,39 @@ export function SubsSearchResults({
   useEffect(() => {
     if (!searchTerm) return;
 
+    const searchForms = searchTerm.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
+
+    // SPEC-109: the form list is produced by `useInflectedSearchTerms` from the
+    // /inflect-* response. Searching before it resolves queries the head form
+    // alone (e.g. `terms=rituels`), then the resolved list immediately triggers
+    // a second, wider search that replaces those results — the list flashes a
+    // skeleton for a word the learner never changed. Wait for the resolved set.
+    if (formsLoading) {
+      log('[subsSearch] search deferred until forms resolve', {
+        term: searchTerm,
+        terms: searchForms.length,
+      });
+      return;
+    }
+
+    const previousTerm = prevSearchTermRef.current;
+    const previousForms = previousTerm
+      .split(',')
+      .map((t) => t.trim().toLowerCase())
+      .filter(Boolean);
+    const termChanged = previousTerm !== searchTerm;
+    // Enrichment = same word, term set only grew (the conjugations arrived, or
+    // tokenization reported a corpus-discovered surface form). Those results
+    // supersede the visible ones; they are not a new search, so the list, the
+    // selected video and an open playback session must survive the refresh.
+    const isEnrichment =
+      termChanged && previousForms.length > 0 && previousForms.every((f) => searchForms.includes(f));
+
     // A change of term (new word, new form selection, advanced filters) is
     // "user initiated" — used to return to the list below. Non-user re-runs
     // (e.g. `isPro` finishing load) must not disturb the current view.
-    const termChanged = prevSearchTermRef.current !== searchTerm;
     prevSearchTermRef.current = searchTerm;
-    if (termChanged) setVideoOpen(false);
-
-    const searchForms = searchTerm.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
+    if (termChanged && !isEnrichment) setVideoOpen(false);
 
     // Subset switch: every selected form already appeared in the cached fetch,
     // so those results contain all candidate videos — filter them locally and
@@ -510,6 +555,7 @@ export function SubsSearchResults({
       term: searchTerm,
       terms: searchForms.length,
       cachedSubset: isSubset,
+      enrichment: isEnrichment,
     });
 
     if (isSubset && cachedVideosRef.current.length > 0) {
@@ -522,7 +568,7 @@ export function SubsSearchResults({
         .map((v) => ({ ...v, matchLineIndex: findMatchLine(v.subs_l2, searchTerm) }));
       if (filtered.length > 0) {
         applyVideos(filtered);
-        setCurrentIndex(0);
+        if (!isEnrichment) setCurrentIndex(0);
         setLoading(false);
         setError(null);
         return;
@@ -594,20 +640,48 @@ export function SubsSearchResults({
         applyVideos(parsed);
         cachedVideosRef.current = parsed;
         cachedTermRef.current = searchTerm;
-        setCurrentIndex(0);
+        if (isEnrichment) {
+          // Restore the selection once the new pool has rendered (below).
+          anchorYoutubeIdRef.current = selectedYoutubeIdRef.current;
+        } else {
+          setCurrentIndex(0);
+        }
         setLoading(false);
+        log('[subsSearch] results applied', {
+          videos: parsed.length,
+          terms: searchForms.length,
+          enrichment: isEnrichment,
+        });
       })
       .catch((err) => {
         if (!cancelled) {
           setError(err?.message ?? t('error.subs_search_failed'));
           setLoading(false);
+          log('[subsSearch] search failed', {
+            message: err?.message ?? String(err),
+            terms: searchForms.length,
+          });
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [searchTerm, l2.code, search.expandSubsSearch, isPro, categoryIds, tvShowIds, excludeTerms]);
+  }, [searchTerm, formsLoading, l2.code, search.expandSubsSearch, isPro, categoryIds, tvShowIds, excludeTerms]);
+
+  // An enrichment refresh replaces the whole pool, and the added matches can
+  // re-rank it. Put the selection back on the video the learner was on instead
+  // of silently switching (or jumping to the top) — the refresh must be
+  // invisible. If that video fell out of the capped pool, fall back to the top
+  // like any other replaced result set.
+  useEffect(() => {
+    const anchor = anchorYoutubeIdRef.current;
+    if (!anchor) return;
+    anchorYoutubeIdRef.current = '';
+    const idx = filteredVideos.findIndex((v) => v.youtube_id === anchor);
+    setCurrentIndex(idx >= 0 ? idx : 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pool]);
 
   // ── Seek to match when video changes ─────────
   // startTime is passed to YouTubePlayer (via the shared playback modal), which
@@ -1232,7 +1306,16 @@ export function SubsSearchResults({
 
   // ── Loading / Error / Empty ──────────────────
 
-  if (loading) {
+  // A same-word refresh (the conjugations or a corpus-discovered form widened
+  // the term set) supersedes the visible results in place. Keeping the list up
+  // means the learner never sees it vanish and reappear for a word they did not
+  // change (SPEC-109). Results for a *different* word are never shown, so
+  // navigating to a new entry still switches to the skeleton right away.
+  const resultsForCurrentWord = pool.length > 0 && poolHeadRef.current === headTerm;
+  const poolIsStale = pool.length > 0 && !resultsForCurrentWord;
+  const isFirstLoad = pool.length === 0 && (loading || formsLoading);
+
+  if (poolIsStale || isFirstLoad) {
     return (
       <div className={embedded ? '' : 'rounded-xl border border-border bg-card shadow-sm overflow-hidden'}>
         {/* Nav bar — pills are clickable while loading; forms group appears
@@ -1263,7 +1346,10 @@ export function SubsSearchResults({
     );
   }
 
-  if (error) {
+  // A failed refresh never wipes results that already answer this word (the
+  // failure is logged and the next term change retries); a failed first search
+  // still reports the error.
+  if (error && !resultsForCurrentWord) {
     return (
       <p className="py-4 text-sm text-muted-foreground">{error}</p>
     );
