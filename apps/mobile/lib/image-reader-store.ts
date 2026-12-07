@@ -48,6 +48,11 @@ export interface PersistedImageEntry {
   ocrRevision?: number;
   /** Unix ms when the image was added — stable ordering on restore. */
   addedAt: number;
+  /** SHA-256 of the downscaled copy — the shelf's key for this image
+   *  (SPEC-130). Absent on entries added before images synced, and backfilled
+   *  in the background; without it the reader cannot tell whether a shelf item
+   *  is already in this device's gallery. */
+  sha256?: string;
 }
 
 export interface PersistedImageGallery {
@@ -74,6 +79,8 @@ export interface SaveImageEntry {
   ocrRevision?: number;
   /** Preserved from a restored entry so re-saving does not reset the order. */
   addedAt?: number;
+  /** Preserved from the in-memory entry, so the shelf key survives a save. */
+  sha256?: string;
 }
 
 export interface SaveImageGallery {
@@ -95,7 +102,7 @@ export function imageFileUri(l2: string, id: string, ext: string): string {
 }
 
 /** Image file extension for a data URL / content type. */
-function extForMime(mimeOrDataUrl: string): string {
+export function extForMime(mimeOrDataUrl: string): string {
   const mime = mimeOrDataUrl.match(/^data:([^;,]+)/)?.[1] ?? '';
   if (/png/i.test(mime)) return 'png';
   if (/webp/i.test(mime)) return 'webp';
@@ -248,6 +255,9 @@ export function saveImageGallery(
         ...(entry.error ? { error: true } : {}),
         ...(entry.detail ? { detail: entry.detail } : {}),
         ...(entry.ocrRevision ? { ocrRevision: entry.ocrRevision } : {}),
+        // The shelf key must survive a save, or the rail re-offers an image this
+        // device already holds (it is matched by sha256).
+        ...(entry.sha256 ? { sha256: entry.sha256 } : {}),
         addedAt: entry.addedAt ?? Date.now(),
       });
     }

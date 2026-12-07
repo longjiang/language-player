@@ -30,11 +30,17 @@ import {
   loadImageGallery,
   saveImageGallery,
   readImageDataUrl,
+  imageFileUri,
+  extForMime,
   type PersistedImageGallery,
 } from '@/lib/image-reader-store';
+import { downloadShelfFile, sha256Bytes } from '@/lib/shelf-sync';
 import { useShelf } from '@/hooks/use-shelf';
+import { remoteShelfItems, shelfSurfaceHasContent } from '@langplayer/shared';
+import type { ShelfItem } from '@langplayer/shared';
 import {
   base64ByteLength,
+  dataUrlToBytes,
   maxSizeMb,
   parseDataUrl,
   planShelfItems,
@@ -46,12 +52,15 @@ import { log, logerr, logwarn } from '@/lib/logger';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import {
   ArrowLeft, ImageIcon, Clipboard as ClipboardIcon, X, Camera, Images, FolderOpen, RefreshCw,
+  CloudDownload,
 } from 'lucide-react-native';
 
 /** One loaded image and its vision-OCR result (lazy, per selection). */
 interface ImageEntry {
   id: string;
   name: string;
+  /** SHA-256 of the downscaled copy once it is on the shelf (SPEC-130). */
+  sha256?: string;
   /** OCR source data URL. Absent once the image's bytes are on disk (a
    *  restored entry): `uri` then holds the `file://` copy and the data URL is
    *  rebuilt from it only when an OCR retry needs one. */
@@ -346,7 +355,17 @@ export default function ImageReaderScreen() {
         title: title ?? entry.name,
         ocrMarkdown: content,
       }).then((synced) => {
-        if (!synced.ok) log(`[image-reader] not synced (${synced.error ?? 'unknown'})`);
+        if (!synced.ok) {
+          log(`[image-reader] not synced (${synced.error ?? 'unknown'})`);
+          return;
+        }
+        if (synced.sha256) {
+          // Remember the shelf key so the rail can tell which shelf images this
+          // device already holds (it shows the rest as cloud cards).
+          setImages((prev) => prev.map((im) => (
+            im.id === id ? { ...im, sha256: synced.sha256 } : im
+          )));
+        }
       });
     } catch (err) {
       const detail = (err as Error)?.name === 'AbortError'
@@ -387,6 +406,7 @@ export default function ImageReaderScreen() {
         detail: im.detail,
         ocrRevision: im.ocrRevision,
         addedAt: im.addedAt,
+        ...(im.sha256 ? { sha256: im.sha256 } : {}),
       })),
       currentId: currentIdRef.current,
     });
@@ -464,6 +484,7 @@ export default function ImageReaderScreen() {
         detail: e.detail,
         ocrRevision: e.ocrRevision,
         addedAt: e.addedAt,
+        sha256: e.sha256,
       }));
       setImages(restored);
       const selected = gallery?.currentId ?? restored[0]?.id ?? null;
@@ -660,6 +681,79 @@ export default function ImageReaderScreen() {
     setNotice(null);
   }, []);
 
+
+  // ── Shelf images this device does not hold (SPEC-130) ──
+  /**
+   * The rail is the images' shelf, so a device with an empty gallery still has
+   * to reach what the account holds. Matching is by the shelf key (sha256);
+   * entries added before images synced lack it and are keyed once, in the
+   * background, by hashing the same downscaled copy the shelf stores.
+   */
+  const remoteImages = useMemo(() => {
+    const localKeys = new Set(
+      images.map((im) => im.sha256).filter(Boolean) as string[],
+    );
+    // One shared definition (SPEC-130): each surface asks for its own kind.
+    return remoteShelfItems(shelf.items, localKeys, 'image', galleryL2) as ShelfItem[];
+  }, [images, galleryL2, shelf.items]);
+
+  const [downloadingSha, setDownloadingSha] = useState<string | null>(null);
+  const backfilledRef = useRef(false);
+  useEffect(() => {
+    if (!galleryReady || backfilledRef.current) return;
+    const missing = images.filter((im) => !im.sha256 && im.uri);
+    if (missing.length === 0) return;
+    backfilledRef.current = true;
+    void (async () => {
+      for (const entry of missing) {
+        try {
+          const dataUrl = entry.dataUrl ?? await readImageDataUrl(entry.uri);
+          if (!dataUrl) continue;
+          const payload = await downscaleImage(dataUrl);
+          const sha256 = await sha256Bytes(dataUrlToBytes(payload));
+          setImages((prev) => prev.map((im) => (im.id === entry.id ? { ...im, sha256 } : im)));
+        } catch (err) {
+          log(`[image-reader] could not key "${entry.name}": ${(err as Error)?.message ?? err}`);
+        }
+      }
+    })();
+  }, [galleryReady, images]);
+
+  /** Download a shelf image into this device's gallery and open it. */
+  const openRemoteImage = useCallback(async (item: ShelfItem) => {
+    if (downloadingSha) return;
+    setDownloadingSha(item.sha256);
+    try {
+      const id = nextId();
+      const target = imageFileUri(galleryL2, id, extForMime(item.mime));
+      const { mime } = await downloadShelfFile(item.sha256, 'image', target);
+      const md = item.ocrMarkdown ?? '';
+      const title = item.title || null;
+      const entry: ImageEntry = {
+        id,
+        name: item.title || `${item.sha256.slice(0, 8)}.${extForMime(mime)}`,
+        dataUrl: null,
+        uri: target,
+        md,
+        title,
+        converting: false,
+        addedAt: Date.now(),
+        sha256: item.sha256,
+      };
+      // The OCR text rides the shelf row (ADR-0058 decision 8), so this device
+      // reads the image without paying for /vision again.
+      setImages((prev) => [...prev, entry]);
+      setCurrentId(id);
+      if (!md) void runOcr(id, entry);
+      log(`[image-reader] downloaded shelf image ${item.sha256.slice(0, 12)} (ocr=${md ? 'synced' : 'missing'})`);
+    } catch (err) {
+      log(`[image-reader] shelf image download failed: ${(err as Error)?.message ?? err}`);
+      setNotice(t('msg.sync_failed'));
+    } finally {
+      setDownloadingSha(null);
+    }
+  }, [downloadingSha, galleryL2, runOcr, t]);
+
   // ── First enable for images (SPEC-130 § First enable) ──
   /**
    * The image dialog's lists.
@@ -840,7 +934,11 @@ export default function ImageReaderScreen() {
   }
 
   // ── Empty state ──
-  if (images.length === 0) {
+  //
+  // "Empty" means nothing locally AND nothing on the shelf: a fresh device must
+  // still reach the account's images, which is what the cloud cards are for.
+  const hasRemote = remoteImages.length > 0;
+  if (!shelfSurfaceHasContent(images.length, remoteImages.length)) {
     return (
       <View className="flex-1 bg-background">
         {firstEnablePrompt}
@@ -1003,6 +1101,27 @@ export default function ImageReaderScreen() {
               </Pressable>
             </Pressable>
           ))}
+          {/* Shelf images this device does not hold: tap downloads and opens
+              (SPEC-130 — the rail is the images' shelf). */}
+          {remoteImages.map((item) => (
+            <Pressable
+              key={`remote-${item.sha256}`}
+              onPress={() => void openRemoteImage(item)}
+              className="items-center justify-center overflow-hidden rounded-lg border-2 border-dashed border-border bg-muted/40"
+              style={{ width: 88, height: 60 }}
+              accessibilityRole="button"
+              accessibilityLabel={item.title || t('msg.online_only')}
+            >
+              {downloadingSha === item.sha256 ? (
+                <ActivityIndicator size="small" color={ICON_MUTED} />
+              ) : (
+                <CloudDownload size={20} color={ICON_MUTED} />
+              )}
+              <Text numberOfLines={1} className="mt-1 px-1 text-[9px] text-muted-foreground">
+                {item.title || t('msg.online_only')}
+              </Text>
+            </Pressable>
+          ))}
         </ScrollView>
       </View>
 
@@ -1010,7 +1129,13 @@ export default function ImageReaderScreen() {
 
       {/* OCR result (tokenized text) */}
       <View className="flex-1">
-        {current ? (current.converting || (!current.error && !hasCurrentText(current)) ? (
+        {!current && hasRemote ? (
+          <View className="flex-1 items-center justify-center gap-2 px-8">
+            <CloudDownload size={32} color={ICON_MUTED} />
+            <Text className="text-center text-sm text-foreground">{t('msg.online_only')}</Text>
+            <Text className="text-center text-xs text-muted-foreground">{t('msg.image_reader_empty')}</Text>
+          </View>
+        ) : current ? (current.converting || (!current.error && !hasCurrentText(current)) ? (
           <View className="flex-1 items-center justify-center">
             <ActivityIndicator size="large" color={ICON_MUTED} />
             <Text className="mt-3 text-sm text-muted-foreground">{t('msg.recognizing_text')}</Text>
