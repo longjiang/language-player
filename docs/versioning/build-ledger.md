@@ -93,6 +93,7 @@ uploads and dev (Debug) builds, one row per commit, chronological.
 | 74 | 02a5ec4f | 2026-11-26 | — | dev 46 (Debug; active; lp-dev-46-ios-device-02a5ec4fc775.zip; 5e7896e5242d73129f6650c6ca89f041aa7d60dc59dd98d807713442ac2f1c2c) |
 | 75 | d119418c | 2026-11-26 | — | dev 47 (Debug; active; lp-dev-47-ios-device-d119418c966e.zip; bb7c3af3d56733b02f228581bb8f85c3d52013bcbea6677ebd1b7883724b3e87) |
 | 76 | a3a6faa5 | 2026-12-04 | 3.11.0 — iOS TestFlight (b32, consumed) | — |
+| 77 | 960a6a6d | 2026-12-06 | 3.12.0 — iOS TestFlight (b33, consumed) | — |
 
 ## Preserved working builds (deleted 2026-08-29)
 
