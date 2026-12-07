@@ -781,6 +781,10 @@ export default function ImageReaderPage() {
     }
     setPasteTargetEmpty(false);
     setPasteTargetOpen(true);
+    // Focus while the click's user activation is still current, so iOS opens
+    // the keyboard for the box (a later programmatic focus is not a gesture and
+    // would leave the box without a caret — and no caret means no Paste item).
+    requestAnimationFrame(() => pasteBoxRef.current?.focus());
   }, [addFiles]);
 
   /** Empty the paste box so a second paste shows only its own image. */
@@ -788,9 +792,17 @@ export default function ImageReaderPage() {
     if (pasteBoxRef.current) pasteBoxRef.current.replaceChildren();
   }, []);
 
+  /** Close the inline paste panel and drop anything it still holds. */
+  const closePasteBox = useCallback(() => {
+    log('image reader paste box: closed');
+    setPasteTargetOpen(false);
+    setPasteTargetEmpty(false);
+    resetPasteBox();
+  }, [resetPasteBox]);
+
   /**
-   * Paste into the box — the route that works on iOS Safari, where
-   * `navigator.clipboard.read()` never returns an image.
+   * Paste into the inline paste panel — the route that works on iOS Safari,
+   * where `navigator.clipboard.read()` never returns an image.
    *
    * The box must be **richly editable** (`contentEditable`, not a
    * `<textarea>`): WebKit's `supportedPasteboardTypesForCurrentSelection`
@@ -798,9 +810,12 @@ export default function ImageReaderPage() {
    * when `isContentRichlyEditable`, and returns `nil` when the element has no
    * selection at all (no caret). That nil is why a long-press on an unfocused
    * box shows the page's selection menu (Copy / Look Up / Translate) with no
-   * Paste item, rather than the edit menu. So the box is focused with a caret
-   * when it opens (`onOpenAutoFocus` below), and the user **taps** it instead
-   * of long-pressing.
+   * Paste item, rather than the edit menu. The Paste button focuses the box
+   * inside its click handler, and the user **taps** it instead of long-pressing.
+   *
+   * The panel is deliberately inline rather than a modal dialog: as a dialog,
+   * Radix's outside-tap dismissal closed it on the first touch (see the panel's
+   * own comment), destroying the edit menu the box exists to receive.
    *
    * On iOS the image usually arrives as an `<img>` WebKit inserts into the box
    * (its `src` is a `blob:` URL since WebKit bug 176986 — it used to be an
@@ -1047,6 +1062,68 @@ export default function ImageReaderPage() {
         </div>
       )}
 
+      {/*
+        Paste panel — the route for a clipboard whose image the Clipboard API
+        cannot read (iOS Safari).
+
+        Inline, NOT a modal dialog. As a Radix modal this box was dismissed by
+        the dialog's own outside-tap detection the moment it was touched
+        (`dismissableLayer.pointerDownOutside`, target outside the box), which
+        destroyed the edit menu the user was reaching for — twice. An editable
+        that must receive an OS paste gesture should sit in the page flow, with
+        no overlay, no focus trap and no outside-tap dismissal to fight.
+
+        The box must be RICHLY editable: WebKit serves image pasteboard types
+        only when `isContentRichlyEditable`, and no edit menu at all without a
+        selection, so the Paste button focuses it inside the click's user
+        activation.
+      */}
+      {pasteTargetOpen && (
+        <div className="mx-auto mb-3 w-full max-w-7xl px-4">
+          <div className="rounded-xl border border-border bg-card p-4">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <p className="text-sm font-medium text-foreground">{t('action.paste')}</p>
+              <button
+                type="button"
+                onClick={closePasteBox}
+                aria-label={t('action.close')}
+                title={t('action.close')}
+                className="rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <p className="mb-2 text-xs text-muted-foreground">{t('msg.paste_image_here')}</p>
+            <div
+              ref={pasteBoxRef}
+              contentEditable
+              suppressContentEditableWarning
+              role="textbox"
+              aria-label={t('msg.paste_image_here')}
+              tabIndex={0}
+              onPaste={pasteIntoBox}
+              className="min-h-[6rem] w-full cursor-text overflow-hidden rounded-lg border border-dashed border-border bg-muted/30 p-4 text-xs text-foreground outline-none focus:border-primary [&_img]:max-h-24 [&_img]:max-w-full"
+            />
+            {pasteTargetEmpty && (
+              <p className="mt-2 text-xs text-destructive">{t('msg.no_image_in_clipboard')}</p>
+            )}
+            <div className="mt-2 flex justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  closePasteBox();
+                  fileInputRef.current?.click();
+                }}
+                className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                {t('action.select_images')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {!loaded ? (
         /* Clamp the empty drop zone to the content container (logo → avatar)
            and leave a bottom margin so it doesn't hug the viewport edge. */
@@ -1224,96 +1301,6 @@ export default function ImageReaderPage() {
           <DialogTitle className="sr-only">
             {previewEntry?.title || previewEntry?.name || t('title.image_reader')}
           </DialogTitle>
-        </DialogContent>
-      </Dialog>
-
-      {/*
-        Paste box — the route for a clipboard whose image the Clipboard API
-        cannot read (iOS Safari).
-
-        It must be a RICHLY editable element: WebKit serves image pasteboard
-        types only when `isContentRichlyEditable`, and offers no edit menu at
-        all when the element has no selection. So `onOpenAutoFocus` puts the
-        caret in the box instead of letting the dialog focus its close button —
-        a box without a caret is exactly what makes a long-press fall through to
-        the page's selection menu (Copy / Look Up / Translate / no Paste).
-      */}
-      <Dialog
-        open={pasteTargetOpen}
-        onOpenChange={(o) => {
-          log(`image reader paste box: dialog ${o ? 'open' : 'close'}`);
-          setPasteTargetOpen(o);
-          if (!o) {
-            setPasteTargetEmpty(false);
-            resetPasteBox();
-          }
-        }}
-      >
-        <DialogContent
-          overlayClassName="z-[70]"
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            pasteBoxRef.current?.focus();
-          }}
-          onFocusOutside={(event) => {
-            // Radix dismisses a modal dialog when focus leaves its layer, and on
-            // iOS focus leaves constantly while the user works inside an
-            // editable: the keyboard taking first responder, then the text
-            // interaction menu (the Paste bubble). That dismissed this dialog
-            // the moment the user tapped or long-pressed the box — taking the
-            // very edit menu they were reaching for with it.
-            //
-            // Focus moving is not a dismiss intent here. The × button, the
-            // "Select images" button, and a tap outside (pointer-down outside,
-            // still enabled) are.
-            event.preventDefault();
-            log('image reader paste box: focus left the dialog — kept open');
-          }}
-          onInteractOutside={(event) => {
-            // Evidence, not behaviour: if the box still closes on a device, this
-            // line says which interaction Radix treated as "outside" (a tap it
-            // scored against the overlay rather than the box, say).
-            const target = event.target as Node | null;
-            const insideBox = !!target && !!pasteBoxRef.current?.contains(target);
-            log('image reader paste box: interaction outside the dialog', {
-              type: event.type,
-              insideBox,
-            });
-            // An interaction that reached the box is never a dismiss intent,
-            // whatever Radix concluded from the target it saw.
-            if (insideBox) event.preventDefault();
-          }}
-        >
-          <DialogTitle>{t('action.paste')}</DialogTitle>
-          <div className="space-y-3">
-            <p className="text-xs text-muted-foreground">{t('msg.paste_image_here')}</p>
-            <div
-              ref={pasteBoxRef}
-              contentEditable
-              suppressContentEditableWarning
-              role="textbox"
-              aria-label={t('msg.paste_image_here')}
-              tabIndex={0}
-              onPaste={pasteIntoBox}
-              className="min-h-[6rem] w-full cursor-text overflow-hidden rounded-lg border border-dashed border-border bg-muted/30 p-4 text-xs text-foreground outline-none focus:border-primary [&_img]:max-h-24 [&_img]:max-w-full"
-            />
-            {pasteTargetEmpty && (
-              <p className="text-xs text-destructive">{t('msg.no_image_in_clipboard')}</p>
-            )}
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => {
-                  setPasteTargetOpen(false);
-                  fileInputRef.current?.click();
-                }}
-                className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-              >
-                <Upload className="h-3.5 w-3.5" />
-                {t('action.select_images')}
-              </button>
-            </div>
-          </div>
         </DialogContent>
       </Dialog>
 

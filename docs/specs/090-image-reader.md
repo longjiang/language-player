@@ -111,9 +111,10 @@ paginated reader, with a thumbnail sidebar for multi-image navigation. It is
   so no RECORD_AUDIO / NSMicrophoneUsageDescription is added.
 - **Paste** button + global **Ctrl/Cmd+V** clipboard-image paste: web `paste`
   event / `navigator.clipboard.read()` / a `data:` image inside a `text/html`
-  clipboard payload, with a **paste box** dialog as the fallback when the
-  Clipboard API returns no image — that box is a richly editable element, the
-  only kind WebKit serves image types to (iOS Safari; § Revision, 2026-12-07);
+  clipboard payload, with an inline **paste box** panel as the fallback when
+  the Clipboard API returns no image — that box is a richly editable element
+  (not a modal), the only kind WebKit serves image types to (iOS Safari;
+  § Revision, 2026-12-07);
   mobile `expo-clipboard` `getImageAsync`.
 - **OS file-open** routing — **unimplemented / removed.** Previously the mobile
   `lib/file-open.ts` sent OS-opened images here (consumed on focus), but the
@@ -316,10 +317,10 @@ on the error channel with its error name and message. See § Revision, 2026-12-0
 - Paste with an image on the clipboard: the Paste button adds and OCRs it
   through `navigator.clipboard.read()` (the log says `image via api`). Where
   that API returns no image — iOS Safari does not expose image types — the
-  **paste box** opens with its caret placed; tapping the box and choosing
-  **Paste** adds the image (the log says `image via inserted <img>`), and a
-  clipboard with no image reports `msg.no_image_in_clipboard` in the box. The
-  box must be tapped, not long-pressed: a long-press starts a page text
+  inline **paste box** opens with its caret placed; tapping the box and
+  choosing **Paste** adds the image (the log says `image via inserted <img>`),
+  and a clipboard with no image reports `msg.no_image_in_clipboard` in the box.
+  The box must be tapped, not long-pressed: a long-press starts a page text
   selection, whose menu has no Paste item.
 - A camera-roll photo (HEIC) or a macOS screenshot (TIFF) that reaches the page
   through the picker or a drop is converted to PNG/JPEG by the downscale step;
@@ -392,18 +393,18 @@ on the error channel with its error name and message. See § Revision, 2026-12-0
      (`imageFileFromSrc`). The box is then emptied so the next paste starts
      clean. When a browser *does* put the file on the event, that takes
      precedence and the insertion is suppressed.
-  3. **The dialog must not dismiss when focus leaves it.** The box lives in a
-     Radix `Dialog`, which by default closes a modal when focus moves outside
-     its layer — and on iOS focus leaves constantly while the user works inside
-     an editable (the keyboard taking first responder, then the text
-     interaction menu). That dismissed the dialog the instant the box was
-     tapped or long-pressed, taking the very Paste bubble the user was reaching
-     for with it. The content now cancels `onFocusOutside`, and an interaction
-     that Radix scores as "outside" but whose target is inside the box is
-     cancelled too. Closing stays available where intent is explicit: the ×
-     button, `Select images`, Escape, and a tap on the overlay (pointer-down
-     outside). `onInteractOutside` logs the interaction and whether it hit the
-     box, so a device report of "it closed again" names its own cause.
+  3. **The box is inline, not a modal.** It first shipped inside a Radix
+     `Dialog`, which dismissed itself on the box's own first touch:
+     `dismissableLayer.pointerDownOutside` fired with a target outside the box,
+     so the dialog tore down and took the edit menu the user was reaching for
+     with it (confirmed from the device log). Guarding the dialog's
+     `onFocusOutside` did not help — the dismissing path was the pointer path.
+     An editable that has to receive an OS paste gesture now sits in the page
+     flow, with no overlay, no focus trap and no outside-tap dismissal: the
+     Paste button opens it in the main column, it closes with its own × button,
+     and `Select images` remains beside it. Its caret is placed inside the
+     button's click handler (a later programmatic focus is not a user gesture,
+     and no caret means no Paste item).
 
   An earlier revision the same day concluded from the same iPad report that
   pasting an image is impossible on iOS and removed the box, hiding the Paste
