@@ -274,8 +274,8 @@ export function TextActionMenu({
         {renderColumn && (
           <div
             className={centered
-              ? `w-full text-center text-muted-foreground ${translationClass}`
-              : `min-w-0 ${translationBelow ? '' : `${sideBySideBreakpoint}:pt-0`} text-muted-foreground ${translationClass}`}
+              ? `w-full whitespace-pre-line text-center text-muted-foreground ${translationClass}`
+              : `min-w-0 whitespace-pre-line ${translationBelow ? '' : `${sideBySideBreakpoint}:pt-0`} text-muted-foreground ${translationClass}`}
             lang={translationGlyphLang}
             dir={translationDir}
             style={

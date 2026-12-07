@@ -333,6 +333,14 @@ export function AlignedTranslation({
       probe.style.fontStyle = rcs.fontStyle;
       probe.style.fontSize = `${trSize}px`;
       probe.style.lineHeight = `${lh2r}px`;
+      // A block's hard line breaks are structure (SPEC-087 §3): the L2 renders
+      // them as real breaks, the translation carries the same breaks, and the
+      // grid pairs them line for line. `pre-line` breaks the probe at those
+      // newlines while still collapsing spaces exactly like the row spans
+      // (`whitespace-nowrap`) and the translation column
+      // (`whitespace-pre-line`) do, so the sliced lines match what a browser
+      // lays out for the same string.
+      probe.style.whiteSpace = 'pre-line';
       const node = probe.firstChild as Text | null;
       const lines: LineSlice[] = [];
       if (node && node.length > 0) {

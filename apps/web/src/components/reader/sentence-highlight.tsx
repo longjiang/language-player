@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { renderInlineMarkdown } from '@/components/text-action-panels';
 import { HIGHLIGHT_CLASS } from '@/lib/highlight';
 import {
@@ -76,18 +76,32 @@ export function SegmentedTranslation({
 
   return (
     <>
-      {map.tr.map((seg, i) => (
-        <span
-          key={i}
-          // The active translation sentence uses the shared highlight pair
-          // (SPEC-046 §1.4): the dark-mode foreground is a bright version of
-          // the brand purple, because a primary-colored foreground was
-          // illegible on the tinted background.
-          className={i === activeTrIndex ? `rounded-sm ${HIGHLIGHT_CLASS}` : undefined}
-        >
-          {renderInlineMarkdown(text.slice(seg.start, seg.end))}
-        </span>
-      ))}
+      {map.tr.map((seg, i) => {
+        const raw = text.slice(seg.start, seg.end);
+        // A line's last segment carries its trailing hard break, so the
+        // segments cover the whole translation. Render that break OUTSIDE the
+        // highlightable span: the hover highlight must stop at the line's last
+        // glyph, not paint on to the column edge (SPEC-087 §3 sentence
+        // highlight). The parent column is `whitespace-pre-line`, so the break
+        // still renders as a real line break.
+        const bodyEnd = raw.replace(/[\r\n]+$/, '').length;
+        const body = raw.slice(0, bodyEnd);
+        const breaks = raw.slice(bodyEnd);
+        return (
+          <Fragment key={i}>
+            <span
+              // The active translation sentence uses the shared highlight pair
+              // (SPEC-046 §1.4): the dark-mode foreground is a bright version of
+              // the brand purple, because a primary-colored foreground was
+              // illegible on the tinted background.
+              className={i === activeTrIndex ? `rounded-sm ${HIGHLIGHT_CLASS}` : undefined}
+            >
+              {renderInlineMarkdown(body)}
+            </span>
+            {breaks}
+          </Fragment>
+        );
+      })}
     </>
   );
 }
