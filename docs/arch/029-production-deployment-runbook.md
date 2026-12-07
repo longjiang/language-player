@@ -296,12 +296,14 @@ Restart with the previous dependency set if a new requirement broke the app
 
 **Store record:** App Store Connect app ID `6520385296` · bundle ID
 `ca.zerotohero.go` · full build/QA/upload details in [SPEC-048 § 3](../specs/048-mobile-release-plan.md) ·
-**last upload:** 3.11.0 build 32 → App Store Connect / TestFlight (uploaded
-2026-12-04 — AI Chat screens, the Study → Word List screen, Focus on Form chips
-and the Can-Do section in textbook tasks, corrective feedback in composition
-and role-play tasks, spoken-answer recording, and the popup-dictionary fixes;
-the archive needed the Hermes `import()` fix in SPEC-048 § "Problems
-encountered" § 4) ·
+**last upload:** 3.12.0 build 33 → App Store Connect / TestFlight (uploaded
+2026-12-06 from `960a6a6d` — the Level Test port and its onboarding level step,
+the Learning Path screen, shelf cloud sync for books and images (SPEC-130),
+EPUB reading-progress sync (SPEC-065), a per-language image gallery, IPA
+phonetic typography, and reader indent/line-pitch fixes; the archive was the
+first to be built after a full `expo prebuild`, because this checkout's `ios/`
+and `android/` still predated `expo-audio`, `expo-image-picker` and
+`react-native-uiscene-bridge` — see § 4.2 note 3) ·
 **b32 tester note:** set with `scripts/appstore-beta-note.mjs 3.11.0 32`
 (2026-12-04, 1,758 chars, read back and verified) once the ASC API key was
 restored at `scripts/AuthKey_27QTP89G4X.p8` ·
@@ -372,6 +374,22 @@ and verify the embedded bundle contains the production URL and no localhost
 >    exactly as produced by a prior export (committed at
 >    `scripts/export-options/ExportOptions-app-store-connect.plist`),
 >    and do **not** chase a missing local Distribution cert — that is expected.
+>
+> 3. **On a machine that has not built recently, regenerate the native
+>    projects *and* install dependencies first — a stale `ios/` and a stale
+>    `node_modules` fail differently and both look like a code bug.**
+>    `apps/mobile/ios` and `apps/mobile/android` are gitignored, so each
+>    checkout keeps its own copy and neither follows `package.json`. Before
+>    archiving, run `npm install` (a dependency added by another machine is
+>    simply absent here), then `npx expo prebuild --platform ios --clean`
+>    and `--platform android` as well: `verify-version.mjs` checks *both*
+>    native projects and fails the gate on the Android one even for an
+>    iOS-only upload. Check the regenerated `ios/LanguagePlayer3/Info.plist`
+>    reports the intended `CFBundleShortVersionString`/`CFBundleVersion`
+>    and contains the current permission strings — a project from an older
+>    release silently lacks `NSMicrophoneUsageDescription` and the ADR-0055
+>    `UISceneConfiguration`, and the latter makes iOS 27 kill the app at
+>    launch. Seen on 3.12.0 (b33), 2026-12-06.
 
 Release artifacts are **never stored on the Desktop**. They go to the
 repo-local, gitignored temp folder `tmp/release/` (repo root) and are deleted
