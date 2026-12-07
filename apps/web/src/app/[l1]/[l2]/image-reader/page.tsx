@@ -28,14 +28,9 @@ import {
   type ShelfCandidate,
   type ShelfRemoval,
 } from '@/components/reader/shelf-first-enable-prompt';
-import { IMAGE_SYNC_MAX_BYTES, FREE_SHELF_PER_LANGUAGE, PRO_SHELF_PER_LANGUAGE } from '@langplayer/shared';
+import { IMAGE_SYNC_MAX_BYTES, FREE_SHELF_PER_LANGUAGE, PRO_SHELF_PER_LANGUAGE, remoteShelfItems, shelfSurfaceHasContent } from '@langplayer/shared';
 import type { ShelfItem } from '@langplayer/shared';
-import {
-  downloadShelfFile,
-  remoteImagesForLanguage,
-  sha256OfBlob,
-  shelfSurfaceHasContent,
-} from '@/lib/shelf-sync';
+import { downloadShelfFile, sha256OfBlob } from '@/lib/shelf-sync';
 import { log, logerr, logwarn } from '@/lib/logger';
 import {
   ImageIcon, Loader2, Clipboard, Upload, X, Plus, PanelRight, PanelRightClose, TriangleAlert, RefreshCw,
@@ -629,7 +624,7 @@ export default function ImageReaderPage() {
     const localKeys = new Set(images.map((im) => im.sha256).filter(Boolean) as string[]);
     const l2Primary = l2.code;
     setRemoteImages(
-      remoteImagesForLanguage(shelf.items, localKeys, l2Primary) as ShelfItem[],
+      remoteShelfItems(shelf.items, localKeys, 'image', l2Primary) as ShelfItem[],
     );
   }, [images, initialized, l2.code, shelf.items]);
 

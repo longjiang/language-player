@@ -2,9 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   isAvailableOffline,
-  remoteImagesForLanguage,
   setAvailableOffline,
-  shelfSurfaceHasContent,
   sha256OfBlob,
 } from './shelf-sync';
 
@@ -65,43 +63,3 @@ describe('sha256OfBlob', () => {
   });
 });
 
-describe('remoteImagesForLanguage', () => {
-  const item = (sha: string, l2: string, kind = 'image') => ({ kind, sha256: sha, l2 });
-
-  it('lists shelf images of this language that the device does not hold', () => {
-    const remote = remoteImagesForLanguage(
-      [item('a', 'fr'), item('b', 'fr')],
-      ['a'],
-      'fr',
-    );
-    expect(remote.map((r) => r.sha256)).toEqual(['b']);
-  });
-
-  it('shows an untagged item everywhere, like the book shelf', () => {
-    expect(remoteImagesForLanguage([item('c', '')], [], 'fr')).toHaveLength(1);
-  });
-
-  it('never lists another language, and never a book', () => {
-    const remote = remoteImagesForLanguage(
-      [item('d', 'ja'), item('e', 'fr', 'ebook'), item('f', 'fr')],
-      [],
-      'fr',
-    );
-    expect(remote.map((r) => r.sha256)).toEqual(['f']);
-  });
-
-  it('does not repeat an image this device already has', () => {
-    expect(remoteImagesForLanguage([item('g', 'fr')], ['g'], 'fr')).toHaveLength(0);
-  });
-});
-
-describe('shelfSurfaceHasContent', () => {
-  it('counts a shelf image as content, so a fresh device still renders its sidebar', () => {
-    expect(shelfSurfaceHasContent(0, 3)).toBe(true);
-    expect(shelfSurfaceHasContent(2, 0)).toBe(true);
-  });
-
-  it('is empty only when there is nothing anywhere', () => {
-    expect(shelfSurfaceHasContent(0, 0)).toBe(false);
-  });
-});

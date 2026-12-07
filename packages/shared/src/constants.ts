@@ -421,3 +421,38 @@ export interface ShelfResponse {
 export function shelfLimitFor(isPro: boolean): number {
   return isPro ? PRO_SHELF_PER_LANGUAGE : FREE_SHELF_PER_LANGUAGE;
 }
+
+/**
+ * Shelf items a surface should show as "cloud only" — on the account, not on
+ * this device (SPEC-130).
+ *
+ * Each surface owns its own kind: the book shelf asks for `ebook`, the image
+ * reader for `image`. An untagged item shows everywhere, the same rule the book
+ * shelf uses for a book imported before languages were tagged.
+ *
+ * Matching is by the shelf key, so an item already held here is never offered
+ * again. Both apps had to learn this separately (an image rendered as a book
+ * card; a fresh device hiding its shelf), which is why it lives here now.
+ */
+export function remoteShelfItems(
+  items: readonly { kind: string; sha256: string; l2: string }[],
+  localKeys: Iterable<string>,
+  kind: ShelfKind,
+  l2: string,
+): { kind: string; sha256: string; l2: string }[] {
+  const local = new Set(localKeys);
+  return items.filter(
+    (item) => item.kind === kind && (item.l2 === l2 || !item.l2) && !local.has(item.sha256),
+  );
+}
+
+/**
+ * Whether a surface has anything to show: local items, or shelf items this
+ * device could download.
+ *
+ * Testing only the local count hides the cloud items on exactly the device that
+ * needs them — the book shelf and the image reader both shipped that bug once.
+ */
+export function shelfSurfaceHasContent(localCount: number, remoteCount: number): boolean {
+  return localCount + remoteCount > 0;
+}
