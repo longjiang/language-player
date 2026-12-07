@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ClipboardEvent as ReactClipboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import {
   imageReaderOcrPrompt,
   IMAGE_READER_OCR_PROMPT_REVISION,
@@ -22,6 +22,7 @@ import { loadImageGallery, saveImageGallery } from '@/lib/image-reader-store';
 import { isUnreadableRecordError } from '@/lib/epub-store';
 import { epubStorageErr } from '@/lib/epub-log';
 import { downscaleImage } from '@/lib/downscale-image';
+import { isImagePasteUnavailable } from '@/lib/image-paste-support';
 import {
   FirstEnablePrompt,
   useFirstEnable,
@@ -37,8 +38,14 @@ import {
   CloudDownload,
 } from 'lucide-react';
 
-/** Accepted image MIME types (mirrors msg.image_reader_supported). */
-const IMAGE_ACCEPT = 'image/png,image/jpeg,image/gif,image/webp';
+/**
+ * Image types the file picker offers. The four web-safe raster types are what
+ * `msg.image_reader_supported` advertises; HEIC/HEIF/TIFF are added because
+ * that is what Safari and iOS hand over (a camera-roll photo, a macOS
+ * screenshot) — see `isSupportedImage`.
+ */
+const IMAGE_ACCEPT =
+  'image/png,image/jpeg,image/gif,image/webp,image/heic,image/heif,image/tiff,image/bmp';
 
 /** One OCR request must not spin forever. The vision model can take ~30s for a
  *  dense page; a request that never settles would leave the spinner up with no
@@ -70,8 +77,23 @@ interface ImageEntry {
   ocrRevision?: number;
 }
 
+/**
+ * Whether a picked or dropped file is an image worth ingesting.
+ *
+ * Beyond the four web-safe raster types this accepts what Safari/iOS actually
+ * produce — HEIC/HEIF from the camera roll, TIFF from a macOS screenshot,
+ * BMP — because every ingest path already sends the bytes through
+ * `downscaleImage` (a canvas), which re-encodes to PNG/JPEG for `/vision`.
+ * That conversion is done by the browser's own image decoder, so a type this
+ * browser cannot decode (TIFF in Chrome) ends in the normal "couldn't load
+ * images" notice instead of being silently refused as "not an image".
+ *
+ * This is about *formats*. It does not make pasting work on iOS: there the
+ * pasteboard cannot deliver a photo at all, in any format — see
+ * `isImagePasteUnavailable`.
+ */
 function isSupportedImage(file: File): boolean {
-  return /^image\/(png|jpeg|gif|webp)$/.test(file.type);
+  return /^image\/(png|jpe?g|gif|webp|heic|heif|tiff?|bmp)$/i.test(file.type);
 }
 
 /** `Name: message` for a caught error, for the storage error log. */
@@ -230,12 +252,16 @@ export default function ImageReaderPage() {
   const [notice, setNotice] = useState<string | null>(null);
   /** Id of the image whose full-size preview dialog is open (current image). */
   const [previewId, setPreviewId] = useState<string | null>(null);
-  /** True while the paste-target dialog is open (the iOS Safari fallback —
-   *  `navigator.clipboard.read()` cannot deliver a copied photo there). */
-  const [pasteTargetOpen, setPasteTargetOpen] = useState(false);
-  /** True after a paste into that dialog's box produced no image. */
-  const [pasteTargetEmpty, setPasteTargetEmpty] = useState(false);
-  const pasteBoxRef = useRef<HTMLDivElement>(null);
+  /**
+   * True where an image copied in another app can never reach the page
+   * (iPhone/iPad) — the Paste button is hidden there instead of offered and
+   * then failing. See `isImagePasteUnavailable`.
+   */
+  const [pasteUnavailable] = useState(
+    () =>
+      typeof navigator !== 'undefined' &&
+      isImagePasteUnavailable(navigator.userAgent, navigator.maxTouchPoints),
+  );
   // Standard right-side sidebar: persistent collapsible panel on desktop, sheet on mobile.
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -747,45 +773,18 @@ export default function ImageReaderPage() {
     e.preventDefault();
     log(`image reader paste: image via paste-event (${files.length} file(s)) ${clipboardPayloadShape(e.clipboardData)}`);
     addFiles(files);
-    // A paste that lands outside the fallback dialog's box still counts, so the
-    // dialog must not stay open over the image it just added.
-    setPasteTargetOpen(false);
   }, [addFiles]);
 
   /**
-   * Paste into the fallback dialog's box — the iOS Safari path.
+   * Paste button. Tries the Clipboard API (reliable on desktop Chromium,
+   * Android Chrome and desktop Safari), then an image embedded as a `data:`
+   * URL in an HTML payload, then reports that the clipboard has no image.
    *
-   * A paste **event** is the documented cross-device way to receive a copied
-   * photo, but iOS only fills `clipboardData` when the paste target is editable
-   * (a `<textarea>` would receive text only), so the box is `contentEditable`.
-   */
-  const pasteIntoBox = useCallback((e: ReactClipboardEvent<HTMLDivElement>) => {
-    log(`image reader paste event: ${clipboardPayloadShape(e.clipboardData)}`);
-    const files = imageFilesFromClipboard(e.clipboardData);
-    // iOS inserts the pasted image into the box when the default is not
-    // prevented; the files are already in hand, so suppress it.
-    e.preventDefault();
-    // The window handler above listens on `window`, and React's synthetic
-    // event calls the native `stopPropagation` too — without this the same
-    // image would be added twice.
-    e.stopPropagation();
-    if (files.length === 0) {
-      setPasteTargetEmpty(true);
-      return;
-    }
-    log(`image reader paste: image via paste-event (${files.length} file(s))`);
-    setPasteTargetEmpty(false);
-    setPasteTargetOpen(false);
-    if (pasteBoxRef.current) pasteBoxRef.current.textContent = '';
-    addFiles(files);
-  }, [addFiles]);
-
-  /**
-   * Paste button. Tries the Clipboard API first (reliable on desktop
-   * Chromium/Android Chrome), then the HTML payload, and only then falls back
-   * to a paste-target dialog — iOS Safari commonly exposes no `image/*` type
-   * and rejects `navigator.clipboard.read()`, so the paste event is the only
-   * route that works there (SPEC-090 § Revision, 2026-12-06).
+   * The button is not rendered where pasting an image is impossible in the
+   * first place (`pasteUnavailable`, iOS/iPadOS) — see
+   * `isImagePasteUnavailable` for why a paste *target* cannot rescue it: with
+   * an image-only pasteboard WebKit offers no Paste item at all, so no paste
+   * event ever fires. (SPEC-090 § Revision, 2026-12-07.)
    */
   const pasteFromButton = useCallback(async () => {
     const canRead = typeof navigator.clipboard?.read === 'function';
@@ -810,36 +809,22 @@ export default function ImageReaderPage() {
           addFiles([htmlFile]);
           return;
         }
-        log(`image reader paste: no image in ${items.length} clipboard item(s); falling back to paste target`);
+        log(`image reader paste: no image in ${items.length} clipboard item(s)`);
       } catch (err) {
-        // non-info-level: the Clipboard API itself failed (iOS Safari, a
-        // permission denial, or no user gesture) — the stack is the only
-        // evidence of which, and this is the device-only failure the fallback
-        // exists for.
+        // non-info-level: the Clipboard API itself failed (a permission
+        // denial, no user gesture, or an unfocused document) — the stack is
+        // the only evidence of which.
         logerr(`image reader paste: navigator.clipboard.read failed — ${errMsg(err)}`);
-        log('image reader paste: falling back to paste target after a clipboard.read error');
       }
-    } else {
-      log('image reader paste: falling back to paste target (no clipboard.read)');
     }
-    setPasteTargetEmpty(false);
-    setPasteTargetOpen(true);
-  }, [addFiles]);
+    setNotice(t('msg.no_image_in_clipboard'));
+  }, [addFiles, t]);
 
   // Global Ctrl/Cmd+V handler — intercept image pastes on all OSes.
   useEffect(() => {
     window.addEventListener('paste', handlePaste as EventListener);
     return () => window.removeEventListener('paste', handlePaste as EventListener);
   }, [handlePaste]);
-
-  // Radix focuses the dialog's close button on open, but the paste box is the
-  // whole point of this dialog — and iOS only offers its Paste menu on a
-  // focused editable target.
-  useEffect(() => {
-    if (!pasteTargetOpen) return;
-    const timer = window.setTimeout(() => pasteBoxRef.current?.focus(), 50);
-    return () => window.clearTimeout(timer);
-  }, [pasteTargetOpen]);
 
   const handleDrop = useCallback((e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -920,15 +905,20 @@ export default function ImageReaderPage() {
           <Upload className="h-3.5 w-3.5" />
           {t('action.select_images')}
         </button>
-        <button
-          type="button"
-          onClick={() => void pasteFromButton()}
-          className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-        >
-          <Clipboard className="h-3.5 w-3.5" />
-          {t('action.paste')}
-        </button>
+        {!pasteUnavailable && (
+          <button
+            type="button"
+            onClick={() => void pasteFromButton()}
+            className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+          >
+            <Clipboard className="h-3.5 w-3.5" />
+            {t('action.paste')}
+          </button>
+        )}
       </div>
+      {pasteUnavailable && (
+        <p className="max-w-sm text-xs text-muted-foreground">{t('msg.image_paste_unsupported_ios')}</p>
+      )}
     </div>
   );
 
@@ -945,14 +935,16 @@ export default function ImageReaderPage() {
           <Upload className="h-3 w-3" />
           {t('action.select_images')}
         </button>
-        <button
-          type="button"
-          onClick={() => void pasteFromButton()}
-          className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-        >
-          <Clipboard className="h-3 w-3" />
-          {t('action.paste')}
-        </button>
+        {!pasteUnavailable && (
+          <button
+            type="button"
+            onClick={() => void pasteFromButton()}
+            className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+          >
+            <Clipboard className="h-3 w-3" />
+            {t('action.paste')}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -1214,52 +1206,6 @@ export default function ImageReaderPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Paste target — the fallback for a clipboard the API cannot read (iOS
-          Safari). The user long-presses the box and taps Paste; the paste event
-          then delivers the photo. Desktop never reaches this. */}
-      <Dialog
-        open={pasteTargetOpen}
-        onOpenChange={(o) => {
-          setPasteTargetOpen(o);
-          if (!o) {
-            setPasteTargetEmpty(false);
-            if (pasteBoxRef.current) pasteBoxRef.current.textContent = '';
-          }
-        }}
-      >
-        <DialogContent overlayClassName="z-[70]">
-          <DialogTitle>{t('action.paste')}</DialogTitle>
-          <div className="space-y-3">
-            <p className="text-xs text-muted-foreground">{t('msg.paste_image_here')}</p>
-            <div
-              ref={pasteBoxRef}
-              contentEditable
-              suppressContentEditableWarning
-              role="textbox"
-              aria-label={t('msg.paste_image_here')}
-              tabIndex={0}
-              onPaste={pasteIntoBox}
-              className="min-h-[6rem] w-full cursor-text rounded-lg border border-dashed border-border bg-muted/30 p-4 text-xs text-foreground outline-none focus:border-primary"
-            />
-            {pasteTargetEmpty && (
-              <p className="text-xs text-destructive">{t('msg.no_image_in_clipboard')}</p>
-            )}
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => {
-                  setPasteTargetOpen(false);
-                  fileInputRef.current?.click();
-                }}
-                className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-              >
-                <Upload className="h-3.5 w-3.5" />
-                {t('action.select_images')}
-              </button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
