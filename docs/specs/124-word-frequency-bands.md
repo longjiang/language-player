@@ -752,6 +752,16 @@ the count naturally, but manually guessing labels to make the residual zero is o
   ~9.5 videos/sec across four shards versus 1–2 single-process, with zero watchdog kills needed in
   the steady state.
 
+  **Turkish completed (2026-12-07).** All 28,562 catalog videos are now counted — 28,547 in the
+  register (59,544 entries, 16.2 M tokens) with the exact 110/111/221/442/883/1,767/3,534 head
+  ladder. Getting there needed three more fixes beyond the shard supervisor: `tur_finish.py` records
+  the **explicit set of processed video ids** (counter-based tallies drifted across recycled
+  processes, once counting the shared seed as work and once resetting it), seeds every shard with the
+  same prior counts but tracks its own video slice, and accepts `--lo`/`--hi`/`--skip-ids` so a final
+  sweep covered exactly the 5,330 uncovered videos without re-counting any. Verified after the merge:
+  **0 of 28,562 videos missing**. The merge unions the id sets and takes the per-key maximum of the
+  counts, because each state file already contains the shared prior.
+
 ## Acceptance criteria
 
 - [x] `data/word_frequency.db` exists with per-register rows, `lemma+POS` keys, `docfreq` and a
@@ -790,11 +800,11 @@ the count naturally, but manually guessing labels to make the residual zero is o
 - [ ] Every language with a **usable register pair** has both registers fetched to the C2 boundary
       (P6). Web is not required beyond `fr`/`en`/`de`; documented single-register exceptions do not
       block this criterion.
-- [x] **Full platform ingestion — 36 of 37 languages.** Full-catalog registers and validated
+- [x] **Full platform ingestion — 37 of 37 languages.** Full-catalog registers and validated
       doubling bands exist for ar, bg, ca, cs, da, de, el, en, es, fa, fi, fr, hr, hu, hy, id, is,
       it, ja, ko, lt, lv, mk, ms, nb, nl, pl, pt, ro, ru, sk, sl, sv, uk, vi and zh. The 0.5 platform
-      weight is now backed by the complete catalog for the three-register languages. Turkish is
-      blocked by its analyzer, not by scope (see P7).
+      weight is now backed by the complete catalog for the three-register languages. Turkish, the
+      last holdout, is complete (P7).
 - [ ] `hy`/`hi`/`ta`/`ur` each have either a validated corpus-to-bands rollout or a recorded failed
       probe; existing `hi`/`ta`/`ur` Zipf coverage is reused, and Armenian's missing Zipf list is
       explicitly resolved or left unmapped (P8). **Deferred** — see the P8 entry above; these four
