@@ -22,6 +22,13 @@ import {
 import { log, logwarn } from '@/lib/logger';
 
 const STORAGE_KEY = 'zthSrsProgress';
+/**
+ * Identifies each mounted hook instance in the hydration log. Hydration is
+ * supposed to happen ONCE per page load (ADR-0040); a list page that mounts
+ * the hook per card shows up here as one `GET /srs` per card, which is how the
+ * saved-words regression (83 deck fetches for 83 words) was found.
+ */
+let srsInstanceCount = 0;
 /** Bound the orphan-prune delete batch per run (see pruneOrphans). */
 const MAX_ORPHAN_PRUNE_PER_RUN = 25;
 
@@ -68,6 +75,7 @@ export function removeCardFromStorage(l2Code: string, wordId: string): void {
  *   cards only.
  */
 export function useSrs() {
+  const instanceId = useRef(++srsInstanceCount).current;
   const { data: session, status } = useSession();
   const { getSrs, putSrsCard } = useUserDataColumns();
   const [store, setStore] = useState<SrsProgressStore>(createSrsStore());
@@ -102,11 +110,17 @@ export function useSrs() {
     if (cloudAttemptInFlight.current) return;
     cloudAttemptInFlight.current = true;
     let cancelled = false;
+    // One deck fetch per instance. A surface that renders N cards must own a
+    // single hook and pass the resulting status down, not mount this per card.
+    log('[SRS] hydrate: instance=%d fetching GET /srs', instanceId);
     (async () => {
       try {
         await flushAllPendingSrsOps({ putSrsCard, deleteSrsCard, deleteSrsCardsBatch });
+        const srsFetchStart = Date.now();
         const res = await getSrs();
         if (cancelled) return;
+        log('[SRS] hydrate: instance=%d GET /srs returned %d language(s) in %dms',
+          instanceId, Object.keys(res.cards ?? {}).length, Date.now() - srsFetchStart);
         const cloud = { cards: res.cards ?? {} };
         const cloudDayStart = (() => {
           const d = new Date();
@@ -182,7 +196,7 @@ export function useSrs() {
       }
     })();
     return () => { cancelled = true; };
-  }, [status, loaded, getSrs, cloudHydrated, cloudRetry]);
+  }, [status, loaded, getSrs, cloudHydrated, cloudRetry, instanceId]);
 
   // ── Persist to localStorage whenever the store changes (no full-blob sync) ──
   useEffect(() => {
