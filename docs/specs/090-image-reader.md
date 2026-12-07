@@ -111,9 +111,10 @@ paginated reader, with a thumbnail sidebar for multi-image navigation. It is
   so no RECORD_AUDIO / NSMicrophoneUsageDescription is added.
 - **Paste** button + global **Ctrl/Cmd+V** clipboard-image paste: web `paste`
   event / `navigator.clipboard.read()` / a `data:` image inside a `text/html`
-  clipboard payload. **Not offered on iPhone/iPad**, where an image copied in
-  another app can never reach a web page (§ Revision, 2026-12-07); mobile
-  `expo-clipboard` `getImageAsync`.
+  clipboard payload, with a **paste box** dialog as the fallback when the
+  Clipboard API returns no image — that box is a richly editable element, the
+  only kind WebKit serves image types to (iOS Safari; § Revision, 2026-12-07);
+  mobile `expo-clipboard` `getImageAsync`.
 - **OS file-open** routing — **unimplemented / removed.** Previously the mobile
   `lib/file-open.ts` sent OS-opened images here (consumed on focus), but the
   OS file-open feature was **discarded** because a Release build black-screens
@@ -233,7 +234,7 @@ PDF page entries are still unaffected (`IMAGE_OCR_PROMPT` is unchanged).
 
 Keys: `title.image_reader`, `msg.drop_images_here`, `msg.image_reader_supported`,
 `msg.image_reader_empty`, `msg.image_reader_ocr_error`,
-`msg.no_image_in_clipboard`, `msg.image_paste_unsupported_ios`,
+`msg.no_image_in_clipboard`, `msg.paste_image_here`,
 `action.select_images`,
 `action.paste`. (All locales.)
 
@@ -313,11 +314,13 @@ on the error channel with its error name and message. See § Revision, 2026-12-0
   thumbnails appear, the first new image opens **and starts OCR immediately**
   (no thumbnail tap needed), and blocks render in the paginated reader.
 - Paste with an image on the clipboard: the Paste button adds and OCRs it
-  through `navigator.clipboard.read()` (the log says `image via api`), and a
-  clipboard with no image reports `msg.no_image_in_clipboard`. On iPhone/iPad
-  the button is **absent** — the page shows `msg.image_paste_unsupported_ios`
-  in its place, because WebKit never offers Paste for an image-only pasteboard
-  (§ Revision, 2026-12-07). Use **Select images** there.
+  through `navigator.clipboard.read()` (the log says `image via api`). Where
+  that API returns no image — iOS Safari does not expose image types — the
+  **paste box** opens with its caret placed; tapping the box and choosing
+  **Paste** adds the image (the log says `image via inserted <img>`), and a
+  clipboard with no image reports `msg.no_image_in_clipboard` in the box. The
+  box must be tapped, not long-pressed: a long-press starts a page text
+  selection, whose menu has no Paste item.
 - A camera-roll photo (HEIC) or a macOS screenshot (TIFF) that reaches the page
   through the picker or a drop is converted to PNG/JPEG by the downscale step;
   `msg.image_reader_supported` still lists only the four web-safe types, which
@@ -354,30 +357,53 @@ on the error channel with its error name and message. See § Revision, 2026-12-0
   revision are marked stale and re-OCR'd on next open (§ Cache). The
   language-agnostic `IMAGE_READER_OCR_PROMPT` constant stays (its title line is
   now language-neutral) and `imageReaderOcrPrompt` decorates it.
-- **Paste is impossible on iPhone/iPad — the button is gone there (2026-12-07)**:
-  corrects the entry below, which added a **paste-target dialog** on the belief
-  that the classic `paste` event could rescue iOS. It cannot. WebKit offers the
-  edit menu's **Paste** item only when the pasteboard holds text, a URL, or
-  WebKit's own data; a photo copied in Photos (or a screenshot) is an image-only
-  pasteboard, so the menu shows **no Paste item at all** and no `paste` event
-  ever reaches the page — there is no gesture to trigger, and a
-  `contentEditable` target does not help. Reproduced on an iPad: long-pressing
-  the dialog's box offered Copy / Define / Translate / Search / Web Search and
-  nothing to paste. So the dialog is **removed** (it asked the user to perform
-  an impossible gesture), and on the iOS family the Paste button is not rendered
-  at all — the empty state shows `msg.image_paste_unsupported_ios` pointing at
-  **Select images**, which opens the system picker. `isImagePasteUnavailable`
-  (apps/web/src/lib/image-paste-support.ts) owns that decision, unit-tested
-  against iPhone/iPad/iPadOS-desktop-UA and against the platforms that keep
-  Paste (macOS, Chromium, Android). iPadOS 13+ sends a desktop `Macintosh` user
-  agent, so it is separated from a Mac by touch points.
+- **Pasting a photo on iOS works — in a *richly editable* box (2026-12-07)**:
+  supersedes the entries below, and corrects a wrong turn taken earlier the same
+  day. What is true, from WebKit's own
+  `supportedPasteboardTypesForCurrentSelection`
+  (`Source/WebKit/UIProcess/ios/WKContentViewInteraction.mm`):
 
-  Two related points. (1) The window `paste` listener and the `text/html`
-  `data:` fallback stay: they are what makes Ctrl/Cmd+V work on desktop, and a
-  real paste event still delivers its files wherever the browser produces one.
-  (2) **Format was a separate, real limitation** — `isSupportedImage` accepted
-  only PNG/JPEG/GIF/WebP, so the HEIC that iOS can hand over (camera roll) and
-  the TIFF a macOS screenshot can carry were refused with the same "no image"
+  ```objc
+  if (editorState.selectionIsNone) return nil;              // no caret → no menu
+  if (editorState.isContentRichlyEditable)
+      return supportedRichTextPasteboardTypes();            // richTypes += UIPasteboardTypeListImage
+  return supportedPlainTextPasteboardTypes();               // no image types
+  ```
+
+  So **image types are offered for rich editing only** — a `<textarea>` or
+  `<input>` gets no Paste item for a copied photo, while a `contentEditable`
+  does. Two consequences decided the implementation:
+
+  1. **The box must hold a caret.** `selectionIsNone` returns `nil`, i.e. no
+     edit menu at all. The dialog therefore focuses the box itself
+     (`onOpenAutoFocus` on the dialog content, overriding Radix's default focus
+     on the close button). Without that, a long-press on the box falls through
+     to the *page* selection menu — Copy / Look Up / Translate / Search / Search
+     Web, **no Paste** — which is exactly the dead end reported from an iPad.
+     The instruction says **tap** the box, not long-press: a long-press starts a
+     text selection, whose menu also has no Paste.
+  2. **The image arrives as an inserted element, not as a clipboard file.** iOS
+     delivers a pasted photo by inserting `<img src="blob:…">` into the editable
+     (WebKit bug 176986 replaced the old unreadable `webkit-fake-url` with a
+     Blob URL), and `clipboardData` may carry no file at all. So when the paste
+     event has no image file, the handler leaves the default alone (calling
+     `preventDefault()` would discard the insertion) and reads the `<img>` on
+     the next task, fetching its `blob:` URL back into a `File`
+     (`imageFileFromSrc`). The box is then emptied so the next paste starts
+     clean. When a browser *does* put the file on the event, that takes
+     precedence and the insertion is suppressed.
+
+  An earlier revision the same day concluded from the same iPad report that
+  pasting an image is impossible on iOS and removed the box, hiding the Paste
+  button. That was wrong: the pasteboard *can* reach a rich editable, and the
+  failure was the missing caret plus reading the payload from the wrong place.
+  The removal is reverted; the Paste button is offered on every platform.
+
+  Two related points that stand. (1) The window `paste` listener and the
+  `text/html` `data:` fallback stay: they are what makes Ctrl/Cmd+V work on
+  desktop. (2) **Format was a separate, real limitation** — `isSupportedImage`
+  accepted only PNG/JPEG/GIF/WebP, so the HEIC a camera roll hands over and the
+  TIFF a macOS screenshot can carry were refused with the same "no image"
   message, which reads like the paste failing. Ingest now accepts
   HEIC/HEIF/TIFF/BMP and relies on the canvas downscale step to re-encode them
   for `/vision`; a type the browser cannot decode (TIFF in Chrome) ends in the
@@ -389,12 +415,14 @@ on the error channel with its error name and message. See § Revision, 2026-12-0
   no `image/*` type or rejects the read — so a photo copied in the Photos app
   produced "No image found in the clipboard" and paste never worked on iOS. The
   button keeps the Clipboard API as its first attempt and additionally reads an
-  embedded `data:` image out of a `text/html` clipboard payload. **The
-  paste-target dialog this revision added is removed — see 2026-12-07 above,
-  which supersedes it: iOS cannot deliver an image through the paste event at
-  all.** What remains useful from this revision is the logging: whether
+  embedded `data:` image out of a `text/html` clipboard payload; when neither
+  yields an image it opens a **paste box** instead of reporting failure (its
+  corrected behaviour is described in the 2026-12-07 entry above — the box as
+  first shipped had no caret and read the payload from the wrong place, which is
+  why it appeared to be a dead end on an iPad). Logging: whether
   `navigator.clipboard.read` exists, every clipboard item's `types`, and which
-  branch produced the image (`api` / `html-data-url` / `paste-event`); a thrown
+  branch produced the image (`api` / `html-data-url` / `paste-event` /
+  `inserted <img>`); a thrown
   `clipboard.read` is logged on the error channel with its error name and
   message.
 - **LLM-generated image title (2026-11-01)**: the image reader no longer falls
