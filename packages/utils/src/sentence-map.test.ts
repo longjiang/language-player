@@ -73,3 +73,56 @@ describe('sentenceIndexAt', () => {
     expect(sentenceIndexAt(map!, text.length + 5)).toBeNull();
   });
 });
+
+describe('buildSentenceMap with hard line breaks', () => {
+  // The block from the bug report: a book catalogue entry whose four lines
+  // carry no sentence-final punctuation at all.
+  const L2 = 'Artémis avec une biche\n125-100 AEC\nMarbre\nMusée archéologique de Délos';
+  const TR = '阿尔忒弥斯与一只母鹿\n公元前125-100年\n大理石\n提洛岛考古博物馆';
+
+  it('pairs each L2 line with its own translation line', () => {
+    const map = buildSentenceMap(L2, TR)!;
+    expect(map).not.toBeNull();
+    expect(map.pairs).toHaveLength(4);
+
+    const trLine = (i: number) => TR.split('\n')[i]!;
+    for (let line = 0; line < 4; line++) {
+      // The first character of each L2 line (after the first) is the line's
+      // start, i.e. right after the previous break.
+      const l2LineStart = L2.split('\n').slice(0, line).reduce((n, l) => n + l.length + 1, 0);
+      const idx = sentenceIndexAt(map, l2LineStart)!;
+      const pair = map.pairs[idx]!;
+      // Exactly the line's text — the trailing break is NOT part of the
+      // highlight target (it would paint past the last glyph).
+      expect(TR.slice(pair.tr.start, pair.tr.end)).toBe(trLine(line));
+    }
+  });
+
+  it('keeps the translation segments covering the whole text, breaks included', () => {
+    const map = buildSentenceMap(L2, TR)!;
+    // Concatenating the segments must reproduce the translation exactly, so a
+    // renderer that renders one span per segment reproduces the breaks.
+    const rebuilt = map.tr.map((r) => TR.slice(r.start, r.end)).join('');
+    expect(rebuilt).toBe(TR);
+  });
+
+  it('aligns sentences per line, not across the whole block', () => {
+    const l2 = 'Première ligne. Deuxième phrase\nTroisième ligne.';
+    const tr = '第一行。第二句\n第三行。';
+    const map = buildSentenceMap(l2, tr)!;
+    // Line 2's sentence must pair with the translation's SECOND line, even
+    // though it is sentence index 2 in the block.
+    const line2Start = l2.indexOf('Troisième');
+    const pair = map.pairs[sentenceIndexAt(map, line2Start)!]!;
+    expect(tr.slice(pair.tr.start, pair.tr.end).trim()).toBe('第三行。');
+  });
+
+  it('still produces valid pairs when line counts differ', () => {
+    // Trailing break on one side only (an older cached translation).
+    const map = buildSentenceMap('un\ndeux\ntrois', '一\n二\n三\n')!;
+    expect(map.pairs).toHaveLength(3);
+    for (const p of map.pairs) {
+      expect(map.tr.some((r) => r.start === p.tr.start)).toBe(true);
+    }
+  });
+});
