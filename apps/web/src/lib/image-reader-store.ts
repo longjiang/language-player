@@ -56,6 +56,11 @@ export interface ImageReaderPersistedEntry {
    *  written before revisions existed, which is exactly what marks them stale
    *  (SPEC-090 § Cache). */
   ocrRevision?: number;
+  /** SHA-256 of the downscaled copy — the shelf's key for this image
+   *  (SPEC-130). Absent on entries added before images synced, and backfilled
+   *  in the background; without it the reader cannot tell whether a shelf item
+   *  is already in this device's gallery. */
+  sha256?: string;
 }
 
 export interface PersistedImageGallery {

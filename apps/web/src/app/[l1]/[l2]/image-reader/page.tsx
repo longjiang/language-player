@@ -29,9 +29,12 @@ import {
   type ShelfRemoval,
 } from '@/components/reader/shelf-first-enable-prompt';
 import { IMAGE_SYNC_MAX_BYTES, FREE_SHELF_PER_LANGUAGE, PRO_SHELF_PER_LANGUAGE } from '@langplayer/shared';
+import type { ShelfItem } from '@langplayer/shared';
+import { downloadShelfFile, remoteImagesForLanguage, sha256OfBlob } from '@/lib/shelf-sync';
 import { log, logerr, logwarn } from '@/lib/logger';
 import {
   ImageIcon, Loader2, Clipboard, Upload, X, Plus, PanelRight, PanelRightClose, TriangleAlert, RefreshCw,
+  CloudDownload,
 } from 'lucide-react';
 
 /** Accepted image MIME types (mirrors msg.image_reader_supported). */
@@ -52,6 +55,8 @@ interface ImageEntry {
   md: string;
   blocks: ReaderBlock[] | null;
   converting: boolean;
+  /** SHA-256 of the downscaled copy once it is on the shelf (SPEC-130). */
+  sha256?: string;
   error?: boolean;
   /** Why the OCR failed — the HTTP status + server message, the caught error,
    *  or a timeout. Rendered under the error text (diagnostic text, not prose:
@@ -402,6 +407,7 @@ export default function ImageReaderPage() {
             blocks: e.md ? parseMarkdown(e.md) : null,
             converting: false,
             error: e.error,
+            sha256: e.sha256,
             ocrRevision: e.ocrRevision,
           }));
           setImages(entries);
@@ -555,7 +561,17 @@ export default function ImageReaderPage() {
         title: title ?? entry.name,
         ocrMarkdown: content,
       }).then((synced) => {
-        if (!synced.ok) epubLog(`image reader: not synced (${synced.error ?? 'unknown'})`);
+        if (!synced.ok) {
+          epubLog(`image reader: not synced (${synced.error ?? 'unknown'})`);
+          return;
+        }
+        if (synced.sha256) {
+          // Remember the shelf key so the reader can tell which shelf items are
+          // already in this device's gallery (it shows the rest as cloud cards).
+          setImages((prev) => prev.map((im) => (
+            im.id === id ? { ...im, sha256: synced.sha256 } : im
+          )));
+        }
       });
     } catch (err) {
       const detail = (err as Error)?.name === 'AbortError'
@@ -568,6 +584,88 @@ export default function ImageReaderPage() {
       ocrInFlight.current.delete(id);
     }
   }, [l2.code, shelf, ocrPrompt]);
+
+  /**
+   * Images on the account's shelf that this device does not hold (SPEC-130).
+   *
+   * The reader is the images' shelf, so an item uploaded from another device has
+   * to be reachable here. Matching is by the shelf key (sha256), which older
+   * entries lack — they are backfilled once, in the background, by hashing the
+   * downscaled copy (the same bytes the shelf stores).
+   */
+  const [remoteImages, setRemoteImages] = useState<ShelfItem[]>([]);
+  const [downloadingSha, setDownloadingSha] = useState<string | null>(null);
+  const backfilledRef = useRef(false);
+
+  useEffect(() => {
+    if (!initialized || !imagesFirstEnable) return;
+    // Only once per mount, and only for entries that have no key yet.
+    if (backfilledRef.current) return;
+    const missing = images.filter((im) => !im.sha256 && im.dataUrl);
+    if (missing.length === 0) return;
+    backfilledRef.current = true;
+    void (async () => {
+      for (const entry of missing) {
+        try {
+          const payload = await downscaleImage(entry.dataUrl);
+          const bytes = await (await fetch(payload)).arrayBuffer();
+          const sha256 = await sha256OfBlob(new Blob([bytes]));
+          setImages((prev) => prev.map((im) => (im.id === entry.id ? { ...im, sha256 } : im)));
+        } catch (err) {
+          epubLog(`image sync: could not key "${entry.name}": ${errMsg(err)}`);
+        }
+      }
+    })();
+  }, [initialized, images, imagesFirstEnable]);
+
+  // Re-derive whenever the gallery or the shelf changes.
+  useEffect(() => {
+    if (!initialized) return;
+    const localKeys = new Set(images.map((im) => im.sha256).filter(Boolean) as string[]);
+    const l2Primary = l2.code;
+    setRemoteImages(
+      remoteImagesForLanguage(shelf.items, localKeys, l2Primary) as ShelfItem[],
+    );
+  }, [images, initialized, l2.code, shelf.items]);
+
+  /** Download a shelf image into this device's gallery and open it. */
+  const openRemoteImage = useCallback(async (item: ShelfItem) => {
+    if (downloadingSha) return;
+    setDownloadingSha(item.sha256);
+    try {
+      const { bytes, mime } = await downloadShelfFile(item.sha256, 'image');
+      const blob = new Blob([bytes], { type: mime });
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error ?? new Error('could not read the download'));
+        reader.readAsDataURL(blob);
+      });
+      const md = item.ocrMarkdown ?? '';
+      const entry: ImageEntry = {
+        id: nextId(),
+        name: item.title || `${item.sha256.slice(0, 8)}.image`,
+        dataUrl,
+        title: item.title || undefined,
+        md,
+        blocks: md ? parseMarkdown(md) : null,
+        converting: false,
+        sha256: item.sha256,
+      };
+      // The OCR text travels with the shelf row (ADR-0058 decision 8), so a
+      // second device reads the image without paying for /vision again. Only an
+      // item that never got OCR'd is left to run it.
+      setImages((prev) => [...prev, entry]);
+      setCurrentId(entry.id);
+      if (!md) void runOcr(entry);
+      epubLog(`image reader: downloaded shelf image ${item.sha256.slice(0, 12)} (${bytes.byteLength} bytes, ocr=${md ? 'synced' : 'missing'})`);
+    } catch (err) {
+      epubLog(`image reader: shelf image download failed: ${errMsg(err)}`);
+      setNotice(t('msg.sync_failed'));
+    } finally {
+      setDownloadingSha(null);
+    }
+  }, [downloadingSha, runOcr, t]);
 
   /** Retry a failed OCR for the given image, without the user having to pick
    *  the file again (or reselect the thumbnail). The failed entry comes from the
@@ -608,6 +706,8 @@ export default function ImageReaderPage() {
       const p = readAsDataUrl(file).then((dataUrl) => {
         entry.dataUrl = dataUrl;
       });
+
+
       pending.push(p);
     }
     setNotice(null);
@@ -1039,6 +1139,31 @@ export default function ImageReaderPage() {
                   >
                     <X className="h-3 w-3" />
                   </button>
+                </div>
+              ))}
+              {remoteImages.map((item) => (
+                <div
+                  key={item.sha256}
+                  role="button"
+                  tabIndex={0}
+                  title={item.title || item.sha256.slice(0, 8)}
+                  onClick={() => { void openRemoteImage(item); }}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter' && e.key !== ' ') return;
+                    e.preventDefault();
+                    void openRemoteImage(item);
+                  }}
+                  className="group relative flex w-full cursor-pointer flex-col items-center gap-1 rounded-lg border-2 border-dashed border-border bg-muted/40 p-3 text-center transition-colors hover:border-muted-foreground/50"
+                >
+                  {downloadingSha === item.sha256 ? (
+                    <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                  ) : (
+                    <CloudDownload className="h-6 w-6 text-muted-foreground" />
+                  )}
+                  <span className="w-full truncate text-xs text-foreground">
+                    {item.title || item.sha256.slice(0, 8)}
+                  </span>
+                  <span className="text-[10px] text-muted-foreground">{t('msg.online_only')}</span>
                 </div>
               ))}
               {addTile}

@@ -267,3 +267,30 @@ export async function sha256OfBlob(blob: Blob): Promise<string> {
   // Non-secure context: the library's own id is the fallback (see epub-store).
   return `fn-${blob.size}`;
 }
+
+/**
+ * Shelf images this device does not hold yet, for the image reader's sidebar
+ * (SPEC-130). The reader *is* the images' shelf, so an item uploaded elsewhere
+ * has to be reachable here; anything already in the local gallery — matched by
+ * its shelf key — is not repeated as a cloud card.
+ *
+ * An item with no language shows everywhere, the same rule the book shelf uses
+ * for an untagged book.
+ */
+export function remoteImagesForLanguage(
+  items: ShelfItemLike[],
+  localKeys: Iterable<string>,
+  l2: string,
+): ShelfItemLike[] {
+  const local = new Set(localKeys);
+  return items.filter(
+    (item) => item.kind === 'image' && (item.l2 === l2 || !item.l2) && !local.has(item.sha256),
+  );
+}
+
+/** The fields the rule above reads — kept narrow so it stays testable. */
+export interface ShelfItemLike {
+  kind: string;
+  sha256: string;
+  l2: string;
+}

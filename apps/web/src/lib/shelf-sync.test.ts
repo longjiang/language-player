@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   isAvailableOffline,
+  remoteImagesForLanguage,
   setAvailableOffline,
   sha256OfBlob,
 } from './shelf-sync';
@@ -60,5 +61,35 @@ describe('sha256OfBlob', () => {
     const digest = await sha256OfBlob(blobOf([1, 2, 3, 4]));
     // Independently computed SHA-256 of 01 02 03 04.
     expect(digest).toBe('9f64a747e1b97f131fabb6b447296c9b6f0201e79fb3c5356e6c77e89b6a806a');
+  });
+});
+
+describe('remoteImagesForLanguage', () => {
+  const item = (sha: string, l2: string, kind = 'image') => ({ kind, sha256: sha, l2 });
+
+  it('lists shelf images of this language that the device does not hold', () => {
+    const remote = remoteImagesForLanguage(
+      [item('a', 'fr'), item('b', 'fr')],
+      ['a'],
+      'fr',
+    );
+    expect(remote.map((r) => r.sha256)).toEqual(['b']);
+  });
+
+  it('shows an untagged item everywhere, like the book shelf', () => {
+    expect(remoteImagesForLanguage([item('c', '')], [], 'fr')).toHaveLength(1);
+  });
+
+  it('never lists another language, and never a book', () => {
+    const remote = remoteImagesForLanguage(
+      [item('d', 'ja'), item('e', 'fr', 'ebook'), item('f', 'fr')],
+      [],
+      'fr',
+    );
+    expect(remote.map((r) => r.sha256)).toEqual(['f']);
+  });
+
+  it('does not repeat an image this device already has', () => {
+    expect(remoteImagesForLanguage([item('g', 'fr')], ['g'], 'fr')).toHaveLength(0);
   });
 });

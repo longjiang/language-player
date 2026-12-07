@@ -637,6 +637,7 @@ authoritative answers; the reasons are kept so future readers can see why.
 | Shared: constants, `ShelfItem`, `/books` client | **done** | `packages/shared/src/constants.ts`, `packages/api-client/src/user-books.ts` |
 | Web: upload on import, remote shelf cards, availability + green check, limit message | **done, typechecked, unit-tested** | `apps/web/src/lib/shelf-sync.ts` (+ test), `hooks/use-shelf.ts`, `epub-bookshelf.tsx`, `epub-first-sync-prompt.tsx` |
 | Web: image upload after OCR (downscaled copy + `ocr_markdown`) | **done** | `image-reader/page.tsx`, `use-shelf.ts` |
+| Web: image reader lists shelf images from other devices as cloud cards (download on tap; OCR text reused) | **done, unit-tested** | `image-reader/page.tsx`, `remoteImagesForLanguage` in `shelf-sync.ts` |
 | Web: advertised limits, 18 locales | **done** | `pricing-section.tsx`, go-pro benefit lists, `translations.csv` |
 | Web: separate book and image first-enable dialogs (version-quoted copy, itemised upload/removal lists with reasons, non-dismissible, only Remove all / Upload all) | **done, typechecked, lint-clean** | `shelf-first-enable-prompt.tsx`; wired in `epub/page.tsx` and `image-reader/page.tsx` |
 | Web: per-language image gallery (SPEC-090) | **done** | `image-reader-store.ts` (keyed `gallery:<l2>`, legacy record adopted once) |
@@ -684,8 +685,10 @@ Known gaps recorded rather than hidden:
 
 - **No upload-retry on open on mobile.** A book whose upload failed stays local-only and is only
   retried if the same bytes are imported again. Web behaves the same way (no retry UI on either).
-- **No per-image online-only cards or availability toggle.** The image side is upload plus the
-  first-enable dialog; the shelf-UI section of this spec covers books.
+- **No per-image availability toggle.** The image reader now lists shelf images this device does
+  not hold as cloud cards (tap downloads, and the OCR text comes from the row, so no `/vision`
+  call), but "make online only" for a single image has no control yet — the book shelf's action
+  menu is the only place that toggle exists.
 - **The account-level "answered" latch is per device.** Answering while signed out records the
   answer locally, so the dialog does not return after signing in.
 
