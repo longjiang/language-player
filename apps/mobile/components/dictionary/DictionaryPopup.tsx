@@ -26,7 +26,7 @@ import { popupLogger } from '@/lib/logger';
 import { suppressReaderTap } from '@/lib/reader-tap-guard';
 import { ErrorNotice } from '@/components/ui/error-notice';
 import { TOKENIZER_CONFIG, type DictionaryEntry } from '@langplayer/shared';
-import { baseCode, DEFAULT_AI_FOLLOW_UPS, mergePopupEntries } from '@langplayer/utils';
+import { baseCode, DEFAULT_AI_FOLLOW_UPS, mergePopupEntryGroups } from '@langplayer/utils';
 import { useRouter } from 'expo-router';
 import { useDictionaryContext } from '@/contexts/DictionaryContext';
 import { useSyncStatus } from '@/contexts/SyncStatusContext';
@@ -196,6 +196,11 @@ interface DictionaryPopupProps {
   word: string;
   /** Lemma (dictionary form) to prioritize in lookup. Falls back to `word` if not set. */
   lemma?: string;
+  /** Every lemma analysis for the tapped token, in the tokenizer's order — the
+   *  popup looks all of them up (SPEC-132: French "fréquente" is both
+   *  "fréquent" (adj) and "fréquenter" (verb)). `lemma` stays supported for
+   *  callers that only have the primary analysis. */
+  lemmas?: string[];
   /** Pronunciation from the lemmatizer, shown in [brackets] next to the headword. */
   tokenPron?: string | null;
   context?: string;
@@ -253,6 +258,7 @@ export function DictionaryPopup({
   visible,
   word,
   lemma,
+  lemmas,
   tokenPron,
   context,
   ctx,
@@ -374,13 +380,25 @@ export function DictionaryPopup({
     setLoading(false);
 
     const l1 = l1Lang.code;
-    const lookupWord = lemma && lemma !== word ? lemma : word;
-    // The clicked surface form is looked up as well as its lemma (SPEC-125):
-    // a homograph can be a dictionary head in its own right — French "liasse"
+
+    // Look up EVERY lemma analysis, then the clicked surface form (SPEC-132,
+    // extending SPEC-125's surface lookup). A token's lemmas are different
+    // words, not a tag list: French "fréquente" reports "fréquent" (adjective)
+    // and "fréquenter" (verb). The popup used to resolve a single lookup text,
+    // so only the first analysis ever appeared.
+    //
+    // Lemma order is the tokenizer's ranking (lemma[0] is the primary
+    // analysis), so it is also the card order. The surface form comes last: a
+    // homograph can be a dictionary head in its own right — French "liasse"
     // (noun: wad, bundle) lemmatizes to "lier" (verb: to link), and the noun is
     // the sense in the sentence.
-    const alsoLookupSurface = lookupWord !== word;
-    const textBatch = alsoLookupSurface ? [lookupWord, word] : [lookupWord];
+    const lemmaTexts = (lemmas && lemmas.length > 0 ? lemmas : lemma ? [lemma] : [])
+      .filter((t, i, a) => !!t && a.indexOf(t) === i);
+    const primaryText = lemmaTexts[0] ?? word;
+    const textBatch = [...lemmaTexts, word].filter((t, i, a) => a.indexOf(t) === i);
+    // The clicked surface form gets its own group when the primary analysis
+    // is a lemma (SPEC-125).
+    const alsoLookupSurface = primaryText !== word;
 
     // Check cache first — show instantly if all texts are cached
     const allCached = textBatch.every((t) => getCachedEntries(l2, t) !== undefined);
@@ -397,22 +415,21 @@ export function DictionaryPopup({
       }
     };
 
-    // Log what the popup resolved for a token (surface, lemma, pronunciation,
-    // and the entry ids/heads) so lookup mismatches traceable from Metro.
+    // Log what the popup resolved for a token (surface, every lemma,
+    // pronunciation, and the entry ids/heads) so lookup mismatches are
+    // traceable from Metro.
     //
-    // `primary` is always the lemma's list and `surface` the clicked surface
-    // form's own entries (SPEC-125): they are merged here, lemma cards first
-    // and deduped by entry id, so a homograph such as French "liasse" (noun:
-    // wad, bundle) is shown alongside the "lier" its lemma resolved to.
-    const publishResults = (
-      primary: DictionaryEntry[],
-      surface: DictionaryEntry[],
-      source: string,
-    ) => {
-      const merged = mergePopupEntries(primary, surface);
+    // `groups` is one entry list per lookup text — lemma[0], lemma[1], …,
+    // surface — merged here in that order and deduped by entry id, so the
+    // second lemma analysis (SPEC-132) and a homograph surface form
+    // (SPEC-125) both appear below the primary card.
+    const publishResults = (groups: DictionaryEntry[][], source: string) => {
+      const merged = mergePopupEntryGroups(groups);
       for (const e of merged) if (e.id) setCachedEntryById(l2, e);
       if (!cancelled) {
-        log(`🎙 POPUP-LOOKUP word=${JSON.stringify(word)} lemma=${JSON.stringify(lookupWord)} pron=${JSON.stringify(tokenPron ?? null)} entries=${JSON.stringify(merged.map((e) => ({ id: e.id, head: e.head })))} primary=${JSON.stringify(primary.map((e) => ({ id: e.id, head: e.head })))} surface=${JSON.stringify(surface.map((e) => ({ id: e.id, head: e.head })))} (${source})`);
+        const describe = (g: DictionaryEntry[] | undefined) =>
+          (g ?? []).map((e) => ({ id: e.id, head: e.head }));
+        log(`🎙 POPUP-LOOKUP word=${JSON.stringify(word)} lemma=${JSON.stringify(primaryText)} lemmas=${JSON.stringify(lemmaTexts)} pron=${JSON.stringify(tokenPron ?? null)} entries=${JSON.stringify(describe(merged))} groups=${JSON.stringify(textBatch.map((text, i) => ({ text, entries: describe(groups[i]) })))} primary=${JSON.stringify(describe(groups[0]))} surface=${JSON.stringify(describe(groups[textBatch.length - 1]))} (${source})`);
         if (popupLookupStartRef.current !== null) {
           log(`[DictionaryPopup] ⏱ LOOKUP-READY ${source} latency=${Date.now() - popupLookupStartRef.current}ms entries=${merged.length}`);
         }
@@ -423,9 +440,7 @@ export function DictionaryPopup({
 
     const run = async () => {
       if (allCached) {
-        const primaryResults = getCachedEntries(l2, lookupWord) ?? [];
-        const surfaceResults = alsoLookupSurface ? (getCachedEntries(l2, word) ?? []) : [];
-        publishResults(primaryResults, surfaceResults, 'cache');
+        publishResults(textBatch.map((t) => getCachedEntries(l2, t) ?? []), 'cache');
         return;
       }
 
@@ -443,49 +458,50 @@ export function DictionaryPopup({
         // semantics as lookupOfflineByL2 exactOnly, but a single SQLite
         // round-trip instead of two).
         const offlineMap = await lookupOfflineManyByL2(l2, textBatch);
-        const offlinePrimary = offlineMap.get(lookupWord) ?? [];
-        const offlineSurface = alsoLookupSurface ? (offlineMap.get(word) ?? []) : [];
-        if (offlinePrimary.length > 0 || offlineSurface.length > 0) {
-          if (offlinePrimary.length > 0) setCachedEntries(l2, lookupWord, offlinePrimary);
-          if (alsoLookupSurface && offlineSurface.length > 0) setCachedEntries(l2, word, offlineSurface);
-          publishResults(offlinePrimary, offlineSurface, 'offline-exact');
+        const offlineGroups = textBatch.map((t) => offlineMap.get(t) ?? []);
+        if (offlineGroups.some((g) => g.length > 0)) {
+          textBatch.forEach((t, i) => {
+            if (offlineGroups[i].length > 0) setCachedEntries(l2, t, offlineGroups[i]);
+          });
+          publishResults(offlineGroups, 'offline-exact');
           return;
         }
 
         const allowSubstringFallback = TOKENIZER_CONFIG[l2]?.needsDictSegmentation === true;
-        const [offlinePrimaryFuzzy, offlineSurfaceFuzzy] = await Promise.all([
-          allowSubstringFallback
-            ? lookupOfflineByL2(l2, lookupWord).then((r) => r ?? [])
-            : Promise.resolve([]),
-          alsoLookupSurface && allowSubstringFallback
-            ? lookupOfflineByL2(l2, word).then((r) => r ?? [])
-            : Promise.resolve([]),
-        ]);
-        if (offlinePrimaryFuzzy.length > 0 || offlineSurfaceFuzzy.length > 0) {
-          setCachedEntries(l2, lookupWord, offlinePrimaryFuzzy);
-          if (alsoLookupSurface) setCachedEntries(l2, word, offlineSurfaceFuzzy);
-          publishResults(offlinePrimaryFuzzy, offlineSurfaceFuzzy, 'offline');
+        const offlineFuzzyGroups = allowSubstringFallback
+          ? await Promise.all(textBatch.map((t) => lookupOfflineByL2(l2, t).then((r) => r ?? [])))
+          : textBatch.map(() => [] as DictionaryEntry[]);
+        if (offlineFuzzyGroups.some((g) => g.length > 0)) {
+          textBatch.forEach((t, i) => {
+            if (offlineFuzzyGroups[i].length > 0) setCachedEntries(l2, t, offlineFuzzyGroups[i]);
+          });
+          publishResults(offlineFuzzyGroups, 'offline');
           return;
         }
 
-        // Use bulkLookupWords to populate cache, then read from cache
+        // Use bulkLookupWords to populate cache, then read every group back
         await bulkLookupWords(
           textBatch.map((text) => ({ text, l2Code: l2 })),
           PYTHON_API_URL,
         );
 
-        let primaryResults = getCachedEntries(l2, lookupWord) ?? [];
+        const groups = textBatch.map((t) => getCachedEntries(l2, t) ?? []);
 
-        // Batch lookup is exact-match SQL only. When it misses (inflected
-        // forms, proper nouns, or words that need the LLM fallback), call the
-        // single-word endpoint so the popup still shows entry cards.
-        if (primaryResults.length === 0) {
-          const richRes = await dictRef.current.lookup(lookupWord, l2, l1);
-          primaryResults = richRes.results ?? [];
-          if (primaryResults.length > 0) {
-            setCachedEntries(l2, lookupWord, primaryResults);
+        // Batch lookup is exact-match SQL only. When the PRIMARY analysis
+        // misses (inflected forms, proper nouns, or words that need the LLM
+        // fallback), call the single-word endpoint so the popup still shows
+        // entry cards. Secondary analyses stay exact-only — running the rich
+        // chain for each of them would add LLM cards (and calls) for readings
+        // the learner did not ask about.
+        const primaryIndex = 0;
+        if (groups[primaryIndex].length === 0) {
+          const richRes = await dictRef.current.lookup(primaryText, l2, l1);
+          const richResults = richRes.results ?? [];
+          if (richResults.length > 0) {
+            groups[primaryIndex] = richResults;
+            setCachedEntries(l2, primaryText, richResults);
             if (l1 !== 'en') {
-              for (const e of primaryResults) setL1CachedEntry(l2, l1, e);
+              for (const e of richResults) setL1CachedEntry(l2, l1, e);
             }
           }
         }
@@ -495,19 +511,15 @@ export function DictionaryPopup({
         // here: when the batch has no exact head for the surface, this is what
         // lets a missing form still show a card. Divergence recorded in
         // SPEC-125 § Open questions.
-        let surfaceResults: DictionaryEntry[] = [];
-        if (alsoLookupSurface) {
-          const surfaceCached = getCachedEntries(l2, word);
-          if (surfaceCached) {
-            surfaceResults = surfaceCached;
-          } else {
-            const surfaceRes = await dictRef.current.lookup(word, l2, l1);
-            surfaceResults = surfaceRes.results ?? [];
-            setCachedEntries(l2, word, surfaceResults);
-          }
+        const surfaceIndex = textBatch.indexOf(word);
+        if (alsoLookupSurface && surfaceIndex >= 0 && groups[surfaceIndex].length === 0) {
+          const surfaceRes = await dictRef.current.lookup(word, l2, l1);
+          const surfaceResults = surfaceRes.results ?? [];
+          groups[surfaceIndex] = surfaceResults;
+          setCachedEntries(l2, word, surfaceResults);
         }
 
-        publishResults(primaryResults, surfaceResults, 'online');
+        publishResults(groups, 'online');
       } catch (e: any) {
         if (!cancelled) {
           setError(localizedError(tRef.current, e));
@@ -519,7 +531,7 @@ export function DictionaryPopup({
 
     void run();
     return () => { cancelled = true; };
-  }, [visible, word, lemma, l2Lang.code, l1Lang.code]);
+  }, [visible, word, lemma, lemmas, l2Lang.code, l1Lang.code]);
 
   useEffect(() => {
     if (!visible) popupLookupStartRef.current = null;
@@ -608,7 +620,15 @@ export function DictionaryPopup({
     };
   }, [extractPhrases, word, l2, l1Lang.code, dictRef]);
 
-  const lemmaForm = lemma && lemma !== word ? lemma : null;
+  // Header "Lemma:" line — every analysis the tokenizer reported when any of
+  // them differs from the surface form (web parity: joined with ", "). Two
+  // analyses (e.g. "fréquent, fréquenter" for "fréquente") are why the popup
+  // looks them all up (SPEC-132).
+  const lemmaForms = (lemmas && lemmas.length > 0 ? lemmas : lemma ? [lemma] : [])
+    .filter((l, i, a) => !!l && a.indexOf(l) === i);
+  const lemmaForm = lemmaForms.length > 0 && lemmaForms.some((l) => l !== word)
+    ? lemmaForms.join(', ')
+    : null;
 
   // Google Images URL for the "Search images" button — same term the popup's
   // compact image strip used (first result head, else lemma, else surface form).

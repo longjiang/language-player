@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DictionaryEntry } from '@langplayer/shared';
-import { mergePopupEntries } from './popup-entries';
+import { mergePopupEntryGroups } from './popup-entries';
 
 function entry(id: string | null, head: string, partOfSpeech = 'noun'): DictionaryEntry {
   return {
@@ -15,23 +15,17 @@ function entry(id: string | null, head: string, partOfSpeech = 'noun'): Dictiona
   } as unknown as DictionaryEntry;
 }
 
-describe('mergePopupEntries', () => {
-  it('returns the primary entries when the surface form has none', () => {
-    const lemma = [entry('lier-1', 'lier', 'verb')];
-    expect(mergePopupEntries(lemma, [])).toEqual(lemma);
-    expect(mergePopupEntries(lemma, null)).toEqual(lemma);
-    expect(mergePopupEntries(lemma, undefined)).toEqual(lemma);
-  });
-
-  it('keeps the lemma entries first and appends the surface form entries (SPEC-125)', () => {
+describe('mergePopupEntryGroups', () => {
+  it('keeps lemma cards first and appends the surface form (SPEC-125)', () => {
     // French "liasse": the lemma lookup resolves to "lier" (verb); the clicked
     // surface form is its own noun head, a different sense.
-    const lemma = [entry('w1592463628', 'lier', 'verb')];
-    const surface = [
-      entry('w2168170835', 'liasse', 'noun'),
-      entry('w1131297675', 'liasse', 'verb'),
-    ];
-    const merged = mergePopupEntries(lemma, surface);
+    const merged = mergePopupEntryGroups([
+      [entry('w1592463628', 'lier', 'verb')],
+      [
+        entry('w2168170835', 'liasse', 'noun'),
+        entry('w1131297675', 'liasse', 'verb'),
+      ],
+    ]);
     expect(merged.map((e) => e.id)).toEqual([
       'w1592463628',
       'w2168170835',
@@ -39,22 +33,62 @@ describe('mergePopupEntries', () => {
     ]);
   });
 
-  it('deduplicates by entry id across both lists', () => {
-    const shared = entry('same', 'liasse');
-    const merged = mergePopupEntries([shared, entry('a', 'lier')], [shared, entry('b', 'liasse')]);
-    expect(merged.map((e) => e.id)).toEqual(['same', 'a', 'b']);
+  it('keeps group order: lemma[0], lemma[1], surface (SPEC-132)', () => {
+    // French "fréquente": the tokenizer reports two analyses, and both are
+    // real words — "fréquent" (adjective) and "fréquenter" (verb). The popup
+    // used to stop at the first group, so the verb was never shown.
+    const groups = [
+      [entry('w2033322249', 'fréquent', 'adj')],
+      [entry('w752724218', 'fréquenter', 'verb')],
+      [entry('w2760018035', 'fréquente', 'verb')],
+    ];
+    expect(mergePopupEntryGroups(groups).map((e) => e.id)).toEqual([
+      'w2033322249',
+      'w752724218',
+      'w2760018035',
+    ]);
   });
 
-  it('keeps entries without an id, even when duplicates', () => {
-    const merged = mergePopupEntries([entry(null, 'lier')], [entry(null, 'liasse')]);
-    expect(merged.map((e) => e.head)).toEqual(['lier', 'liasse']);
+  it('skips null, undefined and empty groups', () => {
+    const merged = mergePopupEntryGroups([
+      null,
+      undefined,
+      [],
+      [entry('a', 'fréquent', 'adj')],
+      [],
+      [entry('b', 'fréquenter', 'verb')],
+    ]);
+    expect(merged.map((e) => e.id)).toEqual(['a', 'b']);
+  });
+
+  it('deduplicates by entry id across every group, keeping the first occurrence', () => {
+    const shared = entry('same', 'fréquenter', 'verb');
+    const merged = mergePopupEntryGroups([
+      [shared, entry('a', 'fréquent', 'adj')],
+      [shared],
+      [entry('same', 'fréquente', 'verb'), entry('b', 'fréquente', 'verb')],
+    ]);
+    expect(merged.map((e) => e.id)).toEqual(['same', 'a', 'b']);
+    expect(merged[0]).toBe(shared);
+  });
+
+  it('keeps entries without an id', () => {
+    const merged = mergePopupEntryGroups([
+      [entry(null, 'fréquent', 'adj')],
+      [entry(null, 'fréquenter', 'verb')],
+    ]);
+    expect(merged.map((e) => e.head)).toEqual(['fréquent', 'fréquenter']);
+  });
+
+  it('returns an empty list for no groups', () => {
+    expect(mergePopupEntryGroups([])).toEqual([]);
   });
 
   it('does not mutate its inputs', () => {
-    const lemma = [entry('a', 'lier')];
-    const surface = [entry('b', 'liasse')];
-    mergePopupEntries(lemma, surface);
-    expect(lemma.map((e) => e.id)).toEqual(['a']);
-    expect(surface.map((e) => e.id)).toEqual(['b']);
+    const first = [entry('a', 'fréquent', 'adj')];
+    const second = [entry('b', 'fréquenter', 'verb')];
+    mergePopupEntryGroups([first, second]);
+    expect(first.map((e) => e.id)).toEqual(['a']);
+    expect(second.map((e) => e.id)).toEqual(['b']);
   });
 });

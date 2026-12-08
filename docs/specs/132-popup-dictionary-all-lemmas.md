@@ -1,0 +1,170 @@
+# SPEC-132 — Popup Dictionary Looks Up Every Lemma Analysis
+
+## Metadata
+
+- **Spec ID**: SPEC-132
+- **Feature**: The token popup dictionary looks every lemma analysis up, in the tokenizer's order, instead of stopping at the first one — so French `fréquente` shows both `fréquent` (adjective) and `fréquenter` (verb), not just the first
+- **Status**: complete (web + mobile, 2026-12-08)
+- **Created**: 2026-12-08
+- **ROADMAP Phase**: Phase 4 — Dictionary
+- **Governing decisions**: [ARCH-007](../arch/007-nextjs-dictionary-architecture.md) (§ Lemmatizer Schema — `lemmas[]` is always an array and exists precisely to carry homograph analyses such as French `lit` → `lire` | `lit`; § Popup Entry Selection), [ARCH-017](../arch/017-tokenization-batch-lookup-pipeline.md) (batch lookup pre-fetches every lemma and surface form), [ARCH-016](../arch/016-server-tokenization.md) (token schema — "the first lemma in the array is the primary analysis")
+- **Related specs**: [SPEC-125](125-popup-dictionary-surface-entry.md) (the popup also shows the clicked surface form's own entries — this spec extends the same selection rule to the other lemma analyses)
+- **Files**:
+  - Shared: `packages/utils/src/popup-entries.ts` (+ `popup-entries.test.ts`)
+  - Web: `apps/web/src/components/dictionary-popup.tsx`
+  - Mobile: `apps/mobile/components/dictionary/DictionaryPopup.tsx`, `apps/mobile/components/TokenizedText.tsx`
+
+## Overview
+
+The popup resolved a tapped token to **one** lookup text and showed that text's
+entries. Since SPEC-125 it also appends the clicked surface form's own entries,
+but the lemma side still stopped at the first text that produced results.
+`lemmas[]` is not a ranked list of one word's spellings — it is a list of
+different words the token can be, and the popup dropped all but the first.
+
+Reported case (French, 2026-12-08, web popup):
+
+| | |
+|---|---|
+| Tapped token | `fréquente` |
+| Popup header | `fréquente`, `Lemma: fréquent, fréquenter` |
+| Cards shown | `fréquent` — *frequent* (adj); `fréquente` — *… of fréquenter* (verb) |
+| Missing | `fréquenter` — *to frequent, to go to (a place)* (verb) |
+
+The header already named two lemmas while only one of them had been looked up.
+
+## Evidence (2026-12-08, local Flask on `127.0.0.1:5001`)
+
+```
+POST /lemmatize-normalized {text:"La presse fréquente ces lieux.", l2:"fr"}
+  token "fréquente" → lemmas: ["fréquent", "fréquenter"]
+```
+
+Both are real dictionary heads, so the missing card is not a data gap:
+
+```
+POST /dictionary/lookup-batch {words:[fréquent, fréquenter, fréquente] (l2:fr)}
+  fréquent   → w2033322249  adj   exact
+  fréquenter → w752724218  verb  exact   ← never requested by the popup
+  fréquente  → w2760018035  verb  exact
+```
+
+Root cause, read from the code and confirmed by those two responses: the web
+popup built `[...lemmas, token.text]` and then **broke out of the loop at the
+first text with entries** (`break; // use first matching cached result`, and the
+same break after the network lookup). `fréquent` is queued by `TokenizedText`,
+so it always won and `fréquenter` was never queried. Mobile had the same gap
+for a different reason: `TokenizedText` passed only `lemmas[0]` to
+`DictionaryPopup` as a single `lemma` string, so the other analyses never
+reached the popup at all.
+
+## Decision
+
+The popup looks up **every lemma analysis** and then the clicked surface form,
+and renders the groups in that order.
+
+- **Order: lemmas in the tokenizer's order, surface last.** `lemma[0]` is the
+  lemmatizer's primary analysis (ARCH-016), so the leading card of every word is
+  unchanged. SPEC-125's surface-after-lemma rule still holds.
+- **Each lemma is looked up exactly** (`/dictionary/lookup-batch` on web; the
+  offline exact table, then the batch, on mobile) so a lemma that is not a
+  dictionary head adds nothing instead of a generated card. Mobile keeps its two
+  existing SPEC-125 divergences for the same texts: the offline substring
+  fallback for scriptio-continua languages, and the rich single-word lookup for
+  the surface form.
+- **The rich chain (exact → lemma → fuzzy → LLM) runs on the primary analysis
+  only**, so a word missing from the dictionary still gets a card, but a popup
+  never fires one LLM generation per alternative analysis.
+- **Deduplication by entry id stays.** An entry that is both a lemma and the
+  surface form (`mètre` → `mètres`) renders once. The merge is now
+  `mergePopupEntryGroups([...])` in `packages/utils/src/popup-entries.ts`, which
+  replaced SPEC-125's two-group `mergePopupEntries`; ordering and dedupe live in
+  one tested place so web and mobile cannot drift.
+- **Non-English L1:** the background upgrade translates every group that
+  contributed cards from the cache/batch (each lemma as well as the surface
+  form), and still never blocks the cards.
+
+### Web (`dictionary-popup.tsx`)
+
+1. Cache pass over every lemma text and the surface text — no short-circuit.
+   The cache is read under the mounted L2 code and its base code, because
+   `TokenizedText` enqueues under `baseCode(l2Code)`.
+2. One `/dictionary/lookup-batch` request for the texts still missing (exact,
+   SQL-only, negative-cached on a miss).
+3. The primary lemma keeps the rich single-word chain when it still has no
+   entries; secondary analyses never run it.
+4. Groups are merged with `mergePopupEntryGroups` and logged in `POPUP-LOOKUP`.
+
+### Mobile (`DictionaryPopup.tsx`, `TokenizedText.tsx`)
+
+1. `TokenizedText` now passes `lemmas` (all analyses of the tapped token) in
+   addition to `lemma`; the popup keeps `lemma` for callers that only have the
+   primary form.
+2. The offline exact lookup, the segmentation fuzzy fallback, and the batch
+   request all run over the same text list (lemmas, then surface), so every
+   analysis gets a group.
+3. The primary analysis keeps the rich fallback; the surface form keeps
+   mobile's existing rich fallback (SPEC-125 § Open questions, unchanged).
+4. The header's `Lemma:` line lists every analysis, joined with `, ` — the same
+   wording the web popup already showed.
+
+## Accepted trade-off — extra cards for alternate analyses
+
+Any token whose lemmatizer returns several analyses now shows cards for each of
+them. That is the point (`fréquente`), but it also means a language whose
+lemmatizer reports alternative morphological readings (Arabic, Turkish, Russian,
+Persian) shows those alternatives too. They are ordered after the primary
+analysis and deduplicated by id, so the leading card never changes; the extra
+cards are visible below it. This is accepted knowingly — the alternative was to
+guess which analyses are "the same word", which is language-specific work with
+no data to support it today.
+
+## Non-goals
+
+- Not changing the tokenizer or the lemma data/lemmatization tables.
+- Not reordering cards within a group, filtering form-of/letter-name entries, or
+  re-ranking analyses (still open in SPEC-125).
+- Not changing the rich chain itself (`exact → lemma → fuzzy → LLM`).
+- Not the Chrome extension's page tokenizer popup (lemma-only; SPEC-125 § Open
+  questions item 3 still applies).
+
+## Acceptance criteria
+
+| # | Criterion |
+|---|---|
+| G1 | Tapping `fréquente` in a French line renders a `fréquenter` card (verb) in addition to the `fréquent` card, with `fréquent` still first. |
+| G2 | Every lemma analysis is looked up on both platforms — a second analysis with an exact dictionary head always contributes its cards. |
+| G3 | Secondary analyses are exact-only: no fuzzy or LLM generation is triggered for them. |
+| G4 | The primary analysis still falls back to the rich chain when nothing exact exists (a word missing from the dictionary still gets a card). |
+| G5 | An entry id present in two groups renders once (`mètre` vs `mètres`), and entries without an id are kept. |
+| G6 | `mergePopupEntryGroups` is covered by unit tests (group order, null/empty groups, dedupe by id, entries without an id, no input mutation). |
+| G7 | Mobile's `Lemma:` header lists every analysis joined with `, ` (web parity). |
+| G8 | `POPUP-LOOKUP` logs `lemmas=` and a per-text `groups=` list at info level on both platforms, so which analysis produced which card is visible in a log. |
+
+## Verification
+
+- `packages/utils/src/popup-entries.test.ts` — 7 tests, including the SPEC-125
+  lemma-then-surface order and the SPEC-132 three-group (lemma, lemma, surface)
+  order.
+- The popup's resolution steps were driven against the live Flask API with a
+  French token whose lemmatizer returns two analyses (`mètres` → `mètre`,
+  `métrer`): every text got a group and the merged order was
+  `mètre (noun)`, `mètre (verb)`, `métrer (verb)`, `mètres (noun)` — `métrer`
+  being the group the old code never produced.
+- `tsc --noEmit` (the local binary) in `apps/web`, `apps/mobile` and
+  `packages/utils`, plus the `packages/utils` unit tests.
+- `npm run build:check -w apps/web` (isolated `.next-check/`, safe with the dev
+  server running) passes.
+- Runtime wiring is confirmed by the `POPUP-LOOKUP` line (`lemmas=` and
+  `groups=`) on a real popup open, as SPEC-125 did — the popups have no
+  component-test harness. A French token with two analyses is the quick check:
+  `mètres` (lemmatizer: `mètre`, `métrer`) renders `mètre`, `métrer`, `mètres`.
+
+## Implementation
+
+| Piece | File | Commit |
+|---|---|---|
+| Shared grouped merge + tests | `packages/utils/src/popup-entries.ts`, `popup-entries.test.ts`, `index.ts` | this change |
+| Web popup: every lemma, exact batch, rich primary only, log | `apps/web/src/components/dictionary-popup.tsx` | this change |
+| Mobile popup + lemma plumbing | `apps/mobile/components/dictionary/DictionaryPopup.tsx`, `apps/mobile/components/TokenizedText.tsx` | this change |
+| As-built note | `docs/arch/007-nextjs-dictionary-architecture.md` § Popup Entry Selection | this change |

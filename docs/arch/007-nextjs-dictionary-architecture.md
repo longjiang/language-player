@@ -393,36 +393,54 @@ interface Lemma {
 
 ---
 
-## Popup Entry Selection (as built, 2026-12-04)
+## Popup Entry Selection (as built, 2026-12-08)
 
-The popup looks a tapped token up **through its lemma** (the lemmatizer's
-`lemmas[]`), because most taps are inflections. Since SPEC-125 it also looks the
-clicked **surface form** up and appends its entries below the lemma's:
+The popup looks a tapped token up **through its lemmas** (the lemmatizer's
+`lemmas[]`), because most taps are inflections, and every analysis in that array
+is a different word. Since SPEC-125 it also looks the clicked **surface form**
+up and appends its entries last; since SPEC-132 it looks up **every** lemma
+analysis instead of stopping at the first one:
 
 ```
+tap "fréquente" → lemmas: ["fréquent", "fréquenter"]
+  lemma[0] : /dictionary/lookup-batch  text="fréquent"   → fréquent (adj: frequent)
+  lemma[1] : /dictionary/lookup-batch  text="fréquenter" → fréquenter (verb: to frequent)
+  surface  : /dictionary/lookup-batch  text="fréquente"  → fréquente (verb: … of fréquenter)
+  render   : fréquent card, fréquenter card, fréquente card (deduped by entry id)
+
 tap "liasse"  → lemmas: ["lier"]
-  primary : GET/POST /dictionary/lookup   text="lier"    → lier (verb: to link)
-  surface : POST /dictionary/lookup-batch text="liasse"  → liasse (noun: wad, bundle)
-                                                           liasse (verb: … of lier)
+  lemma[0] : /dictionary/lookup   (rich: exact → lemma → fuzzy → LLM) text="lier" → lier (verb: to link)
+  surface  : /dictionary/lookup-batch text="liasse"  → liasse (noun: wad, bundle)
+                                                       liasse (verb: … of lier)
   render  : lier card, then the two liasse cards (deduped by entry id)
 ```
 
-- The surface lookup is **exact-head only** (`/dictionary/lookup-batch`, SQL
-  `head IN (…)`): no fuzzy match and no LLM generation, so an ordinary inflected
-  form whose surface is not a dictionary head adds nothing. A confirmed miss is
-  negative-cached by the shared cache module, so it is not re-requested.
+- **Order is lemma[0], lemma[1], …, then the surface form.** Lemma order is the
+  tokenizer's ranking (the first lemma is the primary analysis), so the leading
+  card of every word is unchanged.
+- **Non-primary texts are looked up exactly** — `/dictionary/lookup-batch`
+  (SQL `head IN (…)`) on web; on mobile the offline exact table first, then the
+  same batch. A text that is not a dictionary head adds nothing, and a confirmed
+  batch miss is negative-cached by the shared cache module, so it is not
+  re-requested. The rich chain (`exact → lemma → fuzzy → LLM`) runs on the
+  **primary lemma only**. Mobile keeps its two existing divergences from
+  SPEC-125 for these texts: the offline substring fallback for scriptio-continua
+  languages, and the rich single-word lookup for the surface form.
 - `TokenizedText` already queues every unique **lemma and surface form** into
-  that batch (ARCH-017 § Layer 2), so the surface lookup is normally a cache
-  read rather than a request.
-- Order is lemma-first, surface after — the leading card of every word is
-  unchanged. Common homographs therefore gain extra cards below the right one
-  (French `a` also has letter-A heads, `est` also has "east"); this is the
-  accepted trade-off recorded in SPEC-125.
-- Surface entries come from the batch cache, which is English-only, so the
-  popup's background L1 upgrade translates the surface text too.
+  that batch (ARCH-017 § Layer 2), so these lookups are normally cache reads
+  rather than requests.
+- Common homographs and alternate analyses therefore gain extra cards below the
+  right one (French `a` also has letter-A heads, `est` also has "east",
+  `fréquente` also has two lemma readings); this is the accepted trade-off
+  recorded in SPEC-125 and SPEC-132.
+- Groups are merged by `mergePopupEntryGroups` (`packages/utils/src/popup-entries.ts`),
+  deduplicated by entry id — the one place ordering and dedupe live.
+- Entries from the cache/batch are English-only, so the popup's background L1
+  upgrade translates every group that contributed cards.
 - Mobile (`apps/mobile/components/dictionary/DictionaryPopup.tsx`) does the same
-  merge; its surface contribution additionally falls back to the rich
-  single-word chain when the batch has no exact entry.
+  merge and looks up every analysis too; `TokenizedText` passes it the token's
+  full `lemmas` list. Its surface contribution additionally falls back to the
+  rich single-word chain when the batch has no exact entry.
 
 ## Implementation Plan
 

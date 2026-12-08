@@ -16,7 +16,7 @@ import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { useSavedWordsContext } from '@/providers/saved-words-provider';
 import { removeCardFromStorage } from '@/hooks/use-srs';
 import { baseCode } from '@/lib/language-data';
-import { formatPronunciation, DEFAULT_AI_FOLLOW_UPS, mergePopupEntries, isLatinPhonetic } from '@langplayer/utils';
+import { formatPronunciation, DEFAULT_AI_FOLLOW_UPS, mergePopupEntryGroups, isLatinPhonetic } from '@langplayer/utils';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log, logwarn } from '@/lib/logger';
 import { suppressReaderTap } from '@/lib/reader-tap-guard';
@@ -317,93 +317,100 @@ export function DictionaryPopup({
     setError(null);
 
     const search = async () => {
-      const texts = [
-        ...token.lemmas.map((l) => l.lemma),
-        token.text,
-      ].filter((t, i, a) => a.indexOf(t) === i);
+      // Look up EVERY lemma analysis, then the clicked surface form (SPEC-132,
+      // extending SPEC-125's surface lookup). A token's lemmas are different
+      // words, not a tag list: French "fréquente" reports "fréquent"
+      // (adjective) and "fréquenter" (verb). The popup used to stop at the
+      // first text that produced entries, so only the first analysis ever
+      // appeared — the second lemma's sense was never looked up.
+      const lemmaTexts = token.lemmas
+        .map((l) => l.lemma)
+        .filter((t, i, a) => t && a.indexOf(t) === i);
+      // Lemma order is the tokenizer's ranking (lemma[0] is the primary
+      // analysis), so it is also the card order. The surface form comes last.
+      const texts = [...lemmaTexts, token.text].filter((t, i, a) => a.indexOf(t) === i);
 
-      const allEntries: DictionaryEntry[] = [];
-      let cacheHit = false;
-      // Which text produced allEntries ('' when nothing was found). Needed to
-      // decide whether the clicked surface form still deserves its own lookup.
-      let primaryText = '';
+      const base = baseCode(l2Code);
+      // The batch cache is keyed by the base L2 code (TokenizedText enqueues
+      // baseCode(l2Code)); the mounted code is checked too so a regional code
+      // such as "zh-Hans" still reads what the batch wrote.
+      const readCache = (text: string) =>
+        getCachedEntries(l2Code, text) ?? getCachedEntries(base, text);
 
-      // ── Check cache first ──
+      // One group per lookup text, filled from the cache or the exact batch.
+      const groups = new Map<string, DictionaryEntry[]>();
+      // Texts resolved by the rich single-word lookup, which already sent l1 —
+      // their definitions must not be translated a second time.
+      const fromRich = new Set<string>();
+
+      // ── Cache first: every text, no short-circuit ──
       for (const text of texts) {
-        const cached = getCachedEntries(l2Code, text);
-        if (cached && cached.length > 0) {
-          for (const e of cached) {
-            if (!e.match_type) {
-              e.match_type = text === token.text ? 'exact' : 'lemma';
-            }
-          }
-          allEntries.push(...cached);
-          cacheHit = true;
-          primaryText = text;
-          break; // use first matching cached result
+        const cached = readCache(text);
+        if (!cached || cached.length === 0) continue;
+        for (const e of cached) {
+          if (!e.match_type) e.match_type = text === token.text ? 'exact' : 'lemma';
         }
+        groups.set(text, [...cached]);
       }
 
-      // ── Cache miss: fetch from server ──
-      if (!cacheHit) {
+      // ── Remaining texts: one exact batch, never the fuzzy/LLM chain ──
+      // bulkLookupWords posts to /dictionary/lookup-batch, which is SQL-exact,
+      // so an ordinary inflected form (whose surface is no head of its own)
+      // adds nothing instead of generating a card. TokenizedText has normally
+      // already queued every lemma and the surface, so this is usually a cache
+      // read; a confirmed miss is negative-cached and re-queues as a no-op.
+      const missing = texts.filter((t) => !groups.has(t));
+      if (missing.length > 0) {
         setLoading(true);
-        for (const text of texts) {
-          if (cancelled) break;
-          const results = await lookupWord(text, controller.signal);
-          if (!cancelled) {
-            for (const e of results) {
-              if (!e.match_type) {
-                e.match_type = text === token.text ? 'exact' : 'lemma';
-              }
-            }
-            // Cache the results for future use
-            if (results.length > 0) {
-              setCachedEntries(l2Code, text, results);
-              // lookupWord always sends l1 — when non-English, the results are
-              // already L1-translated; index them by id so the review back
-              // side reuses the exact same translation.
-              if (l1Code !== 'en') {
-                for (const e of results) setL1CachedEntry(baseCode(l2Code), l1Code, e);
-              }
-            }
-            allEntries.push(...results);
+        const uncached = missing.filter((t) => readCache(t) === undefined);
+        if (uncached.length > 0) {
+          await bulkLookupWords(uncached.map((text) => ({ text, l2Code: base })), PYTHON_API_URL);
+        }
+        if (cancelled) return;
+        for (const text of missing) {
+          const entries = readCache(text) ?? [];
+          if (entries.length === 0) continue;
+          for (const e of entries) {
+            if (!e.match_type) e.match_type = text === token.text ? 'exact' : 'lemma';
           }
-          if (allEntries.length > 0) {
-            primaryText = text;
-            break;
-          }
+          groups.set(text, [...entries]);
         }
       }
 
-      // ── The clicked surface form's own entries (SPEC-125) ──
-      // A token is looked up through its lemma, so a homograph surface form —
-      // French "liasse" (noun: wad, bundle of notes) lemmatized as "lier"
-      // (verb: to link) — would otherwise never show its own sense. When the
-      // primary lookup resolved through a lemma, also look the surface form up
-      // and append its entries below the lemma's cards.
-      //
-      // Exact head matches only: bulkLookupWords posts to
-      // /dictionary/lookup-batch, which is SQL-exact and never runs the
-      // fuzzy/LLM fallback, so an ordinary inflected form (whose surface is no
-      // head of its own) adds nothing instead of a generated card. TokenizedText
-      // has normally already queued this exact text, so this is usually a cache
-      // read; a miss was already negative-cached by the batch and re-queues as a
-      // no-op.
-      let surfaceEntries: DictionaryEntry[] = [];
-      if (primaryText && primaryText !== token.text) {
-        const base = baseCode(l2Code);
-        surfaceEntries = getCachedEntries(base, token.text) ?? [];
-        if (surfaceEntries.length === 0) {
-          await bulkLookupWords([{ text: token.text, l2Code: base }], PYTHON_API_URL);
-          surfaceEntries = getCachedEntries(base, token.text) ?? [];
+      // ── Rich fallback for the primary analysis only ──
+      // The popup has always run the exact → lemma → fuzzy → LLM chain on the
+      // first lemma, so a word missing from the dictionary still gets a
+      // generated card. Secondary analyses stay exact-only: running the chain
+      // for each of them would add LLM cards (and calls) for readings the
+      // learner did not ask about.
+      const primaryText = lemmaTexts[0] ?? token.text;
+      if (!groups.has(primaryText)) {
+        setLoading(true);
+        const results = await lookupWord(primaryText, controller.signal);
+        if (cancelled) return;
+        if (results.length > 0) {
+          for (const e of results) {
+            if (!e.match_type) e.match_type = primaryText === token.text ? 'exact' : 'lemma';
+          }
+          setCachedEntries(l2Code, primaryText, results);
+          // lookupWord always sends l1 — when non-English, the results are
+          // already L1-translated; index them by id so the review back side
+          // reuses the exact same translation.
+          if (l1Code !== 'en') {
+            for (const e of results) setL1CachedEntry(base, l1Code, e);
+          }
+          groups.set(primaryText, results);
+          fromRich.add(primaryText);
         }
       }
+
+      const surfaceEntries = groups.get(token.text) ?? [];
 
       if (!cancelled) {
-        const merged = mergePopupEntries(allEntries, surfaceEntries);
+        const merged = mergePopupEntryGroups(texts.map((t) => groups.get(t) ?? []));
         setEntries(merged);
         setLoading(false);
-        log(`🎙 POPUP-LOOKUP word=${JSON.stringify(token.text)} lemma=${JSON.stringify(token.lemmas[0]?.lemma ?? null)} pron=${JSON.stringify(token.pronunciation ?? null)} primary=${JSON.stringify(primaryText || null)} entries=${JSON.stringify(merged.map((e) => ({ id: e.id, head: e.head })))} surface=${JSON.stringify(surfaceEntries.map((e) => ({ id: e.id, head: e.head })))}`);
+        log(`🎙 POPUP-LOOKUP word=${JSON.stringify(token.text)} lemma=${JSON.stringify(token.lemmas[0]?.lemma ?? null)} lemmas=${JSON.stringify(lemmaTexts)} pron=${JSON.stringify(token.pronunciation ?? null)} primary=${JSON.stringify(primaryText)} groups=${JSON.stringify(texts.map((t) => ({ text: t, heads: (groups.get(t) ?? []).map((e) => e.head), ids: (groups.get(t) ?? []).map((e) => e.id) })))} entries=${JSON.stringify(merged.map((e) => ({ id: e.id, head: e.head })))} surface=${JSON.stringify(surfaceEntries.map((e) => ({ id: e.id, head: e.head })))}`);
 
         // ── Non-English L1: fetch translated definitions in background ──
         // Batch lookups return English-only definitions for speed, and the
@@ -412,13 +419,12 @@ export function DictionaryPopup({
         // the displayed entries once they arrive. Translation must never block
         // the cards.
         //
-        // One source text per group: the text that produced the primary
-        // entries (only when it came from the cache — a single-word lookup
-        // already sent l1) and the surface form when it contributed cards.
-        const translatedSources = [
-          ...(cacheHit && primaryText ? [primaryText] : []),
-          ...(surfaceEntries.length > 0 ? [token.text] : []),
-        ];
+        // Every group that produced cards and did not already come back
+        // translated from the rich lookup (i.e. cache/batch text) is a source
+        // to translate — each lemma analysis as well as the surface form.
+        const translatedSources = texts.filter(
+          (text) => (groups.get(text)?.length ?? 0) > 0 && !fromRich.has(text),
+        );
         if (l1Code !== 'en' && translatedSources.length > 0) {
           // Reuse L1-translated entries already fetched (e.g. by the review
           // back side) — keyed by entry id, so the same entry's definitions

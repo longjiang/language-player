@@ -274,6 +274,10 @@ function TokenizedTextImpl({ text: rawText, l2Code, highlightTerms, highlightEnt
   const [loading, setLoading] = useState(!preloadedTokens && !deferTokenization);
   const [selectedWord, setSelectedWord] = useState<string | null>(null);
   const [selectedLemma, setSelectedLemma] = useState<string | null>(null);
+  // Every lemma analysis of the tapped token (SPEC-132) — the popup looks all
+  // of them up, so a French "fréquente" shows both "fréquent" (adj) and
+  // "fréquenter" (verb). `selectedLemma` stays the primary one for other uses.
+  const [selectedLemmas, setSelectedLemmas] = useState<string[] | null>(null);
   const [selectedTokenPron, setSelectedTokenPron] = useState<string | null>(null);
   const [selectedLinkUrl, setSelectedLinkUrl] = useState<string | null>(null);
   const [selectedTokenIndex, setSelectedTokenIndex] = useState<number | null>(null);
@@ -1169,6 +1173,9 @@ function TokenizedTextImpl({ text: rawText, l2Code, highlightTerms, highlightEnt
     setSelectedWord(word);
     setSelectedTokenIndex(index);
     setSelectedLemma(lemma);
+    setSelectedLemmas(
+      tokens[index]?.lemmas.map((l) => l.lemma) ?? (lemma ? [lemma] : []),
+    );
     setSelectedTokenPron(pron);
     setSelectedLinkUrl(linkUrl);
     // A token press supersedes the selection popup (web parity).
@@ -1201,6 +1208,7 @@ function TokenizedTextImpl({ text: rawText, l2Code, highlightTerms, highlightEnt
       setSelectedWord(null);
       setSelectedTokenIndex(null);
       setSelectedLemma(null);
+      setSelectedLemmas(null);
       setSelectedTokenPron(null);
       setSelectedLinkUrl(null);
     }
@@ -1232,6 +1240,7 @@ function TokenizedTextImpl({ text: rawText, l2Code, highlightTerms, highlightEnt
       setSelectedWord(null);
       setSelectedTokenIndex(null);
       setSelectedLemma(null);
+      setSelectedLemmas(null);
       setSelectedTokenPron(null);
       setSelectedLinkUrl(null);
     }
@@ -2000,6 +2009,7 @@ function TokenizedTextImpl({ text: rawText, l2Code, highlightTerms, highlightEnt
             visible={!!selectedWord}
             word={selectedWord ?? ''}
             lemma={selectedLemma ?? undefined}
+            lemmas={selectedLemmas ?? undefined}
             tokenPron={selectedTokenPron ?? undefined}
             linkUrl={selectedLinkUrl}
             onOpenLink={onOpenLink}
@@ -2009,7 +2019,7 @@ function TokenizedTextImpl({ text: rawText, l2Code, highlightTerms, highlightEnt
             context={popupContext}
             // Reader attribution (book/chapter/page title) for saved words.
             ctx={ctx}
-            onClose={() => { popupCloseStartRef.current = Date.now(); setSelectedWord(null); setSelectedTokenIndex(null); setSelectedLemma(null); setSelectedTokenPron(null); setSelectedLinkUrl(null); }}
+            onClose={() => { popupCloseStartRef.current = Date.now(); setSelectedWord(null); setSelectedTokenIndex(null); setSelectedLemma(null); setSelectedLemmas(null); setSelectedTokenPron(null); setSelectedLinkUrl(null); }}
           />
         )}
 

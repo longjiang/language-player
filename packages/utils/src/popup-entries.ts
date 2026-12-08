@@ -1,46 +1,49 @@
 /**
- * Entry-list assembly for the token popup dictionary (SPEC-125).
+ * Entry-list assembly for the token popup dictionary (SPEC-125, SPEC-132).
  *
  * A tapped token is looked up through its lemma (the dictionary form), because
- * most taps are inflections ("manges" → "manger"). But a surface form can also
- * be its OWN dictionary head with a different sense: French "liasse" (noun —
- * a wad/bundle of notes) is also the imperfect subjunctive of "lier" (to link),
- * and the lemmatizer only reports the verb. The popup therefore also looks up
- * the clicked surface form and appends whatever it returns.
+ * most taps are inflections ("manges" → "manger"). But a token can carry MORE
+ * THAN ONE lemma analysis, and each analysis is a different word: French
+ * "fréquente" lemmatizes to both "fréquent" (adjective — frequent) and
+ * "fréquenter" (verb — to frequent). A surface form can also be its OWN
+ * dictionary head with a different sense: French "liasse" (noun — a
+ * wad/bundle of notes) is also the imperfect subjunctive of "lier" (to link).
  *
- * The merge is deliberately dumb: primary (lemma) entries first — that is the
- * order the popup has always shown — then the surface form's own entries,
- * deduplicated by entry id so an entry that is both (e.g. a surface form that
- * IS its lemma) never renders twice. Ordering is not "best sense first": the
- * surface lookup is exact-head only, so for a common homograph the appended
- * cards can include letter-name or form-of entries. Keeping them after the
- * lemma's cards preserves today's leading card for every word.
+ * So the popup looks up every lemma and then the clicked surface form, and
+ * shows the resulting groups in that order: lemmas in the tokenizer's order
+ * (the first is its primary analysis), surface last.
+ *
+ * The merge is deliberately dumb — group order is preserved and entries are
+ * deduplicated by id, so an entry that appears in two groups (e.g. a surface
+ * form that IS its lemma) never renders twice. It is not a "best sense first"
+ * ranking: the appended groups are exact-head lookups, so a common homograph
+ * can add form-of, letter-name or second-sense cards below the leading one.
  */
 
 import type { DictionaryEntry } from '@langplayer/shared';
 
 /**
- * Concatenate the popup's primary (lemma-derived) entries with the clicked
- * surface form's own entries, deduplicated by id.
+ * Concatenate already-resolved entry groups in order, deduplicated by id.
  *
- * Entries without an id are always kept (there is nothing to dedupe on) and
- * their relative order is preserved.
+ * Each group is one lookup text — lemma[0], lemma[1], …, then the surface
+ * form. Empty and null groups are skipped. Entries without an id are always
+ * kept (there is nothing to dedupe on) with their relative order preserved.
  */
-export function mergePopupEntries(
-  primary: readonly DictionaryEntry[],
-  surfaceEntries: readonly DictionaryEntry[] | null | undefined,
+export function mergePopupEntryGroups(
+  groups: readonly (readonly DictionaryEntry[] | null | undefined)[],
 ): DictionaryEntry[] {
-  if (!surfaceEntries || surfaceEntries.length === 0) return [...primary];
-
   const seen = new Set<string>();
   const merged: DictionaryEntry[] = [];
-  for (const entry of [...primary, ...surfaceEntries]) {
-    if (!entry) continue;
-    if (entry.id) {
-      if (seen.has(entry.id)) continue;
-      seen.add(entry.id);
+  for (const group of groups) {
+    if (!group) continue;
+    for (const entry of group) {
+      if (!entry) continue;
+      if (entry.id) {
+        if (seen.has(entry.id)) continue;
+        seen.add(entry.id);
+      }
+      merged.push(entry);
     }
-    merged.push(entry);
   }
   return merged;
 }

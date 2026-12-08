@@ -8,7 +8,7 @@
 - **Created**: 2026-12-04
 - **ROADMAP Phase**: Phase 4 — Dictionary
 - **Governing decisions**: [ARCH-007](../arch/007-nextjs-dictionary-architecture.md) (dictionary lookup + lemmatizer schema), [ARCH-017](../arch/017-tokenization-batch-lookup-pipeline.md) (batch lookup, which already pre-fetches surface forms)
-- **Related specs**: [SPEC-114](114-tokenized-dictionary-surfaces.md) (tokenized L2 text inside dictionary surfaces — unrelated surfaces, same popup), [SPEC-084](084-mobile-selection-dictionary.md) (the mobile popup's other feature work)
+- **Related specs**: [SPEC-114](114-tokenized-dictionary-surfaces.md) (tokenized L2 text inside dictionary surfaces — unrelated surfaces, same popup), [SPEC-084](084-mobile-selection-dictionary.md) (the mobile popup's other feature work), [SPEC-132](132-popup-dictionary-all-lemmas.md) (extends this selection rule to every lemma analysis, and replaces `mergePopupEntries` with `mergePopupEntryGroups`)
 - **Files**:
   - Web: `apps/web/src/components/dictionary-popup.tsx`
   - Mobile: `apps/mobile/components/dictionary/DictionaryPopup.tsx`
