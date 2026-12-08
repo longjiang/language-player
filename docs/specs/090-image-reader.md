@@ -137,6 +137,33 @@ paginated reader, with a thumbnail sidebar for multi-image navigation. It is
   **no** back arrow and no select/paste in the title bar (those live in the
   sidebar).
 
+## Online-only images (revised 2026-12-08)
+
+The sidebar is also the images' shelf (SPEC-130): an image that is on the account
+but not on this device is listed as an **online-only** card. Rules for those cards:
+
+- **Never a duplicate of a copy this device holds.** The reader matches a gallery
+  entry to a shelf row by `sha256`. That key must be the one the shelf holds, so:
+  - A gallery entry **persists its `sha256`** (web IndexedDB, as mobile already
+    did). Before this revision web dropped it on save, so after a reload an
+    entry downloaded from the shelf was re-keyed by *re-encoding* its picture
+    (`downscaleImage`); a re-encode is not byte-identical (JPEG especially), so
+    the hash differed and the entry's own shelf row came back as an online-only
+    twin. Confirmed from a real gallery: persisted entries carried no `sha256`.
+  - **Keying an entry that has no key** hashes the stored bytes first (an image
+    downloaded from the shelf *is* the shelf copy) and only falls back to the
+    downscaled copy (what an upload sends) when the stored bytes are not on the
+    shelf. It waits until the shelf list has loaded, so the guess is checked
+    against what the account holds.
+  - **OCR of an entry that already has a shelf row refreshes the row's
+    metadata only** (`syncImage({ knownSha256 })`). It never re-hashes or
+    re-uploads the payload: the OCR payload is a re-encode, so uploading it
+    created a second row — the same twin, on both apps (mobile persisted the
+    key, so only this path applied there).
+  - Logging (`log`, level 3): per render, how many local entries are keyed, how
+    many shelf rows there are and how many are shown online-only; per backfill,
+    which hash matched (`as-is` / `downscaled`) and whether the shelf has it.
+
 ## Preview & zoom
 
 Clicking the current image thumbnail opens a **full-size preview**:

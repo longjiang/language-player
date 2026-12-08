@@ -38,6 +38,8 @@ export interface UseShelfResult {
   limit: number;
   isPro: boolean;
   loading: boolean;
+  /** True once the shelf list has been read successfully at least once. */
+  loaded: boolean;
   /** Set when an import was refused because the language is at its limit. */
   limitHit: { kind: string; limit: number } | null;
   clearLimitHit: () => void;
@@ -72,6 +74,14 @@ export interface UseShelfResult {
     l2: string;
     title?: string;
     ocrMarkdown: string;
+    /**
+     * The shelf key this image already has (it was downloaded from the shelf, or
+     * uploaded earlier). The row exists, so only its metadata is refreshed: the
+     * payload is NOT re-hashed or re-uploaded, because re-encoding the picture
+     * yields different bytes, hence a different sha256, hence a second shelf row
+     * for the same image (SPEC-090 § Online-only images).
+     */
+    knownSha256?: string;
     onProgress?: (fraction: number) => void;
   }) => Promise<{ ok: boolean; sha256?: string; error?: string }>;
   /** Download an online-only item onto this device (does not open it). */
@@ -101,6 +111,7 @@ export function useShelf(): UseShelfResult {
   const [limit, setLimit] = useState(0);
   const [isPro, setIsPro] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState<Record<string, number>>({});
   const [downloadingSha, setDownloadingSha] = useState<string | null>(null);
   const [limitHit, setLimitHit] = useState<{ kind: string; limit: number } | null>(null);
@@ -115,6 +126,7 @@ export function useShelf(): UseShelfResult {
       setItems(list.items);
       setLimit(list.limit);
       setIsPro(list.isPro);
+      setLoaded(true);
     } catch (err) {
       // Signed out, offline, or the house said no: the local library still works.
       log('[LP Web] Shelf: list failed (local library unaffected)', { err: String(err) });
@@ -212,11 +224,24 @@ export function useShelf(): UseShelfResult {
       l2: string;
       title?: string;
       ocrMarkdown: string;
+      knownSha256?: string;
       onProgress?: (fraction: number) => void;
     }): Promise<{ ok: boolean; sha256?: string; error?: string }> => {
       try {
+        if (input.knownSha256) {
+          log('[LP Web] Shelf: image already keyed, refreshing metadata only', {
+            sha256: input.knownSha256.slice(0, 12),
+          });
+          await updateShelfMetadata(input.knownSha256, 'image', {
+            title: input.title ?? '',
+            ocrMarkdown: input.ocrMarkdown,
+          });
+          await refresh();
+          return { ok: true, sha256: input.knownSha256 };
+        }
         const blob = dataUrlToBlob(input.payloadDataUrl);
         const sha256 = await sha256OfBlob(blob);
+        log('[LP Web] Shelf: image keyed for upload', { sha256: sha256.slice(0, 12), bytes: blob.size });
         const init = await initShelfUpload({
           kind: 'image',
           sha256,
@@ -333,6 +358,7 @@ export function useShelf(): UseShelfResult {
     limit,
     isPro,
     loading,
+    loaded,
     downloadProgress,
     downloadingSha,
     refresh,

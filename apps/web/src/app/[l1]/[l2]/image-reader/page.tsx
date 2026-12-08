@@ -437,6 +437,11 @@ export default function ImageReaderPage() {
         md: e.md,
         error: e.error,
         ocrRevision: e.ocrRevision,
+        // The shelf key must survive a reload: without it the entry is
+        // re-keyed by re-encoding its picture, which gives different bytes and
+        // so a different sha256, and its own shelf row reappears as an
+        // online-only duplicate (SPEC-090 § Online-only images).
+        ...(e.sha256 ? { sha256: e.sha256 } : {}),
       })),
       currentId,
     }).catch((err) => {
@@ -545,11 +550,16 @@ export default function ImageReaderPage() {
       // copy the reader displays, and the OCR text rides the row so another
       // device does not pay for /vision again. Failure is non-fatal — the
       // image stays in this device's gallery.
+      log(`image reader OCR: syncing ${entry.sha256 ? `metadata only (known sha ${entry.sha256.slice(0, 12)})` : 'a new upload'}`);
       void shelf.syncImage({
         payloadDataUrl: payload,
         l2: l2.code,
         title: title ?? entry.name,
         ocrMarkdown: content,
+        // An image that already has a shelf row (downloaded from the shelf, or
+        // uploaded before) must not be uploaded again: the re-encoded payload
+        // would hash differently and create a duplicate row.
+        knownSha256: entry.sha256,
       }).then((synced) => {
         if (!synced.ok) {
           epubLog(`image reader: not synced (${synced.error ?? 'unknown'})`);
@@ -588,34 +598,47 @@ export default function ImageReaderPage() {
   const backfilledRef = useRef(false);
 
   useEffect(() => {
-    if (!initialized || !imagesFirstEnable) return;
+    // Wait for the shelf: the key has to be matched against what the account
+    // actually holds, not guessed from a re-encode.
+    if (!initialized || !shelf.loaded) return;
     // Only once per mount, and only for entries that have no key yet.
     if (backfilledRef.current) return;
     const missing = images.filter((im) => !im.sha256 && im.dataUrl);
     if (missing.length === 0) return;
     backfilledRef.current = true;
+    const shelfKeys = new Set(shelf.items.filter((item) => item.kind === 'image').map((item) => item.sha256));
     void (async () => {
       for (const entry of missing) {
         try {
-          const payload = await downscaleImage(entry.dataUrl);
-          const bytes = await (await fetch(payload)).arrayBuffer();
-          const sha256 = await sha256OfBlob(new Blob([bytes]));
+          // 1. The stored bytes themselves: an image downloaded from the shelf
+          //    IS the shelf copy, so this hash matches its row exactly.
+          const own = await sha256OfBlob(await (await fetch(entry.dataUrl)).blob());
+          let sha256 = own;
+          let via = 'as-is';
+          if (!shelfKeys.has(own)) {
+            // 2. An image added here is stored as the original; the shelf holds
+            //    its downscaled copy, so key it the way the upload did.
+            const payload = await downscaleImage(entry.dataUrl);
+            sha256 = await sha256OfBlob(await (await fetch(payload)).blob());
+            via = 'downscaled';
+          }
+          log(`image reader backfill: ${entry.id} keyed ${sha256.slice(0, 12)} via ${via} (on shelf: ${shelfKeys.has(sha256)})`);
           setImages((prev) => prev.map((im) => (im.id === entry.id ? { ...im, sha256 } : im)));
         } catch (err) {
           epubLog(`image sync: could not key "${entry.name}": ${errMsg(err)}`);
         }
       }
     })();
-  }, [initialized, images, imagesFirstEnable]);
+  }, [initialized, images, shelf.loaded, shelf.items]);
 
   // Re-derive whenever the gallery or the shelf changes.
   useEffect(() => {
     if (!initialized) return;
     const localKeys = new Set(images.map((im) => im.sha256).filter(Boolean) as string[]);
     const l2Primary = l2.code;
-    setRemoteImages(
-      remoteShelfItems(shelf.items, localKeys, 'image', l2Primary) as ShelfItem[],
-    );
+    const remote = remoteShelfItems(shelf.items, localKeys, 'image', l2Primary) as ShelfItem[];
+    log(`image reader shelf: ${images.length} local (${localKeys.size} keyed), ${shelf.items.length} on shelf, ${remote.length} online-only`);
+    setRemoteImages(remote);
   }, [images, initialized, l2.code, shelf.items]);
 
   /** Download a shelf image into this device's gallery and open it. */

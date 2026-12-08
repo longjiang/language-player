@@ -349,11 +349,16 @@ export default function ImageReaderScreen() {
       // downscaled copy the reader displays (ADR-0058 decision 8), and the OCR
       // text rides the row so another device does not pay for /vision again.
       // Non-fatal: the image stays in this device's gallery either way.
+      log(`[image-reader] OCR: syncing ${entry.sha256 ? `metadata only (known sha ${entry.sha256.slice(0, 12)})` : 'a new upload'}`);
       void shelfRef.current.syncImage({
         payloadDataUrl: payload,
         l2: l2AtStart,
         title: title ?? entry.name,
         ocrMarkdown: content,
+        // An image that already has a shelf row (downloaded from the shelf, or
+        // uploaded before) must not be uploaded again: the re-encoded payload
+        // would hash differently and create a duplicate row.
+        knownSha256: entry.sha256,
       }).then((synced) => {
         if (!synced.ok) {
           log(`[image-reader] not synced (${synced.error ?? 'unknown'})`);
@@ -694,7 +699,9 @@ export default function ImageReaderScreen() {
       images.map((im) => im.sha256).filter(Boolean) as string[],
     );
     // One shared definition (SPEC-130): each surface asks for its own kind.
-    return remoteShelfItems(shelf.items, localKeys, 'image', galleryL2) as ShelfItem[];
+    const remote = remoteShelfItems(shelf.items, localKeys, 'image', galleryL2) as ShelfItem[];
+    log(`[image-reader] shelf: ${images.length} local (${localKeys.size} keyed), ${shelf.items.length} on shelf, ${remote.length} online-only`);
+    return remote;
   }, [images, galleryL2, shelf.items]);
 
   const [downloadingSha, setDownloadingSha] = useState<string | null>(null);

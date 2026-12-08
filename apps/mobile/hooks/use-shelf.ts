@@ -104,6 +104,13 @@ export interface UseShelfResult {
     l2: string;
     title?: string;
     ocrMarkdown: string;
+    /**
+     * The shelf key this image already has (downloaded from the shelf, or
+     * uploaded earlier). Only the row's metadata is refreshed: re-encoding the
+     * picture gives different bytes, hence a different sha256, hence a second
+     * shelf row for the same image (SPEC-090 § Online-only images).
+     */
+    knownSha256?: string;
     onProgress?: (fraction: number) => void;
   }) => Promise<SyncResult>;
   /**
@@ -270,14 +277,25 @@ export function useShelf(): UseShelfResult {
       l2: string;
       title?: string;
       ocrMarkdown: string;
+      knownSha256?: string;
       onProgress?: (fraction: number) => void;
     }): Promise<SyncResult> => {
       let sha256: string | null = null;
       let serverLimit: number | undefined;
       try {
+        if (input.knownSha256) {
+          log(`[LP Mobile] Shelf: image already keyed, refreshing metadata only sha=${input.knownSha256.slice(0, 12)}`);
+          await updateShelfMetadata(input.knownSha256, 'image', {
+            title: input.title ?? '',
+            ocrMarkdown: input.ocrMarkdown,
+          });
+          await refresh();
+          return { ok: true, sha256: input.knownSha256 };
+        }
         const bytes = dataUrlToBytes(input.payloadDataUrl);
         const mime = dataUrlMime(input.payloadDataUrl) || 'image/jpeg';
         sha256 = await sha256Bytes(bytes);
+        log(`[LP Mobile] Shelf: image keyed for upload sha=${sha256.slice(0, 12)} bytes=${bytes.byteLength}`);
         const init = await initShelfUpload({
           kind: 'image',
           sha256,
