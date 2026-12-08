@@ -974,12 +974,6 @@ export default function ImageReaderPage() {
     if (entry?.sha256) void removeFromShelf(entry.sha256);
   }, [currentId, removeFromShelf]);
 
-  const clearAll = useCallback(() => {
-    setImages([]);
-    setCurrentId(null);
-    setNotice(null);
-  }, []);
-
   // Initial empty-state: the drop zone with file-select + paste buttons.
   const dropZone = (
     <div
@@ -1089,15 +1083,6 @@ export default function ImageReaderPage() {
               title={sidebarOpen ? t('action.collapse_sidebar') : t('action.expand_sidebar')}
             >
               {sidebarOpen ? <PanelRightClose className="h-5 w-5" /> : <PanelRight className="h-5 w-5" />}
-            </button>
-            <button
-              type="button"
-              onClick={clearAll}
-              aria-label={t('action.close')}
-              title={t('action.close')}
-              className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <X className="h-4 w-4" />
             </button>
           </div>
         )}

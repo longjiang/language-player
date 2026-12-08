@@ -133,9 +133,12 @@ paginated reader, with a thumbnail sidebar for multi-image navigation. It is
   thumbnail selects it; clicking the **current** thumbnail opens the preview.
 - Below the last thumbnail, a dashed **"add next image"** tile holding
   **Select images** and **Paste** buttons.
-- Title bar: title (LLM title → file name) + sidebar toggle + close. There is
-  **no** back arrow and no select/paste in the title bar (those live in the
-  sidebar).
+- Title bar: title (LLM title → file name) + sidebar toggle. There is **no**
+  back arrow, no select/paste in the title bar (those live in the sidebar), and
+  **no close (×) button** (removed 2026-12-08): it cleared the whole local
+  gallery, duplicating each thumbnail's own remove button, and it left shelf
+  rows behind so the cleared images came back as online-only cards. Removing
+  an image is the thumbnail's × only.
 
 ## Online-only images (revised 2026-12-08)
 

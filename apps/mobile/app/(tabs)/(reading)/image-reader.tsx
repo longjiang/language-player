@@ -752,12 +752,6 @@ export default function ImageReaderScreen() {
     if (entry?.sha256) void removeFromShelf(entry.sha256);
   }, [currentId, removeFromShelf]);
 
-  const clearAll = useCallback(() => {
-    setImages([]);
-    setCurrentId(null);
-    setNotice(null);
-  }, []);
-
 
   // ── Shelf images this device does not hold (SPEC-130) ──
   /**
@@ -1138,14 +1132,6 @@ export default function ImageReaderScreen() {
         >
           <ClipboardIcon size={14} color={ICON_MUTED} />
           <Text className="text-xs font-medium text-foreground">{t('action.paste')}</Text>
-        </Pressable>
-        <Pressable
-          onPress={clearAll}
-          className="rounded-md p-1.5 active:bg-muted"
-          accessibilityRole="button"
-          accessibilityLabel={t('action.close')}
-        >
-          <X size={18} color={ICON_MUTED} />
         </Pressable>
       </View>
 
