@@ -1311,22 +1311,34 @@ export default function ImageReaderPage() {
                   <ShelfImageThumb
                     sha256={item.sha256}
                     alt={item.title || item.sha256.slice(0, 8)}
-                    fallback={(
-                      <div className="flex aspect-[3/2] w-full items-center justify-center">
+                    // Online-only marker: the picture says what it is, so only a
+                    // small icon on a dark scrim (legible on any image).
+                    overlay={(
+                      <span
+                        className="pointer-events-none absolute left-1 top-1 rounded-full bg-black/60 p-1 text-white"
+                        aria-label={t('msg.online_only')}
+                        role="img"
+                        title={t('msg.online_only')}
+                      >
+                        <CloudDownload className="h-3 w-3" />
+                      </span>
+                    )}
+                    // No picture: a cloud while it loads; when it cannot be
+                    // loaded (offline) the card says what it is in words.
+                    fallback={(failed) => (
+                      <div className="flex aspect-[3/2] w-full flex-col items-center justify-center gap-1 px-2 text-center">
                         <CloudDownload className="h-6 w-6 text-muted-foreground" />
+                        {failed && (
+                          <>
+                            <span className="w-full truncate text-xs text-foreground">
+                              {item.title || item.sha256.slice(0, 8)}
+                            </span>
+                            <span className="text-[10px] text-muted-foreground">{t('msg.online_only')}</span>
+                          </>
+                        )}
                       </div>
                     )}
                   />
-                  {/* Online-only marker: the picture says what it is, so only a
-                      small icon on a dark scrim (legible on any image). */}
-                  <span
-                    className="pointer-events-none absolute left-1 top-1 rounded-full bg-black/60 p-1 text-white"
-                    aria-label={t('msg.online_only')}
-                    role="img"
-                    title={t('msg.online_only')}
-                  >
-                    <CloudDownload className="h-3 w-3" />
-                  </span>
                   {downloadingSha === item.sha256 && (
                     <div className="absolute inset-0 flex items-center justify-center bg-background/60">
                       <Loader2 className="h-6 w-6 animate-spin text-primary" />

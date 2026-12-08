@@ -170,7 +170,10 @@ but not on this device is listed as an **online-only** card. Rules for those car
   image as its thumbnail, with no title and no gradient: the only marker is a
   small white cloud icon on a dark round scrim in the top-left corner (the
   remove × is top-right). The title stays as the card's tooltip / accessibility
-  label. The
+  label. **Exception — the picture cannot be loaded** (a mobile device offline,
+  or an expired URL): the card falls back to the cloud icon plus the title and
+  the "online only" label, since there is no picture to say what it is. While
+  the picture is merely still loading, only the cloud shows (no title flash). The
   picture is loaded from the short-lived signed URL of `GET /books/<sha256>/url`
   (SPEC-113, 300 s; the clients cache it for 240 s) as a plain image; nothing is
   written to the gallery or the library, so the item stays online-only and is

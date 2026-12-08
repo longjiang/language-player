@@ -12,17 +12,23 @@ import { log } from '@/lib/logger';
  * as a plain `<img>`; nothing is stored, so the item stays online-only and its
  * "make available offline" state is unaffected. The URL is requested only once
  * the thumbnail scrolls into view, so a shelf of fifty images does not fetch
- * fifty pictures at once. While there is no picture (not yet visible, loading,
- * or the load failed) `fallback` is rendered.
+ * fifty pictures at once.
+ *
+ * `overlay` is drawn only while the picture is showing (the corner marker).
+ * `fallback(failed)` is drawn when there is no picture: `failed` is false while
+ * it is still loading and true when it cannot be loaded (offline, expired URL),
+ * which is when the card has to say what it is in words.
  */
 export function ShelfImageThumb({
   sha256,
   alt,
+  overlay,
   fallback,
 }: {
   sha256: string;
   alt: string;
-  fallback: ReactNode;
+  overlay?: ReactNode;
+  fallback: (failed: boolean) => ReactNode;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
@@ -62,17 +68,20 @@ export function ShelfImageThumb({
   return (
     <div ref={hostRef}>
       {src && !failed ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={src}
-          alt={alt}
-          className="block h-auto w-full"
-          onError={() => {
-            log('[LP Web] Shelf: thumbnail failed to load', { sha256: sha256.slice(0, 12) });
-            setFailed(true);
-          }}
-        />
-      ) : fallback}
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={src}
+            alt={alt}
+            className="block h-auto w-full"
+            onError={() => {
+              log('[LP Web] Shelf: thumbnail failed to load', { sha256: sha256.slice(0, 12) });
+              setFailed(true);
+            }}
+          />
+          {overlay}
+        </>
+      ) : fallback(failed)}
     </div>
   );
 }

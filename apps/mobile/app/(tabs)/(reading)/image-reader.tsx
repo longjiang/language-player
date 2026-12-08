@@ -196,7 +196,16 @@ function serverMessage(body: string): string {
  * URL so it can be shown without being downloaded onto the device. Until the
  * URL arrives (or if it cannot be loaded) a cloud icon stands in for it.
  */
-function ShelfImageThumb({ sha256, width, height }: { sha256: string; width: number; height: number }) {
+function ShelfImageThumb({
+  sha256, width, height, title, onlineOnlyLabel,
+}: {
+  sha256: string;
+  width: number;
+  height: number;
+  /** Shown only when the picture cannot be loaded (offline). */
+  title: string;
+  onlineOnlyLabel: string;
+}) {
   const [uri, setUri] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -212,20 +221,39 @@ function ShelfImageThumb({ sha256, width, height }: { sha256: string; width: num
   }, [sha256]);
   if (uri && !failed) {
     return (
-      <Image
-        source={{ uri }}
-        style={{ width, height }}
-        resizeMode="cover"
-        onError={() => {
-          log(`[image-reader] thumbnail failed to load sha=${sha256.slice(0, 12)}`);
-          setFailed(true);
-        }}
-      />
+      <View style={{ width, height }}>
+        <Image
+          source={{ uri }}
+          style={{ width, height }}
+          resizeMode="cover"
+          onError={() => {
+            log(`[image-reader] thumbnail failed to load sha=${sha256.slice(0, 12)}`);
+            setFailed(true);
+          }}
+        />
+        {/* Online-only marker: the picture says what it is, so only a small
+            icon on a dark scrim (legible on any image). */}
+        <View
+          pointerEvents="none"
+          className="absolute left-0.5 top-0.5 rounded-full bg-black/60 p-0.5"
+          accessibilityLabel={onlineOnlyLabel}
+        >
+          <CloudDownload size={10} color={ICON_ON_PRIMARY} />
+        </View>
+      </View>
     );
   }
+  // No picture: a cloud while it loads. When it cannot be loaded (offline, an
+  // expired URL) the card says what it is in words.
   return (
-    <View style={{ width, height }} className="items-center justify-center">
-      <CloudDownload size={20} color={ICON_MUTED} />
+    <View style={{ width, height }} className="items-center justify-center px-1">
+      <CloudDownload size={failed ? 16 : 20} color={ICON_MUTED} />
+      {failed && (
+        <>
+          <Text numberOfLines={1} className="mt-0.5 text-center text-[9px] text-foreground">{title}</Text>
+          <Text numberOfLines={1} className="text-center text-[8px] text-muted-foreground">{onlineOnlyLabel}</Text>
+        </>
+      )}
     </View>
   );
 }
@@ -1188,16 +1216,13 @@ export default function ImageReaderScreen() {
             >
               {/* The picture itself, shown without downloading it onto the device
                   (SPEC-090 § Online-only images). */}
-              <ShelfImageThumb sha256={item.sha256} width={88} height={60} />
-              {/* Online-only marker: the picture says what it is, so only a
-                  small icon on a dark scrim (legible on any image). */}
-              <View
-                pointerEvents="none"
-                className="absolute left-0.5 top-0.5 rounded-full bg-black/60 p-0.5"
-                accessibilityLabel={t('msg.online_only')}
-              >
-                <CloudDownload size={10} color={ICON_ON_PRIMARY} />
-              </View>
+              <ShelfImageThumb
+                sha256={item.sha256}
+                width={88}
+                height={60}
+                title={item.title || item.sha256.slice(0, 8)}
+                onlineOnlyLabel={t('msg.online_only')}
+              />
               {downloadingSha === item.sha256 && (
                 <View className="absolute inset-0 items-center justify-center bg-background/60">
                   <ActivityIndicator size="small" color={ICON_MUTED} />
