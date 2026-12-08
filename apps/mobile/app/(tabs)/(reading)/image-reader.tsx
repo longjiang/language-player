@@ -672,13 +672,46 @@ export default function ImageReaderScreen() {
     }
   }, [append, t]);
 
+  /**
+   * Remove an image from the account's shelf (every device), keeping this
+   * device's gallery untouched. A shelf failure is reported, never swallowed:
+   * the cloud card stays, which is the honest state.
+   */
+  const removeFromShelf = useCallback(async (sha256: string) => {
+    const item = shelfRef.current.items.find((it) => it.kind === 'image' && it.sha256 === sha256);
+    if (!item) {
+      log(`[image-reader] remove: ${sha256.slice(0, 12)} is not on the shelf (nothing to delete)`);
+      return;
+    }
+    try {
+      await shelfRef.current.removeItem(item);
+      log(`[image-reader] remove: deleted shelf image ${sha256.slice(0, 12)}`);
+    } catch (err) {
+      // non-info-level: a failed server delete leaves the image on the account; the status is the only record of why.
+      logerr(`[image-reader] remove: shelf delete failed for ${sha256.slice(0, 12)} — ${(err as Error)?.message ?? err}`);
+      setNotice(t('msg.sync_failed'));
+    }
+  }, [t]);
+
+  /** Remove an online-only image without downloading it first. */
+  const removeRemoteImage = useCallback((item: ShelfItem) => {
+    log(`[image-reader] remove: online-only image ${item.sha256.slice(0, 12)}`);
+    void removeFromShelf(item.sha256);
+  }, [removeFromShelf]);
+
+  /** Remove a gallery image. One that is on the shelf is deleted there too:
+   *  leaving the row would bring the image straight back as an online-only
+   *  card (SPEC-090 § Online-only images). */
   const removeImage = useCallback((id: string) => {
+    const entry = imagesRef.current.find((im) => im.id === id);
+    log(`[image-reader] remove: gallery image ${id} (shelf key ${entry?.sha256?.slice(0, 12) ?? 'none'})`);
     setImages((prev) => {
       const next = prev.filter((im) => im.id !== id);
       if (currentId === id) setCurrentId(next[0]?.id ?? null);
       return next;
     });
-  }, [currentId]);
+    if (entry?.sha256) void removeFromShelf(entry.sha256);
+  }, [currentId, removeFromShelf]);
 
   const clearAll = useCallback(() => {
     setImages([]);
@@ -1114,7 +1147,7 @@ export default function ImageReaderScreen() {
             <Pressable
               key={`remote-${item.sha256}`}
               onPress={() => void openRemoteImage(item)}
-              className="items-center justify-center overflow-hidden rounded-lg border-2 border-dashed border-border bg-muted/40"
+              className="relative items-center justify-center overflow-hidden rounded-lg border-2 border-dashed border-border bg-muted/40"
               style={{ width: 88, height: 60 }}
               accessibilityRole="button"
               accessibilityLabel={item.title || t('msg.online_only')}
@@ -1127,6 +1160,14 @@ export default function ImageReaderScreen() {
               <Text numberOfLines={1} className="mt-1 px-1 text-[9px] text-muted-foreground">
                 {item.title || t('msg.online_only')}
               </Text>
+              <Pressable
+                onPress={() => removeRemoteImage(item)}
+                className="absolute right-0.5 top-0.5 rounded-full bg-background/80 p-0.5"
+                accessibilityRole="button"
+                accessibilityLabel={t('action.remove')}
+              >
+                <X size={12} color={ICON_MUTED} />
+              </Pressable>
             </Pressable>
           ))}
         </ScrollView>

@@ -932,13 +932,46 @@ export default function ImageReaderPage() {
     textTitle: current?.title || current?.name || t('title.image_reader'),
   };
 
+  /**
+   * Remove an image from the account's shelf (every device), keeping this
+   * device's gallery untouched. A shelf failure is reported, never swallowed:
+   * the cloud card stays, which is the honest state.
+   */
+  const removeFromShelf = useCallback(async (sha256: string) => {
+    const item = shelf.items.find((it) => it.kind === 'image' && it.sha256 === sha256);
+    if (!item) {
+      log(`image reader remove: ${sha256.slice(0, 12)} is not on the shelf (nothing to delete)`);
+      return;
+    }
+    try {
+      await shelf.removeItem(item);
+      log(`image reader remove: deleted shelf image ${sha256.slice(0, 12)}`);
+    } catch (err) {
+      // non-info-level: a failed server delete leaves the image on the account; the status is the only record of why.
+      logerr(`image reader remove: shelf delete failed for ${sha256.slice(0, 12)} — ${errMsg(err)}`);
+      setNotice(t('msg.sync_failed'));
+    }
+  }, [shelf, t]);
+
+  /** Remove an online-only image without downloading it first. */
+  const removeRemoteImage = useCallback((item: ShelfItem) => {
+    log(`image reader remove: online-only image ${item.sha256.slice(0, 12)}`);
+    void removeFromShelf(item.sha256);
+  }, [removeFromShelf]);
+
+  /** Remove a gallery image. One that is on the shelf is deleted there too:
+   *  leaving the row would bring the image straight back as an online-only
+   *  card (SPEC-090 § Online-only images). */
   const removeImage = useCallback((id: string) => {
+    const entry = imagesRef.current.find((im) => im.id === id);
+    log(`image reader remove: gallery image ${id} (shelf key ${entry?.sha256?.slice(0, 12) ?? 'none'})`);
     setImages((prev) => {
       const next = prev.filter((im) => im.id !== id);
       if (currentId === id) setCurrentId(next[0]?.id ?? null);
       return next;
     });
-  }, [currentId]);
+    if (entry?.sha256) void removeFromShelf(entry.sha256);
+  }, [currentId, removeFromShelf]);
 
   const clearAll = useCallback(() => {
     setImages([]);
@@ -1259,7 +1292,7 @@ export default function ImageReaderPage() {
                     onClick={(e) => { e.stopPropagation(); removeImage(im.id); }}
                     aria-label={t('action.remove')}
                     title={t('action.remove')}
-                    className="absolute right-1 top-1 rounded-full bg-background/80 p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100"
+                    className="absolute right-1 top-1 rounded-full bg-background/80 p-0.5 text-muted-foreground opacity-100 transition-opacity hover:text-destructive lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100"
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -1288,6 +1321,16 @@ export default function ImageReaderPage() {
                     {item.title || item.sha256.slice(0, 8)}
                   </span>
                   <span className="text-[10px] text-muted-foreground">{t('msg.online_only')}</span>
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); removeRemoteImage(item); }}
+                    onKeyDown={(e) => e.stopPropagation()}
+                    aria-label={t('action.remove')}
+                    title={t('action.remove')}
+                    className="absolute right-1 top-1 rounded-full bg-background/80 p-0.5 text-muted-foreground opacity-100 transition-opacity hover:text-destructive lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
                 </div>
               ))}
               {addTile}

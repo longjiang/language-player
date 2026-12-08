@@ -163,6 +163,15 @@ but not on this device is listed as an **online-only** card. Rules for those car
   - Logging (`log`, level 3): per render, how many local entries are keyed, how
     many shelf rows there are and how many are shown online-only; per backfill,
     which hash matched (`as-is` / `downscaled`) and whether the shelf has it.
+- **Removable without downloading.** Every online-only card carries the same
+  remove (×) button as a gallery thumbnail; it deletes the row from the account
+  (every device, SPEC-130 A15 / § Open Questions 1) and the bytes with it. It
+  never downloads the image first. On touch screens the button is always
+  visible (it used to appear on hover only, which touch has not got).
+- **Removing a gallery image that is on the shelf deletes the shelf row too.**
+  Removing only the local entry made the same image reappear at once as an
+  online-only card, so the × never seemed to work. A failed server delete shows
+  `msg.sync_failed` and leaves the cloud card.
 
 ## Preview & zoom
 
