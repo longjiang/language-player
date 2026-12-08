@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+import { NAV_GROUPS, NAV_ROUTES, navGroupsFor, type NavPlatform } from './nav';
+
+/**
+ * The nav registry (ADR-0060) must stay complete for both platforms.
+ *
+ * The regression it replaces: Word List, Level Test and Learning Path were added
+ * to the phone drawer only, so iPads never showed them — the two mobile surfaces
+ * each had their own copy of the list and only one was updated.
+ */
+
+const studyKeys = (l2: string, platform: NavPlatform, hasTextbook = false): string[] => {
+  const study = navGroupsFor({ l2, platform, hasTextbook }).find((g) => g.label === 'Study');
+  return (study?.links ?? []).map((link) => link.key);
+};
+
+const hrefs = (l2: string, platform: NavPlatform, hasTextbook = false): Record<string, string> =>
+  Object.fromEntries(
+    navGroupsFor({ l2, platform, hasTextbook })
+      .flatMap((group) => group.links)
+      .map((link) => [link.route, link.href]),
+  );
+
+describe('NAV_GROUPS', () => {
+  it('is the only copy of the list (no per-platform duplicates to drift)', () => {
+    expect(NAV_GROUPS.map((group) => group.label)).toEqual(['Media', 'Reading', 'Study']);
+    // Same order of routes for every platform — only gating differs.
+    for (const group of NAV_GROUPS) {
+      expect(group.links.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('resolves every declared link on every platform that offers it', () => {
+    // This is the guard for "added a menu item, forgot a route map".
+    for (const group of NAV_GROUPS) {
+      for (const link of group.links) {
+        for (const platform of link.platforms ?? (['web', 'mobile'] as const)) {
+          expect(
+            NAV_ROUTES[platform][link.route],
+            `${group.label} → ${link.route} has no ${platform} route`,
+          ).toBeTruthy();
+        }
+      }
+    }
+  });
+
+  it('keeps grammar web-only', () => {
+    const grammar = NAV_GROUPS.flatMap((g) => g.links).find((link) => link.route === 'grammar');
+    expect(grammar?.platforms).toEqual(['web']);
+  });
+});
+
+describe('navGroupsFor', () => {
+  it('gives French every Study item except Tasks and Grammar', () => {
+    // fr has CEFR word-list bands but no textbook and no grammar corpus.
+    expect(studyKeys('fr', 'web')).toEqual([
+      'title.dictionary',
+      'title.word_list',
+      'title.level_test',
+      'title.learning_path',
+      'title.review',
+      'title.ai_chat',
+    ]);
+  });
+
+  it('adds Tasks and Grammar for Chinese', () => {
+    expect(studyKeys('zh', 'web', true)).toEqual([
+      'title.dictionary',
+      'title.grammar',
+      'title.word_list',
+      'title.level_test',
+      'title.learning_path',
+      'title.review',
+      'title.tasks',
+      'title.ai_chat',
+    ]);
+  });
+
+  it('never offers Grammar on mobile, which has no grammar screen', () => {
+    expect(studyKeys('zh', 'mobile', true)).not.toContain('title.grammar');
+    // Everything else Chinese gets is still there.
+    expect(studyKeys('zh', 'mobile', true)).toContain('title.tasks');
+  });
+
+  it('drops Word List and Level Test for an L2 with no word-list data', () => {
+    expect(studyKeys('sw', 'mobile')).toEqual([
+      'title.dictionary',
+      'title.learning_path',
+      'title.review',
+      'title.ai_chat',
+    ]);
+  });
+
+  it('hides Tasks unless the L2 has a textbook', () => {
+    expect(studyKeys('zh', 'mobile', false)).not.toContain('title.tasks');
+  });
+
+  it('resolves each platform to its own paths', () => {
+    const web = hrefs('fr', 'web');
+    const mobile = hrefs('fr', 'mobile');
+
+    expect(web.dictionary).toBe('dictionary');
+    expect(mobile.dictionary).toBe('/(tabs)/(vocab)');
+    // Web adds the /{l1}/{l2}/ prefix itself, so its hrefs are bare segments.
+    expect(Object.values(web).every((href) => !href.startsWith('/'))).toBe(true);
+    expect(Object.values(mobile).every((href) => href.startsWith('/(tabs)/'))).toBe(true);
+  });
+
+  it('keeps Media and Reading identical across platforms and languages', () => {
+    for (const l2 of ['fr', 'zh', 'sw']) {
+      const routes = (platform: NavPlatform) =>
+        navGroupsFor({ l2, platform, hasTextbook: false })
+          .filter((group) => group.label !== 'Study')
+          .flatMap((group) => group.links.map((link) => link.route));
+      expect(routes('web')).toEqual(routes('mobile'));
+    }
+  });
+});

@@ -125,6 +125,16 @@ function base(l2: string): string {
   return (l2 || '').split('-')[0]!.toLowerCase();
 }
 
+/**
+ * Base language code ("zh-Hant" → "zh").
+ *
+ * Exported so other shared registries (the nav in `nav.ts`) normalize an L2 the
+ * same way instead of growing their own `split('-')[0]`.
+ */
+export function baseLanguageCode(l2: string): string {
+  return base(l2);
+}
+
 /** True when the L2 gets the HSK 2025 / HSK 2010 scale toggle. */
 export function isHskWordListL2(l2: string): boolean {
   return (WORD_LIST_HSK_L2S as readonly string[]).includes(base(l2));
