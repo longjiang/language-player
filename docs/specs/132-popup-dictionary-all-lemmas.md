@@ -164,7 +164,7 @@ no data to support it today.
 
 | Piece | File | Commit |
 |---|---|---|
-| Shared grouped merge + tests | `packages/utils/src/popup-entries.ts`, `popup-entries.test.ts`, `index.ts` | this change |
-| Web popup: every lemma, exact batch, rich primary only, log | `apps/web/src/components/dictionary-popup.tsx` | this change |
-| Mobile popup + lemma plumbing | `apps/mobile/components/dictionary/DictionaryPopup.tsx`, `apps/mobile/components/TokenizedText.tsx` | this change |
-| As-built note | `docs/arch/007-nextjs-dictionary-architecture.md` § Popup Entry Selection | this change |
+| Shared grouped merge + tests | `packages/utils/src/popup-entries.ts`, `popup-entries.test.ts`, `index.ts` | `e8e609a3d` |
+| Web popup: every lemma, exact batch, rich primary only, log | `apps/web/src/components/dictionary-popup.tsx` | `e8e609a3d` |
+| Mobile popup + lemma plumbing | `apps/mobile/components/dictionary/DictionaryPopup.tsx`, `apps/mobile/components/TokenizedText.tsx` | `e8e609a3d` |
+| As-built note | `docs/arch/007-nextjs-dictionary-architecture.md` § Popup Entry Selection | `e8e609a3d` |
