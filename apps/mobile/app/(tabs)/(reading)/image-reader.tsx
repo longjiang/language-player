@@ -21,6 +21,7 @@ import { READER_ASK_AI_TEXT_PRESETS, baseCode, languageNameFromCode, type Reader
 import {
   FREE_SHELF_PER_LANGUAGE,
   IMAGE_READER_OCR_PROMPT_REVISION,
+  parseImageReaderOcr,
   IMAGE_SYNC_MAX_BYTES,
   PRO_SHELF_PER_LANGUAGE,
   imageReaderOcrPrompt,
@@ -52,8 +53,9 @@ import { log, logerr, logwarn } from '@/lib/logger';
 import { ICON_MUTED, ICON_ON_PRIMARY } from '@/lib/theme-colors';
 import {
   ArrowLeft, ImageIcon, Clipboard as ClipboardIcon, X, Camera, Images, FolderOpen, RefreshCw,
-  CloudDownload,
+  CloudDownload, TriangleAlert,
 } from 'lucide-react-native';
+import * as Dialog from '@/components/ui/dialog';
 
 /** One loaded image and its vision-OCR result (lazy, per selection). */
 interface ImageEntry {
@@ -87,6 +89,9 @@ interface ImageEntry {
   ocrRevision?: number;
   /** Unix ms when the image was added (keeps gallery order stable). */
   addedAt: number;
+  /** The model judged this image hard to read: the text is held back until the
+   *  user accepts it or cancels (SPEC-090 § Low-quality images). */
+  unconfirmed?: boolean;
 }
 
 /** True when the entry already holds a result the CURRENT prompt revision would
@@ -110,18 +115,12 @@ function nextId(): string {
 /** Pull the leading `# <title>` heading out of the OCR markdown as the
  *  image's human-readable title; the rest is the body. Ported from apps/web
  *  image-reader/page.tsx so saved words get the same title on both platforms. */
-function extractTitle(md: string): { title: string | null; body: string } {
-  const lines = md.replace(/\r\n/g, '\n').split('\n');
-  let i = 0;
-  while (i < lines.length && lines[i]!.trim() === '') i++;
-  const first = lines[i];
-  const m = first?.match(/^#\s+(.+)$/);
-  if (m) {
-    const title = m[1]!.trim();
-    const body = lines.slice(i + 1).join('\n').replace(/^\n+/, '');
-    return { title, body };
-  }
-  return { title: null, body: md };
+/** The body to store for an OCR result: the transcription, or the title line
+ *  itself when the image held nothing else. */
+function bodyFor(md: string, title: string | null, body: string): string {
+  if (body.trim()) return body;
+  if (title) return `# ${title}`;
+  return md;
 }
 
 function mimeFor(name: string): string {
@@ -278,6 +277,9 @@ export default function ImageReaderScreen() {
   const [images, setImages] = useState<ImageEntry[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** Image waiting for the user's answer about a low-quality warning
+   *  (SPEC-090 § Low-quality images). */
+  const [confirmId, setConfirmId] = useState<string | null>(null);
   /** Reader "Ask AI" summary chat. */
   const [askAiOpen, setAskAiOpen] = useState(false);
   const [currentPageText, setCurrentPageText] = useState('');
@@ -394,12 +396,16 @@ export default function ImageReaderScreen() {
       // Diagnostics: log the exact prompt sent and the full markdown returned.
       log('[image-reader] OCR prompt: ' + ocrPrompt);
       log('[image-reader] OCR response:\n' + md);
-      const { title, body } = extractTitle(md);
+      const { title, readability, body } = parseImageReaderOcr(md);
       // A title-only OCR (e.g. an image that is just a chapter heading) must
       // still render something: the extracted heading itself becomes the body,
       // otherwise the reader would show a blank page with no error.
-      const content = body.trim() ? body : md;
-      log(`[image-reader] OCR md length=${md.length} title=${title ?? '(none)'}`);
+      const content = bodyFor(md, title, body);
+      // The model's verdict on whether the image could be read at all
+      // (SPEC-090 § Low-quality images). No verdict means "no opinion", never a
+      // warning.
+      const unclear = readability === 'unclear';
+      log(`[image-reader] OCR md length=${md.length} title=${title ?? '(none)'} readability=${readability ?? '(none)'}`);
       setImages((prev) => prev.map((im) => (
         im.id === id
           ? {
@@ -409,9 +415,17 @@ export default function ImageReaderScreen() {
             converting: false,
             detail: undefined,
             ocrRevision: IMAGE_READER_OCR_PROMPT_REVISION,
+            unconfirmed: unclear ? true : undefined,
           }
           : im
       )));
+      if (unclear) {
+        // Held back: the pane shows the pending state, the dialog asks, and the
+        // image is not uploaded until it is accepted.
+        log(`[image-reader] OCR: image judged hard to read, asking the user (${entry.name})`);
+        setConfirmId(id);
+        return;
+      }
       // Sync the image to the shelf (SPEC-130 § Image Sync): the bytes are the
       // downscaled copy the reader displays (ADR-0058 decision 8), and the OCR
       // text rides the row so another device does not pay for /vision again.
@@ -478,6 +492,7 @@ export default function ImageReaderScreen() {
         detail: im.detail,
         ocrRevision: im.ocrRevision,
         addedAt: im.addedAt,
+        unconfirmed: im.unconfirmed,
         ...(im.sha256 ? { sha256: im.sha256 } : {}),
       })),
       currentId: currentIdRef.current,
@@ -557,6 +572,9 @@ export default function ImageReaderScreen() {
         ocrRevision: e.ocrRevision,
         addedAt: e.addedAt,
         sha256: e.sha256,
+        // Still waiting for the user's answer: a restart must not reveal text
+        // they were never shown (SPEC-090 § Low-quality images).
+        unconfirmed: e.unconfirmed,
       }));
       setImages(restored);
       const selected = gallery?.currentId ?? restored[0]?.id ?? null;
@@ -739,6 +757,12 @@ export default function ImageReaderScreen() {
     }
   }, [append, t]);
 
+  /** The image whose low-quality warning dialog is open. */
+  const confirmEntry = useMemo(
+    () => images.find((im) => im.id === confirmId && im.unconfirmed) ?? null,
+    [images, confirmId],
+  );
+
   /**
    * Remove an image from the account's shelf (every device), keeping this
    * device's gallery untouched. A shelf failure is reported, never swallowed:
@@ -779,6 +803,48 @@ export default function ImageReaderScreen() {
     });
     if (entry?.sha256) void removeFromShelf(entry.sha256);
   }, [currentId, removeFromShelf]);
+
+  /**
+   * Accept text the model judged hard to read: show it, and only now upload the
+   * image to the shelf (SPEC-090 § Low-quality images) — a rejected image never
+   * leaves a shelf row behind.
+   */
+  const acceptLowQuality = useCallback(async (entry: ImageEntry) => {
+    log(`[image-reader] low-quality: user accepted ${entry.name}`);
+    setConfirmId(null);
+    setImages((prev) => prev.map((im) => (
+      im.id === entry.id ? { ...im, unconfirmed: undefined } : im
+    )));
+    try {
+      const dataUrl = entry.dataUrl ?? (entry.uri ? await readImageDataUrl(entry.uri) : null);
+      if (!dataUrl) return;
+      const payload = await downscaleImage(dataUrl);
+      void shelfRef.current.syncImage({
+        payloadDataUrl: payload,
+        l2: galleryKeyRef.current,
+        title: entry.title ?? entry.name,
+        ocrMarkdown: entry.md,
+        // Already on the shelf: refresh the row rather than re-upload a
+        // re-encode under a new key.
+        knownSha256: entry.sha256,
+      }).then((synced) => {
+        if (synced.ok && synced.sha256) {
+          setImages((prev) => prev.map((im) => (
+            im.id === entry.id ? { ...im, sha256: synced.sha256 } : im
+          )));
+        }
+      });
+    } catch (err) {
+      log(`[image-reader] low-quality: could not re-encode: ${(err as Error)?.message ?? err}`);
+    }
+  }, []);
+
+  /** Reject it: the image leaves the gallery with the text. */
+  const cancelUnconfirmed = useCallback((entry: ImageEntry) => {
+    log(`[image-reader] low-quality: user cancelled ${entry.name}`);
+    setConfirmId(null);
+    removeImage(entry.id);
+  }, [removeImage]);
 
 
   // ── Shelf images this device does not hold (SPEC-130) ──
@@ -1297,6 +1363,36 @@ export default function ImageReaderScreen() {
         ) : !current ? (
           // Nothing selected: the usual drop / select / paste placeholder.
           dropPlaceholder
+        ) : current && current.unconfirmed && !current.converting ? (
+          /* Read, but the model judged the image hard to read: the text stays
+             hidden until the user answers (SPEC-090 § Low-quality images). */
+          <View className="flex-1 items-center justify-center gap-3 px-8">
+            <TriangleAlert size={24} color={ICON_MUTED} />
+            <Text className="text-center text-sm text-foreground">
+              {t('msg.image_reader_low_quality_title')}
+            </Text>
+            <Text className="text-center text-xs text-muted-foreground">
+              {t('msg.image_reader_low_quality_body')}
+            </Text>
+            <View className="flex-row items-center gap-2">
+              <Pressable
+                onPress={() => cancelUnconfirmed(current)}
+                className="rounded-md border border-border px-3.5 py-2 active:bg-muted"
+                accessibilityRole="button"
+                accessibilityLabel={t('action.cancel')}
+              >
+                <Text className="text-xs font-medium text-foreground">{t('action.cancel')}</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => void acceptLowQuality(current)}
+                className="rounded-md bg-primary px-3.5 py-2 active:opacity-90"
+                accessibilityRole="button"
+                accessibilityLabel={t('action.use_anyway')}
+              >
+                <Text className="text-xs font-medium text-primary-foreground">{t('action.use_anyway')}</Text>
+              </Pressable>
+            </View>
+          </View>
         ) : current ? (current.converting || (!current.error && !hasCurrentText(current)) ? (
           <View className="flex-1 items-center justify-center">
             <ActivityIndicator size="large" color={ICON_MUTED} />
@@ -1370,6 +1466,49 @@ export default function ImageReaderScreen() {
           />
         )) : null}
       </View>
+
+      {/* Low-quality warning: the model could not read the uploaded image cleanly
+          (a photo that never finished downloading from iCloud, a blurry shot).
+          Shows the image that was actually sent, so the user sees why. */}
+      <Dialog.Root open={!!confirmEntry} onOpenChange={(open) => { if (!open) setConfirmId(null); }}>
+        <Dialog.Portal>
+          <Dialog.Content className="max-w-md">
+            <Dialog.Title>{t('msg.image_reader_low_quality_title')}</Dialog.Title>
+            {confirmEntry && (
+              <View className="gap-3">
+                <View className="items-center overflow-hidden rounded-lg border border-border bg-muted/40 p-2">
+                  <Image
+                    source={{ uri: confirmEntry.uri }}
+                    style={{ width: 160, height: 160 }}
+                    resizeMode="contain"
+                  />
+                </View>
+                <Text className="text-sm text-muted-foreground">
+                  {t('msg.image_reader_low_quality_body')}
+                </Text>
+                <View className="flex-row justify-end gap-2">
+                  <Pressable
+                    onPress={() => cancelUnconfirmed(confirmEntry)}
+                    className="rounded-md border border-border px-3.5 py-2 active:bg-muted"
+                    accessibilityRole="button"
+                    accessibilityLabel={t('action.cancel')}
+                  >
+                    <Text className="text-xs font-medium text-foreground">{t('action.cancel')}</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => void acceptLowQuality(confirmEntry)}
+                    className="rounded-md bg-primary px-3.5 py-2 active:opacity-90"
+                    accessibilityRole="button"
+                    accessibilityLabel={t('action.use_anyway')}
+                  >
+                    <Text className="text-xs font-medium text-primary-foreground">{t('action.use_anyway')}</Text>
+                  </Pressable>
+                </View>
+              </View>
+            )}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
 
       {/* ── "Ask AI" summary chat (image reader) ── */}
       <ReaderAskAiSheet

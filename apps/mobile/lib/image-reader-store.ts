@@ -48,6 +48,10 @@ export interface PersistedImageEntry {
   ocrRevision?: number;
   /** Unix ms when the image was added — stable ordering on restore. */
   addedAt: number;
+  /** Text the model judged hard to read, held until the user accepts it
+   *  (SPEC-090 § Low-quality images). Persisted so a restart does not reveal
+   *  text the user was never shown. */
+  unconfirmed?: boolean;
   /** SHA-256 of the downscaled copy — the shelf's key for this image
    *  (SPEC-130). Absent on entries added before images synced, and backfilled
    *  in the background; without it the reader cannot tell whether a shelf item

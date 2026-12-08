@@ -357,6 +357,8 @@ the user before showing text read from an image it judged unreadable.
 - **The pending state survives a reload.** It is persisted with the gallery entry
   (`unconfirmed`), so a refresh does not quietly reveal text the user was never
   shown; the entry reopens in the pending state with the same two buttons.
+- **Both apps implement it identically** (web `image-reader/page.tsx`, mobile
+  `app/(tabs)/(reading)/image-reader.tsx`), sharing the prompt and the parser.
 - **Logging** (`log`, level 3): the parsed verdict with its title, whether the
   dialog opened, and which answer the user chose (so a "recognized nothing"
   report can be told apart from "warned and cancelled").
