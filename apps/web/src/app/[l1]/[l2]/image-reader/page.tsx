@@ -30,7 +30,7 @@ import {
   type ShelfCandidate,
   type ShelfRemoval,
 } from '@/components/reader/shelf-first-enable-prompt';
-import { IMAGE_SYNC_MAX_BYTES, FREE_SHELF_PER_LANGUAGE, PRO_SHELF_PER_LANGUAGE, remoteShelfItems, shelfSurfaceHasContent } from '@langplayer/shared';
+import { IMAGE_SYNC_MAX_BYTES, FREE_SHELF_PER_LANGUAGE, PRO_SHELF_PER_LANGUAGE, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from '@langplayer/shared';
 import type { ShelfItem } from '@langplayer/shared';
 import { downloadShelfFile, sha256OfBlob } from '@/lib/shelf-sync';
 import { log, logerr, logwarn } from '@/lib/logger';
@@ -76,6 +76,10 @@ interface ImageEntry {
    *  pre-L2-only result contains every language in the image (SPEC-090 §
    *  Cache) — so it is re-read instead of shown. */
   ocrRevision?: number;
+  /** When the image was added here (ms): the sidebar's chronological key, so a
+   *  downloaded image sits where it belongs among the local ones rather than in
+   *  a block after them (SPEC-090 § Sidebar). */
+  addedAt?: number;
 }
 
 /**
@@ -400,6 +404,7 @@ export default function ImageReaderPage() {
             error: e.error,
             sha256: e.sha256,
             ocrRevision: e.ocrRevision,
+            addedAt: e.addedAt,
           }));
           setImages(entries);
           const curId = g.currentId && entries.some((e) => e.id === g.currentId) ? g.currentId : entries[0]!.id;
@@ -438,6 +443,7 @@ export default function ImageReaderPage() {
         md: e.md,
         error: e.error,
         ocrRevision: e.ocrRevision,
+        addedAt: e.addedAt,
         // The shelf key must survive a reload: without it the entry is
         // re-keyed by re-encoding its picture, which gives different bytes and
         // so a different sha256, and its own shelf row reappears as an
@@ -665,6 +671,8 @@ export default function ImageReaderPage() {
         blocks: md ? parseMarkdown(md) : null,
         converting: false,
         sha256: item.sha256,
+        // The image's own age, not the download's: the sidebar is chronological.
+        addedAt: item.addedAt,
       };
       // The OCR text travels with the shelf row (ADR-0058 decision 8), so a
       // second device reads the image without paying for /vision again. Only an
@@ -713,9 +721,13 @@ export default function ImageReaderPage() {
     }
     const pending: Promise<void>[] = [];
     const newEntries: ImageEntry[] = [];
-    for (const file of supported) {
+    for (const [index, file] of supported.entries()) {
       const id = nextId();
-      const entry: ImageEntry = { id, name: file.name, dataUrl: '', md: '', blocks: null, converting: false };
+      // `+ index` keeps a multi-file drop in the order it was chosen.
+      const entry: ImageEntry = {
+        id, name: file.name, dataUrl: '', md: '', blocks: null, converting: false,
+        addedAt: Date.now() + index,
+      };
       newEntries.push(entry);
       const p = readAsDataUrl(file).then((dataUrl) => {
         entry.dataUrl = dataUrl;
@@ -1046,6 +1058,38 @@ export default function ImageReaderPage() {
   // drop / select / paste placeholder as an empty reader (SPEC-090 § Empty state).
   const showDropZone = !current && !downloadingSha;
 
+  /**
+   * One chronological list for the sidebar: the local copies and the account's
+   * online-only images interleaved, newest at the bottom (SPEC-090 § Sidebar).
+   * Two separate blocks — locals then cloud cards — made an image added last
+   * week sit above one downloaded today.
+   */
+  const sidebarRows = useMemo(() => {
+    const shelfBySha = new Map(
+      shelf.items.filter((it) => it.kind === 'image').map((it) => [it.sha256, it] as const),
+    );
+    const rows: Array<{
+      key: string;
+      addedAt: number;
+      local?: ImageEntry;
+      remote?: ShelfItem;
+    }> = [
+      ...images.map((im) => ({
+        key: `local:${im.id}`,
+        // A legacy entry has no stamp of its own; its shelf row does, and it is
+        // the same image, so use that rather than treating it as the newest.
+        addedAt: im.addedAt ?? (im.sha256 ? shelfBySha.get(im.sha256)?.addedAt : undefined) ?? 0,
+        local: im,
+      })),
+      ...remoteImages.map((item) => ({
+        key: `remote:${item.sha256}`,
+        addedAt: item.addedAt ?? 0,
+        remote: item,
+      })),
+    ];
+    return sortByAddedAt(rows, (row) => row.addedAt);
+  }, [images, remoteImages, shelf.items]);
+
   return (
     <div className="flex h-[calc(100vh-57px)] flex-col">
       {imagesFirstEnable[0] && (
@@ -1253,118 +1297,127 @@ export default function ImageReaderPage() {
                   <span>{t('msg.loading')}</span>
                 </div>
               )}
-              {images.map((im) => (
-                <div
-                  key={im.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => {
-                    // Clicking the current image opens its full-size preview;
-                    // clicking another image selects it.
-                    if (im.id === currentId) {
-                      setPreviewId(im.id);
-                    } else {
-                      selectImage(im.id);
-                    }
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key !== 'Enter' && e.key !== ' ') return;
-                    e.preventDefault();
-                    if (im.id === currentId) setPreviewId(im.id);
-                    else selectImage(im.id);
-                  }}
-                  className={`group relative w-full cursor-pointer overflow-hidden rounded-lg border-2 transition-colors ${
-                    im.id === currentId ? 'border-primary' : 'border-border hover:border-muted-foreground/50'
-                  }`}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {/* Retain the image's original aspect ratio (no forced 3:2 crop). */}
-                  <img src={im.dataUrl} alt={im.title || im.name} className="block w-full h-auto" />
-                  {im.id === currentId && (
-                    <div className="absolute inset-0 ring-2 ring-inset ring-primary" />
-                  )}
-                  {im.converting && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-background/60">
-                      <Loader2 className="h-5 w-5 animate-spin text-primary" />
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    onClick={(e) => { e.stopPropagation(); removeImage(im.id); }}
-                    aria-label={t('action.remove')}
-                    title={t('action.remove')}
-                    className="absolute right-1 top-1 rounded-full bg-background/80 p-0.5 text-muted-foreground opacity-100 transition-opacity hover:text-destructive lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100"
+              {sidebarRows.map((row) => {
+                const im = row.local;
+                const item = row.remote;
+                if (im) {
+                  return (
+                    <div
+                    key={im.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => {
+                      // Clicking the current image opens its full-size preview;
+                      // clicking another image selects it.
+                      if (im.id === currentId) {
+                        setPreviewId(im.id);
+                      } else {
+                        selectImage(im.id);
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key !== 'Enter' && e.key !== ' ') return;
+                      e.preventDefault();
+                      if (im.id === currentId) setPreviewId(im.id);
+                      else selectImage(im.id);
+                    }}
+                    className={`group relative w-full cursor-pointer overflow-hidden rounded-lg border-2 transition-colors ${
+                      im.id === currentId ? 'border-primary' : 'border-border hover:border-muted-foreground/50'
+                    }`}
                   >
-                    <X className="h-3 w-3" />
-                  </button>
-                </div>
-              ))}
-              {remoteImages.map((item) => (
-                <div
-                  key={item.sha256}
-                  role="button"
-                  tabIndex={0}
-                  title={item.title || item.sha256.slice(0, 8)}
-                  onClick={() => { void openRemoteImage(item); }}
-                  onKeyDown={(e) => {
-                    if (e.key !== 'Enter' && e.key !== ' ') return;
-                    e.preventDefault();
-                    void openRemoteImage(item);
-                  }}
-                  className={`group relative w-full cursor-pointer overflow-hidden rounded-lg border-2 border-dashed bg-muted/40 transition-colors ${
-                    downloadingSha === item.sha256 ? 'border-primary' : 'border-border hover:border-muted-foreground/50'
-                  }`}
-                >
-                  {/* The picture itself, shown without downloading it into the
-                      gallery (SPEC-090 § Online-only images). */}
-                  <ShelfImageThumb
-                    sha256={item.sha256}
-                    alt={item.title || item.sha256.slice(0, 8)}
-                    // Online-only marker: the picture says what it is, so only a
-                    // small icon on a dark scrim (legible on any image).
-                    overlay={(
-                      <span
-                        className="pointer-events-none absolute left-1 top-1 rounded-full bg-black/60 p-1 text-white"
-                        aria-label={t('msg.online_only')}
-                        role="img"
-                        title={t('msg.online_only')}
-                      >
-                        <CloudDownload className="h-3 w-3" />
-                      </span>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {/* Retain the image's original aspect ratio (no forced 3:2 crop). */}
+                    <img src={im.dataUrl} alt={im.title || im.name} className="block w-full h-auto" />
+                    {im.id === currentId && (
+                      <div className="absolute inset-0 ring-2 ring-inset ring-primary" />
                     )}
-                    // No picture: a cloud while it loads; when it cannot be
-                    // loaded (offline) the card says what it is in words.
-                    fallback={(failed) => (
-                      <div className="flex aspect-[3/2] w-full flex-col items-center justify-center gap-1 px-2 text-center">
-                        <CloudDownload className="h-6 w-6 text-muted-foreground" />
-                        {failed && (
-                          <>
-                            <span className="w-full truncate text-xs text-foreground">
-                              {item.title || item.sha256.slice(0, 8)}
-                            </span>
-                            <span className="text-[10px] text-muted-foreground">{t('msg.online_only')}</span>
-                          </>
-                        )}
+                    {im.converting && (
+                      <div className="absolute inset-0 flex items-center justify-center bg-background/60">
+                        <Loader2 className="h-5 w-5 animate-spin text-primary" />
                       </div>
                     )}
-                  />
-                  {downloadingSha === item.sha256 && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-background/60">
-                      <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); removeImage(im.id); }}
+                      aria-label={t('action.remove')}
+                      title={t('action.remove')}
+                      className="absolute right-1 top-1 rounded-full bg-background/80 p-0.5 text-muted-foreground opacity-100 transition-opacity hover:text-destructive lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
                     </div>
-                  )}
-                  <button
-                    type="button"
-                    onClick={(e) => { e.stopPropagation(); removeRemoteImage(item); }}
-                    onKeyDown={(e) => e.stopPropagation()}
-                    aria-label={t('action.remove')}
-                    title={t('action.remove')}
-                    className="absolute right-1 top-1 rounded-full bg-background/80 p-0.5 text-muted-foreground opacity-100 transition-opacity hover:text-destructive lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100"
+                  );
+                }
+                if (item) {
+                  return (
+                    <div
+                    key={item.sha256}
+                    role="button"
+                    tabIndex={0}
+                    title={item.title || item.sha256.slice(0, 8)}
+                    onClick={() => { void openRemoteImage(item); }}
+                    onKeyDown={(e) => {
+                      if (e.key !== 'Enter' && e.key !== ' ') return;
+                      e.preventDefault();
+                      void openRemoteImage(item);
+                    }}
+                    className={`group relative w-full cursor-pointer overflow-hidden rounded-lg border-2 border-dashed bg-muted/40 transition-colors ${
+                      downloadingSha === item.sha256 ? 'border-primary' : 'border-border hover:border-muted-foreground/50'
+                    }`}
                   >
-                    <X className="h-3 w-3" />
-                  </button>
-                </div>
-              ))}
+                    {/* The picture itself, shown without downloading it into the
+                        gallery (SPEC-090 § Online-only images). */}
+                    <ShelfImageThumb
+                      sha256={item.sha256}
+                      alt={item.title || item.sha256.slice(0, 8)}
+                      // Online-only marker: the picture says what it is, so only a
+                      // small icon on a dark scrim (legible on any image).
+                      overlay={(
+                        <span
+                          className="pointer-events-none absolute left-1 top-1 rounded-full bg-black/60 p-1 text-white"
+                          aria-label={t('msg.online_only')}
+                          role="img"
+                          title={t('msg.online_only')}
+                        >
+                          <CloudDownload className="h-3 w-3" />
+                        </span>
+                      )}
+                      // No picture: a cloud while it loads; when it cannot be
+                      // loaded (offline) the card says what it is in words.
+                      fallback={(failed) => (
+                        <div className="flex aspect-[3/2] w-full flex-col items-center justify-center gap-1 px-2 text-center">
+                          <CloudDownload className="h-6 w-6 text-muted-foreground" />
+                          {failed && (
+                            <>
+                              <span className="w-full truncate text-xs text-foreground">
+                                {item.title || item.sha256.slice(0, 8)}
+                              </span>
+                              <span className="text-[10px] text-muted-foreground">{t('msg.online_only')}</span>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    />
+                    {downloadingSha === item.sha256 && (
+                      <div className="absolute inset-0 flex items-center justify-center bg-background/60">
+                        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); removeRemoteImage(item); }}
+                      onKeyDown={(e) => e.stopPropagation()}
+                      aria-label={t('action.remove')}
+                      title={t('action.remove')}
+                      className="absolute right-1 top-1 rounded-full bg-background/80 p-0.5 text-muted-foreground opacity-100 transition-opacity hover:text-destructive lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                    </div>
+                  );
+                }
+                return null;
+              })}
               {addTile}
             </div>
           </Sidebar>

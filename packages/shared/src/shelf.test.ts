@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { remoteShelfItems, shelfSurfaceHasContent } from './constants';
+import { remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from './constants';
 
 const item = (sha: string, l2: string, kind = 'image') => ({ kind, sha256: sha, l2 });
 
@@ -38,5 +38,35 @@ describe('shelfSurfaceHasContent', () => {
 
   it('is empty only when nothing exists anywhere', () => {
     expect(shelfSurfaceHasContent(0, 0)).toBe(false);
+  });
+});
+
+describe('sortByAddedAt', () => {
+  it('merges local and online-only items into one chronological list, newest last', () => {
+    const rows = [
+      { key: 'remote-late', at: 300 },
+      { key: 'local-early', at: 100 },
+      { key: 'remote-early', at: 200 },
+      { key: 'local-late', at: 400 },
+    ];
+    expect(sortByAddedAt(rows, (row) => row.at).map((row) => row.key)).toEqual([
+      'local-early',
+      'remote-early',
+      'remote-late',
+      'local-late',
+    ]);
+  });
+
+  it('puts an item without a timestamp first, and keeps equal stamps in place', () => {
+    const rows = [
+      { key: 'stamped', at: 100 },
+      { key: 'unstamped', at: null },
+      { key: 'same-stamp', at: 100 },
+    ];
+    expect(sortByAddedAt(rows, (row) => row.at).map((row) => row.key)).toEqual([
+      'unstamped',
+      'stamped',
+      'same-stamp',
+    ]);
   });
 });

@@ -132,6 +132,18 @@ paginated reader, with a thumbnail sidebar for multi-image navigation. It is
   `msg.loading` while the shelf list is being read or an image is being
   downloaded (mobile: the same, at the start of the rail). Without it a device
   whose shelf is still loading shows an empty rail with no sign of activity.
+- **One chronological list.** Local copies and online-only shelf images are
+  interleaved in a **single** order by when the image was added, **latest at the
+  bottom** — the sidebar reads downwards in time. Before this revision they were
+  two blocks (every local image, then every cloud card), so an image added last
+  week sat above one downloaded today. The order comes from
+  `sortByAddedAt` (`packages/shared/src/constants.ts`, unit-tested): a stable
+  sort on the entry's `addedAt`, which is the gallery entry's own stamp (web now
+  records and persists it; mobile already did), the shelf row's `added_at` for an
+  entry that has no stamp (a legacy gallery entry, or an image downloaded from
+  the shelf), and `0` for anything with no timestamp at all — the oldest thing
+  there is. Equal stamps keep their existing order, so a multi-file drop stays in
+  the order it was chosen.
 - Thumbnail list: a **single centered column of large thumbnails** with 16px
   inner padding, **current image highlighted**. Clicking a non-current
   thumbnail selects it; clicking the **current** thumbnail opens the preview.

@@ -456,3 +456,22 @@ export function remoteShelfItems(
 export function shelfSurfaceHasContent(localCount: number, remoteCount: number): boolean {
   return localCount + remoteCount > 0;
 }
+
+/**
+ * Sidebar order for the reader's own items: local copies and online-only shelf
+ * items in **one chronological list**, oldest first, so the newest image always
+ * sits at the bottom (SPEC-090 § Sidebar).
+ *
+ * The sort is stable, so items with the same timestamp keep the order they were
+ * given in, and an item with no timestamp at all (saved before timestamps
+ * existed) sorts first — it is the oldest thing there is.
+ */
+export function sortByAddedAt<T>(
+  items: readonly T[],
+  addedAtOf: (item: T) => number | null | undefined,
+): T[] {
+  return items
+    .map((item, index) => ({ item, index, at: addedAtOf(item) ?? 0 }))
+    .sort((a, b) => (a.at - b.at) || (a.index - b.index))
+    .map((row) => row.item);
+}

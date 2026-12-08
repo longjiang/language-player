@@ -36,7 +36,7 @@ import {
 } from '@/lib/image-reader-store';
 import { downloadShelfFile, sha256Bytes, shelfFileUrl } from '@/lib/shelf-sync';
 import { useShelf } from '@/hooks/use-shelf';
-import { remoteShelfItems, shelfSurfaceHasContent } from '@langplayer/shared';
+import { remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from '@langplayer/shared';
 import type { ShelfItem } from '@langplayer/shared';
 import {
   base64ByteLength,
@@ -798,6 +798,29 @@ export default function ImageReaderScreen() {
     return remote;
   }, [images, galleryL2, shelf.items]);
 
+  /**
+   * One chronological rail: this device's copies and the account's online-only
+   * images interleaved, newest at the bottom (SPEC-090 § Sidebar). Two blocks —
+   * locals then cloud cards — put an old image above one just added.
+   */
+  const railRows = useMemo(() => {
+    const shelfBySha = new Map(shelf.items.filter((it) => it.kind === 'image').map((it) => [it.sha256, it] as const));
+    const rows: Array<{ key: string; addedAt: number; local?: ImageEntry; remote?: ShelfItem }> = [
+      ...images.map((im) => ({
+        key: `local:${im.id}`,
+        // A legacy entry may predate its own stamp; its shelf row has one.
+        addedAt: im.addedAt || (im.sha256 ? shelfBySha.get(im.sha256)?.addedAt : undefined) || 0,
+        local: im,
+      })),
+      ...remoteImages.map((item) => ({
+        key: `remote:${item.sha256}`,
+        addedAt: item.addedAt || 0,
+        remote: item,
+      })),
+    ];
+    return sortByAddedAt(rows, (row) => row.addedAt);
+  }, [images, remoteImages, shelf.items]);
+
   const [downloadingSha, setDownloadingSha] = useState<string | null>(null);
   const backfilledRef = useRef(false);
   useEffect(() => {
@@ -838,7 +861,8 @@ export default function ImageReaderScreen() {
         md,
         title,
         converting: false,
-        addedAt: Date.now(),
+        // The image's own age, not the download's: the rail is chronological.
+        addedAt: item.addedAt || Date.now(),
         sha256: item.sha256,
       };
       // The OCR text rides the shelf row (ADR-0058 decision 8), so this device
@@ -1187,65 +1211,75 @@ export default function ImageReaderScreen() {
               <Text className="text-[10px] text-muted-foreground">{t('msg.loading')}</Text>
             </View>
           )}
-          {images.map((im) => (
-            <Pressable
-              key={im.id}
-              onPress={() => selectImage(im.id)}
-              className={`relative overflow-hidden rounded-lg border-2 ${im.id === currentId ? 'border-primary' : 'border-border'}`}
-              accessibilityRole="button"
-              accessibilityLabel={im.name}
-            >
-              <Image source={{ uri: im.uri }} style={{ width: 88, height: 60 }} resizeMode="cover" />
-              {im.converting && (
-                <View className="absolute inset-0 items-center justify-center bg-background/60">
-                  <ActivityIndicator size="small" color={ICON_MUTED} />
-                </View>
-              )}
-              <Pressable
-                onPress={() => removeImage(im.id)}
-                className="absolute right-0.5 top-0.5 rounded-full bg-background/80 p-0.5"
-                accessibilityRole="button"
-                accessibilityLabel={t('action.remove')}
-              >
-                <X size={12} color={ICON_MUTED} />
-              </Pressable>
-            </Pressable>
-          ))}
-          {/* Shelf images this device does not hold: tap downloads and opens
-              (SPEC-130 — the rail is the images' shelf). */}
-          {remoteImages.map((item) => (
-            <Pressable
-              key={`remote-${item.sha256}`}
-              onPress={() => void openRemoteImage(item)}
-              className={`relative items-center justify-center overflow-hidden rounded-lg border-2 border-dashed bg-muted/40 ${downloadingSha === item.sha256 ? 'border-primary' : 'border-border'}`}
-              style={{ width: 88, height: 60 }}
-              accessibilityRole="button"
-              accessibilityLabel={item.title || t('msg.online_only')}
-            >
-              {/* The picture itself, shown without downloading it onto the device
-                  (SPEC-090 § Online-only images). */}
-              <ShelfImageThumb
-                sha256={item.sha256}
-                width={88}
-                height={60}
-                title={item.title || item.sha256.slice(0, 8)}
-                onlineOnlyLabel={t('msg.online_only')}
-              />
-              {downloadingSha === item.sha256 && (
-                <View className="absolute inset-0 items-center justify-center bg-background/60">
-                  <ActivityIndicator size="small" color={ICON_MUTED} />
-                </View>
-              )}
-              <Pressable
-                onPress={() => removeRemoteImage(item)}
-                className="absolute right-0.5 top-0.5 rounded-full bg-background/80 p-0.5"
-                accessibilityRole="button"
-                accessibilityLabel={t('action.remove')}
-              >
-                <X size={12} color={ICON_MUTED} />
-              </Pressable>
-            </Pressable>
-          ))}
+          {/* One chronological list: this device's copies and the account's
+              online-only images (tap one to download and open it, SPEC-130 —
+              the rail is the images' shelf). */}
+          {railRows.map((row) => {
+            const im = row.local;
+            const item = row.remote;
+            if (im) {
+              return (
+                <Pressable
+                  key={row.key}
+                  onPress={() => selectImage(im.id)}
+                  className={`relative overflow-hidden rounded-lg border-2 ${im.id === currentId ? 'border-primary' : 'border-border'}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={im.name}
+                >
+                  <Image source={{ uri: im.uri }} style={{ width: 88, height: 60 }} resizeMode="cover" />
+                  {im.converting && (
+                    <View className="absolute inset-0 items-center justify-center bg-background/60">
+                      <ActivityIndicator size="small" color={ICON_MUTED} />
+                    </View>
+                  )}
+                  <Pressable
+                    onPress={() => removeImage(im.id)}
+                    className="absolute right-0.5 top-0.5 rounded-full bg-background/80 p-0.5"
+                    accessibilityRole="button"
+                    accessibilityLabel={t('action.remove')}
+                  >
+                    <X size={12} color={ICON_MUTED} />
+                  </Pressable>
+                </Pressable>
+              );
+            }
+            if (item) {
+              return (
+                <Pressable
+                  key={row.key}
+                  onPress={() => void openRemoteImage(item)}
+                  className={`relative items-center justify-center overflow-hidden rounded-lg border-2 border-dashed bg-muted/40 ${downloadingSha === item.sha256 ? 'border-primary' : 'border-border'}`}
+                  style={{ width: 88, height: 60 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={item.title || t('msg.online_only')}
+                >
+                  {/* The picture itself, shown without downloading it onto the
+                      device (SPEC-090 § Online-only images). */}
+                  <ShelfImageThumb
+                    sha256={item.sha256}
+                    width={88}
+                    height={60}
+                    title={item.title || item.sha256.slice(0, 8)}
+                    onlineOnlyLabel={t('msg.online_only')}
+                  />
+                  {downloadingSha === item.sha256 && (
+                    <View className="absolute inset-0 items-center justify-center bg-background/60">
+                      <ActivityIndicator size="small" color={ICON_MUTED} />
+                    </View>
+                  )}
+                  <Pressable
+                    onPress={() => removeRemoteImage(item)}
+                    className="absolute right-0.5 top-0.5 rounded-full bg-background/80 p-0.5"
+                    accessibilityRole="button"
+                    accessibilityLabel={t('action.remove')}
+                  >
+                    <X size={12} color={ICON_MUTED} />
+                  </Pressable>
+                </Pressable>
+              );
+            }
+            return null;
+          })}
         </ScrollView>
       </View>
 

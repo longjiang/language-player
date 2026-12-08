@@ -61,6 +61,10 @@ export interface ImageReaderPersistedEntry {
    *  in the background; without it the reader cannot tell whether a shelf item
    *  is already in this device's gallery. */
   sha256?: string;
+  /** When the image was added (ms). The sidebar is one chronological list of
+   *  local and online-only images, newest at the bottom (SPEC-090 § Sidebar);
+   *  entries saved before this field existed sort as the oldest. */
+  addedAt?: number;
 }
 
 export interface PersistedImageGallery {
