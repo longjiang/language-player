@@ -312,6 +312,55 @@ filled with text the user was not learning. OCR now transcribes **only the L2**:
   read before this revision as **stale** and re-OCR them on next open — see
   § Cache.
 
+## Low-quality images (2026-12-08)
+
+A photo picked before it finished downloading from iCloud is a small, blurry
+thumbnail. The reader used to transcribe whatever the model could guess and show
+it with no warning, so the user could not tell a bad source from a bad OCR.
+
+The model now reports whether the image was legible at all, and the reader asks
+the user before showing text read from an image it judged unreadable.
+
+- **The verdict rides the OCR call.** The image-reader prompt (not the frozen PDF
+  one) asks for exactly one extra metadata line right after the title:
+
+  ```
+  # <title>
+  READABILITY: clear          (or)   READABILITY: unclear
+  <transcription…>
+  ```
+
+  `README`-style honesty was preferred over a separate pre-check request: one
+  call per image instead of two, at the cost that the recognition has already
+  run by the time the user is asked. The rule tells the model to judge the image
+  it actually received, and to still transcribe what it can read.
+  `IMAGE_READER_OCR_PROMPT_REVISION` is now **3**, so results stored under the
+  previous prompt are re-read once (§ Cache) — they carry no verdict.
+- **Parsing is shared.** `parseImageReaderOcr` (`packages/shared/src/markdown/
+  vision.ts`, unit-tested) splits a response into `{ title, readability, body }`.
+  It looks for the title and the verdict among the first four non-empty lines in
+  either order and removes them from the body; a run of body text that happens to
+  contain the word "readability" further down is left alone.
+- **A missing verdict means readable, never "blurry".** An older stored result, a
+  non-compliant response, or a parse that finds nothing leaves `readability`
+  `null`, which proceeds exactly as before. A false warning on every image would
+  be worse than the bug.
+- **`unclear` shows a confirmation dialog** with a thumbnail of the image that
+  was uploaded, `msg.image_reader_low_quality_title`, its body line, `Cancel` and
+  `action.use_anyway` ("Use it anyway"). The recognized text is **held back**
+  until the user answers: the reader pane shows the pending state, not the
+  transcription, and the image is **not** uploaded to the shelf (SPEC-130) until
+  it is accepted — so a cancelled image never leaves a shelf row behind.
+- **Cancel removes the image from the gallery** (the user's decision): the
+  thumbnail goes away with it. Dismissing the dialog without answering keeps the
+  image in the pending state — it is not a silent "yes".
+- **The pending state survives a reload.** It is persisted with the gallery entry
+  (`unconfirmed`), so a refresh does not quietly reveal text the user was never
+  shown; the entry reopens in the pending state with the same two buttons.
+- **Logging** (`log`, level 3): the parsed verdict with its title, whether the
+  dialog opened, and which answer the user chose (so a "recognized nothing"
+  report can be told apart from "warned and cancelled").
+
 ## Saved-word context
 
 The **LLM-generated** image title (falling back to the file name only if the

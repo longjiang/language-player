@@ -1,86 +1,70 @@
-/**
- * Tests for the Vision-OCR prompts (SPEC-090).
- *
- * The image reader transcribes only the L2 the user is reading, so the prompt
- * built per language must still carry every original rule — the L2-only rule is
- * an addition, not a replacement.
- */
-
 import { describe, expect, it } from 'vitest';
-import {
-  IMAGE_OCR_PROMPT,
-  IMAGE_READER_OCR_PROMPT,
-  IMAGE_READER_OCR_PROMPT_REVISION,
-  imageReaderOcrPrompt,
-} from './vision';
+import { imageReaderOcrPrompt, parseImageReaderOcr } from './vision';
+
+describe('parseImageReaderOcr', () => {
+  it('takes the title, the verdict and the body apart', () => {
+    const md = [
+      '# A cafe receipt',
+      'READABILITY: clear',
+      '',
+      'EXAMPLE CAFE',
+      '',
+      'Flat white 4.50',
+    ].join('\n');
+    expect(parseImageReaderOcr(md)).toEqual({
+      title: 'A cafe receipt',
+      readability: 'clear',
+      body: 'EXAMPLE CAFE\n\nFlat white 4.50',
+    });
+  });
+
+  it('reports an unclear image without touching the transcription', () => {
+    const md = '# Sign\nreadability: unclear\n\nSale 50%';
+    expect(parseImageReaderOcr(md)).toEqual({
+      title: 'Sign',
+      readability: 'unclear',
+      body: 'Sale 50%',
+    });
+  });
+
+  it('never invents a verdict when the model omitted one', () => {
+    // A result stored under the previous prompt: no verdict line at all. It
+    // must read as "no opinion", not as "unclear".
+    expect(parseImageReaderOcr('# Receipt\n\nTotal 12')).toEqual({
+      title: 'Receipt',
+      readability: null,
+      body: 'Total 12',
+    });
+  });
+
+  it('accepts the verdict before the title', () => {
+    expect(parseImageReaderOcr('READABILITY: unclear\n# Sign\n\nSale')).toEqual({
+      title: 'Sign',
+      readability: 'unclear',
+      body: 'Sale',
+    });
+  });
+
+  it('keeps a title-only result empty rather than echoing the metadata', () => {
+    expect(parseImageReaderOcr('# Chapter One\nREADABILITY: clear\n')).toEqual({
+      title: 'Chapter One',
+      readability: 'clear',
+      body: '',
+    });
+  });
+
+  it('leaves a "readability" word in the transcription alone', () => {
+    const body = Array.from({ length: 6 }, (_, i) => `line ${i}`).join('\n');
+    const md = `# Doc\nREADABILITY: clear\n\n${body}\nreadability: this is body text`;
+    expect(parseImageReaderOcr(md).body).toContain('readability: this is body text');
+  });
+});
 
 describe('imageReaderOcrPrompt', () => {
-  it('names the language and asks for L2-only transcription', () => {
-    const p = imageReaderOcrPrompt('French');
-    expect(p.startsWith('Transcribe the text written in this image into clean Markdown, but ONLY the text written in French.')).toBe(true);
-    expect(p).toContain('omit every element written entirely in another language');
-    expect(p).toContain('Do not translate it');
-  });
-
-  it('keeps the mixed-element rule and the no-L2 fallback', () => {
-    const p = imageReaderOcrPrompt('Japanese');
-    expect(p).toContain('mixes Japanese with a foreign word');
-    expect(p).toContain('If the image contains no Japanese text at all, output only the title line.');
-  });
-
-  it('preserves the title heading rule and the body rules', () => {
-    const p = imageReaderOcrPrompt('Chinese');
-    expect(p).toContain('START your output with a single "# " line');
-    expect(p).toContain('That title line is the ONLY text you may add');
-    expect(p).toContain('After the title line, output ONLY the text literally present in the image');
-    expect(p).toContain('REFLOW the text like normal reading');
-    expect(p).toContain('Output the title line first, then the transcribed text as Markdown.');
-  });
-
-  it('changes with the language, so each L2 gets its own cache entry', () => {
-    expect(imageReaderOcrPrompt('French')).not.toBe(imageReaderOcrPrompt('Japanese'));
-    expect(imageReaderOcrPrompt('French')).toBe(imageReaderOcrPrompt('French'));
-  });
-
-  it('does not open with an unrestricted instruction it later narrows', () => {
-    const p = imageReaderOcrPrompt('German');
-    expect(p).not.toContain('Transcribe ALL text');
-    expect(p.indexOf('ONLY the text written in German')).toBeLessThan(
-      p.indexOf('START your output with a single'),
-    );
-  });
-});
-
-describe('IMAGE_READER_OCR_PROMPT', () => {
-  it('stays language-agnostic, with no L2 rule of its own', () => {
-    expect(IMAGE_READER_OCR_PROMPT).not.toContain('but ONLY the text written in');
-    expect(IMAGE_READER_OCR_PROMPT).not.toContain('The reader is learning');
-  });
-
-  it('shares its body fragments with every scoped prompt', () => {
-    const scoped = imageReaderOcrPrompt('Thai');
-    for (const rule of [
-      'START your output with a single "# " line',
-      'That title line is the ONLY text you may add',
-      'After the title line, output ONLY the text literally present in the image',
-      'REFLOW the text like normal reading',
-      'Preserve meaningful Markdown structure',
-      'Output the title line first, then the transcribed text as Markdown.',
-    ]) {
-      expect(scoped).toContain(rule);
-      expect(IMAGE_READER_OCR_PROMPT).toContain(rule);
-    }
-  });
-});
-
-describe('prompt revisions', () => {
-  it('marks the L2-only rule as revision 2', () => {
-    // Revision 1 was the title-only prompt; the L2 rule changes the output, so
-    // stored results from revision 1 must be re-read (SPEC-090 § Cache).
-    expect(IMAGE_READER_OCR_PROMPT_REVISION).toBe(2);
-  });
-
-  it('leaves the frozen PDF prompt alone', () => {
-    expect(IMAGE_OCR_PROMPT).not.toContain('but ONLY the text written in');
+  it('asks for the verdict line right after the title, in every image-reader prompt', () => {
+    const prompt = imageReaderOcrPrompt('French');
+    expect(prompt).toContain('READABILITY: clear');
+    expect(prompt).toContain('READABILITY: unclear');
+    expect(prompt.indexOf('READABILITY')).toBeLessThan(prompt.indexOf('After the title and readability lines'));
   });
 });

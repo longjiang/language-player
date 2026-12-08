@@ -86,9 +86,30 @@ const IMAGE_READER_TITLE_RULE =
   'transcription.\n' +
   '\n';
 
+/**
+ * The readability verdict line (SPEC-090 § Low-quality images). A second, and
+ * final, piece of metadata: whether the image can be read at all. It exists
+ * because a photo that never fully downloaded from iCloud is a small, blurry
+ * thumbnail, and the reader used to transcribe whatever it could guess without
+ * telling the user the source was unusable.
+ */
+const IMAGE_READER_READABILITY_RULE =
+  'IMMEDIATELY AFTER the title line, write exactly one more metadata line: ' +
+  'either "READABILITY: clear" or "READABILITY: unclear". Answer ' +
+  '"READABILITY: unclear" when the text in the image cannot be read without ' +
+  'strain - it is blurry, pixelated, very small, cut off, or otherwise ' +
+  'illegible in the image you were given; answer "READABILITY: clear" when a ' +
+  'person could read it comfortably. Judge the image you actually received, ' +
+  'not the document that might exist elsewhere. This verdict line is the ONLY ' +
+  'other text you may add: it is metadata, not transcription, so do not ' +
+  'explain it, do not repeat the image text in it, and still transcribe what ' +
+  'you can read.\n' +
+  '\n';
+
 /** The transcription body rule: literal text only, no added prose. */
 const IMAGE_READER_BODY_RULE =
-  'After the title line, output ONLY the text literally present in the image, ' +
+  'After the title and readability lines, output ONLY the text literally ' +
+  'present in the image, ' +
   'and nothing else. Do not write an intro, a summary, a description, a ' +
   'translation, or guesses about blurry or cut-off text. Do not add page ' +
   'numbers, panel numbers, or labels such as "page 1", "panel 3", or "sound ' +
@@ -97,7 +118,8 @@ const IMAGE_READER_BODY_RULE =
 
 /** Closing line, shared by every image-reader prompt. */
 const IMAGE_READER_CLOSER =
-  'Output the title line first, then the transcribed text as Markdown.';
+  'Output the title line first, then the readability line, then the ' +
+  'transcribed text as Markdown.';
 
 /**
  * Image-reader OCR prompt: a mandatory generated `# <title>` line, then the
@@ -118,6 +140,7 @@ const IMAGE_READER_CLOSER =
 export const IMAGE_READER_OCR_PROMPT =
   IMAGE_READER_OPENER +
   IMAGE_READER_TITLE_RULE +
+  IMAGE_READER_READABILITY_RULE +
   IMAGE_READER_BODY_RULE +
   REFLOW_RULES +
   STRUCTURE_RULE +
@@ -129,9 +152,11 @@ export const IMAGE_READER_OCR_PROMPT =
  * (SPEC-090 § Cache). A stored result from an older revision was produced by a
  * prompt with different output rules — the L2-only rule (revision 2) is an
  * output change, so pre-revision text can contain other languages and must be
- * re-read. PDF page results are not stamped: `IMAGE_OCR_PROMPT` is frozen.
+ * re-read; the readability verdict line (revision 3) is another, because a
+ * result without it cannot say whether its image was legible. PDF page results
+ * are not stamped: `IMAGE_OCR_PROMPT` is frozen.
  */
-export const IMAGE_READER_OCR_PROMPT_REVISION = 2;
+export const IMAGE_READER_OCR_PROMPT_REVISION = 3;
 
 /** Scoped opener: states the L2 restriction before anything else, so the prompt
  *  never opens with "transcribe ALL text" and then narrows it. */
@@ -171,6 +196,7 @@ export function imageReaderOcrPrompt(l2Name: string): string {
     l2Opener(l2Name) +
     l2OnlyRule(l2Name) +
     IMAGE_READER_TITLE_RULE +
+    IMAGE_READER_READABILITY_RULE +
     IMAGE_READER_BODY_RULE +
     REFLOW_RULES +
     STRUCTURE_RULE +
@@ -199,3 +225,64 @@ export const IMAGE_OCR_PROMPT =
   'omit it. ' +
   COMIC_RULE +
   'Output ONLY the transcribed text as Markdown.';
+
+/**
+ * What the image reader keeps from an OCR result (SPEC-090).
+ *
+ * `title` is the generated `# <title>` line and `readability` the verdict line;
+ * both are metadata. `body` is everything else — the transcription.
+ */
+export interface ImageReaderOcrResult {
+  title: string | null;
+  /** `null` when the model did not answer (an older result, or a non-compliant
+   *  response): treated as readable, never as a warning. */
+  readability: 'clear' | 'unclear' | null;
+  body: string;
+}
+
+const TITLE_LINE = /^#\s+(.+)$/;
+const READABILITY_LINE = /^readability\s*[:\-]\s*(clear|unclear)\b/i;
+
+/**
+ * Split an image-reader OCR response into its title, its readability verdict and
+ * its body (SPEC-090 § Low-quality images).
+ *
+ * The two metadata lines are looked for among the first few non-empty lines, in
+ * either order, and removed from the body. Anything the model did not emit is
+ * `null` — a missing verdict must never be read as "blurry", and a response with
+ * no title keeps the file name fallback. The transcription itself is returned
+ * untouched, so a body that happens to contain the word "readability" further
+ * down is not eaten.
+ */
+export function parseImageReaderOcr(markdown: string): ImageReaderOcrResult {
+  const lines = markdown.replace(/\r\n/g, '\n').split('\n');
+  let title: string | null = null;
+  let readability: 'clear' | 'unclear' | null = null;
+  const bodyFrom = new Set<number>();
+  let scanned = 0;
+  for (let i = 0; i < lines.length && scanned < 4; i++) {
+    const line = lines[i] ?? '';
+    if (line.trim() === '') continue;
+    scanned += 1;
+    if (title === null) {
+      const titleMatch = line.match(TITLE_LINE);
+      if (titleMatch) {
+        title = titleMatch[1]!.trim();
+        bodyFrom.add(i);
+        continue;
+      }
+    }
+    if (readability === null) {
+      const verdict = line.match(READABILITY_LINE);
+      if (verdict) {
+        readability = verdict[1]!.toLowerCase() === 'clear' ? 'clear' : 'unclear';
+        bodyFrom.add(i);
+      }
+    }
+  }
+  const body = lines
+    .filter((_, index) => !bodyFrom.has(index))
+    .join('\n')
+    .replace(/^\n+/, '');
+  return { title, readability, body };
+}
