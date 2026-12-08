@@ -1041,8 +1041,10 @@ export default function ImageReaderPage() {
   // The sidebar is also the images' *shelf* (SPEC-130), so it has to render when
   // this device holds nothing but the account does — otherwise the cloud cards
   // are unreachable on a fresh device, which is exactly when they matter.
-  const hasRemote = remoteImages.length > 0;
   const loaded = shelfSurfaceHasContent(images.length, remoteImages.length);
+  // No image selected (and none being fetched): the main pane offers the same
+  // drop / select / paste placeholder as an empty reader (SPEC-090 § Empty state).
+  const showDropZone = !current && !downloadingSha;
 
   return (
     <div className="flex h-[calc(100vh-57px)] flex-col">
@@ -1175,13 +1177,17 @@ export default function ImageReaderPage() {
       ) : (
         <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 gap-4 px-4 pb-6">
           {/* OCR result (tokenized text) */}
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border">
-            {!current && hasRemote ? (
-              <div className="flex min-h-[40vh] flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
-                <CloudDownload className="h-8 w-8 text-muted-foreground" />
-                <p className="text-sm text-foreground">{t('msg.online_only')}</p>
-                <p className="text-xs text-muted-foreground">{t('msg.image_reader_empty')}</p>
+          <div className={`flex min-h-0 flex-1 flex-col overflow-hidden ${showDropZone ? '' : 'rounded-lg border border-border'}`}>
+            {downloadingSha ? (
+              /* An online-only image was selected: it is downloaded
+                 automatically and opens as soon as it has arrived. */
+              <div className="flex min-h-[40vh] flex-1 items-center justify-center gap-2">
+                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                <span className="text-sm text-muted-foreground">{t('msg.loading')}</span>
               </div>
+            ) : showDropZone ? (
+              /* Nothing selected: the usual drop / select / paste placeholder. */
+              dropZone
             ) : current ? (
               current.converting || (!current.error && !hasCurrentText(current)) ? (
                 <div className="flex min-h-[40vh] flex-1 items-center justify-center gap-2">
@@ -1296,7 +1302,9 @@ export default function ImageReaderPage() {
                     e.preventDefault();
                     void openRemoteImage(item);
                   }}
-                  className="group relative w-full cursor-pointer overflow-hidden rounded-lg border-2 border-dashed border-border bg-muted/40 transition-colors hover:border-muted-foreground/50"
+                  className={`group relative w-full cursor-pointer overflow-hidden rounded-lg border-2 border-dashed bg-muted/40 transition-colors ${
+                    downloadingSha === item.sha256 ? 'border-primary' : 'border-border hover:border-muted-foreground/50'
+                  }`}
                 >
                   {/* The picture itself, shown without downloading it into the
                       gallery (SPEC-090 § Online-only images). */}

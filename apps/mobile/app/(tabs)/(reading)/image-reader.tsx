@@ -1010,8 +1010,57 @@ export default function ImageReaderScreen() {
   //
   // "Empty" means nothing locally AND nothing on the shelf: a fresh device must
   // still reach the account's images, which is what the cloud cards are for.
-  const hasRemote = remoteImages.length > 0;
-  if (!shelfSurfaceHasContent(images.length, remoteImages.length)) {
+  // The placeholder offered when there is nothing to read: the drop / select /
+  // paste prompt. Shown as the whole screen when the gallery and the shelf are
+  // empty, and in the reader pane when images exist but none is selected
+  // (SPEC-090 § Empty state).
+  const nothingAnywhere = !shelfSurfaceHasContent(images.length, remoteImages.length);
+  const dropPlaceholder = (
+    <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
+      <View className="flex-1 items-center justify-center gap-4 px-8 py-10">
+        <ImageIcon size={44} color={ICON_MUTED} />
+        <Text className="text-center text-sm font-medium text-foreground">
+          {t('msg.drop_images_here')}
+        </Text>
+        <Text className="text-center text-xs text-muted-foreground">
+          {t('msg.image_reader_supported')}
+        </Text>
+        <Text className="text-center text-xs text-muted-foreground">
+          {t('msg.image_reader_empty')}
+        </Text>
+        {/* The reader pane shows the notice itself once the rail exists. */}
+        {nothingAnywhere && notice && <Text className="text-center text-xs text-destructive">{notice}</Text>}
+        <View className="flex-row items-center gap-2">
+          <ContextMenu
+            items={imageSourceItems}
+            itemPressDelayMs={SOURCE_SHEET_DISMISS_MS}
+            trigger={(
+              <Pressable
+                className="flex-row items-center gap-1.5 rounded-md bg-primary px-3.5 py-2 active:opacity-90"
+                accessibilityRole="button"
+                accessibilityLabel={t('action.select_images')}
+              >
+                <Text className="text-xs font-medium text-primary-foreground">
+                  {t('action.select_images')}
+                </Text>
+              </Pressable>
+            )}
+          />
+          <Pressable
+            onPress={() => void pasteFromClipboard()}
+            className="flex-row items-center gap-1.5 rounded-md border border-border px-3.5 py-2 active:bg-muted"
+            accessibilityRole="button"
+            accessibilityLabel={t('action.paste')}
+          >
+            <ClipboardIcon size={14} color={ICON_MUTED} />
+            <Text className="text-xs font-medium text-foreground">{t('action.paste')}</Text>
+          </Pressable>
+        </View>
+      </View>
+    </ScrollView>
+  );
+
+  if (nothingAnywhere) {
     return (
       <View className="flex-1 bg-background">
         {firstEnablePrompt}
@@ -1028,47 +1077,7 @@ export default function ImageReaderScreen() {
             {t('title.image_reader')}
           </Text>
         </View>
-        <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
-          <View className="flex-1 items-center justify-center gap-4 px-8 py-10">
-            <ImageIcon size={44} color={ICON_MUTED} />
-            <Text className="text-center text-sm font-medium text-foreground">
-              {t('msg.drop_images_here')}
-            </Text>
-            <Text className="text-center text-xs text-muted-foreground">
-              {t('msg.image_reader_supported')}
-            </Text>
-            <Text className="text-center text-xs text-muted-foreground">
-              {t('msg.image_reader_empty')}
-            </Text>
-            {notice && <Text className="text-center text-xs text-destructive">{notice}</Text>}
-            <View className="flex-row items-center gap-2">
-              <ContextMenu
-                items={imageSourceItems}
-                itemPressDelayMs={SOURCE_SHEET_DISMISS_MS}
-                trigger={(
-                  <Pressable
-                    className="flex-row items-center gap-1.5 rounded-md bg-primary px-3.5 py-2 active:opacity-90"
-                    accessibilityRole="button"
-                    accessibilityLabel={t('action.select_images')}
-                  >
-                    <Text className="text-xs font-medium text-primary-foreground">
-                      {t('action.select_images')}
-                    </Text>
-                  </Pressable>
-                )}
-              />
-              <Pressable
-                onPress={() => void pasteFromClipboard()}
-                className="flex-row items-center gap-1.5 rounded-md border border-border px-3.5 py-2 active:bg-muted"
-                accessibilityRole="button"
-                accessibilityLabel={t('action.paste')}
-              >
-                <ClipboardIcon size={14} color={ICON_MUTED} />
-                <Text className="text-xs font-medium text-foreground">{t('action.paste')}</Text>
-              </Pressable>
-            </View>
-          </View>
-        </ScrollView>
+        {dropPlaceholder}
       </View>
     );
   }
@@ -1172,7 +1181,7 @@ export default function ImageReaderScreen() {
             <Pressable
               key={`remote-${item.sha256}`}
               onPress={() => void openRemoteImage(item)}
-              className="relative items-center justify-center overflow-hidden rounded-lg border-2 border-dashed border-border bg-muted/40"
+              className={`relative items-center justify-center overflow-hidden rounded-lg border-2 border-dashed bg-muted/40 ${downloadingSha === item.sha256 ? 'border-primary' : 'border-border'}`}
               style={{ width: 88, height: 60 }}
               accessibilityRole="button"
               accessibilityLabel={item.title || t('msg.online_only')}
@@ -1207,12 +1216,16 @@ export default function ImageReaderScreen() {
 
       {/* OCR result (tokenized text) */}
       <View className="flex-1">
-        {!current && hasRemote ? (
-          <View className="flex-1 items-center justify-center gap-2 px-8">
-            <CloudDownload size={32} color={ICON_MUTED} />
-            <Text className="text-center text-sm text-foreground">{t('msg.online_only')}</Text>
-            <Text className="text-center text-xs text-muted-foreground">{t('msg.image_reader_empty')}</Text>
+        {downloadingSha ? (
+          // An online-only image was selected: it is downloaded automatically
+          // and opens as soon as it has arrived.
+          <View className="flex-1 items-center justify-center">
+            <ActivityIndicator size="large" color={ICON_MUTED} />
+            <Text className="mt-3 text-sm text-muted-foreground">{t('msg.loading')}</Text>
           </View>
+        ) : !current ? (
+          // Nothing selected: the usual drop / select / paste placeholder.
+          dropPlaceholder
         ) : current ? (current.converting || (!current.error && !hasCurrentText(current)) ? (
           <View className="flex-1 items-center justify-center">
             <ActivityIndicator size="large" color={ICON_MUTED} />

@@ -188,6 +188,25 @@ but not on this device is listed as an **online-only** card. Rules for those car
   online-only card, so the × never seemed to work. A failed server delete shows
   `msg.sync_failed` and leaves the cloud card.
 
+## Empty state & selection (revised 2026-12-08)
+
+The reader pane (the area beside the sidebar) shows one of:
+
+- **The selected image** — the OCR'd text, the "Recognizing text…" spinner, or
+  the OCR error with Retry.
+- **An online-only image that was just selected** — selecting an online-only
+  card downloads it **automatically**; the pane shows a spinner (`msg.loading`)
+  and the card is highlighted until the image arrives, then the image opens.
+  A failed download shows `msg.sync_failed` and the card stays online-only.
+- **The usual placeholder when no image is selected** — the same drop zone as an
+  empty reader: `msg.drop_images_here`, `msg.image_reader_supported`,
+  `msg.image_reader_empty`, and the **Select images** / **Paste** buttons (web
+  also accepts a drop). It appears when the gallery is empty but the account has
+  online-only images, and after the current image is removed with none left to
+  fall back to. It replaces a card that read "Online only — Add images to read
+  their text…", which contradicted itself and offered nothing to act on. No image is selected or downloaded for
+  the user unprompted.
+
 ## Preview & zoom
 
 Clicking the current image thumbnail opens a **full-size preview**:
