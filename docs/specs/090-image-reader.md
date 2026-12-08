@@ -167,7 +167,10 @@ but not on this device is listed as an **online-only** card. Rules for those car
     many shelf rows there are and how many are shown online-only; per backfill,
     which hash matched (`as-is` / `downscaled`) and whether the shelf has it.
 - **Shows its picture without downloading it.** An online-only card displays the
-  image as its thumbnail (the title and an "online only" label sit over it). The
+  image as its thumbnail, with no title and no gradient: the only marker is a
+  small white cloud icon on a dark round scrim in the top-left corner (the
+  remove × is top-right). The title stays as the card's tooltip / accessibility
+  label. The
   picture is loaded from the short-lived signed URL of `GET /books/<sha256>/url`
   (SPEC-113, 300 s; the clients cache it for 240 s) as a plain image; nothing is
   written to the gallery or the library, so the item stays online-only and is

@@ -1317,15 +1317,16 @@ export default function ImageReaderPage() {
                       </div>
                     )}
                   />
-                  <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-0.5 bg-gradient-to-t from-background/90 to-transparent px-2 pb-1.5 pt-6 text-center">
-                    <span className="w-full truncate text-xs text-foreground">
-                      {item.title || item.sha256.slice(0, 8)}
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground">
-                      <CloudDownload className="h-3 w-3" />
-                      {t('msg.online_only')}
-                    </span>
-                  </div>
+                  {/* Online-only marker: the picture says what it is, so only a
+                      small icon on a dark scrim (legible on any image). */}
+                  <span
+                    className="pointer-events-none absolute left-1 top-1 rounded-full bg-black/60 p-1 text-white"
+                    aria-label={t('msg.online_only')}
+                    role="img"
+                    title={t('msg.online_only')}
+                  >
+                    <CloudDownload className="h-3 w-3" />
+                  </span>
                   {downloadingSha === item.sha256 && (
                     <div className="absolute inset-0 flex items-center justify-center bg-background/60">
                       <Loader2 className="h-6 w-6 animate-spin text-primary" />

@@ -49,7 +49,7 @@ import {
 } from '@/lib/shelf-plan';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log, logerr, logwarn } from '@/lib/logger';
-import { ICON_MUTED } from '@/lib/theme-colors';
+import { ICON_MUTED, ICON_ON_PRIMARY } from '@/lib/theme-colors';
 import {
   ArrowLeft, ImageIcon, Clipboard as ClipboardIcon, X, Camera, Images, FolderOpen, RefreshCw,
   CloudDownload,
@@ -1189,10 +1189,14 @@ export default function ImageReaderScreen() {
               {/* The picture itself, shown without downloading it onto the device
                   (SPEC-090 § Online-only images). */}
               <ShelfImageThumb sha256={item.sha256} width={88} height={60} />
-              <View className="absolute inset-x-0 bottom-0 bg-background/80 px-1 py-0.5">
-                <Text numberOfLines={1} className="text-center text-[9px] text-muted-foreground">
-                  {item.title || t('msg.online_only')}
-                </Text>
+              {/* Online-only marker: the picture says what it is, so only a
+                  small icon on a dark scrim (legible on any image). */}
+              <View
+                pointerEvents="none"
+                className="absolute left-0.5 top-0.5 rounded-full bg-black/60 p-0.5"
+                accessibilityLabel={t('msg.online_only')}
+              >
+                <CloudDownload size={10} color={ICON_ON_PRIMARY} />
               </View>
               {downloadingSha === item.sha256 && (
                 <View className="absolute inset-0 items-center justify-center bg-background/60">
