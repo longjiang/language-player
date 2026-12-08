@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type
 import {
   imageReaderOcrPrompt,
   IMAGE_READER_OCR_PROMPT_REVISION,
+  parseImageReaderOcr,
   type SavedWordContext,
 } from '@langplayer/shared';
 import { useLanguage } from '@/providers/language-provider';
@@ -76,6 +77,11 @@ interface ImageEntry {
    *  pre-L2-only result contains every language in the image (SPEC-090 §
    *  Cache) — so it is re-read instead of shown. */
   ocrRevision?: number;
+  /** The model judged this image hard to read, so the text is held back until
+   *  the user accepts it ("Use it anyway") or cancels (SPEC-090 § Low-quality
+   *  images). Persisted: a reload must not quietly reveal text the user was
+   *  never shown, and a pending image is not on the shelf yet. */
+  unconfirmed?: boolean;
   /** When the image was added here (ms): the sidebar's chronological key, so a
    *  downloaded image sits where it belongs among the local ones rather than in
    *  a block after them (SPEC-090 § Sidebar). */
@@ -130,20 +136,13 @@ function serverMessage(body: string): string {
   return '';
 }
 
-/** Pull the leading `# <title>` heading out of the OCR markdown as the image's
- *  human-readable title; the rest is the body. Falls back to no title. */
-function extractTitle(md: string): { title: string | null; body: string } {
-  const lines = md.replace(/\r\n/g, '\n').split('\n');
-  let i = 0;
-  while (i < lines.length && lines[i]!.trim() === '') i++;
-  const first = lines[i];
-  const m = first?.match(/^#\s+(.+)$/);
-  if (m) {
-    const title = m[1]!.trim();
-    const body = lines.slice(i + 1).join('\n').replace(/^\n+/, '');
-    return { title, body };
-  }
-  return { title: null, body: md };
+/** The body to store for an OCR result: the transcription, or the title line
+ *  itself when the image held nothing else (a title-only image must still render
+ *  its heading rather than a blank reader). */
+function bodyFor(md: string, title: string | null, body: string): string {
+  if (body.trim()) return body;
+  if (title) return `# ${title}`;
+  return md;
 }
 
 /** True when the entry already holds a result the CURRENT prompt revision would
@@ -223,6 +222,9 @@ export default function ImageReaderPage() {
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  /** Id of the image waiting for the user to accept an OCR result the model
+   *  judged hard to read (SPEC-090 § Low-quality images). */
+  const [confirmId, setConfirmId] = useState<string | null>(null);
   /** Id of the image whose full-size preview dialog is open (current image). */
   const [previewId, setPreviewId] = useState<string | null>(null);
   /** True while the paste box is open (the route for a clipboard the Clipboard
@@ -356,6 +358,12 @@ export default function ImageReaderPage() {
     [images, currentId],
   );
 
+  /** The image whose low-quality warning dialog is open. */
+  const confirmEntry = useMemo(
+    () => images.find((im) => im.id === confirmId && im.unconfirmed) ?? null,
+    [images, confirmId],
+  );
+
   const previewEntry = useMemo(
     () => images.find((im) => im.id === previewId) ?? null,
     [images, previewId],
@@ -405,6 +413,9 @@ export default function ImageReaderPage() {
             sha256: e.sha256,
             ocrRevision: e.ocrRevision,
             addedAt: e.addedAt,
+            // Still waiting for the user's answer: a reload must not reveal
+            // text they were never shown (SPEC-090 § Low-quality images).
+            unconfirmed: e.unconfirmed,
           }));
           setImages(entries);
           const curId = g.currentId && entries.some((e) => e.id === g.currentId) ? g.currentId : entries[0]!.id;
@@ -444,6 +455,7 @@ export default function ImageReaderPage() {
         error: e.error,
         ocrRevision: e.ocrRevision,
         addedAt: e.addedAt,
+        unconfirmed: e.unconfirmed,
         // The shelf key must survive a reload: without it the entry is
         // re-keyed by re-encoding its picture, which gives different bytes and
         // so a different sha256, and its own shelf row reappears as an
@@ -464,6 +476,44 @@ export default function ImageReaderPage() {
    *  or a thumbnail tap racing a retry — could otherwise start two requests
    *  for the same image. Mirrors the mobile image reader. */
   const ocrInFlight = useRef<Set<string>>(new Set());
+
+  /**
+   * Put an OCR'd image on the account's shelf (SPEC-130): the bytes are the
+   * downscaled copy the reader displays, and the OCR text rides the row so
+   * another device does not pay for `/vision` again. Failure is non-fatal — the
+   * image stays in this device's gallery.
+   */
+  const syncEntry = useCallback((
+    id: string,
+    payload: string,
+    title: string,
+    md: string,
+    knownSha256?: string,
+  ) => {
+    log(`image reader OCR: syncing ${knownSha256 ? `metadata only (known sha ${knownSha256.slice(0, 12)})` : 'a new upload'}`);
+    void shelf.syncImage({
+      payloadDataUrl: payload,
+      l2: l2.code,
+      title,
+      ocrMarkdown: md,
+      // An image that already has a shelf row (downloaded from the shelf, or
+      // uploaded before) must not be uploaded again: the re-encoded payload
+      // would hash differently and create a duplicate row.
+      knownSha256,
+    }).then((synced) => {
+      if (!synced.ok) {
+        epubLog(`image reader: not synced (${synced.error ?? 'unknown'})`);
+        return;
+      }
+      if (synced.sha256) {
+        // Remember the shelf key so the reader can tell which shelf items are
+        // already in this device's gallery (it shows the rest as cloud cards).
+        setImages((prev) => prev.map((im) => (
+          im.id === id ? { ...im, sha256: synced.sha256 } : im
+        )));
+      }
+    });
+  }, [l2.code, shelf]);
 
   /** Run the vision OCR for an image entry (idempotent; no-op if already
    *  OCR'd). Takes the entry directly so a fresh add/paste can OCR immediately
@@ -533,13 +583,18 @@ export default function ImageReaderPage() {
       // Diagnostics: log the exact prompt sent and the full markdown returned.
       epubLog(`image reader OCR prompt: ${ocrPrompt}`);
       epubLog(`image reader OCR response:\n${md}`);
-      const { title, body } = extractTitle(md);
+      const { title, readability, body } = parseImageReaderOcr(md);
       // A title-only OCR (e.g. an image that is just a chapter heading) must
       // still render something: the extracted heading itself becomes the body,
       // otherwise the reader would show a blank page with no error.
-      const content = body.trim() ? body : md;
-      epubLog(`image reader OCR md length=${md.length} title=${title ?? '(none)'}`);
+      const content = bodyFor(md, title, body);
+      // The model's verdict on whether the image could be read at all
+      // (SPEC-090 § Low-quality images). No verdict — an older stored result, a
+      // non-compliant answer — means "no opinion", never a warning.
+      const unclear = readability === 'unclear';
+      epubLog(`image reader OCR md length=${md.length} title=${title ?? '(none)'} readability=${readability ?? '(none)'}`);
       epubLog(`image reader OCR sample: ${content.slice(0, 160).replace(/\n/g, ' ⏎ ')}`);
+      log(`image reader OCR: readability=${readability ?? 'missing'} unclear=${unclear}`);
       setImages((prev) => prev.map((im) => (
         im.id === id
           ? {
@@ -550,36 +605,19 @@ export default function ImageReaderPage() {
             converting: false,
             detail: undefined,
             ocrRevision: IMAGE_READER_OCR_PROMPT_REVISION,
+            unconfirmed: unclear ? true : undefined,
           }
           : im
       )));
-      // Sync the image to the shelf (SPEC-130): the bytes are the downscaled
-      // copy the reader displays, and the OCR text rides the row so another
-      // device does not pay for /vision again. Failure is non-fatal — the
-      // image stays in this device's gallery.
-      log(`image reader OCR: syncing ${entry.sha256 ? `metadata only (known sha ${entry.sha256.slice(0, 12)})` : 'a new upload'}`);
-      void shelf.syncImage({
-        payloadDataUrl: payload,
-        l2: l2.code,
-        title: title ?? entry.name,
-        ocrMarkdown: content,
-        // An image that already has a shelf row (downloaded from the shelf, or
-        // uploaded before) must not be uploaded again: the re-encoded payload
-        // would hash differently and create a duplicate row.
-        knownSha256: entry.sha256,
-      }).then((synced) => {
-        if (!synced.ok) {
-          epubLog(`image reader: not synced (${synced.error ?? 'unknown'})`);
-          return;
-        }
-        if (synced.sha256) {
-          // Remember the shelf key so the reader can tell which shelf items are
-          // already in this device's gallery (it shows the rest as cloud cards).
-          setImages((prev) => prev.map((im) => (
-            im.id === id ? { ...im, sha256: synced.sha256 } : im
-          )));
-        }
-      });
+      if (unclear) {
+        // Held back: the reader pane shows the pending state and the dialog
+        // asks whether to use this text, so nothing is uploaded yet and the
+        // text is not shown before the answer.
+        log(`image reader OCR: image judged hard to read, asking the user (file=${entry.name})`);
+        setConfirmId(id);
+        return;
+      }
+      syncEntry(id, payload, title ?? entry.name, content, entry.sha256);
     } catch (err) {
       const detail = (err as Error)?.name === 'AbortError'
         ? `Timed out after ${Math.round(OCR_TIMEOUT_MS / 1000)}s`
@@ -590,7 +628,7 @@ export default function ImageReaderPage() {
       clearTimeout(timer);
       ocrInFlight.current.delete(id);
     }
-  }, [l2.code, shelf, ocrPrompt]);
+  }, [l2.code, ocrPrompt, syncEntry]);
 
   /**
    * Images on the account's shelf that this device does not hold (SPEC-130).
@@ -986,6 +1024,32 @@ export default function ImageReaderPage() {
     if (entry?.sha256) void removeFromShelf(entry.sha256);
   }, [currentId, removeFromShelf]);
 
+  /**
+   * Accept text the model judged hard to read (SPEC-090 § Low-quality images):
+   * the transcription is shown, and only now is the image uploaded to the shelf —
+   * a rejected image never leaves a shelf row behind.
+   */
+  const acceptLowQuality = useCallback(async (entry: ImageEntry) => {
+    log(`image reader low-quality: user accepted "${entry.name}"`);
+    setConfirmId(null);
+    setImages((prev) => prev.map((im) => (
+      im.id === entry.id ? { ...im, unconfirmed: undefined } : im
+    )));
+    try {
+      const payload = await downscaleImage(entry.dataUrl);
+      syncEntry(entry.id, payload, entry.title || entry.name, entry.md, entry.sha256);
+    } catch (err) {
+      epubLog(`image reader low-quality: could not re-encode "${entry.name}": ${errMsg(err)}`);
+    }
+  }, [syncEntry]);
+
+  /** Reject it: the image leaves the gallery with the text. */
+  const cancelUnconfirmed = useCallback((entry: ImageEntry) => {
+    log(`image reader low-quality: user cancelled "${entry.name}"`);
+    setConfirmId(null);
+    removeImage(entry.id);
+  }, [removeImage]);
+
   // Initial empty-state: the drop zone with file-select + paste buttons.
   const dropZone = (
     <div
@@ -1232,6 +1296,32 @@ export default function ImageReaderPage() {
             ) : showDropZone ? (
               /* Nothing selected: the usual drop / select / paste placeholder. */
               dropZone
+            ) : current && current.unconfirmed && !current.converting ? (
+              /* The text is read but the model judged the image hard to read:
+                 it stays hidden until the user answers (SPEC-090 § Low-quality
+                 images). The dialog asks; this panel is what remains after it is
+                 dismissed (or after a reload). */
+              <div className="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center">
+                <TriangleAlert className="h-6 w-6 text-muted-foreground" />
+                <p className="text-sm text-foreground">{t('msg.image_reader_low_quality_title')}</p>
+                <p className="max-w-md text-xs text-muted-foreground">{t('msg.image_reader_low_quality_body')}</p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => cancelUnconfirmed(current)}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                  >
+                    {t('action.cancel')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void acceptLowQuality(current)}
+                    className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+                  >
+                    {t('action.use_anyway')}
+                  </button>
+                </div>
+              </div>
             ) : current ? (
               current.converting || (!current.error && !hasCurrentText(current)) ? (
                 <div className="flex min-h-[40vh] flex-1 items-center justify-center gap-2">
@@ -1437,6 +1527,44 @@ export default function ImageReaderPage() {
           e.target.value = '';
         }}
       />
+
+      {/* Low-quality warning: the model could not read the uploaded image
+          cleanly (a thumbnail that never downloaded from iCloud, a blurry photo).
+          Shows the image that was actually sent, so the user can see why. */}
+      <Dialog open={!!confirmEntry} onOpenChange={(o) => { if (!o) setConfirmId(null); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogTitle>{t('msg.image_reader_low_quality_title')}</DialogTitle>
+          {confirmEntry && (
+            <div className="space-y-3">
+              <div className="flex justify-center overflow-hidden rounded-lg border border-border bg-muted/40 p-2">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={confirmEntry.dataUrl}
+                  alt={confirmEntry.title || confirmEntry.name}
+                  className="max-h-48 w-auto object-contain"
+                />
+              </div>
+              <p className="text-sm text-muted-foreground">{t('msg.image_reader_low_quality_body')}</p>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => cancelUnconfirmed(confirmEntry)}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                >
+                  {t('action.cancel')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void acceptLowQuality(confirmEntry)}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+                >
+                  {t('action.use_anyway')}
+                </button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Full-size image preview — click to zoom in/out, Ctrl+wheel/pinch to zoom. */}
       <Dialog

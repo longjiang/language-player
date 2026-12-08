@@ -61,6 +61,10 @@ export interface ImageReaderPersistedEntry {
    *  in the background; without it the reader cannot tell whether a shelf item
    *  is already in this device's gallery. */
   sha256?: string;
+  /** Text the model judged hard to read, held until the user accepts it
+   *  (SPEC-090 § Low-quality images). Persisted so a reload does not reveal
+   *  text the user was never shown. */
+  unconfirmed?: boolean;
   /** When the image was added (ms). The sidebar is one chronological list of
    *  local and online-only images, newest at the bottom (SPEC-090 § Sidebar);
    *  entries saved before this field existed sort as the oldest. */

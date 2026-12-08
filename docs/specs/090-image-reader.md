@@ -391,6 +391,10 @@ Keys: `title.image_reader`, `msg.drop_images_here`, `msg.image_reader_supported`
 `action.select_images`,
 `action.paste`. (All locales.)
 
+Low-quality images (§ Low-quality images): `msg.image_reader_low_quality_title`,
+`msg.image_reader_low_quality_body`, `action.use_anyway` ("Use it anyway", next
+to the existing `action.cancel`).
+
 Mobile-only keys (the source menu): `action.take_photo`,
 `action.photo_library`, `action.choose_files`, and
 `msg.camera_permission_denied`. `action.select_files` ("Select files") is the
