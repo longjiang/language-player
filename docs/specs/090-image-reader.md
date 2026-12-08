@@ -128,6 +128,10 @@ paginated reader, with a thumbnail sidebar for multi-image navigation. It is
 - Right-side, **collapsible** standard `Sidebar` (web `components/ui/sidebar`;
   mobile `components/ui/sidebar` + `useSidebar`): a desktop persistent panel +
   a mobile slide-in sheet.
+- **A retrieval indicator**, the first thing in the sidebar: a spinner with
+  `msg.loading` while the shelf list is being read or an image is being
+  downloaded (mobile: the same, at the start of the rail). Without it a device
+  whose shelf is still loading shows an empty rail with no sign of activity.
 - Thumbnail list: a **single centered column of large thumbnails** with 16px
   inner padding, **current image highlighted**. Clicking a non-current
   thumbnail selects it; clicking the **current** thumbnail opens the preview.

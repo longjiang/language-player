@@ -1244,6 +1244,15 @@ export default function ImageReaderPage() {
             bodyClassName="p-4"
           >
             <div className="flex flex-col items-center gap-3">
+              {/* Something is being fetched (the shelf list, or an image being
+                  downloaded): say so in the sidebar, otherwise a fresh device
+                  just sits on an empty rail with no sign of activity. */}
+              {(shelf.loading || downloadingSha) && (
+                <div className="flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>{t('msg.loading')}</span>
+                </div>
+              )}
               {images.map((im) => (
                 <div
                   key={im.id}

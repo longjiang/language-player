@@ -1179,6 +1179,14 @@ export default function ImageReaderScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingVertical: 12 }}
         >
+          {/* Something is being fetched (the shelf list, or an image being
+              downloaded): say so in the rail rather than sitting empty. */}
+          {(shelf.loading || downloadingSha) && (
+            <View className="flex-row items-center justify-center gap-1.5 rounded-lg border border-border bg-muted/40 px-3">
+              <ActivityIndicator size="small" color={ICON_MUTED} />
+              <Text className="text-[10px] text-muted-foreground">{t('msg.loading')}</Text>
+            </View>
+          )}
           {images.map((im) => (
             <Pressable
               key={im.id}
