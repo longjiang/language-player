@@ -14,8 +14,9 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSession } from 'next-auth/react';
 import type { ShelfItem } from '@langplayer/shared';
-import { log } from '@/lib/logger';
+import { log, logerr } from '@/lib/logger';
 import { loadEpub, saveEpub } from '@/lib/epub-store';
 import {
   downloadShelfFile,
@@ -46,8 +47,9 @@ export interface UseShelfResult {
   /** sha256 → 0–1 while a download is in flight. */
   downloadProgress: Record<string, number>;
   downloadingSha: string | null;
-  /** Re-read the shelf (after an import, a delete, or a plan change). */
-  refresh: () => Promise<void>;
+  /** Re-read the shelf (after an import, a delete, or a plan change).
+   *  Resolves true when the list was read. */
+  refresh: () => Promise<boolean>;
   /** True when this device holds the bytes for a sha256. */
   isOffline: (sha256: string) => boolean;
   /**
@@ -119,7 +121,7 @@ export function useShelf(): UseShelfResult {
   const [localVersion, setLocalVersion] = useState(0);
   const inFlight = useRef<Set<string>>(new Set());
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (): Promise<boolean> => {
     setLoading(true);
     try {
       const list = await listShelf();
@@ -127,17 +129,70 @@ export function useShelf(): UseShelfResult {
       setLimit(list.limit);
       setIsPro(list.isPro);
       setLoaded(true);
+      return true;
     } catch (err) {
-      // Signed out, offline, or the house said no: the local library still works.
-      log('[LP Web] Shelf: list failed (local library unaffected)', { err: String(err) });
+      // non-info-level: a failed shelf read is what makes the account's images
+      // disappear from the reader, and the failure is the only record of why.
+
+      // Offline, or the house said no: the local library still works.
+      logerr('[LP Web] Shelf: list failed (local library unaffected)', { err: String(err) });
+      return false;
     } finally {
       setLoading(false);
     }
   }, []);
 
+  /**
+   * Read the shelf once the session has resolved, and again whenever the
+   * signed-in identity changes.
+   *
+   * This used to be a plain mount effect. It fired while NextAuth was still
+   * resolving the session, so the request went out with no bearer token, Flask
+   * answered `401 UNAUTHORIZED`, and nothing asked again — the account's shelf
+   * stayed empty for the whole session and every online-only image was missing
+   * from the reader (observed on the dev server; SPEC-090 § Shelf list).
+   */
+  const { data: session, status: sessionStatus } = useSession();
+  const sessionUser = (session?.user as { id?: string; accessToken?: string } | undefined) ?? null;
+  const userId = sessionUser?.id ?? null;
+  const hasToken = Boolean(sessionUser?.accessToken);
+  // `null` while the session is still resolving: any call now would 401.
+  const shelfIdentity = sessionStatus === 'loading' ? null : (userId ?? 'anonymous');
+  const identityRef = useRef<string | null>(null);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    if (shelfIdentity === null) {
+      log('[LP Web] Shelf: waiting for the session before listing');
+      return;
+    }
+    if (identityRef.current === shelfIdentity) return;
+    identityRef.current = shelfIdentity;
+    log('[LP Web] Shelf: listing for identity', { identity: shelfIdentity, hasToken });
+    if (shelfIdentity === 'anonymous') {
+      // Nothing to read: a signed-out request would only earn a 401.
+      setItems([]);
+      setLimit(0);
+      setIsPro(false);
+      setLoaded(true);
+      return;
+    }
+    void refresh().then((ok) => {
+      // One retry: the token can land a moment after the session does (the
+      // refresh path repersists it), and a silent permanent failure is exactly
+      // what hid the shelf before.
+      if (ok || identityRef.current !== shelfIdentity) return;
+      if (retryTimer.current) return;
+      retryTimer.current = setTimeout(() => {
+        retryTimer.current = null;
+        if (identityRef.current === shelfIdentity) void refresh();
+      }, 2500);
+    });
+  }, [shelfIdentity, hasToken, refresh]);
+
+  useEffect(() => () => {
+    if (retryTimer.current) clearTimeout(retryTimer.current);
+  }, []);
 
   /**
    * Availability is device state, so it is re-read from the local store rather

@@ -23,6 +23,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as FileSystem from 'expo-file-system/legacy';
 import type { ShelfItem } from '@langplayer/shared';
+import { useAuth } from '@/contexts/AuthContext';
 import { log } from '@/lib/logger';
 import {
   ensureLibraryDir,
@@ -178,9 +179,28 @@ export function useShelf(): UseShelfResult {
     }
   }, []);
 
+  /**
+   * Read the shelf once the session has resolved, and again whenever the
+   * signed-in identity changes. A mount-time effect raced sign-in and left the
+   * account's images missing for the whole session on web (SPEC-090 § Shelf
+   * list); mobile keeps the same shape so the two cannot drift.
+   */
+  const { user } = useAuth();
+  const identityRef = useRef<string | null | undefined>(undefined);
   useEffect(() => {
+    const identity = user?.id ?? null;
+    if (identityRef.current === identity) return;
+    identityRef.current = identity;
+    log(`[LP Mobile] Shelf: listing for identity ${identity ?? 'anonymous'}`);
+    if (!identity) {
+      // Nothing to read: a signed-out request would only earn a 401.
+      setItems([]);
+      setLimit(0);
+      setIsPro(false);
+      return;
+    }
     void refresh();
-  }, [refresh]);
+  }, [user?.id, refresh]);
 
   const isOffline = useCallback((sha256: string) => availability[sha256] === true, [availability]);
 

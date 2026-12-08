@@ -184,6 +184,17 @@ but not on this device is listed as an **online-only** card. Rules for those car
   (≤ 2 MiB, the downscaled OCR copy); a server-generated thumbnail would save
   bandwidth but needs a Flask endpoint and image processing on the host, so it is
   deliberately not part of this change.
+- **The shelf list is read once the session has resolved.** `useShelf` fetched
+  `/books` from a mount effect, i.e. while NextAuth was still resolving the
+  session, so the request carried no bearer token, Flask answered
+  `401 UNAUTHORIZED`, and nothing retried: on the dev server the account's shelf
+  was empty for the whole session and **no online-only image appeared** (the
+  sidebar showed the local image and the add tile). The read now waits for the
+  session, keys off the signed-in user id (signing in or switching account
+  re-reads), skips the request when signed out, and retries once 2.5 s after a
+  failure. A failed read logs on the error channel — it is what makes the images
+  disappear — with the identity and whether a token was present. Mobile has the
+  same shape keyed off `useAuth().user.id`.
 - **Removable without downloading.** Every online-only card carries the same
   remove (×) button as a gallery thumbnail; it deletes the row from the account
   (every device, SPEC-130 A15 / § Open Questions 1) and the bytes with it. It
