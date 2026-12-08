@@ -220,6 +220,31 @@ export async function downloadShelfFile(
   return { bytes, mime };
 }
 
+/** Signed-URL lifetime is 300 s on the server (SPEC-113); refresh a bit early. */
+const SHELF_URL_TTL_MS = 240_000;
+const shelfUrlCache = new Map<string, { url: string; expires: number }>();
+
+/**
+ * A short-lived, directly loadable URL for a shelf file, for showing an
+ * online-only item (a thumbnail) without downloading it into the library.
+ *
+ * The signed URL carries its own token, so an `<img src>` can use it with no
+ * auth header. Nothing is stored on this device by this call: it is display
+ * only, and the item stays online-only (SPEC-090 § Online-only images).
+ */
+export async function shelfFileUrl(sha256: string, kind: ShelfKind): Promise<string> {
+  const key = `${kind}:${sha256}`;
+  const hit = shelfUrlCache.get(key);
+  if (hit && hit.expires > Date.now()) return hit.url;
+  const { url } = await shelfJson<{ url: string }>(`/books/${sha256}/url?kind=${kind}`, {
+    cache: 'no-store',
+  });
+  const full = `${PYTHON_API_URL}${url}`;
+  shelfUrlCache.set(key, { url: full, expires: Date.now() + SHELF_URL_TTL_MS });
+  log('[LP Web] Shelf: display url', { kind, sha256: sha256.slice(0, 12) });
+  return full;
+}
+
 export async function touchShelfItem(sha256: string, kind: ShelfKind, lastOpenedAt = Date.now()) {
   await shelfJson<{ item: ShelfItem }>(`/books/${sha256}`, {
     method: 'PUT',

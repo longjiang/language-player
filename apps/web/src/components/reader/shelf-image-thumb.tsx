@@ -1,0 +1,78 @@
+'use client';
+
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { shelfFileUrl } from '@/lib/shelf-sync';
+import { log } from '@/lib/logger';
+
+/**
+ * The picture of an online-only shelf image, shown without downloading it into
+ * the library (SPEC-090 § Online-only images).
+ *
+ * It asks the server for a short-lived signed URL and lets the browser load it
+ * as a plain `<img>`; nothing is stored, so the item stays online-only and its
+ * "make available offline" state is unaffected. The URL is requested only once
+ * the thumbnail scrolls into view, so a shelf of fifty images does not fetch
+ * fifty pictures at once. While there is no picture (not yet visible, loading,
+ * or the load failed) `fallback` is rendered.
+ */
+export function ShelfImageThumb({
+  sha256,
+  alt,
+  fallback,
+}: {
+  sha256: string;
+  alt: string;
+  fallback: ReactNode;
+}) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  const [src, setSrc] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const el = hostRef.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setVisible(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: '200px' });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!visible) return;
+    let cancelled = false;
+    shelfFileUrl(sha256, 'image').then(
+      (url) => { if (!cancelled) setSrc(url); },
+      (err) => {
+        log('[LP Web] Shelf: thumbnail url failed', { sha256: sha256.slice(0, 12), err: String(err) });
+        if (!cancelled) setFailed(true);
+      },
+    );
+    return () => { cancelled = true; };
+  }, [visible, sha256]);
+
+  return (
+    <div ref={hostRef}>
+      {src && !failed ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={src}
+          alt={alt}
+          className="block h-auto w-full"
+          onError={() => {
+            log('[LP Web] Shelf: thumbnail failed to load', { sha256: sha256.slice(0, 12) });
+            setFailed(true);
+          }}
+        />
+      ) : fallback}
+    </div>
+  );
+}

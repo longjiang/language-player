@@ -17,6 +17,7 @@ import { parseMarkdown, type ReaderBlock } from '@/lib/parse-markdown';
 import { Sidebar } from '@/components/ui/sidebar';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { ZoomableImage } from '@/components/reader/zoomable-image';
+import { ShelfImageThumb } from '@/components/reader/shelf-image-thumb';
 import { epubLog } from '@/lib/epub-log';
 import { loadImageGallery, saveImageGallery } from '@/lib/image-reader-store';
 import { isUnreadableRecordError } from '@/lib/epub-store';
@@ -1310,17 +1311,33 @@ export default function ImageReaderPage() {
                     e.preventDefault();
                     void openRemoteImage(item);
                   }}
-                  className="group relative flex w-full cursor-pointer flex-col items-center gap-1 rounded-lg border-2 border-dashed border-border bg-muted/40 p-3 text-center transition-colors hover:border-muted-foreground/50"
+                  className="group relative w-full cursor-pointer overflow-hidden rounded-lg border-2 border-dashed border-border bg-muted/40 transition-colors hover:border-muted-foreground/50"
                 >
-                  {downloadingSha === item.sha256 ? (
-                    <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                  ) : (
-                    <CloudDownload className="h-6 w-6 text-muted-foreground" />
+                  {/* The picture itself, shown without downloading it into the
+                      gallery (SPEC-090 § Online-only images). */}
+                  <ShelfImageThumb
+                    sha256={item.sha256}
+                    alt={item.title || item.sha256.slice(0, 8)}
+                    fallback={(
+                      <div className="flex aspect-[3/2] w-full items-center justify-center">
+                        <CloudDownload className="h-6 w-6 text-muted-foreground" />
+                      </div>
+                    )}
+                  />
+                  <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-0.5 bg-gradient-to-t from-background/90 to-transparent px-2 pb-1.5 pt-6 text-center">
+                    <span className="w-full truncate text-xs text-foreground">
+                      {item.title || item.sha256.slice(0, 8)}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground">
+                      <CloudDownload className="h-3 w-3" />
+                      {t('msg.online_only')}
+                    </span>
+                  </div>
+                  {downloadingSha === item.sha256 && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-background/60">
+                      <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                    </div>
                   )}
-                  <span className="w-full truncate text-xs text-foreground">
-                    {item.title || item.sha256.slice(0, 8)}
-                  </span>
-                  <span className="text-[10px] text-muted-foreground">{t('msg.online_only')}</span>
                   <button
                     type="button"
                     onClick={(e) => { e.stopPropagation(); removeRemoteImage(item); }}

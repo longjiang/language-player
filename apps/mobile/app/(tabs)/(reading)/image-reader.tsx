@@ -34,7 +34,7 @@ import {
   extForMime,
   type PersistedImageGallery,
 } from '@/lib/image-reader-store';
-import { downloadShelfFile, sha256Bytes } from '@/lib/shelf-sync';
+import { downloadShelfFile, sha256Bytes, shelfFileUrl } from '@/lib/shelf-sync';
 import { useShelf } from '@/hooks/use-shelf';
 import { remoteShelfItems, shelfSurfaceHasContent } from '@langplayer/shared';
 import type { ShelfItem } from '@langplayer/shared';
@@ -189,6 +189,45 @@ function serverMessage(body: string): string {
     // Not JSON (or truncated JSON) — fall through to the raw-body case.
   }
   return '';
+}
+
+/**
+ * The picture of an online-only shelf image, loaded from a short-lived signed
+ * URL so it can be shown without being downloaded onto the device. Until the
+ * URL arrives (or if it cannot be loaded) a cloud icon stands in for it.
+ */
+function ShelfImageThumb({ sha256, width, height }: { sha256: string; width: number; height: number }) {
+  const [uri, setUri] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    shelfFileUrl(sha256, 'image').then(
+      (url) => { if (!cancelled) setUri(url); },
+      (err) => {
+        log(`[image-reader] thumbnail url failed sha=${sha256.slice(0, 12)}: ${(err as Error)?.message ?? err}`);
+        if (!cancelled) setFailed(true);
+      },
+    );
+    return () => { cancelled = true; };
+  }, [sha256]);
+  if (uri && !failed) {
+    return (
+      <Image
+        source={{ uri }}
+        style={{ width, height }}
+        resizeMode="cover"
+        onError={() => {
+          log(`[image-reader] thumbnail failed to load sha=${sha256.slice(0, 12)}`);
+          setFailed(true);
+        }}
+      />
+    );
+  }
+  return (
+    <View style={{ width, height }} className="items-center justify-center">
+      <CloudDownload size={20} color={ICON_MUTED} />
+    </View>
+  );
 }
 
 export default function ImageReaderScreen() {
@@ -1152,14 +1191,19 @@ export default function ImageReaderScreen() {
               accessibilityRole="button"
               accessibilityLabel={item.title || t('msg.online_only')}
             >
-              {downloadingSha === item.sha256 ? (
-                <ActivityIndicator size="small" color={ICON_MUTED} />
-              ) : (
-                <CloudDownload size={20} color={ICON_MUTED} />
+              {/* The picture itself, shown without downloading it onto the device
+                  (SPEC-090 § Online-only images). */}
+              <ShelfImageThumb sha256={item.sha256} width={88} height={60} />
+              <View className="absolute inset-x-0 bottom-0 bg-background/80 px-1 py-0.5">
+                <Text numberOfLines={1} className="text-center text-[9px] text-muted-foreground">
+                  {item.title || t('msg.online_only')}
+                </Text>
+              </View>
+              {downloadingSha === item.sha256 && (
+                <View className="absolute inset-0 items-center justify-center bg-background/60">
+                  <ActivityIndicator size="small" color={ICON_MUTED} />
+                </View>
               )}
-              <Text numberOfLines={1} className="mt-1 px-1 text-[9px] text-muted-foreground">
-                {item.title || t('msg.online_only')}
-              </Text>
               <Pressable
                 onPress={() => removeRemoteImage(item)}
                 className="absolute right-0.5 top-0.5 rounded-full bg-background/80 p-0.5"

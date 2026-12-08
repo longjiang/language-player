@@ -163,6 +163,18 @@ but not on this device is listed as an **online-only** card. Rules for those car
   - Logging (`log`, level 3): per render, how many local entries are keyed, how
     many shelf rows there are and how many are shown online-only; per backfill,
     which hash matched (`as-is` / `downscaled`) and whether the shelf has it.
+- **Shows its picture without downloading it.** An online-only card displays the
+  image as its thumbnail (the title and an "online only" label sit over it). The
+  picture is loaded from the short-lived signed URL of `GET /books/<sha256>/url`
+  (SPEC-113, 300 s; the clients cache it for 240 s) as a plain image; nothing is
+  written to the gallery or the library, so the item stays online-only and is
+  not counted as available offline. Web requests the URL only when the card
+  scrolls into view (`IntersectionObserver`); mobile requests it when the card
+  mounts. Until the picture loads, or if it cannot (offline, an expired URL), the
+  card shows the cloud icon as before. The shelf serves the full stored copy
+  (≤ 2 MiB, the downscaled OCR copy); a server-generated thumbnail would save
+  bandwidth but needs a Flask endpoint and image processing on the host, so it is
+  deliberately not part of this change.
 - **Removable without downloading.** Every online-only card carries the same
   remove (×) button as a gallery thumbnail; it deletes the row from the account
   (every device, SPEC-130 A15 / § Open Questions 1) and the bytes with it. It
