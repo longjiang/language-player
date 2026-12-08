@@ -11,90 +11,16 @@ import { BookMarked, BookOpen, BookText, Clapperboard, Gauge, ClipboardCheck, Co
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { SIDEBAR_EDGE_MARGIN } from '@/components/ui/sidebar';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { hasTextbookForL2 } from '@langplayer/textbooks';
-import { supportsWordList } from '@langplayer/shared';
+import { navGroupsFor, type NavIcon } from './nav-groups';
 
 const ICON_COLOR = ICON_MUTED;
 
-// ── Same nav structure + icons as web (apps/web/src/components/layout/header.tsx) ──
+// Nav structure lives in `nav-groups.ts`, shared with `NavBar` (the ≥768 header
+// nav) so the two surfaces can't drift apart. Icons are mapped per surface here.
 
-interface NavGroup {
-  label: string;
-  links: {
-    key: string;
-    href: string;
-    /**
-     * Only available when the current L2 has a textbook (SPEC-095 § "Initial L2
-     * scope"). Set on `Tasks`, the textbook feature, so an L2 with no corpus does
-     * not show an item that leads to an empty picker.
-     */
-    requiresTextbook?: boolean;
-    /**
-     * Only available when the L2 has Word List data (SPEC-126): HSK for
-     * `zh`/`lzh`, CEFR bands for `WORD_LIST_BAND_L2S`. Mirrors web's nav rule.
-     */
-    requiresWordList?: boolean;
-  }[];
-}
-
-const NAV_GROUPS: NavGroup[] = [
-  {
-    label: 'Media',
-    links: [
-      { key: 'title.explore', href: '/(tabs)/(media)' },
-      { key: 'title.live_tv', href: '/(tabs)/(media)/live-tv' },
-      { key: 'title.tv_shows', href: '/(tabs)/(media)/tv-shows' },
-      { key: 'title.channels', href: '/(tabs)/(media)/channels' },
-      { key: 'title.local_media', href: '/(tabs)/(media)/local-media' },
-    ],
-  },
-  {
-    label: 'Reading',
-    links: [
-      { key: 'title.notes_reader', href: '/(tabs)/(reading)' },
-      { key: 'title.web_reader', href: '/(tabs)/(reading)/web-reader' },
-      { key: 'title.epub_reader', href: '/(tabs)/(reading)/epub' },
-      { key: 'title.image_reader', href: '/(tabs)/(reading)/image-reader' },
-    ],
-  },
-  {
-    label: 'Study',
-    links: [
-      { key: 'title.dictionary', href: '/(tabs)/(vocab)' },
-      { key: 'title.word_list', href: '/(tabs)/(vocab)/word-list', requiresWordList: true },
-      { key: 'title.level_test', href: '/(tabs)/(vocab)/level-test', requiresWordList: true },
-      { key: 'title.learning_path', href: '/(tabs)/(vocab)/learning-path' },
-      { key: 'title.review', href: '/(tabs)/(vocab)/review' },
-      { key: 'title.tasks', href: '/(tabs)/(vocab)/tasks', requiresTextbook: true },
-      { key: 'title.ai_chat', href: '/(tabs)/(vocab)/ai-chat' },
-    ],
-  },
-];
-
-/**
- * The nav groups for one L2 — phone counterpart of `NavBar`'s, with the same
- * rule: `Tasks` exists only for an L2 that has a textbook (SPEC-095 § "Initial L2
- * scope").
- */
-function navGroupsFor(l2: string): NavGroup[] {
-  const hasTextbook = hasTextbookForL2(l2);
-  const hasWordList = supportsWordList(l2);
-  return NAV_GROUPS.map((group) => ({
-    ...group,
-    links: group.links.filter(
-      (link) =>
-        (!link.requiresTextbook || hasTextbook) &&
-        (!link.requiresWordList || hasWordList),
-    ),
-  }));
-}
-
-// Icons matching Next.js NAV_ICONS (apps/web/src/components/layout/header.tsx)
-const NAV_ICONS: Record<string, React.JSX.Element> = {
-  '(media)': <Compass size={16} color={ICON_COLOR} />,
-  '(reading)': <FileText size={16} color={ICON_COLOR} />,
-  '(vocab)': <BookMarked size={16} color={ICON_COLOR} />,
-  tasks: <ClipboardCheck size={16} color={ICON_COLOR} />,
+// Icons matching Next.js NAV_ICONS (apps/web/src/components/layout/header.tsx),
+// keyed by the shared semantic `NavIcon` from `nav-groups.ts`.
+const NAV_ICONS: Record<NavIcon, React.JSX.Element> = {
   explore: <Compass size={16} color={ICON_COLOR} />,
   'live-tv': <Tv size={16} color={ICON_COLOR} />,
   'tv-shows': <Clapperboard size={16} color={ICON_COLOR} />,
@@ -109,14 +35,9 @@ const NAV_ICONS: Record<string, React.JSX.Element> = {
   'level-test': <Gauge size={16} color={ICON_COLOR} />,
   'learning-path': <Route size={16} color={ICON_COLOR} />,
   review: <RotateCcw size={16} color={ICON_COLOR} />,
+  tasks: <ClipboardCheck size={16} color={ICON_COLOR} />,
   'ai-chat': <MessageCircle size={16} color={ICON_COLOR} />,
 };
-
-/** Extract last path segment as icon key (e.g., "/(tabs)/(media)/live-tv" → "live-tv"). */
-function iconKey(href: string): string {
-  const parts = href.split('/');
-  return parts[parts.length - 1]!;
-}
 
 interface HamburgerDrawerProps {
   open: boolean;
@@ -209,7 +130,7 @@ export function HamburgerDrawer({ open, onClose, headerHeight }: HamburgerDrawer
                     router.push(link.href as any);
                   }}
                 >
-                  <View className="opacity-100">{NAV_ICONS[iconKey(link.href)]}</View>
+                  <View className="opacity-100">{NAV_ICONS[link.icon]}</View>
                   <Text className="text-sm text-foreground">{t(link.key)}</Text>
                 </Pressable>
               ))}

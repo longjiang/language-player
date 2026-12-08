@@ -219,8 +219,10 @@ stored.
 - Web nav: a new **Learning Path** item in the **Study** group
   (`apps/web/src/components/layout/header.tsx`), icon `Route` (lucide).
 - Mobile route: `apps/mobile/app/(tabs)/(vocab)/learning-path.tsx`, a **Learning Path**
-  item in the drawer's Study group
-  (`apps/mobile/components/layout/HamburgerDrawer.tsx`), icon `Route`.
+  item in the Study group on both mobile surfaces — the drawer
+  (`apps/mobile/components/layout/HamburgerDrawer.tsx`) and the persistent header nav at
+  ≥768 (`NavBar.tsx`) — both reading the shared
+  `apps/mobile/components/layout/nav-groups.ts` list, icon `Route`.
 - `learning-path` is added to `UNIVERSAL_PAGE_PATTERNS` in
   `apps/web/src/lib/language-data.ts`, so switching L2 stays on the path instead of
   bouncing to Explore.

@@ -620,7 +620,7 @@ shared interface above.
 | Mobile screens | `apps/mobile/app/(tabs)/(vocab)/level-test.tsx`, `level-test-result.tsx`, `apps/mobile/app/level-setup.tsx` |
 | Level step (mobile) | `apps/mobile/components/settings/LevelPicker.tsx`, used by `select-language.tsx`, `level-setup.tsx` and the profile |
 | Mobile components | `apps/mobile/components/level-test/{Intro,Item,Result}.tsx` |
-| Mobile nav | `apps/mobile/components/layout/HamburgerDrawer.tsx` + `(vocab)/_layout.tsx` |
+| Mobile nav | `apps/mobile/components/layout/nav-groups.ts` (shared link list) + `HamburgerDrawer.tsx` (phones) and `NavBar.tsx` (≥768) + `(vocab)/_layout.tsx` |
 | Endpoint | `zerotohero-python-server/routes/word_list.py` (same blueprint, same index) |
 | Tests | `packages/utils/src/level-test.test.ts`, `level-test-choices.test.ts`, `apps/web/src/hooks/use-level-test.test.tsx` (start → item → answer), `zerotohero-python-server/test_level_test.py` |
 

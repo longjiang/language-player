@@ -290,7 +290,9 @@ Route, browser component, grid, nav entry, translations.
 
 ### 4. Mobile screen
 
-The same controls with RN primitives, its own card wrapper, drawer entry.
+The same controls with RN primitives, its own card wrapper, and a Study nav entry on
+both mobile surfaces (drawer on phones, persistent header nav at ≥768) from the shared
+`apps/mobile/components/layout/nav-groups.ts` list.
 
 - **Acceptance**: the same criteria pass on a simulator.
 - **Commit**: `mobile: add the Study → Word List screen`

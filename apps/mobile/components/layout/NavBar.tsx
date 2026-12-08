@@ -7,81 +7,45 @@ import { useT } from '@/hooks/use-t';
 import { ChevronDown } from 'lucide-react-native';
 import { ICON_MUTED, ICON_PRIMARY } from '@/lib/theme-colors';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { hasTextbookForL2 } from '@langplayer/textbooks';
-
-interface NavGroup {
-  label: string;
-  /** `sf` is the iOS SF Symbol for the item (Android PopupMenu renders text-only). */
-  links: {
-    key: string;
-    href: string;
-    sf: string;
-    /**
-     * Only available when the current L2 has a textbook (SPEC-095 § "Initial L2
-     * scope"). Set on `Tasks`, the textbook feature, so an L2 with no corpus does
-     * not show an item that leads to an empty picker.
-     */
-    requiresTextbook?: boolean;
-  }[];
-}
-
-const NAV_GROUPS: NavGroup[] = [
-  {
-    label: 'Media',
-    links: [
-      { key: 'title.explore', href: '/(tabs)/(media)', sf: 'safari' },
-      { key: 'title.live_tv', href: '/(tabs)/(media)/live-tv', sf: 'tv' },
-      { key: 'title.tv_shows', href: '/(tabs)/(media)/tv-shows', sf: 'play.rectangle' },
-      { key: 'title.channels', href: '/(tabs)/(media)/channels', sf: 'play.tv' },
-      { key: 'title.local_media', href: '/(tabs)/(media)/local-media', sf: 'arrow.up.doc' },
-    ],
-  },
-  {
-    label: 'Reading',
-    links: [
-      { key: 'title.notes_reader', href: '/(tabs)/(reading)', sf: 'doc.text' },
-      { key: 'title.web_reader', href: '/(tabs)/(reading)/web-reader', sf: 'globe' },
-      { key: 'title.epub_reader', href: '/(tabs)/(reading)/epub', sf: 'book' },
-      { key: 'title.image_reader', href: '/(tabs)/(reading)/image-reader', sf: 'photo' },
-    ],
-  },
-  {
-    label: 'Study',
-    links: [
-      { key: 'title.dictionary', href: '/(tabs)/(vocab)', sf: 'character.book.closed' },
-      { key: 'title.review', href: '/(tabs)/(vocab)/review', sf: 'arrow.clockwise' },
-      { key: 'title.tasks', href: '/(tabs)/(vocab)/tasks', sf: 'checklist', requiresTextbook: true },
-      { key: 'title.ai_chat', href: '/(tabs)/(vocab)/ai-chat', sf: 'bubble.left.and.bubble.right' },
-    ],
-  },
-];
+import { navGroupsFor, type NavIcon } from './nav-groups';
 
 /**
- * The nav groups for one L2.
- *
- * `Tasks` is the interactive-textbook feature, and a textbook exists only for
- * some L2s (today: `zh` — "Tasks for Life in China (HSK 4)"). For an L2 with no
- * corpus the item is dropped entirely rather than opening an empty picker
- * (SPEC-095 § "Initial L2 scope"). `hasTextbookForL2` reads the textbook
- * catalogue, so a second book needs no change here.
+ * SF Symbol per nav icon. Android's PopupMenu renders text only, so this map is
+ * used on iOS exclusively.
  */
-function navGroupsFor(l2: string): NavGroup[] {
-  if (hasTextbookForL2(l2)) return NAV_GROUPS;
-  return NAV_GROUPS.map((group) => ({
-    ...group,
-    links: group.links.filter((link) => !link.requiresTextbook),
-  }));
-}
+const SF_SYMBOLS: Record<NavIcon, string> = {
+  explore: 'safari',
+  'live-tv': 'tv',
+  'tv-shows': 'play.rectangle',
+  channels: 'play.tv',
+  'local-media': 'arrow.up.doc',
+  reader: 'doc.text',
+  'web-reader': 'globe',
+  epub: 'book',
+  'image-reader': 'photo',
+  dictionary: 'character.book.closed',
+  'word-list': 'list.bullet.rectangle',
+  'level-test': 'gauge',
+  'learning-path': 'map',
+  review: 'arrow.clockwise',
+  tasks: 'checklist',
+  'ai-chat': 'bubble.left.and.bubble.right',
+};
 
 /**
  * Desktop/tablet navigation bar — each group renders a native UIMenu popover
  * (iOS) / PopupMenu (Android) anchored to the group button. Mirrors web
- * Header's md+ dropdowns. Phones keep the hamburger drawer.
+ * Header's md+ dropdowns.
+ *
+ * The link list lives in `nav-groups.ts` and is shared with `HamburgerDrawer`,
+ * so the tablet surface can no longer drift behind the phone drawer (SPEC-052
+ * Phase 3 requires the same groups and destinations at ≥768). Phones keep the
+ * hamburger drawer.
  */
 export function NavBar() {
   const t = useT();
   const { l2Lang } = useLanguage();
-  // Tasks is textbook-only; see navGroupsFor.
+  // Tasks is textbook-only and Word List/Level Test need word-list data; see navGroupsFor.
   const navGroups = navGroupsFor(l2Lang.code);
 
   const navigate = (href: string) => {
@@ -103,7 +67,7 @@ export function NavBar() {
           actions={group.links.map((link) => ({
             id: link.href,
             title: t(link.key),
-            image: Platform.OS === 'ios' ? link.sf : undefined,
+            image: Platform.OS === 'ios' ? (SF_SYMBOLS[link.icon] as any) : undefined,
             imageColor: ICON_PRIMARY,
           }))}
         >

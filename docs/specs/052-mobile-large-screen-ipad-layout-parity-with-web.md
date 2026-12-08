@@ -339,10 +339,19 @@ Legend for web behavior: `default → sm → md → lg → xl` where a value cha
 
 1. In `Header.tsx`, render the hamburger drawer button only below `MD_BREAKPOINT` (768).
 2. At ≥768, render persistent navigation matching web's `NAV_GROUPS`/`NAV_ICONS` — either ported `NavDropdown` components or a horizontal nav row with the same groups and destinations.
+   - The link list is shared with the drawer through `apps/mobile/components/layout/nav-groups.ts`, so a Study item added on one surface (Word List, Level Test, Learning Path) appears on both. Keeping two copies let the tablet nav fall behind the drawer; see the 2026-12-09 update below.
 3. Show the app name at ≥640 (logo-only below 640).
 4. Keep the drawer width cap (`min(256, width*0.6)`) for split view.
 
 **Acceptance:** iPad full portrait and landscape show web-style persistent nav; phones show the current drawer.
+
+**Update 2026-12-09 — tablet Study menu restored.** `NavBar` kept its own copy of the
+nav groups, so three Study items added to the drawer only — Word List (SPEC-126),
+Level Test (SPEC-127) and Learning Path (SPEC-129) — never appeared on iPad. The
+duplicate list was removed: `apps/mobile/components/layout/nav-groups.ts` now owns the
+links and per-L2 gating (`requiresTextbook`, `requiresWordList`), and each surface maps
+the shared `icon` to its own icon set (SF Symbols in `MenuView`, lucide in the drawer).
+A Study item can no longer exist on one surface and not the other.
 
 ### Phase 4 — Sidebar and split-layout parity ✅ Implemented
 
