@@ -5,6 +5,7 @@ import {
   imageReaderOcrPrompt,
   IMAGE_READER_OCR_PROMPT_REVISION,
   parseImageReaderOcr,
+  stripReadabilityVerdict,
   type SavedWordContext,
 } from '@langplayer/shared';
 import { useLanguage } from '@/providers/language-provider';
@@ -406,8 +407,10 @@ export default function ImageReaderPage() {
             name: e.name,
             dataUrl: e.dataUrl,
             title: e.title,
-            md: e.md,
-            blocks: e.md ? parseMarkdown(e.md) : null,
+            // A body stored while the prompt emitted the verdict but the parser
+            // did not strip it yet would render "READABILITY: …" as text.
+            md: stripReadabilityVerdict(e.md),
+            blocks: e.md ? parseMarkdown(stripReadabilityVerdict(e.md)) : null,
             converting: false,
             error: e.error,
             sha256: e.sha256,
@@ -699,7 +702,7 @@ export default function ImageReaderPage() {
         reader.onerror = () => reject(reader.error ?? new Error('could not read the download'));
         reader.readAsDataURL(blob);
       });
-      const md = item.ocrMarkdown ?? '';
+      const md = stripReadabilityVerdict(item.ocrMarkdown ?? '');
       const entry: ImageEntry = {
         id: nextId(),
         name: item.title || `${item.sha256.slice(0, 8)}.image`,

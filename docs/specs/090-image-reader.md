@@ -341,6 +341,13 @@ the user before showing text read from an image it judged unreadable.
   It looks for the title and the verdict among the first four non-empty lines in
   either order and removes them from the body; a run of body text that happens to
   contain the word "readability" further down is left alone.
+- **A stored body never shows the verdict line.** A gallery entry (or a shelf
+  row's `ocr_markdown`) written while the prompt emitted the verdict but the
+  parser did not strip it yet rendered `READABILITY: unclear` as if it were part
+  of the document — observed on a real gallery entry right after the prompt
+  changed. Both apps therefore run `stripReadabilityVerdict` on every stored body
+  they load (gallery restore and shelf download). It removes only a verdict line
+  among the first three non-empty lines, so transcription text is untouched.
 - **A missing verdict means readable, never "blurry".** An older stored result, a
   non-compliant response, or a parse that finds nothing leaves `readability`
   `null`, which proceeds exactly as before. A false warning on every image would

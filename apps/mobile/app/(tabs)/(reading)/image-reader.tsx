@@ -22,6 +22,7 @@ import {
   FREE_SHELF_PER_LANGUAGE,
   IMAGE_READER_OCR_PROMPT_REVISION,
   parseImageReaderOcr,
+  stripReadabilityVerdict,
   IMAGE_SYNC_MAX_BYTES,
   PRO_SHELF_PER_LANGUAGE,
   imageReaderOcrPrompt,
@@ -563,7 +564,9 @@ export default function ImageReaderScreen() {
         id: e.id,
         name: e.name,
         title: e.title,
-        md: e.md,
+        // A body stored while the prompt emitted the verdict but the parser did
+        // not strip it yet would render "READABILITY: …" as text.
+        md: stripReadabilityVerdict(e.md),
         uri: e.uri,
         dataUrl: null,
         converting: false,
@@ -917,7 +920,7 @@ export default function ImageReaderScreen() {
       const id = nextId();
       const target = imageFileUri(galleryL2, id, extForMime(item.mime));
       const { mime } = await downloadShelfFile(item.sha256, 'image', target);
-      const md = item.ocrMarkdown ?? '';
+      const md = stripReadabilityVerdict(item.ocrMarkdown ?? '');
       const title = item.title || null;
       const entry: ImageEntry = {
         id,

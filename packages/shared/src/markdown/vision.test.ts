@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { imageReaderOcrPrompt, parseImageReaderOcr } from './vision';
+import { imageReaderOcrPrompt, parseImageReaderOcr, stripReadabilityVerdict } from './vision';
 
 describe('parseImageReaderOcr', () => {
   it('takes the title, the verdict and the body apart', () => {
@@ -66,5 +66,20 @@ describe('imageReaderOcrPrompt', () => {
     expect(prompt).toContain('READABILITY: clear');
     expect(prompt).toContain('READABILITY: unclear');
     expect(prompt.indexOf('READABILITY')).toBeLessThan(prompt.indexOf('After the title and readability lines'));
+  });
+});
+
+describe('stripReadabilityVerdict', () => {
+  it('removes a leading verdict left in a stored body', () => {
+    expect(stripReadabilityVerdict('READABILITY: unclear\n\nText here')).toBe('Text here');
+  });
+
+  it('keeps the body when there is no verdict', () => {
+    expect(stripReadabilityVerdict('# Title\n\nText here')).toBe('# Title\n\nText here');
+  });
+
+  it('does not touch a verdict-looking line deep in the transcription', () => {
+    const md = ['one', 'two', 'three', 'READABILITY: a word in the text'].join('\n');
+    expect(stripReadabilityVerdict(md)).toBe(md);
   });
 });

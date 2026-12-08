@@ -286,3 +286,30 @@ export function parseImageReaderOcr(markdown: string): ImageReaderOcrResult {
     .replace(/^\n+/, '');
   return { title, readability, body };
 }
+
+/**
+ * Drop a leading readability verdict line from stored markdown, keeping
+ * everything else (SPEC-090 § Low-quality images).
+ *
+ * Defensive: a body can still hold the verdict when it was written by a client
+ * whose prompt already asked for the line but whose parser did not strip it yet,
+ * or when an image's markdown arrives from a shelf row written that way. Without
+ * this the reader renders "READABILITY: unclear" as if it were part of the
+ * document. Only the first three non-empty lines are considered, and only a
+ * line that is exactly the verdict, so transcription text is never eaten.
+ */
+export function stripReadabilityVerdict(markdown: string): string {
+  const lines = markdown.replace(/\r\n/g, '\n').split('\n');
+  let scanned = 0;
+  for (let i = 0; i < lines.length && scanned < 3; i++) {
+    const line = lines[i] ?? '';
+    if (line.trim() === '') continue;
+    scanned += 1;
+    if (READABILITY_LINE.test(line.trim())) {
+      return [...lines.slice(0, i), ...lines.slice(i + 1)]
+        .join('\n')
+        .replace(/^\n+/, '');
+    }
+  }
+  return markdown;
+}
