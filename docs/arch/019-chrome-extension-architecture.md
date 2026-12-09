@@ -795,6 +795,12 @@ persisted in `chrome.storage.local`; the Subtitles and Page Translation tabs
 retain independent loading/error states and the latter requests a bounded page
 snapshot from `page-content.js` before translating visible blocks.
 
+The brand (logo + responsive wordmark) is a real `<a>` to
+`https://languageplayer.io` with `target="_blank"` / `rel="noopener noreferrer"`
+— it is the top bar's only permanent web destination (SPEC-086 §2.1). The
+profile trigger is a muted-grey person icon when logged out and the
+primary-tinted initial circle when signed in (apps/web `user-menu` parity).
+
 Profile, Settings, Help, and About are dialogs owned by `SidePanelApp`.
 Authenticated user names come from the existing login/session payload and are
 stored in `AuthState` as `firstName`/`lastName`; no `/auth/me` endpoint was

@@ -102,12 +102,12 @@ The top bar is always present and uses extension-local Shadcn primitives.
 
 From left to right:
 
-1. Logo — Language Player logo mark. Show logo text only when the panel is wide enough, as defined in section 1.3.
+1. Logo — Language Player logo mark. Show logo text only when the panel is wide enough, as defined in section 1.3. **The brand is the top bar's web destination**: clicking the logo (or the wordmark) opens `https://languageplayer.io` in a new tab, with `rel="noopener noreferrer"`. It is a real link (keyboard-focusable, middle-clickable), and it never navigates the side-panel document itself. At narrow widths where the wordmark is hidden, the link keeps an accessible name.
 2. Current language trigger — shows the current L2 name, matching the web header's language trigger. It opens the language picker dialog; it is not a plain text label.
-3. User profile trigger — circular user icon when logged out, or the user's initial/avatar treatment when logged in. It opens the profile menu described in section 3.
+3. User profile trigger — circular user icon when logged out, or the user's initial/avatar treatment when logged in. It opens the profile menu described in section 3. Both states use the same circular hit target; the logged-out state is the muted-grey person icon (`bg-muted` / `text-muted-foreground`, hover `bg-primary/10` / `text-primary`, matching `apps/web`'s `user-menu` logged-out trigger), and the logged-in state is the primary-tinted circle with the display name's initial. A dot/status glyph is not an acceptable logged-out treatment — it does not read as a menu.
 4. Close button — standard Shadcn ghost icon button with an accessible label.
 
-Remove the existing permanent “open in Language Player” action from the top bar. Where a web destination is useful, it appears as an explicitly named action in the relevant profile, dictionary, or Page Translation surface.
+The legacy permanent “open in Language Player” action is removed; the brand link above replaces it as the only permanent web destination in the top bar. Any other web destination appears as an explicitly named action in the relevant profile, dictionary, or Page Translation surface.
 
 ### 2.2 Main tabs
 

@@ -103,6 +103,23 @@ button:focus-visible,
 
 .lpv-app-brand {
   gap: 0.5rem;
+  /* Brand is a link to the website (SPEC-086 §2.1, amended): keep the logo /
+   * wordmark treatment, drop the default link underline, and give it a
+   * pointer + visible hover/focus affordance so it reads as clickable. */
+  border-radius: calc(var(--radius) - 0.125rem);
+  color: inherit;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.lpv-app-brand:hover .lpv-app-wordmark,
+.lpv-app-brand:focus-visible .lpv-app-wordmark {
+  color: hsl(var(--primary));
+}
+
+.lpv-app-brand:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
 }
 
 .lpv-app-logo {

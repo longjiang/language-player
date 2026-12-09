@@ -23,6 +23,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs';
 import { t, setLocale, log, logwarn, logerr } from './i18n';
 import { languageName } from './language-names';
 import { ChevronDown } from './components/Icons';
+import { LANGUAGE_PLAYER_URL } from './web-links';
 
 type SidePanelTab = 'subtitles' | 'page-translation';
 type Theme = 'light' | 'dark' | 'system';
@@ -702,7 +703,17 @@ function SidePanelApp() {
     <PanelErrorBoundary>
     <div className="lpv-app-shell" data-theme={theme}>
       <header className="lpv-app-topbar">
-        <div className="lpv-app-brand">
+        {/* Brand doubles as the top bar's web destination (SPEC-086 §2.1,
+         * amended): clicking it opens languageplayer.io in a new tab. A real
+         * <a> keeps it keyboard/middle-click friendly; target=_blank keeps the
+         * side-panel document itself from navigating away. */}
+        <a
+          className="lpv-app-brand"
+          href={LANGUAGE_PLAYER_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Language Player"
+        >
           <img
             className="lpv-app-logo"
             src={chrome.runtime.getURL('src/language-player-logo-64.png')}
@@ -711,7 +722,7 @@ function SidePanelApp() {
             height="24"
           />
           <span className="lpv-app-wordmark">Language Player</span>
-        </div>
+        </a>
         <div className="lpv-app-topbar-actions">
           <Button
             variant="ghost"
