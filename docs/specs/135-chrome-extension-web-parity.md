@@ -524,6 +524,16 @@ These rows depend on runtime behavior that a static audit cannot prove; reproduc
   matrix in § Verification plan has not been run in this environment (no
   browser). Every commit built and passed the permission baseline; shared
   packages changed for EXT-21 were typechecked.
+- **Regression fixed (2026-12-09).** After EXT-25 shipped, `DictionaryCard` used
+  `onBack`/`onLookupWord` without destructuring them, so every popup render threw
+  `ReferenceError: onBack is not defined`; the full-screen dictionary iframe
+  stayed mounted and swallowed all page interaction. Fixed the destructuring and
+  removed a stale explain-state effect that referenced deleted setters (both
+  caught by a static "cannot find name" sweep over the extension sources), and
+  added a `ModalErrorBoundary` in the dictionary frame so a future render crash
+  closes the modal instead of blocking the page. Also tightened the SettingsV2
+  hydrate so it PUTs the account row only when this install is strictly newer
+  (equal timestamps no longer cause a PUT on every page load).
 - **Documentation pass complete (2026-12-09):** ARCH-019 gained the SPEC-135
   as-built section (superseding the stale streaming / same-Pro-gates / full-parity
   claims), the five superseded specs record their extension implementation

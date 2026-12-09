@@ -740,6 +740,8 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
   subLoading,
   onClose,
   onRequireLogin,
+  onLookupWord,
+  onBack,
 }) => {
   const [entries, setEntries] = useState<DictionaryEntry[]>([]);
 
@@ -823,16 +825,6 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
   // Surface a cacheVersion bump re-render (e.g. an L1 entry arriving from
   // another surface) without re-fetching.
   void cacheVersion;
-
-  // DeepSeek responses are per-word — never carry them over to a new lookup.
-  useEffect(() => {
-    setExplainText(null);
-    setExplainError(null);
-    setExplainLoading(false);
-    setShowExplain(false);
-    setFollowUpLoading(null);
-    setUsedFollowUps([]);
-  }, [token]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1078,6 +1070,18 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
   const chatRef = useRef<ChatMessage[]>([]);
   const initialStartedRef = useRef(false);
   useEffect(() => { chatRef.current = chat; }, [chat]);
+
+  // The card instance is reused for a different word: drop the old transcript
+  // and re-arm the initial explanation (web AiExplanation behavior).
+  useEffect(() => {
+    setChat([]);
+    chatRef.current = [];
+    setChatError(null);
+    setChatBusy(false);
+    setDraft('');
+    initialStartedRef.current = false;
+    setShowExplain(false);
+  }, [token]);
 
   const usedPresetKeys = useMemo(
     () => new Set(chat.map((message) => message.presetKey).filter(Boolean) as FollowUpKind[]),

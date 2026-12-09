@@ -24,8 +24,27 @@ import { API_BASE } from './api-config';
 import { apiFetch } from './api-fetch';
 import { Dialog } from './components/ui/dialog';
 import { Markdown } from './components/Markdown';
-import { log, logwarn, setLocale, t } from './i18n';
+import { log, logerr, logwarn, setLocale, t } from './i18n';
 import { bootstrapSettings } from './settings-v2';
+
+/** SPEC-135 regression guard: a render crash inside the modal used to leave
+ *  the full-screen dictionary iframe mounted and swallow every page click. */
+class ModalErrorBoundary extends React.Component<
+  { onError: () => void; children: React.ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+  componentDidCatch(error: Error, info: React.ErrorInfo): void {
+    logerr('[LP Extension] modal render crashed — closing the modal', error, info?.componentStack);
+    this.props.onError();
+  }
+  render(): React.ReactNode {
+    return this.state.hasError ? null : this.props.children;
+  }
+}
 
 const MESSAGE_SOURCE = 'language-player-page-dictionary';
 type Theme = 'light' | 'dark' | 'system';
@@ -133,6 +152,7 @@ function DictionarySurface({ lookup, modal, onClose, onRequireLogin }: {
 
   return (
     <SavedWordsProvider l2Code={l2Code}>
+      <ModalErrorBoundary onError={onClose}>
       <DictionaryModal
         token={token}
         l1Code={l1Code}
@@ -151,6 +171,7 @@ function DictionarySurface({ lookup, modal, onClose, onRequireLogin }: {
         onLookupWord={handleLookupWord}
         onBack={handleBack}
       />
+      </ModalErrorBoundary>
     </SavedWordsProvider>
   );
 }

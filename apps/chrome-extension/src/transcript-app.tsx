@@ -125,8 +125,8 @@ interface TokenizedLineProps {
   byeonggi?: boolean;
   /** SPEC-135 EXT-31 / EXT-11: zh script preference (true = traditional). */
   useTraditional?: boolean;
-  /** SPEC-135 karaoke visual: false = not spoken yet (dimmed). */
-  isKaraokeSpoken?: boolean;
+  /** SPEC-135 karaoke visual: 0–1 progress through this line. */
+  karaokeProgress?: number;
   onClickLine: () => void;
   onTokenClick: (token: LemmatizedToken) => void;
   /** Bumped when the shared dictionary cache is populated (batch lookup). */
@@ -372,8 +372,8 @@ interface TokenSpanProps {
   quizMode?: boolean;
   byeonggi?: boolean;
   useTraditional?: boolean;
-  /** SPEC-135 karaoke visual: 0–1 progress through this line. */
-  karaokeProgress?: number;
+  /** SPEC-135 karaoke visual: false = not spoken yet (dimmed). */
+  isKaraokeSpoken?: boolean;
   onClickLine: () => void;
   onTokenClick: (token: LemmatizedToken) => void;
   /** Bumped when the shared dictionary cache is populated (batch lookup). */

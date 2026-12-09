@@ -15,6 +15,9 @@ interface PageBlock {
 interface PageLookup {
   blockId?: string | null;
   token?: { text?: string };
+  /** SPEC-135 EXT-18: offset/index of the looked-up token inside its block. */
+  tokenOffset?: number | null;
+  sentenceIndex?: number;
 }
 
 type TranslationStatus = 'idle' | 'loading' | 'ready' | 'empty' | 'error';

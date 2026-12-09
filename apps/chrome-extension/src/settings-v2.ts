@@ -270,7 +270,7 @@ export async function hydrateSettings(): Promise<SettingsV2> {
     await mirrorFlatKeys(local, await readActiveL2());
     return local;
   }
-  const remote = normalizeSettingsV2(blob as SettingsV2);
+  const remote = normalizeSettingsV2(blob as unknown as SettingsV2);
   const localTs = Date.parse(local.ts) || 0;
   const remoteTs = Date.parse(remote.ts) || 0;
   if (remoteTs > localTs) {
@@ -278,12 +278,15 @@ export async function hydrateSettings(): Promise<SettingsV2> {
     await persist(remote, await readActiveL2(), false);
     return remote;
   }
-  // Local is newer (or this install migrated first): publish it to the account
-  // so web/mobile adopt the extension's values too.
-  const auth = await getAuthState();
-  if (auth) {
-    const ok = await putSettingsBlob(local as unknown as Record<string, unknown>);
-    log('[LP Extension] settings: pushed local settings to account', { ok });
+  // Publish to the account only when this install is strictly newer (e.g. the
+  // first migration). Equal timestamps must not trigger a PUT on every page
+  // load — two contexts bootstrapping would otherwise rewrite the row each time.
+  if (localTs > 0 && localTs > remoteTs) {
+    const auth = await getAuthState();
+    if (auth) {
+      const ok = await putSettingsBlob(local as unknown as Record<string, unknown>);
+      log('[LP Extension] settings: pushed local settings to account', { ok, localTs, remoteTs });
+    }
   }
   await mirrorFlatKeys(local, await readActiveL2());
   return local;
