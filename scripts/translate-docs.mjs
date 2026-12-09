@@ -43,9 +43,6 @@ function parseCSV() {
   }
   return map;
 }
-  cols.push(col);
-  return cols;
-}
 
 // ── Walk docs ──────────────────────────────────────────────────────────
 
