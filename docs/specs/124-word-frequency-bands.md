@@ -7,9 +7,10 @@
   coverage-based, cross-language-consistent frequency bands for dictionary ordering and badges
 - **Status**: in-progress (core pipeline implemented; full-catalog and low-resource data rollout pending — see §Remaining work)
 - **Created**: 2026-12-04
-- **Last Updated**: 2026-12-05 (rev. 4 — rollout decisions reconciled: full platform catalog required,
-  frWaC retained, per-language ladders confirmed, French residual tail closed; remaining data work is
-  phased in [§Implementation plan](#implementation-plan))
+- **Last Updated**: 2026-12-09 (rev. 5 — recorded what is and is not version-tracked, corrected the
+  raw-ingestion artefact description, and added the procedure for restoring the built database to a
+  second dev machine; rev. 4 was the 2026-12-05 rollout reconciliation — full platform catalog
+  required, frWaC retained, per-language ladders confirmed, French residual tail closed)
 - **ROADMAP Phase**: Phase 4: Dictionary (follow-up)
 - **Replaces**: the curriculum-level scope this spec carried when it was created in `2fa5e97e5`
   ("Curriculum Word Levels — Real CEFR/Exam Data for Languages Without It"). The curriculum work is
@@ -221,9 +222,22 @@ allows: better inputs, comparable bands, and provenance so nobody has to guess w
 | Artifact | Location | Committed? |
 |---|---|---|
 | `word_frequency` / `band_definition` rows | `zerotohero-python-server/data/word_frequency.db` (SQLite) | no — built |
-| Ladder source of truth | `zerotohero-python-server/data/word_bands/band_definition_<version>.csv` | yes, in the Python repo |
-| Raw fetch output per corpus | `zerotohero-python-server/data/word_frequency/{lang}/{register}.csv` | no |
-| Platform token counts | Supabase `youtube_videos.subs_l2`, read during ingestion only | n/a |
+| Ladder source of truth | `zerotohero-python-server/data/word_bands/band_definition_<version>.csv` plus per-language `…_<lang>.csv` and `…-speech.csv` | yes, in the Python repo |
+| Zipf fallback lists | `zerotohero-python-server/data/frequency-lists/zipf_frequency_list_<code>.csv` | yes, in the Python repo |
+| Concept inventory (pivot gate) | `zerotohero-python-server/data/word_pivot/concepts.csv` | yes, in the Python repo |
+| Ingestion substrate — the "raw data" | Sketch Engine corpus API (licensed, remote) and Supabase `youtube_videos.subs_l2`, read during ingestion only | n/a — not persisted as files |
+| Platform checkpoint (resume state) | `zerotohero-python-server/data/word_frequency/{lang}/platform.checkpoint.json`, deleted after a successful save | no — gitignored |
+
+**Only the inputs are version-tracked; the counts are not.** The 41 ladder CSVs
+(`band_definition_cov-2026-12.csv`, one per banded language, and `-speech`), the 42 Zipf lists and
+`word_pivot/concepts.csv` are committed in the Python server repo. The frequency counts are not:
+`fetch` pages Sketch Engine and writes the records straight into `word_frequency` / `corpus_stats`, and
+`platform` counts `subs_l2` directly from Supabase, so **no per-register CSV exists** — the
+`data/word_frequency/{lang}/` path holds only the platform checkpoint, and the counts themselves live
+only in the built SQLite database. A checkout without `data/word_frequency.db` therefore either rebuilds
+it (needs the Sketch Engine key/subscription, Supabase access and the spaCy models — §Implementation
+plan P7) or receives the built file (§Production rollout). Everything derived — the `.db`, its
+`.bak-*` / `.new` siblings and `word_pivot/report_*.json` — is gitignored.
 
 **Not Supabase.** Everything here is derived, static, and read on every dictionary lookup — and that
 lookup already runs in the Flask process against a local SQLite file (`data/dictionaries.db`, opened
@@ -896,13 +910,36 @@ The code is committed; the database is not (gitignored). To ship what exists:
 
 1. Push `zerotohero-python-server` to its GitLab remote **on the branch the host deploys** (the README
    documents `master` vs `end_result`; confirm which one runs).
-2. Put `data/word_frequency.db` on the host: copy the local generated file (about 300 MB in the sampled
-   rollout; expect the full-catalog build to be larger) or rebuild it there with
-   `import_word_frequency.py` (needs Supabase, the spaCy models and SE quota).
+2. Put `data/word_frequency.db` on the host: copy the built file (1.06 GB as of 2026-12-09) or rebuild
+   it there with `import_word_frequency.py` (needs Supabase, the spaCy models and SE quota).
 3. `data/word_bands/band_definition_cov-2026-12.csv` is committed and ships with the code.
 4. Restart Flask/gunicorn so `_load_word_bands` reloads.
 5. Verify: `POST /dictionary/lookup {"text":"cuillère","l1":"en","l2":"fr"}` →
    `basis: "provisional"`, `source: "cov-2026-12"`, `frequencyLevel: 5`.
+
+### Restoring the database on a second development machine
+
+The build machine is not the only place the file may live, but git cannot supply it (§Where the data
+lives) and a rebuild needs the external inputs above. To match production from a checkout that has no
+`data/word_frequency.db`:
+
+1. Snapshot it **on the host** — do not copy the live file directly, gunicorn serves reads from it:
+   `sqlite3 "file:data/word_frequency.db?mode=ro" ".backup /tmp/word_frequency.db.pull"`.
+2. `scp pythonvps.zerotohero.ca:/tmp/word_frequency.db.pull zerotohero-python-server/data/word_frequency.db.incoming`
+3. Verify before installing: the `sha256sum` matches on both ends, `sqlite3 … "PRAGMA quick_check;"` is
+   `ok`, and the table counts agree (`word_frequency`, `word_band`, `corpus_stats`, distinct
+   `word_band.lang`). Then `mv …/word_frequency.db.incoming …/word_frequency.db`; the destination is
+   gitignored, so nothing is staged.
+4. Smoke the serving path without starting Flask:
+   `python3.10 -c "import utils_dictionary as ud; print(ud._band_for('fr','cuillère'), ud._band_source('fr','cuillère'))"`
+   → `(5, 'cov-2026-12') fetched`; repeat for `('de','Wasser')` → `(2, 'cov-2026-12')` and
+   `('tr','okumak')` → `(4, 'cov-2026-12')`.
+5. Delete the remote temp file. The ladder CSVs arrive with the clone; `data/dictionaries.db` is a
+   separate artifact; a fresh Flask process loads bands lazily on the first lookup per language.
+
+Verified 2026-12-09: 1,064,660,992-byte file (SHA-256 `a1cdab8e…e90b7`), `quick_check` ok, 3,367,371
+`word_frequency` / 1,784,022 `word_band` / 82 `corpus_stats` rows, 39 banded languages including `tr`;
+the local `_band_for` results matched the host's live `cuillère`, `Wasser` and `okumak` responses.
 
 Web and mobile need no change: the fields are additive and the badge label is unchanged.
 
