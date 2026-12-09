@@ -1832,6 +1832,7 @@
     "promo": {
         "dont_show_again": "Não mostrar novamente",
         "elsewhere": "Language Player em outros lugares",
+        "get_extension": "Obter a extensão",
         "get_mobile_app": "Tenha o Language Player no seu telemóvel",
         "more_room": "Mais espaço no iPad ou no navegador de um computador.",
         "read_on_phone": "Leia no telemóvel ou tablet — a sua posição sincroniza",
@@ -1839,7 +1840,7 @@
         "review_continue_web": "Pode continuar a revisão destes cartões na <web>web</web>.",
         "save_review_anywhere": "Pode revisar as palavras salvas na <web>web</web> ou no <mobile>app móvel</mobile>.",
         "send_to_computer": "Envie isto para o computador para adicionar a extensão",
-        "streaming_shows": "Aprenda com as séries que já assiste — a extensão adiciona legendas clicáveis na Netflix, Prime Video, Disney+, Hulu e Max",
+        "streaming_shows": "Você também pode instalar a nossa <ext>extensão de navegador Chrome</ext> para assistir a vídeos da Netflix, Prime Video, Disney+ e mais.",
         "syncs_everywhere": "As palavras salvas e a revisão sincronizam com o <webapp>app web</webapp> e a <ext>extensão do Chrome</ext>.",
         "take_on_phone": "Leve para o telemóvel",
         "webreader_extension_computer": "No computador, a extensão faz isso na própria página — sem colar, em qualquer site.",

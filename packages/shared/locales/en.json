@@ -1880,6 +1880,7 @@
     "promo": {
         "dont_show_again": "Don't show this again",
         "elsewhere": "Language Player elsewhere",
+        "get_extension": "Get the extension",
         "get_mobile_app": "Get Language Player on your phone",
         "more_room": "More room on an iPad, or in a browser on a computer.",
         "read_on_phone": "Read on your phone or tablet — your place syncs",
@@ -1887,7 +1888,7 @@
         "review_continue_web": "You can continue reviewing these cards on the <web>web</web>.",
         "save_review_anywhere": "You can review your saved words on the <web>web</web> or from our <mobile>mobile app</mobile>.",
         "send_to_computer": "Send this to your computer to add the extension",
-        "streaming_shows": "Learn from the shows you already watch — the extension adds clickable subtitles on Netflix, Prime Video, Disney+, Hulu and Max",
+        "streaming_shows": "You can also install our <ext>Chrome browser extension</ext> to watch videos from Netflix, Prime Video, Disney+ and more.",
         "syncs_everywhere": "Saved words and reviews sync to the <webapp>web app</webapp> and the <ext>Chrome browser extension</ext>.",
         "take_on_phone": "Take these on your phone",
         "webreader_extension_computer": "On a computer, the browser extension does this in place — no pasting, any site.",

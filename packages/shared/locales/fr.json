@@ -1832,6 +1832,7 @@
     "promo": {
         "dont_show_again": "Ne plus afficher",
         "elsewhere": "Language Player ailleurs",
+        "get_extension": "Obtenir l'extension",
         "get_mobile_app": "Language Player sur votre téléphone",
         "more_room": "Plus de place sur un iPad ou dans un navigateur d'ordinateur.",
         "read_on_phone": "Lisez sur téléphone ou tablette — votre place est synchronisée",
@@ -1839,7 +1840,7 @@
         "review_continue_web": "Vous pouvez continuer à réviser ces cartes sur le <web>web</web>.",
         "save_review_anywhere": "Vous pouvez réviser vos mots enregistrés sur le <web>web</web> ou depuis l'<mobile>app mobile</mobile>.",
         "send_to_computer": "Envoyez ceci à votre ordinateur pour ajouter l'extension",
-        "streaming_shows": "Apprenez avec les séries que vous regardez déjà — l'extension ajoute des sous-titres cliquables sur Netflix, Prime Video, Disney+, Hulu et Max",
+        "streaming_shows": "Vous pouvez aussi installer notre <ext>extension de navigateur Chrome</ext> pour regarder des vidéos de Netflix, Prime Video, Disney+ et plus encore.",
         "syncs_everywhere": "Les mots enregistrés et les révisions se synchronisent avec l'<webapp>application web</webapp> et l'<ext>extension Chrome</ext>.",
         "take_on_phone": "Emportez-les sur votre téléphone",
         "webreader_extension_computer": "Sur ordinateur, l'extension le fait sur place — sans coller d'URL, sur n'importe quel site.",

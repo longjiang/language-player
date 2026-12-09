@@ -1832,6 +1832,7 @@
     "promo": {
         "dont_show_again": "Nicht mehr anzeigen",
         "elsewhere": "Language Player anderswo",
+        "get_extension": "Erweiterung holen",
         "get_mobile_app": "Language Player aufs Handy holen",
         "more_room": "Mehr Platz auf einem iPad oder im Browser am Computer.",
         "read_on_phone": "Lies auf Handy oder Tablet — deine Stelle wird synchronisiert",
@@ -1839,7 +1840,7 @@
         "review_continue_web": "Du kannst diese Karten im <web>Web</web> weiter wiederholen.",
         "save_review_anywhere": "Du kannst deine gespeicherten Wörter im <web>Web</web> oder in der <mobile>Handy-App</mobile> wiederholen.",
         "send_to_computer": "Schick das an deinen Computer, um die Erweiterung hinzuzufügen",
-        "streaming_shows": "Lerne mit Serien, die du sowieso schaust — die Erweiterung macht Untertitel auf Netflix, Prime Video, Disney+, Hulu und Max klickbar",
+        "streaming_shows": "Du kannst auch unsere <ext>Chrome-Browser-Erweiterung</ext> installieren, um Videos von Netflix, Prime Video, Disney+ und mehr anzusehen.",
         "syncs_everywhere": "Gespeicherte Wörter und Wiederholungen werden mit der <webapp>Web-App</webapp> und der <ext>Chrome-Erweiterung</ext> synchronisiert.",
         "take_on_phone": "Nimm sie mit aufs Handy",
         "webreader_extension_computer": "Am Computer erledigt das die Browser-Erweiterung direkt vor Ort — ohne Einfügen, auf jeder Seite.",

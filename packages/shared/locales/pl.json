@@ -1832,6 +1832,7 @@
     "promo": {
         "dont_show_again": "Nie pokazuj więcej",
         "elsewhere": "Language Player gdzie indziej",
+        "get_extension": "Pobierz rozszerzenie",
         "get_mobile_app": "Language Player na telefon",
         "more_room": "Więcej miejsca na iPadzie lub w przeglądarce na komputerze.",
         "read_on_phone": "Czytaj na telefonie lub tablecie — pozycja się synchronizuje",
@@ -1839,7 +1840,7 @@
         "review_continue_web": "Możesz kontynuować powtórki tych kart w <web>przeglądarce</web>.",
         "save_review_anywhere": "Możesz powtarzać zapisane słowa w <web>przeglądarce</web> lub w <mobile>aplikacji mobilnej</mobile>.",
         "send_to_computer": "Wyślij to na komputer, aby dodać rozszerzenie",
-        "streaming_shows": "Ucz się z seriali, które już oglądasz — rozszerzenie dodaje klikalne napisy na Netflix, Prime Video, Disney+, Hulu i Max",
+        "streaming_shows": "Możesz też zainstalować nasze <ext>rozszerzenie do przeglądarki Chrome</ext>, aby oglądać filmy z Netflix, Prime Video, Disney+ i innych.",
         "syncs_everywhere": "Zapisane słowa i powtórki synchronizują się z <webapp>aplikacją webową</webapp> i <ext>rozszerzeniem Chrome</ext>.",
         "take_on_phone": "Zabierz je na telefon",
         "webreader_extension_computer": "Na komputerze rozszerzenie robi to na miejscu — bez wklejania, na dowolnej stronie.",

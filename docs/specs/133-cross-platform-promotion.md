@@ -310,20 +310,30 @@ comments and all." Link: the extension's listing. Effort: S–M. Dismissible.
 > tokenizes this video (§3.1). Only YouTube: the catalog is YouTube, so the
 > "same video" promise is true here and nowhere else.
 
-**A6 — Explore (discover): "Learn from the shows you already watch."**
+**A6 — Explore (discover): the streaming-extension banner.**
 Streaming sites belong on the discovery surface, not the watch page: the learner
-is choosing what to watch, and Netflix/Prime Video/Disney+/Hulu/Max are where
-they already watch. A dismissible card in Explore (below the first grid rows, or
-in the wide-screen sidebar) says what it is for — "the extension adds clickable
-subtitles on Netflix, Prime Video, Disney+, Hulu and Max" — and links to the
-extension listing. Say *where it works*, not "learn from your shows alone": an
-Explore visitor is looking at our catalog, not Netflix's. Keep it out of the coupon banner slot (ADR-0054) and out of the grid
-itself. Effort: M. Dismissible; once per device per month at most.
+is choosing what to watch, and Netflix/Prime Video/Disney+/Max are where they
+already watch. Shipped 2026-12-08 to the owner's mockup, as a row above the
+grid:
 
-> Naming the streaming brands is fine **in product**: the Chrome Web Store
-> keyword-spam rejection (SPEC-074) constrains listing metadata and screenshots,
-> and the popup already names Prime Video / YouTube / Netflix. Do not copy that
-> copy back into store metadata.
+- a 2×2 cluster of service marks on the left;
+- the sentence "You can also install our <ext>Chrome browser extension</ext> to
+  watch videos from Netflix, Prime Video, Disney+ and more." with the phrase
+  linked to the Chrome Web Store listing;
+- a **Get the extension** button on the right (Chrome mark + external-link
+  icon), also opening the listing;
+- the dismiss ×, using the same `webStreamingExtension` id as before, so anyone
+  who dismissed the earlier card does not see this one.
+
+> **The service marks are typographic placeholders.** The repository ships no
+> service logos, and ADR-0046 forbids loading a third-party host at runtime, so
+> each tile is a monogram drawn with design tokens (`N`, `prime`, `D+`, `+`).
+> Official marks dropped into `apps/web/public/img/platforms/` replace them
+> inside `SERVICE_TILES` without touching the layout. Confirm the usage terms
+> before committing brand artwork.
+
+Keep it out of the coupon banner slot (ADR-0054) and out of the grid itself.
+Effort: M. Dismissible.
 
 **A7 — Web Reader: "The extension does this in place."**
 The Web Reader asks for a URL and returns a tokenized article. Under the

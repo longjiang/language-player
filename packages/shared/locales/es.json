@@ -1832,6 +1832,7 @@
     "promo": {
         "dont_show_again": "No volver a mostrar esto",
         "elsewhere": "Language Player en otros lugares",
+        "get_extension": "Obtener la extensión",
         "get_mobile_app": "Lleva Language Player a tu móvil",
         "more_room": "Más espacio en un iPad o en el navegador de un ordenador.",
         "read_on_phone": "Lee en tu móvil o tablet: tu posición se sincroniza",
@@ -1839,7 +1840,7 @@
         "review_continue_web": "Puedes seguir repasando estas tarjetas en la <web>web</web>.",
         "save_review_anywhere": "Puedes repasar tus palabras guardadas en la <web>web</web> o desde la <mobile>app móvil</mobile>.",
         "send_to_computer": "Envía esto a tu ordenador para añadir la extensión",
-        "streaming_shows": "Aprende con las series que ya ves: la extensión añade subtítulos interactivos en Netflix, Prime Video, Disney+, Hulu y Max",
+        "streaming_shows": "También puedes instalar nuestra <ext>extensión de navegador Chrome</ext> para ver vídeos de Netflix, Prime Video, Disney+ y más.",
         "syncs_everywhere": "Las palabras guardadas y el repaso se sincronizan con la <webapp>app web</webapp> y la <ext>extensión de Chrome</ext>.",
         "take_on_phone": "Llévatelas al móvil",
         "webreader_extension_computer": "En un ordenador, la extensión lo hace en la propia página: sin pegar nada, en cualquier sitio.",

@@ -1832,6 +1832,7 @@
     "promo": {
         "dont_show_again": "Bir daha gösterme",
         "elsewhere": "Language Player başka yerlerde",
+        "get_extension": "Uzantıyı edin",
         "get_mobile_app": "Language Player'ı telefonunuza alın",
         "more_room": "iPad'de veya bilgisayar tarayıcısında daha fazla alan.",
         "read_on_phone": "Telefon veya tablette oku — konumun eşitlenir",
@@ -1839,7 +1840,7 @@
         "review_continue_web": "Bu kartları <web>web</web> üzerinde tekrar etmeye devam edebilirsiniz.",
         "save_review_anywhere": "Kaydedilen kelimeleri <web>web</web> üzerinde veya <mobile>mobil uygulamada</mobile> tekrar edebilirsiniz.",
         "send_to_computer": "Uzantıyı eklemek için bunu bilgisayarınıza gönderin",
-        "streaming_shows": "Zaten izlediğiniz dizilerle öğrenin — uzantı Netflix, Prime Video, Disney+, Hulu ve Max'te tıklanabilir altyazı ekler",
+        "streaming_shows": "Netflix, Prime Video, Disney+ ve daha fazlasındaki videoları izlemek için <ext>Chrome tarayıcı uzantımızı</ext> da kurabilirsiniz.",
         "syncs_everywhere": "Kaydedilen kelimeler ve tekrarlar <webapp>web uygulaması</webapp> ve <ext>Chrome uzantısı</ext> ile eşitlenir.",
         "take_on_phone": "Bunları telefonuna taşı",
         "webreader_extension_computer": "Bilgisayarda uzantı bunu yerinde yapar — yapıştırmadan, her sitede.",

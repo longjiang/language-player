@@ -1832,6 +1832,7 @@
     "promo": {
         "dont_show_again": "Không hiển thị lại",
         "elsewhere": "Language Player ở nơi khác",
+        "get_extension": "Nhận tiện ích",
         "get_mobile_app": "Dùng Language Player trên điện thoại",
         "more_room": "Nhiều không gian hơn trên iPad hoặc trình duyệt trên máy tính.",
         "read_on_phone": "Đọc trên điện thoại hoặc máy tính bảng — vị trí được đồng bộ",
@@ -1839,7 +1840,7 @@
         "review_continue_web": "Bạn có thể tiếp tục ôn các thẻ này trên <web>web</web>.",
         "save_review_anywhere": "Bạn có thể ôn từ đã lưu trên <web>web</web> hoặc trong <mobile>ứng dụng di động</mobile>.",
         "send_to_computer": "Gửi mục này tới máy tính để thêm tiện ích",
-        "streaming_shows": "Học từ những chương trình bạn đã xem — tiện ích thêm phụ đề bấm được trên Netflix, Prime Video, Disney+, Hulu và Max",
+        "streaming_shows": "Bạn cũng có thể cài <ext>tiện ích trình duyệt Chrome</ext> của chúng tôi để xem video từ Netflix, Prime Video, Disney+ và nhiều nơi khác.",
         "syncs_everywhere": "Từ đã lưu và ôn tập đồng bộ với <webapp>ứng dụng web</webapp> và <ext>tiện ích Chrome</ext>.",
         "take_on_phone": "Mang theo trên điện thoại",
         "webreader_extension_computer": "Trên máy tính, tiện ích làm ngay tại chỗ — không cần dán, mọi trang.",

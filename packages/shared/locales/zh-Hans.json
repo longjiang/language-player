@@ -1810,6 +1810,7 @@
     "promo": {
         "dont_show_again": "不再显示",
         "elsewhere": "Language Player 的其他平台",
+        "get_extension": "获取扩展程序",
         "get_mobile_app": "在手机上使用 Language Player",
         "more_room": "在 iPad 或电脑浏览器上空间更充裕。",
         "read_on_phone": "在手机或平板上阅读，进度自动同步",
@@ -1817,7 +1818,7 @@
         "review_continue_web": "你可以在<web>网页</web>上继续复习这些卡片。",
         "save_review_anywhere": "你可以在<web>网页</web>或<mobile>手机应用</mobile>中复习收藏的单词。",
         "send_to_computer": "发送到你的电脑以安装扩展程序",
-        "streaming_shows": "用你已经在看的剧学习——扩展程序为 Netflix、Prime Video、Disney+、Hulu 和 Max 添加可点击字幕",
+        "streaming_shows": "你也可以安装我们的<ext>Chrome 浏览器扩展</ext>，在 Netflix、Prime Video、Disney+ 等平台观看视频。",
         "syncs_everywhere": "收藏的单词和复习进度会同步到<webapp>网页应用</webapp>和<ext>Chrome 扩展程序</ext>。",
         "take_on_phone": "在手机上继续",
         "webreader_extension_computer": "在电脑上，浏览器扩展可以直接就地处理——无需粘贴，支持任何网站。",
