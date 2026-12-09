@@ -16,6 +16,7 @@
  */
 import type { DictionaryEntry } from '@langplayer/shared';
 import { formatJapanesePron, circledPattern } from './pitch-accent';
+import { isPhoneticsEligible } from './language';
 
 /**
  * Grammatical labels Wiktionary sometimes prepends to a pronunciation field
@@ -230,4 +231,37 @@ export function savedEntryReading({
   // already apply to the lemmatizer pronunciation).
   if (!reading || reading === surface) return null;
   return reading;
+}
+
+/**
+ * The reading a ruby/word-replace surface should render for one token, or
+ * null when it must render none.
+ *
+ * This is the single rule every ruby surface shares (SPEC-136):
+ *
+ *   - Phonetics-suppressed languages (Latin-script, Burmese) get no reading at
+ *     all — the language gate wins even over a saved entry's IPA, so a saved
+ *     French word cannot leak an IPA ruby onto a Latin-script word. The
+ *     dictionary card's bracketed pronunciation row is a different surface and
+ *     keeps showing it.
+ *   - For eligible languages, the saved entry's reading wins over the
+ *     lemmatizer's (`savedEntryReading`), then the lemmatized token's
+ *     pronunciation is the fallback.
+ *
+ * `savedEntry` is optional so non-token surfaces that have no saved entry (e.g.
+ * the extension settings preview) can share the same gate.
+ */
+export function rubyReading({
+  tokenPronunciation,
+  savedEntry,
+  surface,
+  l2Code,
+}: {
+  tokenPronunciation: string | null | undefined;
+  savedEntry?: DictionaryEntry | null;
+  surface: string;
+  l2Code: string;
+}): string | null {
+  if (!isPhoneticsEligible(l2Code)) return null;
+  return savedEntryReading({ savedEntry, surface, l2Code }) ?? tokenPronunciation ?? null;
 }

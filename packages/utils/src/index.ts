@@ -38,6 +38,7 @@ export {
   entryReading,
   entryMatchesSurface,
   savedEntryReading,
+  rubyReading,
 } from './pronunciation';
 export { rawByeonggi, normalizeByeonggi, resolveByeonggi } from './han-script';
 export { isLatinPhonetic } from './phonetic-script';

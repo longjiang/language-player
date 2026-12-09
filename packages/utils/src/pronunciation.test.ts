@@ -4,6 +4,7 @@ import {
   entryMatchesSurface,
   entryReading,
   formatPronunciation,
+  rubyReading,
   savedEntryReading,
 } from './pronunciation';
 import type { DictionaryEntry } from '@langplayer/shared';
@@ -238,5 +239,37 @@ describe('entryReading / entryMatchesSurface / savedEntryReading', () => {
   it('returns null when the entry reading equals the surface (no ruby needed)', () => {
     const ja = entry({ head: 'たべる', phonetic_detail: { kana: 'たべる' } });
     expect(savedEntryReading({ savedEntry: ja, surface: 'たべる', l2Code: 'ja' })).toBeNull();
+  });
+});
+
+describe('rubyReading (SPEC-136 gate)', () => {
+  it('suppresses ruby for Latin-script languages even when a saved entry carries IPA', () => {
+    const fr = entry({ head: 'portée', pronunciation: '', phonetic_detail: { ipa: 'pɔʁ.te' } });
+    expect(rubyReading({ tokenPronunciation: 'pɔʁ.te', savedEntry: fr, surface: 'portée', l2Code: 'fr' })).toBeNull();
+    // Regional code resolves to the same base language.
+    expect(rubyReading({ tokenPronunciation: 'pɔʁ.te', surface: 'portée', l2Code: 'fr-CA' })).toBeNull();
+    // English is suppressed too, with or without a saved entry.
+    expect(rubyReading({ tokenPronunciation: 'hello', surface: 'hello', l2Code: 'en' })).toBeNull();
+  });
+
+  it('still returns the saved reading for an eligible language', () => {
+    const ko = entry({ head: '학교', phonetic_detail: { romanization: 'hakgyo' } });
+    expect(rubyReading({ tokenPronunciation: 'hakgyo', savedEntry: ko, surface: '학교', l2Code: 'ko' })).toBe('hakgyo');
+  });
+
+  it('returns the saved entry reading over the lemmatizer pronunciation (eligible overrides stay)', () => {
+    const zh = entry({ head: '青豆', pronunciation: 'qīng dòu' });
+    expect(rubyReading({ tokenPronunciation: 'qīngdòu', savedEntry: zh, surface: '青豆', l2Code: 'zh' })).toBe('qīng dòu');
+  });
+
+  it('returns the token pronunciation when there is no saved reading', () => {
+    expect(rubyReading({ tokenPronunciation: 'hindī', surface: 'हिन्दी', l2Code: 'hi' })).toBe('hindī');
+    const hi = entry({ head: 'हिन्दी', pronunciation: '', phonetic_detail: { romanization: 'hindī' } });
+    expect(rubyReading({ tokenPronunciation: null, savedEntry: hi, surface: 'हिन्दी', l2Code: 'hi' })).toBe('hindī');
+  });
+
+  it('returns null when an eligible language has no reading at all', () => {
+    expect(rubyReading({ tokenPronunciation: null, surface: '猫', l2Code: 'ja' })).toBeNull();
+    expect(rubyReading({ tokenPronunciation: undefined, surface: '猫', l2Code: 'ja' })).toBeNull();
   });
 });
