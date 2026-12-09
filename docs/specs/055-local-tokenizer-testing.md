@@ -369,8 +369,9 @@ Source of truth: `POPULAR_L2S` in `packages/shared/src/language-data.ts`
 ### TC-23 — Hindi (regex split + surface)
 
 - **Sample**: `मैं हिंदी सीख रहा हूँ।`
-- **Verify**: `📝 REGEX-SPLIT`; words clickable; offline surface-as-lemma.
-- **Pass**: No crash; text reconstructs exactly; no ruby row offline (no Devanagari char map). Server routes Hindi through spaCy `xx_ent_wiki_sm` (multilingual) since SPEC-057 — no lemmatizer, so surface-as-lemma remains the lemma behavior on both sides; Devanagari words stay whole.
+- **Verify**: `📝 REGEX-SPLIT`; words clickable; offline surface-as-lemma; ruby shows the ISO 15919-style transliteration.
+- **Pass**: No crash; text reconstructs exactly; ruby shows `maiṁ hiṁdī sīkha rahā hūm̐` (word-level, from `romanize_hi()` online / `romanize.ts` offline). Server routes Hindi through spaCy `xx_ent_wiki_sm` (multilingual) since SPEC-057 — no lemmatizer, so surface-as-lemma remains the lemma behavior on both sides; Devanagari words stay whole.
+- **Verified 2026-12-09**: server `romanize_hi()` and the mobile `romanize.ts` port produce the same ISO 15919-style output (`हिन्दी → hindī`, `कृष्ण → kr̥ṣṇa`, `बड़ा → baṛā`); the shared corpus lives in `test_romanize.py` + `romanize.test.ts` (SPEC-018 Phase 4, SPEC-136).
 
 ### TC-24 — Hebrew (regex split + surface)
 

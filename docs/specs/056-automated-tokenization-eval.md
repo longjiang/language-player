@@ -239,7 +239,7 @@ sharpens the measures. The v1 total is still computed and stored as
 | **Lemma spot-checks** | 20% | Seed (`expected_lemmas.json`) + hard (`hard_lemmas.json`) forms per language (see 3.2). Primary lemma must equal the expected form; an any-candidate match is recorded as `spotPassedAny` but does not pass. |
 | **Dictionary hit (surface)** | 15% | Frequency-weighted content tokens whose surface has ≥ 1 dictionary entry. Linear: score = rate × 100 (no 50% full-credit band). |
 | **Dictionary hit (lemma)** | 10% | Frequency-weighted content tokens whose **primary lemma** has ≥ 1 dictionary entry. Linear. Measures the surface-vs-lemma integration gap directly. |
-| **Pronunciation coverage** | 10% | Word-like content tokens (`text.isalpha()`, excludes digits/labels) with non-empty `pronunciation`, **only for languages where the server emits pronunciation** (zh, ja, ko, ru, yue, ar, th). Weights renormalize; N/A shown as —. |
+| **Pronunciation coverage** | 10% | Word-like content tokens (`text.isalpha()`, excludes digits/labels) with non-empty `pronunciation`, **only for languages where the server emits pronunciation** (zh, ja, ko, ru, yue, ar, th, hi). Weights renormalize; N/A shown as —. |
 | **Reliability & latency** | 5% | No HTTP/5xx errors; **p95** block time < 2 s (configurable). Any hard error zeroes this criterion. |
 
 Total = weighted sum of applicable criteria, 0–100. Grades: **A** ≥ 90,

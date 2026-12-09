@@ -261,7 +261,7 @@ Same weights as SPEC-056 §3.1, with offline-specific semantics:
 | **Lemma coverage** | 25% | Content tokens with ≥ 1 non-empty lemma ÷ content tokens. |
 | **Lemma spot-checks** | 20% | Expected-form map from `spot-checks.json` (SPEC-055 TC forms + SPEC-056 seed). Each entry declares `mode`: `lemma` (must match exactly), `stem` (known stemmer output — tr, ar), `surface` (vi/hi/he), `segment` (zh/yue/th token count/shape). |
 | **Dictionary hit rate** | 15% | Unique content tokens with an exact `head`/`alternate` match in the offline dictionary fixture ÷ unique content tokens. Full credit ≥ 50%, partial 30–49%, 0 below 30%. Applies when a dict fixture exists (default `zh`/`yue`/`th`); for languages without one the criterion is excluded and weights renormalize (note on scorecard). |
-| **Pronunciation coverage** | 10% | Content tokens with non-empty `pronunciation` ÷ content tokens, **only for languages where the main-thread offline chain emits it**: `zh`, `ja`, `ko`, `ru`, `th`, `ar`. `yue` is N/A (main-thread dict-seg lacks jyutping; e2e covers the worker path). Weights renormalize. |
+| **Pronunciation coverage** | 10% | Content tokens with non-empty `pronunciation` ÷ content tokens, **only for languages where the main-thread offline chain emits it**: `zh`, `ja`, `ko`, `ru`, `th`, `ar`, `hi`. `yue` is N/A (main-thread dict-seg lacks jyutping; e2e covers the worker path). Weights renormalize. |
 | **Reliability & latency** | 5% | No thrown errors; warm p95 block time < 2 s. Kuromoji cold-init time is recorded separately (`coldInitMs`) and reported but not scored. |
 
 ### Expected behaviors per language (seed for `spot-checks.json`)

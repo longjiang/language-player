@@ -544,7 +544,7 @@ async function lemmatizeLocal(
   });
 
   // Attach romanization for the non-Latin scripts the server romanizes
-  // (ko/ru/bg/uk/el/hy/ka) so offline tokens match online output. Word
+  // (ko/ru/bg/uk/el/hy/ka/ar/hi) so offline tokens match online output. Word
   // tokens only — non-word tokens keep `lemmas: []` and no pronunciation.
   const romanizer = ROMANIZABLE_LANGS.has(l2) ? (word: string) => romanize(word, l2) : null;
   const romanized = romanizer

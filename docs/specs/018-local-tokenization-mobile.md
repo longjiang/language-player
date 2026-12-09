@@ -34,7 +34,7 @@
 | Phase 3e — Batch endpoint offline fallback | ✅ Implemented | `use-epub-pagination.ts` falls back to `lemmatizeText()` per block |
 | Phase 3f — Offline Mode setting | ✅ Implemented (2026-08-07) | Settings → Network toggle; local-only network kill switch, never synced |
 | Phase 3g — Tokenization performance | ✅ Implemented (2026-08-07) | Offline Mode skips network; batched lemma/dict lookups; time-sliced tokenization |
-| Phase 4 — Offline romanization parity | ✅ Implemented (2026-08-08) | `romanize.ts` (server char-map port) + `koroman` npm; server Korean switched to PyPI `koroman`; byte-identical online/offline for ko/ru/bg/uk/el/hy/ka |
+| Phase 4 — Offline romanization parity | ✅ Implemented (2026-08-08; expanded 2026-12-09) | `romanize.ts` (server char-map/state-machine port) + `koroman` npm; server Korean switched to PyPI `koroman`; byte-identical online/offline for ko/ru/bg/uk/el/hy/ka/ar/hi |
 
 ## Overview
 
@@ -1186,15 +1186,16 @@ janks in real usage.
 - **WASM tokenizers** (`jieba-wasm`) — blocked: Expo/Hermes has no WASM runtime (`expo-webassembly` is not published on npm as of 2026-08-07). Revisit only if a supported runtime ships.
 - **Jieba (pure-JS port or native module)** — `react-native-jieba` (cppjieba Turbo Module) fits RN 0.86/New Architecture but is brand-new/unvetted and forces development builds; a pure-JS port of `jieba-node` (~700 lines) plus a ~3 MB downloadable dict pack would match server accuracy but adds memory/effort. Decision: keep dict max-matching (with both scripts) as the offline fallback; revisit if the ~5% HMM gap proves insufficient.
 
-### Phase 4 — Offline Pronunciation / Romanization Parity ✅ IMPLEMENTED (2026-08-08)
+### Phase 4 — Offline Pronunciation / Romanization Parity ✅ IMPLEMENTED (2026-08-08; expanded 2026-12-09)
 
-Phase 4 makes offline `pronunciation` match the online API for the seven romanized languages (ko, ru, bg, uk, el, hy, ka).
+Phase 4 makes offline `pronunciation` match the online API for the nine romanized languages (ko, ru, bg, uk, el, hy, ka, ar, hi).
 
 **Work done**:
 - Server: `zerotohero-python-server/romanize.py` now uses the `koroman` PyPI package (1.0.16, MIT, pure Python) for Korean instead of the hand-written decomposer, which produced non-standard RR (`jotahapnida`, `eopsda`, `dalkgogi`). Commit `39bd078` (server repo).
-- Mobile: `apps/mobile/lib/romanize.ts` — 1:1 TS port of the server's Cyrillic/Greek/Armenian/Georgian char maps, plus `koroman` npm (same codebase as PyPI) for Korean. Zero new data downloads (~20 KB bundled).
-- Wiring: kuromoji-ko tokens get romanized surface forms (`tokenizeKorean()`); the lemma-table/snowball/surface fallback attaches romanization for all seven languages (`lemmatizeLocal()`). Non-word tokens stay pronunciation-free.
-- Tests: `zerotohero-python-server/test_romanize.py` and `apps/mobile/lib/romanize.test.ts` share the same corpus; `vitest.config.ts` now includes `apps/mobile/lib/**/*.test.ts`.
+- Mobile: `apps/mobile/lib/romanize.ts` — 1:1 TS port of the server's Cyrillic/Greek/Armenian/Georgian/Arabic tables, plus `koroman` npm (same codebase as PyPI) for Korean. Zero new data downloads (~20 KB bundled).
+- **Hindi (2026-12-09, SPEC-136)**: the server's `romanize_hi()` ISO 15919-style Devanagari state machine was ported 1:1 into `romanize.ts` (`hi`/`hin`), so offline Hindi ruby matches the online API. Unlike the flat maps it is a state machine because Devanagari consonants carry an inherent vowel (virama suppresses it, a matra replaces it).
+- Wiring: kuromoji-ko tokens get romanized surface forms (`tokenizeKorean()`); the lemma-table/snowball/surface fallback attaches romanization for all nine languages (`lemmatizeLocal()`). Non-word tokens stay pronunciation-free.
+- Tests: `zerotohero-python-server/test_romanize.py` and `apps/mobile/lib/romanize.test.ts` share the same corpus (now including the Hindi corpus); `vitest.config.ts` now includes `apps/mobile/lib/**/*.test.ts`.
 
 **Known gaps (not part of this phase)**:
 - Arabic/Persian — server engines (Mishkal + Araby SAMPA, PersianG2p) are Python-only. Offline Arabic now has a portable **Arabic→SAMPA char-map transliteration** (2026-08-08, mirrors the server's `pyarabic` scheme; no Mishkal vocalization), replacing the unreadable `arabic-stem` Arabic string. Persian G2P remains unavailable offline (see [ARCH-018](../arch/018-local-tokenization-strategy.md)).

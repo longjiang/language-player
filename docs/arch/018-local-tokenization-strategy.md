@@ -577,15 +577,17 @@ Offline tokens carry `pronunciation` when the local pipeline can produce it:
 | zh | cedict `pronunciation` (pinyin) via WebView dict worker | Dictionary-driven; allowed because Chinese is uninflected |
 | th | server-generated **Paiboon+** in the offline dictionary `pronunciation` column (same source as online `thai_g2p.py`) | Tone-marked learner romanization (`สวัสดี → sà-wàt-dii`); no RN G2P engine port needed — parity comes from the downloaded table |
 | ko | `koroman` (npm) — same codebase as server PyPI `koroman` | Attached to kuromoji-ko surface forms; byte-identical to online |
+| ar | `apps/mobile/lib/romanize.ts` — Arabic→SAMPA char map (server Qalsadi scheme) | Readable Latin SAMPA ruby; no Mishkal vocalization offline |
 | ru, bg, uk, el, hy, ka | `apps/mobile/lib/romanize.ts` — 1:1 TS port of server `romanize.py` char maps | Byte-identical to online |
+| hi | `apps/mobile/lib/romanize.ts` — Devanagari state machine, 1:1 port of server `romanize_hi()` | ISO 15919-style transliteration (`हिन्दी → hindī`); a state machine, not a flat map, because Devanagari consonants carry an inherent vowel |
 
-`apps/mobile/lib/romanize.ts` is the single offline romanization module. Its Korean path delegates to the npm `koroman` package (the server uses the same algorithm via PyPI), and the Cyrillic/Greek/Armenian/Georgian tables are copied verbatim from the server so online/offline parity is guaranteed. It is wired into:
+`apps/mobile/lib/romanize.ts` is the single offline romanization module. Its Korean path delegates to the npm `koroman` package (the server uses the same algorithm via PyPI), the Cyrillic/Greek/Armenian/Georgian/Arabic tables are copied verbatim from the server, and the Devanagari state machine mirrors `romanize_hi()` step for step, so online/offline parity is guaranteed. It is wired into:
 
 - `tokenizeKorean()` — kuromoji-ko tokens get romanized surface forms when no reading is present.
-- `lemmatizeLocal()` — the lemma-table / snowball / surface fallback attaches romanization for all seven romanizable languages.
+- `lemmatizeLocal()` — the lemma-table / snowball / surface fallback attaches romanization for all nine romanizable languages (ko, ru, bg, uk, el, hy, ka, ar, hi).
 
 Non-word tokens (spaces/punctuation, `lemmas: []`) never get pronunciation.
-Not covered offline: Arabic/Persian (no portable G2P — server-only), yue
+Not covered offline: Persian (no portable G2P — server-only), yue
 (dictionary worker is zh-only for now), Burmese (phonetics suppressed).
 Thai was previously in that list; it now gets Paiboon+ from the offline
 dictionary's `pronunciation` column (generated server-side by the same

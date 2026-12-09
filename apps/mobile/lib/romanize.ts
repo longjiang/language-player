@@ -13,8 +13,13 @@
  *   el, ell — Greek → Latin (ISO 843, accents stripped).
  *   hy, hye — Armenian → Latin (ISO 9985).
  *   ka — Georgian → Latin (ISO 9984, Mkhedruli + Mtavruli).
+ *   ar, ara — Arabic → SAMPA char map (server Qalsadi scheme).
+ *   hi, hin — Devanagari → ISO 15919-style transliteration. A small state
+ *             machine, not a flat char map: Devanagari consonants carry an
+ *             inherent vowel, so a virama suppresses it and a matra replaces
+ *             it. Keep the corpus byte-identical to test_romanize.py (SPEC-136).
  *
- * Languages without a romanizer here (zh/ja/ar/fa/th/…) keep their
+ * Languages without a romanizer here (zh/ja/fa/th/…) keep their
  * engine-specific pronunciation (pinyin, katakana, …) or none.
  */
 import { romanize as romanizeKorean } from 'koroman';
@@ -138,6 +143,109 @@ function romanizeCharMap(text: string, mapping: Record<string, string>): string 
   return [...text].map((ch) => mapping[ch] ?? ch).join('');
 }
 
+// ── Devanagari → Latin (Hindi, ISO 15919-style) ─────────────────────
+//
+// Parity source: `romanize_hi()` in the server's `romanize.py`. Devanagari
+// consonants carry an inherent vowel "a" (क is ka, not k), so the consonant
+// base and the vowel must be decided together. The state machine emits a
+// consonant's base, then a virama suppresses the inherent vowel, a matra
+// replaces it, and anything else keeps "a". Nukta pairs are consumed as one
+// unit, and joiners/variation selectors are dropped up front so they cannot
+// break the vowel lookahead.
+
+/** Independent vowels (full vowels, no preceding consonant). */
+const HI_VOWELS: Record<string, string> = {
+  'अ': 'a', 'आ': 'ā', 'इ': 'i', 'ई': 'ī', 'उ': 'u', 'ऊ': 'ū',
+  'ऋ': 'r̥', 'ॠ': 'r̥̄', 'ऌ': 'l̥', 'ॡ': 'l̥̄',
+  'ए': 'ē', 'ऐ': 'ai', 'ओ': 'ō', 'औ': 'au',
+  'ऍ': 'ê', 'ऑ': 'ô', 'ऎ': 'e', 'ऒ': 'o',
+};
+
+/** Dependent vowel signs (matras) — these replace the inherent vowel. */
+const HI_MATRAS: Record<string, string> = {
+  'ा': 'ā', 'ि': 'i', 'ी': 'ī', 'ु': 'u', 'ू': 'ū',
+  'ृ': 'r̥', 'ॄ': 'r̥̄', 'ॢ': 'l̥', 'ॣ': 'l̥̄',
+  'े': 'ē', 'ै': 'ai', 'ो': 'ō', 'ौ': 'au',
+  'ॅ': 'ê', 'ॉ': 'ô', 'ॆ': 'e', 'ॊ': 'o',
+};
+
+/** Consonant bases, WITHOUT the inherent vowel. */
+const HI_CONSONANTS: Record<string, string> = {
+  'क': 'k', 'ख': 'kh', 'ग': 'g', 'घ': 'gh', 'ङ': 'ṅ',
+  'च': 'c', 'छ': 'ch', 'ज': 'j', 'झ': 'jh', 'ञ': 'ñ',
+  'ट': 'ṭ', 'ठ': 'ṭh', 'ड': 'ḍ', 'ढ': 'ḍh', 'ण': 'ṇ',
+  'त': 't', 'थ': 'th', 'द': 'd', 'ध': 'dh', 'न': 'n',
+  'प': 'p', 'फ': 'ph', 'ब': 'b', 'भ': 'bh', 'म': 'm',
+  'य': 'y', 'र': 'r', 'ल': 'l', 'व': 'v', 'श': 'ś',
+  'ष': 'ṣ', 'स': 's', 'ह': 'h', 'ळ': 'ḷ',
+};
+
+/** Consonant + nukta (़) pairs — the two code points form one transliteration. */
+const HI_NUKTA_PAIRS: Record<string, string> = {
+  'क': 'q', 'ख': 'k͟h', 'ग': 'ġ', 'ज': 'z',
+  'ड': 'ṛ', 'ढ': 'ṛh', 'फ': 'f', 'य': 'ẏ',
+};
+
+/** Anusvara, chandrabindu, visarga, avagraha. Virama belongs to the state machine. */
+const HI_SIGNS: Record<string, string> = {
+  'ं': 'ṁ', 'ँ': 'm̐', 'ः': 'ḥ', 'ऽ': 'ʼ',
+};
+
+const HI_VIRAMA = '\u094D';
+const HI_NUKTA = '\u093C';
+const HI_INHERENT_VOWEL = 'a';
+
+/** Joiners and variation selectors carry no sound but can sit between a
+ *  consonant and its vowel sign; drop them before the state machine runs. */
+const HI_IGNORABLE = new Set<string>([
+  '\u200C', '\u200D', // ZWNJ, ZWJ
+  ...Array.from({ length: 16 }, (_, k) => String.fromCodePoint(0xFE00 + k)),
+  ...Array.from({ length: 256 }, (_, k) => String.fromCodePoint(0xE0100 + k)),
+]);
+
+function romanizeHindi(text: string): string {
+  const chars = [...text].filter((ch) => !HI_IGNORABLE.has(ch));
+  const out: string[] = [];
+  let i = 0;
+  const n = chars.length;
+  while (i < n) {
+    const ch = chars[i]!;
+    const consonantBase = HI_CONSONANTS[ch];
+    if (consonantBase !== undefined) {
+      i += 1;
+      let base = consonantBase;
+      const nukta = HI_NUKTA_PAIRS[ch];
+      if (nukta !== undefined && i < n && chars[i] === HI_NUKTA) {
+        base = nukta;
+        i += 1;
+      }
+      if (i < n) {
+        if (chars[i] === HI_VIRAMA) {
+          out.push(base); // inherent vowel suppressed
+          i += 1;
+          continue;
+        }
+        const matra = HI_MATRAS[chars[i]!];
+        if (matra !== undefined) {
+          out.push(base + matra); // matra replaces the inherent vowel
+          i += 1;
+          continue;
+        }
+      }
+      out.push(base + HI_INHERENT_VOWEL);
+      continue;
+    }
+    const vowel = HI_VOWELS[ch];
+    if (vowel !== undefined) {
+      out.push(vowel);
+    } else {
+      out.push(HI_SIGNS[ch] ?? ch); // sign, or danda/digits/Latin/space as-is
+    }
+    i += 1;
+  }
+  return out.join('');
+}
+
 // ── Public API ─────────────────────────────────────────────────────
 
 const ROMANIZERS: Record<string, (text: string) => string> = {
@@ -154,6 +262,8 @@ const ROMANIZERS: Record<string, (text: string) => string> = {
   ka: (t) => romanizeCharMap(t, KA_MAP),
   ar: (t) => romanizeCharMap(t, AR_MAP),
   ara: (t) => romanizeCharMap(t, AR_MAP),
+  hi: romanizeHindi,
+  hin: romanizeHindi,
 };
 
 /** Language codes (with ISO 639-3 aliases) that have an offline romanizer. */
