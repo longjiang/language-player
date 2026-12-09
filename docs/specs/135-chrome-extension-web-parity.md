@@ -4,7 +4,7 @@
 
 - **Spec ID**: SPEC-135
 - **Feature**: Bring the Chrome extension (`apps/chrome-extension`) to parity with the web app on every surface it implements — token popup dictionary, subtitle/transcript side panel, page tokenizer/reader, page translation, saved words, settings, Pro/auth — closing the behaviors web and mobile shipped between 2026-09-02 and 2026-12-09 that the extension did not receive.
-- **Status**: draft — audit and spec-scope revisions complete (2026-12-09; revisions in `fb714ed62`), implementation not started
+- **Status**: implemented (2026-12-09) — all 36 items shipped except EXT-24/EXT-33, deferred by product decision; manual browser verification pending
 - **Created**: 2026-12-09
 - **ROADMAP Phase**: Phase 4 (Dictionary) plus a new cross-cutting *Chrome extension parity* workstream (ROADMAP row added with the first implementation commit)
 - **Governing decisions**: [SPEC-086 §Web-parity contract](086-chrome-extension-side-panel-redesign.md#web-parity-contract) — the rule this spec enforces; [ARCH-019](../arch/019-chrome-extension-architecture.md) (extension as-built); [ARCH-007](../arch/007-nextjs-dictionary-architecture.md) §Popup Entry Selection; [ARCH-016](../arch/016-server-tokenization.md) (`lemmas[]`); [ARCH-017](../arch/017-tokenization-batch-lookup-pipeline.md) (batch tokenize + lookup); [ARCH-014](../arch/014-saved-words-data-flow.md) (saved words); ADR-0015 (settings), ADR-0019 (script conversion at render), ADR-0034 (Pro gating), ADR-0046 (China-blocked hosts), ADR-0059 (phonetic typeface)
@@ -451,8 +451,8 @@ These rows depend on runtime behavior that a static audit cannot prove; reproduc
 | Spec scope revisions — SPEC-125/132/035/094/104 include the extension | Doc-only: scope, behavior, acceptance, implementation rows, withdrawn exclusions | complete — 2026-12-09 | `fb714ed62` |
 | P0 — paid state & data integrity | EXT-5, EXT-6, EXT-7 | **complete — 2026-12-09** | `ad2f2fbaa` (EXT-5), `d96601c45` (EXT-6/7) |
 | P1 — shipped-behavior bugs | EXT-1, EXT-2, EXT-3, EXT-4, EXT-8, EXT-9, EXT-10, EXT-23 | **complete — 2026-12-09** | `d1cb34943` (EXT-1..4, EXT-23), `3015c613f` (EXT-8/9/10) |
-| P2 — parity features | EXT-11, EXT-12, EXT-13, EXT-14, EXT-22, EXT-24, EXT-25, EXT-26, EXT-27, EXT-30, EXT-33, EXT-35 | **in progress** — all shipped except EXT-25; EXT-24 deferred by decision (EXT-33 with it) | `802891cf1`, `a8a3bfa39`, `b37a1910b`, `e5750148e`, `963ec0fdb`, `becc2027a`, `8bc2982c1` (EXT-30) |
-| P3 — polish & decisions | EXT-15..EXT-21, EXT-28, EXT-29, EXT-31, EXT-32, EXT-34, EXT-36 | **in progress** — EXT-15, EXT-16, EXT-17, EXT-18 (partial: block explain action pending), EXT-19, EXT-20, EXT-21, EXT-28, EXT-29, EXT-31, EXT-32, EXT-34, EXT-36 shipped; karaoke visual added (was Open Question 3) | `e83242258`, `46329ebba`, `ecc51455f`, `becc2027a`, `56c32bf40`, `56979a142`, `f118bf6b4`, `6bc9bce4a` |
+| P2 — parity features | EXT-11, EXT-12, EXT-13, EXT-14, EXT-22, EXT-24, EXT-25, EXT-26, EXT-27, EXT-30, EXT-33, EXT-35 | **complete** — all shipped except EXT-24/EXT-33 (deferred by decision) | `802891cf1`, `a8a3bfa39`, `b37a1910b`, `e5750148e`, `963ec0fdb`, `becc2027a`, `8bc2982c1`, `6630f0ad2`, `9de831cc7` |
+| P3 — polish & decisions | EXT-15..EXT-21, EXT-28, EXT-29, EXT-31, EXT-32, EXT-34, EXT-36 | **complete** — every item shipped, plus the karaoke visual (was Open Question 3) | `e83242258`, `46329ebba`, `ecc51455f`, `becc2027a`, `56c32bf40`, `56979a142`, `f118bf6b4`, `6bc9bce4a`, `6630f0ad2` |
 | Doc pass per phase | ARCH-019, superseded specs, ROADMAP | not started | — |
 
 ### Verification status (2026-12-09)
@@ -513,6 +513,17 @@ These rows depend on runtime behavior that a static audit cannot prove; reproduc
   the existing readers keep working. Manual verification still pending for the
   karaoke clock, settings round-trip between web and extension, and the
   AI loading design.
+- Round 6 completed EXT-25 (`6630f0ad2`, `9de831cc7`: selection tooltip, tappable
+  AI spans with stacked lookup, phrase cards) and the EXT-18 block explain
+  action (`6630f0ad2`). **All items are now shipped** except the two deferred by
+  product decision — EXT-24 (no in-extension video playback) and EXT-33 (word
+  examples entitlement, with it). Known documented divergences: EXT-11 converts
+  character-by-character (no OpenCC phrase normalization), and the AI chat
+  reply fills on completion (the background relay is not incremental).
+- Manual browser verification remains the only outstanding activity: the full
+  matrix in § Verification plan has not been run in this environment (no
+  browser). Every commit built and passed the permission baseline; shared
+  packages changed for EXT-21 were typechecked.
 
 ## Provenance index (audit reference)
 
