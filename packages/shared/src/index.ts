@@ -33,3 +33,4 @@ export * from './level-test';
 export * from './learning-path';
 export * from './learning-path-exams';
 export * from './nav';
+export * from './platforms';

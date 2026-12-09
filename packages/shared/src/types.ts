@@ -1,3 +1,4 @@
+import type { PromoDismissals } from './platforms';
 // ──────────────────────────────────────────────
 // Domain Types — shared across web, mobile, and API
 // ──────────────────────────────────────────────
@@ -861,6 +862,12 @@ export interface SettingsV2 {
    *  the learner back on the pair they last used instead of a fresh
    *  /language-select. Absent → the user has never used Language Player. */
   languagePair?: LastLanguagePair;
+
+  /** Dismissed cross-surface promos (SPEC-133 §9.5): `<scope>:<promoId>` → ISO
+   *  dismissal time, with scope `browser` (web + extension) or `mobile`.
+   *  Optional and additive — a blob without it simply has nothing dismissed.
+   *  Never base an entitlement or a purchase decision on this field. */
+  promoDismissals?: PromoDismissals;
 }
 
 /** The learner's last-used L1/L2 pair, reconstructed with its timestamp so a
@@ -1124,6 +1131,7 @@ export function createSettingsV2(l2Code?: string): SettingsV2 {
     review: { ...REVIEW_DEFAULTS },
     search: { ...SEARCH_DEFAULTS },
     l2,
+    promoDismissals: {},
   };
 }
 
@@ -1165,6 +1173,7 @@ export function normalizeSettingsV2(
     search: { ...base.search, ...(raw.search ?? {}) },
     l2,
     languagePair: raw.languagePair ?? base.languagePair,
+    promoDismissals: raw.promoDismissals ?? base.promoDismissals,
   };
 }
 
