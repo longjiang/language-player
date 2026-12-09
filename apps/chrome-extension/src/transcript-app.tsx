@@ -7,7 +7,7 @@
  */
 
 import React, { useEffect, useState, useRef, useCallback } from 'react';
-import type { LemmatizedToken } from '@langplayer/shared';
+import type { DictionaryEntry, LemmatizedToken } from '@langplayer/shared';
 import { buildRuby, baseCode, subscribeToCache, enqueueLookupWords, sentenceContaining, shouldShowPhonetics } from '@langplayer/utils';
 import type { RubySegment } from '@langplayer/utils';
 import { Ellipsis } from './components/Icons';
@@ -23,6 +23,7 @@ import { useSelectionPopup } from './use-selection-popup';
 import type { SubCue } from './use-translate-lines';
 import { t, getLocaleVersion, log, logwarn, logerr } from './i18n';
 import { applySpeechToUtterance, loadSpeechSettings, DEFAULT_PLAYBACK } from './extension-settings';
+import { collectLookupCache, type LookupCacheGroup } from './lookup-cache';
 
 /** ADR-0034: free users see the first 10 transcript lines. */
 const FREE_TRANSCRIPT_LINES = 10;
@@ -69,6 +70,11 @@ export interface DictionaryModalRequest {
   cueStartTime?: number;
   videoTitle?: string;
   pageUrl?: string;
+  /** Entries already in this context's batch cache (ARCH-019). The modal
+   *  renders in the page-dictionary-frame iframe, whose module cache is
+   *  separate, so the payload carries them across to avoid a cold lookup. */
+  cachedEntries?: LookupCacheGroup[];
+  cachedL1Entries?: DictionaryEntry[];
 }
 
 export interface LineExplanationRequest {
@@ -638,6 +644,11 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
 
   const handleTokenClick = useCallback((token: LemmatizedToken, cue: SubtitleCue) => {
     log('Token clicked:', token.text, token.lemmas.map(l => l.lemma));
+    // Tokenization (and its /dictionary/lookup-batch) ran in THIS context, so
+    // the shared cache is warm here but empty in the modal iframe — carry the
+    // entries across with the request (ARCH-019).
+    const cache = collectLookupCache(token, l1Code, l2Code);
+    log('[TRANSCRIPT] lookup payload cache: groups=', cache.cachedEntries.length, 'l1Entries=', cache.cachedL1Entries.length);
     onDictionaryOpen?.({
       token,
       l1Code,
@@ -646,6 +657,8 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
       cueStartTime: cue.start,
       videoTitle,
       pageUrl,
+      cachedEntries: cache.cachedEntries,
+      cachedL1Entries: cache.cachedL1Entries,
     });
     onLineExplainOpen?.(null);
   }, [l1Code, l2Code, onDictionaryOpen, pageUrl, videoTitle]);
@@ -667,13 +680,17 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
       ? sentenceContaining(sourceText, startOffset, baseCode(l2Code))
       : sourceText;
     log('Selection lookup:', selectedText, '| context:', contextText.slice(0, 60));
+    const selectionToken = { text: selectedText, lemmas: [] as LemmatizedToken['lemmas'] };
+    const cache = collectLookupCache(selectionToken, l1Code, l2Code);
     onDictionaryOpen?.({
-      token: { text: selectedText, lemmas: [] },
+      token: selectionToken,
       l1Code,
       l2Code,
       contextText,
       videoTitle,
       pageUrl,
+      cachedEntries: cache.cachedEntries,
+      cachedL1Entries: cache.cachedL1Entries,
     });
     onLineExplainOpen?.(null);
   }, [l1Code, l2Code, onDictionaryOpen, pageUrl, videoTitle, onLineExplainOpen]);

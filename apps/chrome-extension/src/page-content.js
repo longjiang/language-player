@@ -14,6 +14,7 @@ import { selectionStartOffset } from './selection-utils';
 import { fetchSavedWords } from './saved-words';
 import { buildSavedWordMaps, savedWordIdForToken, getCachedQuickGloss, getCachedL1Gloss, fetchL1Gloss } from './quick-gloss';
 import { markLpvInjected, isLpvInjected } from './injection-marker';
+import { collectLookupCache } from './lookup-cache';
 
 
 const VIDEO_HOST_RE = /(^|\.)(netflix\.com|primevideo\.com|amazon\.(com|co\.uk|de|co\.jp)|youtube\.com|disneyplus\.com|hulu\.com|max\.com|hbonow\.com|hbomax\.com)$/i;
@@ -701,6 +702,13 @@ function onTokenClick(e, token, textNodeParent) {
       : blockText;
   }
 
+  // The modal renders in the extension-origin page-dictionary-frame iframe,
+  // which has its own (empty) module cache. Hand it the entries the page
+  // tokenizer already batch-fetched so the cards paint instantly (web parity)
+  // instead of every click paying a cold /dictionary/lookup — seconds for
+  // l1 ≠ en, where the backend LLM-translates the definitions (ARCH-007).
+  const cache = collectLookupCache(token, l1Code, l2Code);
+  log(`[PAGE] lookup payload cache: groups=${cache.cachedEntries.length} l1Entries=${cache.cachedL1Entries.length}`);
   const payload = {
     token: {
       text: token.text,
@@ -716,6 +724,8 @@ function onTokenClick(e, token, textNodeParent) {
     l2Code,
     pageUrl: location.href,
     pageTitle: document.title,
+    cachedEntries: cache.cachedEntries,
+    cachedL1Entries: cache.cachedL1Entries,
   };
   lastLookup = payload;
   window.dispatchEvent(new CustomEvent('lpv-page-dictionary-open', { detail: payload }));
@@ -772,8 +782,11 @@ function attachPageSelectionListener() {
     const blockId = block?.__lpvBlockId || null;
     const link = block?.closest?.('a[href]');
     const href = link?.href || null;
+    const selectionToken = { text, lemmas: [], pronunciation: null };
+    const cache = collectLookupCache(selectionToken, l1Code, l2Code);
+    log(`[PAGE] selection payload cache: groups=${cache.cachedEntries.length} l1Entries=${cache.cachedL1Entries.length}`);
     const payload = {
-      token: { text, lemmas: [], pronunciation: null },
+      token: selectionToken,
       blockText,
       contextText,
       sentenceIndex,
@@ -783,6 +796,8 @@ function attachPageSelectionListener() {
       l2Code,
       pageUrl: location.href,
       pageTitle: document.title,
+      cachedEntries: cache.cachedEntries,
+      cachedL1Entries: cache.cachedL1Entries,
     };
     log(`[PAGE] selection lookup: "${text}" | context chars=${contextText.length}`);
     lastLookup = payload;

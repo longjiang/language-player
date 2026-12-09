@@ -460,6 +460,32 @@ content script emits `lpv-page-dictionary-open` after a token click, and
 The iframe keeps webpage CSS out of the modal while leaving the original page
 visible behind a centered, web-parity dialog. Follow Link actions are sent
 back through the bridge and navigate the parent page, not the iframe.
+
+**The iframe has its own dictionary cache, and the lookup payload carries the
+entries across.** `packages/utils/src/dictionary-cache.ts` is module memory, so
+it is per JS context: the page tokenizer (and the side panel's transcript
+tokenization) warm their copy with `/dictionary/lookup-batch`, but the modal
+renders in the iframe — a separate document with an empty copy. Without a
+transfer every modal lookup was a cold `/dictionary/lookup` miss; for `l1 ≠ en`
+that endpoint LLM-translates the definitions server-side (ARCH-007) and takes
+seconds, while apps/web paints its cached entries instantly. So every producer
+attaches the groups it already holds to the lookup payload
+(`cachedEntries: { text, entries }[]`, plus `cachedL1Entries` when it has
+L1-translated entries), and `src/lookup-cache.ts` + the frame seed the iframe's
+cache (`setCachedEntries` / `setL1CachedEntry`) before the card renders. That
+restores `DictionaryCard`'s documented cache-first paint in every modal path:
+
+- page token click / drag-selection: `page-content.js` → `lpv-page-dictionary-open`
+  payload → `page-dictionary.js` → iframe;
+- video transcript token click: `transcript-app.tsx` → `DictionaryModalRequest`
+  → side panel `openPageModal` → tab `openPageModal` → `lpv-page-modal-open`
+  payload → iframe.
+
+A true miss (the batch lookup has not landed yet, or the word is not in the
+local dictionary) still renders skeletons and falls back to the network. For
+`l1 ≠ en` the cards paint with the cached English definitions first and the
+L1-translated definitions swap in asynchronously — the same behaviour as
+apps/web (`apps/web/src/components/dictionary-popup.tsx`), not a blocking wait.
 ```
 
 Key behaviors:
@@ -481,7 +507,12 @@ Key behaviors:
   `DictionaryCard` reads that same cache (`getCachedEntries`) first so a word
   click renders instantly from the batch's English defs, then swaps in the
   L1-translated definitions (`getL1CachedEntries` / `/dictionary/lookup` with
-  `l1`) once they load when `l1 ≠ en` — matching apps/web and apps/mobile.
+  `l1`) once they load when `l1 ≠ en` — matching apps/web and apps/mobile. The
+  modal itself renders in the page-dictionary iframe, whose cache is separate,
+  so the cache groups travel with the lookup payload (see the page-mode
+  dictionary note above); `DictionaryCard` logs `[DICT] lookup first paint`
+  (`cacheHit`, `ms`) and `[DICT] L1 definitions swapped in` so a slow lookup
+  can be attributed to a cold miss vs. the L1 translation call.
 - **Selection dictionary (SPEC-033 port)**: dragging to select any portion of
   tokenized text opens the dictionary popup with the selection as a lemma-less
   token (`{ text: <selection>, lemmas: [] }`), matching apps/web. On the

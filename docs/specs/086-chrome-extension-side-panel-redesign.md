@@ -379,6 +379,7 @@ The tab is rendered only for a supported or detected video context.
 - Clicking a token in a transcript or interactive page opens a centered Shadcn Dialog modal, matching the web dictionary popup's sizing, backdrop, animation, close button, focus handling, and scroll behavior.
 - The dictionary lookup card must never be pinned at the bottom of the side panel.
 - Opening a second token cancels the previous lookup and aborts its in-flight request. Closing the modal cancels pending lookup, explanation, image, and phrase requests where supported.
+- **Cache-first paint, like apps/web.** The modal renders in the extension-origin `page-dictionary-frame` iframe, which has its own module copy of the shared batch cache; the lookup payload therefore carries the entry groups the producer already batch-fetched (`cachedEntries` / `cachedL1Entries`, `src/lookup-cache.ts`), and the frame seeds its cache before rendering. A word that was already tokenized paints its cards immediately (single-digit ms) instead of paying a cold `/dictionary/lookup`; for `l1 ≠ en` the cached English definitions paint first and the L1-translated definitions swap in asynchronously (ARCH-007 explains the server-side translation cost). Only a true miss shows the loading skeletons.
 - A token click stops propagation so it does not also seek a subtitle or toggle page behavior.
 
 ### 8.2 Header content

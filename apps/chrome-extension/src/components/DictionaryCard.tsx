@@ -711,6 +711,7 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
     setLoading(true);
     setError(null);
     setEntries([]);
+    const startedAt = performance.now();
 
     log('Dictionary lookup for:', token.text, token.lemmas.map(l => l.lemma));
 
@@ -775,6 +776,17 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
         });
         setEntries(deduped);
         setLoading(false);
+        // Confirmation line for the "lookup feels slow" report: a cache hit
+        // (entries carried over from the page tokenizer / side panel, seeded
+        // into this iframe) renders in single-digit ms; a cold miss waits for
+        // /dictionary/lookup, and for l1 ≠ en that includes the server's LLM
+        // definition translation (ARCH-007).
+        log('[DICT] lookup first paint', {
+          cacheHit,
+          l1: l1Code,
+          entries: deduped.length,
+          ms: Math.round(performance.now() - startedAt),
+        });
       }
 
       // 3. Cache hit + non-English L1: show the cached English cards (already
@@ -797,6 +809,11 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
               for (const e of results) setL1CachedEntry(l2, l1Code, e);
               const byId = new Map(results.map((e) => [e.id, e]));
               setEntries(allEntries.map((e) => byId.get(e.id) ?? e));
+              log('[DICT] L1 definitions swapped in', {
+                l1: l1Code,
+                entries: results.length,
+                ms: Math.round(performance.now() - startedAt),
+              });
               break;
             } catch {
               // Keep the English defs already shown.

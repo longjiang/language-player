@@ -6,7 +6,8 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { LemmatizedToken } from '@langplayer/shared';
+import type { DictionaryEntry, LemmatizedToken } from '@langplayer/shared';
+import { seedLookupCache, type LookupCacheGroup } from './lookup-cache';
 import type { AuthState } from './auth';
 import { AccountModal } from './components/AccountModal';
 import { AboutModal } from './components/AboutModal';
@@ -21,7 +22,7 @@ import { API_BASE } from './api-config';
 import { apiFetch } from './api-fetch';
 import { Dialog } from './components/ui/dialog';
 import { Markdown } from './components/Markdown';
-import { logwarn, setLocale, t } from './i18n';
+import { log, logwarn, setLocale, t } from './i18n';
 
 const MESSAGE_SOURCE = 'language-player-page-dictionary';
 type Theme = 'light' | 'dark' | 'system';
@@ -41,6 +42,11 @@ interface PageDictionaryLookup {
   pageUrl?: string;
   /** Host page title — used as the saved-word `textTitle`. */
   pageTitle?: string;
+  /** Entries the page tokenizer already batch-fetched (its module cache is a
+   *  different JS context from this iframe). Seeded before render so the cards
+   *  paint instantly instead of paying a cold /dictionary/lookup. */
+  cachedEntries?: LookupCacheGroup[];
+  cachedL1Entries?: DictionaryEntry[];
 }
 
 interface LineExplanationRequest {
@@ -55,7 +61,7 @@ type ModalPayload =
   | { kind: 'help' }
   | { kind: 'about' }
   | { kind: 'login' }
-  | { kind: 'dictionary'; token: LemmatizedToken; l1Code: string; l2Code: string; contextText?: string; cueStartTime?: number; videoTitle?: string; pageUrl?: string; pageTitle?: string }
+  | { kind: 'dictionary'; token: LemmatizedToken; l1Code: string; l2Code: string; contextText?: string; cueStartTime?: number; videoTitle?: string; pageUrl?: string; pageTitle?: string; cachedEntries?: LookupCacheGroup[]; cachedL1Entries?: DictionaryEntry[] }
   | { kind: 'line-explanation'; request: LineExplanationRequest }
   | { kind: 'account'; auth: AuthState; l1Code: string; l2Code: string };
 
@@ -221,12 +227,22 @@ function PageDictionaryFrame() {
       }
       if (event.data.action === 'open' && event.data.lookup?.token) {
         const next = event.data.lookup as PageDictionaryLookup;
+        // The payload carries the producer's already-fetched entries; seed this
+        // iframe's own module cache before rendering so DictionaryCard's
+        // cache-first path hits (web parity: instant cards, then the async
+        // L1-definition swap when l1 ≠ en).
+        const seeded = seedLookupCache(next);
+        log('[FRAME] page lookup: seeded cache', { groups: seeded.groups, entries: seeded.entries, l1Entries: seeded.l1Entries });
         setModal(null);
         setLookup(next);
         return;
       }
       if (event.data.action === 'open-modal' && event.data.modal?.kind) {
         const next = event.data.modal as ModalPayload;
+        if (next.kind === 'dictionary') {
+          const seeded = seedLookupCache(next);
+          log('[FRAME] video lookup: seeded cache', { groups: seeded.groups, entries: seeded.entries, l1Entries: seeded.l1Entries });
+        }
         setLookup(null);
         setModal(next);
         if (event.data.theme) applyTheme(event.data.theme as Theme);
