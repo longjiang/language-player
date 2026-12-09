@@ -146,7 +146,6 @@
         "not_interested": "Não Tenho Interesse",
         "not_now": "Agora não",
         "open": "Abrir",
-        "open_classic": "Abrir Language Player 2 (clássico)",
         "open_file": "Abrir arquivo",
         "open_image": "Abrir imagem",
         "open_in_dictionary": "Abrir no dicionário",
@@ -742,8 +741,7 @@
         "youtube_ids": "IDs do YouTube"
     },
     "landing": {
-        "classic_desc": "Nem todos os recursos da versão 2 (clássica) estão disponíveis na versão 3. Para usar esses recursos legados, você sempre pode acessá-los pelo link abaixo.",
-        "classic_intro": "Este é o Language Player 3, a atualização de 2026 do Language Player que você conhece e adora."
+        "classic_notice": "Este é o Language Player 3, a atualização de 2026 do Language Player que já conhece e adora. Pode continuar a aceder ao Language Player 2 (classic) através da ligação <link>aqui</link>."
     },
     "lang": {
         "ab": "Abecásia",

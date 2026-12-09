@@ -146,7 +146,6 @@
         "not_interested": "Tidak Tertarik",
         "not_now": "Nanti saja",
         "open": "Buka",
-        "open_classic": "Buka Language Player 2 (Klasik)",
         "open_file": "Buka file",
         "open_image": "Buka gambar",
         "open_in_dictionary": "Buka di Kamus",
@@ -742,8 +741,7 @@
         "youtube_ids": "Daftar ID YouTube"
     },
     "landing": {
-        "classic_desc": "Tidak semua fitur dari versi 2 (klasik) tersedia di versi 3. Untuk menggunakan fitur lama ini, Anda selalu dapat mengaksesnya melalui tautan di bawah.",
-        "classic_intro": "Ini Language Player 3, pembaruan Language Player 2026 yang Anda kenal dan sukai."
+        "classic_notice": "Ini adalah Language Player 3, pembaruan 2026 dari Language Player yang Anda kenal dan sukai. Anda tetap dapat mengakses Language Player 2 (klasik) dari tautan <link>di sini</link>."
     },
     "lang": {
         "ab": "Abkhazia",

@@ -146,7 +146,6 @@
         "not_interested": "ไม่สนใจ",
         "not_now": "ไว้ทีหลัง",
         "open": "เปิด",
-        "open_classic": "เปิด Language Player 2 (คลาสสิก)",
         "open_file": "เปิดไฟล์",
         "open_image": "เปิดรูปภาพ",
         "open_in_dictionary": "เปิดในพจนานุกรม",
@@ -742,8 +741,7 @@
         "youtube_ids": "รายการรหัส YouTube"
     },
     "landing": {
-        "classic_desc": "ฟีเจอร์บางอย่างจากเวอร์ชัน 2 (คลาสสิก) ยังไม่พร้อมใช้งานในเวอร์ชัน 3 หากต้องการใช้ฟีเจอร์ดั้งเดิมเหล่านี้ คุณสามารถเข้าถึงได้จากลิงก์ด้านล่างเสมอ",
-        "classic_intro": "นี่คือ Language Player 3 เวอร์ชันอัปเกรดปี 2026 ของ Language Player ที่คุณรู้จักและชื่นชอบ"
+        "classic_notice": "นี่คือ Language Player 3 เวอร์ชันอัปเกรดปี 2026 ของ Language Player ที่คุณคุ้นเคยและชื่นชอบ คุณยังเข้าถึง Language Player 2 (classic) ได้จากลิงก์<link>ที่นี่</link>"
     },
     "lang": {
         "ab": "อับคาเซียน",

@@ -143,7 +143,6 @@
         "not_interested": "不感兴趣",
         "not_now": "以后再说",
         "open": "打开",
-        "open_classic": "打开 Language Player 2（经典版）",
         "open_file": "打开文件",
         "open_image": "打开图片",
         "open_in_dictionary": "在词典中打开",
@@ -729,8 +728,7 @@
         "youtube_ids": "YouTube ID 列表"
     },
     "landing": {
-        "classic_desc": "版本 2（经典版）的部分功能在版本 3 中尚不可用。如需使用这些旧版功能，您可以随时通过下面的链接访问。",
-        "classic_intro": "这是 Language Player 3，是您熟知并喜爱的 Language Player 的 2026 年升级版。"
+        "classic_notice": "这是 Language Player 3，即你所熟悉并喜爱的 Language Player 的 2026 升级版。你仍可通过<link>此处</link>的链接访问 Language Player 2（经典版）。"
     },
     "lang": {
         "ab": "阿布哈兹语",

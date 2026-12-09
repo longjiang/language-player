@@ -146,7 +146,6 @@
         "not_interested": "興味なし",
         "not_now": "後で",
         "open": "開く",
-        "open_classic": "Language Player 2（クラシック）を開く",
         "open_file": "ファイルを開く",
         "open_image": "画像を開く",
         "open_in_dictionary": "辞書で開く",
@@ -742,8 +741,7 @@
         "youtube_ids": "YouTube ID"
     },
     "landing": {
-        "classic_desc": "バージョン2（クラシック）の全機能がバージョン3で利用できるわけではありません。これらの従来機能を使うには、下のリンクからいつでもアクセスできます。",
-        "classic_intro": "これはLanguage Player 3です。皆さんが知って愛してきたLanguage Playerの2026年アップグレード版です。"
+        "classic_notice": "これは、おなじみの Language Player の 2026 年版アップグレード、Language Player 3 です。Language Player 2（クラシック）には<link>こちらの</link>リンクから引き続きアクセスできます。"
     },
     "lang": {
         "ab": "アブハジア語",

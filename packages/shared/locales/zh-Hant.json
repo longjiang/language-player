@@ -143,7 +143,6 @@
         "not_interested": "不感興趣",
         "not_now": "稍後再說",
         "open": "開啟",
-        "open_classic": "開啟 Language Player 2（經典版）",
         "open_file": "開啟檔案",
         "open_image": "開啟圖片",
         "open_in_dictionary": "在辭典中開啟",
@@ -729,8 +728,7 @@
         "youtube_ids": "YouTube ID 清單"
     },
     "landing": {
-        "classic_desc": "版本 2（經典版）的部分功能在版本 3 中尚不可用。如要使用這些舊版功能，您可以隨時透過下方連結存取。",
-        "classic_intro": "這是 Language Player 3，是您熟悉且喜愛的 Language Player 2026 升級版。"
+        "classic_notice": "這是 Language Player 3，也就是你所熟悉且喜愛的 Language Player 的 2026 升級版。你仍可透過<link>此處</link>的連結存取 Language Player 2（經典版）。"
     },
     "lang": {
         "ab": "阿布哈茲語",

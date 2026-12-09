@@ -146,7 +146,6 @@
         "not_interested": "İlgilenmiyorum",
         "not_now": "Şimdi değil",
         "open": "Aç",
-        "open_classic": "Language Player 2'yi (Klasik) Aç",
         "open_file": "Dosyayı aç",
         "open_image": "Görsel Aç",
         "open_in_dictionary": "Sözlükte Aç",
@@ -742,8 +741,7 @@
         "youtube_ids": "YouTube kimlikleri"
     },
     "landing": {
-        "classic_desc": "Sürüm 2'deki (klasik) tüm özellikler sürüm 3'te mevcut değildir. Bu eski özellikleri kullanmak için aşağıdaki bağlantıdan her zaman erişebilirsiniz.",
-        "classic_intro": "Bu, tanıdığınız ve sevdiğiniz Language Player'ın 2026 güncellemesi olan Language Player 3."
+        "classic_notice": "Bu, tanıdığınız ve sevdiğiniz Language Player'ın 2026 sürümü olan Language Player 3'tür. Language Player 2 (classic) sürümüne <link>buradaki</link> bağlantıdan erişmeye devam edebilirsiniz."
     },
     "lang": {
         "ab": "Abhaz",

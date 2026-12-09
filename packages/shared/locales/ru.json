@@ -146,7 +146,6 @@
         "not_interested": "Не интересно",
         "not_now": "Не сейчас",
         "open": "Открыть",
-        "open_classic": "Открыть Language Player 2 (классическую версию)",
         "open_file": "Открыть файл",
         "open_image": "Открыть изображение",
         "open_in_dictionary": "Открыть в словаре",
@@ -742,8 +741,7 @@
         "youtube_ids": "YouTube ID"
     },
     "landing": {
-        "classic_desc": "Не все функции версии 2 (классической) доступны в версии 3. Чтобы воспользоваться этими старыми функциями, вы всегда можете перейти по ссылке ниже.",
-        "classic_intro": "Это Language Player 3 — обновление 2026 года для Language Player, который вы знаете и любите."
+        "classic_notice": "Это Language Player 3 — обновление 2026 года знакомого вам Language Player. Доступ к Language Player 2 (classic) по-прежнему можно получить по ссылке <link>здесь</link>."
     },
     "lang": {
         "ab": "Абхазский",

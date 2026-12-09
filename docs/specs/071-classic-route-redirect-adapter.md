@@ -514,6 +514,24 @@ redirects (308) to it.
 
 A dedicated docs entry for contact remains optional.
 
+## 8.5 Landing notice — the one intentional link to Classic
+
+The landing page (`apps/web/src/components/landing/classic-notice.tsx`) carries a
+single pointer to Classic, because Classic still has features v3 has not ported
+(see § 8). It is deliberately quiet, and that is the design contract:
+
+- **no card, no border, no button** — one small muted paragraph
+  (`text-xs text-muted-foreground`) under the hero;
+- the copy is one translated sentence
+  (`landing.classic_notice`), with "here" as the only link;
+- the link is `V2_ORIGIN` in a new tab (`target="_blank" rel="noopener
+  noreferrer"`), the same constant the redirect adapter uses, so the Classic
+  origin is defined in one place.
+
+Language Player 3 is the product; the notice exists to be findable, not to
+compete with the landing content. Do not turn it back into a banner or a CTA
+button without revisiting this note.
+
 ## 9. Open Questions
 
 - **Contact page**: is the placement inside the About dialog (§8.4)

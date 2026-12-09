@@ -155,7 +155,6 @@
         "not_interested": "Not Interested",
         "not_now": "Not now",
         "open": "Open",
-        "open_classic": "Open Language Player 2 (Classic)",
         "open_file": "Open file",
         "open_image": "Open image",
         "open_in_dictionary": "Open in Dictionary",
@@ -775,8 +774,7 @@
         "youtube_ids": "YouTube IDs"
     },
     "landing": {
-        "classic_desc": "Not all features from version 2 (classic) are available in version 3. To use these legacy features, you can always access them from the link below.",
-        "classic_intro": "This is Language Player 3, the 2026 upgrade of Language Player you've known and loved."
+        "classic_notice": "This is Language Player 3, the 2026 upgrade of Language Player you've known and loved. You can still access Language Player 2 (classic) from the link <link>here</link>."
     },
     "lang": {
         "ab": "Abkhaz",

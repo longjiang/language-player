@@ -146,7 +146,6 @@
         "not_interested": "Không quan tâm",
         "not_now": "Để sau",
         "open": "Mở",
-        "open_classic": "Mở Language Player 2 (Cổ điển)",
         "open_file": "Mở tệp",
         "open_image": "Mở hình ảnh",
         "open_in_dictionary": "Mở trong từ điển",
@@ -742,8 +741,7 @@
         "youtube_ids": "Danh sách ID YouTube"
     },
     "landing": {
-        "classic_desc": "Không phải tất cả tính năng của phiên bản 2 (cổ điển) đều có trong phiên bản 3. Để sử dụng các tính năng cũ này, bạn luôn có thể truy cập qua liên kết bên dưới.",
-        "classic_intro": "Đây là Language Player 3, bản nâng cấp 2026 của Language Player mà bạn biết và yêu thích."
+        "classic_notice": "Đây là Language Player 3, bản nâng cấp năm 2026 của Language Player mà bạn đã biết và yêu thích. Bạn vẫn có thể truy cập Language Player 2 (classic) qua liên kết <link>tại đây</link>."
     },
     "lang": {
         "ab": "Tiếng Abkhazia",
