@@ -874,12 +874,32 @@ surfaces in the route list; `node apps/chrome-extension/build.mjs` passed
 (build `1.0.110.147`) and the banner code is in the in-page
 `page-dictionary-frame.js` only; `npm run check:docs` clean.
 
-**Not verified at runtime (needs the Flask server, a signed-in account and a
-browser/device pass):** the `promoDismissals` round-trip through
-`GET/PUT /user-settings`; the C2 banner appearing/disappearing and the ×
-syncing to the web; the review footer's signed-out round trip with `zh-Hans` /
-`zh-Hant`; the store links and `/get-apps` anchors on real devices. §11's P2
-boxes stay unchecked until that pass.
+**Also verified live against the running dev stack (2026-12-08, web on
+:3000, Flask on :5001):**
+
+- `/get-apps` serves all five anchors (`#web`, `#mobile`, `#ios`, `#android`,
+  `#extension`) and they survive a locale switch (`NEXT_LOCALE=ja|fr|ar`).
+- `/get-apps?src=web-about` puts the campaign on the store URLs —
+  `apps.apple.com/…?ct=web-about&mt=8` and
+  `play.google.com/…&referrer=web-about` — and an invalid `src` is rejected:
+  the bare store URLs come back instead.
+- The review page's auth gate preserves a hyphenated L1:
+  `/zh-Hans/ja/review` → `307 /login?callbackUrl=%2Fzh-Hans%2Fja%2Freview`, and
+  the same for `zh-Hant`.
+
+**Still needs a signed-in pass** (no test credentials in this checkout —
+`.env.e2e` is absent, and starting/stopping Flask is not the agent's job):
+
+1. `promoDismissals` round-trips through `PUT`/`GET /user-settings` (the field is
+   optional; the server stores the blob opaquely, which is why no backend change
+   was needed).
+2. The C2 banner hides after × and stays hidden on the web (same `browser:` key)
+   but not on mobile — needs the extension loaded in a signed-in Chrome profile.
+3. The review footer's **post-login** landing on `/{l1}/{l2}/review` for
+   `zh-Hans` / `zh-Hant` (the redirect is verified above; the login form's
+   preference for `callbackUrl` was verified by reading
+   `login/page.tsx`, not by signing in).
+4. The dismissal cards' placement in real layouts (one promo per screen).
 
 **Deferred, with reasons:**
 
