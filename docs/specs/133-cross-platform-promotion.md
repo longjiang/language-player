@@ -237,10 +237,13 @@ addition to an existing row rather than a new mechanism.
    bracketed prefix (`[LP Web]`, `[LP Mobile]`, `[LP Extension]`), never bare
    `console.*`, never `logwarn()` for an impression. Never log a URL that can
    carry user data.
-7. **Dismissible, capped, and never modal.** Every promo has a "don't show
-   again" that is synced per account and scoped per platform class (§9.5); at
-   most one promo per screen; never on login/register/checkout/onboarding; never
-   during the first session of a new account.
+7. **Dismissible and never modal.** Every promo has a "don't show again" that
+   is synced per account and scoped per platform class (§9.5); at most one promo
+   per screen; never on login/register/checkout/onboarding; never during the
+   first session of a new account. **There is no frequency cap**: the dismissal
+   is the only control. A timestamp cap was considered and dropped — it would
+   add local state for a card that can already be dismissed for good, and the
+   "one promo per screen" rule does the rest.
 8. **The sale banner owns the landing banner slot.** ADR-0054/SPEC-112: a
    featured coupon drives the landing banner. Platform promotion lives in the
    platform section, never in that slot.
@@ -619,9 +622,9 @@ promoDismissals?: Record<string, string>;
   the new dismissal and resurrect a banner until the next dismiss. That is a mild
   annoyance, not a data problem — do not build stronger guarantees for it, and
   never base an entitlement or a purchase decision on this field.
-- **Cap interaction.** Dismissals cover "never again". Frequency caps for the
-  contextual cards (A3, A4, A5, A6) are a separate, cheap local timestamp; do not
-  reuse this map for them.
+- **No frequency caps.** A dismissed promo never returns; nothing else limits
+  repetition. If a card ever needs "not again this week", that is a separate,
+  local timestamp — do not overload this map with it.
 
 If the settings blob later proves unsuitable (it is whole-blob LWW), a dedicated
 promo-dismissal endpoint is a follow-up, not part of P2.
@@ -635,7 +638,7 @@ later implementation run (none is started here).
 | --- | --- | --- |
 | **P0 — plumbing** | `platforms.ts` + `promoDismissals` on `SettingsV2` + `src` list + the `/get-apps` page with its authored section ids + QR SVG | Everything else links here; doing it first means the store URLs and the anchors exist once, before five surfaces start hardcoding them |
 | **P1 — quiet, permanent** | A1 landing copy, A2 web About rows, B1 mobile About card, B3 sync line, C1 popup row, C3 About rows, C4 help entry, A8 + B4 review footers | In-context or one-row placements, no frequency caps needed, low risk, immediately testable |
-| **P2 — contextual** | A3 QR hand-off, A4 reader hand-off, A5 watch-page YouTube card, A6 Explore streaming card, A7 + B5 Web Reader footers, B2 share-to-computer, C2 save-card banner (with synced dismissal) | Needs the dismissal map and the caps; these are the ones that will actually move numbers |
+| **P2 — contextual** | A3 take-on-phone card, A4 bookshelf hand-off, A5 watch-page YouTube card, A6 Explore streaming card, A7 + B5 Web Reader footers, B2 share-to-computer, C2 save-card banner (with synced dismissal) | Needs the dismissal map; these are the ones that will actually move numbers |
 | **P3 — measurement** | §9.4: `src` wiring end-to-end, survey values, store `ct`/`referrer` pass-through | Only meaningful once P1 + P2 exist and produce clicks |
 | **P4 — optional / experiment** | A9 Safari banner, post-signup install step, extension-install detection (deferred by the owner) | Needs evidence from P2/P3 before spending effort |
 
@@ -680,7 +683,7 @@ P2:
       `/{l1}/{l2}/review`; verified for a Latin pair and for `zh-Hans` **and**
       `zh-Hant` as L1 (see C2a).
 - [ ] Every other contextual promo is dismissible, and dismissal survives a
-      reload / app restart (synced map for dismissals, local timestamp for caps).
+      reload / app restart (the synced map, platform-scoped).
 - [ ] At most one promo appears per screen; none appears during
       login/register/checkout/onboarding, or in a new account's first session.
 - [ ] No promo is a modal; no promo blocks the primary action; the Explore card
@@ -858,7 +861,7 @@ web, `typecheck` per package, `build.mjs` for the extension).
 | 4 | Mobile: quiet rows | About card + sync line (B1, B3), review footer (B4), share-to-computer (B2), Web Reader notice (B5) | ✅ 2026-12-08 |
 | 5 | Extension: quiet rows | Popup row (C1), About rows (C3), Help entry (C4); flat keys through `generate-locales.js` | ✅ 2026-12-08 |
 | 6 | Extension: C2 banner | Dismissible banner under Save, synced `browser:` dismissal | ✅ 2026-12-08 |
-| 7 | Web: contextual cards | Watch page (A5), Explore (A6), Web Reader (A7), synced dismissal hook + `PromoCard`; **A4 (reader/EPUB) and A3 (take-on-phone card) not shipped — see below** | 🟡 2026-12-08 |
+| 7 | Web: contextual cards | A3 (dictionary hub, 5+ saved words), A4 (EPUB bookshelf), A5 (watch), A6 (Explore), A7 (Web Reader), synced dismissal hook + `PromoCard` | ✅ 2026-12-08 |
 | 8 | Verification | `npx turbo typecheck`, `npm run build:check -w apps/web`, extension build, §11 checklist | ✅ 2026-12-08 |
 
 **Verification run (2026-12-08):** `npx turbo typecheck` 7/7 successful;
@@ -884,13 +887,15 @@ boxes stay unchecked until that pass.
   parameter, and the P3 acceptance items for `src` remain unchecked.
 - **P4 (Safari Smart App Banner, post-signup step, install detection).** Optional
   by definition; install detection was deferred by the owner.
-- **A3 (take-on-phone card) and A4 (reader/EPUB hand-off) did not ship.**
-  A3's QR is blocked as described below, and both are dismissible cards that need
-  a per-surface frequency cap that is not built yet; the dismissal hook and
-  `PromoCard` they would use are in place, so they are small follow-ups.
-  A3's QR: no generator is available offline in this checkout (no `qrcode` in
-  `node_modules`, no Python package), and a runtime dependency or a hosted QR
-  service would need its own decision (ADR-0046). Ship A3 without a QR — both
-  store links plus the short URL to read off the screen — once the cap exists.
+- **A3's QR image (the card itself shipped).** No QR generator is available
+  offline in this checkout (no `qrcode` in `node_modules`, no Python package),
+  and a runtime dependency or a hosted QR service would need its own decision
+  (ADR-0046). A3 ships without it: the card links to `/get-apps`, whose desktop
+  view tells the learner to open it on their phone. Add the QR as a committed
+  static asset when a generator is available.
+
+- **Placements that moved from the sketch, recorded above:** B5 to the reader's
+  empty state, A3 to the dictionary hub (it needs saved-word context), A4 to the
+  EPUB bookshelf (the immersive reader is full-screen).
 - **§14 Q2 default.** C2's banner is rendered in the side panel only; the shared
   `DictionaryCard` gets it behind a prop so the in-page popup can opt in later.

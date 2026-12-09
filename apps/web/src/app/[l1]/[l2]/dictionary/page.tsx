@@ -11,9 +11,14 @@ import type { DictionaryEntry } from '@langplayer/shared';
 import { Search, Loader2, BookOpen, AlertCircle, Clock } from 'lucide-react';
 import { DictionaryEntryCard } from '@/components/dictionary-entry-card';
 import { WordList } from '@/components/dictionary/word-list';
+import { PromoCard } from '@/components/promo/promo-card';
+import { useSavedWordsContext } from '@/providers/saved-words-provider';
+import { PROMO_IDS, GET_APPS_URL } from '@langplayer/shared';
+import { Smartphone } from 'lucide-react';
 
 export default function DictionaryPage() {
   const { l1, l2 } = useLanguage();
+  const { getSavedWords } = useSavedWordsContext();
   const t = useT();
   const router = useRouter();
 
@@ -131,6 +136,19 @@ export default function DictionaryPage() {
   // ── Empty state (recent searches) ──
   return (
     <div>
+      {/* SPEC-133 A3 — after the learner has invested (5+ saved words for this
+          L2), offer to put the account on their phone. Dismissible for good;
+          one promo per screen. */}
+      {getSavedWords(l2.code).length >= 5 && (
+        <PromoCard
+          promo={PROMO_IDS.webTakeOnPhone}
+          messageKey="promo.take_on_phone"
+          actionLabelKey="promo.get_mobile_app"
+          href={GET_APPS_URL}
+          icon={Smartphone}
+          className="mb-5"
+        />
+      )}
       {recentSearches.length > 0 ? (
         <div className="rounded-xl border border-border bg-card p-5">
           <div className="mb-3 flex items-center justify-between">
