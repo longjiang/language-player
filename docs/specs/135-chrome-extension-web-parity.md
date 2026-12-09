@@ -451,8 +451,8 @@ These rows depend on runtime behavior that a static audit cannot prove; reproduc
 | Spec scope revisions — SPEC-125/132/035/094/104 include the extension | Doc-only: scope, behavior, acceptance, implementation rows, withdrawn exclusions | complete — 2026-12-09 | `fb714ed62` |
 | P0 — paid state & data integrity | EXT-5, EXT-6, EXT-7 | **complete — 2026-12-09** | `ad2f2fbaa` (EXT-5), `d96601c45` (EXT-6/7) |
 | P1 — shipped-behavior bugs | EXT-1, EXT-2, EXT-3, EXT-4, EXT-8, EXT-9, EXT-10, EXT-23 | **complete — 2026-12-09** | `d1cb34943` (EXT-1..4, EXT-23), `3015c613f` (EXT-8/9/10) |
-| P2 — parity features | EXT-11, EXT-12, EXT-13, EXT-14, EXT-22, EXT-24, EXT-25, EXT-26, EXT-27, EXT-30, EXT-33, EXT-35 | **in progress** — EXT-11, EXT-12, EXT-13, EXT-14, EXT-22, EXT-26, EXT-27, EXT-35 shipped; EXT-24 deferred by decision (EXT-33 with it); EXT-25/EXT-30 pending | `802891cf1` (EXT-12), `a8a3bfa39` (EXT-26), `b37a1910b` (EXT-13/14/27), `e5750148e` (EXT-22), `963ec0fdb` (EXT-35), `becc2027a` (EXT-11) |
-| P3 — polish & decisions | EXT-15..EXT-21, EXT-28, EXT-29, EXT-31, EXT-32, EXT-34, EXT-36 | **in progress** — EXT-16, EXT-17, EXT-19, EXT-28, EXT-29, EXT-31, EXT-32, EXT-34, EXT-36 shipped; the rest pending | `e83242258`, `46329ebba`, `ecc51455f`, `becc2027a` |
+| P2 — parity features | EXT-11, EXT-12, EXT-13, EXT-14, EXT-22, EXT-24, EXT-25, EXT-26, EXT-27, EXT-30, EXT-33, EXT-35 | **in progress** — all shipped except EXT-25 and EXT-30; EXT-24 deferred by decision (EXT-33 with it) | `802891cf1`, `a8a3bfa39`, `b37a1910b`, `e5750148e`, `963ec0fdb`, `becc2027a` |
+| P3 — polish & decisions | EXT-15..EXT-21, EXT-28, EXT-29, EXT-31, EXT-32, EXT-34, EXT-36 | **in progress** — EXT-15, EXT-16, EXT-17, EXT-18 (partial: block explain action pending), EXT-19, EXT-20, EXT-21, EXT-28, EXT-29, EXT-31, EXT-32, EXT-34, EXT-36 shipped | `e83242258`, `46329ebba`, `ecc51455f`, `becc2027a`, `56c32bf40`, `56979a142`, `f118bf6b4` |
 | Doc pass per phase | ARCH-019, superseded specs, ROADMAP | not started | — |
 
 ### Verification status (2026-12-09)
@@ -496,11 +496,16 @@ These rows depend on runtime behavior that a static audit cannot prove; reproduc
 - EXT-22's relay is non-incremental: the SSE body is parsed when the response
   completes, so the transcript fills at the end rather than token-by-token. An
   incremental background port remains Open Question 6.
-- Verification after rounds 1–3: `802891cf1`, `a8a3bfa39`, `e83242258`,
-  `e5750148e`, `46329ebba`, `ecc51455f`, `963ec0fdb`, `becc2027a` all built and
-  passed the permission baseline; the manual browser matrix is still pending
-  for them (quiz reveal, interlinear/byeonggi rendering, zh script toggle and
-  rare-glyph subsets need a visual pass).
+- Verification after rounds 1–4: `802891cf1`, `a8a3bfa39`, `e83242258`,
+  `e5750148e`, `46329ebba`, `ecc51455f`, `963ec0fdb`, `becc2027a`,
+  `56c32bf40`, `56979a142`, `f118bf6b4` all built and passed the permission
+  baseline (EXT-21 also passed `npx turbo typecheck --filter=@langplayer/utils`);
+  the manual browser matrix is still pending for them (quiz reveal,
+  interlinear/byeonggi rendering, zh script toggle, rare-glyph subsets,
+  hover-sentence highlight and line-menu translate need a visual pass).
+- EXT-18 is partial: hover sentence highlight and per-block copy/speak ship, but
+  the per-block **explain** action still needs the line-explanation surface
+  wired into the panel — tracked as the remaining EXT-18 gap.
 
 ## Provenance index (audit reference)
 
