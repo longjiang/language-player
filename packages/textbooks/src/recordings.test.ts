@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  RECORDING_CHUNK_BYTES,
   RECORDING_MAX_SEC,
   chunkCount,
   formatDuration,
@@ -97,9 +98,12 @@ describe('formatDuration', () => {
 
 describe('chunkCount', () => {
   it('rounds up, with at least one part for any bytes', () => {
+    // 2 MiB parts: the production gate refuses multipart bodies above roughly
+    // 2.4 MB, so a 4 MiB part never reaches Flask (SPEC-113, 2026-12-09).
+    expect(RECORDING_CHUNK_BYTES).toBe(2 * 1024 * 1024);
     expect(chunkCount(0)).toBe(0);
     expect(chunkCount(1)).toBe(1);
-    expect(chunkCount(4 * 1024 * 1024)).toBe(1);
-    expect(chunkCount(4 * 1024 * 1024 + 1)).toBe(2);
+    expect(chunkCount(RECORDING_CHUNK_BYTES)).toBe(1);
+    expect(chunkCount(RECORDING_CHUNK_BYTES + 1)).toBe(2);
   });
 });

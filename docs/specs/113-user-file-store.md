@@ -64,7 +64,7 @@ is the first consumer and supplies the `task_recording` kind entry.
 | G2 | Only the owner can read their bytes | An unauthenticated or other-user request is refused; every read resolves a `user_files` row for the caller first |
 | G3 | One enforcement path per kind | MIME allow-list, magic bytes, byte cap and replace/append are applied once, from the registry; an unknown kind is rejected |
 | G4 | Replace or append is a kind's decision, enforced in the database | `replaces_slot` kinds cannot end up with two live files for one slot (partial unique index); appending kinds are unconstrained |
-| G5 | A large upload survives a bad connection | Uploads are 4 MiB parts with resume; parts are listed, assembled in order, verified by sha256 and swept when abandoned |
+| G5 | A large upload survives a bad connection | Uploads are 2 MiB multipart parts with resume; parts are listed, assembled in order, verified by sha256 and swept when abandoned |
 | G6 | Playback streams | `Range` requests return `206` with a correct `Content-Range`, relayed by Flask |
 | G7 | Deletion is real | Replacing or deleting a file removes its bytes; account deletion removes the user's tree prefix |
 | G8 | A second kind needs no new infrastructure | Adding a kind is a registry entry plus a client surface — no migration, no new endpoints, no new deletion path |
@@ -310,7 +310,7 @@ tens of seconds to minutes. Uploading it as one request means a dropped connecti
 loses the whole take, and a closed browser tab loses it even earlier. So uploads are
 chunked with resume, in Phase 1 (not deferred):
 
-1. The client splits the file into **4 MiB parts** and `POST`s each to
+1. The client splits the file into **2 MiB parts** and `POST`s each to
    `POST /files/<file_id>/chunk?index=<n>&total=<N>` as a **multipart `file`
    part**. Flask forwards the bytes the same way, with `X-User-Files-Key`; the host
    writes `<file>.part<n>` atomically (temp + rename). Raw bodies cannot be used:
@@ -324,6 +324,17 @@ chunked with resume, in Phase 1 (not deferred):
    **then** runs the metadata transaction (step 5 above). A mismatch is `422`, and
    the parts are kept for a retry.
 4. Parts older than 24 h are swept — an abandoned upload must not leak disk.
+
+**Part size and wire format revised (2026-12-09).** The production Flask API is
+behind a gate that answers **`413`/`502` to a multipart body above roughly 2.4 MB**
+(measured from a browser origin: 2.3 MiB multipart reached Flask, 3 MiB JSON and
+4 MiB multipart did not) and **`418` to any raw body containing a NUL byte**. The
+original 4 MiB raw parts therefore never arrived: every image/EPUB/audio part
+contains NULs, and a 4 MiB multipart part was still refused. Clients now send
+**2 MiB parts, each as a multipart `file` part** — a 32 MiB book is 16 parts, and an
+image is a single part at its 2 MiB cap, which is exactly why that cap must stay at
+or below 2 MiB. The server's `CHUNK_SIZE` stays 4 MiB as the largest part it will
+accept, so local development and clients built before this revision still work.
 
 Two details that are easy to get wrong:
 
@@ -416,7 +427,7 @@ All endpoints authenticate with the user's Supabase bearer JWT through
 | Method | Path | Purpose | Notes |
 |---|---|---|---|
 | POST | `/files` | Upload one file in a single request (declared `byteSize`, ≤ the kind's cap) | Short files; § Kind Rules |
-| POST | `/files/<file_id>/chunk?index=&total=` | Upload one 4 MiB part | § Long takes |
+| POST | `/files/<file_id>/chunk?index=&total=` | Upload one 2 MiB multipart part | § Long takes |
 | GET | `/files/<file_id>/chunks` | List received part indices | Resume |
 | POST | `/files/<file_id>/complete` | Assemble parts, verify sha256 + size, then write the row | `422` keeps the parts |
 | GET | `/files?ownerType=&ownerId=&kind=` | List live files for an owner | The generic read path |
@@ -499,7 +510,7 @@ per platform (SPEC-111). The keys that were public before the `.htaccess` must b
 | Shared host down or slow | File operations fail with `502 file_store_unavailable`; the owning feature keeps its local copy and retries; the same host already backs images, textbooks and cache |
 | PHP we cannot test locally | Small endpoints, reviewed line by line, proven by the save → load → range → delete probe before any client ships |
 | A future kind serves an XSS payload | Per-kind MIME allow-list, magic-byte check, `nosniff`, `inline` only where the policy says so, no HTML/SVG/script in any allow-list |
-| A 30-minute take is lost to a dropped connection | 4 MiB chunks with resume; parts kept 24 h; sha256 verified at assembly |
+| A 30-minute take is lost to a dropped connection | 2 MiB chunks with resume; parts kept 24 h; sha256 verified at assembly |
 | Upload buffer exhausts PHP memory | `Content-Length` pre-check, stream `php://input` to disk, measured 128 MB `memory_limit` recorded |
 | Abandoned uploads leak disk | Part sweep after 24 h; orphan-object sweep against `user_files` |
 
@@ -522,7 +533,7 @@ spec does not rediscover them.
 - **Attachments and exports** — appending kinds with `attachment` disposition, several
   live files per owner.
 
-The mechanics already stretch to larger kinds — 4 MiB chunks, streaming assembly and
+The mechanics already stretch to larger kinds — 2 MiB chunks, streaming assembly and
 streaming hashing — so the practical ceiling is the host's 120 s script time (a few
 hundred MB per file) plus a per-user quota, which small kinds do not need.
 
@@ -554,3 +565,6 @@ hundred MB per file) plus a per-user quota, which small kinds do not need.
 | Retention | Per-kind: replace the slot or append; no time-based expiry in v1 |
 | Resumability | 4 MiB chunks with resume, sha256 at assembly, 24 h part sweep |
 | Duration | **Not a store rule** — bytes are the bound; duration belongs to the consumer |
+
+> **Part size amended 2026-12-09:** the resumability row's 4 MiB became **2 MiB**, and each
+> part became a multipart `file` part; see § Long takes. Everything else in the table stands.

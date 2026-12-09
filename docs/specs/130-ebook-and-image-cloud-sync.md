@@ -205,7 +205,7 @@ Importing is one operation with one progress bar. Stages, in order:
 
 1. **Copy** the picked file into the app's library (mobile: `epub_library/`; web: read into memory).
 2. **Hash** — SHA-256 of the bytes.
-3. **Upload** — init, then chunked upload (4 MiB parts). Skipped on a duplicate hit (reconciled).
+3. **Upload** — init, then chunked upload (2 MiB parts). Skipped on a duplicate hit (reconciled).
 4. **Process** — parse, cover or thumbnail, title, and for images the OCR (see § Image Sync).
 
 The bar shows one overall value 0–1 and the current stage label. Mobile already has an

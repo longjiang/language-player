@@ -488,7 +488,7 @@ supply.
   foreground service with a persistent notification — a battery and store-review
   cost that must be paid deliberately, because a 30-minute take is exactly the case
   where the student will leave the app.
-- **Web records to a Blob, then uploads it in 4 MiB parts** when the student stops. A
+- **Web records to a Blob, then uploads it in 2 MiB parts** when the student stops. A
   closed tab before that loses the take, and the control says so before recording
   starts. Uploading *while* recording is deferred: the parts endpoint wants a known
   `total` up front, so streaming parts need an open-ended part contract first (see
@@ -773,7 +773,7 @@ The host-side questions are settled and recorded in
 | Risk | Mitigation |
 |---|---|
 | Voice data is personal | Owner-only access through SPEC-113; delete control; deletion on account close; privacy copy covers audio and the ~2-week host backup tail |
-| A 30-minute take is lost to a dropped connection or a closed tab | 4 MiB chunked upload with resume (SPEC-113), plus timeslice upload while recording on web |
+| A 30-minute take is lost to a dropped connection or a closed tab | 2 MiB chunked upload with resume (SPEC-113), plus timeslice upload while recording on web |
 | Background recording drains the battery or trips store review | Deliberate, documented cost of 30-minute takes; the alternative is takes that die on screen lock |
 | Sync duplicates or loses a submit | `user_sync_ops` idempotency + the LWW guard on `submitted_at` |
 | A stale device overwrites newer answers | Per-blank LWW by `updatedAt`; the single attempt is LWW on `submitted_at` |
@@ -791,7 +791,7 @@ The host-side questions are settled and recorded in
 1. **Should a teacher ever hear a recording?** Out of scope now (Non-Goals), but it is the obvious next request and needs its own consent model.
 2. **Keep every take, for Pro?** Deferred; it is a store-level retention choice (SPEC-113) plus a UI, so it is additive rather than a rewrite.
 3. **Analytics reads.** Attempt rows make "which blanks are wrong" possible; who may query it, and does the admin console get a report? Not decided here.
-4. **Uploading while recording.** Today the take uploads after the stop button, so a closed tab loses it. Streaming 4 MiB parts during the recording needs the store's part contract to accept an unknown total (SPEC-113); the web recorder's `dataavailable` events then become parts.
+4. **Uploading while recording.** Today the take uploads after the stop button, so a closed tab loses it. Streaming 2 MiB parts during the recording needs the store's part contract to accept an unknown total (SPEC-113); the web recorder's `dataavailable` events then become parts.
 
 ## Dependencies
 

@@ -1,6 +1,11 @@
 # ADR-0053 — Task state syncs through Flask, and user files live in a private store on the shared host
 
-**Status:** Accepted (2026-11-24), revised (2026-11-25)
+**Status:** Accepted (2026-11-24), revised (2026-12-09)
+**Revision 5 (2026-12-09):** chunk parts are **2 MiB** and each is a **multipart `file` part**,
+not a raw 4 MiB body. The production Flask API sits behind a gate that answers `418` to a raw body
+containing a NUL byte (every image/audio part does) and `413`/`502` to a multipart body above
+roughly 2.4 MB, so the original parts never reached Flask from a browser or phone. Decision 8 is
+amended; resume, atomic part writes, sha256 assembly and the part sweep are unchanged.
 **Revision 4 (2026-11-25):** completion is no longer just "the attempt is complete".
 A task whose content requires a take (`record` stimulus, `required: true` by default) is
 complete only when that take is **stored** — uploaded, not merely recorded — and
@@ -223,12 +228,16 @@ by Flask. Both are general mechanisms, not one-off features.**
    recorder's rule (`maxDurationSec`, default 1800 s), and `duration_ms` is stored
    as untrusted display metadata: it is never compared, parsed or enforced, so
    there is no MP4/WebM duration reader to write, test or get wrong.
-8. **Long takes upload in 4 MiB chunks with resume.** A part is a raw byte range
+8. **Long takes upload in 2 MiB multipart chunks with resume.** A part is a byte range
    of the finished file, written atomically to `<file>.part<n>`, listed so a retry
    can skip what arrived, and concatenated by streaming on `complete` with a
    sha256 check before the row is written. Web records in 4-second timeslices and
    uploads each as it is produced, so closing the tab loses seconds; mobile
    records to a file and chunks it at upload time. Abandoned parts are swept.
+   **Amended (2026-12-09):** parts are **2 MiB** and each is a **multipart `file` part** — the gate
+   in front of the production API answers `418`/`413`/`502` to raw or >~2.4 MB bodies before Flask
+   runs (SPEC-113 § Long takes), so the original 4 MiB raw parts never arrived from a browser or
+   phone. An image is a single part at its 2 MiB cap.
 9. **Text writes ride the existing durable path; byte writes get their own
    endpoint.** `task_response` and `task_attempt` become sync entities
    (`sync-entities.ts` + `_HANDLERS` + `_ENTITY_SCHEMAS`). Files do not: an upload's

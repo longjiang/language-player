@@ -23,8 +23,13 @@ import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { log } from '@/lib/logger';
 import type { ShelfItem, ShelfKind } from '@langplayer/shared';
 
-/** 4 MiB, matching SPEC-113's part size and the server's `CHUNK_SIZE`. */
-export const SHELF_CHUNK_BYTES = 4 * 1024 * 1024;
+/**
+ * 2 MiB parts, not 4: the production gate in front of the Flask API answers
+ * 413/502 to multipart bodies above roughly 2.4 MB (measured 2026-12-09), so a
+ * 4 MiB part never reaches Flask. The server still accepts up to its own
+ * `CHUNK_SIZE` (4 MiB), and resume uses however many parts this produces.
+ */
+export const SHELF_CHUNK_BYTES = 2 * 1024 * 1024;
 
 const AVAILABILITY_KEY = 'lp-book-availability';
 

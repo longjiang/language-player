@@ -1,10 +1,10 @@
 /**
  * Recording upload/playback client for the user file store (SPEC-111 + SPEC-113).
  *
- * Uploads are chunked (4 MiB parts) and complete with a sha256, so a dropped
- * connection resumes instead of losing a long take. The MIME the server accepts
- * is the base type (`audio/webm`); the recorder gets the codec-qualified type,
- * because Safari cannot produce WebM and Chromium cannot produce MP4.
+ * Uploads are chunked (2 MiB multipart parts) and complete with a sha256, so a
+ * dropped connection resumes instead of losing a long take. The MIME the server
+ * accepts is the base type (`audio/webm`); the recorder gets the codec-qualified
+ * type, because Safari cannot produce WebM and Chromium cannot produce MP4.
  */
 
 import { RECORDING_CHUNK_BYTES, chunkCount } from '@langplayer/textbooks';

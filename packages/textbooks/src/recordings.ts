@@ -19,8 +19,12 @@ export const RECORDING_MAX_SEC = 1800;
 /** Per-file size bound the store enforces (SPEC-113 `task_recording` kind). */
 export const RECORDING_BYTES_CAP = 32 * 1024 * 1024;
 
-/** Upload part size for the resumable path (SPEC-113). */
-export const RECORDING_CHUNK_BYTES = 4 * 1024 * 1024;
+/** Upload part size for the resumable path (SPEC-113). 2 MiB, not 4: the
+ *  production gate in front of the Flask API answers 413/502 to multipart
+ *  bodies above roughly 2.4 MB (measured 2026-12-09), and a 2 MiB part plus
+ *  the multipart envelope stays under it. The server still accepts a part up
+ *  to its own `CHUNK_SIZE` (4 MiB). */
+export const RECORDING_CHUNK_BYTES = 2 * 1024 * 1024;
 
 export interface RecordingSlot {
   slotId: string;

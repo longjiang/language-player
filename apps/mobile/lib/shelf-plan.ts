@@ -5,7 +5,7 @@
  * `apps/web/src/components/reader/shelf-first-enable-prompt.tsx`.
  *
  * Everything here is pure on purpose: which local items would be uploaded,
- * which would be removed and why, the exact size of a data URL, the 4 MiB
+ * which would be removed and why, the exact size of a data URL, the 2 MiB
  * chunk arithmetic, and the JSON bodies the Flask shelf endpoints receive.
  * `lib/shelf-sync.ts` owns the network, `hooks/use-shelf.ts` owns the state,
  * and both build on this module — so the rules the first-enable dialog
@@ -15,8 +15,13 @@
 
 import type { ShelfKind } from '@langplayer/shared';
 
-/** 4 MiB, matching SPEC-113's part size and the server's `CHUNK_SIZE`. */
-export const SHELF_CHUNK_BYTES = 4 * 1024 * 1024;
+/**
+ * 2 MiB parts, not 4: the production gate in front of the Flask API answers
+ * 413/502 to multipart bodies above roughly 2.4 MB (measured 2026-12-09), so a
+ * 4 MiB part never reaches Flask. The server still accepts up to its own
+ * `CHUNK_SIZE` (4 MiB).
+ */
+export const SHELF_CHUNK_BYTES = 2 * 1024 * 1024;
 
 // ── Data URLs ────────────────────────────────────────────────────────────
 
@@ -98,7 +103,7 @@ export function dataUrlMime(dataUrl: string): string {
 
 // ── Chunk arithmetic ─────────────────────────────────────────────────────
 
-/** How many 4 MiB parts a file of `byteSize` bytes needs. Always at least 1:
+/** How many 2 MiB parts a file of `byteSize` bytes needs. Always at least 1:
  *  the store rejects `total < 1`. */
 export function shelfChunkCount(byteSize: number, chunkBytes: number = SHELF_CHUNK_BYTES): number {
   return Math.max(1, Math.ceil(Math.max(0, byteSize) / chunkBytes));
