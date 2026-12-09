@@ -394,9 +394,11 @@ the user before showing text read from an image it judged unreadable.
   it is accepted — so a cancelled image never leaves a shelf row behind.
 - **Closing or cancelling removes the image from the gallery (revised 2026-12-09).** The user
   must either force the transcription ("Use it anyway") or close the image; there is no third
-  outcome that leaves an unconfirmed image sitting in the gallery. The dialog cannot be dismissed
-  into a lingering pending state, and the pending state is no longer persisted (`unconfirmed` is
-  gone with it): a rejected image leaves neither a thumbnail nor a gallery entry.
+  outcome that leaves an unconfirmed image sitting in the gallery. Dismissing the dialog counts as
+  closing — every dismissal path removes the entry, so a swipe or an outside click cannot leave a
+  pending card behind. If the app is restarted while the question is open, the entry is restored in
+  the pending state and asks again (the flag is persisted so the held-back text is never revealed
+  silently), but it never becomes a "not synced" card: it has no shelf row until it is accepted.
 - **Both apps implement it identically** (web `image-reader/page.tsx`, mobile
   `app/(tabs)/(reading)/image-reader.tsx`), sharing the prompt and the parser.
 - **Logging** (`log`, level 3): the parsed verdict with its title, whether the

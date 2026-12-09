@@ -285,6 +285,9 @@ export default function ImageReaderScreen() {
   /** Image waiting for the user's answer about a low-quality warning
    *  (SPEC-090 § Low-quality images). */
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  /** Set when the low-quality dialog's own buttons ran, so a dismiss can tell
+   *  "the user answered" from "the user swiped the sheet away". */
+  const lowQualityActionRef = useRef(false);
   /** Reader "Ask AI" summary chat. */
   const [askAiOpen, setAskAiOpen] = useState(false);
   const [currentPageText, setCurrentPageText] = useState('');
@@ -1126,7 +1129,7 @@ export default function ImageReaderScreen() {
     if (Date.now() - lastAutoRetryRef.current < AUTO_RETRY_INTERVAL_MS) return;
     lastAutoRetryRef.current = Date.now();
     for (const entry of imagesRef.current) {
-      if (!entry.md || entry.converting) continue;
+      if (!entry.md || entry.converting || entry.unconfirmed) continue;
       if (!isImageUnsynced(entry.sha256, shelfRef.current.items)) continue;
       log(`[image-reader] auto-retry sync "${entry.name}"`);
       await retryImageSync(entry);
@@ -1506,7 +1509,7 @@ export default function ImageReaderScreen() {
                   {/* Only on this device: the row is missing from the account's
                       shelf, so no other device can see it. Tap to retry the
                       upload (SPEC-090 § Not synced). */}
-                  {!im.converting && im.md && isImageUnsynced(im.sha256, shelf.items) && (
+                  {!im.converting && !im.unconfirmed && im.md && isImageUnsynced(im.sha256, shelf.items) && (
                     <Pressable
                       onPress={() => void retryImageSync(im)}
                       className="absolute bottom-0 left-0 right-0 flex-row items-center justify-center gap-0.5 bg-background/85 py-0.5"
@@ -1681,7 +1684,17 @@ export default function ImageReaderScreen() {
       {/* Low-quality warning: the model could not read the uploaded image cleanly
           (a photo that never finished downloading from iCloud, a blurry shot).
           Shows the image that was actually sent, so the user sees why. */}
-      <Dialog.Root open={!!confirmEntry} onOpenChange={(open) => { if (!open) setConfirmId(null); }}>
+      <Dialog.Root open={!!confirmEntry} onOpenChange={(open) => {
+        if (open) return;
+        const entry = confirmEntry;
+        const acted = lowQualityActionRef.current;
+        lowQualityActionRef.current = false;
+        setConfirmId(null);
+        // Dismissing is not a silent "keep": an image the model could not read
+        // must either be accepted or leave the gallery (SPEC-090 § Low-quality
+        // images, revised 2026-12-09).
+        if (!acted && entry) cancelUnconfirmed(entry);
+      }}>
         <Dialog.Portal>
           <Dialog.Content className="max-w-md">
             <Dialog.Title>{t('msg.image_reader_low_quality_title')}</Dialog.Title>
@@ -1699,7 +1712,7 @@ export default function ImageReaderScreen() {
                 </Text>
                 <View className="flex-row justify-end gap-2">
                   <Pressable
-                    onPress={() => cancelUnconfirmed(confirmEntry)}
+                    onPress={() => { lowQualityActionRef.current = true; cancelUnconfirmed(confirmEntry); }}
                     className="rounded-md border border-border px-3.5 py-2 active:bg-muted"
                     accessibilityRole="button"
                     accessibilityLabel={t('action.cancel')}
@@ -1707,7 +1720,7 @@ export default function ImageReaderScreen() {
                     <Text className="text-xs font-medium text-foreground">{t('action.cancel')}</Text>
                   </Pressable>
                   <Pressable
-                    onPress={() => void acceptLowQuality(confirmEntry)}
+                    onPress={() => { lowQualityActionRef.current = true; void acceptLowQuality(confirmEntry); }}
                     className="rounded-md bg-primary px-3.5 py-2 active:opacity-90"
                     accessibilityRole="button"
                     accessibilityLabel={t('action.use_anyway')}

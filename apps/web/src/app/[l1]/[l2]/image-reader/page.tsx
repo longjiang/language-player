@@ -226,6 +226,9 @@ export default function ImageReaderPage() {
   /** Id of the image waiting for the user to accept an OCR result the model
    *  judged hard to read (SPEC-090 § Low-quality images). */
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  /** Set when the low-quality dialog's own buttons ran, so a dismiss can tell
+   *  "the user answered" from "the dialog was closed some other way". */
+  const lowQualityActionRef = useRef(false);
   /** Id of the image whose full-size preview dialog is open (current image). */
   const [previewId, setPreviewId] = useState<string | null>(null);
   /** True while the paste box is open (the route for a clipboard the Clipboard
@@ -943,7 +946,7 @@ export default function ImageReaderPage() {
     if (Date.now() - lastAutoRetryRef.current < 60_000) return;
     lastAutoRetryRef.current = Date.now();
     for (const entry of imagesRef.current) {
-      if (!entry.md || entry.converting) continue;
+      if (!entry.md || entry.converting || entry.unconfirmed) continue;
       if (!isImageUnsynced(entry.sha256, shelf.items)) continue;
       log('image reader: auto-retry sync', { name: entry.name });
       await retryImageSync(entry);
@@ -1595,7 +1598,7 @@ export default function ImageReaderPage() {
                     {/* Only on this device: the image is missing from the
                         account's shelf, so no other device can see it. Click to
                         retry the upload (SPEC-090 § Not synced). */}
-                    {!im.converting && im.md && isImageUnsynced(im.sha256, shelf.items) && (
+                    {!im.converting && !im.unconfirmed && im.md && isImageUnsynced(im.sha256, shelf.items) && (
                       <button
                         type="button"
                         onClick={(e) => { e.stopPropagation(); void retryImageSync(im); }}
@@ -1703,7 +1706,15 @@ export default function ImageReaderPage() {
       {/* Low-quality warning: the model could not read the uploaded image
           cleanly (a thumbnail that never downloaded from iCloud, a blurry photo).
           Shows the image that was actually sent, so the user can see why. */}
-      <Dialog open={!!confirmEntry} onOpenChange={(o) => { if (!o) setConfirmId(null); }}>
+      <Dialog open={!!confirmEntry} onOpenChange={(o) => {
+        if (o) return;
+        const entry = confirmEntry;
+        const acted = lowQualityActionRef.current;
+        lowQualityActionRef.current = false;
+        setConfirmId(null);
+        // Dismissing is not a silent "keep" (SPEC-090 § Low-quality images).
+        if (!acted && entry) cancelUnconfirmed(entry);
+      }}>
         <DialogContent className="sm:max-w-md">
           <DialogTitle>{t('msg.image_reader_low_quality_title')}</DialogTitle>
           {confirmEntry && (
@@ -1720,14 +1731,14 @@ export default function ImageReaderPage() {
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => cancelUnconfirmed(confirmEntry)}
+                  onClick={() => { lowQualityActionRef.current = true; cancelUnconfirmed(confirmEntry); }}
                   className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
                 >
                   {t('action.cancel')}
                 </button>
                 <button
                   type="button"
-                  onClick={() => void acceptLowQuality(confirmEntry)}
+                  onClick={() => { lowQualityActionRef.current = true; void acceptLowQuality(confirmEntry); }}
                   className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
                 >
                   {t('action.use_anyway')}
