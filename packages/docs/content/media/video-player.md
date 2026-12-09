@@ -46,11 +46,13 @@ Translations are generated automatically. A progress counter shows how many line
 
 ### {$setting.phonetics}
 
-The phonetics toggle shows pronunciation guides above each word:
+The phonetics toggle shows small pronunciation guides above the words:
 
-- **{$lang.zh}** — pinyin above each word
-- **{$lang.ja}** — furigana above kanji characters (kana are left as-is)
-- **Other languages** — word-level pronunciation where available
+- **{$lang.zh}** — pinyin above each character (Traditional Chinese and Literary Chinese included)
+- **{$lang.yue}** — jyutping above each character
+- **{$lang.ja}** — furigana above the kanji (kana are left as they are)
+- **{$lang.ko}, {$lang.th}, and other languages written in their own script** — a reading in the Latin alphabet above each word, where one is available
+- **Languages written in the Latin alphabet** — no guides, because the words are already readable
 
 Toggle it off to read without pronunciation aids.
 

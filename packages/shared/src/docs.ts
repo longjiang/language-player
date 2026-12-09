@@ -361,7 +361,16 @@ A live preview below the toggle shows how your text will look — you can adjust
 
 ### Phonetics
 
-Phonetics are pronunciation guides that appear with the text. For Chinese, this is Pinyin above characters. For Japanese, it's Furigana. For other languages, it's a romanized reading.
+Phonetics are small pronunciation guides that appear above words. They help when the writing system doesn't tell you how a word sounds — pinyin above Chinese characters, for example, or furigana above Japanese kanji.
+
+You'll see them for languages that don't use the Latin alphabet:
+
+- **Chinese** — pinyin above each character. This includes Traditional Chinese and Literary Chinese.
+- **Cantonese** — jyutping above each character.
+- **Japanese** — furigana above the kanji. Kana are left as they are.
+- **Korean, Thai, and other languages written in their own script** — a reading in the Latin alphabet above each word, where one is available.
+
+Languages that use the Latin alphabet, like French, Spanish, or Vietnamese, don't show pronunciation guides. The letters are already readable, so there's nothing to add.
 
 **Show Phonetics** has three options:
 - **On top of word** — the pronunciation sits above each word
@@ -511,7 +520,7 @@ Plans start at US\$10/mo with a 14-day money-back guarantee. Questions?. See [Su
 
 Open [Settings](/docs/general/settings) from your profile menu to adjust:
 
-- **Display** — Theme, translation toggle, phonetics (pinyin, furigana), font size, character set
+- **Display** — Theme, translation toggle, pronunciation guides (pinyin, furigana, romanization), font size, character set
 - **Playback** — Playback speed, auto-pause, karaoke animation, smooth scrolling
 - **Speech** — Text-to-speech voice and rate for word pronunciation
 - **Review** — How many new vocabulary cards to introduce per day (default: 20)
@@ -811,11 +820,13 @@ Translations are generated automatically. A progress counter shows how many line
 
 ### Phonetics
 
-The phonetics toggle shows pronunciation guides above each word:
+The phonetics toggle shows small pronunciation guides above the words:
 
-- **Chinese** — pinyin above each word
-- **Japanese** — furigana above kanji characters (kana are left as-is)
-- **Other languages** — word-level pronunciation where available
+- **Chinese** — pinyin above each character (Traditional Chinese and Literary Chinese included)
+- **Cantonese** — jyutping above each character
+- **Japanese** — furigana above the kanji (kana are left as they are)
+- **Korean, Thai, and other languages written in their own script** — a reading in the Latin alphabet above each word, where one is available
+- **Languages written in the Latin alphabet** — no guides, because the words are already readable
 
 Toggle it off to read without pronunciation aids.
 
@@ -1149,6 +1160,12 @@ The **Read** tab shows your text paginated to fit the screen. Each page shows as
 After tokenization, every word is clickable. Tap or click any word to open the [Popup Dictionary](/docs/vocab/popup-dictionary). You can see definitions, pronunciations, example sentences, and save the word to your vocabulary.
 
 Words you've previously saved are shown with a quick gloss — the first definition appears inline next to the word.
+
+## Pronunciation Guides
+
+Words in the reader can show a small pronunciation guide above them. For Chinese and Cantonese, you get pinyin or jyutping above each character. For Japanese, it's furigana above the kanji. Korean, Thai, and other languages written in their own script show a reading in the Latin alphabet. Languages written in the Latin alphabet don't show guides — the words are already readable.
+
+Turn guides on or off for each language in [Settings](/docs/general/settings) → Display → Phonetics.
 
 ## Translation
 
@@ -4969,7 +4986,16 @@ A live preview below the toggle shows how your text will look — you can adjust
 
 ### Phonetics
 
-Phonetics are pronunciation guides that appear with the text. For Chinese, this is Pinyin above characters. For Japanese, it's Furigana. For other languages, it's a romanized reading.
+Phonetics are small pronunciation guides that appear above words. They help when the writing system doesn't tell you how a word sounds — pinyin above Chinese characters, for example, or furigana above Japanese kanji.
+
+You'll see them for languages that don't use the Latin alphabet:
+
+- **Chinese** — pinyin above each character. This includes Traditional Chinese and Literary Chinese.
+- **Cantonese** — jyutping above each character.
+- **Japanese** — furigana above the kanji. Kana are left as they are.
+- **Korean, Thai, and other languages written in their own script** — a reading in the Latin alphabet above each word, where one is available.
+
+Languages that use the Latin alphabet, like French, Spanish, or Vietnamese, don't show pronunciation guides. The letters are already readable, so there's nothing to add.
 
 **Show Phonetics** has three options:
 - **On top of word** — the pronunciation sits above each word
@@ -5119,7 +5145,7 @@ Plans start at US\$10/mo with a 14-day money-back guarantee. Questions?. See [Su
 
 Open [Settings](/docs/general/settings) from your profile menu to adjust:
 
-- **Display** — Theme, translation toggle, phonetics (pinyin, furigana), font size, character set
+- **Display** — Theme, translation toggle, pronunciation guides (pinyin, furigana, romanization), font size, character set
 - **Playback** — Playback speed, auto-pause, karaoke animation, smooth scrolling
 - **Speech** — Text-to-speech voice and rate for word pronunciation
 - **Review** — How many new vocabulary cards to introduce per day (default: 20)
@@ -5419,11 +5445,13 @@ Translations are generated automatically. A progress counter shows how many line
 
 ### Phonetics
 
-The phonetics toggle shows pronunciation guides above each word:
+The phonetics toggle shows small pronunciation guides above the words:
 
-- **Chinese** — pinyin above each word
-- **Japanese** — furigana above kanji characters (kana are left as-is)
-- **Other languages** — word-level pronunciation where available
+- **Chinese** — pinyin above each character (Traditional Chinese and Literary Chinese included)
+- **Cantonese** — jyutping above each character
+- **Japanese** — furigana above the kanji (kana are left as they are)
+- **Korean, Thai, and other languages written in their own script** — a reading in the Latin alphabet above each word, where one is available
+- **Languages written in the Latin alphabet** — no guides, because the words are already readable
 
 Toggle it off to read without pronunciation aids.
 
@@ -5529,7 +5557,7 @@ Your watch history is private. It's only visible to you when you're signed in. I
 - Your history is scoped to your current L2 — you won't see Japanese videos when you're in Korean mode
 ` },
     { path: 'navigation/language-switcher', title: 'language-switcher', category: 'navigation', content: `` },
-    { path: 'privacy-policy', title: '{$title.privacy_policy}', category: 'privacy-policy', content: `# 
+    { path: 'privacy-policy', title: 'Privacy Policy', category: 'privacy-policy', content: `# Privacy Policy
 
 This web page represents a legal document that serves as our Terms of Use and Privacy Policy and it governs the use of our website: [https://languageplayer.io](https://languageplayer.io), including pages found thereon, all sub-domains, our mobile apps for iOS and Android, and our browser extensions for Chrome and other Chromium-based browsers (collectively, "Website"), as owned and operated by us, Zero to Hero Education, Canada. ("Zero to Hero").
 
@@ -5582,7 +5610,7 @@ At Zero to Hero we consider privacy to be a very important matter and as such we
 
 **Information collected automatically:**
 
-* Usage data: pages and features you visit, including , , , , , , , , , , , , ,  and ; videos you watch; interactions; and timestamps.
+* Usage data: pages and features you visit, including Explore Media, Music & Entertainment, Live TV, TV Shows, Search, Dictionary, Saved Words, Review, Reader, Web Reader, EBook Reader, Local Media, Watch History, Playlists and Liked Videos; videos you watch; interactions; and timestamps.
 * Device and network information: IP address, browser type, operating system, device type and approximate location derived from your IP address.
 
 **Browser extension data:**
@@ -5658,7 +5686,7 @@ You can block or delete cookies through your browser settings. Please note that 
 
 We retain personal information for as long as your account is active, or as long as needed to provide the Website, comply with legal obligations, resolve disputes and enforce our agreements.
 
-You can delete your account at any time from the  page using the Delete Account option, or by contacting us at the address below. When you delete your account, we will remove or anonymize your personal information, subject to records we are required to keep for legal, payment, tax or security purposes.
+You can delete your account at any time from the Profile page using the Delete Account option, or by contacting us at the address below. When you delete your account, we will remove or anonymize your personal information, subject to records we are required to keep for legal, payment, tax or security purposes.
 
 **Changes To This Privacy Policy**
 
@@ -5668,7 +5696,7 @@ We reserve the right to modify this privacy policy at any time, so please review
 
 If you would like to: access, correct, amend or delete any personal information we have about you, register a complaint, or simply want more information contact us at [jon.long@zerotohero.ca](mailto:jon.long@zerotohero.ca).
 ` },
-    { path: 'reading/epub', title: 'EPUB Reader', category: 'reading', content: `# EPUB Reader
+    { path: 'reading/epub', title: 'EBook Reader', category: 'reading', content: `# EBook Reader
 
 Read EPUB e-books with interactive word lookup, per-block translation, and progress that persists across sessions.
 
@@ -5676,7 +5704,7 @@ Read EPUB e-books with interactive word lookup, per-block translation, and progr
 
 ### Upload an EPUB
 
-1. Navigate to **Reading → EPUB Reader** in the menu
+1. Navigate to **Reading → EBook Reader** in the menu
 2. **Drag & drop** an \`.epub\` file onto the upload zone, or click **Browse** to select one from your device
 3. The cover image appears — tap it to start reading
 
@@ -5759,6 +5787,12 @@ After tokenization, every word is clickable. Tap or click any word to open the [
 
 Words you've previously saved are shown with a quick gloss — the first definition appears inline next to the word.
 
+## Pronunciation Guides
+
+Words in the reader can show a small pronunciation guide above them. For Chinese and Cantonese, you get pinyin or jyutping above each character. For Japanese, it's furigana above the kanji. Korean, Thai, and other languages written in their own script show a reading in the Latin alphabet. Languages written in the Latin alphabet don't show guides — the words are already readable.
+
+Turn guides on or off for each language in [Settings](/docs/general/settings) → Display → Phonetics.
+
 ## Translation
 
 Toggle the **Translation** switch in the page navigation bar to show or hide translations. This setting is remembered across sessions.
@@ -5785,7 +5819,7 @@ Your note is saved as you type. There's no save button — changes are saved to 
 ## See Also
 
 - [Web Reader](/docs/reading/web-reader) — Read web articles by URL without saving notes
-- [EPUB Reader](/docs/reading/epub) — Read EPUB books with chapter navigation
+- [EBook Reader](/docs/reading/epub) — Read EPUB books with chapter navigation
 - [Popup Dictionary](/docs/vocab/popup-dictionary) — How clicking words works
 - [Dictionary](/docs/vocab/dictionary) — Full dictionary features
 
@@ -5995,7 +6029,7 @@ The next time you see the word depends on your rating. Words you know well appea
 
 ## Review Modes
 
-Switch how you're tested with the toggle at the top of the Review screen.
+Switch how you're tested with the mode menu at the top of the Review screen (a dropdown on web, a native menu on mobile).
 
 - **Recall mode** — Recall the meaning from context. Flip the card to check the definition, then rate yourself.
 - **Choose mode** — Answer a multiple-choice question (the meaning, and for some languages the reading) before you can rate the card. It works like a small quiz.

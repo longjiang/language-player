@@ -36,6 +36,12 @@ After tokenization, every word is clickable. Tap or click any word to open the [
 
 Words you've previously saved are shown with a quick gloss — the first definition appears inline next to the word.
 
+## Pronunciation Guides
+
+Words in the reader can show a small pronunciation guide above them. For Chinese and Cantonese, you get pinyin or jyutping above each character. For Japanese, it's furigana above the kanji. Korean, Thai, and other languages written in their own script show a reading in the Latin alphabet. Languages written in the Latin alphabet don't show guides — the words are already readable.
+
+Turn guides on or off for each language in [{$title.settings}](/docs/general/settings) → {$setting.display} → {$setting.phonetics}.
+
 ## {$action.translation}
 
 Toggle the **{$action.translation}** switch in the page navigation bar to show or hide translations. This setting is remembered across sessions.

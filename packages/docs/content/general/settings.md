@@ -30,7 +30,16 @@ A live preview below the toggle shows how your text will look — you can adjust
 
 ### {$setting.phonetics}
 
-{$setting.phonetics} are pronunciation guides that appear with the text. For {$lang.zh}, this is {$word.pinyin} above characters. For {$lang.ja}, it's Furigana. For other languages, it's a romanized reading.
+{$setting.phonetics} are small pronunciation guides that appear above words. They help when the writing system doesn't tell you how a word sounds — pinyin above Chinese characters, for example, or furigana above Japanese kanji.
+
+You'll see them for languages that don't use the Latin alphabet:
+
+- **{$lang.zh}** — pinyin above each character. This includes Traditional Chinese and Literary Chinese.
+- **{$lang.yue}** — jyutping above each character.
+- **{$lang.ja}** — furigana above the kanji. Kana are left as they are.
+- **{$lang.ko}, {$lang.th}, and other languages written in their own script** — a reading in the Latin alphabet above each word, where one is available.
+
+Languages that use the Latin alphabet, like French, Spanish, or Vietnamese, don't show pronunciation guides. The letters are already readable, so there's nothing to add.
 
 **{$label.show_phonetics}** has three options:
 - **{$setting.phonetics_on_top}** — the pronunciation sits above each word

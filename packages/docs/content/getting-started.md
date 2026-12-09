@@ -88,7 +88,7 @@ Plans start at US$10/mo with a {$msg.money_back_guarantee}. See [{$title.subscri
 
 Open [{$title.settings}](/docs/general/settings) from your profile menu to adjust:
 
-- **{$setting.display}** — Theme, translation toggle, phonetics (pinyin, furigana), font size, character set
+- **{$setting.display}** — Theme, translation toggle, pronunciation guides (pinyin, furigana, romanization), font size, character set
 - **{$setting.playback}** — Playback speed, auto-pause, karaoke animation, smooth scrolling
 - **{$setting.speech}** — Text-to-speech voice and rate for word pronunciation
 - **{$setting.review}** — How many new vocabulary cards to introduce per day (default: 20)
