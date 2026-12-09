@@ -134,6 +134,28 @@ interface StoredIndex {
  *  read-modify-write and drop one another's entry. */
 let writeChain: Promise<unknown> = Promise.resolve();
 
+/**
+ * Warn when a language has image files but no index.
+ *
+ * That is the state an AsyncStorage reset, a failed read, or a container move
+ * leaves behind: the bytes survive, the index does not. It is the condition that
+ * made the old prune path destructive, so it is reported explicitly; the prune
+ * guard below is what keeps the files.
+ */
+async function noteLostIndex(l2: string): Promise<void> {
+  try {
+    const names = await FileSystem.readDirectoryAsync(imageReaderDir(l2));
+    if (names.length === 0) return;
+    // non-info-level: possible data loss — the stack trace shows which read lost
+    // the index while the bytes survived.
+    logwarn(
+      `[image-reader] no index for "${l2}" but ${names.length} image file(s) on disk — the gallery did not load`,
+    );
+  } catch {
+    // No directory: nothing stored for this language.
+  }
+}
+
 async function readIndex(): Promise<StoredIndex> {
   const raw = await AsyncStorage.getItem(STORAGE_KEY);
   if (!raw) return {};
@@ -159,7 +181,11 @@ export async function loadImageGallery(l2: string): Promise<PersistedImageGaller
   try {
     const index = await readIndex();
     const gallery = index[key];
-    if (!gallery || !Array.isArray(gallery.entries)) return null;
+    if (!gallery || !Array.isArray(gallery.entries)) {
+      // Files without an index: keep them (see indexLostL2s).
+      await noteLostIndex(key);
+      return null;
+    }
 
     const kept: PersistedImageEntry[] = [];
     let missing = 0;
@@ -303,6 +329,16 @@ async function pruneOrphanFiles(l2: string, keep: Set<string>): Promise<void> {
   const dir = imageReaderDir(l2);
   try {
     const names = await FileSystem.readDirectoryAsync(dir);
+    // An empty gallery must never be read as "delete everything": a lost or
+    // unreadable index would otherwise destroy every image in the directory.
+    if (keep.size === 0 && names.length > 0) {
+      // non-info-level: possible data loss — the stack trace identifies which
+      // save produced an empty gallery with files still present.
+      logwarn(
+        `[image-reader] refusing to prune "${l2}": ${names.length} file(s) on disk, none referenced by the gallery`,
+      );
+      return;
+    }
     for (const name of names) {
       if (keep.has(name)) continue;
       try {

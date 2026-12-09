@@ -250,15 +250,24 @@ Clicking the current image thumbnail opens a **full-size preview**:
 
 ## Persistence
 
-The gallery survives navigating away or a refresh/restart — **on web only** (see the mobile note below):
+The gallery survives navigating away or a restart, on both platforms:
 
 - **Web**: IndexedDB — `apps/web/src/lib/image-reader-store.ts`.
-- **Mobile**: **not persisted.** `apps/mobile/lib/image-reader-store.ts` does not exist; the mobile gallery lives in component `useState` (`apps/mobile/app/(tabs)/(reading)/image-reader.tsx:79–80`) and is **lost on restart**.
+- **Mobile**: `apps/mobile/lib/image-reader-store.ts` (SPEC-130 Phase 0) — a JSON index in
+  AsyncStorage (`lp_image_reader_v1`, keyed by L2) plus the bytes as files under
+  `documentDirectory/image_reader/<l2>/`. (Before Phase 0 the gallery lived in component
+  `useState` and was lost on restart; that is no longer true.)
 
-The paragraph below describes the **web** store only; mobile has no equivalent, so the "survives a restart" behaviour does not hold there.
+Both save each image's bytes + OCR result + title and the current selection, and restore them on
+mount. Images without a stored result are re-OCR'd lazily.
 
-It saves each image's base64 + OCR result + title and the current selection,
-and restores them on mount. Images without a stored result are re-OCR'd lazily.
+**A lost index never deletes the images (revised 2026-12-09).** Pruning unreferenced files is
+what makes a removal free the space, but the same step deletes the whole gallery when the index
+is empty or unreadable and the files are not — the state an AsyncStorage reset, a failed read or a
+container move leaves behind. An iPad hit exactly that: its index read as zero entries and
+`Documents/image_reader/fr/` then went to zero files. The store now refuses to prune a directory
+when the gallery being saved has no entries, and logs the condition instead of acting on it. A
+few unreferenced files are recoverable; a deleted gallery is not.
 
 ### The gallery is per language (revised 2026-12-05)
 

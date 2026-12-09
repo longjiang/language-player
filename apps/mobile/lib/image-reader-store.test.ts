@@ -189,6 +189,28 @@ describe('image reader gallery store', () => {
     await expect(readImageDataUrl(gallery!.entries[0]!.uri)).resolves.toBe('data:image/png;base64,AAAA');
   });
 
+  it('keeps image files when the index is lost instead of pruning them', async () => {
+    // Exactly the state an AsyncStorage reset leaves: bytes on disk, no index.
+    // Before the guard, the next save wrote an empty index and then pruned
+    // every file, turning a recoverable index loss into permanent data loss.
+    files.set(imageFileUri('ru', 'a', 'png'), 'AAAA');
+    await expect(loadImageGallery('ru')).resolves.toBeNull();
+
+    await saveImageGallery('ru', { entries: [], currentId: null });
+
+    expect(files.has(imageFileUri('ru', 'a', 'png'))).toBe(true);
+  });
+
+  it('refuses to prune a whole directory from an empty gallery', async () => {
+    // Second belt, independent of the lost-index bookkeeping: an empty gallery
+    // must never be read as "delete everything".
+    files.set(imageFileUri('en', 'a', 'png'), 'AAAA');
+
+    await saveImageGallery('en', { entries: [], currentId: null });
+
+    expect(files.has(imageFileUri('en', 'a', 'png'))).toBe(true);
+  });
+
   it('uses a per-language directory layout like the EPUB library', () => {
     expect(imageReaderDir('ja')).toBe('file:///documents/image_reader/ja/');
     // A missing L2 never produces a path that collides with a real language.

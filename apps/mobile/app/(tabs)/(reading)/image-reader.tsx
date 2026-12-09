@@ -296,6 +296,10 @@ export default function ImageReaderScreen() {
    *  empty initial state must never be written over an existing gallery. */
   const [galleryReady, setGalleryReady] = useState(false);
   const galleryReadyRef = useRef(false);
+  /** True once a stored gallery was actually read for this L2. Until then the
+   *  empty in-memory gallery is not the user's gallery, and persisting it would
+   *  overwrite a valid index (and, before the store's prune guard, its files). */
+  const galleryLoadedOkRef = useRef(false);
   /** Key whose gallery currently sits in `images` (a save landing after an L2
    *  switch must not write the new language's gallery under the old one). */
   const galleryKeyRef = useRef(galleryL2);
@@ -481,6 +485,9 @@ export default function ImageReaderScreen() {
     }
     const key = galleryKeyRef.current;
     if (!key || !galleryReadyRef.current) return;
+    // Nothing loaded and nothing in memory: this is not a gallery the user
+    // emptied, it is a gallery we could not read. Saving it would erase the index.
+    if (!galleryLoadedOkRef.current && imagesRef.current.length === 0) return;
     const stored: PersistedImageGallery | null = await saveImageGallery(key, {
       entries: imagesRef.current.map((im) => ({
         id: im.id,
@@ -556,10 +563,14 @@ export default function ImageReaderScreen() {
     setNotice(null);
     setGalleryReady(false);
     galleryReadyRef.current = false;
+    galleryLoadedOkRef.current = false;
     galleryKeyRef.current = galleryL2;
     void (async () => {
       const gallery: PersistedImageGallery | null = await loadImageGallery(galleryL2);
       if (cancelled) return;
+      // `null` means no index was read (a new language, or the index was lost),
+      // which is not the same as an empty gallery.
+      galleryLoadedOkRef.current = gallery !== null;
       const restored: ImageEntry[] = (gallery?.entries ?? []).map((e) => ({
         id: e.id,
         name: e.name,
