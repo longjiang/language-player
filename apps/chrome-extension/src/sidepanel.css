@@ -14,6 +14,9 @@
   --muted-foreground: 215 14% 46%;
   --accent: 24 100% 62%;
   --accent-foreground: 0 0% 100%;
+  /* Pro/upgrade accent (SPEC-134 §2). */
+  --pro: 38 92% 50%;
+  --pro-foreground: 30 70% 10%;
   --destructive: 0 84% 60%;
   --destructive-foreground: 0 0% 100%;
   --border: 214 20% 85%;
@@ -37,6 +40,9 @@
   --muted-foreground: 215 14% 56%;
   --accent: 24 100% 58%;
   --accent-foreground: 0 0% 100%;
+  /* Pro/upgrade accent (SPEC-134 §2) — same yellow in both themes. */
+  --pro: 38 92% 50%;
+  --pro-foreground: 30 70% 10%;
   --destructive: 0 72% 51%;
   --destructive-foreground: 0 0% 100%;
   --border: 230 20% 22%;

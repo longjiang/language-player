@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { couponTitle, formatCouponDate, type FeaturedCoupon } from '@langplayer/utils';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log } from '@/lib/logger';
 
@@ -10,21 +11,13 @@ import { log } from '@/lib/logger';
  * A sale is a featured coupon: the server decides whether one is on and how
  * much it costs, using the same arithmetic as checkout. There is no client
  * clock and no hardcoded date — changing a campaign is an admin action.
+ *
+ * The response type and the two formatters live in `@langplayer/utils`
+ * (SPEC-134 §7) so the extension renders the same sale line; they are
+ * re-exported here for the existing web call sites.
  */
-export interface FeaturedCoupon {
-  code: string;
-  publicTitle: string;
-  publicTitleI18n: Record<string, string>;
-  plan: string;
-  currency: string;
-  discountType: 'percent' | 'amount';
-  percentOff: number | null;
-  amountOffCents: number | null;
-  regularCents: number;
-  finalCents: number;
-  expiresAt: string;
-  expiresTimezone: string;
-}
+export type { FeaturedCoupon };
+export { couponTitle, formatCouponDate };
 
 /** Matches the endpoint's 60s cache, so a campaign start/end is picked up
  *  within a minute without a reload. */
@@ -93,14 +86,4 @@ export function useFeaturedCoupon(): { coupon: FeaturedCoupon | null; loaded: bo
   }, []);
 
   return { coupon, loaded };
-}
-
-/** The campaign title in the viewer's locale, falling back to English. */
-export function couponTitle(coupon: FeaturedCoupon, locale: string): string {
-  return coupon.publicTitleI18n?.[locale]?.trim() || coupon.publicTitle;
-}
-
-/** Format the coupon's expiry in the viewer's locale. */
-export function formatCouponDate(iso: string, locale: string): string {
-  return new Date(iso).toLocaleDateString(locale, { month: 'short', day: 'numeric' });
 }

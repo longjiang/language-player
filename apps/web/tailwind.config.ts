@@ -35,6 +35,12 @@ const config: Config = {
           DEFAULT: 'hsl(var(--accent))',
           foreground: 'hsl(var(--accent-foreground))',
         },
+        // Pro/upgrade accent (SPEC-134 §2) — CTA fill, banner border/tint,
+        // Pro badges. `warning` keeps its own meaning (real warnings).
+        pro: {
+          DEFAULT: 'hsl(var(--pro))',
+          foreground: 'hsl(var(--pro-foreground))',
+        },
         popover: {
           DEFAULT: 'hsl(var(--popover))',
           foreground: 'hsl(var(--popover-foreground))',

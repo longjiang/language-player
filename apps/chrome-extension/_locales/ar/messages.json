@@ -229,10 +229,50 @@
     "message": "الترقية إلى النسخة المتقدمة"
   },
   "upgradeToProBanner": {
-    "message": "قم بالترقية إلى برو للحصول على نصوص كاملة، وأمثلة غير محدودة للكلمات، والمزيد."
+    "message": "قم بالترقية إلى برو للحصول على نصوص كاملة، وأمثلة غير محدودة للكلمات، وميزات الذكاء الاصطناعي، والمزيد."
   },
   "freeSubtitleLimitReached": {
     "message": "لقد وصلت إلى نهاية أسطر الترجمة المجانية."
+  },
+  "freeWordExamplesLimit": {
+    "message": "لقد وصلت إلى الحد الأقصى من أمثلة الكلمات المجانية."
+  },
+  "freeNewCardsLimitReason": {
+    "message": "يمكن للحسابات المجانية إضافة ما يصل إلى 20 بطاقة جديدة يوميًا."
+  },
+  "aiChatProBanner": {
+    "message": "الدردشة بالذكاء الاصطناعي ميزة Pro."
+  },
+  "saleBanner": {
+    "message": "$title$: خصم $pct$% على Pro مدى الحياة",
+    "placeholders": {
+      "title": {
+        "content": "$1",
+        "example": "Summer sale"
+      },
+      "pct": {
+        "content": "$2",
+        "example": "40"
+      }
+    }
+  },
+  "saleUseCode": {
+    "message": "استخدم الرمز $code$",
+    "placeholders": {
+      "code": {
+        "content": "$1",
+        "example": "SUMMER"
+      }
+    }
+  },
+  "saleOfferEnds": {
+    "message": "ينتهي العرض في $date$",
+    "placeholders": {
+      "date": {
+        "content": "$1",
+        "example": "Aug 31"
+      }
+    }
   },
   "confirm": {
     "message": "تأكيد"

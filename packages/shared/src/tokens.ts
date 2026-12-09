@@ -111,6 +111,14 @@ export interface SemanticColors {
   successForeground: string;
   warning: string;
   warningForeground: string;
+  /**
+   * Pro/upgrade accent (SPEC-134 §2). One yellow for anything Pro: the CTA
+   * fill, the banner border/tint, and Pro badges. Deliberately aliased to the
+   * saved-word yellow today; `warning` keeps its own meaning (real warnings).
+   */
+  pro: string;
+  /** Text/icon on a `pro` fill — dark on yellow for contrast. */
+  proForeground: string;
   /** Background of highlighted text (matched term, search hit, highlighted run). */
   highlight: string;
   /** Foreground of highlighted text — bright brand purple in dark mode. */
@@ -142,6 +150,10 @@ export const lightSemantic: SemanticColors = {
   successForeground: '0 0% 100%',
   warning: colors.yellow[500],
   warningForeground: '0 0% 100%',
+  // Pro accent (SPEC-134 §2): the saved-word yellow, with a dark on-color so
+  // the CTA label and badges stay readable on the fill in both themes.
+  pro: colors.yellow[500],
+  proForeground: '30 70% 10%',
   // Highlighted text (one look for term marks, search hits, and highlighted
   // runs — SPEC-046 §1.4). Light foreground is the brand purple, so light mode
   // renders exactly as before; the background is the single highlight tint
@@ -176,6 +188,9 @@ export const darkSemantic: SemanticColors = {
   successForeground: '0 0% 100%',
   warning: colors.yellow[500],
   warningForeground: '0 0% 100%',
+  // Pro accent (SPEC-134 §2) — same yellow in both themes.
+  pro: colors.yellow[500],
+  proForeground: '30 70% 10%',
   // Highlighted text, dark mode: the tinted background stays purple, and the
   // foreground is a bright version of the brand token (274 60% 66% → #af74dc,
   // 3.78:1 on the tint). A dark primary foreground was illegible (≈1.6:1);

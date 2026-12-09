@@ -229,10 +229,50 @@
     "message": "升級成專業版"
   },
   "upgradeToProBanner": {
-    "message": "升級至專業版以取得完整逐字稿、不限數量的單字範例等更多功能。"
+    "message": "升級至專業版以取得完整逐字稿、不限數量的單字範例、AI 功能等更多功能。"
   },
   "freeSubtitleLimitReached": {
     "message": "您已到達免費字幕行的末尾。"
+  },
+  "freeWordExamplesLimit": {
+    "message": "您已用完免費單字範例的額度。"
+  },
+  "freeNewCardsLimitReason": {
+    "message": "免費帳戶每天最多可新增 20 張新卡片。"
+  },
+  "aiChatProBanner": {
+    "message": "AI 聊天是 Pro 功能。"
+  },
+  "saleBanner": {
+    "message": "$title$：終身 Pro 現折 $pct$%",
+    "placeholders": {
+      "title": {
+        "content": "$1",
+        "example": "Summer sale"
+      },
+      "pct": {
+        "content": "$2",
+        "example": "40"
+      }
+    }
+  },
+  "saleUseCode": {
+    "message": "使用優惠碼 $code$",
+    "placeholders": {
+      "code": {
+        "content": "$1",
+        "example": "SUMMER"
+      }
+    }
+  },
+  "saleOfferEnds": {
+    "message": "優惠截止 $date$",
+    "placeholders": {
+      "date": {
+        "content": "$1",
+        "example": "Aug 31"
+      }
+    }
   },
   "confirm": {
     "message": "確認"

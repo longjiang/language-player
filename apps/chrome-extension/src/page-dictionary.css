@@ -25,6 +25,10 @@
   --lpv-muted-foreground: var(--muted-foreground);
   --lpv-border: var(--border);
   --lpv-warning: var(--accent);
+  /* Pro/upgrade accent (SPEC-134 §2) — the frame's own document, so it must
+   * map the token explicitly instead of relying on content.css's block. */
+  --lpv-pro: var(--pro);
+  --lpv-pro-foreground: var(--pro-foreground);
   --lpv-destructive: var(--destructive);
 }
 

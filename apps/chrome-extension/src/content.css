@@ -16,6 +16,9 @@
   /* On-color for the warning button (dark text on the amber fill): readable in
    * both themes, unlike --lpv-primary-foreground which is white. */
   --lpv-warning-foreground: 30 70% 10%;
+  /* Pro/upgrade accent (SPEC-134 §2) — one yellow for anything Pro. */
+  --lpv-pro: 38 92% 50%;
+  --lpv-pro-foreground: 30 70% 10%;
   --lpv-destructive: 0 72% 51%;
 }
 
@@ -31,6 +34,8 @@
     --lpv-border: 214 20% 85%;
     --lpv-warning: 38 92% 42%;
     --lpv-warning-foreground: 30 70% 10%;
+    --lpv-pro: 38 92% 50%;
+    --lpv-pro-foreground: 30 70% 10%;
     --lpv-destructive: 0 84% 45%;
   }
 }

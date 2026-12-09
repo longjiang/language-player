@@ -229,10 +229,50 @@
     "message": "Atualizar para Pro"
   },
   "upgradeToProBanner": {
-    "message": "Atualize para o Pro para obter transcrições completas, exemplos de palavras ilimitados e muito mais."
+    "message": "Atualize para o Pro para obter transcrições completas, exemplos de palavras ilimitados, recursos de IA e muito mais."
   },
   "freeSubtitleLimitReached": {
     "message": "Você chegou ao fim das linhas de legenda gratuitas."
+  },
+  "freeWordExamplesLimit": {
+    "message": "Você atingiu o limite de exemplos de palavras gratuitos."
+  },
+  "freeNewCardsLimitReason": {
+    "message": "Contas gratuitas podem adicionar até 20 novos cartões por dia."
+  },
+  "aiChatProBanner": {
+    "message": "O chat com IA é um recurso Pro."
+  },
+  "saleBanner": {
+    "message": "$title$: $pct$% de desconto no Pro vitalício",
+    "placeholders": {
+      "title": {
+        "content": "$1",
+        "example": "Summer sale"
+      },
+      "pct": {
+        "content": "$2",
+        "example": "40"
+      }
+    }
+  },
+  "saleUseCode": {
+    "message": "Use o código $code$",
+    "placeholders": {
+      "code": {
+        "content": "$1",
+        "example": "SUMMER"
+      }
+    }
+  },
+  "saleOfferEnds": {
+    "message": "A oferta termina em $date$",
+    "placeholders": {
+      "date": {
+        "content": "$1",
+        "example": "Aug 31"
+      }
+    }
   },
   "confirm": {
     "message": "Confirmar"

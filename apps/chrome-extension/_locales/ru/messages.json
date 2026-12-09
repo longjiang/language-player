@@ -229,10 +229,50 @@
     "message": "Обновить до Pro"
   },
   "upgradeToProBanner": {
-    "message": "Перейдите на Pro для полных стенограмм, неограниченного количества примеров слов и многого другого."
+    "message": "Перейдите на Pro для полных стенограмм, неограниченного количества примеров слов, функций ИИ и многого другого."
   },
   "freeSubtitleLimitReached": {
     "message": "Вы достигли конца бесплатных строк субтитров."
+  },
+  "freeWordExamplesLimit": {
+    "message": "Вы достигли предела бесплатных примеров слов."
+  },
+  "freeNewCardsLimitReason": {
+    "message": "Бесплатные аккаунты могут добавлять до 20 новых карточек в день."
+  },
+  "aiChatProBanner": {
+    "message": "ИИ-чат — это функция Pro."
+  },
+  "saleBanner": {
+    "message": "$title$: скидка $pct$% на пожизненный Pro",
+    "placeholders": {
+      "title": {
+        "content": "$1",
+        "example": "Summer sale"
+      },
+      "pct": {
+        "content": "$2",
+        "example": "40"
+      }
+    }
+  },
+  "saleUseCode": {
+    "message": "Используйте код $code$",
+    "placeholders": {
+      "code": {
+        "content": "$1",
+        "example": "SUMMER"
+      }
+    }
+  },
+  "saleOfferEnds": {
+    "message": "Предложение действует до $date$",
+    "placeholders": {
+      "date": {
+        "content": "$1",
+        "example": "Aug 31"
+      }
+    }
   },
   "confirm": {
     "message": "Подтвердить"

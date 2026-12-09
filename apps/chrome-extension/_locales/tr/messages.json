@@ -229,10 +229,50 @@
     "message": "Pro'ya Yükselt"
   },
   "upgradeToProBanner": {
-    "message": "Tam transkriptler, sınırsız sözcük örneği ve daha fazlası için Pro'ya yükseltin."
+    "message": "Tam transkriptler, sınırsız sözcük örnekleri, AI özellikleri ve daha fazlası için Pro'ya yükseltin."
   },
   "freeSubtitleLimitReached": {
     "message": "Ücretsiz altyazı satırlarının sonuna ulaştınız."
+  },
+  "freeWordExamplesLimit": {
+    "message": "Ücretsiz sözcük örneği sınırına ulaştınız."
+  },
+  "freeNewCardsLimitReason": {
+    "message": "Ücretsiz hesaplar günde en fazla 20 yeni kart ekleyebilir."
+  },
+  "aiChatProBanner": {
+    "message": "AI Sohbet bir Pro özelliğidir."
+  },
+  "saleBanner": {
+    "message": "$title$: ömür boyu Pro'da %$pct$ indirim",
+    "placeholders": {
+      "title": {
+        "content": "$1",
+        "example": "Summer sale"
+      },
+      "pct": {
+        "content": "$2",
+        "example": "40"
+      }
+    }
+  },
+  "saleUseCode": {
+    "message": "$code$ kodunu kullan",
+    "placeholders": {
+      "code": {
+        "content": "$1",
+        "example": "SUMMER"
+      }
+    }
+  },
+  "saleOfferEnds": {
+    "message": "Teklif $date$ tarihinde sona eriyor",
+    "placeholders": {
+      "date": {
+        "content": "$1",
+        "example": "Aug 31"
+      }
+    }
   },
   "confirm": {
     "message": "Onayla"

@@ -24,6 +24,8 @@
     --success-foreground: 0 0% 100%;
     --warning: 38 92% 50%;
     --warning-foreground: 0 0% 100%;
+    --pro: 38 92% 50%;
+    --pro-foreground: 30 70% 10%;
     --highlight: 274 45% 88%;
     --highlight-foreground: 274 60% 38%;
     --border: 214 20% 85%;
@@ -52,6 +54,8 @@
     --success-foreground: 0 0% 100%;
     --warning: 38 92% 50%;
     --warning-foreground: 0 0% 100%;
+    --pro: 38 92% 50%;
+    --pro-foreground: 30 70% 10%;
     --highlight: 274 45% 26%;
     --highlight-foreground: 274 60% 66%;
     --border: 230 20% 22%;

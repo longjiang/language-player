@@ -102,6 +102,8 @@ export {
 export { createLogger, getLogLevel, setLogLevel } from './logger';
 export type { Logger } from './logger';
 export { md5 } from './md5';
+export { couponTitle, formatCouponDate } from './coupon';
+export type { FeaturedCoupon } from './coupon';
 export { useEntryCache, useEntryByIdCache } from './use-entry-cache';
 export { TokenCache } from './token-cache';
 export { parseSubtitles, detectSubtitleFormat } from './subtitle-parser';

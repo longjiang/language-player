@@ -37,6 +37,8 @@ module.exports = {
         'success-foreground': 'hsl(var(--success-foreground) / <alpha-value>)',
         warning: 'hsl(var(--warning) / <alpha-value>)',
         'warning-foreground': 'hsl(var(--warning-foreground) / <alpha-value>)',
+        pro: 'hsl(var(--pro) / <alpha-value>)',
+        'pro-foreground': 'hsl(var(--pro-foreground) / <alpha-value>)',
         highlight: 'hsl(var(--highlight) / <alpha-value>)',
         'highlight-foreground': 'hsl(var(--highlight-foreground) / <alpha-value>)',
         border: 'hsl(var(--border) / <alpha-value>)',
@@ -49,8 +51,6 @@ module.exports = {
         semibold: ['Inter_600SemiBold'],
         bold: ['Inter_700Bold'],
         mono: ['JetBrains Mono'],
-        // Phonetic readings (SPEC-131): the IPA face, never the system font.
-        ipa: ['LPPhonetic'],
       },
     },
   },

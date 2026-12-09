@@ -229,10 +229,50 @@
     "message": "Auf Pro upgraden"
   },
   "upgradeToProBanner": {
-    "message": "Upgrade auf Pro für vollständige Transkripte, unbegrenzte Wortbeispiele und mehr."
+    "message": "Upgrade auf Pro für vollständige Transkripte, unbegrenzte Wortbeispiele, KI-Funktionen und mehr."
   },
   "freeSubtitleLimitReached": {
     "message": "Du hast das Ende der kostenlosen Untertitelzeilen erreicht."
+  },
+  "freeWordExamplesLimit": {
+    "message": "Du hast das Limit für kostenlose Wortbeispiele erreicht."
+  },
+  "freeNewCardsLimitReason": {
+    "message": "Kostenlose Konten können täglich bis zu 20 neue Karten hinzufügen."
+  },
+  "aiChatProBanner": {
+    "message": "KI-Chat ist eine Pro-Funktion."
+  },
+  "saleBanner": {
+    "message": "$title$: $pct$% Rabatt auf Lifetime Pro",
+    "placeholders": {
+      "title": {
+        "content": "$1",
+        "example": "Summer sale"
+      },
+      "pct": {
+        "content": "$2",
+        "example": "40"
+      }
+    }
+  },
+  "saleUseCode": {
+    "message": "Code $code$ verwenden",
+    "placeholders": {
+      "code": {
+        "content": "$1",
+        "example": "SUMMER"
+      }
+    }
+  },
+  "saleOfferEnds": {
+    "message": "Angebot endet am $date$",
+    "placeholders": {
+      "date": {
+        "content": "$1",
+        "example": "Aug 31"
+      }
+    }
   },
   "confirm": {
     "message": "Bestätigen"

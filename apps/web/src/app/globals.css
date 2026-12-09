@@ -47,6 +47,9 @@
     --accent-foreground: 0 0% 100%;
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
+    /* Pro/upgrade accent (SPEC-134 §2). One yellow for anything Pro. */
+    --pro: 38 92% 50%;
+    --pro-foreground: 30 70% 10%;
     --highlight: 274 45% 88%;
     --highlight-foreground: 274 60% 38%;
     --border: 214 20% 85%;
@@ -72,6 +75,9 @@
     --accent-foreground: 0 0% 100%;
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
+    /* Pro/upgrade accent (SPEC-134 §2) — same yellow in both themes. */
+    --pro: 38 92% 50%;
+    --pro-foreground: 30 70% 10%;
     --highlight: 274 45% 26%;
     --highlight-foreground: 274 60% 66%;
     --border: 230 20% 22%;

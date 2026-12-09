@@ -229,10 +229,50 @@
     "message": "프로로 업그레이드"
   },
   "upgradeToProBanner": {
-    "message": "Pro로 업그레이드하여 전체 대본, 무제한 단어 예시 등을 이용하세요."
+    "message": "Pro로 업그레이드하여 전체 대본, 무제한 단어 예시, AI 기능 등을 이용하세요."
   },
   "freeSubtitleLimitReached": {
     "message": "무료 자막 줄의 끝에 도달했습니다."
+  },
+  "freeWordExamplesLimit": {
+    "message": "무료 단어 예시 한도에 도달했습니다."
+  },
+  "freeNewCardsLimitReason": {
+    "message": "무료 계정은 하루에 최대 20장의 새 카드를 추가할 수 있습니다."
+  },
+  "aiChatProBanner": {
+    "message": "AI 채팅은 프로 기능입니다."
+  },
+  "saleBanner": {
+    "message": "$title$: 평생 Pro $pct$% 할인",
+    "placeholders": {
+      "title": {
+        "content": "$1",
+        "example": "Summer sale"
+      },
+      "pct": {
+        "content": "$2",
+        "example": "40"
+      }
+    }
+  },
+  "saleUseCode": {
+    "message": "코드 $code$ 사용",
+    "placeholders": {
+      "code": {
+        "content": "$1",
+        "example": "SUMMER"
+      }
+    }
+  },
+  "saleOfferEnds": {
+    "message": "$date$까지 진행",
+    "placeholders": {
+      "date": {
+        "content": "$1",
+        "example": "Aug 31"
+      }
+    }
   },
   "confirm": {
     "message": "확인"

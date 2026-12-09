@@ -139,6 +139,13 @@ const CSV_LOOKUP = {
   'upgradeToPro': 'action.upgrade_to_pro',
   'upgradeToProBanner': 'msg.upgrade_to_pro_banner',
   'freeSubtitleLimitReached': 'msg.free_subtitle_limit_reached',
+  // Unified Pro banner block explanations + sale line (SPEC-134).
+  'freeWordExamplesLimit': 'msg.free_word_examples_limit',
+  'freeNewCardsLimitReason': 'msg.free_new_cards_limit_reason',
+  'aiChatProBanner': 'msg.ai_chat_pro_banner',
+  'saleBanner': 'msg.sale_banner',
+  'saleUseCode': 'msg.sale_use_code',
+  'saleOfferEnds': 'msg.sale_offer_ends',
   'popupEmailPlaceholder': 'placeholder.email',
   'popupPasswordPlaceholder': 'placeholder.password',
   'noTranscriptFound': 'subtitle.subtitles_unavailable',

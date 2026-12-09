@@ -21,6 +21,12 @@ export const ICON_DESTRUCTIVE = hslToHex(darkSemantic.destructive);
 /** Warning/amber color (pro badges, attention indicators). */
 export const ICON_WARNING = hslToHex(darkSemantic.warning);
 
+/** Pro/upgrade accent (SPEC-134 §2) — CTA fill, banner border/tint, Pro badges. */
+export const ICON_PRO = hslToHex(darkSemantic.pro);
+
+/** Text/icon on a Pro fill (dark on yellow). */
+export const ICON_ON_PRO = hslToHex(darkSemantic.proForeground);
+
 /** Saved word bookmark — amber-500 filled. */
 export const ICON_SAVED = hslToHex(darkSemantic.warning);
 
