@@ -62,6 +62,8 @@ export const PROMO_IDS = {
   webYoutubeExtension: { id: 'web-youtube-extension', scope: 'browser' },
   /** A6 — the Explore "learn from the shows you already watch" card. */
   webStreamingExtension: { id: 'web-streaming-extension', scope: 'browser' },
+  /** A7 — the Web Reader's "popup dictionary on any browser tab" banner. */
+  webReaderExtension: { id: 'web-reader-extension', scope: 'browser' },
   /** B2 — the mobile "send this to your computer" line. */
   mobileSendToComputer: { id: 'mobile-send-to-computer', scope: 'mobile' },
   /** C2 — the extension "review your saved words" banner under Save. */

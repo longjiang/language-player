@@ -1843,7 +1843,7 @@
         "syncs_everywhere": "保存した単語と復習は<webapp>ウェブアプリ</webapp>と<ext>Chrome拡張機能</ext>に同期されます。",
         "take_on_phone": "スマートフォンでも続ける",
         "webreader_extension_computer": "パソコンでは拡張機能がその場で処理します——貼り付け不要、どのサイトでも。",
-        "webreader_in_place": "ここでページを読むにはURLを貼り付けます。拡張機能ならどのサイトでもその場で読めます。",
+        "webreader_extension_cta": "<ext>Chrome ブラウザ拡張機能</ext>をダウンロードすると、どのブラウザタブでもポップアップ辞書を直接使えます。",
         "where_to_study": "どこで学ぶか",
         "youtube_own_page": "YouTube 本体でこの字幕を——コメントもそのまま"
     },

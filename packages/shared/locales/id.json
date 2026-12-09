@@ -1843,7 +1843,7 @@
         "syncs_everywhere": "Kata tersimpan dan ulangan tersinkron ke <webapp>aplikasi web</webapp> dan <ext>ekstensi Chrome</ext>.",
         "take_on_phone": "Lanjutkan di ponsel",
         "webreader_extension_computer": "Di komputer, ekstensi melakukannya langsung di tempat — tanpa menempel URL, di situs mana pun.",
-        "webreader_in_place": "Membaca halaman di sini berarti menempelkan URL. Ekstensi melakukannya langsung di situs mana pun.",
+        "webreader_extension_cta": "Unduh <ext>ekstensi browser Chrome</ext> kami dan gunakan kamus popup kami langsung di tab browser mana pun.",
         "where_to_study": "Di mana belajar",
         "youtube_own_page": "Dapatkan subtitle ini di youtube.com — lengkap dengan komentar"
     },

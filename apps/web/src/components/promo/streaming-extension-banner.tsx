@@ -1,9 +1,8 @@
 'use client';
 
-import { Plus, X } from 'lucide-react';
-import { useT } from '@/hooks/use-t';
-import { usePromoDismissal } from '@/hooks/use-promo-dismissal';
-import { PLATFORM_LINKS, PROMO_IDS } from '@langplayer/shared';
+import { Plus } from 'lucide-react';
+import { PROMO_IDS } from '@langplayer/shared';
+import { ExtensionBanner } from './extension-banner';
 
 /**
  * Explore's streaming-site banner (SPEC-133 A6).
@@ -72,44 +71,11 @@ function ServiceTiles() {
 }
 
 export function StreamingExtensionBanner() {
-  const t = useT();
-  const { dismissed, dismiss, ready } = usePromoDismissal(PROMO_IDS.webStreamingExtension);
-  if (!ready || dismissed) return null;
-
-  const linkClass = 'font-medium text-primary hover:underline';
-  const external = 'noopener noreferrer';
-
   return (
-    <aside className="relative mb-6 flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 pr-10">
-      <ServiceTiles />
-
-      {/* The inline link is the only call to action — no button. */}
-      <div className="min-w-0 flex-1">
-        <p className="text-sm text-muted-foreground">
-          {t.rich('promo.streaming_shows', {
-            ext: (chunks) => (
-              <a
-                href={PLATFORM_LINKS.chrome}
-                target="_blank"
-                rel={external}
-                className={linkClass}
-              >
-                {chunks}
-              </a>
-            ),
-          })}
-        </p>
-      </div>
-
-      <button
-        type="button"
-        onClick={dismiss}
-        aria-label={t('promo.dont_show_again')}
-        title={t('promo.dont_show_again')}
-        className="absolute right-2 top-2 rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-      >
-        <X className="h-4 w-4" />
-      </button>
-    </aside>
+    <ExtensionBanner
+      promo={PROMO_IDS.webStreamingExtension}
+      messageKey="promo.streaming_shows"
+      leading={<ServiceTiles />}
+    />
   );
 }

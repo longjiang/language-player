@@ -1843,7 +1843,7 @@
         "syncs_everywhere": "Las palabras guardadas y el repaso se sincronizan con la <webapp>app web</webapp> y la <ext>extensión de Chrome</ext>.",
         "take_on_phone": "Llévatelas al móvil",
         "webreader_extension_computer": "En un ordenador, la extensión lo hace en la propia página: sin pegar nada, en cualquier sitio.",
-        "webreader_in_place": "Leer páginas aquí implica pegar una URL. La extensión lo hace en el sitio, en cualquier web.",
+        "webreader_extension_cta": "Descarga nuestra <ext>extensión de navegador Chrome</ext> y usa nuestro diccionario emergente directamente en cualquier pestaña.",
         "where_to_study": "Dónde estudiar",
         "youtube_own_page": "Estos subtítulos en youtube.com — con comentarios incluidos"
     },

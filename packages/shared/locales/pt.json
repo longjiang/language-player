@@ -1843,7 +1843,7 @@
         "syncs_everywhere": "As palavras salvas e a revisão sincronizam com o <webapp>app web</webapp> e a <ext>extensão do Chrome</ext>.",
         "take_on_phone": "Leve para o telemóvel",
         "webreader_extension_computer": "No computador, a extensão faz isso na própria página — sem colar, em qualquer site.",
-        "webreader_in_place": "Ler páginas aqui exige colar um URL. A extensão faz isso na própria página, em qualquer site.",
+        "webreader_extension_cta": "Baixe a nossa <ext>extensão de navegador Chrome</ext> e use nosso dicionário pop-up diretamente em qualquer aba.",
         "where_to_study": "Onde estudar",
         "youtube_own_page": "Estas legendas no próprio youtube.com — com comentários"
     },

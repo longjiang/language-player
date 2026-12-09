@@ -1843,7 +1843,7 @@
         "syncs_everywhere": "تتزامن الكلمات المحفوظة والمراجعات مع <webapp>تطبيق الويب</webapp> و<ext>إضافة Chrome</ext>.",
         "take_on_phone": "تابعها على هاتفك",
         "webreader_extension_computer": "على الحاسوب، تفعل الإضافة ذلك في مكانه — دون لصق، على أي موقع.",
-        "webreader_in_place": "قراءة الصفحات هنا تتطلب لصق عنوان URL. الإضافة تفعل ذلك في مكانه على أي موقع.",
+        "webreader_extension_cta": "نزّل <ext>إضافة متصفح Chrome</ext> واستخدم قاموسنا المنبثق مباشرةً في أي تبويب متصفح.",
         "where_to_study": "أين تتعلم",
         "youtube_own_page": "احصل على هذه الترجمات على youtube.com نفسه — مع التعليقات"
     },

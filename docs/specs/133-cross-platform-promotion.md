@@ -345,13 +345,20 @@ component says so at the constant.
 Keep it out of the coupon banner slot (ADR-0054) and out of the grid itself.
 Effort: M. Dismissible.
 
-**A7 — Web Reader: "The extension does this in place."**
-The Web Reader asks for a URL and returns a tokenized article. Under the
-article, one line: "Reading pages here means pasting a URL. The extension does
-it in place, on any site, without leaving the page." Link: the extension listing.
-This is the honest, specific difference (§3.1) and it speaks to a user who has
-already proved they want to read the web with Language Player. Effort: S.
-No dismissal needed (a quiet footer, not a card).
+**A7 — Web Reader: the popup-dictionary banner.**
+The Web Reader asks for a URL and returns a tokenized article. Shipped (owner
+request, 2026-12-08) as the **same banner design as Explore without the brand
+tiles**: the sentence "Download our <ext>Chrome browser extension</ext> and use
+our popup dictionary directly on any browser tab." with the linked phrase as the
+only call to action, and a dismiss ×. Both surface banners are the one
+`ExtensionBanner` component; Explore passes the tile cluster, the Reader passes
+nothing.
+
+Placed in the reader's **empty state**, above the reading suggestions — not
+under the article. The reader is paginated, so an article footer would only
+appear on the last page, and the empty state is exactly the moment a URL is
+about to be pasted, which is what the extension removes. Dismissal is
+`webReaderExtension` (`browser` scope). Effort: S.
 
 **A8 — Review page footer: "You can continue reviewing these cards from the
 mobile app."**
@@ -797,7 +804,7 @@ get no anchor param.
 | `promo.read_on_phone` | "Read on your phone or tablet — your place syncs" | A4 |
 | `promo.youtube_own_page` | "Get these subtitles on youtube.com itself — comments and all" | A5 |
 | `promo.streaming_shows` | "Learn from the shows you already watch — the extension adds clickable subtitles on Netflix, Prime Video, Disney+, Hulu and Max" | A6 (in-product only; never store metadata) |
-| `promo.webreader_in_place` | "Reading pages here means pasting a URL. The extension does it in place, on any site." | A7 |
+| `promo.webreader_extension_cta` | "Download our <ext>Chrome browser extension</ext> and use our popup dictionary directly on any browser tab." | A7 |
 | `promo.webreader_extension_computer` | "On a computer, the browser extension does this in place — no pasting, any site." | B5 |
 | `promo.review_continue_web` | "You can continue reviewing these cards on the web." | B4 (`web` is the link) |
 | `promo.review_continue_mobile` | "You can continue reviewing these cards from the mobile app." | A8 (`mobile app` is the link) |

@@ -1821,7 +1821,7 @@
         "syncs_everywhere": "收藏的单词和复习进度会同步到<webapp>网页应用</webapp>和<ext>Chrome 扩展程序</ext>。",
         "take_on_phone": "在手机上继续",
         "webreader_extension_computer": "在电脑上，浏览器扩展可以直接就地处理——无需粘贴，支持任何网站。",
-        "webreader_in_place": "在这里阅读网页需要粘贴网址。扩展程序可在任何网站上就地阅读。",
+        "webreader_extension_cta": "下载我们的<ext>Chrome 浏览器扩展</ext>，即可在任意浏览器标签页中使用弹出词典。",
         "where_to_study": "在哪里学习",
         "youtube_own_page": "在 youtube.com 上获得同样的字幕——评论等功能都在"
     },

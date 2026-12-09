@@ -1843,7 +1843,7 @@
         "syncs_everywhere": "Les mots enregistrés et les révisions se synchronisent avec l'<webapp>application web</webapp> et l'<ext>extension Chrome</ext>.",
         "take_on_phone": "Emportez-les sur votre téléphone",
         "webreader_extension_computer": "Sur ordinateur, l'extension le fait sur place — sans coller d'URL, sur n'importe quel site.",
-        "webreader_in_place": "Lire des pages ici suppose de coller une URL. L'extension le fait sur place, sur n'importe quel site.",
+        "webreader_extension_cta": "Téléchargez notre <ext>extension de navigateur Chrome</ext> et utilisez notre dictionnaire contextuel directement dans n'importe quel onglet.",
         "where_to_study": "Où étudier",
         "youtube_own_page": "Ces sous-titres sur youtube.com même — commentaires compris"
     },

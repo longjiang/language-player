@@ -1843,7 +1843,7 @@
         "syncs_everywhere": "Gespeicherte Wörter und Wiederholungen werden mit der <webapp>Web-App</webapp> und der <ext>Chrome-Erweiterung</ext> synchronisiert.",
         "take_on_phone": "Nimm sie mit aufs Handy",
         "webreader_extension_computer": "Am Computer erledigt das die Browser-Erweiterung direkt vor Ort — ohne Einfügen, auf jeder Seite.",
-        "webreader_in_place": "Seiten hier zu lesen heißt, eine URL einzufügen. Die Erweiterung macht es direkt auf jeder Seite.",
+        "webreader_extension_cta": "Lade unsere <ext>Chrome-Browser-Erweiterung</ext> herunter und nutze unser Popup-Wörterbuch direkt in jedem Browser-Tab.",
         "where_to_study": "Wo du lernst",
         "youtube_own_page": "Diese Untertitel direkt auf youtube.com — inklusive Kommentaren"
     },

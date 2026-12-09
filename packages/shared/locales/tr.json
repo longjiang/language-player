@@ -1843,7 +1843,7 @@
         "syncs_everywhere": "Kaydedilen kelimeler ve tekrarlar <webapp>web uygulaması</webapp> ve <ext>Chrome uzantısı</ext> ile eşitlenir.",
         "take_on_phone": "Bunları telefonuna taşı",
         "webreader_extension_computer": "Bilgisayarda uzantı bunu yerinde yapar — yapıştırmadan, her sitede.",
-        "webreader_in_place": "Burada sayfa okumak URL yapıştırmayı gerektirir. Uzantı bunu her sitede yerinde yapar.",
+        "webreader_extension_cta": "<ext>Chrome tarayıcı uzantımızı</ext> indirin ve açılır sözlüğümüzü doğrudan her tarayıcı sekmesinde kullanın.",
         "where_to_study": "Nerede çalışmalı",
         "youtube_own_page": "Bu altyazılar youtube.com üzerinde — yorumlar dahil"
     },

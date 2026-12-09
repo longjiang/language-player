@@ -1891,7 +1891,7 @@
         "syncs_everywhere": "Saved words and reviews sync to the <webapp>web app</webapp> and the <ext>Chrome browser extension</ext>.",
         "take_on_phone": "Take these on your phone",
         "webreader_extension_computer": "On a computer, the browser extension does this in place — no pasting, any site.",
-        "webreader_in_place": "Reading pages here means pasting a URL. The extension does it in place, on any site.",
+        "webreader_extension_cta": "Download our <ext>Chrome browser extension</ext> and use our popup dictionary directly on any browser tab.",
         "where_to_study": "Where to study",
         "youtube_own_page": "Get these subtitles on youtube.com itself — comments and all"
     },
