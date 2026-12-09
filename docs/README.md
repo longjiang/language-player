@@ -156,7 +156,7 @@ docs/
 | 127 | [Vocabulary Level Test — 24-item adaptive placement on the 1–7 scale](specs/127-vocabulary-level-test.md) | 5 | 🔄 In progress |
 | 128 | [Onboarding & Level Setup — the language sequence and the level prompt](specs/128-onboarding-and-level-setup.md) | 2 | ✅ Complete |
 | 133 | [Cross-Platform Promotion (web ↔ mobile ↔ Chrome extension)](specs/133-cross-platform-promotion.md) | 5 | 🔄 In progress |
-| 136 | [Ruby Pronunciation Guides — Canonical Language List](specs/136-ruby-pronunciation-guides.md) | 4 | 🔄 In progress |
+| 136 | [Ruby Pronunciation Guides — Canonical Language List](specs/136-ruby-pronunciation-guides.md) | 4 | ✅ Complete |
 
 ## ADRs
 

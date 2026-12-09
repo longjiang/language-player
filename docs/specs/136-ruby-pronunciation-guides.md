@@ -4,9 +4,9 @@
 
 - **Spec ID**: SPEC-136
 - **Feature**: The canonical list of which learning languages (L2) show ruby pronunciation guides, which do not, how a client decides for a given token, and how the internal term *ruby* relates to the user-facing terms *phonetics* / *pronunciation guide*.
-- **Status**: in progress (2026-12-09) — the canonical list is settled, help docs aligned (G1–G4), and items 1–3 of the implementation plan have shipped: the shared gate and its adoption (G6/G7), plus server Hindi romanization. Item 4 (mobile offline Hindi) is the remaining gap for G5.
+- **Status**: complete (2026-12-09) — canonical list settled, help docs aligned, shared gate adopted on web/mobile/extension, Hindi ruby shipped online (server) and offline (mobile), and the docs updated with the implementation. Only device-level visual verification of the ISO 15919 diacritics remains (recorded in Open questions; no code work left).
 - **Created**: 2026-12-09
-- **Last updated**: 2026-12-09 — canonical list, help docs, Japanese corrections, terminology and drift records; open questions resolved; implementation plan added; items 1–2 (shared `rubyReading` + adoption on web/mobile/extension) and item 3 (server Hindi romanization) landed
+- **Last updated**: 2026-12-09 — canonical list, help docs, Japanese corrections, terminology and drift records; open questions resolved; implementation plan added; all five items landed (shared `rubyReading` + adoption, server + mobile Hindi romanization, close-out docs)
 - **ROADMAP Phase**: Phase 4 — Dictionary
 - **Governing decisions**: [ADR-0038](../adr/0038-native-ruby-text-rendering.md) (native ruby on mobile), [ADR-0039](../adr/0039-flat-ruby-run-web.md) (flat ruby run on web), [ADR-0059](../adr/0059-phonetic-transcription-typeface.md) (phonetic typeface), [SPEC-080 Rule 10](080-web-lang-attribute-glyph-rendering.md) (readings are L2 content carrying `lang` + `dir="ltr"`), [SPEC-087 §5](087-paginated-reader.md) (phonetics modes and reading attachment)
 - **Related specs**: SPEC-055, SPEC-066, SPEC-080, SPEC-086, SPEC-087, SPEC-088, SPEC-103, SPEC-114, SPEC-131, SPEC-135
@@ -70,7 +70,7 @@ Authoritative as of 2026-12-09. A language appears here only when the client can
 | Armenian | `hy` | ISO 9985 romanization | Per word | char map |
 | Georgian | `ka` | ISO 9984 romanization | Per word | char map |
 | Macedonian | `mk` | ISO 9 romanization | Per word | char map |
-| Hindi | `hi` | Devanagari romanization (ISO 15919-style) | Per word | **Implemented on the server** (`romanize_hi`, item 3); the offline mobile port is item 4 |
+| Hindi | `hi` | Devanagari romanization (ISO 15919-style) | Per word | **Implemented** — server `romanize_hi()` (item 3) + offline mobile state machine (item 4); shared corpus in `test_romanize.py` / `romanize.test.ts` |
 
 Notes:
 
@@ -102,7 +102,7 @@ The two tables are not exact inverses: a language can be outside `PHONETICS_SUPP
 ## Known drifts from this spec (status)
 
 1. **Saved Latin-script words got ruby on mobile and in the extension.** *(Resolved 2026-12-09, item 2.)* The saved-entry reading override (ARCH-017) returned the entry's IPA for a language like French, so a saved word such as *portée* got an IPA reading above it on mobile and on both extension surfaces; web already gated. The reading now comes from the shared `rubyReading()` helper (SPEC-136 decision: gated like every other reading), which suppresses it for phonetics-suppressed languages and keeps the dictionary card's bracketed IPA row. [§ Decisions resolved](#decisions-resolved-2026-12-09) · ARCH-017 helper table.
-2. **Hindi was eligible on paper but showed no ruby.** *(Server half resolved 2026-12-09, item 3; offline half open — item 4.)* `hi` is not in `PHONETICS_SUPPRESSED`, and [SPEC-055](055-local-tokenizer-testing.md) lists it among "ruby-bearing scripts", but neither the server nor the offline mobile pipeline produced a Devanagari reading, so the gate passed and no ruby rendered. The server now romanizes Hindi through `romanize.py` (`romanize_hi`, ISO 15919-style), so web/extension/mobile-online tokens carry `pronunciation`. The offline mobile port is the remaining item.
+2. **Hindi was eligible on paper but showed no ruby.** *(Resolved 2026-12-09, items 3–4.)* `hi` is not in `PHONETICS_SUPPRESSED`, but neither the server nor the offline mobile pipeline produced a Devanagari reading, so the gate passed and no ruby rendered. The server now romanizes Hindi (`romanize_hi`, ISO 15919-style) and the offline mobile port ships in `apps/mobile/lib/romanize.ts`, so web, extension, mobile-online and mobile-offline all render the reading (verified live: `/lemmatize-normalized` returns `maiṁ hiṁdī sīkha rahā hūm̐` for the TC-23 sample).
 3. **Internal docs described Japanese ruby wrongly.** *(Resolved 2026-12-09.)* [SPEC-055](055-local-tokenizer-testing.md) said "ruby is katakana, not romaji"; [ARCH-030](../arch/030-ruby-text-native-rendering.md) said "word-level for ja". Shipped behavior is hiragana furigana per kanji (see [§ The canonical list](#the-canonical-list)); both docs were corrected.
 4. **Mobile was internally inconsistent.** *(Resolved 2026-12-09, item 2.)* The paginated reader gated phonetics by eligibility; the general `TokenizedText` did not. Both now compute the reading through `rubyReading()`, so the gate is shared.
 
@@ -111,7 +111,7 @@ The two tables are not exact inverses: a language can be outside `PHONETICS_SUPP
 Re-open this spec (do not just edit a row) when any of the following happens, because each can change the canonical answer:
 
 - **A new dictionary/pronunciation source ships for another Sinitic (Han) language** — e.g. a CEDICT-like lexicon for `nan`, `hak`, `wuu`, `gan`, `cjy`, or another Han variety. Per-character ruby then needs a decision, not an accidental row.
-- **A new romanizer/G2P ships** — e.g. Hebrew, Khmer, Lao, Tibetan, Burmese, Devanagari server support, or a new ISO table.
+- **A new romanizer/G2P ships** — e.g. Hebrew, Khmer, Lao, Tibetan, Burmese, or a new ISO table.
 - **`PHONETICS_SUPPRESSED` / `isPhoneticsEligible` changes.**
 - **The ruby rendering model changes** — e.g. jukugo-level distribution, inline definitions, or a new platform.
 - **Product decides saved-word IPA is a feature, not drift** (drift 1 above).
@@ -208,12 +208,25 @@ Verification matrix:
 | Regression | ja / ko / th / ar / ru samples | ruby unchanged; Japanese stays hiragana per kanji; the extension does not double-render a page's own `<ruby>` |
 | Cache behaviour | a Hindi video cached before deploy | readings appear after deploy without cache surgery; if not, that is a bug, not a cache-bump task |
 
-Close-out:
-- Help docs: **no language-list change needed** — "other languages written in their own script" already covers Hindi. Re-read [settings](../../packages/docs/content/general/settings.md), [video player](../../packages/docs/content/media/video-player.md) and [reader](../../packages/docs/content/reading/reader.md) to confirm; only if wording changes, regenerate `packages/docs/i18n/en.json` (`node scripts/translate-docs.mjs --locale=en`) and `packages/shared/src/docs.ts` (`node scripts/build-docs-data.cjs`).
-- SPEC-136: Hindi row → implemented; drift list items 1–2 → mark resolved; G5/G6 ✅; status → complete; add the implementation files to § Files.
+Verification record (2026-12-09, all run during the implementation):
+
+| Check | Result |
+|---|---|
+| Server endpoint (live dev server) | `POST /lemmatize-normalized {text:"मैं हिंदी सीख रहा हूँ।", l2:"hi"}` → `maiṁ hiṁdī sīkha rahā hūm̐`; spaces stay non-word tokens with no pronunciation |
+| Server + mobile parity | the same 15-literal Hindi corpus in `test_romanize.py` and `romanize.test.ts`; both pass (`8 passed` server, `8 tests` mobile) |
+| Shared gate | `packages/utils` pronunciation tests (28 passed) cover fr/fr-CA/en suppression with a saved IPA entry and eligible saved overrides (ko/zh/hi) |
+| Typechecks | `packages/utils`, `apps/web` and `apps/mobile` tsc clean |
+| Extension | rebuilt after the gating change (1.0.110.235 → 1.0.110.236); no Hindi-specific extension change needed — server tokens carry the reading |
+| ISO 15919 diacritics (web) | rendered in headless Chrome (macOS) with the inherited Devanagari stack + platform fallback: `r̥ l̥ r̥̄ m̐ hūm̐ saṁskr̥tam k͟ha ḥ ṭ ḍ ṇ ṣ ṛ ḷ` — every mark attaches to its base |
+| Saved French word (unit level) | `rubyReading({ l2Code: 'fr', savedEntry with phonetic_detail.ipa })` → `null`; the dictionary card's `formatPronunciation` path is untouched |
+| **Pending (non-blocking)** | device-level visual check of the ISO diacritics on the mobile ruby stacks (iOS + Android); the mobile path uses bundled Inter + platform fallback |
+
+Close-out (completed in this spec's final commit):
+- Help docs: **no language-list change needed** — "other languages written in their own script" already covers Hindi. Re-read [settings](../../packages/docs/content/general/settings.md), [video player](../../packages/docs/content/media/video-player.md) and [reader](../../packages/docs/content/reading/reader.md) to confirm; no wording change was needed, so no i18n regeneration.
+- SPEC-136: Hindi row → implemented; drifts 1–4 → resolved; G5–G8 ✅; status → complete; § Files updated.
 - `docs/README.md` → SPEC-136 row ✅ Complete.
-- ROADMAP: mark the Hindi ruby / saved-word gating work done if it is tracked there.
-- ARCH-017 reading-source table: add `hi` to the "other languages" example list.
+- ROADMAP → Phase 4 completed bullet added.
+- ARCH-017 reading-source sentence now lists `hi` among the lemmatizer-pronunciation languages.
 
 ### Task items and commit order
 
@@ -222,8 +235,8 @@ Close-out:
 | 1 ✅ | monorepo | `rubyReading` helper + tests + export | — (helper only; the arch note lands with adoption) |
 | 2 ✅ | monorepo | saved-reading gating on web/mobile/extension (+ extension rebuild) | SPEC-136 drift 1, ARCH-017, ARCH-019 |
 | 3 ✅ | python-server | Hindi `romanize.py` + tests | ARCH-016 |
-| 4 | monorepo | mobile offline Hindi + tests | ARCH-018, SPEC-018, SPEC-055, SPEC-056, SPEC-058 |
-| 5 | monorepo | verification + close-out docs only | SPEC-136 final, README, ROADMAP, ARCH-017 |
+| 4 ✅ | monorepo | mobile offline Hindi + tests | ARCH-018, SPEC-018, SPEC-055, SPEC-056, SPEC-058 |
+| 5 ✅ | monorepo | verification + close-out docs only | SPEC-136 final, README, ROADMAP, ARCH-017 |
 
 Items 3 and 4 are independent (server first or mobile first both work; online clients pick up the server reading with no client deploy). Item 1 blocks item 2. The Hindi map in items 3 and 4 must be written once and copied byte-for-byte, with the duplicate corpus proving parity.
 
@@ -242,31 +255,32 @@ Items 3 and 4 are independent (server first or mobile first both work; online cl
 | G2 | Every language that never renders ruby is in the no-ruby list, with the reason. | ✅ |
 | G3 | The help docs name the languages in plain language (no "ruby", no code, no implementation detail) and match the tables. | ✅ |
 | G4 | Internal docs no longer claim Japanese ruby is katakana or word-level. | ✅ |
-| G5 | Hindi shows ruby on web, mobile (online **and** offline) and the extension. | 🔶 server shipped (item 3); offline mobile open (item 4) |
+| G5 | Hindi shows ruby on web, mobile (online **and** offline) and the extension. | ✅ (items 3–4; server endpoint verified live) |
 | G6 | Saved-word readings obey the language gate on web, mobile and the extension; the dictionary card's pronunciation row is unchanged. | ✅ (item 2) |
 | G7 | All three clients compute the ruby reading through one shared helper, so the gate cannot drift per client again. | ✅ (items 1–2) |
-| G8 | The docs listed in the plan are updated in the same commits, and this spec's tables/status reflect reality when the work lands. | 🔶 items 1–3 done; item 5 closes out |
+| G8 | The docs listed in the plan are updated in the same commits, and this spec's tables/status reflect reality when the work lands. | ✅ (items 1–5) |
 
 ## Open questions
 
-- None blocking now that both decisions are made. Two verify-during-implementation points: (a) ISO 15919 diacritic glyph coverage on each client's ruby stack; (b) whether the help docs should name Hindi explicitly once it ships (current generic wording is already accurate — default: leave it).
+- None blocking — both decisions are made and shipped. Remaining verification only: the **device-level visual check of the ISO 15919 diacritics** on the mobile ruby stacks (iOS + Android). Web was verified in headless Chrome on macOS and every mark attaches (see § Verification record); the mobile reading path uses bundled Inter plus the platform fallback, so a spot-check on a device is worthwhile but not a code change.
+- The help docs deliberately keep the generic "other languages written in their own script" wording rather than naming Hindi; it is already accurate and avoids a list that would need maintenance.
 
 ## Files
 
 | Path | Role |
 |---|---|
 | `packages/utils/src/language.ts` | `PHONETICS_SUPPRESSED` + `isPhoneticsEligible` — the language gate |
-| `packages/utils/src/pronunciation.ts` | `entryReading()` precedence, `savedEntryReading()` override and (planned, item 1) `rubyReading()` — the one gated reading used by every ruby surface |
+| `packages/utils/src/pronunciation.ts` | `entryReading()` precedence, `savedEntryReading()` override and `rubyReading()` — the one gated reading used by every ruby surface |
 | `packages/utils/src/furigana.ts` | `buildRuby()` + `katakanaToHiragana()` — reading attachment (per kanji / per character / per word) |
-| `zerotohero-python-server/romanize.py` | Server romanization; Hindi `_HI_MAP` + `romanize_hi()` planned (item 3) |
-| `zerotohero-python-server/test_romanize.py` | Server romanization parity corpus; Hindi cases planned (item 3) |
-| `apps/mobile/lib/romanize.ts` | Offline romanization port; Hindi state machine planned (item 4) |
-| `apps/mobile/lib/romanize.test.ts` | Offline parity corpus; Hindi cases planned (item 4) |
+| `zerotohero-python-server/romanize.py` | Server romanization; Hindi maps + `romanize_hi()` state machine |
+| `zerotohero-python-server/test_romanize.py` | Server romanization parity corpus (incl. the Hindi corpus) |
+| `apps/mobile/lib/romanize.ts` | Offline romanization port, incl. the Hindi state machine |
+| `apps/mobile/lib/romanize.test.ts` | Offline parity corpus (incl. the Hindi corpus) |
 | `apps/web/src/components/tokenized-text.tsx` | Web eligibility gate |
-| `apps/web/src/components/token-span.tsx` | Web ruby build + saved-word reading (switches to `rubyReading` in item 2) |
-| `apps/mobile/components/TokenizedText.tsx` | Mobile ruby build + saved-word reading (switches to `rubyReading` in item 2) |
+| `apps/web/src/components/token-span.tsx` | Web ruby build + saved-word reading via `rubyReading()` |
+| `apps/mobile/components/TokenizedText.tsx` | Mobile ruby build + saved-word reading via `rubyReading()` |
 | `apps/mobile/components/reader/PaginatedReader.tsx` | Mobile reader eligibility gate |
-| `apps/chrome-extension/src/transcript-app.tsx` | Extension transcript ruby build + saved-word reading (item 2) |
-| `apps/chrome-extension/src/page-content.js` | Extension page-tokenizer ruby build + saved-word reading (item 2) |
-| `apps/chrome-extension/src/components/SettingsModal.tsx` | Extension settings preview (item 2) |
+| `apps/chrome-extension/src/transcript-app.tsx` | Extension transcript ruby build + saved-word reading via `rubyReading()` |
+| `apps/chrome-extension/src/page-content.js` | Extension page-tokenizer ruby build + saved-word reading via `rubyReading()` |
+| `apps/chrome-extension/src/components/SettingsModal.tsx` | Extension settings preview via `rubyReading()` |
 | `packages/docs/content/general/settings.md`, `media/video-player.md`, `reading/reader.md` | User-facing statement of the list |

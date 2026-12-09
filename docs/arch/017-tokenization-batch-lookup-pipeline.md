@@ -518,7 +518,7 @@ The full data shapes are tabulated in
 
 Ruby is fed by `buildRuby(text, reading, l2Code)`; the reading normally comes
 from the lemmatizer (`LemmatizedToken.pronunciation` — MeCab katakana for ja,
-pinyin/jyutping for zh/yue, romanization for ko/th). One case replaces it:
+pinyin/jyutping for zh/yue, romanization for ko/th/hi). One case replaces it:
 
 **If the token's saved entry's head word is exactly the token's surface form,
 that entry's dictionary reading wins.** The user saved a specific entry, which

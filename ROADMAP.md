@@ -78,6 +78,7 @@
 - ✅ External search panel — dictionary popup and entry tabs (SPEC-094)
 - ✅ Glyph rendering — `lang` attributes and per-script font stacks (SPEC-080, SPEC-088)
 - ✅ Phonetic transcription rendering — readings are typeset with a vendored IPA face (LP Phonetic, a renamed Andika subset) so combining marks (`ɔ̃`, `œ̃`), tone letters and `ꜜ` position correctly on web, extension and mobile (SPEC-131, ADR-0059)
+- ✅ Ruby pronunciation-guide languages — canonical list settled (SPEC-136: Japanese hiragana furigana per kanji, Chinese/Cantonese per-character pinyin/jyutping, word-level romanization for Korean/Thai/Arabic/Persian/Cyrillic-Greek-Armenian-Georgian and now Hindi; Latin-script + Burmese suppressed); Hindi ruby shipped online (`romanize_hi`, ISO 15919-style) and offline (`romanize.ts`); saved-word readings obey the language gate on web/mobile/extension through one shared `rubyReading()` helper
 - ✅ Literary Chinese (`lzh`) — CEDICT definitions, HSK levels, modern-Chinese translation (SPEC-103)
 - ✅ Rare-Han codepoints via on-demand font subsets + chip fallback (SPEC-104)
 - ✅ Subs-search result rows and the entry card's textbook example render tokenized L2 text — Chinese script preference (simp/trad) and phonetics now apply; result rows are display-only (no dictionary popup, no saved-word highlight, no interlinear gloss), textbook examples stay tappable (SPEC-114)
