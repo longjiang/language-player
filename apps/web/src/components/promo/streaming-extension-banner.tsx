@@ -34,28 +34,28 @@ const TILE_BG: Record<string, string> = {
 };
 
 const MARKS = [
-  { key: 'netflix', src: '/img/platforms/netflix.svg', label: 'Netflix', width: 'w-4' },
+  { key: 'netflix', src: '/img/platforms/netflix.svg', label: 'Netflix', width: 'w-[10px]' },
   {
     key: 'prime',
     src: '/img/platforms/prime-video-white.svg',
     label: 'Prime Video',
-    width: 'w-6',
+    width: 'w-4',
   },
   {
     key: 'disney',
     src: '/img/platforms/disney-plus-white.svg',
     label: 'Disney+',
-    width: 'w-6',
+    width: 'w-4',
   },
 ] as const;
 
 function ServiceTiles() {
   return (
-    <span className="grid shrink-0 grid-cols-2 gap-1" aria-hidden="true">
+    <span className="grid shrink-0 grid-cols-2 gap-0.5" aria-hidden="true">
       {MARKS.map((mark) => (
         <span
           key={mark.key}
-          className="flex h-7 w-7 items-center justify-center rounded-md"
+          className="flex h-[18px] w-[18px] items-center justify-center rounded"
           style={{ backgroundColor: TILE_BG[mark.key] }}
         >
           {/* Public SVG asset: a plain <img> keeps the mark crisp at this size
@@ -64,8 +64,8 @@ function ServiceTiles() {
           <img src={mark.src} alt="" className={`${mark.width} h-auto object-contain`} />
         </span>
       ))}
-      <span className="flex h-7 w-7 items-center justify-center rounded-md bg-muted">
-        <Plus className="h-4 w-4 text-muted-foreground" />
+      <span className="flex h-[18px] w-[18px] items-center justify-center rounded bg-muted">
+        <Plus className="h-2.5 w-2.5 text-muted-foreground" />
       </span>
     </span>
   );
