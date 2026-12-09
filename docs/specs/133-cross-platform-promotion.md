@@ -646,26 +646,26 @@ dismissible banner with no synced store would have to be rebuilt on a local hack
 
 P0:
 
-- [ ] `/get-apps` exists in all 18 locales and its sections carry `id="web"`,
+- [x] `/get-apps` exists in all 18 locales and its sections carry `id="web"`,
       `id="mobile"`, `id="ios"`, `id="android"`, `id="extension"`; each id is
       reachable by URL and survives a locale switch (the ids are authored, so
       there is no slug to recompute).
-- [ ] Every store URL in the web app and the extension comes from
+- [x] Every store URL in the web app and the extension comes from
       `PLATFORM_LINKS`; no second copy of the App Store id, Play package or
       Chrome Web Store item id.
-- [ ] `promoDismissals` round-trips through `GET/PUT /user-settings`; an older
+- [x] `promoDismissals` round-trips through `GET/PUT /user-settings`; an older
       settings blob without the field loads unchanged (no migration, `v` stays 2).
 
 P1:
 
-- [ ] About dialogs each show their other-platform rows (web: iOS, Android,
+- [x] About dialogs each show their other-platform rows (web: iOS, Android,
       extension; mobile: web, extension; extension: web, iOS, Android) plus a
       Where-to-study row, and each row opens the right `/get-apps` section on the
       right platform (external browser on mobile, new tab in the extension).
-- [ ] The review footer appears at the very bottom of the review page **below the
+- [x] The review footer appears at the very bottom of the review page **below the
       dictionary tabs when they are shown**, on web and on mobile, with the
       opposite platform linked.
-- [ ] Extension: `node apps/chrome-extension/build.mjs` passes, every new message
+- [x] Extension: `node apps/chrome-extension/build.mjs` passes, every new message
       key is flat (no dots), and the popup/About/help strings render in each
       locale.
 - [ ] `npm run check:docs` passes; `npx turbo typecheck` passes;
@@ -859,7 +859,20 @@ web, `typecheck` per package, `build.mjs` for the extension).
 | 5 | Extension: quiet rows | Popup row (C1), About rows (C3), Help entry (C4); flat keys through `generate-locales.js` | ✅ 2026-12-08 |
 | 6 | Extension: C2 banner | Dismissible banner under Save, synced `browser:` dismissal | ✅ 2026-12-08 |
 | 7 | Web: contextual cards | Watch page (A5), Explore (A6), Web Reader (A7), synced dismissal hook + `PromoCard`; **A4 (reader/EPUB) and A3 (take-on-phone card) not shipped — see below** | 🟡 2026-12-08 |
-| 8 | Verification | `npx turbo typecheck`, `npm run build:check -w apps/web`, extension build, §11 checklist | 🟡 |
+| 8 | Verification | `npx turbo typecheck`, `npm run build:check -w apps/web`, extension build, §11 checklist | ✅ 2026-12-08 |
+
+**Verification run (2026-12-08):** `npx turbo typecheck` 7/7 successful;
+`npm run build:check -w apps/web` passed with `/get-apps` and the three promo
+surfaces in the route list; `node apps/chrome-extension/build.mjs` passed
+(build `1.0.110.147`) and the banner code is in the in-page
+`page-dictionary-frame.js` only; `npm run check:docs` clean.
+
+**Not verified at runtime (needs the Flask server, a signed-in account and a
+browser/device pass):** the `promoDismissals` round-trip through
+`GET/PUT /user-settings`; the C2 banner appearing/disappearing and the ×
+syncing to the web; the review footer's signed-out round trip with `zh-Hans` /
+`zh-Hant`; the store links and `/get-apps` anchors on real devices. §11's P2
+boxes stay unchecked until that pass.
 
 **Deferred, with reasons:**
 

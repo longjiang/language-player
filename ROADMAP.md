@@ -225,6 +225,12 @@
 
 ## Currently Working On
 
+- **Cross-platform promotion (SPEC-133):** shipped 2026-12-08 — `/get-apps`
+  with per-platform anchors, the web/extension/mobile About rows, review-page
+  footers, the extension's save-card banner with synced per-account dismissals,
+  Explore and watch-page cards, and `web_app` / `chrome_web_store` acquisition
+  survey values. Open: the `?src=` read side, A3/A4's dismissible cards, the
+  frequency caps they need, and the A3 QR image.
 - **Phase 10 — Admin Console:** affiliates/coupons rollout (SPEC-102 v1
   shipped; invitation emails, automated payouts, and the Stripe refund
   webhook deferred), then the payment log viewer and a password-reset action
