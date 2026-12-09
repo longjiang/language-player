@@ -147,16 +147,21 @@ button:focus-visible,
   transform: rotate(180deg);
 }
 
+/* Profile trigger (logged out): apps/web user-menu parity — a muted-grey
+ * circular person icon (`bg-muted text-muted-foreground`, hover
+ * `bg-primary/10 text-primary`), not the legacy ◉ dot glyph that read as an
+ * unlabeled status indicator rather than a menu. Same circle/size as the
+ * signed-in avatar below, so the top bar never shifts between auth states. */
 .lpv-profile-trigger {
-  border: 1px solid hsl(var(--border));
+  border: 0;
   border-radius: 9999px;
-  background: hsl(var(--secondary));
-  color: hsl(var(--secondary-foreground));
+  background: hsl(var(--muted));
+  color: hsl(var(--muted-foreground));
 }
 
 .lpv-profile-trigger:hover {
-  background: hsl(var(--accent));
-  color: hsl(var(--accent-foreground));
+  background: hsl(var(--primary) / 0.1);
+  color: hsl(var(--primary));
 }
 
 /* Logged-in avatar: match the account/profile modal's avatar treatment
