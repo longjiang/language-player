@@ -558,9 +558,22 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         updateBadgeForTab(sender.tab?.id, request.found);
         sendResponse({success: true});
     } else if (request.action === "bgFetch") {
-        const { url, method = 'GET', headers = {}, body } = request;
+        const { url, method = 'GET', headers = {}, body, responseType } = request;
         fetch(url, { method, headers, body })
             .then(async (r) => {
+                // SPEC-135 EXT-35: font subsets are binary; return base64 so the
+                // sender can rebuild an ArrayBuffer for FontFace.
+                if (responseType === 'base64') {
+                    const buffer = await r.arrayBuffer();
+                    const bytes = new Uint8Array(buffer);
+                    let binary = '';
+                    const CHUNK = 0x8000;
+                    for (let i = 0; i < bytes.length; i += CHUNK) {
+                        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+                    }
+                    sendResponse({ ok: r.ok, status: r.status, base64: btoa(binary) });
+                    return;
+                }
                 const text = await r.text();
                 sendResponse({ ok: r.ok, status: r.status, text });
             })

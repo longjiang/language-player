@@ -26,6 +26,7 @@ import type { SubCue } from './use-translate-lines';
 import { t, getLocaleVersion, log, logwarn, logerr } from './i18n';
 import { applySpeechToUtterance, loadSpeechSettings, DEFAULT_PLAYBACK } from './extension-settings';
 import { collectLookupCache, type LookupCacheGroup } from './lookup-cache';
+import { RareGlyphText } from './rare-glyph';
 
 /** ADR-0034: free users see the first 10 transcript lines. */
 const FREE_TRANSCRIPT_LINES = 10;
@@ -397,19 +398,19 @@ const TokenSpan: React.FC<TokenSpanProps> = React.memo(
           dir={isRTL(l2Code) ? 'rtl' : 'ltr'}
         >
           {phoneticText
-            ? phoneticText
+            ? <RareGlyphText text={phoneticText} />
             : rubySegments
               ? rubySegments.map((seg, j) =>
                   seg.reading ? (
                     <ruby key={j}>
-                      {seg.text}
+                      <RareGlyphText text={seg.text} />
                       <rt className="select-none" dir="ltr">{seg.reading}</rt>
                     </ruby>
                   ) : (
-                    <React.Fragment key={j}>{seg.text}</React.Fragment>
+                    <React.Fragment key={j}><RareGlyphText text={seg.text} /></React.Fragment>
                   ),
                 )
-              : token.text}
+              : <RareGlyphText text={token.text} />}
         </span>
         {quickGlossDef && (
           <span lang={l1Code} className="lpv-token-gloss select-none">

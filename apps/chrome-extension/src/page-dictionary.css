@@ -531,3 +531,19 @@ body,
   font-size: 12px;
   cursor: pointer;
 }
+
+/* SPEC-135 EXT-35: rare-Han chip fallback in the dictionary card. */
+#lpv-page-dictionary-root .lpv-rare-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1em;
+  height: 1em;
+  padding: 0 2px;
+  border: 1px dashed var(--lpv-frame-border);
+  border-radius: 3px;
+  font-size: 0.72em;
+  line-height: 1;
+  color: var(--lpv-frame-muted-foreground, inherit);
+  vertical-align: baseline;
+}

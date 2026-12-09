@@ -1652,3 +1652,19 @@ body.lpv-panel-open disney-web-player-ui {
   font-family: 'Inter', 'Amazon Ember', 'Helvetica Neue', Arial,
     'LP Phonetic', 'Andika', sans-serif;
 }
+
+/* SPEC-135 EXT-35: rare-Han chip fallback until the on-demand subset loads. */
+.lpv-rare-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1em;
+  height: 1em;
+  padding: 0 2px;
+  border: 1px dashed hsl(var(--lpv-border));
+  border-radius: 3px;
+  font-size: 0.72em;
+  line-height: 1;
+  color: hsl(var(--lpv-muted-foreground));
+  vertical-align: baseline;
+}

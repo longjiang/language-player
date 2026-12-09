@@ -7,10 +7,10 @@
  */
 
 import { API_BASE } from './api-config';
-import { apiFetch } from './api-fetch';
+import { apiFetch, apiFetchBinary } from './api-fetch';
 import { setLocale, log, logwarn } from './i18n';
 import { buildRuby, baseCode, sentenceContaining, segmentSentences, shouldShowPhonetics, isRTL, katakanaToHiragana, mergePhraseTokens, getCachedEntryById, savedEntryReading, setCachedEntries, getCachedEntries } from '@langplayer/utils';
-import { glyphLangTag } from '@langplayer/shared';
+import { glyphLangTag, collectRareCodePoints, splitRareGlyphRuns, rareFontFamily, rareGlyphParam } from '@langplayer/shared';
 import { selectionStartOffset } from './selection-utils';
 import { fetchSavedWords } from './saved-words';
 import { buildSavedWordMaps, savedWordIdForToken, getCachedQuickGloss, getCachedL1Gloss, fetchL1Gloss } from './quick-gloss';
@@ -84,6 +84,10 @@ let showGlossSaved = true;
 let savedWordIdByForm = new Map();
 /** Saved forms for multi-token phrase merging (SPEC-135 EXT-12). */
 let savedFormSet = new Set();
+/** Loaded rare-Han subsets (SPEC-135 EXT-35). */
+const rareFamilies = [];
+const rareInflight = new Map();
+let rareRerenderTimer = null;
 /** Generation counter — invalidates a stale saved-words fetch on L2/auth change. */
 let savedWordsGen = 0;
 
@@ -396,6 +400,98 @@ function mergeSavedPhrases(text, tokens) {
   }
 }
 
+/**
+ * SPEC-135 EXT-35: load the on-demand rare-Han subset covering `cps` through the
+ * background relay (binary base64), register it as a FontFace, and re-render the
+ * page tokens so chips become glyphs. Failure leaves the accessible chip.
+ */
+function findRareFamily(cps) {
+  for (const family of rareFamilies) {
+    if (cps.every((cp) => family.covered.has(cp))) return family;
+  }
+  return null;
+}
+
+function scheduleRareRerender() {
+  if (rareRerenderTimer) return;
+  rareRerenderTimer = setTimeout(() => {
+    rareRerenderTimer = null;
+    reRenderTokenPhonetics();
+  }, 120);
+}
+
+async function ensureRareFamily(cps) {
+  const key = rareGlyphParam(cps);
+  const existing = rareInflight.get(key);
+  if (existing) return existing;
+  const promise = (async () => {
+    try {
+      const res = await apiFetch(`${API_BASE}/glyph-font/manifest?style=sans&cps=${encodeURIComponent(key)}`);
+      if (!res.ok) return null;
+      const manifest = await res.json();
+      if (!manifest.hash || !manifest.fonts) return null;
+      const format = manifest.fonts.woff2 ? 'woff2' : manifest.fonts.ttf ? 'ttf' : Object.keys(manifest.fonts)[0];
+      const url = format ? manifest.fonts[format]?.url : undefined;
+      if (!url) return null;
+      const absolute = url.startsWith('http')
+        ? url
+        : `${API_BASE.replace(/\/+$/, '')}${url.startsWith('/') ? '' : '/'}${url}`;
+      const binary = await apiFetchBinary(absolute);
+      if (!binary.ok || !binary.bytes) return null;
+      const family = rareFontFamily(manifest.hash);
+      const face = new FontFace(family, binary.bytes.buffer, { display: 'swap' });
+      await face.load();
+      document.fonts.add(face);
+      const covered = new Set((manifest.covered || []).map((hex) => parseInt(hex, 16)));
+      const loaded = { family, covered };
+      rareFamilies.push(loaded);
+      log('[PAGE] rare-glyph subset loaded', manifest.hash, 'cps=', covered.size);
+      scheduleRareRerender();
+      return loaded;
+    } catch (err) {
+      logwarn('[PAGE] rare-glyph subset failed; keeping the chip', err);
+      return null;
+    } finally {
+      rareInflight.delete(key);
+    }
+  })();
+  rareInflight.set(key, promise);
+  return promise;
+}
+
+/** Append text to `parent`, rendering rare codepoints with the subset glyph or
+ *  the accessible `?` chip. Ordinary text is appended as a single text node. */
+function appendRareAwareText(parent, text) {
+  const runs = splitRareGlyphRuns(text);
+  if (!runs.some((run) => run.kind === 'rare')) {
+    parent.appendChild(document.createTextNode(text));
+    return;
+  }
+  const cps = collectRareCodePoints(text);
+  const family = findRareFamily(cps);
+  for (const run of runs) {
+    if (run.kind === 'text') {
+      parent.appendChild(document.createTextNode(run.text));
+      continue;
+    }
+    if (family && family.covered.has(run.codePoint)) {
+      const span = document.createElement('span');
+      span.style.fontFamily = family.family;
+      span.textContent = run.text;
+      parent.appendChild(span);
+    } else {
+      const chip = document.createElement('span');
+      chip.className = 'lpv-rare-glyph';
+      chip.dataset.rareGlyph = run.label;
+      chip.title = run.label;
+      chip.setAttribute('aria-label', run.label);
+      chip.textContent = '?';
+      parent.appendChild(chip);
+    }
+  }
+  if (!family) void ensureRareFamily(cps);
+}
+
 function renderTextNode(node, tokens, runId) {
   if (!tokens || tokens.length === 0) return false;
   const parent = node.parentElement;
@@ -485,7 +581,7 @@ function renderTokenSpanContent(span) {
     && showReading && reading && reading !== token.text;
   let rubyRendered = false;
   if (replaceReading) {
-    wordSpan.textContent = isJapanese ? katakanaToHiragana(reading) : reading;
+    appendRareAwareText(wordSpan, isJapanese ? katakanaToHiragana(reading) : reading);
   } else if (canRuby) {
     const segments = buildRuby(token.text, reading, l2Code);
     if (segments.some((seg) => seg.reading)) {
@@ -493,19 +589,19 @@ function renderTokenSpanContent(span) {
       for (const seg of segments) {
         if (seg.reading) {
           const ruby = document.createElement('ruby');
-          ruby.appendChild(document.createTextNode(seg.text));
+          appendRareAwareText(ruby, seg.text);
           const rt = document.createElement('rt');
           rt.textContent = seg.reading;
           rt.dir = 'ltr';
           ruby.appendChild(rt);
           wordSpan.appendChild(ruby);
         } else {
-          wordSpan.appendChild(document.createTextNode(seg.text));
+          appendRareAwareText(wordSpan, seg.text);
         }
       }
     }
   }
-  if (!replaceReading && !rubyRendered) wordSpan.textContent = token.text;
+  if (!replaceReading && !rubyRendered) appendRareAwareText(wordSpan, token.text);
   span.appendChild(wordSpan);
 
   // Inline quick gloss — only for saved words with the setting on. Prefer the

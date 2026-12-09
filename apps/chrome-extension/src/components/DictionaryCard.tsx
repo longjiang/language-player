@@ -36,6 +36,7 @@ import { log, logwarn, logerr, t } from '../i18n';
 import { applySpeechToUtterance, loadSpeechSettings } from '../extension-settings';
 import { languageName } from '../language-names';
 import { chatOnce, type ChatTurn } from '../ai-chat';
+import { RareGlyphText } from '../rare-glyph';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -527,7 +528,7 @@ const EntryRow: React.FC<EntryRowProps> = React.memo(({ entry, l1Code, l2Code, t
             title={t('openInDictionary')}
             onClick={(e) => { e.stopPropagation(); openEntry(); }}
           >
-            {displayHead}
+            <RareGlyphText text={displayHead} />
           </button>
           {displayAlternate && (
             <span className="lpv-dict-alternate" lang={glyphLang}>{displayAlternate}</span>
@@ -564,7 +565,7 @@ const EntryRow: React.FC<EntryRowProps> = React.memo(({ entry, l1Code, l2Code, t
           <div className="lpv-dict-def">
             {entry.part_of_speech && <em>{entry.part_of_speech}</em>}
             {entry.definitions?.map((definition, index) => (
-              <span key={index}>{entry.part_of_speech || index > 0 ? '  ' : ''}<strong>{index + 1}</strong> {definition}</span>
+              <span key={index}>{entry.part_of_speech || index > 0 ? '  ' : ''}<strong>{index + 1}</strong> <RareGlyphText text={definition} /></span>
             ))}
           </div>
         )}
@@ -1198,7 +1199,7 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
       {/* Card header: word + pronunciation + save + close */}
       <div className="lpv-dict-card-header">
         <div className="lpv-dict-card-header-left">
-          <span className="lpv-dict-card-word">{token.text}</span>
+          <span className="lpv-dict-card-word"><RareGlyphText text={token.text} /></span>
           {token.pronunciation && (
             <span
               className={`lpv-dict-card-pron ${isLatinPhonetic(token.pronunciation) ? 'lpv-ipa' : 'lpv-ipa-tail'}`}
