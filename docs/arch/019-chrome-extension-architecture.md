@@ -807,9 +807,9 @@ pair. On open, `SidePanelApp` reads `l1Language`, `l2Language`, and
 `languageSetupCompleted`: a pair counts as chosen only when BOTH codes are valid
 for their role (`SUPPORTED_L1S` / `CONTENT_L2S`). When neither the flag nor a
 valid pair exists, the tabbed panel is replaced by `LanguageSetupGate` — the
-same picker body as the change-language dialog, L1 pre-selected from
-`chrome.i18n.getUILanguage()` (a suggestion), L2 empty and Continue disabled
-until selected. The top bar hides the language trigger and the profile menu
+same picker body as the change-language dialog, L1 pre-selected from a saved
+valid L1 or else `chrome.i18n.getUILanguage()` (a suggestion, not a persisted
+choice), L2 empty and Continue disabled until selected. The top bar hides the language trigger and the profile menu
 during the gate (their dialogs need an L2). While the gate is open the panel
 claims nothing: no `requestSubtitleDetection`, no
 `pageTranslationVisibility {open:true}`, so no tokenization/translation runs

@@ -151,10 +151,11 @@ tabbed panel:
    change-language dialog (`LanguagePickerContent`), so the in-panel picker and
    the first-run gate cannot drift. Tabs are "I speak" then "I'm learning";
    choosing an L1 advances to L2.
-3. **No pair without an explicit L2 choice.** The L1 row is pre-selected from
-   the browser UI language as a suggestion the learner confirms. The L2 starts
-   empty, and Continue stays disabled with the "Choose a language first" hint
-   until a valid L2 is selected.
+3. **No pair without an explicit L2 choice.** The L1 row is pre-selected from a
+   previously saved valid L1, falling back to the browser UI language, as a
+   suggestion the learner confirms. The L2 starts empty, and Continue stays
+   disabled with the "Choose a language first" hint until a valid L2 is
+   selected.
 4. **Not dismissible.** Closing the side panel is the only way out; the next
    open shows the gate again until the learner continues. No language is
    persisted before Continue.
