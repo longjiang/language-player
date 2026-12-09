@@ -1845,3 +1845,30 @@ button:focus-visible,
   font-family: 'Inter', 'Amazon Ember', 'Helvetica Neue', Arial,
     'LP Phonetic', 'Andika', sans-serif;
 }
+
+/* SPEC-135 EXT-18: per-block actions in the page-translation panel. */
+.lpv-page-block-actions {
+  display: flex;
+  gap: 6px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.lpv-page-translation-block:hover .lpv-page-block-actions,
+.lpv-page-translation-block:focus-within .lpv-page-block-actions {
+  opacity: 1;
+}
+
+.lpv-page-block-action {
+  border: 1px solid hsl(var(--lpv-border));
+  background: hsl(var(--lpv-card));
+  color: hsl(var(--lpv-muted-foreground));
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.lpv-page-block-action:hover {
+  color: hsl(var(--lpv-foreground));
+}

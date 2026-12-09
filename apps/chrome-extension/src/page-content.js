@@ -71,6 +71,8 @@ let mutationTimer = null;
 let io = null; // IntersectionObserver — tokenizes blocks as they near the viewport
 let pendingBlocks = new Set(); // blocks queued for tokenization (awaiting fetch/render)
 let flushTimer = null;
+/** SPEC-135 EXT-18: throttles token-hover → translation-sentence messages. */
+let tokenSpanHoverTimer = null;
 let tokenizing = false; // guard against overlapping flushes
 const tokenCache = new Map();
 const tokenizedBlocks = new Set();
@@ -543,6 +545,38 @@ function renderTextNode(node, tokens, runId) {
 
     renderTokenSpanContent(span);
     span.addEventListener('click', (e) => onTokenClick(e, token, parent));
+    // SPEC-135 EXT-18: hovering a token highlights the translation sentence in
+    // the side panel (web reader parity). Throttled so a sweep across a line
+    // does not flood the message channel.
+    span.addEventListener('mouseenter', () => {
+      if (!enabled) return;
+      const run = resolveRunForSpan(span);
+      const runText = run?.text || '';
+      let sentenceIndex = 0;
+      if (runText) {
+        const offset = runText.indexOf(token.text);
+        sentenceIndex = sentenceIndexAtOffset(runText, offset >= 0 ? offset : 0, baseCode(l2Code));
+      }
+      const block = span.closest?.(BLOCK_SELECTOR);
+      const blockId = run?.runId || block?.__lpvBlockId || null;
+      if (!blockId) return;
+      clearTimeout(tokenSpanHoverTimer);
+      tokenSpanHoverTimer = setTimeout(() => {
+        tokenSpanHoverTimer = null;
+        try {
+          chrome.runtime.sendMessage({ action: 'pageTokenHover', payload: { blockId, sentenceIndex } }).catch(() => {});
+        } catch {}
+      }, 60);
+    });
+    span.addEventListener('mouseleave', () => {
+      clearTimeout(tokenSpanHoverTimer);
+      tokenSpanHoverTimer = setTimeout(() => {
+        tokenSpanHoverTimer = null;
+        try {
+          chrome.runtime.sendMessage({ action: 'pageTokenHoverEnd' }).catch(() => {});
+        } catch {}
+      }, 120);
+    });
     frag.appendChild(span);
   }
   parent.replaceChild(frag, node);

@@ -4,6 +4,7 @@ import { API_BASE } from '../api-config';
 import { apiFetch } from '../api-fetch';
 import { log, logwarn, t } from '../i18n';
 import { Button } from './ui/button';
+import { applySpeechToUtterance, loadSpeechSettings } from '../extension-settings';
 
 interface PageBlock {
   id: string;
@@ -279,6 +280,39 @@ export const PageTranslationPanel: React.FC<PageTranslationPanelProps> = ({
     return () => observer.disconnect();
   }, [blocks, queueBlock]);
 
+  // SPEC-135 EXT-18: hovering a source token highlights the translation
+  // sentence that contains it (web reader parity); leaving the token clears it.
+  useEffect(() => {
+    const onMessage = (message: any) => {
+      if (message?.action === 'pageTokenHover') {
+        const { blockId, sentenceIndex } = message.payload || {};
+        if (!blockId) return;
+        setActiveHover({ [blockId]: { tokenOffset: null, sentenceIndex: typeof sentenceIndex === 'number' ? sentenceIndex : 0 } });
+      } else if (message?.action === 'pageTokenHoverEnd') {
+        setActiveHover({});
+      }
+    };
+    try { chrome.runtime.onMessage.addListener(onMessage); } catch { /* not an extension page */ }
+    return () => { try { chrome.runtime.onMessage.removeListener(onMessage); } catch { /* ignore */ } };
+  }, []);
+
+  const copyBlock = useCallback((text: string) => {
+    navigator.clipboard.writeText(text).catch(() => {});
+  }, []);
+
+  const speakBlock = useCallback((text: string) => {
+    try {
+      const utterance = new SpeechSynthesisUtterance(text);
+      speechSynthesis.cancel();
+      void loadSpeechSettings().then((speech) => {
+        applySpeechToUtterance(utterance, l2Code, speech);
+        speechSynthesis.speak(utterance);
+      });
+    } catch (err) {
+      logwarn('[PAGE] block speak failed', err);
+    }
+  }, [l2Code]);
+
   useEffect(() => {
     const blockId = lookup?.blockId;
     if (!blockId) return;
@@ -363,6 +397,11 @@ export const PageTranslationPanel: React.FC<PageTranslationPanelProps> = ({
             }}
             className={`lpv-page-translation-block ${highlightedBlockId === block.id ? 'is-highlighted' : ''}`}
           >
+            {/* SPEC-135 EXT-18: per-block actions (copy the source, speak it). */}
+            <div className="lpv-page-block-actions">
+              <button type="button" className="lpv-page-block-action" onClick={() => copyBlock(block.text)}>{t('copy')}</button>
+              <button type="button" className="lpv-page-block-action" onClick={() => speakBlock(block.text)}>{t('speak')}</button>
+            </div>
             {value ? (
               renderTranslationValue(block, value)
             ) : hasFailed ? (
