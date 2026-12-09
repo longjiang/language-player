@@ -38,7 +38,7 @@ import {
 } from '@/lib/image-reader-store';
 import { downloadShelfFile, sha256Bytes, shelfFileUrl, touchShelfItem } from '@/lib/shelf-sync';
 import { useShelf } from '@/hooks/use-shelf';
-import { admitImage, isImageUnsynced, newestLastOpened, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from '@langplayer/shared';
+import { admitImage, newestLastOpened, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from '@langplayer/shared';
 import type { ShelfItem } from '@langplayer/shared';
 import {
   base64ByteLength,
@@ -65,6 +65,10 @@ interface ImageEntry {
   name: string;
   /** SHA-256 of the downscaled copy once it is on the shelf (SPEC-130). */
   sha256?: string;
+  /** The last upload attempt failed (SPEC-130 § Upload failed). Only this flag
+   *  shows the "Not synced" strip: an upload that is merely still in flight must
+   *  not look like a failure. */
+  syncError?: boolean;
   /** OCR source data URL. Absent once the image's bytes are on disk (a
    *  restored entry): `uri` then holds the `file://` copy and the data URL is
    *  rebuilt from it only when an OCR retry needs one. */
@@ -455,13 +459,19 @@ export default function ImageReaderScreen() {
       }).then((synced) => {
         if (!synced.ok) {
           log(`[image-reader] not synced (${synced.error ?? 'unknown'})`);
+          // Say so, and say it once: the strip alone is easy to miss and never
+          // explains itself (SPEC-130 § Upload failed).
+          setImages((prev) => prev.map((im) => (
+            im.id === id ? { ...im, syncError: true } : im
+          )));
+          setNotice(t('msg.sync_failed'));
           return;
         }
         if (synced.sha256) {
           // Remember the shelf key so the rail can tell which shelf images this
           // device already holds (it shows the rest as cloud cards).
           setImages((prev) => prev.map((im) => (
-            im.id === id ? { ...im, sha256: synced.sha256 } : im
+            im.id === id ? { ...im, sha256: synced.sha256, syncError: false } : im
           )));
         }
       });
@@ -509,6 +519,7 @@ export default function ImageReaderScreen() {
         addedAt: im.addedAt,
         unconfirmed: im.unconfirmed,
         ...(im.sha256 ? { sha256: im.sha256 } : {}),
+        ...(im.syncError ? { syncError: true } : {}),
       })),
       currentId: currentIdRef.current,
     });
@@ -597,6 +608,7 @@ export default function ImageReaderScreen() {
         ocrRevision: e.ocrRevision,
         addedAt: e.addedAt,
         sha256: e.sha256,
+        syncError: e.syncError,
         // Still waiting for the user's answer: a restart must not reveal text
         // they were never shown (SPEC-090 § Low-quality images).
         unconfirmed: e.unconfirmed,
@@ -977,12 +989,13 @@ export default function ImageReaderScreen() {
       });
       if (!result.ok) {
         log(`[image-reader] retry sync failed (${result.error ?? 'unknown'})`);
+        setImages((prev) => prev.map((im) => (im.id === entry.id ? { ...im, syncError: true } : im)));
         setNotice(t('msg.sync_failed'));
         return;
       }
       if (result.sha256) {
         setImages((prev) => prev.map((im) => (
-          im.id === entry.id ? { ...im, sha256: result.sha256 } : im
+          im.id === entry.id ? { ...im, sha256: result.sha256, syncError: false } : im
         )));
       }
       setNotice(null);
@@ -1129,8 +1142,7 @@ export default function ImageReaderScreen() {
     if (Date.now() - lastAutoRetryRef.current < AUTO_RETRY_INTERVAL_MS) return;
     lastAutoRetryRef.current = Date.now();
     for (const entry of imagesRef.current) {
-      if (!entry.md || entry.converting || entry.unconfirmed) continue;
-      if (!isImageUnsynced(entry.sha256, shelfRef.current.items)) continue;
+      if (!entry.syncError || entry.converting) continue;
       log(`[image-reader] auto-retry sync "${entry.name}"`);
       await retryImageSync(entry);
     }
@@ -1509,7 +1521,7 @@ export default function ImageReaderScreen() {
                   {/* Only on this device: the row is missing from the account's
                       shelf, so no other device can see it. Tap to retry the
                       upload (SPEC-090 § Not synced). */}
-                  {!im.converting && !im.unconfirmed && im.md && isImageUnsynced(im.sha256, shelf.items) && (
+                  {!im.converting && im.syncError && (
                     <Pressable
                       onPress={() => void retryImageSync(im)}
                       className="absolute bottom-0 left-0 right-0 flex-row items-center justify-center gap-0.5 bg-background/85 py-0.5"

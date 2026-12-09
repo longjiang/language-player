@@ -52,6 +52,10 @@ export interface PersistedImageEntry {
    *  (SPEC-090 § Low-quality images). Persisted so a restart does not reveal
    *  text the user was never shown. */
   unconfirmed?: boolean;
+  /** The last upload attempt failed (SPEC-130 § Upload failed). Persisted so the
+   *  strip survives a restart, and so a reload does not retry before the user has
+   *  seen why. */
+  syncError?: boolean;
   /** SHA-256 of the downscaled copy — the shelf's key for this image
    *  (SPEC-130). Absent on entries added before images synced, and backfilled
    *  in the background; without it the reader cannot tell whether a shelf item
@@ -85,6 +89,8 @@ export interface SaveImageEntry {
   addedAt?: number;
   /** Preserved from the in-memory entry, so the shelf key survives a save. */
   sha256?: string;
+  /** Preserved so a failed upload is still marked after a restart. */
+  syncError?: boolean;
 }
 
 export interface SaveImageGallery {
@@ -288,6 +294,7 @@ export function saveImageGallery(
         // The shelf key must survive a save, or the rail re-offers an image this
         // device already holds (it is matched by sha256).
         ...(entry.sha256 ? { sha256: entry.sha256 } : {}),
+        ...(entry.syncError ? { syncError: true } : {}),
         addedAt: entry.addedAt ?? Date.now(),
       });
     }

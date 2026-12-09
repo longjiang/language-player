@@ -219,6 +219,13 @@ An import that fails at upload leaves the item **Upload failed** and keeps the l
 retries on next open and when the app next has a connection. The bar shows the failed stage,
 and the item stays usable locally.
 
+**A 5xx is transient, never a refusal (revised 2026-12-09).** `502 file_store_unavailable`
+(SPEC-113 § Errors — "the shared host did not answer") means the write did not happen, not that the
+item was rejected. The client keeps the bytes, marks the item *Upload failed*, tells the user (the
+`msg.sync_failed` line plus the retry affordance), and retries on open and on reconnect. It must
+never be treated like the add-time refusals above: those store nothing, while a 5xx keeps the only
+copy the user may have.
+
 ### States of a shelf item (per device)
 
 | State | Meaning | Shown as |
@@ -718,8 +725,9 @@ Still to do:
 
 Known gaps recorded rather than hidden:
 
-- **No upload-retry on open on mobile.** A book whose upload failed stays local-only and is only
-  retried if the same bytes are imported again. Web behaves the same way (no retry UI on either).
+- ~~**No upload-retry on open on mobile.**~~ **Closed 2026-12-09** for images: a failed upload is
+  marked *Upload failed*, retried on open and when the connection returns, and the reader shows the
+  failure and a manual retry. Books still have no retry UI on either platform.
 - **No per-image availability toggle.** The image reader now lists shelf images this device does
   not hold as cloud cards (tap downloads, and the OCR text comes from the row, so no `/vision`
   call), but "make online only" for a single image has no control yet — the book shelf's action

@@ -61,6 +61,9 @@ export interface ImageReaderPersistedEntry {
    *  in the background; without it the reader cannot tell whether a shelf item
    *  is already in this device's gallery. */
   sha256?: string;
+  /** The last upload attempt failed (SPEC-130 § Upload failed). Persisted so the
+   *  strip survives a reload. */
+  syncError?: boolean;
   /** Text the model judged hard to read, held until the user accepts it
    *  (SPEC-090 § Low-quality images). Persisted so a reload does not reveal
    *  text the user was never shown. */

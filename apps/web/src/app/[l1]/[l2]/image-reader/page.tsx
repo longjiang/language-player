@@ -67,6 +67,9 @@ interface ImageEntry {
   converting: boolean;
   /** SHA-256 of the downscaled copy once it is on the shelf (SPEC-130). */
   sha256?: string;
+  /** The last upload attempt failed (SPEC-130 § Upload failed). Only this flag
+   *  shows the "Not synced" strip: an upload still in flight is not a failure. */
+  syncError?: boolean;
   error?: boolean;
   /** Why the OCR failed — the HTTP status + server message, the caught error,
    *  or a timeout. Rendered under the error text (diagnostic text, not prose:
@@ -509,13 +512,17 @@ export default function ImageReaderPage() {
     }).then((synced) => {
       if (!synced.ok) {
         epubLog(`image reader: not synced (${synced.error ?? 'unknown'})`);
+        // Say so, and say it once: the strip alone never explains itself
+        // (SPEC-130 § Upload failed).
+        setImages((prev) => prev.map((im) => (im.id === id ? { ...im, syncError: true } : im)));
+        setNotice(t('msg.sync_failed'));
         return;
       }
       if (synced.sha256) {
         // Remember the shelf key so the reader can tell which shelf items are
         // already in this device's gallery (it shows the rest as cloud cards).
         setImages((prev) => prev.map((im) => (
-          im.id === id ? { ...im, sha256: synced.sha256 } : im
+          im.id === id ? { ...im, sha256: synced.sha256, syncError: false } : im
         )));
       }
     });
@@ -946,8 +953,7 @@ export default function ImageReaderPage() {
     if (Date.now() - lastAutoRetryRef.current < 60_000) return;
     lastAutoRetryRef.current = Date.now();
     for (const entry of imagesRef.current) {
-      if (!entry.md || entry.converting || entry.unconfirmed) continue;
-      if (!isImageUnsynced(entry.sha256, shelf.items)) continue;
+      if (!entry.syncError || entry.converting) continue;
       log('image reader: auto-retry sync', { name: entry.name });
       await retryImageSync(entry);
     }
@@ -1598,7 +1604,7 @@ export default function ImageReaderPage() {
                     {/* Only on this device: the image is missing from the
                         account's shelf, so no other device can see it. Click to
                         retry the upload (SPEC-090 § Not synced). */}
-                    {!im.converting && !im.unconfirmed && im.md && isImageUnsynced(im.sha256, shelf.items) && (
+                    {!im.converting && im.syncError && (
                       <button
                         type="button"
                         onClick={(e) => { e.stopPropagation(); void retryImageSync(im); }}
