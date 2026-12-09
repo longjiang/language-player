@@ -115,6 +115,9 @@ const GALLERY_SAVE_DEBOUNCE_MS = 500;
 /** Floor between automatic upload retries, so a shelf refresh cannot loop. */
 const AUTO_RETRY_INTERVAL_MS = 60_000;
 
+/** Automatic attempts per image per session, then the user retries by hand. */
+const MAX_AUTO_SYNC_ATTEMPTS = 3;
+
 let counter = 0;
 function nextId(): string {
   counter += 1;
@@ -971,8 +974,12 @@ export default function ImageReaderScreen() {
    * and would leave the image local forever). Rebuilding the payload from the
    * stored copy reproduces the same downscaled bytes, so the key stays stable.
    */
+  const [retryingIds, setRetryingIds] = useState<Set<string>>(new Set());
   const retryImageSync = useCallback(async (entry: ImageEntry) => {
     if (entry.sha256 && shelfRef.current.isOnShelf(entry.sha256)) return;
+    // A retry the user asked for is not part of the automatic budget.
+    autoAttemptsRef.current[entry.id] = 0;
+    setRetryingIds((prev) => new Set(prev).add(entry.id));
     try {
       log(`[image-reader] retry sync "${entry.name}" sha=${entry.sha256?.slice(0, 12) ?? '(none)'}`);
       const dataUrl = entry.dataUrl ?? await readImageDataUrl(entry.uri);
@@ -1003,6 +1010,12 @@ export default function ImageReaderScreen() {
     } catch (err) {
       logwarn('[image-reader] retry sync failed:', (err as Error)?.message ?? err);
       setNotice(t('msg.sync_failed'));
+    } finally {
+      setRetryingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(entry.id);
+        return next;
+      });
     }
   }, [galleryL2, t]);
 
@@ -1138,12 +1151,22 @@ export default function ImageReaderScreen() {
    * cannot turn into an upload storm.
    */
   const lastAutoRetryRef = useRef(0);
+  /** Automatic attempts per entry, this session. Manual retries reset it. */
+  const autoAttemptsRef = useRef<Record<string, number>>({});
   const autoRetryUnsynced = useCallback(async () => {
     if (Date.now() - lastAutoRetryRef.current < AUTO_RETRY_INTERVAL_MS) return;
     lastAutoRetryRef.current = Date.now();
     for (const entry of imagesRef.current) {
       if (!entry.syncError || entry.converting) continue;
-      log(`[image-reader] auto-retry sync "${entry.name}"`);
+      const attempts = autoAttemptsRef.current[entry.id] ?? 0;
+      // Bounded: a store that is down for good must not become a hot loop. The
+      // icon stays, so the user can still retry by hand.
+      if (attempts >= MAX_AUTO_SYNC_ATTEMPTS) {
+        log(`[image-reader] auto-retry gave up on "${entry.name}" after ${attempts} attempts`);
+        continue;
+      }
+      autoAttemptsRef.current[entry.id] = attempts + 1;
+      log(`[image-reader] auto-retry sync "${entry.name}" (${attempts + 1}/${MAX_AUTO_SYNC_ATTEMPTS})`);
       await retryImageSync(entry);
     }
   }, [retryImageSync]);
@@ -1518,18 +1541,20 @@ export default function ImageReaderScreen() {
                   >
                     <X size={12} color={ICON_MUTED} />
                   </Pressable>
-                  {/* Only on this device: the row is missing from the account's
-                      shelf, so no other device can see it. Tap to retry the
-                      upload (SPEC-090 § Not synced). */}
+                  {/* A failed upload, marked exactly where an online-only card
+                      shows its cloud: same corner, same scrim, icon only. The
+                      label is spoken (no room for a tooltip on touch) and a tap
+                      retries (SPEC-090 § Upload failed). */}
                   {!im.converting && im.syncError && (
                     <Pressable
                       onPress={() => void retryImageSync(im)}
-                      className="absolute bottom-0 left-0 right-0 flex-row items-center justify-center gap-0.5 bg-background/85 py-0.5"
+                      className="absolute left-0.5 top-0.5 rounded-full bg-black/60 p-0.5"
                       accessibilityRole="button"
-                      accessibilityLabel={`${t('msg.not_synced')} — ${t('action.retry')}`}
+                      accessibilityLabel={retryingIds.has(im.id) ? t('msg.syncing') : `${t('msg.sync_failed')} ${t('action.retry')}`}
                     >
-                      <CloudOff size={10} color={ICON_MUTED} />
-                      <Text className="text-[8px] text-muted-foreground">{t('msg.not_synced')}</Text>
+                      {retryingIds.has(im.id)
+                        ? <RefreshCw size={10} color={ICON_ON_PRIMARY} />
+                        : <CloudOff size={10} color={ICON_ON_PRIMARY} />}
                     </Pressable>
                   )}
                 </Pressable>

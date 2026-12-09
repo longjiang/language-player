@@ -1413,7 +1413,6 @@
         "no_words_to_review": "İncelenecek Kelime Yok",
         "not_authenticated": "Kimlik doğrulaması yapılmadı",
         "not_found_in_pair": "Bu sayfa mevcut dil çiftinde mevcut değil.",
-        "not_synced": "Senkronize edilmedi",
         "notes_import_failed": "Şu dosyalar içe aktarılamadı:",
         "notes_reader_intro": "Herhangi bir metni dokunulabilir etkileşimli sözcüklere dönüştürün. Başlamak için metin yapıştırın ya da metin dosyalarını (.txt, .md) içe aktarın.",
         "offline_changes_saved": "Çevrimdışı — değişiklikler bu cihazda kaydedilir",

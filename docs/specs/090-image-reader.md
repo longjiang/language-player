@@ -200,8 +200,12 @@ but not on this device is listed as an **online-only** card. Rules for those car
   (≤ 2 MiB, the downscaled OCR copy); a server-generated thumbnail would save
   bandwidth but needs a Flask endpoint and image processing on the host, so it is
   deliberately not part of this change.
-- **A failed upload says so (revised 2026-12-09).** A local image whose key is missing from the
-  account's shelf gets a *Not synced* strip on its rail thumbnail, and clicking it retries.
+- **A failed upload is marked, icon only (revised 2026-12-09).** A local image whose last upload
+  failed gets the same corner marker an online-only card uses — same corner, same dark scrim, at
+  the same size as its cloud icon — with a `CloudOff` instead of `CloudDownload`, and a
+  `RefreshCw` while a retry is in flight. No text: the explanation lives in the tooltip on web
+  (`title`) and in the spoken label on touch. Clicking/tapping it retries. This is the only state
+  that shows the marker; an over-limit, too-large or unconfirmed image is refused at add time.
   Without it a failed upload looked exactly like a synced image, and the only symptom was that
   the other devices disagreed — the complaint that started this. This is the **only** state that
   shows the strip: an over-limit, too-large or unconfirmed image is refused at add time and never

@@ -226,6 +226,11 @@ item was rejected. The client keeps the bytes, marks the item *Upload failed*, t
 never be treated like the add-time refusals above: those store nothing, while a 5xx keeps the only
 copy the user may have.
 
+**Automatic retries are bounded.** Three automatic attempts per item per session, at most one pass
+a minute; after that the item keeps its retry affordance and the user can retry by hand, which
+resets the budget. A store that is down for an hour must not become a hot loop, and must not keep
+nagging the user with a message on every pass.
+
 ### States of a shelf item (per device)
 
 | State | Meaning | Shown as |

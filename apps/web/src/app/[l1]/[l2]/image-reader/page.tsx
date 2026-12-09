@@ -535,9 +535,13 @@ export default function ImageReaderPage() {
    * `knownSha256` is passed, because that path only refreshes an existing row's
    * metadata and would leave the image local forever.
    */
+  const [retryingIds, setRetryingIds] = useState<Set<string>>(new Set());
   const retryImageSync = useCallback(async (entry: ImageEntry) => {
     if (!isImageUnsynced(entry.sha256, shelf.items)) return;
     if (!entry.dataUrl) return;
+    // A retry the user asked for is not part of the automatic budget.
+    autoAttemptsRef.current[entry.id] = 0;
+    setRetryingIds((prev) => new Set(prev).add(entry.id));
     try {
       log(`image reader: retry sync "${entry.name}" sha=${entry.sha256?.slice(0, 12) ?? '(none)'}`);
       const payload = await downscaleImage(entry.dataUrl);
@@ -545,6 +549,12 @@ export default function ImageReaderPage() {
     } catch (err) {
       epubLog(`image reader: retry sync failed for "${entry.name}": ${errMsg(err)}`);
       setNotice(t('msg.sync_failed'));
+    } finally {
+      setRetryingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(entry.id);
+        return next;
+      });
     }
   }, [shelf.items, syncEntry, t]);
 
@@ -949,12 +959,22 @@ export default function ImageReaderPage() {
    * not the only way back. Throttled so a shelf refresh cannot loop.
    */
   const lastAutoRetryRef = useRef(0);
+  /** Automatic attempts per entry, this session. Manual retries reset it. */
+  const autoAttemptsRef = useRef<Record<string, number>>({});
   const autoRetryUnsynced = useCallback(async () => {
     if (Date.now() - lastAutoRetryRef.current < 60_000) return;
     lastAutoRetryRef.current = Date.now();
     for (const entry of imagesRef.current) {
       if (!entry.syncError || entry.converting) continue;
-      log('image reader: auto-retry sync', { name: entry.name });
+      const attempts = autoAttemptsRef.current[entry.id] ?? 0;
+      // Bounded: a store that is down for good must not become a hot loop. The
+      // icon stays, so the user can still retry by hand.
+      if (attempts >= 3) {
+        log('image reader: auto-retry gave up', { name: entry.name, attempts });
+        continue;
+      }
+      autoAttemptsRef.current[entry.id] = attempts + 1;
+      log('image reader: auto-retry sync', { name: entry.name, attempt: attempts + 1 });
       await retryImageSync(entry);
     }
   }, [retryImageSync, shelf.items]);
@@ -1601,19 +1621,21 @@ export default function ImageReaderPage() {
                     >
                       <X className="h-3 w-3" />
                     </button>
-                    {/* Only on this device: the image is missing from the
-                        account's shelf, so no other device can see it. Click to
-                        retry the upload (SPEC-090 § Not synced). */}
+                    {/* A failed upload, marked exactly where an online-only
+                        card shows its cloud: same corner, same scrim, icon only,
+                        with the explanation in the tooltip. Click to retry
+                        (SPEC-090 § Upload failed). */}
                     {!im.converting && im.syncError && (
                       <button
                         type="button"
                         onClick={(e) => { e.stopPropagation(); void retryImageSync(im); }}
-                        aria-label={`${t('msg.not_synced')} — ${t('action.retry')}`}
-                        title={`${t('msg.not_synced')} — ${t('action.retry')}`}
-                        className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-background/85 py-0.5 text-[10px] text-muted-foreground transition-colors hover:text-foreground"
+                        aria-label={retryingIds.has(im.id) ? t('msg.syncing') : `${t('msg.sync_failed')} ${t('action.retry')}`}
+                        title={retryingIds.has(im.id) ? t('msg.syncing') : `${t('msg.sync_failed')} ${t('action.retry')}`}
+                        className="absolute left-1 top-1 rounded-full bg-black/60 p-1 text-white transition-colors hover:bg-black/80"
                       >
-                        <CloudOff className="h-3 w-3" />
-                        {t('msg.not_synced')}
+                        {retryingIds.has(im.id)
+                          ? <RefreshCw className="h-3 w-3 animate-spin" />
+                          : <CloudOff className="h-3 w-3" />}
                       </button>
                     )}
                     </div>

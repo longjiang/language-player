@@ -1413,7 +1413,6 @@
         "no_words_to_review": "검토할 단어 없음",
         "not_authenticated": "인증되지 않음",
         "not_found_in_pair": "현재 언어 쌍에 이 페이지가 없습니다.",
-        "not_synced": "동기화 안 됨",
         "notes_import_failed": "다음 파일을 가져오지 못했습니다:",
         "notes_reader_intro": "어떤 텍스트든 탭할 수 있는 대화형 단어로 바꿔 보세요. 텍스트를 붙여넣거나 텍스트 파일(.txt, .md)을 가져와서 시작하세요.",
         "offline_changes_saved": "오프라인 — 변경 사항이 이 기기에 저장됩니다",
