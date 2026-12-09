@@ -51,34 +51,37 @@ export function StreamingExtensionBanner() {
   const external = 'noopener noreferrer';
 
   return (
-    <aside className="relative mb-6 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border bg-card px-4 py-3 pr-10">
+    <aside className="relative mb-6 flex items-start gap-3 rounded-xl border border-border bg-card px-4 py-3 pr-10">
       <ServiceTiles />
 
-      <p className="min-w-0 flex-1 text-sm text-muted-foreground">
-        {t.rich('promo.streaming_shows', {
-          ext: (chunks) => (
-            <a
-              href={PLATFORM_LINKS.chrome}
-              target="_blank"
-              rel={external}
-              className={linkClass}
-            >
-              {chunks}
-            </a>
-          ),
-        })}
-      </p>
+      {/* Message on the first line, the button on its own line beneath it. */}
+      <div className="min-w-0 flex-1">
+        <p className="text-sm text-muted-foreground">
+          {t.rich('promo.streaming_shows', {
+            ext: (chunks) => (
+              <a
+                href={PLATFORM_LINKS.chrome}
+                target="_blank"
+                rel={external}
+                className={linkClass}
+              >
+                {chunks}
+              </a>
+            ),
+          })}
+        </p>
 
-      <a
-        href={PLATFORM_LINKS.chrome}
-        target="_blank"
-        rel={external}
-        className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
-      >
-        <Chrome className="h-4 w-4" />
-        {t('promo.get_extension')}
-        <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
-      </a>
+        <a
+          href={PLATFORM_LINKS.chrome}
+          target="_blank"
+          rel={external}
+          className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+        >
+          <Chrome className="h-4 w-4" />
+          {t('promo.get_extension')}
+          <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
+        </a>
+      </div>
 
       <button
         type="button"

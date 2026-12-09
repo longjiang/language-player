@@ -317,13 +317,13 @@ already watch. Shipped 2026-12-08 to the owner's mockup, as a row above the
 grid:
 
 - a 2×2 cluster of service marks on the left;
-- the sentence "You can also install our <ext>Chrome browser extension</ext> to
-  watch videos from Netflix, Prime Video, Disney+ and more." with the phrase
-  linked to the Chrome Web Store listing;
-- a **Get the extension** button on the right (Chrome mark + external-link
-  icon), also opening the listing;
-- the dismiss ×, using the same `webStreamingExtension` id as before, so anyone
-  who dismissed the earlier card does not see this one.
+- to their right, a column: the sentence "You can also install our
+  <ext>Chrome browser extension</ext> to watch videos from Netflix, Prime Video,
+  Disney+ and more." (the phrase linked to the Chrome Web Store listing) on the
+  first line, and the **Get the extension** button (Chrome mark + external-link
+  icon) **on its own line beneath it**, also opening the listing;
+- the dismiss × in the top-right corner, using the same `webStreamingExtension`
+  id as before, so anyone who dismissed the earlier card does not see this one.
 
 > **The service marks are typographic placeholders.** The repository ships no
 > service logos, and ADR-0046 forbids loading a third-party host at runtime, so
