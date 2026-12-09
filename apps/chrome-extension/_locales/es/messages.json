@@ -658,6 +658,14 @@
   "explainMorphology": {
     "message": "Da su pronunciación y morfología (o etimología si corresponde). Si está flexionada, da su lema y flexión; de lo contrario, no menciones flexión ni lema."
   },
+  "explainTicks": {
+    "message": "Envuelve cada palabra, frase u oración completa en $l2Name$ con comillas invertidas simples (`). Envuelve las oraciones de ejemplo completas como un solo bloque, p. ej. `その劇団は、古典を現代的に解釈するという新機軸を打ち出して、若い観客を魅了した`, no solo la palabra objetivo. No anides comillas.",
+    "placeholders": {
+      "l2Name": {
+        "content": "$1"
+      }
+    }
+  },
   "inflection": {
     "message": "Flexión"
   },

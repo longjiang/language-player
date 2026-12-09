@@ -658,6 +658,14 @@
   "explainMorphology": {
     "message": "Donne sa prononciation et sa morphologie (ou son étymologie si approprié). S'il est fléchi, donne son lemme et sa flexion ; sinon, ne mentionne ni flexion ni lemme."
   },
+  "explainTicks": {
+    "message": "Encadre chaque mot, expression ou phrase entière en $l2Name$ par des accents graves simples (`). Encadre les phrases d'exemple entières comme un seul bloc, p. ex. `その劇団は、古典を現代的に解釈するという新機軸を打ち出して、若い観客を魅了した`, pas seulement le mot cible. N'imbrique pas les accents graves.",
+    "placeholders": {
+      "l2Name": {
+        "content": "$1"
+      }
+    }
+  },
   "inflection": {
     "message": "Flexion"
   },

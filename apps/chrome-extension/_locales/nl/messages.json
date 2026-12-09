@@ -658,6 +658,14 @@
   "explainMorphology": {
     "message": "Geef de uitspraak en morfologie (of etymologie indien van toepassing). Als verbogen, geef het lemma en de verbuiging; anders, vermeld geen verbuiging of lemma."
   },
+  "explainTicks": {
+    "message": "Zet elk $l2Name$-woord, elke zin of een hele zin tussen enkele backticks (`). Zet hele voorbeeldzinnen als één backtickblok, bijv. `その劇団は、古典を現代的に解釈するという新機軸を打ち出して、若い観客を魅了した`, niet alleen het doelwoord. Nest geen backticks.",
+    "placeholders": {
+      "l2Name": {
+        "content": "$1"
+      }
+    }
+  },
   "inflection": {
     "message": "Flexie"
   },

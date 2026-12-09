@@ -658,6 +658,14 @@
   "explainMorphology": {
     "message": "Cho biết cách phát âm và hình thái (hoặc từ nguyên nếu phù hợp). Nếu là dạng biến tố, cho biết lemma và dạng biến tố; nếu không, đừng đề cập đến biến tố hoặc lemma."
   },
+  "explainTicks": {
+    "message": "Bọc mọi từ, cụm từ hoặc cả câu tiếng $l2Name$ trong dấu backtick đơn (`). Bọc toàn bộ câu ví dụ thành một khối backtick, ví dụ `その劇団は、古典を現代的に解釈するという新機軸を打ち出して、若い観客を魅了した`, không chỉ riêng từ mục tiêu. Không lồng backtick.",
+    "placeholders": {
+      "l2Name": {
+        "content": "$1"
+      }
+    }
+  },
   "inflection": {
     "message": "Biến cách"
   },

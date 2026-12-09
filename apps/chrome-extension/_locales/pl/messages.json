@@ -658,6 +658,14 @@
   "explainMorphology": {
     "message": "Podaj wymowę i morfologię (lub etymologię, jeśli to stosowne). Jeśli odmienione, podaj lemat i odmianę; w przeciwnym razie nie wspominaj o odmianie ani lemacie."
   },
+  "explainTicks": {
+    "message": "Umieszczaj każde słowo, frazę lub całe zdanie w języku $l2Name$ w pojedynczych apostrofach wstecznych (`). Umieszczaj całe zdania przykładowe jako jeden blok, np. `その劇団は、古典を現代的に解釈するという新機軸を打ち出して、若い観客を魅了した`, a nie tylko słowo docelowe. Nie zagnieżdżaj apostrofów.",
+    "placeholders": {
+      "l2Name": {
+        "content": "$1"
+      }
+    }
+  },
   "inflection": {
     "message": "Odmiana"
   },

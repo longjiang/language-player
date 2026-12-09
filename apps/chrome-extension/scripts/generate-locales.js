@@ -167,6 +167,7 @@ const CSV_LOOKUP = {
   'explainWordContext': 'prompt.explain_word_context',
   'explainWordContextForm': 'prompt.explain_word_context_form',
   'explainMorphology': 'prompt.explain_morphology',
+  'explainTicks': 'prompt.explain_ticks',
   'followupInflection': 'prompt.followup_inflection',
   'followupInflectionContext': 'prompt.followup_inflection_context',
   'followupInflectionContextForm': 'prompt.followup_inflection_context_form',

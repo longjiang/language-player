@@ -658,6 +658,14 @@
   "explainMorphology": {
     "message": "Dá a pronúncia e a morfologia (ou etimologia, se apropriado). Se flexionada, dá o lema e a flexão; caso contrário, não menciones flexão nem lema."
   },
+  "explainTicks": {
+    "message": "Coloca cada palavra, expressão ou frase completa em $l2Name$ entre acentos graves simples (`). Coloca as frases de exemplo completas como um único bloco, por ex. `その劇団は、古典を現代的に解釈するという新機軸を打ち出して、若い観客を魅了した`, não apenas a palavra-alvo. Não aninhes acentos graves.",
+    "placeholders": {
+      "l2Name": {
+        "content": "$1"
+      }
+    }
+  },
   "inflection": {
     "message": "Flexão"
   },

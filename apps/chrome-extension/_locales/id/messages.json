@@ -658,6 +658,14 @@
   "explainMorphology": {
     "message": "Berikan pengucapan dan morfologinya (atau etimologi jika sesuai). Jika berinfleksi, berikan lemma dan infleksinya; jika tidak, jangan sebutkan infleksi atau lemma."
   },
+  "explainTicks": {
+    "message": "Bungkus setiap kata, frasa, atau kalimat lengkap dalam bahasa $l2Name$ dengan backtick tunggal (`). Bungkus kalimat contoh lengkap sebagai satu blok, misalnya `その劇団は、古典を現代的に解釈するという新機軸を打ち出して、若い観客を魅了した`, bukan hanya kata sasarannya. Jangan membuat backtick bersarang.",
+    "placeholders": {
+      "l2Name": {
+        "content": "$1"
+      }
+    }
+  },
   "inflection": {
     "message": "Infleksi"
   },

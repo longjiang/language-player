@@ -658,6 +658,14 @@
   "explainMorphology": {
     "message": "Give its pronunciation. If it is an inflected or conjugated form, state its dictionary form and explain the inflection. If it is not inflected, do not mention inflection or lemma."
   },
+  "explainTicks": {
+    "message": "Wrap every $l2Name$ word, phrase, or whole sentence in single backticks (`). Wrap entire example sentences as one backticked span, e.g. `その劇団は、古典を現代的に解釈するという新機軸を打ち出して、若い観客を魅了した`, not just the target word. Never nest backticks.",
+    "placeholders": {
+      "l2Name": {
+        "content": "$1"
+      }
+    }
+  },
   "inflection": {
     "message": "Inflection"
   },

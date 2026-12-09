@@ -15,7 +15,7 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import type { LemmatizedToken, DictionaryEntry, SavedWordContext, SavedLexicalItemRecord, SavedLexicalItemInstance } from '@langplayer/shared';
 import { formatProficiencyLevel, primaryScale, shouldShowLevel, isHanLanguage, glyphLangTag } from '@langplayer/shared';
-import { baseCode, formatPronunciation, getCachedEntries, setCachedEntries, getL1CachedEntries, setL1CachedEntry, subscribeToCache, isLatinPhonetic } from '@langplayer/utils';
+import { baseCode, formatPronunciation, getCachedEntries, setCachedEntries, getL1CachedEntries, setL1CachedEntry, subscribeToCache, isLatinPhonetic, mergePopupEntryGroups, buildWordExplainPrompt } from '@langplayer/utils';
 import { useSavedWords } from './SavedWordsProvider';
 import { languagePlayerPath } from '../web-links';
 import {
@@ -34,6 +34,7 @@ import { Bookmark, BookmarkCheck, BookOpen, ChevronDown, ChevronUp, Ellipsis, Im
 import { Button } from './ui/button';
 import { log, logwarn, logerr, t } from '../i18n';
 import { applySpeechToUtterance, loadSpeechSettings } from '../extension-settings';
+import { languageName } from '../language-names';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -98,6 +99,34 @@ async function fetchEntries(
   const data = await res.json();
   return (data.results ?? []) as DictionaryEntry[];
 }
+
+/**
+ * Exact batch lookup: one `/dictionary/lookup-batch` request for several
+ * lookup texts. SQL-exact by design (no fuzzy match, no LLM generation), which
+ * is what makes alternative lemma analyses safe to look up (SPEC-132 G3).
+ * Routed through the background relay like every other extension request.
+ */
+async function fetchBatchEntries(
+  texts: string[],
+  l2Code: string,
+  signal: AbortSignal,
+): Promise<Record<string, DictionaryEntry[]>> {
+  const res = await apiFetch(`${API_BASE}/dictionary/lookup-batch`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ words: texts.map((text) => ({ text, l2: l2Code })) }),
+    signal,
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  return (data.results ?? {}) as Record<string, DictionaryEntry[]>;
+}
+
+/** Authoritative empty batch results, keyed `${l2}:${text}`. The shared cache
+ *  keeps its own negative cache, but it is module-private and this iframe has
+ *  its own copy — mirror it so an unindexed analysis is not re-requested on
+ *  every popup open (SPEC-135 EXT-2). */
+const negativeTextMisses = new Set<string>();
 
 /** Extract a YouTube video ID from a URL if present. */
 function extractYoutubeId(url: string): string | undefined {
@@ -682,6 +711,21 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
   // and ja (the only kana reading) is exempt from that mapping (SPEC-080 R3).
   const phoneticLang = glyphLangTag(baseCode(l2Code), false);
 
+  // L1/L2 display names for the AI prompts. Web resolves these from the
+  // language pair (`languageName(l2, l1)`); the extension's props are optional
+  // and were never supplied, which is why the prompt used to contain the
+  // literal "undefined" (SPEC-135 EXT-23).
+  const l2DisplayName = l2Name || languageName(l2Code, l1Code);
+  const l1DisplayName = l1Name || languageName(l1Code, l1Code);
+
+  // The extension's chrome.i18n messages use Chrome's `$name$` placeholders,
+  // while the shared prompt builders fill `{name}` (the CSV form). Normalize
+  // the template before handing it to the builder.
+  const rawTemplate = useCallback(
+    (key: string) => t(key).replace(/\$(\w+)\$/g, '{$1}'),
+    [],
+  );
+
   // ── Explain state ──
   const [explainText, setExplainText] = useState<string | null>(null);
   const [explainLoading, setExplainLoading] = useState(false);
@@ -717,109 +761,158 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
     log('Dictionary lookup for:', token.text, token.lemmas.map(l => l.lemma));
 
     const search = async () => {
-      const texts = [
-        ...token.lemmas.map((l) => l.lemma),
-        token.text,
-      ].filter((t, i, a) => a.indexOf(t) === i);
       const l2 = baseCode(l2Code);
-      const cacheBase = baseCode(l2Code);
+      // Every lemma analysis in the tokenizer's order, then the clicked
+      // surface form last (SPEC-125 + SPEC-132; web parity). `lemma[0]` is the
+      // tokenizer's primary analysis (ARCH-016).
+      const lemmaTexts = token.lemmas
+        .map((l) => l.lemma)
+        .filter((t, i, a) => !!t && a.indexOf(t) === i);
+      const texts = [...lemmaTexts, token.text].filter((t, i, a) => a.indexOf(t) === i);
+      const primaryText = lemmaTexts[0] ?? token.text;
+      const isSurface = (text: string) => text === token.text;
 
-      let allEntries: DictionaryEntry[] = [];
-      let cacheHit = false;
+      // One entry group per lookup text, read without short-circuiting: a
+      // lemma's cards must never replace the clicked surface form's own cards
+      // (SPEC-125), and a second analysis must not be dropped (SPEC-132).
+      const groups = new Map<string, DictionaryEntry[]>();
+      const readCache = (text: string) =>
+        getCachedEntries(l2, text) ?? getCachedEntries(l2Code, text) ?? [];
+      for (const text of texts) groups.set(text, [...readCache(text)]);
+      const cacheHit = texts.every((text) => (groups.get(text) ?? []).length > 0);
 
-      // 1. Shared batch cache first (English defs). Show instantly even for
-      //    l1 ≠ en — the L1 swap below hot-swaps the displayed cards.
-      for (const text of texts) {
-        const cached = getCachedEntries(cacheBase, text);
-        if (cached && cached.length > 0) {
-          for (const e of cached) {
-            if (!e.match_type) {
-              e.match_type = text === token.text ? 'exact' : 'lemma';
+      const stampMatchTypes = () => {
+        for (const text of texts) {
+          for (const entry of groups.get(text) ?? []) {
+            if (!entry.match_type) entry.match_type = isSurface(text) ? 'exact' : 'lemma';
+          }
+        }
+      };
+
+      // Paint the merged list. The merge is the shared
+      // `mergePopupEntryGroups` (SPEC-132), so tokenizer order, surface-last
+      // and dedupe-by-id cannot drift from web/mobile.
+      const publish = (source: string, entries?: DictionaryEntry[]) => {
+        stampMatchTypes();
+        const merged = entries ?? mergePopupEntryGroups(texts.map((text) => groups.get(text) ?? []));
+        if (cancelled) return merged;
+        setEntries(merged);
+        setLoading(false);
+        // SPEC-125 G6 / SPEC-132 G8 / SPEC-135 EXT-4: which lemma text
+        // produced which card, mirroring the web POPUP-LOOKUP line.
+        log(`🎙 POPUP-LOOKUP word=${JSON.stringify(token.text)} primary=${JSON.stringify(primaryText)} lemmas=${JSON.stringify(lemmaTexts)} pron=${JSON.stringify(token.pronunciation ?? null)} entries=${JSON.stringify(merged.map((e) => ({ id: e.id, head: e.head })))} groups=${JSON.stringify(texts.map((text) => ({ text, entries: (groups.get(text) ?? []).map((e) => ({ id: e.id, head: e.head })) })))} source=${source}`);
+        return merged;
+      };
+
+      // 1. Exact batch for the texts the shared cache does not know. The batch
+      //    is SQL-exact, so a secondary analysis adds nothing instead of a
+      //    generated card; an authoritative miss is remembered locally so it
+      //    is not re-requested on every popup open (SPEC-135 EXT-2).
+      const missing = texts.filter(
+        (text) => !negativeTextMisses.has(`${l2}:${text}`) && (groups.get(text) ?? []).length === 0,
+      );
+      if (missing.length > 0) {
+        try {
+          const results = await fetchBatchEntries(missing, l2, controller.signal);
+          if (!cancelled) {
+            for (const text of missing) {
+              const entries = results[text] ?? [];
+              if (entries.length > 0) {
+                groups.set(text, entries);
+                setCachedEntries(l2, text, entries);
+                negativeTextMisses.delete(`${l2}:${text}`);
+              } else {
+                negativeTextMisses.add(`${l2}:${text}`);
+              }
             }
           }
-          allEntries.push(...cached);
-          cacheHit = true;
-          break;
+        } catch (err) {
+          if (!cancelled) logwarn('[DICT] batch lookup failed; painting from the shared cache', err);
         }
       }
 
-      // 2. Cache miss — fetch from the server (already L1-translated when l1≠en).
-      if (!cacheHit) {
-        for (const text of texts) {
-          if (cancelled) break;
-          try {
-            const results = await fetchEntries(text, l2Code, l1Code, controller.signal);
-            if (!cancelled && results.length > 0) {
-              for (const e of results) {
-                if (!e.match_type) {
-                  e.match_type = text === token.text ? 'exact' : 'lemma';
+      if (cancelled) return;
+      publish(cacheHit ? 'cache' : 'batch');
+      log('[DICT] lookup first paint', {
+        cacheHit,
+        l1: l1Code,
+        entries: texts.reduce((n, text) => n + (groups.get(text) ?? []).length, 0),
+        ms: Math.round(performance.now() - startedAt),
+      });
+
+      // 2. The rich chain (exact → lemma → fuzzy → LLM) runs for the PRIMARY
+      //    analysis only, so a word missing from the dictionary still gets a
+      //    card without one generation per alternative reading (SPEC-132 G3 /
+      //    G4). Its response is already L1-translated when l1 ≠ en.
+      const richL1Entries = new Map<string, DictionaryEntry>();
+      if ((groups.get(primaryText) ?? []).length === 0) {
+        try {
+          const results = await fetchEntries(primaryText, l2Code, l1Code, controller.signal);
+          if (!cancelled && results.length > 0) {
+            groups.set(primaryText, results);
+            setCachedEntries(l2, primaryText, results);
+            if (l1Code !== 'en') {
+              for (const entry of results) {
+                if (entry.id) {
+                  richL1Entries.set(entry.id, entry);
+                  setL1CachedEntry(l2, l1Code, entry);
                 }
               }
-              setCachedEntries(cacheBase, text, results);
-              if (l1Code !== 'en') {
-                for (const e of results) setL1CachedEntry(l2, l1Code, e);
-              }
-              allEntries = results;
-              break;
             }
-          } catch {
-            // Try the next term
+            publish('rich');
           }
+        } catch {
+          // Keep whatever the exact lookup produced.
         }
       }
 
-      if (!cancelled) {
-        const seen = new Set<string>();
-        const deduped = allEntries.filter((e) => {
-          if (seen.has(e.id)) return false;
-          seen.add(e.id);
-          return true;
-        });
-        setEntries(deduped);
-        setLoading(false);
-        // Confirmation line for the "lookup feels slow" report: a cache hit
-        // (entries carried over from the page tokenizer / side panel, seeded
-        // into this iframe) renders in single-digit ms; a cold miss waits for
-        // /dictionary/lookup, and for l1 ≠ en that includes the server's LLM
-        // definition translation (ARCH-007).
-        log('[DICT] lookup first paint', {
-          cacheHit,
-          l1: l1Code,
-          entries: deduped.length,
-          ms: Math.round(performance.now() - startedAt),
-        });
-      }
-
-      // 3. Cache hit + non-English L1: show the cached English cards (already
-      //    rendered above), then hot-swap in the L1-translated definitions.
-      if (cacheHit && l1Code !== 'en' && !cancelled) {
-        const currentIds = allEntries.map((e) => e.id).filter(Boolean);
-        const cachedL1 = getL1CachedEntries(l2, l1Code, currentIds);
-        if (cachedL1.length > 0) {
-          const cachedL1Ids = new Set(cachedL1.map((e) => e.id));
-          setEntries([
-            ...cachedL1,
-            ...allEntries.filter((e) => !cachedL1Ids.has(e.id)),
-          ]);
-        } else {
-          for (const text of texts) {
-            if (cancelled) break;
-            try {
-              const results = await fetchEntries(text, l2Code, l1Code, controller.signal);
-              if (cancelled || results.length === 0) continue;
-              for (const e of results) setL1CachedEntry(l2, l1Code, e);
-              const byId = new Map(results.map((e) => [e.id, e]));
-              setEntries(allEntries.map((e) => byId.get(e.id) ?? e));
-              log('[DICT] L1 definitions swapped in', {
-                l1: l1Code,
-                entries: results.length,
-                ms: Math.round(performance.now() - startedAt),
-              });
-              break;
-            } catch {
-              // Keep the English defs already shown.
+      // 3. Non-English L1: translate every group that contributed cards, by
+      //    entry id, without blocking the cards already painted. A partially
+      //    warm L1 cache is completed instead of rendered as-is (SPEC-125 /
+      //    SPEC-132; SPEC-135 EXT-3).
+      if (l1Code !== 'en' && !cancelled) {
+        const contributing = texts.filter((text) => (groups.get(text) ?? []).length > 0);
+        const l1ById = new Map<string, DictionaryEntry>(richL1Entries);
+        const ids = contributing.flatMap((text) =>
+          (groups.get(text) ?? []).map((entry) => entry.id).filter(Boolean),
+        ) as string[];
+        for (const entry of getL1CachedEntries(l2, l1Code, ids)) {
+          if (entry.id) l1ById.set(entry.id, entry);
+        }
+        for (const text of contributing) {
+          if (cancelled) break;
+          const needsFetch = (groups.get(text) ?? []).some(
+            (entry) => entry.id && !l1ById.has(entry.id) && !richL1Entries.has(entry.id),
+          );
+          if (!needsFetch) continue;
+          try {
+            const results = await fetchEntries(text, l2Code, l1Code, controller.signal);
+            if (cancelled || results.length === 0) continue;
+            for (const entry of results) {
+              if (entry.id) l1ById.set(entry.id, entry);
+              setL1CachedEntry(l2, l1Code, entry);
             }
+          } catch {
+            // Keep the English cards for this text.
           }
+        }
+        if (!cancelled) {
+          const translated = mergePopupEntryGroups(
+            texts.map((text) =>
+              (groups.get(text) ?? []).map((entry) => {
+                const l1Entry = entry.id ? l1ById.get(entry.id) : undefined;
+                if (!l1Entry) return entry;
+                if (!l1Entry.match_type) l1Entry.match_type = entry.match_type;
+                return l1Entry;
+              }),
+            ),
+          );
+          publish('l1', translated);
+          log('[DICT] L1 definitions swapped in', {
+            l1: l1Code,
+            entries: l1ById.size,
+            ms: Math.round(performance.now() - startedAt),
+          });
         }
       }
     };
@@ -845,24 +938,26 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
     setExplainError(null);
 
     try {
-      const code = l2Code;
       const lemma = token.lemmas[0]?.lemma || token.text;
-      const hasContext = !!contextText;
-      const hasInflectedForm = hasContext && token.text !== lemma;
 
-      let prompt: string;
-      if (hasInflectedForm) {
-        prompt = t('explainWordContextForm', [l1Name, l2Name, code, lemma, token.text, contextText!]);
-      } else if (hasContext) {
-        prompt = t('explainWordContext', [l1Name, l2Name, code, token.text, contextText!]);
-      } else {
-        prompt = t('explainWord', [l1Name, l2Name, code, token.text]);
-      }
-
-      const nonInflecting = ['zh', 'vi', 'th', 'lo', 'km'];
-      if (!nonInflecting.includes(code)) {
-        prompt += t('explainMorphology');
-      }
+      // SPEC-135 EXT-23: assemble the word prompt with the shared builder so
+      // the extension cannot diverge from web/mobile (context punctuation,
+      // template selection, morphology decision, backtick instruction), and
+      // pass the real language names.
+      const prompt = buildWordExplainPrompt({
+        templates: {
+          contextForm: rawTemplate('explainWordContextForm'),
+          context: rawTemplate('explainWordContext'),
+          plain: rawTemplate('explainWord'),
+          morphology: rawTemplate('explainMorphology'),
+          ticks: rawTemplate('explainTicks'),
+        },
+        l2Name: l2DisplayName,
+        word: lemma,
+        contextForm: contextText && token.text !== lemma ? token.text : undefined,
+        context: contextText,
+        l2Code,
+      });
 
       const res = await apiFetch(`${API_BASE}/chatgpt`, {
         method: 'POST',
@@ -878,7 +973,7 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
     } finally {
       setExplainLoading(false);
     }
-  }, [explainText, explainError, token, l1Code, l2Code, l1Name, l2Name, contextText]);
+  }, [explainText, explainError, token, l1Code, l2Code, l1DisplayName, l2DisplayName, contextText, rawTemplate]);
 
   const handleExplain = useCallback(() => {
     if (showExplain) {
@@ -901,7 +996,7 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
   const handleFollowUp = useCallback(async (kind: FollowUpKind) => {
     if (!isPro || followUpLoading) return;
     const word = token.lemmas[0]?.lemma || token.text;
-    const language = l2Name || l2Code;
+    const language = l2DisplayName;
     const context = contextText?.replace(/[.。！!？?…]+$/, '');
     const contextForm = token.text !== word ? token.text : undefined;
     const l2Base = baseCode(l2Code);
@@ -957,6 +1052,10 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
         : t('followupSynonyms', [language, word]);
       prompt += `\n\n${t('followupSynonymsExamples', [language])}`;
     }
+    // SPEC-135 EXT-23 / SPEC-035: preset prompts keep the same backtick
+    // formatting instruction as the main prompt (web appends it to every
+    // preset prompt).
+    prompt += `\n\n${t('explainTicks', [l2DisplayName])}`;
     setFollowUpLoading(kind);
     setShowExplain(true);
     setExplainError(null);
@@ -975,7 +1074,7 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
     } finally {
       setFollowUpLoading(null);
     }
-  }, [isPro, followUpLoading, token, l2Name, l2Code, contextText]);
+  }, [isPro, followUpLoading, token, l2DisplayName, l2Code, contextText]);
 
   const l2Base = baseCode(l2Code);
   const searchUrl = `${WEB_APP}/${encodeURIComponent(l1Code)}/${encodeURIComponent(l2Code)}/dictionary?q=${encodeURIComponent(token.text)}`;
