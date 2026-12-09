@@ -387,11 +387,12 @@ changes for a learner in mainland China:
 - Bing remains first and fully reachable, so the feature is not lost — which is
   the condition the amended rule imposes.
 
-**Not changed, and worth knowing:** `apps/chrome-extension` still hardcodes
-`google.com/search?tbm=isch` at two call sites
-(`src/components/DictionaryCard.tsx:545`, `:942`). It is outside this change
-and outside this amendment's scope, so the extension has the unscoped Google
-link and no Bing alternative.
+**Now changed (2026-12-09, SPEC-135 EXT-27):** `apps/chrome-extension` used to
+hardcode `google.com/search?tbm=isch` at two call sites. Both now use the shared
+`buildImageSearchUrls(term, baseCode(l2Code))` (Bing first, Google second, both
+L2-scoped) and the popup also renders the External Search panel, so the
+extension has the same reachable-from-China fallback as web/mobile. Commit
+`b37a1910b`.
 
 ## Consequences
 

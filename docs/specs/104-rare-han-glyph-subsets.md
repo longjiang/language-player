@@ -3,7 +3,7 @@
 ## Metadata
 - **Spec ID**: SPEC-104
 - **Feature**: Render rare Han codepoints (e.g. U+26030 𦀰) on web, mobile and the Chrome extension with minimal client download
-- **Status**: in-progress — backend/web/mobile implemented, device verification pending; **Chrome extension in scope but pending** — tracked as SPEC-135 EXT-35
+- **Status**: in-progress — backend/web/mobile implemented, device verification pending; **Chrome extension implemented** — SPEC-135 EXT-35 (`963ec0fdb`)
 - **Created**: 2026-10-18
 - **ROADMAP Phase**: Cross-cutting (rendering, dictionary, reader, video)
 - **Depends on**: [SPEC-080 — Web lang/glyph rendering](./080-web-lang-attribute-glyph-rendering.md), [SPEC-088 — CJK glyph rendering](./088-cjk-glyph-rendering.md), [ADR-0046 — China-blocked hosts](../adr/0046-china-blocked-third-party-hosts.md)
@@ -640,10 +640,10 @@ Implemented in this change:
 Pending verification: a physical iOS/Android build (native module change) and a
 visual pass on the exact screenshot phrase. No production build was run here.
 
-Not started (in scope, SPEC-135 EXT-35): the Chrome extension has no rare-glyph
-provider, subset request or chip — rare codepoints still render blank there. It
-needs a shared `RareGlyphText` equivalent over the same helpers, the subset
-fetched through the extension's `bgFetch` relay, and the chip fallback.
+Implemented (SPEC-135 EXT-35, `963ec0fdb`): the extension has a `RareGlyphText`
+equivalent over the same shared helpers, fetches subsets through its `bgFetch`
+relay (binary base64), registers a FontFace per hash, and falls back to the
+accessible chip. Applies to the transcript, page reader and dictionary card.
 
 ## Rollout
 
@@ -655,7 +655,7 @@ fetched through the extension's `bgFetch` relay, and the chip fallback.
 4. **Native ruby**: per-segment subset family on the JS path, Android
    ReactFontManager resolution; verify the screenshot path on a dev build.
 5. **Serif**: enable HanaMinB source after the sans path is stable.
-6. **Chrome extension** (pending — SPEC-135 EXT-35): shared `RareGlyphText`
+6. **Chrome extension** (implemented — SPEC-135 EXT-35, `963ec0fdb`): shared `RareGlyphText`
    equivalent, subset fetch through the `bgFetch` relay, chip fallback, and the
    three L2 surfaces (transcript, page reader, dictionary card).
 

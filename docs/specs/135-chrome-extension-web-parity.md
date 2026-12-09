@@ -453,7 +453,7 @@ These rows depend on runtime behavior that a static audit cannot prove; reproduc
 | P1 — shipped-behavior bugs | EXT-1, EXT-2, EXT-3, EXT-4, EXT-8, EXT-9, EXT-10, EXT-23 | **complete — 2026-12-09** | `d1cb34943` (EXT-1..4, EXT-23), `3015c613f` (EXT-8/9/10) |
 | P2 — parity features | EXT-11, EXT-12, EXT-13, EXT-14, EXT-22, EXT-24, EXT-25, EXT-26, EXT-27, EXT-30, EXT-33, EXT-35 | **complete** — all shipped except EXT-24/EXT-33 (deferred by decision) | `802891cf1`, `a8a3bfa39`, `b37a1910b`, `e5750148e`, `963ec0fdb`, `becc2027a`, `8bc2982c1`, `6630f0ad2`, `9de831cc7` |
 | P3 — polish & decisions | EXT-15..EXT-21, EXT-28, EXT-29, EXT-31, EXT-32, EXT-34, EXT-36 | **complete** — every item shipped, plus the karaoke visual (was Open Question 3) | `e83242258`, `46329ebba`, `ecc51455f`, `becc2027a`, `56c32bf40`, `56979a142`, `f118bf6b4`, `6bc9bce4a`, `6630f0ad2` |
-| Doc pass per phase | ARCH-019, superseded specs, ROADMAP | not started | — |
+| Doc pass per phase | ARCH-019 as-built corrections, superseded specs (125/132/035/094/104), ADR-0046 note, ROADMAP row | **complete — 2026-12-09** | this doc pass |
 
 ### Verification status (2026-12-09)
 
@@ -524,6 +524,11 @@ These rows depend on runtime behavior that a static audit cannot prove; reproduc
   matrix in § Verification plan has not been run in this environment (no
   browser). Every commit built and passed the permission baseline; shared
   packages changed for EXT-21 were typechecked.
+- **Documentation pass complete (2026-12-09):** ARCH-019 gained the SPEC-135
+  as-built section (superseding the stale streaming / same-Pro-gates / full-parity
+  claims), the five superseded specs record their extension implementation
+  commits, ADR-0046's "not changed" note was amended, and ROADMAP has the
+  extension parity line.
 
 ## Provenance index (audit reference)
 

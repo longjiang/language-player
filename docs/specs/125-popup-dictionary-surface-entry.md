@@ -184,7 +184,7 @@ open question rather than guessed at here — it would remove the `manges`/`a`/
 | Shared merge helper + tests | `packages/utils/src/popup-entries.ts`, `popup-entries.test.ts` | `a1764fcbd` |
 | Web popup: surface lookup, merge, L1 upgrade, log | `apps/web/src/components/dictionary-popup.tsx` | `a1764fcbd` |
 | Mobile popup: shared merge, surface-group log, comments | `apps/mobile/components/dictionary/DictionaryPopup.tsx` | `8e5fa2521` |
-| Chrome extension popup: surface group, exact batch, merge, L1 upgrade, log | `apps/chrome-extension/src/components/DictionaryCard.tsx` | pending — SPEC-135 EXT-1/EXT-3 |
+| Chrome extension popup: surface group, exact batch, merge, L1 upgrade, log | `apps/chrome-extension/src/components/DictionaryCard.tsx` | `d1cb34943` (SPEC-135 EXT-1/EXT-3) |
 
 Web and mobile typecheck (`npx turbo typecheck --filter=@langplayer/web`,
 `--filter=@langplayer/mobile`, `--filter=@langplayer/utils`) and the helper's

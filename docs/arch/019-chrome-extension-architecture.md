@@ -1362,3 +1362,52 @@ When adding a new streaming platform, the following files generally need updates
 | `src/popup.js` / `src/popup.html` | ❌ | Popup is platform-agnostic |
 | `_locales/` | ❌ | No new strings needed |
 | `scripts/` | ❌ | Generators are platform-agnostic |
+
+---
+
+## 2026-12-09 — SPEC-135 parity catch-up (as-built)
+
+This section supersedes the earlier claims that the popup AI **streams** its
+reply, that the extension "enforces the same Pro gates" without a cached plan,
+and that the dictionary popup is already at full web parity. SPEC-135 holds the
+gap register, acceptance criteria and commit history; this is the as-built.
+
+- **Popup lookup (EXT-1..4).** `DictionaryCard` builds one entry group per lemma
+  analysis plus the clicked surface form, reads the shared cache without
+  short-circuiting, issues one exact `/dictionary/lookup-batch` for texts still
+  missing (authoritative misses are negative-cached locally), runs the rich
+  exact → lemma → fuzzy → LLM chain on the primary analysis only, merges with
+  the shared `mergePopupEntryGroups`, translates every contributing group when
+  L1 ≠ en, and logs a web-shaped `POPUP-LOOKUP` line (`word`, `primary`,
+  `lemmas`, `pron`, per-text `groups`, `source`).
+- **AI explanation (EXT-22/23/24).** One multi-turn transcript: shared
+  `buildWordExplainPrompt` with real language names, `POST /chatgpt/stream`
+  with `messages`/`regenerate` through the background relay — the SSE body is
+  parsed when the response completes (the relay is not incremental), free-form
+  input, conversation history, regenerate/copy, presets that retire, and the
+  web/mobile loading design. Examples from Videos is deliberately not ported
+  (the extension has no embedded video playback).
+- **Pro state (EXT-5).** One shared subscription store per JS context,
+  `classifySubscriptionResponse` (SPEC-053), last-known plan cached per user in
+  `chrome.storage.local` and hydrated before the network check; a failed check
+  never downgrades a Pro learner.
+- **Settings (EXT-30/31).** Shared `SettingsV2` blob under `lp_settings`, a
+  one-time migration from the old flat keys, ts-based LWW sync through
+  `/user-settings`, and a flat-key mirror so the readers that predate the
+  migration keep working. Tokenized-text controls (phonetics tri-state,
+  typeface/size/leading/translation size, interlinear definition, quiz mode,
+  hanja/hán tự, zh script) apply to every tokenized surface; AI responses are
+  excluded by design.
+- **Saved words (EXT-6/7).** Durable pending-op queue (shared helpers,
+  persisted in `chrome.storage.local`, retried every 10 s) plus a
+  `savedWordsRevision` invalidation channel consumed by the side panel, the
+  dictionary iframe and `page-content.js`.
+- **Reading surfaces.** `lang`/`dir` tagging, karaoke dimming from a throttled
+  playback clock, saved multi-token phrase merging, rare-Han subsets through
+  the relay, page-token prefetch through the shared lookup queue, hover
+  sentence highlight plus per-block copy/speak/explain, the selection tooltip
+  (Copy · Read aloud · Look up), phrase cards from `/extract-phrases`, and
+  tappable AI spans with a stacked lookup.
+- **Images and external search.** External Search panel from the shared option
+  set; both entry-card image links use `buildImageSearchUrls` (Bing first,
+  L2-scoped).

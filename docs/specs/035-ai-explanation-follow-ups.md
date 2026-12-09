@@ -352,7 +352,7 @@ every later reply on screen.
   - Preset used-once state moved from a `usedFollowUps` Set to the derived
     `usedPresetKeys` (scanning `ChatMessage.presetKey`, now persisted), so a
     dropped turn frees its button again.
-- **Chrome extension (in scope but pending — SPEC-135 EXT-22..25):** the
+- **Chrome extension (implemented — SPEC-135 EXT-22..25, commits `e5750148e` / `d1cb34943` / `6630f0ad2` / `9de831cc7`):** the
   extension's `DictionaryCard` AI chat still one-shots `POST /chatgpt` per
   action — no streaming, no multi-turn `messages` history, no free-form input,
   no regenerate/copy, presets never retire — and it never passes the language
@@ -410,12 +410,14 @@ one remaining way a reply can be cached as empty).
   are now skipped and overwritten by the next real response (no cache purge
   needed).
 
-### 10. Chrome extension (pending — SPEC-135 EXT-22..25, added 2026-12-09)
+### 10. Chrome extension (implemented — SPEC-135 EXT-22..25, 2026-12-09)
 
-The extension popup `DictionaryCard` is in scope now. It does not implement any
-of the above yet: no streaming, no multi-turn `messages`, no free-form input, no
-regenerate/copy, presets never retire, and the prompt is hand-assembled without
-language names. Port it in this order (details in SPEC-135):
+The extension popup `DictionaryCard` now implements the behavior above: shared
+prompt assembly with real language names, a multi-turn chat over
+`/chatgpt/stream` (the background relay returns the SSE body, so the reply
+fills on completion rather than token-by-token), free-form input, conversation
+history, regenerate/copy, and presets that retire once used. The port order
+below is the historical plan:
 
 1. **EXT-23 first** — consume `buildWordExplainPrompt` (pass real `l1Name`/
    `l2Name` + `prompt.explain_ticks`), which fixes the literal `undefined` in

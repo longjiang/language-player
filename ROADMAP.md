@@ -83,6 +83,7 @@
 - ✅ Subs-search result rows and the entry card's textbook example render tokenized L2 text — Chinese script preference (simp/trad) and phonetics now apply; result rows are display-only (no dictionary popup, no saved-word highlight, no interlinear gloss), textbook examples stay tappable (SPEC-114)
 - ✅ Popup dictionary shows the clicked word's own entry as well as its lemma's — `liasse` (noun: a wad/bundle) no longer resolves to only `lier` (verb); lemma cards stay first, the surface form's exact entries are appended (SPEC-125)
 - ✅ Popup dictionary looks up **every** lemma analysis, not just the first — French `fréquente` (lemmas `fréquent`, `fréquenter`) now shows the `fréquenter` (verb) card too; lemma order is the tokenizer's, the surface form stays last, and only the primary analysis runs the rich fuzzy/LLM chain (SPEC-132)
+- ✅ Chrome extension web-parity catch-up — 36 gaps closed across the dictionary popup, transcript, page reader/translation, saved words, settings, Pro/auth and rendering: every lemma/surface lookup, SPEC-125/132 parity, streaming-chat-style multi-turn AI (relay non-incremental), external search + scoped images, selection tooltip, phrase cards, rare-Han subsets, tokenized-text display controls, SettingsV2 account sync, karaoke visual, durable saved-word queue, resilient Pro state (SPEC-135; EXT-24 Examples-from-Videos and EXT-33 examples entitlement deferred by product decision)
 
 ## Phase 5: Content Features
 

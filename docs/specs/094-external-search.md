@@ -4,7 +4,7 @@
 
 - **Spec ID**: SPEC-094
 - **Feature**: "External Search" collapsible panel in the popup dictionary, listing curated external lookup links grouped by heading
-- **Status**: complete (web + mobile); **Chrome extension in scope but pending** — tracked as SPEC-135 EXT-26 / EXT-27
+- **Status**: complete (web + mobile + Chrome extension); the extension shipped in SPEC-135 EXT-26 / EXT-27 (`a8a3bfa39`, `b37a1910b`)
 - **Created**: 2026-09-07
 - **Last Updated**: 2026-12-09 — Chrome extension added to scope
 - **ROADMAP Phase**: Phase 4 (Reading) — dictionary popup
@@ -185,10 +185,10 @@ alongside the dead link.
 - Remove the old image-button `ImageIcon` path.
 - `apps/mobile/components/dictionary/DictionaryEntryCard.tsx` — mirrors the web entry card: two engine links in the source row, and the single `showImageSearch` boolean becomes `imageSearch: { url, titleKey } | null` so the one `WebViewSheet` serves either engine and titles itself accordingly.
 
-### Chrome extension (`apps/chrome-extension`) — pending (SPEC-135 EXT-26/EXT-27)
+### Chrome extension (`apps/chrome-extension`) — implemented (SPEC-135 EXT-26/EXT-27, `a8a3bfa39` / `b37a1910b`)
 
-The extension popup is the remaining outlier. `DictionaryCard.tsx` has no
-External Search panel and builds its two image links inline as an unscoped
+The extension popup used to be the remaining outlier; it now renders the same panel and scoped image links. `DictionaryCard.tsx` previously had no
+External Search panel and built its two image links inline as an unscoped
 `https://www.google.com/search?tbm=isch&q=<head>` — Google-only, so from
 mainland China the action is a dead link (ADR-0046), and unscoped, so a
 same-spelling word can return the wrong language's images.
