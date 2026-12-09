@@ -36,9 +36,9 @@ import {
   extForMime,
   type PersistedImageGallery,
 } from '@/lib/image-reader-store';
-import { downloadShelfFile, sha256Bytes, shelfFileUrl } from '@/lib/shelf-sync';
+import { downloadShelfFile, sha256Bytes, shelfFileUrl, touchShelfItem } from '@/lib/shelf-sync';
 import { useShelf } from '@/hooks/use-shelf';
-import { isImageUnsynced, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from '@langplayer/shared';
+import { isImageUnsynced, newestLastOpened, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from '@langplayer/shared';
 import type { ShelfItem } from '@langplayer/shared';
 import {
   base64ByteLength,
@@ -520,6 +520,10 @@ export default function ImageReaderScreen() {
     });
   }, []);
 
+  useEffect(() => () => {
+    if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
+  }, []);
+
   // Flush the gallery when the app is backgrounded or the screen unmounts — the
   // debounced write must not be lost when iOS suspends the process.
   useEffect(() => {
@@ -607,11 +611,34 @@ export default function ImageReaderScreen() {
   }, [galleryL2, persistGallery, runOcr]);
 
   /** Switch current image; lazily OCR it if not yet read. */
+  /** Reports selection changes; the reader is the only place that knows what
+   *  the user chose, so it owns the "picked something" flag. */
+  const userPickedRef = useRef(false);
+  const touchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  /**
+   * Tell the account which image is open (SPEC-090 § The open image follows the
+   * account). A shelf row's `last_opened_at` is what another device reads, so
+   * only images already on the shelf are touched; a local-only image has no row.
+   * Debounced, because scrolling the rail selects as it goes.
+   */
+  const touchSelection = useCallback((entry: ImageEntry | undefined) => {
+    if (!entry?.sha256 || !shelfRef.current.isOnShelf(entry.sha256)) return;
+    if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
+    touchTimerRef.current = setTimeout(() => {
+      touchTimerRef.current = null;
+      log(`[image-reader] touch: image ${entry.sha256?.slice(0, 12)} opened`);
+      void touchShelfItem(entry.sha256!, 'image');
+    }, 700);
+  }, []);
+
   const selectImage = useCallback((id: string) => {
+    userPickedRef.current = true;
     setCurrentId(id);
     const entry = imagesRef.current.find((im) => im.id === id);
+    if (entry) touchSelection(entry);
     if (entry && !hasCurrentText(entry) && !entry.converting) void runOcr(id);
-  }, [runOcr]);
+  }, [runOcr, touchSelection]);
 
   /** Retry a failed OCR for this image, without the user having to pick the
    *  photo again (or reselect its thumbnail). The failed entry is handed over
@@ -1000,6 +1027,32 @@ export default function ImageReaderScreen() {
       setDownloadingSha(null);
     }
   }, [downloadingSha, galleryL2, runOcr, t]);
+
+  // ── The open image follows the account (SPEC-090 § Persistence) ──
+  /**
+   * Once both the gallery and the shelf list have loaded, open the image another
+   * device touched most recently — unless the user has already chosen one in this
+   * session, in which case their choice wins for the rest of the visit.
+   */
+  const adoptedLastOpenedRef = useRef(false);
+  useEffect(() => {
+    if (adoptedLastOpenedRef.current) return;
+    if (!galleryReady || shelf.loading || shelf.items.length === 0) return;
+    if (userPickedRef.current) {
+      adoptedLastOpenedRef.current = true;
+      return;
+    }
+    const newest = newestLastOpened(shelf.items, 'image', galleryL2);
+    if (!newest) {
+      adoptedLastOpenedRef.current = true;
+      return;
+    }
+    adoptedLastOpenedRef.current = true;
+    const local = images.find((im) => im.sha256 === newest.sha256);
+    log(`[image-reader] adopting last-opened image sha=${newest.sha256.slice(0, 12)} local=${local ? local.id : '(none)'}`);
+    if (local) selectImage(local.id);
+    else void openRemoteImage(newest as ShelfItem);
+  }, [galleryReady, shelf.loading, shelf.items, galleryL2, images, selectImage, openRemoteImage]);
 
   // ── First enable for images (SPEC-130 § First enable) ──
   /**

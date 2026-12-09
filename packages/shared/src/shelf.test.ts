@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isImageUnsynced, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from './constants';
+import { isImageUnsynced, newestLastOpened, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from './constants';
 
 const item = (sha: string, l2: string, kind = 'image') => ({ kind, sha256: sha, l2 });
 
@@ -89,6 +89,31 @@ describe('sortByAddedAt', () => {
       // A locally hashed image that never uploaded: the key proves nothing.
       expect(isImageUnsynced('ccc', shelf)).toBe(true);
       expect(isImageUnsynced('bbb', shelf)).toBe(true);
+    });
+  });
+
+  describe('newestLastOpened', () => {
+    const row = (sha: string, l2: string, at: number | null, kind = 'image') =>
+      ({ kind, sha256: sha, l2, lastOpenedAt: at });
+
+    it('returns the most recently opened row of the surface kind', () => {
+      const rows = [row('a', 'fr', 10), row('b', 'fr', 30), row('c', 'fr', 20)];
+      expect(newestLastOpened(rows, 'image', 'fr')?.sha256).toBe('b');
+    });
+
+    it('ignores other kinds, other languages and rows never opened', () => {
+      const rows = [row('book', 'fr', 99, 'ebook'), row('es', 'es', 99), row('none', 'fr', null), row('ok', 'fr', 5)];
+      expect(newestLastOpened(rows, 'image', 'fr')?.sha256).toBe('ok');
+    });
+
+    it('counts an untagged row for the current language, like the shelf does', () => {
+      const rows = [row('untagged', '', 7)];
+      expect(newestLastOpened(rows, 'image', 'fr')?.sha256).toBe('untagged');
+    });
+
+    it('returns null when nothing has an access time', () => {
+      expect(newestLastOpened([row('a', 'fr', null)], 'image', 'fr')).toBeNull();
+      expect(newestLastOpened([], 'image', 'fr')).toBeNull();
     });
   });
 });

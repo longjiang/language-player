@@ -32,9 +32,9 @@ import {
   type ShelfCandidate,
   type ShelfRemoval,
 } from '@/components/reader/shelf-first-enable-prompt';
-import { IMAGE_SYNC_MAX_BYTES, FREE_SHELF_PER_LANGUAGE, PRO_SHELF_PER_LANGUAGE, isImageUnsynced, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from '@langplayer/shared';
+import { IMAGE_SYNC_MAX_BYTES, FREE_SHELF_PER_LANGUAGE, PRO_SHELF_PER_LANGUAGE, isImageUnsynced, newestLastOpened, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from '@langplayer/shared';
 import type { ShelfItem } from '@langplayer/shared';
-import { downloadShelfFile, sha256OfBlob } from '@/lib/shelf-sync';
+import { downloadShelfFile, sha256OfBlob, touchShelfItem } from '@/lib/shelf-sync';
 import { log, logerr, logwarn } from '@/lib/logger';
 import {
   ImageIcon, Loader2, Clipboard, Upload, X, Plus, PanelRight, PanelRightClose, TriangleAlert, RefreshCw,
@@ -819,13 +819,67 @@ export default function ImageReaderPage() {
   }, [runOcr, t]);
 
   /** Switch the current image; lazily OCR it if it hasn't been read yet. */
+  /** Set when the user chooses an image, so the account's last-opened image does
+   *  not override a deliberate pick later in the same visit. */
+  const userPickedRef = useRef(false);
+  const touchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  /**
+   * Tell the account which image is open (SPEC-090 § The open image follows the
+   * account). Only images already on the shelf have a row to touch; a local-only
+   * image has none. Debounced — clicking through the rail should not POST each.
+   */
+  const touchSelection = useCallback((entry: ImageEntry | undefined) => {
+    if (!entry?.sha256 || isImageUnsynced(entry.sha256, shelf.items)) return;
+    if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
+    touchTimerRef.current = setTimeout(() => {
+      touchTimerRef.current = null;
+      log('image reader: touch last-opened', { sha256: entry.sha256?.slice(0, 12) });
+      void touchShelfItem(entry.sha256!, 'image');
+    }, 700);
+  }, [shelf.items]);
+
   const selectImage = useCallback((id: string) => {
+    userPickedRef.current = true;
     setCurrentId(id);
     const entry = imagesRef.current.find((im) => im.id === id);
+    if (entry) touchSelection(entry);
     if (entry && !hasCurrentText(entry) && !entry.converting) {
       void runOcr(entry);
     }
-  }, [runOcr]);
+  }, [runOcr, touchSelection]);
+
+  /**
+   * Open the image another device touched most recently, once the gallery and the
+   * shelf list are both in (SPEC-090 § Persistence). A deliberate pick in this
+   * visit wins for the rest of the session.
+   */
+  const adoptedLastOpenedRef = useRef(false);
+  useEffect(() => {
+    if (adoptedLastOpenedRef.current) return;
+    if (!initialized || shelf.loading || shelf.items.length === 0) return;
+    if (userPickedRef.current) {
+      adoptedLastOpenedRef.current = true;
+      return;
+    }
+    const newest = newestLastOpened(shelf.items, 'image', l2.code);
+    if (!newest) {
+      adoptedLastOpenedRef.current = true;
+      return;
+    }
+    adoptedLastOpenedRef.current = true;
+    const local = images.find((im) => im.sha256 === newest.sha256);
+    log('image reader: adopting last-opened image', {
+      sha256: newest.sha256.slice(0, 12),
+      local: local?.id ?? null,
+    });
+    if (local) selectImage(local.id);
+    else void openRemoteImage(newest);
+  }, [initialized, shelf.loading, shelf.items, l2.code, images, selectImage, openRemoteImage]);
+
+  useEffect(() => () => {
+    if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
+  }, []);
 
   /** Triggered by window paste (Ctrl/Cmd+V) — read image from the clipboard. */
   const handlePaste = useCallback((e: ClipboardEvent) => {

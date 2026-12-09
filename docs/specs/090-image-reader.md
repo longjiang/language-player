@@ -270,6 +270,19 @@ The gallery survives navigating away or a restart, on both platforms:
 Both save each image's bytes + OCR result + title and the current selection, and restore them on
 mount. Images without a stored result are re-OCR'd lazily.
 
+**The open image follows the account (revised 2026-12-09).** The selection is still stored
+per device, but it is no longer *only* per device:
+
+- Choosing an image writes `last_opened_at` on **its shelf row** (the field SPEC-130 § API
+  already defines for `PUT /books/<sha256>`). Only images that are on the shelf have a row, so a
+  local-only image cannot move another device. The write is debounced (~700 ms) because stepping
+  through the rail selects as it goes.
+- On open, once the local gallery and the shelf list have both loaded, the reader selects the row
+  with the newest `last_opened_at` for that L2 — downloading it first when this device does not
+  hold it. A deliberate pick during the visit wins for the rest of the session.
+- Nothing is realtime: a device already showing the reader adopts the other device's choice on its
+  next open, which is what "follows you" means here.
+
 **A lost index never deletes the images (revised 2026-12-09).** Pruning unreferenced files is
 what makes a removal free the space, but the same step deletes the whole gallery when the index
 is empty or unreadable and the files are not — the state an AsyncStorage reset, a failed read or a

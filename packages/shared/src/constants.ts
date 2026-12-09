@@ -464,6 +464,30 @@ export function isImageUnsynced(
 }
 
 /**
+ * The image/shelf item another device opened most recently (SPEC-090 § The open
+ * image follows the account).
+ *
+ * Only rows this surface owns are considered (`kind`), and an untagged row counts
+ * for every language, the same rule `remoteShelfItems` applies. Returns null when
+ * no row carries an access time, so a shelf that has never been touched never
+ * moves the selection.
+ */
+export function newestLastOpened<T extends { kind: string; l2: string; lastOpenedAt: number | null }>(
+  items: readonly T[],
+  kind: ShelfKind,
+  l2: string,
+): T | null {
+  let newest: T | null = null;
+  for (const item of items) {
+    if (item.kind !== kind) continue;
+    if (item.l2 && item.l2 !== l2) continue;
+    if (!item.lastOpenedAt) continue;
+    if (!newest || item.lastOpenedAt > (newest.lastOpenedAt ?? 0)) newest = item;
+  }
+  return newest;
+}
+
+/**
  * Whether a surface has anything to show: local items, or shelf items this
  * device could download.
  *
