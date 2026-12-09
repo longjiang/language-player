@@ -60,6 +60,16 @@ The sync script writes nested locale JSONs to `packages/shared/locales/` by defa
 
 The deprecated `apps/web/messages/` directory is no longer used and should not be relied upon.
 
+**Development reload.** `packages/shared/locales/` lives outside `apps/web`, so
+the web dev bundler does not watch it: a dynamic `import()` keeps the module it
+cached at startup, and every key added by `csv-to-json` renders as its raw id
+until the dev server restarts. `apps/web/src/i18n.ts` therefore reads the JSON
+**from disk in development** (keyed by the file's mtime, so one read per change
+rather than one per request). Production keeps the bundled imports, which are
+what the deployed server functions contain. Effect: after regenerating the
+locales, reload the page — no restart. Mobile still needs a Metro restart,
+because its locale imports are part of the JS bundle.
+
 ### JSON format: Nested
 
 Both apps use nested JSON (`{ "action": { "cancel": "Cancel" } }`). `next-intl` resolves dot-paths natively. `react-intl` expects flat keys, so the mobile app bridges this with a `resolveNested()` helper in its `useT()` hook (see ADR-0009 § Architecture).

@@ -262,6 +262,13 @@ Repeat steps 1 and 2 for each new key you want to add.
 node scripts/sync-translations.mjs csv-to-json
 ```
 
+> **Dev reload.** The locale JSONs live outside `apps/web`, so the web dev
+> bundler does not watch them; `apps/web/src/i18n.ts` reads them from disk in
+> development (cached by file mtime), so **reload the page** and new or changed
+> keys appear — no web dev-server restart. Metro is different: the locale JSONs
+> are part of the mobile JS bundle, so the mobile app needs a Metro restart.
+> Production keeps bundled imports.
+
 4. For bulk translation of empty cells, use `batch-translate.mjs` (skips ICU plural strings to avoid syntax corruption):
 
 ```bash
