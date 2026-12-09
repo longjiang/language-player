@@ -4,15 +4,14 @@
 
 - **Spec ID**: SPEC-133
 - **Feature**: In-product discovery between `apps/web`, `apps/mobile` and `apps/chrome-extension`, driven by what each surface is actually better at
-- **Status**: draft (pre-spec — ideas for discussion, nothing approved, nothing implemented)
+- **Status**: in-progress — accepted 2026-12-08 (owner review, three rounds); implementation started the same day. Task items and deferrals are in §18.
 - **Created**: 2026-12-08
 - **ROADMAP Phase**: 5 (Content Features) / 7 (Mobile) / Chrome Extension — growth, not a product feature
 - **See also**: [SPEC-049 — Web → Mobile Feature Parity](049-mobile-feature-parity.md) · [SPEC-052 — iPad Layout Parity](052-mobile-large-screen-ipad-layout-parity-with-web.md) · [ADR-0013 — App Store Strategy](../adr/0013-app-store-strategy.md) · [ADR-0031 — Full Offline Dictionary Downloads](../adr/0031-full-offline-dictionary-downloads.md) · [ADR-0046 — No China-Blocked Third-Party Hosts](../adr/0046-china-blocked-third-party-hosts.md) · [ADR-0054 — A Sale Is a Featured Coupon](../adr/0054-sale-window-on-coupon-row.md) · [ADR-0060 — Product Navigation Lives in `packages/shared`](../adr/0060-shared-navigation-registry.md) · [SPEC-014 — Subscription & Payment](../specs/014-subscription-payment-system.md) · [SPEC-069 — Web → Mobile Universal Links](069-web-mobile-universal-links.md) (draft) · [SPEC-073 — About Page](073-about-page-contact.md) · [SPEC-074 — Chrome Web Store Deployment](074-chrome-web-store-deployment.md) · [SPEC-075 — Webpage Tokenization](075-webpage-tokenization.md) · [SPEC-086 — Extension Side Panel](086-chrome-extension-side-panel-redesign.md) · [SPEC-089 — PDF & Image Reader](089-pdf-and-image-reader.md) · [SPEC-112 — Coupon-Driven Sales](112-coupon-driven-sales.md) · [ARCH-019 — Chrome Extension Architecture](../arch/019-chrome-extension-architecture.md)
 
-> **This is a pre-spec.** It exists so the direction can be argued about before
-> any code is written. Sections 6–8 are a menu of _ideas_, not a plan; section
-> 14 lists the decisions that are genuinely the owner's. Nothing here changes
-> behavior on its own, and no acceptance criterion is claimed to be met.
+> **Accepted 2026-12-08.** The idea menu in §6–§8 is the agreed scope; §18
+> tracks what has shipped, what is deferred, and why. Acceptance criteria live in
+> §11 and are checked off as the task items land.
 >
 > **Revision note (2026-12-08, same day).** The first draft cited the PDF reader,
 > the grammar browser, the drag-select dictionary and "a big screen and a
@@ -841,3 +840,36 @@ live pass; they are not an analytics pipeline (§12).
   precedent for yes) or if dismissals move off the settings blob to their own
   endpoint. A plain data module and an optional settings field need only the spec.
 - `docs/README.md` spec table row, and a `ROADMAP.md` line once a phase ships.
+
+## 18. Implementation plan and status
+
+Task items, in order. Each is one commit; the governing checks for the code it
+touches are run before the commit (see `AGENTS.md` § Commands — `build:check` for
+web, `typecheck` per package, `build.mjs` for the extension).
+
+| # | Item | Scope | Status |
+| --- | --- | --- | --- |
+| 1 | Spec accepted | This document: status, §18, `docs/README.md` row | ✅ 2026-12-08 |
+| 2 | Shared plumbing | `packages/shared/src/platforms.ts` (`PLATFORM_LINKS`, `PROMO_IDS`, dismissal key helpers, `src` values), `SettingsV2.promoDismissals` + normalizer, unit tests | ⬜ |
+| 3 | Web: destination + quiet rows | `/get-apps` page with authored ids, QR asset or its deferral, landing `PLATFORM_LINKS`, About rows (A2), review footer (A8) | ⬜ |
+| 4 | Mobile: quiet rows | About card + sync line (B1, B3), review footer (B4), share-to-computer (B2), Web Reader footer (B5) | ⬜ |
+| 5 | Extension: quiet rows | Popup row (C1), About rows (C3), Help entry (C4); flat keys through `generate-locales.js` | ⬜ |
+| 6 | Extension: C2 banner | Dismissible banner under Save, synced `browser:` dismissal | ⬜ |
+| 7 | Web: contextual cards | Watch page (A5), Explore (A6), Web Reader (A7), Reader/EPUB (A4), dismissal wiring | ⬜ |
+| 8 | Verification | `npx turbo typecheck`, `npm run build:check -w apps/web`, extension build, §11 checklist | ⬜ |
+
+**Deferred, with reasons:**
+
+- **P3 measurement (survey values, `src` end-to-end).** Blocked on §14 Q1
+  (whether to add `chrome_web_store` to `ACQUISITION_SOURCES`). The `src` values
+  are still emitted by the shared module so the links are attributable when the
+  survey decision lands.
+- **P4 (Safari Smart App Banner, post-signup step, install detection).** Optional
+  by definition; install detection was deferred by the owner.
+- **A3's QR image.** No QR generator is available offline in this checkout (no
+  `qrcode` in `node_modules`, no Python package), and adding a runtime dependency
+  would need its own decision (ADR-0046 rules out a hosted QR service). The A3
+  card ships without a QR: both store links plus the short URL to type on the
+  phone. The QR is a follow-up once a generator is committed as a static asset.
+- **§14 Q2 default.** C2's banner is rendered in the side panel only; the shared
+  `DictionaryCard` gets it behind a prop so the in-page popup can opt in later.
