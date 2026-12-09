@@ -534,6 +534,13 @@ These rows depend on runtime behavior that a static audit cannot prove; reproduc
   closes the modal instead of blocking the page. Also tightened the SettingsV2
   hydrate so it PUTs the account row only when this install is strictly newer
   (equal timestamps no longer cause a PUT on every page load).
+- **Popup layout aligned with web (2026-12-09).** The two icon-only image
+  buttons beside the context sentence were removed (web has no image button in
+  the popup; the entry card's source row carries the scoped Bing/Google links).
+  The popup now shows the Context sentence and External Search toggles as two
+  equal-width buttons side by side, each expanding its own full-width panel
+  below; the context card's ⋯ action menu sits beside the sentence. Recorded in
+  SPEC-086 §8.4 / §8.6 and the ARCH-019 as-built section.
 - **EXT-18 layout refinement (2026-12-09).** The per-block Copy / Read aloud /
   Explain actions were a hover-revealed button row above each translated block;
   they now live in a "…" overflow menu at the block's top-right, beside the

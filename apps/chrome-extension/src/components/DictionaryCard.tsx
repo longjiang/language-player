@@ -30,7 +30,7 @@ import { fetchInflectedForms } from '../saved-words';
 import { apiFetch } from '../api-fetch';
 import { Markdown } from './Markdown';
 import { ProBanner } from './ProBanner';
-import { Bookmark, BookmarkCheck, BookOpen, ChevronDown, ChevronUp, Copy, Ellipsis, Globe, Image, Loader, Sparkles, Video, Volume2, X } from './Icons';
+import { Bookmark, BookmarkCheck, BookOpen, ChevronDown, ChevronUp, Copy, Ellipsis, Globe, Image, Loader, Quote, Sparkles, Video, Volume2, X } from './Icons';
 import { Button } from './ui/button';
 import { log, logwarn, logerr, t } from '../i18n';
 import { applySpeechToUtterance, loadSpeechSettings } from '../extension-settings';
@@ -228,7 +228,6 @@ interface ContextCardProps {
 }
 
 function ContextSentenceCard({ contextText, l1Code, l2Code }: ContextCardProps) {
-  const [open, setOpen] = useState(false);
   const [translation, setTranslation] = useState<string | null>(null);
   const [translating, setTranslating] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -237,30 +236,31 @@ function ContextSentenceCard({ contextText, l1Code, l2Code }: ContextCardProps) 
 
   const canTranslate = baseCode(l1Code) !== baseCode(l2Code);
 
-  const toggle = () => {
-    const next = !open;
-    setOpen(next);
-    if (next && !fetchedRef.current && canTranslate) {
-      fetchedRef.current = true;
-      setTranslating(true);
-      apiFetch(`${API_BASE}/translate_array`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ texts: [contextText], l1: l1Code, l2: l2Code }),
+  // The card is mounted only while the "Context sentence" toggle is open, so
+  // fetch the L1 translation on mount (web fetches when the card expands).
+  const fetchTranslation = useCallback(() => {
+    if (fetchedRef.current || !canTranslate) return;
+    fetchedRef.current = true;
+    setTranslating(true);
+    apiFetch(`${API_BASE}/translate_array`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ texts: [contextText], l1: l1Code, l2: l2Code }),
+    })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const value = Array.isArray(data.translated_texts) ? data.translated_texts[0] : undefined;
+        setTranslation(value && value !== contextText ? value : null);
       })
-        .then(async (res) => {
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const data = await res.json();
-          const value = Array.isArray(data.translated_texts) ? data.translated_texts[0] : undefined;
-          setTranslation(value && value !== contextText ? value : null);
-        })
-        .catch((err: any) => {
-          logwarn('[DICT] context translation failed', { message: err?.message });
-          setTranslation(null);
-        })
-        .finally(() => setTranslating(false));
-    }
-  };
+      .catch((err: any) => {
+        logwarn('[DICT] context translation failed', { message: err?.message });
+        setTranslation(null);
+      })
+      .finally(() => setTranslating(false));
+  }, [contextText, l1Code, l2Code, canTranslate]);
+
+  useEffect(() => { fetchTranslation(); }, [fetchTranslation]);
 
   // Close the text-action menu on outside click / Escape.
   useEffect(() => {
@@ -293,40 +293,16 @@ function ContextSentenceCard({ contextText, l1Code, l2Code }: ContextCardProps) 
   }, [contextText, l2Code]);
 
   const translateText = useCallback(() => {
-    setOpen(true);
+    fetchTranslation();
     setMenuOpen(false);
-    // Fetch the translation if not already fetched (same as toggling open).
-    if (!fetchedRef.current && canTranslate) {
-      fetchedRef.current = true;
-      setTranslating(true);
-      apiFetch(`${API_BASE}/translate_array`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ texts: [contextText], l1: l1Code, l2: l2Code }),
-      })
-        .then(async (res) => {
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const data = await res.json();
-          const value = Array.isArray(data.translated_texts) ? data.translated_texts[0] : undefined;
-          setTranslation(value && value !== contextText ? value : null);
-        })
-        .catch((err: any) => {
-          logwarn('[DICT] context translation failed', { message: err?.message });
-          setTranslation(null);
-        })
-        .finally(() => setTranslating(false));
-    }
-  }, [contextText, l1Code, l2Code, canTranslate]);
+  }, [fetchTranslation]);
 
   return (
     <div className="lpv-dict-context">
-      <div className="lpv-dict-context-head">
-        <button type="button" onClick={toggle} className="lpv-dict-context-toggle" aria-expanded={open}>
-          <span>{t('contextSentence')}</span>
-          {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-        </button>
+      <div className="lpv-dict-context-top">
+        <p className="lpv-dict-context-l2" dir="auto">{contextText}</p>
         {/* Text-action menu (apps/web TextActionMenu parity): copy · speak ·
-            translate the context sentence. */}
+            translate, beside the sentence rather than beside the toggle. */}
         <div className="lpv-dict-context-menu" ref={menuRef}>
           <button
             type="button"
@@ -347,16 +323,11 @@ function ContextSentenceCard({ contextText, l1Code, l2Code }: ContextCardProps) 
           )}
         </div>
       </div>
-      {open && (
-        <div className="lpv-dict-context-body">
-          <p className="lpv-dict-context-l2" dir="auto">{contextText}</p>
-          {canTranslate && (translating ? (
-            <span className="lpv-dict-context-loading"><Loader size={12} /> {t('translating')}</span>
-          ) : translation ? (
-            <p className="lpv-dict-context-l1">{translation}</p>
-          ) : null)}
-        </div>
-      )}
+      {canTranslate && (translating ? (
+        <span className="lpv-dict-context-loading"><Loader size={12} /> {t('translating')}</span>
+      ) : translation ? (
+        <p className="lpv-dict-context-l1">{translation}</p>
+      ) : null)}
     </div>
   );
 }
@@ -812,6 +783,9 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
   const [showExplain, setShowExplain] = useState(false);
   /** SPEC-135 EXT-26: collapsible External Search panel (web popup parity). */
   const [showExternalSearch, setShowExternalSearch] = useState(false);
+  /** SPEC-086 §8: collapsible context sentence, independent of External Search;
+   *  both toggles sit side by side (web popup parity). */
+  const [showContextSentence, setShowContextSentence] = useState(false);
   /** Multi-turn chat transcript: initial explanation, preset aspects and
    *  free-form questions all live in one conversation so follow-ups keep the
    *  word/context grounding (web AiExplanation parity). */
@@ -1341,77 +1315,68 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
           </Button>
         )}
 
-        {/* Context sentence (collapsible) + Search images — web popup parity */}
-        {contextText && (
-          <div className="lpv-dict-context-row">
-            <div className="lpv-dict-context-col">
-              <ContextSentenceCard contextText={contextText} l1Code={l1Code} l2Code={l2Code} />
-            </div>
-            <a
-              href={buildImageSearchUrls(token.lemmas[0]?.lemma || token.text, baseCode(l2Code)).bing}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="lpv-dict-images-link lpv-dict-images-icon"
-              title={t('bingImages')}
-              aria-label={t('bingImages')}
-            >
-              <Image size={14} />
-            </a>
-            <a
-              href={buildImageSearchUrls(token.lemmas[0]?.lemma || token.text, baseCode(l2Code)).google}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="lpv-dict-images-link lpv-dict-images-icon"
-              title={t('googleImages')}
-              aria-label={t('googleImages')}
-            >
-              <Image size={14} />
-            </a>
+        {/* Context sentence + External Search: two equal-width toggles side by
+            side, each expanding its own panel below (web popup parity —
+            SPEC-086 §8, SPEC-094). The popup has no image buttons; the entry
+            card's source row carries the scoped Bing/Google links. */}
+        {(contextText || externalSearchGroups.length > 0) && (
+          <div className="lpv-dict-toggles">
+            {contextText && (
+              <button
+                type="button"
+                className="lpv-dict-toggle"
+                aria-expanded={showContextSentence}
+                onClick={(event) => { event.stopPropagation(); setShowContextSentence((open) => !open); }}
+              >
+                <Quote size={14} />
+                <span>{t('contextSentence')}</span>
+                {showContextSentence ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+              </button>
+            )}
+            {externalSearchGroups.length > 0 && (
+              <button
+                type="button"
+                className="lpv-dict-toggle"
+                aria-expanded={showExternalSearch}
+                onClick={(event) => { event.stopPropagation(); setShowExternalSearch((open) => !open); }}
+              >
+                <Globe size={14} />
+                <span>{t('externalSearch')}</span>
+                {showExternalSearch ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+              </button>
+            )}
           </div>
         )}
 
-        {/* External Search (SPEC-135 EXT-26) — web popup parity: a collapsible
-            panel of curated per-language lookup links, grouped Images /
-            Reference / Dictionaries, each with the site's own favicon. */}
-        {externalSearchGroups.length > 0 && (
-          <div className="lpv-dict-external">
-            <button
-              type="button"
-              className="lpv-dict-external-toggle"
-              onClick={(event) => { event.stopPropagation(); setShowExternalSearch((open) => !open); }}
-              aria-expanded={showExternalSearch}
-            >
-              <Globe size={14} />
-              <span>{t('externalSearch')}</span>
-              {showExternalSearch ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-            </button>
-            {showExternalSearch && (
-              <div className="lpv-dict-external-panel">
-                {externalSearchGroups.map(({ group, links }) => (
-                  <div key={group} className="lpv-dict-external-group">
-                    <div className="lpv-dict-external-group-title">
-                      {t(flatI18nKey(EXTERNAL_SEARCH_GROUP_TITLES[group]))}
-                    </div>
-                    <div className="lpv-dict-external-links">
-                      {links.map((link) => (
-                        <a
-                          key={link.key}
-                          href={link.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="lpv-dict-external-link"
-                          title={t(flatI18nKey(link.titleKey))}
-                          onClick={(event) => event.stopPropagation()}
-                        >
-                          <img src={faviconUrl(link.domain)} alt="" width={14} height={14} loading="lazy" />
-                          <span>{t(flatI18nKey(link.titleKey))}</span>
-                        </a>
-                      ))}
-                    </div>
-                  </div>
-                ))}
+        {contextText && showContextSentence && (
+          <ContextSentenceCard contextText={contextText} l1Code={l1Code} l2Code={l2Code} />
+        )}
+
+        {externalSearchGroups.length > 0 && showExternalSearch && (
+          <div className="lpv-dict-external-panel">
+            {externalSearchGroups.map(({ group, links }) => (
+              <div key={group} className="lpv-dict-external-group">
+                <div className="lpv-dict-external-group-title">
+                  {t(flatI18nKey(EXTERNAL_SEARCH_GROUP_TITLES[group]))}
+                </div>
+                <div className="lpv-dict-external-links">
+                  {links.map((link) => (
+                    <a
+                      key={link.key}
+                      href={link.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="lpv-dict-external-link"
+                      title={t(flatI18nKey(link.titleKey))}
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <img src={faviconUrl(link.domain)} alt="" width={14} height={14} loading="lazy" />
+                      <span>{t(flatI18nKey(link.titleKey))}</span>
+                    </a>
+                  ))}
+                </div>
               </div>
-            )}
+            ))}
           </div>
         )}
 

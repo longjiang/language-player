@@ -1160,22 +1160,19 @@ button:focus-visible,
   50% { opacity: 0.5; }
 }
 
-/* Context sentence (collapsible) + Search images row — apps/web popup parity. */
-.lpv-dictionary-dialog .lpv-dict-context-row {
+/* Context sentence + External Search toggles (web popup parity): two
+   equal-width toggles side by side, each expanding its own panel below
+   (SPEC-086 §8, SPEC-094). */
+.lpv-dictionary-dialog .lpv-dict-toggles {
   display: flex;
-  align-items: flex-start;
   gap: 0.5rem;
-  margin-top: 0;
 }
-.lpv-dictionary-dialog .lpv-dict-context-col {
-  flex: 1;
+.lpv-dictionary-dialog .lpv-dict-toggle {
+  flex: 1 1 0;
   min-width: 0;
-}
-.lpv-dictionary-dialog .lpv-dict-context-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  width: 100%;
+  gap: 0.375rem;
   box-sizing: border-box;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius);
@@ -1185,15 +1182,30 @@ button:focus-visible,
   font-size: 0.8125rem;
   cursor: pointer;
 }
-.lpv-dictionary-dialog .lpv-dict-context-toggle:hover {
+.lpv-dictionary-dialog .lpv-dict-toggle:hover {
   border-color: hsl(var(--ring));
   color: hsl(var(--foreground));
 }
-.lpv-dictionary-dialog .lpv-dict-context-body {
-  margin-top: 0.375rem;
+.lpv-dictionary-dialog .lpv-dict-toggle > span {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lpv-dictionary-dialog .lpv-dict-context {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
   padding: 0.5rem 0.625rem;
   border-radius: var(--radius);
   background: hsl(var(--muted) / 0.3);
+}
+.lpv-dictionary-dialog .lpv-dict-context-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
 }
 .lpv-dictionary-dialog .lpv-dict-context-l2,
 .lpv-dictionary-dialog .lpv-dict-context-l1 {
@@ -1202,6 +1214,8 @@ button:focus-visible,
   line-height: 1.5;
 }
 .lpv-dictionary-dialog .lpv-dict-context-l2 {
+  flex: 1;
+  min-width: 0;
   color: hsl(var(--foreground));
 }
 .lpv-dictionary-dialog .lpv-dict-context-l1 {
@@ -1217,15 +1231,6 @@ button:focus-visible,
   color: hsl(var(--muted-foreground));
 }
 /* Text-action menu on the context sentence (apps/web TextActionMenu parity). */
-.lpv-dictionary-dialog .lpv-dict-context-head {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-.lpv-dictionary-dialog .lpv-dict-context-head .lpv-dict-context-toggle {
-  flex: 1;
-  min-width: 0;
-}
 .lpv-dictionary-dialog .lpv-dict-context-menu {
   position: relative;
   flex-shrink: 0;
@@ -1274,21 +1279,6 @@ button:focus-visible,
 }
 .lpv-dictionary-dialog .lpv-dict-context-menu-pop button:hover {
   background: hsl(var(--muted));
-}
-.lpv-dictionary-dialog .lpv-dict-images-icon {
-  flex-shrink: 0;
-  width: 2rem;
-  height: 2rem;
-  justify-content: center;
-  box-sizing: border-box;
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius);
-  background: hsl(var(--background));
-  color: hsl(var(--muted-foreground));
-}
-.lpv-dictionary-dialog .lpv-dict-images-icon:hover {
-  border-color: hsl(var(--ring));
-  color: hsl(var(--foreground));
 }
 
 .lpv-ui-input,

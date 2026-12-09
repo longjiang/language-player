@@ -399,11 +399,22 @@ The modal header mirrors the web popup:
 - Render streamed or completed Markdown using the extension-local Markdown renderer, with clickable/tokenized L2 text behavior matching web where the extension supports it.
 - For free users, render the unified Pro banner from SPEC-134 (§1 anatomy, §5.4 extension wireframe, §6 summary) — shipped 2026-12-09 (`src/components/ProBanner.tsx`): (1) the block explanation (“Pro feature: Get AI explanations of words in context.”), (2) the standard benefits sentence (“Upgrade to Pro for complete transcripts, unlimited word examples, AI features, and more.”), (3) the Pro-colored **[ Upgrade → ]** button (`action.upgrade`, `--lpv-pro` fill / `--lpv-pro-foreground` text) to the Language Player web Go Pro page (`languagePlayerPath(l1, l2, 'go-pro')`, new tab), (4) the sale banner when a featured sale is live (web + extension; SPEC-112, fetched from `GET /coupons/featured` through the background `bgFetch` relay by `src/use-featured-coupon.ts`), and (5) — only while signed out — the smaller “If you have Pro, please log in.” line whose linked phrase opens the extension login dialog. While auth resolves, part 5 is withheld. The same banner appears on the line-explanation surface (`src/use-is-logged-in.ts` provides its auth state). The transcript free-limit banner renders the same component with the transcript block explanation and its CTA pulse. See SPEC-134 §7.
 
-### 8.4 Search Images
+### 8.4 Context sentence + External Search toggles
 
-- Provide the same Search Images action as web.
-- Open the external image-search URL in a new browser tab.
-- Stop event propagation so clicking Search Images never opens the dictionary entry card destination.
+The popup has **no standalone Search Images action** — web removed it in
+SPEC-094, and image links now live in the entry card's source row (§8.6).
+Instead two equal-width toggles share one row, and each expands its own panel
+directly below them (they are independent):
+
+- **Context sentence** — the sentence containing the tapped token, with the L1
+  translation below it when L1 ≠ L2. Its text-action menu (⋯) sits beside the
+  sentence (copy · speak · translate), not beside the toggle.
+- **External Search** — the shared curated per-language link set (SPEC-094),
+  grouped Images / Reference / Dictionaries, each entry with the site's own
+  favicon; links open in a new browser tab.
+
+Stop event propagation on every control so the card never opens the dictionary
+entry destination.
 
 ### 8.5 Pronunciation formatting parity
 
@@ -428,7 +439,7 @@ Each result uses the web's compact DictionaryEntryCard design:
 - Clicking the bookmark control only saves/unsaves the word and does not open the entry.
 - Header layout: head word, speaker icon, [pronunciation], and proficiency level badge(s).
 - Body: italic part of speech and numbered definition list.
-- Footer: dictionary name and Search Images aligned left; bookmark control aligned right.
+- Footer: dictionary name and the two L2-scoped image-search links (Bing first, then Google — SPEC-094) aligned left; bookmark control aligned right.
 - Use the same level filtering, formatting, script preference, saved-word state, and semantic token colors as web.
 - The card uses default Shadcn card, border, hover, and focus treatment; no legacy .lpv-dict-* overrides remain in the side-panel implementation.
 - Preserve context needed for saved words: token form, subtitle/page text, title, URL, cue timestamp where applicable, and current L1/L2.
@@ -439,7 +450,7 @@ The extension entry-card implementation must follow the web card's prop and even
 - The displayed pronunciation is the formatted value from section 8.5, exactly as if the web card had received no override.
 - Speaker and bookmark controls stop propagation and prevent the card navigation handler from running.
 - Card navigation is the same dictionary entry route and uses the same dictionary ID, entry ID, language pair, and query parameters as the web route builder.
-- The source row, Search Images action, match-type badge, alternate script, level filtering, saved-word state, and hover/focus treatment are ported from the current web card rather than redesigned independently.
+- The source row, the L2-scoped Bing/Google image links, match-type badge, alternate script, level filtering, saved-word state, and hover/focus treatment are ported from the current web card rather than redesigned independently.
 
 ### 8.7 Entry URL
 
@@ -662,7 +673,7 @@ Careful points: account deletion must remain possible when the subscription read
 
 1. Extract a side-panel lookup controller that accepts the same logical token/context inputs as the web DictionaryPopup. Add AbortController/generation handling before changing visuals.
 2. Port the modal shell and lookup states: opening, loading, API error, no entry, phrase loading, standard results, and close/reopen. Match the web dialog size, scroll region, animation, focus return, and backdrop behavior within Chrome's side-panel viewport.
-3. Port the compact DictionaryEntryCard structure and event boundaries. Before using live results, verify card click, speaker click, bookmark click, Search Images click, and keyboard activation independently.
+3. Port the compact DictionaryEntryCard structure and event boundaries. Before using live results, verify card click, speaker click, bookmark click, image-link click, and keyboard activation independently.
 4. Wire pronunciation through packages/utils formatPronunciation exactly as specified in section 8.5. Do not copy the legacy extension card's raw entry.pronunciation behavior. Run the golden fixtures and compare exact strings, including Japanese pitch markers and circled pattern numbers.
 5. Port level filtering, alternate script, source label, match type, saved-word resolution, save context, and canonical entry-route construction from apps/web. Keep card navigation and external image links separate from local button events.
 6. Port AI explanation and follow-ups only after the standard card works. Match the web prompts, streaming/error/loading behavior, Pro gate, Markdown rendering, and follow-up state reset when the selected token changes.

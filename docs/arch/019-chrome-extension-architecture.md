@@ -927,7 +927,9 @@ entry-card skeletons (not a spinner) and the dialog is anchored to the top and
 grows downward, so entries loading never reflow it. Entries already in the
 shared batch cache render instantly even for `l1 ≠ en`, then hot-swap to the
 L1-translated cards. The card exposes a collapsible "Context sentence" card and
-a "Search images" button, and the bookmark toggle logs every branch (not
+the two L2-scoped Bing/Google image links (SPEC-094 — the popup itself has no
+image button; it shows the Context sentence / External Search toggle pair), and
+the bookmark toggle logs every branch (not
 logged in / still loading / saved result) so "save does nothing" is
 diagnosable from the extension console.
 
@@ -1411,6 +1413,9 @@ gap register, acceptance criteria and commit history; this is the as-built.
   sentence highlight plus a per-block "…" action menu (copy / speak / explain), the selection tooltip
   (Copy · Read aloud · Look up), phrase cards from `/extract-phrases`, and
   tappable AI spans with a stacked lookup.
-- **Images and external search.** External Search panel from the shared option
-  set; both entry-card image links use `buildImageSearchUrls` (Bing first,
-  L2-scoped).
+- **Context sentence, external search and images.** The popup shows two
+  equal-width toggles side by side — Context sentence (its ⋯ text-action menu
+  sits beside the sentence) and External Search (shared option set, grouped,
+  own favicons) — each expanding its own panel below. There is no image button
+  in the popup; the entry card's source row carries the two L2-scoped
+  `buildImageSearchUrls` links (Bing first).
