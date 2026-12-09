@@ -7,12 +7,21 @@
 - **Status**: draft (pre-spec — ideas for discussion, nothing approved, nothing implemented)
 - **Created**: 2026-12-08
 - **ROADMAP Phase**: 5 (Content Features) / 7 (Mobile) / Chrome Extension — growth, not a product feature
-- **See also**: [ADR-0013 — App Store Strategy](../adr/0013-app-store-strategy.md) · [ADR-0031 — Full Offline Dictionary Downloads](../adr/0031-full-offline-dictionary-downloads.md) · [ADR-0046 — No China-Blocked Third-Party Hosts](../adr/0046-china-blocked-third-party-hosts.md) · [ADR-0054 — A Sale Is a Featured Coupon](../adr/0054-sale-window-on-coupon-row.md) · [ADR-0060 — Product Navigation Lives in `packages/shared`](../adr/0060-shared-navigation-registry.md) · [SPEC-014 — Subscription & Payment](../specs/014-subscription-payment-system.md) · [SPEC-069 — Web → Mobile Universal Links](069-web-mobile-universal-links.md) (draft) · [SPEC-073 — About Page](073-about-page-contact.md) · [SPEC-074 — Chrome Web Store Deployment](074-chrome-web-store-deployment.md) · [SPEC-075 — Webpage Tokenization](075-webpage-tokenization.md) · [SPEC-086 — Extension Side Panel](086-chrome-extension-side-panel-redesign.md) · [SPEC-089 — PDF & Image Reader](089-pdf-and-image-reader.md) · [SPEC-112 — Coupon-Driven Sales](112-coupon-driven-sales.md) · [ARCH-019 — Chrome Extension Architecture](../arch/019-chrome-extension-architecture.md)
+- **See also**: [SPEC-049 — Web → Mobile Feature Parity](049-mobile-feature-parity.md) · [SPEC-052 — iPad Layout Parity](052-mobile-large-screen-ipad-layout-parity-with-web.md) · [ADR-0013 — App Store Strategy](../adr/0013-app-store-strategy.md) · [ADR-0031 — Full Offline Dictionary Downloads](../adr/0031-full-offline-dictionary-downloads.md) · [ADR-0046 — No China-Blocked Third-Party Hosts](../adr/0046-china-blocked-third-party-hosts.md) · [ADR-0054 — A Sale Is a Featured Coupon](../adr/0054-sale-window-on-coupon-row.md) · [ADR-0060 — Product Navigation Lives in `packages/shared`](../adr/0060-shared-navigation-registry.md) · [SPEC-014 — Subscription & Payment](../specs/014-subscription-payment-system.md) · [SPEC-069 — Web → Mobile Universal Links](069-web-mobile-universal-links.md) (draft) · [SPEC-073 — About Page](073-about-page-contact.md) · [SPEC-074 — Chrome Web Store Deployment](074-chrome-web-store-deployment.md) · [SPEC-075 — Webpage Tokenization](075-webpage-tokenization.md) · [SPEC-086 — Extension Side Panel](086-chrome-extension-side-panel-redesign.md) · [SPEC-089 — PDF & Image Reader](089-pdf-and-image-reader.md) · [SPEC-112 — Coupon-Driven Sales](112-coupon-driven-sales.md) · [ARCH-019 — Chrome Extension Architecture](../arch/019-chrome-extension-architecture.md)
 
 > **This is a pre-spec.** It exists so the direction can be argued about before
 > any code is written. Sections 6–8 are a menu of _ideas_, not a plan; section
 > 14 lists the decisions that are genuinely the owner's. Nothing here changes
 > behavior on its own, and no acceptance criterion is claimed to be met.
+>
+> **Revision note (2026-12-08, same day).** The first draft cited the PDF reader,
+> the grammar browser, the drag-select dictionary and "a big screen and a
+> keyboard" as web advantages. The owner corrected this: mobile↔web parity is the
+> intent for the first three, and an iPad with a keyboard is the same ergonomics
+> as a desktop. Purchase (IAP, coupon price) is deliberately never advertised.
+> §3 now separates durable differences from gaps being closed, the gap-based idea
+> ("Open on the web" rows) is dropped from §7, and the web copy no longer leans on
+> screen size.
 
 ---
 
@@ -47,6 +56,12 @@ dismissible step to reach the surface that does the thing they are trying to
 do — and make the reason specific ("offline", "your streaming sites", "a big
 screen and a keyboard"), not generic ("download our app").
 
+**A promotion may only rest on a durable difference.** If the other surface is
+going to get the capability, the gap is parity work ([SPEC-049](049-mobile-feature-parity.md)),
+not a reason to switch surfaces — a card that says "PDFs live on the web" has to
+be deleted the day PDF lands on mobile, so it should not exist in the first
+place. §3 separates the durable differences from the gaps.
+
 **Non-goals.**
 
 - Paid acquisition, app-store optimisation, review solicitation, email
@@ -55,40 +70,68 @@ screen and a keyboard"), not generic ("download our app").
 - A fourth product surface, a second marketing site, or a site-wide banner.
 - Cross-device login (QR sign-in), entitlement syncing, or anything that
   changes how auth or subscriptions work.
-- Feature parity work. Where a surface lacks a feature, this spec may _point at
-  the surface that has it_; it never claims the gap is closed.
+- Feature parity work, and no promotion may depend on the parity work being
+  unfinished (§3).
 
-## 3. Where each surface is genuinely stronger (verified)
+## 3. What each surface is genuinely better at
 
-This is the raw material. Every row is grounded in shipped behavior and the doc
-that records it — a promotion idea is only admissible if it can name one of
-these differences.
+Two rules bound what this spec may build on:
+
+1. **Only durable differences count.** A capability the other surface is going
+   to get is parity work, not promotion material (§3.2).
+2. **Purchase is never a promotion hook** (§3.3) — a product decision, not a
+   technical limitation.
+
+### 3.1 Durable differences (safe to build promotion on)
 
 | Capability | Web | Mobile | Extension | Evidence |
 | --- | --- | --- | --- | --- |
-| Watch the catalog (YouTube videos, live TV, TV shows) with dual subtitles | ✅ | ✅ | ❌ | — |
 | Interactive subtitles **on streaming sites** (Netflix, Prime Video, Disney+, Hulu, Max, YouTube pages) | ❌ | ❌ | ✅ | [SPEC-074 § Permissions](074-chrome-web-store-deployment.md) · manifest `content_scripts` |
 | Make **any web page** tappable-translatable ("Make Text on Page Interactive") | ❌ | ❌ | ✅ | [SPEC-075](075-webpage-tokenization.md) |
-| Offline dictionaries, offline tokenization, **Offline Mode** | ❌ | ✅ | ❌ | [ADR-0031](../adr/0031-full-offline-dictionary-downloads.md) · [SPEC-013](013-mobile-offline-dictionary.md) · [SPEC-053](053-mobile-offline-mode.md) |
-| Review (SRS) while offline — local test generation fallback | ❌ (online-only) | ✅ | ❌ | [SPEC-066 § platform matrix, row 19](066-srs-review-page.md) |
-| Review (SRS) at all | ✅ | ✅ | ❌ | [SPEC-066](066-srs-review-page.md) — the extension has no review surface (`apps/chrome-extension/src/components/` has no review component) |
-| PDF reader | ✅ | ❌ | ❌ | [SPEC-089](089-pdf-and-image-reader.md) — mobile reading tab has EPUB, web reader, image reader, notes reader, no PDF |
-| Grammar browser (Chinese HSK syllabus) | ✅ | ❌ | ❌ | [ADR-0060 § Platform-specific items](../adr/0060-shared-navigation-registry.md) — `grammar` is declared web-only |
-| Drag-select / gesture dictionary on any tokenized text | ✅ | partial | partial | [SPEC-033](033-selection-actions.md) · [SPEC-084](084-mobile-selection-dictionary.md) |
-| Big screen, keyboard, multiple windows, side-by-side transcript | ✅ | ❌ | desktop browser, but a side panel | inherent |
-| Camera → OCR (photograph a page) | ❌ | ✅ | ❌ | [SPEC-090 § Mobile-only keys](090-image-reader.md) — `action.take_photo` |
+| Sits beside the page you are already on (side panel), which no app-owned surface can do | ❌ | ❌ | ✅ | [SPEC-086](086-chrome-extension-side-panel-redesign.md) |
+| Offline dictionaries, offline tokenization, **Offline Mode** | ❌ | ✅ | ❌ | [ADR-0031](../adr/0031-full-offline-dictionary-downloads.md) · [SPEC-013](013-mobile-offline-dictionary.md) · [SPEC-053](053-mobile-offline-mode.md) — mobile-only *by design*, not a parity goal |
+| Review (SRS) while offline — local test generation fallback | ❌ (online-only) | ✅ | ❌ | [SPEC-066 § platform matrix, row 19](066-srs-review-page.md) — mobile-only by design |
 | Ruby (furigana/pinyin/jyutping) typography | flat ruby runs | native ruby (iOS TextKit / Android spans) | flat (web components) | [ADR-0038](../adr/0038-native-ruby-text-rendering.md) · [ADR-0039](../adr/0039-flat-ruby-run-web.md) |
-| Buy at the promotional coupon price | ✅ | ❌ (store billing only) | ❌ | [SPEC-014](014-subscription-payment-system.md) · [SPEC-112](112-coupon-driven-sales.md) — coupons are web-only, USD-only |
-| Buy in-app (IAP) | ❌ | ✅ | ❌ | [ADR-0013](../adr/0013-app-store-strategy.md) · [SPEC-014](014-subscription-payment-system.md) |
+| Camera → OCR (photograph a page) | ❌ | ✅ | ❌ | [SPEC-090 § Mobile-only keys](090-image-reader.md) — `action.take_photo` |
+| No install, any browser, the account's canonical home (docs, subscription) | ✅ | ❌ | ❌ | inherent |
+| Review (SRS) at all | ✅ | ✅ | ❌ | [SPEC-066](066-srs-review-page.md) — the extension has no review surface (`apps/chrome-extension/src/components/` has no review component) |
 
-Reading the matrix as a product statement, the three surfaces are not tiers:
+One row needs a caveat: the extension having no review is durable *today*, but it
+is a scope decision rather than a platform limit, so §14 asks whether it stays
+that way — C2 depends on the answer.
 
-- **Web** is the _full_ surface — the only place with PDFs, the grammar
-  browser, the keyboard, and the sale price.
-- **Mobile** is the _anywhere_ surface — offline dictionaries, offline review,
-  the camera, native text.
-- **Extension** is the _in-the-wild_ surface — the words on the pages the
-  learner already reads and watches, in a browser that is already open.
+### 3.2 Gaps being closed — **not** promotion material
+
+These are real differences today. None of them may be used to sell a surface:
+the owner's intent is parity, and a promotion built on a gap becomes a lie the
+moment the gap closes.
+
+| Gap | Today | Parity status |
+| --- | --- | --- |
+| PDF reader | Web only | [SPEC-089](089-pdf-and-image-reader.md) (in progress). Mobile's reading tab is EPUB / web reader / image reader / notes — no PDF. **Not yet listed in the SPEC-049 parity inventory** |
+| Chinese grammar browser | Web only | [SPEC-119](119-grammar-browser.md) implemented on web; mobile has no grammar route and `packages/shared/src/nav.ts` declares `platforms: ['web']`. **No mobile parity spec exists yet** |
+| Drag-select / gesture dictionary | Web; mobile in progress | [SPEC-084](084-mobile-selection-dictionary.md) (all six tasks implemented, device verification pending). [SPEC-049 §8](049-mobile-feature-parity.md) still calls native selection "N/A on native", which is now stale — the two docs disagree |
+| Large screen + hardware keyboard | Web **and iPad** | [SPEC-052](052-mobile-large-screen-ipad-layout-parity-with-web.md) — an iPad with a keyboard is the same ergonomics, so "big screen" is **not** a web hook |
+
+### 3.3 Not promoted, by decision
+
+IAP purchase, the featured-coupon price, and Pro upgrade offers are never used to
+move a user between surfaces. SPEC-014 keeps mobile on store billing and
+SPEC-112 makes coupons web-only and USD-only, but the rule here is stronger than
+those constraints: we do not advertise how or where to pay. Do not reintroduce
+this as a "cross-sell" idea.
+
+### 3.4 Reading the three roles
+
+- **Web** is the canonical home — sign in from any browser with nothing to
+  install, and manage the account, docs and subscription there.
+- **Mobile** is the anywhere surface — offline dictionaries, offline review,
+  native text, the camera.
+- **Extension** is the in-the-wild surface — the words on the pages the learner
+  already reads and watches, beside the page itself.
+
+Notice what is *not* in that list: screen size, PDFs, and grammar. The promotion
+ideas in §6–§8 are the ones that survive that list.
 
 ## 4. What exists today (the real estate available)
 
@@ -128,12 +171,13 @@ addition to an existing row rather than a new mechanism.
 1. **No third-party host on the web.** ADR-0046 forbids loading hosts mainland
    China blocks. Consequence: no remote QR-image service, no analytics SDK, no
    badge/widget CDN. QR codes are generated locally or committed as static SVG.
-2. **No purchase steering from iOS.** SPEC-014 already decided mobile payments
-   are store billing only, and coupons are web-only, USD-only (SPEC-112). Do not
-   promote web checkout from inside the iOS app. Before any purchase-adjacent
-   cross-link, re-check the current App Store review guidelines for our
-   storefronts — the rules on external purchase links have changed repeatedly
-   and are not something to assume.
+2. **Purchase is never promoted — by decision.** SPEC-014 keeps mobile on store
+   billing and SPEC-112 makes coupons web-only, USD-only, but the rule here is
+   stronger: we do not advertise price, purchase or upgrade as a reason to move
+   between surfaces, on any platform. Do not reintroduce it as a cross-sell. (If
+   a future change ever *does* want a purchase-adjacent link, it must first check
+   the current App Store review guidelines for our storefronts — the rules on
+   external purchase links have changed repeatedly and are not safe to assume.)
 3. **Store metadata stays generic.** SPEC-074 records the 2026-08-16 rejection
    for keyword spam in the Chrome Web Store listing. Cross-promotion is
    in-product UI; it never goes into the listing Summary/description, and the
@@ -173,10 +217,14 @@ better, plus one permanent, quiet location.
 
 **A1 — Reframe the landing platform cards so they argue, not enumerate.**
 The four cards currently describe the same product four times. Give each a
-one-line reason to exist: Web "everything, on a big screen and a keyboard";
-iOS/Android "offline dictionaries and review, in your pocket"; Chrome
-"subtitles on your streaming sites". Keep the existing `platform.*` keys and
+one-line reason to exist: Web "the full app in any browser, nothing to install";
+iOS/Android "offline dictionaries and review, in your pocket"; Chrome "subtitles
+on your streaming sites and any page". Keep the existing `platform.*` keys and
 edit their copy (no new keys). Effort: S. Measurement: none needed.
+
+> Do **not** sell the web on "a big screen and a keyboard": an iPad with a
+> keyboard is the same ergonomics (SPEC-052), and it would contradict the fact
+> that the mobile app is a first-class large-screen client.
 
 **A2 — "Language Player elsewhere" rows in the About Links card.**
 Add three rows under docs/tokenizer in
@@ -195,11 +243,11 @@ first session; never if dismissed; never stacked with a Pro upsell. Effort: M
 cannot do for the desktop user, and saved words are the moment the account
 starts to have switching cost.
 
-**A4 — Reader hand-off: "Read on your phone — your place syncs."**
+**A4 — Reader hand-off: "Read on your phone or tablet — your place syncs."**
 Show once, in the reader/EPUB when a desktop user opens a book: EPUB progress
 syncs across surfaces ([SPEC-065](065-epub-progress-sync.md)). Reading is the
-session type where the phone is the better device (commute, bed), and the
-promise is verifiable behavior, not marketing. Effort: S. Dismissible; one card
+session type where a pocket device is better (commute, bed), and the promise is
+verifiable behavior, not marketing. Effort: S. Dismissible; one card
 per account.
 
 **A5 — Extension hand-off on the watch page.**
@@ -220,10 +268,17 @@ Effort: S if adopted.
 
 ## 7. Proposal B — mobile users discover the extension and the web
 
-The mobile user is on a device that cannot install a browser extension. The
-honest hand-offs are therefore (a) a way to _carry the link to a computer_,
-(b) pointing at features the phone genuinely does not have, and (c) explaining
-the multi-surface account so the web/extension are not strange.
+The mobile user is on a device that cannot install a browser extension, and —
+once parity lands (§3.2) — the phone will not be missing any study feature. So
+the honest hand-offs are: (a) a way to _carry the link to a computer_, and
+(b) explaining the multi-surface account so the web app and the extension are
+not strange.
+
+> **Dropped from an earlier draft:** "Open on the web" rows for PDF and the
+> grammar browser. They pointed at gaps (§3.2) that parity will close, so they
+> would have to be removed later. If parity stalls for a long time, a *dated*
+> stopgap is acceptable — but it is a temporary UI, not a promotion idea, and it
+> must be deleted the day the mobile feature ships.
 
 **B1 — "Other platforms" card in the mobile About dialog.**
 Rows: Web app (`languageplayer.io`), Browser extension (Chrome Web Store).
@@ -237,29 +292,20 @@ Copy: "Send this to your computer to add the extension." Why this and not a
 QR: you cannot scan a QR with the phone that displays it. The share sheet is the
 transport (AirDrop, Messages, Slack, Notes). Effort: S.
 
-**B3 — Honest "Open on the web" rows where mobile has no feature.**
-Where the app genuinely lacks a capability, say so and link to web: PDF files
-in the bookshelf ([SPEC-089](089-pdf-and-image-reader.md)) and the Chinese
-grammar browser (ADR-0060 marks it web-only). Copy must name the reason ("PDF
-reading is web-only today"), not imply parity. The extension already does this
-for account actions ([SPEC-086](086-chrome-extension-side-panel-redesign.md) → web-only
-account links). **Excluded by constraint 2:** anything purchase-related.
-Effort: S–M per surface.
-
-**B4 — Cross-surface sync reassurance (no CTA).**
+**B3 — Cross-surface sync reassurance (no CTA).**
 In Offline Mode / Offline Dictionaries, one line under the description:
 "Saved words and reviews sync to the web app and the extension." No button, no
 dismissal — it explains why the offline work is worth doing and quietly answers
 "what is this account for?". Effort: S.
 
-**B5 — (Optional) Offline review completion moment.**
+**B4 — (Optional) Offline review completion moment.**
 After a review session that ran offline and has since flushed (the sync-status
 signal already exists — `(tabs)/(me)/settings/sync-status.tsx`), one card:
 "Your 20 words are already on the web." Only when the outbox is confirmed
 empty; never claim a sync we have not observed. Effort: M. Kill this idea if
 the sync signal is not reliable enough to make the claim.
 
-**B6 — A docs page both apps share: "Where to study".**
+**B5 — A docs page both apps share: "Where to study".**
 `packages/docs/content/general/where-to-study.md` — one page listing the three
 surfaces, what each is for, and the store links. It renders on web (`/docs`) and
 in the mobile docs screen (via the inlined `packages/shared/src/docs.ts`),
@@ -299,7 +345,7 @@ Same card shape as A2/B1, same source of URLs (§9.2). Effort: S.
 **C4 — A help entry that explains the account, not the extension.**
 The extension Help modal (`HelpModal.tsx`) has four fixed topics; add a fifth,
 "Language Player elsewhere", whose body states that saved words, review and
-subscription work on web, iOS and Android, and links to the docs page from B6
+subscription work on web, iOS and Android, and links to the docs page from B5
 (`languagePlayerPath` or the plain docs URL). Effort: S (plus translations).
 
 **C5 — Signed-out popup: a path to create an account.**
@@ -384,7 +430,7 @@ Anything more (an events table, a dashboard) is a separate spec.
 
 ### 9.5 Where-to-study docs page
 
-The B6 page. It is the only cross-surface asset that is translated once and
+The B5 page. It is the only cross-surface asset that is translated once and
 read in all three products, so it should be written before the contextual cards,
 and every card's "learn more" can point at it.
 
@@ -395,11 +441,11 @@ later implementation run (none is started here).
 
 | Phase | Contents | Why first |
 | --- | --- | --- |
-| **P0 — plumbing** | `platforms.ts` + `src` list + `/get-apps` page + QR SVG + docs page (B6) | Everything else links here; doing it first avoids three copies of the store URLs |
-| **P1 — quiet, permanent** | A1 landing copy, A2 web About rows, B1 mobile About card, C3 extension About rows, C4 help entry, C1 popup row | Zero nagging, no caps needed, low risk, immediately testable |
-| **P2 — contextual** | A3 QR hand-off (capped), A4 reader hand-off, A5 watch-page extension card, B2 share-to-computer, B3 "open on the web" rows, C2 review hand-off | Needs the caps/dismissal machinery; these are the ones that will actually move numbers |
+| **P0 — plumbing** | `platforms.ts` + `src` list + `/get-apps` page + QR SVG + docs page (B5) | Everything else links here; doing it first avoids three copies of the store URLs |
+| **P1 — quiet, permanent** | A1 landing copy, A2 web About rows, B1 mobile About card, B3 sync-reassurance line, C3 extension About rows, C4 help entry, C1 popup row | Zero nagging, no caps needed, low risk, immediately testable |
+| **P2 — contextual** | A3 QR hand-off (capped), A4 reader hand-off, A5 watch-page extension card, B2 share-to-computer, C2 review hand-off | Needs the caps/dismissal machinery; these are the ones that will actually move numbers |
 | **P3 — measurement** | §9.4: `src` wiring end-to-end, two survey values, store `ct`/`referrer` pass-through | Only meaningful once P1 + P2 exist and produce clicks |
-| **P4 — optional / experiment** | A6 Safari banner, B5 offline-finished card, post-signup install step, extension-install detection (§14 Q4) | Needs evidence from P2/P3 before spending effort |
+| **P4 — optional / experiment** | A6 Safari banner, B4 offline-finished card, post-signup install step, extension-install detection (§14 Q4) | Needs evidence from P2/P3 before spending effort |
 
 ## 11. Acceptance criteria (to be sharpened into testable items per phase)
 
@@ -482,31 +528,32 @@ There is no analytics pipeline to lean on, so keep the bar modest and checkable:
 5. **A6 Safari Smart App Banner** — adopt it, and if so, globally or only on
    content routes? It is the only install surface we do not control visually.
    Recommended: verify on device first, then scope to content routes.
-6. **Should B3 "open on the web" include account/purchase actions?** Recommended:
-   web-only features (PDF, grammar) yes; purchase no (constraint 2).
-7. **Which single surface owns "don't show again"?** Per account (synced) or per
+6. **Which single surface owns "don't show again"?** Per account (synced) or per
    device (local)? Synced needs backend state; local is enough for P2.
    Recommended: local for now, and say so in the copy ("Don't show again on this
    device").
+7. **Will the extension ever get a review surface?** C2 (the review hand-off) is
+   the strongest idea precisely because the extension cannot review. If review is
+   ever planned for the extension, C2 loses its reason and should be dropped
+   rather than restyled. Recommended: confirm it stays out of scope, and record
+   that next to §3.1.
 
 ## 15. Proposed i18n keys (all 18 locales; extension keys flat)
 
 | Key | English copy (direction) | Used by |
 | --- | --- | --- |
 | `promo.elsewhere` | "Language Player elsewhere" | A2, B1, C3 card heading |
-| `promo.web_title` / `promo.web_desc` | "Desktop web app" / "Everything, on a big screen and a keyboard" | A1, B1, C3 |
+| `platform.web_title` / `platform.web_desc` | already exists — edit the description copy to "The full app in any browser, nothing to install" | A1, B1, C3 |
 | `platform.ios_title` / `platform.ios_desc` | already exists — reuse, edit the description copy only | A1, A2, B1, C3 |
 | `platform.android_title` / `platform.android_desc` | already exists — reuse, edit the description copy only | A1, A2, B1, C3 |
 | `platform.chrome_title` / `platform.chrome_desc` | already exists — reuse, edit the description copy only | A1, A2, C3 |
 | `promo.take_on_phone` | "Take these on your phone" | A3 |
 | `promo.scan_to_install` | "Scan to install. Your saved words and progress sync automatically." | A3 QR card |
 | `promo.dont_show_again` | "Don't show again" | A3, A4, A5, C2 |
-| `promo.read_on_phone` | "Read on your phone — your place syncs" | A4 |
+| `promo.read_on_phone` | "Read on your phone or tablet — your place syncs" | A4 |
 | `promo.words_on_streaming` | "Click any word on Netflix, Prime Video, or any web page" | A5 |
 | `promo.send_to_computer` | "Send this to your computer to add the extension" | B2 |
-| `promo.open_on_web` | "Open on the web" | B3 |
-| `promo.web_only_pdf` | "PDF reading is web-only today" | B3 (explicit, not a euphemism) |
-| `promo.syncs_everywhere` | "Saved words and reviews sync to the web app and the extension" | B4 |
+| `promo.syncs_everywhere` | "Saved words and reviews sync to the web app and the extension" | B3 |
 | `promo.review_on_web` | "Review these words on the web" | C2 |
 | `promo.get_mobile_app` | "Get Language Player on your phone" | C1 (flat ext key `getMobileApp`) |
 | `promo.help_elsewhere_title` / `_body` | "Language Player elsewhere" / one paragraph | C4 (flat ext keys) |
@@ -531,11 +578,18 @@ live pass; they are not an analytics pipeline (§12).
 
 ## 17. Documentation this would require
 
-- A new user-facing docs page (B6), translated through
+- A new user-facing docs page (B5), translated through
   `scripts/translate-doc.mjs`, then `scripts/build-docs-data.cjs` so mobile sees
   it (`packages/shared/src/docs.ts`).
 - An ADR only if §9.2 grows into a policy question: _is the platform link table
   product data that belongs in `packages/shared`?_ (ADR-0060 is the precedent for
   "yes, product data without JSX"). If this stays a plain data module, the spec
   is enough.
+- **Parity records this spec depends on.** The owner's intent is mobile↔web
+  parity for the PDF reader, the grammar browser and the drag-select dictionary
+  (§3.2). Two of those are not written down anywhere a reader would find them:
+  SPEC-049's inventory never mentions PDF or grammar, and its §8 still calls
+  native selection "N/A on native" while SPEC-084 implements it. If parity is the
+  plan, those rows belong in SPEC-049 (and a mobile grammar spec needs to exist),
+  or the next reader will re-derive the same wrong conclusions this draft did.
 - `docs/README.md` spec table row, and a `ROADMAP.md` line once a phase ships.
