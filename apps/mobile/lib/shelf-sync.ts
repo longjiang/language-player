@@ -20,13 +20,14 @@
  *
  * Platform difference from web: web holds the bytes in memory as a `Blob` and
  * slices them. Mobile has the file on disk (`expo-file-system`), so the caller
- * reads it into a `Uint8Array` once (`readFileBytes`) and the same 4 MiB
- * slicing happens over that buffer. React Native's fetch accepts an
- * `ArrayBuffer`/typed-array body and hands it to the native layer as bytes,
- * which is what the chunk endpoint's raw-body read expects.
+ * reads it into a `Uint8Array` once (`readFileBytes`) and the same part slicing
+ * happens over that buffer. Each part is written to one cache file and sent as
+ * a multipart `file` part (SPEC-113): the production gate refuses raw bodies
+ * that contain a NUL byte with `418` before Flask runs (2026-12-09), and React
+ * Native's FormData takes a file descriptor rather than in-memory bytes.
  */
 
-import { File } from 'expo-file-system';
+import { File, Paths } from 'expo-file-system';
 import * as FileSystem from 'expo-file-system/legacy';
 import type { ShelfItem, ShelfKind } from '@langplayer/shared';
 import { PYTHON_API_URL } from '@/lib/api-url';
@@ -144,19 +145,41 @@ export async function uploadShelfFile(input: {
   for (let index = 0; index < total; index++) {
     const { start, end } = shelfChunkRange(index, bytes.byteLength);
     const params = shelfChunkQuery({ index, total, kind, mime });
-    // A subarray view, not a copy: only one 4 MiB part is in flight at a time.
+    // A subarray view, not a copy: only one part is in flight at a time.
     const part = bytes.subarray(start, end);
-    const res = await authenticatedFetch(
-      `${PYTHON_API_URL}/files/${sha256}/chunk?${params}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/octet-stream' },
-        // React Native turns a typed-array body into raw bytes for the native
-        // layer; the DOM `BodyInit` type does not describe that, hence the cast.
-        body: part as unknown as BodyInit,
-      },
-    );
-    if (!res.ok) throw new ShelfError(`part ${index} failed`, res.status);
+    // SPEC-113: the part is a multipart `file` part, never a raw body. The gate
+    // in front of the production API answers `418` to a raw body containing a
+    // NUL byte (every image/EPUB part does) before Flask runs (verified
+    // 2026-12-09), so the raw body is only ever usable in local development.
+    //
+    // React Native's FormData accepts a file descriptor, not in-memory bytes,
+    // so the slice goes to one cache file for the duration of the request.
+    const temp = new File(Paths.cache, `lp-shelf-${sha256.slice(0, 12)}-${index}-${Date.now()}.part`);
+    try {
+      temp.create({ overwrite: true, intermediates: true });
+      temp.write(part);
+      const form = new FormData();
+      form.append('file', {
+        uri: temp.uri,
+        name: `${sha256.slice(0, 12)}.part${index}`,
+        type: 'application/octet-stream',
+      } as unknown as Blob);
+      const res = await authenticatedFetch(
+        `${PYTHON_API_URL}/files/${sha256}/chunk?${params}`,
+        {
+          method: 'POST',
+          // No Content-Type: the platform must set the multipart boundary.
+          body: form,
+        },
+      );
+      if (!res.ok) throw new ShelfError(`part ${index} failed`, res.status);
+    } finally {
+      try {
+        temp.delete();
+      } catch {
+        /* A leftover cache part is harmless; the shelf row was not written. */
+      }
+    }
     onProgress?.(((index + 1) / total) * 0.8);
   }
 

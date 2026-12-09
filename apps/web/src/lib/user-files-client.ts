@@ -86,13 +86,16 @@ export async function uploadRecording(input: UploadRecordingInput): Promise<void
       kind: 'task_recording',
       mime,
     });
+    // SPEC-113: a multipart `file` part, not a raw body. The gate in front of
+    // the production API answers `418` to a raw body containing a NUL byte
+    // (every audio part does) before Flask runs, so a raw part is only ever
+    // usable in local development (verified 2026-12-09).
+    const form = new FormData();
+    form.append('file', part, `${fileId}.part${index}`);
     const res = await fetch(`${PYTHON_API_URL}/files/${fileId}/chunk?${params.toString()}`, {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/octet-stream',
-      },
-      body: part,
+      headers: { Authorization: `Bearer ${token}` },
+      body: form,
     });
     if (!res.ok) throw new UploadError(`part ${index} failed`, res.status);
     onProgress?.(((index + 1) / total) * 0.9);

@@ -80,6 +80,7 @@ of any upload path in our applications:
 - **The host envelope has been measured** (PHP 8.3, § The measured host envelope) and the tree position has been proven private (`~/zerothero-user-files`, created 2026-11-25, `GET` → `404`).
 - **Backup retention is known**: DreamHost keeps ~2 weeks of backups, not guaranteed (§ Privacy).
 - **The host's WAF refuses raw binary bodies** (2026-11-25): a POST whose body contains a NUL byte is answered `418` with a 500 page, before PHP runs. Every audio container contains NULs, so **all writes are `multipart/form-data`** (`file` part); a text body passes either way, which is why the cache endpoints' raw-body pattern worked and misled the first design.
+- **The same rule applies in front of the Flask API** (2026-12-09, production). `pythonvps.zerotohero.ca` is behind a Cloudflare → Apache gate, and a **raw client → Flask** chunk body containing a NUL byte is answered `418` before Flask runs; the gateway response has no CORS header, so a browser reports it as a CORS failure. A raw **ASCII** body or any multipart `file` part reaches Flask. The chunk endpoint therefore takes the part as a multipart `file` part and every client sends one; the raw branch is kept only for local development and for builds from before this revision.
 - **The docroot serves dotfiles by default.** `/apikeys.json` (with the live `cacheKey`) and the whole `/.git/` tree were publicly readable until 2026-11-25; a `.htaccess` now denies `apikeys.json`, `apikeys.example.json`, `.htaccess*` and env files and 404s `/.git` and `/.dh-diag`. The exposed keys still need rotating, and moving the repository out of the docroot is the durable fix.
 
 ## Data Model
@@ -310,10 +311,11 @@ loses the whole take, and a closed browser tab loses it even earlier. So uploads
 chunked with resume, in Phase 1 (not deferred):
 
 1. The client splits the file into **4 MiB parts** and `POST`s each to
-   `POST /files/<file_id>/chunk?index=<n>&total=<N>`. Flask forwards each as a
-   **multipart `file` part** with `X-User-Files-Key`; the host writes
-   `<file>.part<n>` atomically (temp + rename). Raw bodies cannot be used — the WAF
-   blocks them once they contain a NUL byte.
+   `POST /files/<file_id>/chunk?index=<n>&total=<N>` as a **multipart `file`
+   part**. Flask forwards the bytes the same way, with `X-User-Files-Key`; the host
+   writes `<file>.part<n>` atomically (temp + rename). Raw bodies cannot be used:
+   the gate in front of the API — and the host's WAF beyond it — blocks a body that
+   contains a NUL byte, which every binary part does.
 2. `GET /files/<file_id>/chunks` returns the indices already received, so a resumed
    upload skips them instead of restarting.
 3. `POST /files/<file_id>/complete` concatenates the parts in index order into the
@@ -464,6 +466,7 @@ path.
 |---|---|---|
 | The file tree is private | ✅ **confirmed** | `~/zerothero-user-files` created (mode `0750`); a probe file inside it answers **`403`** (deny), never the bytes. Only docroot symlinks are public (`data -> ~/zerothero-server-data` serves `/data/` with 200). |
 | Writes must be multipart | ✅ **confirmed** | A raw binary body containing NUL is answered **`418`** with a 500 page by the host WAF; the same bytes as a multipart `file` part reach PHP. Text bodies pass either way. |
+| Client chunk writes must be multipart | ✅ **confirmed** (2026-12-09, production) | A raw `application/octet-stream` chunk body containing NUL → **`418`** from the gate in front of `pythonvps.zerotohero.ca`; the identical bytes as a multipart `file` part reach Flask (**`401`** without auth, with `Access-Control-Allow-Origin`). The same bytes with no NUL pass either way. This is why the SPEC-090 image-reader uploads failed in production with a CORS error. |
 | `Range` works end to end at the host | ✅ **confirmed** | `Range: bytes=100-199` on a 1 KiB object → **206**, `Content-Range: bytes 100-199/1024`, exactly 100 bytes; whole read byte-identical; `HEAD` 200. |
 | Chunked assembly | ✅ **confirmed** | Two 450-byte parts → `{"received":[0,1]}` → `complete` with the sha256 → assembled file byte-identical; a wrong digest → **422** with the parts kept. |
 | Deletion | ✅ **confirmed** | Single delete → `OK`, then `404`; batch delete of one present + one absent file → `{"deleted":1,"missing":1,"invalid":0}`. |

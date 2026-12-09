@@ -1,10 +1,20 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   isAvailableOffline,
   setAvailableOffline,
   sha256OfBlob,
+  uploadShelfFile,
 } from './shelf-sync';
+
+// The upload path is the multipart contract under test; nothing here may reach
+// the network. `vi.hoisted` keeps the mock available to the hoisted factory.
+const { authenticatedFetchMock } = vi.hoisted(() => ({
+  authenticatedFetchMock: vi.fn(),
+}));
+vi.mock('@/lib/authenticated-fetch', () => ({
+  authenticatedFetch: authenticatedFetchMock,
+}));
 
 const KEY = 'lp-book-availability';
 
@@ -63,3 +73,34 @@ describe('sha256OfBlob', () => {
   });
 });
 
+
+describe('uploadShelfFile', () => {
+  afterEach(() => {
+    authenticatedFetchMock.mockReset();
+  });
+
+  it('sends every chunk as a multipart `file` part, never a raw body', async () => {
+    authenticatedFetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes('/chunk?')) return { ok: true } as Response;
+      return {
+        ok: true,
+        json: async () => ({ item: { sha256: 'a'.repeat(64), kind: 'image' } }),
+      } as Response;
+    });
+
+    const sha256 = 'a'.repeat(64);
+    // A real Blob: `FormData.append` must accept the part.
+    const bytes = new Blob([new Uint8Array(10)]);
+    await uploadShelfFile({ kind: 'image', sha256, mime: 'image/jpeg', bytes, l2: 'fr' });
+
+    expect(authenticatedFetchMock).toHaveBeenCalledTimes(2);
+    const [url, init] = authenticatedFetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain(`/files/${sha256}/chunk?`);
+    expect(init.body).toBeInstanceOf(FormData);
+    const filePart = (init.body as FormData).get('file');
+    expect(filePart).toBeInstanceOf(Blob);
+    expect((filePart as Blob).size).toBe(10);
+    // The browser must add the multipart boundary itself.
+    expect((init.headers as Record<string, string> | undefined)?.['Content-Type']).toBeUndefined();
+  });
+});

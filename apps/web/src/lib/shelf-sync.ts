@@ -167,12 +167,19 @@ export async function uploadShelfFile(input: {
       kind,
       mime,
     });
+    // SPEC-113: the part is a multipart `file` part, never a raw body. The gate
+    // in front of the production API answers `418` to a raw body containing a
+    // NUL byte — every image/EPUB part does — before Flask runs, and the 418
+    // carries no CORS header so the browser reports it as a CORS failure
+    // (verified 2026-12-09). A raw body worked only in local development.
+    const form = new FormData();
+    form.append('file', part, `${sha256.slice(0, 12)}.part${index}`);
     const res = await authenticatedFetch(
       `${PYTHON_API_URL}/files/${sha256}/chunk?${params.toString()}`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/octet-stream' },
-        body: part,
+        // No Content-Type: the browser must set the multipart boundary.
+        body: form,
       },
     );
     if (!res.ok) throw new ShelfError(`part ${index} failed`, res.status);

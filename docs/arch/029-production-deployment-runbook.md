@@ -269,6 +269,16 @@ systemctl --user status gunicorn      # active (running)
 curl -s -o /dev/null -w "%{http_code}\n" https://pythonvps.zerotohero.ca/          # 200
 curl -s -o /dev/null -w "%{http_code}\n" -X POST https://pythonvps.zerotohero.ca/dictionary/lookup \
   -H 'Content-Type: application/json' -d '{"text":"eau","l1":"en","l2":"fr"}'       # 200
+
+# The upload path must be multipart (SPEC-113). A raw body containing a NUL byte
+# is answered 418 by the gate in front of the API, before Flask runs, and the 418
+# carries no CORS header — the browser shows a CORS error for what is really a
+# gateway rejection (verified 2026-12-09). A multipart `file` part reaches Flask
+# and answers 401 without a token. Anything else means the wire format regressed.
+printf '\x89PNG\r\n\x1a\n\x00\x00' > /tmp/lp-part.bin
+curl -s -o /dev/null -w "%{http_code}\n" -X POST \
+  "https://pythonvps.zerotohero.ca/files/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/chunk?index=0&total=1&kind=image&mime=image%2Fjpeg" \
+  -F 'file=@/tmp/lp-part.bin;type=application/octet-stream'    # 401, not 413/418/502
 ```
 
 > The old `/api/python/health` check returns 404 on the host directly (2026-12-04);
@@ -276,7 +286,10 @@ curl -s -o /dev/null -w "%{http_code}\n" -X POST https://pythonvps.zerotohero.ca
 
 Then smoke-test the endpoints the web/mobile apps depend on (login, saved
 words, dictionary lookup) from the deployed web app — the mobile builds embed
-this URL, so a broken backend is immediately visible to every client.
+this URL, so a broken backend is immediately visible to every client. For the
+image/ebook shelf, import one image in the image reader and confirm it appears
+as an online-only card in a second browser profile (SPEC-130); a failed upload
+there is the upload-path regression above, not a reader bug.
 
 ### 3.3 Rollback
 

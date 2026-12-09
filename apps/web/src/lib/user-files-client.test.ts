@@ -24,14 +24,16 @@ function stubCrypto() {
 }
 
 
-/** jsdom's Blob has no arrayBuffer(); this stand-in has the parts the client uses. */
+/** jsdom's Blob has no arrayBuffer(); this stand-in adds the parts the client uses.
+ *  It is a real Blob so `FormData.append('file', …)` accepts it. */
 function makeBlob(bytes: number): Blob {
   const data = new Uint8Array(bytes);
-  return {
-    size: bytes,
-    slice: (start: number, end: number) => new Blob([data.slice(start, end)]),
-    arrayBuffer: async () => data.buffer,
-  } as unknown as Blob;
+  const blob = new Blob([data]);
+  Object.defineProperty(blob, 'arrayBuffer', {
+    value: async () => data.buffer,
+    configurable: true,
+  });
+  return blob;
 }
 
 describe('pickRecordingMime', () => {
@@ -64,12 +66,13 @@ describe('pickRecordingMime', () => {
 describe('uploadRecording', () => {
   it('uploads one part per chunk and completes with the digest', async () => {
     stubCrypto();
-    const calls: Array<{ url: string; method?: string; body?: unknown }> = [];
+    const calls: Array<{ url: string; method?: string; body?: unknown; headers?: Record<string, string> }> = [];
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       calls.push({
         url: String(input),
         method: init?.method,
-        body: init?.body instanceof Blob ? 'blob' : init?.body,
+        body: init?.body,
+        headers: (init?.headers as Record<string, string> | undefined) ?? {},
       });
       return { ok: true, json: async () => ({}) } as Response;
     }) as unknown as typeof fetch;
@@ -89,6 +92,14 @@ describe('uploadRecording', () => {
     expect(calls[0]!.url).toContain('/files/file-1/chunk?');
     expect(calls[0]!.url).toContain('index=0');
     expect(calls[0]!.url).toContain('kind=task_recording');
+    // SPEC-113: the bytes ride a multipart `file` part — a raw body is refused
+    // by the production gate with 418 before Flask sees it (2026-12-09).
+    expect(calls[0]!.body).toBeInstanceOf(FormData);
+    const filePart = (calls[0]!.body as FormData).get('file');
+    expect(filePart).toBeInstanceOf(Blob);
+    expect((filePart as Blob).size).toBe(10);
+    // The browser must add the multipart boundary itself.
+    expect(calls[0]!.headers?.['Content-Type']).toBeUndefined();
     expect(calls[1]!.url).toContain('/files/file-1/complete');
     const body = JSON.parse(String(calls[1]!.body)) as Record<string, unknown>;
     expect(body).toMatchObject({
