@@ -133,7 +133,7 @@ same as before while a Chinese/Japanese one gains readings.
 | # | Criterion |
 |---|---|
 | G1 | With `display.traditional` on, a Simplified source line renders Traditional glyphs in every result row **and** every textbook example; with it off, an already-Traditional source renders Simplified (direction chosen by `detectChineseScript`, ADR-0019). |
-| G2 | Phonetics follow `tokenSpan.phonetics` (ruby / word / off, plus the `hardWords` condition) for phonetics-eligible L2s, on both surfaces. |
+| G2 | Phonetics follow `tokenSpan.phonetics` (ruby / word / off, plus the `hardWords` condition) for [phonetics-eligible L2s](136-ruby-pronunciation-guides.md), on both surfaces. |
 | G3 | Clicking/tapping a result row's L2 line opens playback. No dictionary popup can be opened from a row. |
 | G4 | Saved words are not highlighted in rows, and no quick gloss renders there. |
 | G5 | Interlinear definitions never render in a row (row height = one L2 line + ruby). |

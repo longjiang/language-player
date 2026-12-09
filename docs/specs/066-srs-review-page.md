@@ -1065,7 +1065,8 @@ choose mode.
   source (shared helper: `spellHintInfo`, returns `{ char, kind }`):
   - **phonetic / reading hint** (`kind: 'phonetic'`) — for languages that
     support phonetic ruby/annotation (`isPhoneticsEligible`; e.g.
-    Japanese/Chinese/Korean, where the orthography doesn't reveal the reading)
+    Japanese/Chinese/Korean, where the orthography doesn't reveal the reading;
+    the canonical list is [SPEC-136](136-ruby-pronunciation-guides.md))
     **when the matched dictionary entry exposes a reading**: the first
     character of `pronunciationReadingOf` (EDICT kana / CEDICT pinyin /
     romanization), taken from the **dictionary entry**. Labeled *reading

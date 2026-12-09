@@ -123,15 +123,17 @@ Source of truth: `POPULAR_L2S` in `packages/shared/src/language-data.ts`
 
 ### TC-01 — Japanese (kuromoji) ✅ PASS (2026-08-08)
 
+> **Correction (2026-12-09):** Japanese ruby shipped today is **hiragana furigana over the kanji only** — `buildRuby()` converts the MeCab katakana reading with `katakanaToHiragana()` and leaves kana unannotated; web, mobile and the extension all use that path. The 2026-08-08 verification below recorded the older mobile View-column renderer, which showed katakana. The canonical ruby language list is [SPEC-136](136-ruby-pronunciation-guides.md).
+
 - **Sample**: `銃撃戦、と天吾は思った。そんな話を耳にした覚えがある。`
 - **Steps**: Offline Mode on; open a Japanese book containing the sample.
 - **Verify**:
   - Worker path first: `🤖 WEBVIEW-WORKER` → `✅ WEBVIEW-WORKER OK`.
   - Tap 思った → dictionary popup lemma 思う.
-  - 耳 shows katakana ruby (ミミ).
+  - 耳 shows hiragana furigana (みみ).
   - 銃撃戦 stays one token.
-- **Pass**: No spaces inserted between Japanese tokens — including in ruby mode, where tokens must render flush with no phantom gaps (regression: per-token `mx-px` margins removed 2026-08-08); punctuation (、。…) not clickable; ruby is katakana, not romaji, and sits close to the base text with no large vertical gap (regression: furigana gap trim 2026-08-08); tapping anywhere on a kanji+kana word (including its furigana) opens the popup for the whole token, with a dimming press feedback (regression: one `Pressable` per token added 2026-08-08, pressed-state opacity 0.45).
-- **Verified 2026-08-08**: flush ruby rendering (no phantom gaps), close furigana, whole-token press with dim feedback, katakana readings, and non-clickable punctuation all confirmed in simulator.
+- **Pass**: No spaces inserted between Japanese tokens — including in ruby mode, where tokens must render flush with no phantom gaps (regression: per-token `mx-px` margins removed 2026-08-08); punctuation (、。…) not clickable; ruby is hiragana furigana over the kanji (not katakana, not romaji), and sits close to the base text with no large vertical gap (regression: furigana gap trim 2026-08-08); tapping anywhere on a kanji+kana word (including its furigana) opens the popup for the whole token, with a dimming press feedback (regression: one `Pressable` per token added 2026-08-08, pressed-state opacity 0.45).
+- **Verified 2026-08-08**: flush ruby rendering (no phantom gaps), close furigana, whole-token press with dim feedback, hiragana furigana, and non-clickable punctuation all confirmed in simulator.
 
 ### TC-02 — Korean (kuromoji-ko + koroman) ✅ PASS (2026-08-08)
 

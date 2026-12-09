@@ -1004,7 +1004,9 @@ For a comprehensive per-language mapping, see `lemmatize_unified.py:LEMMATIZER_R
 | 48 | Turkish | `tr` | `tur` | Zeyrek | No (Latin script, but has vowel harmony) |
 | 49 | Ukrainian | `uk` | `ukr` | LemmatizationList | Yes (ISO 9 romanization) |
 
-> **Notable omissions from unified pipeline**: Klingon, Hebrew, Hindi, and ~150 other languages use the `_fallback_lemmatize` regex split. Han variants, Thai/Khmer/Lao/Tibetan, and Vietnamese are now registered (see Language Classes & Segmentation Ladder).
+> **Japanese reading form in the UI**: this table's "Yes (katakana)" is the token `pronunciation` field MeCab returns. Ruby renders it as **hiragana furigana over the kanji only** — `katakanaToHiragana()` + `buildRuby()`, kana left unannotated — on web, mobile and the extension. The canonical ruby language list (which languages render a pronunciation guide, which do not) is [SPEC-136](../specs/136-ruby-pronunciation-guides.md).
+
+> **Notable omissions from unified pipeline**: Klingon, Hebrew, Hindi, and ~150 other languages use the `_fallback_lemmatize` regex split. Han variants, Thai/Khmer/Lao/Tibetan, and Vietnamese are now registered (see Language Classes & Segmentation Ladder). Hindi is decided to be ruby-bearing (SPEC-136); its Devanagari reading is not implemented yet.
 
 ---
 

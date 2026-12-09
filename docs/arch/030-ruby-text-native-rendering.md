@@ -469,8 +469,9 @@ correlate any remaining flash with a content remount.
   `apps/mobile/components/TokenizedText.tsx`
 - Line metrics: `apps/mobile/lib/ruby-layout.ts` (`computeRubyLayout` —
   `readingBand` / `linePitch`), `packages/utils/src/furigana.ts`
-  (`buildRuby()` — per-character pinyin for zh/yue since `2eb07fcc`;
-  word-level for ja)
+  (`buildRuby()` — per-kanji hiragana furigana for ja, with the MeCab katakana
+  reading converted by `katakanaToHiragana()`; per-character pinyin for
+  zh/yue since `2eb07fcc`. Canonical language list: [SPEC-136](../specs/136-ruby-pronunciation-guides.md))
 - Audit logs: `RUBY-PITCH` (JS), `line-grid-tk1` + `ruby-fit` (iOS native),
   `line-grid-android` (Android native), `paragraph ruby-height correction` (JS)
 - Incident record: `docs/versioning/build-ledger.md` → "Incident log"
