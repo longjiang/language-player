@@ -873,12 +873,6 @@
   "dismissPromo": {
     "message": "今後表示しない"
   },
-  "chooseLanguages": {
-    "message": "学習する言語を選択してください"
-  },
-  "welcomeTitle": {
-    "message": "Language Player へようこそ"
-  },
   "continue": {
     "message": "続ける"
   },
@@ -890,5 +884,8 @@
   },
   "refresh": {
     "message": "更新"
+  },
+  "selectYourLanguage": {
+    "message": "言語を選択してください"
   }
 }

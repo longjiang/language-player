@@ -152,7 +152,10 @@ silently running with a half-empty language state:
 2. **Two-step choice.** The gate uses the same picker body as the
    change-language dialog (`LanguagePickerContent`), so the in-panel picker and
    the first-run gate cannot drift. Tabs are "I speak" then "I'm learning";
-   choosing an L1 advances to L2.
+   choosing an L1 advances to L2. Only the shell differs: the dialog keeps its
+   "Change language" title with Close/Confirm, while the gate is titled
+   **"Select your language"** (`title.select_your_language`) with a single
+   Continue action, because nothing is being switched yet.
 3. **No pair without an explicit L2 choice.** The L1 row is pre-selected from a
    previously saved valid L1, falling back to the browser UI language, as a
    suggestion the learner confirms. The L2 starts empty, and Continue stays

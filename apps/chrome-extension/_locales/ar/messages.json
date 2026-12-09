@@ -873,12 +873,6 @@
   "dismissPromo": {
     "message": "عدم إظهار هذا مرة أخرى"
   },
-  "chooseLanguages": {
-    "message": "اختر لغاتك للبدء"
-  },
-  "welcomeTitle": {
-    "message": "مرحبًا بك في Language Player"
-  },
   "continue": {
     "message": "متابعة"
   },
@@ -890,5 +884,8 @@
   },
   "refresh": {
     "message": "تحديث"
+  },
+  "selectYourLanguage": {
+    "message": "اختر لغتك"
   }
 }

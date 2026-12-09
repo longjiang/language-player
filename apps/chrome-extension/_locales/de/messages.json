@@ -873,12 +873,6 @@
   "dismissPromo": {
     "message": "Nicht mehr anzeigen"
   },
-  "chooseLanguages": {
-    "message": "Wählen Sie Ihre Sprachen zum Starten"
-  },
-  "welcomeTitle": {
-    "message": "Willkommen bei Language Player"
-  },
   "continue": {
     "message": "Weiter"
   },
@@ -890,5 +884,8 @@
   },
   "refresh": {
     "message": "Aktualisieren"
+  },
+  "selectYourLanguage": {
+    "message": "Wählen Sie Ihre Sprache"
   }
 }

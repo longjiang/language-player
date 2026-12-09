@@ -1496,13 +1496,6 @@ button:focus-visible,
   line-height: 1.25;
 }
 
-.lpv-setup-subtitle {
-  margin: 0;
-  color: hsl(var(--muted-foreground));
-  font-size: 0.8125rem;
-  line-height: 1.45;
-}
-
 .lpv-setup-picker {
   display: flex;
   min-height: 10rem;

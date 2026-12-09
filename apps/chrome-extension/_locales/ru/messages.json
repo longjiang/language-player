@@ -873,12 +873,6 @@
   "dismissPromo": {
     "message": "Больше не показывать"
   },
-  "chooseLanguages": {
-    "message": "Выберите языки, чтобы начать"
-  },
-  "welcomeTitle": {
-    "message": "Добро пожаловать в Language Player"
-  },
   "continue": {
     "message": "Продолжить"
   },
@@ -890,5 +884,8 @@
   },
   "refresh": {
     "message": "Обновить"
+  },
+  "selectYourLanguage": {
+    "message": "Выберите язык"
   }
 }

@@ -145,8 +145,7 @@ const CSV_LOOKUP = {
   'reloadNotice': 'msg.reload_for_content_script',
   'refresh': 'action.refresh',
   // First-run language setup gate (SPEC-086 §2.4)
-  'chooseLanguages': 'msg.choose_languages',
-  'welcomeTitle': 'title.welcome',
+  'selectYourLanguage': 'title.select_your_language',
   'continue': 'action.continue',
   'languageRequired': 'msg.language_required',
   'iSpeak': 'title.i_speak',

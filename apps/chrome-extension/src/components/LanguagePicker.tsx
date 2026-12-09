@@ -232,8 +232,11 @@ export function LanguageSetupGate({
   return (
     <div className="lpv-setup">
       <div className="lpv-setup-heading">
-        <h2 className="lpv-setup-title">{t('welcomeTitle')}</h2>
-        <p className="lpv-setup-subtitle">{t('chooseLanguages')}</p>
+        {/* First-run title is deliberately "Select your language", not the
+         * switcher's "Change language": the learner has no pair yet, so nothing
+         * is being switched. The picker body below is the same component the
+         * change-language dialog uses (SPEC-086 §2.4). */}
+        <h2 className="lpv-setup-title">{t('selectYourLanguage')}</h2>
       </div>
       <div className="lpv-setup-picker">
         <LanguagePickerContent

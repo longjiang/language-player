@@ -873,12 +873,6 @@
   "dismissPromo": {
     "message": "不再显示"
   },
-  "chooseLanguages": {
-    "message": "选择您的语言以开始"
-  },
-  "welcomeTitle": {
-    "message": "欢迎来到 Language Player"
-  },
   "continue": {
     "message": "继续"
   },
@@ -890,5 +884,8 @@
   },
   "refresh": {
     "message": "刷新"
+  },
+  "selectYourLanguage": {
+    "message": "选择您的语言"
   }
 }

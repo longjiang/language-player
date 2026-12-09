@@ -873,12 +873,6 @@
   "dismissPromo": {
     "message": "Jangan tampilkan lagi"
   },
-  "chooseLanguages": {
-    "message": "Pilih bahasa Anda untuk memulai"
-  },
-  "welcomeTitle": {
-    "message": "Selamat datang di Language Player"
-  },
   "continue": {
     "message": "Lanjutkan"
   },
@@ -890,5 +884,8 @@
   },
   "refresh": {
     "message": "Segarkan"
+  },
+  "selectYourLanguage": {
+    "message": "Pilih bahasa Anda"
   }
 }
