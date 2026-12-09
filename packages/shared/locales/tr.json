@@ -1837,7 +1837,7 @@
         "save_review_anywhere": "Kaydedilen kelimeleri web üzerinde veya mobil uygulamada tekrar edebilirsiniz.",
         "send_to_computer": "Uzantıyı eklemek için bunu bilgisayarınıza gönderin",
         "streaming_shows": "Zaten izlediğiniz dizilerle öğrenin — uzantı Netflix, Prime Video, Disney+, Hulu ve Max'te tıklanabilir altyazı ekler",
-        "syncs_everywhere": "Kaydedilen kelimeler ve tekrarlar web uygulaması ve Chrome uzantısıyla eşitlenir.",
+        "syncs_everywhere": "Kaydedilen kelimeler ve tekrarlar <webapp>web uygulaması</webapp> ve <ext>Chrome uzantısı</ext> ile eşitlenir.",
         "take_on_phone": "Bunları telefonuna taşı",
         "webreader_extension_computer": "Bilgisayarda uzantı bunu yerinde yapar — yapıştırmadan, her sitede.",
         "webreader_in_place": "Burada sayfa okumak URL yapıştırmayı gerektirir. Uzantı bunu her sitede yerinde yapar.",

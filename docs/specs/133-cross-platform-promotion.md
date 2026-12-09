@@ -392,10 +392,16 @@ current language pair (`https://languageplayer.io/{l1}/{l2}/review`). Mirrors A8
 Effort: S.
 
 **B5 — Web Reader: "The extension does this in place."**
-The mobile Web Reader also takes a URL and returns a tokenized article. At the
-end of the article, one line: "On a computer, the browser extension does this in
-place — no pasting, any site." Link: `/get-apps#extension` (mobile cannot install
-an extension, so do not link the store listing directly). Mirrors A7. Effort: S.
+The mobile Web Reader also takes a URL and returns a tokenized article. One
+line: "On a computer, the browser extension does this in place — no pasting, any
+site." Link: `/get-apps#extension` (mobile cannot install an extension, so do not
+link the store listing directly). Mirrors A7. Effort: S.
+
+> Shipped placement (2026-12-08): the **empty state**, above the reading
+> suggestions, not the end of the article. The reader is paginated, so an
+> article footer would only appear on the last page; the empty state is exactly
+> the moment the learner is about to paste a URL, which is what the extension
+> removes.
 
 ## 8. Proposal C — extension users discover the web and mobile
 
@@ -852,7 +858,7 @@ web, `typecheck` per package, `build.mjs` for the extension).
 | 1 | Spec accepted | This document: status, §18, `docs/README.md` row | ✅ 2026-12-08 |
 | 2 | Shared plumbing | `packages/shared/src/platforms.ts` (`PLATFORM_LINKS`, `PROMO_IDS`, dismissal key helpers, `src` values), `SettingsV2.promoDismissals` + normalizer, unit tests | ✅ 2026-12-08 |
 | 3 | Web: destination + quiet rows | `/get-apps` page with authored ids, landing `PLATFORM_LINKS`, About rows (A2), review footer (A8, gated to the live review flow) | ✅ 2026-12-08 |
-| 4 | Mobile: quiet rows | About card + sync line (B1, B3), review footer (B4), share-to-computer (B2), Web Reader footer (B5) | ⬜ |
+| 4 | Mobile: quiet rows | About card + sync line (B1, B3), review footer (B4), share-to-computer (B2), Web Reader notice (B5) | ✅ 2026-12-08 |
 | 5 | Extension: quiet rows | Popup row (C1), About rows (C3), Help entry (C4); flat keys through `generate-locales.js` | ⬜ |
 | 6 | Extension: C2 banner | Dismissible banner under Save, synced `browser:` dismissal | ⬜ |
 | 7 | Web: contextual cards | Watch page (A5), Explore (A6), Web Reader (A7), Reader/EPUB (A4), dismissal wiring | ⬜ |

@@ -1837,7 +1837,7 @@
         "save_review_anywhere": "저장한 단어는 웹이나 모바일 앱에서 복습할 수 있습니다.",
         "send_to_computer": "확장 프로그램을 추가하려면 컴퓨터로 보내세요",
         "streaming_shows": "이미 보는 프로그램으로 배우세요 — 확장 프로그램이 Netflix, Prime Video, Disney+, Hulu, Max에 클릭 가능한 자막을 추가합니다",
-        "syncs_everywhere": "저장한 단어와 복습은 웹 앱과 Chrome 확장 프로그램에 동기화됩니다.",
+        "syncs_everywhere": "저장한 단어와 복습은 <webapp>웹 앱</webapp>과 <ext>Chrome 확장 프로그램</ext>에 동기화됩니다.",
         "take_on_phone": "휴대폰에서 이어서 하기",
         "webreader_extension_computer": "컴퓨터에서는 확장 프로그램이 바로 처리합니다 — 붙여넣기 없이 모든 사이트에서.",
         "webreader_in_place": "여기서 페이지를 읽으려면 URL을 붙여넣어야 합니다. 확장 프로그램은 모든 사이트에서 바로 처리합니다.",

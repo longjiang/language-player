@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, ScrollView, Image, Linking } from 'react-native';
+import { View, Text, ScrollView, Image, Linking, Share } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { Card, CardContent } from '@/components/ui/card';
 import { router } from 'expo-router';
@@ -19,8 +19,14 @@ import {
   Wrench,
   X,
   GitCommit,
+  Monitor,
+  Puzzle,
+  Compass,
+  Share2,
 } from 'lucide-react-native';
 import { ICON_MUTED } from '@/lib/theme-colors';
+import { getAppsUrl } from '@langplayer/shared';
+import { log } from '@/lib/logger';
 
 const logoSource = (() => {
   try {
@@ -108,6 +114,18 @@ export function AboutDialog({
     router.push(href as any);
   };
 
+  /** B2 — hand the extension link to whatever the learner uses to move a URL
+   *  to their computer (AirDrop, Messages, Notes). The share sheet is the only
+   *  transport a phone has; a QR cannot be scanned by the device showing it. */
+  const shareToComputer = async () => {
+    log('[LP Mobile] promo: share', { target: 'get-apps' });
+    try {
+      await Share.share({ message: `${t('promo.send_to_computer')} ${getAppsUrl()}` });
+    } catch {
+      // The user dismissed the sheet — nothing to do.
+    }
+  };
+
   const body = (
     // flexGrow 0 + flexShrink 1: the scroll view takes only the content's
     // height (the sheet hugs its content on tall screens) but SHRINKS within
@@ -168,6 +186,44 @@ export function AboutDialog({
             onPress={() => pushRoute('/(tabs)/(me)/tokenizer-test')}
           />
         </CardContent>
+      </Card>
+
+      {/* Elsewhere (SPEC-133 A2/B1) — the other surfaces this account works on.
+          iOS/Android rows are omitted: the learner is already in one. */}
+      <Card className="mt-3">
+        <CardContent>
+          <Text className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            {t('promo.elsewhere')}
+          </Text>
+          <LinkRow
+            icon={Compass}
+            label={t('promo.where_to_study')}
+            onPress={() => openLink(getAppsUrl())}
+          />
+          <LinkRow
+            icon={Monitor}
+            label={t('platform.web_title')}
+            onPress={() => openLink(getAppsUrl('web'))}
+          />
+          <LinkRow
+            icon={Puzzle}
+            label={t('platform.chrome_title')}
+            onPress={() => openLink(getAppsUrl('extension'))}
+          />
+          <LinkRow
+            icon={Share2}
+            label={t('promo.send_to_computer')}
+            onPress={() => void shareToComputer()}
+          />
+        </CardContent>
+        {/* The large-screen argument is only honest against a phone, never as
+            a claim that the web app is the only big-screen client (SPEC-133
+            §3.2, SPEC-052). */}
+        {!isSm && (
+          <Text className="mt-2 px-5 pb-4 text-xs text-muted-foreground">
+            {t('promo.more_room')}
+          </Text>
+        )}
       </Card>
 
       <Text className="py-4 text-center text-xs text-muted-foreground">

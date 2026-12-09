@@ -1807,7 +1807,7 @@
         "save_review_anywhere": "你可以在網頁或手機應用程式中複習收藏的單字。",
         "send_to_computer": "傳送到你的電腦以安裝擴充功能",
         "streaming_shows": "用你已經在看的劇學習——擴充功能為 Netflix、Prime Video、Disney+、Hulu 和 Max 加入可點擊字幕",
-        "syncs_everywhere": "收藏的單字和複習進度會同步到網頁應用程式和 Chrome 擴充功能。",
+        "syncs_everywhere": "收藏的單字和複習進度會同步到<webapp>網頁應用程式</webapp>和<ext>Chrome 擴充功能</ext>。",
         "take_on_phone": "在手機上繼續",
         "webreader_extension_computer": "在電腦上，瀏覽器擴充功能可以直接就地處理——無需貼上，支援任何網站。",
         "webreader_in_place": "在這裡閱讀網頁需要貼上網址。擴充功能可在任何網站上就地閱讀。",

@@ -1837,7 +1837,7 @@
         "save_review_anywhere": "Możesz powtarzać zapisane słowa w przeglądarce lub w aplikacji mobilnej.",
         "send_to_computer": "Wyślij to na komputer, aby dodać rozszerzenie",
         "streaming_shows": "Ucz się z seriali, które już oglądasz — rozszerzenie dodaje klikalne napisy na Netflix, Prime Video, Disney+, Hulu i Max",
-        "syncs_everywhere": "Zapisane słowa i powtórki synchronizują się z aplikacją webową i rozszerzeniem Chrome.",
+        "syncs_everywhere": "Zapisane słowa i powtórki synchronizują się z <webapp>aplikacją webową</webapp> i <ext>rozszerzeniem Chrome</ext>.",
         "take_on_phone": "Zabierz je na telefon",
         "webreader_extension_computer": "Na komputerze rozszerzenie robi to na miejscu — bez wklejania, na dowolnej stronie.",
         "webreader_in_place": "Czytanie stron tutaj wymaga wklejenia adresu URL. Rozszerzenie robi to na miejscu, na dowolnej stronie.",

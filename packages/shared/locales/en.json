@@ -1885,7 +1885,7 @@
         "save_review_anywhere": "You can review your saved words on the web or from our mobile app.",
         "send_to_computer": "Send this to your computer to add the extension",
         "streaming_shows": "Learn from the shows you already watch — the extension adds clickable subtitles on Netflix, Prime Video, Disney+, Hulu and Max",
-        "syncs_everywhere": "Saved words and reviews sync to the web app and the Chrome browser extension.",
+        "syncs_everywhere": "Saved words and reviews sync to the <webapp>web app</webapp> and the <ext>Chrome browser extension</ext>.",
         "take_on_phone": "Take these on your phone",
         "webreader_extension_computer": "On a computer, the browser extension does this in place — no pasting, any site.",
         "webreader_in_place": "Reading pages here means pasting a URL. The extension does it in place, on any site.",

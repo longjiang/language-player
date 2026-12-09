@@ -1815,7 +1815,7 @@
         "save_review_anywhere": "你可以在网页或手机应用中复习收藏的单词。",
         "send_to_computer": "发送到你的电脑以安装扩展程序",
         "streaming_shows": "用你已经在看的剧学习——扩展程序为 Netflix、Prime Video、Disney+、Hulu 和 Max 添加可点击字幕",
-        "syncs_everywhere": "收藏的单词和复习进度会同步到网页应用和 Chrome 扩展程序。",
+        "syncs_everywhere": "收藏的单词和复习进度会同步到<webapp>网页应用</webapp>和<ext>Chrome 扩展程序</ext>。",
         "take_on_phone": "在手机上继续",
         "webreader_extension_computer": "在电脑上，浏览器扩展可以直接就地处理——无需粘贴，支持任何网站。",
         "webreader_in_place": "在这里阅读网页需要粘贴网址。扩展程序可在任何网站上就地阅读。",

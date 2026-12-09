@@ -1837,7 +1837,7 @@
         "save_review_anywhere": "保存した単語はウェブでもモバイルアプリでも復習できます。",
         "send_to_computer": "拡張機能を追加するにはパソコンに送ってください",
         "streaming_shows": "いつも見ている番組で学ぶ——拡張機能がNetflix、Prime Video、Disney+、Hulu、Maxにクリック可能な字幕を追加します",
-        "syncs_everywhere": "保存した単語と復習はウェブアプリとChrome拡張機能に同期されます。",
+        "syncs_everywhere": "保存した単語と復習は<webapp>ウェブアプリ</webapp>と<ext>Chrome拡張機能</ext>に同期されます。",
         "take_on_phone": "スマートフォンでも続ける",
         "webreader_extension_computer": "パソコンでは拡張機能がその場で処理します——貼り付け不要、どのサイトでも。",
         "webreader_in_place": "ここでページを読むにはURLを貼り付けます。拡張機能ならどのサイトでもその場で読めます。",

@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { View, Text, ScrollView, Alert, Platform } from 'react-native';
+import { View, Text, ScrollView, Alert, Platform, Linking } from 'react-native';
 import { MenuView } from '@react-native-menu/menu';
 import { Button } from '@/components/ui/button';
 import { Pressable } from '@/components/ui/pressable';
@@ -8,11 +8,12 @@ import { useRouter } from 'expo-router';
 import { useT } from '@/hooks/use-t';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useDictionaryContext } from '@/contexts/DictionaryContext';
-import { SUPPORTED_L2S, TOKENIZER_CONFIG, POPULAR_L2S } from '@langplayer/shared';
+import { SUPPORTED_L2S, TOKENIZER_CONFIG, POPULAR_L2S, getAppsUrl } from '@langplayer/shared';
 import enLocale from '@langplayer/shared/locales/en.json';
 import { ICON_MUTED, ICON_PRIMARY } from '@/lib/theme-colors';
 import { Download, Trash2, CheckCircle2, AlertTriangle, RefreshCw, MoreVertical } from 'lucide-react-native';
 import { log } from '@/lib/logger';
+import { renderTaggedText } from '@/lib/tagged-text';
 
 // ── Language name lookup ─────────────────────
 
@@ -414,6 +415,29 @@ export default function OfflineDictionariesScreen() {
           <Text className="text-3xl font-bold text-foreground">{t('title.offline_dictionaries')}</Text>
           <Text className="mt-1 text-sm text-muted-foreground">
             {t('msg.offline_dictionaries_desc')}
+          </Text>
+          {/* SPEC-133 B3 — the multi-surface account, explained where the
+              learner is doing offline work. Both phrases open the matching
+              /get-apps section; no button, no dismissal. */}
+          <Text className="mt-2 text-sm text-muted-foreground">
+            {renderTaggedText(t('promo.syncs_everywhere'), {
+              webapp: (chunks) => (
+                <Text
+                  className="underline"
+                  onPress={() => void Linking.openURL(getAppsUrl('web'))}
+                >
+                  {chunks}
+                </Text>
+              ),
+              ext: (chunks) => (
+                <Text
+                  className="underline"
+                  onPress={() => void Linking.openURL(getAppsUrl('extension'))}
+                >
+                  {chunks}
+                </Text>
+              ),
+            })}
           </Text>
         </View>
         {downloadedList.length > 0 && (

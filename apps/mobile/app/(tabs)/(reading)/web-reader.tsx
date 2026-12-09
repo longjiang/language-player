@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import {
-  View, Text, ScrollView, ActivityIndicator, Image,
+  View, Text, ScrollView, ActivityIndicator, Image, Linking,
 } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { Button, buttonTextClass } from '@/components/ui/button';
@@ -14,7 +14,7 @@ import { isOfflineModeError } from '@/lib/offline-mode';
 import { useEpubPagination } from '@/hooks/use-epub-pagination';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { extractTitle } from '@/lib/html-to-markdown';
-import { fetchReaderPage, readerPageMarkdown, readerErrorKey } from '@langplayer/shared';
+import { fetchReaderPage, readerPageMarkdown, readerErrorKey, getAppsUrl } from '@langplayer/shared';
 import { PaginatedReader } from '@/components/reader/PaginatedReader';
 import { ReaderAskAiSheet } from '@/components/reader/ReaderAskAiSheet';
 import { READER_ASK_AI_TEXT_PRESETS, type ReaderAiContent } from '@langplayer/utils';
@@ -351,6 +351,25 @@ export default function WebReaderScreen() {
                 in the sidebar. ── */}
             {!text && !loading && (
               <View className="flex-1 px-4 py-6">
+                {/* SPEC-133 B5 — the honest extension pitch, shown at the
+                    moment the learner is about to paste a URL. (There is no
+                    article footer to use: the reader is paginated, so a
+                    footer would only appear on the last page.) */}
+                <View className="mb-4 rounded-xl border border-border bg-card p-4">
+                  <Text className="text-sm text-muted-foreground">
+                    {t('promo.webreader_extension_computer')}
+                  </Text>
+                  <Pressable
+                    className="mt-2"
+                    onPress={() => void Linking.openURL(getAppsUrl('extension'))}
+                    accessibilityRole="link"
+                    accessibilityLabel={t('platform.chrome_title')}
+                  >
+                    <Text className="text-sm font-medium text-primary underline">
+                      {t('platform.chrome_title')} →
+                    </Text>
+                  </Pressable>
+                </View>
                 <ReadingSuggestionsList
                   l2Code={l2Lang.code}
                   onLoad={handleLoad}

@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import { View, Text, ScrollView, ActivityIndicator, Platform, Keyboard as RNKeyboard, useWindowDimensions } from 'react-native';
+import { View, Text, ScrollView, ActivityIndicator, Platform, Keyboard as RNKeyboard, useWindowDimensions, Linking } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { Pressable } from '@/components/ui/pressable';
 import { Button, buttonTextClass } from '@/components/ui/button';
@@ -93,10 +93,12 @@ import {
   type DictionaryEntry,
   type LemmatizedToken,
   type SavedWordContext,
+  PLATFORM_LINKS,
 } from '@langplayer/shared';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { srsLogger } from '@/lib/logger';
+import { renderTaggedText } from '@/lib/tagged-text';
 import type { SavedWordMeta } from '@/contexts/SavedWordsContext';
 
 const { log, logwarn } = srsLogger;
@@ -352,6 +354,9 @@ export default function ReviewScreen() {
   const RATING_LABELS = useRatingLabels();
 
   const l2Code = l2Lang.code;
+  /** SPEC-133 B4 — where this deck lives on the web. L1/L2 are encoded so a
+   *  hyphenated code (`zh-Hans`, `zh-Hant`) survives as one path segment. */
+  const webReviewUrl = `${PLATFORM_LINKS.web}/${encodeURIComponent(l1Lang.code)}/${encodeURIComponent(l2Code)}/review`;
   const dictAvailable = useOfflineDictionaryAvailable(l2Code);
   const l2SavedWords = useMemo(() => savedWords[l2Code] ?? [], [savedWords, l2Code]);
 
@@ -2666,6 +2671,23 @@ export default function ReviewScreen() {
           </View>
         </View>
       )}
+      {/* SPEC-133 B4 — cross-surface hand-off at the very bottom of the live
+          review flow, below the card and its dictionary tabs. The sign-in,
+          no-saved-words, all-done and no-due-cards states return earlier, so
+          it never appears there. */}
+      <Pressable
+        onPress={() => void Linking.openURL(webReviewUrl)}
+        className="px-4 pt-2"
+        accessibilityRole="link"
+        accessibilityLabel={t('promo.review_continue_web')}
+      >
+        <Text className="text-center text-xs text-muted-foreground">
+          {renderTaggedText(t('promo.review_continue_web'), {
+            web: (chunks) => <Text className="underline">{chunks}</Text>,
+          })}
+        </Text>
+      </Pressable>
+
       {/* The keyboard's height, as a spacer: this is what lifts the answer row
           and the rating buttons above the keyboard and shrinks the card. It
           sits behind the keyboard while it is up, and collapses to 0 when the
