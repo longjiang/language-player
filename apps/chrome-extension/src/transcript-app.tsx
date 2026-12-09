@@ -9,7 +9,7 @@
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import type { DictionaryEntry, LemmatizedToken } from '@langplayer/shared';
 import { glyphLangTag } from '@langplayer/shared';
-import { buildRuby, baseCode, subscribeToCache, enqueueLookupWords, sentenceContaining, shouldShowPhonetics, isRTL, katakanaToHiragana, mergePhraseTokens, getCachedEntryById, savedEntryReading, getCachedEntries, resolveByeonggi } from '@langplayer/utils';
+import { buildRuby, baseCode, subscribeToCache, enqueueLookupWords, sentenceContaining, shouldShowPhonetics, isRTL, katakanaToHiragana, mergePhraseTokens, getCachedEntryById, rubyReading, getCachedEntries, resolveByeonggi } from '@langplayer/utils';
 import type { RubySegment } from '@langplayer/utils';
 import { Ellipsis } from './components/Icons';
 import { ProBanner } from './components/ProBanner';
@@ -441,10 +441,15 @@ const TokenSpan: React.FC<TokenSpanProps> = React.memo(
     // the plain word.
     // SPEC-135 EXT-16: a saved homograph renders the reading of the entry the
     // learner actually saved, not the lemmatizer's guess (ARCH-017).
+    // SPEC-136: the same shared rule applies the language gate, so a saved
+    // Latin-script word gets no ruby even when its entry carries IPA.
     const savedEntry = savedWordId ? getCachedEntryById(baseCode(l2Code), savedWordId) : undefined;
-    const reading = (savedEntry && savedEntryReading({ savedEntry, surface: token.text, l2Code }))
-      || token.pronunciation
-      || null;
+    const reading = rubyReading({
+      tokenPronunciation: token.pronunciation,
+      savedEntry,
+      surface: token.text,
+      l2Code,
+    });
     const l2Base = baseCode(l2Code);
     // SPEC-135 EXT-31 quiz mode: a saved word renders as blanks until tapped.
     const isQuizBlank = quizMode && isSaved && !quizRevealed;

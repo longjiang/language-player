@@ -536,12 +536,13 @@ Shared helpers in `packages/utils/src/pronunciation.ts`:
 | `entryReading(entry, l2Code)` | Raw reading for ruby, no brackets: ja → `phonetic_detail.kana` (or kana-only `alternate`); zh/yue → `pronunciation` (CEDICT pinyin / CC-Canto jyutping) > `phonetic_detail`; ko/th → `phonetic_detail.romanization` > `pronunciation`; other → `romanization` > `pronunciation` > `ipa`. |
 | `entryMatchesSurface(entry, surface, l2Code)` | Exact head match; zh also matches the traditional/simplified forms. |
 | `savedEntryReading({ savedEntry, surface, l2Code })` | Null unless the entry matches the surface and the reading differs from it. |
+| `rubyReading({ tokenPronunciation, savedEntry, surface, l2Code })` | The one reading a ruby/word-replace surface renders. Applies the language gate first (SPEC-136): `null` for phonetics-suppressed languages even when the saved entry carries IPA, otherwise `savedEntryReading(...) ?? tokenPronunciation`. |
 
-Both platforms apply it at the same point: web in `token-span.tsx`
-(`reading = savedReading ?? token.pronunciation`, used by ruby and by
-"phonetics replace" mode), mobile in `getTokenEntryData()`
-(`TokenizedText.tsx`), whose `reading` field every render path and the
-selection map consume.
+Every ruby surface now calls `rubyReading()` at the same point — web in
+`token-span.tsx`, mobile in `getTokenEntryData()` (`TokenizedText.tsx`), and the
+extension in `transcript-app.tsx`, `page-content.js` and the settings preview.
+The helper, not the caller, owns the eligibility rule, so a saved Latin-script
+word cannot render an IPA ruby on a surface another client already gates.
 
 ### Mobile Ruby Rendering
 

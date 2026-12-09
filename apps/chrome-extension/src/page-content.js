@@ -10,7 +10,7 @@ import { API_BASE } from './api-config';
 import { apiFetch, apiFetchBinary } from './api-fetch';
 import { setLocale, log, logwarn, t } from './i18n';
 import { loadSpeechSettings, applySpeechToUtterance } from './extension-settings';
-import { buildRuby, baseCode, sentenceContaining, segmentSentences, shouldShowPhonetics, isRTL, katakanaToHiragana, mergePhraseTokens, getCachedEntryById, savedEntryReading, resolveByeonggi, setCachedEntries, getCachedEntries, enqueueLookupWords } from '@langplayer/utils';
+import { buildRuby, baseCode, sentenceContaining, segmentSentences, shouldShowPhonetics, isRTL, katakanaToHiragana, mergePhraseTokens, getCachedEntryById, rubyReading, resolveByeonggi, setCachedEntries, getCachedEntries, enqueueLookupWords } from '@langplayer/utils';
 import { glyphLangTag, collectRareCodePoints, splitRareGlyphRuns, rareFontFamily, rareGlyphParam } from '@langplayer/shared';
 import { toTraditional, toSimplified } from './chinese-script';
 import { selectionStartOffset } from './selection-utils';
@@ -624,10 +624,15 @@ function renderTokenSpanContent(span) {
   // SPEC-135 EXT-8: Above (ruby) / Replace (reading replaces the word) / Off.
   const showReading = shouldShowPhonetics({ phoneticsOn: showPhonetics, scope: phoneticsScope, userLevel, l2Code, lemmas: token.lemmas || [] });
   // SPEC-135 EXT-16: prefer the reading of the saved entry the learner pinned.
+  // SPEC-136: the shared rule applies the language gate, so a saved Latin-script
+  // word gets no ruby even when its entry carries IPA.
   const savedEntry = savedWordId ? getCachedEntryById(l2BaseCode, savedWordId) : undefined;
-  const reading = (savedEntry && savedEntryReading({ savedEntry, surface: token.text, l2Code }))
-    || token.pronunciation
-    || null;
+  const reading = rubyReading({
+    tokenPronunciation: token.pronunciation,
+    savedEntry,
+    surface: token.text,
+    l2Code,
+  });
   const isJapanese = l2BaseCode === 'ja';
   const hasKanji = /[\u3400-\u4DBF\u4E00-\u9FFF\u3005\u3006]/.test(token.text);
   const replaceReading = phoneticsMode === 'replace'

@@ -19,7 +19,7 @@ import {
   kanaFormsForEntries,
   mergePhraseTokens,
   resolveByeonggi,
-  savedEntryReading,
+  rubyReading,
   sentenceContaining,
   sentenceForToken,
   tokenMatchesAnyForm,
@@ -620,14 +620,16 @@ function TokenizedTextImpl({ text: rawText, l2Code, highlightTerms, highlightEnt
     const savedRecord = savedRecordForToken(token);
     const savedEntry = savedRecord ? resolveSavedEntry(savedRecord) : undefined;
 
-    // Reading used for ruby / word-replace phonetics: the saved entry's own
-    // dictionary reading when its head word IS this surface form (the user
-    // pinned the sense, so its reading belongs to it), otherwise the
-    // lemmatizer's pronunciation. Shared rule: @langplayer/utils.
-    const reading =
-      savedEntryReading({ savedEntry, surface: token.text, l2Code }) ??
-      token.pronunciation ??
-      null;
+    // Reading used for ruby / word-replace phonetics. One shared rule
+    // (SPEC-136, @langplayer/utils): phonetics-suppressed languages get no
+    // reading even when the saved entry carries IPA; for eligible languages the
+    // saved entry's reading wins over the lemmatizer's, which is the fallback.
+    const reading = rubyReading({
+      tokenPronunciation: token.pronunciation,
+      savedEntry,
+      surface: token.text,
+      l2Code,
+    });
 
     // byeonggi follows the shared rules (packages/utils/han-script.ts):
     // per-language field, nothing when exact matches disagree, the saved entry

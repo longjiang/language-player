@@ -11,7 +11,7 @@ import { apiFetch } from '../api-fetch';
 import { getSampleSentence } from '@langplayer/shared';
 import type { LemmatizedToken } from '@langplayer/shared';
 import { glyphLangTag, rankVoicesForL2 } from '@langplayer/shared';
-import { buildRuby, baseCode, isRTL, katakanaToHiragana } from '@langplayer/utils';
+import { buildRuby, baseCode, isRTL, katakanaToHiragana, rubyReading } from '@langplayer/utils';
 import {
   type PlaybackSettings,
   type SpeechSettings,
@@ -371,7 +371,14 @@ function PreviewTokens({ tokens, settings, l2Code }: {
         if (!token.lemmas || token.lemmas.length === 0) {
           return <React.Fragment key={i}>{token.text}</React.Fragment>;
         }
-        const reading = token.pronunciation ?? null;
+        // SPEC-136: the preview obeys the same ruby rule as the real surfaces
+        // (no reading for a phonetics-suppressed language). The sample has no
+        // saved entry, so only the token pronunciation is considered.
+        const reading = rubyReading({
+          tokenPronunciation: token.pronunciation,
+          surface: token.text,
+          l2Code,
+        });
         const isJapanese = l2Base === 'ja';
         const hasKanji = /[\u3400-\u4DBF\u4E00-\u9FFF\u3005\u3006]/.test(token.text);
         const canRead = !!reading && reading !== token.text;

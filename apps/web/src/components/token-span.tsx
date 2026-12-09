@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import type { LemmatizedToken, DictionaryEntry } from '@langplayer/shared';
 import { firstGloss } from '@langplayer/shared';
-import { buildRuby, katakanaToHiragana, pickSavedEntry, resolveByeonggi, savedEntryReading } from '@langplayer/utils';
+import { buildRuby, katakanaToHiragana, pickSavedEntry, resolveByeonggi, rubyReading } from '@langplayer/utils';
 import type { RubySegment } from '@langplayer/utils';
 import { getCachedEntries, getCachedEntryById, getL1CachedEntry } from '@/lib/dictionary-cache';
 import { useSettingsContext } from '@/providers/settings-provider';
@@ -337,17 +337,20 @@ export const TokenSpan: React.FC<TokenSpanProps> = ({
     return null;
   }, [savedEntry]);
 
-  // ── Saved-word reading: when the saved entry's head word IS this surface
-  //    form, its dictionary reading beats the lemmatizer's pronunciation —
-  //    the user pinned the sense, so the reading belongs to it. Exact-head
-  //    matching keeps inflected surfaces on the lemmatizer (the head word
-  //    would be a different word). Shared rule: @langplayer/utils. ──
-  const savedReading = useMemo(
-    () => savedEntryReading({ savedEntry, surface: token.text, l2Code }),
-    [savedEntry, token.text, l2Code],
+  // ── Reading used for ruby / word-replace phonetics. One shared rule
+  //    (SPEC-136, @langplayer/utils): phonetics-suppressed languages get no
+  //    reading even when the saved entry carries IPA (a saved French word must
+  //    not leak an IPA ruby); for eligible languages the saved entry's reading
+  //    wins over the lemmatizer's, which is the fallback. ──
+  const reading = useMemo(
+    () => rubyReading({
+      tokenPronunciation: token.pronunciation,
+      savedEntry,
+      surface: token.text,
+      l2Code,
+    }),
+    [savedEntry, token.pronunciation, token.text, l2Code],
   );
-  /** Reading used for ruby / word-replace phonetics. */
-  const reading = savedReading ?? token.pronunciation;
 
   // ── Quick gloss: only for saved words with gloss enabled.
   //    Suppressed for highlighted words only when quickGlossOnHighlight is false
