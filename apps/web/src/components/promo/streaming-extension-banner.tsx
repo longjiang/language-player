@@ -1,6 +1,6 @@
 'use client';
 
-import { Chrome, ExternalLink, X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { useT } from '@/hooks/use-t';
 import { usePromoDismissal } from '@/hooks/use-promo-dismissal';
 import { PLATFORM_LINKS, PROMO_IDS } from '@langplayer/shared';
@@ -8,36 +8,65 @@ import { PLATFORM_LINKS, PROMO_IDS } from '@langplayer/shared';
 /**
  * Explore's streaming-site banner (SPEC-133 A6).
  *
- * Layout is the owner's mockup: a 2×2 cluster of service marks, the sentence
- * with an inline link, a "Get the extension" button, and a dismiss ×. It is the
- * same dismissal as before (`webStreamingExtension`, `browser` scope), so anyone
- * who already dismissed the earlier card will not see this one.
+ * A 2×2 cluster of service marks, vertically centred against the sentence, and
+ * a dismiss ×. The linked phrase inside the sentence is the only call to action
+ * — the standalone "Get the extension" button was removed.
  *
- * **The tiles are typographic placeholders.** The repository ships no service
- * logos and the app may not load third-party hosts (ADR-0046), so each tile is a
- * monogram drawn with design tokens. Drop official marks into
- * `apps/web/public/img/platforms/` and replace the `SERVICE_TILES` render when
- * the assets and their usage terms are settled — nothing else needs to change.
+ * Brand marks live in `apps/web/public/img/platforms/` as committed SVGs — never
+ * loaded from a third-party host at runtime (ADR-0046). They are the trademarks
+ * of their owners, used only to indicate where the extension works; the Netflix
+ * "N" comes from Simple Icons, Prime Video's 2024 wordmark and the Disney+ logo
+ * from Wikimedia Commons (both PD-textlogo). Each mark sits on its brand's tile
+ * colour, app-icon style, with white variants for the two wordmarks so they stay
+ * legible.
+ *
+ * Dismissal is `webStreamingExtension` (`browser` scope), the same id the
+ * earlier card used, so nobody who dismissed it sees this one.
  */
 
-const SERVICE_TILES = [
-  { key: 'netflix', label: 'N', title: 'Netflix' },
-  { key: 'prime', label: 'prime', title: 'Prime Video' },
-  { key: 'disney', label: 'D+', title: 'Disney+' },
-  { key: 'more', label: '+', title: '' },
+/** App-icon style tiles: the brand's own mark on the brand's tile colour.
+ *  The colours below are literal brand colours, not theme tokens — AGENTS'
+ *  design-token rule governs UI chrome, and a brand mark is content. */
+const TILE_BG: Record<string, string> = {
+  netflix: '#000000',
+  prime: '#1399E3',
+  disney: '#07134A',
+};
+
+const MARKS = [
+  { key: 'netflix', src: '/img/platforms/netflix.svg', label: 'Netflix', width: 'w-4' },
+  {
+    key: 'prime',
+    src: '/img/platforms/prime-video-white.svg',
+    label: 'Prime Video',
+    width: 'w-6',
+  },
+  {
+    key: 'disney',
+    src: '/img/platforms/disney-plus-white.svg',
+    label: 'Disney+',
+    width: 'w-6',
+  },
 ] as const;
 
 function ServiceTiles() {
   return (
     <span className="grid shrink-0 grid-cols-2 gap-1" aria-hidden="true">
-      {SERVICE_TILES.map((tile) => (
+      {MARKS.map((mark) => (
         <span
-          key={tile.key}
-          className="flex h-5 w-5 items-center justify-center rounded bg-muted text-[8px] font-bold leading-none text-muted-foreground"
+          key={mark.key}
+          className="flex h-7 w-7 items-center justify-center rounded-md"
+          style={{ backgroundColor: TILE_BG[mark.key] }}
         >
-          {tile.label}
+          {/* Public SVG asset: a plain <img> keeps the mark crisp at this size
+              and avoids the optimizer's raster round-trip. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={mark.src} alt="" className={`${mark.width} h-auto object-contain`} />
         </span>
       ))}
+      <span className="flex h-7 w-7 items-center justify-center rounded-md bg-muted">
+        <Plus className="h-4 w-4 text-muted-foreground" />
+      </span>
     </span>
   );
 }
@@ -51,10 +80,10 @@ export function StreamingExtensionBanner() {
   const external = 'noopener noreferrer';
 
   return (
-    <aside className="relative mb-6 flex items-start gap-3 rounded-xl border border-border bg-card px-4 py-3 pr-10">
+    <aside className="relative mb-6 flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 pr-10">
       <ServiceTiles />
 
-      {/* Message on the first line, the button on its own line beneath it. */}
+      {/* The inline link is the only call to action — no button. */}
       <div className="min-w-0 flex-1">
         <p className="text-sm text-muted-foreground">
           {t.rich('promo.streaming_shows', {
@@ -70,17 +99,6 @@ export function StreamingExtensionBanner() {
             ),
           })}
         </p>
-
-        <a
-          href={PLATFORM_LINKS.chrome}
-          target="_blank"
-          rel={external}
-          className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
-        >
-          <Chrome className="h-4 w-4" />
-          {t('promo.get_extension')}
-          <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
-        </a>
       </div>
 
       <button

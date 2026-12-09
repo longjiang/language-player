@@ -316,14 +316,24 @@ is choosing what to watch, and Netflix/Prime Video/Disney+/Max are where they
 already watch. Shipped 2026-12-08 to the owner's mockup, as a row above the
 grid:
 
-- a 2×2 cluster of service marks on the left;
-- to their right, a column: the sentence "You can also install our
-  <ext>Chrome browser extension</ext> to watch videos from Netflix, Prime Video,
-  Disney+ and more." (the phrase linked to the Chrome Web Store listing) on the
-  first line, and the **Get the extension** button (Chrome mark + external-link
-  icon) **on its own line beneath it**, also opening the listing;
+- a 2×2 cluster of **app-icon style brand tiles** on the left, vertically
+  centred against the sentence: Netflix (red N on black), Prime Video (white
+  wordmark on its blue), Disney+ (white wordmark on navy), and a muted "+" tile
+  for "and more";
+- the sentence "You can also install our <ext>Chrome browser extension</ext> to
+  watch videos from Netflix, Prime Video, Disney+ and more." with the linked
+  phrase being the **only** call to action — a separate "Get the extension"
+  button was added to the mockup and then removed by the owner;
 - the dismiss × in the top-right corner, using the same `webStreamingExtension`
   id as before, so anyone who dismissed the earlier card does not see this one.
+
+Brand artwork lives in `apps/web/public/img/platforms/` as committed SVGs — the
+Netflix "N" from Simple Icons, the Prime Video 2024 wordmark and the Disney+ logo
+from Wikimedia Commons (both PD-textlogo), with white variants generated for the
+coloured tiles. Nothing is fetched from a third-party host at runtime
+(ADR-0046). The tile colours are **literal brand colours, not theme tokens**:
+AGENTS' design-token rule governs UI chrome, and a brand mark is content — the
+component says so at the constant.
 
 > **The service marks are typographic placeholders.** The repository ships no
 > service logos, and ADR-0046 forbids loading a third-party host at runtime, so
