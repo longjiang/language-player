@@ -1339,12 +1339,12 @@ mirrors web/mobile: Pro = lifetime OR a non-free, unexpired subscription
 (`use-subscription.ts`). The hook refetches when `lpv_auth` changes so logging
 in or out from the popup updates an already-open panel.
 
-The upsell copy, auth-aware login hint and CTA destinations for every Pro
-surface across web, mobile and the extension are specified in **SPEC-134**
-(§2 contract, §3 inventory, §7 follow-ups). The AI-explanation banner is the
-reference implementation; the transcript free-limit banner below is still on
-the older text-link treatment and has no login hint yet (SPEC-134 §7 gaps 1, 2,
-5).
+The unified Pro-banner design — feature line + `[ Upgrade → ]`, sale line,
+log-in prompt, and the shared Pro color token — is specified in **SPEC-134**
+(§1 anatomy, §2 token, §4 inventory, §5 wireframes, §7 implementation plan).
+It is agreed but **not yet implemented**: the AI-explanation banner is the
+closest shipped surface, while the transcript free-limit banner below still uses
+the older text-link treatment and has no log-in prompt.
 
 ## Files Requiring No Changes for New Platforms
 
