@@ -24,9 +24,9 @@ import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { log } from '@/lib/logger';
 import { languageName } from '@/lib/language-data';
 import { ChatMessage } from '@/components/ai-chat/chat-message';
+import { ProBanner } from '@/components/pro-banner';
 import { ChatComposer, type AiChatMessageKind } from '@/components/ai-chat/chat-composer';
 import { ChatAvatar } from '@/components/ai-chat/chat-avatar';
-import { ChatProGate } from '@/components/ai-chat/chat-pro-gate';
 import { ChatDetailsDialog } from '@/components/ai-chat/chat-details';
 import { useAiChatContext } from '@/components/ai-chat/ai-chat-provider';
 
@@ -382,31 +382,27 @@ export function ChatConversation({
               streaming={live.loading}
             />
           )}
-          {sendError && (
+          {sendError === 'pro_required' ? (
+            <ProBanner reason={t('msg.ai_chat_pro_banner')} />
+          ) : sendError ? (
             <div className="flex flex-col items-start gap-2 rounded-lg border border-border bg-muted/40 p-3 text-sm">
               <p className="text-muted-foreground">
-                {sendError === 'pro_required'
-                  ? t('msg.ai_chat_pro_title')
-                  : sendError === 'rate_limited'
-                    ? t('msg.ai_chat_rate_limited')
-                    : sendError === 'conversation_full'
-                      ? t('msg.ai_chat_full')
-                      : t('msg.ai_chat_reply_failed')}
+                {sendError === 'rate_limited'
+                  ? t('msg.ai_chat_rate_limited')
+                  : sendError === 'conversation_full'
+                    ? t('msg.ai_chat_full')
+                    : t('msg.ai_chat_reply_failed')}
               </p>
-              {sendError === 'pro_required' ? (
-                <ChatProGate />
-              ) : (
-                <button
-                  type="button"
-                  onClick={retry}
-                  className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  {t('action.retry')}
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={retry}
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                {t('action.retry')}
+              </button>
             </div>
-          )}
+          ) : null}
           <div ref={endRef} />
         </div>
       </div>

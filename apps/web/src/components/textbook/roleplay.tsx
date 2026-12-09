@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { AiChatProvider } from '@/components/ai-chat/ai-chat-provider';
 import { ChatConversation } from '@/components/ai-chat/chat-conversation';
 import { ChatProGate } from '@/components/ai-chat/chat-pro-gate';
+import { ProBanner } from '@/components/pro-banner';
 import { useSubscriptionContext } from '@/providers/subscription-provider';
 import { useLanguage } from '@/providers/language-provider';
 import { useSettingsContext } from '@/providers/settings-provider';
@@ -449,25 +450,23 @@ function RoleplayChatPanel({
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
             <p className="text-sm text-muted-foreground">{t('msg.ai_chat_starting')}</p>
           </div>
+        ) : error === 'pro_required' ? (
+          <div className="min-h-0 flex-1 overflow-y-auto p-4">
+            <ProBanner reason={t('msg.ai_chat_pro_banner')} />
+          </div>
         ) : (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
             <p className="text-sm text-muted-foreground">
-              {error === 'pro_required'
-                ? t('msg.ai_chat_pro_title')
-                : t('msg.ai_chat_start_failed')}
+              {t('msg.ai_chat_start_failed')}
             </p>
-            {error === 'pro_required' ? (
-              <ChatProGate />
-            ) : (
-              <button
-                type="button"
-                onClick={() => void start()}
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                {t('action.retry')}
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => void start()}
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              {t('action.retry')}
+            </button>
           </div>
         )}
       </DialogContent>

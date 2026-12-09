@@ -1,8 +1,6 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { useSession } from 'next-auth/react';
-import Link from 'next/link';
 import { useLanguage } from '@/providers/language-provider';
 import { languageName, baseCode } from '@/lib/language-data';
 import { useSubscriptionContext } from '@/providers/subscription-provider';
@@ -24,6 +22,7 @@ import { useT } from '@/hooks/use-t';
 import { log, logwarn, askAiLogger } from '@/lib/logger';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { Button } from '@/components/ui/button';
+import { ProBanner } from '@/components/pro-banner';
 import { MarkdownExplanation } from '@/components/markdown-explanation';
 import { SubsSearchRow, type SubsSearchRowSegment } from '@/components/video/subs-search-row';
 import { SubsSearchPlaybackModal } from '@/components/video/subs-search-playback-modal';
@@ -242,7 +241,6 @@ function clearPersistedMessages(storageKey: string): void {
  * a flat prompt.
  */
 export function AiExplanation({ word, contextText, contextForm, entryFound, autoLoad = false, searchTerms, followUpPresets = [], readerContent, initialPreset, quoteChips = false, onQuotePress, demandMode = false, storageKey, onTimestampPress }: AiExplanationProps) {
-  const { data: session, status: sessionStatus } = useSession();
   const { l1, l2 } = useLanguage();
   const t = useT();
   const { isPro, loaded: subLoaded } = useSubscriptionContext();
@@ -995,42 +993,11 @@ export function AiExplanation({ word, contextText, contextForm, entryFound, auto
     }
   }, [demandMode, showAi, autoLoad, isPro, subLoaded, explanation, loading, fetchExplanation]);
 
-  // Pro gate — free user (skip the gate while still loading — show the button optimistically).
-  // Auth-aware (SPEC-134): the Pro message + Upgrade link is always the primary
-  // line; a signed-out learner additionally gets a smaller "if you already have
-  // Pro, log in" hint below it (their Pro status lives on the account, so the
-  // banner must not read as a dead paywall).
+  // Pro gate — free user. The app's one ProBanner explains the gated feature,
+  // shows the standard benefits sentence and Upgrade CTA, the live sale, and
+  // (signed out) the log-in hint — SPEC-134 §1.
   if (subLoaded && !isPro && (showAi || autoLoad || demandMode)) {
-    const signedOut = sessionStatus !== 'loading' && !session?.user;
-    return (
-      <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-center dark:border-amber-800 dark:bg-amber-950">
-        <p className="text-sm text-amber-700 dark:text-amber-300">
-          <Sparkles className="mr-1 inline h-3.5 w-3.5" />
-          {t('msg.ai_pro_feature')}{' '}
-          {/* Primary CTA as a small amber button rather than a text link. */}
-          <Link
-            href={`/${l1.code}/${l2.code}/go-pro`}
-            className="ml-1 inline-flex items-center rounded-md bg-amber-500 px-2 py-0.5 text-xs font-semibold text-amber-950 transition-colors hover:bg-amber-400 dark:bg-amber-500 dark:text-amber-950 dark:hover:bg-amber-400"
-          >
-            {t('action.upgrade')} →
-          </Link>
-        </p>
-        {signedOut && (
-          <p className="mt-1 text-xs text-amber-700/90 dark:text-amber-300/90">
-            {t.rich('msg.ai_pro_feature_login', {
-              login: (chunks) => (
-                <Link
-                  href="/login"
-                  className="font-medium underline underline-offset-2 hover:no-underline"
-                >
-                  {chunks}
-                </Link>
-              ),
-            })}
-          </p>
-        )}
-      </div>
-    );
+    return <ProBanner reason={t('msg.ai_pro_feature')} />;
   }
 
   // Waiting for subscription check after user clicked — show spinner

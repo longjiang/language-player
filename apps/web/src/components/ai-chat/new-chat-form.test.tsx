@@ -34,6 +34,13 @@ vi.mock('@langplayer/api-client', () => ({
   createAiChatConversation: (...args: unknown[]) => api.create(...args),
   getAiChatSituationDetails: (...args: unknown[]) => api.details(...args),
 }));
+// The unified Pro banner (SPEC-134) owns its subscription/auth/sale providers;
+// here we only assert which surface and reason the form hands it.
+vi.mock('@/components/pro-banner', () => ({
+  ProBanner: ({ reason }: { reason?: string }) => (
+    <div data-testid="pro-banner">{reason}</div>
+  ),
+}));
 
 import { NewChatForm } from './new-chat-form';
 
@@ -138,15 +145,15 @@ describe('NewChatForm', () => {
     expect(situationField().value).toBe('购物');
   });
 
-  it('maps a pro_required create failure to the Pro message', async () => {
+  it('maps a pro_required create failure to the unified Pro banner', async () => {
     api.create.mockRejectedValue({ message: 'pro_required' });
     render(<NewChatForm />);
     fill(SITUATION);
 
     fireEvent.click(startButton());
 
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toBe('msg.ai_chat_pro_title');
+    const banner = await screen.findByTestId('pro-banner');
+    expect(banner.textContent).toBe('msg.ai_chat_pro_banner');
     expect(startButton().disabled).toBe(false);
   });
 

@@ -13,6 +13,7 @@ import { useSubscriptionContext } from '@/providers/subscription-provider';
 import { useT } from '@/hooks/use-t';
 import { toast } from 'sonner';
 import { LanguageLevelSelect } from '@/components/language-level-select';
+import { ProBanner } from '@/components/pro-banner';
 import { baseCode, languageName } from '@/lib/language-data';
 import { supportsLevelTest } from '@langplayer/shared';
 import {
@@ -209,7 +210,7 @@ export default function ProfilePage() {
       {/* Subscription */}
       <section className="mb-10">
         <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold">
-          <Crown className="h-5 w-5 text-amber-500" />
+          <Crown className="h-5 w-5 text-pro" />
           {t('title.subscription')}
         </h2>
         {!subLoaded ? (
@@ -222,9 +223,7 @@ export default function ProfilePage() {
             <div className="mb-4 flex items-center gap-2">
               <span className="rounded-full bg-muted px-3 py-1 text-sm font-medium">{t('label.free_account')}</span>
             </div>
-            <p className="mb-4 text-sm text-muted-foreground">
-              {t('msg.upgrade_to_pro_banner')}
-            </p>
+            <ProBanner variant="bare" className="mb-4" />
             <div className="grid gap-3 sm:grid-cols-3">
               {PLANS.map((plan) => (
                 <div key={plan.nameKey} className="rounded-lg border border-border p-4 text-center">
@@ -243,10 +242,7 @@ export default function ProfilePage() {
               ))}
             </div>
             <div className="mt-4 text-center">
-              <Link href={`/${l1.code}/${l2.code}/go-pro`} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
-                {t('action.upgrade_to_pro')} <ArrowRight className="h-3 w-3" />
-              </Link>
-              <p className="mt-2 text-xs text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 {t('msg.money_back_guarantee')} <a href="mailto:support@zerotohero.ca" className="underline">{t('action.contact_us')}</a>
               </p>
             </div>
@@ -258,7 +254,7 @@ export default function ProfilePage() {
               <div>
                 <div className="flex items-center gap-2">
                   <span className={`rounded-full px-3 py-1 text-sm font-medium ${
-                    isLifetime ? 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200' :
+                    isLifetime ? 'bg-pro/15 text-foreground' :
                     isActive ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200' :
                     'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
                   }`}>
@@ -308,9 +304,9 @@ export default function ProfilePage() {
             {!isLifetime && (
               <div className="mt-6 border-t border-border pt-4">
                 <p className="mb-3 text-sm font-medium">{t('msg.want_lifetime_access')}</p>
-                <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950">
+                <div className="rounded-lg border border-pro/40 bg-pro/10 p-4">
                   <div className="flex items-center gap-2">
-                    <Star className="h-5 w-5 text-amber-500" />
+                    <Star className="h-5 w-5 text-pro" />
                     <div>
                       <p className="font-semibold">{t('label.lifetime_one_time')}</p>
                       <p className="text-sm text-muted-foreground">{t('msg.pay_once_forever')}</p>

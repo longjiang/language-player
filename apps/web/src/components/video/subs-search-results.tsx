@@ -1,13 +1,12 @@
 'use client';
 
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
-import Link from 'next/link';
 import { toast } from 'sonner';
 import { useLanguage } from '@/providers/language-provider';
 import { useSettingsContext } from '@/providers/settings-provider';
 import { useSubscriptionContext } from '@/providers/subscription-provider';
 import { useT } from '@/hooks/use-t';
-import { SaleNotice } from '@/components/sale-notice';
+import { ProBanner } from '@/components/pro-banner';
 import { useSubtitleTranslation } from '@/hooks/use-subtitle-translation';
 import { baseCode, languageName } from '@/lib/language-data';
 import { stripSubtitleDurationPrefix, extractSubtitleDuration } from '@/lib/subtitle-csv';
@@ -1388,20 +1387,10 @@ export function SubsSearchResults({
       {formsDialog}
 
       {!isPro && totalHits > FREE_SUBS_SEARCH_HITS && (
-        <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/30 px-3 py-2">
-          <div>
-            <p className="text-xs text-muted-foreground">
-              {t('msg.upgrade_to_pro_banner')}
-            </p>
-            <SaleNotice className="mt-1" />
-          </div>
-          <Link
-            href={`/${l1.code}/${l2.code}/go-pro`}
-            className="shrink-0 text-xs font-semibold text-primary underline"
-          >
-            {t('action.upgrade_to_pro')}
-          </Link>
-        </div>
+        <ProBanner
+          reason={t('msg.free_word_examples_limit')}
+          className="m-2"
+        />
       )}
 
       {/* ── Result list — the default surface ── */}

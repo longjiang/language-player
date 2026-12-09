@@ -21,6 +21,7 @@ import { useT } from '@/hooks/use-t';
 import { languageName } from '@/lib/language-data';
 import { clearAiChatDraft, readAiChatDraft } from '@/lib/ai-chat-storage';
 import { buttonVariants } from '@/components/ui/button';
+import { ProBanner } from '@/components/pro-banner';
 import { log } from '@/lib/logger';
 
 const fieldClass =
@@ -39,6 +40,8 @@ export function NewChatForm() {
   const [autoFilling, setAutoFilling] = useState(false);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** True after the server refused the action because AI Chat is Pro-only. */
+  const [proRequired, setProRequired] = useState(false);
 
   const situationLength = situation.trim().length;
   const remaining = MAX_SITUATION_CHARS - situation.length;
@@ -78,6 +81,7 @@ export function NewChatForm() {
     if (!canAutoFill) return;
     setAutoFilling(true);
     setError(null);
+    setProRequired(false);
     try {
       const response = await getAiChatSituationDetails({
         situation,
@@ -120,6 +124,7 @@ export function NewChatForm() {
     if (!canStart) return;
     setStarting(true);
     setError(null);
+    setProRequired(false);
     try {
       const response = await createAiChatConversation({
         situation: situation.trim(),
@@ -134,11 +139,11 @@ export function NewChatForm() {
       router.replace(`/${l1.code}/${l2.code}/ai-chat/${response.conversation.id}`);
     } catch (err) {
       const code = (err as { message?: string })?.message;
-      setError(
-        code === 'pro_required'
-          ? t('msg.ai_chat_pro_title')
-          : t('msg.ai_chat_start_failed'),
-      );
+      if (code === 'pro_required') {
+        setProRequired(true);
+      } else {
+        setError(t('msg.ai_chat_start_failed'));
+      }
       log('[LP Web] ai chat create failed', { error: code ?? String(err) });
       setStarting(false);
     }
@@ -251,11 +256,13 @@ export function NewChatForm() {
           {t('msg.ai_chat_form_hint', { l2: l2Label })}
         </p>
 
-        {error && (
+        {proRequired ? (
+          <ProBanner reason={t('msg.ai_chat_pro_banner')} />
+        ) : error ? (
           <p role="alert" className="text-sm text-destructive">
             {error}
           </p>
-        )}
+        ) : null}
 
         <div className="flex justify-end">
           <button

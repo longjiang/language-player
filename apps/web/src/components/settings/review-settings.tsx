@@ -1,13 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import { toast } from 'sonner';
 import { useSettingsContext } from '@/providers/settings-provider';
-import { useLanguage } from '@/providers/language-provider';
 import { useSubscriptionContext } from '@/providers/subscription-provider';
 import { useT } from '@/hooks/use-t';
-import { SaleNotice } from '@/components/sale-notice';
+import { ProBanner } from '@/components/pro-banner';
 import { SliderRow } from '@/components/settings/SliderRow';
 import { log } from '@/lib/logger';
 import { effectiveDailyNewLimit, FREE_SRS_DAILY_NEW_CARDS } from '@langplayer/utils';
@@ -15,7 +13,6 @@ import { effectiveDailyNewLimit, FREE_SRS_DAILY_NEW_CARDS } from '@langplayer/ut
 export function ReviewSettings() {
   const { review, updateReview, loaded } = useSettingsContext();
   const { isPro } = useSubscriptionContext();
-  const { l1, l2 } = useLanguage();
   const t = useT();
   /** True after a free user tried to set more than the free allowance. */
   const [limitDenied, setLimitDenied] = useState(false);
@@ -83,16 +80,10 @@ export function ReviewSettings() {
       />
 
       {showFreeLimitNotice && (
-        <div className="mt-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-center">
-          <p className="text-xs font-medium">{t('msg.free_new_cards_limit')}</p>
-          <SaleNotice className="mt-1" />
-          <Link
-            href={`/${l1.code}/${l2.code}/go-pro`}
-            className="mt-1 inline-block text-xs font-semibold text-primary underline"
-          >
-            {t('action.upgrade_to_pro')}
-          </Link>
-        </div>
+        <ProBanner
+          reason={t('msg.free_new_cards_limit_reason')}
+          className="mt-3"
+        />
       )}
 
       <div className="mt-8">
