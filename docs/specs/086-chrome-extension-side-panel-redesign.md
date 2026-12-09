@@ -163,9 +163,14 @@ silently running with a half-empty language state:
    persisted before Continue.
 5. **Nothing is claimed while the gate is open.** The panel requests no
    subtitle detection and asserts no page-translation visibility, and
-   `content-entry.js` defers its YouTube auto-detection (`maybeStartDeferredDetection`)
-   until storage holds a valid pair — so no detection, tokenization, or
-   translation work runs under a guessed language. On Continue it writes
+   `content-entry.js` defers YouTube's auto-detection (`maybeStartDeferredDetection`,
+   including SPA navigation) until storage holds a valid pair — so no
+   auto-picked track, tokenization, translation, or rendered subtitles run under
+   a guessed language. Passive detection on the webRequest platforms
+   (Prime/Disney/Hulu/Max) and Netflix's MAIN-world track capture still record
+   raw cue text in memory (dropping it would lose the one webRequest event and
+   require a reload), but that text is only rendered after the pair is
+   confirmed. On Continue it writes
    `l1Language`, `l2Language`, `useTraditional`, and
    `languageSetupCompleted: true`, sends `changeLanguage` to the tab (which
    starts the deferred detection in the chosen L2), then the tabs, detection,
@@ -515,7 +520,8 @@ learner to reopen the tab is a last resort, not the design.
 2. **Liveness and version, not just presence.** A `data-lpv-injected` attribute
    survives an extension reload/update while the old content scripts are
    orphaned, so markers alone cannot be trusted. Markers are stamped with the
-   extension version (`pageContent@1.0.110.160`): the probe treats a marker from
+   extension version (a `data-lpv-injected` token like `pageContent@<version>`):
+   the probe treats a marker from
    another version as missing and injects the current bundle, and each bundle's
    duplicate guard (`isLpvInjected`) only trips for the same version. As a second
    check, a current-version marker is confirmed by pinging the tab
@@ -539,8 +545,9 @@ learner to reopen the tab is a last resort, not the design.
    "No subtitles found".
 5. **Restricted pages.** Non-`http(s)` URLs and the Chrome Web Store
    (`chromewebstore.google.com`, `chrome.google.com`) are rejected up front
-   instead of letting `chrome.scripting` fail, so the panel's retry loop is not
-   burned and it can show its unsupported-page state.
+   instead of letting `chrome.scripting` fail. The panel keeps its existing
+   behaviour there: its bounded retry loop ends in the generic terminal state
+   ("No subtitles found" + Retry on the Subtitles tab).
 6. Injected tabs are recorded in the background and reported as
    `injectedOnDemand` by `getSidePanelState` (queried with the tab id). When
    detection still fails on such a tab — Netflix's MAIN-world `JSON.parse` hook

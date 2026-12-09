@@ -1098,7 +1098,6 @@ async function onL1Change(newCode) {
   log('L1 changed to:', newCode);
   // Re-render transcript with new L1 (re-triggers translation with new l1Code)
   renderTranscript();
-  maybeStartDeferredDetection();
 }
 
 /** Load the user's saved language preferences from storage */
@@ -1135,7 +1134,6 @@ function maybeStartDeferredDetection() {
 async function onL2Change(newCode) {
   if (newCode === savedL2Code) return;
   savedL2Code = newCode;
-  maybeStartDeferredDetection();
 
   // Persist user preference
   try {
@@ -1691,9 +1689,10 @@ function waitForPlayer() {
 function startContentEntryScript() {
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.action === 'lpvInjectionPing') {
-      // Liveness probe for background.js's on-demand injection (stale markers
-      // after an extension reload must not block re-injection).
-      sendResponse({ ok: true, bundle: 'contentEntry' });
+      // Per-bundle liveness probe for background.js's on-demand injection (a
+      // stale marker after an extension reload must not block re-injection, and
+      // a live page-content must not mask a dead content-entry).
+      if (message.bundle === 'contentEntry') sendResponse({ ok: true, bundle: 'contentEntry' });
       return true;
     }
     if (message.action === 'requestSubtitleDetection') {

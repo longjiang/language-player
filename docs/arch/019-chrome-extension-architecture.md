@@ -815,8 +815,10 @@ during the gate (their dialogs need an L2). While the gate is open the panel
 claims nothing: no `requestSubtitleDetection`, no
 `pageTranslationVisibility {open:true}`, so no tokenization/translation runs
 under a guessed language (and `content-entry.js` defers YouTube's
-auto-detection until storage holds a valid pair, then starts it from the
-`changeLanguage` message the setup flow sends). Continue writes the pair plus
+auto-detection — including SPA navigation — until storage holds a valid pair,
+then starts it from the `changeLanguage` message the setup flow sends; passive
+webRequest/Netflix cue capture still records raw text, but only the confirmed
+pair is ever rendered/tokenized). Continue writes the pair plus
 `languageSetupCompleted: true`, clears the mode-poll error, and re-pulls
 `getPanelState` so the normal tabs resume. A valid stored pair without the flag
 (an older install) is migrated lazily and never shows the gate.
@@ -939,15 +941,18 @@ side panel opens
   wrong about "already injected" even if its world differs from the content
   script's. A same-service-worker-lifetime `injectedTabs` fast path skips the
   probe entirely for a tab already injected at the same URL.
-- **Version + liveness, not just markers**: a marker survives an extension
-  reload/update while the old content scripts are orphaned. The probe returns
-  each bundle's marker VERSION (`bundle@version` in `data-lpv-injected`, plus
-  the window global) and the background compares it with
-  `chrome.runtime.getManifest().version`; a different version means stale
+- **Version + per-bundle liveness, not just markers**: a marker survives an
+  extension reload/update while the old content scripts are orphaned. The probe
+  returns each bundle's marker VERSION (`bundle@version` in
+  `data-lpv-injected`, plus the window global) and the background compares it
+  with `chrome.runtime.getManifest().version`; a different version means stale
   scripts → inject the current bundle. A current-version marker is additionally
-  confirmed with `chrome.tabs.sendMessage({action:'lpvInjectionPing'})` (answered
-  by both content-entry and page-content); a "no receiving end" failure means
-  stale markers → inject everything the tab should have.
+  confirmed with `chrome.tabs.sendMessage({action:'lpvInjectionPing', bundle})`,
+  which only that bundle's content script answers — so a live pageContent cannot
+  mask a dead contentEntry on a video host. Before injecting, the markers of the
+  bundles being re-injected are cleared (DOM token + window global), so a dead
+  copy from a previous incarnation of the same version cannot make the fresh
+  copy bail out on its duplicate guard.
 - **Never twice**: `ensureContentScripts` de-duplicates concurrent callers with
   an in-flight promise map per tab; the marker + liveness probe skips live
   bundles; and each bundle guards its own listener/timer registration and
@@ -958,7 +963,8 @@ side panel opens
   manifest injection is what will run) and re-attempted on `complete`.
 - **Restricted pages**: non-`http(s)` URLs and the Chrome Web Store
   (`chromewebstore.google.com`, `chrome.google.com`) are rejected before any
-  `chrome.scripting` call, so the panel degrades instead of burning its retries.
+  `chrome.scripting` call; the panel falls back to its bounded retry then
+  terminal state instead of failing inside `chrome.scripting` on every attempt.
 - **Panel-side recovery**: a `getPanelState` pull that finds no receiver asks the
   background to inject once per tab (`ensureContentScript` message; the ask is
   re-armed when the background replies `tab-loading`) and lets the 500 ms retry

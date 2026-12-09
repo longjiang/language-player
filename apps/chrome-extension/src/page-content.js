@@ -1199,10 +1199,10 @@ async function init() {
 function startPageContentScript() {
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.action === 'lpvInjectionPing') {
-      // Liveness probe for background.js's on-demand injection: answering proves
-      // this document still runs a live page-content bundle (a stale
-      // `data-lpv-injected` marker after an extension reload must not be trusted).
-      sendResponse({ ok: true, bundle: 'pageContent' });
+      // Per-bundle liveness probe for background.js's on-demand injection: only
+      // answer for THIS bundle, so a live page-content cannot mask a dead
+      // content-entry on a video host (or vice versa).
+      if (message.bundle === 'pageContent') sendResponse({ ok: true, bundle: 'pageContent' });
       return true;
     }
     if (message.action === 'pageTokenizationOn') {

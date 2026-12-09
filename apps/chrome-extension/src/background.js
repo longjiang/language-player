@@ -120,22 +120,53 @@ function isInjectableUrl(url) {
     return true;
 }
 
-/** True when the tab has a LIVE content-script listener.
+/** True when a SPECIFIC injected bundle is live in the tab.
  *
  *  The DOM marker alone is not enough: after the extension is reloaded or
  *  updated, the old content scripts are orphaned but their `data-lpv-injected`
  *  attribute survives on <html>, so a marker-only probe would skip injection
- *  and leave the panel dead on a tab that can never answer. A failed ping with
- *  "no receiving end" proves the scripts are gone and the markers are stale. */
-async function hasLiveContentScript(tabId) {
+ *  and leave the panel dead on a tab that can never answer. Each ping names the
+ *  bundle it is for and only that bundle's content script answers, so a live
+ *  pageContent can never mask a dead contentEntry (or vice versa). */
+async function isBundleLive(tabId, bundle) {
     try {
-        await chrome.tabs.sendMessage(tabId, { action: 'lpvInjectionPing' });
-        return true;
+        const res = await chrome.tabs.sendMessage(tabId, { action: 'lpvInjectionPing', bundle });
+        return res?.bundle === bundle;
+    } catch {
+        // No receiver (or a different bundle answered nothing) → not live.
+        return false;
+    }
+}
+
+/** Clear the marker of the bundles we are about to re-inject, so a bundle copy
+ *  from a previous incarnation of this extension (same version, orphaned but
+ *  still in a reused isolated world) cannot make the new copy bail out on its
+ *  own duplicate guard. The DOM token of those bundles is removed too. */
+async function clearInjectionMarkers(tabId, bundles) {
+    if (!bundles.length) return;
+    try {
+        await chrome.scripting.executeScript({
+            target: { tabId },
+            func: (names) => {
+                try {
+                    const globals = window.__lpvInjected || {};
+                    for (const name of names) delete globals[name];
+                } catch {}
+                try {
+                    const root = document.documentElement;
+                    if (!root) return;
+                    const tokens = (root.getAttribute('data-lpv-injected') || '')
+                        .split(',')
+                        .map((token) => token.trim())
+                        .filter((token) => token && !names.includes(token.split('@')[0]));
+                    if (tokens.length) root.setAttribute('data-lpv-injected', tokens.join(','));
+                    else root.removeAttribute('data-lpv-injected');
+                } catch {}
+            },
+            args: [bundles],
+        });
     } catch (err) {
-        const message = String(err?.message || err);
-        // A listener that exists but does not answer (port closed / async) is
-        // still alive; only an absent receiver means the script is gone.
-        return !/Receiving end does not exist|Could not establish connection|no receiving end/i.test(message);
+        console.log('[LP Extension] [BG] clearing stale injection markers failed', { tabId, bundles, err: err?.message });
     }
 }
 
@@ -230,33 +261,40 @@ async function doEnsureContentScripts(tabId) {
     const videoHost = isVideoHostUrl(tabUrl);
     const currentVersion = chrome.runtime.getManifest().version;
     // A marker from another extension version means the old (now orphaned)
-    // content scripts wrote it: treat those bundles as missing and inject the
-    // current ones. This is deterministic and does not depend on whether a dead
-    // listener still answers messages after an extension reload/update.
-    const markerCurrent = (bundle) => state[bundle] === currentVersion;
-    let needPageScripts = !markerCurrent('pageContent') || !markerCurrent('pageDictionary');
-    let needVideoScript = videoHost && !markerCurrent('contentEntry');
-    if (needPageScripts || needVideoScript) {
-        console.log('[LP Extension] [BG] content-script markers', {
-            tabId,
-            tabUrl,
-            currentVersion,
-            markers: state,
+    // content scripts wrote it: treat those bundles as missing. This is
+    // deterministic and does not depend on whether a dead listener still
+    // answers messages after an extension reload/update.
+    const marked = (bundle) => state[bundle] === currentVersion;
+    const requiredBundles = [
+        'pageContent',
+        'pageDictionary',
+        ...(videoHost ? ['contentEntry'] : []),
+    ];
+    const missing = requiredBundles.filter((bundle) => !marked(bundle));
+    // A marker matching the current version can still be a leftover from an
+    // orphaned copy if the isolated world was reused: confirm liveness per
+    // bundle before trusting it.
+    for (const bundle of requiredBundles) {
+        if (!missing.includes(bundle) && !(await isBundleLive(tabId, bundle))) {
+            missing.push(bundle);
+        }
+    }
+    if (!missing.length) {
+        return { injected: false, reason: 'already-injected', videoHost, url: tabUrl };
+    }
+    if (missing.some((b) => !marked(b))) {
+        console.log('[LP Extension] [BG] stale/absent content-script markers', {
+            tabId, tabUrl, currentVersion, markers: state, missing,
         });
     }
-
-    if (!needPageScripts && !needVideoScript) {
-        // Markers are present, but they can be leftovers from an extension
-        // version whose content scripts are dead (reload/update). Verify a live
-        // receiver; if none answers, the markers are stale and everything the
-        // tab should have must be injected again.
-        if (await hasLiveContentScript(tabId)) {
-            return { injected: false, reason: 'already-injected', videoHost, url: tabUrl };
-        }
-        console.log('[LP Extension] [BG] stale content-script markers → re-injecting', { tabId, tabUrl, videoHost });
-        needPageScripts = true;
-        needVideoScript = videoHost;
-    }
+    // Drop the markers of the bundles we are about to inject so a dead copy from
+    // a previous incarnation cannot make the fresh copy bail out.
+    await clearInjectionMarkers(tabId, missing);
+    // page-content and page-dictionary are injected together as one manifest
+    // entry, so either missing means re-inject both; the live one is guarded by
+    // isLpvInjected and will not start a second copy.
+    const needPageScripts = missing.includes('pageContent') || missing.includes('pageDictionary');
+    const needVideoScript = missing.includes('contentEntry');
 
     // CSS first, so page tokens / the dictionary modal are styled the moment the
     // scripts render. insertCSS is idempotent enough for the once-per-tab case.

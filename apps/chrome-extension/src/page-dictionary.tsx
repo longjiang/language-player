@@ -8,6 +8,7 @@
  */
 
 import { markLpvInjected, isLpvInjected } from './injection-marker';
+import { log } from './i18n';
 
 const MESSAGE_SOURCE = 'language-player-page-dictionary';
 const FRAME_ID = 'lpv-page-dictionary-frame';
@@ -118,7 +119,7 @@ function startPageDictionaryBridge() {
 
 // ── Start (first execution of this bundle in this document only) ─────────
 if (isLpvInjected('pageDictionary')) {
-  console.log('[LP Extension] page dictionary bridge already active in this document — skipping duplicate start');
+  log('page dictionary bridge already active in this document — skipping duplicate start');
 } else {
   markLpvInjected('pageDictionary');
   startPageDictionaryBridge();
