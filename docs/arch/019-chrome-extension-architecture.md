@@ -1021,17 +1021,20 @@ side panel opens
   re-asserts the open state on `tabs.onUpdated status === 'complete'` while the
   panel is open on that tab, so a tab that was still loading when the panel
   opened recovers on its own.
-- **Reload hint**: injected tabs are tracked in the background session
+- **Reload state**: injected tabs are tracked in the background session
   (`injectedTabs`, cleared on navigation/close) and reported to the side panel by
   `getSidePanelState` as `injectedOnDemand` (the side panel always queries with
   the tab id). When detection still fails on such a tab — Netflix, whose
   `JSON.parse` hook must run at `document_start` and cannot be replayed into a
   live player, and the webRequest hosts (Prime/Disney/Hulu/Max), which may have
-  missed the subtitle request earlier in the session — the panel shows a
-  dismissible, per-tab-load hint with a Refresh action (`chrome.tabs.reload`).
-  It is deliberately NOT shown on YouTube, whose detection is triggered on
-  demand and works in an injected tab; showing it there would tell learners to
-  reload a video that simply has no captions.
+  missed the subtitle request earlier in the session — the panel renders the
+  refresh notice as its **only content** (no tab bar, no "No subtitles found +
+  Retry") with a Refresh action (`chrome.tabs.reload`). It is per tab-load and
+  gone after navigation. Right after the first-run language gate the panel also
+  shows the loading state alone and renders the tab bar only once the tab's mode
+  (or its error) is known. It is deliberately NOT shown on YouTube, whose
+  detection is triggered on demand and works in an injected tab; showing it
+  there would tell learners to reload a video that simply has no captions.
 - **Permissions**: unchanged. `scripting` and the existing `http/https` host
   permissions already allow this; no new manifest entry is added
   (`scripts/check-extension-permissions.mjs` still passes).

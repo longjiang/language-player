@@ -191,7 +191,6 @@ function SidePanelApp() {
    *  stacked two modals. The tab needs a reload; the panel says so and stops
    *  polling instead of retrying for ~4 s. */
   const [needsReload, setNeedsReload] = useState(false);
-  const [reloadHintDismissed, setReloadHintDismissed] = useState(false);
   /** Tabs we already asked the background to inject (one ask per tab). */
   const ensureRequestedTabsRef = useRef<Set<number>>(new Set());
   /** Tabs where we already asserted `panelOpenState {open:true}` directly, for
@@ -368,7 +367,6 @@ function SidePanelApp() {
         // below (and re-derived from getSidePanelState).
         setInjectedOnDemand(false);
         setNeedsReload(false);
-        setReloadHintDismissed(false);
         panelPollCountRef.current = 0;
       }
       // If the panel is not actually open on this tab right now (switching tabs
@@ -606,9 +604,10 @@ function SidePanelApp() {
 
   // Show the Subtitles tab optimistically while the tab's mode is still being
   // resolved (mode === null), so a video page shows the subtitles tab instead of
-  // jumping straight to the Page Translation tab — the panel chrome (tab bar)
-  // must always be visible so a slow/errored mode pull never leaves the learner
-  // with no way to switch tabs.
+  // jumping straight to the Page Translation tab. The TAB BAR itself only
+  // renders once the mode (or its error) is known: right after the first-run
+  // language gate the panel shows the loading state alone instead of two empty
+  // tabs (SPEC-086 §11.1 onboarding refinement).
   const subtitlesAvailable = mode === 'video' || !!videoState || mode === null;
   const activeTab: SidePanelTab = selectedTab === 'subtitles' && subtitlesAvailable
     ? 'subtitles'
@@ -732,7 +731,27 @@ function SidePanelApp() {
       && subtitleStatus !== 'ready' && subtitleStatus !== 'detecting')
     || (mode === 'page' && activeTab === 'page-translation' && (!!panelError || pageState?.pageTranslationStatus === 'error'))
     || (mode === null && !!panelError);
-  const reloadHintShown = languageReady && (injectedOnDemand || needsReload) && !reloadHintDismissed && contentNeedsReload;
+  const reloadHintShown = languageReady && (injectedOnDemand || needsReload) && contentNeedsReload;
+
+  // SPEC-086 §11.1 onboarding: a tab opened before the extension was installed
+  // cannot be made usable without a fresh document. The refresh notice is then
+  // the panel's ONLY content — no tab bar and no "No subtitles found + Retry",
+  // which are both useless there and read as contradictory (the learner is
+  // being told to refresh and to retry at the same time).
+  const refreshOnly = reloadHintShown;
+  // Mode still resolving right after the language gate: show the loading state
+  // alone; the tab bar appears once we know which tabs are meaningful.
+  const resolvingOnly = languageReady && !refreshOnly && panelLoading && mode === null && !panelError;
+
+  useEffect(() => {
+    if (refreshOnly) {
+      log('[SIDEPANEL] refresh-only state (tab predates install)', {
+        injectedOnDemand, needsReload, mode, panelError,
+      });
+    } else if (resolvingOnly) {
+      log('[SIDEPANEL] loading-only state (mode resolving after language setup)', { panelLoading });
+    }
+  }, [refreshOnly, resolvingOnly, injectedOnDemand, needsReload, mode, panelError, panelLoading]);
   // Diagnostic (readable when pasted): if the subtitles tab lands on the
   // mode-unresolved terminal, log the state plainly so we can confirm whether the
   // page-reader "cannot translate page" message ever appears here after the fix.
@@ -973,7 +992,7 @@ function SidePanelApp() {
         </div>
       </header>
 
-      {mismatchShown && needsLanguageSetup === false && (
+      {mismatchShown && needsLanguageSetup === false && !refreshOnly && !resolvingOnly && (
         <div id="lpv-mismatch-banner" style={{ display: 'block' }}>
           <div className="lpv-mismatch-content">
             <span className="lpv-mismatch-icon">⚠️</span>
@@ -992,23 +1011,6 @@ function SidePanelApp() {
         </div>
       )}
 
-      {reloadHintShown && (
-        <div className="lpv-reload-banner" role="status">
-          <span className="lpv-reload-text">{t('reloadNotice')}</span>
-          <div className="lpv-reload-actions">
-            <Button variant="outline" size="sm" onClick={reloadTab}>{t('refresh')}</Button>
-            <button
-              type="button"
-              className="lpv-reload-dismiss"
-              aria-label={t('close')}
-              onClick={() => setReloadHintDismissed(true)}
-            >
-              ×
-            </button>
-          </div>
-        </div>
-      )}
-
       {needsLanguageSetup === true ? (
         /* First run (SPEC-086 §2.4): no default pair, so ask for L1 + L2
          * before any subtitles/page work is claimed. */
@@ -1020,6 +1022,20 @@ function SidePanelApp() {
       ) : needsLanguageSetup === null ? (
         /* Storage not read yet — never render the tabbed panel against an
          * unknown language pair (it would flash the legacy English default). */
+        <div className="lpv-ui-empty-state" role="status" aria-live="polite">
+          <span className="lpv-ui-spinner" aria-hidden="true" />
+          <p>{t('loadingSubtitles')}</p>
+        </div>
+      ) : refreshOnly ? (
+        /* Tab opened before the extension was installed: the only useful action
+         * is a refresh. No tabs, no subtitle error/retry (SPEC-086 §11.1). */
+        <div className="lpv-ui-empty-state lpv-refresh-only" role="status">
+          <p>{t('reloadNotice')}</p>
+          <Button variant="outline" size="sm" onClick={reloadTab}>{t('refresh')}</Button>
+        </div>
+      ) : resolvingOnly ? (
+        /* Mode still resolving after the language gate — loading only, so the
+         * learner never sees two empty, useless tabs. */
         <div className="lpv-ui-empty-state" role="status" aria-live="polite">
           <span className="lpv-ui-spinner" aria-hidden="true" />
           <p>{t('loadingSubtitles')}</p>

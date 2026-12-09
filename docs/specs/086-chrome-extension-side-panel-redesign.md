@@ -565,10 +565,17 @@ learner to reopen the tab is a last resort, not the design.
    detection still fails on such a tab — Netflix's MAIN-world `JSON.parse` hook
    must run at `document_start` and cannot be replayed into a live player;
    Prime/Disney/Hulu/Max may have missed the subtitle request in the current
-   playback session — the panel shows a dismissible hint (“This tab was open
-   before Language Player was installed. Refresh the page…”), plus a Refresh
-   action that reloads the tab. The hint is per tab-load, disappears after
-   navigation, and is deliberately not shown on YouTube, whose detection is
+   playback session — the panel replaces its content with a **single refresh
+   notice** (“This tab was open before Language Player was installed. Refresh
+   the page…”) and a Refresh action that reloads the tab. In this state the tab
+   bar is not rendered and the subtitles "No subtitles found + Retry" state is
+   not shown: both are useless on a document that predates the extension, and
+   the Retry button contradicts the refresh advice. The notice is per tab-load
+   and disappears after navigation (the fresh document no longer needs it).
+   Likewise, right after the first-run language gate the panel shows the
+   loading state alone — the tab bar renders only once the tab's mode (or its
+   error state) is known, so the learner never sees two empty, unusable tabs.
+   The notice is deliberately not shown on YouTube, whose detection is
    triggered on demand and works in an injected tab.
 7. This adds no permission, host match, or remote code: `scripting` and the
    existing `http/https` host permissions already cover it (SPEC-086 §1.3).

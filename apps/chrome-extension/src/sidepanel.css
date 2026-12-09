@@ -1428,50 +1428,18 @@ button:focus-visible,
   padding-top: 1rem;
 }
 
-/* ── On-demand content-script injection hint (SPEC-086 §11) ────────────────
- * Shown when this tab predates the install AND detection still fails, so the
- * learner gets a one-click reload instead of an unexplained empty panel. */
-.lpv-reload-banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid hsl(var(--border));
-  background: hsl(var(--muted));
-  color: hsl(var(--muted-foreground));
-  font-size: 0.75rem;
-  line-height: 1.4;
+/* ── On-demand content-script injection state (SPEC-086 §11) ──────────────
+ * A tab that predates the install cannot be made usable without a fresh
+ * document, so the refresh notice replaces the panel content: no tab bar and no
+ * subtitle error/retry (both are useless there and contradict each other). */
+.lpv-refresh-only {
+  padding: 2rem 1.5rem;
+  text-align: center;
 }
 
-.lpv-reload-text {
-  flex: 1 1 12rem;
-  min-width: 0;
-}
-
-.lpv-reload-actions {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.lpv-reload-dismiss {
-  border: 0;
-  border-radius: 9999px;
-  width: 1.5rem;
-  height: 1.5rem;
-  background: transparent;
-  color: hsl(var(--muted-foreground));
-  cursor: pointer;
-  font-size: 0.9375rem;
-  line-height: 1;
-}
-
-.lpv-reload-dismiss:hover {
-  background: hsl(var(--foreground) / 0.08);
-  color: hsl(var(--foreground));
+.lpv-refresh-only p {
+  max-width: 34ch;
+  line-height: 1.5;
 }
 
 /* ── First-run language setup gate (SPEC-086 §2.4) ────────────────────────
