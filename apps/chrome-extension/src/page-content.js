@@ -1382,6 +1382,19 @@ function startPageContentScript() {
       userLevel = (typeof lv === 'number' && lv >= 1 && lv <= 7) ? lv : 0;
       reRenderTokenPhonetics();
     }
+    // SPEC-135 EXT-7: a save/unsave in the dictionary popup (or any other
+    // extension context) bumps `savedWordsRevision`; refetch the maps and
+    // re-render the tokens so a word highlights (or stops highlighting)
+    // without a page reload.
+    if (area === 'local' && changes.savedWordsRevision) {
+      log('[PAGE] storage: savedWordsRevision changed — refreshing saved words');
+      scheduleSavedWordsRefresh();
+    }
+    // SPEC-135 EXT-7: login/logout changes whose words are highlighted here.
+    if (area === 'local' && changes.lpv_auth) {
+      log('[PAGE] storage: auth changed — refreshing saved words');
+      scheduleSavedWordsRefresh();
+    }
   });
   init();
 }
