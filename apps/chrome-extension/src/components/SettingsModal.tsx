@@ -10,7 +10,7 @@ import { API_BASE } from '../api-config';
 import { apiFetch } from '../api-fetch';
 import { getSampleSentence } from '@langplayer/shared';
 import type { LemmatizedToken } from '@langplayer/shared';
-import { glyphLangTag } from '@langplayer/shared';
+import { glyphLangTag, rankVoicesForL2 } from '@langplayer/shared';
 import { buildRuby, baseCode, isRTL, katakanaToHiragana } from '@langplayer/utils';
 import {
   type PlaybackSettings,
@@ -247,13 +247,24 @@ export function SettingsModal({ open, l2Code, onOpenChange, onThemeChange }: Set
     return (localizedTerms[key] || []).some((term) => term.includes(query));
   });
 
-  const l2Prefix = (l2Code || '').split('-')[0].toLowerCase();
-  const l2Voices = voices.filter((v) => (v.lang || '').toLowerCase().startsWith(l2Prefix));
-  const otherVoices = voices.filter((v) => !(v.lang || '').toLowerCase().startsWith(l2Prefix));
+  // SPEC-135 EXT-36: rank the L2 voices with the shared quality ranking
+  // (ARCH-031) and list the remaining voices after them, instead of an
+  // unranked prefix split.
+  const ranked = rankVoicesForL2(
+    voices.map((voice) => ({
+      identifier: voice.voiceURI,
+      name: voice.name,
+      lang: voice.lang,
+      localService: voice.localService,
+      isDefault: voice.default,
+    })),
+    l2Code,
+  );
+  const rankedIds = new Set(ranked.map((voice) => voice.identifier));
   const voiceOptions = [
     { value: '', label: t('defaultVoice') },
-    ...l2Voices.map((v) => ({ value: v.voiceURI, label: v.name })),
-    ...otherVoices.map((v) => ({ value: v.voiceURI, label: v.name })),
+    ...ranked.map((voice) => ({ value: voice.identifier, label: voice.name })),
+    ...voices.filter((voice) => !rankedIds.has(voice.voiceURI)).map((voice) => ({ value: voice.voiceURI, label: voice.name })),
   ];
 
   return (

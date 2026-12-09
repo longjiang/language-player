@@ -9,6 +9,7 @@
  * SettingsModal writes and the transcript/dictionary apply.
  */
 
+import { pickBestVoice } from '@langplayer/shared';
 import { logerr } from './i18n';
 
 export interface PlaybackSettings {
@@ -19,7 +20,7 @@ export interface PlaybackSettings {
 export interface SpeechSettings {
   /** The SpeechSynthesis voiceURI to use for pronunciation; '' = default. */
   voiceURI: string;
-  /** Speech rate (0.1–10, typical 0.5–1.5); web default is 0.75. */
+  /** Speech rate (0.1–10, typical 0.5–1.5); shared web/mobile default is 1.0. */
   rate: number;
 }
 
@@ -30,7 +31,8 @@ export const DEFAULT_PLAYBACK: PlaybackSettings = {
 
 export const DEFAULT_SPEECH: SpeechSettings = {
   voiceURI: '',
-  rate: 0.75,
+  // SPEC-135 EXT-36: matches the shared SPEECH_DEFAULTS.rate (web/mobile).
+  rate: 1.0,
 };
 
 /** Storage keys (kept in one place so readers/writers cannot drift). */
@@ -76,10 +78,24 @@ export function applySpeechToUtterance(
   speech: SpeechSettings,
 ): void {
   const voices = typeof speechSynthesis !== 'undefined' ? speechSynthesis.getVoices() : [];
-  const voice = voices.find((v) => v.voiceURI === speech.voiceURI);
+  // SPEC-135 EXT-36: use the shared quality ranking (ARCH-031) instead of an
+  // exact voiceURI match or a raw language tag. A saved voice still wins; a
+  // missing one falls back to the best L2 voice (premium/enhanced/network
+  // before compact local), and only then to the platform default for the L2.
+  const candidates = voices.map((voice) => ({
+    identifier: voice.voiceURI,
+    name: voice.name,
+    lang: voice.lang,
+    localService: voice.localService,
+    isDefault: voice.default,
+  }));
+  const best = pickBestVoice(candidates, l2Code, speech.voiceURI || null);
+  const voice = best ? voices.find((candidate) => candidate.voiceURI === best.identifier) : null;
   if (voice) {
     utterance.voice = voice;
   } else if (l2Code) {
+    // No installed L2 voice: keep the language so the platform can still pick
+    // its best match rather than speaking with a wrong-language voice.
     utterance.lang = l2Code;
   }
   if (speech.rate > 0) {

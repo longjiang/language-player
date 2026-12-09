@@ -922,11 +922,29 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
   // SPEC-135 EXT-10: publish the Settings → Display values as CSS custom
   // properties on the cue list (content.css consumes them). The legacy 0–4
   // text-scale variable stays for installs that have not written the new keys.
+  // SPEC-080 Rule 9 / SPEC-135 EXT-36: with the default typeface, use a
+  // per-script L2 stack so a CJK UI face cannot leak into Arabic/Hebrew/Thai/
+  // Devanagari text. An explicit serif/sans-serif choice still wins.
+  const SCRIPT_FONT_STACKS: Record<string, string> = {
+    ar: '"Geeza Pro", "Noto Naskh Arabic", "Segoe UI", Tahoma, sans-serif',
+    fa: '"Geeza Pro", "Noto Naskh Arabic", "Segoe UI", Tahoma, sans-serif',
+    ur: '"Geeza Pro", "Noto Naskh Arabic", "Segoe UI", Tahoma, sans-serif',
+    he: '"Arial Hebrew", "Noto Sans Hebrew", "Segoe UI", sans-serif',
+    yi: '"Arial Hebrew", "Noto Sans Hebrew", "Segoe UI", sans-serif',
+    th: '"Thonburi", "Leelawadee UI", "Noto Sans Thai", sans-serif',
+    hi: '"Kohinoor Devanagari", "Nirmala UI", "Noto Sans Devanagari", sans-serif',
+    mr: '"Kohinoor Devanagari", "Nirmala UI", "Noto Sans Devanagari", sans-serif',
+    ne: '"Kohinoor Devanagari", "Nirmala UI", "Noto Sans Devanagari", sans-serif',
+    bn: '"Bangla Sangam MN", "Nirmala UI", "Noto Sans Bengali", sans-serif',
+    ta: '"Tamil Sangam MN", "Nirmala UI", "Noto Sans Tamil", sans-serif',
+    te: '"Telugu Sangam MN", "Nirmala UI", "Noto Sans Telugu", sans-serif',
+  };
+  const scriptFontFamily = SCRIPT_FONT_STACKS[baseCode(l2Code)];
   const cueFontFamily = displaySettings.typeFace === 'serif'
     ? 'Georgia, "Times New Roman", serif'
     : displaySettings.typeFace === 'sans-serif'
       ? 'system-ui, -apple-system, "Segoe UI", sans-serif'
-      : 'inherit';
+      : (scriptFontFamily ?? 'inherit');
   const cueLeading = displaySettings.leading + (phoneticsMode === 'above' ? 0.3 : 0);
   const cueListStyle = {
     '--lpv-font-scale': TEXT_SCALE_SIZES[textScale] / 100,
