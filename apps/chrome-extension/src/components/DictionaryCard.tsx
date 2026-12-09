@@ -14,7 +14,7 @@
 
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import type { LemmatizedToken, DictionaryEntry, SavedWordContext, SavedLexicalItemRecord, SavedLexicalItemInstance } from '@langplayer/shared';
-import { formatProficiencyLevel, primaryScale, shouldShowLevel, isHanLanguage, glyphLangTag, buildImageSearchUrls } from '@langplayer/shared';
+import { formatProficiencyLevel, primaryScale, shouldShowLevel, isHanLanguage, glyphLangTag, buildImageSearchUrls, buildExternalSearchLinks, groupExternalSearchLinks, EXTERNAL_SEARCH_GROUP_TITLES, faviconUrl } from '@langplayer/shared';
 import { baseCode, formatPronunciation, getCachedEntries, setCachedEntries, getL1CachedEntries, setL1CachedEntry, subscribeToCache, isLatinPhonetic, mergePopupEntryGroups, buildWordExplainPrompt } from '@langplayer/utils';
 import { useSavedWords } from './SavedWordsProvider';
 import { languagePlayerPath } from '../web-links';
@@ -30,7 +30,7 @@ import { fetchInflectedForms } from '../saved-words';
 import { apiFetch } from '../api-fetch';
 import { Markdown } from './Markdown';
 import { ProBanner } from './ProBanner';
-import { Bookmark, BookmarkCheck, BookOpen, ChevronDown, ChevronUp, Ellipsis, Image, Loader, Sparkles, Video, Volume2, X } from './Icons';
+import { Bookmark, BookmarkCheck, BookOpen, ChevronDown, ChevronUp, Copy, Ellipsis, Globe, Image, Loader, Sparkles, Video, Volume2, X } from './Icons';
 import { Button } from './ui/button';
 import { log, logwarn, logerr, t } from '../i18n';
 import { applySpeechToUtterance, loadSpeechSettings } from '../extension-settings';
@@ -142,6 +142,14 @@ function capSourceTitle(title: string): string {
   const capped = words.length < chars.length ? words : chars;
   const truncated = trimmed.split(/\s+/).length > 5 || trimmed.length > 15;
   return truncated ? `${capped.trim()}…` : trimmed;
+}
+
+/** Map a CSV i18n key to the extension's flat chrome.i18n key (dots are not
+ *  allowed in Chrome message keys): `external.baidu_baike` → `baiduBaike`. */
+function flatI18nKey(csvKey: string): string {
+  const segment = csvKey.split('.').pop() ?? csvKey;
+  const parts = segment.split('_');
+  return parts[0] + parts.slice(1).map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join('');
 }
 
 /** Highlights every occurrence of the saved word's surface form inside the
@@ -737,12 +745,32 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
     (key: string) => t(key).replace(/\$(\w+)\$/g, '{$1}'),
     [],
   );
+  // SPEC-135 EXT-26: the same curated per-language external-search set the web
+  // popup shows (Wikipedia/Wiktionary/Jisho/汉典/Baidu Baike/…), grouped in the
+  // spec's Images → Reference → Dictionaries order.
+  const externalSearchGroups = useMemo(() => {
+    try {
+      const links = buildExternalSearchLinks({
+        term: token.text,
+        l1Code,
+        l2Code: baseCode(l2Code),
+        l2Name: l2DisplayName,
+        l2Han: isHanLanguage(baseCode(l2Code)),
+        l1Han: isHanLanguage(l1Code),
+      });
+      return groupExternalSearchLinks(links);
+    } catch {
+      return [];
+    }
+  }, [token.text, l1Code, l2Code, l2DisplayName]);
 
   // ── Explain state ──
   const [explainText, setExplainText] = useState<string | null>(null);
   const [explainLoading, setExplainLoading] = useState(false);
   const [explainError, setExplainError] = useState<string | null>(null);
   const [showExplain, setShowExplain] = useState(false);
+  /** SPEC-135 EXT-26: collapsible External Search panel (web popup parity). */
+  const [showExternalSearch, setShowExternalSearch] = useState(false);
   const [followUpLoading, setFollowUpLoading] = useState<FollowUpKind | null>(null);
   const [usedFollowUps, setUsedFollowUps] = useState<FollowUpKind[]>([]);
   const [cacheVersion, setCacheVersion] = useState(0);
@@ -1113,6 +1141,18 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
           )}
         </div>
         <div className="lpv-dict-card-header-right">
+          <button
+            type="button"
+            className="lpv-dict-card-copy"
+            title={t('copy')}
+            aria-label={t('copy')}
+            onClick={(event) => {
+              event.stopPropagation();
+              navigator.clipboard.writeText(token.text).catch(() => {});
+            }}
+          >
+            <Copy size={14} />
+          </button>
           <button onClick={onClose} className="lpv-dict-card-close" title={t('close')}>
             <X size={14} />
           </button>
@@ -1180,6 +1220,51 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
             >
               <Image size={14} />
             </a>
+          </div>
+        )}
+
+        {/* External Search (SPEC-135 EXT-26) — web popup parity: a collapsible
+            panel of curated per-language lookup links, grouped Images /
+            Reference / Dictionaries, each with the site's own favicon. */}
+        {externalSearchGroups.length > 0 && (
+          <div className="lpv-dict-external">
+            <button
+              type="button"
+              className="lpv-dict-external-toggle"
+              onClick={(event) => { event.stopPropagation(); setShowExternalSearch((open) => !open); }}
+              aria-expanded={showExternalSearch}
+            >
+              <Globe size={14} />
+              <span>{t('externalSearch')}</span>
+              {showExternalSearch ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+            </button>
+            {showExternalSearch && (
+              <div className="lpv-dict-external-panel">
+                {externalSearchGroups.map(({ group, links }) => (
+                  <div key={group} className="lpv-dict-external-group">
+                    <div className="lpv-dict-external-group-title">
+                      {t(flatI18nKey(EXTERNAL_SEARCH_GROUP_TITLES[group]))}
+                    </div>
+                    <div className="lpv-dict-external-links">
+                      {links.map((link) => (
+                        <a
+                          key={link.key}
+                          href={link.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="lpv-dict-external-link"
+                          title={t(flatI18nKey(link.titleKey))}
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          <img src={faviconUrl(link.domain)} alt="" width={14} height={14} loading="lazy" />
+                          <span>{t(flatI18nKey(link.titleKey))}</span>
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

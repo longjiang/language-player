@@ -201,6 +201,9 @@
   "searchImages": {
     "message": "搜索图片"
   },
+  "externalSearch": {
+    "message": "外部搜索"
+  },
   "bingImages": {
     "message": "必应图片"
   },
@@ -950,5 +953,86 @@
   },
   "upgrade": {
     "message": "升级"
+  },
+  "baiduBaike": {
+    "message": "Baidu Baike"
+  },
+  "cambridge": {
+    "message": "Cambridge Dictionary"
+  },
+  "etymonline": {
+    "message": "词源"
+  },
+  "grammarWiki": {
+    "message": "语法维基"
+  },
+  "japandict": {
+    "message": "JapanDict"
+  },
+  "jisho": {
+    "message": "Jisho"
+  },
+  "jpdb": {
+    "message": "JPDB"
+  },
+  "moedict": {
+    "message": "Moedict"
+  },
+  "naver": {
+    "message": "Naver Dictionary"
+  },
+  "naverDeko": {
+    "message": "Naver De/Ko"
+  },
+  "naverEnen": {
+    "message": "Naver En-En"
+  },
+  "naverEnko": {
+    "message": "Naver En-Ko"
+  },
+  "naverEsko": {
+    "message": "Naver Es/Ko"
+  },
+  "naverHanja": {
+    "message": "Naver Hanja"
+  },
+  "naverJako": {
+    "message": "Naver Ja/Ko"
+  },
+  "naverKoen": {
+    "message": "Naver Ko-En"
+  },
+  "naverKoko": {
+    "message": "Naver Ko-Ko"
+  },
+  "naverKozh": {
+    "message": "Naver Ko/Zh"
+  },
+  "tangorin": {
+    "message": "Tangorin"
+  },
+  "weblio": {
+    "message": "Weblio"
+  },
+  "wikipedia": {
+    "message": "Wikipedia"
+  },
+  "wiktionary": {
+    "message": "Wiktionary"
+  },
+  "youdao": {
+    "message": "Youdao"
+  },
+  "zdic": {
+    "message": "ZDIC (汉典)"
+  },
+  "externalImages": {
+    "message": "图片"
+  },
+  "externalReference": {
+    "message": "参考"
+  },
+  "externalDictionaries": {
+    "message": "词典"
   }
 }

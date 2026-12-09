@@ -201,6 +201,9 @@
   "searchImages": {
     "message": "Tìm kiếm hình ảnh"
   },
+  "externalSearch": {
+    "message": "Tìm kiếm bên ngoài"
+  },
   "bingImages": {
     "message": "Bing Hình ảnh"
   },
@@ -950,5 +953,86 @@
   },
   "upgrade": {
     "message": "Nâng cấp"
+  },
+  "baiduBaike": {
+    "message": "Baidu Baike"
+  },
+  "cambridge": {
+    "message": "Cambridge Dictionary"
+  },
+  "etymonline": {
+    "message": "Từ nguyên"
+  },
+  "grammarWiki": {
+    "message": "Wiki ngữ pháp"
+  },
+  "japandict": {
+    "message": "JapanDict"
+  },
+  "jisho": {
+    "message": "Jisho"
+  },
+  "jpdb": {
+    "message": "JPDB"
+  },
+  "moedict": {
+    "message": "Moedict"
+  },
+  "naver": {
+    "message": "Naver Dictionary"
+  },
+  "naverDeko": {
+    "message": "Naver De/Ko"
+  },
+  "naverEnen": {
+    "message": "Naver En-En"
+  },
+  "naverEnko": {
+    "message": "Naver En-Ko"
+  },
+  "naverEsko": {
+    "message": "Naver Es/Ko"
+  },
+  "naverHanja": {
+    "message": "Naver Hanja"
+  },
+  "naverJako": {
+    "message": "Naver Ja/Ko"
+  },
+  "naverKoen": {
+    "message": "Naver Ko-En"
+  },
+  "naverKoko": {
+    "message": "Naver Ko-Ko"
+  },
+  "naverKozh": {
+    "message": "Naver Ko/Zh"
+  },
+  "tangorin": {
+    "message": "Tangorin"
+  },
+  "weblio": {
+    "message": "Weblio"
+  },
+  "wikipedia": {
+    "message": "Wikipedia"
+  },
+  "wiktionary": {
+    "message": "Wiktionary"
+  },
+  "youdao": {
+    "message": "Youdao"
+  },
+  "zdic": {
+    "message": "ZDIC (汉典)"
+  },
+  "externalImages": {
+    "message": "Hình ảnh"
+  },
+  "externalReference": {
+    "message": "Tham khảo"
+  },
+  "externalDictionaries": {
+    "message": "Từ điển"
   }
 }

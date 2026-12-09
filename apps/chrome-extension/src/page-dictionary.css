@@ -280,3 +280,105 @@ body,
 .lpv-dict-review-promo-dismiss:hover {
   color: var(--foreground, #111827);
 }
+
+/* ── External Search panel (SPEC-135 EXT-26) ───────────────────────────── */
+
+.lpv-dict-external {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lpv-dict-external-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid hsl(var(--lpv-border));
+  border-radius: 8px;
+  background: hsl(var(--lpv-card));
+  color: hsl(var(--lpv-foreground));
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.lpv-dict-external-toggle:hover {
+  background: hsl(var(--lpv-muted));
+}
+
+.lpv-dict-external-toggle span {
+  flex: 1;
+  text-align: left;
+}
+
+.lpv-dict-external-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid hsl(var(--lpv-border));
+  border-radius: 8px;
+  background: hsl(var(--lpv-card));
+}
+
+.lpv-dict-external-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lpv-dict-external-group-title {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: hsl(var(--lpv-muted-foreground));
+}
+
+.lpv-dict-external-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.lpv-dict-external-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid hsl(var(--lpv-border));
+  border-radius: 6px;
+  background: hsl(var(--lpv-background));
+  color: hsl(var(--lpv-foreground));
+  font-size: 12px;
+  text-decoration: none;
+  min-width: 0;
+}
+
+.lpv-dict-external-link:hover {
+  background: hsl(var(--lpv-muted));
+}
+
+.lpv-dict-external-link span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lpv-dict-card-copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: hsl(var(--lpv-muted-foreground));
+  cursor: pointer;
+}
+
+.lpv-dict-card-copy:hover {
+  background: hsl(var(--lpv-muted));
+  color: hsl(var(--lpv-foreground));
+}
