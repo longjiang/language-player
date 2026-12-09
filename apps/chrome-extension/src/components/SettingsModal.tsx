@@ -17,12 +17,9 @@ import {
   type SpeechSettings,
   DEFAULT_PLAYBACK,
   DEFAULT_SPEECH,
-  loadPlaybackSettings,
-  savePlaybackSettings,
-  loadSpeechSettings,
-  saveSpeechSettings,
   applySpeechToUtterance,
 } from '../extension-settings';
+import { bootstrapSettings, ensureL2, l2SettingsFor, mutateSettings } from '../settings-v2';
 
 type Theme = 'light' | 'dark' | 'system';
 type PhoneticsMode = 'above' | 'replace' | 'off';
@@ -99,37 +96,33 @@ export function SettingsModal({ open, l2Code, onOpenChange, onThemeChange }: Set
     setSearch('');
     setCategory('display');
 
-    chrome.storage.local.get([
-      'extensionDisplaySettings', 'theme', 'showTranslation', 'showGlossSaved', 'textSizePx', 'translationSize',
-      'leading', 'typeFace', 'phoneticsMode', 'phoneticsScope',
-      'showDefinition', 'quizMode', 'byeonggi', 'useTraditional',
-    ]).then((stored: any) => {
-      log('[LP Extension] SettingsModal read chrome.storage.local keys:',
-        Object.keys(stored).join(', ') || '(empty — settings will show defaults)');
+    // SPEC-135 EXT-30: the dialog edits the shared SettingsV2 blob (hydrated
+    // from the account row), and the module mirrors the flat keys the readers
+    // consume.
+    bootstrapSettings().then((v2) => {
+      const l2s = l2SettingsFor(v2, l2Code);
+      const phoneticsShow = l2s.tokenSpan.phonetics.show;
       setSettings({
-        ...DEFAULTS,
-        ...(stored.extensionDisplaySettings || {}),
-        theme: stored.theme === 'light' || stored.theme === 'dark' ? stored.theme : (stored.extensionDisplaySettings?.theme || DEFAULTS.theme),
-        showTranslation: stored.showTranslation ?? stored.extensionDisplaySettings?.showTranslation ?? DEFAULTS.showTranslation,
-        showGlossSaved: stored.showGlossSaved ?? stored.extensionDisplaySettings?.showGlossSaved ?? DEFAULTS.showGlossSaved,
-        textSize: Number(stored.textSizePx ?? stored.extensionDisplaySettings?.textSize ?? DEFAULTS.textSize),
-        translationSize: Number(stored.translationSize ?? stored.extensionDisplaySettings?.translationSize ?? DEFAULTS.translationSize),
-        leading: Number(stored.leading ?? stored.extensionDisplaySettings?.leading ?? DEFAULTS.leading),
-        typeFace: stored.typeFace || stored.extensionDisplaySettings?.typeFace || DEFAULTS.typeFace,
-        phoneticsMode: stored.phoneticsMode || stored.extensionDisplaySettings?.phoneticsMode || DEFAULTS.phoneticsMode,
-        phoneticsScope: stored.phoneticsScope || stored.extensionDisplaySettings?.phoneticsScope || DEFAULTS.phoneticsScope,
-        showDefinition: stored.showDefinition ?? stored.extensionDisplaySettings?.showDefinition ?? DEFAULTS.showDefinition,
-        quizMode: stored.quizMode ?? stored.extensionDisplaySettings?.quizMode ?? DEFAULTS.quizMode,
-        byeonggi: stored.byeonggi ?? stored.extensionDisplaySettings?.byeonggi ?? DEFAULTS.byeonggi,
-        useTraditional: stored.useTraditional ?? stored.extensionDisplaySettings?.useTraditional ?? DEFAULTS.useTraditional,
+        theme: v2.display.theme,
+        showTranslation: l2s.display.translation,
+        showGlossSaved: v2.tokenizedText.quickGloss,
+        typeFace: v2.tokenizedText.typeFace,
+        textSize: Math.round(16 + (Math.max(0, Math.min(7, v2.tokenizedText.zoom)) / 7) * 20),
+        translationSize: v2.tokenizedText.translationSize,
+        leading: v2.tokenizedText.leading,
+        phoneticsMode: phoneticsShow === false ? 'off' : phoneticsShow === 'word' ? 'replace' : 'above',
+        phoneticsScope: l2s.tokenSpan.phonetics.conditions === 'hardWords' ? 'hard' : 'all',
+        showDefinition: l2s.tokenSpan.definition.show,
+        quizMode: v2.tokenizedText.mode === 'quiz',
+        byeonggi: l2s.display.byeonggi,
+        useTraditional: l2s.display.traditional,
       });
+      setPlayback({ smoothScroll: v2.playback.smoothScroll, karaokeMode: v2.playback.karaokeMode });
+      setSpeech({ voiceURI: l2s.speech.voiceURI ?? '', rate: l2s.speech.rate });
     }).catch((err) => {
-      logerr('[LP Extension] SettingsModal chrome.storage.local read failed — falling back to defaults:', err);
+      logerr('[LP Extension] SettingsModal SettingsV2 load failed — falling back to defaults:', err);
       setSettings(DEFAULTS);
     });
-
-    loadPlaybackSettings().then(setPlayback);
-    loadSpeechSettings().then(setSpeech);
 
     // L2-specific short sample sentence (apps/web uses loadSampleShort; the
     // extension bundles everything, so use the synchronous shared sentence).
@@ -201,30 +194,31 @@ export function SettingsModal({ open, l2Code, onOpenChange, onThemeChange }: Set
   const update = (patch: Partial<ExtensionDisplaySettings>) => {
     setSettings((current) => {
       const next = { ...current, ...patch };
-      const textScale = Math.max(0, Math.min(4, Math.round(((next.textSize - 16) / 20) * 4)));
-      log('[LP Extension] SettingsModal write chrome.storage.local', {
-        extensionDisplaySettings: next,
-        textScale,
-      });
-      chrome.storage.local.set({
-        extensionDisplaySettings: next,
-        theme: next.theme,
-        showTranslation: next.showTranslation,
-        showGlossSaved: next.showGlossSaved,
-        textSizePx: next.textSize,
-        textScale,
-        translationSize: next.translationSize,
-        leading: next.leading,
-        typeFace: next.typeFace,
-        phoneticsMode: next.phoneticsMode,
-        phoneticsScope: next.phoneticsScope,
-        showPhonetics: next.phoneticsMode !== 'off',
-        // SPEC-135 EXT-31: flat keys the transcript/page reader consume.
-        showDefinition: next.showDefinition,
-        quizMode: next.quizMode,
-        byeonggi: next.byeonggi,
-        useTraditional: next.useTraditional,
-      }).catch(() => {});
+      log('[LP Extension] SettingsModal write SettingsV2', { patch });
+      void mutateSettings((v2) => {
+        if (patch.theme) v2.display.theme = next.theme;
+        if (patch.showGlossSaved !== undefined) v2.tokenizedText.quickGloss = next.showGlossSaved;
+        if (patch.typeFace !== undefined) v2.tokenizedText.typeFace = next.typeFace;
+        if (patch.textSize !== undefined) {
+          v2.tokenizedText.zoom = Math.max(0, Math.min(7, Math.round(((next.textSize - 16) / 20) * 7)));
+        }
+        if (patch.translationSize !== undefined) v2.tokenizedText.translationSize = next.translationSize;
+        if (patch.leading !== undefined) v2.tokenizedText.leading = next.leading;
+        if (patch.quizMode !== undefined) v2.tokenizedText.mode = next.quizMode ? 'quiz' : 'normal';
+        const l2 = ensureL2(v2, l2Code);
+        if (patch.showTranslation !== undefined) l2.display.translation = next.showTranslation;
+        if (patch.useTraditional !== undefined) l2.display.traditional = next.useTraditional;
+        if (patch.byeonggi !== undefined) l2.display.byeonggi = next.byeonggi;
+        if (patch.showDefinition !== undefined) l2.tokenSpan.definition.show = next.showDefinition;
+        if (patch.phoneticsMode !== undefined) {
+          l2.tokenSpan.phonetics.show = next.phoneticsMode === 'off'
+            ? false
+            : next.phoneticsMode === 'replace' ? 'word' : 'ruby';
+        }
+        if (patch.phoneticsScope !== undefined) {
+          l2.tokenSpan.phonetics.conditions = next.phoneticsScope === 'hard' ? 'hardWords' : 'always';
+        }
+      }, l2Code);
       if (patch.theme) onThemeChange(next.theme);
       return next;
     });
@@ -234,7 +228,10 @@ export function SettingsModal({ open, l2Code, onOpenChange, onThemeChange }: Set
     setPlayback((current) => {
       const next = { ...current, ...patch };
       log('[LP Extension] SettingsModal write playback settings:', next);
-      savePlaybackSettings(next);
+      void mutateSettings((v2) => {
+        v2.playback.smoothScroll = next.smoothScroll;
+        v2.playback.karaokeMode = next.karaokeMode;
+      }, l2Code);
       return next;
     });
   };
@@ -243,7 +240,10 @@ export function SettingsModal({ open, l2Code, onOpenChange, onThemeChange }: Set
     setSpeech((current) => {
       const next = { ...current, ...patch };
       log('[LP Extension] SettingsModal write speech settings:', next);
-      saveSpeechSettings(next);
+      void mutateSettings((v2) => {
+        const l2 = ensureL2(v2, l2Code);
+        l2.speech = { voiceURI: next.voiceURI || null, rate: next.rate };
+      }, l2Code);
       return next;
     });
   };

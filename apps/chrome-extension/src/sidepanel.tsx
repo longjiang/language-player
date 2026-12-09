@@ -23,6 +23,7 @@ import { Button } from './components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs';
 import { t, setLocale, log, logwarn, logerr } from './i18n';
 import { languageName } from './language-names';
+import { bootstrapSettings, ensureL2, mutateSettings } from './settings-v2';
 import { ChevronDown } from './components/Icons';
 import { LANGUAGE_PLAYER_URL } from './web-links';
 
@@ -151,6 +152,12 @@ function SidePanelApp() {
   const [selectedTab, setSelectedTab] = useState<SidePanelTab>('subtitles');
   /** SPEC-135 karaoke visual: playback clock pushed by the content script. */
   const [currentTime, setCurrentTime] = useState(0);
+
+  // SPEC-135 EXT-30: boot the shared SettingsV2 (migrate flat keys once, hydrate
+  // the account row, mirror the flat keys every reader consumes).
+  useEffect(() => {
+    void bootstrapSettings();
+  }, []);
   const [theme, setTheme] = useState<Theme>('system');
   const [subtitleRequesting, setSubtitleRequesting] = useState(false);
   const [languagePickerOpen, setLanguagePickerOpen] = useState(false);
@@ -852,6 +859,11 @@ function SidePanelApp() {
       useTraditional: traditional,
       languageSetupCompleted: true,
     });
+    // SPEC-135 EXT-30: keep the synced SettingsV2 script preference in step with
+    // the picker's legacy flat key (the picker also offers the character set).
+    void mutateSettings((v2) => {
+      ensureL2(v2, nextL2).display.traditional = traditional;
+    }, nextL2);
     if (nextL1 !== l1Code) {
       setL1Code(nextL1);
       await setLocale(nextL1);

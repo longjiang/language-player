@@ -25,6 +25,7 @@ import { apiFetch } from './api-fetch';
 import { Dialog } from './components/ui/dialog';
 import { Markdown } from './components/Markdown';
 import { log, logwarn, setLocale, t } from './i18n';
+import { bootstrapSettings } from './settings-v2';
 
 const MESSAGE_SOURCE = 'language-player-page-dictionary';
 type Theme = 'light' | 'dark' | 'system';
@@ -90,6 +91,9 @@ function DictionarySurface({ lookup, modal, onClose, onRequireLogin }: {
 }) {
   const { isPro, loading: subLoading } = useSubscription();
   const token = modal?.token || lookup?.token || null;
+  // SPEC-135 EXT-30: boot the shared SettingsV2 so the card/preview use the
+  // synced settings, not stale flat keys.
+  React.useEffect(() => { void bootstrapSettings(); }, []);
   const l1Code = modal?.l1Code || lookup?.l1Code || 'en';
   const l2Code = modal?.l2Code || lookup?.l2Code || 'en';
   return (
