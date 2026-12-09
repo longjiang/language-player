@@ -8,7 +8,8 @@
 
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import type { DictionaryEntry, LemmatizedToken } from '@langplayer/shared';
-import { buildRuby, baseCode, subscribeToCache, enqueueLookupWords, sentenceContaining, shouldShowPhonetics } from '@langplayer/utils';
+import { glyphLangTag } from '@langplayer/shared';
+import { buildRuby, baseCode, subscribeToCache, enqueueLookupWords, sentenceContaining, shouldShowPhonetics, isRTL, katakanaToHiragana } from '@langplayer/utils';
 import type { RubySegment } from '@langplayer/utils';
 import { Ellipsis } from './components/Icons';
 import { ProBanner } from './components/ProBanner';
@@ -101,6 +102,8 @@ interface TokenizedLineProps {
   /** True when this line is inside the active tokenization lookahead window. */
   tokenizeAhead: boolean;
   showPhonetics: boolean;
+  /** SPEC-135 EXT-8: phonetics tri-state from Settings. */
+  phoneticsMode: PhoneticsMode;
   /** Show an inline first definition after saved words (apps/web quick gloss). */
   quickGloss?: boolean;
   /** "Hard words only" scope: gate readings on word difficulty (apps/web parity). */
@@ -119,7 +122,7 @@ interface TokenizedLineProps {
 }
 
 const TokenizedLine: React.FC<TokenizedLineProps> = React.memo(
-  ({ text, l2Code, l1Code, isActive, tokenizeAhead, showPhonetics, quickGloss = false, hardWordsOnly = false, userLevel = 0, onClickLine, onTokenClick, cacheVersion, selectionDictionary, onSelectionLookup }) => {
+  ({ text, l2Code, l1Code, isActive, tokenizeAhead, showPhonetics, phoneticsMode, quickGloss = false, hardWordsOnly = false, userLevel = 0, onClickLine, onTokenClick, cacheVersion, selectionDictionary, onSelectionLookup }) => {
     const [visible, setVisible] = useState(false);
     const containerRef = useRef<HTMLSpanElement>(null);
     const { getTokens, isQueued, enqueue } = useBatchLemmatize();
@@ -204,6 +207,8 @@ const TokenizedLine: React.FC<TokenizedLineProps> = React.memo(
       <span
         ref={(el) => { containerRef.current = el; selectionRef.current = el; }}
         className={`lpv-cue-text ${isActive ? 'lpv-active-text' : ''}`}
+        lang={glyphLangTag(baseCode(l2Code), false)}
+        dir={isRTL(l2Code) ? 'rtl' : 'ltr'}
         onClick={(e) => { e.stopPropagation(); onClickLine(); }}
       >
         {tokens ? (
@@ -218,6 +223,7 @@ const TokenizedLine: React.FC<TokenizedLineProps> = React.memo(
                 l1Code={l1Code}
                 isActive={isActive}
                 showPhonetics={showPhonetics}
+                phoneticsMode={phoneticsMode}
                 quickGloss={quickGloss}
                 nextTokenIsSeparator={nextTokenIsSeparator}
                 hardWordsOnly={hardWordsOnly}
@@ -241,6 +247,9 @@ TokenizedLine.displayName = 'TokenizedLine';
 
 // ── Token Span Component ───────────────────────────────────────────────────
 
+/** SPEC-135 EXT-8: Settings → Display → Show phonetics tri-state. */
+type PhoneticsMode = 'above' | 'replace' | 'off';
+
 interface TokenSpanProps {
   token: LemmatizedToken;
   l2Code: string;
@@ -248,6 +257,9 @@ interface TokenSpanProps {
   l1Code: string;
   isActive: boolean;
   showPhonetics: boolean;
+  /** SPEC-135 EXT-8: settings tri-state — 'above' (ruby), 'replace' (reading
+   *  replaces the word) or 'off'. */
+  phoneticsMode: PhoneticsMode;
   /** Show an inline first definition after saved words (apps/web quick gloss). */
   quickGloss?: boolean;
   /** True when the following token is whitespace/punctuation — the gloss omits
@@ -264,7 +276,7 @@ interface TokenSpanProps {
 }
 
 const TokenSpan: React.FC<TokenSpanProps> = React.memo(
-  ({ token, l2Code, l1Code, isActive, showPhonetics, quickGloss = false, nextTokenIsSeparator = false, hardWordsOnly = false, userLevel = 0, onClickLine, onTokenClick, cacheVersion }) => {
+  ({ token, l2Code, l1Code, isActive, showPhonetics, phoneticsMode, quickGloss = false, nextTokenIsSeparator = false, hardWordsOnly = false, userLevel = 0, onClickLine, onTokenClick, cacheVersion }) => {
     const { savedWordIdByForm } = useSavedWords();
 
     // Resolve the saved entry id (surface form first, then lemma forms) so the
@@ -314,10 +326,27 @@ const TokenSpan: React.FC<TokenSpanProps> = React.memo(
       lemmas: token.lemmas,
     });
 
-    // Build ruby segments — gated by showPhoneticsForWord
-    const hasPhonetics = showPhoneticsForWord && token.pronunciation && token.pronunciation !== token.text;
+    // Build ruby/replace segments — gated by showPhoneticsForWord.
+    // SPEC-135 EXT-8: "Above" renders ruby; "Replace" renders the reading in
+    // place of the word (ja only when the token has kanji, katakana readings
+    // normalized to hiragana — apps/web token-span.tsx parity); "Off" renders
+    // the plain word.
+    const reading = token.pronunciation ?? null;
+    const l2Base = baseCode(l2Code);
+    const isJapanese = l2Base === 'ja';
+    const hasKanji = /[\u3400-\u4DBF\u4E00-\u9FFF\u3005\u3006]/.test(token.text);
+    const replaceReading = phoneticsMode === 'replace'
+      && showPhoneticsForWord
+      && !!reading && reading !== token.text
+      && (!isJapanese || hasKanji);
+    const phoneticText = replaceReading
+      ? (isJapanese ? katakanaToHiragana(reading!) : reading!)
+      : null;
+    const hasPhonetics = phoneticsMode === 'above'
+      && showPhoneticsForWord
+      && !!reading && reading !== token.text;
     const rubySegments: RubySegment[] | null = hasPhonetics
-      ? buildRuby(token.text, token.pronunciation!, l2Code)
+      ? buildRuby(token.text, reading!, l2Code)
       : null;
 
     const lemmaTitle = token.lemmas.map((l) => l.lemma).join(', ');
@@ -341,19 +370,25 @@ const TokenSpan: React.FC<TokenSpanProps> = React.memo(
           onTokenClick(token);
         }}
       >
-        <span className={`lpv-token-word${isSaved ? ' lpv-token-saved' : ''}`}>
-          {rubySegments
-            ? rubySegments.map((seg, j) =>
-                seg.reading ? (
-                  <ruby key={j}>
-                    {seg.text}
-                    <rt className="select-none">{seg.reading}</rt>
-                  </ruby>
-                ) : (
-                  <React.Fragment key={j}>{seg.text}</React.Fragment>
-                ),
-              )
-            : token.text}
+        <span
+          className={`lpv-token-word${isSaved ? ' lpv-token-saved' : ''}`}
+          lang={glyphLangTag(l2Base, false)}
+          dir={isRTL(l2Code) ? 'rtl' : 'ltr'}
+        >
+          {phoneticText
+            ? phoneticText
+            : rubySegments
+              ? rubySegments.map((seg, j) =>
+                  seg.reading ? (
+                    <ruby key={j}>
+                      {seg.text}
+                      <rt className="select-none" dir="ltr">{seg.reading}</rt>
+                    </ruby>
+                  ) : (
+                    <React.Fragment key={j}>{seg.text}</React.Fragment>
+                  ),
+                )
+              : token.text}
         </span>
         {quickGlossDef && (
           <span lang={l1Code} className="lpv-token-gloss select-none">
@@ -381,6 +416,8 @@ interface CueLineProps {
   /** User's native language — passed through for the quick gloss (l1 ≠ en). */
   l1Code: string;
   showPhonetics: boolean;
+  /** SPEC-135 EXT-8: phonetics tri-state from Settings (above / replace / off). */
+  phoneticsMode: PhoneticsMode;
   /** Show an inline first definition after saved words (apps/web quick gloss). */
   quickGloss?: boolean;
   /** "Hard words only" scope: gate readings on word difficulty (apps/web parity). */
@@ -406,7 +443,7 @@ interface CueLineProps {
 }
 
 const CueLine: React.FC<CueLineProps> = React.memo(
-  ({ cue, index, isActive, tokenizeAhead, isPro, l2Code, l1Code, showPhonetics, quickGloss = false, hardWordsOnly = false, userLevel = 0, onSeekTo, onTokenClick, translation, showTranslation, onExplainLine, explainLoading, localeVersion, cacheVersion, selectionDictionary, onSelectionLookup }) => {
+  ({ cue, index, isActive, tokenizeAhead, isPro, l2Code, l1Code, showPhonetics, phoneticsMode, quickGloss = false, hardWordsOnly = false, userLevel = 0, onSeekTo, onTokenClick, translation, showTranslation, onExplainLine, explainLoading, localeVersion, cacheVersion, selectionDictionary, onSelectionLookup }) => {
     const [menuOpen, setMenuOpen] = useState(false);
     const menuRef = useRef<HTMLDivElement>(null);
 
@@ -464,6 +501,7 @@ const CueLine: React.FC<CueLineProps> = React.memo(
             isActive={isActive}
             tokenizeAhead={tokenizeAhead}
             showPhonetics={showPhonetics}
+            phoneticsMode={phoneticsMode}
             quickGloss={quickGloss}
             hardWordsOnly={hardWordsOnly}
             userLevel={userLevel}
@@ -474,7 +512,11 @@ const CueLine: React.FC<CueLineProps> = React.memo(
             onSelectionLookup={onSelectionLookup}
           />
           {showTranslation && translation && (
-            <div className="lpv-cue-translation">{translation}</div>
+            <div
+              className="lpv-cue-translation"
+              lang={l1Code}
+              dir={isRTL(l1Code) ? 'rtl' : 'ltr'}
+            >{translation}</div>
           )}
         </div>
         <div className="lpv-cue-menu" ref={menuRef}>
@@ -544,11 +586,23 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
   const prevActiveRef = useRef(activeCueIdx);
   const [showTranslation, setShowTranslation] = useState(false);
   const [showPhonetics, setShowPhonetics] = useState(true);
+  /** SPEC-135 EXT-8: Settings tri-state. The legacy `showPhonetics` boolean is
+   *  derived from it so older stored preferences keep working. */
+  const [phoneticsMode, setPhoneticsMode] = useState<PhoneticsMode>('above');
   /** Show an inline first definition after saved words (apps/web quick gloss).
    *  Default on, matching web's tokenizedText.quickGloss. */
   const [showGlossSaved, setShowGlossSaved] = useState(true);
   /** Text scale index: 0 (smallest) to 4 (largest). Maps to 87%–150%. */
   const [textScale, setTextScale] = useState(2);
+  /** SPEC-135 EXT-10: Settings → Display values that previously had no
+   *  consumer on the transcript (typeface, text size, translation size,
+   *  leading). Published as CSS custom properties on the cue list. */
+  const [displaySettings, setDisplaySettings] = useState<{
+    typeFace: 'default' | 'serif' | 'sans-serif';
+    textSize: number;
+    translationSize: number;
+    leading: number;
+  }>({ typeFace: 'default', textSize: 24, translationSize: 0.75, leading: 1.5 });
   const [smoothScroll, setSmoothScroll] = useState(DEFAULT_PLAYBACK.smoothScroll);
   /** Phonetics scope: 'all' or 'hard' (Hard words only). Drives the per-word
    *  difficulty gate (apps/web token-span.tsx parity). */
@@ -578,9 +632,40 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
   // Load saved preferences
   useEffect(() => {
     try {
-      chrome.storage.local.get(['showPhonetics', 'showTranslation', 'showGlossSaved', 'textScale', 'extensionPlaybackSettings', 'phoneticsScope', 'progressLevels'], (result) => {
+      chrome.storage.local.get(['showPhonetics', 'phoneticsMode', 'showTranslation', 'showGlossSaved', 'textScale', 'extensionPlaybackSettings', 'extensionDisplaySettings', 'textSizePx', 'translationSize', 'leading', 'typeFace', 'phoneticsScope', 'progressLevels'], (result) => {
         log('[PAGE] loaded prefs:', JSON.stringify(result));
         if (result.showPhonetics !== undefined) setShowPhonetics(result.showPhonetics);
+        if (result.phoneticsMode !== undefined) {
+          const mode: PhoneticsMode = result.phoneticsMode === 'replace'
+            ? 'replace'
+            : result.phoneticsMode === 'off'
+              ? 'off'
+              : 'above';
+          setPhoneticsMode(mode);
+          setShowPhonetics(mode !== 'off');
+        }
+        // SPEC-135 EXT-10: apply the display settings the Settings modal writes
+        // (extensionDisplaySettings first, flat legacy keys as a fallback).
+        const display = result.extensionDisplaySettings as Record<string, unknown> | undefined;
+        const readDisplay = (key: string, flatKey: string, fallback: number) => {
+          const fromObject = display?.[key];
+          const fromFlat = (result as Record<string, unknown>)[flatKey];
+          if (typeof fromObject === 'number') return fromObject;
+          if (typeof fromFlat === 'number') return fromFlat;
+          return fallback;
+        };
+        setDisplaySettings({
+          typeFace: display?.typeFace === 'serif'
+            ? 'serif'
+            : display?.typeFace === 'sans-serif'
+              ? 'sans-serif'
+              : ((result as Record<string, unknown>).typeFace === 'serif'
+                ? 'serif'
+                : (result as Record<string, unknown>).typeFace === 'sans-serif' ? 'sans-serif' : 'default'),
+          textSize: readDisplay('textSize', 'textSizePx', 24),
+          translationSize: readDisplay('translationSize', 'translationSize', 0.75),
+          leading: readDisplay('leading', 'leading', 1.5),
+        });
         if (result.showTranslation !== undefined) setShowTranslation(result.showTranslation);
         if (result.showGlossSaved !== undefined) setShowGlossSaved(result.showGlossSaved !== false);
         if (result.textScale !== undefined) setTextScale(result.textScale);
@@ -594,6 +679,24 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
     const onChange = (changes: { [key: string]: chrome.storage.StorageChange }, area: string) => {
       if (area !== 'local') return;
       if (changes.showPhonetics) setShowPhonetics(changes.showPhonetics.newValue !== false);
+      if (changes.extensionDisplaySettings?.newValue) {
+        // SPEC-135 EXT-10: live-update the transcript when Settings changes.
+        const display = changes.extensionDisplaySettings.newValue as Record<string, unknown>;
+        setDisplaySettings((prev) => ({
+          typeFace: display.typeFace === 'serif' || display.typeFace === 'sans-serif'
+            ? display.typeFace
+            : 'default',
+          textSize: typeof display.textSize === 'number' ? display.textSize : prev.textSize,
+          translationSize: typeof display.translationSize === 'number' ? display.translationSize : prev.translationSize,
+          leading: typeof display.leading === 'number' ? display.leading : prev.leading,
+        }));
+      }
+      if (changes.phoneticsMode) {
+        const raw = changes.phoneticsMode.newValue;
+        const mode: PhoneticsMode = raw === 'replace' ? 'replace' : raw === 'off' ? 'off' : 'above';
+        setPhoneticsMode(mode);
+        setShowPhonetics(mode !== 'off');
+      }
       if (changes.showTranslation) setShowTranslation(changes.showTranslation.newValue === true);
       if (changes.showGlossSaved) setShowGlossSaved(changes.showGlossSaved.newValue !== false);
       if (changes.textScale) setTextScale(Math.max(0, Math.min(4, Number(changes.textScale.newValue) || 0)));
@@ -778,10 +881,27 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
 
   const visibleCues = isPro ? cues : cues.slice(0, FREE_TRANSCRIPT_LINES);
 
+  // SPEC-135 EXT-10: publish the Settings → Display values as CSS custom
+  // properties on the cue list (content.css consumes them). The legacy 0–4
+  // text-scale variable stays for installs that have not written the new keys.
+  const cueFontFamily = displaySettings.typeFace === 'serif'
+    ? 'Georgia, "Times New Roman", serif'
+    : displaySettings.typeFace === 'sans-serif'
+      ? 'system-ui, -apple-system, "Segoe UI", sans-serif'
+      : 'inherit';
+  const cueLeading = displaySettings.leading + (phoneticsMode === 'above' ? 0.3 : 0);
+  const cueListStyle = {
+    '--lpv-font-scale': TEXT_SCALE_SIZES[textScale] / 100,
+    '--lpv-text-px': `${displaySettings.textSize}px`,
+    '--lpv-translation-px': `${(displaySettings.textSize * displaySettings.translationSize).toFixed(1)}px`,
+    '--lpv-cue-leading': String(cueLeading),
+    '--lpv-font-family': cueFontFamily,
+  } as React.CSSProperties;
+
   return (
     <>
       {/* Scrollable cue list */}
-      <div ref={listRef} className="lpv-cue-list" style={{ '--lpv-font-scale': TEXT_SCALE_SIZES[textScale] / 100 } as React.CSSProperties}>
+      <div ref={listRef} className="lpv-cue-list" style={cueListStyle}>
         {visibleCues.map((cue, i) => (
           <CueLine
             key={i}
@@ -793,6 +913,7 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
             l2Code={l2Code}
             l1Code={l1Code}
             showPhonetics={showPhonetics}
+            phoneticsMode={phoneticsMode}
             quickGloss={showGlossSaved}
             hardWordsOnly={hardWordsOnly}
             userLevel={effectiveUserLevel}

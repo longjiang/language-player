@@ -9,6 +9,9 @@ import { t, log, logerr, logwarn, getLocaleVersion } from '../i18n';
 import { API_BASE } from '../api-config';
 import { apiFetch } from '../api-fetch';
 import { getSampleSentence } from '@langplayer/shared';
+import type { LemmatizedToken } from '@langplayer/shared';
+import { glyphLangTag } from '@langplayer/shared';
+import { buildRuby, baseCode, isRTL, katakanaToHiragana } from '@langplayer/utils';
 import {
   type PlaybackSettings,
   type SpeechSettings,
@@ -71,6 +74,9 @@ export function SettingsModal({ open, l2Code, onOpenChange, onThemeChange }: Set
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [sampleText, setSampleText] = useState('');
   const [sampleTranslation, setSampleTranslation] = useState('');
+  /** SPEC-135 EXT-10: tokenized preview, so the preview honours the phonetics
+   *  mode (Above/Replace/Off) and script preference like the real transcript. */
+  const [sampleTokens, setSampleTokens] = useState<LemmatizedToken[] | null>(null);
 
   const localeVersion = getLocaleVersion();
 
@@ -124,6 +130,33 @@ export function SettingsModal({ open, l2Code, onOpenChange, onThemeChange }: Set
       }
     };
   }, [open, l2Code]);
+
+  // SPEC-135 EXT-10: tokenize the sample so the preview renders real tokens +
+  // ruby (Above/Replace/Off), exactly like the transcript. Failure degrades to
+  // the plain-text preview.
+  useEffect(() => {
+    if (!open || !sampleText) {
+      setSampleTokens(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await apiFetch(`${API_BASE}/lemmatize-normalized/batch`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ texts: [sampleText], l2: baseCode(l2Code) }),
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const tokens = (data.results?.[0] ?? []) as LemmatizedToken[];
+        if (!cancelled && Array.isArray(tokens) && tokens.length > 0) setSampleTokens(tokens);
+      } catch (err) {
+        logwarn('[LP Extension] settings preview tokenization failed:', err);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [open, sampleText, l2Code]);
 
   // Translate the preview sample when Show Translation is on (web parity). Avoid
   // re-fetching on every slider tick — only on sample/L1/L2/toggle change. The
@@ -234,7 +267,7 @@ export function SettingsModal({ open, l2Code, onOpenChange, onThemeChange }: Set
           </nav>
         </aside>
         <section className="lpv-settings-content">
-          {category === 'display' && <DisplaySettings settings={settings} update={update} sampleText={sampleText} sampleTranslation={sampleTranslation} />}
+          {category === 'display' && <DisplaySettings settings={settings} update={update} sampleText={sampleText} sampleTranslation={sampleTranslation} sampleTokens={sampleTokens} l2Code={l2Code} />}
           {category === 'playback' && <PlaybackSettings playback={playback} update={updatePlayback} />}
           {category === 'speech' && <SpeechSettings speech={speech} update={updateSpeech} voiceOptions={voiceOptions} speak={handleTestSpeak} />}
         </section>
@@ -282,19 +315,79 @@ function ToggleRow({ label, checked, onCheckedChange }: { label: string; checked
   );
 }
 
-function DisplaySettings({ settings, update, sampleText, sampleTranslation }: {
+/** SPEC-135 EXT-10: the settings preview renders real tokens so Above /
+ *  Replace / Off and the script preference are visible before committing. */
+function PreviewTokens({ tokens, settings, l2Code }: {
+  tokens: LemmatizedToken[];
+  settings: ExtensionDisplaySettings;
+  l2Code: string;
+}) {
+  const l2Base = baseCode(l2Code);
+  return (
+    <span lang={glyphLangTag(l2Base, false)} dir={isRTL(l2Code) ? 'rtl' : 'ltr'}>
+      {tokens.map((token, i) => {
+        if (!token.lemmas || token.lemmas.length === 0) {
+          return <React.Fragment key={i}>{token.text}</React.Fragment>;
+        }
+        const reading = token.pronunciation ?? null;
+        const isJapanese = l2Base === 'ja';
+        const hasKanji = /[\u3400-\u4DBF\u4E00-\u9FFF\u3005\u3006]/.test(token.text);
+        const canRead = !!reading && reading !== token.text;
+        if (settings.phoneticsMode === 'replace' && canRead && (!isJapanese || hasKanji)) {
+          return <React.Fragment key={i}>{isJapanese ? katakanaToHiragana(reading!) : reading}</React.Fragment>;
+        }
+        if (settings.phoneticsMode === 'above' && canRead) {
+          const segments = buildRuby(token.text, reading!, l2Code);
+          return (
+            <React.Fragment key={i}>
+              {segments.map((seg, j) =>
+                seg.reading ? (
+                  <ruby key={j}>
+                    {seg.text}
+                    <rt className="select-none" dir="ltr">{seg.reading}</rt>
+                  </ruby>
+                ) : (
+                  <React.Fragment key={j}>{seg.text}</React.Fragment>
+                ),
+              )}
+            </React.Fragment>
+          );
+        }
+        return <React.Fragment key={i}>{token.text}</React.Fragment>;
+      })}
+    </span>
+  );
+}
+
+function DisplaySettings({ settings, update, sampleText, sampleTranslation, sampleTokens, l2Code }: {
   settings: ExtensionDisplaySettings;
   update: (patch: Partial<ExtensionDisplaySettings>) => void;
   sampleText: string;
   sampleTranslation: string;
+  sampleTokens: LemmatizedToken[] | null;
+  l2Code: string;
 }) {
+  const previewStyle = {
+    fontSize: `${settings.textSize}px`,
+    lineHeight: settings.leading + (settings.phoneticsMode === 'above' ? 0.3 : 0),
+    fontFamily: settings.typeFace === 'serif' ? 'Georgia, "Times New Roman", serif' : settings.typeFace === 'sans-serif' ? 'system-ui, -apple-system, "Segoe UI", sans-serif' : 'inherit',
+  } as React.CSSProperties;
   return (
     <div className="lpv-settings-section">
       <h3>{t('display')}</h3>
 
       <div className="lpv-settings-preview">
-        <p className="lpv-settings-preview-token" style={{ fontSize: `${settings.textSize}px`, lineHeight: settings.leading, fontFamily: settings.typeFace === 'serif' ? 'serif' : settings.typeFace === 'sans-serif' ? 'sans-serif' : 'inherit' }}>{sampleText}</p>
-        {settings.showTranslation && sampleTranslation && <p className="lpv-settings-preview-translation" style={{ fontSize: `${settings.textSize * settings.translationSize}px` }}>{sampleTranslation}</p>}
+        <p className="lpv-settings-preview-token" style={previewStyle}>
+          {sampleTokens
+            ? <PreviewTokens tokens={sampleTokens} settings={settings} l2Code={l2Code} />
+            : sampleText}
+        </p>
+        {settings.showTranslation && sampleTranslation && (
+          <p
+            className="lpv-settings-preview-translation"
+            style={{ fontSize: `${settings.textSize * settings.translationSize}px`, fontFamily: previewStyle.fontFamily }}
+          >{sampleTranslation}</p>
+        )}
       </div>
 
       <Section title={t('theme')}>

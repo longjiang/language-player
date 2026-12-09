@@ -9,7 +9,8 @@
 import { API_BASE } from './api-config';
 import { apiFetch } from './api-fetch';
 import { setLocale, log, logwarn } from './i18n';
-import { buildRuby, baseCode, sentenceContaining, segmentSentences, shouldShowPhonetics, setCachedEntries, getCachedEntries } from '@langplayer/utils';
+import { buildRuby, baseCode, sentenceContaining, segmentSentences, shouldShowPhonetics, isRTL, katakanaToHiragana, setCachedEntries, getCachedEntries } from '@langplayer/utils';
+import { glyphLangTag } from '@langplayer/shared';
 import { selectionStartOffset } from './selection-utils';
 import { fetchSavedWords } from './saved-words';
 import { buildSavedWordMaps, savedWordIdForToken, getCachedQuickGloss, getCachedL1Gloss, fetchL1Gloss } from './quick-gloss';
@@ -45,6 +46,11 @@ let lifecycleGeneration = 0;
 let l1Code = 'en';
 let l2Code = 'en';
 let showPhonetics = true;
+/** SPEC-135 EXT-8: Settings → Display → Show phonetics tri-state.
+ *  'above' renders ruby, 'replace' renders the reading in place of the word,
+ *  'off' renders the plain word. `showPhonetics` stays the derived on/off flag
+ *  (and the legacy stored key). */
+let phoneticsMode = 'above';
 /** Display "Show scope": 'all' (All words) or 'hard' (Hard words only). */
 let phoneticsScope = 'all';
 /** Learner's proficiency level (1–7) for the current L2, from progressLevels.
@@ -436,11 +442,28 @@ function renderTokenSpanContent(span) {
   span.textContent = '';
   const wordSpan = document.createElement('span');
   wordSpan.className = 'lpv-page-word' + (isSaved ? ' lpv-page-word-saved' : '');
-  const canRuby = shouldShowPhonetics({ phoneticsOn: showPhonetics, scope: phoneticsScope, userLevel, l2Code, lemmas: token.lemmas || [] })
-    && token.pronunciation && token.pronunciation !== token.text;
+  // SPEC-135 EXT-9: tag the run so the browser picks the L2 glyph domain
+  // (CJK regional variants) instead of the host page's language, and set the
+  // run direction for RTL L2s.
+  const l2BaseCode = baseCode(l2Code);
+  wordSpan.lang = glyphLangTag(l2BaseCode, false);
+  if (isRTL(l2Code)) wordSpan.dir = 'rtl';
+
+  // SPEC-135 EXT-8: Above (ruby) / Replace (reading replaces the word) / Off.
+  const showReading = shouldShowPhonetics({ phoneticsOn: showPhonetics, scope: phoneticsScope, userLevel, l2Code, lemmas: token.lemmas || [] });
+  const reading = token.pronunciation || null;
+  const isJapanese = l2BaseCode === 'ja';
+  const hasKanji = /[\u3400-\u4DBF\u4E00-\u9FFF\u3005\u3006]/.test(token.text);
+  const replaceReading = phoneticsMode === 'replace'
+    && showReading && reading && reading !== token.text
+    && (!isJapanese || hasKanji);
+  const canRuby = phoneticsMode === 'above'
+    && showReading && reading && reading !== token.text;
   let rubyRendered = false;
-  if (canRuby) {
-    const segments = buildRuby(token.text, token.pronunciation, l2Code);
+  if (replaceReading) {
+    wordSpan.textContent = isJapanese ? katakanaToHiragana(reading) : reading;
+  } else if (canRuby) {
+    const segments = buildRuby(token.text, reading, l2Code);
     if (segments.some((seg) => seg.reading)) {
       rubyRendered = true;
       for (const seg of segments) {
@@ -449,6 +472,7 @@ function renderTokenSpanContent(span) {
           ruby.appendChild(document.createTextNode(seg.text));
           const rt = document.createElement('rt');
           rt.textContent = seg.reading;
+          rt.dir = 'ltr';
           ruby.appendChild(rt);
           wordSpan.appendChild(ruby);
         } else {
@@ -457,7 +481,7 @@ function renderTokenSpanContent(span) {
       }
     }
   }
-  if (!rubyRendered) wordSpan.textContent = token.text;
+  if (!replaceReading && !rubyRendered) wordSpan.textContent = token.text;
   span.appendChild(wordSpan);
 
   // Inline quick gloss — only for saved words with the setting on. Prefer the
@@ -871,6 +895,10 @@ async function flushPending() {
       // leaving stray <rp> parens). __lpvOriginalHtml was captured above, so
       // restoreTokens/render keep the original ruby-bearing HTML on close.
       stripRuby(block);
+      // SPEC-135 EXT-9: tag the block with the L2 language (regional CJK glyph
+      // domain) and base direction (RTL L2s) so the token runs it contains are
+      // laid out correctly. The previous attributes are restored on cleanup.
+      applyBlockDirection(block);
       // Split the block into paragraph runs so each is tokenized + stamped with
       // its own run id (data-lpv-run) — a bare <div> post body yields one block
       // per <br>-separated paragraph instead of one clumped block. getTextRuns
@@ -1084,11 +1112,36 @@ function cleanup() {
 
 function restoreTokens() {
   for (const block of tokenizedBlocks) {
+    clearBlockDirection(block);
     if (block.__lpvOriginalHtml !== undefined) {
       block.innerHTML = block.__lpvOriginalHtml;
     }
   }
   tokenizedBlocks.clear();
+}
+
+/**
+ * SPEC-135 EXT-9: set the L2 `lang` (and `dir` for RTL L2s) on a block while it
+ * is tokenized, remembering the host page's own values so cleanup restores them.
+ */
+function applyBlockDirection(block) {
+  if (block.__lpvDirApplied) return;
+  block.__lpvDirApplied = true;
+  block.__lpvPrevDir = block.getAttribute('dir');
+  block.__lpvPrevLang = block.getAttribute('lang');
+  block.setAttribute('lang', glyphLangTag(baseCode(l2Code), false));
+  if (isRTL(l2Code)) block.setAttribute('dir', 'rtl');
+}
+
+function clearBlockDirection(block) {
+  if (!block.__lpvDirApplied) return;
+  block.__lpvDirApplied = false;
+  if (block.__lpvPrevDir === null || block.__lpvPrevDir === undefined) block.removeAttribute('dir');
+  else block.setAttribute('dir', block.__lpvPrevDir);
+  if (block.__lpvPrevLang === null || block.__lpvPrevLang === undefined) block.removeAttribute('lang');
+  else block.setAttribute('lang', block.__lpvPrevLang);
+  delete block.__lpvPrevDir;
+  delete block.__lpvPrevLang;
 }
 
 function startObserver() {
@@ -1159,7 +1212,7 @@ async function init() {
       return;
     }
 
-    const local = await chrome.storage.local.get(['l1Language', 'l2Language', 'showPhonetics', 'showTranslation', 'showGlossSaved', 'phoneticsScope', 'progressLevels']);
+    const local = await chrome.storage.local.get(['l1Language', 'l2Language', 'showPhonetics', 'phoneticsMode', 'showTranslation', 'showGlossSaved', 'phoneticsScope', 'progressLevels']);
     if (generation !== lifecycleGeneration || !panelOpen || !pageTranslationTabOpen) {
       log('[PAGE] init cancelled before preferences completed', { generation, lifecycleGeneration, panelOpen, pageTranslationTabOpen });
       maybeReinitAfterCancel();
@@ -1167,7 +1220,15 @@ async function init() {
     }
     l1Code = local.l1Language || 'en';
     l2Code = local.l2Language || 'en';
-    showPhonetics = local.showPhonetics !== false;
+    // SPEC-135 EXT-8: the tri-state setting wins; older installs that only have
+    // the legacy boolean keep working.
+    if (local.phoneticsMode === 'above' || local.phoneticsMode === 'replace' || local.phoneticsMode === 'off') {
+      phoneticsMode = local.phoneticsMode;
+      showPhonetics = phoneticsMode !== 'off';
+    } else {
+      phoneticsMode = local.showPhonetics === false ? 'off' : 'above';
+      showPhonetics = local.showPhonetics !== false;
+    }
     showGlossSaved = local.showGlossSaved !== false; // default on (apps/web parity)
     phoneticsScope = local.phoneticsScope === 'hard' ? 'hard' : 'all';
     const lv = (local.progressLevels || {})[l2Code];
@@ -1361,6 +1422,14 @@ function startPageContentScript() {
       // spans. No restoreTokens() + tokenizePage() round-trip — the spans keep
       // their click listeners, off-screen blocks stay untouched, and nothing
       // is re-fetched or re-tokenized.
+      reRenderTokenPhonetics();
+    }
+    if (area === 'local' && changes.phoneticsMode && enabled) {
+      const raw = changes.phoneticsMode.newValue;
+      phoneticsMode = raw === 'replace' ? 'replace' : raw === 'off' ? 'off' : 'above';
+      showPhonetics = phoneticsMode !== 'off';
+      // Pure visual change: rebuild the spans from their data-token (SPEC-135
+      // EXT-8). No retokenize.
       reRenderTokenPhonetics();
     }
     if (area === 'local' && changes.showGlossSaved && enabled) {

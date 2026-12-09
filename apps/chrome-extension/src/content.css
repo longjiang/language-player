@@ -311,7 +311,11 @@ body.lpv-panel-open disney-web-player-ui {
 /* ── Cue Text ──────────────────────────────────────────────────────────── */
 
 .lpv-cue-text {
-  font-size: calc(14px * var(--lpv-font-scale, 1));
+  /* SPEC-135 EXT-10: the Settings display values (text size / typeface) are
+     published as custom properties by the transcript; the legacy 0-4 scale is
+     the fallback for installs that have not written them yet. */
+  font-size: var(--lpv-text-px, calc(14px * var(--lpv-font-scale, 1)));
+  font-family: var(--lpv-font-family, inherit);
   color: hsl(var(--lpv-muted-foreground));
   flex: 1;
   white-space: pre-line;
@@ -389,9 +393,9 @@ body.lpv-panel-open disney-web-player-ui {
 }
 
 .lpv-cue-text {
-  font-size: calc(14px * var(--lpv-font-scale, 1));
+  font-size: var(--lpv-text-px, calc(14px * var(--lpv-font-scale, 1)));
   color: hsl(var(--lpv-muted-foreground));
-  line-height: 1.8; /* extra space for ruby text */
+  line-height: var(--lpv-cue-leading, 1.8); /* extra space for ruby text */
   white-space: pre-line;
 }
 
@@ -416,7 +420,10 @@ body.lpv-panel-open disney-web-player-ui {
 }
 
 .lpv-cue-translation {
-  font-size: calc(12px * var(--lpv-font-scale, 1));
+  /* SPEC-135 EXT-10: translation size is the L2 text size times the
+     translation-size ratio from Settings. */
+  font-size: var(--lpv-translation-px, calc(12px * var(--lpv-font-scale, 1)));
+  font-family: var(--lpv-font-family, inherit);
   color: hsl(var(--lpv-muted-foreground));
   margin-top: 2px;
   line-height: 1.5;
