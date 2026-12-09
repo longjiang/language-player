@@ -372,6 +372,17 @@ Not touched. Its `lib/utils/variables.js` window stays as-is; the coupon-driven
 sale will not appear there (and its last hardcoded window already ended
 2026-09-27). Classic remains reference-only per `AGENTS.md`.
 
+### 9. Chrome extension
+
+Added 2026-12-09 with SPEC-134. The extension is a legitimate sale consumer
+because its `[ Upgrade → ]` CTA opens the **web** Go Pro checkout — it never
+collects payment itself. Its unified Pro banner (`src/components/ProBanner.tsx`)
+fetches `GET /coupons/featured` through the background `bgFetch` relay
+(`src/use-featured-coupon.ts`, ~55 s module cache, 60 s re-check) and renders
+the same title / percentage / code / deadline line as the web `SaleNotice`.
+The sale slot is therefore present on **web + extension only**; mobile still
+renders no sale line (store billing cannot honour a Stripe coupon, §7).
+
 ## Migration plan (task items)
 
 Each item is its own commit with its documentation.
@@ -498,3 +509,4 @@ gating) instead of deleting it.
 | Admin console UI (time zone, title translations, preview) | done |
 | Web (banner, pricing, go-pro, sale notice, client-window removal, i18n keys) | done |
 | Mobile de-chrome (`use-store-pricing`) | done |
+| Chrome extension sale consumer (SPEC-134 unified Pro banner) | done 2026-12-09 |

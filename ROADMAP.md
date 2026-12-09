@@ -109,6 +109,7 @@
 - ✅ Watch history
 - ✅ Video likes + playlist management (SPEC-040)
 - ✅ Go Pro / Subscription management
+- ✅ Pro upgrade surfaces — one unified Pro banner (block explanation → standard benefits sentence → `[ Upgrade → ]` → sale → log-in prompt) behind the shared `pro` token, reused by every Pro upsell on web, mobile and the Chrome extension (SPEC-134)
 - ✅ Delete account (SPEC-041)
 
 ## Phase 7: Mobile Integration ✅ (pivoted)

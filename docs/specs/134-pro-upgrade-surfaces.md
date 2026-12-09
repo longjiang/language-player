@@ -4,9 +4,20 @@
 
 - **Spec ID**: SPEC-134
 - **Feature**: One banner design for every Pro upsell — the block explanation, the standard Pro-benefits sentence, the upgrade button, the sale banner, and the log-in prompt — with a single Pro color token
-- **Status**: **design agreed 2026-12-09 — implementation pending.** This revision is spec-only: no application code has been changed. §7 is the implementation plan.
+- **Status**: **implemented 2026-12-09** (design agreed the same day). Web,
+  mobile and the extension each render their app's one `ProBanner`, and the
+  `pro` / `proForeground` token ships on all three. §7 records what shipped.
 - **Created**: 2026-12-09 (as the AI-explanation banner spec); rewritten 2026-12-09 as the unified Pro-banner design
-- **Last Updated**: 2026-12-09 — fixed the five-part banner contract (block explanation → benefits sentence → upgrade button → sale → log-in prompt), added the missing block explanations for the subs-search and review banners, added the sentence-complete AI Chat banner reason, unified the transcript limit copy across platforms, and added "AI features" to the standard benefits sentence (all 18 locales to be updated at implementation)
+- **Last Updated**: 2026-12-09 — implemented on web, mobile and the extension
+  (three new copy keys + the "AI features" benefits sentence in all 18 locales,
+  the `pro` token, the shared coupon helpers, and one `ProBanner` per app); §7
+  is now the shipped record
+- **Earlier revision (same day)**: fixed the five-part banner contract (block
+  explanation → benefits sentence → upgrade button → sale → log-in prompt),
+  added the missing block explanations for the subs-search and review banners,
+  added the sentence-complete AI Chat banner reason, unified the transcript
+  limit copy across platforms, and added "AI features" to the standard
+  benefits sentence
 - **ROADMAP Phase**: cross-cutting — ADR-0034 gating (Phase 3 transcript limit, Phase 4 dictionary/AI, review settings)
 - **Governing decisions**: [ADR-0034](../adr/0034-pro-gating-freemium-strategy.md) (Pro gating), [ADR-0033](../adr/0033-ui-translation-locale-support.md) (18 locales), [ADR-0011](../adr/0011-shared-design-tokens.md) (shared design tokens), [ADR-0023](../adr/0023-proxy-supabase-auth-through-flask.md) (auth through Flask)
 - **Related specs**: [SPEC-086](086-chrome-extension-side-panel-redesign.md) §8.3 (extension AI explanation), [SPEC-112](112-coupon-driven-sales.md) (featured coupon / sale), [SPEC-033](033-selection-actions.md), [SPEC-084](084-mobile-selection-dictionary.md), [SPEC-087](087-paginated-reader.md)
@@ -15,7 +26,7 @@
   - Web surfaces: `apps/web/src/components/ai-explanation.tsx`, `video/subtitle-display.tsx`, `video/subs-search-results.tsx`, `settings/review-settings.tsx`, `ai-chat/chat-pro-gate.tsx`, `ai-chat/chat-conversation.tsx`, `ai-chat/new-chat-form.tsx`, `textbook/roleplay.tsx`, `app/[l1]/[l2]/profile/page.tsx`
   - Mobile surfaces: `components/dictionary/AiExplanation.tsx`, `video/SubtitleDisplay.tsx`, `video/SubsSearchResults.tsx`, `settings/ReviewSettings.tsx`, `ai-chat/ChatProGate.tsx`, `ai-chat/ChatConversationView.tsx`, `app/(tabs)/(vocab)/ai-chat/new.tsx`, `textbook/Roleplay.tsx`, `app/(tabs)/(me)/profile.tsx`
   - Extension surfaces: `src/transcript-app.tsx`, `src/components/DictionaryCard.tsx`, `src/page-dictionary-frame.tsx`, `src/components/AccountModal.tsx`
-  - Planned shared pieces: a `ProBanner` component per app, `packages/shared/src/tokens.ts` (`pro` token), a shared featured-coupon helper, an extension `use-featured-coupon` hook
+  - Shared pieces (shipped): a `ProBanner` component per app, `packages/shared/src/tokens.ts` (`pro` token), a shared featured-coupon helper in `packages/utils`, an extension `use-featured-coupon` hook
   - Copy: `translations.csv`; limits in `packages/utils/src/fsrs-scheduler.ts`, `apps/web/src/components/video/subtitle-display.tsx`, `apps/web/src/components/video/subs-search-results.tsx`
 
 ## Overview
@@ -627,40 +638,59 @@ Profile/Account: plan name + manage/cancel, no upgrade card
 The log-in phrase always opens the platform login: web `/login`, mobile
 `/login`, extension login dialog (restoring the surface after sign-in).
 
-## 7. Implementation plan (pending — no code changed in this revision)
+## 7. Implementation (shipped 2026-12-09)
 
-1. **Copy** — add `msg.free_word_examples_limit`,
-   `msg.free_new_cards_limit_reason` and `msg.ai_chat_pro_banner` through the
-   all-locales payload workflow (+ extension flat keys/`CSV_LOOKUP`); update
-   `msg.upgrade_to_pro_banner` in **all 18 locales** to the new
-   "…unlimited word examples, AI features, and more." wording; retire
-   `msg.free_new_cards_limit` from the review banner.
-2. **Pro token** — add `pro` / `proForeground` to
-   `packages/shared/src/tokens.ts`; mirror into web (`globals.css` + Tailwind),
-   mobile (`global.css` + Tailwind), extension (`--lpv-pro` in `content.css` and
-   `sidepanel.css`); switch existing Pro banner/button classes off
-   `--lpv-warning` / `amber-*`.
-3. **Shared featured-coupon helpers** — move `couponTitle` / `formatCouponDate`
-   into `packages/utils` so web and the extension render the same sale line; the
-   web hook re-exports them.
-4. **Web `ProBanner`** — one component (inline / gate / bare) implementing the
-   five parts in order, with `useSession`, `SaleNotice` folded in; replace the
-   web surfaces (#1, #4, #7, #9, #11, #13, #15).
-5. **Mobile `ProBanner`** — same component API, `useAuth`, no sale part
-   (SPEC-112); replace #2, #5, #8, #10, #12, #14, #16.
-6. **Extension `ProBanner`** — same component API, `isLoggedIn` /
-   `useIsLoggedIn`, a `use-featured-coupon` hook fetching
-   `GET /coupons/featured` through the background `bgFetch` relay (cached
-   ~55 s), login-dialog wiring; replace #3, #6; make #17's upgrade button use
-   the Pro token.
-7. **Docs** — this spec's wireframes become the shipped design; update
-   SPEC-086 §8.3, SPEC-112 (extension is now a sale consumer; mobile remains
-   sale-free) and ARCH-019's Pro-gating section.
-8. **Checks** — web `tsc` + `npm run build:check -w apps/web`; mobile `tsc`;
-   extension build + permission baseline; docs check.
+Shipped as five commits:
 
-Suggested commit split: copy+token+helpers → web banners → mobile banners →
-extension banners → docs final pass.
+1. **Copy + Pro token + shared helpers** — `b1002f03`
+   - Three new keys through the all-locales payload workflow
+     (`msg.free_word_examples_limit`, `msg.free_new_cards_limit_reason`,
+     `msg.ai_chat_pro_banner`); `msg.upgrade_to_pro_banner` updated with
+     "AI features" in all 18 locales; the extension's flat dot-free keys,
+     `CSV_LOOKUP` mappings and sale placeholders added and its locale files
+     regenerated.
+   - `SemanticColors.pro` / `proForeground` in
+     `packages/shared/src/tokens.ts`, mirrored into web (`globals.css` +
+     Tailwind), mobile (regenerated `global.css` + `tailwind.config.js` via
+     `scripts/build-tokens.mts`) and the extension (`--lpv-pro` /
+     `--lpv-pro-foreground` in `content.css`, `sidepanel.css`,
+     `page-dictionary.css`).
+   - `couponTitle` / `formatCouponDate` / `FeaturedCoupon` moved to
+     `packages/utils` (`coupon.ts`); the web hook re-exports them.
+2. **Web** — `a8ba61a3`: one `apps/web/src/components/pro-banner.tsx` with the
+   inline / gate / bare variants (five parts, `useSession` auth state,
+   `SaleNotice` folded in). Replaced the AI explanation, transcript limit,
+   subs-search limit, review new-card cap, AI Chat gate and inline errors
+   (conversation, role-play, new-chat form), and the profile upsell.
+3. **Mobile** — `4b231582`: one `apps/mobile/components/pro-banner.tsx` (same
+   API, `useAuth`, no sale part). Replaced the same seven surfaces.
+4. **Extension** — `865d3ff1`: one `src/components/ProBanner.tsx` (inline
+   variant; the extension has no AI Chat gate) plus
+   `src/use-featured-coupon.ts` (`GET /coupons/featured` through the background
+   `bgFetch` relay, ~55 s cache). Replaced the transcript limit, the
+   dictionary-card AI explanation and the page line-explanation banners; the
+   account modal's upgrade action uses the Pro token.
+5. **Docs** — this pass: this spec, SPEC-086 §8.3, SPEC-112, ARCH-019 and
+   ROADMAP.
+
+### Shipped behaviour notes
+
+- The AI Chat gate no longer shows a separate "Sign in to AI Chat" card. Per
+  §1.5 and §1.8 (part 5), a signed-out learner sees the gate banner with the
+  "If you have Pro, please log in." line — their Pro status lives on the
+  account, so the banner must not read as a dead paywall.
+  `msg.sign_in_to_ai_chat` is therefore unused on web and mobile.
+- The extension implements the **inline** variant only (it has no AI Chat
+  gate). Its sale part is live: the extension's CTA opens the web checkout, so
+  it is a legitimate sale consumer.
+- The transcript CTA keeps its pulse at the last free line on the extension
+  (`.lpv-pro-cta.lpv-cta-pulse`), including the reduced-motion opt-out.
+- `msg.free_new_cards_limit` remains in `translations.csv` for compatibility
+  but is no longer rendered by the review banner.
+- Checks run for the implementation: `npx turbo typecheck` (web + shared
+  packages), mobile `tsc --noEmit`, `npm run build:check -w apps/web`,
+  mobile/web affected vitest suites, `node apps/chrome-extension/build.mjs`,
+  and `npm run check:docs`.
 
 ## 8. Acceptance criteria
 

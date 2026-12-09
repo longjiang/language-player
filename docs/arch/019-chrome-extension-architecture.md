@@ -1329,8 +1329,8 @@ The extension enforces the same Pro gates as web and mobile:
 
 | Feature | Free | Pro | Implementation |
 |---|---|---|---|
-| Interactive transcript | first **10** lines + upgrade banner | complete | `FREE_TRANSCRIPT_LINES = 10` in `transcript-app.tsx`; banner links to the web Go Pro page |
-| AI explanation ("Let DeepSeek Explain") | auth-aware prompt on click (SPEC-134) | available | `DictionaryCard` and the per-cue Explain menu render the button for everyone (web parity). A non-Pro tap shows the banner: every auth state → `aiProFeature` plus a small warning-colored **Upgrade** button to the web go-pro page; signed out additionally → a smaller `aiProFeatureLogin` line whose login phrase opens the login dialog (they may already have Pro). While auth/saved-words resolve only the primary line shows. Pro opens the explain surface |
+| Interactive transcript | first **10** lines + the unified Pro banner | complete | `FREE_TRANSCRIPT_LINES = 10` in `transcript-app.tsx`; the banner's `[ Upgrade → ]` CTA opens the web Go Pro page, and the CTA pulses at the last free line |
+| AI explanation ("Let DeepSeek Explain") | auth-aware unified Pro banner on click (SPEC-134) | available | `DictionaryCard` and the per-cue Explain menu render the button for everyone (web parity). A non-Pro tap renders the shared `components/ProBanner.tsx`: the `aiProFeature` block explanation, the standard benefits sentence, the Pro-token **Upgrade →** CTA to the web go-pro page, the live sale line, and — while signed out — the smaller `aiProFeatureLogin` line whose login phrase opens the login dialog (they may already have Pro). While auth/saved-words resolve part 5 is withheld. Pro opens the explain surface |
 | Saved words, dictionary, tokenization | ✅ | ✅ | not gated |
 
 Pro status comes from `GET /user-subscription` with the stored Supabase JWT
@@ -1339,14 +1339,13 @@ mirrors web/mobile: Pro = lifetime OR a non-free, unexpired subscription
 (`use-subscription.ts`). The hook refetches when `lpv_auth` changes so logging
 in or out from the popup updates an already-open panel.
 
-The unified Pro-banner design — (1) block explanation, (2) the standard
-benefits sentence, (3) the `[ Upgrade → ]` button, (4) sale banner, (5) log-in
-prompt, plus the shared Pro color token — is specified in **SPEC-134**
-(§1 anatomy, §2 token, §4 inventory, §5 wireframes, §7 implementation plan).
-It is agreed but **not yet implemented**: the AI-explanation banner is the
-closest shipped surface, while the transcript free-limit banner below still uses
-the older text-link treatment, omits the benefits sentence, and has no log-in
-prompt.
+The unified Pro banner — (1) block explanation, (2) the standard benefits
+sentence, (3) the `[ Upgrade → ]` button, (4) the sale line, (5) the log-in
+prompt — plus the shared Pro token (`--lpv-pro` / `--lpv-pro-foreground`) is
+implemented per **SPEC-134** (shipped 2026-12-09; §7). Every extension Pro
+surface renders `src/components/ProBanner.tsx`; the sale line comes from
+`GET /coupons/featured` via `src/use-featured-coupon.ts` (background `bgFetch`
+relay, ~55 s cache). No hand-rolled Pro banner remains.
 
 ## Files Requiring No Changes for New Platforms
 
