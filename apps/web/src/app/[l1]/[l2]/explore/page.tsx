@@ -7,6 +7,9 @@ import { useProgress } from '@/hooks/use-progress';
 import { useExploreCache } from '@/providers/explore-cache-provider';
 import { VideoGrid } from '@/components/video/video-grid';
 import { LevelFilter } from '@/components/video/level-filter';
+import { PromoCard } from '@/components/promo/promo-card';
+import { PROMO_IDS, PLATFORM_LINKS } from '@langplayer/shared';
+import { Puzzle } from 'lucide-react';
 import { useVideos } from '@/hooks/use-videos';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -97,6 +100,17 @@ export default function ExplorePage() {
           l2Code={baseCode(l2.code)}
         />
       </div>
+
+      {/* SPEC-133 A6 — streaming sites belong on the discovery surface: this is
+          where the learner is choosing what to watch. Dismissible for good. */}
+      <PromoCard
+        promo={PROMO_IDS.webStreamingExtension}
+        messageKey="promo.streaming_shows"
+        actionLabelKey="platform.chrome_title"
+        href={PLATFORM_LINKS.chrome}
+        icon={Puzzle}
+        className="mb-6"
+      />
 
       {/* Exclude music & entertainment toggle (below the pills) — a shadcn/radix
           Switch, not a checkbox. */}

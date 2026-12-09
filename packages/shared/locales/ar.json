@@ -1654,12 +1654,14 @@
     "option": {
         "app_store": "متجر التطبيقات",
         "bilibili": "بيليبيلي",
+        "chrome_web_store": "إضافة Chrome",
         "google_ads": "إعلانات عبر الإنترنت",
         "google_play": "جوجل بلاي",
         "google_search": "بحث الويب",
         "hsk_courses": "دورات اختبار الكفاءة في اللغة الصينية",
         "instagram": "إنستغرام",
         "other": "أخرى (يرجى التحديد)",
+        "web_app": "تطبيق الويب",
         "word_of_mouth": "الكلام المنقول",
         "youtube": "يوتيوب"
     },

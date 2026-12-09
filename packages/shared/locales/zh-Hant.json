@@ -1631,12 +1631,14 @@
     "option": {
         "app_store": "App Store",
         "bilibili": "嗶哩嗶哩",
+        "chrome_web_store": "Chrome 擴充功能",
         "google_ads": "網路廣告",
         "google_play": "Google Play商店",
         "google_search": "網路搜尋",
         "hsk_courses": "HSK課程",
         "instagram": "Instagram",
         "other": "其他（請說明）",
+        "web_app": "網頁應用程式",
         "word_of_mouth": "親友推薦",
         "youtube": "YouTube"
     },

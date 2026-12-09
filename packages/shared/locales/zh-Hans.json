@@ -1632,12 +1632,14 @@
     "option": {
         "app_store": "应用商店",
         "bilibili": "哔哩哔哩",
+        "chrome_web_store": "Chrome 扩展程序",
         "google_ads": "在线广告",
         "google_play": "谷歌Play商店",
         "google_search": "网页搜索",
         "hsk_courses": "HSK课程",
         "instagram": "Instagram",
         "other": "其他（请说明）",
+        "web_app": "网页应用",
         "word_of_mouth": "口碑推荐",
         "youtube": "YouTube"
     },

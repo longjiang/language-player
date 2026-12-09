@@ -1654,12 +1654,14 @@
     "option": {
         "app_store": "App Store",
         "bilibili": "Bilibili",
+        "chrome_web_store": "Chrome拡張機能",
         "google_ads": "オンライン広告",
         "google_play": "Google Play",
         "google_search": "ウェブ検索",
         "hsk_courses": "HSKコース",
         "instagram": "Instagram",
         "other": "その他（ご指定ください）",
+        "web_app": "ウェブアプリ",
         "word_of_mouth": "口コミ",
         "youtube": "YouTube"
     },

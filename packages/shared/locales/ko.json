@@ -1654,12 +1654,14 @@
     "option": {
         "app_store": "App Store",
         "bilibili": "Bilibili",
+        "chrome_web_store": "Chrome 확장 프로그램",
         "google_ads": "온라인 광고",
         "google_play": "Google Play",
         "google_search": "웹 검색",
         "hsk_courses": "HSK 강좌",
         "instagram": "Instagram",
         "other": "기타 (구체적으로 명시해 주세요)",
+        "web_app": "웹 앱",
         "word_of_mouth": "구전",
         "youtube": "YouTube"
     },

@@ -14,6 +14,7 @@ import {
   L2_DEFAULTS,
 } from '@langplayer/shared';
 import type {
+  PromoDismissals,
   SettingsV2,
   TokenizedTextSettings,
   DisplaySettings,
@@ -373,6 +374,19 @@ export function useSettings() {
     });
   }, [persist]);
 
+  /** SPEC-133 §9.5 — record a promo dismissal in the synced blob. */
+  const updatePromoDismissals = useCallback((next: PromoDismissals) => {
+    setSettings((prev) => {
+      const updated: SettingsV2 = {
+        ...prev,
+        ts: new Date().toISOString(),
+        promoDismissals: next,
+      };
+      persist(updated);
+      return updated;
+    });
+  }, [persist]);
+
   const updateSearch = useCallback((patch: Partial<SearchSettings>) => {
     setSettings((prev) => {
       const next: SettingsV2 = {
@@ -476,6 +490,9 @@ export function useSettings() {
     search: settings.search,
     updateSearch,
     cloudHydrated,
+
+    promoDismissals: settings.promoDismissals ?? {},
+    updatePromoDismissals,
 
     getL2: (code: string): L2Settings => settings.l2[code] ?? L2_DEFAULTS,
     updateL2,

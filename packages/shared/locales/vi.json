@@ -1654,12 +1654,14 @@
     "option": {
         "app_store": "App Store",
         "bilibili": "Bilibili",
+        "chrome_web_store": "Tiện ích Chrome",
         "google_ads": "Quảng cáo trực tuyến",
         "google_play": "Google Play",
         "google_search": "Tìm kiếm web",
         "hsk_courses": "Khóa học HSK",
         "instagram": "Instagram",
         "other": "Khác (Vui lòng nêu rõ)",
+        "web_app": "Ứng dụng web",
         "word_of_mouth": "Truyền miệng",
         "youtube": "YouTube"
     },

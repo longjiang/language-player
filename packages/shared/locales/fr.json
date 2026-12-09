@@ -1654,12 +1654,14 @@
     "option": {
         "app_store": "App Store",
         "bilibili": "Bilibili",
+        "chrome_web_store": "Extension Chrome",
         "google_ads": "Publicités en ligne",
         "google_play": "Google Play",
         "google_search": "Recherche sur le Web",
         "hsk_courses": "Cours HSK",
         "instagram": "Instagram",
         "other": "Autre (Veuillez spécifier)",
+        "web_app": "Application web",
         "word_of_mouth": "Bouche à oreille",
         "youtube": "YouTube"
     },

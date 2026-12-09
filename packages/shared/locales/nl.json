@@ -1654,12 +1654,14 @@
     "option": {
         "app_store": "App Store",
         "bilibili": "Bilibili",
+        "chrome_web_store": "Chrome-extensie",
         "google_ads": "Online advertenties",
         "google_play": "Google Play",
         "google_search": "Webzoekopdracht",
         "hsk_courses": "HSK-cursussen",
         "instagram": "Instagram",
         "other": "Anders (Gelieve te specificeren)",
+        "web_app": "Web-app",
         "word_of_mouth": "Mond-tot-mondreclame",
         "youtube": "YouTube"
     },

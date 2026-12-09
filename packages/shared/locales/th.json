@@ -1654,12 +1654,14 @@
     "option": {
         "app_store": "App Store",
         "bilibili": "Bilibili",
+        "chrome_web_store": "ส่วนขยาย Chrome",
         "google_ads": "โฆษณาออนไลน์",
         "google_play": "Google Play",
         "google_search": "การค้นหาเว็บ",
         "hsk_courses": "คอร์ส HSK",
         "instagram": "Instagram",
         "other": "อื่นๆ (โปรดระบุ)",
+        "web_app": "เว็บแอป",
         "word_of_mouth": "การบอกต่อ",
         "youtube": "YouTube"
     },

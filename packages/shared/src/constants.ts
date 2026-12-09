@@ -58,6 +58,8 @@ export const ACQUISITION_SOURCES = [
   { value: 'google_ads', labelKey: 'option.google_ads' },
   { value: 'hsk_courses', labelKey: 'option.hsk_courses' },
   { value: 'app_store', labelKey: 'option.app_store' },
+  { value: 'web_app', labelKey: 'option.web_app' },
+  { value: 'chrome_web_store', labelKey: 'option.chrome_web_store' },
   { value: 'google_play', labelKey: 'option.google_play' },
   { value: 'google_search', labelKey: 'option.google_search' },
   { value: 'youtube', labelKey: 'option.youtube' },

@@ -1654,12 +1654,14 @@
     "option": {
         "app_store": "App Store",
         "bilibili": "Bilibili",
+        "chrome_web_store": "Chrome uzantısı",
         "google_ads": "Çevrimiçi Reklamlar",
         "google_play": "Google Play",
         "google_search": "Web Araması",
         "hsk_courses": "HSK Kursları",
         "instagram": "Instagram",
         "other": "Diğer (Lütfen belirtin)",
+        "web_app": "Web uygulaması",
         "word_of_mouth": "Ağızdan ağıza",
         "youtube": "YouTube"
     },

@@ -740,10 +740,8 @@ review page and must survive sign-in with the pair intact; extension-install
 detection is deferred; the extension will never get a review surface; mobile docs
 get no anchor param.
 
-1. **Do we add survey values** `chrome_web_store` (and `web_app`) to
-   `ACQUISITION_SOURCES`? It is the only end-to-end measurement available, but
-   it changes a shared constant used by web and mobile, and needs 18
-   translations. Recommended: yes, in P3.
+1. ~~Do we add survey values `chrome_web_store` and `web_app`?~~ **Resolved:
+   yes** — added to `ACQUISITION_SOURCES` with their 18-locale labels.
 2. ~~Does C2's banner also appear in the page-dictionary popup?~~ **Resolved:
    in-page popup only.** The owner corrected the premise — the side panel has not
    rendered dictionary cards for a long time, so `DictionaryCard` is the popup's
@@ -860,21 +858,26 @@ web, `typecheck` per package, `build.mjs` for the extension).
 | 4 | Mobile: quiet rows | About card + sync line (B1, B3), review footer (B4), share-to-computer (B2), Web Reader notice (B5) | ✅ 2026-12-08 |
 | 5 | Extension: quiet rows | Popup row (C1), About rows (C3), Help entry (C4); flat keys through `generate-locales.js` | ✅ 2026-12-08 |
 | 6 | Extension: C2 banner | Dismissible banner under Save, synced `browser:` dismissal | ✅ 2026-12-08 |
-| 7 | Web: contextual cards | Watch page (A5), Explore (A6), Web Reader (A7), Reader/EPUB (A4), dismissal wiring | ⬜ |
-| 8 | Verification | `npx turbo typecheck`, `npm run build:check -w apps/web`, extension build, §11 checklist | ⬜ |
+| 7 | Web: contextual cards | Watch page (A5), Explore (A6), Web Reader (A7), synced dismissal hook + `PromoCard`; **A4 (reader/EPUB) and A3 (take-on-phone card) not shipped — see below** | 🟡 2026-12-08 |
+| 8 | Verification | `npx turbo typecheck`, `npm run build:check -w apps/web`, extension build, §11 checklist | 🟡 |
 
 **Deferred, with reasons:**
 
-- **P3 measurement (survey values, `src` end-to-end).** Blocked on §14 Q1
-  (whether to add `chrome_web_store` to `ACQUISITION_SOURCES`). The `src` values
-  are still emitted by the shared module so the links are attributable when the
-  survey decision lands.
+- **P3 measurement.** The survey values are **done** (owner: yes) —
+  `web_app` and `chrome_web_store` are in `ACQUISITION_SOURCES` with
+  `option.web_app` / `option.chrome_web_store` in the CSV, so the registration
+  survey can record them. The `?src=` read side and the store `ct`/`referrer`
+  pass-through are still open: `/get-apps` does not yet persist or forward the
+  parameter, and the P3 acceptance items for `src` remain unchecked.
 - **P4 (Safari Smart App Banner, post-signup step, install detection).** Optional
   by definition; install detection was deferred by the owner.
-- **A3's QR image.** No QR generator is available offline in this checkout (no
-  `qrcode` in `node_modules`, no Python package), and adding a runtime dependency
-  would need its own decision (ADR-0046 rules out a hosted QR service). The A3
-  card ships without a QR: both store links plus the short URL to type on the
-  phone. The QR is a follow-up once a generator is committed as a static asset.
+- **A3 (take-on-phone card) and A4 (reader/EPUB hand-off) did not ship.**
+  A3's QR is blocked as described below, and both are dismissible cards that need
+  a per-surface frequency cap that is not built yet; the dismissal hook and
+  `PromoCard` they would use are in place, so they are small follow-ups.
+  A3's QR: no generator is available offline in this checkout (no `qrcode` in
+  `node_modules`, no Python package), and a runtime dependency or a hosted QR
+  service would need its own decision (ADR-0046). Ship A3 without a QR — both
+  store links plus the short URL to read off the screen — once the cap exists.
 - **§14 Q2 default.** C2's banner is rendered in the side panel only; the shared
   `DictionaryCard` gets it behind a prop so the in-page popup can opt in later.

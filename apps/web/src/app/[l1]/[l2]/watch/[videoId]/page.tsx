@@ -15,13 +15,14 @@ import { SubtitleDisplay } from '@/components/video/subtitle-display';
 import { VideoSidebarPanel, type SidebarTabKey } from '@/components/video/video-sidebar-panel';
 import { VideoAskAi } from '@/components/video/video-ask-ai';
 import type { YouTubeVideo, SubtitleLine } from '@langplayer/shared';
-import { findActiveLineIndex } from '@langplayer/shared';
+import { findActiveLineIndex, PROMO_IDS, PLATFORM_LINKS } from '@langplayer/shared';
+import { PromoCard } from '@/components/promo/promo-card';
 import {
   stripSubtitleDurationPrefix,
   extractSubtitleDuration,
   type SyncedLine,
 } from '@/lib/subtitle-csv';
-import { AlertCircle, Loader2, FileText, ListVideo, Info, Sparkles } from 'lucide-react';
+import { AlertCircle, Loader2, FileText, ListVideo, Info, Sparkles, Puzzle } from 'lucide-react';
 import { baseCode } from '@/lib/language-data';
 import { useVideoTokenCache } from '@/hooks/use-video-token-cache';
 import { useCaptionNormalization } from '@/hooks/use-caption-normalization';
@@ -455,6 +456,15 @@ export default function WatchPage() {
     <div className="space-y-4">
       <VideoMeta video={v} />
       {v.channel_id && <YouTubeChannelCard channelId={v.channel_id} />}
+      {/* SPEC-133 A5 — the pitch is YouTube's own page (comments etc.), not
+          tokenization: this video is already tokenized here. */}
+      <PromoCard
+        promo={PROMO_IDS.webYoutubeExtension}
+        messageKey="promo.youtube_own_page"
+        actionLabelKey="platform.chrome_title"
+        href={PLATFORM_LINKS.chrome}
+        icon={Puzzle}
+      />
     </div>
   ) : undefined;
 

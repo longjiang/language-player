@@ -1654,12 +1654,14 @@
     "option": {
         "app_store": "App Store",
         "bilibili": "Bilibili",
+        "chrome_web_store": "Расширение Chrome",
         "google_ads": "Онлайн реклама",
         "google_play": "Google Play",
         "google_search": "Поиск в Интернете",
         "hsk_courses": "Курсы HSK",
         "instagram": "Instagram",
         "other": "Другое (пожалуйста, укажите)",
+        "web_app": "Веб-приложение",
         "word_of_mouth": "Сарафанное радио",
         "youtube": "YouTube"
     },

@@ -1654,12 +1654,14 @@
     "option": {
         "app_store": "App Store",
         "bilibili": "Bilibili",
+        "chrome_web_store": "Ekstensi Chrome",
         "google_ads": "Iklan Online",
         "google_play": "Google Play",
         "google_search": "Pencarian Web",
         "hsk_courses": "Kursus HSK",
         "instagram": "Instagram",
         "other": "Lainnya (Silakan sebutkan)",
+        "web_app": "Aplikasi web",
         "word_of_mouth": "Rekomendasi dari mulut ke mulut",
         "youtube": "YouTube"
     },

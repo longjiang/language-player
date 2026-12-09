@@ -1701,12 +1701,14 @@
     "option": {
         "app_store": "App Store",
         "bilibili": "Bilibili",
+        "chrome_web_store": "Chrome extension",
         "google_ads": "Online Ads",
         "google_play": "Google Play",
         "google_search": "Web Search",
         "hsk_courses": "HSK Courses",
         "instagram": "Instagram",
         "other": "Other (Please specify)",
+        "web_app": "Web app",
         "word_of_mouth": "Word of Mouth",
         "youtube": "YouTube"
     },

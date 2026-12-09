@@ -441,6 +441,18 @@ export default function WebReaderPage() {
           {/* ── Empty state: suggested reading fills the space ── */}
           {!text && !loading && (
             <div className="flex w-full min-h-0 flex-1 flex-col">
+              {/* SPEC-133 A7 — said at the moment a URL would be pasted, which
+                  is exactly what the extension removes. Quiet footer, no
+                  dismissal (it is one line, not a card). */}
+              <p className="mb-3 flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
+                <span>{t('promo.webreader_in_place')}</span>
+                <a
+                  href="/get-apps#extension"
+                  className="font-medium text-primary hover:underline"
+                >
+                  {t('platform.chrome_title')}
+                </a>
+              </p>
               {suggestions && (
                 <div className="min-h-0 w-full flex-1 overflow-y-auto pb-2 pr-1">
                   <p className="text-sm font-semibold text-muted-foreground">{t('title.suggested_reading')}</p>
