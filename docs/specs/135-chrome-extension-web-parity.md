@@ -449,11 +449,30 @@ These rows depend on runtime behavior that a static audit cannot prove; reproduc
 | Phase | Items | Status | Commit(s) |
 |---|---|---|---|
 | Spec scope revisions — SPEC-125/132/035/094/104 include the extension | Doc-only: scope, behavior, acceptance, implementation rows, withdrawn exclusions | complete — 2026-12-09 | `fb714ed62` |
-| P0 — paid state & data integrity | EXT-5, EXT-6, EXT-7 | not started | — |
-| P1 — shipped-behavior bugs | EXT-1, EXT-2, EXT-3, EXT-4, EXT-8, EXT-9, EXT-10, EXT-23 | not started | — |
-| P2 — parity features | EXT-11, EXT-12, EXT-13, EXT-14, EXT-22, EXT-24, EXT-25, EXT-26, EXT-27, EXT-30, EXT-33, EXT-35 | not started | — |
+| P0 — paid state & data integrity | EXT-5, EXT-6, EXT-7 | **complete — 2026-12-09** | `ad2f2fbaa` (EXT-5), `d96601c45` (EXT-6/7) |
+| P1 — shipped-behavior bugs | EXT-1, EXT-2, EXT-3, EXT-4, EXT-8, EXT-9, EXT-10, EXT-23 | **complete — 2026-12-09** | `d1cb34943` (EXT-1..4, EXT-23), `3015c613f` (EXT-8/9/10) |
+| P2 — parity features | EXT-11, EXT-12, EXT-13, EXT-14, EXT-22, EXT-24, EXT-25, EXT-26, EXT-27, EXT-30, EXT-33, EXT-35 | **in progress** — EXT-13, EXT-14, EXT-27 shipped; the rest pending | `b37a1910b` |
 | P3 — polish & decisions | EXT-15..EXT-21, EXT-28, EXT-29, EXT-31, EXT-32, EXT-34, EXT-36 | not started | — |
 | Doc pass per phase | ARCH-019, superseded specs, ROADMAP | not started | — |
+
+### Verification status (2026-12-09)
+
+- Every phase above was built with `node apps/chrome-extension/build.mjs` and
+  passed `node scripts/check-extension-permissions.mjs`; the manifest build
+  component was bumped by the build.
+- No browser run was possible in this environment, so the manual matrix in
+  § Verification plan (popup homograph order, offline Pro state, save-queue
+  replay, phonetics modes, RTL/glyph tagging, display settings) is **still
+  pending**. The log lines required for that pass exist: `POPUP-LOOKUP`,
+  subscription outcome, saved-word queue/flush, saved-words revision reload,
+  phonetics/settings applied.
+- Known gap in the shipped P1 work: EXT-9's page-reader block direction relies
+  on setting `lang`/`dir` on the host block and restoring it on cleanup; a
+  visual pass on an RTL page is required before calling it verified.
+- EXT-10 applies typeface/text-size/translation-size/leading to the transcript
+  and the Settings preview; the page reader still inherits the host page's font
+  size (only the L2 language tag is applied there). Recorded as a divergence to
+  resolve in a later phase rather than silently claimed as parity.
 
 ## Provenance index (audit reference)
 
