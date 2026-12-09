@@ -437,7 +437,7 @@ These rows depend on runtime behavior that a static audit cannot prove; reproduc
 
 1. **Word-examples entitlement for the extension.** Free learners see 5 examples on web; Pro sees up to 50. Should the extension offer the free 5 in-popup, or is the web entry-page hand-off acceptable? *Recommended: Pro 50 structured, free 5 in-popup, matching the pricing copy that already says "5 examples of words in videos" — but confirm, because it adds a non-AI request per popup.*
 2. **Missing display controls (EXT-31).** Interlinear gloss, quiz mode, hanja/hán tự and character-set preference are all applicable to a reading surface. Implement all in this program, or document them as out-of-scope and keep the extension's Display category smaller than web's? *Recommended: implement interlinear gloss + character set (cheap, high value), defer quiz/byeonggi with a recorded divergence.*
-3. **Karaoke visual (default-on on web).** The extension deliberately has no player controls, but the active cue's start/end makes the dimming computable. Add the visual without a control, or keep the documented omission? *Recommended: keep the omission in this program; revisit as its own spec, because karaoke without auto-pause/seek semantics can mislead.*
+3. **Karaoke visual — RESOLVED (2026-12-09): implemented.** The extension now dims unspoken words on the active line using a throttled playback clock pushed by the content script, the web progress/lead rules and syllable weights, plus a Playback toggle (`karaokeMode`, default on). Player controls (auto-pause/speed) remain out of scope, as documented.
 4. **Saved-words list (EXT-34).** A side-panel list is a new surface; a user-menu link to the web `/saved-words` page follows the existing "web-only account action" precedent. *Recommended: hand-off link in this program; list surface only if requested.*
 5. **Per-L2 settings migration (EXT-30).** Adopt the web/mobile `l2[code]` shape (with a one-time migration from the flat keys) and full `/user-settings` sync, or keep global settings with documented divergence? *Recommended: adopt; SPEC-086 §4.1 already promises the sync.*
 6. **Streaming fallback (EXT-22).** If SSE cannot be relayed through `bgFetch` cleanly, is a non-streaming chat with a spinner acceptable for the first iteration? *Recommended: yes, with a dated TODO and a doc note.*
@@ -451,8 +451,8 @@ These rows depend on runtime behavior that a static audit cannot prove; reproduc
 | Spec scope revisions — SPEC-125/132/035/094/104 include the extension | Doc-only: scope, behavior, acceptance, implementation rows, withdrawn exclusions | complete — 2026-12-09 | `fb714ed62` |
 | P0 — paid state & data integrity | EXT-5, EXT-6, EXT-7 | **complete — 2026-12-09** | `ad2f2fbaa` (EXT-5), `d96601c45` (EXT-6/7) |
 | P1 — shipped-behavior bugs | EXT-1, EXT-2, EXT-3, EXT-4, EXT-8, EXT-9, EXT-10, EXT-23 | **complete — 2026-12-09** | `d1cb34943` (EXT-1..4, EXT-23), `3015c613f` (EXT-8/9/10) |
-| P2 — parity features | EXT-11, EXT-12, EXT-13, EXT-14, EXT-22, EXT-24, EXT-25, EXT-26, EXT-27, EXT-30, EXT-33, EXT-35 | **in progress** — all shipped except EXT-25 and EXT-30; EXT-24 deferred by decision (EXT-33 with it) | `802891cf1`, `a8a3bfa39`, `b37a1910b`, `e5750148e`, `963ec0fdb`, `becc2027a` |
-| P3 — polish & decisions | EXT-15..EXT-21, EXT-28, EXT-29, EXT-31, EXT-32, EXT-34, EXT-36 | **in progress** — EXT-15, EXT-16, EXT-17, EXT-18 (partial: block explain action pending), EXT-19, EXT-20, EXT-21, EXT-28, EXT-29, EXT-31, EXT-32, EXT-34, EXT-36 shipped | `e83242258`, `46329ebba`, `ecc51455f`, `becc2027a`, `56c32bf40`, `56979a142`, `f118bf6b4` |
+| P2 — parity features | EXT-11, EXT-12, EXT-13, EXT-14, EXT-22, EXT-24, EXT-25, EXT-26, EXT-27, EXT-30, EXT-33, EXT-35 | **in progress** — all shipped except EXT-25; EXT-24 deferred by decision (EXT-33 with it) | `802891cf1`, `a8a3bfa39`, `b37a1910b`, `e5750148e`, `963ec0fdb`, `becc2027a`, `8bc2982c1` (EXT-30) |
+| P3 — polish & decisions | EXT-15..EXT-21, EXT-28, EXT-29, EXT-31, EXT-32, EXT-34, EXT-36 | **in progress** — EXT-15, EXT-16, EXT-17, EXT-18 (partial: block explain action pending), EXT-19, EXT-20, EXT-21, EXT-28, EXT-29, EXT-31, EXT-32, EXT-34, EXT-36 shipped; karaoke visual added (was Open Question 3) | `e83242258`, `46329ebba`, `ecc51455f`, `becc2027a`, `56c32bf40`, `56979a142`, `f118bf6b4`, `6bc9bce4a` |
 | Doc pass per phase | ARCH-019, superseded specs, ROADMAP | not started | — |
 
 ### Verification status (2026-12-09)
@@ -506,6 +506,13 @@ These rows depend on runtime behavior that a static audit cannot prove; reproduc
 - EXT-18 is partial: hover sentence highlight and per-block copy/speak ship, but
   the per-block **explain** action still needs the line-explanation surface
   wired into the panel — tracked as the remaining EXT-18 gap.
+- Round 5 also shipped the karaoke visual (`6bc9bce4a`), the web/mobile AI
+  loading design, and EXT-30 (`8bc2982c1`): the extension now stores the shared
+  `SettingsV2` blob under `lp_settings`, migrates the old flat keys once,
+  hydrates/PUTs `/user-settings` with ts-based LWW, and mirrors the flat keys so
+  the existing readers keep working. Manual verification still pending for the
+  karaoke clock, settings round-trip between web and extension, and the
+  AI loading design.
 
 ## Provenance index (audit reference)
 
