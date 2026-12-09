@@ -1091,5 +1091,8 @@
   },
   "back": {
     "message": "Voltar"
+  },
+  "phrases": {
+    "message": "Frases"
   }
 }

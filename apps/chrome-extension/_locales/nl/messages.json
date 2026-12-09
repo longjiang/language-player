@@ -1091,5 +1091,8 @@
   },
   "back": {
     "message": "Terug"
+  },
+  "phrases": {
+    "message": "Uitdrukkingen"
   }
 }

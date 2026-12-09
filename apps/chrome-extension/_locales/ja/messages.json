@@ -1091,5 +1091,8 @@
   },
   "back": {
     "message": "戻る"
+  },
+  "phrases": {
+    "message": "フレーズ"
   }
 }

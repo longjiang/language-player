@@ -1091,5 +1091,8 @@
   },
   "back": {
     "message": "Retour"
+  },
+  "phrases": {
+    "message": "Expressions"
   }
 }

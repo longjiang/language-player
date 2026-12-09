@@ -1091,5 +1091,8 @@
   },
   "back": {
     "message": "Назад"
+  },
+  "phrases": {
+    "message": "Фразы"
   }
 }

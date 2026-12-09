@@ -1091,5 +1091,8 @@
   },
   "back": {
     "message": "Zurück"
+  },
+  "phrases": {
+    "message": "Wendungen"
   }
 }

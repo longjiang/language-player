@@ -1091,5 +1091,8 @@
   },
   "back": {
     "message": "뒤로"
+  },
+  "phrases": {
+    "message": "문구"
   }
 }

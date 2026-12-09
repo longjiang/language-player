@@ -1091,5 +1091,8 @@
   },
   "back": {
     "message": "Atrás"
+  },
+  "phrases": {
+    "message": "Frases"
   }
 }

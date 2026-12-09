@@ -1015,6 +1015,66 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
     };
   }, [token, l1Code, l2Code]);
 
+  // SPEC-135 EXT-25: a multi-word selection also yields canonical phrase cards
+  // from /extract-phrases (web selection popup parity). Each phrase is looked up
+  // through the normal dictionary chain; the cards render below the entries.
+  const [phraseCards, setPhraseCards] = useState<DictionaryEntry[]>([]);
+  const [phraseLoading, setPhraseLoading] = useState(false);
+  useEffect(() => {
+    setPhraseCards([]);
+    // Selections arrive as lemma-less tokens; single words use the normal card.
+    if (token.lemmas.length > 0 || !token.text.trim().includes(' ')) return;
+    let cancelled = false;
+    const controller = new AbortController();
+    setPhraseLoading(true);
+    (async () => {
+      try {
+        const res = await apiFetch(`${API_BASE}/extract-phrases`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: token.text, lang: baseCode(l2Code) }),
+          signal: controller.signal,
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const phrases = Array.isArray(data?.phrases)
+          ? (data.phrases as unknown[]).filter((phrase): phrase is string => typeof phrase === 'string' && phrase.trim().length > 0)
+          : [];
+        if (phrases.length === 0 || cancelled) return;
+        const results: DictionaryEntry[] = [];
+        for (const phrase of phrases) {
+          if (cancelled) break;
+          const cached = getCachedEntries(baseCode(l2Code), phrase) ?? getCachedEntries(l2Code, phrase);
+          if (cached && cached.length > 0) {
+            results.push(...cached);
+            continue;
+          }
+          try {
+            const found = await fetchEntries(phrase, l2Code, l1Code, controller.signal);
+            if (found.length > 0) {
+              setCachedEntries(baseCode(l2Code), phrase, found);
+              results.push(...found);
+            }
+          } catch {
+            // Skip a phrase that could not be looked up.
+          }
+        }
+        if (cancelled) return;
+        const seen = new Set<string>();
+        setPhraseCards(results.filter((entry) => {
+          if (seen.has(entry.id)) return false;
+          seen.add(entry.id);
+          return true;
+        }));
+      } catch (err: any) {
+        if (!cancelled && err?.name !== 'AbortError') logwarn('[DICT] phrase extraction failed', err);
+      } finally {
+        if (!cancelled) setPhraseLoading(false);
+      }
+    })();
+    return () => { cancelled = true; controller.abort(); };
+  }, [token.text, token.lemmas.length, l2Code, l1Code]);
+
   const chatRef = useRef<ChatMessage[]>([]);
   const initialStartedRef = useRef(false);
   useEffect(() => { chatRef.current = chat; }, [chat]);
@@ -1501,6 +1561,29 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
               />
             ))}
           </>
+        )}
+
+        {/* SPEC-135 EXT-25: canonical phrase cards for a multi-word selection. */}
+        {phraseLoading && <EntryCardSkeleton />}
+        {!phraseLoading && phraseCards.length > 0 && (
+          <div className="lpv-dict-phrases">
+            <div className="lpv-dict-phrases-title">{t('phrases')}</div>
+            {phraseCards.map((entry) => (
+              <EntryRow
+                key={`phrase-${entry.dictionary?.id ?? 'llm'}-${entry.id}`}
+                entry={entry}
+                l1Code={l1Code}
+                l2Code={l2Code}
+                tokenForm={entry.head}
+                contextText={contextText}
+                cueStartTime={cueStartTime}
+                videoTitle={videoTitle}
+                pageUrl={pageUrl}
+                pageTitle={pageTitle}
+                onRequireLogin={onRequireLogin}
+              />
+            ))}
+          </div>
         )}
       </div>
     </div>

@@ -1091,5 +1091,8 @@
   },
   "back": {
     "message": "Indietro"
+  },
+  "phrases": {
+    "message": "Frasi"
   }
 }

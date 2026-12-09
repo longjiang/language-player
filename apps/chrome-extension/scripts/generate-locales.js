@@ -47,6 +47,7 @@ const CSV_LOOKUP = {
   'readAloud': 'action.read_aloud',
   'lookUp': 'action.look_up',
   'back': 'action.back',
+  'phrases': 'label.phrases',
   'gettingAiResponse': 'msg.getting_ai_response',
   'aiSays': 'label.ai_says',
   'karaoke': 'label.karaoke',

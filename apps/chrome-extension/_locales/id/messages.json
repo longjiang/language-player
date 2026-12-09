@@ -1091,5 +1091,8 @@
   },
   "back": {
     "message": "Kembali"
+  },
+  "phrases": {
+    "message": "Frasa"
   }
 }
