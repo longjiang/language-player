@@ -866,5 +866,11 @@
   },
   "helpElsewhereBody": {
     "message": "收藏的单词、复习和订阅可在网页应用、iOS 与 Android 应用以及此扩展程序中使用。「在哪里学习」中有安装其他平台的链接。"
+  },
+  "saveReviewAnywhere": {
+    "message": "你可以在<web>网页</web>或<mobile>手机应用</mobile>中复习收藏的单词。"
+  },
+  "dismissPromo": {
+    "message": "不再显示"
   }
 }

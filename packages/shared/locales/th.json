@@ -1835,7 +1835,7 @@
         "read_on_phone": "อ่านต่อบนมือถือหรือแท็บเล็ต ตำแหน่งซิงก์กัน",
         "review_continue_mobile": "คุณสามารถทบทวนการ์ดเหล่านี้ต่อได้จาก<mobile>แอปมือถือ</mobile>",
         "review_continue_web": "คุณสามารถทบทวนการ์ดเหล่านี้ต่อบน<web>เว็บ</web>ได้",
-        "save_review_anywhere": "คุณสามารถทบทวนคำที่บันทึกไว้ได้บนเว็บหรือในแอปมือถือ",
+        "save_review_anywhere": "คุณสามารถทบทวนคำที่บันทึกไว้ได้บน<web>เว็บ</web>หรือใน<mobile>แอปมือถือ</mobile>",
         "send_to_computer": "ส่งไปยังคอมพิวเตอร์เพื่อติดตั้งส่วนขยาย",
         "streaming_shows": "เรียนจากรายการที่คุณดูอยู่แล้ว — ส่วนขยายเพิ่มคำบรรยายที่คลิกได้บน Netflix, Prime Video, Disney+, Hulu และ Max",
         "syncs_everywhere": "คำที่บันทึกและการทบทวนซิงก์กับ<webapp>เว็บแอป</webapp>และ<ext>ส่วนขยาย Chrome</ext>",

@@ -866,5 +866,11 @@
   },
   "helpElsewhereBody": {
     "message": "Zapisane słowa, powtórki i subskrypcja działają w aplikacji webowej, aplikacjach iOS i Android oraz w tym rozszerzeniu. W \"Gdzie się uczyć\" znajdziesz linki do instalacji kolejnej."
+  },
+  "saveReviewAnywhere": {
+    "message": "Możesz powtarzać zapisane słowa w <web>przeglądarce</web> lub w <mobile>aplikacji mobilnej</mobile>."
+  },
+  "dismissPromo": {
+    "message": "Nie pokazuj więcej"
   }
 }

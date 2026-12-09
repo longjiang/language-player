@@ -225,3 +225,44 @@ body,
   font-family: 'Inter', 'Amazon Ember', 'Helvetica Neue', Arial,
     'LP Phonetic', 'Andika', sans-serif;
 }
+
+/* SPEC-133 C2 — review hand-off under the Save button. Dismissible for good. */
+.lpv-dict-review-promo {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px 30px 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.lpv-dict-review-promo-text {
+  margin: 0;
+}
+
+.lpv-dict-review-promo-link {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.lpv-dict-review-promo-dismiss {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground, #6b7280);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.lpv-dict-review-promo-dismiss:hover {
+  color: var(--foreground, #111827);
+}

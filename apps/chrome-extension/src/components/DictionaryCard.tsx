@@ -17,6 +17,13 @@ import type { LemmatizedToken, DictionaryEntry, SavedWordContext, SavedLexicalIt
 import { formatProficiencyLevel, primaryScale, shouldShowLevel, isHanLanguage, glyphLangTag } from '@langplayer/shared';
 import { baseCode, formatPronunciation, getCachedEntries, setCachedEntries, getL1CachedEntries, setL1CachedEntry, subscribeToCache, isLatinPhonetic } from '@langplayer/utils';
 import { useSavedWords } from './SavedWordsProvider';
+import { languagePlayerPath, LANGUAGE_PLAYER_URL } from '../web-links';
+import {
+  dismissPromoForAccount,
+  isPromoDismissedForAccount,
+  REVIEW_BANNER_PROMO,
+} from '../promo-dismissals';
+import { renderTaggedText } from '../tagged-text';
 import { API_BASE } from '../api-config';
 import { fetchInflectedForms } from '../saved-words';
 import { apiFetch } from '../api-fetch';
@@ -303,9 +310,13 @@ interface EntryRowProps {
   pageTitle?: string;
   /** Opens the login dialog when the user taps Save while logged out. */
   onRequireLogin?: () => void;
+  /** SPEC-133 C2 — review hand-off banner, shown only under the first entry's
+   *  save button and only after the word has been saved. */
+  showReviewPromo?: boolean;
+  onDismissReviewPromo?: () => void;
 }
 
-const EntryRow: React.FC<EntryRowProps> = React.memo(({ entry, l1Code, l2Code, tokenForm, contextText, cueStartTime, videoTitle, pageUrl, pageTitle, onRequireLogin }) => {
+const EntryRow: React.FC<EntryRowProps> = React.memo(({ entry, l1Code, l2Code, tokenForm, contextText, cueStartTime, videoTitle, pageUrl, pageTitle, onRequireLogin, showReviewPromo, onDismissReviewPromo }) => {
   const { savedWords, saveWord, removeSavedWord, isLoggedIn, loading: wordsLoading } = useSavedWords();
   const [saving, setSaving] = useState(false);
 
@@ -570,6 +581,47 @@ const EntryRow: React.FC<EntryRowProps> = React.memo(({ entry, l1Code, l2Code, t
             <span className="lpv-entry-save-label">{isSaved ? t('saved') : t('save')}</span>
           </button>
         </div>
+
+        {/* SPEC-133 C2 — the review hand-off, directly under the Save button and
+            only once the word is actually saved (so "your saved words" is true).
+            Dismissible for good, per account, `browser` scope. */}
+        {showReviewPromo && isSaved && (
+          <div className="lpv-dict-review-promo" role="note">
+            <p className="lpv-dict-review-promo-text">
+              {renderTaggedText(t('saveReviewAnywhere'), {
+                web: (chunks) => (
+                  <a
+                    href={languagePlayerPath(l1Code, l2Code, 'review')}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="lpv-dict-review-promo-link"
+                  >
+                    {chunks}
+                  </a>
+                ),
+                mobile: (chunks) => (
+                  <a
+                    href={`${LANGUAGE_PLAYER_URL}/get-apps#mobile`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="lpv-dict-review-promo-link"
+                  >
+                    {chunks}
+                  </a>
+                ),
+              })}
+            </p>
+            <button
+              type="button"
+              onClick={onDismissReviewPromo}
+              className="lpv-dict-review-promo-dismiss"
+              aria-label={t('dismissPromo')}
+              title={t('dismissPromo')}
+            >
+              ×
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -597,6 +649,28 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
   onRequireLogin,
 }) => {
   const [entries, setEntries] = useState<DictionaryEntry[]>([]);
+
+  // SPEC-133 C2 — dismissal state for the review banner. `null` while it is
+  // being read, so the banner cannot flash before it hides.
+  const [reviewPromoDismissed, setReviewPromoDismissed] = useState<boolean | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    isPromoDismissedForAccount(REVIEW_BANNER_PROMO)
+      .then((dismissed) => {
+        if (!cancelled) setReviewPromoDismissed(dismissed);
+      })
+      .catch(() => {
+        if (!cancelled) setReviewPromoDismissed(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const dismissReviewPromo = useCallback(() => {
+    setReviewPromoDismissed(true);
+    void dismissPromoForAccount(REVIEW_BANNER_PROMO);
+  }, []);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -1035,7 +1109,7 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
 
         {!loading && !error && entries.length > 0 && (
           <>
-            {entries.map((entry) => (
+            {entries.map((entry, index) => (
               <EntryRow
                 key={`${entry.dictionary?.id ?? 'llm'}-${entry.id}`}
                 entry={entry}
@@ -1048,6 +1122,8 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
                 pageUrl={pageUrl}
                 pageTitle={pageTitle}
                 onRequireLogin={onRequireLogin}
+                showReviewPromo={index === 0 && reviewPromoDismissed === false}
+                onDismissReviewPromo={dismissReviewPromo}
               />
             ))}
           </>

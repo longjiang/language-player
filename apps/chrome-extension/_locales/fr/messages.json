@@ -866,5 +866,11 @@
   },
   "helpElsewhereBody": {
     "message": "Vos mots enregistrés, vos révisions et votre abonnement fonctionnent dans l'application web, les applications iOS et Android, et cette extension. Où étudier contient les liens pour en installer une autre."
+  },
+  "saveReviewAnywhere": {
+    "message": "Vous pouvez réviser vos mots enregistrés sur le <web>web</web> ou depuis l'<mobile>app mobile</mobile>."
+  },
+  "dismissPromo": {
+    "message": "Ne plus afficher"
   }
 }

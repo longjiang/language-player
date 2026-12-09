@@ -866,5 +866,11 @@
   },
   "helpElsewhereBody": {
     "message": "Gespeicherte Wörter, Wiederholungen und dein Abonnement funktionieren in der Web-App, den iOS- und Android-Apps und in dieser Erweiterung. Unter „Wo du lernst\" findest du die Links zum Installieren einer weiteren."
+  },
+  "saveReviewAnywhere": {
+    "message": "Du kannst deine gespeicherten Wörter im <web>Web</web> oder in der <mobile>Handy-App</mobile> wiederholen."
+  },
+  "dismissPromo": {
+    "message": "Nicht mehr anzeigen"
   }
 }

@@ -1835,7 +1835,7 @@
         "read_on_phone": "Telefon veya tablette oku — konumun eşitlenir",
         "review_continue_mobile": "Bu kartları <mobile>mobil uygulamada</mobile> tekrar etmeye devam edebilirsiniz.",
         "review_continue_web": "Bu kartları <web>web</web> üzerinde tekrar etmeye devam edebilirsiniz.",
-        "save_review_anywhere": "Kaydedilen kelimeleri web üzerinde veya mobil uygulamada tekrar edebilirsiniz.",
+        "save_review_anywhere": "Kaydedilen kelimeleri <web>web</web> üzerinde veya <mobile>mobil uygulamada</mobile> tekrar edebilirsiniz.",
         "send_to_computer": "Uzantıyı eklemek için bunu bilgisayarınıza gönderin",
         "streaming_shows": "Zaten izlediğiniz dizilerle öğrenin — uzantı Netflix, Prime Video, Disney+, Hulu ve Max'te tıklanabilir altyazı ekler",
         "syncs_everywhere": "Kaydedilen kelimeler ve tekrarlar <webapp>web uygulaması</webapp> ve <ext>Chrome uzantısı</ext> ile eşitlenir.",

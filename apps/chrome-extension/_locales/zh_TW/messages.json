@@ -866,5 +866,11 @@
   },
   "helpElsewhereBody": {
     "message": "收藏的單字、複習和訂閱可在網頁應用程式、iOS 與 Android 應用程式以及此擴充功能中使用。「在哪裡學習」中有安裝其他平台的連結。"
+  },
+  "saveReviewAnywhere": {
+    "message": "你可以在<web>網頁</web>或<mobile>手機應用程式</mobile>中複習收藏的單字。"
+  },
+  "dismissPromo": {
+    "message": "不再顯示"
   }
 }

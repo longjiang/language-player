@@ -1835,7 +1835,7 @@
         "read_on_phone": "スマートフォンやタブレットで続きを読めます",
         "review_continue_mobile": "<mobile>モバイルアプリ</mobile>でこのカードの復習を続けられます。",
         "review_continue_web": "<web>ウェブ</web>でこのカードの復習を続けられます。",
-        "save_review_anywhere": "保存した単語はウェブでもモバイルアプリでも復習できます。",
+        "save_review_anywhere": "保存した単語は<web>ウェブ</web>でも<mobile>モバイルアプリ</mobile>でも復習できます。",
         "send_to_computer": "拡張機能を追加するにはパソコンに送ってください",
         "streaming_shows": "いつも見ている番組で学ぶ——拡張機能がNetflix、Prime Video、Disney+、Hulu、Maxにクリック可能な字幕を追加します",
         "syncs_everywhere": "保存した単語と復習は<webapp>ウェブアプリ</webapp>と<ext>Chrome拡張機能</ext>に同期されます。",

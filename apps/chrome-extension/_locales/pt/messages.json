@@ -866,5 +866,11 @@
   },
   "helpElsewhereBody": {
     "message": "As palavras salvas, a revisão e a sua assinatura funcionam no app web, nos apps iOS e Android e nesta extensão. Em \"Onde estudar\" estão os links para instalar outro."
+  },
+  "saveReviewAnywhere": {
+    "message": "Pode revisar as palavras salvas na <web>web</web> ou no <mobile>app móvel</mobile>."
+  },
+  "dismissPromo": {
+    "message": "Não mostrar novamente"
   }
 }

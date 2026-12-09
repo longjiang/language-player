@@ -866,5 +866,11 @@
   },
   "helpElsewhereBody": {
     "message": "Từ đã lưu, ôn tập và gói đăng ký hoạt động trên ứng dụng web, ứng dụng iOS và Android, và tiện ích này. Liên kết cài đặt nền tảng khác nằm trong \"Học ở đâu\"."
+  },
+  "saveReviewAnywhere": {
+    "message": "Bạn có thể ôn từ đã lưu trên <web>web</web> hoặc trong <mobile>ứng dụng di động</mobile>."
+  },
+  "dismissPromo": {
+    "message": "Không hiển thị lại"
   }
 }

@@ -1805,7 +1805,7 @@
         "read_on_phone": "在手機或平板上閱讀，進度自動同步",
         "review_continue_mobile": "你可以在<mobile>手機應用程式</mobile>中繼續複習這些卡片。",
         "review_continue_web": "你可以在<web>網頁</web>上繼續複習這些卡片。",
-        "save_review_anywhere": "你可以在網頁或手機應用程式中複習收藏的單字。",
+        "save_review_anywhere": "你可以在<web>網頁</web>或<mobile>手機應用程式</mobile>中複習收藏的單字。",
         "send_to_computer": "傳送到你的電腦以安裝擴充功能",
         "streaming_shows": "用你已經在看的劇學習——擴充功能為 Netflix、Prime Video、Disney+、Hulu 和 Max 加入可點擊字幕",
         "syncs_everywhere": "收藏的單字和複習進度會同步到<webapp>網頁應用程式</webapp>和<ext>Chrome 擴充功能</ext>。",

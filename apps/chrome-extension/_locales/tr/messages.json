@@ -866,5 +866,11 @@
   },
   "helpElsewhereBody": {
     "message": "Kaydedilen kelimeler, tekrarlar ve aboneliğiniz web uygulamasında, iOS ve Android uygulamalarında ve bu uzantıda çalışır. Başka birini kurmak için bağlantılar \"Nerede çalışmalı\" bölümünde."
+  },
+  "saveReviewAnywhere": {
+    "message": "Kaydedilen kelimeleri <web>web</web> üzerinde veya <mobile>mobil uygulamada</mobile> tekrar edebilirsiniz."
+  },
+  "dismissPromo": {
+    "message": "Bir daha gösterme"
   }
 }

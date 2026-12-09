@@ -866,5 +866,11 @@
   },
   "helpElsewhereBody": {
     "message": "Kata tersimpan, ulangan, dan langganan Anda berfungsi di aplikasi web, aplikasi iOS dan Android, serta ekstensi ini. Di \"Di mana belajar\" ada tautan untuk memasang yang lain."
+  },
+  "saveReviewAnywhere": {
+    "message": "Anda bisa mengulang kata tersimpan di <web>web</web> atau dari <mobile>aplikasi seluler</mobile>."
+  },
+  "dismissPromo": {
+    "message": "Jangan tampilkan lagi"
   }
 }

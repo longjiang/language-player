@@ -866,5 +866,11 @@
   },
   "helpElsewhereBody": {
     "message": "Saved words, reviews and your subscription work on the web app, the iOS and Android apps, and in this extension. Where to study has the links to install another one."
+  },
+  "saveReviewAnywhere": {
+    "message": "You can review your saved words on the <web>web</web> or from our <mobile>mobile app</mobile>."
+  },
+  "dismissPromo": {
+    "message": "Don't show this again"
   }
 }

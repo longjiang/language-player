@@ -866,5 +866,11 @@
   },
   "helpElsewhereBody": {
     "message": "保存した単語、復習、サブスクリプションは、ウェブアプリ、iOS・Androidアプリ、そしてこの拡張機能で使えます。他の端末へのインストール用リンクは「どこで学ぶか」にあります。"
+  },
+  "saveReviewAnywhere": {
+    "message": "保存した単語は<web>ウェブ</web>でも<mobile>モバイルアプリ</mobile>でも復習できます。"
+  },
+  "dismissPromo": {
+    "message": "今後表示しない"
   }
 }

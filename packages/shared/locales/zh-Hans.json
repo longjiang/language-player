@@ -1813,7 +1813,7 @@
         "read_on_phone": "在手机或平板上阅读，进度自动同步",
         "review_continue_mobile": "你可以在<mobile>手机应用</mobile>中继续复习这些卡片。",
         "review_continue_web": "你可以在<web>网页</web>上继续复习这些卡片。",
-        "save_review_anywhere": "你可以在网页或手机应用中复习收藏的单词。",
+        "save_review_anywhere": "你可以在<web>网页</web>或<mobile>手机应用</mobile>中复习收藏的单词。",
         "send_to_computer": "发送到你的电脑以安装扩展程序",
         "streaming_shows": "用你已经在看的剧学习——扩展程序为 Netflix、Prime Video、Disney+、Hulu 和 Max 添加可点击字幕",
         "syncs_everywhere": "收藏的单词和复习进度会同步到<webapp>网页应用</webapp>和<ext>Chrome 扩展程序</ext>。",

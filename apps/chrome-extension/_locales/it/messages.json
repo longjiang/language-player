@@ -866,5 +866,11 @@
   },
   "helpElsewhereBody": {
     "message": "Parole salvate, ripasso e abbonamento funzionano nell'app web, nelle app iOS e Android e in questa estensione. In \"Dove studiare\" ci sono i link per installarne un'altra."
+  },
+  "saveReviewAnywhere": {
+    "message": "Puoi ripassare le parole salvate sul <web>web</web> o dall'<mobile>app mobile</mobile>."
+  },
+  "dismissPromo": {
+    "message": "Non mostrare più"
   }
 }

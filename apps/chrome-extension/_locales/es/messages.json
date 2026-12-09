@@ -866,5 +866,11 @@
   },
   "helpElsewhereBody": {
     "message": "Las palabras guardadas, el repaso y tu suscripción funcionan en la app web, las apps de iOS y Android y esta extensión. En \"Dónde estudiar\" están los enlaces para instalar otra."
+  },
+  "saveReviewAnywhere": {
+    "message": "Puedes repasar tus palabras guardadas en la <web>web</web> o desde la <mobile>app móvil</mobile>."
+  },
+  "dismissPromo": {
+    "message": "No volver a mostrar esto"
   }
 }

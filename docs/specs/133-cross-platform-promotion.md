@@ -423,9 +423,9 @@ The earlier draft proposed a side-panel footer for "these words", which had no
 referent until something was saved, and then a quiet line under the Save button.
 The owner's decision is a **dismissible banner** in that position: inside
 [`DictionaryCard.tsx`](../../apps/chrome-extension/src/components/DictionaryCard.tsx),
-directly under the Save/bookmark button — the card the side panel and the
-page-dictionary popup already share, so one implementation covers both (whether
-the in-page popup should show it is §14 Q2).
+directly under the Save/bookmark button. The card is rendered by the **in-page
+dictionary popup only** — the side panel has not used dictionary cards for a
+long time, and the owner confirmed that is where it belongs (§14 Q2 resolved).
 
 - **Dismissible, once and for all.** A visible × (and an accessible label) writes
   the dismissal to the synced per-account map (§9.5) under the `browser` scope,
@@ -744,11 +744,10 @@ get no anchor param.
    `ACQUISITION_SOURCES`? It is the only end-to-end measurement available, but
    it changes a shared constant used by web and mobile, and needs 18
    translations. Recommended: yes, in P3.
-2. **Does C2's banner also appear in the page-dictionary popup?**
-   `DictionaryCard` is shared by the side panel and the in-page popup, so the
-   banner would land in both for free — but the in-page popup is a transient
-   lookup on someone else's website, and a dismissible banner there risks layout
-   jank and a poorer first impression. Recommended: side panel only, for v1.
+2. ~~Does C2's banner also appear in the page-dictionary popup?~~ **Resolved:
+   in-page popup only.** The owner corrected the premise — the side panel has not
+   rendered dictionary cards for a long time, so `DictionaryCard` is the popup's
+   component and the banner lands exactly there.
 3. **Should the review footer / C2 banner appear for a learner with zero saved
    words?** C2 is gated on a save, so it is moot there; A8/B4 sit at the bottom
    of a review session, which already implies saved words. Recommended: no extra
@@ -860,7 +859,7 @@ web, `typecheck` per package, `build.mjs` for the extension).
 | 3 | Web: destination + quiet rows | `/get-apps` page with authored ids, landing `PLATFORM_LINKS`, About rows (A2), review footer (A8, gated to the live review flow) | ✅ 2026-12-08 |
 | 4 | Mobile: quiet rows | About card + sync line (B1, B3), review footer (B4), share-to-computer (B2), Web Reader notice (B5) | ✅ 2026-12-08 |
 | 5 | Extension: quiet rows | Popup row (C1), About rows (C3), Help entry (C4); flat keys through `generate-locales.js` | ✅ 2026-12-08 |
-| 6 | Extension: C2 banner | Dismissible banner under Save, synced `browser:` dismissal | ⬜ |
+| 6 | Extension: C2 banner | Dismissible banner under Save, synced `browser:` dismissal | ✅ 2026-12-08 |
 | 7 | Web: contextual cards | Watch page (A5), Explore (A6), Web Reader (A7), Reader/EPUB (A4), dismissal wiring | ⬜ |
 | 8 | Verification | `npx turbo typecheck`, `npm run build:check -w apps/web`, extension build, §11 checklist | ⬜ |
 

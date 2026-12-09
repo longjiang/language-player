@@ -866,5 +866,11 @@
   },
   "helpElsewhereBody": {
     "message": "저장한 단어, 복습, 구독은 웹 앱, iOS 및 Android 앱, 그리고 이 확장 프로그램에서 작동합니다. 다른 곳에 설치할 링크는 \"어디서 공부할까요\"에 있습니다."
+  },
+  "saveReviewAnywhere": {
+    "message": "저장한 단어는 <web>웹</web>이나 <mobile>모바일 앱</mobile>에서 복습할 수 있습니다."
+  },
+  "dismissPromo": {
+    "message": "다시 표시하지 않기"
   }
 }

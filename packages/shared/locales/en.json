@@ -1883,7 +1883,7 @@
         "read_on_phone": "Read on your phone or tablet — your place syncs",
         "review_continue_mobile": "You can continue reviewing these cards from the <mobile>mobile app</mobile>.",
         "review_continue_web": "You can continue reviewing these cards on the <web>web</web>.",
-        "save_review_anywhere": "You can review your saved words on the web or from our mobile app.",
+        "save_review_anywhere": "You can review your saved words on the <web>web</web> or from our <mobile>mobile app</mobile>.",
         "send_to_computer": "Send this to your computer to add the extension",
         "streaming_shows": "Learn from the shows you already watch — the extension adds clickable subtitles on Netflix, Prime Video, Disney+, Hulu and Max",
         "syncs_everywhere": "Saved words and reviews sync to the <webapp>web app</webapp> and the <ext>Chrome browser extension</ext>.",

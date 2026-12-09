@@ -50,6 +50,8 @@ const CSV_LOOKUP = {
   'iosApp': 'platform.ios_title',
   'androidApp': 'platform.android_title',
   'helpElsewhereTitle': 'promo.elsewhere',
+  'saveReviewAnywhere': 'promo.save_review_anywhere',
+  'dismissPromo': 'promo.dont_show_again',
   'help': 'title.docs',
   'about': 'title.about',
   'account': 'title.profile',
