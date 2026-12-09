@@ -1073,5 +1073,14 @@
   },
   "stop": {
     "message": "หยุด"
+  },
+  "gettingAiResponse": {
+    "message": "กำลังรับการตอบกลับจาก DeepSeek..."
+  },
+  "aiSays": {
+    "message": "DeepSeek กล่าวว่า:"
+  },
+  "karaoke": {
+    "message": "โหมดคาราโอเกะ"
   }
 }

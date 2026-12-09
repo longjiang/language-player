@@ -1073,5 +1073,14 @@
   },
   "stop": {
     "message": "Dừng"
+  },
+  "gettingAiResponse": {
+    "message": "Đang nhận phản hồi từ DeepSeek..."
+  },
+  "aiSays": {
+    "message": "DeepSeek nói:"
+  },
+  "karaoke": {
+    "message": "Chế độ karaoke"
   }
 }

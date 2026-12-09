@@ -15,6 +15,9 @@ import { logerr } from './i18n';
 export interface PlaybackSettings {
   /** Smooth-scroll the transcript to the active cue when it changes. */
   smoothScroll: boolean;
+  /** SPEC-135 karaoke visual: dim words that have not been spoken yet on the
+   *  active line (web default-on karaoke). */
+  karaokeMode: boolean;
 }
 
 export interface SpeechSettings {
@@ -27,6 +30,8 @@ export interface SpeechSettings {
 export const DEFAULT_PLAYBACK: PlaybackSettings = {
   // SPEC-135 EXT-19: web's shared default is off (types.ts smoothScroll: false).
   smoothScroll: false,
+  // Web's shared default is on (types.ts karaokeMode: true).
+  karaokeMode: true,
 };
 
 export const DEFAULT_SPEECH: SpeechSettings = {

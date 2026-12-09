@@ -1073,5 +1073,14 @@
   },
   "stop": {
     "message": "停止"
+  },
+  "gettingAiResponse": {
+    "message": "正在获取 DeepSeek 的回复..."
+  },
+  "aiSays": {
+    "message": "DeepSeek 说："
+  },
+  "karaoke": {
+    "message": "卡拉OK模式"
   }
 }

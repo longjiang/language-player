@@ -1073,5 +1073,14 @@
   },
   "stop": {
     "message": "停止"
+  },
+  "gettingAiResponse": {
+    "message": "DeepSeekからの応答を取得中..."
+  },
+  "aiSays": {
+    "message": "DeepSeekは言う："
+  },
+  "karaoke": {
+    "message": "カラオケモード"
   }
 }

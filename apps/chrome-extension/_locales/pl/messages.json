@@ -1073,5 +1073,14 @@
   },
   "stop": {
     "message": "Zatrzymaj"
+  },
+  "gettingAiResponse": {
+    "message": "Otrzymywanie odpowiedzi od DeepSeek..."
+  },
+  "aiSays": {
+    "message": "DeepSeek mówi:"
+  },
+  "karaoke": {
+    "message": "Tryb karaoke"
   }
 }

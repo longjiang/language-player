@@ -1073,5 +1073,14 @@
   },
   "stop": {
     "message": "Berhenti"
+  },
+  "gettingAiResponse": {
+    "message": "Mendapatkan respons dari DeepSeek..."
+  },
+  "aiSays": {
+    "message": "DeepSeek berkata:"
+  },
+  "karaoke": {
+    "message": "Mode karaoke"
   }
 }

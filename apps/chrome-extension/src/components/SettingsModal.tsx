@@ -510,6 +510,8 @@ function PlaybackSettings({ playback, update }: { playback: PlaybackSettings; up
     <div className="lpv-settings-section">
       <h3>{t('playback')}</h3>
       <ToggleRow label={t('smoothScroll')} checked={playback.smoothScroll} onCheckedChange={(checked) => update({ smoothScroll: checked })} />
+      {/* SPEC-135 karaoke visual: dim unspoken words on the active subtitle line. */}
+      <ToggleRow label={t('karaoke')} checked={playback.karaokeMode} onCheckedChange={(checked) => update({ karaokeMode: checked })} />
     </div>
   );
 }

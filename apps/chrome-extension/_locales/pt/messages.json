@@ -1073,5 +1073,14 @@
   },
   "stop": {
     "message": "Parar"
+  },
+  "gettingAiResponse": {
+    "message": "Obtendo resposta do DeepSeek..."
+  },
+  "aiSays": {
+    "message": "DeepSeek diz:"
+  },
+  "karaoke": {
+    "message": "Modo karaokê"
   }
 }

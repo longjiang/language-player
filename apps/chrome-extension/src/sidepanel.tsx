@@ -149,6 +149,8 @@ function SidePanelApp() {
   const [l1Code, setL1Code] = useState('en');
   const [l2Code, setL2Code] = useState('en');
   const [selectedTab, setSelectedTab] = useState<SidePanelTab>('subtitles');
+  /** SPEC-135 karaoke visual: playback clock pushed by the content script. */
+  const [currentTime, setCurrentTime] = useState(0);
   const [theme, setTheme] = useState<Theme>('system');
   const [subtitleRequesting, setSubtitleRequesting] = useState(false);
   const [languagePickerOpen, setLanguagePickerOpen] = useState(false);
@@ -453,6 +455,8 @@ function SidePanelApp() {
         setPanelLoading(false);
         setPanelError(null);
         if (msg.state?.lookup) setLookup(msg.state.lookup);
+      } else if (msg.action === 'playbackTime') {
+        if (typeof msg.time === 'number') setCurrentTime(msg.time);
       } else if (msg.action === 'pageLookup') {
         setLookup(msg.payload);
       } else if (msg.action === 'pageModalEvent') {
@@ -758,6 +762,7 @@ function SidePanelApp() {
         <TranscriptAppInner
           cues={videoState.cues}
           activeCueIdx={videoState.activeCueIdx}
+          currentTime={currentTime}
           l2Code={videoState.l2Code}
           l1Code={videoState.l1Code}
           onSeekTo={handleSeek}

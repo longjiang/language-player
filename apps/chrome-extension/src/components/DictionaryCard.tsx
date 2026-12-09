@@ -1364,6 +1364,11 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
             )}
             {isPro && (
               <>
+                <div className="lpv-chat-header">
+                  <Sparkles size={12} />
+                  <span>{t('aiSays')}</span>
+                  {chatBusy && <span className="lpv-spinner lpv-spinner-sm" aria-hidden="true" />}
+                </div>
                 <div className="lpv-chat" role="log" aria-live="polite">
                   {chat.map((message) => (
                     <div
@@ -1374,7 +1379,7 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
                         ? <Markdown text={message.text} />
                         : message.failed
                           ? <span className="lpv-chat-failed">{t('aiChatReplyFailed')}</span>
-                          : <div className="lpv-explain-loading"><span className="lpv-spinner" /> {t('aiThinking')}</div>}
+                          : <div className="lpv-explain-loading"><span className="lpv-spinner lpv-spinner-sm" /> {t('gettingAiResponse')}</div>}
                       {message.role === 'assistant' && message.text && (
                         <div className="lpv-chat-actions">
                           <button

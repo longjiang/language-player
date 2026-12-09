@@ -1073,5 +1073,14 @@
   },
   "stop": {
     "message": "Durdur"
+  },
+  "gettingAiResponse": {
+    "message": "DeepSeek'ten yanıt alınıyor..."
+  },
+  "aiSays": {
+    "message": "DeepSeek diyor ki:"
+  },
+  "karaoke": {
+    "message": "Karaoke Modu"
   }
 }

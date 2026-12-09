@@ -52,6 +52,9 @@ interface SubtitleCue {
 interface TranscriptAppProps {
   cues: SubtitleCue[];
   activeCueIdx: number;
+  /** Current playback time (seconds), pushed by the content script for the
+   *  karaoke word-highlighting clock (SPEC-135 karaoke visual). */
+  currentTime?: number;
   l2Code: string;
   l1Code: string;
   onSeekTo: (timeSec: number) => void;
@@ -121,6 +124,8 @@ interface TokenizedLineProps {
   byeonggi?: boolean;
   /** SPEC-135 EXT-31 / EXT-11: zh script preference (true = traditional). */
   useTraditional?: boolean;
+  /** SPEC-135 karaoke visual: false = not spoken yet (dimmed). */
+  isKaraokeSpoken?: boolean;
   onClickLine: () => void;
   onTokenClick: (token: LemmatizedToken) => void;
   /** Bumped when the shared dictionary cache is populated (batch lookup). */
@@ -133,7 +138,7 @@ interface TokenizedLineProps {
 }
 
 const TokenizedLine: React.FC<TokenizedLineProps> = React.memo(
-  ({ text, l2Code, l1Code, isActive, tokenizeAhead, showPhonetics, phoneticsMode, quickGloss = false, hardWordsOnly = false, userLevel = 0, showDefinition = false, quizMode = false, byeonggi = false, useTraditional = false, onClickLine, onTokenClick, cacheVersion, selectionDictionary, onSelectionLookup }) => {
+  ({ text, l2Code, l1Code, isActive, tokenizeAhead, showPhonetics, phoneticsMode, quickGloss = false, hardWordsOnly = false, userLevel = 0, showDefinition = false, quizMode = false, byeonggi = false, useTraditional = false, karaokeProgress, onClickLine, onTokenClick, cacheVersion, selectionDictionary, onSelectionLookup }) => {
     const [visible, setVisible] = useState(false);
     const containerRef = useRef<HTMLSpanElement>(null);
     const { getTokens, isQueued, enqueue } = useBatchLemmatize();
@@ -168,6 +173,22 @@ const TokenizedLine: React.FC<TokenizedLineProps> = React.memo(
         return tokens;
       }
     }, [tokens, savedWords, l2Code, text]);
+
+    // SPEC-135 karaoke visual: cumulative word weights, so each word is
+    // "spoken" once the line's progress passes its share (web parity).
+    const karaokeWeights = useMemo(() => {
+      if (karaokeProgress === undefined || !displayTokens) return null;
+      const weights = displayTokens.map((token) => (
+        token.lemmas.length === 0 ? 0 : karaokeWordWeight(token.text)
+      ));
+      const total = weights.reduce((sum, weight) => sum + weight, 0);
+      if (total <= 0) return null;
+      let cumulative = 0;
+      return weights.map((weight) => {
+        cumulative += weight;
+        return cumulative / total;
+      });
+    }, [displayTokens, karaokeProgress]);
 
     // Lines inside the lookahead window request tokenization even before they
     // scroll into view; the shared queue coalesces them into one batch.
@@ -259,6 +280,7 @@ const TokenizedLine: React.FC<TokenizedLineProps> = React.memo(
                 quizMode={quizMode}
                 byeonggi={byeonggi}
                 useTraditional={useTraditional}
+                isKaraokeSpoken={karaokeWeights ? karaokeProgress! >= karaokeWeights[i]! : undefined}
                 onClickLine={onClickLine}
                 onTokenClick={onTokenClick}
                 cacheVersion={cacheVersion}
@@ -305,6 +327,8 @@ interface TokenSpanProps {
   quizMode?: boolean;
   byeonggi?: boolean;
   useTraditional?: boolean;
+  /** SPEC-135 karaoke visual: 0–1 progress through this line. */
+  karaokeProgress?: number;
   onClickLine: () => void;
   onTokenClick: (token: LemmatizedToken) => void;
   /** Bumped when the shared dictionary cache is populated (batch lookup). */
@@ -312,7 +336,7 @@ interface TokenSpanProps {
 }
 
 const TokenSpan: React.FC<TokenSpanProps> = React.memo(
-  ({ token, l2Code, l1Code, isActive, showPhonetics, phoneticsMode, quickGloss = false, nextTokenIsSeparator = false, hardWordsOnly = false, userLevel = 0, showDefinition = false, quizMode = false, byeonggi = false, useTraditional = false, onClickLine, onTokenClick, cacheVersion }) => {
+  ({ token, l2Code, l1Code, isActive, showPhonetics, phoneticsMode, quickGloss = false, nextTokenIsSeparator = false, hardWordsOnly = false, userLevel = 0, showDefinition = false, quizMode = false, byeonggi = false, useTraditional = false, isKaraokeSpoken, onClickLine, onTokenClick, cacheVersion }) => {
     const { savedWordIdByForm } = useSavedWords();
 
     // Resolve the saved entry id (surface form first, then lemma forms) so the
@@ -442,6 +466,7 @@ const TokenSpan: React.FC<TokenSpanProps> = React.memo(
         className={`lpv-token-word${isSaved ? ' lpv-token-saved' : ''}${isQuizBlank ? ' lpv-token-quiz-blank' : ''}`}
         lang={glyphLangTag(l2Base, false)}
         dir={isRTL(l2Code) ? 'rtl' : 'ltr'}
+        style={isKaraokeSpoken === false ? { opacity: KARAOKE_DIM_OPACITY } : undefined}
       >
         {isQuizBlank
           ? '＿'.repeat(Math.max(1, [...token.text].length))
@@ -531,6 +556,8 @@ interface CueLineProps {
   quizMode?: boolean;
   byeonggi?: boolean;
   useTraditional?: boolean;
+  /** SPEC-135 karaoke visual: 0–1 progress through the active line. */
+  karaokeProgress?: number;
   onSeekTo: (timeSec: number) => void;
   onTokenClick: (token: LemmatizedToken, cue: SubtitleCue) => void;
   /** L1 translation text (empty string if not available/disabled) */
@@ -553,7 +580,7 @@ interface CueLineProps {
 }
 
 const CueLine: React.FC<CueLineProps> = React.memo(
-  ({ cue, index, isActive, tokenizeAhead, isPro, l2Code, l1Code, showPhonetics, phoneticsMode, quickGloss = false, hardWordsOnly = false, userLevel = 0, showDefinition = false, quizMode = false, byeonggi = false, useTraditional = false, onSeekTo, onTokenClick, translation, translationLoading = false, showTranslation, onExplainLine, explainLoading, localeVersion, cacheVersion, selectionDictionary, onSelectionLookup }) => {
+  ({ cue, index, isActive, tokenizeAhead, isPro, l2Code, l1Code, showPhonetics, phoneticsMode, quickGloss = false, hardWordsOnly = false, userLevel = 0, showDefinition = false, quizMode = false, byeonggi = false, useTraditional = false, karaokeProgress, onSeekTo, onTokenClick, translation, translationLoading = false, showTranslation, onExplainLine, explainLoading, localeVersion, cacheVersion, selectionDictionary, onSelectionLookup }) => {
     const [menuOpen, setMenuOpen] = useState(false);
     /** SPEC-135 EXT-15: on-demand line translation + speaking state. */
     const [manualTranslation, setManualTranslation] = useState<string | null>(null);
@@ -659,6 +686,7 @@ const CueLine: React.FC<CueLineProps> = React.memo(
             quizMode={quizMode}
             byeonggi={byeonggi}
             useTraditional={useTraditional}
+            karaokeProgress={karaokeProgress}
             onClickLine={handleClick}
             onTokenClick={handleTokenClickWithCue}
             cacheVersion={cacheVersion}
@@ -732,9 +760,28 @@ const EmptyState: React.FC<{ loadingL2?: string }> = ({ loadingL2 }) => (
 /** Font size percentages for text scale levels 0–4. */
 const TEXT_SCALE_SIZES = [87, 100, 112, 125, 150] as const;
 
+/** SPEC-135 karaoke visual: lead so the first word lights up as the line starts
+ *  (apps/web subtitle-display KARAOKE_LEAD_SECONDS). */
+const KARAOKE_LEAD_SECONDS = 0.15;
+/** Karaoke dim opacity for words that have not been spoken yet (web parity). */
+const KARAOKE_DIM_OPACITY = 0.4;
+
+/** Syllable/mora proxy used to distribute a line's karaoke progress across its
+ *  words (apps/web lib/tokenized-text-helpers.ts). */
+function karaokeWordWeight(text: string): number {
+  const trimmed = text.trim();
+  if (!trimmed) return 0;
+  const cjk = trimmed.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu);
+  if (cjk && cjk.length >= trimmed.length * 0.5) return cjk.length;
+  const vowelGroups = trimmed.match(/[aeiouyà-öø-ÿаеёиоуыэюяіїєæœαεηιουωάέήίόύώϊϋΐΰ]+/giu);
+  if (vowelGroups && vowelGroups.length > 0) return Math.max(1, vowelGroups.length);
+  return Math.max(1, trimmed.length);
+}
+
 export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
   cues,
   activeCueIdx,
+  currentTime = 0,
   l2Code,
   l1Code,
   onSeekTo,
@@ -769,6 +816,8 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
     leading: number;
   }>({ typeFace: 'default', textSize: 24, translationSize: 0.75, leading: 1.5 });
   const [smoothScroll, setSmoothScroll] = useState(DEFAULT_PLAYBACK.smoothScroll);
+  /** SPEC-135 karaoke visual: dim unspoken words on the active line (web default on). */
+  const [karaokeMode, setKaraokeMode] = useState(DEFAULT_PLAYBACK.karaokeMode);
   /** Phonetics scope: 'all' or 'hard' (Hard words only). Drives the per-word
    *  difficulty gate (apps/web token-span.tsx parity). */
   const [phoneticsScope, setPhoneticsScope] = useState<'all' | 'hard'>('all');
@@ -850,6 +899,7 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
         if (result.showGlossSaved !== undefined) setShowGlossSaved(result.showGlossSaved !== false);
         if (result.textScale !== undefined) setTextScale(result.textScale);
         if (result.extensionPlaybackSettings?.smoothScroll !== undefined) setSmoothScroll(result.extensionPlaybackSettings.smoothScroll);
+        if (result.extensionPlaybackSettings?.karaokeMode !== undefined) setKaraokeMode(result.extensionPlaybackSettings.karaokeMode !== false);
         if (result.phoneticsScope !== undefined) setPhoneticsScope(result.phoneticsScope === 'hard' ? 'hard' : 'all');
         const lv = (result as any).progressLevels?.[l2Code];
         if (typeof lv === 'number' && lv >= 1 && lv <= 7) setUserLevel(lv);
@@ -898,6 +948,7 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
       if (changes.showGlossSaved) setShowGlossSaved(changes.showGlossSaved.newValue !== false);
       if (changes.textScale) setTextScale(Math.max(0, Math.min(4, Number(changes.textScale.newValue) || 0)));
       if (changes.extensionPlaybackSettings?.newValue?.smoothScroll !== undefined) setSmoothScroll(changes.extensionPlaybackSettings.newValue.smoothScroll);
+      if (changes.extensionPlaybackSettings?.newValue?.karaokeMode !== undefined) setKaraokeMode(changes.extensionPlaybackSettings.newValue.karaokeMode !== false);
       if (changes.phoneticsScope) {
         const next = changes.phoneticsScope.newValue === 'hard' ? 'hard' : 'all';
         setPhoneticsScope(next);
@@ -1112,6 +1163,19 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
       ? 'system-ui, -apple-system, "Segoe UI", sans-serif'
       : (scriptFontFamily ?? 'inherit');
   const cueLeading = displaySettings.leading + (phoneticsMode === 'above' ? 0.3 : 0);
+  // SPEC-135 karaoke visual: progress through the active cue's duration, from
+  // the playback clock the content script pushes (~200 ms).
+  const activeCue = activeCueIdx >= 0 ? cues[activeCueIdx] : undefined;
+  let activeKaraokeProgress: number | undefined;
+  if (activeCue && karaokeMode) {
+    const duration = activeCue.end && activeCue.end > activeCue.start
+      ? activeCue.end - activeCue.start
+      : (cues[activeCueIdx + 1] ? cues[activeCueIdx + 1]!.start - activeCue.start : 5);
+    activeKaraokeProgress = duration > 0
+      ? Math.min(1, Math.max(0, (currentTime - activeCue.start + KARAOKE_LEAD_SECONDS) / duration))
+      : 0;
+  }
+
   const cueListStyle = {
     '--lpv-font-scale': TEXT_SCALE_SIZES[textScale] / 100,
     '--lpv-text-px': `${displaySettings.textSize}px`,
@@ -1143,6 +1207,7 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
             quizMode={quizMode}
             byeonggi={byeonggi}
             useTraditional={useTraditional}
+            karaokeProgress={i === activeCueIdx ? activeKaraokeProgress : undefined}
             onSeekTo={handleSeekTo}
             onTokenClick={handleTokenClick}
             translation={translated.get(i) || ''}

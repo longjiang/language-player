@@ -1073,5 +1073,14 @@
   },
   "stop": {
     "message": "중지"
+  },
+  "gettingAiResponse": {
+    "message": "DeepSeek에서 응답을 받는 중..."
+  },
+  "aiSays": {
+    "message": "딥시크가 말합니다:"
+  },
+  "karaoke": {
+    "message": "가라오케 모드"
   }
 }

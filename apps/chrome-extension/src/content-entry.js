@@ -104,6 +104,8 @@ let detectionTimer = null;
  *  setupKeyboard(). The panel UI itself lives in the side panel page, not the
  *  page DOM. */
 let panelOpen = false;
+/** SPEC-135 karaoke visual: throttled playback clock pushed to the side panel. */
+let lastPlaybackTimePushAt = 0;
 
 // ── L2 language state ────────────────────────────────────────────────────
 
@@ -1307,7 +1309,16 @@ function onTimeUpdate() {
           log('Trimmed cues:', trimmed.length, '(was', STATE.cues.length + ')');
         }
       }
-      updateActiveCue(getCurrentTime());
+      const timeSec = getCurrentTime();
+      updateActiveCue(timeSec);
+      // Karaoke word highlighting needs a sub-second clock; panel state only
+      // carries the active cue index. Push a light, throttled time message.
+      if (panelOpen && Date.now() - lastPlaybackTimePushAt > 200) {
+        lastPlaybackTimePushAt = Date.now();
+        try {
+          chrome.runtime.sendMessage({ action: 'playbackTime', time: timeSec }).catch(() => {});
+        } catch {}
+      }
     }
   });
 }
