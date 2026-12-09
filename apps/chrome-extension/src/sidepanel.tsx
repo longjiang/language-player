@@ -484,12 +484,15 @@ function SidePanelApp() {
         'theme',
       ]);
       // SPEC-086 §2.4: never fall back to a default pair. A pair counts as
-      // chosen only when BOTH codes are valid for their role; a stored pair
-      // from before this gate counts as completed (migrate the flag lazily so
-      // existing installs are not sent through setup).
+      // chosen only when BOTH codes are valid for their role, and the gate is
+      // decided from the pair itself — never from the completion flag alone, so
+      // a cleared/corrupt pair re-gates instead of silently using a half-empty
+      // language state. A stored pair from before this gate counts as completed
+      // (migrate the flag lazily so existing installs are not sent through
+      // setup); the flag is a record, not the decision input.
       const pairChosen = hasChosenLanguagePair(l1Language, l2Language);
       const setupDone = languageSetupCompleted === true;
-      if (setupDone || pairChosen) {
+      if (pairChosen) {
         if (!setupDone) {
           chrome.storage.local.set({ languageSetupCompleted: true }).catch(() => {});
           log('[SIDEPANEL] existing language pair found → marking language setup complete', {

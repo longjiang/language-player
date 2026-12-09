@@ -138,9 +138,11 @@ fresh install silently used `en`/`en` until the learner opened the language
 picker, so subtitle detection, tokenization, and translation all ran in the
 wrong language for every learner who never changed it.
 
-When the side panel opens and there is neither a valid stored pair nor a
-`languageSetupCompleted` flag, it renders a **setup gate** instead of the
-tabbed panel:
+When the side panel opens and there is no valid stored pair (both codes valid
+for their role), it renders a **setup gate** instead of the tabbed panel. The
+`languageSetupCompleted` flag records that setup ran; it is deliberately not
+the decision input, so a cleared or partially corrupt pair re-gates instead of
+silently running with a half-empty language state:
 
 1. **Layout.** The gate replaces the tab content under the top bar. Only the
    brand and the close control remain in the top bar — the language trigger and
@@ -167,7 +169,8 @@ tabbed panel:
    start normally.
 6. **Existing installs are not gated.** A valid stored pair counts as
    completed; the `languageSetupCompleted` flag is written lazily on the next
-   open so existing learners never see the gate.
+   open so existing learners never see the gate. A pair that is missing or
+   invalid for either role always gates again, even if the flag is set.
 
 ## 3. Profile and account menu
 

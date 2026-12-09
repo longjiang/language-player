@@ -803,10 +803,11 @@ profile trigger is a muted-grey person icon when logged out and the
 primary-tinted initial circle when signed in (apps/web `user-menu` parity).
 
 **First-run language setup gate (SPEC-086 §2.4).** There is no default language
-pair. On open, `SidePanelApp` reads `l1Language`, `l2Language`, and
-`languageSetupCompleted`: a pair counts as chosen only when BOTH codes are valid
-for their role (`SUPPORTED_L1S` / `CONTENT_L2S`). When neither the flag nor a
-valid pair exists, the tabbed panel is replaced by `LanguageSetupGate` — the
+pair. On open, `SidePanelApp` reads `l1Language` and `l2Language`: the pair
+counts as chosen only when BOTH codes are valid for their role (`SUPPORTED_L1S`
+/ `CONTENT_L2S`), and that pair — not the `languageSetupCompleted` flag, which
+is only a record — decides whether the gate shows. Without a valid pair the
+tabbed panel is replaced by `LanguageSetupGate` — the
 same picker body as the change-language dialog, L1 pre-selected from a saved
 valid L1 or else `chrome.i18n.getUILanguage()` (a suggestion, not a persisted
 choice), L2 empty and Continue disabled until selected. The top bar hides the language trigger and the profile menu
