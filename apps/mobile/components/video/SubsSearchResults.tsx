@@ -5,7 +5,6 @@ import Toast from 'react-native-toast-message';
 import { Pressable } from '@/components/ui/pressable';
 import { Input } from '@/components/ui/input';
 import { Button, buttonTextClass } from '@/components/ui/button';
-import { useRouter } from 'expo-router';
 import * as Dialog from '@/components/ui/dialog';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useSettingsContext } from '@/contexts/SettingsContext';
@@ -38,6 +37,7 @@ import { useSubtitleTranslation } from '@/hooks/use-subtitle-translation';
 import { SubsSearchRow } from './SubsSearchRow';
 import { SubsSearchPlaybackModal } from './SubsSearchPlaybackModal';
 import { ErrorNotice } from '@/components/ui/error-notice';
+import { ProBanner } from '@/components/pro-banner';
 import { localizedError } from '@/lib/errors';
 import { baseCode, buildFormSearchTerms, type SearchFormGroup } from '@langplayer/utils';
 import { ICON_MUTED, ICON_PRIMARY } from '@/lib/theme-colors';
@@ -110,7 +110,6 @@ export function SubsSearchResults({
   const showTranslation = getL2(baseCode(l2Lang.code)).display.translation;
   const { isPro } = useSubscription();
   const t = useT();
-  const router = useRouter();
   const videosApi = useVideos();
   const { height: screenHeight } = useWindowDimensions();
   const { isMd } = useResponsive();
@@ -1244,22 +1243,7 @@ export function SubsSearchResults({
       </View>
 
       {!isPro && totalHits > FREE_SUBS_SEARCH_HITS && (
-        <View className="flex-row items-center justify-between gap-2 border-b border-border bg-muted/30 px-3 py-2">
-          <View className="flex-1">
-            <Text className="text-xs text-muted-foreground">
-              {t('msg.upgrade_to_pro_banner')}
-            </Text>
-          </View>
-          <Button
-            variant="link"
-            size="sm"
-            onPress={() => router.push('/(tabs)/(me)/go-pro' as any)}
-          >
-            <Text className="text-xs font-medium text-primary">
-              {t('action.upgrade_to_pro')}
-            </Text>
-          </Button>
-        </View>
+        <ProBanner reason={t('msg.free_word_examples_limit')} className="m-2" />
       )}
 
       {loading ? (

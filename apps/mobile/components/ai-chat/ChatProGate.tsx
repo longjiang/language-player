@@ -1,62 +1,42 @@
 import React from 'react';
-import { Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
-import { Lock, LogIn } from 'lucide-react-native';
-import { useAuth } from '@/contexts/AuthContext';
+import { ActivityIndicator, View } from 'react-native';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useSubscription } from '@/contexts/SubscriptionContext';
 import { useT } from '@/hooks/use-t';
-import { Button, buttonTextClass } from '@/components/ui/button';
-import { ICON_MUTED } from '@/lib/theme-colors';
+import { ProBanner } from '@/components/pro-banner';
 
-/** Pro gate for every AI Chat screen. */
+/**
+ * Pro gate for every AI Chat screen (SPEC-134 §5.12, §7.5).
+ *
+ * The gate variant of the app's shared Pro banner replaces the AI Chat page:
+ * lock badge, the sentence-complete block explanation, the situation detail and
+ * the standard benefits/CTA parts. Signed-out learners get the banner's log-in
+ * prompt (their Pro status lives on the account) rather than a separate
+ * sign-in card, so a Pro learner who is merely signed out is not told to pay.
+ */
 export function ChatProGate() {
   const t = useT();
-  const router = useRouter();
   const { l2Lang } = useLanguage();
   const { isPro, loaded } = useSubscription();
-  const { user } = useAuth();
 
-  if (!user) {
+  // Subscription still resolving — keep the gate quiet instead of flashing an
+  // upgrade prompt at a Pro learner.
+  if (!loaded) {
     return (
-      <View className="flex-1 items-center justify-center bg-background p-6">
-        <View className="max-w-md items-center rounded-xl border border-border bg-card p-6">
-          <View className="h-12 w-12 items-center justify-center rounded-full bg-muted">
-            <LogIn size={20} color={ICON_MUTED} />
-          </View>
-          <Text className="mt-4 text-center text-sm text-muted-foreground">
-            {t('msg.sign_in_to_ai_chat')}
-          </Text>
-          <Button className="mt-5" size="sm" onPress={() => router.push('/login' as any)}>
-            <Text className={buttonTextClass('default')}>{t('action.sign_in')}</Text>
-          </Button>
-        </View>
+      <View className="flex-1 items-center justify-center bg-background">
+        <ActivityIndicator />
       </View>
     );
   }
 
-  if (!loaded || isPro) return null;
+  // Pro users never see the gate.
+  if (isPro) return null;
 
   return (
-    <View className="flex-1 items-center justify-center bg-background p-6">
-      <View className="max-w-md items-center rounded-xl border border-border bg-card p-6">
-        <View className="h-12 w-12 items-center justify-center rounded-full bg-muted">
-          <Lock size={20} color={ICON_MUTED} />
-        </View>
-        <Text className="mt-4 text-center text-lg font-semibold text-foreground">
-          {t('msg.ai_chat_pro_title')}
-        </Text>
-        <Text className="mt-2 text-center text-sm text-muted-foreground">
-          {t('msg.ai_chat_pro_desc', { l2: l2Lang.name })}
-        </Text>
-        <Button
-          className="mt-5"
-          size="sm"
-          onPress={() => router.push('/(tabs)/(me)/go-pro' as any)}
-        >
-          <Text className={buttonTextClass('default')}>{t('action.go_pro')}</Text>
-        </Button>
-      </View>
-    </View>
+    <ProBanner
+      variant="gate"
+      reason={t('msg.ai_chat_pro_banner')}
+      detail={t('msg.ai_chat_pro_desc', { l2: l2Lang.name })}
+    />
   );
 }

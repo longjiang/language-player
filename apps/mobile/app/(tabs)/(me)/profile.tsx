@@ -20,9 +20,10 @@ import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { baseCode } from '@langplayer/utils';
 import { primaryScale, getLevelLabelWithFallback, supportsLevelTest } from '@langplayer/shared';
 import { useStorePricing } from '@/hooks/use-store-pricing';
-import { ICON_MUTED, ICON_PRIMARY, ICON_DESTRUCTIVE, ICON_ON_PRIMARY, PLACEHOLDER_COLOR } from '@/lib/theme-colors';
-import { User, Mail, Clock, BookOpen, Crown, Star, ArrowRight, Check, ChevronDown, Trash2, AlertTriangle, ListVideo, Heart, Bookmark, RotateCcw } from 'lucide-react-native';
+import { ICON_MUTED, ICON_PRIMARY, ICON_DESTRUCTIVE, ICON_ON_PRIMARY, ICON_PRO, PLACEHOLDER_COLOR } from '@/lib/theme-colors';
+import { User, Mail, Clock, BookOpen, Crown, Star, Check, ChevronDown, Trash2, AlertTriangle, ListVideo, Heart, Bookmark, RotateCcw } from 'lucide-react-native';
 import { PageContainer } from '@/components/layout/PageContainer';
+import { ProBanner } from '@/components/pro-banner';
 
 /** Plan list for the free-user upgrade card.
  *
@@ -200,7 +201,7 @@ export default function ProfileScreen() {
       {/* ── Subscription ── */}
       <View className="mx-4 mb-6">
         <View className="flex-row items-center gap-2 mb-3">
-          <Crown size={18} color="#f59e0b" />
+          <Crown size={18} color={ICON_PRO} />
           <Text className="text-lg font-semibold text-foreground">{t('title.subscription')}</Text>
         </View>
 
@@ -214,7 +215,7 @@ export default function ProfileScreen() {
             <View className="mb-3 self-start rounded-full bg-muted px-3 py-1">
               <Text className="text-sm font-medium text-foreground">{t('label.free_account')}</Text>
             </View>
-            <Text className="text-sm text-muted-foreground mb-4">{t('msg.upgrade_to_pro_banner')}</Text>
+            <ProBanner variant="bare" className="mb-4" />
 
             <View className={`${isSm ? 'flex-row flex-wrap' : ''} gap-2 mb-4`}>
               {PLANS.map((plan) => {
@@ -234,12 +235,6 @@ export default function ProfileScreen() {
                 );
               })}
             </View>
-            <Button
-              onPress={() => router.push('/(tabs)/(me)/go-pro' as any)}
-            >
-              <Text className={buttonTextClass('default')}>{t('action.upgrade_to_pro')}</Text>
-              <ArrowRight size={14} color="#fff" />
-            </Button>
             <View className="mt-3 flex-row items-center justify-center gap-1 flex-wrap">
               <Text className="text-center text-xs text-muted-foreground">
                 {t('msg.money_back_guarantee')}
@@ -321,9 +316,9 @@ export default function ProfileScreen() {
             {!isLifetime && (
               <View className="mt-4 border-t border-border pt-4">
                 <Text className="text-sm font-medium text-foreground mb-2">{t('msg.want_lifetime_access')}</Text>
-                <View className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 p-3">
+                <View className="rounded-lg border border-pro/40 bg-pro/10 p-3">
                   <View className="flex-row items-center gap-2">
-                    <Star size={18} color="#f59e0b" />
+                    <Star size={18} color={ICON_PRO} />
                     <View>
                       <Text className="text-base font-semibold text-foreground">{t('subscription.lifetime_cap')}</Text>
                       <Text className="text-sm text-muted-foreground">{t('msg.pay_once_forever')}</Text>

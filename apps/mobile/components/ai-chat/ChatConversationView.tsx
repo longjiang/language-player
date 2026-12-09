@@ -34,6 +34,7 @@ import { Pressable } from '@/components/ui/pressable';
 import { ChatAvatar } from '@/components/ai-chat/ChatAvatar';
 import { ChatMessage } from '@/components/ai-chat/ChatMessage';
 import { ChatProGate } from '@/components/ai-chat/ChatProGate';
+import { ProBanner } from '@/components/pro-banner';
 import { ChatDetailsModal } from '@/components/ai-chat/ChatDetailsModal';
 import { useAiChatContext } from '@/components/ai-chat/AiChatProvider';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
@@ -377,29 +378,24 @@ export function ChatConversationView({
               streaming={live.loading}
             />
           )}
-          {sendError && (
-            <View className="items-start gap-2 rounded-lg border border-border bg-muted/40 p-3">
-              <Text className="text-sm text-muted-foreground">
-                {sendError === 'rate_limited'
-                  ? t('msg.ai_chat_rate_limited')
-                  : sendError === 'conversation_full'
-                    ? t('msg.ai_chat_full')
-                    : sendError === 'pro_required'
-                      ? t('msg.ai_chat_pro_title')
+          {sendError &&
+            (sendError === 'pro_required' ? (
+              <ProBanner reason={t('msg.ai_chat_pro_banner')} />
+            ) : (
+              <View className="items-start gap-2 rounded-lg border border-border bg-muted/40 p-3">
+                <Text className="text-sm text-muted-foreground">
+                  {sendError === 'rate_limited'
+                    ? t('msg.ai_chat_rate_limited')
+                    : sendError === 'conversation_full'
+                      ? t('msg.ai_chat_full')
                       : t('msg.ai_chat_reply_failed')}
-              </Text>
-              {sendError === 'pro_required' ? (
-                <Pressable onPress={() => router.push('/(tabs)/(me)/go-pro' as any)}>
-                  <Text className="text-sm font-medium text-primary">{t('action.go_pro')}</Text>
-                </Pressable>
-              ) : (
+                </Text>
                 <Pressable onPress={retry} className="flex-row items-center gap-1.5">
                   <RotateCcw size={14} color={ICON_MUTED} />
                   <Text className="text-sm font-medium text-primary">{t('action.retry')}</Text>
                 </Pressable>
-              )}
-            </View>
-          )}
+              </View>
+            ))}
         </View>
       </ScrollView>
 

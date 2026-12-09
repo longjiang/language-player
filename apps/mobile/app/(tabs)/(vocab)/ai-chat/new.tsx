@@ -26,6 +26,10 @@ import { ChatProGate } from '@/components/ai-chat/ChatProGate';
 import { ICON_MUTED, ICON_ON_PRIMARY, PLACEHOLDER_COLOR } from '@/lib/theme-colors';
 import { log } from '@/lib/logger';
 import { clearAiChatDraft, readAiChatDraft } from '@/lib/ai-chat-storage';
+import { ProBanner } from '@/components/pro-banner';
+
+/** Failure code kept in state so the banner/error copy is chosen at render time. */
+type NewChatError = 'pro_required' | 'situation_full' | 'auto_fill_failed' | 'start_failed';
 
 export default function NewAiChatScreen() {
   const t = useT();
@@ -38,7 +42,7 @@ export default function NewAiChatScreen() {
   const [aiRole, setAiRole] = useState('');
   const [autoFilling, setAutoFilling] = useState(false);
   const [starting, setStarting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<NewChatError | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -96,11 +100,7 @@ export default function NewAiChatScreen() {
       });
     } catch (err) {
       const code = (err as { message?: string })?.message;
-      setError(
-        code === 'situation_full'
-          ? t('msg.ai_chat_situation_full')
-          : t('msg.ai_chat_auto_fill_failed'),
-      );
+      setError(code === 'situation_full' ? 'situation_full' : 'auto_fill_failed');
     } finally {
       setAutoFilling(false);
     }
@@ -126,11 +126,7 @@ export default function NewAiChatScreen() {
       router.replace(`/(tabs)/(vocab)/ai-chat/${response.conversation.id}` as any);
     } catch (err) {
       const code = (err as { message?: string })?.message;
-      setError(
-        code === 'pro_required'
-          ? t('msg.ai_chat_pro_title')
-          : t('msg.ai_chat_start_failed'),
-      );
+      setError(code === 'pro_required' ? 'pro_required' : 'start_failed');
       setStarting(false);
     }
   };
@@ -241,9 +237,19 @@ export default function NewAiChatScreen() {
           {t('msg.ai_chat_form_hint', { l2: l2Lang.name })}
         </Text>
 
-        {error && (
-          <Text className="mt-3 text-sm text-destructive">{error}</Text>
-        )}
+        {error === 'pro_required' ? (
+          <View className="mt-3">
+            <ProBanner reason={t('msg.ai_chat_pro_banner')} />
+          </View>
+        ) : error ? (
+          <Text className="mt-3 text-sm text-destructive">
+            {error === 'situation_full'
+              ? t('msg.ai_chat_situation_full')
+              : error === 'auto_fill_failed'
+                ? t('msg.ai_chat_auto_fill_failed')
+                : t('msg.ai_chat_start_failed')}
+          </Text>
+        ) : null}
 
         <Button
           className={`mt-6 ${canStart ? '' : 'opacity-50'}`}

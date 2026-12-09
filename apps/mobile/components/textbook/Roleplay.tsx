@@ -15,6 +15,7 @@ import { TokenizedText } from '@/components/TokenizedText';
 import { AiChatProvider } from '@/components/ai-chat/AiChatProvider';
 import { ChatConversationView } from '@/components/ai-chat/ChatConversationView';
 import { ChatProGate } from '@/components/ai-chat/ChatProGate';
+import { ProBanner } from '@/components/pro-banner';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useSettingsContext } from '@/contexts/SettingsContext';
 import { useSubscription } from '@/contexts/SubscriptionContext';
@@ -446,21 +447,19 @@ function RoleplayChatPanel({
             <ActivityIndicator />
             <Text className="text-sm text-muted-foreground">{t('msg.ai_chat_starting')}</Text>
           </View>
+        ) : error === 'pro_required' ? (
+          <View className="flex-1 items-center justify-center p-6">
+            <ProBanner reason={t('msg.ai_chat_pro_banner')} />
+          </View>
         ) : (
           <View className="flex-1 items-center justify-center gap-3 p-6">
             <Text className="text-center text-sm text-muted-foreground">
-              {error === 'pro_required'
-                ? t('msg.ai_chat_pro_title')
-                : t('msg.ai_chat_start_failed')}
+              {t('msg.ai_chat_start_failed')}
             </Text>
-            {error === 'pro_required' ? (
-              <ChatProGate />
-            ) : (
-              <Pressable onPress={() => void start()} className="flex-row items-center gap-1.5">
-                <RotateCcw size={14} color={ICON_MUTED} />
-                <Text className="text-sm font-medium text-primary">{t('action.retry')}</Text>
-              </Pressable>
-            )}
+            <Pressable onPress={() => void start()} className="flex-row items-center gap-1.5">
+              <RotateCcw size={14} color={ICON_MUTED} />
+              <Text className="text-sm font-medium text-primary">{t('action.retry')}</Text>
+            </Pressable>
           </View>
         )}
       </View>

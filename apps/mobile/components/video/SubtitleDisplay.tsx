@@ -1,8 +1,6 @@
 import React, { useCallback, useRef, useEffect, useMemo, useState } from 'react';
 import { View, Text, FlatList, Animated, Easing } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
-import { Button, buttonTextClass } from '@/components/ui/button';
-import { useRouter } from 'expo-router';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useSettingsContext } from '@/contexts/SettingsContext';
 import { useSubscription } from '@/contexts/SubscriptionContext';
@@ -10,6 +8,7 @@ import { useSubtitleTranslation } from '@/hooks/use-subtitle-translation';
 import { useT } from '@/hooks/use-t';
 import { log } from '@/lib/logger';
 import { TokenizedText } from '../TokenizedText';
+import { ProBanner } from '@/components/pro-banner';
 import { TextActionMenu } from '@/components/TextActionMenu';
 import { renderInlineMarkdown } from '@/lib/inline-markdown';
 import { ICON_MUTED } from '@/lib/theme-colors';
@@ -57,7 +56,6 @@ export function SubtitleDisplay({ lines, activeLineIndex, currentTime, tokenCach
   // text size (clamped to [0.5, 1], default 0.8).
   const translationFactor = translationSizeFactor({ tokenizedText });
   const { isPro } = useSubscription();
-  const router = useRouter();
   const flatListRef = useRef<FlatList>(null);
   const userScrolledUntil = useRef(0);
   const lastScrolledIdx = useRef(-1);
@@ -395,19 +393,10 @@ export function SubtitleDisplay({ lines, activeLineIndex, currentTime, tokenCach
           );
         }}
         ListFooterComponent={!isPro && displayLines.length > FREE_TRANSCRIPT_LINES ? (
-          <View className="py-4 px-2 items-center">
-            <Text className="text-sm text-center text-muted-foreground">
-              {t('msg.upgrade_to_pro_banner')}
-            </Text>
-            <Button
-              onPress={() => router.push('/(tabs)/(me)/go-pro' as any)}
-              className="mt-3"
-            >
-              <Text className={buttonTextClass('default')}>
-                {t('action.upgrade_to_pro')}
-              </Text>
-            </Button>
-          </View>
+          <ProBanner
+            reason={t('msg.free_subtitle_limit_reached')}
+            className="py-4 px-2"
+          />
         ) : null}
       />
     </View>

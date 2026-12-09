@@ -8,11 +8,9 @@ import { useSubscription } from '@/contexts/SubscriptionContext';
 import { useSettingsContext } from '@/contexts/SettingsContext';
 import { useStreamingExplanation, type StreamDiagnostics, type StreamHistoryTurn } from '@langplayer/api-client';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useAuth } from '@/contexts/AuthContext';
-import { useRouter } from 'expo-router';
-import { renderTaggedText } from '@/lib/tagged-text';
 import { useT } from '@/hooks/use-t';
 import { MarkdownExplanation } from '@/components/dictionary/MarkdownExplanation';
+import { ProBanner } from '@/components/pro-banner';
 import { ErrorNotice } from '@/components/ui/error-notice';
 import { localizedError } from '@/lib/errors';
 import { PYTHON_API_URL } from '@/lib/api-url';
@@ -207,8 +205,6 @@ async function clearPersistedMessages(storageKey: string): Promise<void> {
 export function AiExplanation({ word, contextForm, contextText, entryFound, autoLoad = false, searchTerms, followUpPresets = [], readerContent, initialPreset, quoteChips = false, onQuotePress, demandMode = false, storageKey, onTimestampPress }: AiExplanationProps) {
   const { isPro, loaded: subLoaded } = useSubscription();
   const { l1Lang, l2Lang } = useLanguage();
-  const { user, loading: authLoading } = useAuth();
-  const router = useRouter();
   const t = useT();
   const { getL2 } = useSettingsContext();
   // Translation lines are PER-L2 (`l2[code].display.translation`).
@@ -1071,45 +1067,11 @@ export function AiExplanation({ word, contextForm, contextText, entryFound, auto
   // Pro gate — still loading subscription
   if (!subLoaded) return null;
 
-  // Pro gate — free user. Auth-aware (SPEC-134): the Pro message + Upgrade link
-  // is always the primary line; a signed-out learner additionally gets a smaller
-  // "if you already have Pro, log in" hint below it (their Pro status lives on
-  // the account, so the banner must not read as a dead paywall).
+  // Pro gate — free user: the app's shared Pro banner (SPEC-134 §7.5). The
+  // banner keeps the block explanation, the benefits sentence, the Upgrade
+  // button and the signed-out log-in hint.
   if (!isPro) {
-    return (
-      /* mb-2 matches the gap below the "Let DeepSeek explain" button
-         (its wrapper's pb-2) — the banner must not touch the button below. */
-      <View className="mt-4 mb-2 rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950">
-        {/* Primary line + a small amber Upgrade button (not a text link). */}
-        <View className="flex-row flex-wrap items-center justify-center gap-2">
-          <Text className="text-center text-sm text-amber-700 dark:text-amber-300">
-            <Sparkles size={14} color="#d97706" /> {t('msg.ai_pro_feature')}
-          </Text>
-          <Pressable
-            className="rounded-md bg-amber-500 px-2 py-1"
-            onPress={() => router.push('/(tabs)/(me)/go-pro' as any)}
-          >
-            <Text className="text-xs font-semibold text-amber-950">
-              {t('action.upgrade')} →
-            </Text>
-          </Pressable>
-        </View>
-        {!authLoading && !user && (
-          <Text className="mt-1 text-center text-xs text-amber-700/90 dark:text-amber-300/90">
-            {renderTaggedText(t('msg.ai_pro_feature_login'), {
-              login: (chunks) => (
-                <Text
-                  className="font-medium underline"
-                  onPress={() => router.push('/login' as any)}
-                >
-                  {chunks}
-                </Text>
-              ),
-            })}
-          </Text>
-        )}
-      </View>
-    );
+    return <ProBanner reason={t('msg.ai_pro_feature')} className="mt-4 mb-2" />;
   }
 
   // Not yet toggled — show the button (skip when autoLoad or demandMode)

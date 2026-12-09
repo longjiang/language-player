@@ -1,11 +1,10 @@
 import React, { useCallback, useState } from 'react';
-import { View, ScrollView, Text } from 'react-native';
-import { useRouter } from 'expo-router';
+import { View, ScrollView } from 'react-native';
 import { useSettingsContext } from '@/contexts/SettingsContext';
 import { useSubscription } from '@/contexts/SubscriptionContext';
 import { useT } from '@/hooks/use-t';
 import { SliderRow } from '@/components/settings/SliderRow';
-import { Button, buttonTextClass } from '@/components/ui/button';
+import { ProBanner } from '@/components/pro-banner';
 import { log } from '@/lib/logger';
 import { effectiveDailyNewLimit, FREE_SRS_DAILY_NEW_CARDS } from '@langplayer/utils';
 
@@ -13,7 +12,6 @@ export function ReviewSettings() {
   const { review, updateReview } = useSettingsContext();
   const { isPro } = useSubscription();
   const t = useT();
-  const router = useRouter();
   /** True after a free user tried to set more than the free allowance. */
   const [limitDenied, setLimitDenied] = useState(false);
 
@@ -61,18 +59,7 @@ export function ReviewSettings() {
           rightLabel="200"
         />
         {(limitDenied || (!isPro && review.dailyNewLimit > FREE_SRS_DAILY_NEW_CARDS)) && (
-          <View className="mb-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3">
-            <Text className="text-xs text-center font-medium text-foreground">
-              {t('msg.free_new_cards_limit')}
-            </Text>
-            <Button
-              onPress={() => router.push('/(tabs)/(me)/go-pro' as any)}
-              variant="link"
-              className="mt-1"
-            >
-              <Text className={buttonTextClass('link')}>{t('action.upgrade_to_pro')}</Text>
-            </Button>
-          </View>
+          <ProBanner reason={t('msg.free_new_cards_limit_reason')} className="mt-3 mb-2" />
         )}
         <SliderRow
           label={t('label.next_day_starts_at')}
