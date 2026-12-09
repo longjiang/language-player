@@ -1339,6 +1339,13 @@ mirrors web/mobile: Pro = lifetime OR a non-free, unexpired subscription
 (`use-subscription.ts`). The hook refetches when `lpv_auth` changes so logging
 in or out from the popup updates an already-open panel.
 
+The upsell copy, auth-aware login hint and CTA destinations for every Pro
+surface across web, mobile and the extension are specified in **SPEC-134**
+(§2 contract, §3 inventory, §7 follow-ups). The AI-explanation banner is the
+reference implementation; the transcript free-limit banner below is still on
+the older text-link treatment and has no login hint yet (SPEC-134 §7 gaps 1, 2,
+5).
+
 ## Files Requiring No Changes for New Platforms
 
 When adding a new streaming platform, the following files generally need updates:
