@@ -4,12 +4,12 @@
 
 - **Spec ID**: SPEC-135
 - **Feature**: Bring the Chrome extension (`apps/chrome-extension`) to parity with the web app on every surface it implements — token popup dictionary, subtitle/transcript side panel, page tokenizer/reader, page translation, saved words, settings, Pro/auth — closing the behaviors web and mobile shipped between 2026-09-02 and 2026-12-09 that the extension did not receive.
-- **Status**: draft — audit complete 2026-12-09 at `ed8a6b389`; implementation not started
+- **Status**: draft — audit and spec-scope revisions complete (2026-12-09; revisions in `fb714ed62`), implementation not started
 - **Created**: 2026-12-09
 - **ROADMAP Phase**: Phase 4 (Dictionary) plus a new cross-cutting *Chrome extension parity* workstream (ROADMAP row added with the first implementation commit)
 - **Governing decisions**: [SPEC-086 §Web-parity contract](086-chrome-extension-side-panel-redesign.md#web-parity-contract) — the rule this spec enforces; [ARCH-019](../arch/019-chrome-extension-architecture.md) (extension as-built); [ARCH-007](../arch/007-nextjs-dictionary-architecture.md) §Popup Entry Selection; [ARCH-016](../arch/016-server-tokenization.md) (`lemmas[]`); [ARCH-017](../arch/017-tokenization-batch-lookup-pipeline.md) (batch tokenize + lookup); [ARCH-014](../arch/014-saved-words-data-flow.md) (saved words); ADR-0015 (settings), ADR-0019 (script conversion at render), ADR-0034 (Pro gating), ADR-0046 (China-blocked hosts), ADR-0059 (phonetic typeface)
 - **Related specs**: SPEC-021, 033, 035, 053, 062, 075, 080, 086, 091, 094, 104, 109, 112, 114, 121, 124, 125, 126, 131, 132, 133, 134
-- **Supersedes (for the extension only)**: the extension exclusions in SPEC-125 §Non-goals / Open Question 3, SPEC-132 §Non-goals, SPEC-035 §Scope (extension popup AI chat), and the "web and mobile" surface lists in SPEC-094 and SPEC-104. Every one of those exclusions is listed and resolved in [§ Documented conflicts](#documented-conflicts-this-spec-resolves).
+- **Supersedes (for the extension only)**: nothing — the five specs that excluded the extension (SPEC-125, SPEC-132, SPEC-035, SPEC-094, SPEC-104) were revised on 2026-12-09 to put it in scope (commit `fb714ed62`), so this spec adds the implementation instead of overriding them. See [§ Scope revisions](#scope-revisions-2026-12-09-and-remaining-doc-corrections).
 
 ## Overview
 
@@ -21,6 +21,8 @@ Since SPEC-086 shipped, web and mobile kept moving. Some extension work was deli
 - **The same class, found by audit.** 36 gaps across seven workstreams (below), including two that affect paying users' state and money-adjacent promises: a failed subscription check downgrades a Pro learner to free, and a failed saved-word `PUT` is silently lost.
 
 This spec is the consolidation of a full read-only audit of the extension against current web source at `ed8a6b389` (2026-12-09). It is **spec only**: no code changes are included. Its job is to (a) record every gap with evidence and provenance, (b) state the required behavior so an implementer does not have to re-derive it from the web diff, and (c) sequence the work by user impact.
+
+**Scope first (2026-12-09).** The five specs that described behavior while excluding the extension — SPEC-125, SPEC-132, SPEC-035, SPEC-094 and SPEC-104 — were revised in commit `fb714ed62` to include it as a pending surface and to point here for the implementation. Their scope, behavior, acceptance and implementation sections now carry the extension; nothing in them contradicts this spec. The remaining work is implementation, tracked below.
 
 ## Audit method and evidence standard
 
@@ -263,21 +265,31 @@ Not in scope; the extension is not required to adopt these web surfaces:
 - **i18n mechanism** — flat dot-free `chrome.i18n` keys + `CSV_LOOKUP` mapping are architectural (AGENTS.md "Chrome Extension i18n — Special Rules"), not drift.
 - **Extension-origin iframe for the dictionary modal** — architectural; EXT-1..EXT-4 work inside it.
 
-## Documented conflicts this spec resolves
+## Scope revisions (2026-12-09) and remaining doc corrections
 
-The requested parity contradicts deliberate exclusions in older docs. Each is listed so the implementer updates the right document and no reader finds two contradictory rules:
+The five specs that described web/mobile behavior while treating the extension as
+out of scope were revised on 2026-12-09 in commit `fb714ed62` (SPEC-125,
+SPEC-132, SPEC-035, SPEC-094, SPEC-104). Each now lists the extension in its
+**Files/Scope**, adds a pending extension section (behavior for 125/132, port
+order for 035, implementation for 094/104), and points here for the
+implementation and status. So this program no longer overrides their scope —
+it fills it in.
 
-| Document | Passage | Conflict | Resolution |
-|---|---|---|---|
-| SPEC-125 | §Non-goals + Open Question 3 — "Not the Chrome extension's page tokenizer popup (still lemma-only)" | Excludes the surface-entry behavior from the extension | **Superseded for the extension by EXT-1.** Close the non-goal and the open question when EXT-1 ships; note that the extension's wording "lemma-only" was already slightly stale (it also tries the surface text, but stops at the first hit). |
-| SPEC-132 | §Non-goals — "Not the Chrome extension's page tokenizer popup" | Excludes all-lemma lookup from the extension | **Superseded for the extension by EXT-1/EXT-2.** |
-| SPEC-035 | §Scope names web/mobile/Flask; "Not changed: the Chrome extension's `DictionaryCard` AI chat has no regenerate control and no multi-turn `messages` history" | Records the extension AI-chat divergence as accepted | **Superseded by EXT-22/EXT-24/EXT-25.** Amend SPEC-035's scope to include the extension popup and drop the "not changed" note. |
-| SPEC-094 (external search) | Metadata/feature text scope = web + mobile | Extension not listed | **Extended by EXT-26.** |
-| SPEC-104 (rare Han) | §Surfaces — "web and mobile" | Extension not listed | **Extended by EXT-35.** |
-| SPEC-053 (subscription state) | "Both read the shared classifier" means web + mobile | Extension excluded | **Extended by EXT-5.** |
-| SPEC-086 §4.3 / ARCH-019 | Playback controls omitted because there is no native video player | Would conflict with "add karaoke" | **Retained.** EXT list adds no player controls; karaoke visual is Open Question 3. |
-| ARCH-019:553 | "a Pro tap **streams** the explanation" | Never implemented — the as-built claim is false | **Corrected by EXT-22** (either implement streaming, or fix the doc; this spec requires implementing). |
-| ARCH-019:914, :929, :923-927, :1336-1339 | Popup "web-parity surface", card image search, top-anchored loading, "same Pro gates" | Overstated: lookup truncation, Google-only links, centred dialog, divergent subscription state | **Corrected by EXT-1/2, EXT-26/27, EXT-28, EXT-5** and a doc pass in the same commits. |
+The table records what changed, and what still has to be marked when the code
+lands (or corrected in the same commit as the relevant EXT item):
+
+| Document | Prior exclusion (withdrawn 2026-12-09) | Where it stands now |
+|---|---|---|
+| SPEC-125 | §Non-goals + Open Question 3 — "Not the Chrome extension's page tokenizer popup (still lemma-only)" | Extension in scope, pending EXT-1/EXT-3: extension behavior section, G9, implementation row; non-goal and OQ3 removed. |
+| SPEC-132 | §Non-goals — "Not the Chrome extension's page tokenizer popup" | Extension in scope, pending EXT-1/EXT-2: extension behavior section, G9, implementation row. |
+| SPEC-035 | §Scope = web/mobile/Flask; "Not changed: the Chrome extension's `DictionaryCard` AI chat…" | Extension in Scope, pending EXT-22..25; the "Not changed" note is withdrawn and §10 records the port order (EXT-23 first). |
+| SPEC-094 | Surface list = web + mobile | Extension ref + pending implementation section; the two hardcoded Google-only links are called out (EXT-26/EXT-27). |
+| SPEC-104 | Feature/goals/surfaces = "web and mobile" | Extension added to goals, surfaces, integration tests, acceptance, rollout and implementation map; pending EXT-35. |
+| SPEC-053 (subscription state) | "Both read the shared classifier" = web + mobile | Behaviour is required by EXT-5 here; the spec's own surface list still names web + mobile and should be extended in its next edit (follow-up, not a conflict). |
+| ADR-0046 | "Not changed … the extension still hardcodes `google.com/search?tbm=isch` at two call sites" | Still true until EXT-27 ships. Amend that paragraph in the EXT-27 commit. |
+| ARCH-019:553 | "a Pro tap **streams** the explanation" | Never implemented — the as-built claim is false; corrected by EXT-22. |
+| ARCH-019:914, :929, :923-927, :1336-1339 | Popup "web-parity surface", card image search, top-anchored loading, "same Pro gates" | Overstated: lookup truncation, Google-only links, centred dialog, divergent subscription state; corrected by EXT-1/2, EXT-26/27, EXT-28, EXT-5 and the per-phase doc pass. |
+| SPEC-086 §4.3 / ARCH-019 | Playback controls omitted because there is no native video player | **Retained deliberately.** This program adds no player controls; the karaoke visual stays Open Question 3. |
 
 ## Cross-cutting requirements
 
@@ -412,12 +424,14 @@ These rows depend on runtime behavior that a static audit cannot prove; reproduc
 | Doc | Change |
 |---|---|
 | `docs/arch/019-chrome-extension-architecture.md` | Popup lookup as-built (groups, batch, rich-primary, L1 all groups); AI explanation streaming/chat; settings actually consumed; subscription provider (single owner, cached, classifier); saved-word queue + invalidation channel; remove the stale "streams"/"same Pro gates"/"web-parity card" overstatements |
-| `docs/specs/125-popup-dictionary-surface-entry.md` | Close the extension non-goal + OQ3 when EXT-1 ships |
-| `docs/specs/132-popup-dictionary-all-lemmas.md` | Close the extension non-goal when EXT-1/EXT-2 ship |
-| `docs/specs/035-ai-explanation-follow-ups.md` | Add the extension popup to scope; drop the "not changed" extension note |
-| `docs/specs/094-external-search.md`, `docs/specs/104-rare-han-glyph-subsets.md`, `docs/specs/053-*.md` | Extend the surface lists to the extension |
+| `docs/specs/125-popup-dictionary-surface-entry.md` | **Done 2026-12-09 (`fb714ed62`)** — extension in scope, G9, implementation row. At EXT-1 ship: change "pending" to the commit. |
+| `docs/specs/132-popup-dictionary-all-lemmas.md` | **Done 2026-12-09 (`fb714ed62`)** — extension in scope, G9, implementation row. At EXT-1/EXT-2 ship: change "pending" to the commit. |
+| `docs/specs/035-ai-explanation-follow-ups.md` | **Done 2026-12-09 (`fb714ed62`)** — extension in Scope, "not changed" withdrawn, §10 port order. At EXT-22..25 ship: fill in the implementation rows. |
+| `docs/specs/094-external-search.md`, `docs/specs/104-rare-han-glyph-subsets.md` | **Done 2026-12-09 (`fb714ed62`)** — extension ref/surfaces/acceptance/rollout added as pending. Fill in at EXT-26/27 and EXT-35 ship. |
+| `docs/specs/053-mobile-offline-mode.md` | Extend its subscription-state surface list to the extension in its next edit (behaviour is already required by EXT-5). |
+| `docs/adr/0046-china-blocked-third-party-hosts.md` | Amend the "Not changed … the extension still hardcodes `google.com/search?tbm=isch`" paragraph in the EXT-27 commit. |
 | `ROADMAP.md` | Add the Chrome-extension parity workstream rows (one per phase) under Phase 4/Currently Working On |
-| This spec | Fill the Implementation table per phase with commit hashes |
+| This spec | Fill the Implementation status table per phase with commit hashes; the scope-revision row is already complete. |
 
 ## Open questions
 
@@ -434,6 +448,7 @@ These rows depend on runtime behavior that a static audit cannot prove; reproduc
 
 | Phase | Items | Status | Commit(s) |
 |---|---|---|---|
+| Spec scope revisions — SPEC-125/132/035/094/104 include the extension | Doc-only: scope, behavior, acceptance, implementation rows, withdrawn exclusions | complete — 2026-12-09 | `fb714ed62` |
 | P0 — paid state & data integrity | EXT-5, EXT-6, EXT-7 | not started | — |
 | P1 — shipped-behavior bugs | EXT-1, EXT-2, EXT-3, EXT-4, EXT-8, EXT-9, EXT-10, EXT-23 | not started | — |
 | P2 — parity features | EXT-11, EXT-12, EXT-13, EXT-14, EXT-22, EXT-24, EXT-25, EXT-26, EXT-27, EXT-30, EXT-33, EXT-35 | not started | — |
