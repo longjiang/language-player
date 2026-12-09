@@ -9,7 +9,7 @@
 import { API_BASE } from './api-config';
 import { apiFetch, apiFetchBinary } from './api-fetch';
 import { setLocale, log, logwarn } from './i18n';
-import { buildRuby, baseCode, sentenceContaining, segmentSentences, shouldShowPhonetics, isRTL, katakanaToHiragana, mergePhraseTokens, getCachedEntryById, savedEntryReading, resolveByeonggi, setCachedEntries, getCachedEntries } from '@langplayer/utils';
+import { buildRuby, baseCode, sentenceContaining, segmentSentences, shouldShowPhonetics, isRTL, katakanaToHiragana, mergePhraseTokens, getCachedEntryById, savedEntryReading, resolveByeonggi, setCachedEntries, getCachedEntries, enqueueLookupWords } from '@langplayer/utils';
 import { glyphLangTag, collectRareCodePoints, splitRareGlyphRuns, rareFontFamily, rareGlyphParam } from '@langplayer/shared';
 import { toTraditional, toSimplified } from './chinese-script';
 import { selectionStartOffset } from './selection-utils';
@@ -283,22 +283,27 @@ function collectLookupsForToken(token) {
  *  to the page's CORS policy, so it is not used here. This populates the same
  *  cache that powers the "Hard words only" difficulty gate. On completion it
  *  re-renders phonetics once (hard words appear without retokenizing the page). */
+/**
+ * Adapter so the shared lookup queue can run inside a content script: the page
+ * cannot fetch Flask directly (page CORS/CSP), so every request goes through
+ * the background relay via apiFetch. The queue adds the dedupe, negative cache,
+ * batching and per-word retry the page path used to reimplement (SPEC-135
+ * EXT-21).
+ */
+const bgFetchAdapter = (url, init) => apiFetch(url, init).then((res) => ({
+  ok: res.ok,
+  status: res.status,
+  json: () => res.json(),
+}));
+
 async function lookupPageWords(words) {
   const base = baseCode(l2Code);
-  const uncached = words.filter((w) => !getCachedEntries(base, w.text));
-  if (uncached.length === 0) return;
-  const res = await apiFetch(`${API_BASE}/dictionary/lookup-batch`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ words: uncached.map((w) => ({ text: w.text, l2: base })) }),
-  });
-  if (!res.ok) return;
-  const data = await res.json();
-  const results = data.results ?? {};
-  for (const w of uncached) {
-    const entries = results[w.text] ?? [];
-    if (entries.length > 0) setCachedEntries(base, w.text, entries);
-  }
+  const queued = await enqueueLookupWords(
+    words.map((word) => ({ text: word.text, l2Code: base })),
+    API_BASE,
+    bgFetchAdapter,
+  );
+  if (!queued) return;
   // The batch cache now holds the definitions quick glosses and the hard-words
   // gate resolve from — re-render the affected surface without retokenizing.
   if (showGlossSaved || phoneticsScope === 'hard') {

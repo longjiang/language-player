@@ -165,6 +165,7 @@ const _inflightRequests = new Map<string, Promise<void>>();
 export async function bulkLookupWords(
   words: { text: string; l2Code: string }[],
   apiUrl: string,
+  fetchImpl: typeof fetch = fetch,
 ): Promise<void> {
   // Filter out words already in cache
   const uncached = words.filter((w) => {
@@ -183,7 +184,7 @@ export async function bulkLookupWords(
     else byL2.set(w.l2Code, [w]);
   }
 
-  await Promise.all([...byL2.values()].map((group) => _dedupedBulkLookup(group, apiUrl)));
+  await Promise.all([...byL2.values()].map((group) => _dedupedBulkLookup(group, apiUrl, fetchImpl)));
 }
 
 /**
@@ -194,6 +195,7 @@ export async function bulkLookupWords(
 function _dedupedBulkLookup(
   group: { text: string; l2Code: string }[],
   apiUrl: string,
+  fetchImpl: typeof fetch,
 ): Promise<void> {
   const batchKey = group
     .map((w) => `${w.l2Code}:${w.text}`)
@@ -202,7 +204,7 @@ function _dedupedBulkLookup(
   const existing = _inflightRequests.get(batchKey);
   if (existing) return existing;
 
-  const promise = _doBulkLookup(group, apiUrl).finally(() => {
+  const promise = _doBulkLookup(group, apiUrl, fetchImpl).finally(() => {
     _inflightRequests.delete(batchKey);
   });
   _inflightRequests.set(batchKey, promise);
@@ -212,22 +214,24 @@ function _dedupedBulkLookup(
 async function _doBulkLookup(
   uncached: { text: string; l2Code: string }[],
   apiUrl: string,
+  fetchImpl: typeof fetch,
 ): Promise<void> {
   try {
-    await _postBulkLookup(uncached, apiUrl);
+    await _postBulkLookup(uncached, apiUrl, fetchImpl);
   } catch {
     // Batch failed — retry per word so one bad word (or a transient error)
     // can't silently drop the rest of the batch. Popups still fall back to
     // individual lookup if these also fail.
-    await Promise.allSettled(uncached.map((w) => _postBulkLookup([w], apiUrl)));
+    await Promise.allSettled(uncached.map((w) => _postBulkLookup([w], apiUrl, fetchImpl)));
   }
 }
 
 async function _postBulkLookup(
   words: { text: string; l2Code: string }[],
   apiUrl: string,
+  fetchImpl: typeof fetch,
 ): Promise<void> {
-  const res = await fetch(`${apiUrl}/dictionary/lookup-batch`, {
+  const res = await fetchImpl(`${apiUrl}/dictionary/lookup-batch`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -280,6 +284,9 @@ const lookupQueue: LookupQueueItem[] = [];
 const lookupSeen = new Set<string>();
 let lookupTimer: ReturnType<typeof setTimeout> | null = null;
 let lookupApiUrl = '';
+/** Injectable fetch for environments without direct CORS access (the extension
+ *  content script routes through its background relay). */
+let lookupFetchImpl: typeof fetch = fetch;
 const LOOKUP_BATCH_MAX = 100;
 const LOOKUP_BATCH_DELAY_MS = 80;
 
@@ -296,6 +303,7 @@ const LOOKUP_BATCH_DELAY_MS = 80;
 export function enqueueLookupWords(
   words: { text: string; l2Code: string }[],
   apiUrl: string,
+  fetchImpl?: typeof fetch,
 ): Promise<boolean> {
   const uncached = words.filter((w) => {
     const key = `${w.l2Code}:${w.text}`;
@@ -333,6 +341,7 @@ export function enqueueLookupWords(
   if (remaining === 0) return Promise.resolve(queuedAny);
 
   lookupApiUrl = apiUrl;
+  lookupFetchImpl = fetchImpl ?? fetch;
   scheduleLookupFlush();
   return done;
 }
@@ -360,6 +369,7 @@ async function flushLookupQueue() {
       await bulkLookupWords(
         items.map((i) => ({ text: i.text, l2Code: i.l2Code })),
         lookupApiUrl,
+        lookupFetchImpl,
       );
       for (const item of items) item.resolve();
     } catch (err) {
