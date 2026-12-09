@@ -451,8 +451,8 @@ These rows depend on runtime behavior that a static audit cannot prove; reproduc
 | Spec scope revisions — SPEC-125/132/035/094/104 include the extension | Doc-only: scope, behavior, acceptance, implementation rows, withdrawn exclusions | complete — 2026-12-09 | `fb714ed62` |
 | P0 — paid state & data integrity | EXT-5, EXT-6, EXT-7 | **complete — 2026-12-09** | `ad2f2fbaa` (EXT-5), `d96601c45` (EXT-6/7) |
 | P1 — shipped-behavior bugs | EXT-1, EXT-2, EXT-3, EXT-4, EXT-8, EXT-9, EXT-10, EXT-23 | **complete — 2026-12-09** | `d1cb34943` (EXT-1..4, EXT-23), `3015c613f` (EXT-8/9/10) |
-| P2 — parity features | EXT-11, EXT-12, EXT-13, EXT-14, EXT-22, EXT-24, EXT-25, EXT-26, EXT-27, EXT-30, EXT-33, EXT-35 | **in progress** — EXT-12, EXT-13, EXT-14, EXT-26, EXT-27 shipped; EXT-11 deferred (see below); EXT-22/24/25/30/35 and the EXT-33 decision pending | `802891cf1` (EXT-12), `a8a3bfa39` (EXT-26), `b37a1910b` (EXT-13/14/27) |
-| P3 — polish & decisions | EXT-15..EXT-21, EXT-28, EXT-29, EXT-31, EXT-32, EXT-34, EXT-36 | **in progress** — EXT-16, EXT-17, EXT-19 shipped; the rest pending | `e83242258` |
+| P2 — parity features | EXT-11, EXT-12, EXT-13, EXT-14, EXT-22, EXT-24, EXT-25, EXT-26, EXT-27, EXT-30, EXT-33, EXT-35 | **in progress** — EXT-12, EXT-13, EXT-14, EXT-22, EXT-26, EXT-27 shipped; EXT-11 and EXT-24 deferred by decision (see below); EXT-25/30/35 and the EXT-33 decision pending | `802891cf1` (EXT-12), `a8a3bfa39` (EXT-26), `b37a1910b` (EXT-13/14/27), `e5750148e` (EXT-22) |
+| P3 — polish & decisions | EXT-15..EXT-21, EXT-28, EXT-29, EXT-31, EXT-32, EXT-34, EXT-36 | **in progress** — EXT-16, EXT-17, EXT-19, EXT-28, EXT-29, EXT-32, EXT-34 shipped; the rest pending | `e83242258`, `46329ebba` |
 | Doc pass per phase | ARCH-019, superseded specs, ROADMAP | not started | — |
 
 ### Verification status (2026-12-09)
@@ -484,9 +484,20 @@ These rows depend on runtime behavior that a static audit cannot prove; reproduc
   (pre-existing behavior).
 - EXT-12 merges boundary-aligned saved phrases; phrases that start/end inside a
   token still need `splitPhraseTokens` + fragment re-lemmatization (not ported).
-- Verification after this round: `802891cf1`, `a8a3bfa39`, `e83242258` all
-  built and passed the permission baseline; the manual browser matrix is still
-  pending for them.
+- **EXT-24 is deferred by product decision (2026-12-09).** The extension has no
+  embedded video player, so the structured "Examples from Videos" surface
+  (pattern header + playable example chips that seek the source video) cannot be
+  reproduced in-extension. The popup keeps its existing simplified Examples
+  follow-up (5 subtitle lines fed to the chat). If examples are wanted later, the
+  options are a web hand-off to the entry page's Examples tab, or opening the
+  matched YouTube links in new tabs without in-extension playback. EXT-33 (the
+  free/Pro word-examples entitlement) is deferred with it.
+- EXT-22's relay is non-incremental: the SSE body is parsed when the response
+  completes, so the transcript fills at the end rather than token-by-token. An
+  incremental background port remains Open Question 6.
+- Verification after rounds 1–2: `802891cf1`, `a8a3bfa39`, `e83242258`,
+  `e5750148e`, `46329ebba` all built and passed the permission baseline; the
+  manual browser matrix is still pending for them.
 
 ## Provenance index (audit reference)
 
