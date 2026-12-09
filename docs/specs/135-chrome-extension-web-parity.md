@@ -451,8 +451,8 @@ These rows depend on runtime behavior that a static audit cannot prove; reproduc
 | Spec scope revisions — SPEC-125/132/035/094/104 include the extension | Doc-only: scope, behavior, acceptance, implementation rows, withdrawn exclusions | complete — 2026-12-09 | `fb714ed62` |
 | P0 — paid state & data integrity | EXT-5, EXT-6, EXT-7 | **complete — 2026-12-09** | `ad2f2fbaa` (EXT-5), `d96601c45` (EXT-6/7) |
 | P1 — shipped-behavior bugs | EXT-1, EXT-2, EXT-3, EXT-4, EXT-8, EXT-9, EXT-10, EXT-23 | **complete — 2026-12-09** | `d1cb34943` (EXT-1..4, EXT-23), `3015c613f` (EXT-8/9/10) |
-| P2 — parity features | EXT-11, EXT-12, EXT-13, EXT-14, EXT-22, EXT-24, EXT-25, EXT-26, EXT-27, EXT-30, EXT-33, EXT-35 | **in progress** — EXT-12, EXT-13, EXT-14, EXT-22, EXT-26, EXT-27 shipped; EXT-11 and EXT-24 deferred by decision (see below); EXT-25/30/35 and the EXT-33 decision pending | `802891cf1` (EXT-12), `a8a3bfa39` (EXT-26), `b37a1910b` (EXT-13/14/27), `e5750148e` (EXT-22) |
-| P3 — polish & decisions | EXT-15..EXT-21, EXT-28, EXT-29, EXT-31, EXT-32, EXT-34, EXT-36 | **in progress** — EXT-16, EXT-17, EXT-19, EXT-28, EXT-29, EXT-32, EXT-34 shipped; the rest pending | `e83242258`, `46329ebba` |
+| P2 — parity features | EXT-11, EXT-12, EXT-13, EXT-14, EXT-22, EXT-24, EXT-25, EXT-26, EXT-27, EXT-30, EXT-33, EXT-35 | **in progress** — EXT-11, EXT-12, EXT-13, EXT-14, EXT-22, EXT-26, EXT-27, EXT-35 shipped; EXT-24 deferred by decision (EXT-33 with it); EXT-25/EXT-30 pending | `802891cf1` (EXT-12), `a8a3bfa39` (EXT-26), `b37a1910b` (EXT-13/14/27), `e5750148e` (EXT-22), `963ec0fdb` (EXT-35), `becc2027a` (EXT-11) |
+| P3 — polish & decisions | EXT-15..EXT-21, EXT-28, EXT-29, EXT-31, EXT-32, EXT-34, EXT-36 | **in progress** — EXT-16, EXT-17, EXT-19, EXT-28, EXT-29, EXT-31, EXT-32, EXT-34, EXT-36 shipped; the rest pending | `e83242258`, `46329ebba`, `ecc51455f`, `becc2027a` |
 | Doc pass per phase | ARCH-019, superseded specs, ROADMAP | not started | — |
 
 ### Verification status (2026-12-09)
@@ -473,15 +473,16 @@ These rows depend on runtime behavior that a static audit cannot prove; reproduc
   and the Settings preview; the page reader still inherits the host page's font
   size (only the L2 language tag is applied there). Recorded as a divergence to
   resolve in a later phase rather than silently claimed as parity.
-- **EXT-11 is deferred, with a reason.** Traditional↔simplified conversion at
-  render needs OpenCC: `opencc-js` is 5.8 MB on disk and web lazy-loads it as a
-  separate ESM chunk. The extension bundles IIFE content scripts with no code
-  splitting, so importing it would inflate every page's `content.js`. Options
-  for the next pass: generate a compact character-mapping table at build time
-  from OpenCC and bundle only that (~tens of KB), or ship a separate lazy
-  script loaded via `chrome.scripting`/`import()` in the extension page context.
-  Until then the extension only swaps the dictionary head's alternate form
-  (pre-existing behavior).
+- **EXT-11 is implemented via a generated compact map, not OpenCC.** Importing
+  `opencc-js` (5.8 MB) into the extension's IIFE content bundles was rejected;
+  instead `scripts/generate-chinese-script-map.mjs` produces
+  `src/chinese-script-map.json` (~80 KB, character-level cn↔t from the OpenCC
+  `cn`/`t` presets) and `src/chinese-script.ts` applies it at render. Divergence
+  from web: no phrase-level normalization — character-level conversion only.
+- **EXT-31 is implemented in full** (character set, interlinear definition,
+  quiz mode, hanja/hán tự) for every tokenized surface, not just a reader. The
+  controls are shared with the transcript and page reader; AI explanation
+  responses are intentionally excluded (SPEC-035), matching web.
 - EXT-12 merges boundary-aligned saved phrases; phrases that start/end inside a
   token still need `splitPhraseTokens` + fragment re-lemmatization (not ported).
 - **EXT-24 is deferred by product decision (2026-12-09).** The extension has no
@@ -495,9 +496,11 @@ These rows depend on runtime behavior that a static audit cannot prove; reproduc
 - EXT-22's relay is non-incremental: the SSE body is parsed when the response
   completes, so the transcript fills at the end rather than token-by-token. An
   incremental background port remains Open Question 6.
-- Verification after rounds 1–2: `802891cf1`, `a8a3bfa39`, `e83242258`,
-  `e5750148e`, `46329ebba` all built and passed the permission baseline; the
-  manual browser matrix is still pending for them.
+- Verification after rounds 1–3: `802891cf1`, `a8a3bfa39`, `e83242258`,
+  `e5750148e`, `46329ebba`, `ecc51455f`, `963ec0fdb`, `becc2027a` all built and
+  passed the permission baseline; the manual browser matrix is still pending
+  for them (quiz reveal, interlinear/byeonggi rendering, zh script toggle and
+  rare-glyph subsets need a visual pass).
 
 ## Provenance index (audit reference)
 
