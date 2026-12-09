@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isImageUnsynced, newestLastOpened, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from './constants';
+import { admitImage, isImageUnsynced, newestLastOpened, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from './constants';
 
 const item = (sha: string, l2: string, kind = 'image') => ({ kind, sha256: sha, l2 });
 
@@ -114,6 +114,31 @@ describe('sortByAddedAt', () => {
     it('returns null when nothing has an access time', () => {
       expect(newestLastOpened([row('a', 'fr', null)], 'image', 'fr')).toBeNull();
       expect(newestLastOpened([], 'image', 'fr')).toBeNull();
+    });
+  });
+
+  describe('admitImage', () => {
+    const base = { bytes: 1000, alreadyOnShelf: false, countedForLanguage: 0, limit: 3 };
+
+    it('admits an image that fits and has room', () => {
+      expect(admitImage(base)).toEqual({ ok: true });
+    });
+
+    it('refuses an image over the post-downscale cap', () => {
+      expect(admitImage({ ...base, bytes: 2_000_001 })).toEqual({ ok: false, reason: 'too_large' });
+    });
+
+    it('refuses a new image at the limit', () => {
+      expect(admitImage({ ...base, countedForLanguage: 3 })).toEqual({ ok: false, reason: 'limit' });
+    });
+
+    it('admits a duplicate even at the limit, because it adds no row', () => {
+      expect(admitImage({ ...base, countedForLanguage: 9, alreadyOnShelf: true })).toEqual({ ok: true });
+    });
+
+    it('checks size before the limit, so the message names the real problem', () => {
+      expect(admitImage({ ...base, bytes: 9_000_000, countedForLanguage: 9 }))
+        .toEqual({ ok: false, reason: 'too_large' });
     });
   });
 });

@@ -32,7 +32,7 @@ import {
   type ShelfCandidate,
   type ShelfRemoval,
 } from '@/components/reader/shelf-first-enable-prompt';
-import { IMAGE_SYNC_MAX_BYTES, FREE_SHELF_PER_LANGUAGE, PRO_SHELF_PER_LANGUAGE, isImageUnsynced, newestLastOpened, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from '@langplayer/shared';
+import { IMAGE_SYNC_MAX_BYTES, FREE_SHELF_PER_LANGUAGE, PRO_SHELF_PER_LANGUAGE, admitImage, isImageUnsynced, newestLastOpened, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from '@langplayer/shared';
 import type { ShelfItem } from '@langplayer/shared';
 import { downloadShelfFile, sha256OfBlob, touchShelfItem } from '@/lib/shelf-sync';
 import { log, logerr, logwarn } from '@/lib/logger';
@@ -800,23 +800,75 @@ export default function ImageReaderPage() {
     setNotice(null);
     // allSettled, not all: a file that can no longer be read (it was moved or
     // deleted between the drop and the read) must not discard the whole batch.
-    void Promise.allSettled(pending).then((results) => {
+    void Promise.allSettled(pending).then(async (results) => {
       const usable = newEntries.filter((e) => e.dataUrl);
       const failed = results.filter((r) => r.status === 'rejected').length;
       if (failed > 0) {
         epubStorageErr(`image reader: ${failed} of ${supported.length} file(s) could not be read`);
-        setNotice(t('msg.failed_to_load_images'));
       }
-      if (usable.length === 0) return;
-      setImages((prev) => [...prev, ...usable]);
+      if (usable.length === 0) {
+        setNotice(failed > 0 ? t('msg.failed_to_load_images') : null);
+        return;
+      }
+
+      // Admit or refuse each image **before** it enters the gallery (SPEC-130 §
+      // States, revised 2026-12-09): an over-limit or too-large image is refused
+      // with its reason instead of becoming an unsynced card. Only a failed
+      // upload may stay local.
+      const admitted: ImageEntry[] = [];
+      let tooLarge = 0;
+      let overLimit = 0;
+      for (const entry of usable) {
+        try {
+          const payload = await downscaleImage(entry.dataUrl);
+          const blob = await (await fetch(payload)).blob();
+          const sha256 = await sha256OfBlob(blob);
+          const items = shelf.items;
+          const alreadyOnShelf = items.some((it) => it.kind === 'image' && it.sha256 === sha256);
+          const shelfCount = items.filter(
+            (it) => it.kind === 'image' && (!it.l2 || it.l2 === l2.code),
+          ).length;
+          // Local images that never reached the shelf still count: they are meant
+          // to be shelf rows, and a failed upload keeps its place (SPEC-130).
+          const unsyncedLocal = imagesRef.current.filter(
+            (im) => !im.sha256 || !items.some((it) => it.kind === 'image' && it.sha256 === im.sha256),
+          ).length;
+          const verdict = admitImage({
+            bytes: blob.size,
+            alreadyOnShelf,
+            countedForLanguage: shelfCount + unsyncedLocal,
+            limit: shelf.limit || FREE_SHELF_PER_LANGUAGE,
+          });
+          if (!verdict.ok) {
+            if (verdict.reason === 'too_large') tooLarge++;
+            else overLimit++;
+            log('image reader: refused on add', { name: entry.name, reason: verdict.reason, bytes: blob.size });
+            continue;
+          }
+          admitted.push(entry);
+        } catch (err) {
+          // A measurement failure must not throw the image away.
+          logwarn('image reader: could not measure an added image', { name: entry.name, err: errMsg(err) });
+          admitted.push(entry);
+        }
+      }
+
+      const notices: string[] = [];
+      if (failed > 0) notices.push(t('msg.failed_to_load_images'));
+      if (tooLarge > 0) notices.push(t('msg.sync_shelf_reason_size', { size: Math.round(IMAGE_SYNC_MAX_BYTES / (1024 * 1024)) }));
+      if (overLimit > 0) notices.push(t('msg.sync_shelf_reason_limit'));
+      setNotice(notices.length > 0 ? notices.join(' · ') : null);
+      if (admitted.length === 0) return;
+
+      setImages((prev) => [...prev, ...admitted]);
       // Open the first newly added image by default and kick off its OCR.
-      const first = usable[0];
+      const first = admitted[0];
       if (first) {
         setCurrentId(first.id);
         void runOcr(first);
       }
     });
-  }, [runOcr, t]);
+  }, [runOcr, t, shelf.items, shelf.limit, l2.code]);
 
   /** Switch the current image; lazily OCR it if it hasn't been read yet. */
   /** Set when the user chooses an image, so the account's last-opened image does
@@ -880,6 +932,34 @@ export default function ImageReaderPage() {
   useEffect(() => () => {
     if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
   }, []);
+
+  /**
+   * Retry a failed upload automatically (SPEC-130 § Import: "retries on next
+   * open and when the app next has a connection"). The strip is a last resort,
+   * not the only way back. Throttled so a shelf refresh cannot loop.
+   */
+  const lastAutoRetryRef = useRef(0);
+  const autoRetryUnsynced = useCallback(async () => {
+    if (Date.now() - lastAutoRetryRef.current < 60_000) return;
+    lastAutoRetryRef.current = Date.now();
+    for (const entry of imagesRef.current) {
+      if (!entry.md || entry.converting) continue;
+      if (!isImageUnsynced(entry.sha256, shelf.items)) continue;
+      log('image reader: auto-retry sync', { name: entry.name });
+      await retryImageSync(entry);
+    }
+  }, [retryImageSync, shelf.items]);
+
+  useEffect(() => {
+    if (!initialized || shelf.loading || shelf.items.length === 0) return;
+    void autoRetryUnsynced();
+  }, [initialized, shelf.loading, shelf.items.length, autoRetryUnsynced]);
+
+  useEffect(() => {
+    const onOnline = () => { void autoRetryUnsynced(); };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [autoRetryUnsynced]);
 
   /** Triggered by window paste (Ctrl/Cmd+V) — read image from the clipboard. */
   const handlePaste = useCallback((e: ClipboardEvent) => {

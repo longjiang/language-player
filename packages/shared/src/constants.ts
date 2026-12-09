@@ -388,6 +388,37 @@ export type ShelfKind = (typeof SHELF_KINDS)[number];
 /** An image syncs as the OCR-size copy, so its cap is the payload budget. */
 export const IMAGE_SYNC_MAX_BYTES = 2_000_000;
 
+/** Why a newly added image was refused before it entered the gallery. */
+export type ImageRefusal = 'too_large' | 'limit';
+
+/**
+ * Whether a newly added image may enter the gallery (SPEC-130 § States of a
+ * shelf item, revised 2026-12-09).
+ *
+ * An image that cannot be synced is **refused at add time** rather than added
+ * and left sitting in the gallery as an unsynced card: over the post-downscale
+ * cap, or over the plan limit for its language. The only local-only state that
+ * remains is a failed upload.
+ *
+ * A duplicate of an item already on the shelf is allowed at the limit — the
+ * server's dedupe rule (D10) means it adds no row.
+ */
+export function admitImage(input: {
+  /** Post-downscale payload size, the number the shelf stores. */
+  bytes: number;
+  /** The account already holds these bytes (dedupe, allowed at the limit). */
+  alreadyOnShelf: boolean;
+  /** Images this language accounts for: on the shelf plus not yet synced. */
+  countedForLanguage: number;
+  /** The plan's per-language image cap. */
+  limit: number;
+}): { ok: true } | { ok: false; reason: ImageRefusal } {
+  if (input.bytes > IMAGE_SYNC_MAX_BYTES) return { ok: false, reason: 'too_large' };
+  if (input.alreadyOnShelf) return { ok: true };
+  if (input.countedForLanguage >= input.limit) return { ok: false, reason: 'limit' };
+  return { ok: true };
+}
+
 /** An ebook/PDF cap, matching the server's kind cap (32 MiB). */
 export const EBOOK_SYNC_MAX_BYTES = 32 * 1024 * 1024;
 

@@ -38,7 +38,7 @@ import {
 } from '@/lib/image-reader-store';
 import { downloadShelfFile, sha256Bytes, shelfFileUrl, touchShelfItem } from '@/lib/shelf-sync';
 import { useShelf } from '@/hooks/use-shelf';
-import { isImageUnsynced, newestLastOpened, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from '@langplayer/shared';
+import { admitImage, isImageUnsynced, newestLastOpened, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from '@langplayer/shared';
 import type { ShelfItem } from '@langplayer/shared';
 import {
   base64ByteLength,
@@ -51,6 +51,7 @@ import {
 } from '@/lib/shelf-plan';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log, logerr, logwarn } from '@/lib/logger';
+import { subscribeConnectivity } from '@/lib/connectivity';
 import { ICON_MUTED, ICON_ON_PRIMARY } from '@/lib/theme-colors';
 import {
   ArrowLeft, ImageIcon, Clipboard as ClipboardIcon, X, Camera, Images, FolderOpen, RefreshCw,
@@ -106,6 +107,9 @@ function hasCurrentText(entry: ImageEntry): boolean {
  *  result landing, a selection, a removal) — one file write per image, not one
  *  per keystroke-level state change. */
 const GALLERY_SAVE_DEBOUNCE_MS = 500;
+
+/** Floor between automatic upload retries, so a shelf refresh cannot loop. */
+const AUTO_RETRY_INTERVAL_MS = 60_000;
 
 let counter = 0;
 function nextId(): string {
@@ -651,15 +655,71 @@ export default function ImageReaderScreen() {
   /** Append entries, select the first new one, and OCR it immediately.
    *  `failedCount` counts the picked files that could not be read, so the reader
    *  says how many were skipped instead of appearing to ignore the selection. */
-  const append = useCallback((entries: ImageEntry[], failedCount = 0) => {
-    setNotice(failedCount > 0 ? t('msg.failed_to_load_images') : null);
-    if (entries.length === 0) return;
-    setImages((prev) => [...prev, ...entries]);
-    const first = entries[0]!;
+  const append = useCallback(async (entries: ImageEntry[], failedCount = 0) => {
+    if (entries.length === 0) {
+      setNotice(failedCount > 0 ? t('msg.failed_to_load_images') : null);
+      return;
+    }
+
+    // Admit or refuse each image **before** it enters the gallery (SPEC-130 §
+    // States, revised 2026-12-09). An over-limit or too-large image is refused
+    // with its reason; it never becomes an unsynced card the user has to wonder
+    // about. Only a failed upload may stay local.
+    const admitted: ImageEntry[] = [];
+    let tooLarge = 0;
+    let overLimit = 0;
+    for (const entry of entries) {
+      if (!entry.dataUrl) {
+        admitted.push(entry);
+        continue;
+      }
+      try {
+        const payload = await downscaleImage(entry.dataUrl);
+        const bytes = dataUrlToBytes(payload);
+        const sha256 = await sha256Bytes(bytes);
+        const items = shelfRef.current.items;
+        const alreadyOnShelf = items.some((it) => it.kind === 'image' && it.sha256 === sha256);
+        const shelfCount = items.filter(
+          (it) => it.kind === 'image' && (!it.l2 || it.l2 === galleryL2),
+        ).length;
+        // Local images that never reached the shelf still count: they are meant
+        // to be shelf rows, and a failed upload keeps its place (SPEC-130).
+        const unsyncedLocal = imagesRef.current.filter(
+          (im) => !im.sha256 || !items.some((it) => it.kind === 'image' && it.sha256 === im.sha256),
+        ).length;
+        const verdict = admitImage({
+          bytes: bytes.byteLength,
+          alreadyOnShelf,
+          countedForLanguage: shelfCount + unsyncedLocal,
+          limit: shelfRef.current.limit || FREE_SHELF_PER_LANGUAGE,
+        });
+        if (!verdict.ok) {
+          if (verdict.reason === 'too_large') tooLarge++;
+          else overLimit++;
+          log(`[image-reader] refused "${entry.name}": ${verdict.reason}`);
+          continue;
+        }
+        admitted.push(entry);
+      } catch (err) {
+        // A measurement failure must not throw the image away.
+        logwarn('[image-reader] could not measure an added image:', (err as Error)?.message ?? err);
+        admitted.push(entry);
+      }
+    }
+
+    const notices: string[] = [];
+    if (failedCount > 0) notices.push(t('msg.failed_to_load_images'));
+    if (tooLarge > 0) notices.push(t('msg.sync_shelf_reason_size', { size: maxSizeMb(IMAGE_SYNC_MAX_BYTES) }));
+    if (overLimit > 0) notices.push(t('msg.sync_shelf_reason_limit'));
+    setNotice(notices.length > 0 ? notices.join(' · ') : null);
+    if (admitted.length === 0) return;
+
+    setImages((prev) => [...prev, ...admitted]);
+    const first = admitted[0]!;
     setCurrentId(first.id);
     // Hand over the entry itself — see `runOcr`'s `known` argument.
     void runOcr(first.id, first);
-  }, [runOcr, t]);
+  }, [galleryL2, runOcr, t]);
 
   /** Open image files with a document picker. */
   const addFromPicker = useCallback(async () => {
@@ -1053,6 +1113,34 @@ export default function ImageReaderScreen() {
     if (local) selectImage(local.id);
     else void openRemoteImage(newest as ShelfItem);
   }, [galleryReady, shelf.loading, shelf.items, galleryL2, images, selectImage, openRemoteImage]);
+
+  // ── Automatic retry for a failed upload (SPEC-130 § Import) ──
+  /**
+   * A failed upload is not the user's job to fix: SPEC-130 says it retries on the
+   * next open and when the connection returns, so the "Not synced" strip is a
+   * last resort rather than the only way back. Throttled so a shelf refresh loop
+   * cannot turn into an upload storm.
+   */
+  const lastAutoRetryRef = useRef(0);
+  const autoRetryUnsynced = useCallback(async () => {
+    if (Date.now() - lastAutoRetryRef.current < AUTO_RETRY_INTERVAL_MS) return;
+    lastAutoRetryRef.current = Date.now();
+    for (const entry of imagesRef.current) {
+      if (!entry.md || entry.converting) continue;
+      if (!isImageUnsynced(entry.sha256, shelfRef.current.items)) continue;
+      log(`[image-reader] auto-retry sync "${entry.name}"`);
+      await retryImageSync(entry);
+    }
+  }, [retryImageSync]);
+
+  useEffect(() => {
+    if (!galleryReady || shelf.loading || shelf.items.length === 0) return;
+    void autoRetryUnsynced();
+  }, [galleryReady, shelf.loading, shelf.items.length, autoRetryUnsynced]);
+
+  useEffect(() => subscribeConnectivity((state) => {
+    if (state === 'online') void autoRetryUnsynced();
+  }), [autoRetryUnsynced]);
 
   // ── First enable for images (SPEC-130 § First enable) ──
   /**
