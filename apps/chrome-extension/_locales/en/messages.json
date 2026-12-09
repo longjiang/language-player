@@ -887,5 +887,11 @@
   },
   "selectYourLanguage": {
     "message": "Select your language"
+  },
+  "aiProFeatureLogin": {
+    "message": "If you have Pro, please <login>log in</login>."
+  },
+  "upgrade": {
+    "message": "Upgrade"
   }
 }

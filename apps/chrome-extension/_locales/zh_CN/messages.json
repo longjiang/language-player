@@ -887,5 +887,11 @@
   },
   "selectYourLanguage": {
     "message": "选择您的语言"
+  },
+  "aiProFeatureLogin": {
+    "message": "如果您已开通 Pro，请<login>登录</login>。"
+  },
+  "upgrade": {
+    "message": "升级"
   }
 }

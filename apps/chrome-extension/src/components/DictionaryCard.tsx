@@ -675,7 +675,7 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const { savedWords, saveWord, removeSavedWord, isLoggedIn } = useSavedWords();
+  const { savedWords, saveWord, removeSavedWord, isLoggedIn, loading: wordsLoading } = useSavedWords();
   // SPEC-131: the header's reading is tagged like EntryRow's. The traditional
   // Han toggle is passed as false on purpose — it selects Han glyph variants,
   // and ja (the only kana reading) is exempt from that mapping (SPEC-080 R3).
@@ -1068,7 +1068,33 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
               <div className="lpv-explain-loading"><span className="lpv-spinner" /> {t('aiThinking')}</div>
             )}
             {!subLoading && !isPro && (
-              <div className="lpv-explain-pro-banner">{t('aiProFeature')}</div>
+              <div className="lpv-explain-pro-banner">
+                {wordsLoading ? (
+                  t('aiProFeature')
+                ) : !isLoggedIn ? (
+                  // Signed out: they may already have Pro on their account, so
+                  // point at Log in instead of selling (SPEC-134).
+                  renderTaggedText(t('aiProFeatureLogin'), {
+                    login: (chunks) => (
+                      <button type="button" className="lpv-explain-pro-link" onClick={onRequireLogin}>
+                        {chunks}
+                      </button>
+                    ),
+                  })
+                ) : (
+                  <>
+                    {t('aiProFeature')}{' '}
+                    <a
+                      className="lpv-explain-pro-link"
+                      href={languagePlayerPath(l1Code, l2Code, 'go-pro')}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {t('upgrade')} →
+                    </a>
+                  </>
+                )}
+              </div>
             )}
             {explainLoading && (
               <div className="lpv-explain-loading"><span className="lpv-spinner" /> {t('aiThinking')}</div>

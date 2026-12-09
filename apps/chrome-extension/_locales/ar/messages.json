@@ -887,5 +887,11 @@
   },
   "selectYourLanguage": {
     "message": "اختر لغتك"
+  },
+  "aiProFeatureLogin": {
+    "message": "إذا كان لديك Pro، يرجى <login>تسجيل الدخول</login>."
+  },
+  "upgrade": {
+    "message": "ترقية"
   }
 }

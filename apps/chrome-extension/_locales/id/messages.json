@@ -887,5 +887,11 @@
   },
   "selectYourLanguage": {
     "message": "Pilih bahasa Anda"
+  },
+  "aiProFeatureLogin": {
+    "message": "Jika Anda punya Pro, silakan <login>masuk</login>."
+  },
+  "upgrade": {
+    "message": "Tingkatkan"
   }
 }

@@ -887,5 +887,11 @@
   },
   "selectYourLanguage": {
     "message": "言語を選択してください"
+  },
+  "aiProFeatureLogin": {
+    "message": "Pro をお持ちの場合は<login>ログイン</login>してください。"
+  },
+  "upgrade": {
+    "message": "アップグレード"
   }
 }

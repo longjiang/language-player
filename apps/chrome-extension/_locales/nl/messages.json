@@ -887,5 +887,11 @@
   },
   "selectYourLanguage": {
     "message": "Kies je taal"
+  },
+  "aiProFeatureLogin": {
+    "message": "Heb je Pro? <login>Log in</login>."
+  },
+  "upgrade": {
+    "message": "Upgraden"
   }
 }

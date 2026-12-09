@@ -887,5 +887,11 @@
   },
   "selectYourLanguage": {
     "message": "เลือกภาษาของคุณ"
+  },
+  "aiProFeatureLogin": {
+    "message": "หากคุณมี Pro โปรด<login>เข้าสู่ระบบ</login>"
+  },
+  "upgrade": {
+    "message": "อัพเกรด"
   }
 }

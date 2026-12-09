@@ -1104,6 +1104,7 @@
         "ai_examples_failed": "抱歉，我找不到這個單字的影片示例。",
         "ai_grouping_failed": "AI 分組失敗。按預設順序顯示結果。",
         "ai_pro_feature": "專業版功能：取得單字的 AI 上下文解釋。",
+        "ai_pro_feature_login": "如果您已開通 Pro，請<login>登入</login>。",
         "all_done": "全部完成！",
         "all_done_desc": "你已複習完所有待處理的卡片。稍後再回來，或探索影片以儲存新單字。",
         "all_done_for_now": "全部完成！",

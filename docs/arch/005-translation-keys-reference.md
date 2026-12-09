@@ -314,6 +314,7 @@ Use `{$key}` in docs to reference UI strings. At render time these resolve to th
 | `log.loading_dictionary` | Loading the dictionary... |
 | `log.processing` | Processing... |
 | `msg.ai_pro_feature` | Pro feature: Get AI explanations of words in context. |
+| `msg.ai_pro_feature_login` | If you have Pro, please <login>log in</login>. |
 | `msg.all_done_desc` | You've reviewed all due cards. Come back later for more reviews, or explore videos to save new words. |
 | `msg.all_done_for_now` | All Done for Now! |
 | `msg.all_languages` | All Languages |

@@ -8,6 +8,9 @@ import { useSubscription } from '@/contexts/SubscriptionContext';
 import { useSettingsContext } from '@/contexts/SettingsContext';
 import { useStreamingExplanation, type StreamDiagnostics, type StreamHistoryTurn } from '@langplayer/api-client';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { useRouter } from 'expo-router';
+import { renderTaggedText } from '@/lib/tagged-text';
 import { useT } from '@/hooks/use-t';
 import { MarkdownExplanation } from '@/components/dictionary/MarkdownExplanation';
 import { ErrorNotice } from '@/components/ui/error-notice';
@@ -204,6 +207,8 @@ async function clearPersistedMessages(storageKey: string): Promise<void> {
 export function AiExplanation({ word, contextForm, contextText, entryFound, autoLoad = false, searchTerms, followUpPresets = [], readerContent, initialPreset, quoteChips = false, onQuotePress, demandMode = false, storageKey, onTimestampPress }: AiExplanationProps) {
   const { isPro, loaded: subLoaded } = useSubscription();
   const { l1Lang, l2Lang } = useLanguage();
+  const { user, loading: authLoading } = useAuth();
+  const router = useRouter();
   const t = useT();
   const { getL2 } = useSettingsContext();
   // Translation lines are PER-L2 (`l2[code].display.translation`).
@@ -1066,14 +1071,41 @@ export function AiExplanation({ word, contextForm, contextText, entryFound, auto
   // Pro gate — still loading subscription
   if (!subLoaded) return null;
 
-  // Pro gate — free user
+  // Pro gate — free user. Auth-aware (SPEC-134): signed-out learners are pointed
+  // at Log in first (they may already have Pro); signed-in non-Pro learners get
+  // the upgrade link. While auth is resolving, show the plain message with no
+  // link so neither variant flashes wrongly.
   if (!isPro) {
     return (
       /* mb-2 matches the gap below the "Let DeepSeek explain" button
          (its wrapper's pb-2) — the banner must not touch the button below. */
       <View className="mt-4 mb-2 rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950">
         <Text className="text-center text-sm text-amber-700 dark:text-amber-300">
-          <Sparkles size={14} color="#d97706" /> {t('msg.ai_pro_feature')}
+          <Sparkles size={14} color="#d97706" />{' '}
+          {authLoading ? (
+            t('msg.ai_pro_feature')
+          ) : !user ? (
+            renderTaggedText(t('msg.ai_pro_feature_login'), {
+              login: (chunks) => (
+                <Text
+                  className="font-medium underline"
+                  onPress={() => router.push('/login' as any)}
+                >
+                  {chunks}
+                </Text>
+              ),
+            })
+          ) : (
+            <>
+              {t('msg.ai_pro_feature')}{' '}
+              <Text
+                className="font-medium underline"
+                onPress={() => router.push('/(tabs)/(me)/go-pro' as any)}
+              >
+                {t('action.upgrade')} →
+              </Text>
+            </>
+          )}
         </Text>
       </View>
     );

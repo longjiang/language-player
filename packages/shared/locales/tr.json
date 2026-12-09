@@ -1117,6 +1117,7 @@
         "ai_examples_failed": "Üzgünüm, bu kelime için video örnekleri bulamadım.",
         "ai_grouping_failed": "AI gruplaması başarısız oldu. Sonuçlar varsayılan sırada gösteriliyor.",
         "ai_pro_feature": "Profesyonel özellik: Kelimelerin bağlam içindeki yapay zeka açıklamalarını alın.",
+        "ai_pro_feature_login": "Pro'nuz varsa lütfen <login>giriş yapın</login>.",
         "all_done": "Hepsi Tamam!",
         "all_done_desc": "Tüm gecikmiş kartları gözden geçirdiniz. Daha fazla tekrar için daha sonra gelin veya yeni kelimeler kaydetmek için videoları keşfedin.",
         "all_done_for_now": "Şimdilik Her Şey Tamamlandı!",

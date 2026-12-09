@@ -887,5 +887,11 @@
   },
   "selectYourLanguage": {
     "message": "Dilinizi seçin"
+  },
+  "aiProFeatureLogin": {
+    "message": "Pro'nuz varsa lütfen <login>giriş yapın</login>."
+  },
+  "upgrade": {
+    "message": "Yükselt"
   }
 }

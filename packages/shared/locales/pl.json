@@ -1117,6 +1117,7 @@
         "ai_examples_failed": "Przepraszam, nie udało mi się znaleźć przykładów wideo dla tego słowa.",
         "ai_grouping_failed": "Grupowanie AI nie powiodło się. Wyświetlanie wyników w domyślnej kolejności.",
         "ai_pro_feature": "Funkcja Pro: Uzyskaj wyjaśnienia słów w kontekście za pomocą AI.",
+        "ai_pro_feature_login": "Jeśli masz Pro, <login>zaloguj się</login>.",
         "all_done": "Wszystko zrobione!",
         "all_done_desc": "Przejrzałeś wszystkie karty do powtórki. Wróć później, aby kontynuować, lub odkrywaj filmy, aby zapisać nowe słowa.",
         "all_done_for_now": "Na razie wszystko gotowe!",

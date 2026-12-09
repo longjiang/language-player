@@ -1117,6 +1117,7 @@
         "ai_examples_failed": "Désolé, je n'ai pas trouvé d'exemples vidéo pour ce mot.",
         "ai_grouping_failed": "Le regroupement par IA a échoué. Affichage des résultats dans l'ordre par défaut.",
         "ai_pro_feature": "Fonctionnalité Pro : Obtenez des explications IA des mots en contexte.",
+        "ai_pro_feature_login": "Si vous avez Pro, <login>connectez-vous</login>.",
         "all_done": "Tout est fait !",
         "all_done_desc": "Vous avez révisé toutes les cartes dues. Revenez plus tard pour d'autres révisions, ou explorez des vidéos pour enregistrer de nouveaux mots.",
         "all_done_for_now": "Tout est terminé pour l'instant !",

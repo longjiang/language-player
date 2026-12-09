@@ -887,5 +887,11 @@
   },
   "selectYourLanguage": {
     "message": "Chọn ngôn ngữ của bạn"
+  },
+  "aiProFeatureLogin": {
+    "message": "Nếu bạn có Pro, hãy <login>đăng nhập</login>."
+  },
+  "upgrade": {
+    "message": "Nâng cấp"
   }
 }

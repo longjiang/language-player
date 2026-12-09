@@ -899,6 +899,10 @@ The login dialog (`LoginDialog`, rendered in the page-dictionary-frame) matches
 apps/web's login card: clamped to 28rem, "Welcome back" title + "Log in to
 continue" subtitle, labeled email/password inputs (weight 400), a full-width
 submit, a "Forgot password?" link, and a "Don't have an account? Sign up" row.
+The clamp is restated with the frame's ID scope in `page-dictionary.css`
+(`#lpv-page-dictionary-root .lpv-ui-dialog.lpv-login-dialog`) because the
+frame's base dialog rule is 52rem wide and would otherwise win on specificity
+— the same clamp is applied to the account card.
 Sign up / forgot-password open the Language Player site (`/register`,
 `/forgot-password`) in a new tab and show a notice that the learner must
 create/reset the account on the website and then return to the extension to
@@ -1326,7 +1330,7 @@ The extension enforces the same Pro gates as web and mobile:
 | Feature | Free | Pro | Implementation |
 |---|---|---|---|
 | Interactive transcript | first **10** lines + upgrade banner | complete | `FREE_TRANSCRIPT_LINES = 10` in `transcript-app.tsx`; banner links to the web Go Pro page |
-| AI explanation ("Let DeepSeek Explain") | upgrade prompt (`msg.ai_pro_feature`) on click | available | `DictionaryCard` and the per-cue Explain menu render the button for everyone (web parity); a non-Pro tap shows the upgrade prompt, Pro opens the explain surface (`msg.ai_pro_feature` / `aiProFeature`) |
+| AI explanation ("Let DeepSeek Explain") | auth-aware prompt on click (SPEC-134) | available | `DictionaryCard` and the per-cue Explain menu render the button for everyone (web parity). A non-Pro tap shows the banner: signed out → `msg.ai_pro_feature_login` with a button that opens the login dialog (they may already have Pro); signed in, non-Pro → `msg.ai_pro_feature` plus an **Upgrade** link to the web go-pro page. While auth/saved-words resolve it shows the plain `aiProFeature` message with no link. Pro opens the explain surface |
 | Saved words, dictionary, tokenization | ✅ | ✅ | not gated |
 
 Pro status comes from `GET /user-subscription` with the stored Supabase JWT

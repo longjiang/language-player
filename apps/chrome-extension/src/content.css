@@ -762,6 +762,26 @@ body.lpv-panel-open disney-web-player-ui {
   border-radius: 0.5rem;
 }
 
+/* Inline action inside the Pro banner (SPEC-134): "log in" when signed out,
+ * "Upgrade" when signed in but not Pro. Rendered as a button (login opens the
+ * extension's own login dialog) or an anchor (upgrade opens the web go-pro
+ * page), so both forms share one treatment. */
+.lpv-explain-pro-banner .lpv-explain-pro-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.lpv-explain-pro-banner .lpv-explain-pro-link:hover {
+  text-decoration: none;
+}
+
 .lpv-pro-banner {
   display: flex;
   flex-direction: column;

@@ -8,6 +8,9 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { DictionaryEntry, LemmatizedToken } from '@langplayer/shared';
 import { seedLookupCache, type LookupCacheGroup } from './lookup-cache';
+import { renderTaggedText } from './tagged-text';
+import { languagePlayerPath } from './web-links';
+import { useIsLoggedIn } from './use-is-logged-in';
 import type { AuthState } from './auth';
 import { AccountModal } from './components/AccountModal';
 import { AboutModal } from './components/AboutModal';
@@ -112,8 +115,9 @@ function DictionarySurface({ lookup, modal, onClose, onRequireLogin }: {
   );
 }
 
-function LineExplanationSurface({ modal, onClose }: { modal: Extract<ModalPayload, { kind: 'line-explanation' }>; onClose: () => void }) {
+function LineExplanationSurface({ modal, onClose, onRequireLogin }: { modal: Extract<ModalPayload, { kind: 'line-explanation' }>; onClose: () => void; onRequireLogin?: () => void }) {
   const { isPro, loading: subLoading } = useSubscription();
+  const isLoggedIn = useIsLoggedIn();
   const [loading, setLoading] = useState(false);
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -152,7 +156,31 @@ Text: ${cue.text}`;
   return (
     <Dialog open title={t('explainTitle')} closeLabel={t('close')} onOpenChange={(open) => { if (!open) onClose(); }} className="lpv-line-explanation-dialog">
       {subLoading && <div className="lpv-explain-loading"><span className="lpv-spinner" /> {t('aiThinking')}</div>}
-      {!subLoading && !isPro && <div className="lpv-explain-pro-banner">{t('aiProFeature')}</div>}
+      {!subLoading && !isPro && (
+        <div className="lpv-explain-pro-banner">
+          {!isLoggedIn ? (
+            renderTaggedText(t('aiProFeatureLogin'), {
+              login: (chunks) => (
+                <button type="button" className="lpv-explain-pro-link" onClick={onRequireLogin}>
+                  {chunks}
+                </button>
+              ),
+            })
+          ) : (
+            <>
+              {t('aiProFeature')}{' '}
+              <a
+                className="lpv-explain-pro-link"
+                href={languagePlayerPath(modal.request.l1Code, modal.request.l2Code, 'go-pro')}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t('upgrade')} →
+              </a>
+            </>
+          )}
+        </div>
+      )}
       {loading && <div className="lpv-explain-loading"><span className="lpv-spinner" /> {t('aiThinking')}</div>}
       {error && <div className="lpv-explain-error">{error}</div>}
       {text && <div className="lpv-explain-section" style={{ borderBottom: 'none' }}><Markdown text={text} /></div>}
@@ -270,7 +298,7 @@ function PageDictionaryFrame() {
   const modalContent = modal?.kind === 'dictionary'
     ? <DictionarySurface modal={modal} onClose={close} onRequireLogin={openLoginFromDictionary} />
     : modal?.kind === 'line-explanation'
-      ? <LineExplanationSurface modal={modal} onClose={close} />
+      ? <LineExplanationSurface modal={modal} onClose={close} onRequireLogin={openLoginFromDictionary} />
       : modal?.kind === 'language'
         ? <LanguagePicker open l1Code={modal.l1Code} l2Code={modal.l2Code} onOpenChange={(open) => { if (!open) close(); }} onConfirm={(l1Code, l2Code, traditional) => { postModalEvent({ action: 'languageConfirm', l1Code, l2Code, traditional }); setModal(null); }} />
         : modal?.kind === 'settings'

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSession } from 'next-auth/react';
+import Link from 'next/link';
 import { useLanguage } from '@/providers/language-provider';
 import { languageName, baseCode } from '@/lib/language-data';
 import { useSubscriptionContext } from '@/providers/subscription-provider';
@@ -241,7 +242,7 @@ function clearPersistedMessages(storageKey: string): void {
  * a flat prompt.
  */
 export function AiExplanation({ word, contextText, contextForm, entryFound, autoLoad = false, searchTerms, followUpPresets = [], readerContent, initialPreset, quoteChips = false, onQuotePress, demandMode = false, storageKey, onTimestampPress }: AiExplanationProps) {
-  const { data: session } = useSession();
+  const { data: session, status: sessionStatus } = useSession();
   const { l1, l2 } = useLanguage();
   const t = useT();
   const { isPro, loaded: subLoaded } = useSubscriptionContext();
@@ -994,13 +995,40 @@ export function AiExplanation({ word, contextText, contextForm, entryFound, auto
     }
   }, [demandMode, showAi, autoLoad, isPro, subLoaded, explanation, loading, fetchExplanation]);
 
-  // Pro gate — free user (skip the gate while still loading — show the button optimistically)
+  // Pro gate — free user (skip the gate while still loading — show the button optimistically).
+  // Auth-aware (SPEC-134): a signed-out learner is pointed at Log in first (they may
+  // already have Pro on their account); a signed-in non-Pro learner gets the upgrade
+  // link. While the session is still resolving, show the plain Pro message with no
+  // link so neither variant flashes wrongly.
   if (subLoaded && !isPro && (showAi || autoLoad || demandMode)) {
     return (
       <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-center dark:border-amber-800 dark:bg-amber-950">
         <p className="text-sm text-amber-700 dark:text-amber-300">
           <Sparkles className="mr-1 inline h-3.5 w-3.5" />
-          {t('msg.ai_pro_feature')}
+          {sessionStatus === 'loading' ? (
+            t('msg.ai_pro_feature')
+          ) : !session?.user ? (
+            t.rich('msg.ai_pro_feature_login', {
+              login: (chunks) => (
+                <Link
+                  href="/login"
+                  className="font-medium underline underline-offset-2 hover:no-underline"
+                >
+                  {chunks}
+                </Link>
+              ),
+            })
+          ) : (
+            <>
+              {t('msg.ai_pro_feature')}{' '}
+              <Link
+                href={`/${l1.code}/${l2.code}/go-pro`}
+                className="font-medium underline underline-offset-2 hover:no-underline"
+              >
+                {t('action.upgrade')} →
+              </Link>
+            </>
+          )}
         </p>
       </div>
     );

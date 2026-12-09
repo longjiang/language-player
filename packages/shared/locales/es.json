@@ -1117,6 +1117,7 @@
         "ai_examples_failed": "Lo siento, no pude encontrar ejemplos en video de esta palabra.",
         "ai_grouping_failed": "Falló la agrupación con IA. Mostrando resultados en el orden predeterminado.",
         "ai_pro_feature": "Función Pro: Obtén explicaciones de IA sobre palabras en contexto.",
+        "ai_pro_feature_login": "Si tienes Pro, <login>inicia sesión</login>.",
         "all_done": "¡Todo hecho!",
         "all_done_desc": "Has repasado todas las tarjetas pendientes. Vuelve más tarde para más repasos, o explora videos para guardar nuevas palabras.",
         "all_done_for_now": "¡Todo listo por ahora!",

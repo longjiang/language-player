@@ -1117,6 +1117,7 @@
         "ai_examples_failed": "Xin lỗi, tôi không tìm thấy ví dụ video cho từ này.",
         "ai_grouping_failed": "Nhóm bằng AI thất bại. Đang hiển thị kết quả theo thứ tự mặc định.",
         "ai_pro_feature": "Tính năng Pro: Nhận giải thích từ ngữ trong ngữ cảnh bằng AI.",
+        "ai_pro_feature_login": "Nếu bạn có Pro, hãy <login>đăng nhập</login>.",
         "all_done": "Hoàn thành tất cả!",
         "all_done_desc": "Bạn đã ôn hết các thẻ hiện đến hạn. Hãy quay lại sau để ôn thêm, hoặc khám phá video để lưu từ mới.",
         "all_done_for_now": "Tạm thời đã xong!",

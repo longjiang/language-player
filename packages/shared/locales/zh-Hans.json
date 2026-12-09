@@ -1104,6 +1104,7 @@
         "ai_examples_failed": "抱歉，我找不到这个单词的视频示例。",
         "ai_grouping_failed": "AI 分组失败。按默认顺序显示结果。",
         "ai_pro_feature": "Pro 功能：获取单词在上下文中的 AI 解释。",
+        "ai_pro_feature_login": "如果您已开通 Pro，请<login>登录</login>。",
         "all_done": "全部完成！",
         "all_done_desc": "您已复习完所有到期卡片。稍后再来进行更多复习，或浏览视频收藏新单词。",
         "all_done_for_now": "暂时全部完成！",

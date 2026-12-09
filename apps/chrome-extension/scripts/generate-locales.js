@@ -132,6 +132,8 @@ const CSV_LOOKUP = {
   'actions': 'action.more',
   'aiThinking': 'msg.loading',
   'aiProFeature': 'msg.ai_pro_feature',
+  'aiProFeatureLogin': 'msg.ai_pro_feature_login',
+  'upgrade': 'action.upgrade',
   'loadingSubtitles': 'msg.loading',
   'translating': 'subtitle.translating',
   'upgradeToPro': 'action.upgrade_to_pro',
