@@ -168,15 +168,20 @@ button:focus-visible,
  * circular person icon (`bg-muted text-muted-foreground`, hover
  * `bg-primary/10 text-primary`), not the legacy ◉ dot glyph that read as an
  * unlabeled status indicator rather than a menu. Same circle/size as the
- * signed-in avatar below, so the top bar never shifts between auth states. */
-.lpv-profile-trigger {
+ * signed-in avatar below, so the top bar never shifts between auth states.
+ *
+ * The selector is `.lpv-ui-button.lpv-profile-trigger` (two classes) on purpose:
+ * the trigger is a ghost Button, and `.lpv-ui-button-ghost` is declared later in
+ * this file — a single-class `.lpv-profile-trigger` would lose to it and render
+ * transparent (the old dot glyph had exactly this bug). */
+.lpv-ui-button.lpv-profile-trigger {
   border: 0;
   border-radius: 9999px;
   background: hsl(var(--muted));
   color: hsl(var(--muted-foreground));
 }
 
-.lpv-profile-trigger:hover {
+.lpv-ui-button.lpv-profile-trigger:hover {
   background: hsl(var(--primary) / 0.1);
   color: hsl(var(--primary));
 }
