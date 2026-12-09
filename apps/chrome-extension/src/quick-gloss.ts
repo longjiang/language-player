@@ -89,7 +89,9 @@ export function getCachedQuickGloss(
       getCachedEntryById(l2Code, savedWordId);
     if (saved && saved.definitions.length > 0) return firstGloss(saved.definitions);
   }
-  const texts = [token.text, ...(token.lemmas.map((l) => l.lemma))];
+  // SPEC-135 EXT-17: lemma-first, surface second (apps/web firstDef order) so
+  // the gloss shows the primary analysis instead of an inflected form-of card.
+  const texts = [...token.lemmas.map((l) => l.lemma), token.text];
   for (const text of texts) {
     const entries = getCachedEntries(base, text) ?? getCachedEntries(l2Code, text);
     if (entries && entries.length > 0 && entries[0].definitions.length > 0) {

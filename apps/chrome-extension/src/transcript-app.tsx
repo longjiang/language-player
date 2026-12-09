@@ -9,7 +9,7 @@
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import type { DictionaryEntry, LemmatizedToken } from '@langplayer/shared';
 import { glyphLangTag } from '@langplayer/shared';
-import { buildRuby, baseCode, subscribeToCache, enqueueLookupWords, sentenceContaining, shouldShowPhonetics, isRTL, katakanaToHiragana, mergePhraseTokens } from '@langplayer/utils';
+import { buildRuby, baseCode, subscribeToCache, enqueueLookupWords, sentenceContaining, shouldShowPhonetics, isRTL, katakanaToHiragana, mergePhraseTokens, getCachedEntryById, savedEntryReading } from '@langplayer/utils';
 import type { RubySegment } from '@langplayer/utils';
 import { Ellipsis } from './components/Icons';
 import { ProBanner } from './components/ProBanner';
@@ -347,7 +347,12 @@ const TokenSpan: React.FC<TokenSpanProps> = React.memo(
     // place of the word (ja only when the token has kanji, katakana readings
     // normalized to hiragana — apps/web token-span.tsx parity); "Off" renders
     // the plain word.
-    const reading = token.pronunciation ?? null;
+    // SPEC-135 EXT-16: a saved homograph renders the reading of the entry the
+    // learner actually saved, not the lemmatizer's guess (ARCH-017).
+    const savedEntry = savedWordId ? getCachedEntryById(baseCode(l2Code), savedWordId) : undefined;
+    const reading = (savedEntry && savedEntryReading({ savedEntry, surface: token.text, l2Code }))
+      || token.pronunciation
+      || null;
     const l2Base = baseCode(l2Code);
     const isJapanese = l2Base === 'ja';
     const hasKanji = /[\u3400-\u4DBF\u4E00-\u9FFF\u3005\u3006]/.test(token.text);
@@ -608,7 +613,8 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
 }) => {
   const listRef = useRef<HTMLDivElement>(null);
   const prevActiveRef = useRef(activeCueIdx);
-  const [showTranslation, setShowTranslation] = useState(false);
+  // SPEC-135 EXT-19: web shows translations by default (shared display default).
+  const [showTranslation, setShowTranslation] = useState(true);
   const [showPhonetics, setShowPhonetics] = useState(true);
   /** SPEC-135 EXT-8: Settings tri-state. The legacy `showPhonetics` boolean is
    *  derived from it so older stored preferences keep working. */

@@ -42,7 +42,8 @@ export interface ExtensionDisplaySettings {
 }
 
 const DEFAULTS: ExtensionDisplaySettings = {
-  theme: 'system', showTranslation: false, showGlossSaved: true, typeFace: 'default', textSize: 24,
+  // SPEC-135 EXT-19: translation display defaults on (web shared default).
+  theme: 'system', showTranslation: true, showGlossSaved: true, typeFace: 'default', textSize: 24,
   translationSize: 0.75, leading: 1.5, phoneticsMode: 'above', phoneticsScope: 'all',
 };
 

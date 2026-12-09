@@ -9,7 +9,7 @@
 import { API_BASE } from './api-config';
 import { apiFetch } from './api-fetch';
 import { setLocale, log, logwarn } from './i18n';
-import { buildRuby, baseCode, sentenceContaining, segmentSentences, shouldShowPhonetics, isRTL, katakanaToHiragana, mergePhraseTokens, setCachedEntries, getCachedEntries } from '@langplayer/utils';
+import { buildRuby, baseCode, sentenceContaining, segmentSentences, shouldShowPhonetics, isRTL, katakanaToHiragana, mergePhraseTokens, getCachedEntryById, savedEntryReading, setCachedEntries, getCachedEntries } from '@langplayer/utils';
 import { glyphLangTag } from '@langplayer/shared';
 import { selectionStartOffset } from './selection-utils';
 import { fetchSavedWords } from './saved-words';
@@ -471,7 +471,11 @@ function renderTokenSpanContent(span) {
 
   // SPEC-135 EXT-8: Above (ruby) / Replace (reading replaces the word) / Off.
   const showReading = shouldShowPhonetics({ phoneticsOn: showPhonetics, scope: phoneticsScope, userLevel, l2Code, lemmas: token.lemmas || [] });
-  const reading = token.pronunciation || null;
+  // SPEC-135 EXT-16: prefer the reading of the saved entry the learner pinned.
+  const savedEntry = savedWordId ? getCachedEntryById(l2BaseCode, savedWordId) : undefined;
+  const reading = (savedEntry && savedEntryReading({ savedEntry, surface: token.text, l2Code }))
+    || token.pronunciation
+    || null;
   const isJapanese = l2BaseCode === 'ja';
   const hasKanji = /[\u3400-\u4DBF\u4E00-\u9FFF\u3005\u3006]/.test(token.text);
   const replaceReading = phoneticsMode === 'replace'

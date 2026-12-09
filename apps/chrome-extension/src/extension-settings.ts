@@ -24,7 +24,8 @@ export interface SpeechSettings {
 }
 
 export const DEFAULT_PLAYBACK: PlaybackSettings = {
-  smoothScroll: true,
+  // SPEC-135 EXT-19: web's shared default is off (types.ts smoothScroll: false).
+  smoothScroll: false,
 };
 
 export const DEFAULT_SPEECH: SpeechSettings = {
