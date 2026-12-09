@@ -564,3 +564,29 @@ body,
   height: 12px;
   border-width: 2px;
 }
+
+/* SPEC-135 EXT-25: stacked-lookup back control + tappable AI spans. */
+.lpv-dict-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-right: 2px;
+  border: 1px solid hsl(var(--lpv-border));
+  border-radius: 6px;
+  background: transparent;
+  color: hsl(var(--lpv-foreground));
+  cursor: pointer;
+}
+
+.lpv-dict-back:hover {
+  background: hsl(var(--lpv-muted));
+}
+
+.lpv-markdown-interactive code {
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 2px;
+}

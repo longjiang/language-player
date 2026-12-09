@@ -90,12 +90,47 @@ function DictionarySurface({ lookup, modal, onClose, onRequireLogin }: {
   onRequireLogin?: () => void;
 }) {
   const { isPro, loading: subLoading } = useSubscription();
-  const token = modal?.token || lookup?.token || null;
+  const baseToken = modal?.token || lookup?.token || null;
   // SPEC-135 EXT-30: boot the shared SettingsV2 so the card/preview use the
   // synced settings, not stale flat keys.
   React.useEffect(() => { void bootstrapSettings(); }, []);
   const l1Code = modal?.l1Code || lookup?.l1Code || 'en';
   const l2Code = modal?.l2Code || lookup?.l2Code || 'en';
+
+  // SPEC-135 EXT-25: a backticked L2 span in an AI reply opens that word's
+  // dictionary entry as a stacked lookup (web behavior); Back returns.
+  const [tokenStack, setTokenStack] = useState<LemmatizedToken[]>([]);
+  const baseKey = baseToken
+    ? `${baseToken.text}\u0000${modal?.contextText || lookup?.contextText || lookup?.blockText || ''}`
+    : '';
+  useEffect(() => { setTokenStack([]); }, [baseKey]);
+  const token = tokenStack.length > 0 ? tokenStack[tokenStack.length - 1]! : baseToken;
+  const handleLookupWord = useCallback(async (word: string) => {
+    const text = word.trim();
+    if (!text) return;
+    try {
+      const res = await apiFetch(`${API_BASE}/lemmatize-normalized/batch`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ texts: [text], l2: (l2Code.split('-')[0] || l2Code) }),
+      });
+      let next: LemmatizedToken | null = null;
+      if (res.ok) {
+        const data = await res.json();
+        const tokens = (data.results?.[0] ?? []) as LemmatizedToken[];
+        next = tokens.find((candidate) => candidate.text === text) ?? tokens[0] ?? null;
+      }
+      if (!next) next = { text, lemmas: [{ lemma: text }] } as LemmatizedToken;
+      log('[LP Extension] stacked dictionary lookup', { word: text, lemmas: next.lemmas.length });
+      setTokenStack((current) => [...current, next!]);
+    } catch (err) {
+      logwarn('[LP Extension] stacked dictionary lookup failed', err);
+    }
+  }, [l2Code]);
+  const handleBack = tokenStack.length > 0
+    ? () => setTokenStack((current) => current.slice(0, -1))
+    : undefined;
+
   return (
     <SavedWordsProvider l2Code={l2Code}>
       <DictionaryModal
@@ -113,6 +148,8 @@ function DictionarySurface({ lookup, modal, onClose, onRequireLogin }: {
         subLoading={subLoading}
         onClose={onClose}
         onRequireLogin={onRequireLogin}
+        onLookupWord={handleLookupWord}
+        onBack={handleBack}
       />
     </SavedWordsProvider>
   );

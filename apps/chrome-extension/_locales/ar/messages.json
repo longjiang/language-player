@@ -1082,5 +1082,14 @@
   },
   "karaoke": {
     "message": "وضع الكاريوكي"
+  },
+  "readAloud": {
+    "message": "اقرأ بصوت عالٍ"
+  },
+  "lookUp": {
+    "message": "ابحث"
+  },
+  "back": {
+    "message": "رجوع"
   }
 }

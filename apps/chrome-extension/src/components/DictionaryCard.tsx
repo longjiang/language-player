@@ -70,6 +70,11 @@ interface DictionaryCardProps {
   /** Called when the user taps Save/Bookmark while logged out — the host
    *  opens the login dialog (web parity: a save requires an account). */
   onRequireLogin?: () => void;
+  /** SPEC-135 EXT-25: a backticked L2 span in an AI reply was tapped — open
+   *  that word's dictionary (stacked lookup). */
+  onLookupWord?: (word: string) => void;
+  /** SPEC-135 EXT-25: return from a stacked lookup to the previous word. */
+  onBack?: () => void;
 }
 
 // ── API ────────────────────────────────────────────────────────────────────
@@ -1199,6 +1204,9 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
       {/* Card header: word + pronunciation + save + close */}
       <div className="lpv-dict-card-header">
         <div className="lpv-dict-card-header-left">
+          {onBack && (
+            <button type="button" className="lpv-dict-back" onClick={onBack} title={t('back')} aria-label={t('back')}>←</button>
+          )}
           <span className="lpv-dict-card-word"><RareGlyphText text={token.text} /></span>
           {token.pronunciation && (
             <span
@@ -1376,7 +1384,7 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
                       className={`lpv-chat-turn lpv-chat-${message.role}${message.failed ? ' is-failed' : ''}`}
                     >
                       {message.text
-                        ? <Markdown text={message.text} />
+                        ? <Markdown text={message.text} onCodeClick={message.role === 'assistant' ? onLookupWord : undefined} />
                         : message.failed
                           ? <span className="lpv-chat-failed">{t('aiChatReplyFailed')}</span>
                           : <div className="lpv-explain-loading"><span className="lpv-spinner lpv-spinner-sm" /> {t('gettingAiResponse')}</div>}

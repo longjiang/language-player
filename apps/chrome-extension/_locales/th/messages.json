@@ -1082,5 +1082,14 @@
   },
   "karaoke": {
     "message": "โหมดคาราโอเกะ"
+  },
+  "readAloud": {
+    "message": "อ่านออกเสียง"
+  },
+  "lookUp": {
+    "message": "ค้นหา"
+  },
+  "back": {
+    "message": "กลับ"
   }
 }

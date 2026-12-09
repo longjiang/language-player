@@ -1082,5 +1082,14 @@
   },
   "karaoke": {
     "message": "Mode karaoke"
+  },
+  "readAloud": {
+    "message": "Bacakan"
+  },
+  "lookUp": {
+    "message": "Cari"
+  },
+  "back": {
+    "message": "Kembali"
   }
 }

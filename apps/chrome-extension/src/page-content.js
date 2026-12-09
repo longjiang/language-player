@@ -8,7 +8,8 @@
 
 import { API_BASE } from './api-config';
 import { apiFetch, apiFetchBinary } from './api-fetch';
-import { setLocale, log, logwarn } from './i18n';
+import { setLocale, log, logwarn, t } from './i18n';
+import { loadSpeechSettings, applySpeechToUtterance } from './extension-settings';
 import { buildRuby, baseCode, sentenceContaining, segmentSentences, shouldShowPhonetics, isRTL, katakanaToHiragana, mergePhraseTokens, getCachedEntryById, savedEntryReading, resolveByeonggi, setCachedEntries, getCachedEntries, enqueueLookupWords } from '@langplayer/utils';
 import { glyphLangTag, collectRareCodePoints, splitRareGlyphRuns, rareFontFamily, rareGlyphParam } from '@langplayer/shared';
 import { toTraditional, toSimplified } from './chinese-script';
@@ -1009,6 +1010,122 @@ function onTokenClick(e, token, textNodeParent) {
 }
 
 let pageSelectionHandler = null;
+/** SPEC-135 EXT-25: page selection tooltip (Copy · Read aloud · Look up). */
+let pageSelectionTooltipEl = null;
+let pageSelectionTooltipCleanup = null;
+
+function dismissPageSelectionTooltip() {
+  if (pageSelectionTooltipCleanup) {
+    pageSelectionTooltipCleanup();
+    pageSelectionTooltipCleanup = null;
+  }
+  if (pageSelectionTooltipEl && pageSelectionTooltipEl.parentNode) {
+    pageSelectionTooltipEl.parentNode.removeChild(pageSelectionTooltipEl);
+  }
+  pageSelectionTooltipEl = null;
+}
+
+/** Commit the "Look up" action: build the lookup payload and open the popup. */
+function commitPageSelectionLookup(info) {
+  const selectionToken = { text: info.text, lemmas: [], pronunciation: null };
+  const cache = collectLookupCache(selectionToken, l1Code, l2Code);
+  const payload = {
+    token: selectionToken,
+    blockText: info.blockText,
+    contextText: info.contextText,
+    sentenceIndex: info.sentenceIndex,
+    blockId: info.blockId,
+    href: info.href,
+    l1Code,
+    l2Code,
+    pageUrl: location.href,
+    pageTitle: document.title,
+    cachedEntries: cache.cachedEntries,
+    cachedL1Entries: cache.cachedL1Entries,
+  };
+  log(`[PAGE] selection lookup: "${info.text}" | context chars=${info.contextText.length}`);
+  lastLookup = payload;
+  window.dispatchEvent(new CustomEvent('lpv-page-dictionary-open', { detail: payload }));
+  try {
+    chrome.runtime.sendMessage({ action: 'pageLookup', payload }).catch(() => {});
+  } catch {}
+  scheduleSavedWordsRefresh();
+  getTabId().then((tid) => {
+    if (!tid) return;
+    try {
+      if (chrome.sidePanel?.open) chrome.sidePanel.open({ tabId: tid });
+    } catch {}
+  });
+  window.getSelection()?.removeAllRanges();
+  dismissPageSelectionTooltip();
+}
+
+function showPageSelectionTooltip(info) {
+  dismissPageSelectionTooltip();
+  const el = document.createElement('div');
+  el.className = 'lpv-page-selection-tooltip';
+  el.setAttribute('role', 'toolbar');
+  const makeButton = (label, handler, primary) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `lpv-page-selection-tooltip-btn${primary ? ' is-primary' : ''}`;
+    button.textContent = label;
+    button.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      handler();
+    });
+    return button;
+  };
+  el.appendChild(makeButton(t('copy'), () => {
+    navigator.clipboard.writeText(info.text).catch(() => {});
+    window.getSelection()?.removeAllRanges();
+    dismissPageSelectionTooltip();
+  }));
+  el.appendChild(makeButton(t('readAloud'), () => {
+    try {
+      const utterance = new SpeechSynthesisUtterance(info.text);
+      speechSynthesis.cancel();
+      void loadSpeechSettings().then((speech) => {
+        applySpeechToUtterance(utterance, l2Code, speech);
+        speechSynthesis.speak(utterance);
+      });
+    } catch (err) {
+      logwarn('[PAGE] selection read-aloud failed', err);
+    }
+    dismissPageSelectionTooltip();
+  }));
+  el.appendChild(makeButton(t('lookUp'), () => commitPageSelectionLookup(info), true));
+
+  const left = Math.min(Math.max(8, info.rect.left), Math.max(8, window.innerWidth - 280));
+  const top = Math.min(info.rect.bottom + 8, Math.max(8, window.innerHeight - 52));
+  el.style.cssText = `position:fixed;left:${left}px;top:${top}px;z-index:2147483646;`;
+  document.body.appendChild(el);
+  pageSelectionTooltipEl = el;
+
+  const onDown = (event) => {
+    if (pageSelectionTooltipEl && !pageSelectionTooltipEl.contains(event.target)) {
+      dismissPageSelectionTooltip();
+    }
+  };
+  const onScroll = () => dismissPageSelectionTooltip();
+  const onKey = (event) => {
+    if (event.key === 'Escape') dismissPageSelectionTooltip();
+  };
+  // Defer so the pointerup that created the selection does not dismiss it.
+  setTimeout(() => {
+    if (!pageSelectionTooltipEl) return;
+    document.addEventListener('mousedown', onDown, true);
+    window.addEventListener('scroll', onScroll, true);
+    document.addEventListener('keydown', onKey);
+    pageSelectionTooltipCleanup = () => {
+      document.removeEventListener('mousedown', onDown, true);
+      window.removeEventListener('scroll', onScroll, true);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, 0);
+}
+
 
 /** Drag-select → dictionary popup on tokenized page text (SPEC-033). Selecting
  *  any portion of tokenized page text opens the dictionary with the selection
@@ -1043,46 +1160,24 @@ function attachPageSelectionListener() {
     const blockId = block?.__lpvBlockId || null;
     const link = block?.closest?.('a[href]');
     const href = link?.href || null;
-    const selectionToken = { text, lemmas: [], pronunciation: null };
-    const cache = collectLookupCache(selectionToken, l1Code, l2Code);
-    log(`[PAGE] selection payload cache: groups=${cache.cachedEntries.length} l1Entries=${cache.cachedL1Entries.length}`);
-    const payload = {
-      token: selectionToken,
+    // SPEC-135 EXT-25: show Copy · Read aloud · Look up above the selection
+    // instead of opening the dictionary immediately (web parity).
+    showPageSelectionTooltip({
+      text,
       blockText,
       contextText,
       sentenceIndex,
       blockId,
       href,
-      l1Code,
-      l2Code,
-      pageUrl: location.href,
-      pageTitle: document.title,
-      cachedEntries: cache.cachedEntries,
-      cachedL1Entries: cache.cachedL1Entries,
-    };
-    log(`[PAGE] selection lookup: "${text}" | context chars=${contextText.length}`);
-    lastLookup = payload;
-    window.dispatchEvent(new CustomEvent('lpv-page-dictionary-open', { detail: payload }));
-    try {
-      chrome.runtime.sendMessage({ action: 'pageLookup', payload }).catch(() => {});
-    } catch {}
-    // Refresh saved words after a selection lookup too (the popup may save).
-    scheduleSavedWordsRefresh();
-    getTabId().then((tid) => {
-      if (!tid) return;
-      try {
-        if (chrome.sidePanel?.open) chrome.sidePanel.open({ tabId: tid });
-      } catch {}
+      rect: range.getBoundingClientRect(),
     });
-    // Collapse the native selection so the popup doesn't re-open on a stray
-    // mouseup over the still-highlighted text.
-    window.getSelection()?.removeAllRanges();
   };
   // pointerup handles both mouse and touch; defer so the selection is settled.
   document.addEventListener('pointerup', pageSelectionHandler, true);
 }
 
 function detachPageSelectionListener() {
+  dismissPageSelectionTooltip();
   if (!pageSelectionHandler) return;
   document.removeEventListener('pointerup', pageSelectionHandler, true);
   pageSelectionHandler = null;

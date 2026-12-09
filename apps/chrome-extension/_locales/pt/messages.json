@@ -1082,5 +1082,14 @@
   },
   "karaoke": {
     "message": "Modo karaokê"
+  },
+  "readAloud": {
+    "message": "Ler em voz alta"
+  },
+  "lookUp": {
+    "message": "Consultar"
+  },
+  "back": {
+    "message": "Voltar"
   }
 }

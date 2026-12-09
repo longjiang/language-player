@@ -25,6 +25,8 @@ interface PageTranslationPanelProps {
   l2Code: string;
   pageUrl?: string;
   lookup?: PageLookup | null;
+  /** SPEC-135 EXT-18: open the line-explanation surface for a block. */
+  onExplainBlock?: (text: string) => void;
 }
 
 const TRANSLATION_BATCH_SIZE = 5;
@@ -50,6 +52,7 @@ export const PageTranslationPanel: React.FC<PageTranslationPanelProps> = ({
   l2Code,
   pageUrl,
   lookup,
+  onExplainBlock,
 }) => {
   const [blocks, setBlocks] = useState<PageBlock[]>([]);
   const [status, setStatus] = useState<TranslationStatus>('idle');
@@ -401,6 +404,9 @@ export const PageTranslationPanel: React.FC<PageTranslationPanelProps> = ({
             <div className="lpv-page-block-actions">
               <button type="button" className="lpv-page-block-action" onClick={() => copyBlock(block.text)}>{t('copy')}</button>
               <button type="button" className="lpv-page-block-action" onClick={() => speakBlock(block.text)}>{t('speak')}</button>
+              {onExplainBlock && (
+                <button type="button" className="lpv-page-block-action" onClick={() => onExplainBlock(block.text)}>{t('explain')}</button>
+              )}
             </div>
             {value ? (
               renderTranslationValue(block, value)

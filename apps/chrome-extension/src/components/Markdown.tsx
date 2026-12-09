@@ -5,7 +5,7 @@
  * Used by both DictionaryCard (word explain) and TranscriptApp (line explain).
  */
 
-import React from 'react';
+import React, { useCallback } from 'react';
 
 /** Convert basic markdown to HTML. */
 export function renderMarkdown(text: string): string {
@@ -62,10 +62,27 @@ export function renderMarkdown(text: string): string {
   return html;
 }
 
-export const Markdown: React.FC<{ text: string }> = React.memo(({ text }) => (
-  <div
-    className="lpv-markdown"
-    dangerouslySetInnerHTML={{ __html: renderMarkdown(text) }}
-  />
-));
+export const Markdown: React.FC<{
+  text: string;
+  /** SPEC-135 EXT-25: make inline-code L2 spans tappable (backticked words in
+   *  an AI explanation open that word's dictionary entry). */
+  onCodeClick?: (text: string) => void;
+}> = React.memo(({ text, onCodeClick }) => {
+  const handleClick = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
+    if (!onCodeClick) return;
+    const target = event.target as HTMLElement;
+    const code = target.closest?.('code');
+    const value = code?.textContent?.trim();
+    if (!value) return;
+    event.stopPropagation();
+    onCodeClick(value);
+  }, [onCodeClick]);
+  return (
+    <div
+      className={`lpv-markdown${onCodeClick ? ' lpv-markdown-interactive' : ''}`}
+      onClick={handleClick}
+      dangerouslySetInnerHTML={{ __html: renderMarkdown(text) }}
+    />
+  );
+});
 Markdown.displayName = 'Markdown';

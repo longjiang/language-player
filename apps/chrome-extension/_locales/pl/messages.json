@@ -1082,5 +1082,14 @@
   },
   "karaoke": {
     "message": "Tryb karaoke"
+  },
+  "readAloud": {
+    "message": "Czytaj na głos"
+  },
+  "lookUp": {
+    "message": "Sprawdź"
+  },
+  "back": {
+    "message": "Wstecz"
   }
 }

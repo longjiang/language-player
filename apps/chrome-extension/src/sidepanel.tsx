@@ -818,6 +818,14 @@ function SidePanelApp() {
         l2Code={pageState?.l2Code || l2Code}
         pageUrl={pageState?.pageUrl}
         lookup={lookup}
+        onExplainBlock={(text) => openPageModal({
+          kind: 'line-explanation',
+          request: {
+            cue: { text, start: 0, end: 0 },
+            l1Code: pageState?.l1Code || l1Code,
+            l2Code: pageState?.l2Code || l2Code,
+          },
+        })}
       />
   ) : null;
 

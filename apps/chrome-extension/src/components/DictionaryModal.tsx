@@ -20,6 +20,9 @@ interface DictionaryModalProps {
   onClose: () => void;
   /** Opens the login dialog when the user taps Save while logged out. */
   onRequireLogin?: () => void;
+  /** SPEC-135 EXT-25: stacked lookup from a backticked AI span. */
+  onLookupWord?: (word: string) => void;
+  onBack?: () => void;
 }
 
 /**
@@ -42,6 +45,8 @@ export const DictionaryModal: React.FC<DictionaryModalProps> = ({
   subLoading,
   onClose,
   onRequireLogin,
+  onLookupWord,
+  onBack,
 }) => {
   return (
     <Dialog
@@ -68,6 +73,8 @@ export const DictionaryModal: React.FC<DictionaryModalProps> = ({
           subLoading={subLoading}
           onClose={onClose}
           onRequireLogin={onRequireLogin}
+          onLookupWord={onLookupWord}
+          onBack={onBack}
         />
       )}
     </Dialog>

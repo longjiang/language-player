@@ -1082,5 +1082,14 @@
   },
   "karaoke": {
     "message": "カラオケモード"
+  },
+  "readAloud": {
+    "message": "読み上げる"
+  },
+  "lookUp": {
+    "message": "調べる"
+  },
+  "back": {
+    "message": "戻る"
   }
 }

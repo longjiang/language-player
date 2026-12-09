@@ -21,7 +21,8 @@ import { useTranslateLines } from './use-translate-lines';
 import { useBatchLemmatize } from './use-batch-lemmatize';
 import { useSubscription } from './use-subscription';
 import { useLazyCueWindow, computeCueWindow, WINDOW_LOOKAHEAD_LINES } from './lazy-window';
-import { useSelectionPopup } from './use-selection-popup';
+import { useSelectionPopup, type TextSelectionInfo } from './use-selection-popup';
+import { SelectionTooltip } from './components/SelectionTooltip';
 import type { SubCue } from './use-translate-lines';
 import { t, getLocaleVersion, log, logwarn, logerr } from './i18n';
 import { applySpeechToUtterance, loadSpeechSettings, DEFAULT_PLAYBACK } from './extension-settings';
@@ -144,15 +145,46 @@ const TokenizedLine: React.FC<TokenizedLineProps> = React.memo(
     const { getTokens, isQueued, enqueue } = useBatchLemmatize();
     const { containerRef: selectionRef, selection, clear: clearSelection } = useSelectionPopup<HTMLSpanElement>(!!selectionDictionary);
 
-    // ── Drag-select → dictionary popup (SPEC-033 parity) ──
-    // A non-collapsed selection inside this line is looked up as a lemma-less
-    // token. The selection is cleared immediately so a dismissed popup cannot
-    // be re-triggered by a stray click on the old highlight.
+    // ── Drag-select → tooltip → dictionary popup (SPEC-033 / SPEC-135 EXT-25) ──
+    // Web shows Copy · Read aloud · Look up above the selection and opens the
+    // dictionary only on "Look up". The selection stays alive until an action
+    // (or a dismissal) clears it.
+    const [pendingSelection, setPendingSelection] = useState<TextSelectionInfo | null>(null);
     useEffect(() => {
       if (!selectionDictionary || !selection) return;
-      onSelectionLookup?.(selection.text, selection.startOffset, text);
+      setPendingSelection(selection);
+    }, [selectionDictionary, selection]);
+
+    const clearPendingSelection = useCallback(() => {
+      setPendingSelection(null);
       clearSelection();
-    }, [selectionDictionary, selection, onSelectionLookup, text, clearSelection]);
+    }, [clearSelection]);
+
+    const handleSelectionCopy = useCallback(() => {
+      if (pendingSelection) navigator.clipboard.writeText(pendingSelection.text).catch(() => {});
+      clearPendingSelection();
+    }, [pendingSelection, clearPendingSelection]);
+
+    const handleSelectionReadAloud = useCallback(() => {
+      if (!pendingSelection) return;
+      try {
+        const utterance = new SpeechSynthesisUtterance(pendingSelection.text);
+        speechSynthesis.cancel();
+        void loadSpeechSettings().then((speech) => {
+          applySpeechToUtterance(utterance, l2Code, speech);
+          speechSynthesis.speak(utterance);
+        });
+      } catch (err) {
+        logwarn('[TRANSCRIPT] selection read-aloud failed', err);
+      }
+      clearPendingSelection();
+    }, [pendingSelection, l2Code, clearPendingSelection]);
+
+    const handleSelectionLookUp = useCallback(() => {
+      if (!pendingSelection) return;
+      onSelectionLookup?.(pendingSelection.text, pendingSelection.startOffset, text);
+      clearPendingSelection();
+    }, [pendingSelection, onSelectionLookup, text, clearPendingSelection]);
 
     const shouldTokenize = visible || tokenizeAhead;
     const tokens = shouldTokenize ? getTokens(text, l2Code) : null;
@@ -252,6 +284,7 @@ const TokenizedLine: React.FC<TokenizedLineProps> = React.memo(
 
     // ── Render: TOKENS → raw (not queued) → pulsating (queued) → hidden
     return (
+      <>
       <span
         ref={(el) => { containerRef.current = el; selectionRef.current = el; }}
         className={`lpv-cue-text ${isActive ? 'lpv-active-text' : ''}`}
@@ -293,6 +326,18 @@ const TokenizedLine: React.FC<TokenizedLineProps> = React.memo(
           <span>{text}</span>
         )}
       </span>
+      {pendingSelection && (
+        <SelectionTooltip
+          rect={pendingSelection.rect}
+          text={pendingSelection.text}
+          l2Code={l2Code}
+          onCopy={handleSelectionCopy}
+          onReadAloud={handleSelectionReadAloud}
+          onLookUp={handleSelectionLookUp}
+          onDismiss={clearPendingSelection}
+        />
+      )}
+      </>
     );
   },
 );

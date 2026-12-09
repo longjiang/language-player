@@ -1082,5 +1082,14 @@
   },
   "karaoke": {
     "message": "Режим караоке"
+  },
+  "readAloud": {
+    "message": "Читать вслух"
+  },
+  "lookUp": {
+    "message": "Найти"
+  },
+  "back": {
+    "message": "Назад"
   }
 }

@@ -1709,3 +1709,43 @@ body.lpv-panel-open disney-web-player-ui {
   color: hsl(var(--lpv-muted-foreground));
   letter-spacing: 0.04em;
 }
+
+/* SPEC-135 EXT-25: selection tooltips (Copy · Read aloud · Look up). */
+.lpv-page-selection-tooltip,
+.lpv-selection-tooltip {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid hsl(var(--lpv-border));
+  border-radius: 8px;
+  background: hsl(var(--lpv-card));
+  box-shadow: 0 4px 16px hsl(0 0% 0% / 0.18);
+}
+
+.lpv-selection-tooltip {
+  position: fixed;
+  z-index: 2147483647;
+}
+
+.lpv-page-selection-tooltip-btn,
+.lpv-selection-tooltip-btn {
+  border: none;
+  background: transparent;
+  color: hsl(var(--lpv-foreground));
+  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.lpv-page-selection-tooltip-btn:hover,
+.lpv-selection-tooltip-btn:hover {
+  background: hsl(var(--lpv-muted));
+}
+
+.lpv-page-selection-tooltip-btn.is-primary,
+.lpv-selection-tooltip-btn.is-primary {
+  color: hsl(var(--lpv-primary));
+  font-weight: 600;
+}

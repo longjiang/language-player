@@ -1082,5 +1082,14 @@
   },
   "karaoke": {
     "message": "卡拉OK模式"
+  },
+  "readAloud": {
+    "message": "朗读"
+  },
+  "lookUp": {
+    "message": "查询"
+  },
+  "back": {
+    "message": "返回"
   }
 }

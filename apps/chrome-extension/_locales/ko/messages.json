@@ -1082,5 +1082,14 @@
   },
   "karaoke": {
     "message": "가라오케 모드"
+  },
+  "readAloud": {
+    "message": "소리 내어 읽기"
+  },
+  "lookUp": {
+    "message": "찾아보기"
+  },
+  "back": {
+    "message": "뒤로"
   }
 }
