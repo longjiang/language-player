@@ -13,6 +13,9 @@
   --lpv-muted-foreground: 215 14% 56%;
   --lpv-border: 230 20% 22%;
   --lpv-warning: 38 92% 50%;
+  /* On-color for the warning button (dark text on the amber fill): readable in
+   * both themes, unlike --lpv-primary-foreground which is white. */
+  --lpv-warning-foreground: 30 70% 10%;
   --lpv-destructive: 0 72% 51%;
 }
 
@@ -27,6 +30,7 @@
     --lpv-muted-foreground: 215 14% 46%;
     --lpv-border: 214 20% 85%;
     --lpv-warning: 38 92% 42%;
+    --lpv-warning-foreground: 30 70% 10%;
     --lpv-destructive: 0 84% 45%;
   }
 }
@@ -780,6 +784,38 @@ body.lpv-panel-open disney-web-player-ui {
 
 .lpv-explain-pro-banner .lpv-explain-pro-link:hover {
   text-decoration: none;
+}
+
+/* The Upgrade action is a real (small) button rather than a text link: the
+ * primary CTA in the banner, warning-colored to stand out from the message. */
+.lpv-explain-pro-banner .lpv-explain-pro-button {
+  display: inline-block;
+  margin-left: 0.25rem;
+  padding: 2px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: hsl(var(--lpv-warning));
+  color: hsl(var(--lpv-warning-foreground));
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.lpv-explain-pro-banner .lpv-explain-pro-button:hover {
+  background: hsl(var(--lpv-warning) / 0.85);
+  color: hsl(var(--lpv-warning-foreground));
+}
+
+/* Secondary line under the primary Pro message (SPEC-134): the "if you already
+ * have Pro, log in" hint for signed-out learners — smaller, on its own line. */
+.lpv-explain-pro-banner .lpv-explain-pro-hint {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 0.9;
 }
 
 .lpv-pro-banner {

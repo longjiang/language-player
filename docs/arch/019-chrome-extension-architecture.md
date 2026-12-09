@@ -1330,7 +1330,7 @@ The extension enforces the same Pro gates as web and mobile:
 | Feature | Free | Pro | Implementation |
 |---|---|---|---|
 | Interactive transcript | first **10** lines + upgrade banner | complete | `FREE_TRANSCRIPT_LINES = 10` in `transcript-app.tsx`; banner links to the web Go Pro page |
-| AI explanation ("Let DeepSeek Explain") | auth-aware prompt on click (SPEC-134) | available | `DictionaryCard` and the per-cue Explain menu render the button for everyone (web parity). A non-Pro tap shows the banner: signed out → `msg.ai_pro_feature_login` with a button that opens the login dialog (they may already have Pro); signed in, non-Pro → `msg.ai_pro_feature` plus an **Upgrade** link to the web go-pro page. While auth/saved-words resolve it shows the plain `aiProFeature` message with no link. Pro opens the explain surface |
+| AI explanation ("Let DeepSeek Explain") | auth-aware prompt on click (SPEC-134) | available | `DictionaryCard` and the per-cue Explain menu render the button for everyone (web parity). A non-Pro tap shows the banner: every auth state → `aiProFeature` plus a small warning-colored **Upgrade** button to the web go-pro page; signed out additionally → a smaller `aiProFeatureLogin` line whose login phrase opens the login dialog (they may already have Pro). While auth/saved-words resolve only the primary line shows. Pro opens the explain surface |
 | Saved words, dictionary, tokenization | ✅ | ✅ | not gated |
 
 Pro status comes from `GET /user-subscription` with the stored Supabase JWT

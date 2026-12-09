@@ -1069,30 +1069,29 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
             )}
             {!subLoading && !isPro && (
               <div className="lpv-explain-pro-banner">
-                {wordsLoading ? (
-                  t('aiProFeature')
-                ) : !isLoggedIn ? (
-                  // Signed out: they may already have Pro on their account, so
-                  // point at Log in instead of selling (SPEC-134).
-                  renderTaggedText(t('aiProFeatureLogin'), {
-                    login: (chunks) => (
-                      <button type="button" className="lpv-explain-pro-link" onClick={onRequireLogin}>
-                        {chunks}
-                      </button>
-                    ),
-                  })
-                ) : (
-                  <>
-                    {t('aiProFeature')}{' '}
-                    <a
-                      className="lpv-explain-pro-link"
-                      href={languagePlayerPath(l1Code, l2Code, 'go-pro')}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {t('upgrade')} →
-                    </a>
-                  </>
+                {/* Primary line in every auth state: the Pro message + Upgrade
+                 * link. A signed-out learner gets the "if you already have Pro"
+                 * hint below it (SPEC-134) — their Pro status lives on the
+                 * account, so the banner must not read as a dead paywall. */}
+                {t('aiProFeature')}{' '}
+                <a
+                  className="lpv-explain-pro-button"
+                  href={languagePlayerPath(l1Code, l2Code, 'go-pro')}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {t('upgrade')} →
+                </a>
+                {!wordsLoading && !isLoggedIn && (
+                  <span className="lpv-explain-pro-hint">
+                    {renderTaggedText(t('aiProFeatureLogin'), {
+                      login: (chunks) => (
+                        <button type="button" className="lpv-explain-pro-link" onClick={onRequireLogin}>
+                          {chunks}
+                        </button>
+                      ),
+                    })}
+                  </span>
                 )}
               </div>
             )}

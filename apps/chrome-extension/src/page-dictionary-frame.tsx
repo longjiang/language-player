@@ -117,7 +117,7 @@ function DictionarySurface({ lookup, modal, onClose, onRequireLogin }: {
 
 function LineExplanationSurface({ modal, onClose, onRequireLogin }: { modal: Extract<ModalPayload, { kind: 'line-explanation' }>; onClose: () => void; onRequireLogin?: () => void }) {
   const { isPro, loading: subLoading } = useSubscription();
-  const isLoggedIn = useIsLoggedIn();
+  const { isLoggedIn, loading: authLoading } = useIsLoggedIn();
   const [loading, setLoading] = useState(false);
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -158,26 +158,27 @@ Text: ${cue.text}`;
       {subLoading && <div className="lpv-explain-loading"><span className="lpv-spinner" /> {t('aiThinking')}</div>}
       {!subLoading && !isPro && (
         <div className="lpv-explain-pro-banner">
-          {!isLoggedIn ? (
-            renderTaggedText(t('aiProFeatureLogin'), {
-              login: (chunks) => (
-                <button type="button" className="lpv-explain-pro-link" onClick={onRequireLogin}>
-                  {chunks}
-                </button>
-              ),
-            })
-          ) : (
-            <>
-              {t('aiProFeature')}{' '}
-              <a
-                className="lpv-explain-pro-link"
-                href={languagePlayerPath(modal.request.l1Code, modal.request.l2Code, 'go-pro')}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {t('upgrade')} →
-              </a>
-            </>
+          {/* Primary line in every auth state (SPEC-134); the smaller login hint
+           * is added below only when the learner is known to be signed out. */}
+          {t('aiProFeature')}{' '}
+          <a
+            className="lpv-explain-pro-button"
+            href={languagePlayerPath(modal.request.l1Code, modal.request.l2Code, 'go-pro')}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {t('upgrade')} →
+          </a>
+          {!authLoading && !isLoggedIn && (
+            <span className="lpv-explain-pro-hint">
+              {renderTaggedText(t('aiProFeatureLogin'), {
+                login: (chunks) => (
+                  <button type="button" className="lpv-explain-pro-link" onClick={onRequireLogin}>
+                    {chunks}
+                  </button>
+                ),
+              })}
+            </span>
           )}
         </div>
       )}

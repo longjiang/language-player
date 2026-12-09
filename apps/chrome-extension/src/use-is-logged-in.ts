@@ -10,17 +10,22 @@
 import { useEffect, useState } from 'react';
 import { getAuthState } from './auth';
 
-export function useIsLoggedIn(): boolean {
+export function useIsLoggedIn(): { isLoggedIn: boolean; loading: boolean } {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
     const refresh = () => {
       getAuthState()
         .then((auth) => {
-          if (!cancelled) setIsLoggedIn(!!auth?.token);
+          if (cancelled) return;
+          setIsLoggedIn(!!auth?.token);
+          setLoading(false);
         })
-        .catch(() => {});
+        .catch(() => {
+          if (!cancelled) setLoading(false);
+        });
     };
     refresh();
     const onChange = (
@@ -36,5 +41,5 @@ export function useIsLoggedIn(): boolean {
     };
   }, []);
 
-  return isLoggedIn;
+  return { isLoggedIn, loading };
 }

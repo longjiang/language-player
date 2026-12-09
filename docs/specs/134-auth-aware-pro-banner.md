@@ -24,13 +24,18 @@ extension. Its free-user gate previously rendered one message for everyone —
 learner who **already has Pro** but is signed out saw no path forward, and a
 signed-in free learner had no upgrade path from the banner.
 
-The banner is now auth-aware:
+The banner keeps its message + upgrade CTA in every auth state, and adds a
+second, smaller line for signed-out learners:
 
 | Auth state | Banner |
 |---|---|
-| Signed out | `msg.ai_pro_feature_login` — "If you have Pro, please **log in**." The linked phrase opens the platform's login flow. |
-| Signed in, not Pro | `msg.ai_pro_feature` plus an **Upgrade →** link (`action.upgrade`) to the platform's Go Pro destination. |
-| Auth still resolving | Plain `msg.ai_pro_feature`, no link, so neither variant flashes wrongly. |
+| Signed out | **Primary line:** `msg.ai_pro_feature` + a small **Upgrade →** button (`action.upgrade`) to the platform's Go Pro destination. **Secondary line (smaller):** `msg.ai_pro_feature_login` — "If you have Pro, please **log in**." — with the linked phrase opening the platform's login flow. |
+| Signed in, not Pro | Primary line only: `msg.ai_pro_feature` + the **Upgrade →** button. No login hint (they are already signed in). |
+| Auth still resolving | Primary line only; the login hint is withheld until auth resolves so it cannot flash for a signed-in learner. |
+
+The upgrade CTA is a real button (small, warning/amber-filled) rather than a
+text link, so it reads as the primary action; the login hint below it is the
+secondary, smaller line.
 
 This matters because Pro status lives on the account, not the device: a learner
 on a fresh browser/extension profile may already be paying, and the old banner
@@ -56,41 +61,50 @@ signed-in link label; no new "upgrade" string was added.
 
 ### Web — `AiExplanation`
 
-- Signed out (`useSession()` resolved with no user) → `t.rich('msg.ai_pro_feature_login')`
-  with the linked phrase rendered as `<Link href="/login">`.
-- Signed in, non-Pro → `msg.ai_pro_feature` + `<Link href="/{l1}/{l2}/go-pro">`
-  labelled `action.upgrade` (the same destination the AI-chat Pro gate uses).
-- `sessionStatus === 'loading'` → plain message, no link.
+- Every auth state renders `msg.ai_pro_feature` + a small amber
+  `<Link href="/{l1}/{l2}/go-pro">` button labelled `action.upgrade` (the same
+  destination the AI-chat Pro gate uses).
+- Signed out (`useSession()` resolved with no user) adds a smaller second line:
+  `t.rich('msg.ai_pro_feature_login')` with the linked phrase as
+  `<Link href="/login">`.
+- `sessionStatus === 'loading'` → primary line only, no login hint.
 
 ### Mobile — `AiExplanation`
 
-- Signed out (`useAuth().user` null, `authLoading` false) → `renderTaggedText`
-  with the linked phrase as a `<Text onPress>` that pushes `/login`.
-- Signed in, non-Pro → message + `<Text onPress>` pushing the native Go Pro
-  screen (`/(tabs)/(me)/go-pro`) — mobile purchases stay in the app (ADR-0034),
-  so it does not open the website.
-- `authLoading` → plain message, no link.
+- Every auth state renders `msg.ai_pro_feature` + a small amber `Pressable`
+  button labelled `action.upgrade` that pushes the native Go Pro screen
+  (`/(tabs)/(me)/go-pro`) — mobile purchases stay in the app (ADR-0034), so it
+  does not open the website.
+- Signed out (`useAuth().user` null, `authLoading` false) adds a smaller second
+  line: `renderTaggedText` with the linked phrase as a `<Text onPress>` that
+  pushes `/login`.
+- `authLoading` → primary line only, no login hint.
 
 ### Extension — dictionary card and line explanation
 
 - The dictionary modal (`DictionaryCard`) already has `isLoggedIn` from
   `SavedWordsProvider` and `onRequireLogin` (the Save flow's login dialog).
-  Signed out → the `<login>` phrase is a button that opens that login dialog.
-  Signed in, non-Pro → `action.upgrade` anchor to the Language Player web
-  Go Pro page (`languagePlayerPath(l1, l2, 'go-pro')`, new tab), matching
+  Every auth state renders `aiProFeature` + an `action.upgrade` **button**
+  (`.lpv-explain-pro-button`, warning/amber fill) linking to the Language Player
+  web Go Pro page (`languagePlayerPath(l1, l2, 'go-pro')`, new tab), matching
   SPEC-086 §8.3 ("link the upgrade action to the Language Player web Go Pro page").
+- Signed out (`!wordsLoading && !isLoggedIn`) adds the smaller
+  `aiProFeatureLogin` line whose `<login>` phrase is a button opening that login
+  dialog.
 - The line-explanation modal renders outside `SavedWordsProvider`, so it reads
-  the same auth state through `src/use-is-logged-in.ts`; its login button reuses
-  the frame's login dialog and restores the explanation surface after sign-in.
-- `wordsLoading` / auth-resolution → plain message, no link.
+  the same auth state (plus a `loading` flag) through `src/use-is-logged-in.ts`;
+  its login button reuses the frame's login dialog and restores the explanation
+  surface after sign-in.
+- `wordsLoading` / auth-resolution → primary line only, no login hint.
 
 ## Acceptance criteria
 
-- Signed-out learner on every platform sees the "If you have Pro, please log in."
-  sentence with a working login link, and no upgrade link.
-- Signed-in free learner sees the Pro-feature sentence with a working Upgrade
-  link to the platform's Go Pro destination, and no login link.
-- While auth state is unresolved, no link is rendered.
+- Every learner sees the Pro-feature sentence with a working, small
+  amber/yellow Upgrade button to the platform's Go Pro destination.
+- A signed-out learner additionally sees the smaller "If you have Pro, please
+  log in." line with a working login link.
+- A signed-in free learner does not see the login hint.
+- While auth state is unresolved, the login hint is not rendered.
 - All copy comes from `translations.csv` in all 18 locales; no hardcoded English.
 - Extension: the login card opened from the banner is clamped to the same 28rem
   card width as the web login card (see ARCH-019).

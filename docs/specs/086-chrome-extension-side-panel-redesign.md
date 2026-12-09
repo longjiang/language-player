@@ -397,7 +397,7 @@ The modal header mirrors the web popup:
 - Reuse the existing extension authenticated API fetch path and the web prompt/follow-up semantics. Do not duplicate or rename existing translation keys merely because the extension uses a different component.
 - Support the same preset follow-up questions: Inflection, Morphemes, Etymology, Syntax, and Synonyms.
 - Render streamed or completed Markdown using the extension-local Markdown renderer, with clickable/tokenized L2 text behavior matching web where the extension supports it.
-- For free users, show the auth-aware Pro banner (SPEC-134): a signed-out learner gets “If you have Pro, please log in.” with the linked phrase opening the extension login dialog (they may already have Pro on their account); a signed-in non-Pro learner gets the Pro-feature explanation plus an **Upgrade** link to the Language Player web Go Pro page (`languagePlayerPath(l1, l2, 'go-pro')`, new tab). While auth resolves, show the plain message without a link. The same banner appears on the line-explanation surface (`src/use-is-logged-in.ts` provides its auth state).
+- For free users, show the auth-aware Pro banner (SPEC-134): every auth state shows the Pro-feature explanation plus a small warning-colored **Upgrade** button to the Language Player web Go Pro page (`languagePlayerPath(l1, l2, 'go-pro')`, new tab); a signed-out learner additionally gets a smaller “If you have Pro, please log in.” line whose linked phrase opens the extension login dialog (they may already have Pro on their account). While auth resolves, only the primary line shows. The same banner appears on the line-explanation surface (`src/use-is-logged-in.ts` provides its auth state).
 
 ### 8.4 Search Images
 
