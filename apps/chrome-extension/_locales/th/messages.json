@@ -201,6 +201,12 @@
   "searchImages": {
     "message": "ค้นหารูปภาพ"
   },
+  "bingImages": {
+    "message": "ภาพ Bing"
+  },
+  "googleImages": {
+    "message": "Google รูปภาพ"
+  },
   "contextSentence": {
     "message": "ประโยคบริบท"
   },
@@ -224,6 +230,9 @@
   },
   "translating": {
     "message": "กำลังแปล…"
+  },
+  "translationFailed": {
+    "message": "การแปลล้มเหลว กรุณาลองอีกครั้ง"
   },
   "upgradeToPro": {
     "message": "อัพเกรดเป็น Pro"

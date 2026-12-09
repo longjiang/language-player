@@ -201,6 +201,12 @@
   "searchImages": {
     "message": "画像を検索"
   },
+  "bingImages": {
+    "message": "Bing 画像"
+  },
+  "googleImages": {
+    "message": "Google 画像"
+  },
   "contextSentence": {
     "message": "文脈の文"
   },
@@ -224,6 +230,9 @@
   },
   "translating": {
     "message": "翻訳中…"
+  },
+  "translationFailed": {
+    "message": "翻訳に失敗しました。もう一度お試しください。"
   },
   "upgradeToPro": {
     "message": "Proにアップグレードする"

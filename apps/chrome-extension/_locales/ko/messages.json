@@ -201,6 +201,12 @@
   "searchImages": {
     "message": "이미지 검색"
   },
+  "bingImages": {
+    "message": "Bing 이미지"
+  },
+  "googleImages": {
+    "message": "Google 이미지"
+  },
   "contextSentence": {
     "message": "문맥 문장"
   },
@@ -224,6 +230,9 @@
   },
   "translating": {
     "message": "번역 중…"
+  },
+  "translationFailed": {
+    "message": "번역에 실패했습니다. 다시 시도해 주세요."
   },
   "upgradeToPro": {
     "message": "프로로 업그레이드"

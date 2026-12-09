@@ -201,6 +201,12 @@
   "searchImages": {
     "message": "Afbeeldingen zoeken"
   },
+  "bingImages": {
+    "message": "Bing Afbeeldingen"
+  },
+  "googleImages": {
+    "message": "Google Afbeeldingen"
+  },
   "contextSentence": {
     "message": "Contextzin"
   },
@@ -224,6 +230,9 @@
   },
   "translating": {
     "message": "Vertalen…"
+  },
+  "translationFailed": {
+    "message": "Vertaling mislukt. Probeer het opnieuw."
   },
   "upgradeToPro": {
     "message": "Upgraden naar Pro"

@@ -201,6 +201,12 @@
   "searchImages": {
     "message": "搜尋圖片"
   },
+  "bingImages": {
+    "message": "Bing 圖片"
+  },
+  "googleImages": {
+    "message": "Google 圖片"
+  },
   "contextSentence": {
     "message": "上下文句子"
   },
@@ -224,6 +230,9 @@
   },
   "translating": {
     "message": "翻譯中…"
+  },
+  "translationFailed": {
+    "message": "翻譯失敗，請重試。"
   },
   "upgradeToPro": {
     "message": "升級成專業版"

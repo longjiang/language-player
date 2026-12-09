@@ -201,6 +201,12 @@
   "searchImages": {
     "message": "Görsel ara"
   },
+  "bingImages": {
+    "message": "Bing Görseller"
+  },
+  "googleImages": {
+    "message": "Google Görseller"
+  },
   "contextSentence": {
     "message": "Bağlam cümlesi"
   },
@@ -224,6 +230,9 @@
   },
   "translating": {
     "message": "Çevriliyor…"
+  },
+  "translationFailed": {
+    "message": "Çeviri başarısız oldu. Lütfen tekrar deneyin."
   },
   "upgradeToPro": {
     "message": "Pro'ya Yükselt"

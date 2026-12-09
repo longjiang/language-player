@@ -29,6 +29,9 @@ const CSV_LOOKUP = {
   'changeLanguage': 'action.change_language',
   'allLanguages': 'filter.all',        // CSV has "All", we append "Languages" below
   'translate': 'action.translation',
+  'translationFailed': 'msg.translation_failed',
+  'bingImages': 'external.bing_images',
+  'googleImages': 'external.google_images',
   'showTranslation': 'label.show_translation',
   'showGlossSaved': 'label.show_gloss_saved',
   'wordLevelDisplay': 'setting.word_level_display',

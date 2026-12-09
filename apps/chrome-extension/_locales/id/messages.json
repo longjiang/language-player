@@ -201,6 +201,12 @@
   "searchImages": {
     "message": "Cari gambar"
   },
+  "bingImages": {
+    "message": "Bing Gambar"
+  },
+  "googleImages": {
+    "message": "Gambar Google"
+  },
   "contextSentence": {
     "message": "Kalimat konteks"
   },
@@ -224,6 +230,9 @@
   },
   "translating": {
     "message": "Menerjemahkan…"
+  },
+  "translationFailed": {
+    "message": "Terjemahan gagal. Silakan coba lagi."
   },
   "upgradeToPro": {
     "message": "Tingkatkan ke Pro"

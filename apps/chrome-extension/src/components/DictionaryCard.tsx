@@ -14,7 +14,7 @@
 
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import type { LemmatizedToken, DictionaryEntry, SavedWordContext, SavedLexicalItemRecord, SavedLexicalItemInstance } from '@langplayer/shared';
-import { formatProficiencyLevel, primaryScale, shouldShowLevel, isHanLanguage, glyphLangTag } from '@langplayer/shared';
+import { formatProficiencyLevel, primaryScale, shouldShowLevel, isHanLanguage, glyphLangTag, buildImageSearchUrls } from '@langplayer/shared';
 import { baseCode, formatPronunciation, getCachedEntries, setCachedEntries, getL1CachedEntries, setL1CachedEntry, subscribeToCache, isLatinPhonetic, mergePopupEntryGroups, buildWordExplainPrompt } from '@langplayer/utils';
 import { useSavedWords } from './SavedWordsProvider';
 import { languagePlayerPath } from '../web-links';
@@ -591,15 +591,27 @@ const EntryRow: React.FC<EntryRowProps> = React.memo(({ entry, l1Code, l2Code, t
             {entry.match_type && entry.match_type !== 'exact' && (
               <span className="lpv-dict-match-type">{entry.match_type}</span>
             )}
-            <a
-              href={`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(entry.head)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="lpv-dict-images-link"
-              onClick={(event) => event.stopPropagation()}
-            >
-              <Image size={12} /> {t('searchImages')}
-            </a>
+            {/* SPEC-135 EXT-27: both engines, each scoped to the L2, Bing
+                first (ADR-0046: Google is blocked in mainland China, so the
+                reachable engine must be the first/only-safe path). */}
+            {(() => {
+              const images = buildImageSearchUrls(entry.head, baseCode(l2Code));
+              return [
+                { key: 'bing', labelKey: 'bingImages', url: images.bing },
+                { key: 'google', labelKey: 'googleImages', url: images.google },
+              ].map((engine) => (
+                <a
+                  key={engine.key}
+                  href={engine.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="lpv-dict-images-link"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <Image size={12} /> {t(engine.labelKey)}
+                </a>
+              ));
+            })()}
           </div>
           <button
             onClick={handleSave}
@@ -1149,12 +1161,22 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
               <ContextSentenceCard contextText={contextText} l1Code={l1Code} l2Code={l2Code} />
             </div>
             <a
-              href={`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(token.text)}`}
+              href={buildImageSearchUrls(token.lemmas[0]?.lemma || token.text, baseCode(l2Code)).bing}
               target="_blank"
               rel="noopener noreferrer"
               className="lpv-dict-images-link lpv-dict-images-icon"
-              title={t('searchImages')}
-              aria-label={t('searchImages')}
+              title={t('bingImages')}
+              aria-label={t('bingImages')}
+            >
+              <Image size={14} />
+            </a>
+            <a
+              href={buildImageSearchUrls(token.lemmas[0]?.lemma || token.text, baseCode(l2Code)).google}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="lpv-dict-images-link lpv-dict-images-icon"
+              title={t('googleImages')}
+              aria-label={t('googleImages')}
             >
               <Image size={14} />
             </a>

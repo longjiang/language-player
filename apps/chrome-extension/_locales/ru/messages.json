@@ -201,6 +201,12 @@
   "searchImages": {
     "message": "Поиск изображений"
   },
+  "bingImages": {
+    "message": "Bing Картинки"
+  },
+  "googleImages": {
+    "message": "Google Картинки"
+  },
   "contextSentence": {
     "message": "Предложение из контекста"
   },
@@ -224,6 +230,9 @@
   },
   "translating": {
     "message": "Перевод…"
+  },
+  "translationFailed": {
+    "message": "Перевод не удался. Пожалуйста, попробуйте еще раз."
   },
   "upgradeToPro": {
     "message": "Обновить до Pro"

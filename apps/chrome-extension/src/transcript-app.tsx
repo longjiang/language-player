@@ -428,6 +428,9 @@ interface CueLineProps {
   onTokenClick: (token: LemmatizedToken, cue: SubtitleCue) => void;
   /** L1 translation text (empty string if not available/disabled) */
   translation: string;
+  /** SPEC-135 EXT-13: translation for this line is still in flight — render a
+   *  per-line skeleton instead of a blank gap. */
+  translationLoading?: boolean;
   /** Whether translation is enabled (shows toggle state) */
   showTranslation: boolean;
   onExplainLine: (cue: SubtitleCue) => void;
@@ -443,7 +446,7 @@ interface CueLineProps {
 }
 
 const CueLine: React.FC<CueLineProps> = React.memo(
-  ({ cue, index, isActive, tokenizeAhead, isPro, l2Code, l1Code, showPhonetics, phoneticsMode, quickGloss = false, hardWordsOnly = false, userLevel = 0, onSeekTo, onTokenClick, translation, showTranslation, onExplainLine, explainLoading, localeVersion, cacheVersion, selectionDictionary, onSelectionLookup }) => {
+  ({ cue, index, isActive, tokenizeAhead, isPro, l2Code, l1Code, showPhonetics, phoneticsMode, quickGloss = false, hardWordsOnly = false, userLevel = 0, onSeekTo, onTokenClick, translation, translationLoading = false, showTranslation, onExplainLine, explainLoading, localeVersion, cacheVersion, selectionDictionary, onSelectionLookup }) => {
     const [menuOpen, setMenuOpen] = useState(false);
     const menuRef = useRef<HTMLDivElement>(null);
 
@@ -517,6 +520,11 @@ const CueLine: React.FC<CueLineProps> = React.memo(
               lang={l1Code}
               dir={isRTL(l1Code) ? 'rtl' : 'ltr'}
             >{translation}</div>
+          )}
+          {showTranslation && !translation && translationLoading && (
+            <div className="lpv-cue-translation lpv-cue-translation-loading" aria-hidden="true">
+              <span className="lpv-translation-skeleton" />
+            </div>
           )}
         </div>
         <div className="lpv-cue-menu" ref={menuRef}>
@@ -739,7 +747,7 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
     });
   }, []);
 
-  const { translated, loading: translating, progress } = useTranslateLines(
+  const { translated, loading: translating, progress, error: translationError, retry: retryTranslation } = useTranslateLines(
     cues,
     l1Code,
     l2Code,
@@ -760,11 +768,18 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
     // entries across with the request (ARCH-019).
     const cache = collectLookupCache(token, l1Code, l2Code);
     log('[TRANSCRIPT] lookup payload cache: groups=', cache.cachedEntries.length, 'l1Entries=', cache.cachedL1Entries.length);
+    // SPEC-135 EXT-14: the popup's context card, the saved-word context and the
+    // AI prompt all use the sentence containing the tapped token, not the whole
+    // cue (web: sentenceForToken). A cue can hold several sentences.
+    const tokenOffset = cue.text.indexOf(token.text);
+    const tokenContext = tokenOffset >= 0
+      ? sentenceContaining(cue.text, tokenOffset, baseCode(l2Code))
+      : cue.text;
     onDictionaryOpen?.({
       token,
       l1Code,
       l2Code,
-      contextText: cue.text,
+      contextText: tokenContext,
       cueStartTime: cue.start,
       videoTitle,
       pageUrl,
@@ -920,6 +935,7 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
             onSeekTo={handleSeekTo}
             onTokenClick={handleTokenClick}
             translation={translated.get(i) || ''}
+            translationLoading={translating && !translated.get(i)}
             showTranslation={effectiveShowTranslation}
             onExplainLine={handleExplainLine}
             explainLoading={false}
@@ -947,6 +963,17 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
           />
         )}
       </div>
+
+      {/* SPEC-135 EXT-13: a failed translation chunk is visible and retryable
+          instead of leaving silent holes in the transcript. */}
+      {effectiveShowTranslation && translationError && (
+        <div className="lpv-translation-error" role="alert">
+          <span>{t('translationFailed')}</span>
+          <button type="button" className="lpv-translation-retry" onClick={retryTranslation}>
+            {t('retry')}
+          </button>
+        </div>
+      )}
 
       {/* Bottom bar — phonetics | translation | text size | progress */}
       <div className="lpv-bottom-bar">

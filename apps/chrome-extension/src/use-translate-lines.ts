@@ -31,6 +31,10 @@ interface UseTranslateLinesResult {
   translated: Map<number, string>; // index → L1 text
   loading: boolean;
   progress: number;
+  /** SPEC-135 EXT-13: last chunk failure, for the inline error + retry. */
+  error: string | null;
+  /** Re-run the failed chunk(s) in the rolling window. */
+  retry: () => void;
 }
 
 export function useTranslateLines(
@@ -43,6 +47,9 @@ export function useTranslateLines(
   const [translated, setTranslated] = useState<Map<number, string>>(new Map());
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState(0);
+  /** SPEC-135 EXT-13: surfaced failure + retry counter. */
+  const [error, setError] = useState<string | null>(null);
+  const [retryToken, setRetryToken] = useState(0);
   const chunksInFlightRef = useRef<Set<number>>(new Set());
   const chunksFetchedRef = useRef<Set<number>>(new Set());
   const cuesRef = useRef(cues);
@@ -64,6 +71,7 @@ export function useTranslateLines(
     chunksFetchedRef.current = new Set();
     chunksInFlightRef.current = new Set();
     setLoading(false);
+    setError(null);
   }, [resetKey]);
 
   const fetchChunk = useCallback(async (chunkIdx: number) => {
@@ -93,6 +101,11 @@ export function useTranslateLines(
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       const translatedTexts: string[] = data.translated_texts ?? [];
+      // SPEC-135 EXT-13: a short response must not be marked complete — it
+      // would leave permanent blank lines with no retry path.
+      if (translatedTexts.length < chunk.length) {
+        throw new Error(`short translation response (${translatedTexts.length}/${chunk.length})`);
+      }
 
       setTranslated((prev) => {
         const next = new Map(prev);
@@ -105,10 +118,14 @@ export function useTranslateLines(
       // Mark the chunk done once the server acknowledges it (even a partial
       // array means the chunk was attempted); avoid re-hammering the endpoint.
       chunksFetchedRef.current.add(chunkIdx);
+      setError(null);
       setProgress(Math.min(chunksFetchedRef.current.size * WINDOW_CHUNK_SIZE, cues.length));
     } catch (err: any) {
       if (err.name === 'AbortError') return;
       logwarn('Translation chunk failed:', err);
+      // Leave the chunk unmarked so a retry re-requests it, and surface the
+      // failure instead of leaving silent holes (SPEC-135 EXT-13).
+      setError(err?.message || 'translation failed');
     } finally {
       chunksInFlightRef.current.delete(chunkIdx);
       setLoading(false);
@@ -125,7 +142,14 @@ export function useTranslateLines(
     for (const chunkIdx of chunks) {
       fetchChunk(chunkIdx);
     }
-  }, [enabled, activeCueIdx, cues.length, fetchChunk]);
+  }, [enabled, activeCueIdx, cues.length, fetchChunk, retryToken]);
 
-  return { translated, loading, progress };
+  const retry = useCallback(() => {
+    // Failed chunks were never marked fetched, so re-running the window effect
+    // re-requests exactly the missing ones.
+    setError(null);
+    setRetryToken((n) => n + 1);
+  }, []);
+
+  return { translated, loading, progress, error, retry };
 }

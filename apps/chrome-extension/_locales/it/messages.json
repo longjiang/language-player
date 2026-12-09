@@ -201,6 +201,12 @@
   "searchImages": {
     "message": "Cerca immagini"
   },
+  "bingImages": {
+    "message": "Bing Immagini"
+  },
+  "googleImages": {
+    "message": "Google Immagini"
+  },
   "contextSentence": {
     "message": "Frase di contesto"
   },
@@ -224,6 +230,9 @@
   },
   "translating": {
     "message": "Traduzione in corso…"
+  },
+  "translationFailed": {
+    "message": "Traduzione fallita. Per favore riprova."
   },
   "upgradeToPro": {
     "message": "Passa a Pro"

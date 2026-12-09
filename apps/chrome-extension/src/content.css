@@ -434,6 +434,48 @@ body.lpv-panel-open disney-web-player-ui {
   color: hsl(var(--lpv-muted-foreground));
 }
 
+/* SPEC-135 EXT-13: per-line translation skeleton while a chunk is in flight. */
+.lpv-cue-translation-loading {
+  display: flex;
+  align-items: center;
+}
+
+.lpv-translation-skeleton {
+  display: inline-block;
+  width: 70%;
+  height: 0.7em;
+  border-radius: 3px;
+  background: hsl(var(--lpv-muted-foreground) / 0.18);
+  animation: lpv-pulse 1.5s ease-in-out infinite;
+}
+
+/* SPEC-135 EXT-13: translation failure banner with retry. */
+.lpv-translation-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid hsl(var(--lpv-border));
+  background: hsl(var(--lpv-warning, 38 92% 50%) / 0.12);
+  color: hsl(var(--lpv-foreground));
+  font-size: 12px;
+}
+
+.lpv-translation-retry {
+  border: 1px solid hsl(var(--lpv-border));
+  background: hsl(var(--lpv-card));
+  color: hsl(var(--lpv-foreground));
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.lpv-translation-retry:hover {
+  background: hsl(var(--lpv-muted));
+}
+
 /* ── Cue Menu (… popup) ─────────────────────────────────────────────── */
 
 .lpv-cue-menu {
