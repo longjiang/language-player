@@ -524,11 +524,25 @@ construction — see "why this is not a docs page"):
 
 | Section | id | Contents |
 | --- | --- | --- |
-| Web app | `#web` | What it is for (one sentence from §3.4), "works in any browser, nothing to install", **Open** |
-| Mobile apps | `#mobile` | What the apps are for (offline dictionaries, offline review, camera), then two sub-sections |
-| ↳ iOS | `#ios` | App Store link |
-| ↳ Android | `#android` | Play Store link |
-| Browser extension | `#extension` | What it is for (streaming sites, any page, in place), Chrome Web Store link |
+| Web app | `#web` | What it is for, "works in any browser, nothing to install", **Open the web app** |
+| Mobile apps | `#mobile` | Heading + one group note ("Offline dictionaries and review, in your pocket."), then two sub-cards |
+| ↳ iOS | `#ios` | Real Apple mark, **Download on the App Store** badge, store QR |
+| ↳ Android | `#android` | Real Android mark, **Get it on Google Play** badge, store QR |
+| Browser extension | `#extension` | Real Chrome mark, **Available in the Chrome Web Store** badge |
+
+**Real store marks, not text links.** The CTAs are the official badges:
+`app-store-badge.svg` (Apple's US-UK white variant) and `google-play-badge.svg`
+(English) from Wikimedia Commons; the Apple, Android and Chrome marks are Simple
+Icons SVGs recoloured white for the dark card header. Google publishes no stable
+SVG for the Chrome Web Store badge that this repo can vendor, so that one is
+**composed in JSX** in the same badge style (black pill, Chrome mark, two-line
+white label).
+
+> The badges are **fixed English artwork** — Apple and Google ship localized
+> badge files, but this page only vendors the English ones. The page's own
+> headings/labels are translated; the badge text and its alt text stay English
+> because the alt has to describe the visible artwork. Add localized badge files
+> only if the page's non-English traffic justifies it.
 
 **Behaviour**
 
