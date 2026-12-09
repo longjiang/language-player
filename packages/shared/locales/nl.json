@@ -427,6 +427,15 @@
         "currency": "2. Alle valuta in Amerikaanse dollars (USD).",
         "lifetime_assumption": "1. Ervan uitgaande dat je langer dan 2,4 jaar zult leven."
     },
+    "get_apps": {
+        "desktop_hint": "Op je telefoon? Open daar languageplayer.io/get-apps om de app te installeren.",
+        "extension_note": "Klikbare ondertitels op streamingwebsites en elke webpagina, ter plaatse.",
+        "home": "Terug naar Language Player",
+        "mobile_heading": "Mobiele apps",
+        "mobile_note": "Offlinewoordenboeken en herhalen, in je zak.",
+        "open_web": "Web-app openen",
+        "web_note": "Werkt in elke browser. Niets te installeren."
+    },
     "interval": {
         "annual": "/jaar",
         "monthly": "/mnd",
@@ -1742,14 +1751,14 @@
         "unlimited_examples": "Onbeperkte woordvoorbeelden"
     },
     "platform": {
-        "android_desc": "Een native Android-app met dezelfde video-, woordenboek-, lees- en herhalingsfuncties.",
+        "android_desc": "Offlinewoordenboeken en herhalen, in je zak.",
         "android_title": "Android-app",
         "chrome_desc": "Interactieve transcripties en tik-woordenboek op Netflix, YouTube, Prime Video, Disney+, Hulu en Max.",
         "chrome_title": "Chrome-extensie",
-        "ios_desc": "Een native app voor iPhone en iPad met offlinewoordenboeken en tokenisatie.",
+        "ios_desc": "Offlinewoordenboeken en herhalen, in je zak.",
         "ios_title": "iOS-app",
-        "web_desc": "De volledige Language Player-ervaring in elke browser — video's, live-tv, woordenboek, lezen en herhalen.",
-        "web_title": "Desktop-webapp"
+        "web_desc": "De volledige app in elke browser, niets te installeren.",
+        "web_title": "Web-app"
     },
     "player": {
         "next_subtitle_line": "Volgende ondertitelregel",
@@ -1817,6 +1826,23 @@
         "feature_srs": "SRS-herhalingssysteem",
         "feature_transcripts": "Volledige interactieve transcripties met vertaling",
         "features_title": "Pro-functies"
+    },
+    "promo": {
+        "dont_show_again": "Niet meer tonen",
+        "elsewhere": "Language Player elders",
+        "more_room": "Meer ruimte op een iPad of in een browser op een computer.",
+        "read_on_phone": "Lees op je telefoon of tablet — je plek synchroniseert",
+        "review_continue_mobile": "Je kunt deze kaarten herhalen vanuit de <mobile>mobiele app</mobile>.",
+        "review_continue_web": "Je kunt deze kaarten op het <web>web</web> blijven herhalen.",
+        "save_review_anywhere": "Je kunt je opgeslagen woorden herhalen op het web of in de mobiele app.",
+        "send_to_computer": "Stuur dit naar je computer om de extensie toe te voegen",
+        "streaming_shows": "Leer van series die je al kijkt — de extensie maakt ondertitels klikbaar op Netflix, Prime Video, Disney+, Hulu en Max",
+        "syncs_everywhere": "Opgeslagen woorden en herhalingen synchroniseren met de web-app en de Chrome-extensie.",
+        "take_on_phone": "Neem ze mee op je telefoon",
+        "webreader_extension_computer": "Op een computer doet de extensie dit ter plaatse — zonder plakken, op elke site.",
+        "webreader_in_place": "Pagina's lezen betekent hier een URL plakken. De extensie doet het ter plaatse, op elke site.",
+        "where_to_study": "Waar je kunt leren",
+        "youtube_own_page": "Deze ondertitels op youtube.com zelf — inclusief reacties"
     },
     "prompt": {
         "explain_block_header": "Geef een duidelijke uitsplitsing van de volgende {l2Code} tekst. Inclusief:",

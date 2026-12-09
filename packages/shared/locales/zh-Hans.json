@@ -419,6 +419,15 @@
         "currency": "2. 所有货币均以美元（USD）计。",
         "lifetime_assumption": "1. 假设你的寿命超过2.4年。"
     },
+    "get_apps": {
+        "desktop_hint": "在手机上？请在该设备打开 languageplayer.io/get-apps 安装应用。",
+        "extension_note": "在流媒体网站和任意网页上就地提供可点击字幕。",
+        "home": "返回 Language Player",
+        "mobile_heading": "移动应用",
+        "mobile_note": "离线词典和复习，随身携带。",
+        "open_web": "打开网页应用",
+        "web_note": "在任何浏览器中直接使用，无需安装。"
+    },
     "interval": {
         "annual": "/年",
         "monthly": "/月",
@@ -1720,14 +1729,14 @@
         "unlimited_examples": "无限单词示例"
     },
     "platform": {
-        "android_desc": "原生 Android 应用，提供相同的视频、词典、阅读和复习功能。",
+        "android_desc": "离线词典和复习，随身携带。",
         "android_title": "Android 应用",
         "chrome_desc": "在 Netflix、YouTube、Prime Video、Disney+、Hulu 和 Max 上使用交互式文字记录和点击查词。",
         "chrome_title": "Chrome 扩展程序",
-        "ios_desc": "适用于 iPhone 和 iPad 的原生应用，支持离线词典和分词。",
+        "ios_desc": "离线词典和复习，随身携带。",
         "ios_title": "iOS 应用",
-        "web_desc": "在任何浏览器中体验完整功能——视频、直播电视、词典、阅读和复习。",
-        "web_title": "桌面网页应用"
+        "web_desc": "在任何浏览器中体验完整功能，无需安装。",
+        "web_title": "网页应用"
     },
     "player": {
         "next_subtitle_line": "下一行字幕",
@@ -1795,6 +1804,23 @@
         "feature_srs": "SRS 复习系统",
         "feature_transcripts": "带翻译的完整互动字幕",
         "features_title": "Pro 功能"
+    },
+    "promo": {
+        "dont_show_again": "不再显示",
+        "elsewhere": "Language Player 的其他平台",
+        "more_room": "在 iPad 或电脑浏览器上空间更充裕。",
+        "read_on_phone": "在手机或平板上阅读，进度自动同步",
+        "review_continue_mobile": "你可以在<mobile>手机应用</mobile>中继续复习这些卡片。",
+        "review_continue_web": "你可以在<web>网页</web>上继续复习这些卡片。",
+        "save_review_anywhere": "你可以在网页或手机应用中复习收藏的单词。",
+        "send_to_computer": "发送到你的电脑以安装扩展程序",
+        "streaming_shows": "用你已经在看的剧学习——扩展程序为 Netflix、Prime Video、Disney+、Hulu 和 Max 添加可点击字幕",
+        "syncs_everywhere": "收藏的单词和复习进度会同步到网页应用和 Chrome 扩展程序。",
+        "take_on_phone": "在手机上继续",
+        "webreader_extension_computer": "在电脑上，浏览器扩展可以直接就地处理——无需粘贴，支持任何网站。",
+        "webreader_in_place": "在这里阅读网页需要粘贴网址。扩展程序可在任何网站上就地阅读。",
+        "where_to_study": "在哪里学习",
+        "youtube_own_page": "在 youtube.com 上获得同样的字幕——评论等功能都在"
     },
     "prompt": {
         "explain_block_header": "请对以下{l2Code}文本进行清晰的分析。包括：",

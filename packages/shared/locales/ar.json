@@ -427,6 +427,15 @@
         "currency": "2. جميع العملات بالدولار الأمريكي (USD).",
         "lifetime_assumption": "1. بافتراض أنك ستعيش أكثر من 2.4 سنة."
     },
+    "get_apps": {
+        "desktop_hint": "على هاتفك؟ افتح languageplayer.io/get-apps هناك لتثبيت التطبيق.",
+        "extension_note": "ترجمات قابلة للنقر على مواقع البث وأي صفحة ويب، في مكانها.",
+        "home": "العودة إلى Language Player",
+        "mobile_heading": "تطبيقات الجوال",
+        "mobile_note": "قواميس ومراجعة دون اتصال، في جيبك.",
+        "open_web": "افتح تطبيق الويب",
+        "web_note": "يعمل في أي متصفح. دون تثبيت."
+    },
     "interval": {
         "annual": "/سنة",
         "monthly": "/شهر",
@@ -1742,14 +1751,14 @@
         "unlimited_examples": "أمثلة كلمات غير محدودة"
     },
     "platform": {
-        "android_desc": "تطبيق Android أصلي يقدم نفس ميزات الفيديوهات والقاموس والقراءة والمراجعة.",
+        "android_desc": "قواميس ومراجعة دون اتصال، في جيبك.",
         "android_title": "تطبيق Android",
         "chrome_desc": "نصوص تفاعلية وقاموس بالنقر على Netflix وYouTube وPrime Video وDisney+ وHulu وMax.",
         "chrome_title": "إضافة Chrome",
-        "ios_desc": "تطبيق أصلي لأجهزة iPhone و iPad مع قواميس وعملية تجزئة دون اتصال.",
+        "ios_desc": "قواميس ومراجعة دون اتصال، في جيبك.",
         "ios_title": "تطبيق iOS",
-        "web_desc": "تجربة Language Player كاملة في أي متصفح — فيديوهات، تلفزيون مباشر، قاموس، قراءة ومراجعة.",
-        "web_title": "تطبيق الويب لسطح المكتب"
+        "web_desc": "التطبيق الكامل في أي متصفح، دون تثبيت.",
+        "web_title": "تطبيق الويب"
     },
     "player": {
         "next_subtitle_line": "سطر الترجمة التالي",
@@ -1817,6 +1826,23 @@
         "feature_srs": "نظام مراجعة SRS",
         "feature_transcripts": "نصوص تفاعلية كاملة مع الترجمة",
         "features_title": "الميزات الاحترافية"
+    },
+    "promo": {
+        "dont_show_again": "عدم إظهار هذا مرة أخرى",
+        "elsewhere": "Language Player على منصات أخرى",
+        "more_room": "مساحة أكبر على iPad أو في متصفح على الحاسوب.",
+        "read_on_phone": "اقرأ على هاتفك أو جهازك اللوحي — موضعك يُزامن",
+        "review_continue_mobile": "يمكنك مواصلة مراجعة هذه البطاقات من <mobile>تطبيق الجوال</mobile>.",
+        "review_continue_web": "يمكنك مواصلة مراجعة هذه البطاقات على <web>الويب</web>.",
+        "save_review_anywhere": "يمكنك مراجعة كلماتك المحفوظة على الويب أو من تطبيق الجوال.",
+        "send_to_computer": "أرسل هذا إلى حاسوبك لإضافة الإضافة",
+        "streaming_shows": "تعلّم من البرامج التي تشاهدها بالفعل — الإضافة تضيف ترجمات قابلة للنقر على Netflix وPrime Video وDisney+ وHulu وMax",
+        "syncs_everywhere": "تتزامن الكلمات المحفوظة والمراجعات مع تطبيق الويب وإضافة Chrome.",
+        "take_on_phone": "تابعها على هاتفك",
+        "webreader_extension_computer": "على الحاسوب، تفعل الإضافة ذلك في مكانه — دون لصق، على أي موقع.",
+        "webreader_in_place": "قراءة الصفحات هنا تتطلب لصق عنوان URL. الإضافة تفعل ذلك في مكانه على أي موقع.",
+        "where_to_study": "أين تتعلم",
+        "youtube_own_page": "احصل على هذه الترجمات على youtube.com نفسه — مع التعليقات"
     },
     "prompt": {
         "explain_block_header": "قدم تحليلاً واضحاً للنص التالي باللغة {l2Code}. يشمل:",

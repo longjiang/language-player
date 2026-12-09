@@ -427,6 +427,15 @@
         "currency": "2. Wszystkie waluty w dolarach amerykańskich (USD).",
         "lifetime_assumption": "1. Zakładając, że będziesz żyć dłużej niż 2,4 roku."
     },
+    "get_apps": {
+        "desktop_hint": "Na telefonie? Otwórz tam languageplayer.io/get-apps, aby zainstalować aplikację.",
+        "extension_note": "Klikalne napisy na stronach streamingowych i dowolnej stronie, na miejscu.",
+        "home": "Wróć do Language Player",
+        "mobile_heading": "Aplikacje mobilne",
+        "mobile_note": "Słowniki offline i powtórki, zawsze w kieszeni.",
+        "open_web": "Otwórz aplikację webową",
+        "web_note": "Działa w każdej przeglądarce. Bez instalowania."
+    },
     "interval": {
         "annual": "/rok",
         "monthly": "/mies",
@@ -1742,14 +1751,14 @@
         "unlimited_examples": "Nieograniczone przykłady słów"
     },
     "platform": {
-        "android_desc": "Natywna aplikacja na Androida z tymi samymi funkcjami wideo, słownika, czytania i powtórek.",
+        "android_desc": "Słowniki offline i powtórki, zawsze w kieszeni.",
         "android_title": "Aplikacja na Androida",
         "chrome_desc": "Interaktywne transkrypcje i słownik po dotknięciu na Netflix, YouTube, Prime Video, Disney+, Hulu i Max.",
         "chrome_title": "Rozszerzenie Chrome",
-        "ios_desc": "Natywna aplikacja na iPhone'a i iPada z trybem offline i tokenizacją.",
+        "ios_desc": "Słowniki offline i powtórki, zawsze w kieszeni.",
         "ios_title": "Aplikacja na iOS",
-        "web_desc": "Pełne doświadczenie Language Player w każdej przeglądarce — filmy, telewizja na żywo, słownik, czytanie i powtórki.",
-        "web_title": "Aplikacja webowa na komputer"
+        "web_desc": "Pełna aplikacja w każdej przeglądarce, bez instalowania.",
+        "web_title": "Aplikacja webowa"
     },
     "player": {
         "next_subtitle_line": "Następna linia napisów",
@@ -1817,6 +1826,23 @@
         "feature_srs": "System powtórek SRS",
         "feature_transcripts": "Pełne interaktywne transkrypcje z tłumaczeniem",
         "features_title": "Funkcje Pro"
+    },
+    "promo": {
+        "dont_show_again": "Nie pokazuj więcej",
+        "elsewhere": "Language Player gdzie indziej",
+        "more_room": "Więcej miejsca na iPadzie lub w przeglądarce na komputerze.",
+        "read_on_phone": "Czytaj na telefonie lub tablecie — pozycja się synchronizuje",
+        "review_continue_mobile": "Możesz kontynuować powtórki tych kart w <mobile>aplikacji mobilnej</mobile>.",
+        "review_continue_web": "Możesz kontynuować powtórki tych kart w <web>przeglądarce</web>.",
+        "save_review_anywhere": "Możesz powtarzać zapisane słowa w przeglądarce lub w aplikacji mobilnej.",
+        "send_to_computer": "Wyślij to na komputer, aby dodać rozszerzenie",
+        "streaming_shows": "Ucz się z seriali, które już oglądasz — rozszerzenie dodaje klikalne napisy na Netflix, Prime Video, Disney+, Hulu i Max",
+        "syncs_everywhere": "Zapisane słowa i powtórki synchronizują się z aplikacją webową i rozszerzeniem Chrome.",
+        "take_on_phone": "Zabierz je na telefon",
+        "webreader_extension_computer": "Na komputerze rozszerzenie robi to na miejscu — bez wklejania, na dowolnej stronie.",
+        "webreader_in_place": "Czytanie stron tutaj wymaga wklejenia adresu URL. Rozszerzenie robi to na miejscu, na dowolnej stronie.",
+        "where_to_study": "Gdzie się uczyć",
+        "youtube_own_page": "Te napisy na samym youtube.com — wraz z komentarzami"
     },
     "prompt": {
         "explain_block_header": "Przedstaw jasną analizę następującego tekstu w języku {l2Code}. Uwzględnij:",

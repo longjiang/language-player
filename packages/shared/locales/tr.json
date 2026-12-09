@@ -427,6 +427,15 @@
         "currency": "2. Tüm para birimleri ABD doları (USD) cinsindendir.",
         "lifetime_assumption": "1. 2,4 yıldan fazla yaşayacağınızı varsayarak."
     },
+    "get_apps": {
+        "desktop_hint": "Telefonda mısınız? Uygulamayı kurmak için orada languageplayer.io/get-apps adresini açın.",
+        "extension_note": "Yayın sitelerinde ve her web sayfasında yerinde tıklanabilir altyazılar.",
+        "home": "Language Player'a dön",
+        "mobile_heading": "Mobil uygulamalar",
+        "mobile_note": "Cebinizde çevrimdışı sözlükler ve tekrar.",
+        "open_web": "Web uygulamasını aç",
+        "web_note": "Her tarayıcıda çalışır. Kurulum gerekmez."
+    },
     "interval": {
         "annual": "/yıl",
         "monthly": "/ay",
@@ -1742,14 +1751,14 @@
         "unlimited_examples": "Sınırsız kelime örneği"
     },
     "platform": {
-        "android_desc": "Aynı video, sözlük, okuma ve tekrar özelliklerine sahip yerel Android uygulaması.",
+        "android_desc": "Cebinizde çevrimdışı sözlükler ve tekrar.",
         "android_title": "Android Uygulaması",
         "chrome_desc": "Netflix, YouTube, Prime Video, Disney+, Hulu ve Max'te etkileşimli transkriptler ve dokun-sözlük.",
         "chrome_title": "Chrome Uzantısı",
-        "ios_desc": "Çevrimdışı sözlükler ve tokenizasyon içeren iPhone ve iPad için yerel uygulama.",
+        "ios_desc": "Cebinizde çevrimdışı sözlükler ve tekrar.",
         "ios_title": "iOS Uygulaması",
-        "web_desc": "Language Player'ın tüm deneyimi herhangi bir tarayıcıda — videolar, canlı TV, sözlük, okuma ve tekrar.",
-        "web_title": "Masaüstü Web Uygulaması"
+        "web_desc": "Her tarayıcıda tam uygulama, kurulum gerekmez.",
+        "web_title": "Web uygulaması"
     },
     "player": {
         "next_subtitle_line": "Sonraki altyazı satırı",
@@ -1817,6 +1826,23 @@
         "feature_srs": "SRS tekrar sistemi",
         "feature_transcripts": "Çeviri ile tam etkileşimli transkriptler",
         "features_title": "Profesyonel Özellikler"
+    },
+    "promo": {
+        "dont_show_again": "Bir daha gösterme",
+        "elsewhere": "Language Player başka yerlerde",
+        "more_room": "iPad'de veya bilgisayar tarayıcısında daha fazla alan.",
+        "read_on_phone": "Telefon veya tablette oku — konumun eşitlenir",
+        "review_continue_mobile": "Bu kartları <mobile>mobil uygulamada</mobile> tekrar etmeye devam edebilirsiniz.",
+        "review_continue_web": "Bu kartları <web>web</web> üzerinde tekrar etmeye devam edebilirsiniz.",
+        "save_review_anywhere": "Kaydedilen kelimeleri web üzerinde veya mobil uygulamada tekrar edebilirsiniz.",
+        "send_to_computer": "Uzantıyı eklemek için bunu bilgisayarınıza gönderin",
+        "streaming_shows": "Zaten izlediğiniz dizilerle öğrenin — uzantı Netflix, Prime Video, Disney+, Hulu ve Max'te tıklanabilir altyazı ekler",
+        "syncs_everywhere": "Kaydedilen kelimeler ve tekrarlar web uygulaması ve Chrome uzantısıyla eşitlenir.",
+        "take_on_phone": "Bunları telefonuna taşı",
+        "webreader_extension_computer": "Bilgisayarda uzantı bunu yerinde yapar — yapıştırmadan, her sitede.",
+        "webreader_in_place": "Burada sayfa okumak URL yapıştırmayı gerektirir. Uzantı bunu her sitede yerinde yapar.",
+        "where_to_study": "Nerede çalışmalı",
+        "youtube_own_page": "Bu altyazılar youtube.com üzerinde — yorumlar dahil"
     },
     "prompt": {
         "explain_block_header": "Aşağıdaki {l2Code} metninin net bir dökümünü sağla. İçerik:",

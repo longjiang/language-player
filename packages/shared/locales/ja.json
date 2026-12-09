@@ -427,6 +427,15 @@
         "currency": "2. すべての通貨は米ドル (USD) です。",
         "lifetime_assumption": "1. あなたが2.4年以上生きることを前提としています。"
     },
+    "get_apps": {
+        "desktop_hint": "スマートフォンで languageplayer.io/get-apps を開いてアプリをインストールできます。",
+        "extension_note": "配信サイトや任意のウェブページで、その場で字幕をクリックできます。",
+        "home": "Language Player に戻る",
+        "mobile_heading": "モバイルアプリ",
+        "mobile_note": "オフライン辞書と復習をポケットに。",
+        "open_web": "ウェブアプリを開く",
+        "web_note": "どのブラウザでも使えます。インストールは不要です。"
+    },
     "interval": {
         "annual": "/年",
         "monthly": "/月",
@@ -1742,14 +1751,14 @@
         "unlimited_examples": "無制限の単語例"
     },
     "platform": {
-        "android_desc": "動画、辞書、読書、復習と同じ機能を備えたAndroidネイティブアプリです。",
+        "android_desc": "オフライン辞書と復習をポケットに。",
         "android_title": "Androidアプリ",
         "chrome_desc": "Netflix、YouTube、Prime Video、Disney+、Hulu、Maxで、インタラクティブなトランスクリプトとタップ辞書を利用できます。",
         "chrome_title": "Chrome拡張機能",
-        "ios_desc": "オフライン辞書とトークナイゼーションに対応したiPhone・iPad向けネイティブアプリです。",
+        "ios_desc": "オフライン辞書と復習をポケットに。",
         "ios_title": "iOSアプリ",
-        "web_desc": "ビデオ、ライブTV、辞書、読書、復習まで、あらゆるブラウザでLanguage Playerの全機能を利用できます。",
-        "web_title": "デスクトップWebアプリ"
+        "web_desc": "どのブラウザでも全機能を。インストール不要。",
+        "web_title": "ウェブアプリ"
     },
     "player": {
         "next_subtitle_line": "次の字幕行",
@@ -1817,6 +1826,23 @@
         "feature_srs": "SRS復習システム",
         "feature_transcripts": "翻訳付きの完全インタラクティブトランスクリプト",
         "features_title": "プロ機能"
+    },
+    "promo": {
+        "dont_show_again": "今後表示しない",
+        "elsewhere": "Language Player をもっと使う",
+        "more_room": "iPad やパソコンのブラウザなら画面が広くなります。",
+        "read_on_phone": "スマートフォンやタブレットで続きを読めます",
+        "review_continue_mobile": "<mobile>モバイルアプリ</mobile>でこのカードの復習を続けられます。",
+        "review_continue_web": "<web>ウェブ</web>でこのカードの復習を続けられます。",
+        "save_review_anywhere": "保存した単語はウェブでもモバイルアプリでも復習できます。",
+        "send_to_computer": "拡張機能を追加するにはパソコンに送ってください",
+        "streaming_shows": "いつも見ている番組で学ぶ——拡張機能がNetflix、Prime Video、Disney+、Hulu、Maxにクリック可能な字幕を追加します",
+        "syncs_everywhere": "保存した単語と復習はウェブアプリとChrome拡張機能に同期されます。",
+        "take_on_phone": "スマートフォンでも続ける",
+        "webreader_extension_computer": "パソコンでは拡張機能がその場で処理します——貼り付け不要、どのサイトでも。",
+        "webreader_in_place": "ここでページを読むにはURLを貼り付けます。拡張機能ならどのサイトでもその場で読めます。",
+        "where_to_study": "どこで学ぶか",
+        "youtube_own_page": "YouTube 本体でこの字幕を——コメントもそのまま"
     },
     "prompt": {
         "explain_block_header": "次の{l2Code}テキストについて明確な分析を提供してください。含める内容：",

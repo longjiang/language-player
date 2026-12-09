@@ -13,6 +13,10 @@ import {
   ChevronRight,
   BookOpen,
   Wrench,
+  Apple,
+  Smartphone,
+  Chrome,
+  Compass,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -134,6 +138,18 @@ export function AboutContent({
             href="https://discord.gg/D7vKcuKXuA"
             external
           />
+        </div>
+
+        {/* Elsewhere Card (SPEC-133 A2): every surface the account works on,
+            plus the page that explains them. */}
+        <div className="mt-3 rounded-xl border border-border bg-card p-5">
+          <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            {t('promo.elsewhere')}
+          </h2>
+          <LinkRow icon={Compass} label={t('promo.where_to_study')} href="/get-apps" />
+          <LinkRow icon={Apple} label={t('platform.ios_title')} href="/get-apps#ios" />
+          <LinkRow icon={Smartphone} label={t('platform.android_title')} href="/get-apps#android" />
+          <LinkRow icon={Chrome} label={t('platform.chrome_title')} href="/get-apps#extension" />
         </div>
 
         {/* Links Card */}

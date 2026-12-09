@@ -427,6 +427,15 @@
         "currency": "2. Toutes les devises en dollars américains (USD).",
         "lifetime_assumption": "1. En supposant que vous viviez plus de 2,4 ans."
     },
+    "get_apps": {
+        "desktop_hint": "Sur votre téléphone ? Ouvrez languageplayer.io/get-apps pour installer l'application.",
+        "extension_note": "Sous-titres cliquables sur les sites de streaming et toute page web, sur place.",
+        "home": "Retour à Language Player",
+        "mobile_heading": "Applications mobiles",
+        "mobile_note": "Dictionnaires et révision hors ligne, dans votre poche.",
+        "open_web": "Ouvrir l'application web",
+        "web_note": "Fonctionne dans n'importe quel navigateur. Rien à installer."
+    },
     "interval": {
         "annual": "/an",
         "monthly": "/mois",
@@ -1742,14 +1751,14 @@
         "unlimited_examples": "Exemples de mots illimités"
     },
     "platform": {
-        "android_desc": "Une application Android native avec les mêmes fonctionnalités de vidéos, dictionnaire, lecture et révision.",
+        "android_desc": "Dictionnaires et révision hors ligne, dans votre poche.",
         "android_title": "Application Android",
         "chrome_desc": "Transcriptions interactives et dictionnaire tactile sur Netflix, YouTube, Prime Video, Disney+, Hulu et Max.",
         "chrome_title": "Extension Chrome",
-        "ios_desc": "Une application native pour iPhone et iPad avec dictionnaires hors ligne et tokenisation.",
+        "ios_desc": "Dictionnaires et révision hors ligne, dans votre poche.",
         "ios_title": "Application iOS",
-        "web_desc": "Toute l'expérience Language Player dans n'importe quel navigateur — vidéos, TV en direct, dictionnaire, lecture et révision.",
-        "web_title": "Application web de bureau"
+        "web_desc": "L'application complète dans n'importe quel navigateur, rien à installer.",
+        "web_title": "Application web"
     },
     "player": {
         "next_subtitle_line": "Ligne de sous-titre suivante",
@@ -1817,6 +1826,23 @@
         "feature_srs": "Système de révision SRS",
         "feature_transcripts": "Transcriptions interactives complètes avec traduction",
         "features_title": "Fonctionnalités Pro"
+    },
+    "promo": {
+        "dont_show_again": "Ne plus afficher",
+        "elsewhere": "Language Player ailleurs",
+        "more_room": "Plus de place sur un iPad ou dans un navigateur d'ordinateur.",
+        "read_on_phone": "Lisez sur téléphone ou tablette — votre place est synchronisée",
+        "review_continue_mobile": "Vous pouvez continuer à réviser ces cartes depuis l'<mobile>app mobile</mobile>.",
+        "review_continue_web": "Vous pouvez continuer à réviser ces cartes sur le <web>web</web>.",
+        "save_review_anywhere": "Vous pouvez réviser vos mots enregistrés sur le web ou depuis l'app mobile.",
+        "send_to_computer": "Envoyez ceci à votre ordinateur pour ajouter l'extension",
+        "streaming_shows": "Apprenez avec les séries que vous regardez déjà — l'extension ajoute des sous-titres cliquables sur Netflix, Prime Video, Disney+, Hulu et Max",
+        "syncs_everywhere": "Les mots enregistrés et les révisions se synchronisent avec l'application web et l'extension Chrome.",
+        "take_on_phone": "Emportez-les sur votre téléphone",
+        "webreader_extension_computer": "Sur ordinateur, l'extension le fait sur place — sans coller d'URL, sur n'importe quel site.",
+        "webreader_in_place": "Lire des pages ici suppose de coller une URL. L'extension le fait sur place, sur n'importe quel site.",
+        "where_to_study": "Où étudier",
+        "youtube_own_page": "Ces sous-titres sur youtube.com même — commentaires compris"
     },
     "prompt": {
         "explain_block_header": "Fournis une analyse claire du texte suivant en {l2Code}. Inclut :",

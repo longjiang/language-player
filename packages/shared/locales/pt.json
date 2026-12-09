@@ -427,6 +427,15 @@
         "currency": "2. Todas as moedas em dólares americanos (USD).",
         "lifetime_assumption": "1. Supondo que você viva mais de 2,4 anos."
     },
+    "get_apps": {
+        "desktop_hint": "No telemóvel? Abra languageplayer.io/get-apps para instalar o app.",
+        "extension_note": "Legendas clicáveis em sites de streaming e em qualquer página, sem sair dela.",
+        "home": "Voltar ao Language Player",
+        "mobile_heading": "Apps móveis",
+        "mobile_note": "Dicionários e revisão offline, no seu bolso.",
+        "open_web": "Abrir o app web",
+        "web_note": "Funciona em qualquer navegador. Sem instalar nada."
+    },
     "interval": {
         "annual": "/ano",
         "monthly": "/mês",
@@ -1742,14 +1751,14 @@
         "unlimited_examples": "Exemplos de palavras ilimitados"
     },
     "platform": {
-        "android_desc": "Um app Android nativo com os mesmos recursos de vídeos, dicionário, leitura e revisão.",
+        "android_desc": "Dicionários e revisão offline, no seu bolso.",
         "android_title": "App Android",
         "chrome_desc": "Transcrições interativas e dicionário ao tocar na Netflix, YouTube, Prime Video, Disney+, Hulu e Max.",
         "chrome_title": "Extensão do Chrome",
-        "ios_desc": "Um app nativo para iPhone e iPad com dicionários offline e tokenização.",
+        "ios_desc": "Dicionários e revisão offline, no seu bolso.",
         "ios_title": "App iOS",
-        "web_desc": "Toda a experiência do Language Player em qualquer navegador — vídeos, TV ao vivo, dicionário, leitura e revisão.",
-        "web_title": "Aplicativo web para desktop"
+        "web_desc": "O app completo em qualquer navegador, sem instalar nada.",
+        "web_title": "App web"
     },
     "player": {
         "next_subtitle_line": "Próxima linha de legenda",
@@ -1817,6 +1826,23 @@
         "feature_srs": "Sistema de revisão SRS",
         "feature_transcripts": "Transcrições interativas completas com tradução",
         "features_title": "Recursos Pro"
+    },
+    "promo": {
+        "dont_show_again": "Não mostrar novamente",
+        "elsewhere": "Language Player em outros lugares",
+        "more_room": "Mais espaço no iPad ou no navegador de um computador.",
+        "read_on_phone": "Leia no telemóvel ou tablet — a sua posição sincroniza",
+        "review_continue_mobile": "Pode continuar a revisão destes cartões no <mobile>app móvel</mobile>.",
+        "review_continue_web": "Pode continuar a revisão destes cartões na <web>web</web>.",
+        "save_review_anywhere": "Pode revisar as palavras salvas na web ou no app móvel.",
+        "send_to_computer": "Envie isto para o computador para adicionar a extensão",
+        "streaming_shows": "Aprenda com as séries que já assiste — a extensão adiciona legendas clicáveis na Netflix, Prime Video, Disney+, Hulu e Max",
+        "syncs_everywhere": "As palavras salvas e a revisão sincronizam com o app web e a extensão do Chrome.",
+        "take_on_phone": "Leve para o telemóvel",
+        "webreader_extension_computer": "No computador, a extensão faz isso na própria página — sem colar, em qualquer site.",
+        "webreader_in_place": "Ler páginas aqui exige colar um URL. A extensão faz isso na própria página, em qualquer site.",
+        "where_to_study": "Onde estudar",
+        "youtube_own_page": "Estas legendas no próprio youtube.com — com comentários"
     },
     "prompt": {
         "explain_block_header": "Fornece uma análise clara do seguinte texto em {l2Code}. Inclui:",

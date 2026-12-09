@@ -427,6 +427,15 @@
         "currency": "2. 모든 통화는 미국 달러(USD)로 표시됩니다.",
         "lifetime_assumption": "1. 2.4년 이상 살 것이라고 가정합니다."
     },
+    "get_apps": {
+        "desktop_hint": "휴대폰에서 languageplayer.io/get-apps 를 열어 앱을 설치하세요.",
+        "extension_note": "스트리밍 사이트와 모든 웹 페이지에서 바로 클릭 가능한 자막.",
+        "home": "Language Player로 돌아가기",
+        "mobile_heading": "모바일 앱",
+        "mobile_note": "오프라인 사전과 복습을 주머니에.",
+        "open_web": "웹 앱 열기",
+        "web_note": "어떤 브라우저에서나 사용할 수 있으며 설치가 필요 없습니다."
+    },
     "interval": {
         "annual": "/년",
         "monthly": "/월",
@@ -1742,14 +1751,14 @@
         "unlimited_examples": "무제한 단어 예시"
     },
     "platform": {
-        "android_desc": "동영상, 사전, 읽기, 복습 기능이 동일한 Android 네이티브 앱입니다.",
+        "android_desc": "오프라인 사전과 복습을 주머니에.",
         "android_title": "Android 앱",
         "chrome_desc": "Netflix, YouTube, Prime Video, Disney+, Hulu, Max에서 대화형 대본과 탭 사전을 사용하세요.",
         "chrome_title": "Chrome 확장 프로그램",
-        "ios_desc": "오프라인 사전과 토큰화를 지원하는 iPhone·iPad 네이티브 앱입니다.",
+        "ios_desc": "오프라인 사전과 복습을 주머니에.",
         "ios_title": "iOS 앱",
-        "web_desc": "어떤 브라우저에서든 Language Player의 모든 기능을 경험하세요 — 동영상, 라이브 TV, 사전, 읽기, 복습.",
-        "web_title": "데스크톱 웹 앱"
+        "web_desc": "어떤 브라우저에서나 모든 기능. 설치 불필요.",
+        "web_title": "웹 앱"
     },
     "player": {
         "next_subtitle_line": "다음 자막 줄",
@@ -1817,6 +1826,23 @@
         "feature_srs": "SRS 복습 시스템",
         "feature_transcripts": "번역이 포함된 완전한 대화형 대본",
         "features_title": "프로 기능"
+    },
+    "promo": {
+        "dont_show_again": "다시 표시하지 않기",
+        "elsewhere": "Language Player 다른 플랫폼",
+        "more_room": "iPad나 컴퓨터 브라우저에서 더 넓게 볼 수 있습니다.",
+        "read_on_phone": "휴대폰이나 태블릿에서 읽으세요 — 위치가 동기화됩니다",
+        "review_continue_mobile": "<mobile>모바일 앱</mobile>에서 이 카드 복습을 이어갈 수 있습니다.",
+        "review_continue_web": "<web>웹</web>에서 이 카드 복습을 이어갈 수 있습니다.",
+        "save_review_anywhere": "저장한 단어는 웹이나 모바일 앱에서 복습할 수 있습니다.",
+        "send_to_computer": "확장 프로그램을 추가하려면 컴퓨터로 보내세요",
+        "streaming_shows": "이미 보는 프로그램으로 배우세요 — 확장 프로그램이 Netflix, Prime Video, Disney+, Hulu, Max에 클릭 가능한 자막을 추가합니다",
+        "syncs_everywhere": "저장한 단어와 복습은 웹 앱과 Chrome 확장 프로그램에 동기화됩니다.",
+        "take_on_phone": "휴대폰에서 이어서 하기",
+        "webreader_extension_computer": "컴퓨터에서는 확장 프로그램이 바로 처리합니다 — 붙여넣기 없이 모든 사이트에서.",
+        "webreader_in_place": "여기서 페이지를 읽으려면 URL을 붙여넣어야 합니다. 확장 프로그램은 모든 사이트에서 바로 처리합니다.",
+        "where_to_study": "어디서 공부할까요",
+        "youtube_own_page": "youtube.com 자체에서 이 자막을 — 댓글까지"
     },
     "prompt": {
         "explain_block_header": "다음 {l2Code} 텍스트에 대한 명확한 분석을 제공하세요. 포함할 내용:",

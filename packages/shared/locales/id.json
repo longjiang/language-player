@@ -427,6 +427,15 @@
         "currency": "2. Semua mata uang dalam dolar AS (USD).",
         "lifetime_assumption": "1. Menganggap Anda akan hidup lebih dari 2,4 tahun."
     },
+    "get_apps": {
+        "desktop_hint": "Di ponsel? Buka languageplayer.io/get-apps di sana untuk memasang aplikasi.",
+        "extension_note": "Subtitle yang bisa diklik di situs streaming dan halaman web apa pun, langsung di tempat.",
+        "home": "Kembali ke Language Player",
+        "mobile_heading": "Aplikasi seluler",
+        "mobile_note": "Kamus dan ulangan offline, di saku Anda.",
+        "open_web": "Buka aplikasi web",
+        "web_note": "Berjalan di browser apa pun. Tanpa perlu memasang apa pun."
+    },
     "interval": {
         "annual": "/tahun",
         "monthly": "/bulan",
@@ -1742,14 +1751,14 @@
         "unlimited_examples": "Contoh kata tanpa batas"
     },
     "platform": {
-        "android_desc": "Aplikasi Android native dengan fitur video, kamus, membaca, dan mengulang yang sama.",
+        "android_desc": "Kamus dan ulangan offline, di saku Anda.",
         "android_title": "Aplikasi Android",
         "chrome_desc": "Transkrip interaktif dan kamus ketuk di Netflix, YouTube, Prime Video, Disney+, Hulu, dan Max.",
         "chrome_title": "Ekstensi Chrome",
-        "ios_desc": "Aplikasi native untuk iPhone dan iPad dengan kamus offline dan tokenisasi.",
+        "ios_desc": "Kamus dan ulangan offline, di saku Anda.",
         "ios_title": "Aplikasi iOS",
-        "web_desc": "Pengalaman Language Player lengkap di browser apa pun — video, TV langsung, kamus, membaca, dan mengulang.",
-        "web_title": "Aplikasi Web Desktop"
+        "web_desc": "Aplikasi lengkap di browser apa pun, tanpa pemasangan.",
+        "web_title": "Aplikasi web"
     },
     "player": {
         "next_subtitle_line": "Baris subtitle berikutnya",
@@ -1817,6 +1826,23 @@
         "feature_srs": "Sistem pengulangan SRS",
         "feature_transcripts": "Transkrip interaktif lengkap dengan terjemahan",
         "features_title": "Fitur Pro"
+    },
+    "promo": {
+        "dont_show_again": "Jangan tampilkan lagi",
+        "elsewhere": "Language Player di tempat lain",
+        "more_room": "Lebih lega di iPad atau di browser komputer.",
+        "read_on_phone": "Baca di ponsel atau tablet — posisi Anda tersinkron",
+        "review_continue_mobile": "Anda bisa melanjutkan mengulang kartu ini dari <mobile>aplikasi seluler</mobile>.",
+        "review_continue_web": "Anda bisa melanjutkan mengulang kartu ini di <web>web</web>.",
+        "save_review_anywhere": "Anda bisa mengulang kata tersimpan di web atau dari aplikasi seluler.",
+        "send_to_computer": "Kirim ini ke komputer Anda untuk menambahkan ekstensi",
+        "streaming_shows": "Belajar dari tayangan yang sudah Anda tonton — ekstensi menambahkan subtitle yang bisa diklik di Netflix, Prime Video, Disney+, Hulu, dan Max",
+        "syncs_everywhere": "Kata tersimpan dan ulangan tersinkron ke aplikasi web dan ekstensi Chrome.",
+        "take_on_phone": "Lanjutkan di ponsel",
+        "webreader_extension_computer": "Di komputer, ekstensi melakukannya langsung di tempat — tanpa menempel URL, di situs mana pun.",
+        "webreader_in_place": "Membaca halaman di sini berarti menempelkan URL. Ekstensi melakukannya langsung di situs mana pun.",
+        "where_to_study": "Di mana belajar",
+        "youtube_own_page": "Dapatkan subtitle ini di youtube.com — lengkap dengan komentar"
     },
     "prompt": {
         "explain_block_header": "Berikan uraian yang jelas tentang teks {l2Code} berikut. Sertakan:",

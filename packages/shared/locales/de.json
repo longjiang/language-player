@@ -427,6 +427,15 @@
         "currency": "2. Alle Währungen in US-Dollar (USD).",
         "lifetime_assumption": "1. Angenommen, Sie leben länger als 2,4 Jahre."
     },
+    "get_apps": {
+        "desktop_hint": "Auf dem Handy? Öffne dort languageplayer.io/get-apps, um die App zu installieren.",
+        "extension_note": "Klickbare Untertitel auf Streaming-Seiten und jeder Webseite, direkt vor Ort.",
+        "home": "Zurück zu Language Player",
+        "mobile_heading": "Mobile Apps",
+        "mobile_note": "Offline-Wörterbücher und Wiederholen, für die Tasche.",
+        "open_web": "Web-App öffnen",
+        "web_note": "Läuft in jedem Browser. Ohne Installation."
+    },
     "interval": {
         "annual": "/Jahr",
         "monthly": "/Monat",
@@ -1742,14 +1751,14 @@
         "unlimited_examples": "Unbegrenzte Wortbeispiele"
     },
     "platform": {
-        "android_desc": "Eine native Android-App mit denselben Video-, Wörterbuch-, Lese- und Wiederholungsfunktionen.",
+        "android_desc": "Offline-Wörterbücher und Wiederholen, für die Tasche.",
         "android_title": "Android-App",
         "chrome_desc": "Interaktive Transkripte und Wörterbuch per Klick auf Netflix, YouTube, Prime Video, Disney+, Hulu und Max.",
         "chrome_title": "Chrome-Erweiterung",
-        "ios_desc": "Eine native App für iPhone und iPad mit Offline-Wörterbüchern und Tokenisierung.",
+        "ios_desc": "Offline-Wörterbücher und Wiederholen, für die Tasche.",
         "ios_title": "iOS-App",
-        "web_desc": "Die volle Language-Player-Erfahrung in jedem Browser — Videos, Live-TV, Wörterbuch, Lesen und Wiederholen.",
-        "web_title": "Desktop-Web-App"
+        "web_desc": "Die volle App in jedem Browser, ohne Installation.",
+        "web_title": "Web-App"
     },
     "player": {
         "next_subtitle_line": "Nächste Untertitelzeile",
@@ -1817,6 +1826,23 @@
         "feature_srs": "SRS-Wiederholungssystem",
         "feature_transcripts": "Vollständige interaktive Transkripte mit Übersetzung",
         "features_title": "Profi-Funktionen"
+    },
+    "promo": {
+        "dont_show_again": "Nicht mehr anzeigen",
+        "elsewhere": "Language Player anderswo",
+        "more_room": "Mehr Platz auf einem iPad oder im Browser am Computer.",
+        "read_on_phone": "Lies auf Handy oder Tablet — deine Stelle wird synchronisiert",
+        "review_continue_mobile": "Du kannst diese Karten in der <mobile>Handy-App</mobile> weiter wiederholen.",
+        "review_continue_web": "Du kannst diese Karten im <web>Web</web> weiter wiederholen.",
+        "save_review_anywhere": "Du kannst deine gespeicherten Wörter im Web oder in der Handy-App wiederholen.",
+        "send_to_computer": "Schick das an deinen Computer, um die Erweiterung hinzuzufügen",
+        "streaming_shows": "Lerne mit Serien, die du sowieso schaust — die Erweiterung macht Untertitel auf Netflix, Prime Video, Disney+, Hulu und Max klickbar",
+        "syncs_everywhere": "Gespeicherte Wörter und Wiederholungen werden mit der Web-App und der Chrome-Erweiterung synchronisiert.",
+        "take_on_phone": "Nimm sie mit aufs Handy",
+        "webreader_extension_computer": "Am Computer erledigt das die Browser-Erweiterung direkt vor Ort — ohne Einfügen, auf jeder Seite.",
+        "webreader_in_place": "Seiten hier zu lesen heißt, eine URL einzufügen. Die Erweiterung macht es direkt auf jeder Seite.",
+        "where_to_study": "Wo du lernst",
+        "youtube_own_page": "Diese Untertitel direkt auf youtube.com — inklusive Kommentaren"
     },
     "prompt": {
         "explain_block_header": "Gib eine klare Aufschlüsselung des folgenden {l2Code}-Textes. Enthalten:",

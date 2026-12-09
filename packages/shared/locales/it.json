@@ -427,6 +427,15 @@
         "currency": "2. Tutte le valute sono in dollari USA (USD).",
         "lifetime_assumption": "1. Supponendo che vivrai più di 2,4 anni."
     },
+    "get_apps": {
+        "desktop_hint": "Sul telefono? Apri languageplayer.io/get-apps lì per installare l'app.",
+        "extension_note": "Sottotitoli cliccabili sui siti di streaming e su qualsiasi pagina web, sul posto.",
+        "home": "Torna a Language Player",
+        "mobile_heading": "App mobili",
+        "mobile_note": "Dizionari e ripasso offline, in tasca.",
+        "open_web": "Apri l'app web",
+        "web_note": "Funziona in qualsiasi browser. Niente da installare."
+    },
     "interval": {
         "annual": "/anno",
         "monthly": "/mese",
@@ -1742,14 +1751,14 @@
         "unlimited_examples": "Esempi di parole illimitati"
     },
     "platform": {
-        "android_desc": "Un'app Android nativa con le stesse funzioni di video, dizionario, lettura e ripasso.",
+        "android_desc": "Dizionari e ripasso offline, in tasca.",
         "android_title": "App Android",
         "chrome_desc": "Trascrizioni interattive e dizionario tattile su Netflix, YouTube, Prime Video, Disney+, Hulu e Max.",
         "chrome_title": "Estensione Chrome",
-        "ios_desc": "Un'app nativa per iPhone e iPad con dizionari offline e tokenizzazione.",
+        "ios_desc": "Dizionari e ripasso offline, in tasca.",
         "ios_title": "App iOS",
-        "web_desc": "Tutta l'esperienza Language Player in qualsiasi browser — video, TV in diretta, dizionario, lettura e ripasso.",
-        "web_title": "App web per desktop"
+        "web_desc": "L'app completa in qualsiasi browser, niente da installare.",
+        "web_title": "App web"
     },
     "player": {
         "next_subtitle_line": "Riga del sottotitolo successiva",
@@ -1817,6 +1826,23 @@
         "feature_srs": "Sistema di ripasso SRS",
         "feature_transcripts": "Trascrizioni interattive complete con traduzione",
         "features_title": "Funzionalità Pro"
+    },
+    "promo": {
+        "dont_show_again": "Non mostrare più",
+        "elsewhere": "Language Player altrove",
+        "more_room": "Più spazio su iPad o nel browser di un computer.",
+        "read_on_phone": "Leggi su telefono o tablet: la posizione si sincronizza",
+        "review_continue_mobile": "Puoi continuare a ripassare queste carte dall'<mobile>app mobile</mobile>.",
+        "review_continue_web": "Puoi continuare a ripassare queste carte sul <web>web</web>.",
+        "save_review_anywhere": "Puoi ripassare le parole salvate sul web o dall'app mobile.",
+        "send_to_computer": "Invia questo al computer per aggiungere l'estensione",
+        "streaming_shows": "Impara dalle serie che guardi già — l'estensione aggiunge sottotitoli cliccabili su Netflix, Prime Video, Disney+, Hulu e Max",
+        "syncs_everywhere": "Le parole salvate e il ripasso si sincronizzano con l'app web e l'estensione Chrome.",
+        "take_on_phone": "Portale sul telefono",
+        "webreader_extension_computer": "Sul computer l'estensione lo fa sul posto — senza incollare, su qualsiasi sito.",
+        "webreader_in_place": "Leggere pagine qui significa incollare un URL. L'estensione lo fa sul posto, su qualsiasi sito.",
+        "where_to_study": "Dove studiare",
+        "youtube_own_page": "Questi sottotitoli su youtube.com — commenti inclusi"
     },
     "prompt": {
         "explain_block_header": "Fornisci una chiara analisi del seguente testo in {l2Code}. Includi:",

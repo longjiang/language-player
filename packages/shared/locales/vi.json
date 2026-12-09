@@ -427,6 +427,15 @@
         "currency": "2. Tất cả tiền tệ tính bằng đô la Mỹ (USD).",
         "lifetime_assumption": "1. Giả định rằng bạn sẽ sống lâu hơn 2,4 năm."
     },
+    "get_apps": {
+        "desktop_hint": "Trên điện thoại? Mở languageplayer.io/get-apps để cài ứng dụng.",
+        "extension_note": "Phụ đề bấm được trên trang phát trực tuyến và mọi trang web, ngay tại chỗ.",
+        "home": "Quay lại Language Player",
+        "mobile_heading": "Ứng dụng di động",
+        "mobile_note": "Từ điển và ôn tập ngoại tuyến, trong túi bạn.",
+        "open_web": "Mở ứng dụng web",
+        "web_note": "Chạy trên mọi trình duyệt. Không cần cài đặt."
+    },
     "interval": {
         "annual": "/năm",
         "monthly": "/tháng",
@@ -1742,14 +1751,14 @@
         "unlimited_examples": "Ví dụ từ không giới hạn"
     },
     "platform": {
-        "android_desc": "Ứng dụng Android gốc với các tính năng video, từ điển, đọc và ôn tập giống nhau.",
+        "android_desc": "Từ điển và ôn tập ngoại tuyến, trong túi bạn.",
         "android_title": "Ứng dụng Android",
         "chrome_desc": "Bản ghi tương tác và tra từ khi chạm trên Netflix, YouTube, Prime Video, Disney+, Hulu và Max.",
         "chrome_title": "Tiện ích Chrome",
-        "ios_desc": "Ứng dụng gốc cho iPhone và iPad với từ điển ngoại tuyến và tách từ.",
+        "ios_desc": "Từ điển và ôn tập ngoại tuyến, trong túi bạn.",
         "ios_title": "Ứng dụng iOS",
-        "web_desc": "Trải nghiệm Language Player đầy đủ trên mọi trình duyệt — video, TV trực tiếp, từ điển, đọc và ôn tập.",
-        "web_title": "Ứng dụng web trên máy tính"
+        "web_desc": "Ứng dụng đầy đủ trên mọi trình duyệt, không cần cài đặt.",
+        "web_title": "Ứng dụng web"
     },
     "player": {
         "next_subtitle_line": "Dòng phụ đề tiếp theo",
@@ -1817,6 +1826,23 @@
         "feature_srs": "Hệ thống ôn tập SRS",
         "feature_transcripts": "Bản ghi tương tác hoàn chỉnh kèm bản dịch",
         "features_title": "Tính năng Pro"
+    },
+    "promo": {
+        "dont_show_again": "Không hiển thị lại",
+        "elsewhere": "Language Player ở nơi khác",
+        "more_room": "Nhiều không gian hơn trên iPad hoặc trình duyệt trên máy tính.",
+        "read_on_phone": "Đọc trên điện thoại hoặc máy tính bảng — vị trí được đồng bộ",
+        "review_continue_mobile": "Bạn có thể tiếp tục ôn các thẻ này từ <mobile>ứng dụng di động</mobile>.",
+        "review_continue_web": "Bạn có thể tiếp tục ôn các thẻ này trên <web>web</web>.",
+        "save_review_anywhere": "Bạn có thể ôn từ đã lưu trên web hoặc trong ứng dụng di động.",
+        "send_to_computer": "Gửi mục này tới máy tính để thêm tiện ích",
+        "streaming_shows": "Học từ những chương trình bạn đã xem — tiện ích thêm phụ đề bấm được trên Netflix, Prime Video, Disney+, Hulu và Max",
+        "syncs_everywhere": "Từ đã lưu và ôn tập đồng bộ với ứng dụng web và tiện ích Chrome.",
+        "take_on_phone": "Mang theo trên điện thoại",
+        "webreader_extension_computer": "Trên máy tính, tiện ích làm ngay tại chỗ — không cần dán, mọi trang.",
+        "webreader_in_place": "Đọc trang ở đây phải dán URL. Tiện ích làm ngay tại chỗ, trên mọi trang.",
+        "where_to_study": "Học ở đâu",
+        "youtube_own_page": "Nhận phụ đề này ngay trên youtube.com — kèm bình luận"
     },
     "prompt": {
         "explain_block_header": "Cung cấp phân tích rõ ràng về văn bản {l2Code} sau đây. Bao gồm:",

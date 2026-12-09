@@ -22,7 +22,7 @@ import {
 import { LanguageVideoList } from '@/components/landing/language-video-list';
 import { PricingSection } from '@/components/landing/pricing-section';
 import { ClassicNotice } from '@/components/landing/classic-notice';
-import { CONTENT_L2_COUNT } from '@langplayer/shared';
+import { CONTENT_L2_COUNT, PLATFORM_LINKS } from '@langplayer/shared';
 
 export default function HomePage() {
   const t = useT();
@@ -182,7 +182,7 @@ function useLandingPlatforms() {
       titleKey: 'platform.ios_title',
       descKey: 'platform.ios_desc',
       statusKey: 'label.available',
-      href: 'https://apps.apple.com/us/app/language-player-3/id6520385296',
+      href: PLATFORM_LINKS.ios,
       external: true,
       actionKey: 'action.download',
       actionIcon: Download,
@@ -192,7 +192,7 @@ function useLandingPlatforms() {
       titleKey: 'platform.android_title',
       descKey: 'platform.android_desc',
       statusKey: 'label.available',
-      href: 'https://play.google.com/store/apps/details?id=ca.zerotohero.go',
+      href: PLATFORM_LINKS.android,
       external: true,
       actionKey: 'action.download',
       actionIcon: Download,
@@ -202,7 +202,7 @@ function useLandingPlatforms() {
       titleKey: 'platform.chrome_title',
       descKey: 'platform.chrome_desc',
       statusKey: 'label.available',
-      href: 'https://chromewebstore.google.com/detail/language-player/cbkhenammkocfidciagbbibkleoenbej',
+      href: PLATFORM_LINKS.chrome,
       external: true,
       actionKey: 'action.download',
       actionIcon: Download,

@@ -2472,6 +2472,19 @@ export default function ReviewPage() {
           </p>
         </>
       )}
+
+      {/* SPEC-133 A8 — cross-surface hand-off. Only in the live review flow,
+          at the very bottom (below the card and its dictionary tabs); never in
+          the sign-in, "no saved words", "all done" or "no cards due" states. */}
+      <p className="mt-8 text-center text-xs text-muted-foreground">
+        {t.rich('promo.review_continue_mobile', {
+          mobile: (chunks) => (
+            <a href="/get-apps#mobile" className="underline transition-colors hover:text-foreground">
+              {chunks}
+            </a>
+          ),
+        })}
+      </p>
     </div>
   );
 }

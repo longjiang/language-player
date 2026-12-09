@@ -439,6 +439,15 @@
         "currency": "2. All currencies in US dollars (USD).",
         "lifetime_assumption": "1. Assuming you will live longer than 2.4 years."
     },
+    "get_apps": {
+        "desktop_hint": "On your phone? Open languageplayer.io/get-apps there to install the app.",
+        "extension_note": "Clickable subtitles on streaming sites and any web page, in place.",
+        "home": "Back to Language Player",
+        "mobile_heading": "Mobile apps",
+        "mobile_note": "Offline dictionaries and review, in your pocket.",
+        "open_web": "Open the web app",
+        "web_note": "Works in any browser. Nothing to install."
+    },
     "interval": {
         "annual": "/yr",
         "monthly": "/mo",
@@ -1790,14 +1799,14 @@
         "unlimited_examples": "Unlimited word examples"
     },
     "platform": {
-        "android_desc": "A native Android app with the same videos, dictionary, reading, and review features.",
+        "android_desc": "Offline dictionaries and review, in your pocket.",
         "android_title": "Android App",
         "chrome_desc": "Interactive transcripts and tap-to-dictionary on Netflix, YouTube, Prime Video, Disney+, Hulu, and Max.",
         "chrome_title": "Chrome Extension",
-        "ios_desc": "A native iPhone and iPad app with offline dictionaries and tokenization.",
+        "ios_desc": "Offline dictionaries and review, in your pocket.",
         "ios_title": "iOS App",
-        "web_desc": "The full Language Player experience in any browser — videos, live TV, dictionary, reading, and review.",
-        "web_title": "Desktop Web App"
+        "web_desc": "The full app in any browser, nothing to install.",
+        "web_title": "Web app"
     },
     "player": {
         "next_subtitle_line": "Next subtitle line",
@@ -1865,6 +1874,23 @@
         "feature_srs": "SRS review system",
         "feature_transcripts": "Complete interactive transcripts with translation",
         "features_title": "Pro Features"
+    },
+    "promo": {
+        "dont_show_again": "Don't show this again",
+        "elsewhere": "Language Player elsewhere",
+        "more_room": "More room on an iPad, or in a browser on a computer.",
+        "read_on_phone": "Read on your phone or tablet — your place syncs",
+        "review_continue_mobile": "You can continue reviewing these cards from the <mobile>mobile app</mobile>.",
+        "review_continue_web": "You can continue reviewing these cards on the <web>web</web>.",
+        "save_review_anywhere": "You can review your saved words on the web or from our mobile app.",
+        "send_to_computer": "Send this to your computer to add the extension",
+        "streaming_shows": "Learn from the shows you already watch — the extension adds clickable subtitles on Netflix, Prime Video, Disney+, Hulu and Max",
+        "syncs_everywhere": "Saved words and reviews sync to the web app and the Chrome browser extension.",
+        "take_on_phone": "Take these on your phone",
+        "webreader_extension_computer": "On a computer, the browser extension does this in place — no pasting, any site.",
+        "webreader_in_place": "Reading pages here means pasting a URL. The extension does it in place, on any site.",
+        "where_to_study": "Where to study",
+        "youtube_own_page": "Get these subtitles on youtube.com itself — comments and all"
     },
     "prompt": {
         "explain_block_header": "Provide a clear breakdown of the following {l2Code} text. Include:",

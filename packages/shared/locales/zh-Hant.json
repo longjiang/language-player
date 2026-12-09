@@ -419,6 +419,15 @@
         "currency": "2. 所有價格都是美金喔。",
         "lifetime_assumption": "1. 假設你活得比2.4年還久啦。"
     },
+    "get_apps": {
+        "desktop_hint": "在手機上？請在該裝置開啟 languageplayer.io/get-apps 安裝應用程式。",
+        "extension_note": "在串流網站和任意網頁上就地提供可點擊字幕。",
+        "home": "返回 Language Player",
+        "mobile_heading": "行動應用程式",
+        "mobile_note": "離線字典和複習，隨身攜帶。",
+        "open_web": "開啟網頁應用程式",
+        "web_note": "在任何瀏覽器中直接使用，無需安裝。"
+    },
     "interval": {
         "annual": "/年",
         "monthly": "/月",
@@ -1712,14 +1721,14 @@
         "unlimited_examples": "不限數量的單字範例"
     },
     "platform": {
-        "android_desc": "原生 Android 應用程式，提供相同的影片、字典、閱讀和複習功能。",
+        "android_desc": "離線字典和複習，隨身攜帶。",
         "android_title": "Android 應用程式",
         "chrome_desc": "在 Netflix、YouTube、Prime Video、Disney+、Hulu 和 Max 上使用互動式逐字稿和點擊查字典。",
         "chrome_title": "Chrome 擴充功能",
-        "ios_desc": "適用於 iPhone 和 iPad 的原生應用程式，支援離線字典和斷詞。",
+        "ios_desc": "離線字典和複習，隨身攜帶。",
         "ios_title": "iOS 應用程式",
-        "web_desc": "在任何瀏覽器中體驗完整功能——影片、直播電視、字典、閱讀和複習。",
-        "web_title": "桌面網頁應用"
+        "web_desc": "在任何瀏覽器中體驗完整功能，無需安裝。",
+        "web_title": "網頁應用程式"
     },
     "player": {
         "next_subtitle_line": "下一行字幕",
@@ -1787,6 +1796,23 @@
         "feature_srs": "SRS 複習系統",
         "feature_transcripts": "附翻譯的完整互動逐字稿",
         "features_title": "Pro 功能"
+    },
+    "promo": {
+        "dont_show_again": "不再顯示",
+        "elsewhere": "Language Player 的其他平台",
+        "more_room": "在 iPad 或電腦瀏覽器上空間更充裕。",
+        "read_on_phone": "在手機或平板上閱讀，進度自動同步",
+        "review_continue_mobile": "你可以在<mobile>手機應用程式</mobile>中繼續複習這些卡片。",
+        "review_continue_web": "你可以在<web>網頁</web>上繼續複習這些卡片。",
+        "save_review_anywhere": "你可以在網頁或手機應用程式中複習收藏的單字。",
+        "send_to_computer": "傳送到你的電腦以安裝擴充功能",
+        "streaming_shows": "用你已經在看的劇學習——擴充功能為 Netflix、Prime Video、Disney+、Hulu 和 Max 加入可點擊字幕",
+        "syncs_everywhere": "收藏的單字和複習進度會同步到網頁應用程式和 Chrome 擴充功能。",
+        "take_on_phone": "在手機上繼續",
+        "webreader_extension_computer": "在電腦上，瀏覽器擴充功能可以直接就地處理——無需貼上，支援任何網站。",
+        "webreader_in_place": "在這裡閱讀網頁需要貼上網址。擴充功能可在任何網站上就地閱讀。",
+        "where_to_study": "在哪裡學習",
+        "youtube_own_page": "在 youtube.com 上獲得相同的字幕——留言等功能都在"
     },
     "prompt": {
         "explain_block_header": "請對以下{l2Code}文本進行清晰的分析。包括：",
