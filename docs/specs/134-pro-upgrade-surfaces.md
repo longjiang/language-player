@@ -6,7 +6,7 @@
 - **Feature**: One banner design for every Pro upsell — the block explanation, the standard Pro-benefits sentence, the upgrade button, the sale banner, and the log-in prompt — with a single Pro color token
 - **Status**: **design agreed 2026-12-09 — implementation pending.** This revision is spec-only: no application code has been changed. §7 is the implementation plan.
 - **Created**: 2026-12-09 (as the AI-explanation banner spec); rewritten 2026-12-09 as the unified Pro-banner design
-- **Last Updated**: 2026-12-09 — fixed the five-part banner contract (block explanation → benefits sentence → upgrade button → sale → log-in prompt), added the missing block explanations for the subs-search and review banners, added the sentence-complete AI Chat banner reason, and unified the transcript limit copy across platforms
+- **Last Updated**: 2026-12-09 — fixed the five-part banner contract (block explanation → benefits sentence → upgrade button → sale → log-in prompt), added the missing block explanations for the subs-search and review banners, added the sentence-complete AI Chat banner reason, unified the transcript limit copy across platforms, and added "AI features" to the standard benefits sentence (all 18 locales to be updated at implementation)
 - **ROADMAP Phase**: cross-cutting — ADR-0034 gating (Phase 3 transcript limit, Phase 4 dictionary/AI, review settings)
 - **Governing decisions**: [ADR-0034](../adr/0034-pro-gating-freemium-strategy.md) (Pro gating), [ADR-0033](../adr/0033-ui-translation-locale-support.md) (18 locales), [ADR-0011](../adr/0011-shared-design-tokens.md) (shared design tokens), [ADR-0023](../adr/0023-proxy-supabase-auth-through-flask.md) (auth through Flask)
 - **Related specs**: [SPEC-086](086-chrome-extension-side-panel-redesign.md) §8.3 (extension AI explanation), [SPEC-112](112-coupon-driven-sales.md) (featured coupon / sale), [SPEC-033](033-selection-actions.md), [SPEC-084](084-mobile-selection-dictionary.md), [SPEC-087](087-paginated-reader.md)
@@ -34,7 +34,7 @@ always contains the same five parts, in this order:
 ```
 1. explain the block   — what was reached / what needs Pro (surface-specific)
 2. the standard line   — "Upgrade to Pro for complete transcripts, unlimited
-                          word examples, and more."
+                          word examples, AI features, and more."
 3. upgrade button      — [ Upgrade → ]
 4. sale banner         — when a featured sale is live (web + extension only)
 5. log-in prompt       — when the learner is signed out (smaller)
@@ -53,8 +53,8 @@ free vs Pro.
    ("You've reached the limit of free word examples."); the review banner gets
    a dedicated reason sentence (the old combined key is split).
 3. **The benefits sentence is identical everywhere**: `msg.upgrade_to_pro_banner`
-   — "Upgrade to Pro for complete transcripts, unlimited word examples, and
-   more." Never paraphrased per surface.
+   — "Upgrade to Pro for complete transcripts, unlimited word examples, AI
+   features, and more." Never paraphrased per surface.
 4. **Sale slot** renders on **web and the extension only**; mobile keeps no sale
    line (store billing cannot honour a Stripe coupon — SPEC-112 §7). The
    extension is a legitimate sale consumer because its upgrade CTA opens the web
@@ -73,7 +73,7 @@ free vs Pro.
 | # | Part | Content | When |
 |---|---|---|---|
 | 1 | **Block explanation** | Surface-specific sentence: the limit that was reached, or the Pro feature that is blocked | Always |
-| 2 | **Standard benefits sentence** | `msg.upgrade_to_pro_banner` — "Upgrade to Pro for complete transcripts, unlimited word examples, and more." | Always |
+| 2 | **Standard benefits sentence** | `msg.upgrade_to_pro_banner` — "Upgrade to Pro for complete transcripts, unlimited word examples, AI features, and more." | Always |
 | 3 | **Upgrade button** | `[ Upgrade → ]` (`action.upgrade`), Pro-colored | Always |
 | 4 | **Sale banner** | `msg.sale_banner` + `msg.sale_use_code` · `msg.sale_offer_ends` | Only when a featured sale is live, and only on **web + extension** |
 | 5 | **Log-in prompt** | `msg.ai_pro_feature_login` ("If you have Pro, please `<login>`log in`</login>`.") in smaller type | Only when auth is resolved and the learner is **signed out** |
@@ -122,7 +122,7 @@ Signed out, with a sale running (the maximal case):
 ┌──────────────────────────────────────────────────────────────────────────┐
 │ You've reached the end of free subtitle lines.                           │
 │ Upgrade to Pro for complete transcripts, unlimited word examples,        │
-│ and more.                                                                │
+│ AI features, and more.                                                   │
 │                              [ Upgrade → ]                               │
 │ Summer sale: 40% off lifetime Pro                                        │
 │ Use code SUMMER · Offer ends Aug 31, 2026                                │
@@ -136,7 +136,7 @@ Signed in, not Pro (no log-in prompt; the sale still shows when live):
 ┌──────────────────────────────────────────────────────────────────────────┐
 │ You've reached the end of free subtitle lines.                           │
 │ Upgrade to Pro for complete transcripts, unlimited word examples,        │
-│ and more.                                                                │
+│ AI features, and more.                                                   │
 │                              [ Upgrade → ]                               │
 │ Summer sale: 40% off lifetime Pro                                        │
 │ Use code SUMMER · Offer ends Aug 31, 2026                                │
@@ -150,7 +150,8 @@ Signed in, not Pro (no log-in prompt; the sale still shows when live):
 │ You've reached the end of free subtitle      │
 │ lines.                                       │
 │ Upgrade to Pro for complete transcripts,     │
-│ unlimited word examples, and more.           │
+│ unlimited word examples, AI features,        │
+│ and more.                                    │
 │                        [ Upgrade → ]         │
 │ · If you have Pro, please ⟨log in⟩. ·        │
 └──────────────────────────────────────────────┘
@@ -253,12 +254,15 @@ already exists.
 | `msg.ai_pro_feature` | 1 (AI explanation) | Pro feature: Get AI explanations of words in context. |
 | **`msg.ai_chat_pro_banner`** (new) | 1 (AI Chat banner) | AI Chat is a Pro feature. |
 | `msg.ai_chat_pro_title` (+ `msg.ai_chat_pro_desc`) | AI Chat alert copy / gate detail | AI Chat is a Pro feature / Practise real conversations with an AI that stays in character and speaks {l2}. |
-| `msg.upgrade_to_pro_banner` | 2 (all banners) | Upgrade to Pro for complete transcripts, unlimited word examples, and more. |
+| `msg.upgrade_to_pro_banner` | 2 (all banners) | Upgrade to Pro for complete transcripts, unlimited word examples, AI features, and more. |
 | `action.upgrade` | 3 (CTA label) | Upgrade |
 | `msg.sale_banner` | 4 | {title}: {pct}% off lifetime Pro |
 | `msg.sale_use_code` · `msg.sale_offer_ends` | 4 | Use code {code} · Offer ends {date} |
 | `msg.ai_pro_feature_login` | 5 | If you have Pro, please `<login>`log in`</login>`. |
 
+- **`msg.upgrade_to_pro_banner`'s English value changes** to include
+  "AI features,". Because it is rendered in every banner in every locale, all 18
+  locale values must be updated in the same change — not just English.
 - The new keys follow the standard all-locales payload workflow
   (`node scripts/add-translation-key.mjs` + `sync-translations`), and the
   extension's flat dot-free keys + `CSV_LOOKUP` mapping are added for them.
@@ -328,7 +332,7 @@ Signed out, sale live:
 ┌─ Pro banner (inline) ─────────────────────────────────────────────────┐
 │ Pro feature: Get AI explanations of words in context.                 │
 │ Upgrade to Pro for complete transcripts, unlimited word examples,     │
-│ and more.                                                             │
+│ AI features, and more.                                                │
 │                              [ Upgrade → ]                            │
 │ Summer sale: 40% off lifetime Pro                                     │
 │ Use code SUMMER · Offer ends Aug 31, 2026                             │
@@ -347,7 +351,7 @@ No sale line (mobile). Signed out:
 │ Pro feature: Get AI explanations of words in      │
 │ context.                                          │
 │ Upgrade to Pro for complete transcripts,          │
-│ unlimited word examples, and more.                │
+│ unlimited word examples, AI features, and more.   │
 │                        [ Upgrade → ]              │
 │ · If you have Pro, please ⟨log in⟩. ·             │
 └───────────────────────────────────────────────────┘
@@ -362,7 +366,7 @@ included (extension purchases complete on the web checkout). Signed out:
 ┌─ Pro banner (inline) ─────────────────────────────────────────────────┐
 │ Pro feature: Get AI explanations of words in context.                 │
 │ Upgrade to Pro for complete transcripts, unlimited word examples,     │
-│ and more.                                                             │
+│ AI features, and more.                                                │
 │                              [ Upgrade → ]                            │
 │ Summer sale: 40% off lifetime Pro                                     │
 │ Use code SUMMER · Offer ends Aug 31, 2026                             │
@@ -384,7 +388,7 @@ In-flow at the 10th line. Signed out, sale live:
 │  ┌─ Pro banner (inline) ─────────────────────────────────────────────┐  │
 │  │ You've reached the end of free subtitle lines.                    │  │
 │  │ Upgrade to Pro for complete transcripts, unlimited word examples, │  │
-│  │ and more.                                                         │  │
+│  │ AI features, and more.                                            │  │
 │  │                              [ Upgrade → ]                        │  │
 │  │ Summer sale: 40% off lifetime Pro                                 │  │
 │  │ Use code SUMMER · Offer ends Aug 31, 2026                         │  │
@@ -399,7 +403,7 @@ In-flow at the 10th line. Signed out, sale live:
 ── transcript list footer ─────────────────────────────────
   You've reached the end of free subtitle lines.
   Upgrade to Pro for complete transcripts, unlimited
-  word examples, and more.
+  word examples, AI features, and more.
                           [ Upgrade → ]
   · If you have Pro, please ⟨log in⟩. ·
 ── (no sale line on mobile) ──────────────────────────────
@@ -416,7 +420,7 @@ Inside the scrollable cue list; the CTA keeps its pulse at the last free line.
 │  ┌─ Pro banner (inline) ───────────────────────────────┐  │
 │  │ You've reached the end of free subtitle lines.      │  │
 │  │ Upgrade to Pro for complete transcripts, unlimited  │  │
-│  │ word examples, and more.                            │  │
+│  │ word examples, AI features, and more.               │  │
 │  │                              [ Upgrade → ]          │  │
 │  │ Summer sale: 40% off lifetime Pro                   │  │
 │  │ Use code SUMMER · Offer ends Aug 31, 2026           │  │
@@ -437,7 +441,7 @@ banner is missing today:
 │  ┌─ Pro banner (inline) ─────────────────────────────────────────────┐  │
 │  │ You've reached the limit of free word examples.                   │  │
 │  │ Upgrade to Pro for complete transcripts, unlimited word examples, │  │
-│  │ and more.                                                         │  │
+│  │ AI features, and more.                                            │  │
 │  │                              [ Upgrade → ]                        │  │
 │  │ Summer sale: 40% off lifetime Pro                                 │  │
 │  │ Use code SUMMER · Offer ends Aug 31, 2026                         │  │
@@ -455,7 +459,7 @@ banner is missing today:
 │ ┌─ Pro banner (inline) ────────────────────────────────────┐ │
 │ │ You've reached the limit of free word examples.          │ │
 │ │ Upgrade to Pro for complete transcripts, unlimited word  │ │
-│ │ examples, and more.                                      │ │
+│ │ examples, AI features, and more.                         │ │
 │ │                              [ Upgrade → ]               │ │
 │ │ · If you have Pro, please ⟨log in⟩. ·                    │ │
 │ └───────────────────────────────────────────────────────────┘ │
@@ -473,7 +477,7 @@ Under the "new cards per day" control; signed out, sale live:
 │  ┌─ Pro banner (inline) ─────────────────────────────────────────────┐  │
 │  │ Free accounts can add up to 20 new cards a day.                   │  │
 │  │ Upgrade to Pro for complete transcripts, unlimited word examples, │  │
-│  │ and more.                                                         │  │
+│  │ AI features, and more.                                            │  │
 │  │                              [ Upgrade → ]                        │  │
 │  │ Summer sale: 40% off lifetime Pro                                 │  │
 │  │ Use code SUMMER · Offer ends Aug 31, 2026                         │  │
@@ -509,7 +513,7 @@ live:
 │        Practise real conversations with an AI that stays in           │
 │        character and speaks French.                                   │
 │        Upgrade to Pro for complete transcripts, unlimited word        │
-│        examples, and more.                                            │
+│        examples, AI features, and more.                               │
 │                            [ Upgrade → ]                              │
 │        Summer sale: 40% off lifetime Pro                              │
 │        Use code SUMMER · Offer ends Aug 31, 2026                      │
@@ -528,7 +532,7 @@ the new-chat form — the last one currently shows the message only):
 │ ┌─ Pro banner (inline) ──────────────────────────────────────────┐ │
 │ │ AI Chat is a Pro feature.                                      │ │
 │ │ Upgrade to Pro for complete transcripts, unlimited word        │ │
-│ │ examples, and more.                                            │ │
+│ │ examples, AI features, and more.                               │ │
 │ │                              [ Upgrade → ]                     │ │
 │ │ Summer sale: 40% off lifetime Pro                              │ │
 │ │ Use code SUMMER · Offer ends Aug 31, 2026                      │ │
@@ -548,7 +552,7 @@ free, sale live:
 ┌─ Profile — free account ───────────────────────────────────────────────┐
 │  ( Free Account )                                                      │
 │  Upgrade to Pro for complete transcripts, unlimited word examples,    │
-│  and more.                                                             │
+│  AI features, and more.                                                │
 │                                                    [ Upgrade → ]      │
 │  Summer sale: 40% off lifetime Pro                                     │
 │  Use code SUMMER · Offer ends Aug 31, 2026                            │
@@ -569,7 +573,7 @@ mobile (#16)
 ┌─ Profile ──────────────────────────────────────────────┐
 │  ( Free Account )                                      │
 │  Upgrade to Pro for complete transcripts, unlimited    │
-│  word examples, and more.                              │
+│  word examples, AI features, and more.                 │
 │                        [ Upgrade → ]                   │
 │  ┌ Monthly ┐ ┌ Annual ┐ ┌ Lifetime ┐                   │
 │  │ $10/mo  │ │ $90/yr │ │ $169     │   ← wrap / stack  │
@@ -625,9 +629,11 @@ The log-in phrase always opens the platform login: web `/login`, mobile
 
 ## 7. Implementation plan (pending — no code changed in this revision)
 
-1. **New copy** — add `msg.free_word_examples_limit`,
+1. **Copy** — add `msg.free_word_examples_limit`,
    `msg.free_new_cards_limit_reason` and `msg.ai_chat_pro_banner` through the
-   all-locales payload workflow (+ extension flat keys/`CSV_LOOKUP`); retire
+   all-locales payload workflow (+ extension flat keys/`CSV_LOOKUP`); update
+   `msg.upgrade_to_pro_banner` in **all 18 locales** to the new
+   "…unlimited word examples, AI features, and more." wording; retire
    `msg.free_new_cards_limit` from the review banner.
 2. **Pro token** — add `pro` / `proForeground` to
    `packages/shared/src/tokens.ts`; mirror into web (`globals.css` + Tailwind),
@@ -666,8 +672,8 @@ extension banners → docs final pass.
   word examples."; the review banner says "Free accounts can add up to 20 new
   cards a day."; AI explanation and AI Chat explain their gated feature.
 - The second sentence is always `msg.upgrade_to_pro_banner` — "Upgrade to Pro
-  for complete transcripts, unlimited word examples, and more." — on every
-  banner, unparaphrased.
+  for complete transcripts, unlimited word examples, AI features, and more." —
+  on every banner, unparaphrased.
 - Every reason string is a complete, terminally punctuated sentence (the AI
   Chat banner uses `msg.ai_chat_pro_banner`, not the alert fragment
   `msg.ai_chat_pro_title`).
