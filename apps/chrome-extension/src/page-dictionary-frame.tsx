@@ -8,8 +8,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { DictionaryEntry, LemmatizedToken } from '@langplayer/shared';
 import { seedLookupCache, type LookupCacheGroup } from './lookup-cache';
-import { renderTaggedText } from './tagged-text';
-import { languagePlayerPath } from './web-links';
 import { useIsLoggedIn } from './use-is-logged-in';
 import type { AuthState } from './auth';
 import { AccountModal } from './components/AccountModal';
@@ -17,6 +15,7 @@ import { AboutModal } from './components/AboutModal';
 import DictionaryModal from './components/DictionaryModal';
 import { HelpModal } from './components/HelpModal';
 import { LanguagePicker } from './components/LanguagePicker';
+import { ProBanner } from './components/ProBanner';
 import { SavedWordsProvider } from './components/SavedWordsProvider';
 import { SettingsModal } from './components/SettingsModal';
 import { LoginDialog } from './components/UserMenu';
@@ -157,30 +156,14 @@ Text: ${cue.text}`;
     <Dialog open title={t('explainTitle')} closeLabel={t('close')} onOpenChange={(open) => { if (!open) onClose(); }} className="lpv-line-explanation-dialog">
       {subLoading && <div className="lpv-explain-loading"><span className="lpv-spinner" /> {t('aiThinking')}</div>}
       {!subLoading && !isPro && (
-        <div className="lpv-explain-pro-banner">
-          {/* Primary line in every auth state (SPEC-134); the smaller login hint
-           * is added below only when the learner is known to be signed out. */}
-          {t('aiProFeature')}{' '}
-          <a
-            className="lpv-explain-pro-button"
-            href={languagePlayerPath(modal.request.l1Code, modal.request.l2Code, 'go-pro')}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {t('upgrade')} →
-          </a>
-          {!authLoading && !isLoggedIn && (
-            <span className="lpv-explain-pro-hint">
-              {renderTaggedText(t('aiProFeatureLogin'), {
-                login: (chunks) => (
-                  <button type="button" className="lpv-explain-pro-link" onClick={onRequireLogin}>
-                    {chunks}
-                  </button>
-                ),
-              })}
-            </span>
-          )}
-        </div>
+        <ProBanner
+          reason={t('aiProFeature')}
+          l1Code={modal.request.l1Code}
+          l2Code={modal.request.l2Code}
+          isLoggedIn={isLoggedIn}
+          authLoading={authLoading}
+          onLogin={onRequireLogin}
+        />
       )}
       {loading && <div className="lpv-explain-loading"><span className="lpv-spinner" /> {t('aiThinking')}</div>}
       {error && <div className="lpv-explain-error">{error}</div>}

@@ -771,6 +771,7 @@ function SidePanelApp() {
           onLineExplainOpen={(request: LineExplanationRequest | null) => {
             if (request) openPageModal({ kind: 'line-explanation', request });
           }}
+          onRequireLogin={() => openPageModal({ kind: 'login' })}
         />
       </SavedWordsProvider>
     ) : subtitleStatus === 'detecting' || subtitleRequesting ? (

@@ -753,29 +753,110 @@ body.lpv-panel-open disney-web-player-ui {
   color: hsl(var(--lpv-destructive));
 }
 
-/* Pro-gated feature banners (ADR-0034)
-   Rendered as a bordered, rounded card set inside the dialog/card padding
-   (matching apps/web's ai-explanation.tsx free-user prompt and
-   subtitle-display.tsx upgrade banner), not an edge-to-edge full-width strip. */
-.lpv-explain-pro-banner {
-  display: block;
+/* Pro-gated feature banners (ADR-0034 / SPEC-134 §1)
+   One banner for every Pro upsell: block explanation, standard benefits
+   sentence, the [ Upgrade → ] CTA, the sale line while a featured coupon is
+   live, and the log-in prompt once auth resolves and the learner is signed
+   out. Parts stack in that fixed order. The Pro token paints only the accent
+   (border/tint/CTA); body text uses foreground/muted-foreground so it keeps
+   contrast in both themes (SPEC-134 §2). */
+.lpv-pro-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.375rem;
   box-sizing: border-box;
   width: 100%;
   margin: 0.75rem 0;
-  padding: 0.5rem 0.75rem;
-  font-size: 12px;
+  padding: 0.75rem 1rem;
   text-align: center;
-  color: hsl(var(--lpv-warning));
-  background: hsl(var(--lpv-warning) / 0.07);
-  border: 1px solid hsl(var(--lpv-warning) / 0.35);
+  border: 1px solid hsl(var(--lpv-pro) / 0.4);
+  background: hsl(var(--lpv-pro) / 0.10);
   border-radius: 0.5rem;
 }
 
-/* Inline action inside the Pro banner (SPEC-134): "log in" when signed out,
- * "Upgrade" when signed in but not Pro. Rendered as a button (login opens the
- * extension's own login dialog) or an anchor (upgrade opens the web go-pro
- * page), so both forms share one treatment. */
-.lpv-explain-pro-banner .lpv-explain-pro-link {
+/* Part 1 — what was reached / what needs Pro. Normal foreground, semibold:
+ * this is the sentence the learner must read (never yellow body text). */
+.lpv-pro-reason {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: hsl(var(--lpv-foreground));
+}
+
+/* Part 2 — the standard benefits sentence (identical on every surface). */
+.lpv-pro-benefits {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: hsl(var(--lpv-muted-foreground));
+}
+
+/* Part 3 — the one CTA: a real anchor painted with the Pro token. */
+.lpv-pro-cta,
+.lpv-pro-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.375rem 0.875rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: hsl(var(--lpv-pro));
+  color: hsl(var(--lpv-pro-foreground));
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.lpv-pro-cta:hover,
+.lpv-pro-button:hover {
+  background: hsl(var(--lpv-pro) / 0.9);
+}
+
+/* Account modal subscription action (SPEC-134 §5.15): Pro-colored only when
+ * it is an upgrade; "Manage subscription" keeps the neutral outline variant.
+ * The doubled class beats `.lpv-ui-button-outline`'s background regardless of
+ * stylesheet order (sidepanel.css loads after content.css). */
+.lpv-ui-button.lpv-pro-button {
+  border-color: transparent;
+  background: hsl(var(--lpv-pro));
+  color: hsl(var(--lpv-pro-foreground));
+}
+
+.lpv-ui-button.lpv-pro-button:hover {
+  background: hsl(var(--lpv-pro) / 0.9);
+  color: hsl(var(--lpv-pro-foreground));
+}
+
+/* Part 4 — the featured sale (SPEC-112): title + discount, then code · expiry.
+ * Same copy/formatting as the web SaleNotice; rendered only while live. */
+.lpv-pro-sale {
+  margin: 0.125rem 0 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: hsl(var(--lpv-muted-foreground));
+}
+
+.lpv-pro-sale-title {
+  display: block;
+  font-weight: 600;
+  color: hsl(var(--lpv-destructive));
+}
+
+/* Part 5 — the log-in prompt: smaller secondary line, linked phrase is a real
+ * button (it opens the extension's login dialog, not a navigation). */
+.lpv-pro-login {
+  margin: 0.125rem 0 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: hsl(var(--lpv-muted-foreground));
+}
+
+.lpv-pro-login-link {
   border: 0;
   padding: 0;
   background: transparent;
@@ -787,70 +868,15 @@ body.lpv-panel-open disney-web-player-ui {
   cursor: pointer;
 }
 
-.lpv-explain-pro-banner .lpv-explain-pro-link:hover {
+.lpv-pro-login-link:hover {
   text-decoration: none;
 }
 
-/* The Upgrade action is a real (small) button rather than a text link: the
- * primary CTA in the banner, warning-colored to stand out from the message. */
-.lpv-explain-pro-banner .lpv-explain-pro-button {
-  display: inline-block;
-  margin-left: 0.25rem;
-  padding: 2px 10px;
-  border: 0;
-  border-radius: 4px;
-  background: hsl(var(--lpv-warning));
-  color: hsl(var(--lpv-warning-foreground));
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.5;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.lpv-explain-pro-banner .lpv-explain-pro-button:hover {
-  background: hsl(var(--lpv-warning) / 0.85);
-  color: hsl(var(--lpv-warning-foreground));
-}
-
-/* Secondary line under the primary Pro message (SPEC-134): the "if you already
- * have Pro, log in" hint for signed-out learners — smaller, on its own line. */
-.lpv-explain-pro-banner .lpv-explain-pro-hint {
-  display: block;
-  margin-top: 0.25rem;
-  font-size: 11px;
-  font-weight: 400;
-  opacity: 0.9;
-}
-
-.lpv-pro-banner {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  box-sizing: border-box;
+/* The transcript limit banner is a direct child of the cue list, whose lines
+ * carry a 1rem horizontal gutter — match it instead of touching the edges. */
+.lpv-cue-list > .lpv-pro-banner {
   width: calc(100% - 2rem);
   margin: 0.75rem 1rem;
-  padding: 0.75rem 1rem;
-  font-size: 12px;
-  text-align: center;
-  color: hsl(var(--lpv-warning));
-  background: hsl(var(--lpv-warning) / 0.08);
-  border: 1px solid hsl(var(--lpv-warning) / 0.35);
-  border-radius: 0.5rem;
-}
-
-.lpv-pro-banner-link {
-  color: hsl(var(--lpv-warning));
-  font-weight: 600;
-  text-decoration: none;
-  border: 1px solid hsl(var(--lpv-warning) / 0.4);
-  border-radius: 6px;
-  padding: 4px 12px;
-}
-
-.lpv-pro-banner-link:hover {
-  background: hsl(var(--lpv-warning) / 0.12);
 }
 
 /* Pulse the upgrade CTA once playback reaches the last free transcript line,
@@ -859,19 +885,19 @@ body.lpv-panel-open disney-web-player-ui {
    is NOT applied to loading subtitle lines. Respects reduced motion. */
 @keyframes lpv-cta-pulse {
   0%, 100% {
-    box-shadow: 0 0 0 0 hsl(var(--lpv-warning) / 0.5);
+    box-shadow: 0 0 0 0 hsl(var(--lpv-pro) / 0.5);
   }
   50% {
-    box-shadow: 0 0 0 5px hsl(var(--lpv-warning) / 0);
+    box-shadow: 0 0 0 5px hsl(var(--lpv-pro) / 0);
   }
 }
 
-.lpv-pro-banner-link.lpv-cta-pulse {
+.lpv-pro-cta.lpv-cta-pulse {
   animation: lpv-cta-pulse 1.6s ease-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lpv-pro-banner-link.lpv-cta-pulse {
+  .lpv-pro-cta.lpv-cta-pulse {
     animation: none;
   }
 }

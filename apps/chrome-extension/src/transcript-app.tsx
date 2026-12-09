@@ -11,6 +11,7 @@ import type { DictionaryEntry, LemmatizedToken } from '@langplayer/shared';
 import { buildRuby, baseCode, subscribeToCache, enqueueLookupWords, sentenceContaining, shouldShowPhonetics } from '@langplayer/utils';
 import type { RubySegment } from '@langplayer/utils';
 import { Ellipsis } from './components/Icons';
+import { ProBanner } from './components/ProBanner';
 import { SavedWordsProvider, useSavedWords } from './components/SavedWordsProvider';
 import { savedWordIdForToken, getCachedQuickGloss, getCachedL1Gloss, fetchL1Gloss } from './quick-gloss';
 import { API_BASE } from './api-config';
@@ -27,8 +28,6 @@ import { collectLookupCache, type LookupCacheGroup } from './lookup-cache';
 
 /** ADR-0034: free users see the first 10 transcript lines. */
 const FREE_TRANSCRIPT_LINES = 10;
-
-const WEB_APP_URL = 'https://language-player.netlify.app';
 
 /** Re-render the transcript when the shared dictionary cache is populated by
  *  the lazy batch lookup, so quick glosses appear without a manual refresh. */
@@ -60,6 +59,9 @@ interface TranscriptAppProps {
   pageUrl?: string;
   onDictionaryOpen?: (request: DictionaryModalRequest | null) => void;
   onLineExplainOpen?: (request: LineExplanationRequest | null) => void;
+  /** Opens the extension's login dialog from the Pro banner's log-in prompt
+   *  (SPEC-134 §1.1 part 5) — provided by the side panel host. */
+  onRequireLogin?: () => void;
 }
 
 export interface DictionaryModalRequest {
@@ -536,6 +538,7 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
   pageUrl,
   onDictionaryOpen,
   onLineExplainOpen,
+  onRequireLogin,
 }) => {
   const listRef = useRef<HTMLDivElement>(null);
   const prevActiveRef = useRef(activeCueIdx);
@@ -554,7 +557,12 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
    *  0 = not set → hard-words scope shows all words. */
   const [userLevel, setUserLevel] = useState(0);
 
-  const { isPro } = useSubscription();
+  const { isPro, loading: subLoading } = useSubscription();
+  // Auth state for the Pro banner's log-in prompt (SPEC-134): the side panel
+  // renders this component inside SavedWordsProvider, whose check also
+  // resolves the learner's signed-out state (the provider is also what CueLine
+  // already reads saved words from).
+  const { isLoggedIn, loading: wordsLoading } = useSavedWords();
   const { preFetch } = useBatchLemmatize();
 
   // Shared lazy window: tokenization, batch lookup, and translation all work
@@ -801,23 +809,21 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
           />
         ))}
 
-        {/* ADR-0034: free users get 10 lines, then an upgrade prompt. Rendered
-            INSIDE the scrollable cue list so it sits immediately below the last
-            line (and scrolls with it) rather than being pinned to the bottom of
-            the side panel above the control bar. When playback reaches the last
-            free line, the upgrade CTA pulses to draw the learner's eye. */}
-        {!isPro && cues.length > FREE_TRANSCRIPT_LINES && (
-          <div className="lpv-pro-banner">
-            <span>{t('freeSubtitleLimitReached')} {t('upgradeToProBanner')}</span>
-            <a
-              href={`${WEB_APP_URL}/${encodeURIComponent(l1Code)}/${encodeURIComponent(l2Code)}/go-pro`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`lpv-pro-banner-link${activeCueIdx >= FREE_TRANSCRIPT_LINES - 1 ? ' lpv-cta-pulse' : ''}`}
-            >
-              {t('upgradeToPro')}
-            </a>
-          </div>
+        {/* ADR-0034 + SPEC-134: free users get 10 lines, then the unified Pro
+            banner. Rendered INSIDE the scrollable cue list so it sits
+            immediately below the last line (and scrolls with it) rather than
+            being pinned to the bottom of the side panel above the control bar.
+            When playback reaches the last free line, the CTA pulses. */}
+        {!subLoading && !isPro && cues.length > FREE_TRANSCRIPT_LINES && (
+          <ProBanner
+            reason={t('freeSubtitleLimitReached')}
+            l1Code={l1Code}
+            l2Code={l2Code}
+            isLoggedIn={isLoggedIn}
+            authLoading={wordsLoading}
+            onLogin={onRequireLogin}
+            pulse={activeCueIdx >= FREE_TRANSCRIPT_LINES - 1}
+          />
         )}
       </div>
 

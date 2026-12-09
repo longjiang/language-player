@@ -29,6 +29,7 @@ import { API_BASE } from '../api-config';
 import { fetchInflectedForms } from '../saved-words';
 import { apiFetch } from '../api-fetch';
 import { Markdown } from './Markdown';
+import { ProBanner } from './ProBanner';
 import { Bookmark, BookmarkCheck, BookOpen, ChevronDown, ChevronUp, Ellipsis, Image, Loader, Sparkles, Video, Volume2, X } from './Icons';
 import { Button } from './ui/button';
 import { log, logwarn, logerr, t } from '../i18n';
@@ -1068,32 +1069,14 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
               <div className="lpv-explain-loading"><span className="lpv-spinner" /> {t('aiThinking')}</div>
             )}
             {!subLoading && !isPro && (
-              <div className="lpv-explain-pro-banner">
-                {/* Primary line in every auth state: the Pro message + Upgrade
-                 * link. A signed-out learner gets the "if you already have Pro"
-                 * hint below it (SPEC-134) — their Pro status lives on the
-                 * account, so the banner must not read as a dead paywall. */}
-                {t('aiProFeature')}{' '}
-                <a
-                  className="lpv-explain-pro-button"
-                  href={languagePlayerPath(l1Code, l2Code, 'go-pro')}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {t('upgrade')} →
-                </a>
-                {!wordsLoading && !isLoggedIn && (
-                  <span className="lpv-explain-pro-hint">
-                    {renderTaggedText(t('aiProFeatureLogin'), {
-                      login: (chunks) => (
-                        <button type="button" className="lpv-explain-pro-link" onClick={onRequireLogin}>
-                          {chunks}
-                        </button>
-                      ),
-                    })}
-                  </span>
-                )}
-              </div>
+              <ProBanner
+                reason={t('aiProFeature')}
+                l1Code={l1Code}
+                l2Code={l2Code}
+                isLoggedIn={isLoggedIn}
+                authLoading={wordsLoading}
+                onLogin={onRequireLogin}
+              />
             )}
             {explainLoading && (
               <div className="lpv-explain-loading"><span className="lpv-spinner" /> {t('aiThinking')}</div>
