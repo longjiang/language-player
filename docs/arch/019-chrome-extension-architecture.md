@@ -83,6 +83,7 @@ apps/chrome-extension/
     ├── auth.ts                        ← Auth helpers (Flask → Supabase GoTrue proxy, refresh rotation)
     ├── api-config.ts                  ← Shared Flask API base (single gateway, SPEC-024)
     ├── saved-words.ts                 ← Saved words row API (GET/PUT/DELETE /saved-words via Flask)
+    ├── injection-marker.ts            ← On-demand injection marker (DOM attribute + window global; probed by background.js)
     ├── use-translate-lines.ts         ← React hook: batch subtitle translation (shared lazy window)
     ├── lazy-window.ts                 ← Shared rolling-window logic for tokenization/batch-lookup/translation
     ├── use-subscription.ts            ← React hook: check Pro subscription status (JWT, /user-subscription)
@@ -921,10 +922,13 @@ side panel opens
         └─ notifyTabPanelOpenState(tabId, true)
 ```
 
-- **Markers**: each injected bundle records itself at the top of its file as
-  both `window.__lpvInjected.<bundle> = true` (`content-entry.js` →
-  `contentEntry`, `page-content.js` → `pageContent`, `page-dictionary.tsx` →
-  `pageDictionary`) and a `data-lpv-injected` token on `<html>`. The probe is
+- **Markers**: each injected bundle calls `markLpvInjected(bundle)`
+  (`src/injection-marker.ts`) at the top of its file — `contentEntry` in
+  `content-entry.js`, `pageContent` in `page-content.js`, `pageDictionary` in
+  `page-dictionary.tsx` — which records both `window.__lpvInjected.<bundle> =
+  true` and a `data-lpv-injected` token on `<html>`. `content-entry.js` and
+  `page-content.js` mark again at the start of `init()` because a
+  `document_start` script (Netflix) can run before `<html>` exists. The probe is
   `chrome.scripting.executeScript({ func })` in the default ISOLATED world and
   reads BOTH: the DOM copy is shared across worlds, so the probe cannot be
   wrong about "already injected" even if its world differs from the content

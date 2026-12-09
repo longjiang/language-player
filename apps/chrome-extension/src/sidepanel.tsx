@@ -12,6 +12,7 @@
 
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
+import { SUPPORTED_L1S } from '@langplayer/shared';
 import type { AuthState } from './auth';
 import { SavedWordsProvider } from './components/SavedWordsProvider';
 import { TranscriptAppInner, type DictionaryModalRequest, type LineExplanationRequest, type PageLookupDetail } from './transcript-app';
@@ -501,9 +502,13 @@ function SidePanelApp() {
         setNeedsLanguageSetup(false);
         await setLocale(l1Language);
       } else {
-        // First run: suggest the browser UI language as L1, leave L2 empty and
-        // require the learner to choose both before any content work starts.
-        const suggestedL1 = browserSuggestedL1();
+        // First run: suggest L1 (a previously saved valid L1 if any, else the
+        // browser UI language), leave L2 empty and require the learner to choose
+        // both before any content work starts.
+        const suggestedL1 = typeof l1Language === 'string'
+          && (SUPPORTED_L1S as readonly string[]).includes(l1Language)
+          ? l1Language
+          : browserSuggestedL1();
         setL1Code(suggestedL1);
         setL2Code('');
         setNeedsLanguageSetup(true);

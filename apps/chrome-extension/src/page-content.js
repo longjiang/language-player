@@ -13,28 +13,12 @@ import { buildRuby, baseCode, sentenceContaining, segmentSentences, shouldShowPh
 import { selectionStartOffset } from './selection-utils';
 import { fetchSavedWords } from './saved-words';
 import { buildSavedWordMaps, savedWordIdForToken, getCachedQuickGloss, getCachedL1Gloss, fetchL1Gloss } from './quick-gloss';
+import { markLpvInjected } from './injection-marker';
 
 
 // ── On-demand injection marker ────────────────────────────────────────────
-// Static manifest content_scripts only run on documents loaded AFTER install /
-// update, so a tab that was already open when the extension was installed has
-// no content script. background.js probes this marker before re-injecting the
-// bundle on demand, so a tab is never injected twice. It is written both as a
-// window global (debugging) and as a DOM attribute on <html>, because the probe
-// runs through chrome.scripting and must not depend on which JS world it lands
-// in — the DOM is shared. ARCH-019 / SPEC-086 §11.
-window.__lpvInjected = window.__lpvInjected || {};
-window.__lpvInjected.pageContent = true;
-try {
-  const injectedRoot = document.documentElement;
-  if (injectedRoot) {
-    const injectedBundles = new Set(
-      (injectedRoot.getAttribute('data-lpv-injected') || '').split(',').filter(Boolean),
-    );
-    injectedBundles.add('pageContent');
-    injectedRoot.setAttribute('data-lpv-injected', [...injectedBundles].join(','));
-  }
-} catch {}
+// See src/injection-marker.ts + ARCH-019 / SPEC-086 §11.
+markLpvInjected('pageContent');
 
 const VIDEO_HOST_RE = /(^|\.)(netflix\.com|primevideo\.com|amazon\.(com|co\.uk|de|co\.jp)|youtube\.com|disneyplus\.com|hulu\.com|max\.com|hbonow\.com|hbomax\.com)$/i;
 /** Language Player's own web assets — never tokenize these (mirrors popup.js). */
@@ -1139,6 +1123,7 @@ function maybeReinitAfterCancel() {
 }
 
 async function init() {
+  markLpvInjected('pageContent');
   if (initialized) return;
   initialized = true;
   initInFlight = true;

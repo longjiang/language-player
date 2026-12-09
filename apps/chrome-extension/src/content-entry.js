@@ -17,28 +17,13 @@ import {
 } from './subtitle-parsers';
 import { t, setLocale, getLocaleVersion, log, logwarn, logerr } from './i18n';
 import langNames from '../dist/lang-names.json';
+import { markLpvInjected } from './injection-marker';
 
 
 // ── On-demand injection marker ────────────────────────────────────────────
-// Static manifest content_scripts only run on documents loaded AFTER install /
-// update, so a tab that was already open when the extension was installed has
-// no content script. background.js probes this marker before re-injecting the
-// bundle on demand, so a tab is never injected twice. It is written both as a
-// window global (debugging) and as a DOM attribute on <html>, because the probe
-// runs through chrome.scripting and must not depend on which JS world it lands
-// in — the DOM is shared. ARCH-019 / SPEC-086 §11.
-window.__lpvInjected = window.__lpvInjected || {};
-window.__lpvInjected.contentEntry = true;
-try {
-  const injectedRoot = document.documentElement;
-  if (injectedRoot) {
-    const injectedBundles = new Set(
-      (injectedRoot.getAttribute('data-lpv-injected') || '').split(',').filter(Boolean),
-    );
-    injectedBundles.add('contentEntry');
-    injectedRoot.setAttribute('data-lpv-injected', [...injectedBundles].join(','));
-  }
-} catch {}
+// See src/injection-marker.ts + ARCH-019 / SPEC-086 §11. Marked again in init()
+// because a document_start script can run before <html> exists (Netflix).
+markLpvInjected('contentEntry');
 
 // ── Site detection ───────────────────────────────────────────────────────
 const isYouTube = /youtube\.com/.test(location.hostname);
@@ -1788,6 +1773,9 @@ function setupKeyboard() {
 // ── Init ─────────────────────────────────────────────────────────────────
 
 async function init() {
+  // Re-assert the on-demand injection marker now that <html> exists (a
+  // document_start injection on Netflix can run before documentElement does).
+  markLpvInjected('contentEntry');
   log('Content script loaded');
 
   // Netflix: inject the JSON.parse monkeypatch IMMEDIATELY, before waiting
