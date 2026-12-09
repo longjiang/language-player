@@ -3,15 +3,16 @@
 ## Metadata
 
 - **Spec ID**: SPEC-125
-- **Feature**: The token popup dictionary also looks up — and shows — the clicked surface form's own dictionary entries, not only its lemma's, so a homograph is not silently replaced by its lemma's sense
-- **Status**: complete (web + mobile, 2026-12-04)
+- **Feature**: The token popup dictionary also looks up — and shows — the clicked surface form's own dictionary entries, not only its lemma's, so a homograph is not silently replaced by its lemma's sense. Applies to every popup surface: web, mobile and the Chrome extension.
+- **Status**: complete (web + mobile, 2026-12-04); **Chrome extension in scope but pending** — tracked as SPEC-135 EXT-1 / EXT-3
 - **Created**: 2026-12-04
 - **ROADMAP Phase**: Phase 4 — Dictionary
 - **Governing decisions**: [ARCH-007](../arch/007-nextjs-dictionary-architecture.md) (dictionary lookup + lemmatizer schema), [ARCH-017](../arch/017-tokenization-batch-lookup-pipeline.md) (batch lookup, which already pre-fetches surface forms)
-- **Related specs**: [SPEC-114](114-tokenized-dictionary-surfaces.md) (tokenized L2 text inside dictionary surfaces — unrelated surfaces, same popup), [SPEC-084](084-mobile-selection-dictionary.md) (the mobile popup's other feature work), [SPEC-132](132-popup-dictionary-all-lemmas.md) (extends this selection rule to every lemma analysis, and replaces `mergePopupEntries` with `mergePopupEntryGroups`)
+- **Related specs**: [SPEC-114](114-tokenized-dictionary-surfaces.md) (tokenized L2 text inside dictionary surfaces — unrelated surfaces, same popup), [SPEC-084](084-mobile-selection-dictionary.md) (the mobile popup's other feature work), [SPEC-132](132-popup-dictionary-all-lemmas.md) (extends this selection rule to every lemma analysis, and replaces `mergePopupEntries` with `mergePopupEntryGroups`), [SPEC-135](135-chrome-extension-web-parity.md) (Chrome extension parity program — the extension's popup is EXT-1/EXT-3)
 - **Files**:
   - Web: `apps/web/src/components/dictionary-popup.tsx`
   - Mobile: `apps/mobile/components/dictionary/DictionaryPopup.tsx`
+  - Chrome extension (pending): `apps/chrome-extension/src/components/DictionaryCard.tsx` (rendered by `page-dictionary-frame.tsx` for both the transcript panel and the page reader)
   - Shared: `packages/utils/src/popup-entries.ts` (+ `popup-entries.test.ts`)
 
 ## Overview
@@ -76,8 +77,9 @@ deduplicated by entry id.
      `/dictionary/lookup-batch`, which is SQL-exact: no fuzzy match, no LLM
      generation. A confirmed miss is negative-cached, so the next popup does
      not re-request it.
-3. The two lists are merged by shared `mergePopupEntries(primary, surface)` —
-   lemma entries, then surface entries, deduplicated by id.
+3. The two lists are merged by the shared merge helper — `mergePopupEntries`
+   at the time of this change, since replaced by `mergePopupEntryGroups`
+   (SPEC-132) — lemma entries, then surface entries, deduplicated by id.
 4. **L1 translation:** surface entries always come from the batch cache, which
    is English-only. When `l1 != en`, the popup's existing background upgrade now
    translates the surface text too (`lookupL1Text`), merging translations by
@@ -103,6 +105,26 @@ One deliberate divergence is left in place: mobile's surface contribution falls
 back to the rich single-word chain (`fuzzy`/LLM) when the batch has no exact
 entry, while web is exact-only. Web must not run an LLM generation on every
 popup of an inflected word; mobile keeps its existing fallback untouched.
+
+### Chrome extension (`DictionaryCard.tsx`) — pending (SPEC-135 EXT-1/EXT-3)
+
+The extension is **not yet at parity**: it builds the right text list
+(`[...token.lemmas, token.text]`) but stops at the first text whose cache or
+network lookup returns entries, so the lemma's cards replace the surface form's
+instead of preceding them. The same `DictionaryCard` serves both the transcript
+side panel and the page reader (through `page-dictionary-frame.tsx`), so one fix
+covers both surfaces.
+
+Required when implemented — detail in SPEC-135 §EXT-1:
+
+1. Cache pass over every text with no short-circuit, then one exact
+   `/dictionary/lookup-batch` request (`bulkLookupWords`, negative-cached) when
+   the surface text is still missing.
+2. Merge the lemma groups and the surface group with the shared
+   `mergePopupEntryGroups` (SPEC-132): lemma order preserved, surface last,
+   deduped by entry id.
+3. Translate every contributing group for a non-English L1 (SPEC-135 EXT-3).
+4. Extend the `POPUP-LOOKUP` log with `surface=` (SPEC-135 EXT-4).
 
 ## Accepted trade-off — extra cards on inflected words
 
@@ -137,21 +159,23 @@ open question rather than guessed at here — it would remove the `manges`/`a`/
   sentence, external search, phrase cards, or saved words.
 - Not changing the single-word `/dictionary/lookup` chain (exact → fuzzy → LLM)
   or the lemma data/lemmatization tables.
-- Not the Chrome extension's page tokenizer popup (still lemma-only; see Open
-  Questions).
+- Not the Chrome extension's *other* popup surfaces (AI explanation, context
+  sentence, external search, phrase cards, saved words) — the extension's
+  remaining popup parity work is tracked in SPEC-135, not here.
 
 ## Acceptance criteria
 
 | # | Criterion |
 |---|---|
 | G1 | Tapping `liasse` in a French line renders a `liasse` card (noun, *wad, bundle*) **in addition to** the `lier` card, with `lier` still first. |
-| G2 | The appended cards are exact head matches only on web: a surface form that is not a dictionary head adds no card and triggers no fuzzy/LLM call (the batch endpoint is exact SQL; a miss is negative-cached). Note that Wiktionary indexes most inflected forms as heads, so many inflections do add a form-of card — that is the accepted behavior, not a miss. |
+| G2 | The appended cards are exact head matches only on web and (pending) the Chrome extension: a surface form that is not a dictionary head adds no card and triggers no fuzzy/LLM call (the batch endpoint is exact SQL; a miss is negative-cached). Note that Wiktionary indexes most inflected forms as heads, so many inflections do add a form-of card — that is the accepted behavior, not a miss. |
 | G3 | An entry id present in both lists renders once. |
 | G4 | When the lemma lookup finds nothing, the surface form is still looked up through the existing rich path — behavior unchanged. |
 | G5 | With a non-English L1, appended cards are shown with L1 definitions (background upgrade), and the cards render immediately without waiting for it. |
-| G6 | `POPUP-LOOKUP` logs `primary=` and `surface=` (ids + heads) on both platforms at info level. |
+| G6 | `POPUP-LOOKUP` logs `primary=` and `surface=` (ids + heads) at info level on every platform (web, mobile; the extension adds the same line when it ships — SPEC-135 EXT-4). |
 | G7 | Mobile order and behavior are unchanged: lemma cards, then surface cards. |
-| G8 | `mergePopupEntries` is covered by unit tests (order, dedupe by id, entries without an id, no input mutation). |
+| G8 | The shared merge helper (`mergePopupEntryGroups`, SPEC-132) is covered by unit tests (order, dedupe by id, entries without an id, no input mutation). |
+| G9 | Chrome extension (pending, SPEC-135 EXT-1/EXT-3): tapping `liasse` in a tokenized page or transcript renders the `liasse` card after the `lier` card from an exact batch lookup, and a non-English L1 sees every contributing group translated. |
 
 ## Implementation
 
@@ -160,8 +184,9 @@ open question rather than guessed at here — it would remove the `manges`/`a`/
 | Shared merge helper + tests | `packages/utils/src/popup-entries.ts`, `popup-entries.test.ts` | `a1764fcbd` |
 | Web popup: surface lookup, merge, L1 upgrade, log | `apps/web/src/components/dictionary-popup.tsx` | `a1764fcbd` |
 | Mobile popup: shared merge, surface-group log, comments | `apps/mobile/components/dictionary/DictionaryPopup.tsx` | `8e5fa2521` |
+| Chrome extension popup: surface group, exact batch, merge, L1 upgrade, log | `apps/chrome-extension/src/components/DictionaryCard.tsx` | pending — SPEC-135 EXT-1/EXT-3 |
 
-Both apps typecheck (`npx turbo typecheck --filter=@langplayer/web`,
+Web and mobile typecheck (`npx turbo typecheck --filter=@langplayer/web`,
 `--filter=@langplayer/mobile`, `--filter=@langplayer/utils`) and the helper's
 unit tests pass. The popups have no component-test harness, so their wiring is
 verified by the `POPUP-LOOKUP` log (`primary=` / `surface=`) on a real popup
@@ -177,6 +202,7 @@ open rather than by an automated test.
 2. **Aligning mobile on exact-only.** Web is strict (`/dictionary/lookup-batch`);
    mobile keeps its rich fallback. Aligning would remove mobile's fuzzy/LLM
    surface cards for words no dictionary contains.
-3. **Chrome extension parity.** `apps/chrome-extension/` tokenizes pages with
-   its own popup and collects lemmas only; it does not show the clicked word's
-   own entry.
+
+The Chrome extension parity question that used to sit here is now in scope: the
+extension popup's surface group is SPEC-135 EXT-1/EXT-3, and its implementation
+status is tracked there rather than as an open question.

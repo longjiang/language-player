@@ -4,11 +4,12 @@
 
 - **Spec ID**: SPEC-035
 - **Feature**: Multi-turn "Ask AI" follow-ups on the DeepSeek explanation card — free-form input plus preset aspect buttons
-- **Status**: complete
+- **Status**: complete (web + mobile); **Chrome extension in scope but pending** — tracked as SPEC-135 EXT-22 / EXT-23 / EXT-24 / EXT-25
 - **Created**: 2026-08-03
-- **Last Updated**: 2026-10-06
+- **Last Updated**: 2026-12-09 — Chrome extension added to scope
 - **ROADMAP Phase**: Phase 4 — Dictionary
-- **Scope**: Web (Next.js), Mobile (React Native/Expo), Python (Flask)
+- **Scope**: Web (Next.js), Mobile (React Native/Expo), Python (Flask), Chrome extension (`apps/chrome-extension` dictionary popup `DictionaryCard` and the line-explanation surface)
+- **Related specs**: [SPEC-135](135-chrome-extension-web-parity.md) (Chrome extension parity program — the extension's AI surface is EXT-22/EXT-23/EXT-24/EXT-25), [SPEC-033](033-selection-actions.md) (the tokenized-text action menu this spec extends)
 
 ## Summary
 
@@ -183,8 +184,9 @@ Synonyms is the only follow-up that asks for several items per entry (head word,
 **Shared assembly (2026-08-30):** the word-explain prompt for the dictionary
 entry ("Let DeepSeek Explain") and the reader "explain selected text" prompt are
 now assembled by shared builders in `@langplayer/utils` —
-`buildWordExplainPrompt` and `buildExplainBlockPrompt` — consumed by both
-`apps/web` and `apps/mobile`, so the two apps can never diverge again
+`buildWordExplainPrompt` and `buildExplainBlockPrompt` — consumed by web and
+mobile, and required for the Chrome extension (SPEC-135 EXT-23), so the clients
+can never diverge again
 (previously web/mobile each assembled the `prompt.*` templates in their own
 code, and web vs mobile disagreed on the morphology instruction and the
 explain-block backtick item). The `prompt.*` template strings remain centralized
@@ -232,6 +234,10 @@ representative usage when the lookup has no context (dictionary entry page).
 - The follow-up searches subtitles with `/subs-search` for every known form of
   the word (head + script variants + inflections; falls back to head +
   inflected surface form), up to `AI_EXAMPLES_LIMIT = 50` results.
+- The Chrome extension is in scope for this flow but not yet at parity: it asks
+  for `limit=5&context=2` with the lemma only and sends the raw lines as plain
+  text, so it has no usage-pattern grouping and no example chips. Bringing it to
+  the behavior in this section is SPEC-135 EXT-24.
 - The first 50 results are serialized as a CSV payload (each video contributes
   the matched line ± 1 context line, matched line starred) and sent to
   `POST /chatgpt` together with the localized prose and — when present — the
@@ -346,8 +352,16 @@ every later reply on screen.
   - Preset used-once state moved from a `usedFollowUps` Set to the derived
     `usedPresetKeys` (scanning `ChatMessage.presetKey`, now persisted), so a
     dropped turn frees its button again.
-- **Not changed:** the Chrome extension's `DictionaryCard` AI chat has no
-  regenerate control and no multi-turn `messages` history, so it is unaffected.
+- **Chrome extension (in scope but pending — SPEC-135 EXT-22..25):** the
+  extension's `DictionaryCard` AI chat still one-shots `POST /chatgpt` per
+  action — no streaming, no multi-turn `messages` history, no free-form input,
+  no regenerate/copy, presets never retire — and it never passes the language
+  names, so its prompt contains `undefined` for `$l1Name$`/`$l2Name$`. This
+  paragraph used to say the extension was unaffected; that is withdrawn
+  (2026-12-09), and bringing it to the behavior in this spec is tracked as
+  [SPEC-135](135-chrome-extension-web-parity.md) EXT-22 (chat/streaming),
+  EXT-23 (shared prompt assembly), EXT-24 (Examples from Videos) and EXT-25
+  (interactive reply + selection actions).
 
 ### Empty replies: web had the fix, mobile did not (2026-12-06)
 
@@ -395,3 +409,25 @@ one remaining way a reply can be cached as empty).
   response became a permanent empty bubble. Empty entries already in the cache
   are now skipped and overwritten by the next real response (no cache purge
   needed).
+
+### 10. Chrome extension (pending — SPEC-135 EXT-22..25, added 2026-12-09)
+
+The extension popup `DictionaryCard` is in scope now. It does not implement any
+of the above yet: no streaming, no multi-turn `messages`, no free-form input, no
+regenerate/copy, presets never retire, and the prompt is hand-assembled without
+language names. Port it in this order (details in SPEC-135):
+
+1. **EXT-23 first** — consume `buildWordExplainPrompt` (pass real `l1Name`/
+   `l2Name` + `prompt.explain_ticks`), which fixes the literal `undefined` in
+   the prompt with no UI change.
+2. **EXT-22** — stream `/chatgpt/stream` through the extension's `apiFetch`/
+   `bgFetch` relay, then the chat transcript, free-form input, history,
+   regenerate/copy and derived preset retirement (`buildAiChatHistory`).
+3. **EXT-24** — Examples from Videos: web limit/context, form terms, structured
+   pattern + example chips and playback.
+4. **EXT-25** — render backticked L2 spans through the tokenized renderer, and
+   add the selection tooltip / phrase cards where the popup hosts a selection.
+
+Verification mirrors §8/§9 on the extension: typecheck (shared packages), build
+(`node apps/chrome-extension/build.mjs`), permission audit, and the AI-log lines
+that show the streamed turn count and prompt names.

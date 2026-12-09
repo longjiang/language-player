@@ -3,16 +3,17 @@
 ## Metadata
 
 - **Spec ID**: SPEC-132
-- **Feature**: The token popup dictionary looks every lemma analysis up, in the tokenizer's order, instead of stopping at the first one — so French `fréquente` shows both `fréquent` (adjective) and `fréquenter` (verb), not just the first
-- **Status**: complete (web + mobile, 2026-12-08)
+- **Feature**: The token popup dictionary looks every lemma analysis up, in the tokenizer's order, instead of stopping at the first one — so French `fréquente` shows both `fréquent` (adjective) and `fréquenter` (verb), not just the first. Applies to every popup surface: web, mobile and the Chrome extension.
+- **Status**: complete (web + mobile, 2026-12-08); **Chrome extension in scope but pending** — tracked as SPEC-135 EXT-1 / EXT-2
 - **Created**: 2026-12-08
 - **ROADMAP Phase**: Phase 4 — Dictionary
 - **Governing decisions**: [ARCH-007](../arch/007-nextjs-dictionary-architecture.md) (§ Lemmatizer Schema — `lemmas[]` is always an array and exists precisely to carry homograph analyses such as French `lit` → `lire` | `lit`; § Popup Entry Selection), [ARCH-017](../arch/017-tokenization-batch-lookup-pipeline.md) (batch lookup pre-fetches every lemma and surface form), [ARCH-016](../arch/016-server-tokenization.md) (token schema — "the first lemma in the array is the primary analysis")
-- **Related specs**: [SPEC-125](125-popup-dictionary-surface-entry.md) (the popup also shows the clicked surface form's own entries — this spec extends the same selection rule to the other lemma analyses)
+- **Related specs**: [SPEC-125](125-popup-dictionary-surface-entry.md) (the popup also shows the clicked surface form's own entries — this spec extends the same selection rule to the other lemma analyses), [SPEC-135](135-chrome-extension-web-parity.md) (Chrome extension parity program — the extension's popup is EXT-1/EXT-2)
 - **Files**:
   - Shared: `packages/utils/src/popup-entries.ts` (+ `popup-entries.test.ts`)
   - Web: `apps/web/src/components/dictionary-popup.tsx`
   - Mobile: `apps/mobile/components/dictionary/DictionaryPopup.tsx`, `apps/mobile/components/TokenizedText.tsx`
+  - Chrome extension (pending): `apps/chrome-extension/src/components/DictionaryCard.tsx`
 
 ## Overview
 
@@ -79,7 +80,7 @@ and renders the groups in that order.
   surface form (`mètre` → `mètres`) renders once. The merge is now
   `mergePopupEntryGroups([...])` in `packages/utils/src/popup-entries.ts`, which
   replaced SPEC-125's two-group `mergePopupEntries`; ordering and dedupe live in
-  one tested place so web and mobile cannot drift.
+  one tested place so web, mobile and the Chrome extension cannot drift.
 - **Non-English L1:** the background upgrade translates every group that
   contributed cards from the cache/batch (each lemma as well as the surface
   form), and still never blocks the cards.
@@ -108,6 +109,24 @@ and renders the groups in that order.
 4. The header's `Lemma:` line lists every analysis, joined with `, ` — the same
    wording the web popup already showed.
 
+### Chrome extension (`DictionaryCard.tsx`) — pending (SPEC-135 EXT-1/EXT-2)
+
+The extension has the bug this spec fixed on web: `DictionaryCard` iterates
+every lemma text but keeps only the first text that returns entries (a `break`
+on the first cache hit and another on the first network hit), then dedupes that
+one group locally. The second analysis is never rendered even though the token
+carries it, and the same card backs both the transcript and the page reader.
+
+Required when implemented — detail in SPEC-135 §EXT-1/§EXT-2:
+
+1. One entry group per lemma text, in tokenizer order, then the surface form's
+   group (SPEC-125).
+2. Merge with `mergePopupEntryGroups`; dedupe by entry id.
+3. Secondary analyses resolve from the exact batch only; the rich chain runs on
+   the primary analysis alone.
+4. Translate every contributing group for a non-English L1.
+5. `POPUP-LOOKUP` logs `lemmas=` and the per-text `groups=`.
+
 ## Accepted trade-off — extra cards for alternate analyses
 
 Any token whose lemmatizer returns several analyses now shows cards for each of
@@ -125,21 +144,23 @@ no data to support it today.
 - Not reordering cards within a group, filtering form-of/letter-name entries, or
   re-ranking analyses (still open in SPEC-125).
 - Not changing the rich chain itself (`exact → lemma → fuzzy → LLM`).
-- Not the Chrome extension's page tokenizer popup (lemma-only; SPEC-125 § Open
-  questions item 3 still applies).
+- Not the Chrome extension's *other* popup surfaces (AI explanation, context
+  sentence, external search, phrase cards, saved words) — the extension's
+  remaining popup parity work is tracked in SPEC-135, not here.
 
 ## Acceptance criteria
 
 | # | Criterion |
 |---|---|
 | G1 | Tapping `fréquente` in a French line renders a `fréquenter` card (verb) in addition to the `fréquent` card, with `fréquent` still first. |
-| G2 | Every lemma analysis is looked up on both platforms — a second analysis with an exact dictionary head always contributes its cards. |
+| G2 | Every lemma analysis is looked up on every platform (web, mobile; the extension when SPEC-135 EXT-1 ships) — a second analysis with an exact dictionary head always contributes its cards. |
 | G3 | Secondary analyses are exact-only: no fuzzy or LLM generation is triggered for them. |
 | G4 | The primary analysis still falls back to the rich chain when nothing exact exists (a word missing from the dictionary still gets a card). |
 | G5 | An entry id present in two groups renders once (`mètre` vs `mètres`), and entries without an id are kept. |
 | G6 | `mergePopupEntryGroups` is covered by unit tests (group order, null/empty groups, dedupe by id, entries without an id, no input mutation). |
 | G7 | Mobile's `Lemma:` header lists every analysis joined with `, ` (web parity). |
-| G8 | `POPUP-LOOKUP` logs `lemmas=` and a per-text `groups=` list at info level on both platforms, so which analysis produced which card is visible in a log. |
+| G8 | `POPUP-LOOKUP` logs `lemmas=` and a per-text `groups=` list at info level on every platform (web, mobile; the extension adds the same line when SPEC-135 EXT-4 ships), so which analysis produced which card is visible in a log. |
+| G9 | Chrome extension (pending, SPEC-135 EXT-1/EXT-2): tapping `fréquente` renders the `fréquenter` card after `fréquent`, and tapping `mètres` renders `mètre`, `métrer`, `mètres` in order with no duplicate card and no LLM/fuzzy call for the secondary analyses. |
 
 ## Verification
 
@@ -168,3 +189,4 @@ no data to support it today.
 | Web popup: every lemma, exact batch, rich primary only, log | `apps/web/src/components/dictionary-popup.tsx` | `e8e609a3d` |
 | Mobile popup + lemma plumbing | `apps/mobile/components/dictionary/DictionaryPopup.tsx`, `apps/mobile/components/TokenizedText.tsx` | `e8e609a3d` |
 | As-built note | `docs/arch/007-nextjs-dictionary-architecture.md` § Popup Entry Selection | `e8e609a3d` |
+| Chrome extension popup: every lemma, exact batch, rich primary only, log | `apps/chrome-extension/src/components/DictionaryCard.tsx` | pending — SPEC-135 EXT-1/EXT-2 |

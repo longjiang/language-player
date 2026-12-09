@@ -2,12 +2,12 @@
 
 ## Metadata
 - **Spec ID**: SPEC-104
-- **Feature**: Render rare Han codepoints (e.g. U+26030 𦀰) on web and mobile with minimal client download
-- **Status**: in-progress — backend/web/mobile implemented; device verification pending
+- **Feature**: Render rare Han codepoints (e.g. U+26030 𦀰) on web, mobile and the Chrome extension with minimal client download
+- **Status**: in-progress — backend/web/mobile implemented, device verification pending; **Chrome extension in scope but pending** — tracked as SPEC-135 EXT-35
 - **Created**: 2026-10-18
 - **ROADMAP Phase**: Cross-cutting (rendering, dictionary, reader, video)
 - **Depends on**: [SPEC-080 — Web lang/glyph rendering](./080-web-lang-attribute-glyph-rendering.md), [SPEC-088 — CJK glyph rendering](./088-cjk-glyph-rendering.md), [ADR-0046 — China-blocked hosts](../adr/0046-china-blocked-third-party-hosts.md)
-- **See also**: [ADR-0038 — Native ruby text rendering](../adr/0038-native-ruby-text-rendering.md), [ARCH-030 — Ruby text native rendering](../arch/030-ruby-text-native-rendering.md)
+- **See also**: [ADR-0038 — Native ruby text rendering](../adr/0038-native-ruby-text-rendering.md), [ARCH-030 — Ruby text native rendering](../arch/030-ruby-text-native-rendering.md), [SPEC-135 — Chrome extension web-parity catch-up](./135-chrome-extension-web-parity.md) (extension rendering is EXT-35)
 
 ---
 
@@ -67,7 +67,7 @@ our own origin, never from Google Fonts or another blocked third party.
 
 ## Goals
 
-1. Render covered rare Han glyphs on web and mobile using on-demand subsets.
+1. Render covered rare Han glyphs on web, mobile and the Chrome extension using on-demand subsets.
 2. Keep client downloads minimal: one small subset per document/screen, not a
    full font; cache aggressively.
 3. Never render a blank for an uncovered codepoint: show an accessible chip.
@@ -164,6 +164,7 @@ fonts. The service never accepts a font name or path from the client.
 | Web rendering/chip | `apps/web/src/components/tokenized-text.tsx`, `token-span.tsx`, `components/rare-glyph-chip.tsx` (new) |
 | Mobile batching/provider | `apps/mobile/contexts/RareGlyphContext.tsx` (new) |
 | Mobile rendering/chip | `apps/mobile/components/TokenizedText.tsx`, `components/RareGlyphChip.tsx` (new) |
+| Chrome extension rendering/chip (pending) | `apps/chrome-extension/src/components/DictionaryCard.tsx`, `src/transcript-app.tsx`, `src/page-content.js` (+ a shared wrapper) — SPEC-135 EXT-35 |
 | Native ruby font per run | `apps/mobile/modules/ruby-text/ios/RubyTextParagraphView.swift`, `android/.../RubyTextParagraphView.kt` |
 | Tokenization regression | `zerotohero-python-server/test_dictionary.py` or a dedicated `test_lemmatize` case |
 
@@ -378,6 +379,26 @@ that are not on screen.
   subsequent launches; do not re-download.
 - If download or registration fails, mark missing and render the chip.
 
+### Chrome extension — pending (SPEC-135 EXT-35)
+
+The extension has no rare-glyph path today: `apps/chrome-extension/fonts/` ships
+only the LP Phonetic face, so a rare codepoint renders as a blank gap in the
+dictionary card, the transcript and the page reader.
+
+Required when implemented:
+
+- A `RareGlyphText` equivalent using the shared helpers
+  (`splitRareGlyphRuns`, `isRareHanCodePoint`, `rareGlyphLabel`) applied wherever
+  the extension renders L2 text: transcript tokens + ruby, page token spans, and
+  the dictionary card's headword, definitions and context sentence.
+- Fetch the manifest and the subset bytes through the existing
+  `apiFetch` → background `bgFetch` relay (no new host permission, per
+  ADR-0046), register the bytes as a `FontFace`/`@font-face` per hash, and
+  render the chip until it loads or on failure.
+- Cache the subset per hash for the session and reuse it across surfaces.
+- Preserve the original characters for copy, saved words and lookup — the
+  subset/chip is presentation only, as on web and mobile.
+
 ### Native ruby renderer
 
 `GlyphText`/RN `<Text>` resolves expo-font aliases automatically. The custom
@@ -403,6 +424,10 @@ Dictionary headwords, definitions, examples, subtitles, search results, saved
 words, and review context all render L2 text. Use the same
 `splitRareGlyphRuns`/provider logic (or a shared `<RareGlyphText>` wrapper) so a
 rare glyph never blanks in one surface while working in another.
+
+The Chrome extension has the same three L2 surfaces (transcript tokens + ruby,
+page reader tokens, dictionary card) and must use the same wrapper — pending,
+SPEC-135 EXT-35.
 
 ---
 
@@ -577,6 +602,9 @@ Do not log entire source texts or user content.
 - Mobile: same text in the native ruby paragraph; font registers via
   expo-font; iOS PostScript resolution and Android ReactFontManager resolution
   work.
+- Chrome extension (pending, SPEC-135 EXT-35): the same sample renders from the
+  subset in the transcript, the page reader and the dictionary card; the subset
+  request goes through the background relay; chip appears on failure.
 - Copy: selecting/copying the sample yields the original `𦀰`, not `U+26030`.
 - Dictionary: tapping the chip/token opens the same lookup as a normal token.
 - Offline: with no network and no cache, chip appears, no blank; with cache,
@@ -588,6 +616,8 @@ Do not log entire source texts or user content.
 ### Visual
 
 - Golden screenshot of `遠將𦀰像` on web and mobile, sans and serif.
+- Chrome extension (pending): the same phrase in the transcript, page reader and
+  dictionary card, with the chip fallback screenshotted for the failure state.
 - Compare the subset glyph against the verified source rendering (U+26030 is
   `jīng`, a variant of 經/经; see the Unihan record).
 
@@ -610,6 +640,11 @@ Implemented in this change:
 Pending verification: a physical iOS/Android build (native module change) and a
 visual pass on the exact screenshot phrase. No production build was run here.
 
+Not started (in scope, SPEC-135 EXT-35): the Chrome extension has no rare-glyph
+provider, subset request or chip — rare codepoints still render blank there. It
+needs a shared `RareGlyphText` equivalent over the same helpers, the subset
+fetched through the extension's `bgFetch` relay, and the chip fallback.
+
 ## Rollout
 
 1. **Server**: subsetter, manifest/binary endpoints, cache, tests, source font
@@ -620,6 +655,9 @@ visual pass on the exact screenshot phrase. No production build was run here.
 4. **Native ruby**: per-segment subset family on the JS path, Android
    ReactFontManager resolution; verify the screenshot path on a dev build.
 5. **Serif**: enable HanaMinB source after the sans path is stable.
+6. **Chrome extension** (pending — SPEC-135 EXT-35): shared `RareGlyphText`
+   equivalent, subset fetch through the `bgFetch` relay, chip fallback, and the
+   three L2 surfaces (transcript, page reader, dictionary card).
 
 Feature flag: `rareGlyphSubsets` (default on after verification). If the
 server is not provisioned, the client still renders chips.
@@ -630,6 +668,10 @@ server is not provisioned, the client still renders chips.
 
 - `遠將𦀰像` displays a real glyph for U+26030 on web and mobile, sans and
   serif, without downloading a full font.
+- Chrome extension (pending, SPEC-135 EXT-35): the same sample displays the
+  glyph instead of a blank across the transcript, page reader and dictionary
+  card, from a subset fetched through the background relay with no new
+  permission; on failure it shows the chip.
 - U+26030 download is ≤ 3 KB (TTF) / ≤ 2 KB (WOFF2) for the sample; a typical
   page stays ≤ 10 KB.
 - No blank rendering in any L2 surface: tokenized text, dictionary, examples,

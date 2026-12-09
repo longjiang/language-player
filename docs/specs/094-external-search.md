@@ -4,11 +4,13 @@
 
 - **Spec ID**: SPEC-094
 - **Feature**: "External Search" collapsible panel in the popup dictionary, listing curated external lookup links grouped by heading
-- **Status**: complete
+- **Status**: complete (web + mobile); **Chrome extension in scope but pending** — tracked as SPEC-135 EXT-26 / EXT-27
 - **Created**: 2026-09-07
+- **Last Updated**: 2026-12-09 — Chrome extension added to scope
 - **ROADMAP Phase**: Phase 4 (Reading) — dictionary popup
 - **Web ref**: `apps/web/src/components/dictionary-popup.tsx` (image button), Classic `zerotohero-nuxt/components/LookUpIn.vue` + `EntryExternal.vue`
 - **Mobile ref**: `apps/mobile/components/dictionary/DictionaryPopup.tsx` (image button)
+- **Extension ref**: `apps/chrome-extension/src/components/DictionaryCard.tsx` (two hardcoded unscoped Google-Images links today) — pending
 
 ## Overview
 
@@ -148,6 +150,14 @@ amendment) allows a blocked link only as a secondary option behind a reachable
 equivalent: from mainland China the Google link does not open, while the Bing
 link does.
 
+**The Chrome extension is the remaining outlier.** It still hardcodes an
+unscoped `https://www.google.com/search?tbm=isch&q=<head>` at two call sites in
+`apps/chrome-extension/src/components/DictionaryCard.tsx` — Google-only and
+unscoped, so from mainland China the action is dead and elsewhere the term is
+not biased to the L2. It is now in scope: SPEC-135 EXT-27 replaces both with
+`buildImageSearchUrls` (Bing first), and EXT-26 adds the External Search panel
+itself.
+
 ### Favicons
 
 Each site's own `/favicon.ico`:
@@ -175,6 +185,26 @@ alongside the dead link.
 - Remove the old image-button `ImageIcon` path.
 - `apps/mobile/components/dictionary/DictionaryEntryCard.tsx` — mirrors the web entry card: two engine links in the source row, and the single `showImageSearch` boolean becomes `imageSearch: { url, titleKey } | null` so the one `WebViewSheet` serves either engine and titles itself accordingly.
 
+### Chrome extension (`apps/chrome-extension`) — pending (SPEC-135 EXT-26/EXT-27)
+
+The extension popup is the remaining outlier. `DictionaryCard.tsx` has no
+External Search panel and builds its two image links inline as an unscoped
+`https://www.google.com/search?tbm=isch&q=<head>` — Google-only, so from
+mainland China the action is a dead link (ADR-0046), and unscoped, so a
+same-spelling word can return the wrong language's images.
+
+Required when implemented — detail in SPEC-135 §EXT-26/§EXT-27:
+
+- Render the same External Search panel from the shared option set
+  (`packages/shared/src/external-search.ts`, `EXTERNAL_SEARCH_GROUP_TITLES`);
+  links open in a new tab (`target="_blank" rel="noopener noreferrer"`).
+- Replace both hardcoded links with `buildImageSearchUrls(term, baseCode(l2Code))`
+  — Bing first, Google second, both L2-scoped.
+- Add the surface-form copy button beside the popup headword.
+- New strings use flat, dot-free `chrome.i18n` keys mapped through
+  `CSV_LOOKUP` (AGENTS.md "Chrome Extension i18n — Special Rules"); no new
+  manifest permission or host match.
+
 ### i18n
 
 New keys (all 18 locales): `action.external_search` ("External Search") and `external.google_images` ("Google Images") — the latter re-added after the 2026-10-05 amendment to ADR-0046, having been deleted by that ADR. Group headings reuse `title.external_images` / `title.external_reference` / `title.external_dictionaries` or add new keys. The per-source titles come from existing keys where available (`category.music` etc. are unrelated); otherwise add per-source keys (e.g. `external.wiktionary`) following the CSV workflow in `AGENTS.md`.
@@ -185,10 +215,12 @@ New keys (all 18 locales): `action.external_search` ("External Search") and `ext
 - **Expanded** — the panel lists grouped links. A group with no applicable links is omitted entirely. If no links apply at all (unlikely — Bing Images and Wikipedia always apply), the button is hidden.
 - **Loading / error** — none; the list is computed synchronously from static templates.
 - **Unreachable target** — from mainland China the Google Images link does not open and its favicon is blank; the Bing Images link beside it works. Bing is first for that reason (ADR-0046, 2026-10-05 amendment).
+- **Chrome extension (pending)** — no External Search button today; the popup shows two Google-only image links, so the "unreachable target" state has no Bing fallback there. Fixed by SPEC-135 EXT-26/EXT-27.
 
 ## Dependencies
 
 - SPEC-033 (selection actions) / SPEC-084 (mobile selection) — the popup this panel lives in.
+- [SPEC-135](135-chrome-extension-web-parity.md) — Chrome extension parity program; the extension panel and scoped image links are EXT-26/EXT-27.
 - Classic `LookUpIn.vue` / `EntryExternal.vue` — source of truth for sources.
 - No new backend endpoints; the links are static URLs.
 
