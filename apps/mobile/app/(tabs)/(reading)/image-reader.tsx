@@ -38,7 +38,7 @@ import {
 } from '@/lib/image-reader-store';
 import { downloadShelfFile, sha256Bytes, shelfFileUrl, touchShelfItem } from '@/lib/shelf-sync';
 import { useShelf } from '@/hooks/use-shelf';
-import { admitImage, newestLastOpened, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from '@langplayer/shared';
+import { admitImage, isImageUnsynced, newestLastOpened, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from '@langplayer/shared';
 import type { ShelfItem } from '@langplayer/shared';
 import {
   base64ByteLength,
@@ -450,6 +450,7 @@ export default function ImageReaderScreen() {
       // text rides the row so another device does not pay for /vision again.
       // Non-fatal: the image stays in this device's gallery either way.
       log(`[image-reader] OCR: syncing ${entry.sha256 ? `metadata only (known sha ${entry.sha256.slice(0, 12)})` : 'a new upload'}`);
+      setRetryingIds((prev) => new Set(prev).add(id));
       void shelfRef.current.syncImage({
         payloadDataUrl: payload,
         l2: l2AtStart,
@@ -477,6 +478,12 @@ export default function ImageReaderScreen() {
             im.id === id ? { ...im, sha256: synced.sha256, syncError: false } : im
           )));
         }
+      }).finally(() => {
+        setRetryingIds((prev) => {
+          const next = new Set(prev);
+          next.delete(id);
+          return next;
+        });
       });
     } catch (err) {
       const detail = (err as Error)?.name === 'AbortError'
@@ -1157,7 +1164,10 @@ export default function ImageReaderScreen() {
     if (Date.now() - lastAutoRetryRef.current < AUTO_RETRY_INTERVAL_MS) return;
     lastAutoRetryRef.current = Date.now();
     for (const entry of imagesRef.current) {
-      if (!entry.syncError || entry.converting) continue;
+      if (!entry.md || entry.converting || retryingIds.has(entry.id)) continue;
+      // The shelf list is the truth: an image the account does not hold can be
+      // shown on this device and looks synced, but no other device has it.
+      if (!isImageUnsynced(entry.sha256, shelfRef.current.items)) continue;
       const attempts = autoAttemptsRef.current[entry.id] ?? 0;
       // Bounded: a store that is down for good must not become a hot loop. The
       // icon stays, so the user can still retry by hand.
@@ -1545,7 +1555,7 @@ export default function ImageReaderScreen() {
                       shows its cloud: same corner, same scrim, icon only. The
                       label is spoken (no room for a tooltip on touch) and a tap
                       retries (SPEC-090 § Upload failed). */}
-                  {!im.converting && im.syncError && (
+                  {!im.converting && !retryingIds.has(im.id) && im.md && isImageUnsynced(im.sha256, shelf.items) && (
                     <Pressable
                       onPress={() => void retryImageSync(im)}
                       className="absolute left-0.5 top-0.5 rounded-full bg-black/60 p-0.5"

@@ -486,6 +486,11 @@ export default function ImageReaderPage() {
    *  for the same image. Mirrors the mobile image reader. */
   const ocrInFlight = useRef<Set<string>>(new Set());
 
+  /** Ids with a shelf upload (first attempt or retry) in flight. The failed
+   *  marker is hidden while a sync is running, so a slow upload is never
+   *  mistaken for a failure. */
+  const [retryingIds, setRetryingIds] = useState<Set<string>>(new Set());
+
   /**
    * Put an OCR'd image on the account's shelf (SPEC-130): the bytes are the
    * downscaled copy the reader displays, and the OCR text rides the row so
@@ -500,6 +505,7 @@ export default function ImageReaderPage() {
     knownSha256?: string,
   ) => {
     log(`image reader OCR: syncing ${knownSha256 ? `metadata only (known sha ${knownSha256.slice(0, 12)})` : 'a new upload'}`);
+    setRetryingIds((prev) => new Set(prev).add(id));
     void shelf.syncImage({
       payloadDataUrl: payload,
       l2: l2.code,
@@ -525,6 +531,12 @@ export default function ImageReaderPage() {
           im.id === id ? { ...im, sha256: synced.sha256, syncError: false } : im
         )));
       }
+    }).finally(() => {
+      setRetryingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
     });
   }, [l2.code, shelf]);
 
@@ -535,7 +547,6 @@ export default function ImageReaderPage() {
    * `knownSha256` is passed, because that path only refreshes an existing row's
    * metadata and would leave the image local forever.
    */
-  const [retryingIds, setRetryingIds] = useState<Set<string>>(new Set());
   const retryImageSync = useCallback(async (entry: ImageEntry) => {
     if (!isImageUnsynced(entry.sha256, shelf.items)) return;
     if (!entry.dataUrl) return;
@@ -965,7 +976,9 @@ export default function ImageReaderPage() {
     if (Date.now() - lastAutoRetryRef.current < 60_000) return;
     lastAutoRetryRef.current = Date.now();
     for (const entry of imagesRef.current) {
-      if (!entry.syncError || entry.converting) continue;
+      if (!entry.md || entry.converting || retryingIds.has(entry.id)) continue;
+      // The shelf list is the truth: a key only proves the hash, not an upload.
+      if (!isImageUnsynced(entry.sha256, shelf.items)) continue;
       const attempts = autoAttemptsRef.current[entry.id] ?? 0;
       // Bounded: a store that is down for good must not become a hot loop. The
       // icon stays, so the user can still retry by hand.
@@ -1625,7 +1638,7 @@ export default function ImageReaderPage() {
                         card shows its cloud: same corner, same scrim, icon only,
                         with the explanation in the tooltip. Click to retry
                         (SPEC-090 § Upload failed). */}
-                    {!im.converting && im.syncError && (
+                    {!im.converting && !retryingIds.has(im.id) && im.md && isImageUnsynced(im.sha256, shelf.items) && (
                       <button
                         type="button"
                         onClick={(e) => { e.stopPropagation(); void retryImageSync(im); }}
