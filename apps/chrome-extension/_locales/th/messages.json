@@ -884,5 +884,11 @@
   },
   "languageRequired": {
     "message": "เลือกภาษาก่อน"
+  },
+  "reloadNotice": {
+    "message": "แท็บนี้เปิดอยู่ก่อนติดตั้ง Language Player โปรดรีเฟรชหน้าเพื่อใช้ส่วนขยายที่นี่"
+  },
+  "refresh": {
+    "message": "รีเฟรช"
   }
 }

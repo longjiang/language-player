@@ -884,5 +884,11 @@
   },
   "languageRequired": {
     "message": "Zuerst eine Sprache wählen"
+  },
+  "reloadNotice": {
+    "message": "Dieser Tab war bereits geöffnet, als Language Player installiert wurde. Lade die Seite neu, um die Erweiterung hier zu nutzen."
+  },
+  "refresh": {
+    "message": "Aktualisieren"
   }
 }

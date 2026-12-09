@@ -6,7 +6,7 @@
 - **Type**: as-built
 - **Status**: accepted
 - **Created**: 2026-07-30
-- **Last Updated**: 2026-10-18 (page reader tokenizes a wrapper's own paragraph runs — aozora-style bare `<div>` bodies with heading sub-blocks are no longer dropped by the leaf-only filter, and existing `<ruby>` is stripped before tokenizing so the page's reading doesn't double-render; side panel per-tab open/sub-tab state + a tokenize guard so a tab is only tokenized when the panel is open on it, plus page restore on close — see notes below)
+- **Last Updated**: 2026-12-08 (first-run language setup gate, brand link to languageplayer.io, logged-out person icon, on-demand content-script injection for tabs opened before install + reload hint, plus the 2026-10-18 page reader tokenizes a wrapper's own paragraph runs — aozora-style bare `<div>` bodies with heading sub-blocks are no longer dropped by the leaf-only filter, and existing `<ruby>` is stripped before tokenizing so the page's reading doesn't double-render; side panel per-tab open/sub-tab state + a tokenize guard so a tab is only tokenized when the panel is open on it, plus page restore on close — see notes below)
 - **Scope**: Chrome Extension (`apps/chrome-extension/`)
 - **See also**:
   - `apps/chrome-extension/src/content-entry.js` — entry point, all platform logic
@@ -892,6 +892,66 @@ optional permission, host match, download flow, remote stylesheet, or remote
 code path. `node apps/chrome-extension/build.mjs` generates the side-panel and
 page bundles, copies both stylesheets, and bumps only the extension build
 component in `manifest.json`.
+
+---
+
+## On-demand Content-Script Injection (tabs opened before the extension)
+
+Manifest `content_scripts` are injected by Chrome only into documents loaded
+after install/update. A tab that was already open when the extension was
+installed (or reloaded from `chrome://extensions`) has no content script, so
+`chrome.tabs.sendMessage` rejects with *"Could not establish connection.
+Receiving end does not exist."* and the side panel can neither read nor
+tokenize the page. Instead of asking the learner to reopen the tab, the
+background injects the missing bundles on demand.
+
+```
+side panel opens
+   └─ chrome.sidePanel.onOpened
+        └─ ensureContentScripts(tabId)
+             ├─ tabs.get → skip restricted URLs; skip status === 'loading'
+             │   (manifest scripts are about to arrive — a second copy would
+             │    duplicate every listener)
+             ├─ probe: chrome.scripting.executeScript(func) in the tab's
+             │   ISOLATED world reads window.__lpvInjected markers
+             ├─ insertCSS(dist/content.css)
+             ├─ executeScript(page-content.js + page-dictionary.js) if missing
+             ├─ executeScript(content.js) if a supported video host and missing
+             └─ record the tab in injectedTabs (reported as injectedOnDemand)
+        └─ notifyTabPanelOpenState(tabId, true)
+```
+
+- **Markers**: each injected bundle records itself at the top of its file as
+  both `window.__lpvInjected.<bundle> = true` (`content-entry.js` →
+  `contentEntry`, `page-content.js` → `pageContent`, `page-dictionary.tsx` →
+  `pageDictionary`) and a `data-lpv-injected` token on `<html>`. The probe is
+  `chrome.scripting.executeScript({ func })` in the default ISOLATED world and
+  reads BOTH: the DOM copy is shared across worlds, so the probe cannot be
+  wrong about "already injected" even if its world differs from the content
+  script's. A same-service-worker-lifetime `injectedTabs` fast path skips the
+  probe entirely for a tab already injected at the same URL.
+- **Never twice**: `ensureContentScripts` de-duplicates concurrent callers with
+  an in-flight promise map per tab, and the marker probe prevents re-injecting
+  an already-live bundle. Tabs still `loading` are skipped on purpose — the
+  manifest injection is what will run.
+- **Panel-side recovery**: a `getPanelState` pull that finds no receiver asks the
+  background to inject once per tab (`ensureContentScript` message) and lets the
+  500 ms retry loop re-pull. If the content script answers without a mode (the
+  page finished loading after the panel opened, so the `onOpened` assert reached
+  nothing), the side panel asserts `panelOpenState {open:true}` itself — it is
+  authoritative proof the panel is open. The background also re-asserts the open
+  state on `tabs.onUpdated status === 'complete'` while the panel is open on
+  that tab.
+- **Reload hint**: injected tabs are tracked in the background session
+  (`injectedTabs`, cleared on navigation/close) and reported to the side panel by
+  `getSidePanelState` as `injectedOnDemand`. When detection still fails on such a
+  tab — chiefly Netflix, whose `JSON.parse` hook must run at `document_start` and
+  cannot be replayed into a live player — the panel shows a dismissible,
+  per-tab-load hint with a Refresh action (`chrome.tabs.reload`). This is the
+  "close and reopen the tab" guidance, surfaced only when it is actually needed.
+- **Permissions**: unchanged. `scripting` and the existing `http/https` host
+  permissions already allow this; no new manifest entry is added
+  (`scripts/check-extension-permissions.mjs` still passes).
 
 ---
 

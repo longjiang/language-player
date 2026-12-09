@@ -1475,6 +1475,7 @@
         "recognizing_text": "テキストを認識しています…",
         "redirecting_to_language_selection": "言語選択へ移動しています...",
         "regenerate_removed_turns": "{n, plural, other {再生成により以降の返信 # 件が削除され、会話はここから続きます。}}",
+        "reload_for_content_script": "このタブは Language Player のインストール前から開いていました。ここで拡張機能を使うにはページを再読み込みしてください。",
         "remove_admin_confirm": "このユーザーの管理者権限を削除しますか？管理者コンソールにログインできなくなります。",
         "remove_subscription_confirm": "このサブスクリプションを削除しますか？この操作は元に戻せません。",
         "renewal_failed_contact_support": "更新に失敗しました。カスタマーサポートにお問い合わせください。",

@@ -884,5 +884,11 @@
   },
   "languageRequired": {
     "message": "Choose a language first"
+  },
+  "reloadNotice": {
+    "message": "This tab was open before Language Player was installed. Refresh the page to use the extension here."
+  },
+  "refresh": {
+    "message": "Refresh"
   }
 }

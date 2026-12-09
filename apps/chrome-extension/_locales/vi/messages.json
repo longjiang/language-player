@@ -884,5 +884,11 @@
   },
   "languageRequired": {
     "message": "Chọn ngôn ngữ trước"
+  },
+  "reloadNotice": {
+    "message": "Tab này đã mở trước khi Language Player được cài đặt. Hãy tải lại trang để dùng tiện ích tại đây."
+  },
+  "refresh": {
+    "message": "Làm mới"
   }
 }

@@ -1475,6 +1475,7 @@
         "recognizing_text": "Riconoscimento del testo…",
         "redirecting_to_language_selection": "Ti stiamo portando alla selezione della lingua...",
         "regenerate_removed_turns": "{n, plural, one {La rigenerazione ha rimosso # risposta successiva, la conversazione riprende da qui.} other {La rigenerazione ha rimosso # risposte successive, la conversazione riprende da qui.}}",
+        "reload_for_content_script": "Questa scheda era già aperta quando è stata installata Language Player. Aggiorna la pagina per usare l’estensione qui.",
         "remove_admin_confirm": "Rimuovere l'accesso amministratore di questo utente? Non potrà più accedere alla console di amministrazione.",
         "remove_subscription_confirm": "Rimuovere questo abbonamento? Questa azione non può essere annullata.",
         "renewal_failed_contact_support": "Rinnovo fallito. Si prega di contattare l'assistenza clienti.",

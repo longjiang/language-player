@@ -884,5 +884,11 @@
   },
   "languageRequired": {
     "message": "Najpierw wybierz język"
+  },
+  "reloadNotice": {
+    "message": "Ta karta była otwarta przed zainstalowaniem Language Player. Odśwież stronę, aby użyć rozszerzenia."
+  },
+  "refresh": {
+    "message": "Odśwież"
   }
 }

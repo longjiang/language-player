@@ -169,6 +169,19 @@ function SidePanelApp() {
    *  which case the tabbed panel is replaced by the setup gate and the tab is
    *  not claimed for subtitle detection or page tokenization. */
   const [needsLanguageSetup, setNeedsLanguageSetup] = useState<boolean | null>(null);
+  /** True when the background had to inject this tab's content scripts on
+   *  demand (the tab was open before the extension was installed/reloaded).
+   *  Drives the "refresh the page" hint when detection still fails — e.g.
+   *  Netflix needs its MAIN-world hook at document_start, which cannot be
+   *  replayed into a live player. */
+  const [injectedOnDemand, setInjectedOnDemand] = useState(false);
+  const [reloadHintDismissed, setReloadHintDismissed] = useState(false);
+  /** Tabs we already asked the background to inject (one ask per tab). */
+  const ensureRequestedTabsRef = useRef<Set<number>>(new Set());
+  /** Tabs where we already asserted `panelOpenState {open:true}` directly, for
+   *  a page that finished loading after the panel opened (the background's
+   *  onOpened assert reached no content script yet). */
+  const openStateAssertedTabsRef = useRef<Set<number>>(new Set());
   /** Auto-recovery poll counter (caps the retry loop before showing an error). */
   const panelPollCountRef = useRef(0);
   const pageModalEventRef = useRef<(event: any) => void>(() => {});
@@ -188,12 +201,16 @@ function SidePanelApp() {
   /** Ask the background whether the panel is currently open and on which tab.
    *  On a tab switch the background resets this synchronously, so returning
    *  `false`/`other-tab` prevents the side panel from claiming the new tab. */
-  const getPanelOpenState = useCallback(async (): Promise<{ open: boolean; tabId: number | null }> => {
+  const getPanelOpenState = useCallback(async (forTabId?: number | null): Promise<{ open: boolean; tabId: number | null; injectedOnDemand: boolean }> => {
     try {
-      const res: any = await chrome.runtime.sendMessage({ action: 'getSidePanelState' });
-      return { open: res?.open === true, tabId: res?.tabId ?? null };
+      const res: any = await chrome.runtime.sendMessage({ action: 'getSidePanelState', tabId: forTabId ?? undefined });
+      return {
+        open: res?.open === true,
+        tabId: res?.tabId ?? null,
+        injectedOnDemand: res?.injectedOnDemand === true,
+      };
     } catch {
-      return { open: false, tabId: null };
+      return { open: false, tabId: null, injectedOnDemand: false };
     }
   }, []);
 
@@ -225,13 +242,36 @@ function SidePanelApp() {
         setPanelLoading(false);
       } else {
         // Content script is present but reports no active mode yet (panelOpen /
-        // pageTranslationTabOpen lifecycle not asserted, or a stale tab). Leave
-        // panelLoading on so the retry loop re-pulls until it resolves.
+        // pageTranslationTabOpen lifecycle not asserted, or the page finished
+        // loading after the panel opened so the background's onOpened assert
+        // reached no listener). The side panel being open on this tab IS the
+        // authoritative signal (page-content.js trusts it over a stale close),
+        // so assert it once directly and let the retry loop resolve the mode.
+        if (!openStateAssertedTabsRef.current.has(tid)) {
+          openStateAssertedTabsRef.current.add(tid);
+          log('[SIDEPANEL] content script has no mode yet → asserting panelOpenState(true)', { tid });
+          chrome.tabs.sendMessage(tid, { action: 'panelOpenState', open: true }).catch(() => {});
+        }
+        // Leave panelLoading on so the retry loop re-pulls until it resolves.
       }
     } catch (err) {
       if (tid !== tabIdRef.current) return; // stale pull — ignore      // No content script (or not ready yet) — keep loading; the retry loop
       // recovers once the content script is injected / this tab is supported.
       const e = err as { message?: string } | undefined;
+      // No receiver: this tab predates the extension (or the extension was just
+      // reloaded). Ask the background to inject the missing bundles on demand
+      // and let the retry loop re-pull; the injected scripts are marker-guarded
+      // so this can never double-inject. SPEC-086 §11 / ARCH-019.
+      if (tid != null && !ensureRequestedTabsRef.current.has(tid)) {
+        ensureRequestedTabsRef.current.add(tid);
+        log('[SIDEPANEL] no content script → requesting on-demand injection', { tid });
+        chrome.runtime.sendMessage({ action: 'ensureContentScript', tabId: tid })
+          .then((res: any) => {
+            log('[SIDEPANEL] on-demand injection result', { tid, res });
+            if (res?.injected) setInjectedOnDemand(true);
+          })
+          .catch(() => {});
+      }
       // Capture the tab URL so we can tell whether the pull is aimed at a tab
       // that actually hosts our content script (video hosts) vs a tab that
       // legitimately has none (chrome://, the chrome Web Store, an unsupported
@@ -294,12 +334,17 @@ function SidePanelApp() {
         setVideoState(null);
         setPageState(null);
         setLookup(null);
+        // The injection hint is per tab-load; the next tab's state is pulled
+        // below (and re-derived from getSidePanelState).
+        setInjectedOnDemand(false);
+        setReloadHintDismissed(false);
         panelPollCountRef.current = 0;
       }
       // If the panel is not actually open on this tab right now (switching tabs
       // closes it), go neutral and don't pull/claim — the panel re-pulls when it
       // reopens on this tab (sidePanelOpenState {open:true}).
-      const st = await getPanelOpenState();
+      const st = await getPanelOpenState(target);
+      if (tabIdRef.current === target) setInjectedOnDemand(st.injectedOnDemand);
       if (!st.open || st.tabId !== target) {
         setPanelLoading(false);
         setPanelError(null);
@@ -394,10 +439,15 @@ function SidePanelApp() {
         setPanelOpen(msg.open === true);
         if (msg.open === true && msg.tabId === tabIdRef.current) {
           // Panel (re)opened on the current tab — re-pull fresh state (clears any
-          // stale "closed" neutral state or lingering poll error).
+          // stale "closed" neutral state or lingering poll error). The background
+          // posts this only AFTER awaiting on-demand injection, so re-reading the
+          // injection state here is race-free (unlike the mount-time query).
           panelPollCountRef.current = 0;
           setPanelError(null);
           setPanelLoading(true);
+          getPanelOpenState(tabIdRef.current)
+            .then((st) => { if (tabIdRef.current === msg.tabId) setInjectedOnDemand(st.injectedOnDemand); })
+            .catch(() => {});
           pullState(tabIdRef.current);
         }
       }
@@ -405,7 +455,7 @@ function SidePanelApp() {
     return () => {
       port.disconnect();
     };
-  }, [pullState]);
+  }, [pullState, getPanelOpenState]);
 
   // Keep the System theme in sync while the side panel remains open.
   useEffect(() => {
@@ -608,6 +658,16 @@ function SidePanelApp() {
     setMismatchDismissed(true);
   }, [videoState, pageState, mode, sendToTab]);
 
+  /** Reload the active tab. The background closes the panel on navigation, so
+   *  the learner reopens it afterwards and the fresh document's manifest
+   *  content scripts take over (the on-demand injection hint disappears). */
+  const reloadTab = useCallback(() => {
+    const tid = tabIdRef.current;
+    if (tid == null) return;
+    log('[SIDEPANEL] reload requested from on-demand-injection hint', { tid });
+    chrome.tabs.reload(tid).catch(() => {});
+  }, []);
+
   const mismatch =
     (mode === 'video' && videoState?.mismatch) || (mode === 'page' && pageState?.mismatch) || null;
   const mismatchShown = mismatch && !mismatchDismissed ? mismatch : null;
@@ -618,6 +678,16 @@ function SidePanelApp() {
   const subtitleStatus = videoState?.cues?.length
     ? 'ready'
     : (videoState?.subtitleStatus || 'idle');
+
+  // On-demand injection hint (SPEC-086 §11): the tab was open before the
+  // extension was installed, so the background injected the content scripts
+  // after the fact. Most surfaces recover; Netflix-style detection needs its
+  // document_start MAIN-world hook and cannot, so when detection is still empty
+  // (or the mode never resolves) offer a reload instead of looking broken.
+  const contentNeedsReload = (mode === 'video' && subtitleStatus !== 'ready' && subtitleStatus !== 'detecting')
+    || (mode === 'page' && activeTab === 'page-translation' && (!!panelError || pageState?.pageTranslationStatus === 'error'))
+    || (mode === null && !!panelError);
+  const reloadHintShown = languageReady && injectedOnDemand && !reloadHintDismissed && contentNeedsReload;
   // Diagnostic (readable when pasted): if the subtitles tab lands on the
   // mode-unresolved terminal, log the state plainly so we can confirm whether the
   // page-reader "cannot translate page" message ever appears here after the fix.
@@ -844,6 +914,23 @@ function SidePanelApp() {
             </button>
             <button className="lpv-mismatch-dismiss-btn" onClick={() => setMismatchDismissed(true)}>
               {t('close')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {reloadHintShown && (
+        <div className="lpv-reload-banner" role="status">
+          <span className="lpv-reload-text">{t('reloadNotice')}</span>
+          <div className="lpv-reload-actions">
+            <Button variant="outline" size="sm" onClick={reloadTab}>{t('refresh')}</Button>
+            <button
+              type="button"
+              className="lpv-reload-dismiss"
+              aria-label={t('close')}
+              onClick={() => setReloadHintDismissed(true)}
+            >
+              ×
             </button>
           </div>
         </div>

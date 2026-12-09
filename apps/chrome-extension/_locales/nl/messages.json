@@ -884,5 +884,11 @@
   },
   "languageRequired": {
     "message": "Kies eerst een taal"
+  },
+  "reloadNotice": {
+    "message": "Dit tabblad was al geopend voordat Language Player werd geïnstalleerd. Vernieuw de pagina om de extensie hier te gebruiken."
+  },
+  "refresh": {
+    "message": "Vernieuwen"
   }
 }

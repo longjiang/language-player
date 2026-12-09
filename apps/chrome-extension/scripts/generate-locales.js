@@ -143,6 +143,8 @@ const CSV_LOOKUP = {
   'popupNoTranscript': 'subtitle.subtitles_unavailable',
   // Language switch modal
   // First-run language setup gate (SPEC-086 §2.4)
+  'reloadNotice': 'msg.reload_for_content_script',
+  'refresh': 'action.refresh',
   'chooseLanguages': 'msg.choose_languages',
   'welcomeTitle': 'title.welcome',
   'continue': 'action.continue',

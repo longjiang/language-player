@@ -1475,6 +1475,7 @@
         "recognizing_text": "Mengenali teks…",
         "redirecting_to_language_selection": "Mengalihkan Anda ke pemilihan bahasa...",
         "regenerate_removed_turns": "{n, plural, other {Regenerasi menghapus # balasan berikutnya, percakapan dilanjutkan dari sini.}}",
+        "reload_for_content_script": "Tab ini sudah terbuka sebelum Language Player dipasang. Muat ulang halaman untuk memakai ekstensi di sini.",
         "remove_admin_confirm": "Hapus akses admin pengguna ini? Mereka tidak akan bisa lagi masuk ke konsol admin.",
         "remove_subscription_confirm": "Hapus langganan ini? Tindakan ini tidak dapat dibatalkan.",
         "renewal_failed_contact_support": "Pembaruan gagal. Silakan hubungi dukungan pelanggan.",

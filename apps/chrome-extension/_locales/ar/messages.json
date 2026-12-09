@@ -884,5 +884,11 @@
   },
   "languageRequired": {
     "message": "اختر لغة أولاً"
+  },
+  "reloadNotice": {
+    "message": "تم فتح هذا التبويب قبل تثبيت Language Player. أعد تحميل الصفحة لاستخدام الإضافة هنا."
+  },
+  "refresh": {
+    "message": "تحديث"
   }
 }

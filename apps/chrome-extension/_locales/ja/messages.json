@@ -884,5 +884,11 @@
   },
   "languageRequired": {
     "message": "先に言語を選択してください"
+  },
+  "reloadNotice": {
+    "message": "このタブは Language Player のインストール前から開いていました。ここで拡張機能を使うにはページを再読み込みしてください。"
+  },
+  "refresh": {
+    "message": "更新"
   }
 }

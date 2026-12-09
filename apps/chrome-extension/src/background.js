@@ -85,6 +85,152 @@ chrome.webRequest.onCompleted.addListener(
 const readyTabs = new Set();
 const tabIdMap = {};
 
+// ── On-demand content-script injection (SPEC-086 §11 / ARCH-019) ─────────────
+// Manifest `content_scripts` only run on documents loaded AFTER the extension is
+// installed/updated. A tab that was already open at install has no content
+// script, so every chrome.tabs.sendMessage to it rejects with "Could not
+// establish connection. Receiving end does not exist." — the side panel could
+// then neither read the page nor tokenize it until the learner reloaded the tab.
+// We inject the same bundles the manifest declares, but only the ones the tab is
+// missing, and never twice: the injected bundles set a marker in their isolated
+// world and we probe it before injecting.
+const PAGE_SCRIPT_FILES = ['dist/page-content.js', 'dist/page-dictionary.js'];
+const VIDEO_SCRIPT_FILES = ['dist/content.js'];
+const CONTENT_CSS_FILES = ['dist/content.css'];
+const VIDEO_HOST_RE = /(^|\.)(netflix\.com|primevideo\.com|amazon\.(com|co\.uk|de|co\.jp)|youtube\.com|disneyplus\.com|hulu\.com|max\.com|hbonow\.com|hbomax\.com)$/i;
+
+/** Tabs whose content scripts we injected on demand after the fact. Used to tell
+ *  the side panel that this tab predates the install, so it can offer a reload
+ *  when detection still fails (e.g. Netflix needs its MAIN-world hook at
+ *  document_start). Cleared on navigation/close. */
+const injectedTabs = new Map(); // tabId -> { url, injectedAt }
+
+/** Only ordinary http(s) pages can be scripted; chrome://, the Web Store and
+ *  other privileged documents reject chrome.scripting calls. */
+function isInjectableUrl(url) {
+    return typeof url === 'string' && /^https?:\/\//i.test(url);
+}
+
+function isVideoHostUrl(url) {
+    try {
+        return VIDEO_HOST_RE.test(new URL(url).hostname);
+    } catch {
+        return false;
+    }
+}
+
+/** Read the injected-bundle markers from the tab. The bundles write them both
+ *  to a `window` global and to a `data-lpv-injected` attribute on <html>; the
+ *  probe reads both because the DOM is shared across worlds, so the result is
+ *  correct regardless of which world chrome.scripting lands in. */
+async function probeContentScripts(tabId) {
+    const [result] = await chrome.scripting.executeScript({
+        target: { tabId },
+        func: () => {
+            const html = document.documentElement;
+            const domBundles = new Set(
+                ((html && html.getAttribute('data-lpv-injected')) || '').split(',').filter(Boolean),
+            );
+            const globalBundles = window.__lpvInjected || {};
+            return {
+                contentEntry: domBundles.has('contentEntry') || globalBundles.contentEntry === true,
+                pageContent: domBundles.has('pageContent') || globalBundles.pageContent === true,
+                pageDictionary: domBundles.has('pageDictionary') || globalBundles.pageDictionary === true,
+            };
+        },
+    });
+    return result?.result || { contentEntry: false, pageContent: false, pageDictionary: false };
+}
+
+/** In-flight de-duplication: panel open + panel retry + onOpened can all ask at
+ *  once, and a double injection would double every listener/timer. */
+const ensureInFlight = new Map(); // tabId -> Promise<result>
+
+function ensureContentScripts(tabId) {
+    if (tabId == null) return Promise.resolve({ injected: false, reason: 'no-tab' });
+    const running = ensureInFlight.get(tabId);
+    if (running) return running;
+    const task = doEnsureContentScripts(tabId).finally(() => ensureInFlight.delete(tabId));
+    ensureInFlight.set(tabId, task);
+    return task;
+}
+
+async function doEnsureContentScripts(tabId) {
+    let tabUrl = '';
+    let tabStatus = '';
+    try {
+        const tab = await chrome.tabs.get(tabId);
+        tabUrl = tab?.url || tab?.pendingUrl || '';
+        tabStatus = tab?.status || '';
+    } catch {
+        return { injected: false, reason: 'tab-gone' };
+    }
+    if (tabStatus === 'loading') {
+        // The document has not finished loading, so its manifest content_scripts
+        // are still going to be injected by Chrome. Injecting now would create a
+        // second copy of every listener (the manifest injection cannot know
+        // about ours), so wait for the normal injection instead.
+        return { injected: false, reason: 'tab-loading', url: tabUrl };
+    }
+    if (!isInjectableUrl(tabUrl)) {
+        console.log('[LP Extension] [BG] on-demand injection skipped (restricted url)', { tabId, tabUrl });
+        return { injected: false, reason: 'restricted-url', url: tabUrl };
+    }
+    const alreadyInjected = injectedTabs.get(tabId);
+    if (alreadyInjected && alreadyInjected.url === tabUrl) {
+        // Same document, same service-worker lifetime: we injected it already.
+        // Cheap and probe-independent, so a failing probe can never cause a
+        // second injection (which would double every listener/timer).
+        return { injected: false, reason: 'already-injected', url: tabUrl };
+    }
+
+    let state;
+    try {
+        state = await probeContentScripts(tabId);
+    } catch (err) {
+        console.log('[LP Extension] [BG] on-demand injection probe failed', { tabId, tabUrl, err: err?.message });
+        return { injected: false, reason: 'probe-failed', url: tabUrl };
+    }
+
+    const videoHost = isVideoHostUrl(tabUrl);
+    const needPageScripts = !state.pageContent || !state.pageDictionary;
+    const needVideoScript = videoHost && !state.contentEntry;
+    if (!needPageScripts && !needVideoScript) {
+        return { injected: false, reason: 'already-injected', videoHost, url: tabUrl };
+    }
+
+    // CSS first, so page tokens / the dictionary modal are styled the moment the
+    // scripts render. insertCSS is idempotent enough for the once-per-tab case.
+    try {
+        await chrome.scripting.insertCSS({ target: { tabId }, files: CONTENT_CSS_FILES });
+    } catch (err) {
+        console.log('[LP Extension] [BG] on-demand insertCSS failed', { tabId, err: err?.message });
+    }
+    try {
+        if (needPageScripts) {
+            await chrome.scripting.executeScript({ target: { tabId }, files: PAGE_SCRIPT_FILES });
+        }
+        if (needVideoScript) {
+            await chrome.scripting.executeScript({ target: { tabId }, files: VIDEO_SCRIPT_FILES });
+        }
+    } catch (err) {
+        console.log('[LP Extension] [BG] on-demand injection failed', { tabId, tabUrl, err: err?.message });
+        return { injected: false, reason: 'injection-failed', error: err?.message, url: tabUrl };
+    }
+
+    injectedTabs.set(tabId, { url: tabUrl, injectedAt: Date.now() });
+    console.log('[LP Extension] [BG] on-demand content-script injection', {
+        tabId,
+        tabUrl,
+        videoHost,
+        injected: {
+            pageContent: needPageScripts ? PAGE_SCRIPT_FILES : [],
+            contentEntry: needVideoScript ? VIDEO_SCRIPT_FILES : [],
+        },
+    });
+    return { injected: true, videoHost, url: tabUrl };
+}
+
 // ── Side panel (chrome.sidePanel) ─────────────────────────────────────────
 // The side panel page (src/sidepanel.html) connects a long-lived runtime port
 // on load and disconnects on close. Content scripts push panel state through
@@ -151,7 +297,13 @@ if (chrome.sidePanel?.onOpened) {
     sidePanelOpen = true;
     sidePanelTabId = resolvedTabId;
     sidePanelWindowId = windowId;
-    if (resolvedTabId != null) notifyTabPanelOpenState(resolvedTabId, true);
+    if (resolvedTabId != null) {
+      // A tab that was already open when the extension was installed has no
+      // content script; inject it before asserting the panel-open state so the
+      // first pull resolves instead of failing until a page reload.
+      await ensureContentScripts(resolvedTabId);
+      notifyTabPanelOpenState(resolvedTabId, true);
+    }
     try { sidePanelPort?.postMessage({ action: 'sidePanelOpenState', open: true, tabId: resolvedTabId }); } catch {}
   });
 }
@@ -282,12 +434,28 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         sendResponse({ tabId: sender.tab?.id });
     } else if (request.action === "getTabId") {
         sendResponse(sender.tab?.id || null);
+    } else if (request.action === "ensureContentScript") {
+        // The side panel asks for on-demand injection when a message to the
+        // active tab finds no receiver (pre-existing tab / extension reload).
+        const tabId = request.tabId ?? sender.tab?.id;
+        ensureContentScripts(tabId)
+            .then((result) => sendResponse(result || {}))
+            .catch((err) => sendResponse({ injected: false, reason: 'error', error: err?.message }));
+        return true; // async
     } else if (request.action === "getSidePanelState") {
         // The side panel asks whether the panel is currently open and on which
         // tab, before it claims page-translation/subtitles mode on the active
         // tab. On a tab switch the background resets this synchronously, so a
         // stale side panel can never tokenize a tab the panel isn't on.
-        sendResponse({ open: sidePanelOpen, tabId: sidePanelTabId });
+        // `injectedOnDemand` tells the side panel this tab predates the install
+        // (or the extension was reloaded on it), so a still-empty detection
+        // state can offer a page reload instead of looking broken.
+        const queriedTabId = request.tabId ?? sidePanelTabId;
+        sendResponse({
+            open: sidePanelOpen,
+            tabId: sidePanelTabId,
+            injectedOnDemand: queriedTabId != null && injectedTabs.has(queriedTabId),
+        });
     } else if (request.action === "loadSubtitlesInTab") {
         // Popup wants to load a specific subtitle in the active tab
         chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
@@ -533,6 +701,8 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 // Clear detected subtitles when tab is closed
 chrome.tabs.onRemoved.addListener((tabId) => {
     clearDetectedSubtitlesByTab(tabId);
+    injectedTabs.delete(tabId);
+    ensureInFlight.delete(tabId);
     updateBadge();
 });
 
@@ -540,6 +710,9 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
     if (changeInfo.status === 'loading') {
         clearDetectedSubtitlesByTab(tabId);
+        // A navigation gets fresh manifest content scripts, and the reload hint
+        // no longer applies to the new document.
+        injectedTabs.delete(tabId);
         updateBadge();
         // Close the side panel on page navigation. The panel's port stays
         // connected across a reload, so leaving it open would keep firing
@@ -548,6 +721,15 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
         // deliberate user action (icon / shortcut / token click).
         if (sidePanelOpen && tabId === sidePanelTabId) {
             closeSidePanelIfOpen();
+        }
+    } else if (changeInfo.status === 'complete') {
+        // The panel can be opened while its tab is still loading; the onOpened
+        // panel-open assert then reached no content script. Re-assert it once
+        // the document is complete so the freshly injected content script can
+        // answer getPanelState (page-content.js requires panelOpen before it
+        // reports page mode). Only while the panel is still open on this tab.
+        if (sidePanelOpen && tabId === sidePanelTabId) {
+            notifyTabPanelOpenState(tabId, true);
         }
     }
 });

@@ -884,5 +884,11 @@
   },
   "languageRequired": {
     "message": "請先選擇語言"
+  },
+  "reloadNotice": {
+    "message": "此分頁在安裝 Language Player 之前就已開啟。請重新整理頁面以便在此使用擴充功能。"
+  },
+  "refresh": {
+    "message": "重新整理"
   }
 }

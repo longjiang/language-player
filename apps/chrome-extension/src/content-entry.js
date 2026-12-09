@@ -18,6 +18,28 @@ import {
 import { t, setLocale, getLocaleVersion, log, logwarn, logerr } from './i18n';
 import langNames from '../dist/lang-names.json';
 
+
+// ── On-demand injection marker ────────────────────────────────────────────
+// Static manifest content_scripts only run on documents loaded AFTER install /
+// update, so a tab that was already open when the extension was installed has
+// no content script. background.js probes this marker before re-injecting the
+// bundle on demand, so a tab is never injected twice. It is written both as a
+// window global (debugging) and as a DOM attribute on <html>, because the probe
+// runs through chrome.scripting and must not depend on which JS world it lands
+// in — the DOM is shared. ARCH-019 / SPEC-086 §11.
+window.__lpvInjected = window.__lpvInjected || {};
+window.__lpvInjected.contentEntry = true;
+try {
+  const injectedRoot = document.documentElement;
+  if (injectedRoot) {
+    const injectedBundles = new Set(
+      (injectedRoot.getAttribute('data-lpv-injected') || '').split(',').filter(Boolean),
+    );
+    injectedBundles.add('contentEntry');
+    injectedRoot.setAttribute('data-lpv-injected', [...injectedBundles].join(','));
+  }
+} catch {}
+
 // ── Site detection ───────────────────────────────────────────────────────
 const isYouTube = /youtube\.com/.test(location.hostname);
 const isPrimeVideo = /primevideo\.com|amazon\.(com|co\.uk|de|co\.jp)/.test(location.hostname);

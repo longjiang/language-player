@@ -884,5 +884,11 @@
   },
   "languageRequired": {
     "message": "Choisissez d’abord une langue"
+  },
+  "reloadNotice": {
+    "message": "Cet onglet était déjà ouvert lors de l’installation de Language Player. Actualisez la page pour utiliser l’extension ici."
+  },
+  "refresh": {
+    "message": "Actualiser"
   }
 }

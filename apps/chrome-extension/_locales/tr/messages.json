@@ -884,5 +884,11 @@
   },
   "languageRequired": {
     "message": "Önce bir dil seçin"
+  },
+  "reloadNotice": {
+    "message": "Bu sekme Language Player yüklenmeden önce açılmıştı. Uzantıyı burada kullanmak için sayfayı yenileyin."
+  },
+  "refresh": {
+    "message": "Yenile"
   }
 }

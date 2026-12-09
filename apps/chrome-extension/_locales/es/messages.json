@@ -884,5 +884,11 @@
   },
   "languageRequired": {
     "message": "Elige primero un idioma"
+  },
+  "reloadNotice": {
+    "message": "Esta pestaña ya estaba abierta cuando se instaló Language Player. Actualiza la página para usar la extensión aquí."
+  },
+  "refresh": {
+    "message": "Actualizar"
   }
 }

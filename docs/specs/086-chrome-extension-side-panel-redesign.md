@@ -11,6 +11,10 @@
 - **Depends on**: SPEC-027, SPEC-028, SPEC-033, SPEC-035, SPEC-039, SPEC-041, SPEC-075, ADR-0003, ADR-0011, ADR-0015, ADR-0017
 - **Web references**: apps/web/src/components/layout/, apps/web/src/components/ui/, apps/web/src/components/dictionary/, apps/web/src/components/about/, apps/web/src/app/[l1]/[l2]/settings/, and apps/web/src/app/docs/
 - **Architecture reference**: docs/arch/019-chrome-extension-architecture.md
+- **Last Updated**: 2026-12-08 — top-bar brand is the web destination (§2.1),
+  logged-out profile trigger is the muted person icon (§2.1), first-run language
+  setup gate with no default pair (§2.4), on-demand content-script injection for
+  tabs opened before the extension plus the reload hint (§11.1)
 
 ## Overview
 
@@ -475,8 +479,50 @@ New or revised runtime messages should be explicit and typed/documented in exten
 - panelSeek
 - pageFollowLink
 - changeLanguage
+- ensureContentScript
+- getSidePanelState (extended with `injectedOnDemand`)
 
 Every message must be safe when the active tab has no content script, is a restricted Chrome page, or navigates while a request is in flight. The side panel must degrade to a retry or unsupported state rather than throw an unhandled promise rejection.
+
+### 11.1 Tabs opened before the extension (on-demand content-script injection)
+
+Manifest `content_scripts` only run on documents loaded **after** the extension
+is installed or updated. A tab that was already open has no content script, so
+every `chrome.tabs.sendMessage` to it rejects with *“Could not establish
+connection. Receiving end does not exist.”* — the side panel can then neither
+read the page nor tokenize it until the learner reloads the tab. Telling the
+learner to reopen the tab is a last resort, not the design.
+
+1. The background owns `ensureContentScripts(tabId)`. It reads the tab, skips
+   restricted URLs (`chrome://`, the Web Store, extension pages) and tabs that
+   are still `loading` (their manifest scripts are about to be injected by
+   Chrome, and injecting a second copy would double every listener), then probes
+   the tab for per-bundle markers the injected bundles set (a
+   `data-lpv-injected` attribute on `<html>` plus a `window.__lpvInjected`
+   global; the DOM copy is what the probe reads, so the result does not depend
+   on which JS world `chrome.scripting` lands in). Only missing bundles are injected with
+   `chrome.scripting.executeScript` (files: `dist/page-content.js` +
+   `dist/page-dictionary.js` everywhere; `dist/content.js` on a supported video
+   host), with `chrome.scripting.insertCSS` for `dist/content.css` first.
+2. Injection is serialized per tab (in-flight promise map) and marker-guarded,
+   so the panel-open path, the panel retry path, and the tab's own manifest
+   injection can never run a bundle twice.
+3. `chrome.sidePanel.onOpened` awaits injection before asserting
+   `panelOpenState {open:true}` to the tab; the side panel also asks for
+   injection once per tab when a `getPanelState` pull finds no receiver, and
+   asserts `panelOpenState {open:true}` itself if the content script answers
+   without a mode (a page that finished loading after the panel opened).
+   `chrome.tabs.onUpdated` `status === 'complete'` re-asserts the open state
+   while the panel is open on that tab.
+4. Injected tabs are recorded in the background and reported as
+   `injectedOnDemand` by `getSidePanelState`. When detection still fails on such
+   a tab — most importantly Netflix, whose MAIN-world `JSON.parse` hook must run
+   at `document_start` and cannot be replayed into a live player — the panel
+   shows a dismissible hint (“This tab was open before Language Player was
+   installed. Refresh the page…”), plus a Refresh action that reloads the tab.
+   The hint is per tab-load and disappears after navigation.
+5. This adds no permission, host match, or remote code: `scripting` and the
+   existing `http/https` host permissions already cover it (SPEC-086 §1.3).
 
 ## 12. Accessibility and interaction requirements
 

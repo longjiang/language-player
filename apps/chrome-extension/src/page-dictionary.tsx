@@ -7,6 +7,27 @@
  * isolated extension document.
  */
 
+// ── On-demand injection marker ────────────────────────────────────────────
+// Static manifest content_scripts only run on documents loaded AFTER install /
+// update, so a tab that was already open when the extension was installed has
+// no content script. background.js probes this marker before re-injecting the
+// bundle on demand, so a tab is never injected twice. It is written both as a
+// window global (debugging) and as a DOM attribute on <html>, because the probe
+// runs through chrome.scripting and must not depend on which JS world it lands
+// in — the DOM is shared. ARCH-019 / SPEC-086 §11.
+window.__lpvInjected = window.__lpvInjected || {};
+window.__lpvInjected.pageDictionary = true;
+try {
+  const injectedRoot = document.documentElement;
+  if (injectedRoot) {
+    const injectedBundles = new Set(
+      (injectedRoot.getAttribute('data-lpv-injected') || '').split(',').filter(Boolean),
+    );
+    injectedBundles.add('pageDictionary');
+    injectedRoot.setAttribute('data-lpv-injected', [...injectedBundles].join(','));
+  }
+} catch {}
+
 const MESSAGE_SOURCE = 'language-player-page-dictionary';
 const FRAME_ID = 'lpv-page-dictionary-frame';
 const frameUrl = chrome.runtime.getURL('src/page-dictionary-frame.html');

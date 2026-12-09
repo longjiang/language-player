@@ -884,5 +884,11 @@
   },
   "languageRequired": {
     "message": "Scegli prima una lingua"
+  },
+  "reloadNotice": {
+    "message": "Questa scheda era già aperta quando è stata installata Language Player. Aggiorna la pagina per usare l’estensione qui."
+  },
+  "refresh": {
+    "message": "Aggiorna"
   }
 }

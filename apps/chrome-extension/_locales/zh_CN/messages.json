@@ -884,5 +884,11 @@
   },
   "languageRequired": {
     "message": "请先选择语言"
+  },
+  "reloadNotice": {
+    "message": "此标签页在安装 Language Player 之前就已打开。请刷新页面以便在此使用扩展程序。"
+  },
+  "refresh": {
+    "message": "刷新"
   }
 }

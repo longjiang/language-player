@@ -884,5 +884,11 @@
   },
   "languageRequired": {
     "message": "Pilih bahasa dulu"
+  },
+  "reloadNotice": {
+    "message": "Tab ini sudah terbuka sebelum Language Player dipasang. Muat ulang halaman untuk memakai ekstensi di sini."
+  },
+  "refresh": {
+    "message": "Segarkan"
   }
 }
