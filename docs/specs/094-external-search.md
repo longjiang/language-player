@@ -10,7 +10,7 @@
 - **ROADMAP Phase**: Phase 4 (Reading) — dictionary popup
 - **Web ref**: `apps/web/src/components/dictionary-popup.tsx` (image button), Classic `zerotohero-nuxt/components/LookUpIn.vue` + `EntryExternal.vue`
 - **Mobile ref**: `apps/mobile/components/dictionary/DictionaryPopup.tsx` (image button)
-- **Extension ref**: `apps/chrome-extension/src/components/DictionaryCard.tsx` (two hardcoded unscoped Google-Images links today) — pending
+- **Extension ref**: `apps/chrome-extension/src/components/DictionaryCard.tsx` — implemented (`a8a3bfa39`, `b37a1910b`)
 
 ## Overview
 
@@ -215,7 +215,7 @@ New keys (all 18 locales): `action.external_search` ("External Search") and `ext
 - **Expanded** — the panel lists grouped links. A group with no applicable links is omitted entirely. If no links apply at all (unlikely — Bing Images and Wikipedia always apply), the button is hidden.
 - **Loading / error** — none; the list is computed synchronously from static templates.
 - **Unreachable target** — from mainland China the Google Images link does not open and its favicon is blank; the Bing Images link beside it works. Bing is first for that reason (ADR-0046, 2026-10-05 amendment).
-- **Chrome extension (pending)** — no External Search button today; the popup shows two Google-only image links, so the "unreachable target" state has no Bing fallback there. Fixed by SPEC-135 EXT-26/EXT-27.
+- **Chrome extension (implemented, SPEC-135 EXT-26/EXT-27)** — the panel is rendered and both image links are L2-scoped with Bing first, so the "unreachable target" state has the Bing fallback there too.
 
 ## Dependencies
 

@@ -4,7 +4,7 @@
 
 - **Spec ID**: SPEC-132
 - **Feature**: The token popup dictionary looks every lemma analysis up, in the tokenizer's order, instead of stopping at the first one — so French `fréquente` shows both `fréquent` (adjective) and `fréquenter` (verb), not just the first. Applies to every popup surface: web, mobile and the Chrome extension.
-- **Status**: complete (web + mobile, 2026-12-08); **Chrome extension in scope but pending** — tracked as SPEC-135 EXT-1 / EXT-2
+- **Status**: complete (web + mobile, 2026-12-08; Chrome extension, 2026-12-09 in `d1cb34943`) — extension items SPEC-135 EXT-1 / EXT-2
 - **Created**: 2026-12-08
 - **ROADMAP Phase**: Phase 4 — Dictionary
 - **Governing decisions**: [ARCH-007](../arch/007-nextjs-dictionary-architecture.md) (§ Lemmatizer Schema — `lemmas[]` is always an array and exists precisely to carry homograph analyses such as French `lit` → `lire` | `lit`; § Popup Entry Selection), [ARCH-017](../arch/017-tokenization-batch-lookup-pipeline.md) (batch lookup pre-fetches every lemma and surface form), [ARCH-016](../arch/016-server-tokenization.md) (token schema — "the first lemma in the array is the primary analysis")
@@ -13,7 +13,7 @@
   - Shared: `packages/utils/src/popup-entries.ts` (+ `popup-entries.test.ts`)
   - Web: `apps/web/src/components/dictionary-popup.tsx`
   - Mobile: `apps/mobile/components/dictionary/DictionaryPopup.tsx`, `apps/mobile/components/TokenizedText.tsx`
-  - Chrome extension (pending): `apps/chrome-extension/src/components/DictionaryCard.tsx`
+  - Chrome extension (`d1cb34943`): `apps/chrome-extension/src/components/DictionaryCard.tsx`
 
 ## Overview
 
@@ -109,7 +109,7 @@ and renders the groups in that order.
 4. The header's `Lemma:` line lists every analysis, joined with `, ` — the same
    wording the web popup already showed.
 
-### Chrome extension (`DictionaryCard.tsx`) — pending (SPEC-135 EXT-1/EXT-2)
+### Chrome extension (`DictionaryCard.tsx`) — implemented (`d1cb34943`, SPEC-135 EXT-1/EXT-2)
 
 The extension has the bug this spec fixed on web: `DictionaryCard` iterates
 every lemma text but keeps only the first text that returns entries (a `break`
@@ -160,7 +160,7 @@ no data to support it today.
 | G6 | `mergePopupEntryGroups` is covered by unit tests (group order, null/empty groups, dedupe by id, entries without an id, no input mutation). |
 | G7 | Mobile's `Lemma:` header lists every analysis joined with `, ` (web parity). |
 | G8 | `POPUP-LOOKUP` logs `lemmas=` and a per-text `groups=` list at info level on every platform (web, mobile; the extension adds the same line when SPEC-135 EXT-4 ships), so which analysis produced which card is visible in a log. |
-| G9 | Chrome extension (pending, SPEC-135 EXT-1/EXT-2): tapping `fréquente` renders the `fréquenter` card after `fréquent`, and tapping `mètres` renders `mètre`, `métrer`, `mètres` in order with no duplicate card and no LLM/fuzzy call for the secondary analyses. |
+| G9 | Chrome extension (`d1cb34943`, SPEC-135 EXT-1/EXT-2): tapping `fréquente` renders the `fréquenter` card after `fréquent`, and tapping `mètres` renders `mètre`, `métrer`, `mètres` in order with no duplicate card and no LLM/fuzzy call for the secondary analyses. |
 
 ## Verification
 

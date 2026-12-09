@@ -4,7 +4,7 @@
 
 - **Spec ID**: SPEC-035
 - **Feature**: Multi-turn "Ask AI" follow-ups on the DeepSeek explanation card — free-form input plus preset aspect buttons
-- **Status**: complete (web + mobile); **Chrome extension in scope but pending** — tracked as SPEC-135 EXT-22 / EXT-23 / EXT-24 / EXT-25
+- **Status**: complete (web + mobile; Chrome extension, 2026-12-09 in `e5750148e`/`6630f0ad2`/`9de831cc7`) — extension items SPEC-135 EXT-22..25 (EXT-24 deferred by product decision)
 - **Created**: 2026-08-03
 - **Last Updated**: 2026-12-09 — Chrome extension added to scope
 - **ROADMAP Phase**: Phase 4 — Dictionary

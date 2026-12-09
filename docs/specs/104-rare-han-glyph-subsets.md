@@ -164,7 +164,7 @@ fonts. The service never accepts a font name or path from the client.
 | Web rendering/chip | `apps/web/src/components/tokenized-text.tsx`, `token-span.tsx`, `components/rare-glyph-chip.tsx` (new) |
 | Mobile batching/provider | `apps/mobile/contexts/RareGlyphContext.tsx` (new) |
 | Mobile rendering/chip | `apps/mobile/components/TokenizedText.tsx`, `components/RareGlyphChip.tsx` (new) |
-| Chrome extension rendering/chip (pending) | `apps/chrome-extension/src/components/DictionaryCard.tsx`, `src/transcript-app.tsx`, `src/page-content.js` (+ a shared wrapper) — SPEC-135 EXT-35 |
+| Chrome extension rendering/chip (`963ec0fdb`) | `apps/chrome-extension/src/components/DictionaryCard.tsx`, `src/transcript-app.tsx`, `src/page-content.js` (+ a shared wrapper) — SPEC-135 EXT-35 |
 | Native ruby font per run | `apps/mobile/modules/ruby-text/ios/RubyTextParagraphView.swift`, `android/.../RubyTextParagraphView.kt` |
 | Tokenization regression | `zerotohero-python-server/test_dictionary.py` or a dedicated `test_lemmatize` case |
 
@@ -379,7 +379,7 @@ that are not on screen.
   subsequent launches; do not re-download.
 - If download or registration fails, mark missing and render the chip.
 
-### Chrome extension — pending (SPEC-135 EXT-35)
+### Chrome extension — implemented (`963ec0fdb`, SPEC-135 EXT-35)
 
 The extension has no rare-glyph path today: `apps/chrome-extension/fonts/` ships
 only the LP Phonetic face, so a rare codepoint renders as a blank gap in the
@@ -426,8 +426,8 @@ words, and review context all render L2 text. Use the same
 rare glyph never blanks in one surface while working in another.
 
 The Chrome extension has the same three L2 surfaces (transcript tokens + ruby,
-page reader tokens, dictionary card) and must use the same wrapper — pending,
-SPEC-135 EXT-35.
+page reader tokens, dictionary card) and use the same wrapper (`963ec0fdb`,
+SPEC-135 EXT-35).
 
 ---
 
@@ -602,7 +602,7 @@ Do not log entire source texts or user content.
 - Mobile: same text in the native ruby paragraph; font registers via
   expo-font; iOS PostScript resolution and Android ReactFontManager resolution
   work.
-- Chrome extension (pending, SPEC-135 EXT-35): the same sample renders from the
+- Chrome extension (`963ec0fdb`, SPEC-135 EXT-35): the same sample renders from the
   subset in the transcript, the page reader and the dictionary card; the subset
   request goes through the background relay; chip appears on failure.
 - Copy: selecting/copying the sample yields the original `𦀰`, not `U+26030`.
@@ -616,7 +616,7 @@ Do not log entire source texts or user content.
 ### Visual
 
 - Golden screenshot of `遠將𦀰像` on web and mobile, sans and serif.
-- Chrome extension (pending): the same phrase in the transcript, page reader and
+- Chrome extension (`963ec0fdb`): the same phrase in the transcript, page reader and
   dictionary card, with the chip fallback screenshotted for the failure state.
 - Compare the subset glyph against the verified source rendering (U+26030 is
   `jīng`, a variant of 經/经; see the Unihan record).
@@ -668,7 +668,7 @@ server is not provisioned, the client still renders chips.
 
 - `遠將𦀰像` displays a real glyph for U+26030 on web and mobile, sans and
   serif, without downloading a full font.
-- Chrome extension (pending, SPEC-135 EXT-35): the same sample displays the
+- Chrome extension (`963ec0fdb`, SPEC-135 EXT-35): the same sample displays the
   glyph instead of a blank across the transcript, page reader and dictionary
   card, from a subset fetched through the background relay with no new
   permission; on failure it shows the chip.
