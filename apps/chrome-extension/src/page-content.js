@@ -1216,9 +1216,11 @@ function startPageContentScript() {
     if (message.action === 'lpvInjectionPing') {
       // Per-bundle liveness probe for background.js's on-demand injection: only
       // answer for THIS bundle, so a live page-content cannot mask a dead
-      // content-entry on a video host (or vice versa).
+      // content-entry on a video host (or vice versa). Return without `true` on
+      // a mismatch so the sender's promise resolves immediately (undefined)
+      // instead of the port staying open.
       if (message.bundle === 'pageContent') sendResponse({ ok: true, bundle: 'pageContent' });
-      return true;
+      return;
     }
     if (message.action === 'pageTokenizationOn') {
       log('[PAGE] legacy tokenization-on request received; lifecycle gate still required');

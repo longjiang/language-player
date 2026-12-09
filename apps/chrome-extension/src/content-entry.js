@@ -1690,10 +1690,10 @@ function startContentEntryScript() {
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.action === 'lpvInjectionPing') {
       // Per-bundle liveness probe for background.js's on-demand injection (a
-      // stale marker after an extension reload must not block re-injection, and
-      // a live page-content must not mask a dead content-entry).
+      // live page-content must not mask a dead content-entry). No `true` on a
+      // mismatch: close the channel so the sender resolves immediately.
       if (message.bundle === 'contentEntry') sendResponse({ ok: true, bundle: 'contentEntry' });
-      return true;
+      return;
     }
     if (message.action === 'requestSubtitleDetection') {
       requestSubtitleDetection({ retry: !!message.retry })

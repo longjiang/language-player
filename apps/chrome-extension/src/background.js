@@ -130,7 +130,12 @@ function isInjectableUrl(url) {
  *  pageContent can never mask a dead contentEntry (or vice versa). */
 async function isBundleLive(tabId, bundle) {
     try {
-        const res = await chrome.tabs.sendMessage(tabId, { action: 'lpvInjectionPing', bundle });
+        // Bounded wait: a listener that keeps the message channel open without
+        // answering (or an orphaned context) must not stall the panel's open.
+        const res = await Promise.race([
+            chrome.tabs.sendMessage(tabId, { action: 'lpvInjectionPing', bundle }),
+            new Promise((resolve) => setTimeout(() => resolve(null), 500)),
+        ]);
         return res?.bundle === bundle;
     } catch {
         // No receiver (or a different bundle answered nothing) → not live.

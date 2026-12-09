@@ -15,6 +15,11 @@ const FRAME_ID = 'lpv-page-dictionary-frame';
 const frameUrl = chrome.runtime.getURL('src/page-dictionary-frame.html');
 let frame: HTMLIFrameElement | null = null;
 let pendingMessage: unknown = null;
+/** True once the iframe has loaded its extension-origin document. Posting to it
+ *  before that targets the initial about:blank (parent origin) and Chrome logs a
+ *  "target origin does not match the recipient window's origin" error; the
+ *  pending message is delivered on load instead. */
+let frameReady = false;
 
 function setFrameInteractive(interactive: boolean) {
   if (!frame) return;
@@ -23,7 +28,7 @@ function setFrameInteractive(interactive: boolean) {
 }
 
 function sendToFrame(message: unknown) {
-  if (!frame?.contentWindow) return;
+  if (!frame?.contentWindow || !frameReady) return;
   frame.contentWindow.postMessage(message, new URL(frameUrl).origin);
 }
 
@@ -48,6 +53,7 @@ function ensureFrame() {
     'visibility:hidden',
   ].join(';');
   frame.addEventListener('load', () => {
+    frameReady = true;
     if (pendingMessage) {
       sendToFrame(pendingMessage);
     }
@@ -92,7 +98,7 @@ function startPageDictionaryBridge() {
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message?.action !== 'lpvInjectionPing') return;
     if (message.bundle === 'pageDictionary') sendResponse({ ok: true, bundle: 'pageDictionary' });
-    return true;
+    return;
   });
 
   window.addEventListener('lpv-page-dictionary-open', (event) => {
