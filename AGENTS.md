@@ -45,6 +45,8 @@ The **active development** happens in:
 
    **Classic authenticated calls must use `$axios`, not plain `axios`.** The `@nuxtjs/auth-next` refresh scheme attaches the token and auto-refreshes expired access tokens only on the Nuxt `$axios` instance. Plain `axios` calls (with a manually-attached `Authorization` header) bypass that and 401 once the 1-hour access token expires (the "auto-logged-in but request errors" storm). All stores and `plugins/directus.js` were converted in commit `94ff3350` — keep new Flask calls on `$nuxt.$axios`/`this.$axios` and don't reintroduce `import axios from "axios"` for authenticated endpoints.
 
+8. **Browser and mobile uploads to Flask must be multipart.** The production API sits behind a WAF that answers `418` to any raw request body containing a NUL byte (every image, EPUB and audio/video part does) and `413`/`502` to multipart bodies above roughly 2.4 MB. Send bytes as `multipart/form-data` with a `file` part, keep parts ≤2 MiB, and never set `Content-Type` manually on web. A `401` means the request reached Flask; a `418` or a CORS error on an upload means the gate blocked it. See [SPEC-113 § Client uploads and the production gate](docs/specs/113-user-file-store.md#client-uploads-and-the-production-gate-waf-418-401) and ARCH-029 § 3.2.
+
 ### Before Implementing Any Feature
 
 1. Check if `@langplayer/shared` already has the types you need

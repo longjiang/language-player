@@ -280,7 +280,7 @@ only `zend_extension=opcache.so` — **no per-domain overrides**:
 | Limit | Value |
 |---|---|
 | `post_max_size` | 512 MB |
-| `upload_max_filesize` | 512 MB (multipart only; we send a raw body) |
+| `upload_max_filesize` | 512 MB (multipart only; Flask sends a multipart `file` part) |
 | `memory_limit` | **128 MB** |
 | `max_execution_time` | 120 s |
 | Apache `LimitRequestBody` | unset (unlimited; there is no `.htaccess` in the web root) |
@@ -352,7 +352,87 @@ Chunking is also what makes the byte cap *resumable*: the cap is checked once, o
 the declared `byteSize` at `complete`, and per-part `Content-Length` keeps each
 request small.
 
+## Client uploads and the production gate (WAF, 418, 401)
+
+**Read this before adding any upload surface.** Every client → Flask write crosses a
+Web Application Firewall before Flask sees it, and that gate decides the wire format.
+The rule is: **`multipart/form-data` with a `file` part, ≤2 MiB per part; never a raw
+body.** This was learned the hard way when SPEC-090's image sync stopped in
+production: the browser sent raw parts, got `418`, and the console showed a CORS
+error that looked like a bug in the web app (2026-12-09).
+
+### What a WAF is
+
+**WAF = Web Application Firewall** — a security layer in front of the origin that
+inspects each HTTP request and blocks the bodies and patterns it treats as
+malicious. In this deployment `pythonvps.zerotohero.ca` is proxied by Cloudflare to
+a DreamHost Apache origin, and the `418` page is an Apache-generated 500 page — so
+the block is enforced in the hosting/WAF layer **before Flask**, not by `app.py`.
+The same rule also exists on the shared host that stores the bytes (§ Current
+State). A blocked request has no CORS header, no JSON error shape, no auth check
+and no server log line. That is why "the CORS error is real but the bug is not
+CORS" (ARCH-029 § 11.4 makes the same point for gateway 502/504).
+
+### What the status codes mean here
+
+| Status | Produced by | Meaning in this system | What to do |
+|---|---|---|---|
+| **418** — "I'm a teapot" | The hosting gate, before Flask | The gate **blocked the request before Flask**. Trigger: a **raw body containing a NUL byte**. The page is an Apache 500 page and has no `Access-Control-Allow-Origin`, so the browser also logs a CORS error. | Send the bytes as a multipart `file` part. Do not chase CORS. |
+| **401** — "Unauthorized" | Flask | The request **reached Flask** and `utils_auth.authenticated_user_id()` rejected it: the `Authorization: Bearer <Supabase JWT>` header is missing, expired or invalid. An unauthenticated upload probe should be `401` — that is the proof the gate let the request through. | Fix the session/token; not an upload bug. |
+| **413** — "Content Too Large" | The hosting gate / Apache | The request body exceeded the gate's cap. | Send smaller parts (2 MiB); this is **not** a kind `max_bytes` refusal. |
+| **502** — "Bad Gateway" | The hosting gate | The gate failed forwarding a body it had begun accepting; observed for multipart bodies above ~2.4 MB (4 MiB parts). | Same: 2 MiB parts. A browser may present it as a CORS error too. |
+
+Standards note: **418 is a joke status code** from RFC 2324 ("Hyper Text Coffee Pot
+Control Protocol"); no HTTP semantics are assigned to it — the host WAF reuses it as
+its *blocked* answer, which is why it looks bizarre in DevTools. **401 is a real
+status**: RFC 9110 calls it "Unauthorized", but its meaning is "unauthenticated" —
+the request lacks valid credentials. (`403` would mean "authenticated but not
+allowed", a different failure.)
+
+### What the gate actually does (measured 2026-12-09 against production)
+
+| Probe (from a browser origin) | Result |
+|---|---|
+| raw `application/octet-stream` body containing NUL bytes (516 B) | **418** |
+| the identical bytes as a multipart `file` part | Flask answered **401** — the route was reached |
+| raw body with ASCII only (no NUL) | **401** — the NUL byte is the trigger, not the content type |
+| 2.3 MB multipart part | Flask **401** (accepted by the gate) |
+| 4 MiB multipart part | **502** |
+| 3 MB JSON body | **413** |
+
+Consequences:
+
+- **Raw bodies cannot carry binary data.** Every image, EPUB, PDF and audio/video
+  container contains NUL bytes, so a raw-body upload is blocked before Flask. Text
+  bodies pass, which is why JSON endpoints never noticed.
+- **The client → Flask leg is multipart too**, not just Flask → store (which has been
+  multipart since 2026-11-25).
+- **Keep every part well under ~2.4 MB.** The server accepts up to `CHUNK_SIZE`
+  (4 MiB) for local development, but production never receives a 4 MiB part; clients
+  send **2 MiB** parts (§ Long takes, ADR-0053 rev. 5).
+- **Diagnose by the Network-tab status, not the console message.** 418/413/502 and
+  "CORS error" are gate outcomes; 401 is Flask.
+
+### Checklist for a new upload surface
+
+1. **Do not add a second upload path.** Register a kind and use `/files*` and
+   `/books*` (§ API); the upload shape is this spec's.
+2. **Send multipart from day one.** Web: `FormData` with a `file` part and **no
+   manual `Content-Type`** (the browser adds the boundary). React Native:
+   `FormData` takes a `{ uri, name, type }` descriptor, so write in-memory bytes to
+   one temp cache file per part (see `apps/mobile/lib/shelf-sync.ts`).
+3. **Keep part bodies ≤2 MiB** so the multipart body stays under the gate's cap.
+4. **Probe production, not just localhost.** A local Flask server has no gate: a
+   raw-body upload works there and breaks only after deploy.
+5. **Verify with the unauthenticated multipart curl** in ARCH-029 § 3.2: `401`
+   proves the gate passed the request; 418/413/502 is the wire format, not auth.
+6. **Deploy Flask first, then the client.** The server accepts both formats during
+   the transition; a multipart client against an old server gets `415` (the
+   multipart envelope fails the magic check), while an old raw client is still
+   blocked by the gate.
+
 ## Serving and Lifecycle
+
 
 ### Playback protocol
 
@@ -462,6 +542,12 @@ path.
 - **Chunked upload**: parts out of order assemble correctly; a resumed upload skips
   `received` indices; sha256 mismatch → `422` with parts kept; `complete` twice is
   idempotent; abandoned parts are swept after 24 h.
+- **Client wire format**: every client chunk POST is `multipart/form-data` with the
+  bytes in a `file` part and no client-set `Content-Type`; the web upload tests
+  assert it, and the Flask chunk tests cover both the multipart production path and
+  the raw local-development fallback. A raw-body regression is invisible to
+  localhost tests and only shows up as `418` against production, so this is what
+  keeps the format pinned (see § Client uploads and the production gate).
 - **Deletion**: `DELETE` removes row and bytes; `delete_all_for_user` issues one batch
   delete and leaves no rows.
 - **Shared host (probe, not unit test)**: save → load → byte-compare → range request

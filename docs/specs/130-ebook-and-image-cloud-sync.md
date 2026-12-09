@@ -505,6 +505,10 @@ upload path.
 | POST | `/books/downgrade` | Apply the downgrade rule (keep 3 most recent per language and kind) | Runs on subscription change; returns the list removed |
 
 Chunk upload (`/files/<file_id>/chunk`, `/chunks`) is reused unchanged from SPEC-113.
+The client-side wire format and the production gate (multipart `file` parts, ≤2 MiB,
+WAF `418` for raw bodies) are documented in
+[SPEC-113 § Client uploads and the production gate](113-user-file-store.md#client-uploads-and-the-production-gate-waf-418-401);
+read that before adding another upload surface.
 
 Sync: shelf rows are appended to `user_sync_log` (entity `user_book`), so other devices learn about
 adds, renames and removes through `/sync/pull`. Tombstones are required so a stale offline PUT cannot
