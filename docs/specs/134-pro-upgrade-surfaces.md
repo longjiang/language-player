@@ -109,12 +109,12 @@ out) and rule 4 (button CTA) today?
 | 2 | AI explanation gate | Mobile | `dictionary/AiExplanation.tsx` | same | same | **Upgrade** button → native go-pro | ✅ |
 | 3 | AI explanation (dictionary + line explain) | Extension | `components/DictionaryCard.tsx`, `page-dictionary-frame.tsx` | Non-Pro opens explain | `aiProFeature` (+ `aiProFeatureLogin`) | **Upgrade** button → web go-pro (new tab) | ✅ |
 | 4 | Transcript free limit (10 lines) | Web | `video/subtitle-display.tsx` | `!isPro && lines > FREE_TRANSCRIPT_LINES` | `msg.upgrade_to_pro_banner` + `SaleNotice` | text link `action.upgrade_to_pro` → `/{l1}/{l2}/go-pro` | ⚠️ no login hint; text link |
-| 5 | Transcript free limit (10 lines) | Mobile | `video/SubtitleDisplay.tsx` | same | same | default `Button` → native go-pro | ⚠️ no login hint |
-| 6 | Transcript free limit (10 lines) | Extension | `src/transcript-app.tsx` | same (`FREE_TRANSCRIPT_LINES = 10`); CTA pulses once the playhead reaches the last free line | `freeSubtitleLimitReached` + `upgradeToProBanner` | text link → web go-pro (new tab) | ⚠️ no login hint; text link |
+| 5 | Transcript free limit (10 lines) | Mobile | `video/SubtitleDisplay.tsx` | same | same | filled default `Button` → native go-pro | ⚠️ no login hint; not the amber button |
+| 6 | Transcript free limit (10 lines) | Extension | `src/transcript-app.tsx` | same (`FREE_TRANSCRIPT_LINES = 10`); CTA pulses once the playhead reaches the last free line | `freeSubtitleLimitReached` + `upgradeToProBanner` | outlined amber pill link → web go-pro (new tab) | ⚠️ no login hint; not the filled amber button |
 | 7 | Subs-search free limit (5 examples) | Web | `video/subs-search-results.tsx` | `!isPro && totalHits > FREE_SUBS_SEARCH_HITS` | `msg.upgrade_to_pro_banner` + `SaleNotice` | text link → `/{l1}/{l2}/go-pro` | ⚠️ no login hint; text link |
-| 8 | Subs-search free limit (5 examples) | Mobile | `video/SubsSearchResults.tsx` | same | same | link `Button` → native go-pro | ⚠️ no login hint |
+| 8 | Subs-search free limit (5 examples) | Mobile | `video/SubsSearchResults.tsx` | same | same | link-style `Button` → native go-pro | ⚠️ no login hint |
 | 9 | Review new-card cap (20/day) | Web | `settings/review-settings.tsx` | limit denied, or `!isPro && dailyNewLimit > FREE_SRS_DAILY_NEW_CARDS` | `msg.free_new_cards_limit` + `SaleNotice` | text link → `/{l1}/{l2}/go-pro` | ⚠️ no login hint; text link |
-| 10 | Review new-card cap (20/day) | Mobile | `settings/ReviewSettings.tsx` | same | same | link `Button` → native go-pro | ⚠️ no login hint |
+| 10 | Review new-card cap (20/day) | Mobile | `settings/ReviewSettings.tsx` | same | same | link-style `Button` → native go-pro | ⚠️ no login hint |
 | 11 | AI Chat gate (full card) | Web | `ai-chat/chat-pro-gate.tsx` rendered by the `ai-chat` route pages (`/ai-chat`, `/ai-chat/new`, `/ai-chat/[id]`) | non-Pro opens any AI Chat page; also `pro_required` errors | `msg.ai_chat_pro_title`, `msg.ai_chat_pro_desc` | `action.go_pro` button → go-pro page (a signed-out visitor is redirected to `/login?redirect=…/go-pro`) | ⚠️ no explicit login hint (login happens on the go-pro page) |
 | 12 | AI Chat gate (full card) | Mobile | `ai-chat/ChatProGate.tsx` rendered by `ChatConversationView`, `ai-chat/index`, `ai-chat/new` | non-Pro opens any AI Chat screen; also `pro_required` errors | same | `action.go_pro` button → native go-pro | ⚠️ same |
 | 13 | AI Chat inline errors | Web | `ai-chat/chat-conversation.tsx`, `ai-chat/new-chat-form.tsx`, `textbook/roleplay.tsx` | `pro_required` error (e.g. status changed mid-session) | `msg.ai_chat_pro_title` | conversation and roleplay render `ChatProGate` (Go Pro CTA); the new-chat form shows the message only | ⚠️ new-chat form has no CTA |
@@ -127,6 +127,338 @@ out) and rule 4 (button CTA) today?
 Limits: `FREE_TRANSCRIPT_LINES = 10`, `FREE_SUBS_SEARCH_HITS = 5`,
 `FREE_SRS_DAILY_NEW_CARDS = 20` — ADR-0034.
 
+ASCII sketches of every surface, with the shipped layout and the target
+annotations, follow in §3.1–§3.14.
+
+### 3.1 How to read the sketches
+
+Each sketch shows the **as-built** layout with the real English copy. Where the
+target contract (§2) differs from what ships today, the difference is marked
+`← target:`. The marks used:
+
+```
+[ Label ]      button — the Pro CTA is the small amber/warning-filled button in the target design
+( Label )      outlined pill link (the current extension transcript CTA)
+⟨Label⟩        text link
+Label ↗        opens a new tab
+· smaller ·    secondary line, rendered in smaller type
+✦ / 🔒         leading icon (Sparkles / Lock)
+▾              dropdown trigger
+✕              close control
+…              content omitted
+```
+
+Widths are schematic: the dictionary modal is ~28rem, the side panel is fluid
+(narrow to ~26rem), web content areas are wide, and mobile fills the screen.
+Banners never block the page — limit banners sit in the scroll flow.
+
+### 3.2 AI explanation — web (#1)
+
+Shipped, both auth states (the reference implementation). Hosted by the
+dictionary popup, the reader's Ask AI and the video transcript.
+
+```
+┌─ Dictionary popup / Ask AI / video transcript ─────────────────────────┐
+│  parait                                                             ✕  │
+│                                                                        │
+│  ┌──────────────────────────────────────────────────────────────────┐  │
+│  │        ✦ Pro feature: Get AI explanations of words in context.   │  │
+│  │                                        [ Upgrade → ]             │  │
+│  │        · If you have Pro, please ⟨log in⟩. ·                     │  │  ← smaller; signed out only
+│  └──────────────────────────────────────────────────────────────────┘  │
+│                                                                        │
+│  ┌ Context sentence ▾ ┐        ┌ External search ▾ ┐                   │
+│  ┌─ parait ──────────────────────────────────────────────────────────┐  │
+│  │ 🔊 [pa.ʁɛ]                                              CEFR A2   │  │
+│  │ verb  1 … (L1 definitions)                                       │  │
+│  └───────────────────────────────────────────────────────────────────┘  │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+Signed in, not Pro: identical without the `· smaller ·` line.
+Auth resolving: primary line only, no login hint.
+
+### 3.3 AI explanation — mobile (#2)
+
+Shipped, both auth states. The message and the button are one wrapping row;
+on narrow phones the button drops below the text.
+
+```
+┌─ Pro banner (mobile) ─────────────────────────────┐
+│   ✦ Pro feature: Get AI explanations of words     │
+│     in context.                                   │
+│                [ Upgrade → ]                      │
+│   · If you have Pro, please ⟨log in⟩. ·           │  ← smaller; signed out only
+└───────────────────────────────────────────────────┘
+```
+
+### 3.4 AI explanation — extension (#3)
+
+Shipped, both auth states. Two hosts, same banner:
+
+```
+┌─ lpv-dictionary-dialog (page iframe) ──────────────────────┐
+│  PARait                                               ✕    │
+│  ┌─ .lpv-explain-pro-banner (amber, centered) ───────────┐ │
+│  │ Pro feature: Get AI explanations of words in context. │ │
+│  │                    [ Upgrade → ]                      │ │
+│  │ · If you have Pro, please ⟨log in⟩. ·                 │ │  ← 11px; signed out only
+│  └───────────────────────────────────────────────────────┘ │
+│  ┌ Context sentence ▾ ┐   ┌ External search ▾ ┐            │
+│  ┌─ parait … ───────────────────────────────────────────┐  │
+└────────────────────────────────────────────────────────────┘
+
+┌─ Explain line (line-explanation modal) ────────────────────┐
+│  Explain line                                          ✕   │
+│  ┌─ .lpv-explain-pro-banner ─────────────────────────────┐ │
+│  │ Pro feature: Get AI explanations of words in context. │ │
+│  │                    [ Upgrade → ]                      │ │
+│  │ · If you have Pro, please ⟨log in⟩. ·                 │ │  ← signed out only
+│  └───────────────────────────────────────────────────────┘ │
+└────────────────────────────────────────────────────────────┘
+```
+
+The login phrase opens the extension's own login dialog and restores the
+explanation surface after sign-in.
+
+### 3.5 Transcript free limit — web (#4)
+
+```
+┌─ Video transcript (free users see the first 10 lines) ─────────────────┐
+│  A CE QU'IL PARAIT, J'TE COURS APRÈS ?                                 │
+│  … (each cue renders the L2 line plus its L1 translation)              │
+│  …                                                                     │
+│  ┌───────────────────────────────────────────────────────────────────┐  │
+│  │        Upgrade to Pro for complete transcripts, unlimited         │  │
+│  │        word examples, and more.                                   │  │
+│  │        Summer sale: 40% off lifetime Pro        ← SaleNotice only  │  │
+│  │        Use code SUMMER · Offer ends Aug 31, 2026  when a coupon   │  │
+│  │        is live (SPEC-112)                                         │  │
+│  │                     ⟨Upgrade to Pro⟩                              │  │
+│  └───────────────────────────────────────────────────────────────────┘  │
+└─────────────────────────────────────────────────────────────────────────┘
+```
+
+`← target:` amber button CTA, plus the `· If you have Pro, please ⟨log in⟩. ·`
+line when signed out (gap §7.1/§7.2). No login hint today.
+
+### 3.6 Transcript free limit — mobile (#5)
+
+```
+── transcript list footer ─────────────────────────────────
+          Upgrade to Pro for complete transcripts,
+          unlimited word examples, and more.
+                [ Upgrade to Pro ]          ← filled default button
+── (no SaleNotice on mobile) ──────────────────────────────
+```
+
+`← target:` amber button (instead of the default filled button) and the
+signed-out login hint.
+
+### 3.7 Transcript free limit — extension (#6)
+
+Rendered inside the scrollable cue list, immediately below the last free line.
+
+```
+┌─ Side panel → Subtitles tab ─────────────────────────────┐
+│  A CE QU'IL PARAIT, J'TE COURS APRÈS ?                   │
+│  … (only the first 10 lines are rendered)                 │
+│  ┌─ .lpv-pro-banner (amber, in-flow) ──────────────────┐  │
+│  │ You've reached the end of free subtitle lines.      │  │
+│  │ Upgrade to Pro for complete transcripts, unlimited  │  │
+│  │ word examples, and more.                            │  │
+│  │            ( Upgrade to Pro )   ← pulses at line 10 │  │
+│  └─────────────────────────────────────────────────────┘  │
+│  ── phonetics | translation | text size | progress ──     │
+└───────────────────────────────────────────────────────────┘
+```
+
+`← target:` filled amber button and the signed-out login hint (gap §7.1, §7.2,
+§7.5).
+
+### 3.8 Subs-search free limit — web (#7) and mobile (#8)
+
+The list is sliced to 5 examples; the banner sits above the result list.
+
+web (#7)
+
+```
+┌─ Word examples / subtitle search — 5 of 128 matches ───────────────────┐
+│  [forms filter pills]   [content filters]   [Advanced…]                │
+│  ┌───────────────────────────────────────────────────────────────────┐  │
+│  │ Upgrade to Pro for complete transcripts, unlimited word examples, │  │
+│  │ and more.                                                         │  │
+│  │ Summer sale: 40% off lifetime Pro · Use code SUMMER · …            │  │
+│  │                                          ⟨Upgrade to Pro⟩         │  │
+│  └───────────────────────────────────────────────────────────────────┘  │
+│  ┌ thumbnail ┐  A CE QU'IL PARAIT, J'TE COURS APRÈS ?                  │
+│  │           │  … (L1 translation under the line)                     │
+└──────────────────────────────────────────────────────────────────────────┘
+```
+
+mobile (#8)
+
+```
+┌─ Word examples ──────────────────────────────────────────────┐
+│ ┌─ strip (muted, border-b) ────────────────────────────────┐ │
+│ │ Upgrade to Pro for complete transcripts, unlimited word   │ │
+│ │ examples, and more.                                       │ │
+│ │                                    [ Upgrade to Pro ]     │ │  ← link-style button
+│ └───────────────────────────────────────────────────────────┘ │
+│  result rows …                                                │
+└───────────────────────────────────────────────────────────────┘
+```
+
+`← target:` amber button + signed-out login hint on both.
+
+### 3.9 Review new-card cap — web (#9) and mobile (#10)
+
+Shown under the "new cards per day" control when the free cap (20) is exceeded
+or denied.
+
+```
+┌─ Settings → Review ──────────────────────────────────────────────┐
+│  New cards per day       1 ───────────●───────────── 200          │
+│  ┌─────────────────────────────────────────────────────────────┐  │
+│  │ Free accounts can add up to 20 new cards a day.             │  │
+│  │ Upgrade to Pro to set a higher daily limit.                 │  │
+│  │                    ⟨Upgrade to Pro⟩                         │  │
+│  └─────────────────────────────────────────────────────────────┘  │
+└───────────────────────────────────────────────────────────────────┘
+```
+
+mobile (#10)
+
+```
+┌─ Settings → Review ──────────────────────────────────────────┐
+│  New cards per day      1 ───────────●───────────── 200      │
+│  ┌─────────────────────────────────────────────────────────┐ │
+│  │ Free accounts can add up to 20 new cards a day.         │ │
+│  │ Upgrade to Pro to set a higher daily limit.             │ │
+│  │                 [ Upgrade to Pro ]   ← link-style        │ │
+│  └─────────────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────┘
+```
+
+`← target:` amber button + signed-out login hint (web keeps `SaleNotice` under
+the copy).
+
+### 3.10 AI Chat gate — web (#11) and mobile (#12)
+
+A route-level gate: non-Pro users opening any AI Chat page get this card.
+
+```
+┌─ AI Chat ─────────────────────────────────────────────────┐
+│                           🔒                              │
+│                  AI Chat is a Pro feature                 │
+│      Practise real conversations with an AI that stays     │
+│      in character and speaks French.                       │
+│                        [ Go Pro ]                          │
+└────────────────────────────────────────────────────────────┘
+```
+
+Inline `pro_required` error variants (web conversation + roleplay, mobile
+conversation + roleplay) render the same gate card under the error text:
+
+```
+│ AI Chat is a Pro feature                                  │
+│ ┌─ gate card ──────────────────────────────────────────┐  │
+│ │ 🔒 AI Chat is a Pro feature                          │  │
+│ │    Practise real conversations … speaks French.      │  │
+│ │                    [ Go Pro ]                        │  │
+│ └──────────────────────────────────────────────────────┘  │
+```
+
+Mobile (#12) renders the same card full-screen and centered, with
+`[ Go Pro ]` pushing the native go-pro screen.
+
+Message-only variant (web `new-chat-form`, mobile `ai-chat/new`; gap §7.3):
+
+```
+│ AI Chat is a Pro feature                                  │
+```
+
+Web destination nuance: `[ Go Pro ]` opens `/{l1}/{l2}/go-pro`; a signed-out
+visitor is redirected from there to `/login?redirect=…/go-pro`.
+
+### 3.11 Profile subscription upsell — web (#15) and mobile (#16)
+
+Signed-in free users only; Pro users see their plan instead.
+
+```
+┌─ Profile — free account ───────────────────────────────────────────────┐
+│  ( Free Account )                                                      │
+│  Upgrade to Pro for complete transcripts, unlimited word examples,    │
+│  and more.                                                             │
+│  ┌ Monthly ─────────┐ ┌ Annual ──────────┐ ┌ Lifetime ────────┐        │
+│  │ $10/mo            │ │ $90/yr           │ │ $169             │        │
+│  │ Billed monthly.   │ │ Billed annually. │ │ One-time payment.│        │
+│  │ Cancel anytime.   │ │ Save 25%.        │ │ Lifetime access. │        │
+│  │ ✓ Full transcripts│ │ ✓ Full transcripts│ │ ✓ Full transcripts│       │
+│  │ ✓ Unlimited word  │ │ ✓ Unlimited word │ │ ✓ Unlimited word │        │
+│  │   examples        │ │   examples       │ │   examples       │        │
+│  │ ✓ All Pro features│ │ ✓ All Pro features│ │ ✓ All Pro features│      │
+│  └───────────────────┘ └──────────────────┘ └──────────────────┘        │
+│                        ⟨Upgrade to Pro →⟩                              │
+│  14-day money-back guarantee. Questions? ⟨Contact us⟩                  │
+└─────────────────────────────────────────────────────────────────────────┘
+```
+
+mobile (#16)
+
+```
+┌─ Profile ──────────────────────────────────────────────┐
+│  ( Free Account )                                      │
+│  Upgrade to Pro for complete transcripts, unlimited    │
+│  word examples, and more.                              │
+│  ┌ Monthly ┐ ┌ Annual ┐ ┌ Lifetime ┐                   │
+│  │ $10/mo  │ │ $90/yr │ │ $169     │   ← wrap / stack  │
+│  └─────────┘ └────────┘ └──────────┘                   │
+│                [ Upgrade to Pro → ]                    │
+│  14-day money-back guarantee. Questions? ⟨Contact us⟩  │
+└────────────────────────────────────────────────────────┘
+```
+
+### 3.12 Account subscription — extension (#17)
+
+Signed-in users, in the Account modal.
+
+```
+┌─ Account modal ────────────────────────────────────────┐
+│  Subscription                                          │
+│  Free Account                                          │
+│                      [ Upgrade to Pro ]                │
+│                                                        │
+│  ── Pro variant ───────────────────────────────────    │
+│  Subscription                                          │
+│  Monthly                                               │
+│  23 days remaining                                     │
+│  Auto-renews                                           │
+│                      [ Manage subscription ]           │
+└────────────────────────────────────────────────────────┘
+```
+
+Both buttons open the Language Player web Go Pro page in a new tab.
+
+### 3.13 Sale line — web (#18)
+
+Informational, embedded in the limit banners (#4, #7, #9); renders nothing when
+no featured coupon is live (SPEC-112).
+
+```
+Summer sale: 40% off lifetime Pro
+Use code SUMMER · Offer ends Aug 31, 2026
+```
+
+### 3.14 Pro users — no banner
+
+```
+Transcript:      all lines rendered, no limit banner
+AI explanation:  explanation + follow-up chips, no Pro banner
+AI Chat:         normal chat UI, no gate
+Profile/Account: plan name + manage/cancel, no upgrade card
+```
+
 ## 4. AI explanation (the reference implementation)
 
 The only surfaces that fully follow §2 today; use them as the pattern when
@@ -134,7 +466,9 @@ migrating the others.
 
 The `AiExplanation` component is shared by the dictionary popup, the reader's
 Ask AI, and the video transcript, so the gate below applies to all of those
-hosts. **Web** (`AiExplanation`): primary line `msg.ai_pro_feature` + a small amber
+hosts.
+
+- **Web** (`AiExplanation`): primary line `msg.ai_pro_feature` + a small amber
   **Upgrade** `<Link>` to `/{l1}/{l2}/go-pro`; when `useSession()` resolves with
   no user, a smaller `t.rich('msg.ai_pro_feature_login')` line with
   `<Link href="/login">`. `sessionStatus === 'loading'` shows the primary line
@@ -187,8 +521,11 @@ Documented so the contract can be rolled out deliberately:
    `msg.ai_pro_feature_login` secondary line (smaller, linked phrase → login) to
    the transcript limit, subs-search limit, review cap, AI Chat gate and inline
    AI Chat errors, gated on resolved auth state.
-2. **CTA presentation**: #4, #6, #7, #9 still render the upgrade CTA as a text
-   link; migrate them to the small amber button treatment (§2 rule 4).
+2. **CTA presentation**: the CTA is inconsistent across surfaces — web
+   transcript/subs-search/review (#4, #7, #9) use a text link, the extension
+   transcript (#6) uses an outlined amber pill link, mobile transcript (#5) uses
+   a filled default button, and mobile subs-search/review (#8, #10) use a
+   link-style button. Standardize on the small amber button (§2 rule 4).
 3. **AI Chat inline errors**: the `pro_required` error inside the web
    `new-chat-form` and the mobile `ai-chat/new` form shows the message only
    (reachable only if the Pro check passed but the API still answered
