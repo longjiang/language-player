@@ -1046,5 +1046,14 @@
   },
   "aiChatReplyFailed": {
     "message": "返信を受け取れませんでした。"
+  },
+  "savedWords": {
+    "message": "保存された単語"
+  },
+  "noResults": {
+    "message": "結果が見つかりませんでした"
+  },
+  "clearSearch": {
+    "message": "検索をクリア"
   }
 }

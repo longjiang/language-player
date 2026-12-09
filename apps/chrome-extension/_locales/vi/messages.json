@@ -1046,5 +1046,14 @@
   },
   "aiChatReplyFailed": {
     "message": "Không nhận được phản hồi."
+  },
+  "savedWords": {
+    "message": "Từ đã lưu"
+  },
+  "noResults": {
+    "message": "Không tìm thấy kết quả nào."
+  },
+  "clearSearch": {
+    "message": "Xóa tìm kiếm"
   }
 }

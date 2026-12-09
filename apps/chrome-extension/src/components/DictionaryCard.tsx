@@ -74,6 +74,13 @@ interface DictionaryCardProps {
 // ── API ────────────────────────────────────────────────────────────────────
 
 const WEB_APP = 'https://languageplayer.io';
+
+/** Web parity: build the dictionary entry route, encoding CEDICT comma ids as
+ *  `~` because commas break route matching (apps/web lib/entry-route.ts). */
+function buildEntryRoute(l1: string, l2: string, dictionaryId: string, entryId: string): string {
+  const safeId = entryId.replace(/,/g, '~');
+  return `${WEB_APP}/${encodeURIComponent(l1)}/${encodeURIComponent(l2)}/dictionary/entry/${encodeURIComponent(dictionaryId)}/${encodeURIComponent(safeId)}`;
+}
 type FollowUpKind = 'inflection' | 'morphemes' | 'etymology' | 'syntax' | 'synonyms' | 'examples';
 const FOLLOW_UPS: Array<{ kind: FollowUpKind; labelKey: string }> = [
   { kind: 'inflection', labelKey: 'inflection' },
@@ -374,7 +381,7 @@ const EntryRow: React.FC<EntryRowProps> = React.memo(({ entry, l1Code, l2Code, t
 
   const dictId = entry.dictionary?.id ?? 'llm';
   const listCurrent = `${dictId}-${entry.id}`;
-  const webAppUrl = `${WEB_APP}/${encodeURIComponent(l1Code)}/${encodeURIComponent(l2Code)}/dictionary/entry/${encodeURIComponent(dictId)}/${encodeURIComponent(entry.id)}?listCurrent=${encodeURIComponent(listCurrent)}`;
+  const webAppUrl = `${buildEntryRoute(l1Code, l2Code, dictId, entry.id)}?listCurrent=${encodeURIComponent(listCurrent)}`;
   const l2Base = baseCode(l2Code);
   const formattedPronunciation = formatPronunciation(entry, l2Base);
   const levelBadges = (entry.levels ?? [])
@@ -427,6 +434,12 @@ const EntryRow: React.FC<EntryRowProps> = React.memo(({ entry, l1Code, l2Code, t
   const sourceLabel = hasVideoSource
     ? (savedCtx?.videoTitle ? capSourceTitle(savedCtx.videoTitle) : undefined)
     : hasTextSource ? (savedCtx?.textTitle ? capSourceTitle(savedCtx.textTitle) : undefined) : undefined;
+  // SPEC-135 EXT-29: the saved source reopens the video at the saved timestamp
+  // (web saved-context playback parity). Opens on YouTube in a new tab — the
+  // extension has no embedded player.
+  const savedPlaybackUrl = savedCtx?.youtube_id
+    ? `https://www.youtube.com/watch?v=${encodeURIComponent(savedCtx.youtube_id)}${typeof savedCtx.starttime === 'number' ? `&t=${Math.max(0, Math.floor(savedCtx.starttime))}` : ''}`
+    : null;
 
   const handleSave = useCallback(async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -595,7 +608,17 @@ const EntryRow: React.FC<EntryRowProps> = React.memo(({ entry, l1Code, l2Code, t
                 {hasVideoSource
                   ? <Video size={12} className="lpv-dict-saved-meta-icon" />
                   : <BookOpen size={12} className="lpv-dict-saved-meta-icon" />}
-                {sourceLabel && <span className="lpv-dict-saved-source">{sourceLabel}</span>}
+                {sourceLabel && (savedPlaybackUrl ? (
+                  <a
+                    className="lpv-dict-saved-source lpv-dict-saved-source-link"
+                    href={savedPlaybackUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={savedCtx?.videoTitle || sourceLabel}
+                  >{sourceLabel}</a>
+                ) : (
+                  <span className="lpv-dict-saved-source">{sourceLabel}</span>
+                ))}
               </>
             )}
             {contextSentence && (

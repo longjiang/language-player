@@ -1046,5 +1046,14 @@
   },
   "aiChatReplyFailed": {
     "message": "Tidak bisa mendapatkan balasan."
+  },
+  "savedWords": {
+    "message": "Kata yang Disimpan"
+  },
+  "noResults": {
+    "message": "Tidak ada hasil yang ditemukan."
+  },
+  "clearSearch": {
+    "message": "Hapus pencarian"
   }
 }

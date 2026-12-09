@@ -265,6 +265,15 @@ export function SettingsModal({ open, l2Code, onOpenChange, onThemeChange }: Set
             {visibleCategories.map(({ key, label }) => (
               <button key={key} className={`lpv-settings-nav-item ${category === key ? 'is-active' : ''}`} onClick={() => setCategory(key)}>{label}</button>
             ))}
+            {/* SPEC-135 EXT-32: no-results state + clear action (web parity). */}
+            {query && visibleCategories.length === 0 && (
+              <div className="lpv-settings-no-results">
+                <span>{t('noResults')}</span>
+                <button type="button" className="lpv-settings-clear-search" onClick={() => setSearch('')}>
+                  {t('clearSearch')}
+                </button>
+              </div>
+            )}
           </nav>
         </aside>
         <section className="lpv-settings-content">

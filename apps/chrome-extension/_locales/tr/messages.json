@@ -1046,5 +1046,14 @@
   },
   "aiChatReplyFailed": {
     "message": "Yanıt alınamadı."
+  },
+  "savedWords": {
+    "message": "Kaydedilen Kelimeler"
+  },
+  "noResults": {
+    "message": "Sonuç bulunamadı."
+  },
+  "clearSearch": {
+    "message": "Aramayı temizle"
   }
 }

@@ -1046,5 +1046,14 @@
   },
   "aiChatReplyFailed": {
     "message": "Kon geen antwoord krijgen."
+  },
+  "savedWords": {
+    "message": "Opgeslagen woorden"
+  },
+  "noResults": {
+    "message": "Geen resultaten gevonden."
+  },
+  "clearSearch": {
+    "message": "Zoekopdracht wissen"
   }
 }

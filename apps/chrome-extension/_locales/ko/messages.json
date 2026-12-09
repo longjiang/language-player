@@ -1046,5 +1046,14 @@
   },
   "aiChatReplyFailed": {
     "message": "답변을 받지 못했습니다."
+  },
+  "savedWords": {
+    "message": "저장된 단어"
+  },
+  "noResults": {
+    "message": "검색 결과가 없습니다"
+  },
+  "clearSearch": {
+    "message": "검색 지우기"
   }
 }

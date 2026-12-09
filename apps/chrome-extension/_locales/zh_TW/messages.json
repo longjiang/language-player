@@ -1046,5 +1046,14 @@
   },
   "aiChatReplyFailed": {
     "message": "無法取得回覆。"
+  },
+  "savedWords": {
+    "message": "已儲存的單字"
+  },
+  "noResults": {
+    "message": "No results found."
+  },
+  "clearSearch": {
+    "message": "清除搜尋"
   }
 }

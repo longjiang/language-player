@@ -1046,5 +1046,14 @@
   },
   "aiChatReplyFailed": {
     "message": "Impossible d'obtenir une réponse."
+  },
+  "savedWords": {
+    "message": "Mots enregistrés"
+  },
+  "noResults": {
+    "message": "Aucun résultat trouvé."
+  },
+  "clearSearch": {
+    "message": "Effacer la recherche"
   }
 }

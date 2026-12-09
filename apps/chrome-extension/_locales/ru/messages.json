@@ -1046,5 +1046,14 @@
   },
   "aiChatReplyFailed": {
     "message": "Не удалось получить ответ."
+  },
+  "savedWords": {
+    "message": "Сохраненные слова"
+  },
+  "noResults": {
+    "message": "Результаты не найдены."
+  },
+  "clearSearch": {
+    "message": "Очистить поиск"
   }
 }

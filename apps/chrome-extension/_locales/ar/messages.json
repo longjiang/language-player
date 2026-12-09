@@ -1046,5 +1046,14 @@
   },
   "aiChatReplyFailed": {
     "message": "تعذّر الحصول على رد."
+  },
+  "savedWords": {
+    "message": "الكلمات المحفوظة"
+  },
+  "noResults": {
+    "message": "لا توجد نتائج."
+  },
+  "clearSearch": {
+    "message": "مسح البحث"
   }
 }

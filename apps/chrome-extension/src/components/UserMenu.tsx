@@ -21,6 +21,20 @@ export function UserMenu({ onSettings, onHelp, onAbout, onLogin, onAccount }: Us
   const menuRef = useRef<HTMLDivElement>(null);
 
   const refreshAuth = async () => setAuth(await getAuthState());
+
+  /** SPEC-135 EXT-34: saved words live on the web app; hand off in a new tab
+   *  with the current language pair (web-only account action precedent). */
+  const openSavedWords = useCallback(async () => {
+    setOpen(false);
+    try {
+      const stored = await chrome.storage.local.get(['l1Language', 'l2Language']);
+      const l1 = typeof stored.l1Language === 'string' && stored.l1Language ? stored.l1Language : 'en';
+      const l2 = typeof stored.l2Language === 'string' && stored.l2Language ? stored.l2Language : 'en';
+      chrome.tabs.create({ url: `${LANGUAGE_PLAYER_URL}/${encodeURIComponent(l1)}/${encodeURIComponent(l2)}/saved-words` });
+    } catch {
+      // Opening a tab is best-effort.
+    }
+  }, []);
   useEffect(() => { refreshAuth(); }, []);
   useEffect(() => {
     const onStorage = (changes: { [key: string]: chrome.storage.StorageChange }, area: string) => {
@@ -62,6 +76,7 @@ export function UserMenu({ onSettings, onHelp, onAbout, onLogin, onAccount }: Us
       </Button>
       {open && <div className="lpv-user-menu-popover" role="menu">
         {auth ? <button className="lpv-user-menu-summary" onClick={() => { onAccount(auth); setOpen(false); }}><strong>{displayName}</strong><span>{auth.email}</span></button> : <button className="lpv-user-menu-item" onClick={() => { onLogin(); setOpen(false); }}>{t('login')}</button>}
+        {auth && <button className="lpv-user-menu-item" onClick={openSavedWords}>{t('savedWords')}</button>}
         <button className="lpv-user-menu-item" onClick={() => { onSettings(); setOpen(false); }}>{t('settings')}</button>
         <button className="lpv-user-menu-item" onClick={() => { onHelp(); setOpen(false); }}>{t('help')}</button>
         <button className="lpv-user-menu-item" onClick={() => { onAbout(); setOpen(false); }}>{t('about')}</button>
