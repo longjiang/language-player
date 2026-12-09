@@ -19,7 +19,7 @@ import {
   Compass,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { getAppsSrcUrl } from '@langplayer/shared';
+import { getAppsSrcPath } from '@langplayer/shared';
 
 export interface BuildInfo {
   version: string;
@@ -147,10 +147,10 @@ export function AboutContent({
           <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             {t('promo.elsewhere')}
           </h2>
-          <LinkRow icon={Compass} label={t('promo.where_to_study')} href={getAppsSrcUrl('web-about')} />
-          <LinkRow icon={Apple} label={t('platform.ios_title')} href={getAppsSrcUrl('web-about', 'ios')} />
-          <LinkRow icon={Smartphone} label={t('platform.android_title')} href={getAppsSrcUrl('web-about', 'android')} />
-          <LinkRow icon={Chrome} label={t('platform.chrome_title')} href={getAppsSrcUrl('web-about', 'extension')} />
+          <LinkRow icon={Compass} label={t('promo.where_to_study')} href={getAppsSrcPath('web-about')} />
+          <LinkRow icon={Apple} label={t('platform.ios_title')} href={getAppsSrcPath('web-about', 'ios')} />
+          <LinkRow icon={Smartphone} label={t('platform.android_title')} href={getAppsSrcPath('web-about', 'android')} />
+          <LinkRow icon={Chrome} label={t('platform.chrome_title')} href={getAppsSrcPath('web-about', 'extension')} />
         </div>
 
         {/* Links Card */}

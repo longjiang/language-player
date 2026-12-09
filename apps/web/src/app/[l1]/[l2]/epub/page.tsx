@@ -10,7 +10,7 @@ import { translateTextsKeyed } from '@/lib/translate';
 import { EpubReaderPanel } from '@/components/reader/epub-reader-panel';
 import { PdfReaderPanel } from '@/components/reader/pdf-reader-panel';
 import { EpubBookshelf } from '@/components/reader/epub-bookshelf';
-import { PromoCard } from '@/components/promo/promo-card';
+import { PromoBanner } from '@/components/promo/promo-banner';
 import { PROMO_IDS } from '@langplayer/shared';
 import { EpubImportDialog } from '@/components/reader/epub-import-dialog';
 import { EpubChapterSidebar } from '@/components/reader/epub-chapter-sidebar';
@@ -44,7 +44,7 @@ import { CONTENT_CONTAINER_WIDTH, READER_DEFAULT_LEADING, readerLeadingPx } from
 import { Header } from '@/components/layout/header';
 import { ReaderChromeProvider, useReaderChrome } from '@/providers/reader-chrome-provider';
 import {
-  ArrowLeft, BookOpen, ChevronLeft, ChevronRight, CloudOff, Loader2, PanelTopOpen, Trash2, TriangleAlert, X, Smartphone } from 'lucide-react';
+  ArrowLeft, BookOpen, ChevronLeft, ChevronRight, CloudOff, Loader2, PanelTopOpen, Trash2, TriangleAlert, X } from 'lucide-react';
 import { epubLog, epubStorageErr } from '@/lib/epub-log';
 import { isReaderTapSuppressed, suppressReaderTap } from '@/lib/reader-tap-guard';
 
@@ -974,13 +974,11 @@ export default function EpubPage() {
               {/* SPEC-133 A4 — the bookshelf, not the immersive reader: the
                   reader is a full-screen surface, so a card there would fight
                   it. Reading is the session a pocket device wins. */}
-              <PromoCard
+              <PromoBanner
                 promo={PROMO_IDS.webReadOnPhone}
-                messageKey="promo.read_on_phone"
-                actionLabelKey="promo.get_mobile_app"
-                src="web-bookshelf"
-                icon={Smartphone}
-                className="mb-4"
+                messageKey="promo.read_continue_mobile"
+                linkHref="/get-apps"
+                linkTag="app"
               />
               <EpubBookshelf
                 books={epub.books}

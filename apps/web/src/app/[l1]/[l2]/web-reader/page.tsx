@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { useLanguage } from '@/providers/language-provider';
 import { useT } from '@/hooks/use-t';
-import { READING_CATEGORIES, getReadingSuggestions, fetchReaderPage, readerPageMarkdown, readerErrorKey, extractTitle, PROMO_IDS } from '@langplayer/shared';
+import { READING_CATEGORIES, getReadingSuggestions, fetchReaderPage, readerPageMarkdown, readerErrorKey, extractTitle, PROMO_IDS, PLATFORM_LINKS } from '@langplayer/shared';
 import { ReaderPanel } from '@/components/reader/reader-panel';
 import type { ReaderLoc } from '@/components/reader/paginated-reader';
 import { Button } from '@/components/ui/button';
@@ -15,7 +15,7 @@ import { Globe, Loader2, MoreHorizontal, PanelRightClose, PanelRight, Pencil, Tr
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { translateTextsKeyed } from '@/lib/translate';
 import { parseMarkdown, type ReaderBlock, type TextBlock } from '@/lib/parse-markdown';
-import { ExtensionBanner } from '@/components/promo/extension-banner';
+import { PromoBanner } from '@/components/promo/promo-banner';
 import { log, logwarn, logerr } from '@/lib/logger';
 
 interface VisitedSite {
@@ -445,9 +445,10 @@ export default function WebReaderPage() {
               {/* SPEC-133 A7 — the extension banner, same design as Explore's
                   but without the brand tiles. This is the moment a URL would be
                   pasted, which is what the extension removes. */}
-              <ExtensionBanner
+              <PromoBanner
                 promo={PROMO_IDS.webReaderExtension}
                 messageKey="promo.webreader_extension_cta"
+                linkHref={PLATFORM_LINKS.chrome}
               />
               {suggestions && (
                 <div className="min-h-0 w-full flex-1 overflow-y-auto pb-2 pr-1">

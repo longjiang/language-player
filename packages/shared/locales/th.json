@@ -1834,7 +1834,7 @@
         "elsewhere": "Language Player ที่อื่น",
         "get_mobile_app": "รับ Language Player บนมือถือ",
         "more_room": "มีพื้นที่มากขึ้นบน iPad หรือเบราว์เซอร์บนคอมพิวเตอร์",
-        "read_on_phone": "อ่านต่อบนมือถือหรือแท็บเล็ต ตำแหน่งซิงก์กัน",
+        "read_continue_mobile": "อ่านหนังสือต่อใน<app>แอปมือถือ</app>ได้จากจุดที่คุณอ่านค้างไว้",
         "review_continue_mobile": "คุณสามารถทบทวนการ์ดเหล่านี้ต่อได้จาก<mobile>แอปมือถือ</mobile>",
         "review_continue_web": "คุณสามารถทบทวนการ์ดเหล่านี้ต่อบน<web>เว็บ</web>ได้",
         "save_review_anywhere": "คุณสามารถทบทวนคำที่บันทึกไว้ได้บน<web>เว็บ</web>หรือใน<mobile>แอปมือถือ</mobile>",

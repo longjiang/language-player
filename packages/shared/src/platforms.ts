@@ -127,6 +127,15 @@ export type PromoSrc = (typeof PROMO_SRC_VALUES)[number];
 
 /** `GET_APPS_URL` with a `src` campaign parameter and an optional anchor. */
 export function getAppsSrcUrl(src: PromoSrc, anchor?: GetAppsAnchor): string {
+  return `${GET_APPS_URL}${getAppsSrcPath(src, anchor)}`;
+}
+
+/**
+ * The same destination as a **relative path**, for `next/link` navigation from
+ * inside the web app: `/get-apps?src=…#anchor`. Use the absolute URL only where
+ * the link leaves the app (mobile, the extension, shared links).
+ */
+export function getAppsSrcPath(src: PromoSrc, anchor?: GetAppsAnchor): string {
   const hash = anchor ? `#${anchor}` : '';
-  return `${GET_APPS_URL}?src=${encodeURIComponent(src)}${hash}`;
+  return `/get-apps?src=${encodeURIComponent(src)}${hash}`;
 }

@@ -293,11 +293,19 @@ Why it should work: a QR is the only interaction the phone cannot do for the
 desktop user, and saved words are the moment the account starts to have
 switching cost.
 
-**A4 — Reader hand-off: "Read on your phone or tablet — your place syncs."**
-Show once, in the reader/EPUB when a desktop user opens a book: EPUB progress
-syncs across surfaces ([SPEC-065](065-epub-progress-sync.md)). Reading is the
-session type where a pocket device is better (commute, bed), and the promise is
-verifiable behavior, not marketing. Effort: S. Dismissible; one card per device.
+**A4 — Bookshelf hand-off: "Continue reading your book in the mobile app,
+right where you left off."**
+Shown on the EPUB bookshelf (not inside the immersive reader, which is a
+full-screen surface), with the phrase "mobile app" linked. The copy promises the
+behavior EPUB progress sync already provides ([SPEC-065](065-epub-progress-sync.md)),
+and reading is the session a pocket device wins.
+
+The link is the **relative path `/get-apps`**: it is an in-app navigation, so it
+uses `next/link` semantics and keeps the user on the current host. The owner
+dropped the `?src=` campaign tag and the `#mobile` anchor for this one link
+(2026-12-08) — every other internal `/get-apps` link uses the relative
+`getAppsSrcPath()` form and keeps its tag (§9.4). Dismissal is
+`webReadOnPhone` (`browser` scope). Effort: S.
 
 **A5 — Watch page (YouTube): "Watch this on youtube.com with the extension."**
 The web watch page plays the video in an iframe, so the learner loses
@@ -631,6 +639,10 @@ broken down by acquisition source. So attribution has to be cheap and honest:
    install is attributed through the survey's `chrome_web_store` value instead.
    No cookie or backend is involved — the tag is used at the store redirect and
    logged at `LOG_LEVEL=3` for debugging.
+   **In-app links use the relative form** (`getAppsSrcPath()` →
+   `/get-apps?src=…#anchor`) so they navigate with `next/link`; the absolute
+   `getAppsSrcUrl()` is only for links that leave the app (mobile, the extension,
+   anything shared).
 2. **Two new acquisition survey values**, shipped 2026-12-08:
    `chrome_web_store` and `web_app`. `ACQUISITION_SOURCES` already carries `app_store` and
    `google_play`, so the survey could already see mobile installs and simply
@@ -827,7 +839,7 @@ get no anchor param.
 | `promo.scan_to_install` | "Scan to install. Your saved words and progress sync automatically." | A3 QR card |
 | `get_apps.qr_hint` | "Scan with your phone to download" | `/get-apps` QR alt text |
 | `promo.dont_show_again` | "Don't show again" | A3, A4, A5, A6, C2 |
-| `promo.read_on_phone` | "Read on your phone or tablet — your place syncs" | A4 |
+| `promo.read_continue_mobile` | "Continue reading your book in the <app>mobile app</app>, right where you left off." | A4 |
 | `promo.youtube_own_page` | "Get these subtitles on youtube.com itself — comments and all" | A5 |
 | `promo.streaming_shows` | "Learn from the shows you already watch — the extension adds clickable subtitles on Netflix, Prime Video, Disney+, Hulu and Max" | A6 (in-product only; never store metadata) |
 | `promo.webreader_extension_cta` | "Download our <ext>Chrome browser extension</ext> and use our popup dictionary directly on any browser tab." | A7 |

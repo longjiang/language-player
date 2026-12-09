@@ -4,25 +4,32 @@ import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { useT } from '@/hooks/use-t';
 import { usePromoDismissal } from '@/hooks/use-promo-dismissal';
-import { PLATFORM_LINKS, type PromoScope } from '@langplayer/shared';
+import type { PromoScope } from '@langplayer/shared';
 
 /**
- * The extension banner shared by Explore (A6) and the Web Reader (A7):
- * one sentence whose linked phrase opens the Chrome Web Store listing, an
+ * The promo banner shared by Explore (A6), the Web Reader (A7) and the EPUB
+ * bookshelf (A4): one sentence whose linked phrase does something useful, an
  * optional leading slot (Explore's brand tiles), and a dismiss ×.
  *
- * The copy is one translated row with an `<ext>` tag around the linked phrase,
- * so a translator can move it within the sentence. Dismissal is per account and
- * `browser`-scoped (SPEC-133 §9.5); nothing renders until the settings blob has
- * loaded, so a dismissed banner cannot flash.
+ * The copy is one translated row with a tag around the linked phrase (e.g.
+ * `<ext>Chrome browser extension</ext>` or `<app>mobile app</app>`), so a
+ * translator can move that phrase within the sentence. Dismissal is per account
+ * and `browser`-scoped (SPEC-133 §9.5); nothing renders until the settings blob
+ * has loaded, so a dismissed banner cannot flash.
  */
-export function ExtensionBanner({
+export function PromoBanner({
   promo,
   messageKey,
+  linkHref,
+  linkTag = 'ext',
   leading,
 }: {
   promo: { id: string; scope: PromoScope };
   messageKey: string;
+  /** Where the linked phrase points. */
+  linkHref: string;
+  /** Tag name used in the translated sentence; defaults to `<ext>`. */
+  linkTag?: string;
   leading?: ReactNode;
 }) {
   const t = useT();
@@ -35,11 +42,11 @@ export function ExtensionBanner({
 
       <p className="min-w-0 flex-1 text-sm text-muted-foreground">
         {t.rich(messageKey, {
-          ext: (chunks) => (
+          [linkTag]: (chunks) => (
             <a
-              href={PLATFORM_LINKS.chrome}
-              target="_blank"
-              rel="noopener noreferrer"
+              href={linkHref}
+              target={linkHref.startsWith('http') ? '_blank' : undefined}
+              rel={linkHref.startsWith('http') ? 'noopener noreferrer' : undefined}
               className="font-medium text-primary hover:underline"
             >
               {chunks}

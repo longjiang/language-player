@@ -1,8 +1,8 @@
 'use client';
 
 import { Plus } from 'lucide-react';
-import { PROMO_IDS } from '@langplayer/shared';
-import { ExtensionBanner } from './extension-banner';
+import { PLATFORM_LINKS, PROMO_IDS } from '@langplayer/shared';
+import { PromoBanner } from './promo-banner';
 
 /**
  * Explore's streaming-site banner (SPEC-133 A6).
@@ -72,9 +72,10 @@ function ServiceTiles() {
 
 export function StreamingExtensionBanner() {
   return (
-    <ExtensionBanner
+    <PromoBanner
       promo={PROMO_IDS.webStreamingExtension}
       messageKey="promo.streaming_shows"
+      linkHref={PLATFORM_LINKS.chrome}
       leading={<ServiceTiles />}
     />
   );
