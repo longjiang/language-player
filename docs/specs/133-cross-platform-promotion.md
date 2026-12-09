@@ -29,10 +29,21 @@
 > an offline-completion card; the extension's version moved under the Save button
 > (C2); streaming sites moved from the watch page to Explore (A6) while the watch
 > page sells YouTube's own features (A5); both Web Readers now promote the
-> extension's in-place mode (A7 / B5); the Where-to-study page must carry
-> per-platform anchors and every About dialog links to it — which exposed that the
-> docs renderer derives heading ids from *translated* text, so anchors are only
-> stable once §9.6 is solved.
+> extension's in-place mode (A7 / B5); "Where to study" must carry per-platform
+> anchors and every About dialog links to it — which exposed that the docs
+> renderer derives heading ids from *translated* text, so anchors there would
+> only work in English (resolved in the third revision by moving the page).
+>
+> **Third revision (2026-12-08, same day).** The owner decided the remaining
+> questions: the "Where to study" content lives on **`/get-apps`**, translated
+> from `translations.csv` (no docs page — the docs pipeline translates headings,
+> which is exactly what made anchors unstable); English ids are fine for
+> anchoring; C2 becomes a **dismissible banner** under the Save button; the C2
+> "web" link goes to the **review page** and must survive the login redirect with
+> the right language pair (`zh-Hans` / `zh-Hant` have a hyphen in the L1 — test
+> them); dismissals are **synced per account and platform-scoped** (browser vs
+> mobile); extension install detection is deferred; and the extension will
+> **never** get a review surface.
 
 ---
 
@@ -73,12 +84,13 @@ not a reason to switch surfaces — a card that says "PDFs live on the web" has 
 be deleted the day PDF lands on mobile, so it should not exist in the first
 place. §3 separates the durable differences from the gaps.
 
-**Approval status (owner review, 2026-12-08).** A1–A9, B1–B3, B5–B6 and
-C1–C5 are approved as written or with the changes noted in each item. The
-original B4 (an offline-review completion card) is rejected: the review hand-off
-is now a footer at the bottom of the review page on both platforms (A8 on web,
-B4 on mobile), and the extension's version lives under the Save button in the
-word card (C2). The
+**Approval status (owner review, 2026-12-08).** A1–A9, B1–B5 and C1–C5 are
+approved as written or with the changes noted in each item. The original B4 (an
+offline-review completion card) is rejected: the review hand-off is now a footer
+at the bottom of the review page on both platforms (A8 on web, B4 on mobile), and
+the extension's version is a dismissible banner under the Save button (C2). The
+"Where to study" page is no longer a docs page — it is part of `/get-apps`
+(§9.1). The
 durable-difference matrix was corrected twice: purchase and ruby are not
 advertised (§3.3), the gap features are parity work (§3.2), and the Web Reader is
 the limited form of the extension's in-place tokenization (§3.1).
@@ -123,8 +135,9 @@ Two rows need a caveat:
   must say "in place", never "we can also read pages" — the apps can, less well.
   If the Web Reader ever gains in-place reading, this row and the ideas built on
   it (A7, B5) go away.
-- **No review in the extension** is durable *today*, but it is a scope decision,
-  not a platform limit, so §14 asks whether it stays that way — C2 depends on it.
+- **No review in the extension** is permanent, not a temporary gap: the owner has
+  decided the extension will not get a review surface ("there's no point"). C2
+  can rely on it.
 
 ### 3.2 Gaps being closed — **not** promotion material
 
@@ -173,7 +186,7 @@ purchase. The ideas in §6–§8 are the ones that survive that list.
 | Extension popup | `apps/chrome-extension/src/popup.html` + `popup.js` | Language pair, page-interactivity toggle, sign-in state, and an **existing contextual web hand-off**: `#open-in-web-btn` offers "Watch in Language Player" (`/watch/{id}`) or "Read in Language Player" (`/web-reader?url=…`), with a language-mismatch warning | Opened deliberately by the user — the safest place for a static row, and the pattern already exists |
 | Web Reader (both apps) | `apps/web/src/app/[l1]/[l2]/web-reader/page.tsx` · `apps/mobile/app/(tabs)/(reading)/web-reader.tsx` | Paste a URL → tokenized article | The limited form of what the extension does in place (§3.1); promotion surfaces at A7 / B5 |
 | Review page (both apps) | `apps/web/src/app/[l1]/[l2]/review/page.tsx` · `apps/mobile/app/(tabs)/(vocab)/review.tsx` | Card flow, with `DictionaryEntryTabs` shown after the answer | The footers from A8 / B4 go at the very bottom, below those tabs |
-| Extension dictionary card | `apps/chrome-extension/src/components/DictionaryCard.tsx` | Shared by the side panel and the page-dictionary popup; Save/bookmark button gated on auth | C2's line sits directly under the Save button here, so it reaches both surfaces at once |
+| Extension dictionary card | `apps/chrome-extension/src/components/DictionaryCard.tsx` | Shared by the side panel and the page-dictionary popup; Save/bookmark button gated on auth | C2's banner sits directly under the Save button here — one implementation, two surfaces (§14 Q2 asks whether the popup should get it) |
 | Web `/[l1]/[l2]/…` app shell | `apps/web/src/proxy.ts` | Guests get an explicit 3-navigation budget (`GUEST_NAV_LIMIT`, `GUEST_NAV_FREE_SEGMENTS`) | Promo pages must not consume it; content pages are free |
 | Docs (web + mobile) | `packages/docs/content/`, inlined for mobile by `packages/shared/src/docs.ts` | Feature docs, no "where do I study?" page | A platform page here is readable in all three surfaces |
 
@@ -225,9 +238,10 @@ addition to an existing row rather than a new mechanism.
    bracketed prefix (`[LP Web]`, `[LP Mobile]`, `[LP Extension]`), never bare
    `console.*`, never `logwarn()` for an impression. Never log a URL that can
    carry user data.
-7. **Dismissible, capped, and never modal.** Every promo has a persistent
-   "don't show again"; at most one promo per screen; never on login/register/
-   checkout/onboarding; never during the first session of a new account.
+7. **Dismissible, capped, and never modal.** Every promo has a "don't show
+   again" that is synced per account and scoped per platform class (§9.5); at
+   most one promo per screen; never on login/register/checkout/onboarding; never
+   during the first session of a new account.
 8. **The sale banner owns the landing banner slot.** ADR-0054/SPEC-112: a
    featured coupon drives the landing banner. Platform promotion lives in the
    platform section, never in that slot.
@@ -260,9 +274,11 @@ keys and edit their copy (no new keys). Effort: S. Measurement: none needed.
 **A2 — "Language Player elsewhere" rows in the About Links card.**
 Add rows under docs/tokenizer in
 [`about-content.tsx`](../../apps/web/src/components/about/about-content.tsx):
-iOS, Android, Browser extension, plus a **Where to study** row that opens the
-docs page (B6). This is the permanent, always-available path and it mirrors the
-extension's own About. Effort: S. No dismissal needed.
+iOS, Android, Browser extension, plus a **Where to study** row that opens
+`/get-apps` (§9.1). Each platform row deep-links its own section
+(`/get-apps#ios`, `#android`, `#extension`). This is the permanent,
+always-available path and it mirrors the extension's own About. Effort: S. No
+dismissal needed.
 
 **A3 — A QR hand-off after the learner has invested.**
 Trigger: the first time a signed-in desktop user has N saved words (suggest 5)
@@ -318,10 +334,10 @@ No dismissal needed (a quiet footer, not a card).
 **A8 — Review page footer: "You can continue reviewing these cards from the
 mobile app."**
 At the very bottom of the review page — *below the dictionary tabs when they are
-shown* — one muted line, where "mobile app" links to the Where-to-study
-`#mobile-app` section (B6). No button, no card, no dismissal. The review page is
-the longest deliberate session in the app, which makes it the natural moment to
-mention the pocket device. Effort: S.
+shown* — one muted line, where "mobile app" links to `/get-apps#mobile`. No
+button, no card, no dismissal. The review page is the longest deliberate session
+in the app, which makes it the natural moment to mention the pocket device.
+Effort: S.
 
 **A9 — Safari Smart App Banner (iOS only), if verified.**
 One meta tag — `apple-itunes-app: app-id=6520385296`, emitted through the
@@ -345,9 +361,10 @@ larger alternative without pretending the web app is the only big-screen client.
 > offline-review completion card (owner: no). See §14 for the decision log.
 
 **B1 — "Other platforms" card in the mobile About dialog.**
-Rows: Web app, Browser extension, and a **Where to study** row that opens the
-docs page (B6). The dialog already closes itself before opening a URL and
-already links to support/docs, so this is a data addition. Effort: S.
+Rows: Web app, Browser extension, and a **Where to study** row that opens
+`/get-apps`; the rows deep-link `/get-apps#web` and `/get-apps#extension`. The
+dialog already closes itself before opening a URL and already links to
+support/docs, so this is a data addition. Effort: S.
 
 Optional, phones only (never on an iPad): one muted line under the card —
 "More room on an iPad, or in a browser on a computer." This is the §3.2
@@ -364,8 +381,8 @@ transport (AirDrop, Messages, Slack, Notes). Effort: S.
 **B3 — Cross-surface sync reassurance (no CTA).**
 In Offline Mode / Offline Dictionaries, one line under the description:
 "Saved words and reviews sync to the **web app** and the **Chrome browser
-extension**." Both phrases are tappable and open the Where-to-study sections
-`#web` and `#extension` (B6). No button, no dismissal — it explains why the
+extension**." Both phrases are tappable and open `/get-apps#web` and
+`/get-apps#extension`. No button, no dismissal — it explains why the
 offline work is worth doing and quietly answers "what is this account for?".
 Effort: S.
 
@@ -378,31 +395,8 @@ Effort: S.
 **B5 — Web Reader: "The extension does this in place."**
 The mobile Web Reader also takes a URL and returns a tokenized article. At the
 end of the article, one line: "On a computer, the browser extension does this in
-place — no pasting, any site." Link: the Where-to-study `#extension` section
-(mobile cannot install an extension, so do not link the store listing directly).
-Mirrors A7. Effort: S.
-
-**B6 — A docs page both apps share: "Where to study".**
-`packages/docs/content/general/where-to-study.md` — one page, one anchored
-section per platform, listing what each is for and how to get it. It renders on
-web (`/docs/general/where-to-study`) and in the mobile docs screen (via the
-inlined `packages/shared/src/docs.ts`), so one authoring effort covers both, and
-the extension's Help modal can link to it too (§8 C4).
-
-Required shape:
-
-- `## Web app` → `#web`
-- `## Mobile apps` → `#mobile-app`, with `### iOS` → `#ios` and
-  `### Android` → `#android` as sub-sections
-- `## Browser extension` → `#extension`
-
-Each section says what that surface is for (one honest sentence from §3.4),
-what it needs (install / nothing), and links to `/get-apps` for the action.
-The anchors must be **locale-stable** — that is not free, see §9.6.
-
-Cost: the docs i18n pipeline run (`scripts/translate-doc.mjs`, then
-`scripts/build-docs-data.cjs` for the mobile blob) — the page must not ship
-English-only. Effort: M.
+place — no pasting, any site." Link: `/get-apps#extension` (mobile cannot install
+an extension, so do not link the store listing directly). Mirrors A7. Effort: S.
 
 ## 8. Proposal C — extension users discover the web and mobile
 
@@ -418,35 +412,62 @@ popup is opened deliberately and is small, so a single static row is not
 intrusive and keeps the single-purpose story clean. Flat key, e.g.
 `getMobileApp`. Effort: S.
 
-**C2 — In the word card, under the Save button: "You can review your saved
+**C2 — A dismissible banner under the Save button: "You can review your saved
 words on the web or from our mobile app."**
 The earlier draft proposed a side-panel footer for "these words", which had no
-referent until the user had saved something. Put the line where the referent is
-created instead: inside
+referent until something was saved, and then a quiet line under the Save button.
+The owner's decision is a **dismissible banner** in that position: inside
 [`DictionaryCard.tsx`](../../apps/chrome-extension/src/components/DictionaryCard.tsx),
-directly under the Save/bookmark button, as one muted line — the same card the
-side panel and the page popup already share, so it lands in both.
+directly under the Save/bookmark button — the card the side panel and the
+page-dictionary popup already share, so one implementation covers both (whether
+the in-page popup should show it is §14 Q2).
 
+- **Dismissible, once and for all.** A visible × (and an accessible label) writes
+  the dismissal to the synced per-account map (§9.5) under the `browser` scope,
+  so it is gone for that account in every browser it signs in from — and stays
+  gone on the web, which shares the `browser` scope — but not on mobile, which
+  shows its own promos under the `mobile` scope.
 - Show it **after** the word is saved in that card (the button reads as saved),
-  so "your saved words" is literally true. One appearance per card, no repeat on
-  re-open.
+  so "your saved words" is literally true.
 - "web" links to `languagePlayerPath(l1, l2, 'review')` — the helper already
-  exists in [`web-links.ts`](../../apps/chrome-extension/src/web-links.ts).
-- "mobile app" links to the Where-to-study `#mobile-app` section, not to a store
-  listing (the extension does not need to know the user's phone platform).
+  exists in [`web-links.ts`](../../apps/chrome-extension/src/web-links.ts). That
+  URL must survive the web's auth gate and land on the review page for the same
+  pair, including when the L1 is `zh-Hans` or `zh-Hant` (see C2a).
+- "mobile app" links to `/get-apps#mobile`, not a store listing (the extension
+  does not need to know the user's phone platform).
 - Effort: S. This is the strongest idea in the set because it completes a loop
   the extension cannot complete, so it reads as a feature, not an advertisement.
 
+**C2a — The review deep link must survive sign-in, with the pair intact.**
+`https://languageplayer.io/{l1}/{l2}/review` is behind the web auth gate
+(`AUTH_REQUIRED_SEGMENTS` in [`proxy.ts`](../../apps/web/src/proxy.ts) contains
+`review`), which redirects to `/login?callbackUrl=<path>`, and the login form
+honours an explicit `callbackUrl` ahead of the restored last-used pair
+([`login/page.tsx`](<../../apps/web/src/app/(public)/login/page.tsx>)). So the
+mechanism already exists — what needs proving is the pair:
+
+- [ ] Signed-out extension user → review link → login → lands on
+      `/{l1}/{l2}/review`, not on explore or the last-used pair.
+- [ ] L1 = `zh-Hans` and L1 = `zh-Hant`: the hyphenated segment survives the
+      redirect and is not normalized to `zh` (these are the only supported L1
+      codes containing a hyphen; `SUPPORTED_L1S` owns the list).
+- [ ] A pair with no due cards shows the review page's own empty state — it does
+      not bounce the user to another language.
+- [ ] The extension builds the path with `encodeURIComponent` (it already does in
+      `languagePlayerPath`), so nothing re-encodes the hyphen.
+
 **C3 — "Other platforms" rows in the extension About modal.**
 The About modal already has Website and Privacy buttons; add iOS, Android, Web,
-and a **Where to study** link. Same card shape as A2/B1, same source of URLs
-(§9.2). Effort: S.
+and a **Where to study** link, deep-linking `/get-apps#web`, `#ios`, `#android`.
+Same card shape as A2/B1, same source of URLs (§9.2). Effort: S.
 
 **C4 — A help entry that explains the account, not the extension.**
 The extension Help modal (`HelpModal.tsx`) has four fixed topics; add a fifth,
 "Language Player elsewhere", whose body states that saved words, review and
-subscription work on web, iOS and Android, and links to the Where-to-study page
-(B6) via `languagePlayerPath`. Effort: S (plus translations).
+subscription work on web, iOS and Android, and links to `/get-apps` via
+`languagePlayerPath` (`/get-apps` is a top-level route, so build it from
+`LANGUAGE_PLAYER_URL`, not from the language-pair helper). Effort: S (plus
+translations).
 
 **C5 — Signed-out popup: a path to create an account.**
 The popup's signed-out state is the highest-intent moment in the extension, and
@@ -456,19 +477,51 @@ unlocks (saved words + review + sync). Effort: S.
 
 ## 9. Shared plumbing (needed by more than one idea)
 
-### 9.1 A canonical destination: `https://languageplayer.io/get-apps`
+### 9.1 The destination: `https://languageplayer.io/get-apps`
 
-One public, translated page (top-level like `/login`, `/register`, `/docs` — not
-under `/[l1]/[l2]`, so it is not charged against the guest navigation budget):
+One public page — `apps/web/src/app/(public)/get-apps/page.tsx` — top-level like
+`/login`, `/register`, `/docs`, so it is **not** under `/[l1]/[l2]` and is not
+charged against the guest navigation budget. It does **both** jobs: it explains
+the three surfaces and it is where every install/open action lands.
 
-- Four platform cards: Web, iOS, Android, Chrome — each with the reason from
-  §3, not a feature list.
-- A primary action resolved from the user agent (iOS → App Store, Android →
-  Play, desktop → "open the web app" + the QR), with the other links still
-  visible (never hide an option because of a UA guess).
+**Sections and ids** (the page authors the ids, so they are stable by
+construction — see "why this is not a docs page"):
+
+| Section | id | Contents |
+| --- | --- | --- |
+| Web app | `#web` | What it is for (one sentence from §3.4), "works in any browser, nothing to install", **Open** |
+| Mobile apps | `#mobile` | What the apps are for (offline dictionaries, offline review, camera), then two sub-sections |
+| ↳ iOS | `#ios` | App Store link |
+| ↳ Android | `#android` | Play Store link |
+| Browser extension | `#extension` | What it is for (streaming sites, any page, in place), Chrome Web Store link |
+
+**Behaviour**
+
+- A primary action resolved from the user agent (iOS → App Store, Android → Play,
+  desktop → "open the web app"), with every other link still visible — never hide
+  an option because of a UA guess.
 - The QR (§9.3) at desktop widths.
-- A stable URL short enough to read aloud and to print: this is what the
-  extension, the mobile share sheet, and any future email all link to.
+- Every promo link in §6–§8 points here, page top or section:
+  `#web`, `#mobile` (which `#ios` / `#android` sit under), `#extension`.
+- The landing platform section (A1) keeps its own cards; `/get-apps` is the
+  printable, linkable, explainable version that the *product* links to.
+
+**Copy source: `translations.csv`, for now.** The owner chose CSV over the docs
+pipeline: it is the shortest path, and it keeps the page out of the translated-
+heading problem that made anchors unstable. The cost is acknowledged — this is a
+lot of prose to add as individual keys (§15 lists them) and it will bloat
+`translations.csv`. A docs-like pipeline for long-form marketing/help copy is
+**deferred**; when it exists, this page can migrate without changing its URLs or
+ids.
+
+**Why not a docs page.** The docs pipeline translates the page before rendering,
+and both renderers derive heading ids from the translated heading text (`rehype-
+slug` on web, a hand-written `slugify()` on mobile that mirrors it). So `## Web
+app` is `#web-app` in English and something else in French — an anchor that has
+to work from an About dialog in 18 locales cannot come from a translated
+heading. `/get-apps` is a normal route where ids are authored, so the problem
+never arises. (The owner deferred making the docs system locale-anchor-stable;
+it is not needed for anything in this spec.)
 
 ### 9.2 One source of truth for the store URLs
 
@@ -528,68 +581,45 @@ broken down by acquisition source. So attribution has to be cheap and honest:
 
 Anything more (an events table, a dashboard) is a separate spec.
 
-### 9.5 Where-to-study docs page (B6)
+### 9.5 Dismissal state: per account, platform-scoped
 
-The cross-surface explainer, anchored per platform (`#web`, `#mobile-app` with
-`#ios` / `#android`, `#extension`). It is the only asset translated once and read
-in all three products, so it is written in P0 and every "see more" link in §6–§8
-points at one of its sections. `/get-apps` (§9.1) stays the *action* page; the
-docs page is the *explanation*. Each links to the other.
+"Don't show again" has to be real — the owner's rule is that a dismissed promo
+never comes back — and it has to behave sensibly across devices: dismissing on
+web hides it in every browser (web **and** extension, which is the same "I am at
+a computer" context), but must not silence a mobile promo that is advertising
+something different.
 
-Links into it:
+**Store it in the settings blob that already syncs.** `SettingsV2`
+([`packages/shared/src/types.ts`](../../packages/shared/src/types.ts)) is a JSON
+blob in `user_data.settings_v2`, read and written through `GET/PUT
+/user-settings` ([`user-data-columns.ts`](../../packages/api-client/src/user-data-columns.ts)),
+with last-write-wins on `ts`. Add one optional field:
 
-| From | Target |
-| --- | --- |
-| Web About (A2) | one row → the page top, plus rows → `#ios`, `#android`, `#extension` |
-| Mobile About (B1) | one row → the page top, plus rows → `#web`, `#extension` |
-| Extension About (C3) | one row → the page top, plus rows → `#web`, `#ios`, `#android` |
-| Extension Help (C4) | the page top |
-| Mobile sync line (B3) | `#web`, `#extension` |
-| Review footers (A8, B4) | `#mobile-app`, `#web` |
-| Web/mobile Web Reader (A7, B5) | `#extension` |
-| Save card (C2) | `#mobile-app` |
+```ts
+/** Promo id → ISO dismissal time. Optional: absent means nothing was dismissed.
+ *  Keys are `<scope>:<promoId>` with scope 'browser' | 'mobile'. */
+promoDismissals?: Record<string, string>;
+```
 
-### 9.6 Stable section anchors are not free
+- **Scope, not surface.** Web writes `browser:<promoId>`; the extension writes
+  and reads the same `browser:` keys, so one dismissal covers all browsers. Mobile
+  writes `mobile:<promoId>`. A promo that exists on both declares both ids.
+- **Read path.** Web and mobile already load `SettingsV2`; the extension adds a
+  cached read in `chrome.storage.local`, refreshed from `/user-settings` on
+  load, so the banner does not flash before it hides.
+- **Write path.** The dismissal is a normal settings write. No new endpoint, no
+  migration: the field is optional, so `v: 2` stays and old blobs simply have no
+  dismissals.
+- **Last-write-wins is acceptable here.** A stale tab can write a blob without
+  the new dismissal and resurrect a banner until the next dismiss. That is a mild
+  annoyance, not a data problem — do not build stronger guarantees for it, and
+  never base an entitlement or a purchase decision on this field.
+- **Cap interaction.** Dismissals cover "never again". Frequency caps for the
+  contextual cards (A3, A4, A5, A6) are a separate, cheap local timestamp; do not
+  reuse this map for them.
 
-The docs pipeline **translates headings before rendering**, and both renderers
-derive ids from the rendered heading text:
-
-- web: `rehype-slug` in
-  [`[...slug]/page.tsx`](<../../apps/web/src/app/(public)/docs/[...slug]/page.tsx>),
-  and `extractToc()` slugifies the same translated content;
-- mobile: its own `slugify()` in
-  [`docs.tsx`](<../../apps/mobile/app/(tabs)/(me)/docs.tsx>), written to "match
-  apps/web".
-
-So `## Web app` is `#web-app` in English and something else in French or
-Japanese (`packages/docs/i18n/fr.json` is already fully translated). A link from
-an About dialog must work in all 18 locales, so an anchor cannot come from the
-translated heading.
-
-**Recommended fix — derive ids from the English source, for every docs page.**
-Load the English `.md` alongside the translated content, zip the two heading
-lists by position, and use the English slug as each heading's id (a custom
-`h2`/`h3` component on web; the same zip against `DOCS_BY_LOCALE['en']` on
-mobile). This makes *every* docs anchor locale-stable, not just this page, and
-`extractToc()` uses the same ids so the in-page TOC keeps working.
-
-**Minimal alternative.** Assign explicit ids to this one page's headings from a
-small map in code. Cheaper, but it breaks silently if the sections are reordered,
-so it needs a test that reads the English source and asserts the heading order.
-
-**Guard rails either way.**
-
-- Test: for every anchor the apps link to, assert the page has a heading with
-  that id in `en` *and* in one non-Latin-script locale (e.g. `ja`) — this is the
-  test that would have caught the translated-slug problem.
-- `rehype-slug` only assigns an id when the heading has none
-  (`!node.properties.id`, verified in `node_modules/rehype-slug/lib/index.js`), so
-  an explicit id wins. The risk is the opposite: a heading the code forgets falls
-  back to the translated slug, so the test above is not optional.
-- Until this lands, ship the links **without** an anchor (open at the top).
-  Never ship `#web` in 17 languages where it silently does nothing.
-- Mobile in-app docs do not accept an external anchor; links from mobile open the
-  web page in the browser, which is why the anchors only have to work there.
+If the settings blob later proves unsuitable (it is whole-blob LWW), a dedicated
+promo-dismissal endpoint is a follow-up, not part of P2.
 
 ## 10. Phasing
 
@@ -598,33 +628,38 @@ later implementation run (none is started here).
 
 | Phase | Contents | Why first |
 | --- | --- | --- |
-| **P0 — plumbing** | `platforms.ts` + `src` list + `/get-apps` page + QR SVG + the Where-to-study docs page (B6) **and the stable anchors it depends on (§9.6)** | Everything else links here; doing it first avoids three copies of the store URLs and a batch of anchors that work only in English |
-| **P1 — quiet, permanent** | A1 landing copy, A2 web About rows, B1 mobile About card, B3 sync line, the Where-to-study links in every About dialog and the extension help (C3, C4), C1 popup row, C2 save-card line, A8 + B4 review footers | In-context or one-row placements, no caps needed, low risk, immediately testable |
-| **P2 — contextual** | A3 QR hand-off, A4 reader hand-off, A5 watch-page YouTube card, A6 Explore streaming card, A7 + B5 Web Reader footers, B2 share-to-computer | Needs the dismissal machinery; these are the ones that will actually move numbers |
+| **P0 — plumbing** | `platforms.ts` + `promoDismissals` on `SettingsV2` + `src` list + the `/get-apps` page with its authored section ids + QR SVG | Everything else links here; doing it first means the store URLs and the anchors exist once, before five surfaces start hardcoding them |
+| **P1 — quiet, permanent** | A1 landing copy, A2 web About rows, B1 mobile About card, B3 sync line, C1 popup row, C3 About rows, C4 help entry, A8 + B4 review footers | In-context or one-row placements, no frequency caps needed, low risk, immediately testable |
+| **P2 — contextual** | A3 QR hand-off, A4 reader hand-off, A5 watch-page YouTube card, A6 Explore streaming card, A7 + B5 Web Reader footers, B2 share-to-computer, C2 save-card banner (with synced dismissal) | Needs the dismissal map and the caps; these are the ones that will actually move numbers |
 | **P3 — measurement** | §9.4: `src` wiring end-to-end, survey values, store `ct`/`referrer` pass-through | Only meaningful once P1 + P2 exist and produce clicks |
-| **P4 — optional / experiment** | A9 Safari banner, post-signup install step, extension-install detection (§14 Q4) | Needs evidence from P2/P3 before spending effort |
+| **P4 — optional / experiment** | A9 Safari banner, post-signup install step, extension-install detection (deferred by the owner) | Needs evidence from P2/P3 before spending effort |
+
+Note: `promoDismissals` moving into P0 is deliberate — C2 ships in P2, and a
+dismissible banner with no synced store would have to be rebuilt on a local hack.
 
 ## 11. Acceptance criteria (to be sharpened into testable items per phase)
 
 P0:
 
-- [ ] `/docs/general/where-to-study` exists in all 18 locales and its headings
-      carry `#web`, `#mobile-app`, `#ios`, `#android`, `#extension` in **every**
-      locale (the §9.6 test passes for `en` and `ja` at minimum).
-- [ ] Every store URL in the web app comes from `PLATFORM_LINKS`; no second copy
-      of the App Store id, Play package or Chrome Web Store item id.
+- [ ] `/get-apps` exists in all 18 locales and its sections carry `id="web"`,
+      `id="mobile"`, `id="ios"`, `id="android"`, `id="extension"`; each id is
+      reachable by URL and survives a locale switch (the ids are authored, so
+      there is no slug to recompute).
+- [ ] Every store URL in the web app and the extension comes from
+      `PLATFORM_LINKS`; no second copy of the App Store id, Play package or
+      Chrome Web Store item id.
+- [ ] `promoDismissals` round-trips through `GET/PUT /user-settings`; an older
+      settings blob without the field loads unchanged (no migration, `v` stays 2).
 
 P1:
 
 - [ ] About dialogs each show their other-platform rows (web: iOS, Android,
       extension; mobile: web, extension; extension: web, iOS, Android) plus a
-      Where-to-study row, and each row opens the right target on the right
-      platform (external browser on mobile, new tab in the extension).
+      Where-to-study row, and each row opens the right `/get-apps` section on the
+      right platform (external browser on mobile, new tab in the extension).
 - [ ] The review footer appears at the very bottom of the review page **below the
       dictionary tabs when they are shown**, on web and on mobile, with the
       opposite platform linked.
-- [ ] The save-card line appears directly under the Save button **after** the word
-      is saved, and not on every re-open of the same word.
 - [ ] Extension: `node apps/chrome-extension/build.mjs` passes, every new message
       key is flat (no dots), and the popup/About/help strings render in each
       locale.
@@ -633,9 +668,14 @@ P1:
 
 P2:
 
-- [ ] Every contextual promo is dismissible, and dismissal survives a reload /
-      app restart (`localStorage` on web, SecureStore on mobile,
-      `chrome.storage.local` in the extension).
+- [ ] C2's banner appears under the Save button after a save, and its × removes
+      it **everywhere it should**: gone on web and in the extension (same
+      `browser:` keys), still present on mobile (`mobile:` keys are separate).
+- [ ] The C2 review link survives a signed-out round trip and lands on
+      `/{l1}/{l2}/review`; verified for a Latin pair and for `zh-Hans` **and**
+      `zh-Hant` as L1 (see C2a).
+- [ ] Every other contextual promo is dismissible, and dismissal survives a
+      reload / app restart (synced map for dismissals, local timestamp for caps).
 - [ ] At most one promo appears per screen; none appears during
       login/register/checkout/onboarding, or in a new account's first session.
 - [ ] No promo is a modal; no promo blocks the primary action; the Explore card
@@ -679,60 +719,52 @@ There is no analytics pipeline to lean on, so keep the bar modest and checkable:
 | A side-panel footer for "these words" (no saved words yet) | Nothing to refer to before a save. Moved under the Save button in the word card (C2) |
 | Advertising ruby typography | Too technical a difference to mean anything to a learner; it belongs in the docs (§3.3) |
 | Advertising purchase channels / coupons across surfaces | Deliberate product decision (§3.3) |
-| Shipping `#web` anchors without fixing translated slugs | Silently dead in 17 locales (§9.6) |
+| Hosting "Where to study" in the **docs system** | Rejected by the owner: the docs pipeline translates headings before rendering, so anchors would be locale-dependent. `/get-apps` authors its own ids (§9.1). A docs-like pipeline for long copy is deferred |
+| Local-only dismissal of C2 | Rejected: the owner wants per-account sync, platform-scoped (§9.5) |
 | QR code on mobile | A phone cannot scan its own screen; use the share sheet (B2) |
 | Survey option only, with no in-product links | Measurement without a channel is useless — but the reverse (channel without measurement) is what we have today, so §9.4 keeps them together |
 
 ## 14. Open questions (decisions for the owner)
 
-Decided in the 2026-12-08 review (recorded, no longer open): A1–A9, B1–B3,
-B5–B6, C1–C5 approved; B4 (offline-review completion card) rejected; the review
-hand-off moved to review-page footers; C2 moved under the Save button; streaming
-sites moved to Explore; the Web Reader promotes the extension; ruby and purchase
-are not advertised; the extension popup gets its row.
+Decided in the 2026-12-08 review (recorded, no longer open): A1–A9, B1–B5 and
+C1–C5 approved; the offline-review completion card rejected; review hand-offs are
+review-page footers (A8/B4); C2 is a dismissible banner under the Save button;
+"Where to study" lives on `/get-apps` (CSV copy, ids authored, no docs page);
+dismissals sync per account and are platform-scoped; the C2 "web" link is the
+review page and must survive sign-in with the pair intact; extension-install
+detection is deferred; the extension will never get a review surface; mobile docs
+get no anchor param.
 
-1. **Where does "Where to study" live** — `docs/general/where-to-study` (docs
-   system, in the sidebar, translated by the docs pipeline) or a top-level page
-   like `/get-apps` (translated from `translations.csv`, trivially
-   locale-stable)? The docs page reuses the docs pipeline and appears in the
-   sidebar; the top-level page avoids §9.6 entirely. Recommended: the docs page,
-   because mobile can read it in-app and the docs pipeline already handles 18
-   locales, with §9.6 fixed once for all docs.
-2. **Do we add survey values** `chrome_web_store` (and `web_app`) to
+1. **Do we add survey values** `chrome_web_store` (and `web_app`) to
    `ACQUISITION_SOURCES`? It is the only end-to-end measurement available, but
    it changes a shared constant used by web and mobile, and needs 18
    translations. Recommended: yes, in P3.
-3. **C2's "web" link** — the review page for the current pair
-   (`/{l1}/{l2}/review`, recommended) or the site home? The review page delivers
-   the promise; the home page is safer if the pair's review page might be empty.
-4. **Do we detect an installed extension** to hide the extension cards (A5, A6,
-   A7)? The extension's `<all_urls>` content script already runs on
-   `languageplayer.io`, so it could set a DOM marker. That is real coupling for a
-   promo. Recommended: skip for v1, rely on dismissal.
-5. **Which surface owns "don't show again"?** Per device (local) or per account
-   (synced)? Synced needs backend state; local is enough for P2. Recommended:
-   local, and say so in the copy.
-6. **Will the extension ever get a review surface?** C2 is the strongest idea
-   because the extension cannot review. If review ever lands in the extension,
-   C2 should be dropped rather than restyled. Recommended: confirm it stays out
-   of scope, and record that next to §3.1.
-7. **Should the mobile docs screen accept an anchor param** so in-app links can
-   jump to a section? Today it has its own TOC but no external anchor handling,
-   and the links open the web page instead. Recommended: no for now.
+2. **Does C2's banner also appear in the page-dictionary popup?**
+   `DictionaryCard` is shared by the side panel and the in-page popup, so the
+   banner would land in both for free — but the in-page popup is a transient
+   lookup on someone else's website, and a dismissible banner there risks layout
+   jank and a poorer first impression. Recommended: side panel only, for v1.
+3. **Should the review footer / C2 banner appear for a learner with zero saved
+   words?** C2 is gated on a save, so it is moot there; A8/B4 sit at the bottom
+   of a review session, which already implies saved words. Recommended: no extra
+   gating.
+4. **What replaces `translations.csv` for long copy?** Accepted today, and
+   deferred by the owner. When it is revisited, `/get-apps` should migrate
+   without changing its URL or ids (§9.1). Not a blocker for this spec.
 
 ## 15. Proposed i18n keys (all 18 locales; extension keys flat)
 
 | Key | English copy (direction) | Used by |
 | --- | --- | --- |
 | `promo.elsewhere` | "Language Player elsewhere" | A2, B1, C3 card heading |
-| `promo.where_to_study` | "Where to study" | A2, B1, C3 rows |
+| `promo.where_to_study` | "Where to study" | A2, B1, C3 rows (opens `/get-apps`) |
 | `platform.web_title` / `platform.web_desc` | already exists — edit the description to "The full app in any browser, nothing to install" | A1, B1, C3 |
 | `platform.ios_title` / `platform.ios_desc` | already exists — edit the description copy only | A1, A2, B1, C3 |
 | `platform.android_title` / `platform.android_desc` | already exists — edit the description copy only | A1, A2, B1, C3 |
 | `platform.chrome_title` / `platform.chrome_desc` | already exists — edit the description copy only | A1, A2, C3 |
 | `promo.take_on_phone` | "Take these on your phone" | A3 |
 | `promo.scan_to_install` | "Scan to install. Your saved words and progress sync automatically." | A3 QR card |
-| `promo.dont_show_again` | "Don't show again" | A3, A4, A5, A6 |
+| `promo.dont_show_again` | "Don't show again" | A3, A4, A5, A6, C2 |
 | `promo.read_on_phone` | "Read on your phone or tablet — your place syncs" | A4 |
 | `promo.youtube_own_page` | "Get these subtitles on youtube.com itself — comments and all" | A5 |
 | `promo.streaming_shows` | "Learn from the shows you already watch — the extension adds clickable subtitles on Netflix, Prime Video, Disney+, Hulu and Max" | A6 (in-product only; never store metadata) |
@@ -740,7 +772,8 @@ are not advertised; the extension popup gets its row.
 | `promo.webreader_extension_computer` | "On a computer, the browser extension does this in place — no pasting, any site." | B5 |
 | `promo.review_continue_web` | "You can continue reviewing these cards on the web." | B4 (`web` is the link) |
 | `promo.review_continue_mobile` | "You can continue reviewing these cards from the mobile app." | A8 (`mobile app` is the link) |
-| `promo.save_review_anywhere` | "You can review your saved words on the web or from our mobile app." | C2 (`web` and `mobile app` are links) |
+| `promo.save_review_anywhere` | "You can review your saved words on the web or from our mobile app." | C2 banner (`web` and `mobile app` are links) |
+| `promo.dismiss_label` | aria-label for the banner's ×, e.g. "Don't show this again" | C2 |
 | `promo.send_to_computer` | "Send this to your computer to add the extension" | B2 |
 | `promo.syncs_everywhere` | "Saved words and reviews sync to the web app and the Chrome browser extension." | B3 (`web app` and `Chrome browser extension` are links) |
 | `promo.more_room` | "More room on an iPad, or in a browser on a computer." | B1 optional phone line |
@@ -758,15 +791,22 @@ split with string concatenation in code. Extension versions need flat key names
 through `CSV_LOOKUP`, and the `placeholders` block if the sentence is
 parameterised.
 
+**`/get-apps` is the exception that will bloat the CSV.** The page's explaining
+copy (roughly 40–60 keys, including the per-platform paragraphs and the action
+labels) goes into `translations.csv` because the owner chose that over the docs
+pipeline for now. Keep it to short paragraphs, reuse `platform.*` and
+`action.download`, and do not duplicate the landing page's card copy — the two
+should diverge only where the reason to pick a surface differs.
+
 ## 16. Logging to add (all at `LOG_LEVEL=3`, all `log()`)
 
 ```ts
 log('[LP Web] promo: shown', { surface: 'about', target: 'mobile' });
 log('[LP Web] promo: click', { surface: 'qr-card', target: 'get-apps', src: 'web-qr' });
-log('[LP Web] promo: click', { surface: 'review-footer', target: 'where-to-study#mobile-app' });
+log('[LP Web] promo: click', { surface: 'review-footer', target: 'get-apps#mobile' });
 log('[LP Mobile] promo: click', { surface: 'about', target: 'chrome' });
 log('[LP Mobile] promo: click', { surface: 'review-footer', target: 'web-review' });
-log('[LP Extension] promo: shown', { surface: 'save-card', target: 'review' });
+log('[LP Extension] promo: shown', { surface: 'save-banner', target: 'review' });
 ```
 
 No `logwarn()` / `logerr()` here — an impression or a click is not an error, and
@@ -776,15 +816,18 @@ live pass; they are not an analytics pipeline (§12).
 
 ## 17. Documentation this would require
 
-- **The Where-to-study page (B6)** in `packages/docs/content/general/`, with the
-  anchor sections from §9.5: translate with `scripts/translate-doc.mjs`, then
-  regenerate the mobile blob with `scripts/build-docs-data.cjs`
-  (`packages/shared/src/docs.ts`). It must land in the same change as the About
-  rows that link to it, or those rows point at a 404.
-- **Stable heading ids (§9.6)** is a docs-rendering behaviour change on web
-  (custom heading components or a remark plugin) and on mobile (its own
-  `slugify`). It changes how every docs anchor behaves, so it deserves a line in
-  the change description and a test that covers a non-Latin-script locale.
+- **`/get-apps` copy** in `translations.csv` (18 locales) via
+  `scripts/add-translation-key.mjs` + `scripts/sync-translations.mjs`, one payload
+  at a time. This is the accepted cost of not using the docs pipeline; note the
+  bloat in the change description so the deferred "docs-like pipeline for long
+  copy" (§14 Q4) is not forgotten.
+- **A settings-schema note.** `promoDismissals` is an additive optional field on
+  `SettingsV2` (`v: 2` stays). ARCH-011 (settings architecture) should say it
+  exists and that it is platform-scoped, so the next reader does not treat the
+  blob as purely user-preference state. No migration doc is needed.
+- **Rotating a promo id is a product decision.** Because dismissals are keyed by
+  `<scope>:<promoId>` and synced, changing a promo's id revives it for every user
+  who dismissed it. Say so in the code next to the id constants.
 - **The parity records this spec depends on (still missing).** The owner's intent
   is mobile↔web parity for the PDF reader, the grammar browser and the
   drag-select dictionary (§3.2). Two of those are not written down anywhere a
@@ -793,9 +836,8 @@ live pass; they are not an analytics pipeline (§12).
   it. If parity is the plan, those rows belong in SPEC-049 (and a mobile grammar
   spec needs to exist), or the next reader will re-derive the same wrong
   conclusions this draft did.
-- **An ADR only if** §9.2 grows into a policy question (*is the platform link
-  table product data that belongs in `packages/shared`?* — ADR-0060 is the
-  precedent for yes) or if §9.6's English-source slug rule changes docs
-  rendering for all pages deliberately. A plain data module and a documented
-  renderer rule need only the spec.
+- **An ADR only if** the platform link table (§9.2) grows into a policy question
+  (*is it product data that belongs in `packages/shared`?* — ADR-0060 is the
+  precedent for yes) or if dismissals move off the settings blob to their own
+  endpoint. A plain data module and an optional settings field need only the spec.
 - `docs/README.md` spec table row, and a `ROADMAP.md` line once a phase ships.
