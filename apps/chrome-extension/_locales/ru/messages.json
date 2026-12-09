@@ -845,5 +845,26 @@
   },
   "wordLevelDisplay": {
     "message": "Отображение на уровне слова"
+  },
+  "getMobileApp": {
+    "message": "Language Player на вашем телефоне"
+  },
+  "whereToStudy": {
+    "message": "Где учиться"
+  },
+  "webApp": {
+    "message": "Веб-приложение"
+  },
+  "iosApp": {
+    "message": "Приложение iOS"
+  },
+  "androidApp": {
+    "message": "Приложение Android"
+  },
+  "helpElsewhereTitle": {
+    "message": "Language Player на других платформах"
+  },
+  "helpElsewhereBody": {
+    "message": "Сохранённые слова, повторения и подписка работают в веб-приложении, приложениях iOS и Android и в этом расширении. Ссылки для установки другого — в разделе «Где учиться»."
   }
 }

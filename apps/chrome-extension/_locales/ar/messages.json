@@ -845,5 +845,26 @@
   },
   "wordLevelDisplay": {
     "message": "عرض على مستوى الكلمة"
+  },
+  "getMobileApp": {
+    "message": "احصل على Language Player على هاتفك"
+  },
+  "whereToStudy": {
+    "message": "أين تتعلم"
+  },
+  "webApp": {
+    "message": "تطبيق الويب"
+  },
+  "iosApp": {
+    "message": "تطبيق iOS"
+  },
+  "androidApp": {
+    "message": "تطبيق Android"
+  },
+  "helpElsewhereTitle": {
+    "message": "Language Player على منصات أخرى"
+  },
+  "helpElsewhereBody": {
+    "message": "تعمل الكلمات المحفوظة والمراجعات واشتراكك في تطبيق الويب وتطبيقي iOS وAndroid وفي هذه الإضافة. تجد روابط تثبيت منصة أخرى في \"أين تتعلم\"."
   }
 }

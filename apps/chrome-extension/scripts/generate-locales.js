@@ -44,6 +44,12 @@ const CSV_LOOKUP = {
   'subtitles': 'label.subtitles',
   'login': 'action.log_in',
   'logout': 'action.log_out',
+  'getMobileApp': 'promo.get_mobile_app',
+  'whereToStudy': 'promo.where_to_study',
+  'webApp': 'platform.web_title',
+  'iosApp': 'platform.ios_title',
+  'androidApp': 'platform.android_title',
+  'helpElsewhereTitle': 'promo.elsewhere',
   'help': 'title.docs',
   'about': 'title.about',
   'account': 'title.profile',
@@ -176,6 +182,25 @@ const CSV_LOOKUP = {
 // Keyed by CSV column name (zh-Hans, fr, de, etc.).
 // Only include languages NOT already handled by manual _locales/ files.
 const MANUAL = {
+  'helpElsewhereBody': {
+    'ja': '保存した単語、復習、サブスクリプションは、ウェブアプリ、iOS・Androidアプリ、そしてこの拡張機能で使えます。他の端末へのインストール用リンクは「どこで学ぶか」にあります。',
+    'zh-Hans': '收藏的单词、复习和订阅可在网页应用、iOS 与 Android 应用以及此扩展程序中使用。「在哪里学习」中有安装其他平台的链接。',
+    'zh-Hant': '收藏的單字、複習和訂閱可在網頁應用程式、iOS 與 Android 應用程式以及此擴充功能中使用。「在哪裡學習」中有安裝其他平台的連結。',
+    'fr': 'Vos mots enregistrés, vos révisions et votre abonnement fonctionnent dans l\'application web, les applications iOS et Android, et cette extension. Où étudier contient les liens pour en installer une autre.',
+    'ar': 'تعمل الكلمات المحفوظة والمراجعات واشتراكك في تطبيق الويب وتطبيقي iOS وAndroid وفي هذه الإضافة. تجد روابط تثبيت منصة أخرى في "أين تتعلم".',
+    'de': 'Gespeicherte Wörter, Wiederholungen und dein Abonnement funktionieren in der Web-App, den iOS- und Android-Apps und in dieser Erweiterung. Unter „Wo du lernst" findest du die Links zum Installieren einer weiteren.',
+    'es': 'Las palabras guardadas, el repaso y tu suscripción funcionan en la app web, las apps de iOS y Android y esta extensión. En "Dónde estudiar" están los enlaces para instalar otra.',
+    'id': 'Kata tersimpan, ulangan, dan langganan Anda berfungsi di aplikasi web, aplikasi iOS dan Android, serta ekstensi ini. Di "Di mana belajar" ada tautan untuk memasang yang lain.',
+    'it': 'Parole salvate, ripasso e abbonamento funzionano nell\'app web, nelle app iOS e Android e in questa estensione. In "Dove studiare" ci sono i link per installarne un\'altra.',
+    'ko': '저장한 단어, 복습, 구독은 웹 앱, iOS 및 Android 앱, 그리고 이 확장 프로그램에서 작동합니다. 다른 곳에 설치할 링크는 "어디서 공부할까요"에 있습니다.',
+    'nl': 'Opgeslagen woorden, herhalingen en je abonnement werken in de web-app, de iOS- en Android-apps en in deze extensie. Onder "Waar je kunt leren" staan de links om er nog een te installeren.',
+    'pl': 'Zapisane słowa, powtórki i subskrypcja działają w aplikacji webowej, aplikacjach iOS i Android oraz w tym rozszerzeniu. W "Gdzie się uczyć" znajdziesz linki do instalacji kolejnej.',
+    'pt': 'As palavras salvas, a revisão e a sua assinatura funcionam no app web, nos apps iOS e Android e nesta extensão. Em "Onde estudar" estão os links para instalar outro.',
+    'ru': 'Сохранённые слова, повторения и подписка работают в веб-приложении, приложениях iOS и Android и в этом расширении. Ссылки для установки другого — в разделе «Где учиться».',
+    'th': 'คำที่บันทึก การทบทวน และการสมัครสมาชิกใช้งานได้บนเว็บแอป แอป iOS และ Android และส่วนขยายนี้ ลิงก์ติดตั้งแพลตฟอร์มอื่นอยู่ใน "เรียนที่ไหน"',
+    'tr': 'Kaydedilen kelimeler, tekrarlar ve aboneliğiniz web uygulamasında, iOS ve Android uygulamalarında ve bu uzantıda çalışır. Başka birini kurmak için bağlantılar "Nerede çalışmalı" bölümünde.',
+    'vi': 'Từ đã lưu, ôn tập và gói đăng ký hoạt động trên ứng dụng web, ứng dụng iOS và Android, và tiện ích này. Liên kết cài đặt nền tảng khác nằm trong "Học ở đâu".',
+  },
   'settingsUnavailable': {
     'ja': 'この設定カテゴリは近日公開予定です。',
     'zh-Hans': '此设置类别即将推出。',

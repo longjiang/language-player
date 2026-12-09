@@ -845,5 +845,26 @@
   },
   "wordLevelDisplay": {
     "message": "Hiển thị cấp độ từ"
+  },
+  "getMobileApp": {
+    "message": "Dùng Language Player trên điện thoại"
+  },
+  "whereToStudy": {
+    "message": "Học ở đâu"
+  },
+  "webApp": {
+    "message": "Ứng dụng web"
+  },
+  "iosApp": {
+    "message": "Ứng dụng iOS"
+  },
+  "androidApp": {
+    "message": "Ứng dụng Android"
+  },
+  "helpElsewhereTitle": {
+    "message": "Language Player ở nơi khác"
+  },
+  "helpElsewhereBody": {
+    "message": "Từ đã lưu, ôn tập và gói đăng ký hoạt động trên ứng dụng web, ứng dụng iOS và Android, và tiện ích này. Liên kết cài đặt nền tảng khác nằm trong \"Học ở đâu\"."
   }
 }

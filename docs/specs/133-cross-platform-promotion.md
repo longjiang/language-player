@@ -859,7 +859,7 @@ web, `typecheck` per package, `build.mjs` for the extension).
 | 2 | Shared plumbing | `packages/shared/src/platforms.ts` (`PLATFORM_LINKS`, `PROMO_IDS`, dismissal key helpers, `src` values), `SettingsV2.promoDismissals` + normalizer, unit tests | ✅ 2026-12-08 |
 | 3 | Web: destination + quiet rows | `/get-apps` page with authored ids, landing `PLATFORM_LINKS`, About rows (A2), review footer (A8, gated to the live review flow) | ✅ 2026-12-08 |
 | 4 | Mobile: quiet rows | About card + sync line (B1, B3), review footer (B4), share-to-computer (B2), Web Reader notice (B5) | ✅ 2026-12-08 |
-| 5 | Extension: quiet rows | Popup row (C1), About rows (C3), Help entry (C4); flat keys through `generate-locales.js` | ⬜ |
+| 5 | Extension: quiet rows | Popup row (C1), About rows (C3), Help entry (C4); flat keys through `generate-locales.js` | ✅ 2026-12-08 |
 | 6 | Extension: C2 banner | Dismissible banner under Save, synced `browser:` dismissal | ⬜ |
 | 7 | Web: contextual cards | Watch page (A5), Explore (A6), Web Reader (A7), Reader/EPUB (A4), dismissal wiring | ⬜ |
 | 8 | Verification | `npx turbo typecheck`, `npm run build:check -w apps/web`, extension build, §11 checklist | ⬜ |

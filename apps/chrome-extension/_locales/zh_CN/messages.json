@@ -845,5 +845,26 @@
   },
   "wordLevelDisplay": {
     "message": "单词级显示"
+  },
+  "getMobileApp": {
+    "message": "在手机上使用 Language Player"
+  },
+  "whereToStudy": {
+    "message": "在哪里学习"
+  },
+  "webApp": {
+    "message": "网页应用"
+  },
+  "iosApp": {
+    "message": "iOS 应用"
+  },
+  "androidApp": {
+    "message": "Android 应用"
+  },
+  "helpElsewhereTitle": {
+    "message": "Language Player 的其他平台"
+  },
+  "helpElsewhereBody": {
+    "message": "收藏的单词、复习和订阅可在网页应用、iOS 与 Android 应用以及此扩展程序中使用。「在哪里学习」中有安装其他平台的链接。"
   }
 }

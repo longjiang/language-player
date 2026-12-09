@@ -845,5 +845,26 @@
   },
   "wordLevelDisplay": {
     "message": "การแสดงผลระดับคำ"
+  },
+  "getMobileApp": {
+    "message": "รับ Language Player บนมือถือ"
+  },
+  "whereToStudy": {
+    "message": "เรียนที่ไหน"
+  },
+  "webApp": {
+    "message": "เว็บแอป"
+  },
+  "iosApp": {
+    "message": "แอป iOS"
+  },
+  "androidApp": {
+    "message": "แอป Android"
+  },
+  "helpElsewhereTitle": {
+    "message": "Language Player ที่อื่น"
+  },
+  "helpElsewhereBody": {
+    "message": "คำที่บันทึก การทบทวน และการสมัครสมาชิกใช้งานได้บนเว็บแอป แอป iOS และ Android และส่วนขยายนี้ ลิงก์ติดตั้งแพลตฟอร์มอื่นอยู่ใน \"เรียนที่ไหน\""
   }
 }

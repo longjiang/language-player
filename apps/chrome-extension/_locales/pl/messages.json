@@ -845,5 +845,26 @@
   },
   "wordLevelDisplay": {
     "message": "Wyświetlanie na poziomie słowa"
+  },
+  "getMobileApp": {
+    "message": "Language Player na telefon"
+  },
+  "whereToStudy": {
+    "message": "Gdzie się uczyć"
+  },
+  "webApp": {
+    "message": "Aplikacja webowa"
+  },
+  "iosApp": {
+    "message": "Aplikacja na iOS"
+  },
+  "androidApp": {
+    "message": "Aplikacja na Androida"
+  },
+  "helpElsewhereTitle": {
+    "message": "Language Player gdzie indziej"
+  },
+  "helpElsewhereBody": {
+    "message": "Zapisane słowa, powtórki i subskrypcja działają w aplikacji webowej, aplikacjach iOS i Android oraz w tym rozszerzeniu. W \"Gdzie się uczyć\" znajdziesz linki do instalacji kolejnej."
   }
 }

@@ -845,5 +845,26 @@
   },
   "wordLevelDisplay": {
     "message": "Affichage par mot"
+  },
+  "getMobileApp": {
+    "message": "Language Player sur votre téléphone"
+  },
+  "whereToStudy": {
+    "message": "Où étudier"
+  },
+  "webApp": {
+    "message": "Application web"
+  },
+  "iosApp": {
+    "message": "Application iOS"
+  },
+  "androidApp": {
+    "message": "Application Android"
+  },
+  "helpElsewhereTitle": {
+    "message": "Language Player ailleurs"
+  },
+  "helpElsewhereBody": {
+    "message": "Vos mots enregistrés, vos révisions et votre abonnement fonctionnent dans l'application web, les applications iOS et Android, et cette extension. Où étudier contient les liens pour en installer une autre."
   }
 }

@@ -845,5 +845,26 @@
   },
   "wordLevelDisplay": {
     "message": "Tampilan per kata"
+  },
+  "getMobileApp": {
+    "message": "Dapatkan Language Player di ponsel Anda"
+  },
+  "whereToStudy": {
+    "message": "Di mana belajar"
+  },
+  "webApp": {
+    "message": "Aplikasi web"
+  },
+  "iosApp": {
+    "message": "Aplikasi iOS"
+  },
+  "androidApp": {
+    "message": "Aplikasi Android"
+  },
+  "helpElsewhereTitle": {
+    "message": "Language Player di tempat lain"
+  },
+  "helpElsewhereBody": {
+    "message": "Kata tersimpan, ulangan, dan langganan Anda berfungsi di aplikasi web, aplikasi iOS dan Android, serta ekstensi ini. Di \"Di mana belajar\" ada tautan untuk memasang yang lain."
   }
 }

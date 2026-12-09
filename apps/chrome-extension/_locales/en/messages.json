@@ -845,5 +845,26 @@
   },
   "wordLevelDisplay": {
     "message": "Word-Level Display"
+  },
+  "getMobileApp": {
+    "message": "Get Language Player on your phone"
+  },
+  "whereToStudy": {
+    "message": "Where to study"
+  },
+  "webApp": {
+    "message": "Web app"
+  },
+  "iosApp": {
+    "message": "iOS App"
+  },
+  "androidApp": {
+    "message": "Android App"
+  },
+  "helpElsewhereTitle": {
+    "message": "Language Player elsewhere"
+  },
+  "helpElsewhereBody": {
+    "message": "Saved words, reviews and your subscription work on the web app, the iOS and Android apps, and in this extension. Where to study has the links to install another one."
   }
 }

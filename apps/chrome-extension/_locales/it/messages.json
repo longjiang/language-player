@@ -845,5 +845,26 @@
   },
   "wordLevelDisplay": {
     "message": "Visualizzazione a livello di parola"
+  },
+  "getMobileApp": {
+    "message": "Porta Language Player sul telefono"
+  },
+  "whereToStudy": {
+    "message": "Dove studiare"
+  },
+  "webApp": {
+    "message": "App web"
+  },
+  "iosApp": {
+    "message": "App iOS"
+  },
+  "androidApp": {
+    "message": "App Android"
+  },
+  "helpElsewhereTitle": {
+    "message": "Language Player altrove"
+  },
+  "helpElsewhereBody": {
+    "message": "Parole salvate, ripasso e abbonamento funzionano nell'app web, nelle app iOS e Android e in questa estensione. In \"Dove studiare\" ci sono i link per installarne un'altra."
   }
 }

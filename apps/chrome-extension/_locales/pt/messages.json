@@ -845,5 +845,26 @@
   },
   "wordLevelDisplay": {
     "message": "Exibição por palavra"
+  },
+  "getMobileApp": {
+    "message": "Tenha o Language Player no seu telemóvel"
+  },
+  "whereToStudy": {
+    "message": "Onde estudar"
+  },
+  "webApp": {
+    "message": "App web"
+  },
+  "iosApp": {
+    "message": "App iOS"
+  },
+  "androidApp": {
+    "message": "App Android"
+  },
+  "helpElsewhereTitle": {
+    "message": "Language Player em outros lugares"
+  },
+  "helpElsewhereBody": {
+    "message": "As palavras salvas, a revisão e a sua assinatura funcionam no app web, nos apps iOS e Android e nesta extensão. Em \"Onde estudar\" estão os links para instalar outro."
   }
 }

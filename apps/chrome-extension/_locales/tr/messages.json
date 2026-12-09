@@ -845,5 +845,26 @@
   },
   "wordLevelDisplay": {
     "message": "Kelime Düzeyinde Görüntüleme"
+  },
+  "getMobileApp": {
+    "message": "Language Player'ı telefonunuza alın"
+  },
+  "whereToStudy": {
+    "message": "Nerede çalışmalı"
+  },
+  "webApp": {
+    "message": "Web uygulaması"
+  },
+  "iosApp": {
+    "message": "iOS Uygulaması"
+  },
+  "androidApp": {
+    "message": "Android Uygulaması"
+  },
+  "helpElsewhereTitle": {
+    "message": "Language Player başka yerlerde"
+  },
+  "helpElsewhereBody": {
+    "message": "Kaydedilen kelimeler, tekrarlar ve aboneliğiniz web uygulamasında, iOS ve Android uygulamalarında ve bu uzantıda çalışır. Başka birini kurmak için bağlantılar \"Nerede çalışmalı\" bölümünde."
   }
 }

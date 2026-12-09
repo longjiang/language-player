@@ -845,5 +845,26 @@
   },
   "wordLevelDisplay": {
     "message": "單字級顯示"
+  },
+  "getMobileApp": {
+    "message": "在手機上使用 Language Player"
+  },
+  "whereToStudy": {
+    "message": "在哪裡學習"
+  },
+  "webApp": {
+    "message": "網頁應用程式"
+  },
+  "iosApp": {
+    "message": "iOS 應用程式"
+  },
+  "androidApp": {
+    "message": "Android 應用程式"
+  },
+  "helpElsewhereTitle": {
+    "message": "Language Player 的其他平台"
+  },
+  "helpElsewhereBody": {
+    "message": "收藏的單字、複習和訂閱可在網頁應用程式、iOS 與 Android 應用程式以及此擴充功能中使用。「在哪裡學習」中有安裝其他平台的連結。"
   }
 }

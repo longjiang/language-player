@@ -845,5 +845,26 @@
   },
   "wordLevelDisplay": {
     "message": "단어 수준 표시"
+  },
+  "getMobileApp": {
+    "message": "휴대폰에서 Language Player 사용하기"
+  },
+  "whereToStudy": {
+    "message": "어디서 공부할까요"
+  },
+  "webApp": {
+    "message": "웹 앱"
+  },
+  "iosApp": {
+    "message": "iOS 앱"
+  },
+  "androidApp": {
+    "message": "Android 앱"
+  },
+  "helpElsewhereTitle": {
+    "message": "Language Player 다른 플랫폼"
+  },
+  "helpElsewhereBody": {
+    "message": "저장한 단어, 복습, 구독은 웹 앱, iOS 및 Android 앱, 그리고 이 확장 프로그램에서 작동합니다. 다른 곳에 설치할 링크는 \"어디서 공부할까요\"에 있습니다."
   }
 }

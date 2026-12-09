@@ -845,5 +845,26 @@
   },
   "wordLevelDisplay": {
     "message": "Weergave op woordniveau"
+  },
+  "getMobileApp": {
+    "message": "Language Player op je telefoon"
+  },
+  "whereToStudy": {
+    "message": "Waar je kunt leren"
+  },
+  "webApp": {
+    "message": "Web-app"
+  },
+  "iosApp": {
+    "message": "iOS-app"
+  },
+  "androidApp": {
+    "message": "Android-app"
+  },
+  "helpElsewhereTitle": {
+    "message": "Language Player elders"
+  },
+  "helpElsewhereBody": {
+    "message": "Opgeslagen woorden, herhalingen en je abonnement werken in de web-app, de iOS- en Android-apps en in deze extensie. Onder \"Waar je kunt leren\" staan de links om er nog een te installeren."
   }
 }

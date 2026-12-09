@@ -644,3 +644,21 @@ h1 img {
   color: var(--muted);
   text-align: center;
 }
+
+/* SPEC-133 C1 — one cross-surface row under the account section. */
+.popup-promo {
+  display: block;
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--primary);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.popup-promo:hover {
+  background: var(--muted);
+}

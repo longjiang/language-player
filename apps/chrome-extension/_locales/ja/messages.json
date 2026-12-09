@@ -845,5 +845,26 @@
   },
   "wordLevelDisplay": {
     "message": "単語レベルの表示"
+  },
+  "getMobileApp": {
+    "message": "Language Player をスマートフォンに"
+  },
+  "whereToStudy": {
+    "message": "どこで学ぶか"
+  },
+  "webApp": {
+    "message": "ウェブアプリ"
+  },
+  "iosApp": {
+    "message": "iOSアプリ"
+  },
+  "androidApp": {
+    "message": "Androidアプリ"
+  },
+  "helpElsewhereTitle": {
+    "message": "Language Player をもっと使う"
+  },
+  "helpElsewhereBody": {
+    "message": "保存した単語、復習、サブスクリプションは、ウェブアプリ、iOS・Androidアプリ、そしてこの拡張機能で使えます。他の端末へのインストール用リンクは「どこで学ぶか」にあります。"
   }
 }

@@ -1,4 +1,5 @@
 import { login, getAuthState, logout } from './auth';
+import { getAppsUrl } from '@langplayer/shared';
 
 document.addEventListener('DOMContentLoaded', function() {
   // ── i18n ─────────────────────────────────────────────────────────────
@@ -65,6 +66,20 @@ document.addEventListener('DOMContentLoaded', function() {
     setTranscriptChecking();
     fillHtml('#transcript-hint', 'popupCaptionsHint');
     fillText('#make-text-interactive-label', 'makeTextInteractive');
+
+    // SPEC-133 C1 — the one cross-surface row. `chrome.tabs.create`, not a
+    // plain navigation: the popup would otherwise close the extension UI.
+    const getMobileApp = document.querySelector('#get-mobile-app');
+    if (getMobileApp) {
+      getMobileApp.textContent = t('getMobileApp');
+      getMobileApp.href = getAppsUrl();
+      // Assign, don't add: renderStrings() runs again on every L1 change and
+      // would otherwise stack duplicate handlers.
+      getMobileApp.onclick = (event) => {
+        event.preventDefault();
+        chrome.tabs.create({ url: getAppsUrl() }).catch(() => {});
+      };
+    }
   }
 
   /** Grey-out state shown while checking for subtitles (and after locale

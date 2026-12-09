@@ -845,5 +845,26 @@
   },
   "wordLevelDisplay": {
     "message": "Wortebene-Anzeige"
+  },
+  "getMobileApp": {
+    "message": "Language Player aufs Handy holen"
+  },
+  "whereToStudy": {
+    "message": "Wo du lernst"
+  },
+  "webApp": {
+    "message": "Web-App"
+  },
+  "iosApp": {
+    "message": "iOS-App"
+  },
+  "androidApp": {
+    "message": "Android-App"
+  },
+  "helpElsewhereTitle": {
+    "message": "Language Player anderswo"
+  },
+  "helpElsewhereBody": {
+    "message": "Gespeicherte Wörter, Wiederholungen und dein Abonnement funktionieren in der Web-App, den iOS- und Android-Apps und in dieser Erweiterung. Unter „Wo du lernst\" findest du die Links zum Installieren einer weiteren."
   }
 }
