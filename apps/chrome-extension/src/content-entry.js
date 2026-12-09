@@ -17,13 +17,9 @@ import {
 } from './subtitle-parsers';
 import { t, setLocale, getLocaleVersion, log, logwarn, logerr } from './i18n';
 import langNames from '../dist/lang-names.json';
-import { markLpvInjected } from './injection-marker';
+import { markLpvInjected, isLpvInjected } from './injection-marker';
+import { hasChosenLanguagePair } from './language-pair';
 
-
-// ── On-demand injection marker ────────────────────────────────────────────
-// See src/injection-marker.ts + ARCH-019 / SPEC-086 §11. Marked again in init()
-// because a document_start script can run before <html> exists (Netflix).
-markLpvInjected('contentEntry');
 
 // ── Site detection ───────────────────────────────────────────────────────
 const isYouTube = /youtube\.com/.test(location.hostname);
@@ -114,6 +110,11 @@ let panelOpen = false;
 /** The user's chosen L2 (persisted in chrome.storage.local). Single source of truth.
  *  Only changes when the user explicitly picks an L2 via the dropdown or mismatch prompt. */
 let savedL2Code = 'en';
+/** True once the learner has explicitly chosen a valid L1/L2 pair
+ *  (SPEC-086 §2.4). Nothing is detected before that: the first-run setup gate
+ *  means the stored pair may not exist yet, and detecting/auto-picking a
+ *  subtitle track would otherwise run under the legacy `en` default. */
+let languagePairChosen = false;
 
 /** The language detected from the current video's subtitles (for mismatch check).
  *  Set by track metadata or heuristic detection — never used for lemmatization. */
@@ -1091,6 +1092,7 @@ async function onL1Change(newCode) {
   log('L1 changed to:', newCode);
   // Re-render transcript with new L1 (re-triggers translation with new l1Code)
   renderTranscript();
+  maybeStartDeferredDetection();
 }
 
 /** Load the user's saved language preferences from storage */
@@ -1105,13 +1107,29 @@ async function loadSavedLanguagePreferences() {
       L1_CODE = result.l1Language;
       log('Loaded saved L1 preference:', L1_CODE);
     }
+    languagePairChosen = hasChosenLanguagePair(result.l1Language, result.l2Language);
+    log('[CONTENT] language pair chosen:', languagePairChosen, { l1: L1_CODE, l2: savedL2Code });
   } catch {}
+}
+
+/** Start subtitle detection that was deferred because no language pair had been
+ *  chosen yet. Called when the side panel applies the first-run setup (or any
+ *  later language change) so YouTube's on-demand detection runs exactly once,
+ *  in the learner's real L2. */
+function maybeStartDeferredDetection() {
+  languagePairChosen = hasChosenLanguagePair(L1_CODE, savedL2Code);
+  if (!languagePairChosen) return;
+  if (isYouTube && ytCaptionTracks.length === 0 && STATE.cues.length === 0) {
+    log('[CONTENT] language pair now chosen → starting deferred YouTube detection');
+    requestSubtitleDetection();
+  }
 }
 
 /** Handle L2 language change from the dropdown */
 async function onL2Change(newCode) {
   if (newCode === savedL2Code) return;
   savedL2Code = newCode;
+  maybeStartDeferredDetection();
 
   // Persist user preference
   try {
@@ -1656,33 +1674,48 @@ function waitForPlayer() {
 
 // ── Message Handling ─────────────────────────────────────────────────────
 
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message.action === 'requestSubtitleDetection') {
-    requestSubtitleDetection({ retry: !!message.retry })
-      .then(() => sendResponse({ ok: true }))
-      .catch((err) => sendResponse({ ok: false, error: err?.message || 'detection failed' }));
-    return true;
-  }
+/**
+ * Register lifecycle listeners and start the content script.
+ *
+ * Extracted into a function so the bundle can bail out when it is executed a
+ * second time in the same document (a manifest content-script injection racing
+ * an on-demand background injection). Two copies would double every listener,
+ * timer and subtitle-detection pass. See src/injection-marker.ts / ARCH-019.
+ */
+function startContentEntryScript() {
+  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (message.action === 'lpvInjectionPing') {
+      // Liveness probe for background.js's on-demand injection (stale markers
+      // after an extension reload must not block re-injection).
+      sendResponse({ ok: true, bundle: 'contentEntry' });
+      return true;
+    }
+    if (message.action === 'requestSubtitleDetection') {
+      requestSubtitleDetection({ retry: !!message.retry })
+        .then(() => sendResponse({ ok: true }))
+        .catch((err) => sendResponse({ ok: false, error: err?.message || 'detection failed' }));
+      return true;
+    }
 
-  if (message.action === 'subtitleDetected') {
-    const { url, fileName } = message;
-    log('Subtitle detected:', fileName, url);
-    fetchAndParseSubtitles(url);
-  }
+    if (message.action === 'subtitleDetected') {
+      const { url, fileName } = message;
+      log('Subtitle detected:', fileName, url);
+      fetchAndParseSubtitles(url);
+    }
 
-  if (message.action === 'loadSubtitles') {
-    const { url } = message;
-    fetchAndParseSubtitles(url);
-  }
+    if (message.action === 'loadSubtitles') {
+      const { url } = message;
+      fetchAndParseSubtitles(url);
+    }
 
-  if (message.action === 'getTranscriptStatus') {
-    sendResponse({
-      cuesCount: STATE.cues.length,
-      savedL2Code,
-      detectedSubLang,
-      subtitleStatus: STATE.subtitleStatus,
-      subtitleError: STATE.subtitleError,
-    });
+    if (message.action === 'getTranscriptStatus') {
+      sendResponse({
+        cuesCount: STATE.cues.length,
+        savedL2Code,
+        detectedSubLang,
+        subtitleStatus: STATE.subtitleStatus,
+        subtitleError: STATE.subtitleError,
+      });
     return true;
   }
 
@@ -1746,7 +1779,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   sendResponse({ received: true });
-});
+  });
+
+  // Start the platform pipeline (function declarations below are hoisted, so
+  // this call can sit above them). Only the FIRST bundle execution per document
+  // reaches this function — see the duplicate guard at the end of the file.
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+}
 
 // ── Keyboard Shortcuts ───────────────────────────────────────────────────
 // Alt+T / Ctrl+Shift+Y now toggle the native side panel via manifest
@@ -1800,8 +1843,15 @@ async function init() {
   setupKeyboard();
 
   if (isYouTube) {
-    // YouTube: extract subs from page data, re-attach time tracking periodically
-    await requestSubtitleDetection();
+    // YouTube: extract subs from page data, re-attach time tracking periodically.
+    // Detection is deferred until a valid L1/L2 pair exists (first-run gate,
+    // SPEC-086 §2.4) — otherwise it would auto-pick a track against the legacy
+    // `en` default before the learner has chosen anything.
+    if (languagePairChosen) {
+      await requestSubtitleDetection();
+    } else {
+      log('[CONTENT] YouTube detection deferred: no language pair chosen yet');
+    }
     setupYouTubeNavigationObserver();
     setInterval(() => {
       attachTimeTracking();
@@ -1850,8 +1900,13 @@ async function init() {
   chrome.runtime.sendMessage({ action: 'contentScriptReady' });
 }
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', init);
+// ── Start (first execution of this bundle in this document only) ─────────
+// The duplicate guard covers an on-demand injection that races the manifest
+// content-script injection: the loser must not register a second copy of every
+// listener/timer or start a second subtitle-detection pipeline.
+if (isLpvInjected('contentEntry')) {
+  log('[CONTENT] bundle already active in this document — skipping duplicate start');
 } else {
-  init();
+  markLpvInjected('contentEntry');
+  startContentEntryScript();
 }

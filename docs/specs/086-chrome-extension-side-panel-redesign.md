@@ -162,11 +162,14 @@ silently running with a half-empty language state:
    open shows the gate again until the learner continues. No language is
    persisted before Continue.
 5. **Nothing is claimed while the gate is open.** The panel requests no
-   subtitle detection and asserts no page-translation visibility, so no
-   tokenization or translation work runs under a guessed language. On Continue
-   it writes `l1Language`, `l2Language`, `useTraditional`, and
-   `languageSetupCompleted: true`, then the tabs, detection, and page claims
-   start normally.
+   subtitle detection and asserts no page-translation visibility, and
+   `content-entry.js` defers its YouTube auto-detection (`maybeStartDeferredDetection`)
+   until storage holds a valid pair — so no detection, tokenization, or
+   translation work runs under a guessed language. On Continue it writes
+   `l1Language`, `l2Language`, `useTraditional`, and
+   `languageSetupCompleted: true`, sends `changeLanguage` to the tab (which
+   starts the deferred detection in the chosen L2), then the tabs, detection,
+   and page claims start normally.
 6. **Existing installs are not gated.** A valid stored pair counts as
    completed; the `languageSetupCompleted` flag is written lazily on the next
    open so existing learners never see the gate. A pair that is missing or
@@ -484,6 +487,7 @@ New or revised runtime messages should be explicit and typed/documented in exten
 - pageFollowLink
 - changeLanguage
 - ensureContentScript
+- lpvInjectionPing (content-script liveness probe used by injection)
 - getSidePanelState (extended with `injectedOnDemand`)
 
 Every message must be safe when the active tab has no content script, is a restricted Chrome page, or navigates while a request is in flight. The side panel must degrade to a retry or unsupported state rather than throw an unhandled promise rejection.
@@ -508,24 +512,44 @@ learner to reopen the tab is a last resort, not the design.
    `chrome.scripting.executeScript` (files: `dist/page-content.js` +
    `dist/page-dictionary.js` everywhere; `dist/content.js` on a supported video
    host), with `chrome.scripting.insertCSS` for `dist/content.css` first.
-2. Injection is serialized per tab (in-flight promise map) and marker-guarded,
-   so the panel-open path, the panel retry path, and the tab's own manifest
-   injection can never run a bundle twice.
-3. `chrome.sidePanel.onOpened` awaits injection before asserting
-   `panelOpenState {open:true}` to the tab; the side panel also asks for
-   injection once per tab when a `getPanelState` pull finds no receiver, and
-   asserts `panelOpenState {open:true}` itself if the content script answers
-   without a mode (a page that finished loading after the panel opened).
-   `chrome.tabs.onUpdated` `status === 'complete'` re-asserts the open state
-   while the panel is open on that tab.
-4. Injected tabs are recorded in the background and reported as
-   `injectedOnDemand` by `getSidePanelState`. When detection still fails on such
-   a tab — most importantly Netflix, whose MAIN-world `JSON.parse` hook must run
-   at `document_start` and cannot be replayed into a live player — the panel
-   shows a dismissible hint (“This tab was open before Language Player was
-   installed. Refresh the page…”), plus a Refresh action that reloads the tab.
-   The hint is per tab-load and disappears after navigation.
-5. This adds no permission, host match, or remote code: `scripting` and the
+2. **Liveness, not just markers.** A `data-lpv-injected` attribute survives an
+   extension reload/update while the old content scripts are orphaned, so
+   markers alone cannot be trusted: when the probe reports a bundle present, the
+   background pings the tab (`lpvInjectionPing`) and treats a missing receiver
+   as stale markers, re-injecting everything the tab should have. Markers are
+   also stamped with the extension version, and each bundle's duplicate guard
+   (`isLpvInjected`) only trips for the same version.
+3. **Never twice per document.** Injection is serialized per tab (in-flight
+   promise map), the marker + liveness probe skips live bundles, and every
+   bundle wraps its listener/timer registration and `init()` behind an
+   `isLpvInjected` guard. The last guard closes the small `document_idle` race
+   where a manifest injection can still be queued while the tab already reports
+   `complete`: whichever copy runs second registers nothing.
+4. `chrome.sidePanel.onOpened` awaits injection before asserting
+   `panelOpenState {open:true}` to the tab. The side panel also asks for
+   injection once per tab when a `getPanelState` pull finds no receiver (retrying
+   if the background answered `tab-loading`), and asserts
+   `panelOpenState {open:true}` itself if the content script answers without a
+   mode (a page that finished loading after the panel opened).
+   `chrome.tabs.onUpdated` `status === 'complete'` re-runs injection and
+   re-asserts the open state while the panel is open on that tab, so a tab that
+   was still loading when the panel opened recovers instead of stranding on
+   "No subtitles found".
+5. **Restricted pages.** Non-`http(s)` URLs and the Chrome Web Store
+   (`chromewebstore.google.com`, `chrome.google.com`) are rejected up front
+   instead of letting `chrome.scripting` fail, so the panel's retry loop is not
+   burned and it can show its unsupported-page state.
+6. Injected tabs are recorded in the background and reported as
+   `injectedOnDemand` by `getSidePanelState` (queried with the tab id). When
+   detection still fails on such a tab — Netflix's MAIN-world `JSON.parse` hook
+   must run at `document_start` and cannot be replayed into a live player;
+   Prime/Disney/Hulu/Max may have missed the subtitle request in the current
+   playback session — the panel shows a dismissible hint (“This tab was open
+   before Language Player was installed. Refresh the page…”), plus a Refresh
+   action that reloads the tab. The hint is per tab-load, disappears after
+   navigation, and is deliberately not shown on YouTube, whose detection is
+   triggered on demand and works in an injected tab.
+7. This adds no permission, host match, or remote code: `scripting` and the
    existing `http/https` host permissions already cover it (SPEC-086 §1.3).
 
 ## 12. Accessibility and interaction requirements

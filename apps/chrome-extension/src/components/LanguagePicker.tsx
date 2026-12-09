@@ -8,46 +8,10 @@ import { t } from '../i18n';
 
 type PickerTab = 'l1' | 'l2';
 
-/** True for a valid interface language (L1). */
-function isSupportedL1(code: string): boolean {
-  return (SUPPORTED_L1S as readonly string[]).includes(code);
-}
-
-/** True for a language the extension can learn (L2). */
-function isSupportedL2(code: string): boolean {
-  return (CONTENT_L2S as readonly string[]).includes(code);
-}
-
-/**
- * First-run language setup check (SPEC-086 §2.4).
- *
- * A pair is "chosen" only when BOTH stored codes are valid for their role. The
- * extension must never fall back to a default pair (the legacy behaviour was a
- * silent en/en pair, which tokenized and translated into the wrong language
- * for every learner who never picked one).
- */
-export function hasChosenLanguagePair(l1Code: unknown, l2Code: unknown): boolean {
-  return typeof l1Code === 'string' && typeof l2Code === 'string'
-    && isSupportedL1(l1Code) && isSupportedL2(l2Code);
-}
-
-/** Best-effort L1 suggestion for the first-run picker: the browser UI language
- *  mapped onto the 18 supported interface locales. This only PRE-SELECTS the L1
- *  row — the learner still has to confirm, and no pair is persisted from it. */
-export function browserSuggestedL1(): string {
-  let raw = 'en';
-  try {
-    raw = (chrome.i18n.getUILanguage() || 'en').toLowerCase();
-  } catch {}
-  if (raw.startsWith('zh')) {
-    // zh-CN / zh-SG / zh-Hans → Simplified; zh-TW / zh-HK / zh-Hant → Traditional.
-    return /-(cn|sg|hans)$/.test(raw) ? 'zh-Hans' : 'zh-Hant';
-  }
-  const base = raw.split('-')[0];
-  const exact = (SUPPORTED_L1S as readonly string[]).find((code) => code.toLowerCase() === raw);
-  const byBase = (SUPPORTED_L1S as readonly string[]).find((code) => code.toLowerCase() === base);
-  return exact || byBase || 'en';
-}
+// Pair validity + the browser L1 suggestion live in src/language-pair.ts so the
+// side panel, the setup gate, and the content scripts share one definition.
+export { hasChosenLanguagePair, browserSuggestedL1, isSupportedL1, isSupportedL2 } from '../language-pair';
+import { browserSuggestedL1, hasChosenLanguagePair, isSupportedL1, isSupportedL2 } from '../language-pair';
 
 interface PickerContentProps {
   activeTab: PickerTab;

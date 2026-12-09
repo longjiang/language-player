@@ -141,10 +141,10 @@ const CSV_LOOKUP = {
   'popupPasswordPlaceholder': 'placeholder.password',
   'noTranscriptFound': 'subtitle.subtitles_unavailable',
   'popupNoTranscript': 'subtitle.subtitles_unavailable',
-  // Language switch modal
-  // First-run language setup gate (SPEC-086 §2.4)
+  // On-demand content-script injection hint (SPEC-086 §11.1)
   'reloadNotice': 'msg.reload_for_content_script',
   'refresh': 'action.refresh',
+  // First-run language setup gate (SPEC-086 §2.4)
   'chooseLanguages': 'msg.choose_languages',
   'welcomeTitle': 'title.welcome',
   'continue': 'action.continue',

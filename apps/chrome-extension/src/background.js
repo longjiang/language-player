@@ -108,7 +108,35 @@ const injectedTabs = new Map(); // tabId -> { url, injectedAt }
 /** Only ordinary http(s) pages can be scripted; chrome://, the Web Store and
  *  other privileged documents reject chrome.scripting calls. */
 function isInjectableUrl(url) {
-    return typeof url === 'string' && /^https?:\/\//i.test(url);
+    if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return false;
+    // Chrome forbids scripting the Web Store (probe would reject). Treat it as
+    // unsupported up front so the panel's retry loop is not burned on it.
+    try {
+        const host = new URL(url).hostname;
+        if (host === 'chromewebstore.google.com' || host === 'chrome.google.com') return false;
+    } catch {
+        return false;
+    }
+    return true;
+}
+
+/** True when the tab has a LIVE content-script listener.
+ *
+ *  The DOM marker alone is not enough: after the extension is reloaded or
+ *  updated, the old content scripts are orphaned but their `data-lpv-injected`
+ *  attribute survives on <html>, so a marker-only probe would skip injection
+ *  and leave the panel dead on a tab that can never answer. A failed ping with
+ *  "no receiving end" proves the scripts are gone and the markers are stale. */
+async function hasLiveContentScript(tabId) {
+    try {
+        await chrome.tabs.sendMessage(tabId, { action: 'lpvInjectionPing' });
+        return true;
+    } catch (err) {
+        const message = String(err?.message || err);
+        // A listener that exists but does not answer (port closed / async) is
+        // still alive; only an absent receiver means the script is gone.
+        return !/Receiving end does not exist|Could not establish connection|no receiving end/i.test(message);
+    }
 }
 
 function isVideoHostUrl(url) {
@@ -129,7 +157,10 @@ async function probeContentScripts(tabId) {
         func: () => {
             const html = document.documentElement;
             const domBundles = new Set(
-                ((html && html.getAttribute('data-lpv-injected')) || '').split(',').filter(Boolean),
+                ((html && html.getAttribute('data-lpv-injected')) || '')
+                    .split(',')
+                    .map((token) => token.split('@')[0])
+                    .filter(Boolean),
             );
             const globalBundles = window.__lpvInjected || {};
             return {
@@ -193,10 +224,20 @@ async function doEnsureContentScripts(tabId) {
     }
 
     const videoHost = isVideoHostUrl(tabUrl);
-    const needPageScripts = !state.pageContent || !state.pageDictionary;
-    const needVideoScript = videoHost && !state.contentEntry;
+    let needPageScripts = !state.pageContent || !state.pageDictionary;
+    let needVideoScript = videoHost && !state.contentEntry;
+
     if (!needPageScripts && !needVideoScript) {
-        return { injected: false, reason: 'already-injected', videoHost, url: tabUrl };
+        // Markers are present, but they can be leftovers from an extension
+        // version whose content scripts are dead (reload/update). Verify a live
+        // receiver; if none answers, the markers are stale and everything the
+        // tab should have must be injected again.
+        if (await hasLiveContentScript(tabId)) {
+            return { injected: false, reason: 'already-injected', videoHost, url: tabUrl };
+        }
+        console.log('[LP Extension] [BG] stale content-script markers → re-injecting', { tabId, tabUrl, videoHost });
+        needPageScripts = true;
+        needVideoScript = videoHost;
     }
 
     // CSS first, so page tokens / the dictionary modal are styled the moment the
@@ -723,13 +764,15 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
             closeSidePanelIfOpen();
         }
     } else if (changeInfo.status === 'complete') {
-        // The panel can be opened while its tab is still loading; the onOpened
-        // panel-open assert then reached no content script. Re-assert it once
-        // the document is complete so the freshly injected content script can
-        // answer getPanelState (page-content.js requires panelOpen before it
-        // reports page mode). Only while the panel is still open on this tab.
+        // The panel can be opened while its tab is still loading: ensure() then
+        // reports `tab-loading` and injects nothing. Retry injection once the
+        // document is complete, then assert the panel-open state so the content
+        // script can answer getPanelState (page-content.js requires panelOpen
+        // before it reports page mode). Only while the panel is open on this tab.
         if (sidePanelOpen && tabId === sidePanelTabId) {
-            notifyTabPanelOpenState(tabId, true);
+            ensureContentScripts(tabId)
+                .then(() => notifyTabPanelOpenState(tabId, true))
+                .catch(() => notifyTabPanelOpenState(tabId, true));
         }
     }
 });

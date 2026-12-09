@@ -13,12 +13,8 @@ import { buildRuby, baseCode, sentenceContaining, segmentSentences, shouldShowPh
 import { selectionStartOffset } from './selection-utils';
 import { fetchSavedWords } from './saved-words';
 import { buildSavedWordMaps, savedWordIdForToken, getCachedQuickGloss, getCachedL1Gloss, fetchL1Gloss } from './quick-gloss';
-import { markLpvInjected } from './injection-marker';
+import { markLpvInjected, isLpvInjected } from './injection-marker';
 
-
-// ── On-demand injection marker ────────────────────────────────────────────
-// See src/injection-marker.ts + ARCH-019 / SPEC-086 §11.
-markLpvInjected('pageContent');
 
 const VIDEO_HOST_RE = /(^|\.)(netflix\.com|primevideo\.com|amazon\.(com|co\.uk|de|co\.jp)|youtube\.com|disneyplus\.com|hulu\.com|max\.com|hbonow\.com|hbomax\.com)$/i;
 /** Language Player's own web assets — never tokenize these (mirrors popup.js). */
@@ -1191,168 +1187,187 @@ async function init() {
   }
 }
 
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message.action === 'pageTokenizationOn') {
-    log('[PAGE] legacy tokenization-on request received; lifecycle gate still required');
-    initialized = false;
-    init().then(() => sendResponse({ ok: true }));
-    return true;
-  }
-  if (message.action === 'openPageModal') {
-    log(`[PAGE] opening page modal: ${message.modal?.kind || 'unknown'}`);
-    window.dispatchEvent(new CustomEvent('lpv-page-modal-open', { detail: message.modal }));
-    sendResponse({ ok: true });
-    return true;
-  }
-  if (message.action === 'pageTokenizationOff') {
-    log('[PAGE] toggle disabled from popup');
-    cleanup();
-    sendResponse({ ok: true });
-    return true;
-  }
-  if (message.action === 'panelOpenState') {
-    panelOpen = message.open === true;
-    if (!panelOpen) {
-      // Side panel closed — stop all page tokenization/translation immediately.
-      // The IntersectionObserver, MutationObserver, pending flush timers, and
-      // token cache are all torn down and every token span is restored, so
-      // scrolling no longer tokenizes any further page text.
-      pageTranslationTabOpen = false;
-      cleanup();
-    } else if (pageTranslationTabOpen) {
-      initialized = false;
-      init();
-    }
-    sendResponse({ ok: true, enabled });
-    return true;
-  }
-  if (message.action === 'pageTranslationVisibility') {
-    pageTranslationTabOpen = message.open === true;
-    // A `pageTranslationVisibility {open:true}` is sent by the side panel itself,
-    // which is authoritative proof the side panel is open. If a stale
-    // `panelOpenState {open:false}` (e.g. a port flap during panel boot on a
-    // cold, never-visited page) arrived just before this, `panelOpen` is
-    // wrongly false — trusting the side-panel request here recovers the page
-    // reader instead of routing this into the `cleanup()` branch (which would
-    // leave it disabled). A REAL close is still handled by the authoritative
-    // `panelOpenState {open:false}` from the background.
-    if (message.open === true) panelOpen = true;
-    if (panelOpen && pageTranslationTabOpen) {
-      initialized = false;
-      init();
-    } else {
-      cleanup();
-    }
-    sendResponse({ ok: true, enabled });
-    return true;
-  }
-  if (message.action === 'getPanelState') {
-    // Video hosts co-inject content-entry.js, which owns the mode: 'video'
-    // answer for getPanelState. chrome.tabs.sendMessage resolves with the FIRST
-    // responder, so answering here (even with state: null) can mask
-    // content-entry's real video result and leave the side panel stuck
-    // resolving mode. Stay silent on video hosts — mirrors content-entry's own
-    // PAGE_SCRIPT_ACTIONS silence for page-owned actions (commit 391272c1).
-    if (isVideoHost()) {
-      log('[PAGE] getPanelState: video host → staying silent (content-entry owns video mode)');
-      return;
-    }
-    // Ordinary page: answer page mode when the panel is open.
-    sendResponse({
-      state: panelOpen && !isOwnHost() && !isLocalhost()
-        ? { mode: 'page', l1Code, l2Code, pageUrl: location.href, lookup: lastLookup, mismatch: pageLangMismatch(), pageTranslationStatus, pageTranslationError }
-        : null,
-    });
-    return true;
-  }
-  if (message.action === 'pageTranslationStart') {
-    if (!enabled) {
-      sendResponse({ ok: false, error: 'page interactivity is disabled' });
+/**
+ * Register the page reader's lifecycle listeners and start it.
+ *
+ * Extracted into a function so the bundle can bail out when it is executed a
+ * second time in the same document (a manifest content-script injection racing
+ * an on-demand background injection). Two copies would double every listener,
+ * observer, timer and tokenization pass. See src/injection-marker.ts /
+ * ARCH-019.
+ */
+function startPageContentScript() {
+  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (message.action === 'lpvInjectionPing') {
+      // Liveness probe for background.js's on-demand injection: answering proves
+      // this document still runs a live page-content bundle (a stale
+      // `data-lpv-injected` marker after an extension reload must not be trusted).
+      sendResponse({ ok: true, bundle: 'pageContent' });
       return true;
     }
-    pageTranslationStatus = 'ready';
-    pageTranslationError = null;
-    pushPageModeState();
-    sendResponse({ ok: true });
-    return true;
-  }
-  if (message.action === 'getPageTranslationSnapshot') {
-    if (!enabled || !panelOpen || !pageTranslationTabOpen) {
-      sendResponse({ ok: false, error: 'page translation is not active' });
+    if (message.action === 'pageTokenizationOn') {
+      log('[PAGE] legacy tokenization-on request received; lifecycle gate still required');
+      initialized = false;
+      init().then(() => sendResponse({ ok: true }));
       return true;
     }
-    const blocks = getPageTranslationSnapshot();
-    sendResponse({ ok: true, pageUrl: location.href, blocks });
-    return true;
-  }
-  if (message.action === 'changeLanguage') {
-    // One-tap switch from the side-panel mismatch banner (page mode). Persist
-    // the preference; the storage.onChanged handler below re-inits with the
-    // new L2.
-    log(`[PAGE] language change via mismatch banner: ${message.l1 ?? l1Code} → ${message.l2}`);
-    if (message.l1 && message.l1 !== l1Code) {
-      l1Code = message.l1;
-      try { chrome.storage.local.set({ l1Language: message.l1 }); } catch {}
+    if (message.action === 'openPageModal') {
+      log(`[PAGE] opening page modal: ${message.modal?.kind || 'unknown'}`);
+      window.dispatchEvent(new CustomEvent('lpv-page-modal-open', { detail: message.modal }));
+      sendResponse({ ok: true });
+      return true;
     }
-    if (message.l2 && message.l2 !== l2Code) {
-      try { chrome.storage.local.set({ l2Language: message.l2 }); } catch {}
+    if (message.action === 'pageTokenizationOff') {
+      log('[PAGE] toggle disabled from popup');
+      cleanup();
+      sendResponse({ ok: true });
+      return true;
     }
-    sendResponse({ success: true });
-    return true;
-  }
-  if (message.action === 'pageFollowLink') {
-    // "Follow link" from the side panel's dictionary card.
-    if (message.href) location.href = message.href;
-    sendResponse({ ok: true });
-    return true;
-  }
-});
+    if (message.action === 'panelOpenState') {
+      panelOpen = message.open === true;
+      if (!panelOpen) {
+        // Side panel closed — stop all page tokenization/translation immediately.
+        // The IntersectionObserver, MutationObserver, pending flush timers, and
+        // token cache are all torn down and every token span is restored, so
+        // scrolling no longer tokenizes any further page text.
+        pageTranslationTabOpen = false;
+        cleanup();
+      } else if (pageTranslationTabOpen) {
+        initialized = false;
+        init();
+      }
+      sendResponse({ ok: true, enabled });
+      return true;
+    }
+    if (message.action === 'pageTranslationVisibility') {
+      pageTranslationTabOpen = message.open === true;
+      // A `pageTranslationVisibility {open:true}` is sent by the side panel itself,
+      // which is authoritative proof the side panel is open. If a stale
+      // `panelOpenState {open:false}` (e.g. a port flap during panel boot on a
+      // cold, never-visited page) arrived just before this, `panelOpen` is
+      // wrongly false — trusting the side-panel request here recovers the page
+      // reader instead of routing this into the `cleanup()` branch (which would
+      // leave it disabled). A REAL close is still handled by the authoritative
+      // `panelOpenState {open:false}` from the background.
+      if (message.open === true) panelOpen = true;
+      if (panelOpen && pageTranslationTabOpen) {
+        initialized = false;
+        init();
+      } else {
+        cleanup();
+      }
+      sendResponse({ ok: true, enabled });
+      return true;
+    }
+    if (message.action === 'getPanelState') {
+      // Video hosts co-inject content-entry.js, which owns the mode: 'video'
+      // answer for getPanelState. chrome.tabs.sendMessage resolves with the FIRST
+      // responder, so answering here (even with state: null) can mask
+      // content-entry's real video result and leave the side panel stuck
+      // resolving mode. Stay silent on video hosts — mirrors content-entry's own
+      // PAGE_SCRIPT_ACTIONS silence for page-owned actions (commit 391272c1).
+      if (isVideoHost()) {
+        log('[PAGE] getPanelState: video host → staying silent (content-entry owns video mode)');
+        return;
+      }
+      // Ordinary page: answer page mode when the panel is open.
+      sendResponse({
+        state: panelOpen && !isOwnHost() && !isLocalhost()
+          ? { mode: 'page', l1Code, l2Code, pageUrl: location.href, lookup: lastLookup, mismatch: pageLangMismatch(), pageTranslationStatus, pageTranslationError }
+          : null,
+      });
+      return true;
+    }
+    if (message.action === 'pageTranslationStart') {
+      if (!enabled) {
+        sendResponse({ ok: false, error: 'page interactivity is disabled' });
+        return true;
+      }
+      pageTranslationStatus = 'ready';
+      pageTranslationError = null;
+      pushPageModeState();
+      sendResponse({ ok: true });
+      return true;
+    }
+    if (message.action === 'getPageTranslationSnapshot') {
+      if (!enabled || !panelOpen || !pageTranslationTabOpen) {
+        sendResponse({ ok: false, error: 'page translation is not active' });
+        return true;
+      }
+      const blocks = getPageTranslationSnapshot();
+      sendResponse({ ok: true, pageUrl: location.href, blocks });
+      return true;
+    }
+    if (message.action === 'changeLanguage') {
+      // One-tap switch from the side-panel mismatch banner (page mode). Persist
+      // the preference; the storage.onChanged handler below re-inits with the
+      // new L2.
+      log(`[PAGE] language change via mismatch banner: ${message.l1 ?? l1Code} → ${message.l2}`);
+      if (message.l1 && message.l1 !== l1Code) {
+        l1Code = message.l1;
+        try { chrome.storage.local.set({ l1Language: message.l1 }); } catch {}
+      }
+      if (message.l2 && message.l2 !== l2Code) {
+        try { chrome.storage.local.set({ l2Language: message.l2 }); } catch {}
+      }
+      sendResponse({ success: true });
+      return true;
+    }
+    if (message.action === 'pageFollowLink') {
+      // "Follow link" from the side panel's dictionary card.
+      if (message.href) location.href = message.href;
+      sendResponse({ ok: true });
+      return true;
+    }
+  });
 
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'sync' && changes.pageTokenizationEnabled) {
-    if (changes.pageTokenizationEnabled.newValue) {
-      log('[PAGE] storage: legacy pageTokenizationEnabled → true; waiting for panel lifecycle gate');
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'sync' && changes.pageTokenizationEnabled) {
+      if (changes.pageTokenizationEnabled.newValue) {
+        log('[PAGE] storage: legacy pageTokenizationEnabled → true; waiting for panel lifecycle gate');
+        initialized = false;
+        init();
+      } else {
+        log('[PAGE] storage: legacy pageTokenizationEnabled → false; restoring page');
+        cleanup();
+      }
+    }
+    if (area === 'local' && changes.l2Language && panelOpen && pageTranslationTabOpen) {
+      l2Code = changes.l2Language.newValue || l2Code;
+      cleanup();
       initialized = false;
       init();
-    } else {
-      log('[PAGE] storage: legacy pageTokenizationEnabled → false; restoring page');
-      cleanup();
     }
-  }
-  if (area === 'local' && changes.l2Language && panelOpen && pageTranslationTabOpen) {
-    l2Code = changes.l2Language.newValue || l2Code;
-    cleanup();
-    initialized = false;
-    init();
-  }
-  if (area === 'local' && changes.showPhonetics && enabled) {
-    showPhonetics = changes.showPhonetics.newValue !== false;
-    // Purely visual toggle: re-render the ruby inside the existing token
-    // spans. No restoreTokens() + tokenizePage() round-trip — the spans keep
-    // their click listeners, off-screen blocks stay untouched, and nothing
-    // is re-fetched or re-tokenized.
-    reRenderTokenPhonetics();
-  }
-  if (area === 'local' && changes.showGlossSaved && enabled) {
-    showGlossSaved = changes.showGlossSaved.newValue !== false;
-    // Purely visual toggle: add/remove the saved-word highlight + inline gloss
-    // from the existing token spans (apps/web quick gloss setting).
-    reRenderTokenPhonetics();
-    if (showGlossSaved) refreshSavedL1Glosses();
-  }
-  if (area === 'local' && changes.phoneticsScope && enabled) {
-    phoneticsScope = changes.phoneticsScope.newValue === 'hard' ? 'hard' : 'all';
-    // On switching to "Hard words only", make sure already-tokenized text has
-    // dictionary data (the gate needs it); on 'all' it's a pure visual change.
-    if (phoneticsScope === 'hard') enqueueTokenizedPageLookups();
-    reRenderTokenPhonetics();
-  }
-  if (area === 'local' && changes.progressLevels && enabled) {
-    const lv = (changes.progressLevels.newValue || {})[l2Code];
-    userLevel = (typeof lv === 'number' && lv >= 1 && lv <= 7) ? lv : 0;
-    reRenderTokenPhonetics();
-  }
-});
+    if (area === 'local' && changes.showPhonetics && enabled) {
+      showPhonetics = changes.showPhonetics.newValue !== false;
+      // Purely visual toggle: re-render the ruby inside the existing token
+      // spans. No restoreTokens() + tokenizePage() round-trip — the spans keep
+      // their click listeners, off-screen blocks stay untouched, and nothing
+      // is re-fetched or re-tokenized.
+      reRenderTokenPhonetics();
+    }
+    if (area === 'local' && changes.showGlossSaved && enabled) {
+      showGlossSaved = changes.showGlossSaved.newValue !== false;
+      // Purely visual toggle: add/remove the saved-word highlight + inline gloss
+      // from the existing token spans (apps/web quick gloss setting).
+      reRenderTokenPhonetics();
+      if (showGlossSaved) refreshSavedL1Glosses();
+    }
+    if (area === 'local' && changes.phoneticsScope && enabled) {
+      phoneticsScope = changes.phoneticsScope.newValue === 'hard' ? 'hard' : 'all';
+      // On switching to "Hard words only", make sure already-tokenized text has
+      // dictionary data (the gate needs it); on 'all' it's a pure visual change.
+      if (phoneticsScope === 'hard') enqueueTokenizedPageLookups();
+      reRenderTokenPhonetics();
+    }
+    if (area === 'local' && changes.progressLevels && enabled) {
+      const lv = (changes.progressLevels.newValue || {})[l2Code];
+      userLevel = (typeof lv === 'number' && lv >= 1 && lv <= 7) ? lv : 0;
+      reRenderTokenPhonetics();
+    }
+  });
+  init();
+}
 
 /**
  * Re-render ruby/furigana (and saved-word highlight + quick gloss) in the
@@ -1365,4 +1380,13 @@ function reRenderTokenPhonetics() {
   for (const span of spans) renderTokenSpanContent(span);
 }
 
-init();
+// ── Start (first execution of this bundle in this document only) ─────────
+// The duplicate guard covers an on-demand injection that races the manifest
+// content-script injection: the loser must not register a second copy of every
+// listener/observer/timer.
+if (isLpvInjected('pageContent')) {
+  log('[PAGE] bundle already active in this document — skipping duplicate start');
+} else {
+  markLpvInjected('pageContent');
+  startPageContentScript();
+}

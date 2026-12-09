@@ -814,7 +814,9 @@ choice), L2 empty and Continue disabled until selected. The top bar hides the la
 during the gate (their dialogs need an L2). While the gate is open the panel
 claims nothing: no `requestSubtitleDetection`, no
 `pageTranslationVisibility {open:true}`, so no tokenization/translation runs
-under a guessed language. Continue writes the pair plus
+under a guessed language (and `content-entry.js` defers YouTube's
+auto-detection until storage holds a valid pair, then starts it from the
+`changeLanguage` message the setup flow sends). Continue writes the pair plus
 `languageSetupCompleted: true`, clears the mode-poll error, and re-pulls
 `getPanelState` so the normal tabs resume. A valid stored pair without the flag
 (an older install) is migrated lazily and never shows the gate.
@@ -924,36 +926,56 @@ side panel opens
 ```
 
 - **Markers**: each injected bundle calls `markLpvInjected(bundle)`
-  (`src/injection-marker.ts`) at the top of its file — `contentEntry` in
-  `content-entry.js`, `pageContent` in `page-content.js`, `pageDictionary` in
-  `page-dictionary.tsx` — which records both `window.__lpvInjected.<bundle> =
-  true` and a `data-lpv-injected` token on `<html>`. `content-entry.js` and
+  (`src/injection-marker.ts`) — `contentEntry` in `content-entry.js`,
+  `pageContent` in `page-content.js`, `pageDictionary` in `page-dictionary.tsx`
+  — which records both `window.__lpvInjected.<bundle> = <version>` and a
+  `data-lpv-injected` token `bundle@version` on `<html>`. `content-entry.js` and
   `page-content.js` mark again at the start of `init()` because a
-  `document_start` script (Netflix) can run before `<html>` exists. The probe is
+  `document_start` script (Netflix) can run before `<html>` exists. The
+  version stamp matters: markers from a previous extension version must not
+  make the new version's bundle bail out. The probe is
   `chrome.scripting.executeScript({ func })` in the default ISOLATED world and
   reads BOTH: the DOM copy is shared across worlds, so the probe cannot be
   wrong about "already injected" even if its world differs from the content
   script's. A same-service-worker-lifetime `injectedTabs` fast path skips the
   probe entirely for a tab already injected at the same URL.
+- **Liveness, not just markers**: a marker survives an extension reload/update
+  while the old content scripts are orphaned, so a present marker is confirmed
+  with `chrome.tabs.sendMessage({action:'lpvInjectionPing'})` (answered by both
+  content-entry and page-content). A "no receiving end" failure means stale
+  markers → inject everything the tab should have.
 - **Never twice**: `ensureContentScripts` de-duplicates concurrent callers with
-  an in-flight promise map per tab, and the marker probe prevents re-injecting
-  an already-live bundle. Tabs still `loading` are skipped on purpose — the
-  manifest injection is what will run.
+  an in-flight promise map per tab; the marker + liveness probe skips live
+  bundles; and each bundle guards its own listener/timer registration and
+  `init()` with `isLpvInjected(bundle)` (the matching extension version). That
+  last guard closes the small `document_idle` window where a manifest injection
+  is still queued while the tab already reports `complete` — whichever copy
+  runs second does nothing. Tabs still `loading` are skipped on purpose (the
+  manifest injection is what will run) and re-attempted on `complete`.
+- **Restricted pages**: non-`http(s)` URLs and the Chrome Web Store
+  (`chromewebstore.google.com`, `chrome.google.com`) are rejected before any
+  `chrome.scripting` call, so the panel degrades instead of burning its retries.
 - **Panel-side recovery**: a `getPanelState` pull that finds no receiver asks the
-  background to inject once per tab (`ensureContentScript` message) and lets the
-  500 ms retry loop re-pull. If the content script answers without a mode (the
-  page finished loading after the panel opened, so the `onOpened` assert reached
-  nothing), the side panel asserts `panelOpenState {open:true}` itself — it is
-  authoritative proof the panel is open. The background also re-asserts the open
-  state on `tabs.onUpdated status === 'complete'` while the panel is open on
-  that tab.
+  background to inject once per tab (`ensureContentScript` message; the ask is
+  re-armed when the background replies `tab-loading`) and lets the 500 ms retry
+  loop re-pull. If the content script answers without a mode (the page finished
+  loading after the panel opened, so the `onOpened` assert reached nothing), the
+  side panel asserts `panelOpenState {open:true}` itself — it is authoritative
+  proof the panel is open. The background re-runs `ensureContentScripts` and
+  re-asserts the open state on `tabs.onUpdated status === 'complete'` while the
+  panel is open on that tab, so a tab that was still loading when the panel
+  opened recovers on its own.
 - **Reload hint**: injected tabs are tracked in the background session
   (`injectedTabs`, cleared on navigation/close) and reported to the side panel by
-  `getSidePanelState` as `injectedOnDemand`. When detection still fails on such a
-  tab — chiefly Netflix, whose `JSON.parse` hook must run at `document_start` and
-  cannot be replayed into a live player — the panel shows a dismissible,
-  per-tab-load hint with a Refresh action (`chrome.tabs.reload`). This is the
-  "close and reopen the tab" guidance, surfaced only when it is actually needed.
+  `getSidePanelState` as `injectedOnDemand` (the side panel always queries with
+  the tab id). When detection still fails on such a tab — Netflix, whose
+  `JSON.parse` hook must run at `document_start` and cannot be replayed into a
+  live player, and the webRequest hosts (Prime/Disney/Hulu/Max), which may have
+  missed the subtitle request earlier in the session — the panel shows a
+  dismissible, per-tab-load hint with a Refresh action (`chrome.tabs.reload`).
+  It is deliberately NOT shown on YouTube, whose detection is triggered on
+  demand and works in an injected tab; showing it there would tell learners to
+  reload a video that simply has no captions.
 - **Permissions**: unchanged. `scripting` and the existing `http/https` host
   permissions already allow this; no new manifest entry is added
   (`scripts/check-extension-permissions.mjs` still passes).

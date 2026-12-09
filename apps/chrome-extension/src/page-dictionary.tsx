@@ -7,11 +7,7 @@
  * isolated extension document.
  */
 
-import { markLpvInjected } from './injection-marker';
-
-// On-demand injection marker — see src/injection-marker.ts + ARCH-019 /
-// SPEC-086 §11.1.
-markLpvInjected('pageDictionary');
+import { markLpvInjected, isLpvInjected } from './injection-marker';
 
 const MESSAGE_SOURCE = 'language-player-page-dictionary';
 const FRAME_ID = 'lpv-page-dictionary-frame';
@@ -79,32 +75,51 @@ function openPageModal(modal: unknown) {
   sendToFrame(pendingMessage);
 }
 
-window.addEventListener('lpv-page-dictionary-open', (event) => {
-  openLookup((event as CustomEvent).detail);
-});
+/**
+ * Register the bridge's page-event listeners.
+ *
+ * Extracted into a function so the bundle can bail out when it is executed a
+ * second time in the same document (a manifest content-script injection racing
+ * an on-demand background injection): a second copy would register duplicate
+ * listeners and create a duplicate modal iframe.
+ */
+function startPageDictionaryBridge() {
+  window.addEventListener('lpv-page-dictionary-open', (event) => {
+    openLookup((event as CustomEvent).detail);
+  });
 
-window.addEventListener('lpv-page-dictionary-close', closeLookup);
+  window.addEventListener('lpv-page-dictionary-close', closeLookup);
 
-window.addEventListener('lpv-page-modal-open', (event) => {
-  openPageModal((event as CustomEvent).detail);
-});
+  window.addEventListener('lpv-page-modal-open', (event) => {
+    openPageModal((event as CustomEvent).detail);
+  });
 
-window.addEventListener('message', (event) => {
-  if (!frame || event.source !== frame.contentWindow) return;
-  if (event.origin !== new URL(frameUrl).origin) return;
-  if (!event.data || event.data.source !== MESSAGE_SOURCE) return;
+  window.addEventListener('message', (event) => {
+    if (!frame || event.source !== frame.contentWindow) return;
+    if (event.origin !== new URL(frameUrl).origin) return;
+    if (!event.data || event.data.source !== MESSAGE_SOURCE) return;
 
-  if (event.data.action === 'close') {
-    closeLookup();
-    return;
-  }
-  if (event.data.action === 'page-modal-event') {
-    chrome.runtime.sendMessage({ action: 'pageModalEvent', event: event.data.event }).catch(() => {});
-    closeLookup();
-    return;
-  }
-  if (event.data.action === 'follow-link' && typeof event.data.href === 'string') {
-    closeLookup();
-    location.href = event.data.href;
-  }
-});
+    if (event.data.action === 'close') {
+      closeLookup();
+      return;
+    }
+    if (event.data.action === 'page-modal-event') {
+      chrome.runtime.sendMessage({ action: 'pageModalEvent', event: event.data.event }).catch(() => {});
+      closeLookup();
+      return;
+    }
+    if (event.data.action === 'follow-link' && typeof event.data.href === 'string') {
+      closeLookup();
+      location.href = event.data.href;
+    }
+  });
+
+}
+
+// ── Start (first execution of this bundle in this document only) ─────────
+if (isLpvInjected('pageDictionary')) {
+  console.log('[LP Extension] page dictionary bridge already active in this document — skipping duplicate start');
+} else {
+  markLpvInjected('pageDictionary');
+  startPageDictionaryBridge();
+}

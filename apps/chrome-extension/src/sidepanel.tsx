@@ -12,12 +12,12 @@
 
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { SUPPORTED_L1S } from '@langplayer/shared';
 import type { AuthState } from './auth';
 import { SavedWordsProvider } from './components/SavedWordsProvider';
 import { TranscriptAppInner, type DictionaryModalRequest, type LineExplanationRequest, type PageLookupDetail } from './transcript-app';
 import { PageTranslationPanel } from './components/PageTranslationPanel';
-import { LanguagePicker, LanguageSetupGate, browserSuggestedL1, hasChosenLanguagePair } from './components/LanguagePicker';
+import { LanguagePicker, LanguageSetupGate } from './components/LanguagePicker';
+import { browserSuggestedL1, hasChosenLanguagePair, isSupportedL1 } from './language-pair';
 import { UserMenu } from './components/UserMenu';
 import { Button } from './components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs';
@@ -270,6 +270,9 @@ function SidePanelApp() {
           .then((res: any) => {
             log('[SIDEPANEL] on-demand injection result', { tid, res });
             if (res?.injected) setInjectedOnDemand(true);
+            // The tab was still loading; its manifest scripts are about to be
+            // injected. Allow another ask if the next pull still finds nothing.
+            if (res?.reason === 'tab-loading') ensureRequestedTabsRef.current.delete(tid);
           })
           .catch(() => {});
       }
@@ -508,10 +511,7 @@ function SidePanelApp() {
         // First run: suggest L1 (a previously saved valid L1 if any, else the
         // browser UI language), leave L2 empty and require the learner to choose
         // both before any content work starts.
-        const suggestedL1 = typeof l1Language === 'string'
-          && (SUPPORTED_L1S as readonly string[]).includes(l1Language)
-          ? l1Language
-          : browserSuggestedL1();
+        const suggestedL1 = isSupportedL1(l1Language) ? l1Language : browserSuggestedL1();
         setL1Code(suggestedL1);
         setL2Code('');
         setNeedsLanguageSetup(true);
@@ -604,7 +604,7 @@ function SidePanelApp() {
       // closes the panel and resets its open state synchronously, so this
       // returns false here and the new tab is left alone (the tokenizing-on-
       // tab-switch bug). 
-      const st = await getPanelOpenState();
+      const st = await getPanelOpenState(tabId);
       if (cancelled) return;
       const isOpenForTab = panelOpen && st.open && st.tabId === tabId;
       sendToTab('pageTranslationVisibility', {
@@ -692,7 +692,15 @@ function SidePanelApp() {
   // after the fact. Most surfaces recover; Netflix-style detection needs its
   // document_start MAIN-world hook and cannot, so when detection is still empty
   // (or the mode never resolves) offer a reload instead of looking broken.
-  const contentNeedsReload = (mode === 'video' && subtitleStatus !== 'ready' && subtitleStatus !== 'detecting')
+  // Only surfaces that genuinely cannot recover without a fresh document:
+  // YouTube detection is triggered on demand and works in an injected tab, so a
+  // caption-less YouTube video must not be told to reload. The webRequest-based
+  // hosts (Prime/Disney/Hulu/Max) and Netflix can miss their detection window
+  // when the tab predates the install, so those do get the hint.
+  const videoHostUrl = videoState?.pageUrl || '';
+  const youtubePage = /(^|\.)youtube\.com/i.test(videoHostUrl);
+  const contentNeedsReload = (mode === 'video' && !youtubePage
+      && subtitleStatus !== 'ready' && subtitleStatus !== 'detecting')
     || (mode === 'page' && activeTab === 'page-translation' && (!!panelError || pageState?.pageTranslationStatus === 'error'))
     || (mode === null && !!panelError);
   const reloadHintShown = languageReady && injectedOnDemand && !reloadHintDismissed && contentNeedsReload;
