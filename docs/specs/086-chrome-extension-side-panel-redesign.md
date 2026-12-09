@@ -512,13 +512,15 @@ learner to reopen the tab is a last resort, not the design.
    `chrome.scripting.executeScript` (files: `dist/page-content.js` +
    `dist/page-dictionary.js` everywhere; `dist/content.js` on a supported video
    host), with `chrome.scripting.insertCSS` for `dist/content.css` first.
-2. **Liveness, not just markers.** A `data-lpv-injected` attribute survives an
-   extension reload/update while the old content scripts are orphaned, so
-   markers alone cannot be trusted: when the probe reports a bundle present, the
-   background pings the tab (`lpvInjectionPing`) and treats a missing receiver
-   as stale markers, re-injecting everything the tab should have. Markers are
-   also stamped with the extension version, and each bundle's duplicate guard
-   (`isLpvInjected`) only trips for the same version.
+2. **Liveness and version, not just presence.** A `data-lpv-injected` attribute
+   survives an extension reload/update while the old content scripts are
+   orphaned, so markers alone cannot be trusted. Markers are stamped with the
+   extension version (`pageContent@1.0.110.160`): the probe treats a marker from
+   another version as missing and injects the current bundle, and each bundle's
+   duplicate guard (`isLpvInjected`) only trips for the same version. As a second
+   check, a current-version marker is confirmed by pinging the tab
+   (`lpvInjectionPing`); a missing receiver means stale markers and everything
+   the tab should have is injected again.
 3. **Never twice per document.** Injection is serialized per tab (in-flight
    promise map), the marker + liveness probe skips live bundles, and every
    bundle wraps its listener/timer registration and `init()` behind an

@@ -939,11 +939,15 @@ side panel opens
   wrong about "already injected" even if its world differs from the content
   script's. A same-service-worker-lifetime `injectedTabs` fast path skips the
   probe entirely for a tab already injected at the same URL.
-- **Liveness, not just markers**: a marker survives an extension reload/update
-  while the old content scripts are orphaned, so a present marker is confirmed
-  with `chrome.tabs.sendMessage({action:'lpvInjectionPing'})` (answered by both
-  content-entry and page-content). A "no receiving end" failure means stale
-  markers → inject everything the tab should have.
+- **Version + liveness, not just markers**: a marker survives an extension
+  reload/update while the old content scripts are orphaned. The probe returns
+  each bundle's marker VERSION (`bundle@version` in `data-lpv-injected`, plus
+  the window global) and the background compares it with
+  `chrome.runtime.getManifest().version`; a different version means stale
+  scripts → inject the current bundle. A current-version marker is additionally
+  confirmed with `chrome.tabs.sendMessage({action:'lpvInjectionPing'})` (answered
+  by both content-entry and page-content); a "no receiving end" failure means
+  stale markers → inject everything the tab should have.
 - **Never twice**: `ensureContentScripts` de-duplicates concurrent callers with
   an in-flight promise map per tab; the marker + liveness probe skips live
   bundles; and each bundle guards its own listener/timer registration and

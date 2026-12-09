@@ -148,29 +148,33 @@ function isVideoHostUrl(url) {
 }
 
 /** Read the injected-bundle markers from the tab. The bundles write them both
- *  to a `window` global and to a `data-lpv-injected` attribute on <html>; the
- *  probe reads both because the DOM is shared across worlds, so the result is
- *  correct regardless of which world chrome.scripting lands in. */
+ *  to a `window` global and as `data-lpv-injected` tokens `bundle@version` on
+ *  <html>; the probe reads both because the DOM is shared across worlds, so the
+ *  result is correct regardless of which world chrome.scripting lands in.
+ *  Returns each bundle's marker version (null when absent), so callers can tell a
+ *  live marker from one left behind by a previous extension version. */
 async function probeContentScripts(tabId) {
     const [result] = await chrome.scripting.executeScript({
         target: { tabId },
         func: () => {
+            const versions = {};
             const html = document.documentElement;
-            const domBundles = new Set(
-                ((html && html.getAttribute('data-lpv-injected')) || '')
-                    .split(',')
-                    .map((token) => token.split('@')[0])
-                    .filter(Boolean),
-            );
-            const globalBundles = window.__lpvInjected || {};
-            return {
-                contentEntry: domBundles.has('contentEntry') || globalBundles.contentEntry === true,
-                pageContent: domBundles.has('pageContent') || globalBundles.pageContent === true,
-                pageDictionary: domBundles.has('pageDictionary') || globalBundles.pageDictionary === true,
-            };
+            const tokens = ((html && html.getAttribute('data-lpv-injected')) || '')
+                .split(',')
+                .map((token) => token.trim())
+                .filter(Boolean);
+            for (const token of tokens) {
+                const [bundle, version] = token.split('@');
+                if (bundle && version) versions[bundle] = version;
+            }
+            const globals = window.__lpvInjected || {};
+            for (const bundle of ['contentEntry', 'pageContent', 'pageDictionary']) {
+                if (typeof globals[bundle] === 'string') versions[bundle] = globals[bundle];
+            }
+            return versions;
         },
     });
-    return result?.result || { contentEntry: false, pageContent: false, pageDictionary: false };
+    return result?.result || {};
 }
 
 /** In-flight de-duplication: panel open + panel retry + onOpened can all ask at
@@ -224,8 +228,22 @@ async function doEnsureContentScripts(tabId) {
     }
 
     const videoHost = isVideoHostUrl(tabUrl);
-    let needPageScripts = !state.pageContent || !state.pageDictionary;
-    let needVideoScript = videoHost && !state.contentEntry;
+    const currentVersion = chrome.runtime.getManifest().version;
+    // A marker from another extension version means the old (now orphaned)
+    // content scripts wrote it: treat those bundles as missing and inject the
+    // current ones. This is deterministic and does not depend on whether a dead
+    // listener still answers messages after an extension reload/update.
+    const markerCurrent = (bundle) => state[bundle] === currentVersion;
+    let needPageScripts = !markerCurrent('pageContent') || !markerCurrent('pageDictionary');
+    let needVideoScript = videoHost && !markerCurrent('contentEntry');
+    if (needPageScripts || needVideoScript) {
+        console.log('[LP Extension] [BG] content-script markers', {
+            tabId,
+            tabUrl,
+            currentVersion,
+            markers: state,
+        });
+    }
 
     if (!needPageScripts && !needVideoScript) {
         // Markers are present, but they can be leftovers from an extension
