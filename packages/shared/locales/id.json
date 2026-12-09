@@ -428,12 +428,12 @@
         "lifetime_assumption": "1. Menganggap Anda akan hidup lebih dari 2,4 tahun."
     },
     "get_apps": {
-        "desktop_hint": "Di ponsel? Buka languageplayer.io/get-apps di sana untuk memasang aplikasi.",
         "extension_note": "Subtitle yang bisa diklik di situs streaming dan halaman web apa pun, langsung di tempat.",
         "home": "Kembali ke Language Player",
         "mobile_heading": "Aplikasi seluler",
         "mobile_note": "Kamus dan ulangan offline, di saku Anda.",
         "open_web": "Buka aplikasi web",
+        "qr_hint": "Pindai dengan ponsel Anda untuk mengunduh",
         "web_note": "Berjalan di browser apa pun. Tanpa perlu memasang apa pun."
     },
     "interval": {

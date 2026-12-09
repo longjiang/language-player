@@ -535,7 +535,9 @@ construction — see "why this is not a docs page"):
 - A primary action resolved from the user agent (iOS → App Store, Android → Play,
   desktop → "open the web app"), with every other link still visible — never hide
   an option because of a UA guess.
-- The QR (§9.3) at desktop widths.
+- The **mobile cards carry a QR** (§9.3) on desktop widths — one to the App
+  Store, one to Google Play — hidden below `md` because a phone cannot scan a
+  code shown on itself.
 - Every promo link in §6–§8 points here, page top or section:
   `#web`, `#mobile` (which `#ios` / `#android` sit under), `#extension`.
 - The landing platform section (A1) keeps its own cards; `/get-apps` is the
@@ -580,19 +582,26 @@ Landing `page.tsx` then stops hardcoding them. Note: the extension imports the
 shared _barrel_ today — exporting from the barrel is consistent, but confirm the
 bundle size does not jump (the barrel also carries the docs blob).
 
-### 9.3 QR without a dependency and without a third-party host
+### 9.3 QR codes: committed static SVG, generated once
 
-Two options, both ADR-0046-safe:
+The QR is a **committed SVG asset**, not a runtime generator and not a hosted
+image service (ADR-0046 would rule out the latter, and it would leak the URL and
+the visitor's IP). Two files:
 
-1. **Committed static SVG** of `https://languageplayer.io/get-apps` (one file,
-   ~2 KB, no runtime code, no dependency). Recommended: the URL never changes,
-   so nothing needs to generate at runtime.
-2. **A tiny local encoder** (e.g. a ~4 KB MIT QR library vendored into
-   `apps/web/src/lib/`) if the URL must ever vary (e.g. carry `?src=`). Adds a
-   dependency and runtime cost for little gain.
+- `apps/web/public/img/platforms/qr-ios.svg` → the App Store listing
+- `apps/web/public/img/platforms/qr-android.svg` → the Play listing
 
-Never use a QR image service — it is exactly the kind of third-party host
-ADR-0046 rules out, and it would leak the URL and the visitor's IP.
+They were generated once with `segno` (pure-Python, MIT) into a throwaway
+`--target` directory — no repo dependency, no build step — and committed. They
+render inside a white chip (a QR needs its light quiet zone in the dark theme),
+20×20 at `md` and up, and are hidden below `md`: a phone cannot scan a code that
+is displayed on its own screen.
+
+Regenerate only if a store URL changes:
+```bash
+python3.10 -m pip install --target /tmp/qrtools segno
+PYTHONPATH=/tmp/qrtools python3.10 -c "import segno; segno.make('<url>', error='m').save('apps/web/public/img/platforms/qr-ios.svg', kind='svg', scale=8, border=2, dark='#111111', light='#ffffff', xmldecl=False)"
+```
 
 ### 9.4 Attribution that fits what exists today
 
@@ -684,6 +693,8 @@ P0:
       `id="mobile"`, `id="ios"`, `id="android"`, `id="extension"`; each id is
       reachable by URL and survives a locale switch (the ids are authored, so
       there is no slug to recompute).
+- [ ] The two mobile cards on `/get-apps` show a scannable QR on desktop widths
+      and no QR below `md` (a phone cannot scan its own screen).
 - [x] Every store URL in the web app and the extension comes from
       `PLATFORM_LINKS`; no second copy of the App Store id, Play package or
       Chrome Web Store item id.
@@ -800,6 +811,7 @@ get no anchor param.
 | `platform.chrome_title` / `platform.chrome_desc` | already exists — edit the description copy only | A1, A2, C3 |
 | `promo.take_on_phone` | "Take these on your phone" | A3 |
 | `promo.scan_to_install` | "Scan to install. Your saved words and progress sync automatically." | A3 QR card |
+| `get_apps.qr_hint` | "Scan with your phone to download" | `/get-apps` QR alt text |
 | `promo.dont_show_again` | "Don't show again" | A3, A4, A5, A6, C2 |
 | `promo.read_on_phone` | "Read on your phone or tablet — your place syncs" | A4 |
 | `promo.youtube_own_page` | "Get these subtitles on youtube.com itself — comments and all" | A5 |
@@ -939,12 +951,10 @@ surfaces in the route list; `node apps/chrome-extension/build.mjs` passed
   acquisition-source breakdown).
 - **P4 (Safari Smart App Banner, post-signup step, install detection).** Optional
   by definition; install detection was deferred by the owner.
-- **A3's QR image (the card itself shipped).** No QR generator is available
-  offline in this checkout (no `qrcode` in `node_modules`, no Python package),
-  and a runtime dependency or a hosted QR service would need its own decision
-  (ADR-0046). A3 ships without it: the card links to `/get-apps`, whose desktop
-  view tells the learner to open it on their phone. Add the QR as a committed
-  static asset when a generator is available.
+- **A3's card still has no QR.** The asset problem is solved — `/get-apps` now
+  ships committed QR SVGs for both stores (§9.3), generated offline with segno.
+  A3 can reuse those two files; what is missing is only the card's layout slot
+  (and a decision on which store to point at for an unknown phone platform).
 
 - **Placements that moved from the sketch, recorded above:** B5 to the reader's
   empty state, A3 to the dictionary hub (it needs saved-word context), A4 to the

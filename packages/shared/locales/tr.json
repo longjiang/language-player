@@ -428,12 +428,12 @@
         "lifetime_assumption": "1. 2,4 yıldan fazla yaşayacağınızı varsayarak."
     },
     "get_apps": {
-        "desktop_hint": "Telefonda mısınız? Uygulamayı kurmak için orada languageplayer.io/get-apps adresini açın.",
         "extension_note": "Yayın sitelerinde ve her web sayfasında yerinde tıklanabilir altyazılar.",
         "home": "Language Player'a dön",
         "mobile_heading": "Mobil uygulamalar",
         "mobile_note": "Cebinizde çevrimdışı sözlükler ve tekrar.",
         "open_web": "Web uygulamasını aç",
+        "qr_hint": "İndirmek için telefonunuzla tarayın",
         "web_note": "Her tarayıcıda çalışır. Kurulum gerekmez."
     },
     "interval": {

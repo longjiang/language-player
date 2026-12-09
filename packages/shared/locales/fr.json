@@ -428,12 +428,12 @@
         "lifetime_assumption": "1. En supposant que vous viviez plus de 2,4 ans."
     },
     "get_apps": {
-        "desktop_hint": "Sur votre téléphone ? Ouvrez languageplayer.io/get-apps pour installer l'application.",
         "extension_note": "Sous-titres cliquables sur les sites de streaming et toute page web, sur place.",
         "home": "Retour à Language Player",
         "mobile_heading": "Applications mobiles",
         "mobile_note": "Dictionnaires et révision hors ligne, dans votre poche.",
         "open_web": "Ouvrir l'application web",
+        "qr_hint": "Scannez avec votre téléphone pour télécharger",
         "web_note": "Fonctionne dans n'importe quel navigateur. Rien à installer."
     },
     "interval": {

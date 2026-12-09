@@ -428,12 +428,12 @@
         "lifetime_assumption": "1. Angenommen, Sie leben länger als 2,4 Jahre."
     },
     "get_apps": {
-        "desktop_hint": "Auf dem Handy? Öffne dort languageplayer.io/get-apps, um die App zu installieren.",
         "extension_note": "Klickbare Untertitel auf Streaming-Seiten und jeder Webseite, direkt vor Ort.",
         "home": "Zurück zu Language Player",
         "mobile_heading": "Mobile Apps",
         "mobile_note": "Offline-Wörterbücher und Wiederholen, für die Tasche.",
         "open_web": "Web-App öffnen",
+        "qr_hint": "Mit dem Handy scannen und herunterladen",
         "web_note": "Läuft in jedem Browser. Ohne Installation."
     },
     "interval": {

@@ -420,12 +420,12 @@
         "lifetime_assumption": "1. 假设你的寿命超过2.4年。"
     },
     "get_apps": {
-        "desktop_hint": "在手机上？请在该设备打开 languageplayer.io/get-apps 安装应用。",
         "extension_note": "在流媒体网站和任意网页上就地提供可点击字幕。",
         "home": "返回 Language Player",
         "mobile_heading": "移动应用",
         "mobile_note": "离线词典和复习，随身携带。",
         "open_web": "打开网页应用",
+        "qr_hint": "用手机扫描即可下载",
         "web_note": "在任何浏览器中直接使用，无需安装。"
     },
     "interval": {

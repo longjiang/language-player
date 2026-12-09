@@ -428,12 +428,12 @@
         "lifetime_assumption": "1. Zakładając, że będziesz żyć dłużej niż 2,4 roku."
     },
     "get_apps": {
-        "desktop_hint": "Na telefonie? Otwórz tam languageplayer.io/get-apps, aby zainstalować aplikację.",
         "extension_note": "Klikalne napisy na stronach streamingowych i dowolnej stronie, na miejscu.",
         "home": "Wróć do Language Player",
         "mobile_heading": "Aplikacje mobilne",
         "mobile_note": "Słowniki offline i powtórki, zawsze w kieszeni.",
         "open_web": "Otwórz aplikację webową",
+        "qr_hint": "Zeskanuj telefonem, aby pobrać",
         "web_note": "Działa w każdej przeglądarce. Bez instalowania."
     },
     "interval": {

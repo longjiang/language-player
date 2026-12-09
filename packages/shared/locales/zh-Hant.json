@@ -420,12 +420,12 @@
         "lifetime_assumption": "1. 假設你活得比2.4年還久啦。"
     },
     "get_apps": {
-        "desktop_hint": "在手機上？請在該裝置開啟 languageplayer.io/get-apps 安裝應用程式。",
         "extension_note": "在串流網站和任意網頁上就地提供可點擊字幕。",
         "home": "返回 Language Player",
         "mobile_heading": "行動應用程式",
         "mobile_note": "離線字典和複習，隨身攜帶。",
         "open_web": "開啟網頁應用程式",
+        "qr_hint": "用手機掃描即可下載",
         "web_note": "在任何瀏覽器中直接使用，無需安裝。"
     },
     "interval": {

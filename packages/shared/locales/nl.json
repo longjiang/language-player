@@ -428,12 +428,12 @@
         "lifetime_assumption": "1. Ervan uitgaande dat je langer dan 2,4 jaar zult leven."
     },
     "get_apps": {
-        "desktop_hint": "Op je telefoon? Open daar languageplayer.io/get-apps om de app te installeren.",
         "extension_note": "Klikbare ondertitels op streamingwebsites en elke webpagina, ter plaatse.",
         "home": "Terug naar Language Player",
         "mobile_heading": "Mobiele apps",
         "mobile_note": "Offlinewoordenboeken en herhalen, in je zak.",
         "open_web": "Web-app openen",
+        "qr_hint": "Scan met je telefoon om te downloaden",
         "web_note": "Werkt in elke browser. Niets te installeren."
     },
     "interval": {

@@ -428,12 +428,12 @@
         "lifetime_assumption": "1. بافتراض أنك ستعيش أكثر من 2.4 سنة."
     },
     "get_apps": {
-        "desktop_hint": "على هاتفك؟ افتح languageplayer.io/get-apps هناك لتثبيت التطبيق.",
         "extension_note": "ترجمات قابلة للنقر على مواقع البث وأي صفحة ويب، في مكانها.",
         "home": "العودة إلى Language Player",
         "mobile_heading": "تطبيقات الجوال",
         "mobile_note": "قواميس ومراجعة دون اتصال، في جيبك.",
         "open_web": "افتح تطبيق الويب",
+        "qr_hint": "امسح بهاتفك للتنزيل",
         "web_note": "يعمل في أي متصفح. دون تثبيت."
     },
     "interval": {

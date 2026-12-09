@@ -428,12 +428,12 @@
         "lifetime_assumption": "1. あなたが2.4年以上生きることを前提としています。"
     },
     "get_apps": {
-        "desktop_hint": "スマートフォンで languageplayer.io/get-apps を開いてアプリをインストールできます。",
         "extension_note": "配信サイトや任意のウェブページで、その場で字幕をクリックできます。",
         "home": "Language Player に戻る",
         "mobile_heading": "モバイルアプリ",
         "mobile_note": "オフライン辞書と復習をポケットに。",
         "open_web": "ウェブアプリを開く",
+        "qr_hint": "スマートフォンでスキャンしてダウンロード",
         "web_note": "どのブラウザでも使えます。インストールは不要です。"
     },
     "interval": {

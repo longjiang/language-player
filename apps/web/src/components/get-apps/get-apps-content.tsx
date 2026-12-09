@@ -44,6 +44,8 @@ interface CardProps {
   icon: typeof Monitor;
   primary: boolean;
   headingLevel: 'h2' | 'h3';
+  /** Mobile cards carry a QR so a desktop visitor can scan straight to the store. */
+  qrSrc?: string;
 }
 
 function PlatformCard({
@@ -54,6 +56,7 @@ function PlatformCard({
   icon: Icon,
   primary,
   headingLevel,
+  qrSrc,
 }: CardProps) {
   const t = useT();
   const Heading = headingLevel;
@@ -64,21 +67,31 @@ function PlatformCard({
       target="_blank"
       rel="noopener noreferrer"
       className={[
-        'flex h-full flex-col rounded-xl border bg-card p-5 transition-colors hover:bg-muted/40',
+        'flex h-full items-center gap-4 rounded-xl border bg-card p-5 transition-colors hover:bg-muted/40',
         primary ? 'border-brand-500/60 ring-1 ring-brand-500/30' : 'border-border',
       ].join(' ')}
     >
-      <div className="mb-3 flex items-center gap-2.5">
-        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted">
-          <Icon className="h-5 w-5" />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="mb-3 flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted">
+            <Icon className="h-5 w-5" />
+          </span>
+          <Heading className="text-lg font-semibold">{t(titleKey)}</Heading>
+        </div>
+        <p className="mb-4 flex-1 text-sm text-muted-foreground">{t(noteKey)}</p>
+        <span className="inline-flex items-center gap-2 text-sm font-medium text-primary">
+          {isDownload ? <Download className="h-4 w-4" /> : <ExternalLink className="h-4 w-4" />}
+          {t(ctaKey)}
         </span>
-        <Heading className="text-lg font-semibold">{t(titleKey)}</Heading>
       </div>
-      <p className="mb-4 flex-1 text-sm text-muted-foreground">{t(noteKey)}</p>
-      <span className="inline-flex items-center gap-2 text-sm font-medium text-primary">
-        {isDownload ? <Download className="h-4 w-4" /> : <ExternalLink className="h-4 w-4" />}
-        {t(ctaKey)}
-      </span>
+
+      {/* A phone cannot scan a QR shown on itself, so this is desktop-only. */}
+      {qrSrc && (
+        <span className="hidden shrink-0 items-center justify-center rounded-lg bg-white p-1.5 md:flex">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={qrSrc} alt={t('get_apps.qr_hint')} className="h-20 w-20" />
+        </span>
+      )}
     </a>
   );
 }
@@ -130,6 +143,7 @@ export function GetAppsContent({ initialSrc = null }: { initialSrc?: PromoSrc | 
               icon={Apple}
               primary={detected === 'ios'}
               headingLevel="h3"
+              qrSrc="/img/platforms/qr-ios.svg"
             />
           </div>
           <div id="android" className="scroll-mt-24">
@@ -141,6 +155,7 @@ export function GetAppsContent({ initialSrc = null }: { initialSrc?: PromoSrc | 
               icon={Smartphone}
               primary={detected === 'android'}
               headingLevel="h3"
+              qrSrc="/img/platforms/qr-android.svg"
             />
           </div>
         </div>
@@ -157,8 +172,6 @@ export function GetAppsContent({ initialSrc = null }: { initialSrc?: PromoSrc | 
           headingLevel="h2"
         />
       </section>
-
-      <p className="mt-10 text-center text-sm text-muted-foreground">{t('get_apps.desktop_hint')}</p>
 
       <div className="mt-10 text-center">
         <Link

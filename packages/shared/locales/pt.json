@@ -428,12 +428,12 @@
         "lifetime_assumption": "1. Supondo que você viva mais de 2,4 anos."
     },
     "get_apps": {
-        "desktop_hint": "No telemóvel? Abra languageplayer.io/get-apps para instalar o app.",
         "extension_note": "Legendas clicáveis em sites de streaming e em qualquer página, sem sair dela.",
         "home": "Voltar ao Language Player",
         "mobile_heading": "Apps móveis",
         "mobile_note": "Dicionários e revisão offline, no seu bolso.",
         "open_web": "Abrir o app web",
+        "qr_hint": "Digitalize com o telemóvel para transferir",
         "web_note": "Funciona em qualquer navegador. Sem instalar nada."
     },
     "interval": {

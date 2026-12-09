@@ -428,12 +428,12 @@
         "lifetime_assumption": "1. Giả định rằng bạn sẽ sống lâu hơn 2,4 năm."
     },
     "get_apps": {
-        "desktop_hint": "Trên điện thoại? Mở languageplayer.io/get-apps để cài ứng dụng.",
         "extension_note": "Phụ đề bấm được trên trang phát trực tuyến và mọi trang web, ngay tại chỗ.",
         "home": "Quay lại Language Player",
         "mobile_heading": "Ứng dụng di động",
         "mobile_note": "Từ điển và ôn tập ngoại tuyến, trong túi bạn.",
         "open_web": "Mở ứng dụng web",
+        "qr_hint": "Quét bằng điện thoại để tải xuống",
         "web_note": "Chạy trên mọi trình duyệt. Không cần cài đặt."
     },
     "interval": {

@@ -428,12 +428,12 @@
         "lifetime_assumption": "1. 2.4년 이상 살 것이라고 가정합니다."
     },
     "get_apps": {
-        "desktop_hint": "휴대폰에서 languageplayer.io/get-apps 를 열어 앱을 설치하세요.",
         "extension_note": "스트리밍 사이트와 모든 웹 페이지에서 바로 클릭 가능한 자막.",
         "home": "Language Player로 돌아가기",
         "mobile_heading": "모바일 앱",
         "mobile_note": "오프라인 사전과 복습을 주머니에.",
         "open_web": "웹 앱 열기",
+        "qr_hint": "휴대폰으로 스캔하여 다운로드",
         "web_note": "어떤 브라우저에서나 사용할 수 있으며 설치가 필요 없습니다."
     },
     "interval": {
