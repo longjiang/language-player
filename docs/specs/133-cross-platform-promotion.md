@@ -643,6 +643,13 @@ broken down by acquisition source. So attribution has to be cheap and honest:
    `/get-apps?src=…#anchor`) so they navigate with `next/link`; the absolute
    `getAppsSrcUrl()` is only for links that leave the app (mobile, the extension,
    anything shared).
+
+   The absolute form must join `SITE_ORIGIN` and that path — **never
+   `GET_APPS_URL`**, which already ends in `/get-apps`. It did, for one day
+   (2026-12-08 → 09): every out-of-app link, including the extension's C2 review
+   banner, resolved to `/get-apps/get-apps?src=…#anchor`. `platforms.test.ts`
+   now parses every `src` × anchor combination and asserts the pathname is
+   `/get-apps`, so the doubling cannot return silently.
 2. **Two new acquisition survey values**, shipped 2026-12-08:
    `chrome_web_store` and `web_app`. `ACQUISITION_SOURCES` already carries `app_store` and
    `google_play`, so the survey could already see mobile installs and simply

@@ -8,12 +8,19 @@
  */
 
 /**
+ * The site origin. Absolute `/get-apps` URLs are joined onto this, never onto
+ * `GET_APPS_URL` (which already ends in `/get-apps`) — joining the path onto the
+ * path produced `/get-apps/get-apps` for the whole of 2026-12-08.
+ */
+export const SITE_ORIGIN = 'https://languageplayer.io';
+
+/**
  * Where each surface can be installed or opened. Web is the site itself; the
  * other three are store listings whose ids must not be duplicated in app code
  * (SPEC-133 §9.2).
  */
 export const PLATFORM_LINKS = {
-  web: 'https://languageplayer.io',
+  web: SITE_ORIGIN,
   ios: 'https://apps.apple.com/us/app/language-player-3/id6520385296',
   android: 'https://play.google.com/store/apps/details?id=ca.zerotohero.go',
   chrome:
@@ -23,7 +30,7 @@ export const PLATFORM_LINKS = {
 export type PlatformLinkId = keyof typeof PLATFORM_LINKS;
 
 /** The page that explains the surfaces and hosts every install/open action. */
-export const GET_APPS_URL = 'https://languageplayer.io/get-apps';
+export const GET_APPS_URL = `${SITE_ORIGIN}/get-apps`;
 
 /** Authored anchors on the `/get-apps` page (SPEC-133 §9.1). */
 export const GET_APPS_ANCHORS = {
@@ -125,9 +132,15 @@ export const PROMO_SRC_VALUES = [
 
 export type PromoSrc = (typeof PROMO_SRC_VALUES)[number];
 
-/** `GET_APPS_URL` with a `src` campaign parameter and an optional anchor. */
+/**
+ * `GET_APPS_URL` with a `src` campaign parameter and an optional anchor — absolute,
+ * for links that leave the app (mobile, the extension, shared links).
+ *
+ * Joins `SITE_ORIGIN` and the relative path: appending `getAppsSrcPath()` to
+ * `GET_APPS_URL` would produce `/get-apps/get-apps` (SPEC-133 §9.4).
+ */
 export function getAppsSrcUrl(src: PromoSrc, anchor?: GetAppsAnchor): string {
-  return `${GET_APPS_URL}${getAppsSrcPath(src, anchor)}`;
+  return `${SITE_ORIGIN}${getAppsSrcPath(src, anchor)}`;
 }
 
 /**

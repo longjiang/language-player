@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createSettingsV2, normalizeSettingsV2 } from './types';
 import {
+  GET_APPS_ANCHORS,
   GET_APPS_URL,
   PLATFORM_LINKS,
   PROMO_IDS,
@@ -31,6 +32,20 @@ describe('platform links (SPEC-133 §9.2)', () => {
   it('carries the campaign src and an anchor', () => {
     expect(getAppsSrcUrl('web-about')).toBe(`${GET_APPS_URL}?src=web-about`);
     expect(getAppsSrcUrl('ext-popup', 'mobile')).toBe(`${GET_APPS_URL}?src=ext-popup#mobile`);
+  });
+
+  // Regression: `getAppsSrcUrl` once concatenated the relative path onto
+  // `GET_APPS_URL`, producing `/get-apps/get-apps` on every promo link that
+  // leaves the app (SPEC-133 §9.4).
+  it('always resolves to the /get-apps page, for every src and anchor', () => {
+    for (const src of PROMO_SRC_VALUES) {
+      for (const anchor of [undefined, ...Object.values(GET_APPS_ANCHORS)]) {
+        const url = new URL(getAppsSrcUrl(src, anchor));
+        expect(url.pathname).toBe('/get-apps');
+        expect(url.searchParams.get('src')).toBe(src);
+        expect(url.hash).toBe(anchor ? `#${anchor}` : '');
+      }
+    }
   });
 });
 
