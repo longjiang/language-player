@@ -520,20 +520,25 @@ learner to reopen the tab is a last resort, not the design.
    the tab for per-bundle markers the injected bundles set (a
    `data-lpv-injected` attribute on `<html>` plus a `window.__lpvInjected`
    global; the DOM copy is what the probe reads, so the result does not depend
-   on which JS world `chrome.scripting` lands in). Only missing bundles are injected with
-   `chrome.scripting.executeScript` (files: `dist/page-content.js` +
-   `dist/page-dictionary.js` everywhere; `dist/content.js` on a supported video
-   host), with `chrome.scripting.insertCSS` for `dist/content.css` first.
-2. **Liveness and version, not just presence.** A `data-lpv-injected` attribute
-   survives an extension reload/update while the old content scripts are
-   orphaned, so markers alone cannot be trusted. Markers are stamped with the
-   extension version (a `data-lpv-injected` token like `pageContent@<version>`):
-   the probe treats a marker from
-   another version as missing and injects the current bundle, and each bundle's
-   duplicate guard (`isLpvInjected`) only trips for the same version. As a second
-   check, a current-version marker is confirmed by pinging the tab
-   (`lpvInjectionPing`); a missing receiver means stale markers and everything
-   the tab should have is injected again.
+   on which JS world `chrome.scripting` lands in).
+2. **Inject only into a document with NO trace of our scripts.** If *any*
+   required bundle's marker is present, the background does not inject: the
+   previous copy's DOM listeners can still be alive (an extension reload/update
+   orphans the scripts but leaves their listeners in the page), and a second
+   copy would double them — for `page-dictionary` that meant a second bridge,
+   a second modal iframe and **two stacked dictionary popups**, plus repeated
+   re-injection on every panel open. Such a tab is reported as `needs-reload`
+   and the panel shows the refresh hint instead (and stops polling instead of
+   retrying for ~4 s). Markers are version-stamped (`bundle@<version>`), so a
+   marker from a previous extension version, a partial marker set, or a
+   current-version marker whose bundle no longer answers (`lpvInjectionPing`,
+   answered per bundle by `content-entry.js`, `page-content.js` **and**
+   `page-dictionary.js`) all resolve to `needs-reload` — never to a second
+   injection. Only a tab with no markers at all (opened before the extension
+   was installed) is injected, with the full set the manifest declares:
+   `dist/page-content.js` + `dist/page-dictionary.js`, plus `dist/content.js`
+   on a supported video host, after `chrome.scripting.insertCSS` for
+   `dist/content.css`.
 3. **Never twice per document.** Injection is serialized per tab (in-flight
    promise map), the marker + liveness probe skips live bundles, and every
    bundle wraps its listener/timer registration and `init()` behind an

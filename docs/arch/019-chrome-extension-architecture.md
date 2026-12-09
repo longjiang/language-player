@@ -954,11 +954,14 @@ side panel opens
              │   (manifest scripts are about to arrive — a second copy would
              │    duplicate every listener)
              ├─ probe: chrome.scripting.executeScript(func) in the tab's
-             │   ISOLATED world reads window.__lpvInjected markers
-             ├─ insertCSS(dist/content.css)
-             ├─ executeScript(page-content.js + page-dictionary.js) if missing
-             ├─ executeScript(content.js) if a supported video host and missing
-             └─ record the tab in injectedTabs (reported as injectedOnDemand)
+             │   ISOLATED world reads the bundle markers
+             ├─ ANY marker present? → needs-reload (never inject a second copy;
+             │   the previous copy's DOM listeners may still be alive)
+             └─ NO markers at all (tab predates the install) → inject once:
+                insertCSS(dist/content.css),
+                executeScript(page-content.js + page-dictionary.js),
+                executeScript(content.js) on a supported video host,
+                record the tab in injectedTabs (reported as injectedOnDemand)
         └─ notifyTabPanelOpenState(tabId, true)
 ```
 
@@ -976,26 +979,30 @@ side panel opens
   wrong about "already injected" even if its world differs from the content
   script's. A same-service-worker-lifetime `injectedTabs` fast path skips the
   probe entirely for a tab already injected at the same URL.
-- **Version + per-bundle liveness, not just markers**: a marker survives an
-  extension reload/update while the old content scripts are orphaned. The probe
-  returns each bundle's marker VERSION (`bundle@version` in
-  `data-lpv-injected`, plus the window global) and the background compares it
-  with `chrome.runtime.getManifest().version`; a different version means stale
-  scripts → inject the current bundle. A current-version marker is additionally
-  confirmed with `chrome.tabs.sendMessage({action:'lpvInjectionPing', bundle})`,
-  which only that bundle's content script answers — so a live pageContent cannot
-  mask a dead contentEntry on a video host. Before injecting, the markers of the
-  bundles being re-injected are cleared (DOM token + window global), so a dead
-  copy from a previous incarnation of the same version cannot make the fresh
-  copy bail out on its duplicate guard.
+- **Inject only into a document with no trace of our scripts.** If any required
+  bundle's marker is present, `ensureContentScripts` never injects: an
+  extension reload/update orphans the old content scripts but leaves their DOM
+  listeners alive in the page, so a second copy doubles every listener. That
+  failure mode is not theoretical — re-injecting `page-dictionary.js` started a
+  second bridge with its own modal iframe (two stacked dictionary popups) and
+  repeated the injection on every panel open. Instead the tab is reported as
+  `needs-reload` and the panel shows the refresh hint (and stops its retry
+  loop). Three checks all resolve to `needs-reload`: a marker version different
+  from `chrome.runtime.getManifest().version`; a partial marker set; or a
+  current-version marker whose bundle no longer answers
+  `chrome.tabs.sendMessage({action:'lpvInjectionPing', bundle})`. All three
+  bundles answer the ping (`content-entry.js`, `page-content.js`,
+  `page-dictionary.js` — the last one had no responder, which is what made the
+  background think it was dead and re-inject it).
 - **Never twice**: `ensureContentScripts` de-duplicates concurrent callers with
-  an in-flight promise map per tab; the marker + liveness probe skips live
-  bundles; and each bundle guards its own listener/timer registration and
-  `init()` with `isLpvInjected(bundle)` (the matching extension version). That
-  last guard closes the small `document_idle` window where a manifest injection
-  is still queued while the tab already reports `complete` — whichever copy
-  runs second does nothing. Tabs still `loading` are skipped on purpose (the
-  manifest injection is what will run) and re-attempted on `complete`.
+  an in-flight promise map per tab, and only ever injects into a marker-free
+  document. Each bundle additionally guards its own listener/timer registration
+  and `init()` with `isLpvInjected(bundle)`, which checks the window global AND
+  the shared `data-lpv-injected` DOM token for the matching extension version —
+  so even the small `document_idle` window (a manifest injection still queued
+  while the tab already reports `complete`) cannot start two copies. Tabs still
+  `loading` are skipped on purpose (the manifest injection is what will run) and
+  re-attempted on `complete`.
 - **Restricted pages**: non-`http(s)` URLs and the Chrome Web Store
   (`chromewebstore.google.com`, `chrome.google.com`) are rejected before any
   `chrome.scripting` call; the panel falls back to its bounded retry then

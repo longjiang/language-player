@@ -138,38 +138,6 @@ async function isBundleLive(tabId, bundle) {
     }
 }
 
-/** Clear the marker of the bundles we are about to re-inject, so a bundle copy
- *  from a previous incarnation of this extension (same version, orphaned but
- *  still in a reused isolated world) cannot make the new copy bail out on its
- *  own duplicate guard. The DOM token of those bundles is removed too. */
-async function clearInjectionMarkers(tabId, bundles) {
-    if (!bundles.length) return;
-    try {
-        await chrome.scripting.executeScript({
-            target: { tabId },
-            func: (names) => {
-                try {
-                    const globals = window.__lpvInjected || {};
-                    for (const name of names) delete globals[name];
-                } catch {}
-                try {
-                    const root = document.documentElement;
-                    if (!root) return;
-                    const tokens = (root.getAttribute('data-lpv-injected') || '')
-                        .split(',')
-                        .map((token) => token.trim())
-                        .filter((token) => token && !names.includes(token.split('@')[0]));
-                    if (tokens.length) root.setAttribute('data-lpv-injected', tokens.join(','));
-                    else root.removeAttribute('data-lpv-injected');
-                } catch {}
-            },
-            args: [bundles],
-        });
-    } catch (err) {
-        console.log('[LP Extension] [BG] clearing stale injection markers failed', { tabId, bundles, err: err?.message });
-    }
-}
-
 function isVideoHostUrl(url) {
     try {
         return VIDEO_HOST_RE.test(new URL(url).hostname);
@@ -260,41 +228,57 @@ async function doEnsureContentScripts(tabId) {
 
     const videoHost = isVideoHostUrl(tabUrl);
     const currentVersion = chrome.runtime.getManifest().version;
-    // A marker from another extension version means the old (now orphaned)
-    // content scripts wrote it: treat those bundles as missing. This is
-    // deterministic and does not depend on whether a dead listener still
-    // answers messages after an extension reload/update.
-    const marked = (bundle) => state[bundle] === currentVersion;
     const requiredBundles = [
         'pageContent',
         'pageDictionary',
         ...(videoHost ? ['contentEntry'] : []),
     ];
-    const missing = requiredBundles.filter((bundle) => !marked(bundle));
-    // A marker matching the current version can still be a leftover from an
-    // orphaned copy if the isolated world was reused: confirm liveness per
-    // bundle before trusting it.
-    for (const bundle of requiredBundles) {
-        if (!missing.includes(bundle) && !(await isBundleLive(tabId, bundle))) {
-            missing.push(bundle);
+    const present = requiredBundles.filter((bundle) => !!state[bundle]);
+    const absent = requiredBundles.filter((bundle) => !state[bundle]);
+
+    // Inject ONLY into a document that has never run our scripts. Injecting into
+    // a document that already has them would coexist with the previous copy's DOM
+    // listeners: an extension reload/update orphans the scripts but leaves their
+    // listeners alive, so a second copy doubles every listener — for
+    // page-dictionary that meant a second bridge, a second modal iframe and two
+    // stacked dictionary popups. Such a tab needs a page reload instead; the
+    // panel shows the reload hint.
+    if (present.length > 0) {
+        const staleVersions = present.filter((bundle) => state[bundle] !== currentVersion);
+        if (staleVersions.length > 0) {
+            console.log('[LP Extension] [BG] content scripts are from a previous extension version → reload needed', {
+                tabId, tabUrl, currentVersion, markers: state, staleVersions,
+            });
+            return { injected: false, reason: 'needs-reload', staleVersions, url: tabUrl };
         }
-    }
-    if (!missing.length) {
+        if (absent.length > 0) {
+            console.log('[LP Extension] [BG] partial content-script state → reload needed', {
+                tabId, tabUrl, currentVersion, markers: state, absent,
+            });
+            return { injected: false, reason: 'needs-reload', missing: absent, url: tabUrl };
+        }
+        const dead = [];
+        for (const bundle of requiredBundles) {
+            if (!(await isBundleLive(tabId, bundle))) dead.push(bundle);
+        }
+        if (dead.length > 0) {
+            console.log('[LP Extension] [BG] content scripts present but not answering → reload needed', {
+                tabId, tabUrl, currentVersion, dead,
+            });
+            return { injected: false, reason: 'needs-reload', dead, url: tabUrl };
+        }
         return { injected: false, reason: 'already-injected', videoHost, url: tabUrl };
     }
-    if (missing.some((b) => !marked(b))) {
-        console.log('[LP Extension] [BG] stale/absent content-script markers', {
-            tabId, tabUrl, currentVersion, markers: state, missing,
-        });
-    }
-    // Drop the markers of the bundles we are about to inject so a dead copy from
-    // a previous incarnation cannot make the fresh copy bail out.
-    await clearInjectionMarkers(tabId, missing);
-    // page-content and page-dictionary are injected together as one manifest
-    // entry, so either missing means re-inject both; the live one is guarded by
-    // isLpvInjected and will not start a second copy.
-    const needPageScripts = missing.includes('pageContent') || missing.includes('pageDictionary');
-    const needVideoScript = missing.includes('contentEntry');
+
+    // No trace of our scripts in this document: the tab was open before the
+    // extension was installed. Injecting the full set once is safe (nothing can
+    // be duplicated), and later manifest injections for the same version bail
+    // out through the bundles' isLpvInjected guard.
+    const needPageScripts = requiredBundles.includes('pageContent');
+    const needVideoScript = requiredBundles.includes('contentEntry');
+    console.log('[LP Extension] [BG] tab has no content scripts → injecting on demand', {
+        tabId, tabUrl, videoHost, bundles: requiredBundles,
+    });
 
     // CSS first, so page tokens / the dictionary modal are styled the moment the
     // scripts render. insertCSS is idempotent enough for the once-per-tab case.

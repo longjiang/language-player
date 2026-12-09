@@ -176,6 +176,12 @@ function SidePanelApp() {
    *  Netflix needs its MAIN-world hook at document_start, which cannot be
    *  replayed into a live player. */
   const [injectedOnDemand, setInjectedOnDemand] = useState(false);
+  /** True when the tab still runs content scripts from a previous extension
+   *  version (or a partial injection): the background deliberately does NOT
+   *  inject a second copy, because that duplicated the dictionary bridge and
+   *  stacked two modals. The tab needs a reload; the panel says so and stops
+   *  polling instead of retrying for ~4 s. */
+  const [needsReload, setNeedsReload] = useState(false);
   const [reloadHintDismissed, setReloadHintDismissed] = useState(false);
   /** Tabs we already asked the background to inject (one ask per tab). */
   const ensureRequestedTabsRef = useRef<Set<number>>(new Set());
@@ -273,6 +279,17 @@ function SidePanelApp() {
             // The tab was still loading; its manifest scripts are about to be
             // injected. Allow another ask if the next pull still finds nothing.
             if (res?.reason === 'tab-loading') ensureRequestedTabsRef.current.delete(tid);
+            if (res?.reason === 'needs-reload') {
+              // Content scripts from a previous extension version are still in
+              // the page (orphaned, so messaging fails). Injecting a second copy
+              // would duplicate their DOM listeners (two dictionary modals), so
+              // the background refuses; stop the retry loop and surface the
+              // reload hint immediately instead of polling for ~4 s.
+              log('[SIDEPANEL] tab needs a reload (stale content scripts)', { tid, res });
+              setNeedsReload(true);
+              setPanelLoading(false);
+              setPanelError(t('pageUnavailable'));
+            }
           })
           .catch(() => {});
       }
@@ -341,6 +358,7 @@ function SidePanelApp() {
         // The injection hint is per tab-load; the next tab's state is pulled
         // below (and re-derived from getSidePanelState).
         setInjectedOnDemand(false);
+        setNeedsReload(false);
         setReloadHintDismissed(false);
         panelPollCountRef.current = 0;
       }
@@ -703,7 +721,7 @@ function SidePanelApp() {
       && subtitleStatus !== 'ready' && subtitleStatus !== 'detecting')
     || (mode === 'page' && activeTab === 'page-translation' && (!!panelError || pageState?.pageTranslationStatus === 'error'))
     || (mode === null && !!panelError);
-  const reloadHintShown = languageReady && injectedOnDemand && !reloadHintDismissed && contentNeedsReload;
+  const reloadHintShown = languageReady && (injectedOnDemand || needsReload) && !reloadHintDismissed && contentNeedsReload;
   // Diagnostic (readable when pasted): if the subtitles tab lands on the
   // mode-unresolved terminal, log the state plainly so we can confirm whether the
   // page-reader "cannot translate page" message ever appears here after the fix.

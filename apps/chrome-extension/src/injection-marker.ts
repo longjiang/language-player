@@ -32,10 +32,25 @@ function extensionVersion(): string {
 }
 
 /** True when THIS extension version's bundle is already running in this
- *  document. Used by the in-bundle duplicate guard. */
+ *  document. Used by the in-bundle duplicate guard.
+ *
+ *  Both marker forms are checked: the window global (this isolated world) and
+ *  the `data-lpv-injected` DOM token (shared across worlds). The DOM check is
+ *  what stops a duplicate when a bundle is executed twice from different
+ *  chrome.scripting/content-script worlds — the global would be invisible
+ *  there, but the DOM token is not. */
 export function isLpvInjected(bundle: InjectedBundle): boolean {
+  const version = extensionVersion();
   try {
-    return ((window as any).__lpvInjected || {})[bundle] === extensionVersion();
+    if (((window as any).__lpvInjected || {})[bundle] === version) return true;
+  } catch {}
+  try {
+    const root = document?.documentElement;
+    if (!root) return false;
+    return (root.getAttribute('data-lpv-injected') || '')
+      .split(',')
+      .map((token) => token.trim())
+      .some((token) => token === `${bundle}@${version}`);
   } catch {
     return false;
   }

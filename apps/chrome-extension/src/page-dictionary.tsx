@@ -85,6 +85,16 @@ function openPageModal(modal: unknown) {
  * listeners and create a duplicate modal iframe.
  */
 function startPageDictionaryBridge() {
+  // Liveness probe for background.js's on-demand injection. Without this
+  // responder the background considered page-dictionary dead on every check,
+  // cleared its marker and re-injected it — starting a SECOND bridge with its
+  // own modal iframe (two stacked dictionary popups).
+  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    if (message?.action !== 'lpvInjectionPing') return;
+    if (message.bundle === 'pageDictionary') sendResponse({ ok: true, bundle: 'pageDictionary' });
+    return true;
+  });
+
   window.addEventListener('lpv-page-dictionary-open', (event) => {
     openLookup((event as CustomEvent).detail);
   });
