@@ -1034,5 +1034,17 @@
   },
   "externalDictionaries": {
     "message": "词典"
+  },
+  "regenerate": {
+    "message": "重新生成"
+  },
+  "send": {
+    "message": "发送"
+  },
+  "askFollowUp": {
+    "message": "关于这个词继续追问…"
+  },
+  "aiChatReplyFailed": {
+    "message": "无法获取回复。"
   }
 }

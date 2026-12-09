@@ -1034,5 +1034,17 @@
   },
   "externalDictionaries": {
     "message": "辞書"
+  },
+  "regenerate": {
+    "message": "再生成"
+  },
+  "send": {
+    "message": "送信"
+  },
+  "askFollowUp": {
+    "message": "この単語について追加で質問する…"
+  },
+  "aiChatReplyFailed": {
+    "message": "返信を受け取れませんでした。"
   }
 }

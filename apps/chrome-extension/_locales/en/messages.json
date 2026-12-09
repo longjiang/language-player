@@ -1034,5 +1034,17 @@
   },
   "externalDictionaries": {
     "message": "Dictionaries"
+  },
+  "regenerate": {
+    "message": "Regenerate"
+  },
+  "send": {
+    "message": "Send"
+  },
+  "askFollowUp": {
+    "message": "Ask a follow-up about this word…"
+  },
+  "aiChatReplyFailed": {
+    "message": "Couldn't get a reply."
   }
 }

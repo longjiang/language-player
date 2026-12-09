@@ -1034,5 +1034,17 @@
   },
   "externalDictionaries": {
     "message": "詞典"
+  },
+  "regenerate": {
+    "message": "重新產生"
+  },
+  "send": {
+    "message": "傳送"
+  },
+  "askFollowUp": {
+    "message": "關於這個詞繼續追問…"
+  },
+  "aiChatReplyFailed": {
+    "message": "無法取得回覆。"
   }
 }

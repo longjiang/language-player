@@ -35,6 +35,7 @@ import { Button } from './ui/button';
 import { log, logwarn, logerr, t } from '../i18n';
 import { applySpeechToUtterance, loadSpeechSettings } from '../extension-settings';
 import { languageName } from '../language-names';
+import { chatOnce, type ChatTurn } from '../ai-chat';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -82,6 +83,18 @@ const FOLLOW_UPS: Array<{ kind: FollowUpKind; labelKey: string }> = [
   { kind: 'synonyms', labelKey: 'synonyms' },
   { kind: 'examples', labelKey: 'examples' },
 ];
+
+/** SPEC-135 EXT-22: one bubble in the popup's AI chat transcript. */
+interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  /** Display text: the typed question, or the preset label for a preset turn. */
+  text: string;
+  /** What is sent to the model for this turn (the full preset/free-form prompt). */
+  prompt: string;
+  presetKey?: FollowUpKind;
+  failed?: boolean;
+}
 
 async function fetchEntries(
   text: string,
@@ -764,15 +777,17 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
     }
   }, [token.text, l1Code, l2Code, l2DisplayName]);
 
-  // ── Explain state ──
-  const [explainText, setExplainText] = useState<string | null>(null);
-  const [explainLoading, setExplainLoading] = useState(false);
-  const [explainError, setExplainError] = useState<string | null>(null);
+  // ── Explain / AI chat state (SPEC-135 EXT-22) ──
   const [showExplain, setShowExplain] = useState(false);
   /** SPEC-135 EXT-26: collapsible External Search panel (web popup parity). */
   const [showExternalSearch, setShowExternalSearch] = useState(false);
-  const [followUpLoading, setFollowUpLoading] = useState<FollowUpKind | null>(null);
-  const [usedFollowUps, setUsedFollowUps] = useState<FollowUpKind[]>([]);
+  /** Multi-turn chat transcript: initial explanation, preset aspects and
+   *  free-form questions all live in one conversation so follow-ups keep the
+   *  word/context grounding (web AiExplanation parity). */
+  const [chat, setChat] = useState<ChatMessage[]>([]);
+  const [chatBusy, setChatBusy] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
   const [cacheVersion, setCacheVersion] = useState(0);
 
   useEffect(() => subscribeToCache(() => setCacheVersion((v) => v + 1)), []);
@@ -971,105 +986,110 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
     };
   }, [token, l1Code, l2Code]);
 
-  const fetchExplanation = useCallback(async () => {
-    if (explainText || explainError) return;
+  const chatRef = useRef<ChatMessage[]>([]);
+  const initialStartedRef = useRef(false);
+  useEffect(() => { chatRef.current = chat; }, [chat]);
 
-    setExplainLoading(true);
-    setExplainError(null);
+  const usedPresetKeys = useMemo(
+    () => new Set(chat.map((message) => message.presetKey).filter(Boolean) as FollowUpKind[]),
+    [chat],
+  );
+  const lastAssistantId = useMemo(() => {
+    for (let i = chat.length - 1; i >= 0; i -= 1) {
+      if (chat[i].role === 'assistant') return chat[i].id;
+    }
+    return null;
+  }, [chat]);
 
+  const appendMessage = useCallback((message: ChatMessage) => {
+    setChat((current) => [...current, message]);
+    chatRef.current = [...chatRef.current, message];
+  }, []);
+
+  const patchMessage = useCallback((id: string, patch: Partial<ChatMessage>) => {
+    setChat((current) => current.map((message) => (message.id === id ? { ...message, ...patch } : message)));
+    chatRef.current = chatRef.current.map((message) => (message.id === id ? { ...message, ...patch } : message));
+  }, []);
+
+  const historyFrom = useCallback((messages: ChatMessage[]): ChatTurn[] =>
+    messages
+      .filter((message) => !message.failed && message.text)
+      .map((message) => ({ role: message.role, content: message.prompt || message.text })),
+  []);
+
+  const runTurn = useCallback(async (prompt: string, history: ChatTurn[], assistantId: string) => {
+    setChatBusy(true);
+    setChatError(null);
     try {
-      const lemma = token.lemmas[0]?.lemma || token.text;
-
-      // SPEC-135 EXT-23: assemble the word prompt with the shared builder so
-      // the extension cannot diverge from web/mobile (context punctuation,
-      // template selection, morphology decision, backtick instruction), and
-      // pass the real language names.
-      const prompt = buildWordExplainPrompt({
-        templates: {
-          contextForm: rawTemplate('explainWordContextForm'),
-          context: rawTemplate('explainWordContext'),
-          plain: rawTemplate('explainWord'),
-          morphology: rawTemplate('explainMorphology'),
-          ticks: rawTemplate('explainTicks'),
-        },
-        l2Name: l2DisplayName,
-        word: lemma,
-        contextForm: contextText && token.text !== lemma ? token.text : undefined,
-        context: contextText,
-        l2Code,
-      });
-
-      const res = await apiFetch(`${API_BASE}/chatgpt`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      const text = data.response || data.text || data.result || JSON.stringify(data);
-      setExplainText(text);
+      const text = await chatOnce(prompt, history);
+      patchMessage(assistantId, { text });
     } catch (err: any) {
-      setExplainError(err?.message || t('explainFailed'));
+      patchMessage(assistantId, { failed: true });
+      setChatError(err?.message || t('aiChatReplyFailed'));
     } finally {
-      setExplainLoading(false);
+      setChatBusy(false);
     }
-  }, [explainText, explainError, token, l1Code, l2Code, l1DisplayName, l2DisplayName, contextText, rawTemplate]);
+  }, [patchMessage]);
 
-  const handleExplain = useCallback(() => {
-    if (showExplain) {
-      setShowExplain(false);
-      return;
-    }
-    setShowExplain(true);
-  }, [showExplain]);
+  const buildInitialPrompt = useCallback(() => {
+    const lemma = token.lemmas[0]?.lemma || token.text;
+    // SPEC-135 EXT-23: shared assembly, real language name, code ticks.
+    return buildWordExplainPrompt({
+      templates: {
+        contextForm: rawTemplate('explainWordContextForm'),
+        context: rawTemplate('explainWordContext'),
+        plain: rawTemplate('explainWord'),
+        morphology: rawTemplate('explainMorphology'),
+        ticks: rawTemplate('explainTicks'),
+      },
+      l2Name: l2DisplayName,
+      word: lemma,
+      contextForm: contextText && token.text !== lemma ? token.text : undefined,
+      context: contextText,
+      l2Code,
+    });
+  }, [token, l2Code, l2DisplayName, contextText, rawTemplate]);
 
-  // Stream the explanation once the subscription check resolves and the user is
-  // Pro. The button is shown immediately (not deferred until the subscription
-  // loads) so the card renders stably; for a free user the explain section
-  // renders the upgrade prompt instead. Matches apps/web's AiExplanation.
+  const startInitialExplanation = useCallback(() => {
+    const prompt = buildInitialPrompt();
+    const id = `assistant-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    appendMessage({ id, role: 'assistant', text: '', prompt });
+    void runTurn(prompt, [], id);
+  }, [appendMessage, buildInitialPrompt, runTurn]);
+
+  // Start the initial explanation once the subscription check resolves and the
+  // learner is Pro. The button is visible immediately; free users get the
+  // unified Pro banner inside the section (ADR-0034 / SPEC-134 parity).
   useEffect(() => {
     if (!showExplain || subLoading || !isPro) return;
-    if (explainText || explainError || explainLoading) return;
-    void fetchExplanation();
-  }, [showExplain, subLoading, isPro, explainText, explainError, explainLoading, fetchExplanation]);
+    if (initialStartedRef.current) return;
+    initialStartedRef.current = true;
+    startInitialExplanation();
+  }, [showExplain, subLoading, isPro, startInitialExplanation]);
 
-  const handleFollowUp = useCallback(async (kind: FollowUpKind) => {
-    if (!isPro || followUpLoading) return;
+  const sendMessage = useCallback(async (displayText: string, prompt: string, presetKey?: FollowUpKind) => {
+    if (chatBusy) return;
+    const history = historyFrom(chatRef.current);
+    const stamp = Date.now();
+    const suffix = Math.random().toString(36).slice(2, 6);
+    appendMessage({ id: `user-${stamp}-${suffix}`, role: 'user', text: displayText, prompt, presetKey });
+    appendMessage({ id: `assistant-${stamp}-${suffix}`, role: 'assistant', text: '', prompt });
+    await runTurn(prompt, history, `assistant-${stamp}-${suffix}`);
+  }, [chatBusy, historyFrom, appendMessage, runTurn]);
+
+  const handleSend = useCallback(() => {
+    const text = draft.trim();
+    if (!text || chatBusy) return;
+    setDraft('');
+    void sendMessage(text, text);
+  }, [draft, chatBusy, sendMessage]);
+
+  const buildPresetPrompt = useCallback((kind: FollowUpKind): string => {
     const word = token.lemmas[0]?.lemma || token.text;
     const language = l2DisplayName;
     const context = contextText?.replace(/[.。！!？?…]+$/, '');
     const contextForm = token.text !== word ? token.text : undefined;
-    const l2Base = baseCode(l2Code);
     let prompt = '';
-    if (kind === 'examples') {
-      setFollowUpLoading(kind);
-      setShowExplain(true);
-      setExplainError(null);
-      try {
-        const response = await apiFetch(`${API_BASE}/subs-search?terms=${encodeURIComponent(word)}&l2=${encodeURIComponent(l2Base)}&limit=5&context=2`);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const results = await response.json();
-        const lines = Array.isArray(results)
-          ? results.flatMap((result: any) => String(result.subs_l2 || '').split('\n').slice(0, 2)).filter(Boolean)
-          : [];
-        if (lines.length === 0) throw new Error(t('noSubtitleExamples'));
-        const prompt = `${t('subsAiExamples', [String(results.length), language, word])}\n\n${lines.join('\n')}`;
-        const res = await apiFetch(`${API_BASE}/chatgpt`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ prompt }),
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        setExplainText(data.response || data.text || data.result || JSON.stringify(data));
-        setUsedFollowUps((current) => current.includes(kind) ? current : [...current, kind]);
-      } catch (err: any) {
-        setExplainError(err?.message || t('examplesFailed'));
-      } finally {
-        setFollowUpLoading(null);
-      }
-      return;
-    }
     if (kind === 'inflection') {
       prompt = context && contextForm
         ? t('followupInflectionContextForm', [language, word, contextForm, context])
@@ -1092,29 +1112,60 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
         : t('followupSynonyms', [language, word]);
       prompt += `\n\n${t('followupSynonymsExamples', [language])}`;
     }
-    // SPEC-135 EXT-23 / SPEC-035: preset prompts keep the same backtick
-    // formatting instruction as the main prompt (web appends it to every
-    // preset prompt).
-    prompt += `\n\n${t('explainTicks', [l2DisplayName])}`;
-    setFollowUpLoading(kind);
-    setShowExplain(true);
-    setExplainError(null);
-    try {
-      const res = await apiFetch(`${API_BASE}/chatgpt`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      setExplainText(data.response || data.text || data.result || JSON.stringify(data));
-      setUsedFollowUps((current) => current.includes(kind) ? current : [...current, kind]);
-    } catch (err: any) {
-      setExplainError(err?.message || t('followUpFailed'));
-    } finally {
-      setFollowUpLoading(null);
+    // Same backtick formatting contract as the main prompt (SPEC-035).
+    return `${prompt}\n\n${t('explainTicks', [l2DisplayName])}`;
+  }, [token, l2DisplayName, contextText]);
+
+  const handleFollowUp = useCallback(async (kind: FollowUpKind) => {
+    if (!isPro || chatBusy) return;
+    const label = t(FOLLOW_UPS.find((entry) => entry.kind === kind)?.labelKey ?? kind);
+    if (kind === 'examples') {
+      try {
+        const word = token.lemmas[0]?.lemma || token.text;
+        const response = await apiFetch(
+          `${API_BASE}/subs-search?terms=${encodeURIComponent(word)}&l2=${encodeURIComponent(baseCode(l2Code))}&limit=5&context=2`,
+        );
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const results = await response.json();
+        const lines = Array.isArray(results)
+          ? results.flatMap((result: any) => String(result.subs_l2 || '').split('\n').slice(0, 2)).filter(Boolean)
+          : [];
+        if (lines.length === 0) throw new Error(t('noSubtitleExamples'));
+        const prompt = `${t('subsAiExamples', [String(results.length), l2DisplayName, word])}\n\n${lines.join('\n')}`;
+        await sendMessage(label, prompt, kind);
+      } catch (err: any) {
+        setChatError(err?.message || t('examplesFailed'));
+      }
+      return;
     }
-  }, [isPro, followUpLoading, token, l2DisplayName, l2Code, contextText]);
+    await sendMessage(label, buildPresetPrompt(kind), kind);
+  }, [isPro, chatBusy, token, l2Code, l2DisplayName, sendMessage, buildPresetPrompt]);
+
+  /** Re-run the last assistant reply as the end of the conversation: later
+   *  turns are dropped first, then the reply is re-requested with the surviving
+   *  history (web regenerate semantics). */
+  const handleRegenerate = useCallback(() => {
+    if (chatBusy) return;
+    const messages = chatRef.current;
+    let index = messages.length - 1;
+    while (index >= 0 && messages[index].role !== 'assistant') index -= 1;
+    if (index < 0) return;
+    const target = messages[index];
+    const before = messages.slice(0, index);
+    const prompt = target.prompt
+      || [...before].reverse().find((message) => message.role === 'user')?.prompt
+      || target.text;
+    if (!prompt) return;
+    setChat(before);
+    chatRef.current = before;
+    const id = `assistant-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    appendMessage({ id, role: 'assistant', text: '', prompt });
+    void runTurn(prompt, historyFrom(before), id);
+  }, [appendMessage, chatBusy, historyFrom, runTurn]);
+
+  const handleExplain = useCallback(() => {
+    setShowExplain((open) => !open);
+  }, []);
 
   const l2Base = baseCode(l2Code);
   const searchUrl = `${WEB_APP}/${encodeURIComponent(l1Code)}/${encodeURIComponent(l2Code)}/dictionary?q=${encodeURIComponent(token.text)}`;
@@ -1268,7 +1319,10 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
           </div>
         )}
 
-        {/* AI Explanation content */}
+        {/* AI Explanation — multi-turn chat (SPEC-135 EXT-22): the initial
+            explanation, preset aspects and free-form questions share one
+            transcript, with regenerate/copy per reply. Free users get the
+            unified Pro banner (ADR-0034 / SPEC-134). */}
         {showExplain && (
           <div className="lpv-explain-section">
             {subLoading && (
@@ -1284,29 +1338,80 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
                 onLogin={onRequireLogin}
               />
             )}
-            {explainLoading && (
-              <div className="lpv-explain-loading"><span className="lpv-spinner" /> {t('aiThinking')}</div>
-            )}
-            {explainError && (
-              <div className="lpv-explain-error">{explainError}</div>
-            )}
-            {explainText && (
-              <Markdown text={explainText} />
-            )}
             {isPro && (
-              <div className="lpv-explain-followups" aria-label={t('actions')}>
-                {FOLLOW_UPS.map(({ kind, labelKey }) => (
+              <>
+                <div className="lpv-chat" role="log" aria-live="polite">
+                  {chat.map((message) => (
+                    <div
+                      key={message.id}
+                      className={`lpv-chat-turn lpv-chat-${message.role}${message.failed ? ' is-failed' : ''}`}
+                    >
+                      {message.text
+                        ? <Markdown text={message.text} />
+                        : message.failed
+                          ? <span className="lpv-chat-failed">{t('aiChatReplyFailed')}</span>
+                          : <div className="lpv-explain-loading"><span className="lpv-spinner" /> {t('aiThinking')}</div>}
+                      {message.role === 'assistant' && message.text && (
+                        <div className="lpv-chat-actions">
+                          <button
+                            type="button"
+                            className="lpv-chat-action"
+                            onClick={() => navigator.clipboard.writeText(message.text).catch(() => {})}
+                          >
+                            {t('copy')}
+                          </button>
+                          {message.id === lastAssistantId && (
+                            <button
+                              type="button"
+                              className="lpv-chat-action"
+                              disabled={chatBusy}
+                              onClick={handleRegenerate}
+                            >
+                              {t('regenerate')}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                {chatError && <div className="lpv-explain-error">{chatError}</div>}
+                {isPro && (
+                  <div className="lpv-explain-followups" aria-label={t('actions')}>
+                    {FOLLOW_UPS.filter(({ kind }) => !usedPresetKeys.has(kind)).map(({ kind, labelKey }) => (
+                      <button
+                        key={kind}
+                        type="button"
+                        className="lpv-explain-followup"
+                        disabled={chatBusy}
+                        onClick={() => handleFollowUp(kind)}
+                      >
+                        {t(labelKey)}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <form
+                  className="lpv-chat-form"
+                  onSubmit={(event) => { event.preventDefault(); handleSend(); }}
+                >
+                  <input
+                    className="lpv-chat-input"
+                    value={draft}
+                    onChange={(event) => setDraft(event.target.value)}
+                    placeholder={t('askFollowUp')}
+                    aria-label={t('askFollowUp')}
+                    disabled={chatBusy}
+                  />
                   <button
-                    key={kind}
-                    type="button"
-                    className={`lpv-explain-followup ${usedFollowUps.includes(kind) ? 'is-used' : ''}`}
-                    disabled={!!followUpLoading}
-                    onClick={() => handleFollowUp(kind)}
+                    type="submit"
+                    className="lpv-chat-send"
+                    disabled={chatBusy || !draft.trim()}
                   >
-                    {followUpLoading === kind ? '…' : t(labelKey)}
+                    {t('send')}
                   </button>
-                ))}
-              </div>
+                </form>
+              </>
             )}
           </div>
         )}

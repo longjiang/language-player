@@ -1034,5 +1034,17 @@
   },
   "externalDictionaries": {
     "message": "사전"
+  },
+  "regenerate": {
+    "message": "다시 생성"
+  },
+  "send": {
+    "message": "보내기"
+  },
+  "askFollowUp": {
+    "message": "이 단어에 대해 후속 질문하기…"
+  },
+  "aiChatReplyFailed": {
+    "message": "답변을 받지 못했습니다."
   }
 }

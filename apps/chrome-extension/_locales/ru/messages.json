@@ -1034,5 +1034,17 @@
   },
   "externalDictionaries": {
     "message": "Словари"
+  },
+  "regenerate": {
+    "message": "Перегенерировать"
+  },
+  "send": {
+    "message": "Отправить"
+  },
+  "askFollowUp": {
+    "message": "Задайте уточняющий вопрос об этом слове…"
+  },
+  "aiChatReplyFailed": {
+    "message": "Не удалось получить ответ."
   }
 }

@@ -1034,5 +1034,17 @@
   },
   "externalDictionaries": {
     "message": "Từ điển"
+  },
+  "regenerate": {
+    "message": "Tạo lại"
+  },
+  "send": {
+    "message": "Gửi"
+  },
+  "askFollowUp": {
+    "message": "Hỏi câu hỏi tiếp theo về từ này…"
+  },
+  "aiChatReplyFailed": {
+    "message": "Không nhận được phản hồi."
   }
 }

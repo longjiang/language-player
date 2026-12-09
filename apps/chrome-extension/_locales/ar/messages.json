@@ -1034,5 +1034,17 @@
   },
   "externalDictionaries": {
     "message": "قواميس"
+  },
+  "regenerate": {
+    "message": "إعادة إنشاء"
+  },
+  "send": {
+    "message": "إرسال"
+  },
+  "askFollowUp": {
+    "message": "اسأل سؤالاً متابعةً حول هذه الكلمة…"
+  },
+  "aiChatReplyFailed": {
+    "message": "تعذّر الحصول على رد."
   }
 }

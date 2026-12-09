@@ -1034,5 +1034,17 @@
   },
   "externalDictionaries": {
     "message": "Kamus"
+  },
+  "regenerate": {
+    "message": "Perbarui"
+  },
+  "send": {
+    "message": "Kirim"
+  },
+  "askFollowUp": {
+    "message": "Ajukan pertanyaan lanjutan tentang kata ini…"
+  },
+  "aiChatReplyFailed": {
+    "message": "Tidak bisa mendapatkan balasan."
   }
 }

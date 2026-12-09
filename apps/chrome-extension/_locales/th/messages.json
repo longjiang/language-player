@@ -1034,5 +1034,17 @@
   },
   "externalDictionaries": {
     "message": "พจนานุกรม"
+  },
+  "regenerate": {
+    "message": "สร้างใหม่"
+  },
+  "send": {
+    "message": "ส่ง"
+  },
+  "askFollowUp": {
+    "message": "ถามคำถามเพิ่มเติมเกี่ยวกับคำนี้…"
+  },
+  "aiChatReplyFailed": {
+    "message": "ไม่สามารถรับคำตอบได้"
   }
 }

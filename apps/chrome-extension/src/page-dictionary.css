@@ -382,3 +382,99 @@ body,
   background: hsl(var(--lpv-muted));
   color: hsl(var(--lpv-foreground));
 }
+
+/* ── AI chat transcript (SPEC-135 EXT-22) ──────────────────────────────── */
+
+.lpv-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.lpv-chat-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.lpv-chat-assistant {
+  background: hsl(var(--lpv-muted));
+  color: hsl(var(--lpv-foreground));
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+.lpv-chat-user {
+  background: hsl(var(--lpv-primary) / 0.12);
+  color: hsl(var(--lpv-foreground));
+  align-self: flex-end;
+  max-width: 90%;
+}
+
+.lpv-chat-turn.is-failed {
+  border: 1px solid hsl(var(--lpv-destructive, 0 84% 60%) / 0.4);
+}
+
+.lpv-chat-failed {
+  color: hsl(var(--lpv-destructive, 0 84% 60%));
+  font-size: 12px;
+}
+
+.lpv-chat-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.lpv-chat-action {
+  border: 1px solid hsl(var(--lpv-border));
+  background: transparent;
+  color: hsl(var(--lpv-muted-foreground));
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.lpv-chat-action:hover:not(:disabled) {
+  background: hsl(var(--lpv-card));
+  color: hsl(var(--lpv-foreground));
+}
+
+.lpv-chat-form {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.lpv-chat-input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid hsl(var(--lpv-border));
+  border-radius: 8px;
+  background: hsl(var(--lpv-background));
+  color: hsl(var(--lpv-foreground));
+  font-size: 13px;
+}
+
+.lpv-chat-send {
+  border: 1px solid hsl(var(--lpv-border));
+  border-radius: 8px;
+  background: hsl(var(--lpv-primary));
+  color: hsl(var(--lpv-primary-foreground, 0 0% 100%));
+  padding: 7px 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.lpv-chat-send:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

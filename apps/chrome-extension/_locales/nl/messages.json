@@ -1034,5 +1034,17 @@
   },
   "externalDictionaries": {
     "message": "Woordenboeken"
+  },
+  "regenerate": {
+    "message": "Opnieuw genereren"
+  },
+  "send": {
+    "message": "Verzenden"
+  },
+  "askFollowUp": {
+    "message": "Stel een vervolgvraag over dit woord…"
+  },
+  "aiChatReplyFailed": {
+    "message": "Kon geen antwoord krijgen."
   }
 }
