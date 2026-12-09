@@ -16,7 +16,7 @@ import type { AuthState } from './auth';
 import { SavedWordsProvider } from './components/SavedWordsProvider';
 import { TranscriptAppInner, type DictionaryModalRequest, type LineExplanationRequest, type PageLookupDetail } from './transcript-app';
 import { PageTranslationPanel } from './components/PageTranslationPanel';
-import { LanguagePicker } from './components/LanguagePicker';
+import { LanguagePicker, LanguageSetupGate, browserSuggestedL1, hasChosenLanguagePair } from './components/LanguagePicker';
 import { UserMenu } from './components/UserMenu';
 import { Button } from './components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs';
@@ -164,6 +164,11 @@ function SidePanelApp() {
    *  panel leaves the next tab alone instead of tokenizing it (the bug where
    *  switching away from a page-translation tab tokenized the next page). */
   const [panelOpen, setPanelOpen] = useState(true);
+  /** First-run language setup gate (SPEC-086 §2.4). `null` while storage is
+   *  still loading; `true` when no valid L1/L2 pair has ever been chosen, in
+   *  which case the tabbed panel is replaced by the setup gate and the tab is
+   *  not claimed for subtitle detection or page tokenization. */
+  const [needsLanguageSetup, setNeedsLanguageSetup] = useState<boolean | null>(null);
   /** Auto-recovery poll counter (caps the retry loop before showing an error). */
   const panelPollCountRef = useRef(0);
   const pageModalEventRef = useRef<(event: any) => void>(() => {});
@@ -411,25 +416,61 @@ function SidePanelApp() {
     return () => media.removeEventListener?.('change', onChange);
   }, [theme]);
 
-  // ── Locale ──
+  // ── Locale + first-run language setup ──
   useEffect(() => {
     (async () => {
-      const { l1Language, l2Language, sidePanelTab, theme: savedTheme } = await chrome.storage.local.get([
+      const {
+        l1Language,
+        l2Language,
+        languageSetupCompleted,
+        sidePanelTab,
+        theme: savedTheme,
+      } = await chrome.storage.local.get([
         'l1Language',
         'l2Language',
+        'languageSetupCompleted',
         'sidePanelTab',
         'theme',
       ]);
-      const l1 = l1Language || 'en';
-      setL1Code(l1);
-      setL2Code(l2Language || 'en');
+      // SPEC-086 §2.4: never fall back to a default pair. A pair counts as
+      // chosen only when BOTH codes are valid for their role; a stored pair
+      // from before this gate counts as completed (migrate the flag lazily so
+      // existing installs are not sent through setup).
+      const pairChosen = hasChosenLanguagePair(l1Language, l2Language);
+      const setupDone = languageSetupCompleted === true;
+      if (setupDone || pairChosen) {
+        if (!setupDone) {
+          chrome.storage.local.set({ languageSetupCompleted: true }).catch(() => {});
+          log('[SIDEPANEL] existing language pair found → marking language setup complete', {
+            l1: l1Language,
+            l2: l2Language,
+          });
+        }
+        setL1Code(l1Language);
+        setL2Code(l2Language);
+        setNeedsLanguageSetup(false);
+        await setLocale(l1Language);
+      } else {
+        // First run: suggest the browser UI language as L1, leave L2 empty and
+        // require the learner to choose both before any content work starts.
+        const suggestedL1 = browserSuggestedL1();
+        setL1Code(suggestedL1);
+        setL2Code('');
+        setNeedsLanguageSetup(true);
+        log('[SIDEPANEL] first run: no saved language pair — showing language setup gate', {
+          suggestedL1,
+          storedL1: l1Language ?? null,
+          storedL2: l2Language ?? null,
+          setupDone,
+        });
+        await setLocale(suggestedL1);
+      }
       if (sidePanelTab === 'subtitles' || sidePanelTab === 'page-translation') {
         setSelectedTab(sidePanelTab);
       }
       const nextTheme: Theme = savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'system';
       setTheme(nextTheme);
       applyTheme(nextTheme);
-      await setLocale(l1);
       setLocaleVersion((v) => v + 1);
     })();
     const onChange = (
@@ -486,13 +527,18 @@ function SidePanelApp() {
     ? 'subtitles'
     : 'page-translation';
 
-  useEffect(() => {
-    if (!tabId || !panelOpen) return;
-    requestSubtitleDetection();
-  }, [activeTab, requestSubtitleDetection, tabId, panelOpen]);
+  // No subtitle detection or page tokenization/translation work is claimed
+  // until the learner has a chosen L1/L2 pair (SPEC-086 §2.4) — otherwise the
+  // first-run gate would tokenize/translate into the legacy default language.
+  const languageReady = needsLanguageSetup === false;
 
   useEffect(() => {
-    if (!tabId) return;
+    if (!tabId || !panelOpen || !languageReady) return;
+    requestSubtitleDetection();
+  }, [activeTab, requestSubtitleDetection, tabId, panelOpen, languageReady]);
+
+  useEffect(() => {
+    if (!tabId || !languageReady) return;
     let cancelled = false;
     (async () => {
       // Never claim the panel is open to the page-translation tab on a tab
@@ -508,7 +554,7 @@ function SidePanelApp() {
       });
     })();
     return () => { cancelled = true; };
-  }, [activeTab, sendToTab, tabId, panelOpen, getPanelOpenState]);
+  }, [activeTab, sendToTab, tabId, panelOpen, getPanelOpenState, languageReady]);
 
   // Restore the per-tab sub-tab when the panel (re)opens on a tab: each browser
   // tab remembers which sub-tab ('subtitles' / 'page-translation') the panel
@@ -673,17 +719,45 @@ function SidePanelApp() {
     });
   }
 
-  const handleLanguageConfirm = useCallback(async (nextL1: string, nextL2: string, traditional: boolean) => {
-    setLanguagePickerOpen(false);
-    await chrome.storage.local.set({ l1Language: nextL1, l2Language: nextL2, useTraditional: traditional });
+  /** Persist a chosen pair and close the first-run gate if it was open. Shared
+   *  by the change-language dialog and the setup gate so both write the same
+   *  keys (including the completion flag that stops the gate reappearing). */
+  const applyLanguagePair = useCallback(async (nextL1: string, nextL2: string, traditional: boolean) => {
+    await chrome.storage.local.set({
+      l1Language: nextL1,
+      l2Language: nextL2,
+      useTraditional: traditional,
+      languageSetupCompleted: true,
+    });
     if (nextL1 !== l1Code) {
       setL1Code(nextL1);
       await setLocale(nextL1);
       setLocaleVersion((version) => version + 1);
     }
     setL2Code(nextL2);
+    // Leaving the gate also re-arms the normal panel (tabs + claiming effects)
+    // and clears any mode-poll error accumulated while it was open.
+    setNeedsLanguageSetup(false);
+    setPanelError(null);
+    panelPollCountRef.current = 0;
+    // Re-resolve the tab now that the gate is gone: while it was open the
+    // panel never claimed the tab, so the earlier mode pull may have left it
+    // unresolved (and the auto-recovery loop stops once `panelLoading` is off).
+    setPanelLoading(true);
+    pullState(tabIdRef.current);
+    log('[SIDEPANEL] language pair applied', { l1: nextL1, l2: nextL2, traditional });
     sendToTab('changeLanguage', { l1: nextL1, l2: nextL2 });
-  }, [l1Code, sendToTab]);
+  }, [l1Code, sendToTab, pullState]);
+
+  const handleLanguageConfirm = useCallback(async (nextL1: string, nextL2: string, traditional: boolean) => {
+    setLanguagePickerOpen(false);
+    await applyLanguagePair(nextL1, nextL2, traditional);
+  }, [applyLanguagePair]);
+
+  /** First-run gate confirm: same write path, then the panel resumes normally. */
+  const handleLanguageSetupComplete = useCallback(async (nextL1: string, nextL2: string, traditional: boolean) => {
+    await applyLanguagePair(nextL1, nextL2, traditional);
+  }, [applyLanguagePair]);
 
   const handleThemeChange = useCallback((nextTheme: Theme) => {
     setTheme(nextTheme);
@@ -724,30 +798,39 @@ function SidePanelApp() {
           <span className="lpv-app-wordmark">Language Player</span>
         </a>
         <div className="lpv-app-topbar-actions">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="lpv-language-trigger"
-            aria-haspopup="dialog"
-            onClick={() => setLanguagePickerOpen(true)}
-          >
-            {languageName(currentL2Code, l1Code)}
-            <ChevronDown size={14} strokeWidth={2} className={`lpv-chevron${languagePickerOpen ? ' is-open' : ''}`} />
-          </Button>
-          <UserMenu
-            onSettings={() => openPageModal({ kind: 'settings', l2Code: currentL2Code })}
-            onHelp={() => openPageModal({ kind: 'help' })}
-            onAbout={() => openPageModal({ kind: 'about' })}
-            onLogin={() => openPageModal({ kind: 'login' })}
-            onAccount={(auth) => openPageModal({ kind: 'account', auth, l1Code, l2Code: currentL2Code })}
-          />
+          {/* Hidden until a pair exists: showing "English" (the legacy default)
+           * during first-run setup is exactly the misleading state the setup
+           * gate replaces (SPEC-086 §2.4). */}
+          {needsLanguageSetup === false && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="lpv-language-trigger"
+              aria-haspopup="dialog"
+              onClick={() => setLanguagePickerOpen(true)}
+            >
+              {languageName(currentL2Code, l1Code)}
+              <ChevronDown size={14} strokeWidth={2} className={`lpv-chevron${languagePickerOpen ? ' is-open' : ''}`} />
+            </Button>
+          )}
+          {/* Also hidden until a pair exists: its Settings/Profile dialogs take
+           * an L2 code and would open against an empty pair during setup. */}
+          {needsLanguageSetup === false && (
+            <UserMenu
+              onSettings={() => openPageModal({ kind: 'settings', l2Code: currentL2Code })}
+              onHelp={() => openPageModal({ kind: 'help' })}
+              onAbout={() => openPageModal({ kind: 'about' })}
+              onLogin={() => openPageModal({ kind: 'login' })}
+              onAccount={(auth) => openPageModal({ kind: 'account', auth, l1Code, l2Code: currentL2Code })}
+            />
+          )}
           <Button variant="ghost" size="icon" aria-label={t('closePanel')} onClick={closePanel}>
             <span aria-hidden="true">×</span>
           </Button>
         </div>
       </header>
 
-      {mismatchShown && (
+      {mismatchShown && needsLanguageSetup === false && (
         <div id="lpv-mismatch-banner" style={{ display: 'block' }}>
           <div className="lpv-mismatch-content">
             <span className="lpv-mismatch-icon">⚠️</span>
@@ -766,6 +849,18 @@ function SidePanelApp() {
         </div>
       )}
 
+      {needsLanguageSetup === true ? (
+        /* First run (SPEC-086 §2.4): no default pair, so ask for L1 + L2
+         * before any subtitles/page work is claimed. */
+        <LanguageSetupGate initialL1={l1Code || browserSuggestedL1()} onComplete={handleLanguageSetupComplete} />
+      ) : needsLanguageSetup === null ? (
+        /* Storage not read yet — never render the tabbed panel against an
+         * unknown language pair (it would flash the legacy English default). */
+        <div className="lpv-ui-empty-state" role="status" aria-live="polite">
+          <span className="lpv-ui-spinner" aria-hidden="true" />
+          <p>{t('loadingSubtitles')}</p>
+        </div>
+      ) : (
       <Tabs value={activeTab} onValueChange={(value) => selectTab(value as SidePanelTab)} className="lpv-app-main">
         <TabsList className="lpv-app-tabs">
           {subtitlesAvailable && <TabsTrigger value="subtitles">{t('subtitles')}</TabsTrigger>}
@@ -778,6 +873,7 @@ function SidePanelApp() {
           <PanelErrorBoundary>{pageTranslationContent}</PanelErrorBoundary>
         </TabsContent>
       </Tabs>
+      )}
 
       <LanguagePicker
         open={languagePickerOpen}

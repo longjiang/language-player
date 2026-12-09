@@ -1417,6 +1417,72 @@ button:focus-visible,
   padding-top: 1rem;
 }
 
+/* ── First-run language setup gate (SPEC-086 §2.4) ────────────────────────
+ * Replaces the tabbed panel until the learner has chosen L1 + L2. It owns the
+ * full panel height so the language list can use the space the dialog version
+ * gives to its fixed-height scroll area. */
+.lpv-setup {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem 0.75rem 1.25rem;
+  overflow-y: auto;
+}
+
+.lpv-setup-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.lpv-setup-title {
+  margin: 0;
+  color: hsl(var(--foreground));
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.lpv-setup-subtitle {
+  margin: 0;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.lpv-setup-picker {
+  display: flex;
+  min-height: 10rem;
+  flex: 1;
+  flex-direction: column;
+}
+
+.lpv-setup .lpv-language-list {
+  max-height: none;
+  flex: 1;
+  min-height: 7rem;
+}
+
+.lpv-setup-actions {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.lpv-setup-hint {
+  margin: 0;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.lpv-setup-submit {
+  width: 100%;
+}
+
 .lpv-picker-tabs {
   display: flex;
   gap: 0.25rem;

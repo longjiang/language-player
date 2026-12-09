@@ -872,5 +872,17 @@
   },
   "dismissPromo": {
     "message": "Jangan tampilkan lagi"
+  },
+  "chooseLanguages": {
+    "message": "Pilih bahasa Anda untuk memulai"
+  },
+  "welcomeTitle": {
+    "message": "Selamat datang di Language Player"
+  },
+  "continue": {
+    "message": "Lanjutkan"
+  },
+  "languageRequired": {
+    "message": "Pilih bahasa dulu"
   }
 }

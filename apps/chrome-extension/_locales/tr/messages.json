@@ -872,5 +872,17 @@
   },
   "dismissPromo": {
     "message": "Bir daha gösterme"
+  },
+  "chooseLanguages": {
+    "message": "Başlamak için dillerinizi seçin"
+  },
+  "welcomeTitle": {
+    "message": "Language Player'a hoş geldiniz"
+  },
+  "continue": {
+    "message": "Devam Et"
+  },
+  "languageRequired": {
+    "message": "Önce bir dil seçin"
   }
 }

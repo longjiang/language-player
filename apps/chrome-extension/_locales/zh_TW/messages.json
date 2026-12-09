@@ -872,5 +872,17 @@
   },
   "dismissPromo": {
     "message": "不再顯示"
+  },
+  "chooseLanguages": {
+    "message": "選擇您的語言以開始"
+  },
+  "welcomeTitle": {
+    "message": "歡迎來到 Language Player"
+  },
+  "continue": {
+    "message": "繼續"
+  },
+  "languageRequired": {
+    "message": "請先選擇語言"
   }
 }

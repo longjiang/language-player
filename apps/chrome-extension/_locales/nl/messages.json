@@ -872,5 +872,17 @@
   },
   "dismissPromo": {
     "message": "Niet meer tonen"
+  },
+  "chooseLanguages": {
+    "message": "Kies uw talen om te beginnen"
+  },
+  "welcomeTitle": {
+    "message": "Welkom bij Language Player"
+  },
+  "continue": {
+    "message": "Doorgaan"
+  },
+  "languageRequired": {
+    "message": "Kies eerst een taal"
   }
 }

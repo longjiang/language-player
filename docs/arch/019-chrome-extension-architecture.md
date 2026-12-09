@@ -801,6 +801,22 @@ The brand (logo + responsive wordmark) is a real `<a>` to
 profile trigger is a muted-grey person icon when logged out and the
 primary-tinted initial circle when signed in (apps/web `user-menu` parity).
 
+**First-run language setup gate (SPEC-086 §2.4).** There is no default language
+pair. On open, `SidePanelApp` reads `l1Language`, `l2Language`, and
+`languageSetupCompleted`: a pair counts as chosen only when BOTH codes are valid
+for their role (`SUPPORTED_L1S` / `CONTENT_L2S`). When neither the flag nor a
+valid pair exists, the tabbed panel is replaced by `LanguageSetupGate` — the
+same picker body as the change-language dialog, L1 pre-selected from
+`chrome.i18n.getUILanguage()` (a suggestion), L2 empty and Continue disabled
+until selected. The top bar hides the language trigger and the profile menu
+during the gate (their dialogs need an L2). While the gate is open the panel
+claims nothing: no `requestSubtitleDetection`, no
+`pageTranslationVisibility {open:true}`, so no tokenization/translation runs
+under a guessed language. Continue writes the pair plus
+`languageSetupCompleted: true`, clears the mode-poll error, and re-pulls
+`getPanelState` so the normal tabs resume. A valid stored pair without the flag
+(an older install) is migrated lazily and never shows the gate.
+
 Profile, Settings, Help, and About are dialogs owned by `SidePanelApp`.
 Authenticated user names come from the existing login/session payload and are
 stored in `AuthState` as `firstName`/`lastName`; no `/auth/me` endpoint was

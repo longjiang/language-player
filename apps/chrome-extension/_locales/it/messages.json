@@ -872,5 +872,17 @@
   },
   "dismissPromo": {
     "message": "Non mostrare più"
+  },
+  "chooseLanguages": {
+    "message": "Scegli le tue lingue per iniziare"
+  },
+  "welcomeTitle": {
+    "message": "Benvenuto su Language Player"
+  },
+  "continue": {
+    "message": "Continua"
+  },
+  "languageRequired": {
+    "message": "Scegli prima una lingua"
   }
 }

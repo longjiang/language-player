@@ -872,5 +872,17 @@
   },
   "dismissPromo": {
     "message": "Không hiển thị lại"
+  },
+  "chooseLanguages": {
+    "message": "Chọn ngôn ngữ của bạn để bắt đầu"
+  },
+  "welcomeTitle": {
+    "message": "Chào mừng đến với Language Player"
+  },
+  "continue": {
+    "message": "Tiếp tục"
+  },
+  "languageRequired": {
+    "message": "Chọn ngôn ngữ trước"
   }
 }

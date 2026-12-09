@@ -872,5 +872,17 @@
   },
   "dismissPromo": {
     "message": "ไม่แสดงอีก"
+  },
+  "chooseLanguages": {
+    "message": "เลือกภาษาของคุณเพื่อเริ่มต้น"
+  },
+  "welcomeTitle": {
+    "message": "ยินดีต้อนรับสู่ Language Player"
+  },
+  "continue": {
+    "message": "ดำเนินการต่อ"
+  },
+  "languageRequired": {
+    "message": "เลือกภาษาก่อน"
   }
 }

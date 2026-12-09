@@ -127,6 +127,43 @@ Extend the current mode model to distinguish the visible tab from the content so
 
 The content script/background bridge remains responsible for active-tab state, subtitle interception, seeking, page DOM inspection, and page actions. The side panel owns tab selection, dialogs, lazy rendering, and modal state.
 
+### 2.4 First-run language setup (no default pair)
+
+The extension must never fall back to a default L1/L2 pair. Before this section, a
+fresh install silently used `en`/`en` until the learner opened the language
+picker, so subtitle detection, tokenization, and translation all ran in the
+wrong language for every learner who never changed it.
+
+When the side panel opens and there is neither a valid stored pair nor a
+`languageSetupCompleted` flag, it renders a **setup gate** instead of the
+tabbed panel:
+
+1. **Layout.** The gate replaces the tab content under the top bar. Only the
+   brand and the close control remain in the top bar — the language trigger and
+   the profile menu are hidden, because a default-looking "English" trigger is
+   the misleading state this gate removes and because the Settings/Profile
+   dialogs require an L2.
+2. **Two-step choice.** The gate uses the same picker body as the
+   change-language dialog (`LanguagePickerContent`), so the in-panel picker and
+   the first-run gate cannot drift. Tabs are "I speak" then "I'm learning";
+   choosing an L1 advances to L2.
+3. **No pair without an explicit L2 choice.** The L1 row is pre-selected from
+   the browser UI language as a suggestion the learner confirms. The L2 starts
+   empty, and Continue stays disabled with the "Choose a language first" hint
+   until a valid L2 is selected.
+4. **Not dismissible.** Closing the side panel is the only way out; the next
+   open shows the gate again until the learner continues. No language is
+   persisted before Continue.
+5. **Nothing is claimed while the gate is open.** The panel requests no
+   subtitle detection and asserts no page-translation visibility, so no
+   tokenization or translation work runs under a guessed language. On Continue
+   it writes `l1Language`, `l2Language`, `useTraditional`, and
+   `languageSetupCompleted: true`, then the tabs, detection, and page claims
+   start normally.
+6. **Existing installs are not gated.** A valid stored pair counts as
+   completed; the `languageSetupCompleted` flag is written lazily on the next
+   open so existing learners never see the gate.
+
 ## 3. Profile and account menu
 
 The profile trigger uses a Shadcn Popover. Menu contents depend on authentication state.
@@ -400,6 +437,7 @@ Build the destination from the active language pair and the entry's dictionary a
 | Preference/state | Storage | Notes |
 |---|---|---|
 | L1 | chrome.storage.local.l1Language | Existing key; updates runtime locale |
+| First-run language setup | chrome.storage.local.languageSetupCompleted | Set with the chosen pair; absent + invalid pair → setup gate (§2.4). Existing valid pairs are migrated lazily |
 | L2 | chrome.storage.local.l2Language | Existing key; notifies video/page content scripts |
 | Selected panel tab | `chrome.storage.local.sidePanelTab` + `sidePanelTabByTab` | Global last-selected tab, plus a per-tab map so switching back to a tab and reopening restores that tab's own sub-tab |
 | Display/settings model | chrome.storage.local plus /user-settings when authenticated | Migrate legacy extension keys once |
