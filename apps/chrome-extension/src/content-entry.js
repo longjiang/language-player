@@ -1008,6 +1008,12 @@ async function fetchYTTrack(track, requestGeneration = detectionGeneration) {
 
 /** Load YouTube subtitles — discover tracks and pick the best one */
 async function loadYouTubeSubtitles(requestGeneration = detectionGeneration) {
+  if (!languagePairChosen) {
+    // First-run gate (SPEC-086 §2.4): stay neutral until the learner has chosen
+    // an L1/L2 pair; maybeStartDeferredDetection() starts this once they have.
+    log('[CONTENT] YouTube detection deferred: no language pair chosen yet');
+    return;
+  }
   const videoId = getYTVideoId();
   if (!videoId) {
     log('No YouTube video ID found in URL');
@@ -1751,6 +1757,10 @@ function startContentEntryScript() {
     (async () => {
       if (message.l1 && message.l1 !== L1_CODE) await onL1Change(message.l1);
       if (message.l2 && message.l2 !== savedL2Code) await onL2Change(message.l2);
+      // Runs even when neither code changed: the first-run setup can pick the
+      // values content-entry already defaulted to (e.g. en/en), and the deferred
+      // YouTube detection still has to start.
+      maybeStartDeferredDetection();
       sendResponse({ success: true });
     })();
     return true; // async response
