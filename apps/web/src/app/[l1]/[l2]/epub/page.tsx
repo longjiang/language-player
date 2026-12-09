@@ -11,7 +11,7 @@ import { EpubReaderPanel } from '@/components/reader/epub-reader-panel';
 import { PdfReaderPanel } from '@/components/reader/pdf-reader-panel';
 import { EpubBookshelf } from '@/components/reader/epub-bookshelf';
 import { PromoCard } from '@/components/promo/promo-card';
-import { GET_APPS_URL, PROMO_IDS } from '@langplayer/shared';
+import { PROMO_IDS } from '@langplayer/shared';
 import { EpubImportDialog } from '@/components/reader/epub-import-dialog';
 import { EpubChapterSidebar } from '@/components/reader/epub-chapter-sidebar';
 import { EpubSearchPanel } from '@/components/reader/epub-search-panel';
@@ -978,7 +978,7 @@ export default function EpubPage() {
                 promo={PROMO_IDS.webReadOnPhone}
                 messageKey="promo.read_on_phone"
                 actionLabelKey="promo.get_mobile_app"
-                href={GET_APPS_URL}
+                src="web-bookshelf"
                 icon={Smartphone}
                 className="mb-4"
               />

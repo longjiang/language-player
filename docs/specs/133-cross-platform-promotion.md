@@ -572,13 +572,17 @@ ADR-0046 rules out, and it would leak the URL and the visitor's IP.
 There is no analytics backend, and SPEC-100 records that signups cannot be
 broken down by acquisition source. So attribution has to be cheap and honest:
 
-1. **A `src` parameter** on every promo link (`?src=web-about`, `?src=web-qr`,
-   `?src=mobile-about`, `?src=ext-popup`, `?src=ext-review`). `/get-apps` stores
-   it (cookie/localStorage) and passes it through to the store redirect where the
-   store allows it (App Store `ct=` / Play `referrer=`), and includes it in the
-   link to registration.
-2. **Two new acquisition survey values**: `chrome_web_store` (and optionally
-   `web_app`). `ACQUISITION_SOURCES` already carries `app_store` and
+1. **A `src` parameter** on every promo link (`?src=web-about`,
+   `?src=web-take-on-phone`, `?src=web-bookshelf`, `?src=mobile-about`,
+   `?src=ext-popup`, `?src=ext-review-banner`). `/get-apps` **validates** it
+   against `PROMO_SRC_VALUES` (a typo must not forward junk) and forwards it to
+   the two stores that read a campaign: App Store `ct=` with `mt=8`, Play
+   `referrer=`. The Chrome Web Store ignores query parameters, so an extension
+   install is attributed through the survey's `chrome_web_store` value instead.
+   No cookie or backend is involved — the tag is used at the store redirect and
+   logged at `LOG_LEVEL=3` for debugging.
+2. **Two new acquisition survey values**, shipped 2026-12-08:
+   `chrome_web_store` and `web_app`. `ACQUISITION_SOURCES` already carries `app_store` and
    `google_play`, so the survey could already see mobile installs and simply
    cannot see extension installs. Adding a value costs: shared constant + row in
    the 18-locale CSV + confirm the Flask `/acquisition_survey` end-point stores
@@ -693,10 +697,10 @@ P2:
 
 P3:
 
-- [ ] Each `src` value appears in exactly one list and reaches `/get-apps`.
-- [ ] `chrome_web_store` is selectable in the registration survey on web and
+- [x] Each `src` value appears in exactly one list and reaches `/get-apps`.
+- [x] `chrome_web_store` is selectable in the registration survey on web and
       mobile, and is stored in `user_acquisition.source`.
-- [ ] `[LP Web]` / `[LP Mobile]` / `[LP Extension]` log one line per impression
+- [x] `[LP Web]` / `[LP Mobile]` / `[LP Extension]` log one line per impression
       and per click at `LOG_LEVEL=3`, containing surface and target only.
 
 ## 12. What "working" would look like
@@ -879,12 +883,13 @@ boxes stay unchecked until that pass.
 
 **Deferred, with reasons:**
 
-- **P3 measurement.** The survey values are **done** (owner: yes) —
-  `web_app` and `chrome_web_store` are in `ACQUISITION_SOURCES` with
-  `option.web_app` / `option.chrome_web_store` in the CSV, so the registration
-  survey can record them. The `?src=` read side and the store `ct`/`referrer`
-  pass-through are still open: `/get-apps` does not yet persist or forward the
-  parameter, and the P3 acceptance items for `src` remain unchecked.
+- **P3 measurement — shipped 2026-12-08.** `web_app` and `chrome_web_store` are
+  in `ACQUISITION_SOURCES`; every `/get-apps` link carries `?src=` from the
+  shared list; the page validates the tag and forwards it to the App Store
+  (`ct` + `mt=8`) and Play (`referrer`). The Chrome Web Store takes no campaign
+  parameter, so extension installs are read from the survey instead. Still
+  open by design: any dashboard over these numbers (SPEC-100 has no
+  acquisition-source breakdown).
 - **P4 (Safari Smart App Banner, post-signup step, install detection).** Optional
   by definition; install detection was deferred by the owner.
 - **A3's QR image (the card itself shipped).** No QR generator is available

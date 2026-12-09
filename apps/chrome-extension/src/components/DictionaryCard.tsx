@@ -17,13 +17,14 @@ import type { LemmatizedToken, DictionaryEntry, SavedWordContext, SavedLexicalIt
 import { formatProficiencyLevel, primaryScale, shouldShowLevel, isHanLanguage, glyphLangTag } from '@langplayer/shared';
 import { baseCode, formatPronunciation, getCachedEntries, setCachedEntries, getL1CachedEntries, setL1CachedEntry, subscribeToCache, isLatinPhonetic } from '@langplayer/utils';
 import { useSavedWords } from './SavedWordsProvider';
-import { languagePlayerPath, LANGUAGE_PLAYER_URL } from '../web-links';
+import { languagePlayerPath } from '../web-links';
 import {
   dismissPromoForAccount,
   isPromoDismissedForAccount,
   REVIEW_BANNER_PROMO,
 } from '../promo-dismissals';
 import { renderTaggedText } from '../tagged-text';
+import { getAppsSrcUrl } from '@langplayer/shared';
 import { API_BASE } from '../api-config';
 import { fetchInflectedForms } from '../saved-words';
 import { apiFetch } from '../api-fetch';
@@ -601,7 +602,7 @@ const EntryRow: React.FC<EntryRowProps> = React.memo(({ entry, l1Code, l2Code, t
                 ),
                 mobile: (chunks) => (
                   <a
-                    href={`${LANGUAGE_PLAYER_URL}/get-apps#mobile`}
+                    href={getAppsSrcUrl('ext-review-banner', 'mobile')}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="lpv-dict-review-promo-link"

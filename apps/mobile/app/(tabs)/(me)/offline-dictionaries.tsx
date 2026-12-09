@@ -8,7 +8,7 @@ import { useRouter } from 'expo-router';
 import { useT } from '@/hooks/use-t';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useDictionaryContext } from '@/contexts/DictionaryContext';
-import { SUPPORTED_L2S, TOKENIZER_CONFIG, POPULAR_L2S, getAppsUrl } from '@langplayer/shared';
+import { SUPPORTED_L2S, TOKENIZER_CONFIG, POPULAR_L2S, getAppsSrcUrl } from '@langplayer/shared';
 import enLocale from '@langplayer/shared/locales/en.json';
 import { ICON_MUTED, ICON_PRIMARY } from '@/lib/theme-colors';
 import { Download, Trash2, CheckCircle2, AlertTriangle, RefreshCw, MoreVertical } from 'lucide-react-native';
@@ -424,7 +424,7 @@ export default function OfflineDictionariesScreen() {
               webapp: (chunks) => (
                 <Text
                   className="underline"
-                  onPress={() => void Linking.openURL(getAppsUrl('web'))}
+                  onPress={() => void Linking.openURL(getAppsSrcUrl('mobile-about', 'web'))}
                 >
                   {chunks}
                 </Text>
@@ -432,7 +432,7 @@ export default function OfflineDictionariesScreen() {
               ext: (chunks) => (
                 <Text
                   className="underline"
-                  onPress={() => void Linking.openURL(getAppsUrl('extension'))}
+                  onPress={() => void Linking.openURL(getAppsSrcUrl('mobile-about', 'extension'))}
                 >
                   {chunks}
                 </Text>

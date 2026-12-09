@@ -5,6 +5,7 @@ import {
   PLATFORM_LINKS,
   PROMO_IDS,
   PROMO_SRC_VALUES,
+  getAppsSrcUrl,
   getAppsUrl,
   isPromoDismissed,
   promoDismissalKey,
@@ -25,6 +26,11 @@ describe('platform links (SPEC-133 §9.2)', () => {
 
   it('keeps the campaign src values unique', () => {
     expect(new Set(PROMO_SRC_VALUES).size).toBe(PROMO_SRC_VALUES.length);
+  });
+
+  it('carries the campaign src and an anchor', () => {
+    expect(getAppsSrcUrl('web-about')).toBe(`${GET_APPS_URL}?src=web-about`);
+    expect(getAppsSrcUrl('ext-popup', 'mobile')).toBe(`${GET_APPS_URL}?src=ext-popup#mobile`);
   });
 });
 

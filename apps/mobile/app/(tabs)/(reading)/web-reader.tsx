@@ -14,7 +14,7 @@ import { isOfflineModeError } from '@/lib/offline-mode';
 import { useEpubPagination } from '@/hooks/use-epub-pagination';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { extractTitle } from '@/lib/html-to-markdown';
-import { fetchReaderPage, readerPageMarkdown, readerErrorKey, getAppsUrl } from '@langplayer/shared';
+import { fetchReaderPage, readerPageMarkdown, readerErrorKey, getAppsSrcUrl } from '@langplayer/shared';
 import { PaginatedReader } from '@/components/reader/PaginatedReader';
 import { ReaderAskAiSheet } from '@/components/reader/ReaderAskAiSheet';
 import { READER_ASK_AI_TEXT_PRESETS, type ReaderAiContent } from '@langplayer/utils';
@@ -361,7 +361,7 @@ export default function WebReaderScreen() {
                   </Text>
                   <Pressable
                     className="mt-2"
-                    onPress={() => void Linking.openURL(getAppsUrl('extension'))}
+                    onPress={() => void Linking.openURL(getAppsSrcUrl('mobile-about', 'extension'))}
                     accessibilityRole="link"
                     accessibilityLabel={t('platform.chrome_title')}
                   >

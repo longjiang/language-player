@@ -1,5 +1,5 @@
 import { login, getAuthState, logout } from './auth';
-import { getAppsUrl } from '@langplayer/shared';
+import { getAppsSrcUrl } from '@langplayer/shared';
 
 document.addEventListener('DOMContentLoaded', function() {
   // ── i18n ─────────────────────────────────────────────────────────────
@@ -72,12 +72,12 @@ document.addEventListener('DOMContentLoaded', function() {
     const getMobileApp = document.querySelector('#get-mobile-app');
     if (getMobileApp) {
       getMobileApp.textContent = t('getMobileApp');
-      getMobileApp.href = getAppsUrl();
+      getMobileApp.href = getAppsSrcUrl('ext-popup');
       // Assign, don't add: renderStrings() runs again on every L1 change and
       // would otherwise stack duplicate handlers.
       getMobileApp.onclick = (event) => {
         event.preventDefault();
-        chrome.tabs.create({ url: getAppsUrl() }).catch(() => {});
+        chrome.tabs.create({ url: getAppsSrcUrl('ext-popup') }).catch(() => {});
       };
     }
   }

@@ -4,7 +4,8 @@ import type { LucideIcon } from 'lucide-react';
 import { X } from 'lucide-react';
 import { useT } from '@/hooks/use-t';
 import { usePromoDismissal } from '@/hooks/use-promo-dismissal';
-import type { PromoScope } from '@langplayer/shared';
+import type { PromoScope, PromoSrc } from '@langplayer/shared';
+import { getAppsSrcUrl } from '@langplayer/shared';
 import { cn } from '@/lib/utils';
 
 /**
@@ -19,19 +20,24 @@ export function PromoCard({
   messageKey,
   actionLabelKey,
   href,
+  src,
   icon: Icon,
   className,
 }: {
   promo: { id: string; scope: PromoScope };
   messageKey: string;
   actionLabelKey: string;
-  href: string;
+  /** Destination; ignored when `src` is set (the link then goes to /get-apps). */
+  href?: string;
+  /** Campaign tag (SPEC-133 §9.4) — makes the destination attributable. */
+  src?: PromoSrc;
   icon: LucideIcon;
   className?: string;
 }) {
   const t = useT();
   const { dismissed, dismiss, ready } = usePromoDismissal(promo);
   if (!ready || dismissed) return null;
+  const actionHref = src ? getAppsSrcUrl(src) : (href ?? '');
 
   return (
     <aside
@@ -47,7 +53,7 @@ export function PromoCard({
         <div className="min-w-0">
           <p className="text-muted-foreground">{t(messageKey)}</p>
           <a
-            href={href}
+            href={actionHref}
             target="_blank"
             rel="noopener noreferrer"
             className="mt-1 inline-block font-medium text-primary hover:underline"

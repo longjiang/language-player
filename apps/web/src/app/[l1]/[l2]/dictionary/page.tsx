@@ -13,7 +13,7 @@ import { DictionaryEntryCard } from '@/components/dictionary-entry-card';
 import { WordList } from '@/components/dictionary/word-list';
 import { PromoCard } from '@/components/promo/promo-card';
 import { useSavedWordsContext } from '@/providers/saved-words-provider';
-import { PROMO_IDS, GET_APPS_URL } from '@langplayer/shared';
+import { PROMO_IDS } from '@langplayer/shared';
 import { Smartphone } from 'lucide-react';
 
 export default function DictionaryPage() {
@@ -144,7 +144,7 @@ export default function DictionaryPage() {
           promo={PROMO_IDS.webTakeOnPhone}
           messageKey="promo.take_on_phone"
           actionLabelKey="promo.get_mobile_app"
-          href={GET_APPS_URL}
+          src="web-take-on-phone"
           icon={Smartphone}
           className="mb-5"
         />

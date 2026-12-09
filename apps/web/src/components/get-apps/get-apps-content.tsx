@@ -12,7 +12,9 @@ import {
   Smartphone,
 } from 'lucide-react';
 import { useT } from '@/hooks/use-t';
-import { PLATFORM_LINKS } from '@langplayer/shared';
+import { PLATFORM_LINKS, type PromoSrc } from '@langplayer/shared';
+import { storeUrlWithCampaign } from '@/lib/promo-src';
+import { log } from '@/lib/logger';
 
 /**
  * `/get-apps` — the page that explains the three surfaces and hosts every
@@ -81,7 +83,7 @@ function PlatformCard({
   );
 }
 
-export function GetAppsContent() {
+export function GetAppsContent({ initialSrc = null }: { initialSrc?: PromoSrc | null }) {
   const t = useT();
   // `null` until mount: the server cannot know the user agent, and rendering a
   // guess would make the markup differ between SSR and hydration.
@@ -90,6 +92,10 @@ export function GetAppsContent() {
   useEffect(() => {
     setDetected(detectPlatform(navigator.userAgent));
   }, []);
+
+  useEffect(() => {
+    if (initialSrc) log('[LP Web] promo: get-apps arrived', { src: initialSrc });
+  }, [initialSrc]);
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-4xl flex-col px-4 py-16">
@@ -119,7 +125,7 @@ export function GetAppsContent() {
             <PlatformCard
               titleKey="platform.ios_title"
               noteKey="platform.ios_desc"
-              href={PLATFORM_LINKS.ios}
+              href={storeUrlWithCampaign('ios', initialSrc)}
               ctaKey="action.download"
               icon={Apple}
               primary={detected === 'ios'}
@@ -130,7 +136,7 @@ export function GetAppsContent() {
             <PlatformCard
               titleKey="platform.android_title"
               noteKey="platform.android_desc"
-              href={PLATFORM_LINKS.android}
+              href={storeUrlWithCampaign('android', initialSrc)}
               ctaKey="action.download"
               icon={Smartphone}
               primary={detected === 'android'}

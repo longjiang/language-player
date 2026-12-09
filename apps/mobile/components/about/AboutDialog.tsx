@@ -25,7 +25,7 @@ import {
   Share2,
 } from 'lucide-react-native';
 import { ICON_MUTED } from '@/lib/theme-colors';
-import { getAppsUrl } from '@langplayer/shared';
+import { getAppsSrcUrl } from '@langplayer/shared';
 import { log } from '@/lib/logger';
 
 const logoSource = (() => {
@@ -120,7 +120,7 @@ export function AboutDialog({
   const shareToComputer = async () => {
     log('[LP Mobile] promo: share', { target: 'get-apps' });
     try {
-      await Share.share({ message: `${t('promo.send_to_computer')} ${getAppsUrl()}` });
+      await Share.share({ message: `${t('promo.send_to_computer')} ${getAppsSrcUrl('mobile-about')}` });
     } catch {
       // The user dismissed the sheet — nothing to do.
     }
@@ -198,17 +198,17 @@ export function AboutDialog({
           <LinkRow
             icon={Compass}
             label={t('promo.where_to_study')}
-            onPress={() => openLink(getAppsUrl())}
+            onPress={() => openLink(getAppsSrcUrl('mobile-about'))}
           />
           <LinkRow
             icon={Monitor}
             label={t('platform.web_title')}
-            onPress={() => openLink(getAppsUrl('web'))}
+            onPress={() => openLink(getAppsSrcUrl('mobile-about', 'web'))}
           />
           <LinkRow
             icon={Puzzle}
             label={t('platform.chrome_title')}
-            onPress={() => openLink(getAppsUrl('extension'))}
+            onPress={() => openLink(getAppsSrcUrl('mobile-about', 'extension'))}
           />
           <LinkRow
             icon={Share2}

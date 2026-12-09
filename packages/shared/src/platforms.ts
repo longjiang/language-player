@@ -110,6 +110,8 @@ export function withPromoDismissed(
 export const PROMO_SRC_VALUES = [
   'web-about',
   'web-qr',
+  'web-take-on-phone',
+  'web-bookshelf',
   'web-reader-card',
   'web-watch-extension',
   'web-explore-streaming',
@@ -121,7 +123,8 @@ export const PROMO_SRC_VALUES = [
 
 export type PromoSrc = (typeof PROMO_SRC_VALUES)[number];
 
-/** `GET_APPS_URL` with a `src` campaign parameter. */
-export function getAppsSrcUrl(src: PromoSrc): string {
-  return `${GET_APPS_URL}?src=${encodeURIComponent(src)}`;
+/** `GET_APPS_URL` with a `src` campaign parameter and an optional anchor. */
+export function getAppsSrcUrl(src: PromoSrc, anchor?: GetAppsAnchor): string {
+  const hash = anchor ? `#${anchor}` : '';
+  return `${GET_APPS_URL}?src=${encodeURIComponent(src)}${hash}`;
 }
