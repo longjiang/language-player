@@ -9,7 +9,7 @@
 import { API_BASE } from './api-config';
 import { apiFetch } from './api-fetch';
 import { setLocale, log, logwarn } from './i18n';
-import { buildRuby, baseCode, sentenceContaining, segmentSentences, shouldShowPhonetics, isRTL, katakanaToHiragana, setCachedEntries, getCachedEntries } from '@langplayer/utils';
+import { buildRuby, baseCode, sentenceContaining, segmentSentences, shouldShowPhonetics, isRTL, katakanaToHiragana, mergePhraseTokens, setCachedEntries, getCachedEntries } from '@langplayer/utils';
 import { glyphLangTag } from '@langplayer/shared';
 import { selectionStartOffset } from './selection-utils';
 import { fetchSavedWords } from './saved-words';
@@ -82,6 +82,8 @@ let showGlossSaved = true;
 /** Surface form → the dictionary entry id the user saved (most-recent wins).
  *  Populated by loadSavedWords(); drives saved-word highlighting + gloss. */
 let savedWordIdByForm = new Map();
+/** Saved forms for multi-token phrase merging (SPEC-135 EXT-12). */
+let savedFormSet = new Set();
 /** Generation counter — invalidates a stale saved-words fetch on L2/auth change. */
 let savedWordsGen = 0;
 
@@ -305,9 +307,11 @@ async function loadSavedWords() {
     if (gen !== savedWordsGen) return;
     const maps = buildSavedWordMaps(store, l2Code);
     savedWordIdByForm = maps.savedWordIdByForm;
+    savedFormSet = maps.savedFormSet;
   } catch {
     if (gen !== savedWordsGen) return;
     savedWordIdByForm = new Map();
+    savedFormSet = new Set();
   }
   if (gen !== savedWordsGen) return;
   reRenderTokenPhonetics();
@@ -374,6 +378,22 @@ function enqueueTokenizedPageLookups() {
   }
   if (words.size === 0) return;
   lookupPageWords([...words].map((word) => ({ text: word, l2Code: baseCode(l2Code) }))).catch(() => {});
+}
+
+/**
+ * SPEC-135 EXT-12: collapse contiguous token spans that reconstruct a saved
+ * multi-token phrase into one atomic token, so a saved phrase highlights,
+ * glosses and clicks as one unit (apps/web mergePhraseTokens). Boundary-split
+ * occurrences are left untouched (they need fragment re-lemmatization, which
+ * is not ported yet).
+ */
+function mergeSavedPhrases(text, tokens) {
+  if (!tokens || tokens.length === 0 || savedFormSet.size === 0) return tokens;
+  try {
+    return mergePhraseTokens(text, tokens, [...savedFormSet]);
+  } catch {
+    return tokens;
+  }
 }
 
 function renderTextNode(node, tokens, runId) {
@@ -954,7 +974,7 @@ async function flushPending() {
 
     for (const { block, nodeRuns } of blocksWithNodes) {
       for (const { node, runId } of nodeRuns) {
-        renderTextNode(node, tokenCache.get(`${l2Code}:${node.nodeValue}`), runId);
+        renderTextNode(node, mergeSavedPhrases(node.nodeValue, tokenCache.get(`${l2Code}:${node.nodeValue}`)), runId);
       }
       block.classList.remove('lpv-page-tokenizing');
       tokenizedBlocks.add(block);

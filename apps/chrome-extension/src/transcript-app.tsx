@@ -6,10 +6,10 @@
  * clickable words, furigana/pinyin ruby text, and lemma tooltips.
  */
 
-import React, { useEffect, useState, useRef, useCallback } from 'react';
+import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import type { DictionaryEntry, LemmatizedToken } from '@langplayer/shared';
 import { glyphLangTag } from '@langplayer/shared';
-import { buildRuby, baseCode, subscribeToCache, enqueueLookupWords, sentenceContaining, shouldShowPhonetics, isRTL, katakanaToHiragana } from '@langplayer/utils';
+import { buildRuby, baseCode, subscribeToCache, enqueueLookupWords, sentenceContaining, shouldShowPhonetics, isRTL, katakanaToHiragana, mergePhraseTokens } from '@langplayer/utils';
 import type { RubySegment } from '@langplayer/utils';
 import { Ellipsis } from './components/Icons';
 import { ProBanner } from './components/ProBanner';
@@ -142,6 +142,22 @@ const TokenizedLine: React.FC<TokenizedLineProps> = React.memo(
     const tokens = shouldTokenize ? getTokens(text, l2Code) : null;
     const queued = shouldTokenize && !tokens && isQueued(text, l2Code);
 
+    // SPEC-135 EXT-12: collapse contiguous token spans that reconstruct a saved
+    // multi-token phrase into one atomic token, so the phrase highlights,
+    // glosses and clicks as a unit (apps/web mergePhraseTokens). The prefetch
+    // above still sees the raw tokens, so every part is looked up.
+    const { savedWords } = useSavedWords();
+    const displayTokens = useMemo(() => {
+      if (!tokens || tokens.length === 0) return tokens;
+      const forms = (savedWords[l2Code] ?? []).flatMap((word) => word.forms ?? []);
+      if (forms.length === 0) return tokens;
+      try {
+        return mergePhraseTokens(text, tokens, forms);
+      } catch {
+        return tokens;
+      }
+    }, [tokens, savedWords, l2Code, text]);
+
     // Lines inside the lookahead window request tokenization even before they
     // scroll into view; the shared queue coalesces them into one batch.
     useEffect(() => {
@@ -211,9 +227,9 @@ const TokenizedLine: React.FC<TokenizedLineProps> = React.memo(
         dir={isRTL(l2Code) ? 'rtl' : 'ltr'}
         onClick={(e) => { e.stopPropagation(); onClickLine(); }}
       >
-        {tokens ? (
-          tokens.map((token, i) => {
-            const nextTicket = tokens[i + 1];
+        {displayTokens ? (
+          displayTokens.map((token, i) => {
+            const nextTicket = displayTokens[i + 1];
             const nextTokenIsSeparator = !nextTicket || nextTicket.lemmas.length === 0;
             return (
               <TokenSpan
