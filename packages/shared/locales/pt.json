@@ -1413,6 +1413,7 @@
         "no_words_to_review": "Nenhuma palavra para revisar",
         "not_authenticated": "Não autenticado",
         "not_found_in_pair": "Esta página não existe no par de idiomas atual.",
+        "not_synced": "Não sincronizado",
         "notes_import_failed": "Não foi possível importar os seguintes arquivos:",
         "notes_reader_intro": "Transforme qualquer texto em palavras interativas e tocáveis. Cole texto ou importe arquivos de texto (.txt, .md) para começar.",
         "offline_changes_saved": "Offline — as alterações são salvas neste dispositivo",

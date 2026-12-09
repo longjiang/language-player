@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from './constants';
+import { isImageUnsynced, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from './constants';
 
 const item = (sha: string, l2: string, kind = 'image') => ({ kind, sha256: sha, l2 });
 
@@ -68,5 +68,27 @@ describe('sortByAddedAt', () => {
       'stamped',
       'same-stamp',
     ]);
+  });
+
+  describe('isImageUnsynced', () => {
+    const shelf = [
+      { kind: 'image', sha256: 'aaa' },
+      { kind: 'ebook', sha256: 'bbb' },
+    ];
+
+    it('is false only when the image itself is on the shelf', () => {
+      expect(isImageUnsynced('aaa', shelf)).toBe(false);
+    });
+
+    it('is true when the entry has no key yet', () => {
+      expect(isImageUnsynced(null, shelf)).toBe(true);
+      expect(isImageUnsynced(undefined, shelf)).toBe(true);
+    });
+
+    it('is true for a key the shelf does not hold, even if it is an ebook key', () => {
+      // A locally hashed image that never uploaded: the key proves nothing.
+      expect(isImageUnsynced('ccc', shelf)).toBe(true);
+      expect(isImageUnsynced('bbb', shelf)).toBe(true);
+    });
   });
 });

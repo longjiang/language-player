@@ -447,6 +447,23 @@ export function remoteShelfItems(
 }
 
 /**
+ * Whether a local image is missing from the account's shelf, so no other device
+ * can see it (SPEC-130).
+ *
+ * The shelf list is the truth, **not** the entry's `sha256`: mobile backfills
+ * that hash by hashing the local copy, which proves the key but not the upload.
+ * An image that failed to upload therefore keeps a `sha256` and would otherwise
+ * look synced — the asymmetry the reader could not show.
+ */
+export function isImageUnsynced(
+  sha256: string | null | undefined,
+  shelfItems: readonly { kind: string; sha256: string }[],
+): boolean {
+  if (!sha256) return true;
+  return !shelfItems.some((item) => item.kind === 'image' && item.sha256 === sha256);
+}
+
+/**
  * Whether a surface has anything to show: local items, or shelf items this
  * device could download.
  *

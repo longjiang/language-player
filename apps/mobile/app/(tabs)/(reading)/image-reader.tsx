@@ -38,7 +38,7 @@ import {
 } from '@/lib/image-reader-store';
 import { downloadShelfFile, sha256Bytes, shelfFileUrl } from '@/lib/shelf-sync';
 import { useShelf } from '@/hooks/use-shelf';
-import { remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from '@langplayer/shared';
+import { isImageUnsynced, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from '@langplayer/shared';
 import type { ShelfItem } from '@langplayer/shared';
 import {
   base64ByteLength,
@@ -54,7 +54,7 @@ import { log, logerr, logwarn } from '@/lib/logger';
 import { ICON_MUTED, ICON_ON_PRIMARY } from '@/lib/theme-colors';
 import {
   ArrowLeft, ImageIcon, Clipboard as ClipboardIcon, X, Camera, Images, FolderOpen, RefreshCw,
-  CloudDownload, TriangleAlert,
+  CloudDownload, CloudOff, TriangleAlert,
 } from 'lucide-react-native';
 import * as Dialog from '@/components/ui/dialog';
 
@@ -861,6 +861,48 @@ export default function ImageReaderScreen() {
   }, [removeImage]);
 
 
+  /**
+   * Upload one image that never reached the shelf (SPEC-090 § Not synced).
+   *
+   * The badge is driven by the shelf list, so "retry" means a real upload: the
+   * stored key is not passed as `knownSha256` (that path only refreshes metadata
+   * and would leave the image local forever). Rebuilding the payload from the
+   * stored copy reproduces the same downscaled bytes, so the key stays stable.
+   */
+  const retryImageSync = useCallback(async (entry: ImageEntry) => {
+    if (entry.sha256 && shelfRef.current.isOnShelf(entry.sha256)) return;
+    try {
+      log(`[image-reader] retry sync "${entry.name}" sha=${entry.sha256?.slice(0, 12) ?? '(none)'}`);
+      const dataUrl = entry.dataUrl ?? await readImageDataUrl(entry.uri);
+      if (!dataUrl) {
+        setNotice(t('msg.sync_failed'));
+        return;
+      }
+      const payload = await downscaleImage(dataUrl);
+      const result = await shelfRef.current.syncImage({
+        payloadDataUrl: payload,
+        l2: galleryL2,
+        title: entry.title ?? entry.name,
+        ocrMarkdown: entry.md ?? '',
+      });
+      if (!result.ok) {
+        log(`[image-reader] retry sync failed (${result.error ?? 'unknown'})`);
+        setNotice(t('msg.sync_failed'));
+        return;
+      }
+      if (result.sha256) {
+        setImages((prev) => prev.map((im) => (
+          im.id === entry.id ? { ...im, sha256: result.sha256 } : im
+        )));
+      }
+      setNotice(null);
+      log(`[image-reader] retry sync ok sha=${result.sha256?.slice(0, 12) ?? '(none)'}`);
+    } catch (err) {
+      logwarn('[image-reader] retry sync failed:', (err as Error)?.message ?? err);
+      setNotice(t('msg.sync_failed'));
+    }
+  }, [galleryL2, t]);
+
   // ── Shelf images this device does not hold (SPEC-130) ──
   /**
    * The rail is the images' shelf, so a device with an empty gallery still has
@@ -1320,6 +1362,20 @@ export default function ImageReaderScreen() {
                   >
                     <X size={12} color={ICON_MUTED} />
                   </Pressable>
+                  {/* Only on this device: the row is missing from the account's
+                      shelf, so no other device can see it. Tap to retry the
+                      upload (SPEC-090 § Not synced). */}
+                  {!im.converting && im.md && isImageUnsynced(im.sha256, shelf.items) && (
+                    <Pressable
+                      onPress={() => void retryImageSync(im)}
+                      className="absolute bottom-0 left-0 right-0 flex-row items-center justify-center gap-0.5 bg-background/85 py-0.5"
+                      accessibilityRole="button"
+                      accessibilityLabel={`${t('msg.not_synced')} — ${t('action.retry')}`}
+                    >
+                      <CloudOff size={10} color={ICON_MUTED} />
+                      <Text className="text-[8px] text-muted-foreground">{t('msg.not_synced')}</Text>
+                    </Pressable>
+                  )}
                 </Pressable>
               );
             }

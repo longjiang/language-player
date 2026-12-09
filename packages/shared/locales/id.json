@@ -1413,6 +1413,7 @@
         "no_words_to_review": "Tidak Ada Kata untuk Ditinjau",
         "not_authenticated": "Belum terautentikasi",
         "not_found_in_pair": "Halaman ini tidak ada dalam pasangan bahasa saat ini.",
+        "not_synced": "Belum disinkronkan",
         "notes_import_failed": "Berkas berikut tidak dapat diimpor:",
         "notes_reader_intro": "Ubah teks apa pun menjadi kata interaktif yang bisa disentuh. Tempel teks atau impor berkas teks (.txt, .md) untuk memulai.",
         "offline_changes_saved": "Luring — perubahan disimpan di perangkat ini",

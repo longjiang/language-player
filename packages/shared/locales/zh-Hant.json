@@ -1396,6 +1396,7 @@
         "no_words_to_review": "沒有單字需要複習",
         "not_authenticated": "未驗證",
         "not_found_in_pair": "當前語言對中沒有此頁面。",
+        "not_synced": "未同步",
         "notes_import_failed": "以下檔案無法匯入：",
         "notes_reader_intro": "把任何文字變成可點擊互動的詞語。貼上文字或匯入文字檔（.txt、.md）即可開始。",
         "offline_changes_saved": "離線 — 變更已儲存在此裝置上",

@@ -1413,6 +1413,7 @@
         "no_words_to_review": "Keine Wörter zum Wiederholen",
         "not_authenticated": "Nicht authentifiziert",
         "not_found_in_pair": "Diese Seite existiert nicht im aktuellen Sprachpaar.",
+        "not_synced": "Nicht synchronisiert",
         "notes_import_failed": "Folgende Dateien konnten nicht importiert werden:",
         "notes_reader_intro": "Verwandle beliebigen Text in interaktive, antippbare Wörter. Füge Text ein oder importiere Textdateien (.txt, .md), um loszulegen.",
         "offline_changes_saved": "Offline — Änderungen werden auf diesem Gerät gespeichert",

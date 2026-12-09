@@ -1413,6 +1413,7 @@
         "no_words_to_review": "Không có từ nào để ôn tập",
         "not_authenticated": "Chưa xác thực",
         "not_found_in_pair": "Trang này không tồn tại trong cặp ngôn ngữ hiện tại.",
+        "not_synced": "Chưa đồng bộ",
         "notes_import_failed": "Không thể nhập các tệp sau:",
         "notes_reader_intro": "Biến bất kỳ văn bản nào thành các từ tương tác có thể chạm vào. Dán văn bản hoặc nhập tệp văn bản (.txt, .md) để bắt đầu.",
         "offline_changes_saved": "Ngoại tuyến — các thay đổi được lưu trên thiết bị này",

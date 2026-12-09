@@ -32,13 +32,13 @@ import {
   type ShelfCandidate,
   type ShelfRemoval,
 } from '@/components/reader/shelf-first-enable-prompt';
-import { IMAGE_SYNC_MAX_BYTES, FREE_SHELF_PER_LANGUAGE, PRO_SHELF_PER_LANGUAGE, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from '@langplayer/shared';
+import { IMAGE_SYNC_MAX_BYTES, FREE_SHELF_PER_LANGUAGE, PRO_SHELF_PER_LANGUAGE, isImageUnsynced, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from '@langplayer/shared';
 import type { ShelfItem } from '@langplayer/shared';
 import { downloadShelfFile, sha256OfBlob } from '@/lib/shelf-sync';
 import { log, logerr, logwarn } from '@/lib/logger';
 import {
   ImageIcon, Loader2, Clipboard, Upload, X, Plus, PanelRight, PanelRightClose, TriangleAlert, RefreshCw,
-  CloudDownload,
+  CloudDownload, CloudOff,
 } from 'lucide-react';
 
 /**
@@ -517,6 +517,26 @@ export default function ImageReaderPage() {
       }
     });
   }, [l2.code, shelf]);
+
+  /**
+   * Upload an image that never reached the shelf (SPEC-090 § Not synced).
+   *
+   * The badge is driven by the shelf list, so a retry is a real upload: no
+   * `knownSha256` is passed, because that path only refreshes an existing row's
+   * metadata and would leave the image local forever.
+   */
+  const retryImageSync = useCallback(async (entry: ImageEntry) => {
+    if (!isImageUnsynced(entry.sha256, shelf.items)) return;
+    if (!entry.dataUrl) return;
+    try {
+      log(`image reader: retry sync "${entry.name}" sha=${entry.sha256?.slice(0, 12) ?? '(none)'}`);
+      const payload = await downscaleImage(entry.dataUrl);
+      syncEntry(entry.id, payload, entry.title ?? entry.name, entry.md ?? '');
+    } catch (err) {
+      epubLog(`image reader: retry sync failed for "${entry.name}": ${errMsg(err)}`);
+      setNotice(t('msg.sync_failed'));
+    }
+  }, [shelf.items, syncEntry, t]);
 
   /** Run the vision OCR for an image entry (idempotent; no-op if already
    *  OCR'd). Takes the entry directly so a fresh add/paste can OCR immediately
@@ -1438,6 +1458,21 @@ export default function ImageReaderPage() {
                     >
                       <X className="h-3 w-3" />
                     </button>
+                    {/* Only on this device: the image is missing from the
+                        account's shelf, so no other device can see it. Click to
+                        retry the upload (SPEC-090 § Not synced). */}
+                    {!im.converting && im.md && isImageUnsynced(im.sha256, shelf.items) && (
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); void retryImageSync(im); }}
+                        aria-label={`${t('msg.not_synced')} — ${t('action.retry')}`}
+                        title={`${t('msg.not_synced')} — ${t('action.retry')}`}
+                        className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-background/85 py-0.5 text-[10px] text-muted-foreground transition-colors hover:text-foreground"
+                      >
+                        <CloudOff className="h-3 w-3" />
+                        {t('msg.not_synced')}
+                      </button>
+                    )}
                     </div>
                   );
                 }

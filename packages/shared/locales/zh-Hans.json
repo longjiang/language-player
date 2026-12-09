@@ -1397,6 +1397,7 @@
         "no_words_to_review": "没有可复习的单词",
         "not_authenticated": "未登录",
         "not_found_in_pair": "当前语言对中没有此页面。",
+        "not_synced": "未同步",
         "notes_import_failed": "以下文件无法导入：",
         "notes_reader_intro": "把任何文本变成可点击交互的词语。粘贴文本或导入文本文件（.txt、.md）即可开始。",
         "offline_changes_saved": "离线 — 更改已保存在此设备上",

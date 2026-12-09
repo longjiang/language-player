@@ -200,6 +200,15 @@ but not on this device is listed as an **online-only** card. Rules for those car
   (≤ 2 MiB, the downscaled OCR copy); a server-generated thumbnail would save
   bandwidth but needs a Flask endpoint and image processing on the host, so it is
   deliberately not part of this change.
+- **An image that is not on the shelf says so (revised 2026-12-09).** A local image
+  whose key is missing from the account's shelf gets a *Not synced* strip on its rail
+  thumbnail; clicking it retries the upload. Without it a failed upload looked exactly
+  like a synced image, and the only symptom was that the other devices disagreed — the
+  complaint that started this. The signal is **the shelf list, not the entry's
+  `sha256`**: mobile backfills that hash by hashing the local copy, so a hash proves the
+  key, not the upload (`isImageUnsynced` in `packages/shared/src/constants.ts`). A retry
+  deliberately passes no `knownSha256` — that path only refreshes an existing row's
+  metadata — and the strip clears once the refresh shows the row.
 - **The shelf list is read once the session has resolved.** `useShelf` fetched
   `/books` from a mount effect, i.e. while NextAuth was still resolving the
   session, so the request carried no bearer token, Flask answered
