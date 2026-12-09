@@ -534,6 +534,11 @@ These rows depend on runtime behavior that a static audit cannot prove; reproduc
   closes the modal instead of blocking the page. Also tightened the SettingsV2
   hydrate so it PUTs the account row only when this install is strictly newer
   (equal timestamps no longer cause a PUT on every page load).
+- **EXT-18 layout refinement (2026-12-09).** The per-block Copy / Read aloud /
+  Explain actions were a hover-revealed button row above each translated block;
+  they now live in a "…" overflow menu at the block's top-right, beside the
+  translation. Same actions, aria-haspopup/expanded semantics, close on outside
+  click or Escape, one menu open at a time. Behaviour otherwise unchanged.
 - **Documentation pass complete (2026-12-09):** ARCH-019 gained the SPEC-135
   as-built section (superseding the stale streaming / same-Pro-gates / full-parity
   claims), the five superseded specs record their extension implementation

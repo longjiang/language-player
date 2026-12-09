@@ -1405,7 +1405,7 @@ gap register, acceptance criteria and commit history; this is the as-built.
 - **Reading surfaces.** `lang`/`dir` tagging, karaoke dimming from a throttled
   playback clock, saved multi-token phrase merging, rare-Han subsets through
   the relay, page-token prefetch through the shared lookup queue, hover
-  sentence highlight plus per-block copy/speak/explain, the selection tooltip
+  sentence highlight plus a per-block "…" action menu (copy / speak / explain), the selection tooltip
   (Copy · Read aloud · Look up), phrase cards from `/extract-phrases`, and
   tappable AI spans with a stacked lookup.
 - **Images and external search.** External Search panel from the shared option

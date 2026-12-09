@@ -4,6 +4,7 @@ import { API_BASE } from '../api-config';
 import { apiFetch } from '../api-fetch';
 import { log, logwarn, t } from '../i18n';
 import { Button } from './ui/button';
+import { Ellipsis } from './Icons';
 import { applySpeechToUtterance, loadSpeechSettings } from '../extension-settings';
 
 interface PageBlock {
@@ -64,6 +65,8 @@ export const PageTranslationPanel: React.FC<PageTranslationPanelProps> = ({
   const [pending, setPending] = useState<Set<string>>(new Set());
   const [failed, setFailed] = useState<Set<string>>(new Set());
   const [highlightedBlockId, setHighlightedBlockId] = useState<string | null>(null);
+  /** SPEC-135 EXT-18: which block's "…" action menu is open (one at a time). */
+  const [menuBlockId, setMenuBlockId] = useState<string | null>(null);
   /** Per-block active-sentence state used to highlight the translation SENTENCE
    *  on token click. Keyed by the rendered block id (a whole paragraph block). */
   const [activeHover, setActiveHover] = useState<Record<string, { tokenOffset?: number | null; sentenceIndex: number }>>({});
@@ -302,6 +305,25 @@ export const PageTranslationPanel: React.FC<PageTranslationPanelProps> = ({
     return () => { try { chrome.runtime.onMessage.removeListener(onMessage); } catch { /* ignore */ } };
   }, []);
 
+  // Close the per-block action menu on an outside click or Escape.
+  useEffect(() => {
+    if (!menuBlockId) return;
+    const onPointer = (event: MouseEvent) => {
+      const target = event.target as HTMLElement;
+      if (target.closest?.('.lpv-page-block-menu')) return;
+      setMenuBlockId(null);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuBlockId(null);
+    };
+    document.addEventListener('mousedown', onPointer, true);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onPointer, true);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [menuBlockId]);
+
   const copyBlock = useCallback((text: string) => {
     navigator.clipboard.writeText(text).catch(() => {});
   }, []);
@@ -403,12 +425,43 @@ export const PageTranslationPanel: React.FC<PageTranslationPanelProps> = ({
             }}
             className={`lpv-page-translation-block ${highlightedBlockId === block.id ? 'is-highlighted' : ''}`}
           >
-            {/* SPEC-135 EXT-18: per-block actions (copy the source, speak it). */}
-            <div className="lpv-page-block-actions">
-              <button type="button" className="lpv-page-block-action" onClick={() => copyBlock(block.text)}>{t('copy')}</button>
-              <button type="button" className="lpv-page-block-action" onClick={() => speakBlock(block.text)}>{t('speak')}</button>
-              {onExplainBlock && (
-                <button type="button" className="lpv-page-block-action" onClick={() => onExplainBlock(block.text)}>{t('explain')}</button>
+            {/* SPEC-135 EXT-18: per-block actions tucked into a "…" menu beside
+                the translation so the text stays uncluttered. */}
+            <div className="lpv-page-block-menu">
+              <button
+                type="button"
+                className="lpv-page-block-menu-trigger"
+                aria-haspopup="menu"
+                aria-expanded={menuBlockId === block.id}
+                aria-label={t('actions')}
+                title={t('actions')}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setMenuBlockId((current) => (current === block.id ? null : block.id));
+                }}
+              >
+                <Ellipsis size={14} />
+              </button>
+              {menuBlockId === block.id && (
+                <div className="lpv-page-block-menu-dropdown" role="menu">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => { copyBlock(block.text); setMenuBlockId(null); }}
+                  >{t('copy')}</button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => { speakBlock(block.text); setMenuBlockId(null); }}
+                  >{t('speak')}</button>
+                  {onExplainBlock && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => { onExplainBlock(block.text); setMenuBlockId(null); }}
+                    >{t('explain')}</button>
+                  )}
+                </div>
               )}
             </div>
             {value ? (

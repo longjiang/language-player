@@ -1846,29 +1846,72 @@ button:focus-visible,
     'LP Phonetic', 'Andika', sans-serif;
 }
 
-/* SPEC-135 EXT-18: per-block actions in the page-translation panel. */
-.lpv-page-block-actions {
-  display: flex;
-  gap: 6px;
-  opacity: 0;
-  transition: opacity 120ms ease;
+/* SPEC-135 EXT-18: per-block actions in an overflow "…" menu beside the
+   translation (the block text stays uncluttered). */
+.lpv-page-translation-block {
+  position: relative;
 }
 
-.lpv-page-translation-block:hover .lpv-page-block-actions,
-.lpv-page-translation-block:focus-within .lpv-page-block-actions {
+.lpv-page-block-menu {
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  z-index: 2;
+}
+
+.lpv-page-block-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: hsl(var(--lpv-muted-foreground));
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 120ms ease, background-color 120ms ease;
+}
+
+.lpv-page-translation-block:hover .lpv-page-block-menu-trigger,
+.lpv-page-translation-block:focus-within .lpv-page-block-menu-trigger,
+.lpv-page-block-menu-trigger[aria-expanded="true"] {
   opacity: 1;
 }
 
-.lpv-page-block-action {
+.lpv-page-block-menu-trigger:hover,
+.lpv-page-block-menu-trigger[aria-expanded="true"] {
+  background: hsl(var(--lpv-muted));
+  color: hsl(var(--lpv-foreground));
+}
+
+.lpv-page-block-menu-dropdown {
+  position: absolute;
+  top: 26px;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 132px;
+  padding: 4px;
   border: 1px solid hsl(var(--lpv-border));
+  border-radius: 8px;
   background: hsl(var(--lpv-card));
-  color: hsl(var(--lpv-muted-foreground));
+  box-shadow: 0 8px 24px hsl(0 0% 0% / 0.18);
+}
+
+.lpv-page-block-menu-dropdown button {
+  border: none;
   border-radius: 6px;
-  padding: 2px 8px;
-  font-size: 11px;
+  background: transparent;
+  color: hsl(var(--lpv-foreground));
+  padding: 6px 8px;
+  font-size: 12px;
+  text-align: left;
   cursor: pointer;
 }
 
-.lpv-page-block-action:hover {
-  color: hsl(var(--lpv-foreground));
+.lpv-page-block-menu-dropdown button:hover {
+  background: hsl(var(--lpv-muted));
 }
