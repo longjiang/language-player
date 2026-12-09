@@ -1055,5 +1055,20 @@
   },
   "clearSearch": {
     "message": "Очистить поиск"
+  },
+  "characterSet": {
+    "message": "Набор символов"
+  },
+  "showInterlinearGloss": {
+    "message": "Показать подстрочный перевод"
+  },
+  "quizMode": {
+    "message": "Режим викторины"
+  },
+  "showHanja": {
+    "message": "Показать ханча"
+  },
+  "showHantu": {
+    "message": "Показать ханты"
   }
 }

@@ -1055,5 +1055,20 @@
   },
   "clearSearch": {
     "message": "검색 지우기"
+  },
+  "characterSet": {
+    "message": "문자 집합"
+  },
+  "showInterlinearGloss": {
+    "message": "낱말뜻 줄 사이 표시"
+  },
+  "quizMode": {
+    "message": "퀴즈 모드"
+  },
+  "showHanja": {
+    "message": "한자 표시"
+  },
+  "showHantu": {
+    "message": "한뜨 표시"
   }
 }

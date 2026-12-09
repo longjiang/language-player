@@ -1055,5 +1055,20 @@
   },
   "clearSearch": {
     "message": "Clear search"
+  },
+  "characterSet": {
+    "message": "Character set"
+  },
+  "showInterlinearGloss": {
+    "message": "Show Interlinear Gloss"
+  },
+  "quizMode": {
+    "message": "Quiz Mode"
+  },
+  "showHanja": {
+    "message": "Show Hanja"
+  },
+  "showHantu": {
+    "message": "Show Hán Tự"
   }
 }

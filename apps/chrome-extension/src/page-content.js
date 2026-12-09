@@ -9,8 +9,9 @@
 import { API_BASE } from './api-config';
 import { apiFetch, apiFetchBinary } from './api-fetch';
 import { setLocale, log, logwarn } from './i18n';
-import { buildRuby, baseCode, sentenceContaining, segmentSentences, shouldShowPhonetics, isRTL, katakanaToHiragana, mergePhraseTokens, getCachedEntryById, savedEntryReading, setCachedEntries, getCachedEntries } from '@langplayer/utils';
+import { buildRuby, baseCode, sentenceContaining, segmentSentences, shouldShowPhonetics, isRTL, katakanaToHiragana, mergePhraseTokens, getCachedEntryById, savedEntryReading, resolveByeonggi, setCachedEntries, getCachedEntries } from '@langplayer/utils';
 import { glyphLangTag, collectRareCodePoints, splitRareGlyphRuns, rareFontFamily, rareGlyphParam } from '@langplayer/shared';
+import { toTraditional, toSimplified } from './chinese-script';
 import { selectionStartOffset } from './selection-utils';
 import { fetchSavedWords } from './saved-words';
 import { buildSavedWordMaps, savedWordIdForToken, getCachedQuickGloss, getCachedL1Gloss, fetchL1Gloss } from './quick-gloss';
@@ -51,6 +52,12 @@ let showPhonetics = true;
  *  'off' renders the plain word. `showPhonetics` stays the derived on/off flag
  *  (and the legacy stored key). */
 let phoneticsMode = 'above';
+/** SPEC-135 EXT-31: tokenized-text display controls (character set, interlinear
+ *  definition, quiz mode, hanja/hán tự) — the same settings the transcript uses. */
+let showDefinition = false;
+let quizMode = false;
+let byeonggi = true;
+let useTraditional = false;
 /** Display "Show scope": 'all' (All words) or 'hard' (Hard words only). */
 let phoneticsScope = 'all';
 /** Learner's proficiency level (1–7) for the current L2, from progressLevels.
@@ -565,6 +572,14 @@ function renderTokenSpanContent(span) {
   wordSpan.lang = glyphLangTag(l2BaseCode, false);
   if (isRTL(l2Code)) wordSpan.dir = 'rtl';
 
+  // SPEC-135 EXT-31 quiz mode: a saved word renders as blanks until tapped.
+  const isQuizBlank = quizMode && isSaved && !span.__quizRevealed;
+  // SPEC-135 EXT-31 / EXT-11: zh script preference applied at render.
+  const hasHanChar = /[\u3400-\u4DBF\u4E00-\u9FFF]/.test(token.text);
+  const displayText = (l2BaseCode === 'zh' && hasHanChar)
+    ? (useTraditional ? toTraditional(token.text) : toSimplified(token.text))
+    : token.text;
+
   // SPEC-135 EXT-8: Above (ruby) / Replace (reading replaces the word) / Off.
   const showReading = shouldShowPhonetics({ phoneticsOn: showPhonetics, scope: phoneticsScope, userLevel, l2Code, lemmas: token.lemmas || [] });
   // SPEC-135 EXT-16: prefer the reading of the saved entry the learner pinned.
@@ -580,10 +595,12 @@ function renderTokenSpanContent(span) {
   const canRuby = phoneticsMode === 'above'
     && showReading && reading && reading !== token.text;
   let rubyRendered = false;
-  if (replaceReading) {
+  if (isQuizBlank) {
+    wordSpan.textContent = '＿'.repeat(Math.max(1, [...token.text].length));
+  } else if (replaceReading) {
     appendRareAwareText(wordSpan, isJapanese ? katakanaToHiragana(reading) : reading);
   } else if (canRuby) {
-    const segments = buildRuby(token.text, reading, l2Code);
+    const segments = buildRuby(displayText, reading, l2Code);
     if (segments.some((seg) => seg.reading)) {
       rubyRendered = true;
       for (const seg of segments) {
@@ -601,13 +618,61 @@ function renderTokenSpanContent(span) {
       }
     }
   }
-  if (!replaceReading && !rubyRendered) appendRareAwareText(wordSpan, token.text);
-  span.appendChild(wordSpan);
+  if (!isQuizBlank && !replaceReading && !rubyRendered) appendRareAwareText(wordSpan, displayText);
+
+  // SPEC-135 EXT-31: ko hanja / vi hán tự from the dictionary matches (shared
+  // resolver: saved entry wins, ambiguous matches add nothing).
+  let byeonggiText = null;
+  if (byeonggi && !isQuizBlank && (l2BaseCode === 'ko' || l2BaseCode === 'vi')) {
+    for (const lemma of token.lemmas || []) {
+      const lookupTexts = lemma.lemma === lemma.lemma.toLowerCase()
+        ? [lemma.lemma]
+        : [lemma.lemma, lemma.lemma.toLowerCase()];
+      for (const lookupText of lookupTexts) {
+        const entries = getCachedEntries(l2BaseCode, lookupText);
+        if (!entries || entries.length === 0) continue;
+        byeonggiText = resolveByeonggi({ base: l2BaseCode, entries, savedEntry: savedEntry || null });
+        break;
+      }
+      if (byeonggiText) break;
+    }
+  }
+  const byeonggiNode = byeonggiText
+    ? (() => {
+        const node = document.createElement('span');
+        node.className = 'lpv-page-byeonggi select-none';
+        node.lang = glyphLangTag(l2BaseCode, false);
+        node.textContent = byeonggiText;
+        return node;
+      })()
+    : null;
+
+  // SPEC-135 EXT-31: interlinear definition under every tokenized word.
+  const interlinearDef = (showDefinition && !isQuizBlank)
+    ? (getCachedQuickGloss(token, savedWordId, l2Code) ?? null)
+    : null;
+
+  if (interlinearDef) {
+    span.dataset.hasDef = '1';
+    const top = document.createElement('span');
+    top.className = 'lpv-page-token-top';
+    top.appendChild(wordSpan);
+    if (byeonggiNode) top.appendChild(byeonggiNode);
+    span.appendChild(top);
+    const def = document.createElement('span');
+    def.className = 'lpv-page-token-definition select-none';
+    if (l1Code) def.lang = l1Code;
+    def.textContent = interlinearDef;
+    span.appendChild(def);
+  } else {
+    span.appendChild(wordSpan);
+    if (byeonggiNode) span.appendChild(byeonggiNode);
+  }
 
   // Inline quick gloss — only for saved words with the setting on. Prefer the
   // L1-translated def (fetched per saved word when l1 ≠ en) over the saved
   // entry's cached def over the first cached match (apps/web precedence).
-  if (isSaved && showGlossSaved) {
+  if (isSaved && showGlossSaved && !isQuizBlank) {
     const def = span.__l1Gloss
       ?? getCachedL1Gloss(l2Code, l1Code, savedWordId)
       ?? getCachedQuickGloss(token, savedWordId, l2Code);
@@ -823,6 +888,18 @@ function getPageTranslationSnapshot() {
 function onTokenClick(e, token, textNodeParent) {
   e.preventDefault();
   e.stopPropagation();
+
+  // SPEC-135 EXT-31 quiz mode: tapping a blank reveals the word instead of
+  // opening the dictionary (web quiz-mode behavior).
+  const clickedSpan = e.currentTarget;
+  if (quizMode && clickedSpan && clickedSpan.classList.contains('lpv-page-token')) {
+    const clickedSavedId = savedWordIdForToken(token, savedWordIdByForm);
+    if (clickedSavedId != null && !clickedSpan.__quizRevealed) {
+      clickedSpan.__quizRevealed = true;
+      renderTokenSpanContent(clickedSpan);
+      return;
+    }
+  }
 
   const anchor = textNodeParent?.closest?.('a[href]');
   const href = anchor ? anchor.href : null;
@@ -1332,7 +1409,7 @@ async function init() {
       return;
     }
 
-    const local = await chrome.storage.local.get(['l1Language', 'l2Language', 'showPhonetics', 'phoneticsMode', 'showTranslation', 'showGlossSaved', 'phoneticsScope', 'progressLevels']);
+    const local = await chrome.storage.local.get(['l1Language', 'l2Language', 'showPhonetics', 'phoneticsMode', 'showTranslation', 'showGlossSaved', 'phoneticsScope', 'progressLevels', 'showDefinition', 'quizMode', 'byeonggi', 'useTraditional', 'extensionDisplaySettings']);
     if (generation !== lifecycleGeneration || !panelOpen || !pageTranslationTabOpen) {
       log('[PAGE] init cancelled before preferences completed', { generation, lifecycleGeneration, panelOpen, pageTranslationTabOpen });
       maybeReinitAfterCancel();
@@ -1350,6 +1427,12 @@ async function init() {
       showPhonetics = local.showPhonetics !== false;
     }
     showGlossSaved = local.showGlossSaved !== false; // default on (apps/web parity)
+    // SPEC-135 EXT-31: interlinear definition / quiz / hanja / script.
+    const display = local.extensionDisplaySettings || {};
+    showDefinition = local.showDefinition === true || display.showDefinition === true;
+    quizMode = local.quizMode === true || display.quizMode === true;
+    byeonggi = local.byeonggi !== false && display.byeonggi !== false;
+    useTraditional = local.useTraditional === true || display.useTraditional === true;
     phoneticsScope = local.phoneticsScope === 'hard' ? 'hard' : 'all';
     const lv = (local.progressLevels || {})[l2Code];
     userLevel = (typeof lv === 'number' && lv >= 1 && lv <= 7) ? lv : 0;
@@ -1542,6 +1625,24 @@ function startPageContentScript() {
       // spans. No restoreTokens() + tokenizePage() round-trip — the spans keep
       // their click listeners, off-screen blocks stay untouched, and nothing
       // is re-fetched or re-tokenized.
+      reRenderTokenPhonetics();
+    }
+    if (area === 'local' && changes.showDefinition && enabled) {
+      showDefinition = changes.showDefinition.newValue === true;
+      reRenderTokenPhonetics();
+    }
+    if (area === 'local' && changes.quizMode && enabled) {
+      quizMode = changes.quizMode.newValue === true;
+      // A fresh quiz state: clear revealed blanks so the test restarts.
+      for (const span of document.querySelectorAll('span.lpv-page-token')) delete span.__quizRevealed;
+      reRenderTokenPhonetics();
+    }
+    if (area === 'local' && changes.byeonggi && enabled) {
+      byeonggi = changes.byeonggi.newValue !== false;
+      reRenderTokenPhonetics();
+    }
+    if (area === 'local' && changes.useTraditional && enabled) {
+      useTraditional = changes.useTraditional.newValue === true;
       reRenderTokenPhonetics();
     }
     if (area === 'local' && changes.phoneticsMode && enabled) {

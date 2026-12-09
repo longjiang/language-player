@@ -39,12 +39,21 @@ export interface ExtensionDisplaySettings {
   leading: number;
   phoneticsMode: PhoneticsMode;
   phoneticsScope: 'all' | 'hard';
+  /** SPEC-135 EXT-31: show a dictionary definition under every tokenized word. */
+  showDefinition: boolean;
+  /** SPEC-135 EXT-31: blank saved words in tokenized text for self-testing. */
+  quizMode: boolean;
+  /** SPEC-135 EXT-31: ko hanja / vi hán tự alongside the modern script. */
+  byeonggi: boolean;
+  /** SPEC-135 EXT-31 / EXT-11: zh script preference (true = traditional). */
+  useTraditional: boolean;
 }
 
 const DEFAULTS: ExtensionDisplaySettings = {
   // SPEC-135 EXT-19: translation display defaults on (web shared default).
   theme: 'system', showTranslation: true, showGlossSaved: true, typeFace: 'default', textSize: 24,
   translationSize: 0.75, leading: 1.5, phoneticsMode: 'above', phoneticsScope: 'all',
+  showDefinition: false, quizMode: false, byeonggi: true, useTraditional: false,
 };
 
 // Flat extension keys used to resolve locale-agnostic search terms per category
@@ -54,6 +63,8 @@ const SEARCH_TERMS: Record<SettingsCategory, string[]> = {
     'theme', 'light', 'dark', 'system', 'typeface', 'defaultTypeface', 'serif', 'sansSerif',
     'textSize', 'translationSize', 'leading', 'phonetics', 'above', 'replace', 'off',
     'scope', 'allWords', 'hardWords', 'showTranslation', 'showGlossSaved', 'quickGloss', 'gloss',
+    'characterSet', 'simplified', 'traditional', 'showInterlinearGloss', 'quizMode',
+    'showHanja', 'showHantu',
   ],
   playback: ['smoothScroll'],
   speech: ['voice', 'rate', 'speed'],
@@ -91,6 +102,7 @@ export function SettingsModal({ open, l2Code, onOpenChange, onThemeChange }: Set
     chrome.storage.local.get([
       'extensionDisplaySettings', 'theme', 'showTranslation', 'showGlossSaved', 'textSizePx', 'translationSize',
       'leading', 'typeFace', 'phoneticsMode', 'phoneticsScope',
+      'showDefinition', 'quizMode', 'byeonggi', 'useTraditional',
     ]).then((stored: any) => {
       log('[LP Extension] SettingsModal read chrome.storage.local keys:',
         Object.keys(stored).join(', ') || '(empty — settings will show defaults)');
@@ -106,6 +118,10 @@ export function SettingsModal({ open, l2Code, onOpenChange, onThemeChange }: Set
         typeFace: stored.typeFace || stored.extensionDisplaySettings?.typeFace || DEFAULTS.typeFace,
         phoneticsMode: stored.phoneticsMode || stored.extensionDisplaySettings?.phoneticsMode || DEFAULTS.phoneticsMode,
         phoneticsScope: stored.phoneticsScope || stored.extensionDisplaySettings?.phoneticsScope || DEFAULTS.phoneticsScope,
+        showDefinition: stored.showDefinition ?? stored.extensionDisplaySettings?.showDefinition ?? DEFAULTS.showDefinition,
+        quizMode: stored.quizMode ?? stored.extensionDisplaySettings?.quizMode ?? DEFAULTS.quizMode,
+        byeonggi: stored.byeonggi ?? stored.extensionDisplaySettings?.byeonggi ?? DEFAULTS.byeonggi,
+        useTraditional: stored.useTraditional ?? stored.extensionDisplaySettings?.useTraditional ?? DEFAULTS.useTraditional,
       });
     }).catch((err) => {
       logerr('[LP Extension] SettingsModal chrome.storage.local read failed — falling back to defaults:', err);
@@ -203,6 +219,11 @@ export function SettingsModal({ open, l2Code, onOpenChange, onThemeChange }: Set
         phoneticsMode: next.phoneticsMode,
         phoneticsScope: next.phoneticsScope,
         showPhonetics: next.phoneticsMode !== 'off',
+        // SPEC-135 EXT-31: flat keys the transcript/page reader consume.
+        showDefinition: next.showDefinition,
+        quizMode: next.quizMode,
+        byeonggi: next.byeonggi,
+        useTraditional: next.useTraditional,
       }).catch(() => {});
       if (patch.theme) onThemeChange(next.theme);
       return next;
@@ -449,6 +470,36 @@ function DisplaySettings({ settings, update, sampleText, sampleTranslation, samp
             <Segmented value={settings.phoneticsScope} onChange={(value) => update({ phoneticsScope: value as ExtensionDisplaySettings['phoneticsScope'] })} ariaLabel={t('scope')} options={[{ value: 'all', label: t('allWords') }, { value: 'hard', label: t('hardWords') }]} />
           </SettingBlock>
         )}
+      </Section>
+
+      {/* SPEC-135 EXT-31: the tokenized-text controls web exposes — character
+          set, interlinear definition, quiz mode and hanja/hán tự. They apply to
+          every tokenized surface (transcript, page reader), not just a reader. */}
+      <Section title={t('characterSet')}>
+        <SettingBlock label={t('characterSet')}>
+          <Segmented
+            value={settings.useTraditional ? 'traditional' : 'simplified'}
+            onChange={(value) => update({ useTraditional: value === 'traditional' })}
+            ariaLabel={t('characterSet')}
+            options={[{ value: 'simplified', label: t('simplified') }, { value: 'traditional', label: t('traditional') }]}
+          />
+        </SettingBlock>
+      </Section>
+
+      <Section title={t('showInterlinearGloss')}>
+        <ToggleRow label={t('showInterlinearGloss')} checked={settings.showDefinition} onCheckedChange={(checked) => update({ showDefinition: checked })} />
+      </Section>
+
+      <Section title={t('quizMode')}>
+        <ToggleRow label={t('quizMode')} checked={settings.quizMode} onCheckedChange={(checked) => update({ quizMode: checked })} />
+      </Section>
+
+      <Section title={baseCode(l2Code) === 'vi' ? t('showHantu') : t('showHanja')}>
+        <ToggleRow
+          label={baseCode(l2Code) === 'vi' ? t('showHantu') : t('showHanja')}
+          checked={settings.byeonggi}
+          onCheckedChange={(checked) => update({ byeonggi: checked })}
+        />
       </Section>
     </div>
   );

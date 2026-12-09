@@ -9,7 +9,7 @@
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import type { DictionaryEntry, LemmatizedToken } from '@langplayer/shared';
 import { glyphLangTag } from '@langplayer/shared';
-import { buildRuby, baseCode, subscribeToCache, enqueueLookupWords, sentenceContaining, shouldShowPhonetics, isRTL, katakanaToHiragana, mergePhraseTokens, getCachedEntryById, savedEntryReading } from '@langplayer/utils';
+import { buildRuby, baseCode, subscribeToCache, enqueueLookupWords, sentenceContaining, shouldShowPhonetics, isRTL, katakanaToHiragana, mergePhraseTokens, getCachedEntryById, savedEntryReading, getCachedEntries, resolveByeonggi } from '@langplayer/utils';
 import type { RubySegment } from '@langplayer/utils';
 import { Ellipsis } from './components/Icons';
 import { ProBanner } from './components/ProBanner';
@@ -27,6 +27,7 @@ import { t, getLocaleVersion, log, logwarn, logerr } from './i18n';
 import { applySpeechToUtterance, loadSpeechSettings, DEFAULT_PLAYBACK } from './extension-settings';
 import { collectLookupCache, type LookupCacheGroup } from './lookup-cache';
 import { RareGlyphText } from './rare-glyph';
+import { toTraditional, toSimplified } from './chinese-script';
 
 /** ADR-0034: free users see the first 10 transcript lines. */
 const FREE_TRANSCRIPT_LINES = 10;
@@ -111,6 +112,14 @@ interface TokenizedLineProps {
   hardWordsOnly?: boolean;
   /** Learner's proficiency level (1–7). Only used when hardWordsOnly. */
   userLevel?: number;
+  /** SPEC-135 EXT-31: show a dictionary definition under every tokenized word. */
+  showDefinition?: boolean;
+  /** SPEC-135 EXT-31: blank saved words for self-testing (tap to reveal). */
+  quizMode?: boolean;
+  /** SPEC-135 EXT-31: ko hanja / vi hán tự alongside the word. */
+  byeonggi?: boolean;
+  /** SPEC-135 EXT-31 / EXT-11: zh script preference (true = traditional). */
+  useTraditional?: boolean;
   onClickLine: () => void;
   onTokenClick: (token: LemmatizedToken) => void;
   /** Bumped when the shared dictionary cache is populated (batch lookup). */
@@ -123,7 +132,7 @@ interface TokenizedLineProps {
 }
 
 const TokenizedLine: React.FC<TokenizedLineProps> = React.memo(
-  ({ text, l2Code, l1Code, isActive, tokenizeAhead, showPhonetics, phoneticsMode, quickGloss = false, hardWordsOnly = false, userLevel = 0, onClickLine, onTokenClick, cacheVersion, selectionDictionary, onSelectionLookup }) => {
+  ({ text, l2Code, l1Code, isActive, tokenizeAhead, showPhonetics, phoneticsMode, quickGloss = false, hardWordsOnly = false, userLevel = 0, showDefinition = false, quizMode = false, byeonggi = false, useTraditional = false, onClickLine, onTokenClick, cacheVersion, selectionDictionary, onSelectionLookup }) => {
     const [visible, setVisible] = useState(false);
     const containerRef = useRef<HTMLSpanElement>(null);
     const { getTokens, isQueued, enqueue } = useBatchLemmatize();
@@ -245,6 +254,10 @@ const TokenizedLine: React.FC<TokenizedLineProps> = React.memo(
                 nextTokenIsSeparator={nextTokenIsSeparator}
                 hardWordsOnly={hardWordsOnly}
                 userLevel={userLevel}
+                showDefinition={showDefinition}
+                quizMode={quizMode}
+                byeonggi={byeonggi}
+                useTraditional={useTraditional}
                 onClickLine={onClickLine}
                 onTokenClick={onTokenClick}
                 cacheVersion={cacheVersion}
@@ -286,6 +299,11 @@ interface TokenSpanProps {
   hardWordsOnly?: boolean;
   /** Learner's proficiency level (1–7). Only used when hardWordsOnly. */
   userLevel?: number;
+  /** SPEC-135 EXT-31 display controls (see TokenSpanProps). */
+  showDefinition?: boolean;
+  quizMode?: boolean;
+  byeonggi?: boolean;
+  useTraditional?: boolean;
   onClickLine: () => void;
   onTokenClick: (token: LemmatizedToken) => void;
   /** Bumped when the shared dictionary cache is populated (batch lookup). */
@@ -293,7 +311,7 @@ interface TokenSpanProps {
 }
 
 const TokenSpan: React.FC<TokenSpanProps> = React.memo(
-  ({ token, l2Code, l1Code, isActive, showPhonetics, phoneticsMode, quickGloss = false, nextTokenIsSeparator = false, hardWordsOnly = false, userLevel = 0, onClickLine, onTokenClick, cacheVersion }) => {
+  ({ token, l2Code, l1Code, isActive, showPhonetics, phoneticsMode, quickGloss = false, nextTokenIsSeparator = false, hardWordsOnly = false, userLevel = 0, showDefinition = false, quizMode = false, byeonggi = false, useTraditional = false, onClickLine, onTokenClick, cacheVersion }) => {
     const { savedWordIdByForm } = useSavedWords();
 
     // Resolve the saved entry id (surface form first, then lemma forms) so the
@@ -305,6 +323,9 @@ const TokenSpan: React.FC<TokenSpanProps> = React.memo(
     // The batch lookup returns English definitions; for a saved word with quick
     // gloss on and l1 ≠ en, fetch the L1-translated definition individually.
     const [l1GlossDef, setL1GlossDef] = useState<string | null>(null);
+    /** SPEC-135 EXT-31: quiz mode reveals one blank per tap. */
+    const [quizRevealed, setQuizRevealed] = useState(false);
+    useEffect(() => { setQuizRevealed(false); }, [token.text]);
     useEffect(() => {
       if (!isSaved || !quickGloss || l1Code === 'en' || l1Code === baseCode(l2Code)) {
         setL1GlossDef(null);
@@ -355,6 +376,14 @@ const TokenSpan: React.FC<TokenSpanProps> = React.memo(
       || token.pronunciation
       || null;
     const l2Base = baseCode(l2Code);
+    // SPEC-135 EXT-31 quiz mode: a saved word renders as blanks until tapped.
+    const isQuizBlank = quizMode && isSaved && !quizRevealed;
+    // SPEC-135 EXT-31 / EXT-11: zh script preference applied at render (display
+    // only — tokenization/lookup keep the source text).
+    const hasHanChar = /[\u3400-\u4DBF\u4E00-\u9FFF]/.test(token.text);
+    const displayText = (l2Base === 'zh' && hasHanChar)
+      ? (useTraditional ? toTraditional(token.text) : toSimplified(token.text))
+      : token.text;
     const isJapanese = l2Base === 'ja';
     const hasKanji = /[\u3400-\u4DBF\u4E00-\u9FFF\u3005\u3006]/.test(token.text);
     const replaceReading = phoneticsMode === 'replace'
@@ -368,7 +397,7 @@ const TokenSpan: React.FC<TokenSpanProps> = React.memo(
       && showPhoneticsForWord
       && !!reading && reading !== token.text;
     const rubySegments: RubySegment[] | null = hasPhonetics
-      ? buildRuby(token.text, reading!, l2Code)
+      ? buildRuby(displayText, reading!, l2Code)
       : null;
 
     const lemmaTitle = token.lemmas.map((l) => l.lemma).join(', ');
@@ -381,23 +410,41 @@ const TokenSpan: React.FC<TokenSpanProps> = React.memo(
     const titleDef = quickGlossDef ?? getCachedQuickGloss(token, savedWordId, l2Code);
     const title = titleDef ? `${lemmaTitle} — ${titleDef}` : lemmaTitle;
 
+    // SPEC-135 EXT-31: interlinear definition under every tokenized word.
+    const interlinearDef = (showDefinition && !isQuizBlank)
+      ? (getCachedQuickGloss(token, savedWordId, l2Code) ?? null)
+      : null;
+
+    // SPEC-135 EXT-31: ko hanja / vi hán tự from the dictionary matches, via the
+    // shared resolver (saved entry wins, ambiguous matches add nothing).
+    let byeonggiText: string | null = null;
+    if (byeonggi && !isQuizBlank && (l2Base === 'ko' || l2Base === 'vi')) {
+      const savedEntryForHan = savedWordId ? getCachedEntryById(l2Base, savedWordId) : undefined;
+      for (const lemma of token.lemmas) {
+        const lookupTexts = lemma.lemma === lemma.lemma.toLowerCase()
+          ? [lemma.lemma]
+          : [lemma.lemma, lemma.lemma.toLowerCase()];
+        for (const lookupText of lookupTexts) {
+          const entries = getCachedEntries(l2Base, lookupText);
+          if (!entries || entries.length === 0) continue;
+          byeonggiText = resolveByeonggi({ base: l2Base, entries, savedEntry: savedEntryForHan ?? null });
+          break;
+        }
+        if (byeonggiText) break;
+      }
+    }
+
     // Saved-word highlight is scoped to the word content, never the gloss
     // (apps/web wordBgClass), so the inline `('def')` stays unhighlighted.
-    return (
+    const wordNode = (
       <span
-        className={`lpv-token ${isActive ? 'lpv-token-active' : ''}`}
-        title={title}
-        onClick={(e) => {
-          e.stopPropagation();
-          onTokenClick(token);
-        }}
+        className={`lpv-token-word${isSaved ? ' lpv-token-saved' : ''}${isQuizBlank ? ' lpv-token-quiz-blank' : ''}`}
+        lang={glyphLangTag(l2Base, false)}
+        dir={isRTL(l2Code) ? 'rtl' : 'ltr'}
       >
-        <span
-          className={`lpv-token-word${isSaved ? ' lpv-token-saved' : ''}`}
-          lang={glyphLangTag(l2Base, false)}
-          dir={isRTL(l2Code) ? 'rtl' : 'ltr'}
-        >
-          {phoneticText
+        {isQuizBlank
+          ? '＿'.repeat(Math.max(1, [...token.text].length))
+          : phoneticText
             ? <RareGlyphText text={phoneticText} />
             : rubySegments
               ? rubySegments.map((seg, j) =>
@@ -410,9 +457,41 @@ const TokenSpan: React.FC<TokenSpanProps> = React.memo(
                     <React.Fragment key={j}><RareGlyphText text={seg.text} /></React.Fragment>
                   ),
                 )
-              : <RareGlyphText text={token.text} />}
-        </span>
-        {quickGlossDef && (
+              : <RareGlyphText text={displayText} />}
+      </span>
+    );
+
+    const annotatedWord = (
+      <>
+        {wordNode}
+        {byeonggiText && !isQuizBlank && (
+          <span className="lpv-token-byeonggi select-none" lang={glyphLangTag(l2Base, false)}>{byeonggiText}</span>
+        )}
+      </>
+    );
+
+    return (
+      <span
+        className={`lpv-token ${isActive ? 'lpv-token-active' : ''}`}
+        title={title}
+        onClick={(e) => {
+          e.stopPropagation();
+          // SPEC-135 EXT-31: a quiz blank reveals on tap instead of opening the
+          // dictionary popup (web quiz-mode behavior).
+          if (isQuizBlank) {
+            setQuizRevealed(true);
+            return;
+          }
+          onTokenClick(token);
+        }}
+      >
+        {interlinearDef ? (
+          <span className="lpv-token-stack">
+            <span className="lpv-token-top">{annotatedWord}</span>
+            <span className="lpv-token-definition select-none" lang={l1Code}>{interlinearDef}</span>
+          </span>
+        ) : annotatedWord}
+        {quickGlossDef && !isQuizBlank && (
           <span lang={l1Code} className="lpv-token-gloss select-none">
             {' (‘'}
             {quickGlossDef}
@@ -446,6 +525,11 @@ interface CueLineProps {
   hardWordsOnly?: boolean;
   /** Learner's proficiency level (1–7). Only used when hardWordsOnly. */
   userLevel?: number;
+  /** SPEC-135 EXT-31 display controls (see TokenSpanProps). */
+  showDefinition?: boolean;
+  quizMode?: boolean;
+  byeonggi?: boolean;
+  useTraditional?: boolean;
   onSeekTo: (timeSec: number) => void;
   onTokenClick: (token: LemmatizedToken, cue: SubtitleCue) => void;
   /** L1 translation text (empty string if not available/disabled) */
@@ -468,7 +552,7 @@ interface CueLineProps {
 }
 
 const CueLine: React.FC<CueLineProps> = React.memo(
-  ({ cue, index, isActive, tokenizeAhead, isPro, l2Code, l1Code, showPhonetics, phoneticsMode, quickGloss = false, hardWordsOnly = false, userLevel = 0, onSeekTo, onTokenClick, translation, translationLoading = false, showTranslation, onExplainLine, explainLoading, localeVersion, cacheVersion, selectionDictionary, onSelectionLookup }) => {
+  ({ cue, index, isActive, tokenizeAhead, isPro, l2Code, l1Code, showPhonetics, phoneticsMode, quickGloss = false, hardWordsOnly = false, userLevel = 0, showDefinition = false, quizMode = false, byeonggi = false, useTraditional = false, onSeekTo, onTokenClick, translation, translationLoading = false, showTranslation, onExplainLine, explainLoading, localeVersion, cacheVersion, selectionDictionary, onSelectionLookup }) => {
     const [menuOpen, setMenuOpen] = useState(false);
     const menuRef = useRef<HTMLDivElement>(null);
 
@@ -530,6 +614,10 @@ const CueLine: React.FC<CueLineProps> = React.memo(
             quickGloss={quickGloss}
             hardWordsOnly={hardWordsOnly}
             userLevel={userLevel}
+            showDefinition={showDefinition}
+            quizMode={quizMode}
+            byeonggi={byeonggi}
+            useTraditional={useTraditional}
             onClickLine={handleClick}
             onTokenClick={handleTokenClickWithCue}
             cacheVersion={cacheVersion}
@@ -638,6 +726,11 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
   /** Phonetics scope: 'all' or 'hard' (Hard words only). Drives the per-word
    *  difficulty gate (apps/web token-span.tsx parity). */
   const [phoneticsScope, setPhoneticsScope] = useState<'all' | 'hard'>('all');
+  /** SPEC-135 EXT-31: tokenized-text display controls, shared by every surface. */
+  const [showDefinition, setShowDefinition] = useState(false);
+  const [quizMode, setQuizMode] = useState(false);
+  const [byeonggi, setByeonggi] = useState(true);
+  const [useTraditional, setUseTraditional] = useState(false);
   /** Learner's proficiency level (1–7) for the current L2, from progressLevels.
    *  0 = not set → hard-words scope shows all words. */
   const [userLevel, setUserLevel] = useState(0);
@@ -663,7 +756,7 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
   // Load saved preferences
   useEffect(() => {
     try {
-      chrome.storage.local.get(['showPhonetics', 'phoneticsMode', 'showTranslation', 'showGlossSaved', 'textScale', 'extensionPlaybackSettings', 'extensionDisplaySettings', 'textSizePx', 'translationSize', 'leading', 'typeFace', 'phoneticsScope', 'progressLevels'], (result) => {
+      chrome.storage.local.get(['showPhonetics', 'phoneticsMode', 'showTranslation', 'showGlossSaved', 'textScale', 'extensionPlaybackSettings', 'extensionDisplaySettings', 'textSizePx', 'translationSize', 'leading', 'typeFace', 'phoneticsScope', 'progressLevels', 'showDefinition', 'quizMode', 'byeonggi', 'useTraditional'], (result) => {
         log('[PAGE] loaded prefs:', JSON.stringify(result));
         if (result.showPhonetics !== undefined) setShowPhonetics(result.showPhonetics);
         if (result.phoneticsMode !== undefined) {
@@ -697,6 +790,16 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
           translationSize: readDisplay('translationSize', 'translationSize', 0.75),
           leading: readDisplay('leading', 'leading', 1.5),
         });
+        // SPEC-135 EXT-31: interlinear definition / quiz / hanja / script.
+        const displayObject = result.extensionDisplaySettings as Record<string, unknown> | undefined;
+        setShowDefinition((result as Record<string, unknown>).showDefinition === true
+          || displayObject?.showDefinition === true);
+        setQuizMode((result as Record<string, unknown>).quizMode === true
+          || displayObject?.quizMode === true);
+        setByeonggi((result as Record<string, unknown>).byeonggi !== false
+          && displayObject?.byeonggi !== false);
+        setUseTraditional((result as Record<string, unknown>).useTraditional === true
+          || displayObject?.useTraditional === true);
         if (result.showTranslation !== undefined) setShowTranslation(result.showTranslation);
         if (result.showGlossSaved !== undefined) setShowGlossSaved(result.showGlossSaved !== false);
         if (result.textScale !== undefined) setTextScale(result.textScale);
@@ -722,6 +825,10 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
           leading: typeof display.leading === 'number' ? display.leading : prev.leading,
         }));
       }
+      if (changes.showDefinition) setShowDefinition(changes.showDefinition.newValue === true);
+      if (changes.quizMode) setQuizMode(changes.quizMode.newValue === true);
+      if (changes.byeonggi) setByeonggi(changes.byeonggi.newValue !== false);
+      if (changes.useTraditional) setUseTraditional(changes.useTraditional.newValue === true);
       if (changes.phoneticsMode) {
         const raw = changes.phoneticsMode.newValue;
         const mode: PhoneticsMode = raw === 'replace' ? 'replace' : raw === 'off' ? 'off' : 'above';
@@ -973,6 +1080,10 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
             quickGloss={showGlossSaved}
             hardWordsOnly={hardWordsOnly}
             userLevel={effectiveUserLevel}
+            showDefinition={showDefinition}
+            quizMode={quizMode}
+            byeonggi={byeonggi}
+            useTraditional={useTraditional}
             onSeekTo={handleSeekTo}
             onTokenClick={handleTokenClick}
             translation={translated.get(i) || ''}

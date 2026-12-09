@@ -1055,5 +1055,20 @@
   },
   "clearSearch": {
     "message": "مسح البحث"
+  },
+  "characterSet": {
+    "message": "مجموعة الأحرف"
+  },
+  "showInterlinearGloss": {
+    "message": "إظهار التفسير البيني"
+  },
+  "quizMode": {
+    "message": "وضع الاختبار"
+  },
+  "showHanja": {
+    "message": "إظهار الهانجا"
+  },
+  "showHantu": {
+    "message": "إظهار هان تو"
   }
 }

@@ -1055,5 +1055,20 @@
   },
   "clearSearch": {
     "message": "Zoekopdracht wissen"
+  },
+  "characterSet": {
+    "message": "Tekenset"
+  },
+  "showInterlinearGloss": {
+    "message": "Toon interlineaire glos"
+  },
+  "quizMode": {
+    "message": "Quizmodus"
+  },
+  "showHanja": {
+    "message": "Hanja tonen"
+  },
+  "showHantu": {
+    "message": "Hán Tự tonen"
   }
 }

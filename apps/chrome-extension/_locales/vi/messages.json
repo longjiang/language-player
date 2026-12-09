@@ -1055,5 +1055,20 @@
   },
   "clearSearch": {
     "message": "Xóa tìm kiếm"
+  },
+  "characterSet": {
+    "message": "Bộ ký tự"
+  },
+  "showInterlinearGloss": {
+    "message": "Hiển thị chú giải xen dòng"
+  },
+  "quizMode": {
+    "message": "Chế độ Đố vui"
+  },
+  "showHanja": {
+    "message": "Hiển thị Hanja"
+  },
+  "showHantu": {
+    "message": "Hiển thị Hán Tự"
   }
 }

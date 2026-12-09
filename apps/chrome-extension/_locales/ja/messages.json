@@ -1055,5 +1055,20 @@
   },
   "clearSearch": {
     "message": "検索をクリア"
+  },
+  "characterSet": {
+    "message": "文字セット"
+  },
+  "showInterlinearGloss": {
+    "message": "行間グロスを表示"
+  },
+  "quizMode": {
+    "message": "クイズモード"
+  },
+  "showHanja": {
+    "message": "漢字を表示"
+  },
+  "showHantu": {
+    "message": "漢字を表示"
   }
 }

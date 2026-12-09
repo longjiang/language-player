@@ -1055,5 +1055,20 @@
   },
   "clearSearch": {
     "message": "清除搜索"
+  },
+  "characterSet": {
+    "message": "字符集"
+  },
+  "showInterlinearGloss": {
+    "message": "显示行间释义"
+  },
+  "quizMode": {
+    "message": "测验模式"
+  },
+  "showHanja": {
+    "message": "显示汉字"
+  },
+  "showHantu": {
+    "message": "显示汉字"
   }
 }

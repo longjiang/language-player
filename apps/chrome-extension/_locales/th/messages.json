@@ -1055,5 +1055,20 @@
   },
   "clearSearch": {
     "message": "ล้างการค้นหา"
+  },
+  "characterSet": {
+    "message": "ชุดอักขระ"
+  },
+  "showInterlinearGloss": {
+    "message": "แสดงคำแปลระหว่างบรรทัด"
+  },
+  "quizMode": {
+    "message": "โหมดทดสอบ"
+  },
+  "showHanja": {
+    "message": "แสดงฮันจา"
+  },
+  "showHantu": {
+    "message": "แสดงหั่นตือ"
   }
 }

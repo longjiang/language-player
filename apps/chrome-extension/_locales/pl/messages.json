@@ -1055,5 +1055,20 @@
   },
   "clearSearch": {
     "message": "Wyczyść wyszukiwanie"
+  },
+  "characterSet": {
+    "message": "Zestaw znaków"
+  },
+  "showInterlinearGloss": {
+    "message": "Pokaż glosę międzywierszową"
+  },
+  "quizMode": {
+    "message": "Tryb Quizu"
+  },
+  "showHanja": {
+    "message": "Pokaż Hanja"
+  },
+  "showHantu": {
+    "message": "Pokaż Hán Tự"
   }
 }

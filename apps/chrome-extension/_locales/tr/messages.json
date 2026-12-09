@@ -1055,5 +1055,20 @@
   },
   "clearSearch": {
     "message": "Aramayı temizle"
+  },
+  "characterSet": {
+    "message": "Karakter seti"
+  },
+  "showInterlinearGloss": {
+    "message": "Satır Arası Anlamı Göster"
+  },
+  "quizMode": {
+    "message": "Test Modu"
+  },
+  "showHanja": {
+    "message": "Hanja'yı Göster"
+  },
+  "showHantu": {
+    "message": "Hán Tự'yu Göster"
   }
 }

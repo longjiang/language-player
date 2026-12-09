@@ -1055,5 +1055,20 @@
   },
   "clearSearch": {
     "message": "清除搜尋"
+  },
+  "characterSet": {
+    "message": "字元集"
+  },
+  "showInterlinearGloss": {
+    "message": "顯示行間釋義"
+  },
+  "quizMode": {
+    "message": "測驗模式"
+  },
+  "showHanja": {
+    "message": "顯示漢字"
+  },
+  "showHantu": {
+    "message": "顯示漢字"
   }
 }

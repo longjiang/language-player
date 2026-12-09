@@ -1668,3 +1668,44 @@ body.lpv-panel-open disney-web-player-ui {
   color: hsl(var(--lpv-muted-foreground));
   vertical-align: baseline;
 }
+
+/* ── Tokenized-text display controls (SPEC-135 EXT-31) ─────────────────── */
+
+/* Interlinear definition: word (+hanja) stacked above the definition. */
+.lpv-token-stack,
+.lpv-page-token[data-has-def="1"] {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: bottom;
+}
+
+.lpv-token-top,
+.lpv-page-token-top {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.1em;
+}
+
+.lpv-token-definition,
+.lpv-page-token-definition {
+  font-size: 0.55em;
+  line-height: 1;
+  color: hsl(var(--lpv-muted-foreground) / 0.7);
+  white-space: nowrap;
+}
+
+/* Byeonggi: hanja (ko) / hán tự (vi) beside the modern-script word. */
+.lpv-token-byeonggi,
+.lpv-page-byeonggi {
+  margin-left: 0.1em;
+  font-size: 0.55em;
+  line-height: 1;
+  color: hsl(var(--lpv-muted-foreground) / 0.7);
+}
+
+/* Quiz blank: saved words hidden until tapped. */
+.lpv-token-quiz-blank {
+  color: hsl(var(--lpv-muted-foreground));
+  letter-spacing: 0.04em;
+}

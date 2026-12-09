@@ -1055,5 +1055,20 @@
   },
   "clearSearch": {
     "message": "Hapus pencarian"
+  },
+  "characterSet": {
+    "message": "Set karakter"
+  },
+  "showInterlinearGloss": {
+    "message": "Tampilkan glosa antarbaris"
+  },
+  "quizMode": {
+    "message": "Mode Kuis"
+  },
+  "showHanja": {
+    "message": "Tampilkan Hanja"
+  },
+  "showHantu": {
+    "message": "Tampilkan Hán Tự"
   }
 }
