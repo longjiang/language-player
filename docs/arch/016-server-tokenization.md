@@ -798,6 +798,7 @@ Non-Latin scripts get Latin transliteration via `romanize.py`. The romanization 
 | Armenian (`hy`, `hye`) | Armenian | ISO 9985 | `_HY_MAP` char lookup |
 | Georgian (`ka`) | Georgian (Mkhedruli) | ISO 9984 | `_KA_MAP` char lookup |
 | Thai (`th`, `tha`) | Thai | Paiboon+ (tone-marked learner romanization) | `thai_g2p.thai_romanize_tone_marked()` via `thaiphon` |
+| Hindi (`hi`, `hin`) | Devanagari | ISO 15919-style (transliteration; inherent vowel written) | `romanize_hi()` state machine |
 
 ### Korean Romanization Details
 
@@ -813,6 +814,12 @@ Defaults: lowercase, pronunciation rules on, no hyphens.
 Known tradeoff: koroman does no morphological analysis, so proper-noun exceptions romanize by pronunciation rather than orthography (`묵호 → muko`, `집현전 → jipyeonjeon`).
 
 > **History**: this replaced a hand-written Hangul decomposer (`_romanize_korean`) whose output was not standard RR (e.g. `jotahapnida`, `eopsda`, `dalkgogi`). Commit `39bd078` (server).
+
+### Hindi Romanization Details
+
+Devanagari consonants carry an **inherent vowel** (`क` is `ka`, not `k`), so Hindi cannot use a flat character map like the Cyrillic/Greek/Armenian/Georgian romanizers. `romanize_hi()` is a small state machine: it emits a consonant's base, then a following virama (`्`) suppresses the inherent `a`, a following vowel sign (matra) replaces it, and anything else keeps `a`. Consonant+nukta pairs (`क़ → q`, `ड़ → ṛ`, …) are consumed as one unit before that lookahead; ZWJ/ZWNJ and variation selectors are stripped first so they cannot break it; anusvara `ं → ṁ`, chandrabindu `ँ → m̐`, visarga `ः → ḥ`, avagraha `ऽ → ʼ`. It is ISO 15919-style — a transliteration, so the inherent vowel is written (`राम → rāma`), not a schwa-deleted pronunciation transcription.
+
+Registered for both `hi` and `hin`; Hindi reaches it through `lemmatize_spacy` → `_normalize_spacy` → `_romanize_if_needed`, so no lemmatizer change was needed and no cache namespace was bumped (the video cache stores raw lemmatizer output and normalization runs per request — ARCH-034). Keep `test_romanize.py`'s Hindi corpus byte-identical to `apps/mobile/lib/romanize.test.ts` (ARCH-018).
 
 **Not romanized by `romanize.py`**: Chinese (uses pinyin directly from
 jieba), Japanese (uses katakana from MeCab), Arabic (uses Buckwalter/SAMPA
@@ -1006,7 +1013,7 @@ For a comprehensive per-language mapping, see `lemmatize_unified.py:LEMMATIZER_R
 
 > **Japanese reading form in the UI**: this table's "Yes (katakana)" is the token `pronunciation` field MeCab returns. Ruby renders it as **hiragana furigana over the kanji only** — `katakanaToHiragana()` + `buildRuby()`, kana left unannotated — on web, mobile and the extension. The canonical ruby language list (which languages render a pronunciation guide, which do not) is [SPEC-136](../specs/136-ruby-pronunciation-guides.md).
 
-> **Notable omissions from unified pipeline**: Klingon, Hebrew, Hindi, and ~150 other languages use the `_fallback_lemmatize` regex split. Han variants, Thai/Khmer/Lao/Tibetan, and Vietnamese are now registered (see Language Classes & Segmentation Ladder). Hindi is decided to be ruby-bearing (SPEC-136); its Devanagari reading is not implemented yet.
+> **Notable omissions from unified pipeline**: Klingon, Hebrew, Hindi, and ~150 other languages use the `_fallback_lemmatize` regex split. Han variants, Thai/Khmer/Lao/Tibetan, and Vietnamese are now registered (see Language Classes & Segmentation Ladder). Hindi is ruby-bearing and romanized now (`romanize_hi`, ISO 15919-style; see Romanization § Hindi Romanization Details), matching [SPEC-136](../specs/136-ruby-pronunciation-guides.md).
 
 ---
 
