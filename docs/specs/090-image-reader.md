@@ -200,15 +200,18 @@ but not on this device is listed as an **online-only** card. Rules for those car
   (≤ 2 MiB, the downscaled OCR copy); a server-generated thumbnail would save
   bandwidth but needs a Flask endpoint and image processing on the host, so it is
   deliberately not part of this change.
-- **An image that is not on the shelf says so (revised 2026-12-09).** A local image
-  whose key is missing from the account's shelf gets a *Not synced* strip on its rail
-  thumbnail; clicking it retries the upload. Without it a failed upload looked exactly
-  like a synced image, and the only symptom was that the other devices disagreed — the
-  complaint that started this. The signal is **the shelf list, not the entry's
-  `sha256`**: mobile backfills that hash by hashing the local copy, so a hash proves the
+- **A failed upload says so (revised 2026-12-09).** A local image whose key is missing from the
+  account's shelf gets a *Not synced* strip on its rail thumbnail, and clicking it retries.
+  Without it a failed upload looked exactly like a synced image, and the only symptom was that
+  the other devices disagreed — the complaint that started this. This is the **only** state that
+  shows the strip: an over-limit, too-large or unconfirmed image is refused at add time and never
+  reaches the gallery (SPEC-130 § States of a shelf item). The signal is **the shelf list, not the
+  entry's `sha256`**: mobile backfills that hash by hashing the local copy, so a hash proves the
   key, not the upload (`isImageUnsynced` in `packages/shared/src/constants.ts`). A retry
-  deliberately passes no `knownSha256` — that path only refreshes an existing row's
-  metadata — and the strip clears once the refresh shows the row.
+  deliberately passes no `knownSha256` — that path only refreshes an existing row's metadata — and
+  the strip clears once the refresh shows the row. The upload also retries automatically on the
+  next open and when the connection returns (SPEC-130 § Import), so the strip is a last resort,
+  not the only recovery.
 - **The shelf list is read once the session has resolved.** `useShelf` fetched
   `/books` from a mount effect, i.e. while NextAuth was still resolving the
   session, so the request carried no bearer token, Flask answered
@@ -389,12 +392,11 @@ the user before showing text read from an image it judged unreadable.
   until the user answers: the reader pane shows the pending state, not the
   transcription, and the image is **not** uploaded to the shelf (SPEC-130) until
   it is accepted — so a cancelled image never leaves a shelf row behind.
-- **Cancel removes the image from the gallery** (the user's decision): the
-  thumbnail goes away with it. Dismissing the dialog without answering keeps the
-  image in the pending state — it is not a silent "yes".
-- **The pending state survives a reload.** It is persisted with the gallery entry
-  (`unconfirmed`), so a refresh does not quietly reveal text the user was never
-  shown; the entry reopens in the pending state with the same two buttons.
+- **Closing or cancelling removes the image from the gallery (revised 2026-12-09).** The user
+  must either force the transcription ("Use it anyway") or close the image; there is no third
+  outcome that leaves an unconfirmed image sitting in the gallery. The dialog cannot be dismissed
+  into a lingering pending state, and the pending state is no longer persisted (`unconfirmed` is
+  gone with it): a rejected image leaves neither a thumbnail nor a gallery entry.
 - **Both apps implement it identically** (web `image-reader/page.tsx`, mobile
   `app/(tabs)/(reading)/image-reader.tsx`), sharing the prompt and the parser.
 - **Logging** (`log`, level 3): the parsed verdict with its title, whether the

@@ -223,13 +223,26 @@ and the item stays usable locally.
 
 | State | Meaning | Shown as |
 |---|---|---|
-| **Local only** | On this device; not uploaded (for example, a failed upload or an over-limit item) | No cloud icon; counts toward the device-side limit |
 | **Importing** | In the import progress bar | The single progress bar on the card |
 | **Online only** | On the server; no local copy on this device | Cloud icon; tap downloads then opens |
 | **Available offline** | Server copy and a local copy on this device | **Small green check** |
 | **Upload failed** | Upload stopped; retried on next open or when online | Warning icon with retry; the local copy still works |
 | **Unreadable** | Local copy missing or corrupt, server copy present | Re-downloads on open; ADR-0049 path if the server copy also fails |
-| **Over plan limit** | Local only and over the limit for its language (§ Pro Gate) | "Over your plan limit — upgrade to sync" |
+
+**There is no generic "local only" state (revised 2026-12-09).** An item that should not sync is
+**not admitted**: it is refused before it enters the shelf, with the reason and, for the plan limit,
+the upgrade explanation. The states that used to be described as local-only are now refusals:
+
+- **Over the plan limit** — refused at add time; the item is not added, so it never appears in the
+  gallery with a "not synced" badge (§ Pro Gate).
+- **Too large** — refused at add time after measuring the post-downscale size; not added (§ Image
+  cap).
+- **Pending an answer** (an image the model judged unreadable) — the image is only kept once the
+  user accepts the transcription; closing or cancelling removes it (SPEC-090 § Low-quality images).
+
+The one remaining local-only case is a **failed upload**: the item is kept locally, marked *Upload
+failed*, and retried automatically on next open and when the connection returns. It is never
+removed because an upload failed (§ Import).
 
 Availability is **device state**, not synced. The offline set is not written to the server.
 
@@ -275,8 +288,8 @@ shelf. It is a toggle, so the same row never appears twice:
 - **Make online only** — for an *Available offline* item; deletes the **local** copy on this
   device only. The server copy and other devices are untouched. The green check goes away.
 
-A *Local only* item (never uploaded) shows **no** availability entry: it has no server copy, so
-"make online only" would delete the only copy there is. Both icons are clouds
+An *Upload failed* item shows **no** availability entry: it has no server copy, so "make online
+only" would delete the only copy there is. Both icons are clouds
 (`CloudDownload` / `Cloud`) — the action is about where the copy lives, not about connectivity.
 
 **Opening is a card tap, never a menu action.** A menu choice downloads or removes without
@@ -396,7 +409,11 @@ removed.
 ### Over the limit (not a downgrade)
 
 - Items already on the shelf are not removed by the limit itself. The limit blocks **adding**.
-- A local-only item over the limit is shown as **Over plan limit** and is not uploaded.
+- An add that would exceed the limit is refused **on the device, before the item enters the
+  gallery**, with the upgrade message; nothing is stored. The server's `403 book_limit_reached` at
+  upload init stays as the backstop, but it is no longer the way the user learns about the limit.
+- A duplicate of an item already on the shelf is allowed at the limit (D10), so the refusal only
+  applies when the new bytes are not already on the account.
 
 ### Advertising (required wherever free and Pro are compared)
 
@@ -439,7 +456,8 @@ The image reader's shelf is the gallery (SPEC-090). Sync differs from ebooks in 
 
 **Image cap (D4).** The cap is the post-downscale size budget, `IMAGE_OCR_MAX_PAYLOAD_BYTES`
 (2 MB as a data URL). The binary limit is **2 MiB**. A file that cannot be downscaled under it is
-not uploaded and is shown as **Over plan limit** or **Too large**, as with ebooks.
+refused at add time — nothing is stored, so it is never shown as an over-limit item later (§ Pro
+Gate).
 
 **Prerequisite (Phase 0):** mobile's image gallery is not persisted (SPEC-090 § Persistence). It
 must gain a persistent store (file-backed, like `epub_library/`) before it can sync. Web already
