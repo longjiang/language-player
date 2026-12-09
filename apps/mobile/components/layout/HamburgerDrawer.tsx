@@ -11,16 +11,18 @@ import { BookMarked, BookOpen, BookText, Clapperboard, Gauge, ClipboardCheck, Co
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { SIDEBAR_EDGE_MARGIN } from '@/components/ui/sidebar';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { navGroupsFor, type NavIcon } from './nav-groups';
+import { hasTextbookForL2 } from '@langplayer/textbooks';
+import { navGroupsFor, type NavRouteId } from '@langplayer/shared';
 
 const ICON_COLOR = ICON_MUTED;
 
-// Nav structure lives in `nav-groups.ts`, shared with `NavBar` (the ≥768 header
-// nav) so the two surfaces can't drift apart. Icons are mapped per surface here.
+// Nav items, gating and mobile paths come from `@langplayer/shared` (ADR-0060),
+// shared with `NavBar` (the ≥768 header nav). Icons are mapped per surface here.
 
 // Icons matching Next.js NAV_ICONS (apps/web/src/components/layout/header.tsx),
-// keyed by the shared semantic `NavIcon` from `nav-groups.ts`.
-const NAV_ICONS: Record<NavIcon, React.JSX.Element> = {
+// keyed by the shared `NavRouteId`. Partial: routes this surface never renders
+// (today: web-only `grammar`) have no mobile icon and are filtered out upstream.
+const NAV_ICONS: Partial<Record<NavRouteId, React.JSX.Element>> = {
   explore: <Compass size={16} color={ICON_COLOR} />,
   'live-tv': <Tv size={16} color={ICON_COLOR} />,
   'tv-shows': <Clapperboard size={16} color={ICON_COLOR} />,
@@ -52,8 +54,12 @@ export function HamburgerDrawer({ open, onClose, headerHeight }: HamburgerDrawer
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
   const drawerWidth = Math.min(256, screenWidth * 0.6);
-  // Tasks is textbook-only; see navGroupsFor.
-  const navGroups = navGroupsFor(l2Lang.code);
+  // Tasks is textbook-only; the gating lives in the shared registry (ADR-0060).
+  const navGroups = navGroupsFor({
+    l2: l2Lang.code,
+    platform: 'mobile',
+    hasTextbook: hasTextbookForL2(l2Lang.code),
+  });
 
   // Hidden position: fully off the right edge (resting position is
   // right: SIDEBAR_EDGE_MARGIN), so the floating panel clears the screen.
@@ -130,7 +136,7 @@ export function HamburgerDrawer({ open, onClose, headerHeight }: HamburgerDrawer
                     router.push(link.href as any);
                   }}
                 >
-                  <View className="opacity-100">{NAV_ICONS[link.icon]}</View>
+                  <View className="opacity-100">{NAV_ICONS[link.route]}</View>
                   <Text className="text-sm text-foreground">{t(link.key)}</Text>
                 </Pressable>
               ))}

@@ -222,7 +222,7 @@ stored.
   item in the Study group on both mobile surfaces — the drawer
   (`apps/mobile/components/layout/HamburgerDrawer.tsx`) and the persistent header nav at
   ≥768 (`NavBar.tsx`) — both reading the shared
-  `apps/mobile/components/layout/nav-groups.ts` list, icon `Route`.
+  `packages/shared/src/nav.ts` registry (ADR-0060), icon `Route`.
 - `learning-path` is added to `UNIVERSAL_PAGE_PATTERNS` in
   `apps/web/src/lib/language-data.ts`, so switching L2 stays on the path instead of
   bouncing to Explore.

@@ -7,13 +7,15 @@ import { useT } from '@/hooks/use-t';
 import { ChevronDown } from 'lucide-react-native';
 import { ICON_MUTED, ICON_PRIMARY } from '@/lib/theme-colors';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { navGroupsFor, type NavIcon } from './nav-groups';
+import { hasTextbookForL2 } from '@langplayer/textbooks';
+import { navGroupsFor, type NavRouteId } from '@langplayer/shared';
 
 /**
- * SF Symbol per nav icon. Android's PopupMenu renders text only, so this map is
- * used on iOS exclusively.
+ * SF Symbol per nav route. Android's PopupMenu renders text only, so this map is
+ * used on iOS exclusively. The list itself, its gating and the mobile paths come
+ * from `@langplayer/shared` (ADR-0060) — there is no local copy to drift.
  */
-const SF_SYMBOLS: Record<NavIcon, string> = {
+const SF_SYMBOLS: Partial<Record<NavRouteId, string>> = {
   explore: 'safari',
   'live-tv': 'tv',
   'tv-shows': 'play.rectangle',
@@ -37,16 +39,18 @@ const SF_SYMBOLS: Record<NavIcon, string> = {
  * (iOS) / PopupMenu (Android) anchored to the group button. Mirrors web
  * Header's md+ dropdowns.
  *
- * The link list lives in `nav-groups.ts` and is shared with `HamburgerDrawer`,
- * so the tablet surface can no longer drift behind the phone drawer (SPEC-052
- * Phase 3 requires the same groups and destinations at ≥768). Phones keep the
- * hamburger drawer.
+ * The items are shared with `HamburgerDrawer` through the registry, so the
+ * tablet surface cannot fall behind the phone drawer (SPEC-052 Phase 3).
  */
 export function NavBar() {
   const t = useT();
   const { l2Lang } = useLanguage();
-  // Tasks is textbook-only and Word List/Level Test need word-list data; see navGroupsFor.
-  const navGroups = navGroupsFor(l2Lang.code);
+  // Tasks is textbook-only; the gating lives in the shared registry (ADR-0060).
+  const navGroups = navGroupsFor({
+    l2: l2Lang.code,
+    platform: 'mobile',
+    hasTextbook: hasTextbookForL2(l2Lang.code),
+  });
 
   const navigate = (href: string) => {
     // NOTE: tapping "Epub Reader" no longer closes an open book from the nav
@@ -67,7 +71,7 @@ export function NavBar() {
           actions={group.links.map((link) => ({
             id: link.href,
             title: t(link.key),
-            image: Platform.OS === 'ios' ? (SF_SYMBOLS[link.icon] as any) : undefined,
+            image: Platform.OS === 'ios' ? (SF_SYMBOLS[link.route] as any) : undefined,
             imageColor: ICON_PRIMARY,
           }))}
         >
