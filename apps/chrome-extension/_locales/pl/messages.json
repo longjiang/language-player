@@ -1070,5 +1070,8 @@
   },
   "showHantu": {
     "message": "Pokaż Hán Tự"
+  },
+  "stop": {
+    "message": "Zatrzymaj"
   }
 }

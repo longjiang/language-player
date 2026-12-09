@@ -1070,5 +1070,8 @@
   },
   "showHantu": {
     "message": "Hán Tự'yu Göster"
+  },
+  "stop": {
+    "message": "Durdur"
   }
 }

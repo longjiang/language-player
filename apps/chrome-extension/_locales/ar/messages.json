@@ -1070,5 +1070,8 @@
   },
   "showHantu": {
     "message": "إظهار هان تو"
+  },
+  "stop": {
+    "message": "إيقاف"
   }
 }

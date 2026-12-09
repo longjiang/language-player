@@ -1070,5 +1070,8 @@
   },
   "showHantu": {
     "message": "显示汉字"
+  },
+  "stop": {
+    "message": "停止"
   }
 }

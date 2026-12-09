@@ -1070,5 +1070,8 @@
   },
   "showHantu": {
     "message": "แสดงหั่นตือ"
+  },
+  "stop": {
+    "message": "หยุด"
   }
 }

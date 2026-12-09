@@ -1070,5 +1070,8 @@
   },
   "showHantu": {
     "message": "漢字を表示"
+  },
+  "stop": {
+    "message": "停止"
   }
 }

@@ -1070,5 +1070,8 @@
   },
   "showHantu": {
     "message": "Mostra Hán Tự"
+  },
+  "stop": {
+    "message": "Ferma"
   }
 }

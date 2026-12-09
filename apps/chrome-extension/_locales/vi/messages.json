@@ -1070,5 +1070,8 @@
   },
   "showHantu": {
     "message": "Hiển thị Hán Tự"
+  },
+  "stop": {
+    "message": "Dừng"
   }
 }

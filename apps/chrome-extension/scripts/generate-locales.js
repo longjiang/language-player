@@ -43,6 +43,7 @@ const CSV_LOOKUP = {
   'clearSearch': 'msg.clear_search',
   'regenerate': 'action.regenerate',
   'send': 'action.send',
+  'stop': 'action.stop',
   'askFollowUp': 'placeholder.ask_follow_up',
   'aiChatReplyFailed': 'msg.ai_chat_reply_failed',
   'bingImages': 'external.bing_images',

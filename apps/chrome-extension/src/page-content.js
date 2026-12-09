@@ -17,6 +17,7 @@ import { fetchSavedWords } from './saved-words';
 import { buildSavedWordMaps, savedWordIdForToken, getCachedQuickGloss, getCachedL1Gloss, fetchL1Gloss } from './quick-gloss';
 import { markLpvInjected, isLpvInjected } from './injection-marker';
 import { collectLookupCache } from './lookup-cache';
+import { fetchProgressLevel } from './progress-level';
 
 
 const VIDEO_HOST_RE = /(^|\.)(netflix\.com|primevideo\.com|amazon\.(com|co\.uk|de|co\.jp)|youtube\.com|disneyplus\.com|hulu\.com|max\.com|hbonow\.com|hbomax\.com)$/i;
@@ -1436,6 +1437,20 @@ async function init() {
     phoneticsScope = local.phoneticsScope === 'hard' ? 'hard' : 'all';
     const lv = (local.progressLevels || {})[l2Code];
     userLevel = (typeof lv === 'number' && lv >= 1 && lv <= 7) ? lv : 0;
+    // SPEC-135 EXT-20: fall back to the learner's account level when this
+    // device has none, so the hard-words gate matches web.
+    if (userLevel === 0) {
+      void fetchProgressLevel(l2Code).then((level) => {
+        if (!level || !enabled) return;
+        userLevel = level;
+        try {
+          chrome.storage.local.get('progressLevels').then(({ progressLevels }) => {
+            chrome.storage.local.set({ progressLevels: { ...(progressLevels || {}), [l2Code]: level } });
+          });
+        } catch {}
+        reRenderTokenPhonetics();
+      });
+    }
     await setLocale(l1Code);
     if (generation !== lifecycleGeneration || !panelOpen || !pageTranslationTabOpen) {
       log('[PAGE] init cancelled after locale load', { generation, lifecycleGeneration, panelOpen, pageTranslationTabOpen });

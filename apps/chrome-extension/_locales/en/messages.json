@@ -1070,5 +1070,8 @@
   },
   "showHantu": {
     "message": "Show Hán Tự"
+  },
+  "stop": {
+    "message": "Stop"
   }
 }

@@ -1070,5 +1070,8 @@
   },
   "showHantu": {
     "message": "한뜨 표시"
+  },
+  "stop": {
+    "message": "중지"
   }
 }

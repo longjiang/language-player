@@ -26,6 +26,7 @@ import type { SubCue } from './use-translate-lines';
 import { t, getLocaleVersion, log, logwarn, logerr } from './i18n';
 import { applySpeechToUtterance, loadSpeechSettings, DEFAULT_PLAYBACK } from './extension-settings';
 import { collectLookupCache, type LookupCacheGroup } from './lookup-cache';
+import { fetchProgressLevel } from './progress-level';
 import { RareGlyphText } from './rare-glyph';
 import { toTraditional, toSimplified } from './chinese-script';
 
@@ -554,7 +555,12 @@ interface CueLineProps {
 const CueLine: React.FC<CueLineProps> = React.memo(
   ({ cue, index, isActive, tokenizeAhead, isPro, l2Code, l1Code, showPhonetics, phoneticsMode, quickGloss = false, hardWordsOnly = false, userLevel = 0, showDefinition = false, quizMode = false, byeonggi = false, useTraditional = false, onSeekTo, onTokenClick, translation, translationLoading = false, showTranslation, onExplainLine, explainLoading, localeVersion, cacheVersion, selectionDictionary, onSelectionLookup }) => {
     const [menuOpen, setMenuOpen] = useState(false);
+    /** SPEC-135 EXT-15: on-demand line translation + speaking state. */
+    const [manualTranslation, setManualTranslation] = useState<string | null>(null);
+    const [translatingLine, setTranslatingLine] = useState(false);
+    const [isSpeaking, setIsSpeaking] = useState(false);
     const menuRef = useRef<HTMLDivElement>(null);
+    useEffect(() => { setManualTranslation(null); }, [cue.text]);
 
     // Close menu on click outside
     useEffect(() => {
@@ -580,14 +586,49 @@ const CueLine: React.FC<CueLineProps> = React.memo(
 
     const handleSpeak = useCallback((e: React.MouseEvent) => {
       e.stopPropagation();
+      setMenuOpen(false);
+      // SPEC-135 EXT-15: the menu item toggles stop while this line is speaking.
+      if (isSpeaking) {
+        speechSynthesis.cancel();
+        setIsSpeaking(false);
+        return;
+      }
       const utterance = new SpeechSynthesisUtterance(cue.text);
       speechSynthesis.cancel();
+      utterance.onend = () => setIsSpeaking(false);
+      utterance.onerror = () => setIsSpeaking(false);
+      setIsSpeaking(true);
       loadSpeechSettings().then((speech) => {
         applySpeechToUtterance(utterance, l2Code, speech);
         speechSynthesis.speak(utterance);
       });
+    }, [cue.text, l2Code, isSpeaking]);
+
+    /** SPEC-135 EXT-15: translate just this line on demand (works with the
+     *  Show-translation toggle off). */
+    const handleTranslateLine = useCallback(async (e: React.MouseEvent) => {
+      e.stopPropagation();
       setMenuOpen(false);
-    }, [cue.text, l2Code]);
+      if (manualTranslation || translatingLine) return;
+      setTranslatingLine(true);
+      try {
+        const res = await apiFetch(`${API_BASE}/translate_array`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ texts: [cue.text], l1: l1Code, l2: l2Code }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const translated = (data.translated_texts ?? [])[0];
+        if (typeof translated === 'string' && translated) setManualTranslation(translated);
+      } catch (err) {
+        logwarn('[TRANSCRIPT] on-demand line translation failed', err);
+      } finally {
+        setTranslatingLine(false);
+      }
+    }, [cue.text, l1Code, l2Code, manualTranslation, translatingLine]);
+
+    const shownTranslation = manualTranslation ?? (showTranslation ? translation : '');
 
     const minutes = Math.floor(cue.start / 60);
     const seconds = Math.floor(cue.start % 60);
@@ -624,14 +665,14 @@ const CueLine: React.FC<CueLineProps> = React.memo(
             selectionDictionary={selectionDictionary}
             onSelectionLookup={onSelectionLookup}
           />
-          {showTranslation && translation && (
+          {shownTranslation && (
             <div
               className="lpv-cue-translation"
               lang={l1Code}
               dir={isRTL(l1Code) ? 'rtl' : 'ltr'}
-            >{translation}</div>
+            >{shownTranslation}</div>
           )}
-          {showTranslation && !translation && translationLoading && (
+          {!shownTranslation && (translatingLine || (showTranslation && translationLoading)) && (
             <div className="lpv-cue-translation lpv-cue-translation-loading" aria-hidden="true">
               <span className="lpv-translation-skeleton" />
             </div>
@@ -648,7 +689,12 @@ const CueLine: React.FC<CueLineProps> = React.memo(
           {menuOpen && (
             <div className="lpv-cue-menu-dropdown">
               <button onClick={handleCopy} className="lpv-cue-menu-item">{t('copy')}</button>
-              <button onClick={handleSpeak} className="lpv-cue-menu-item">{t('speak')}</button>
+              <button onClick={handleSpeak} className="lpv-cue-menu-item">{isSpeaking ? t('stop') : t('speak')}</button>
+              <button
+                onClick={handleTranslateLine}
+                className="lpv-cue-menu-item"
+                disabled={translatingLine || !!manualTranslation}
+              >{t('translate')}</button>
               {/* Let DeepSeek Explain — ALWAYS shown. Non-Pro users get the
                   upgrade prompt from the line-explanation surface instead of a
                   hidden item (web parity, ADR-0034). */}
@@ -807,6 +853,19 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
         if (result.phoneticsScope !== undefined) setPhoneticsScope(result.phoneticsScope === 'hard' ? 'hard' : 'all');
         const lv = (result as any).progressLevels?.[l2Code];
         if (typeof lv === 'number' && lv >= 1 && lv <= 7) setUserLevel(lv);
+        // SPEC-135 EXT-20: no local level — use the learner's account level so
+        // "Hard words only" matches web instead of treating every word as hard.
+        if (!(typeof lv === 'number' && lv >= 1 && lv <= 7)) {
+          void fetchProgressLevel(l2Code).then((level) => {
+            if (!level) return;
+            setUserLevel(level);
+            try {
+              chrome.storage.local.get('progressLevels').then(({ progressLevels }) => {
+                chrome.storage.local.set({ progressLevels: { ...(progressLevels || {}), [l2Code]: level } });
+              });
+            } catch {}
+          });
+        }
         log(`[TRANSCRIPT] phonetics prefs loaded: l2=${l2Code} scope=${result.phoneticsScope === 'hard' ? 'hard' : (result.phoneticsScope === undefined ? '<default all>' : result.phoneticsScope)} userLevel=${(typeof lv === 'number' && lv >= 1 && lv <= 7) ? lv : '<unset>'}`);
       });
     } catch {}
