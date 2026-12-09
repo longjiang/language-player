@@ -810,8 +810,12 @@ is only a record — decides whether the gate shows. Without a valid pair the
 tabbed panel is replaced by `LanguageSetupGate` — the
 same picker body as the change-language dialog, L1 pre-selected from a saved
 valid L1 or else `chrome.i18n.getUILanguage()` (a suggestion, not a persisted
-choice), L2 empty and Continue disabled until selected. The top bar hides the language trigger and the profile menu
-during the gate (their dialogs need an L2). While the gate is open the panel
+choice), L2 empty and Continue disabled until selected. Picking an L1 row calls `setLocale()` + bumps `localeVersion`
+through the same `previewL1` callback the change-language dialog uses (apps/web
+`switchLocale()` parity), so the gate, top bar, and picker retranslate
+immediately; nothing is persisted until Continue. The top bar hides the
+language trigger and the profile menu during the gate (their dialogs need an
+L2). While the gate is open the panel
 claims nothing: no `requestSubtitleDetection`, no
 `pageTranslationVisibility {open:true}`, so no tokenization/translation runs
 under a guessed language (and `content-entry.js` defers YouTube's

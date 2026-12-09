@@ -805,6 +805,19 @@ function SidePanelApp() {
     });
   }
 
+  /** Retranslate the extension UI the moment an L1 row is picked, before the
+   *  pair is confirmed — apps/web language-picker parity (`switchLocale()` runs
+   *  on L1 select). Nothing is persisted here: storage is still written only by
+   *  applyLanguagePair (Confirm / Continue), so cancelling the dialog leaves the
+   *  stored pair untouched (the session's UI language follows the preview). */
+  const previewL1 = useCallback(async (nextL1: string) => {
+    if (!isSupportedL1(nextL1) || nextL1 === l1Code) return;
+    setL1Code(nextL1);
+    await setLocale(nextL1);
+    setLocaleVersion((version) => version + 1);
+    log('[SIDEPANEL] L1 row picked → UI locale switched immediately', { nextL1 });
+  }, [l1Code]);
+
   /** Persist a chosen pair and close the first-run gate if it was open. Shared
    *  by the change-language dialog and the setup gate so both write the same
    *  keys (including the completion flag that stops the gate reappearing). */
@@ -955,7 +968,11 @@ function SidePanelApp() {
       {needsLanguageSetup === true ? (
         /* First run (SPEC-086 §2.4): no default pair, so ask for L1 + L2
          * before any subtitles/page work is claimed. */
-        <LanguageSetupGate initialL1={l1Code || browserSuggestedL1()} onComplete={handleLanguageSetupComplete} />
+        <LanguageSetupGate
+          initialL1={l1Code || browserSuggestedL1()}
+          onComplete={handleLanguageSetupComplete}
+          onPreviewL1={previewL1}
+        />
       ) : needsLanguageSetup === null ? (
         /* Storage not read yet — never render the tabbed panel against an
          * unknown language pair (it would flash the legacy English default). */
@@ -984,6 +1001,7 @@ function SidePanelApp() {
         l2Code={currentL2Code}
         onOpenChange={setLanguagePickerOpen}
         onConfirm={handleLanguageConfirm}
+        onPreviewL1={previewL1}
       />
     </div>
     </PanelErrorBoundary>

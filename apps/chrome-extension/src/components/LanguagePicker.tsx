@@ -130,17 +130,30 @@ interface LanguagePickerProps {
   l2Code: string;
   onOpenChange: (open: boolean) => void;
   onConfirm: (l1: string, l2: string, traditional: boolean) => void;
+  /** Called as soon as an L1 row is picked, to retranslate the UI immediately
+   *  (apps/web language-picker parity — `switchLocale()` runs on L1 select,
+   *  before the pair is confirmed). */
+  onPreviewL1?: (l1: string) => void;
 }
 
-export function LanguagePicker({ open, l1Code, l2Code, onOpenChange, onConfirm }: LanguagePickerProps) {
+export function LanguagePicker({ open, l1Code, l2Code, onOpenChange, onConfirm, onPreviewL1 }: LanguagePickerProps) {
   const [activeTab, setActiveTab] = useState<PickerTab>('l2');
   const [selectedL1, setSelectedL1] = useState(l1Code);
   const [selectedL2, setSelectedL2] = useState(l2Code);
   const [search, setSearch] = useState('');
   const [traditional, setTraditional] = useState(false);
+  // Re-seed the dialog ONLY when it opens. `l1Code` also changes while it is
+  // open (picking an L1 previews the new UI locale), and re-syncing on that
+  // would wipe a just-picked L2 / the search query.
+  const wasOpenRef = React.useRef(false);
 
   React.useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      wasOpenRef.current = false;
+      return;
+    }
+    if (wasOpenRef.current) return;
+    wasOpenRef.current = true;
     setSelectedL1(l1Code);
     setSelectedL2(l2Code);
     setSearch('');
@@ -150,6 +163,9 @@ export function LanguagePicker({ open, l1Code, l2Code, onOpenChange, onConfirm }
   const select = (code: string) => {
     if (activeTab === 'l1') {
       setSelectedL1(code);
+      // Retranslate the whole side panel into the newly picked L1 right away
+      // (apps/web language-picker parity). Persistence still happens on Confirm.
+      onPreviewL1?.(code);
       setActiveTab('l2');
     } else {
       setSelectedL2(code);
@@ -190,9 +206,13 @@ export function LanguagePicker({ open, l1Code, l2Code, onOpenChange, onConfirm }
 export function LanguageSetupGate({
   initialL1,
   onComplete,
+  onPreviewL1,
 }: {
   initialL1: string;
   onComplete: (l1: string, l2: string, traditional: boolean) => void | Promise<void>;
+  /** Retranslate the gate (and the whole panel) the moment an L1 is picked —
+   *  apps/web language-picker parity; nothing is persisted until Continue. */
+  onPreviewL1?: (l1: string) => void;
 }) {
   const [activeTab, setActiveTab] = useState<PickerTab>('l1');
   const [selectedL1, setSelectedL1] = useState(initialL1);
@@ -210,6 +230,9 @@ export function LanguageSetupGate({
   const select = (code: string) => {
     if (activeTab === 'l1') {
       setSelectedL1(code);
+      // Retranslate the gate immediately in the chosen L1 (apps/web parity), so
+      // the learner keeps reading in their own language while picking L2.
+      onPreviewL1?.(code);
       // Make the two-step flow explicit: after picking what you speak, pick
       // what you are learning.
       setActiveTab('l2');

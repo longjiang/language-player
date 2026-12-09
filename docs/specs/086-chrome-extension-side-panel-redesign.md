@@ -160,7 +160,9 @@ silently running with a half-empty language state:
    previously saved valid L1, falling back to the browser UI language, as a
    suggestion the learner confirms. The L2 starts empty, and Continue stays
    disabled with the "Choose a language first" hint until a valid L2 is
-   selected.
+   selected. Picking a different L1 retranslates the gate (and the whole panel)
+   immediately — apps/web parity, §9 — while nothing is persisted before
+   Continue.
 4. **Not dismissible.** Closing the side panel is the only way out; the next
    open shows the gate again until the learner continues. No language is
    persisted before Continue.
@@ -449,6 +451,7 @@ Build the destination from the active language pair and the entry's dictionary a
 - Before adding keys, search translations.csv for an existing equivalent. Add new extension-only keys through the documented all-locales payload workflow, then regenerate _locales/.
 - New Help-page content must be translatable. If the shared docs pipeline cannot be consumed at build time, add extension-local message keys for the four pages and their headings/TOC labels.
 - Preserve the user's selected L1 immediately across the side panel, dialogs, menus, Help, Settings, and dictionary modal. Language changes update the runtime locale before the language picker closes.
+- **Picking an L1 row retranslates immediately** — before Confirm — matching apps/web's language picker, which calls `switchLocale()` on L1 select (`apps/web/src/components/language-picker.tsx`). The extension calls `setLocale()` + bumps `localeVersion` from the same `onPreviewL1` callback used by both the change-language dialog and the first-run gate, so the picker, the top bar, and the gate heading all retranslate into the chosen L1 at once. The preview is session-only: the pair (and therefore the persisted UI language) is still written only on Confirm/Continue, so cancelling the dialog leaves the stored pair untouched.
 - All new controls need accessible labels and translated tooltips where the web component has them.
 
 ## 10. Persistence and synchronization
