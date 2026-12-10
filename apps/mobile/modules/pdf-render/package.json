@@ -1,0 +1,12 @@
+{
+  "name": "pdf-render",
+  "version": "0.1.0",
+  "description": "Native PDF page rendering (PDFKit on iOS, PdfRenderer on Android) for Language Player Mobile",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "peerDependencies": {
+    "expo-modules-core": "*"
+  }
+}

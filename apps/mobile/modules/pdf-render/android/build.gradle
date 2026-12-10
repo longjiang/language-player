@@ -1,0 +1,31 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.pdfrender'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.pdfrender"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+    // android.graphics.pdf.PdfRenderer ships since API 21; the app's own floor is
+    // higher, so no minSdk bump is needed.
+    minSdkVersion 24
+  }
+}
+
+dependencies {
+  // An Expo module must declare the React APIs it compiles against itself:
+  // expo-modules-core depends on react-android as `implementation`, so it is not
+  // on a consumer's compile classpath. Versionless on purpose — the Expo/RN
+  // gradle plugin supplies the version (same pattern as modules/ruby-text).
+  implementation 'com.facebook.react:react-android'
+
+  // NOTE (ADR-0061 task item 2): the Android outline needs
+  // `com.tom-roush:pdfbox-android` — the OS exposes no document-outline API.
+  // It is deliberately NOT added yet: the entry point has to be compiled and
+  // exercised on a device before it becomes a dependency.
+}

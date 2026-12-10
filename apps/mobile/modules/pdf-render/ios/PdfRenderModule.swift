@@ -1,0 +1,194 @@
+import ExpoModulesCore
+import PDFKit
+import UIKit
+
+/**
+ * Native PDF page renderer, iOS half of apps/mobile/modules/pdf-render
+ * (ADR-0061). PDFKit supplies the document, the bookmark outline and the page
+ * draws; there is no pdf.js and no WebView anywhere in this path.
+ *
+ * Every raster is written to the temporary directory and returned as a file
+ * URI: a page image is 1-3 MB, and passing that through the JS bridge as base64
+ * is exactly the cost this module exists to avoid.
+ */
+public final class PdfRenderModule: Module {
+  /// Open documents keyed by their resolved file URI. PDFKit documents are not
+  /// thread-safe, so every access goes through this lock.
+  private let lock = NSLock()
+  private var docs: [String: PDFDocument] = [:]
+  /// Rendered pages keyed by uri + page + render options, so re-scrolling a
+  /// thumbnails rail does not redraw pages.
+  private var rendered: [String: [String: Any]] = [:]
+
+  public func definition() -> ModuleDefinition {
+    Name("PdfRender")
+
+    /// Page count, metadata title and the bookmark outline (0-based pages).
+    AsyncFunction("open") { (uri: String) throws -> [String: Any] in
+      let started = Date()
+      let doc = try self.document(for: uri)
+      if doc.isLocked {
+        throw Exception(name: "ERR_PDF_LOCKED", description: "Encrypted PDFs are not supported")
+      }
+      let outline = self.outlineTree(doc.outlineRoot, doc: doc)
+      self.log("[pdf-render] open pages=\(doc.pageCount) outline=\(outline.count) "
+        + "ms=\(Int(Date().timeIntervalSince(started) * 1000))")
+      return [
+        "pageCount": doc.pageCount,
+        "title": doc.documentAttributes?[PDFDocumentAttribute.titleAttribute] as? String ?? NSNull(),
+        "outline": outline,
+      ]
+    }
+
+    /// Render one page (0-based) to a JPEG/PNG file in the temporary directory.
+    AsyncFunction("render") { (uri: String, page: Int, options: [String: Any]?) throws -> [String: Any] in
+      let started = Date()
+      let doc = try self.document(for: uri)
+      guard page >= 0 && page < doc.pageCount, let pdfPage = doc.page(at: page) else {
+        throw Exception(name: "ERR_PDF_PAGE", description: "Page \(page) is outside 0..\(doc.pageCount - 1)")
+      }
+
+      let scale = (options?["scale"] as? Double) ?? 1.0
+      let maxDimension = (options?["maxDimension"] as? Double) ?? 0
+      let format = ((options?["format"] as? String) ?? "jpeg").lowercased()
+      let quality = (options?["quality"] as? Double) ?? 80
+
+      let key = "\(uri)|\(page)|\(scale)|\(maxDimension)|\(format)|\(quality)"
+      self.lock.lock()
+      let cached = self.rendered[key]
+      self.lock.unlock()
+      if let cached {
+        return cached
+      }
+
+      let bounds = pdfPage.bounds(for: .mediaBox)
+      let longest = max(bounds.width, bounds.height)
+      guard longest > 0 else {
+        throw Exception(name: "ERR_PDF_PAGE", description: "Page \(page) has an empty media box")
+      }
+      // maxDimension wins over scale: it is the OCR payload control, so the
+      // caller asks for "long edge ≤ 1600" instead of guessing a scale per page size.
+      let targetLongest = maxDimension > 0 ? CGFloat(maxDimension) : longest * CGFloat(scale)
+      let effective = targetLongest / longest
+      let size = CGSize(
+        width: max(1, (bounds.width * effective).rounded()),
+        height: max(1, (bounds.height * effective).rounded())
+      )
+
+      let renderer = UIGraphicsImageRenderer(size: size)
+      let image = renderer.image { ctx in
+        // White paper, like every PDF viewer; JPEG has no alpha channel.
+        UIColor.white.setFill()
+        ctx.fill(CGRect(origin: .zero, size: size))
+        ctx.cgContext.saveGState()
+        ctx.cgContext.translateBy(x: 0, y: size.height)
+        ctx.cgContext.scaleBy(x: effective, y: -effective)
+        ctx.cgContext.translateBy(x: -bounds.origin.x, y: -bounds.origin.y)
+        pdfPage.draw(with: .mediaBox, to: ctx.cgContext)
+        ctx.cgContext.restoreGState()
+      }
+
+      let isPng = format == "png"
+      guard let data = isPng
+        ? image.pngData()
+        : image.jpegData(compressionQuality: CGFloat(min(max(quality, 1), 100)) / 100.0)
+      else {
+        throw Exception(name: "ERR_PDF_ENCODE", description: "Could not encode page \(page)")
+      }
+
+      let dir = FileManager.default.temporaryDirectory.appendingPathComponent("pdf-render", isDirectory: true)
+      try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+      let file = dir.appendingPathComponent("\(UUID().uuidString).\(isPng ? "png" : "jpg")")
+      try data.write(to: file, options: .atomic)
+
+      let result: [String: Any] = [
+        "uri": file.absoluteString,
+        "width": Int(image.size.width * image.scale),
+        "height": Int(image.size.height * image.scale),
+      ]
+      self.lock.lock()
+      self.rendered[key] = result
+      self.lock.unlock()
+      self.log("[pdf-render] render page=\(page) \(result["width"] ?? 0)x\(result["height"] ?? 0) "
+        + "bytes=\(data.count) ms=\(Int(Date().timeIntervalSince(started) * 1000))")
+      return result
+    }
+
+    /// Release the document and delete everything rendered for it.
+    AsyncFunction("close") { (uri: String) in
+      self.lock.lock()
+      self.docs.removeValue(forKey: uri)
+      let prefix = "\(uri)|"
+      let dead = self.rendered.keys.filter { $0.hasPrefix(prefix) }
+      var uris: [String] = []
+      for key in dead {
+        if let file = self.rendered[key]?["uri"] as? String { uris.append(file) }
+        self.rendered.removeValue(forKey: key)
+      }
+      self.lock.unlock()
+      for file in uris {
+        if let url = URL(string: file) { try? FileManager.default.removeItem(at: url) }
+      }
+    }
+  }
+
+  // MARK: - Helpers
+
+  private func document(for uri: String) throws -> PDFDocument {
+    lock.lock()
+    defer { lock.unlock() }
+    if let doc = docs[uri] { return doc }
+    let url = try fileURL(uri)
+    guard let doc = PDFDocument(url: url) else {
+      throw Exception(name: "ERR_PDF_OPEN", description: "Could not read \(uri)")
+    }
+    docs[uri] = doc
+    return doc
+  }
+
+  /** `file://` URI or a plain path; percent-decoded either way. */
+  private func fileURL(_ uri: String) throws -> URL {
+    if uri.hasPrefix("file://"), let url = URL(string: uri) {
+      return url
+    }
+    let decoded = uri.removingPercentEncoding ?? uri
+    guard FileManager.default.fileExists(atPath: decoded) else {
+      throw Exception(name: "ERR_PDF_NOT_FOUND", description: "No file at \(decoded)")
+    }
+    return URL(fileURLWithPath: decoded)
+  }
+
+  /** Flatten-free outline tree; each node carries a 0-based page index. */
+  private func outlineTree(_ root: PDFOutline?, doc: PDFDocument) -> [[String: Any]] {
+    guard let root else { return [] }
+    var out: [[String: Any]] = []
+    for index in 0..<root.numberOfChildren {
+      guard let child = root.child(at: index) else { continue }
+      var pageIndex = 0
+      if let dest = child.destination, let target = dest.page {
+        pageIndex = pageIndexOrZero(doc, target)
+      } else if let goTo = child.action as? PDFActionGoTo,
+                let target = goTo.destination.page {
+        pageIndex = pageIndexOrZero(doc, target)
+      }
+      var node: [String: Any] = [
+        "title": child.label ?? "",
+        "page": pageIndex,
+      ]
+      let children = outlineTree(child, doc: doc)
+      if !children.isEmpty { node["children"] = children }
+      out.append(node)
+    }
+    return out
+  }
+
+  private func pageIndexOrZero(_ doc: PDFDocument, _ page: PDFPage) -> Int {
+    let index = doc.index(for: page)
+    return index == NSNotFound ? 0 : index
+  }
+
+  private func log(_ message: String) {
+    // Info-level diagnostic: the spike needs timings from the device.
+    NSLog("[LP Mobile] %@", message)
+  }
+}

@@ -38,6 +38,8 @@ android/build/
 # android/ and must stay under version control — re-include them here.
 !modules/ruby-text/ios/
 !modules/ruby-text/android/
+!modules/pdf-render/ios/
+!modules/pdf-render/android/
 
 # TypeScript
 *.tsbuildinfo

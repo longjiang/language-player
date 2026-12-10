@@ -147,6 +147,12 @@ close(uri) → void
 | 5 | Zoomable full-size preview | No pinch-zoom exists anywhere on mobile; this also closes the image reader's missing preview (SPEC-090) |
 | 6 | Docs + verification: this spec, `SPEC-049` row, `ARCH-013`, and the Release-validation record | SPEC-130 D5 (PDF sync web-only) is a separate follow-up |
 
+Item 1's code landed on 2026-12-10: `apps/mobile/modules/pdf-render` (Swift +
+Kotlin, the JS wrapper) and the temporary harness `apps/mobile/app/pdf-spike.tsx`,
+reachable by deep link (`languageplayer://pdf-spike`) and disabled outside dev
+builds. Measured results are recorded in § Spike results below once a device run
+exists; the harness and its fixture are deleted when the reader ships.
+
 ### Image reader flow
 `Open image` (Reading menu → Image Reader) → paste/drop/pick one or more
 images → `POST /vision` (OCR prompt requesting block-level markdown) →
