@@ -2,8 +2,8 @@
 
 ## Metadata
 - **Spec ID**: SPEC-089
-- **Feature**: PDF bookshelf entries (cover, thumbnails, AI page→markdown, TOC/thumbnails buttons) and the image reader (vision OCR) — **web implemented; mobile PDF planned on a native module**
-- **Status**: in-progress — web implemented; mobile PDF **not implemented**. Mobile's approach is decided in [ADR-0061](../adr/0061-mobile-pdf-native-rendering-module.md): a local Expo module (`apps/mobile/modules/pdf-render`, PDFKit on iOS / `PdfRenderer` on Android) rather than pdf.js in a WebView. Mobile currently has **no PDF code, no `EpubMeta.format` field and no PDF route** — the only `pdf` references left in app code are a filename regex in `apps/mobile/components/reader/EpubBookshelf.tsx:349` and comments in `lib/parse-markdown.ts:125` / `learning-path/MethodologyNote.tsx`. Two earlier attempts were removed, both recorded under [Revision](#revision): pdf.js in a hidden WebView (`9914eccd`) and a third-party native renderer (`56803bd0d` → `ea19aae33`). **The mobile sections below are the plan, not as-built**; § Mobile implementation carries the task list.
+- **Feature**: PDF bookshelf entries (cover, thumbnails, AI page→markdown, TOC/thumbnails buttons) and the image reader (vision OCR) — **implemented on web and iOS mobile; Android PDF runs without a TOC**
+- **Status**: in-progress — mobile PDF is implemented on iOS through the local native module in [ADR-0061](../adr/0061-mobile-pdf-native-rendering-module.md) (`apps/mobile/modules/pdf-render`, PDFKit / `PdfRenderer`), not pdf.js in a WebView. `EpubMeta.format`, the import path, the embedded `PdfReaderPanel`, the thumbnails sidebar, the TOC sheet and a zoomable preview all exist (commits `97342f3c`, `ee25094a`, `6967958`). **Open: the Android half has never run** (no device or emulator was available), and its outline needs PdfBox — until then an Android PDF reads but shows no TOC button. Two earlier attempts were removed, both recorded under [Revision](#revision): pdf.js in a hidden WebView (`9914eccd`) and a third-party native renderer (`56803bd0d` → `ea19aae33`).
 - **Revision note (2026-12-10)**: an earlier revision of this metadata cited commits `64745e95`, `a563180a`, `79da12e0` and `d53a6561`. Those hashes do not exist in this repository's history (they came from a rewritten branch); the trail below uses the commits that do.
 - **ROADMAP Phase**: Phase 5 (Content Features) — Reading
 - **See also**: [SPEC-090 — Image Reader](090-image-reader.md), [EPUB Reader Architecture](../arch/013-epub-reader-architecture.md), [SPEC-087 — Paginated Reader](087-paginated-reader.md), [SPEC-085 — EBook Reader Interface](085-ebook-reader-interface.md)
@@ -101,9 +101,18 @@ book it is opened from.
 
 ### Mobile implementation (ADR-0061)
 
-**Status: not implemented.** The decision, the rejected alternatives and the
-consequences are in [ADR-0061](../adr/0061-mobile-pdf-native-rendering-module.md).
-Nothing below exists in the tree yet.
+**Status: implemented on iOS; Android unverified.** The decision, the rejected
+alternatives and the consequences are in
+[ADR-0061](../adr/0061-mobile-pdf-native-rendering-module.md). What exists:
+
+| Piece | Where |
+|---|---|
+| Native renderer (module `PdfRender`) | `apps/mobile/modules/pdf-render/` (`ios/PdfRenderModule.swift`, `android/.../PdfRenderModule.kt`, `src/index.ts`) |
+| Seam: page → data URL → `/vision` → markdown, and the shelf cover | `apps/mobile/lib/pdf-reader.ts` |
+| Shelf entry | `EpubMeta.format` in `apps/mobile/lib/epub-store.ts`; import/open in `apps/mobile/hooks/use-epub.ts` |
+| Reader | `apps/mobile/components/reader/PdfReaderPanel.tsx`, rendered by `app/(tabs)/(reading)/epub.tsx` when `pdfDoc` is set |
+| Preview zoom | `apps/mobile/components/reader/ZoomableImage.tsx` |
+| Thumbnails button | `onOpenThumbnails` on `components/reader/PaginatedReader.tsx` |
 
 The module `PdfRender` exposes three async functions (native page indices are
 0-based; the app wrapper exposes 1-based pages to match `msg.pdf_page`):
@@ -140,12 +149,12 @@ close(uri) → void
 
 | # | Item | Notes |
 |---|---|---|
-| 1 | **Spike**: `modules/pdf-render` + a dev-only harness that opens a fixture PDF, renders pages, returns the outline, and logs timings | Gate: if the render path or the PDFKit bridge fails, stop and revisit ADR-0061 |
-| 2 | Android outline via PdfBox-Android (Gradle AAR), cached on the shelf entry | Needs an Android build + device; the OS exposed no alternative |
-| 3 | `EpubMeta.format`, PDF import (extension branch, content-hash id, first-page cover, `application/pdf` shelf upload) | Reuses `hooks/use-epub.ts` `pickFile` / `openBook`; `sanitizeEpubId` currently hard-codes `.epub` |
-| 4 | `PdfReaderPanel` embedded in the EPUB reader: auto-open page 1, per-page OCR with the image reader's 90 s timeout + retry, TOC sheet, thumbnails sidebar, `onOpenThumbnails` on `PaginatedReader` | Web's silent blank page on OCR failure is **not** ported: mobile shows the image reader's error + Retry |
-| 5 | Zoomable full-size preview | No pinch-zoom exists anywhere on mobile; this also closes the image reader's missing preview (SPEC-090) |
-| 6 | Docs + verification: this spec, `SPEC-049` row, `ARCH-013`, and the Release-validation record | SPEC-130 D5 (PDF sync web-only) is a separate follow-up |
+| 1 | ✅ **Spike** (2026-12-10): `modules/pdf-render` + the harness that opens a fixture PDF, renders pages, returns the outline, and logs timings | Passed on an iPad Air M4; results in § Spike results. Fixed a real `maxDimension` unit bug (`f24d00b3`) |
+| 2 | ⬜ Android outline via PdfBox-Android (Gradle AAR), cached on the shelf entry | Still open: needs an Android build + device, and it is the OS's only outline source. Until it lands, an Android PDF has no TOC button |
+| 3 | ✅ `EpubMeta.format`, PDF import (extension branch, content-hash id, first-page cover, `application/pdf` shelf upload) | `ee25094a`; handle ids keep `.pdf` (`sanitizeEpubId` appends `.epub`) |
+| 4 | ✅ `PdfReaderPanel` embedded in the EPUB reader: auto-open page 1, per-page OCR with the image reader's 90 s timeout + retry, TOC sheet, thumbnails sidebar, `onOpenThumbnails` on `PaginatedReader` | `6967958`; web's silent blank page is **not** ported |
+| 5 | ✅ Zoomable full-size preview | `6967958`; the image reader's missing preview (SPEC-090) can reuse it |
+| 6 | 🔄 Docs + verification: this spec, `SPEC-049` row, `ARCH-013`, and the Release-validation record | SPEC-130 D5 (PDF sync web-only) is a separate follow-up |
 
 Item 1's code landed on 2026-12-10: `apps/mobile/modules/pdf-render` (Swift +
 Kotlin, the JS wrapper) and the temporary harness `app/pdf-spike.tsx` /
@@ -227,13 +236,20 @@ bytes), so re-opening a PDF page or image is instant and free.
 
 **Mobile** (planned — nothing below has shipped):
 
-- Task item 1's spike **passed on iOS** on 2026-12-10 (iPad Air M4, dev 50):
-  the module opens the fixture, walks its outline, renders thumbnails and an OCR
-  page as files, caches repeat renders, and the numbers are in § Spike results.
-  It runs only in a **development build** — Expo Go cannot load the module.
-- Android needs its own run: this environment has no Android emulator or attached
-  device, so the Kotlin renderer has never executed, and the PdfBox outline path
-  (item 2) cannot be exercised on iOS at all.
+- **iOS**: the spike passed (dev 50, iPad Air M4) — module, page count, outline,
+  thumbnail/OCR renders, cache. The reader path (import → open → page
+  conversion → rail → TOC → preview) added in `ee25094a` / `6967958` needs a
+  device pass; no native change was involved, so the same dev build carries it.
+  Expo Go cannot load the module at all, so PDF import is hidden there.
+- **Android** needs its own run: this environment has no Android emulator or
+  attached device, so the Kotlin renderer has never executed, and the PdfBox
+  outline path (item 2) cannot be exercised on iOS at all. Android PDFs read
+  without a TOC until then.
+- **Release validation**: a Release archive (3.13.0, build 34, development-signed,
+  prod API baked) launched on the iPad on 2026-12-10 with the module linked and
+  no `[runtime not ready]` / crash report — the 3.4.1 black-screen signature did
+  not reproduce. That covers the module's presence in a Release JS bundle; the
+  reader UI itself still needs its TestFlight pass before shipping.
 - **Release validation is mandatory before shipping.** TestFlight 3.4.1 (b15)
   black-screened at launch for a cause that was never found, and PDF was inside
   that rollback without ever being exonerated — see

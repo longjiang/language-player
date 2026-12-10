@@ -834,3 +834,29 @@ VIEW intent filters are removed from `app.config.js`, and no screen consumes
 OS-opened files. Files are still importable via the in-app pickers (media,
 bookshelf, image reader, notes). Re-adding this feature should be treated as
 new work and revalidated against a Release build before shipping.
+
+### PDF entries (mobile) — SPEC-089 / ADR-0061
+
+A `format: 'pdf'` shelf entry is read with the same bookshelf, progress and
+sync rows as an EPUB, but **not** the same reader: a PDF has no spine to convert
+into a whole-book block stream. `app/(tabs)/(reading)/epub.tsx` renders
+`components/reader/PdfReaderPanel.tsx` whenever `useEpub` published a
+`PdfBookSession`, and that panel:
+
+- renders one page at a time through the local native module
+  (`modules/pdf-render`: PDFKit on iOS, framework `PdfRenderer` on Android),
+  then converts the rendered page with `POST /vision` (`IMAGE_OCR_PROMPT`,
+  shared with the image reader) and hands the markdown to the same
+  `PaginatedReader` / `useEpubPagination` the EPUB reader uses;
+- keeps a collapsible right-side thumbnail rail (the shared `Sidebar`, so it is
+  a persistent panel on iPad and a sheet on a phone) and a TOC sheet built from
+  the PDF outline — PDFKit on iOS; **Android has no outline until PdfBox lands**,
+  so it shows no TOC button there;
+- opens the current page's full-size render in `ZoomableImage` (pinch 1-4x,
+  tap 1x/2x, clamped pan) — the app's only pinch-zoom surface today;
+- shows an error state with Retry when a conversion fails, rather than web's
+  known silent blank page.
+
+There is no standalone PDF screen and no navigation entry, matching web. The
+PDF is uploaded to the account shelf with `application/pdf`; a PDF downloaded
+from the shelf is recognised by its file name when its metadata has no `format`.
