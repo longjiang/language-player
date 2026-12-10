@@ -343,13 +343,22 @@ through the filtered order, disabled at the ends.
 
 ### Differences from web (deliberate)
 
-- Cards instead of a table; no column header; no completion checkbox column —
-  the study-progress control is a checkbox on each card and the Mark complete
-  button on the detail (SPEC-120), same record as web.
+- Cards instead of a table; no column header. The study-progress control is a
+  checkbox on each card and the Mark complete button on the detail (SPEC-120),
+  same record as web. The hook gained a module-level subscription, so marking a
+  point on the detail flips the card behind it instead of leaving one view stale.
+- **The card is the one press target.** The id and level badge are labels inside
+  it, not a separate id button: on web the id button exists because a table row
+  is not a button, while a card is. The checkbox and the lecture button stay
+  siblings (different actions, never nested), and a token tap opens the
+  dictionary before the card's press is considered.
 - Filters are not in the URL (see above); everything else about them matches.
-- `Sm`-breakpoint scaling comes from `useResponsive`/`gridColumnCount` rather
-  than Tailwind variants where the layout needs it (iPad keeps a readable max
-  width through `PageContainer`).
+- Loading is a centered spinner rather than the web skeleton table (a skeleton
+  of 8 card-shaped rows on a phone is more noise than signal), and a failed load
+  shows a localized line + Retry with the technical reason logged, not the
+  endpoint's error string.
+- Responsive scaling comes from `useResponsive`/`gridColumnCount` where the
+  layout needs it; iPad keeps a readable max width through `PageContainer`.
 
 ### Acceptance criteria (mobile)
 
@@ -359,7 +368,7 @@ through the filtered order, disabled at the ends.
     or List/Categories toggle; level, keyword, field-scoped keyword and lecture
     filters narrow the same rows as the equivalent web filters.
 15. Tapping a card opens the detail; tapping a token opens the dictionary and
-    does not navigate; the id and lecture controls act on their own.
+    does not navigate; the checkbox and the lecture button act on their own.
 16. The detail header reads `HSK (2025) Grammar <id> (Level <n>)` or
     `HSK (2010) Grammar <code>`; `‹`/`›` follow the filtered order and disable at
     the ends; back-to-list restores the filters the reader came from.
@@ -597,6 +606,17 @@ Decisions worth knowing:
   `GrammarPointPanel` with `scale` and the matched-2010 link was cheaper than a
   second 2010 body, and it means the task dialog and the browser's detail route
   cannot drift — the same reason web extracted the panel in SPEC-121.
+- **Study progress is shared across the screen, not per component.** Web reads
+  its ticks from one `GrammarProgressProvider`; mobile's SPEC-121 hook had one
+  snapshot per call, which was invisible while its only surface was a dialog.
+  With a list of 50 cards and a detail button it is not: the hook now keeps a
+  module-level subscriber list, and every write (checkbox, detail button,
+  server hydration) notifies every mounted instance.
+- **The detail's matched 2010 link is resolved from the corpus, not the
+  `matched_bank_id` field.** The corpus items do not carry that server-resolved
+  id (only the per-id endpoint does), so the route matches `2010_code` (and
+  `2010_structure` when the code spans rows) against the bank, exactly as web
+  does; the dialogs, which fetch per id, use `matchedBankTarget` instead.
 
 ## Open Questions
 

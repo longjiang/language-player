@@ -28,6 +28,17 @@ const keyOf = (l2: string, scale: string, pointId: string) => `${l2}:${scale}:${
 let deviceKeys: Set<string> | null = null;
 let deviceLoading: Promise<Set<string>> | null = null;
 
+/**
+ * Mounted consumers of the shared copy.
+ *
+ * The browser renders one `useGrammarProgress` per card (up to 50) plus the detail view's Mark
+ * complete button. Without a subscription each instance would hold its own snapshot, so marking a
+ * point on the detail would leave the card behind it unticked — the same record, two views. Every
+ * write notifies them, and logout drops the process cache so the next user starts clean.
+ */
+type ProgressListener = (keys: Set<string>) => void;
+const listeners = new Set<ProgressListener>();
+
 async function loadDeviceKeys(): Promise<Set<string>> {
   if (deviceKeys) return deviceKeys;
   if (!deviceLoading) {
@@ -53,6 +64,7 @@ async function loadDeviceKeys(): Promise<Set<string>> {
 
 async function persistDeviceKeys(keys: Set<string>): Promise<void> {
   deviceKeys = keys;
+  for (const listener of listeners) listener(new Set(keys));
   try {
     await AsyncStorage.setItem(GRAMMAR_PROGRESS_STORAGE_KEY, JSON.stringify([...keys]));
   } catch (error) {
@@ -74,6 +86,7 @@ export function resetGrammarProgressCache(): void {
   deviceKeys = null;
   deviceLoading = null;
   hydratedFor.clear();
+  for (const listener of listeners) listener(new Set());
 }
 
 export interface GrammarProgressValue {
@@ -93,6 +106,15 @@ export function useGrammarProgress(l2: string): GrammarProgressValue {
   const [completed, setCompleted] = useState<Set<string>>(() => deviceKeys ?? new Set());
   const [pending, setPending] = useState<Set<string>>(() => new Set());
   const [ready, setReady] = useState(false);
+
+  // Mirror writes made by any other instance (another card, or the detail view's button).
+  useEffect(() => {
+    const listener: ProgressListener = (keys) => setCompleted(new Set(keys));
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
