@@ -1430,6 +1430,7 @@
         "notes_import_failed": "Şu dosyalar içe aktarılamadı:",
         "notes_reader_intro": "Herhangi bir metni dokunulabilir etkileşimli sözcüklere dönüştürün. Başlamak için metin yapıştırın ya da metin dosyalarını (.txt, .md) içe aktarın.",
         "offline_changes_saved": "Çevrimdışı — değişiklikler bu cihazda kaydedilir",
+        "offline_data_needs_update": "Kelime listesini çevrimdışı kullanmak için çevrimdışı verilerinizi güncelleyin.",
         "offline_definitions_english": "Tanımlar İngilizcedir",
         "offline_definitions_english_desc": "Çevrimdışı sözlükler İngilizce tanımları saklar. Çevrimiçi kelime aradıkça {l1} çevirileri eklenir.",
         "offline_dictionaries_desc": "İnternet olmadan kelime aramak için sözlükleri indirin.",

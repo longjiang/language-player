@@ -1475,6 +1475,7 @@
         "notes_import_failed": "The following files could not be imported:",
         "notes_reader_intro": "Turn any text into interactive, tappable words. Paste text or import text files (.txt, .md) to get started.",
         "offline_changes_saved": "Offline — changes are saved on this device",
+        "offline_data_needs_update": "Update your offline data to use the Word List offline.",
         "offline_definitions_english": "Definitions are in English",
         "offline_definitions_english_desc": "Offline dictionaries store English definitions. {l1} translations are added as you look up words online.",
         "offline_dictionaries_desc": "Download dictionaries to look up words without an internet connection.",

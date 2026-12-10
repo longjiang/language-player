@@ -1430,6 +1430,7 @@
         "notes_import_failed": "Berkas berikut tidak dapat diimpor:",
         "notes_reader_intro": "Ubah teks apa pun menjadi kata interaktif yang bisa disentuh. Tempel teks atau impor berkas teks (.txt, .md) untuk memulai.",
         "offline_changes_saved": "Luring — perubahan disimpan di perangkat ini",
+        "offline_data_needs_update": "Perbarui data luring Anda untuk menggunakan Daftar Kata saat luring.",
         "offline_definitions_english": "Definisi dalam bahasa Inggris",
         "offline_definitions_english_desc": "Kamus luring menyimpan definisi bahasa Inggris. Terjemahan {l1} ditambahkan saat Anda mencari kata secara online.",
         "offline_dictionaries_desc": "Unduh kamus untuk mencari kata tanpa koneksi internet.",

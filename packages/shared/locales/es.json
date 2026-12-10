@@ -1430,6 +1430,7 @@
         "notes_import_failed": "No se pudieron importar los siguientes archivos:",
         "notes_reader_intro": "Convierte cualquier texto en palabras interactivas que se pueden tocar. Pega texto o importa archivos de texto (.txt, .md) para empezar.",
         "offline_changes_saved": "Sin conexión — los cambios se guardan en este dispositivo",
+        "offline_data_needs_update": "Actualiza tus datos sin conexión para usar la lista de palabras sin conexión.",
         "offline_definitions_english": "Las definiciones están en inglés",
         "offline_definitions_english_desc": "Los diccionarios sin conexión almacenan definiciones en inglés. Las traducciones al {l1} se añaden al buscar palabras en línea.",
         "offline_dictionaries_desc": "Descargue diccionarios para buscar palabras sin conexión.",

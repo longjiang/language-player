@@ -1430,6 +1430,7 @@
         "notes_import_failed": "次のファイルを読み込めませんでした：",
         "notes_reader_intro": "どんなテキストもタップできる単語に変えます。テキストを貼り付け、またはテキストファイル（.txt・.md）を読み込んで始めましょう。",
         "offline_changes_saved": "オフライン — 変更はこのデバイスに保存されます",
+        "offline_data_needs_update": "オフラインで単語リストを使うには、オフラインデータを更新してください。",
         "offline_definitions_english": "定義は英語です",
         "offline_definitions_english_desc": "オフライン辞書には英語の定義が保存されます。オンラインで単語を調べると{l1}の翻訳が追加されます。",
         "offline_dictionaries_desc": "辞書をダウンロードして、オフラインで単語を検索できます。",

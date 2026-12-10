@@ -1430,6 +1430,7 @@
         "notes_import_failed": "Không thể nhập các tệp sau:",
         "notes_reader_intro": "Biến bất kỳ văn bản nào thành các từ tương tác có thể chạm vào. Dán văn bản hoặc nhập tệp văn bản (.txt, .md) để bắt đầu.",
         "offline_changes_saved": "Ngoại tuyến — các thay đổi được lưu trên thiết bị này",
+        "offline_data_needs_update": "Cập nhật dữ liệu ngoại tuyến để dùng danh sách từ khi ngoại tuyến.",
         "offline_definitions_english": "Định nghĩa bằng tiếng Anh",
         "offline_definitions_english_desc": "Từ điển ngoại tuyến lưu trữ định nghĩa tiếng Anh. Bản dịch {l1} được thêm khi bạn tra từ trực tuyến.",
         "offline_dictionaries_desc": "Tải từ điển để tra từ mà không cần kết nối mạng.",

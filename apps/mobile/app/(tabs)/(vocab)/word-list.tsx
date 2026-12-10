@@ -33,6 +33,7 @@ import { OfflineFeatureNotice } from '@/components/OfflineFeatureNotice';
 import { SearchBar } from '@/components/ui/search-bar';
 import { Pressable } from '@/components/ui/pressable';
 import { ErrorNotice } from '@/components/ui/error-notice';
+import { useOfflineWordListState } from '@/hooks/use-offline-word-list';
 import { Pill, Pills } from '@/components/ui/pills';
 import { WordListCard } from '@/components/word-list/WordListCard';
 import { fetchWordListPage, WORD_LIST_PAGE_SIZE } from '@/lib/word-list';
@@ -68,6 +69,10 @@ export default function WordListScreen() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const offlineWordListState = useOfflineWordListState(l2);
+  const offlineWordListBlocked =
+    offlineWordListState === 'needs-update' ||
+    offlineWordListState === 'requires-connection';
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [categories, setCategories] = useState<Record<string, CategoryState>>({});
   // Debounced keyword: each keystroke would otherwise hit the endpoint.
@@ -88,6 +93,14 @@ export default function WordListScreen() {
   // One fetch per filter set (the view is cosmetic and does not refetch).
   useEffect(() => {
     let cancelled = false;
+    if (offlineWordListBlocked) {
+      // Nothing on device to assemble the list from: show the notice and the
+      // empty state instead of a raw network error.
+      setLoading(false);
+      setError(null);
+      setData(null);
+      return;
+    }
     setLoading(true);
     setError(null);
     fetchWordListPage(l2, { ...filters, view: 'list' }, 0)
@@ -106,7 +119,7 @@ export default function WordListScreen() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the view is not a data filter
-  }, [l2, filters.scale, filters.level, filters.q, filters.field, filters.pos]);
+  }, [l2, filters.scale, filters.level, filters.q, filters.field, filters.pos, offlineWordListBlocked]);
 
   const update = useCallback(
     (patch: Partial<WordListFilters>) => {
@@ -326,7 +339,14 @@ export default function WordListScreen() {
 
   return (
     <PageContainer maxWidth="7xl">
-      <OfflineFeatureNotice l2Code={l2} requiresDictionary />
+      <OfflineFeatureNotice
+        l2Code={l2}
+        messageKey={
+          offlineWordListState === 'needs-update'
+            ? 'msg.offline_data_needs_update'
+            : undefined
+        }
+      />
       <View className="flex-row items-center justify-between gap-2 px-4 pt-4 pb-2">
         <Text className="flex-1 text-3xl font-bold text-foreground">
           {t('title.word_list')}

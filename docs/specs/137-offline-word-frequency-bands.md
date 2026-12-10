@@ -280,9 +280,12 @@ band_entry (
 
 -- Word List population (SPEC-126 collapse rules), one row per head.
 -- Built for CEFR Word List languages only; HSK languages use hsk_word.
+-- Keyed by case-sensitive `head` exactly like the online index: keying on the
+-- lowercased form silently collapsed case variants (40 French rows) and made
+-- offline totals disagree with online.
 band_word (
-  head_key    TEXT PRIMARY KEY,   -- lowercased head
-  head        TEXT NOT NULL,
+  head        TEXT PRIMARY KEY,
+  head_key    TEXT NOT NULL,      -- lowercased head, for the badge fallback
   entry_id    TEXT,               -- dictionary entry the card opens
   band        INTEGER NOT NULL,
   pos         TEXT,               -- already mapped to the word-list POS keys
@@ -291,6 +294,7 @@ band_word (
   ordinal     INTEGER NOT NULL    -- rank in the server's list order (band, -tokens, head)
 );
 CREATE INDEX idx_band_word_order ON band_word(ordinal);
+CREATE INDEX idx_band_word_head_key ON band_word(head_key);
 CREATE INDEX idx_band_entry_head_key ON band_entry(head_key);
 
 -- HSK roster for zh/lzh only (SPEC-126 §Data sources). One row per syllabus word.
@@ -304,7 +308,9 @@ hsk_word (
   entry_id     TEXT NOT NULL,      -- resolved CEDICT entry id (SPEC-126 _pick_entry)
   head         TEXT NOT NULL,
   pinyin       TEXT NOT NULL,
-  pinyin_search TEXT NOT NULL,     -- tone-less pinyin, for the keyword filter
+  pinyin_search TEXT NOT NULL,     -- tone-less pinyin, for field=pinyin
+  search       TEXT NOT NULL,      -- head + tone-less pinyin: the server's
+                                   -- combined keyword haystack (field=all)
   level        TEXT NOT NULL,      -- '1'…'6', '7-9' (2025 only)
   numeric      INTEGER NOT NULL,   -- cross-scale band 1..7
   pos          TEXT,               -- mapped POS key; NULL on hsk_2010 (no POS column)
@@ -324,11 +330,11 @@ CREATE INDEX idx_hsk_word_order ON hsk_word(scale, ordinal);
 
 | Language | band_entry | band_word | hsk_word | gzip |
 |---|---:|---:|---:|---:|
-| fr | 15,693 | 15,653 | — | 1.00 MB |
-| de | 16,290 | 15,872 | — | 1.03 MB |
-| ja | 25,235 | 25,358 | — | 1.25 MB |
-| zh | 21,326 | — (HSK list) | 15,948 | 1.59 MB |
-| lzh | — (no bands) | — | 15,948 | 0.70 MB |
+| fr | 15,693 | 15,693 | — | 1.14 MB |
+| de | 16,290 | 21,583 | — | 1.44 MB |
+| ja | 25,235 | 25,358 | — | 1.46 MB |
+| zh | 21,326 | — (HSK list) | 15,948 | 1.67 MB |
+| lzh | — (no bands) | — | 15,948 | 0.78 MB |
 | hi (no bands) | — | — | — | ~1 KB |
 
 First build is under 6 s per language and cached by content version afterwards, so the artifact is a
@@ -359,8 +365,12 @@ resolves, so a CEDICT revision does not require a new sidecar.
 - **`band_entry`** carries the dictionary entry id that `build_cefr_index` resolved for each head
   (`_resolve_entries`), so a lookup by entry id resolves the exact card the online badge would
   describe.
-- **`band_word`** carries the word-list columns (`head`, `level_label`, `numeric`, `pos`, `tokens`) and
-  a precomputed `ordinal`, so the offline Word List pages in server order without client sorting.
+- **`band_word`** carries the word-list columns (`head`, `entry_id`, `pos`, `tokens`) and a
+  precomputed `ordinal`, so the offline Word List pages in server order without client sorting. It is
+  keyed by case-sensitive `head` (the online index's key), because collapsing on the lowercased form
+  would drop case variants and make offline totals disagree with online.
+- **`hsk_word.search`** is head + tone-less pinyin, matching the server's combined keyword haystack, so
+  a query spanning the boundary (`有 y`) behaves the same offline.
 - **Word List population.** For HSK languages, build `hsk_word` from `build_hsk_index(scale)`
   (`routes/word_list.py:298-335`), which reads the tracked roster CSVs, matches each word to its CEDICT
   entry with `_pick_entry` (pinyin-aware) and collapse the roster duplicates. Both scales are built for

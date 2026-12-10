@@ -239,10 +239,12 @@ async function fetchRows(
       band: number;
       source: string;
     }>(
-      `SELECT ${keyColumn} AS key, band, source FROM ${table} WHERE ${keyColumn} IN (${placeholders})`,
+      `SELECT ${keyColumn} AS key, band, source FROM ${table} WHERE ${keyColumn} IN (${placeholders}) ORDER BY band`,
       chunk,
     );
     for (const row of rows ?? []) {
+      // ORDER BY band: a lowercased head can repeat across case variants; the
+      // server collapse keeps the easiest band, so keep the first (lowest).
       if (!out.has(row.key)) out.set(row.key, { band: row.band, source: row.source });
     }
   }

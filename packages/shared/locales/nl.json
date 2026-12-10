@@ -1430,6 +1430,7 @@
         "notes_import_failed": "De volgende bestanden konden niet worden geïmporteerd:",
         "notes_reader_intro": "Verander elke tekst in interactieve, tikbare woorden. Plak tekst of importeer tekstbestanden (.txt, .md) om te beginnen.",
         "offline_changes_saved": "Offline — wijzigingen worden op dit apparaat opgeslagen",
+        "offline_data_needs_update": "Werk je offlinegegevens bij om de woordenlijst offline te gebruiken.",
         "offline_definitions_english": "Definities zijn in het Engels",
         "offline_definitions_english_desc": "Offlinewoordenboeken slaan Engelse definities op. {l1}-vertalingen worden toegevoegd wanneer u online woorden opzoekt.",
         "offline_dictionaries_desc": "Download woordenboeken om woorden op te zoeken zonder internet.",

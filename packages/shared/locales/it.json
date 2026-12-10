@@ -1430,6 +1430,7 @@
         "notes_import_failed": "Impossibile importare i seguenti file:",
         "notes_reader_intro": "Trasforma qualsiasi testo in parole interattive e toccabili. Incolla testo o importa file di testo (.txt, .md) per iniziare.",
         "offline_changes_saved": "Offline — le modifiche vengono salvate su questo dispositivo",
+        "offline_data_needs_update": "Aggiorna i tuoi dati offline per usare l'elenco di parole offline.",
         "offline_definitions_english": "Le definizioni sono in inglese",
         "offline_definitions_english_desc": "I dizionari offline memorizzano definizioni in inglese. Le traduzioni in {l1} vengono aggiunte durante la ricerca online.",
         "offline_dictionaries_desc": "Scarica dizionari per cercare parole senza connessione.",

@@ -1430,6 +1430,7 @@
         "notes_import_failed": "Les fichiers suivants n'ont pas pu être importés :",
         "notes_reader_intro": "Transformez n'importe quel texte en mots interactifs et tactiles. Collez du texte ou importez des fichiers texte (.txt, .md) pour commencer.",
         "offline_changes_saved": "Hors ligne — les modifications sont enregistrées sur cet appareil",
+        "offline_data_needs_update": "Mettez à jour vos données hors ligne pour utiliser la liste de mots hors ligne.",
         "offline_definitions_english": "Les définitions sont en anglais",
         "offline_definitions_english_desc": "Les dictionnaires hors ligne stockent des définitions en anglais. Les traductions en {l1} sont ajoutées lors de la recherche en ligne.",
         "offline_dictionaries_desc": "Téléchargez des dictionnaires pour chercher des mots sans connexion.",

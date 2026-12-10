@@ -1414,6 +1414,7 @@
         "notes_import_failed": "以下文件无法导入：",
         "notes_reader_intro": "把任何文本变成可点击交互的词语。粘贴文本或导入文本文件（.txt、.md）即可开始。",
         "offline_changes_saved": "离线 — 更改已保存在此设备上",
+        "offline_data_needs_update": "请更新离线数据，以便离线使用单词表。",
         "offline_definitions_english": "释义为英文",
         "offline_definitions_english_desc": "离线词典存储英文释义。在线查词时会添加{l1}翻译。",
         "offline_dictionaries_desc": "下载词典，离线查词。",
