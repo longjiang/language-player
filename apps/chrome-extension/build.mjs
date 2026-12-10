@@ -20,6 +20,16 @@ const manifestPath = resolve(__dirname, 'manifest.json');
 const outDir = resolve(__dirname, 'dist');
 mkdirSync(outDir, { recursive: true });
 
+/**
+ * `--store` builds the bundle that is uploaded to the Chrome Web Store:
+ * errors-only logging (LOG_LEVEL=1) and minified output. Without the flag the
+ * build stays a readable, verbose dev build (unpacked / side-loaded).
+ * Package with: node apps/chrome-extension/build.mjs --store
+ */
+const storeBuild = process.argv.includes('--store');
+/** Injected into src/i18n.js as __LPV_LOG_LEVEL__ (3=verbose, 1=errors-only). */
+const LOG_LEVEL = storeBuild ? '1' : '3';
+
 // Step 1: Generate language name translations from monorepo CSV
 console.log('[build] Generating language name translations...');
 execSync('node scripts/generate-lang-names.js', {
@@ -98,10 +108,11 @@ const result = await esbuild.build({
   // Shared packages are pure TypeScript — define() handles tree-shaking
   define: {
     'process.env.NODE_ENV': '"production"',
+    __LPV_LOG_LEVEL__: LOG_LEVEL,
   },
   // Don't bundle these — Chrome extension provides them
   external: ['chrome'],
-  minify: false, // keep readable for debugging
+  minify: storeBuild, // store builds are minified; dev builds stay readable
   sourcemap: false,
 });
 
@@ -130,9 +141,10 @@ const popupOptionsResult = await esbuild.build({
   },
   define: {
     'process.env.NODE_ENV': '"production"',
+    __LPV_LOG_LEVEL__: LOG_LEVEL,
   },
   external: ['chrome'],
-  minify: false,
+  minify: storeBuild,
   sourcemap: false,
 });
 
@@ -162,9 +174,10 @@ const popupResult = await esbuild.build({
   },
   define: {
     'process.env.NODE_ENV': '"production"',
+    __LPV_LOG_LEVEL__: LOG_LEVEL,
   },
   external: ['chrome'],
-  minify: false,
+  minify: storeBuild,
   sourcemap: false,
 });
 
@@ -194,9 +207,10 @@ const pageResult = await esbuild.build({
   },
   define: {
     'process.env.NODE_ENV': '"production"',
+    __LPV_LOG_LEVEL__: LOG_LEVEL,
   },
   external: ['chrome'],
-  minify: false,
+  minify: storeBuild,
   sourcemap: false,
 });
 
@@ -226,9 +240,10 @@ const sidePanelResult = await esbuild.build({
   },
   define: {
     'process.env.NODE_ENV': '"production"',
+    __LPV_LOG_LEVEL__: LOG_LEVEL,
   },
   external: ['chrome'],
-  minify: false,
+  minify: storeBuild,
   sourcemap: false,
 });
 
@@ -260,9 +275,10 @@ const pageDictionaryResult = await esbuild.build({
   },
   define: {
     'process.env.NODE_ENV': '"production"',
+    __LPV_LOG_LEVEL__: LOG_LEVEL,
   },
   external: ['chrome'],
-  minify: false,
+  minify: storeBuild,
   sourcemap: false,
 });
 
@@ -293,9 +309,10 @@ const pageDictionaryFrameResult = await esbuild.build({
   },
   define: {
     'process.env.NODE_ENV': '"production"',
+    __LPV_LOG_LEVEL__: LOG_LEVEL,
   },
   external: ['chrome'],
-  minify: false,
+  minify: storeBuild,
   sourcemap: false,
 });
 

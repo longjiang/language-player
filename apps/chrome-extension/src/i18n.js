@@ -13,25 +13,56 @@
 
 // ── Logging ────────────────────────────────────────────────────────────────
 
-/** Log level: 0=off, 1=errors, 2=warnings, 3=verbose (default). */
-const LOG_LEVEL = 3;
+/**
+ * Log level: 0=off, 1=errors, 2=warnings, 3=verbose.
+ *
+ * The level is decided by the build (`node apps/chrome-extension/build.mjs`
+ * injects `__LPV_LOG_LEVEL__`): an unpacked/dev build is verbose (3) so the
+ * extension can be debugged in place, a store build (`--store`) is errors-only
+ * (1) so end users do not get the [SYNC]/[PUSH]/[CUE] trail in their console.
+ *
+ * Support escape hatch: a user can opt back into verbose logs on the shipped
+ * build without a new release by running, in the extension's own console,
+ *   chrome.storage.local.set({ logLevel: 3 })
+ * and reloading the page (see the storage read at the bottom of this block).
+ */
+const DEFAULT_LOG_LEVEL = typeof __LPV_LOG_LEVEL__ === 'number' ? __LPV_LOG_LEVEL__ : 3;
+let currentLogLevel = DEFAULT_LOG_LEVEL;
+
+/** Set the active level (0–3). Invalid values are ignored. */
+export function setLogLevel(level) {
+  if (Number.isInteger(level) && level >= 0 && level <= 3) currentLogLevel = level;
+}
+
+/** The level currently in effect. */
+export function getLogLevel() {
+  return currentLogLevel;
+}
 
 const PREFIX = '[LP Extension]';
 
-/** Verbose trace log — only shown at LOG_LEVEL >= 3 */
+/** Verbose trace log — only shown at level 3 */
 export function log(...args) {
-  if (LOG_LEVEL >= 3) console.log(PREFIX, ...args);
+  if (currentLogLevel >= 3) console.log(PREFIX, ...args);
 }
 
-/** Warning — shown at LOG_LEVEL >= 2 */
+/** Warning — shown at level 2 and above */
 export function logwarn(...args) {
-  if (LOG_LEVEL >= 2) console.warn(PREFIX, ...args);
+  if (currentLogLevel >= 2) console.warn(PREFIX, ...args);
 }
 
-/** Error — shown at LOG_LEVEL >= 1 */
+/** Error — shown at level 1 and above */
 export function logerr(...args) {
-  if (LOG_LEVEL >= 1) console.error(PREFIX, ...args);
+  if (currentLogLevel >= 1) console.error(PREFIX, ...args);
 }
+
+// Opt-in override from chrome.storage.local (support step, see above). Read once
+// per context; a failure here must never break the extension.
+try {
+  chrome.storage.local.get('logLevel')
+    .then(({ logLevel }) => { if (typeof logLevel === 'number') setLogLevel(logLevel); })
+    .catch(() => {});
+} catch {}
 
 // ── i18n ───────────────────────────────────────────────────────────────────
 

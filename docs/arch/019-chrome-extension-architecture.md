@@ -125,7 +125,8 @@ The build script (`build.mjs`) does five things in order:
    - `platform: 'browser'` — assumes browser globals (no Node)
    - `jsx: 'automatic'` — React JSX transform (no manual `React.createElement`)
    - `external: ['chrome']` — `chrome.*` APIs are provided by the extension runtime
-   - `minify: false` — kept readable for debugging
+   - `minify: false` for a dev build — kept readable for debugging; `--store` builds are minified (208 KB vs 355 KB for `content.js`)
+  - `define: { __LPV_LOG_LEVEL__ }` — 3 (verbose) for a dev build, 1 (errors only) with `--store`; `src/i18n.js` reads it, so a store install does not put the `[SYNC]`/`[PUSH]`/`[CUE]` trail in the user's console. A user can opt back in without a new release via `chrome.storage.local.set({ logLevel: 3 })` (read once per context in `i18n.js`). `src/netflix-main-world.js` is a plain file copy that cannot import `i18n`, so the content script stamps `<html data-lpv-verbose="1">` before injecting it and that script gates its own `console.log` on the attribute
    - Resolves `@langplayer/shared` and `@langplayer/utils` via aliases to `packages/shared/src/` and `packages/utils/src/`
 
 3. **Bundle popup language options with esbuild** — takes `src/popup-options.js` and produces `dist/popup-options.js`, exposing the exact `SUPPORTED_L1S` / `CONTENT_L2S` / `POPULAR_L1S` / `POPULAR_L2S` lists from `@langplayer/shared` to the vanilla-JS popup. The popup loads this file before `dist/popup.js` in `popup.html`.

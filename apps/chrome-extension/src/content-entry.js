@@ -15,7 +15,7 @@ import {
   parseTTML, parseWebVTTLike, parseSRT,
   parseYTTimedText, parseYTJSON3, tryDetectL2FromCues,
 } from './subtitle-parsers';
-import { t, setLocale, getLocaleVersion, log, logwarn, logerr } from './i18n';
+import { t, setLocale, getLocaleVersion, getLogLevel, log, logwarn, logerr } from './i18n';
 import langNames from '../dist/lang-names.json';
 import { markLpvInjected, isLpvInjected } from './injection-marker';
 import { hasChosenLanguagePair } from './language-pair';
@@ -1438,6 +1438,14 @@ let lastRouteMovieId = null;
  * extracts subtitle track metadata, and posts it back via window.postMessage.
  */
 function setupNetflixInterceptor() {
+  // The MAIN-world hook is a plain file copy (it cannot import i18n), so it
+  // reads its verbosity from the DOM. Stamp it BEFORE injecting the <script>.
+  try {
+    if (getLogLevel() >= 3) {
+      document.documentElement.setAttribute('data-lpv-verbose', '1');
+    }
+  } catch {}
+
   // Listen for messages from the MAIN world script (set up BEFORE injection
   // so we don't miss the message, though sync injection makes this safe)
   window.addEventListener('message', (event) => {

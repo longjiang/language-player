@@ -22,6 +22,17 @@
   if (window.__lpvNetflixActive) return;
   window.__lpvNetflixActive = true;
 
+
+  /** Verbose logging is a dev-build thing: the content script stamps
+   *  <html data-lpv-verbose="1"> before injecting this file (MAIN world and
+   *  content script share only the DOM, not JS state). */
+  function verbose() {
+    try {
+      return document.documentElement.getAttribute('data-lpv-verbose') === '1';
+    } catch (_) {
+      return false;
+    }
+  }
   var originalParse = JSON.parse;
   var lastMovieId = null;
   var urlToLang = {};
@@ -157,9 +168,11 @@
             '*'
           );
 
-          console.log(
-            '[LP Extension] MAIN: intercepted ' + trackList.length + ' tracks for movieId ' + movieId
-          );
+          if (verbose()) {
+            console.log(
+              '[LP Extension] MAIN: intercepted ' + trackList.length + ' tracks for movieId ' + movieId
+            );
+          }
         }
       }
     }
@@ -167,5 +180,7 @@
     return data;
   };
 
-  console.log('[LP Extension] MAIN: JSON.parse monkeypatch active (sync injection, persistent)');
+  if (verbose()) {
+    console.log('[LP Extension] MAIN: JSON.parse monkeypatch active (sync injection, persistent)');
+  }
 })();

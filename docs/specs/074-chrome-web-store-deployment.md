@@ -133,9 +133,13 @@ Privacy practices form answers:
 ## Packaging
 
 ```bash
-# Build (must be run after any src/ change — auto-bumps the 4th version
-# component: MAJOR.MINOR.PATCH.BUILD, per SPEC-076)
-node apps/chrome-extension/build.mjs
+# Build the STORE variant (must be run after any src/ change — auto-bumps the
+# 4th version component: MAJOR.MINOR.PATCH.BUILD, per SPEC-076).
+# --store is REQUIRED for anything uploaded: it builds minified with
+# errors-only logging (LOG_LEVEL=1). A build without the flag is the verbose,
+# unminified dev build and must not be submitted — store users would get the
+# [SYNC]/[PUSH]/[CUE] console trail.
+node apps/chrome-extension/build.mjs --store
 
 # Create upload ZIP (manifest.json must be at ZIP root)
 VERSION=$(node -p "require('./apps/chrome-extension/manifest.json').version")
