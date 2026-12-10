@@ -39,7 +39,7 @@
     "message": "讓 DeepSeek 解釋"
   },
   "extensionDescription": {
-    "message": "在你喜愛的串流媒體網站上，用互動雙語字幕和即時字典查詢學習語言。"
+    "message": "觀看影片或閱讀網頁時，用互動雙語字幕、即時字典查詢和 AI 解說學習語言。"
   },
   "failedToLoadSubtitles": {
     "message": "字幕載入失敗"

@@ -39,7 +39,7 @@
     "message": "DeepSeekに説明させる"
   },
   "extensionDescription": {
-    "message": "お気に入りのストリーミングサイトで、対話式の二か国語字幕と即時辞書検索で言語を学べます。"
+    "message": "動画を見ながら、またはウェブページを読みながら、対話式の二か国語字幕・即時辞書検索・AI解説で学べます。"
   },
   "failedToLoadSubtitles": {
     "message": "字幕の読み込みに失敗しました"

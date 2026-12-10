@@ -39,7 +39,7 @@
     "message": "让 DeepSeek 解释"
   },
   "extensionDescription": {
-    "message": "在你喜欢的流媒体网站上，用互动双语字幕和即时词典查询学习语言。"
+    "message": "观看视频或阅读网页时，用互动双语字幕、即时词典查询和 AI 讲解学习语言。"
   },
   "failedToLoadSubtitles": {
     "message": "字幕加载失败"

@@ -56,7 +56,7 @@ Publish `apps/chrome-extension/` (Language Player — interactive dual subtitles
 | Field | Limit | Copy |
 |---|---|---|
 | Name | 75 chars | Language Player |
-| Summary | 132 chars | Interactive dual subtitles and instant dictionary lookups for language learning on your favorite streaming sites. (113 chars) |
+| Summary | 132 chars | Interactive dual subtitles, instant dictionary lookups and AI explanations while you watch videos or read web pages. (116 chars) |
 | Detailed description | 16,000 chars | See [Description](#description) below |
 | Category | — | Education |
 | Language | — | English (en) |
@@ -73,19 +73,25 @@ Click any word in the transcript to see its meaning, save it to your
 vocabulary list, and get an AI explanation of how it's used in context.
 
 Works on popular streaming sites — just open a video with subtitles and the
-transcript panel appears.
+transcript panel appears. Turn on page reading to get the same lookups on
+ordinary web pages.
 
 Features:
 • Interactive, time-synced transcript panel for the video you're watching
-• Tap any word for an instant dictionary definition
+• Click any word for an instant dictionary definition
 • Save words to your Language Player account and review them later
 • AI explanations of words in context (Pro)
-• Supports 110 target languages
-• 18 interface languages
+• Page reading: clickable words and full-page translation on web pages
+• 110 learning languages and 18 interface languages
 • Works with your free or Pro Language Player account
 
 Learn a language with the shows you already love.
 ```
+
+The same text is the source for the manifest description (`extensionDescription`
+in `_locales/en/messages.json` + the `MANUAL` block of
+`scripts/generate-locales.js`, which supplies the other 17 locales) — keep the
+Summary and the manifest string in sync, both ≤132 characters, both brand-free.
 
 ### Rejection fix (2026-08-16)
 
