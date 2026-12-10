@@ -137,7 +137,19 @@ function DictionarySurface({ lookup, modal, onClose, onRequireLogin }: {
       if (res.ok) {
         const data = await res.json();
         const tokens = (data.results?.[0] ?? []) as LemmatizedToken[];
-        next = tokens.find((candidate) => candidate.text === text) ?? tokens[0] ?? null;
+        const matched = tokens.find((candidate) => candidate.text === text);
+        // A single surface form lemmatizes to itself (plus analysis tokens), so
+        // an exact match is the normal path. The first-token fallback only
+        // covers tokenizer reshaping — log it, because it was silently hiding a
+        // whole-sentence lookup that opened the sentence's first word.
+        if (!matched) {
+          log('[LP Extension] stacked lookup: no token equals the click, using the first', {
+            word: text,
+            picked: tokens[0]?.text,
+            tokens: tokens.map((candidate) => candidate.text),
+          });
+        }
+        next = matched ?? tokens[0] ?? null;
       }
       if (!next) next = { text, lemmas: [{ lemma: text }] } as LemmatizedToken;
       log('[LP Extension] stacked dictionary lookup', { word: text, lemmas: next.lemmas.length });

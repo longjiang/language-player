@@ -1413,7 +1413,11 @@ gap register, acceptance criteria and commit history; this is the as-built.
   the relay, page-token prefetch through the shared lookup queue, hover
   sentence highlight plus a per-block "…" action menu (copy / speak / explain), the selection tooltip
   (Copy · Read aloud · Look up), phrase cards from `/extract-phrases`, and
-  tappable AI spans with a stacked lookup.
+  tappable AI spans with a stacked lookup. Tappability is **per word**: the
+  markdown renderer wraps each word inside a backticked span (`Intl.Segmenter`,
+  so zh/ja work without spaces) and the click resolves that word, because a
+  sentence-length tick looked up as a whole sentence lemmatized to its first
+  token. Inline code renders bold like web's `TokenizedText`, not as a code chip.
 - **Context sentence, external search and images.** The popup shows two
   equal-width toggles side by side — Context sentence (its ⋯ text-action menu
   sits beside the sentence) and External Search (shared option set, grouped,

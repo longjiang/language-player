@@ -349,7 +349,7 @@ lands (or corrected in the same commit as the relevant EXT item):
 | AC-22 | AI explanation streams, accepts a free-form question, keeps history, offers regenerate/copy, and retires used presets. |
 | AC-23 | The AI request payload contains "English"/"French" etc. (never "undefined"), the code-tick instruction, and no morphology instruction for zh. |
 | AC-24 | Examples from Videos uses the web limit/context and form terms, renders structured examples, and opens the source at the timestamp. |
-| AC-25 | Backticked words in an AI reply are tappable; the context sentence is tokenized with an AI action; selection shows Copy / Read aloud / Look up before opening the dictionary; a phrase selection renders phrase cards. |
+| AC-25 | Backticked words in an AI reply are tappable **per word** — a tick that spans a whole example sentence opens the word under the pointer, never the span or its first token; the context sentence is tokenized with an AI action; selection shows Copy / Read aloud / Look up before opening the dictionary; a phrase selection renders phrase cards. |
 | AC-26 | Popup shows the External Search panel, the copy-surface button, and image links via `buildImageSearchUrls` (Bing first, Google second). |
 | AC-27 | Entry links work for a comma-id CEDICT entry; the dialog is top-anchored and does not re-centre as cards arrive. |
 | AC-28 | Saved-word source reopens the video at the saved timestamp; an unmatched saved id shows the warning + repair path. |
@@ -547,6 +547,17 @@ These rows depend on runtime behavior that a static audit cannot prove; reproduc
   they now live in a "…" overflow menu at the block's top-right, beside the
   translation. Same actions, aria-haspopup/expanded semantics, close on outside
   click or Escape, one menu open at a time. Behaviour otherwise unchanged.
+- **AI-reply L2 spans: per-word lookup and web typography (2026-12-09, `2c4983d6f`).**
+  Two defects in the EXT-25 output surfaced in use. (1) A ticked span was one
+  `<code>` and the click handed its whole text to `/lemmatize-normalized/batch`,
+  so an example sentence ticks as one span: no returned token equalled the
+  sentence and the first-token fallback opened it — clicking "figure" opened
+  "Cette". Words are now wrapped individually at render time (`Intl.Segmenter`,
+  zh/ja included) and the click resolves the word under the pointer; the
+  first-token fallback is logged with the token list. (2) Those spans inherited
+  the generic code style — purple, 12 px, chip background, dotted underline —
+  while web renders them bold with no decoration; inline code now matches web
+  and fenced blocks keep monospace. AC-25 / AC-37 and ARCH-019 record the rules.
 - **Documentation pass complete (2026-12-09):** ARCH-019 gained the SPEC-135
   as-built section (superseding the stale streaming / same-Pro-gates / full-parity
   claims), the five superseded specs record their extension implementation

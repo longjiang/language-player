@@ -562,6 +562,14 @@ body,
   text-decoration: none;
 }
 
+/* AC-25: the tappable unit is the word, so hover marks the word under the
+   pointer rather than the whole ticked span (a whole example sentence is one
+   tick). */
+.lpv-markdown-interactive .lpv-ai-word:hover {
+  background: hsl(var(--lpv-border) / 0.7);
+  border-radius: 2px;
+}
+
 /* SPEC-135 EXT-25: phrase cards for a multi-word selection. */
 .lpv-dict-phrases {
   display: flex;

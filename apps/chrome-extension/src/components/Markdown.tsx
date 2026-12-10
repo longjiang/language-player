@@ -7,6 +7,69 @@
 
 import React, { useCallback } from 'react';
 
+/** Class on each tappable word inside a backticked L2 span (SPEC-135 AC-25). */
+const WORD_CLASS = 'lpv-ai-word';
+
+const HAS_LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
+/** Escaped HTML entities, kept out of the word wrap (`&amp;` in halves is text). */
+const HTML_ENTITY = /(&(?:amp|lt|gt|quot|#\d+|#x[0-9a-fA-F]+);)/;
+
+type WordSegment = { segment: string };
+type WordSegmenter = { segment(input: string): Iterable<WordSegment> };
+
+/**
+ * `Intl.Segmenter` tells us where words actually end, which whitespace splitting
+ * cannot do for zh/ja (no spaces). Typed structurally so this file does not
+ * depend on the TS lib that carries the real `Intl.Segmenter` types.
+ */
+const wordSegmenter: WordSegmenter | null = (() => {
+  const ctor = (Intl as unknown as {
+    Segmenter?: new (locale?: string, options?: { granularity: string }) => WordSegmenter;
+  }).Segmenter;
+  if (!ctor) return null;
+  try {
+    return new ctor(undefined, { granularity: 'word' });
+  } catch {
+    return null;
+  }
+})();
+
+/**
+ * Wrap every word inside one backticked span in `<span class="lpv-ai-word">`, so
+ * a click resolves the word under the pointer (SPEC-135 AC-25).
+ *
+ * The prompt ticks whole example sentences as well as single words
+ * (`prompt.explain_ticks`), and the click used to hand the entire span to the
+ * lookup: the lemmatizer split it into tokens, no token equalled the span, and
+ * the fallback opened the FIRST token — clicking "figure" in an example sentence
+ * opened "Cette". Wrapping the words makes the clicked surface form the lookup
+ * input, which is what web's `TokenizedText` does.
+ *
+ * `content` is already HTML-escaped, so entities are passed through untouched.
+ */
+function wrapWords(content: string): string {
+  const wrapChunk = (chunk: string): string => {
+    if (!wordSegmenter) {
+      return chunk.replace(/[^\s]+/gu, (run) =>
+        HAS_LETTER_OR_DIGIT.test(run) ? `<span class="${WORD_CLASS}">${run}</span>` : run,
+      );
+    }
+    let out = '';
+    for (const { segment } of wordSegmenter.segment(chunk)) {
+      out += HAS_LETTER_OR_DIGIT.test(segment)
+        ? `<span class="${WORD_CLASS}">${segment}</span>`
+        : segment;
+    }
+    return out;
+  };
+  // `split` with a capturing group alternates text / entity, so even indices are
+  // the text to wrap and odd ones are entities to keep whole.
+  return content
+    .split(HTML_ENTITY)
+    .map((part, index) => (index % 2 === 1 ? part : wrapChunk(part)))
+    .join('');
+}
+
 /** Convert basic markdown to HTML. */
 export function renderMarkdown(text: string): string {
   let html = text
@@ -17,8 +80,8 @@ export function renderMarkdown(text: string): string {
 
   // Code blocks (``` ... ```)
   html = html.replace(/```(\w*)\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>');
-  // Inline code (`...`)
-  html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+  // Inline code (`...`) — a backticked L2 span, word-wrapped for per-word lookup
+  html = html.replace(/`([^`]+)`/g, (_match, content: string) => `<code>${wrapWords(content)}</code>`);
   // Bold (**...**)
   html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   // Italic (*...*) — careful not to match **
@@ -64,18 +127,20 @@ export function renderMarkdown(text: string): string {
 
 export const Markdown: React.FC<{
   text: string;
-  /** SPEC-135 EXT-25: make inline-code L2 spans tappable (backticked words in
-   *  an AI explanation open that word's dictionary entry). */
+  /** SPEC-135 EXT-25/AC-25: make inline-code L2 spans tappable (backticked words
+   *  in an AI explanation open that word's dictionary entry). The callback
+   *  receives the word under the pointer, never the whole ticked span. */
   onCodeClick?: (text: string) => void;
 }> = React.memo(({ text, onCodeClick }) => {
   const handleClick = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
     if (!onCodeClick) return;
     const target = event.target as HTMLElement;
-    const code = target.closest?.('code');
-    const value = code?.textContent?.trim();
-    if (!value) return;
+    // Resolve the clicked WORD, not its containing span: a sentence-length tick
+    // would otherwise be looked up as a sentence (see `wrapWords`).
+    const word = target.closest?.(`code .${WORD_CLASS}`)?.textContent?.trim();
+    if (!word) return;
     event.stopPropagation();
-    onCodeClick(value);
+    onCodeClick(word);
   }, [onCodeClick]);
   return (
     <div
