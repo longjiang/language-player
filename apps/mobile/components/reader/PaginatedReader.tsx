@@ -19,7 +19,7 @@ import { useSettingsContext } from '@/contexts/SettingsContext';
 import type { ContentBlock, TextBlock } from '@/lib/parse-markdown';
 import type { LemmatizedToken } from '@langplayer/shared';
 import type { GridLine } from '@/lib/aligned-translation';
-import { ChevronDown, ChevronLeft, ChevronRight, FilePenLine, List, Loader2, Search, Sparkles } from 'lucide-react-native';
+import { ChevronDown, ChevronLeft, ChevronRight, FilePenLine, LayoutGrid, List, Loader2, Search, Sparkles } from 'lucide-react-native';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { ZOOM_TO_REM } from '@/lib/text-scale';
 import { readerLeadingPx, readerHorizontalPadding } from '@/lib/reader-layout';
@@ -177,6 +177,9 @@ interface PaginatedReaderProps {
   onToggleChrome?: () => void;
   /** Immersive: renders the TOC button in the bottom bar. */
   onOpenToc?: () => void;
+  /** Renders the Thumbnails button in the bottom bar (PDF reader — toggles the
+   *  page-thumbnail sidebar, web parity; SPEC-089). */
+  onOpenThumbnails?: () => void;
   /** Immersive: renders the Search button in the bottom bar. */
   onOpenSearch?: () => void;
   /** Immersive: renders the "Ask AI" button in the bottom bar (reader summary
@@ -228,6 +231,7 @@ export function PaginatedReader({
   chromeVisible = true,
   onToggleChrome,
   onOpenToc,
+  onOpenThumbnails,
   onOpenSearch,
   onOpenAskAi,
   onOpenFeedback,
@@ -1014,6 +1018,15 @@ export function PaginatedReader({
               accessibilityLabel={t('action.table_of_contents')}
             >
               <List size={18} color={ICON_MUTED} />
+            </Pressable>
+          )}
+          {onOpenThumbnails && (
+            <Pressable
+              onPress={onOpenThumbnails}
+              className="rounded p-1 active:bg-muted"
+              accessibilityLabel={t('action.thumbnails')}
+            >
+              <LayoutGrid size={18} color={ICON_MUTED} />
             </Pressable>
           )}
           {onOpenSearch && (

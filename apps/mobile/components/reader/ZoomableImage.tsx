@@ -1,0 +1,369 @@
+/**
+ * ZoomableImage — full-size, zoomable image for the reader's PDF page preview
+ * modal (SPEC-089). Web reference: `apps/web/src/components/reader/zoomable-image.tsx`;
+ * this is the touch-device counterpart of the same dialog behaviour:
+ *
+ * - tap toggles 1× ↔ 2×; tapping while zoomed (pinched to any scale > 1) resets
+ *   to 1× centred, exactly like the web component's click handler;
+ * - pinch zooms continuously between 1× and 4×, anchored at the pinch focal
+ *   point (so the content under the fingers stays under the fingers);
+ * - one-finger drag pans, but only while zoomed in (> 1×);
+ * - at rest at 1× the image is fully contained in the box (resizeMode
+ *   "contain", no cropping) and panning is disabled.
+ *
+ * Reanimated is not used: it is not a direct dependency of `apps/mobile` and
+ * ADR-0016 keeps application code off it (importing it crashes Expo Go). The
+ * transform is driven by React Native's built-in `Animated` values, written
+ * directly from the gesture callbacks, so no gesture frame re-renders React —
+ * the only re-render is the `zoomed` flip that enables/disables panning.
+ */
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  Animated,
+  Easing,
+  Image,
+  StyleSheet,
+  View,
+  type ImageLoadEvent,
+  type LayoutChangeEvent,
+  type ViewStyle,
+} from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+
+/** Zoom bounds — web parity (`Math.min(4, Math.max(1, …))`). */
+const MIN_SCALE = 1;
+const MAX_SCALE = 4;
+/** Single tap zooms to 2× (web: 1× ↔ 2×). */
+const TAP_SCALE = 2;
+/** Tolerance for "is the image at 1×?" comparisons on a float scale. */
+const SCALE_EPSILON = 0.001;
+/** Tap zoom animation length — web parity (`transform 150ms ease-out`). */
+const ZOOM_MS = 150;
+/**
+ * Finger travel (px) that still counts as a tap. A pan must travel at least
+ * PAN_MIN_DISTANCE before it activates, and `Gesture.Exclusive` gives the
+ * pinch/pan group priority, so a pan can never be reported as a tap.
+ */
+const TAP_MAX_DISTANCE = 10;
+/** Finger travel (px) required before a one-finger pan takes over. */
+const PAN_MIN_DISTANCE = 8;
+
+export interface ZoomableImageProps {
+  /** Full-size image URI (remote URL or local `file://` page render). */
+  uri: string;
+  /** Accessibility label for the image (no user-facing strings inside). */
+  accessibilityLabel?: string;
+  /** Extra sizing/layout for the clipping box (usually `flex: 1`). */
+  style?: ViewStyle;
+}
+
+export function ZoomableImage({ uri, accessibilityLabel, style }: ZoomableImageProps) {
+  // Transform driven by Animated values, never React state: a pinch or drag
+  // writes straight to the native view without a re-render per frame.
+  const scale = useRef(new Animated.Value(MIN_SCALE)).current;
+  const translate = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
+
+  // JS-side mirrors of the animated values. The gesture callbacks run on the
+  // JS thread (`.runOnJS(true)` — this app has no worklets, ADR-0016), and
+  // they need the current scale/offset synchronously for the zoom math.
+  const scaleRef = useRef(MIN_SCALE);
+  const translateRef = useRef({ x: 0, y: 0 });
+
+  /** Clipping box size from `onLayout` — the basis for the pan bounds. */
+  const containerRef = useRef({ width: 0, height: 0 });
+  /** Intrinsic image size from `onLoad` (0 until known). */
+  const naturalRef = useRef({ width: 0, height: 0 });
+
+  // Pan is only enabled while zoomed in. This flips at gesture boundaries
+  // (never per frame), so rebuilding the gesture here is cheap.
+  const [zoomed, setZoomed] = useState(false);
+  const zoomedRef = useRef(false);
+
+  /** Pinch session: scale at start + content-space anchor under the fingers. */
+  const pinchStartRef = useRef<{ scale: number; anchorX: number; anchorY: number } | null>(null);
+  /** One-finger pan session: translation at drag start. */
+  const panStartRef = useRef({ x: 0, y: 0 });
+
+  // Keep the mirrors in step with the animated values while a tap zoom
+  // animates frame by frame.
+  useEffect(() => {
+    const scaleId = scale.addListener(({ value }) => {
+      scaleRef.current = value;
+    });
+    const translateId = translate.addListener(({ x, y }) => {
+      translateRef.current = { x, y };
+    });
+    return () => {
+      scale.removeListener(scaleId);
+      translate.removeListener(translateId);
+    };
+  }, [scale, translate]);
+
+  const syncZoomed = useCallback((nextScale: number) => {
+    const next = nextScale > MIN_SCALE + SCALE_EPSILON;
+    if (next === zoomedRef.current) return;
+    zoomedRef.current = next;
+    setZoomed(next);
+  }, []);
+
+  /**
+   * Maximum translation along each axis: half the overhang of the on-screen
+   * image past the box. Derived from the container size (`onLayout`) and the
+   * contained image size (`onLoad`); at 1× it is zero, so the image stays
+   * centred and cannot be panned at all. Before the intrinsic size is known the
+   * box itself stands in for the content; `handleImageLoad` re-clamps with the
+   * real bounds once the image reports its dimensions.
+   */
+  const maxPanFor = useCallback((atScale: number) => {
+    const { width: cw, height: ch } = containerRef.current;
+    if (cw <= 0 || ch <= 0) return { x: 0, y: 0 };
+    const { width: iw, height: ih } = naturalRef.current;
+    // resizeMode="contain": the 1× content size is the image fitted in the box.
+    const fit = iw > 0 && ih > 0 ? Math.min(cw / iw, ch / ih) : 0;
+    const contentW = fit > 0 ? iw * fit : cw;
+    const contentH = fit > 0 ? ih * fit : ch;
+    return {
+      x: Math.max(0, (contentW * atScale - cw) / 2),
+      y: Math.max(0, (contentH * atScale - ch) / 2),
+    };
+  }, []);
+
+  /** Clamp a translation into the pan bounds for the given scale. */
+  const clampTranslation = useCallback(
+    (atScale: number, x: number, y: number) => {
+      const max = maxPanFor(atScale);
+      return {
+        x: Math.min(max.x, Math.max(-max.x, x)),
+        y: Math.min(max.y, Math.max(-max.y, y)),
+      };
+    },
+    [maxPanFor],
+  );
+
+  /** Write a scale/offset straight to the animated transform. */
+  const applyTransform = useCallback(
+    (nextScale: number, x: number, y: number) => {
+      scaleRef.current = nextScale;
+      translateRef.current = { x, y };
+      scale.setValue(nextScale);
+      translate.setValue({ x, y });
+      syncZoomed(nextScale);
+    },
+    [scale, translate, syncZoomed],
+  );
+
+  /** Cancel any in-flight tap zoom animation (a new gesture takes over). */
+  const stopAnimations = useCallback(() => {
+    scale.stopAnimation();
+    translate.stopAnimation();
+    syncZoomed(scaleRef.current);
+  }, [scale, translate, syncZoomed]);
+
+  /** Animate to a target transform (tap zoom; web parity 150ms ease-out). */
+  const animateTo = useCallback(
+    (nextScale: number, x: number, y: number) => {
+      scale.stopAnimation();
+      translate.stopAnimation();
+      const target = clampTranslation(nextScale, x, y);
+      // Flip the pan on/off for the destination right away: while zooming back
+      // out the image is being recentred, so it must not be draggable.
+      syncZoomed(nextScale);
+      Animated.parallel([
+        Animated.timing(scale, {
+          toValue: nextScale,
+          duration: ZOOM_MS,
+          easing: Easing.out(Easing.ease),
+          // JS-driven on purpose: without worklets the JS value is the source
+          // of truth for the gesture math, and it updates the mirrors above.
+          useNativeDriver: false,
+        }),
+        Animated.timing(translate, {
+          toValue: target,
+          duration: ZOOM_MS,
+          easing: Easing.out(Easing.ease),
+          useNativeDriver: false,
+        }),
+      ]).start();
+    },
+    [clampTranslation, scale, syncZoomed, translate],
+  );
+
+  const resetTransform = useCallback(() => {
+    scale.stopAnimation();
+    translate.stopAnimation();
+    pinchStartRef.current = null;
+    applyTransform(MIN_SCALE, 0, 0);
+  }, [applyTransform, scale, translate]);
+
+  // A reused component (the preview modal pages through a PDF) must start each
+  // new image unzoomed and centred, before the new image paints.
+  useLayoutEffect(() => {
+    naturalRef.current = { width: 0, height: 0 };
+    resetTransform();
+  }, [uri, resetTransform]);
+
+  const handleLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      const { width, height } = event.nativeEvent.layout;
+      if (width <= 0 || height <= 0) return;
+      const prev = containerRef.current;
+      if (prev.width === width && prev.height === height) return;
+      containerRef.current = { width, height };
+      // Rotation/resize can leave a panned image outside the new bounds.
+      const clamped = clampTranslation(scaleRef.current, translateRef.current.x, translateRef.current.y);
+      if (clamped.x !== translateRef.current.x || clamped.y !== translateRef.current.y) {
+        applyTransform(scaleRef.current, clamped.x, clamped.y);
+      }
+    },
+    [applyTransform, clampTranslation],
+  );
+
+  const handleImageLoad = useCallback(
+    (event: ImageLoadEvent) => {
+      const { width, height } = event.nativeEvent.source;
+      naturalRef.current = { width, height };
+      // The bounds are tighter than the container-based fallback; re-clamp in
+      // case a zoom/pan happened before the image reported its size.
+      const clamped = clampTranslation(scaleRef.current, translateRef.current.x, translateRef.current.y);
+      applyTransform(scaleRef.current, clamped.x, clamped.y);
+    },
+    [applyTransform, clampTranslation],
+  );
+
+  /** Tap: 1× → 2×, or back to 1× centred when already zoomed (web parity). */
+  const handleTap = useCallback(() => {
+    if (scaleRef.current > MIN_SCALE + SCALE_EPSILON) {
+      animateTo(MIN_SCALE, 0, 0);
+    } else {
+      animateTo(TAP_SCALE, 0, 0);
+    }
+  }, [animateTo]);
+
+  const pinch = useMemo(
+    () =>
+      Gesture.Pinch()
+        // No worklets in this app (ADR-0016): run every callback on the JS
+        // thread, where the Animated values and mirrors live.
+        .runOnJS(true)
+        .onStart((event) => {
+          stopAnimations();
+          const { width: cw, height: ch } = containerRef.current;
+          const startScale = Math.max(MIN_SCALE, scaleRef.current);
+          // Content-space point under the pinch focal point (relative to the
+          // image centre), kept under the fingers for the whole gesture.
+          const focalX = event.focalX - cw / 2;
+          const focalY = event.focalY - ch / 2;
+          pinchStartRef.current = {
+            scale: startScale,
+            anchorX: (focalX - translateRef.current.x) / startScale,
+            anchorY: (focalY - translateRef.current.y) / startScale,
+          };
+        })
+        .onUpdate((event) => {
+          const start = pinchStartRef.current;
+          if (!start) return;
+          const { width: cw, height: ch } = containerRef.current;
+          if (cw <= 0 || ch <= 0) return;
+          const nextScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, start.scale * event.scale));
+          // Anchor the zoom at the (moving) focal point: t = f − anchor · s.
+          // At the start scale this reproduces the starting translation exactly,
+          // so there is no jump when the pinch begins. Clamping keeps the image
+          // edges from leaving the box, and at 1× forces the centred position.
+          const focalX = event.focalX - cw / 2;
+          const focalY = event.focalY - ch / 2;
+          const next = clampTranslation(
+            nextScale,
+            focalX - start.anchorX * nextScale,
+            focalY - start.anchorY * nextScale,
+          );
+          applyTransform(nextScale, next.x, next.y);
+        })
+        .onFinalize(() => {
+          pinchStartRef.current = null;
+        }),
+    [applyTransform, clampTranslation, stopAnimations],
+  );
+
+  const pan = useMemo(
+    () =>
+      Gesture.Pan()
+        // Panning only exists while zoomed in; at 1× the image is contained and
+        // centred, so the gesture is not even recognised.
+        .enabled(zoomed)
+        .minDistance(PAN_MIN_DISTANCE)
+        .maxPointers(1)
+        .shouldCancelWhenOutside(false)
+        .runOnJS(true)
+        .onStart(() => {
+          stopAnimations();
+          panStartRef.current = { x: translateRef.current.x, y: translateRef.current.y };
+        })
+        .onUpdate((event) => {
+          const currentScale = scaleRef.current;
+          if (currentScale <= MIN_SCALE + SCALE_EPSILON) return;
+          const next = clampTranslation(
+            currentScale,
+            panStartRef.current.x + event.translationX,
+            panStartRef.current.y + event.translationY,
+          );
+          applyTransform(currentScale, next.x, next.y);
+        }),
+    [applyTransform, clampTranslation, stopAnimations, zoomed],
+  );
+
+  const tap = useMemo(
+    () =>
+      Gesture.Tap()
+        // Generous duration (a slow tap is still a tap); the movement limit is
+        // what separates a tap from a drag, and the drag activates first.
+        .maxDuration(2000)
+        .maxDistance(TAP_MAX_DISTANCE)
+        .runOnJS(true)
+        .onEnd((_event, success) => {
+          if (success) handleTap();
+        }),
+    [handleTap],
+  );
+
+  // The pinch/pan group has priority; the tap only recognises when neither
+  // activated (i.e. the finger lifted without panning), so a pan never fires
+  // the tap. Single tap only — no double-tap recogniser to wait for.
+  const gesture = useMemo(
+    () => Gesture.Exclusive(Gesture.Simultaneous(pinch, pan), tap),
+    [pan, pinch, tap],
+  );
+
+  const transform = useMemo(
+    () => ({
+      transform: [
+        { translateX: translate.x },
+        { translateY: translate.y },
+        { scale },
+      ],
+    }),
+    [scale, translate],
+  );
+
+  return (
+    <GestureDetector gesture={gesture}>
+      <View
+        className="flex-1 overflow-hidden bg-background"
+        style={style}
+        onLayout={handleLayout}
+      >
+        <Animated.View style={[StyleSheet.absoluteFill, transform]}>
+          <Image
+            key={uri}
+            source={{ uri }}
+            style={StyleSheet.absoluteFill}
+            resizeMode="contain"
+            onLoad={handleImageLoad}
+            accessible
+            accessibilityRole="image"
+            accessibilityLabel={accessibilityLabel}
+          />
+        </Animated.View>
+      </View>
+    </GestureDetector>
+  );
+}

@@ -1,0 +1,421 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Image,
+  Modal,
+  ScrollView,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { PanelRight, RefreshCw, X } from 'lucide-react-native';
+import { Pressable } from '@/components/ui/pressable';
+import { PaginatedReader } from '@/components/reader/PaginatedReader';
+import { Sidebar, useSidebar } from '@/components/ui/sidebar';
+import { ZoomableImage } from '@/components/reader/ZoomableImage';
+import { useEpubPagination } from '@/hooks/use-epub-pagination';
+import { useSettingsContext } from '@/contexts/SettingsContext';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { useT } from '@/hooks/use-t';
+import { useResponsive } from '@/hooks/use-responsive';
+import { ocrPdfPage, renderPdfPage, type PdfOutlineNode } from '@/lib/pdf-reader';
+import { log } from '@/lib/logger';
+import { ICON_MUTED } from '@/lib/theme-colors';
+
+/**
+ * Mobile PDF reader (SPEC-089 § Mobile implementation, ADR-0061).
+ *
+ * Embedded in the EPUB reader exactly like web: a `format: 'pdf'` shelf entry
+ * opens straight onto page 1, read as tokenized text converted on demand by
+ * DeepSeek Vision, with a collapsible right-side thumbnail sidebar and a TOC
+ * sheet built from the PDF's own outline (PDFKit on iOS).
+ *
+ * Deliberate differences from web's `pdf-reader-panel.tsx`:
+ *   - a failed page conversion is an error state with Retry, never web's silent
+ *     blank page (the image reader's behaviour is the model here);
+ *   - thumbnails are lazily rendered files (`file://`), never base64 data URLs;
+ *   - one native document handle stays open for the whole session, so
+ *     re-reading a page does not re-parse the file.
+ */
+export interface PdfReaderPanelProps {
+  /** `file://` URI of the stored PDF. */
+  uri: string;
+  fileName: string;
+  pageCount: number;
+  outline: PdfOutlineNode[];
+  onClose: () => void;
+}
+
+interface FlatOutlineItem {
+  title: string;
+  page: number;
+  depth: number;
+}
+
+/** Thumbnail long edge — web renders at 0.5× scale (SPEC-089 § Architecture). */
+const THUMB_MAX_DIM = 320;
+/** Full-size preview long edge (web uses 1.5×; this matches the OCR page). */
+const PREVIEW_MAX_DIM = 1600;
+/** How many thumbnails to render before the user scrolls the rail. */
+const THUMB_EAGER_COUNT = 8;
+
+export function PdfReaderPanel({ uri, fileName, pageCount, outline, onClose }: PdfReaderPanelProps) {
+  const t = useT();
+  const { l1Lang, l2Lang } = useLanguage();
+  const { display, getL2, updateL2 } = useSettingsContext();
+  const { isMd } = useResponsive();
+  const insets = useSafeAreaInsets();
+  const { width: screenWidth } = useWindowDimensions();
+  const sidebar = useSidebar();
+
+  const showTranslation = getL2(l2Lang.code).display.translation;
+
+  /** The page being read and its converted markdown. */
+  const [currentPage, setCurrentPage] = useState<number | null>(null);
+  const [converting, setConverting] = useState(false);
+  const [md, setMd] = useState('');
+  const [ocrError, setOcrError] = useState<{ page: number; detail: string } | null>(null);
+  /** page → rendered thumbnail file URI. */
+  const [thumbs, setThumbs] = useState<Record<number, string>>({});
+  const thumbsRef = useRef<Record<number, string>>({});
+  const renderingRef = useRef<Set<number>>(new Set());
+  const [tocOpen, setTocOpen] = useState(false);
+  const [previewPage, setPreviewPage] = useState<number | null>(null);
+  const [previewUri, setPreviewUri] = useState<string | null>(null);
+
+  const pagination = useEpubPagination({
+    text: md,
+    l1Code: l1Lang.code,
+    l2Code: l2Lang.code,
+    showTranslation,
+    translationSplit: display.translationSplit,
+    resetKey: currentPage !== null ? `pdf-${currentPage}` : null,
+    estimate: true,
+  });
+
+  // ── Thumbnails ──
+  const renderThumb = useCallback(async (page: number) => {
+    if (thumbsRef.current[page] || renderingRef.current.has(page)) return;
+    renderingRef.current.add(page);
+    try {
+      const rendered = await renderPdfPage(uri, page, {
+        maxDimension: THUMB_MAX_DIM,
+        format: 'jpeg',
+        quality: 70,
+      });
+      thumbsRef.current = { ...thumbsRef.current, [page]: rendered.uri };
+      setThumbs(thumbsRef.current);
+    } catch (err) {
+      // A thumbnail that cannot render keeps showing its page number; that is
+      // not worth an error state, but it must be visible in the logs.
+      log(`[pdf] thumbnail failed page=${page}: ${(err as Error)?.message ?? err}`);
+    } finally {
+      renderingRef.current.delete(page);
+    }
+  }, [uri]);
+
+  // Pre-render the first few so the rail is not empty on open.
+  useEffect(() => {
+    for (let page = 1; page <= Math.min(pageCount, THUMB_EAGER_COUNT); page += 1) {
+      void renderThumb(page);
+    }
+  }, [pageCount, renderThumb]);
+
+  // ── Page conversion ──
+  const openPage = useCallback(async (page: number) => {
+    setCurrentPage(page);
+    setConverting(true);
+    setMd('');
+    setOcrError(null);
+    try {
+      const markdown = await ocrPdfPage(uri, page);
+      setMd(markdown);
+    } catch (err) {
+      const detail = (err as Error)?.message ?? String(err);
+      log(`[pdf] page ${page} conversion failed: ${detail}`);
+      setOcrError({ page, detail });
+    } finally {
+      setConverting(false);
+    }
+  }, [uri]);
+
+  // Auto-open page 1 once (web parity: the reader opens onto content, not a grid).
+  const didAutoOpenRef = useRef(false);
+  useEffect(() => {
+    if (didAutoOpenRef.current) return;
+    didAutoOpenRef.current = true;
+    void openPage(1);
+  }, [openPage]);
+
+  // ── Full-size preview (tap the CURRENT page in the rail) ──
+  useEffect(() => {
+    if (previewPage === null) {
+      setPreviewUri(null);
+      return;
+    }
+    let cancelled = false;
+    void renderPdfPage(uri, previewPage, { maxDimension: PREVIEW_MAX_DIM, format: 'jpeg', quality: 85 })
+      .then((rendered) => {
+        if (!cancelled) setPreviewUri(rendered.uri);
+      })
+      .catch((err) => {
+        log(`[pdf] preview failed page=${previewPage}: ${(err as Error)?.message ?? err}`);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [previewPage, uri]);
+
+  const flatOutline = useMemo(() => {
+    const out: FlatOutlineItem[] = [];
+    const walk = (items: PdfOutlineNode[], depth: number) => {
+      for (const item of items) {
+        out.push({ title: item.title, page: item.page, depth });
+        if (item.children?.length) walk(item.children, depth + 1);
+      }
+    };
+    walk(outline, 0);
+    return out;
+  }, [outline]);
+
+  const renderThumbItem = useCallback(({ item }: { item: number }) => {
+    const isCurrent = item === currentPage;
+    return (
+      <Pressable
+        onPress={() => {
+          // Tapping the page already being read opens its full-size preview;
+          // a different page is read (web parity).
+          if (isCurrent) setPreviewPage(item);
+          else void openPage(item);
+        }}
+        onLayout={() => void renderThumb(item)}
+        className={`w-full overflow-hidden rounded-lg border-2 ${
+          isCurrent ? 'border-primary' : 'border-border'
+        }`}
+        style={{ aspectRatio: 3 / 4 }}
+        accessibilityRole="button"
+        accessibilityLabel={t('msg.pdf_page', { page: String(item) })}
+      >
+        {thumbs[item] ? (
+          <Image source={{ uri: thumbs[item] }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+        ) : (
+          <View className="h-full w-full items-center justify-center bg-muted">
+            <Text className="text-xs text-muted-foreground">{item}</Text>
+          </View>
+        )}
+      </Pressable>
+    );
+  }, [currentPage, openPage, renderThumb, t, thumbs]);
+
+  const pages = useMemo(
+    () => Array.from({ length: Math.max(1, pageCount) }, (_, index) => index + 1),
+    [pageCount],
+  );
+
+  const body = (() => {
+    if (converting) {
+      return (
+        <View className="flex-1 items-center justify-center">
+          <ActivityIndicator size="large" color={ICON_MUTED} />
+          <Text className="mt-3 text-sm text-muted-foreground">{t('msg.recognizing_text')}</Text>
+        </View>
+      );
+    }
+    if (ocrError) {
+      return (
+        <View className="flex-1 items-center justify-center gap-3 px-8">
+          <Text className="text-center text-sm text-destructive">{t('msg.image_reader_ocr_error')}</Text>
+          <Text className="text-center text-xs text-muted-foreground">{ocrError.detail}</Text>
+          <Pressable
+            onPress={() => void openPage(ocrError.page)}
+            className="flex-row items-center gap-1.5 rounded-md border border-border px-3.5 py-2 active:bg-muted"
+            accessibilityRole="button"
+            accessibilityLabel={t('action.retry')}
+          >
+            <RefreshCw size={14} color={ICON_MUTED} />
+            <Text className="text-xs font-medium text-foreground">{t('action.retry')}</Text>
+          </Pressable>
+        </View>
+      );
+    }
+    return (
+      <PaginatedReader
+        blocks={pagination.blocks}
+        visibleBlocks={pagination.visibleBlocks}
+        page={pagination.page}
+        totalPages={pagination.totalPages}
+        hasMeasured={pagination.hasMeasured}
+        loadingTokens={pagination.loadingTokens}
+        tokenCache={pagination.tokenCache}
+        blockTranslations={pagination.blockTranslations}
+        isTranslating={pagination.isTranslating}
+        prevPage={pagination.prevPage}
+        nextPage={pagination.nextPage}
+        goToPage={pagination.goToPage}
+        handleMeasureBlock={pagination.handleMeasureBlock}
+        onVisibleBlocksChange={pagination.onVisibleBlocksChange}
+        contentWidth={pagination.contentWidth}
+        measureStart={pagination.measureStart}
+        measureEnd={pagination.measureEnd}
+        measureNonce={pagination.measureNonce}
+        onViewportLayout={pagination.handleViewportLayout}
+        hasPrev={pagination.hasPrev}
+        hasNext={pagination.hasNext}
+        flipping={pagination.flipping}
+        measuring={pagination.measuring}
+        l2Code={l2Lang.code}
+        l1Code={l1Lang.code}
+        showTranslation={showTranslation}
+        onToggleTranslation={() => {
+          const next = !showTranslation;
+          updateL2(l2Lang.code, {
+            display: { ...getL2(l2Lang.code).display, translation: next },
+          });
+        }}
+        showTextActions
+        translationSideBySide={isMd}
+        selectionDictionary
+        firstLineIndent
+        onOpenToc={flatOutline.length > 0 ? () => setTocOpen(true) : undefined}
+        onOpenThumbnails={sidebar.toggle}
+        // Saved words carry the PDF name + page (web passes the file name as the
+        // title; the page is what makes a PDF context useful later).
+        ctx={{ textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage ?? 1) })}` }}
+        textScale={1}
+        t={t}
+      />
+    );
+  })();
+
+  return (
+    <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
+      {/* Header: title + page, thumbnails toggle, close. Web keeps the same three
+          controls (sidebar toggle + a ✕ that returns to the bookshelf). */}
+      <View className="flex-row items-center gap-2 border-b border-border px-4 py-2">
+        <Text className="min-w-0 flex-1 text-sm font-medium text-foreground" numberOfLines={1}>
+          {fileName} — {t('msg.pdf_page', { page: String(currentPage ?? 1) })}
+        </Text>
+        <Pressable
+          onPress={sidebar.toggle}
+          className="rounded p-1.5 active:bg-muted"
+          accessibilityRole="button"
+          accessibilityLabel={t('action.thumbnails')}
+        >
+          <PanelRight size={18} color={ICON_MUTED} />
+        </Pressable>
+        <Pressable
+          onPress={onClose}
+          className="rounded p-1.5 active:bg-muted"
+          accessibilityRole="button"
+          accessibilityLabel={t('action.close')}
+        >
+          <X size={18} color={ICON_MUTED} />
+        </Pressable>
+      </View>
+
+      <View className="min-h-0 flex-1 flex-row">
+        <View className="min-w-0 flex-1">{body}</View>
+
+        {/* Thumbnails sidebar: persistent panel on wide screens (iPad), slide-in
+            sheet on phones — the shared Sidebar decides, like every other
+            reader surface (SPEC-049 §1.6). */}
+        <Sidebar
+          open={sidebar.mobileOpen}
+          onOpenChange={sidebar.setMobileOpen}
+          sidebarOpen={sidebar.sidebarOpen}
+          title={t('action.thumbnails')}
+          desktopClassName={screenWidth >= 1024 ? 'w-60 ml-3' : 'w-52 ml-2'}
+        >
+          <FlatList
+            data={pages}
+            keyExtractor={(page) => String(page)}
+            renderItem={renderThumbItem}
+            contentContainerStyle={{ padding: 16, gap: 12 }}
+            // The rail is exactly where the native renderer beats a JS PDF
+            // engine: thumbnails render on demand as pages scroll into view.
+            initialNumToRender={THUMB_EAGER_COUNT}
+            windowSize={5}
+          />
+        </Sidebar>
+      </View>
+
+      {/* TOC — the PDF's own outline (PDFKit). Hidden entirely when the file has
+          no bookmarks, which is web's behaviour too. */}
+      <Modal
+        visible={tocOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setTocOpen(false)}
+      >
+        <View className="flex-1 items-center justify-center bg-black/40 px-6">
+          <View className="max-h-[80%] w-full max-w-md overflow-hidden rounded-xl border border-border bg-card shadow-lg">
+            <View className="flex-row items-center justify-between border-b border-border px-4 py-3">
+              <Text className="flex-1 text-base font-semibold text-foreground">{t('title.chapters')}</Text>
+              <Pressable
+                onPress={() => setTocOpen(false)}
+                className="rounded p-1 active:bg-muted"
+                accessibilityRole="button"
+                accessibilityLabel={t('action.close')}
+              >
+                <X size={18} color={ICON_MUTED} />
+              </Pressable>
+            </View>
+            <ScrollView className="max-h-[70vh]">
+              {flatOutline.map((item, index) => (
+                <Pressable
+                  key={`${item.page}-${index}`}
+                  onPress={() => {
+                    setTocOpen(false);
+                    void openPage(item.page);
+                  }}
+                  className="flex-row items-center gap-2 py-2 pr-4 active:bg-muted"
+                  style={{ paddingLeft: 16 + item.depth * 14 }}
+                  accessibilityRole="button"
+                >
+                  <Text className="min-w-0 flex-1 text-sm text-foreground" numberOfLines={1}>
+                    {item.title}
+                  </Text>
+                  <Text className="text-xs text-muted-foreground">{item.page}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Full-size preview of the current page — pinch to zoom, tap to toggle. */}
+      <Modal
+        visible={previewPage !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPreviewPage(null)}
+      >
+        <View className="flex-1 bg-black/80" style={{ paddingTop: insets.top + 40 }}>
+          <View className="flex-row items-center justify-end px-4">
+            <Pressable
+              onPress={() => setPreviewPage(null)}
+              className="rounded-full bg-background/90 p-2"
+              accessibilityRole="button"
+              accessibilityLabel={t('action.close')}
+            >
+              <X size={18} color={ICON_MUTED} />
+            </Pressable>
+          </View>
+          <View className="flex-1 items-center justify-center p-4">
+            {previewUri ? (
+              <ZoomableImage
+                uri={previewUri}
+                accessibilityLabel={t('msg.pdf_page', { page: String(previewPage ?? 1) })}
+                style={{ width: '100%', height: '100%' }}
+              />
+            ) : (
+              <ActivityIndicator size="large" color={ICON_MUTED} />
+            )}
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}

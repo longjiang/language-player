@@ -18,6 +18,7 @@ import { EpubCover } from '@/components/reader/EpubCover';
 import { EpubBookshelf, type AvailabilityToggle } from '@/components/reader/EpubBookshelf';
 import { ShelfFirstEnablePrompt, useFirstEnable } from '@/components/reader/ShelfFirstEnablePrompt';
 import { PaginatedReader } from '@/components/reader/PaginatedReader';
+import { PdfReaderPanel } from '@/components/reader/PdfReaderPanel';
 import { ReaderAskAiSheet } from '@/components/reader/ReaderAskAiSheet';
 import { READER_ASK_AI_EPUB_PRESETS, type ReaderAiContent } from '@langplayer/utils';
 import { Header } from '@/components/layout/Header';
@@ -777,6 +778,22 @@ export default function EpubReaderScreen() {
         onOpen={handleCoverOpen}
         windowHeight={windowHeight}
         t={t}
+      />
+    );
+  }
+
+  // ── PDF reader (SPEC-089 / ADR-0061) ──
+  // A format:'pdf' entry has no whole-book block stream: the panel converts one
+  // page at a time, so it replaces the EPUB paginated reader entirely (web does
+  // the same inside its EPUB page).
+  if (epub.pdfDoc) {
+    return (
+      <PdfReaderPanel
+        uri={epub.pdfDoc.uri}
+        fileName={epub.pdfDoc.fileName}
+        pageCount={epub.pdfDoc.pageCount}
+        outline={epub.pdfDoc.outline}
+        onClose={handleClose}
       />
     );
   }
