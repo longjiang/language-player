@@ -7,6 +7,7 @@
   between the HSK 2025 item list and the HSK 2010 pattern bank, with a detail
   view that tokenizes examples and hands off to the dictionary tabs
 - **Status**: implemented
+- **Mobile**: ported 2026-12-10 — see § [Mobile port](#mobile-port-appsmobile)
 - **Created**: 2026-11-30
 - **ROADMAP Phase**: Phase 5: Content Features
 - **See also**:
@@ -47,8 +48,10 @@ words inside it without leaving the page.
   item is hidden for other L2s (`baseCode(l2) !== 'zh'`) rather than pointing at
   an empty page.
 - No editing or authoring. Both datasets are read-only artifacts.
-- No mobile app work in this spec. The layout is responsive web; the mobile port
-  is a follow-up once the surface settles.
+- **No mobile app work in the original web-only scope.** That was the recorded
+  follow-up, and it has landed: § [Mobile port](#mobile-port-appsmobile) is the
+  as-built description of `apps/mobile`. The rest of this spec still describes
+  the web surface, which the mobile port mirrors rather than replaces.
 - No drill/practice section. Classic showed Directus `drills`; that data does not
   exist in this codebase.
 
@@ -276,6 +279,97 @@ repository and `apps/web` must not read it from disk across repositories:
   filtering server-side and add query parameters; that is a follow-up, not a
   pre-optimisation.
 
+## Mobile port (`apps/mobile`)
+
+Ported 2026-12-10. This was the follow-up the original Non-goals recorded: full
+parity with the web surface — both syllables, every filter, the category tree,
+the 50-row pages, the detail view with prev/next, and SPEC-120 progress. Only the
+rendering primitives differ (ADR-0003: no shared UI); the domain logic is a port
+of `apps/web/src/lib/grammar.ts`, not a second implementation.
+
+### Routes and navigation
+
+| Route | Purpose |
+|---|---|
+| `/(tabs)/(vocab)/grammar` | Browser (list, filters, category tree) |
+| `/(tabs)/(vocab)/grammar/[id]` | Detail; `id` is the 2025 item id or the 2010 bank row id, and the `scale` + `return` query parameters are the web ones |
+
+`(vocab)` is the tab group every Study item lives in (Dictionary, Word List,
+Level Test, Learning Path, Review, Tasks, AI Chat). The Study → Grammar item is
+no longer web-only: `packages/shared/src/nav.ts` (ADR-0060 — the single nav
+source) resolves `grammar` on both platforms and keeps `requiresChinese`, so the
+item appears for `zh`, `zh-Hans` and `zh-Hant` and nowhere else.
+
+### Layout
+
+Mobile has no table: every point is the card layout this spec already defines
+below `sm` for web. The chrome is the app's standard primitives (`Pill`/`Pills`,
+`SearchBar`, `Pressable`, `PageContainer`) — the same controls the Study → Word
+List screen (SPEC-126) uses, because the two browsers carry the same controls.
+
+- **Scale pills** in the header row: HSK 2025 (default) · HSK 2010.
+- **Level pills** in a horizontal scroller; **keyword** field beside the
+  Advanced search toggle. The advanced panel opens field / level / lecture
+  filter groups, plus the 2025-only category groups.
+- **List / Categories** toggle on 2025 only; the three-level accordion renders
+  branch rows with their point counts and expands its leaves into the same point
+  cards the flat list uses. Opening a branch applies its category filter and
+  switching back to List drops it, exactly as on web.
+- **Load more** is an explicit button after each 50 rows.
+- **Filters are screen state, not a URL.** A native screen has no shareable
+  query string, and the stack keeps the browser mounted underneath the detail, so
+  back returns to the exact filter state. The detail route still receives
+  `scale` and `return` (the encoded filter state) so a deep link orders the
+  neighbours and back-to-list can rebuild the filters even if the list unmounted.
+
+### Data loading
+
+The browser fetches `GET /grammar/items` and `GET /grammar/bank` from Flask once
+per app session (one module-level promise, like mobile's corrective-feedback
+catalog fetch in SPEC-122) and filters locally. No new endpoint: it is the same
+payload web downloads (~1.2 MB) and filtering is instant at this size. A failed
+load renders the error state with Retry rather than a blank list, and the
+per-row `/grammar/items/<id>` endpoint SPEC-121 added stays for the task dialog.
+
+### Detail view
+
+The detail body is the mobile `GrammarPointPanel` SPEC-121 extracted, extended
+with web's `scale` prop: it renders the 2025 item and the 2010 bank row alike
+(gloss, examples, lecture, dictionary lookup term) and now shows the matched 2010
+point as a **link** into that bank row's detail — the one difference SPEC-121
+recorded as impossible before this route existed. The route adds the page chrome
+the Focus-on-Form dialog has no use for: back-to-list, the title, and `‹`/`›`
+through the filtered order, disabled at the ends.
+
+### Differences from web (deliberate)
+
+- Cards instead of a table; no column header; no completion checkbox column —
+  the study-progress control is a checkbox on each card and the Mark complete
+  button on the detail (SPEC-120), same record as web.
+- Filters are not in the URL (see above); everything else about them matches.
+- `Sm`-breakpoint scaling comes from `useResponsive`/`gridColumnCount` rather
+  than Tailwind variants where the layout needs it (iPad keeps a readable max
+  width through `PageContainer`).
+
+### Acceptance criteria (mobile)
+
+13. Study → Grammar appears for `zh`/`zh-Hans`/`zh-Hant` and for no other L2,
+    and opens the browser on the HSK 2025 scale.
+14. Both scales render from Flask; 2010 shows no category tree, category filter
+    or List/Categories toggle; level, keyword, field-scoped keyword and lecture
+    filters narrow the same rows as the equivalent web filters.
+15. Tapping a card opens the detail; tapping a token opens the dictionary and
+    does not navigate; the id and lecture controls act on their own.
+16. The detail header reads `HSK (2025) Grammar <id> (Level <n>)` or
+    `HSK (2010) Grammar <code>`; `‹`/`›` follow the filtered order and disable at
+    the ends; back-to-list restores the filters the reader came from.
+17. Mark complete on a card and on the detail writes the same SPEC-120 record
+    the web reads, and the Focus-on-Form dialog shows the matched 2010 point as a
+    link into the bank detail.
+18. `cd apps/mobile && ./node_modules/.bin/tsc --noEmit` passes and the mobile
+    domain tests (`apps/mobile/lib/grammar.test.ts`, run by the root `vitest`)
+    cover the ported derivations.
+
 ## Components
 
 | Component | Change |
@@ -283,9 +377,13 @@ repository and `apps/web` must not read it from disk across repositories:
 | `GrammarBrowser` (new) | Pill switch, filters, advanced panel, category tree, table |
 | `GrammarRow` (new) | Tokenized point, id button, play button, tap-or-token behaviour |
 | `GrammarDetail` (new) | Header arrows, examples, lecture button, dictionary panel |
+| `GrammarBrowser` (mobile, new) | The same controls and tree with the app's primitives; stacked cards instead of a table |
+| `GrammarRow` (mobile, new) | One point card: checkbox, id button, lecture button, tokenized title, gloss, level badge, breadcrumb |
+| `GrammarDetailScreen` (mobile, new) | Route-level chrome: back-to-list, title, `‹`/`›`; body is `GrammarPointPanel` |
+| `GrammarPointPanel` (mobile, extended) | Gained `scale` (2010 bank rows) and the matched-2010 **link**; still the Focus-on-Form dialog body |
 | `TokenizedText` | Reused unchanged (`highlightForms`, token popup) |
 | `DictionaryEntryTabs` | Reused unchanged (`showDefinitionTab`, Chinese hides Inflection) |
-| `ui/tabs` / `TabbedPanel` | Reused for the advanced-search and category panels |
+| `ui/tabs` / `TabbedPanel` | Reused for the advanced-search and category panels (web); pills on mobile |
 | `TokenSpan` | Reused for row highlighting |
 
 ## i18n
@@ -307,6 +405,10 @@ Reused rather than duplicated: `action.advanced_search`, `label.category`,
 shown, not a number scale). `msg.grammar_chinese_only` was dropped: a
 non-Chinese L2 404s exactly like `/tasks` (SPEC-095 § "Initial L2 scope"), and
 the nav item is hidden, so the notice had no surface to appear on.
+
+The mobile port adds **no keys**: it reads the same 17 added keys, and the
+Strings it reuses are the same list, because both platforms draw from
+`translations.csv`.
 
 ## States
 
@@ -330,6 +432,13 @@ the nav item is hidden, so the notice had no surface to appear on.
   `target.closest('button')`).
 - Focus ring on the row, the id button, and the play button.
 - The detail `‹`/`›` carry `aria-label`s including the target's id.
+
+Mobile (`apps/mobile`) uses the platform's accessibility model instead: the
+scale/level/filter groups are `radiogroup`s with checked state, every card and
+control carries an `accessibilityRole` and a label (the id button's names the
+point it opens, the lecture button's names the lecture), and the detail arrows
+label the target's code. Token taps keep the dictionary popup, which announces
+the looked-up word.
 
 ## Acceptance criteria
 
@@ -394,6 +503,18 @@ locales, typecheck and build check.
 - **Acceptance**: criterion 12 passes; no hardcoded English strings.
 - **Commit**: `web: wire grammar into Study and add translations`
 
+### 5. Mobile port
+
+Domain logic, browser screen, detail screen, shared nav entry and the
+Focus-on-Form matched-point link (the follow-up the original § Non-goals
+deferred).
+
+- **Acceptance**: criteria 13–18 pass.
+- **Commits**: `docs: record the grammar browser's mobile port` ·
+  `mobile: port the grammar browser's domain logic` ·
+  `mobile: add the grammar browser` · `mobile: add the grammar detail view` ·
+  `mobile: wire grammar into the shared Study nav`
+
 ## Resolved decisions
 
 | # | Question | Decision |
@@ -415,6 +536,11 @@ Shipped as:
 | Server fetch | `apps/web/src/lib/grammar-data.ts` |
 | Browser | `apps/web/src/components/grammar/grammar-browser.tsx`, `grammar-row.tsx` |
 | Detail | `apps/web/src/components/grammar/grammar-detail.tsx` |
+| Mobile domain logic | `apps/mobile/lib/grammar.ts` (the same field maps, filters and tree, scale-aware) |
+| Mobile session data | `apps/mobile/lib/grammar-data.ts` (one cached fetch of items + bank) |
+| Mobile browser | `apps/mobile/components/grammar/GrammarBrowser.tsx`, `GrammarRow.tsx` |
+| Mobile routes | `apps/mobile/app/(tabs)/(vocab)/grammar/index.tsx`, `[id].tsx` |
+| Mobile detail body | `apps/mobile/components/grammar/GrammarPointPanel.tsx` (extended with `scale`) |
 
 Decisions worth knowing:
 
@@ -452,6 +578,25 @@ Decisions worth knowing:
 - **Group-header translations are lazy.** Category names are Chinese data with no
   English column, so they are translated through `translateText` one name at a
   time, cached per L1 for the page's life, and only for nodes actually expanded.
+- **The mobile domain module is the web one, rather than a second implementation.**
+  `apps/mobile/lib/grammar.ts` gained the scale-aware field maps, filters, tree,
+  natural sort and lookup-term derivation that web has; the SPEC-121 single-row
+  helpers are now thin 2025 conveniences over the same functions. Both
+  `apps/mobile/lib/grammar.test.ts` and the web browser test pin the derivations,
+  so the two platforms cannot disagree about which word the dictionary looks up.
+- **Mobile downloads the corpus once per session.** The browser and the detail
+  route share one module-level promise over `/grammar/items` + `/grammar/bank`;
+  re-entering the screen does not refetch. This is the same trade SPEC-122's
+  mobile catalog fetch already makes, and it is why the "lean mobile catalog"
+  follow-up would pay off twice.
+- **Mobile filters are screen state, and the stack is the persistence.** Pushing
+  the detail keeps the browser mounted, so back restores the exact filters
+  without a URL; the detail still receives `scale` + `return` so a deep link can
+  rebuild the order and the back target.
+- **The mobile detail reuses the Focus-on-Form panel.** Extending
+  `GrammarPointPanel` with `scale` and the matched-2010 link was cheaper than a
+  second 2010 body, and it means the task dialog and the browser's detail route
+  cannot drift — the same reason web extracted the panel in SPEC-121.
 
 ## Open Questions
 
@@ -469,3 +614,8 @@ None blocking.
 - **Derived lookup terms are guesses.** `即使*也*` → `即使` is right; `主语+把…`
   → `主语` is not a word. The slot-label guard is a heuristic, and a wrong term
   sends the learner to a useless dictionary entry.
+- **The mobile browser holds the whole corpus in memory.** ~1.2 MB of JSON plus
+  the filtered/tree projections is fine on any phone this app supports, but it is
+  downloaded on first use rather than paged, so a very slow connection pays for
+  the whole corpus once. The session cache absorbs repeats; a lean endpoint is
+  the follow-up if it ever becomes visible.

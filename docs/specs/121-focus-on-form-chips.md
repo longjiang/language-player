@@ -39,8 +39,9 @@ task actually uses, with the full detail view one click away. The chip is a
 - **No authored L1.** Title and example translations are the LLM's, on the spot,
   exactly as SPEC-119's detail page does it.
 - **No new grammar browser on mobile.** The mobile app gets the chip and the
-  dialog only; browsing 1,144 points on a phone is still the follow-up SPEC-119
-  records.
+  dialog only; browsing 1,144 points on a phone was the follow-up SPEC-119
+  recorded. *(Landed 2026-12-10: SPEC-119 § Mobile port adds the browser and the
+  mobile detail route. This spec's chip and dialog are unchanged by it.)*
 - **No per-task hiding of the default examples.** Custom examples are *added on
   top*, never a replacement — see [Custom examples](#custom-examples).
 - No authoring UI, no drills, no progress of its own.
@@ -190,9 +191,10 @@ Two differences from the page, both deliberate:
   list and a back link; a dialog opened from a task has no list to walk and no
   filter state to return to. The dialog's header is its title plus a close
   button.
-- **The matched 2010 point is a link on web and plain text on mobile.** Mobile
-  has no grammar route to link to (SPEC-119 leaves the mobile browser as a
-  follow-up), so the text is shown without a target rather than as a dead link.
+- **The matched 2010 point is a link into that bank row's detail.** Web had the
+  route from day one; mobile gained it with SPEC-119 § Mobile port, so both
+  platforms now link (mobile pushes `/(tabs)/(vocab)/grammar/[id]?scale=2010`)
+  instead of printing dead text.
 
 Everything inside the dialog is the *same component* the page renders, so a
 change to the detail view reaches both surfaces at once. This is the reuse the
@@ -270,7 +272,9 @@ detail view already uses.
 3. **Mobile gets its first grammar surface here.** SPEC-119 § Non-goals put
    mobile out of scope; this spec ports the *detail body* to mobile (with
    SPEC-120 progress) because a chip with no dialog is a dead end. The browser
-   itself is still out of scope.
+   itself was still out of scope **until SPEC-119 § Mobile port landed it**
+   (2026-12-10) — the chip, the dialog and this spec's behaviour are unchanged by
+   that port; only the matched 2010 point became a link.
 
 ## Acceptance criteria
 
