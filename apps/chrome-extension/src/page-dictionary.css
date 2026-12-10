@@ -555,11 +555,11 @@ body,
   background: hsl(var(--lpv-muted));
 }
 
+/* SPEC-135 EXT-25 / AC-37: a tappable L2 span reads as bold text like web, not
+   as an underlined purple link. */
 .lpv-markdown-interactive code {
   cursor: pointer;
-  text-decoration: underline;
-  text-decoration-style: dotted;
-  text-underline-offset: 2px;
+  text-decoration: none;
 }
 
 /* SPEC-135 EXT-25: phrase cards for a multi-word selection. */

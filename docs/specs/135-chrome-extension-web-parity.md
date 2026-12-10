@@ -361,6 +361,7 @@ lands (or corrected in the same commit as the relevant EXT item):
 | AC-34 | Rare Han codepoints render via a glyph-font subset or a labelled chip, never a blank gap; no new permission added. |
 | AC-35 | TTS picks a quality-ranked voice for the L2, defaults to rate 1.0, and does not speak with a mismatched voice; per-script L2 font stacks verified or the gap documented. |
 | AC-36 | `node apps/chrome-extension/build.mjs` and `node scripts/check-extension-permissions.mjs` pass in every phase; no new permission/host match. |
+| AC-37 | Backticked L2 spans in an AI reply read like web's `MarkdownExplanation` tokens — bold, inherited size and colour, no chip background, no underline, not purple — while staying tappable (hover is the only affordance). Fenced code blocks keep monospace styling. |
 
 ## Verification plan
 
