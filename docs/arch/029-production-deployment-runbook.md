@@ -834,8 +834,14 @@ Update them in the dashboard before submitting when the listing copy changes.
 
 ### 6.4 After upload
 
-- Tag the release commit: `node scripts/tag-release.mjs --extension`
-  (`ext-v<manifest version>`, SPEC-076).
+- Tag the release commit: `node scripts/tag-release.mjs --extension
+  --no-build-tag` (`ext-v<manifest version>`, SPEC-076). **`--no-build-tag` is
+  required here**: `PRODUCT_BUILD_NUMBER` is the iOS/Android build number, and
+  without the flag the script also claims `v<product>-b<N>`, which no mobile
+  artifact corresponds to and which then blocks the next mobile release with
+  "Tag already exists — never reuse tags". (Hit on the 2026-12-09
+  `ext-v1.0.110.269` release; that stray tag was deleted immediately, before any
+  push.)
 - Reload the unpacked dev copy in `chrome://extensions` and verify the new
   version number shows in `chrome://extensions` — the build suffix exists
   precisely so a stale/reloaded bundle is easy to spot.

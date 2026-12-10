@@ -33,6 +33,11 @@ import {
 const dryRun = isDryRun(process.argv);
 const includeRelease = process.argv.includes('--release');
 const includeExtension = process.argv.includes('--extension');
+/** Extension-only releases must NOT claim a product build tag: the shared
+ *  PRODUCT_BUILD_NUMBER belongs to the iOS/Android sequence, and a stray
+ *  v<version>-b<N> would make the next mobile release fail with "Tag already
+ *  exists — never reuse tags" while pointing at a Chrome extension commit. */
+const skipBuildTag = process.argv.includes('--no-build-tag');
 const milestoneIndex = process.argv.indexOf('--milestone');
 const milestoneN =
   milestoneIndex >= 0 ? process.argv[milestoneIndex + 1] : null;
@@ -78,7 +83,11 @@ if (dirty) {
   );
 }
 
-createTag(buildTag, 'build tag');
+if (skipBuildTag) {
+  console.log(`Skipping build tag ${buildTag} (--no-build-tag)`);
+} else {
+  createTag(buildTag, 'build tag');
+}
 if (milestoneN != null) {
   if (!/^\d+$/.test(milestoneN) || Number(milestoneN) <= 0) {
     throw new Error(`--milestone must be a positive integer, got: ${milestoneN}`);
