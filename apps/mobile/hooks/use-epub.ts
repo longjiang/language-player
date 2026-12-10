@@ -45,6 +45,7 @@ import type { ContentBlock } from '@/lib/parse-markdown';
 import { log, logerr } from '@/lib/logger';
 import {
   closePdf,
+  isPdfFile,
   isPdfFileName,
   openPdf,
   renderPdfCover,
@@ -74,6 +75,8 @@ export interface PdfBookSession {
   outline: PdfOutlineNode[];
   /** PDF metadata title, when the document carries one. */
   title: string | null;
+  /** Page to open (1-based) — the stored resume point (SPEC-089). */
+  initialPage: number;
 }
 
 /**
@@ -273,6 +276,8 @@ export interface UseEpubReturn {
   dismissCover: () => void;
   /** Persist the current reading location + progress. */
   saveLocation: (loc: BookLocation) => Promise<void>;
+  /** Remember the PDF page being read (SPEC-089 § Reading position). */
+  savePdfPage: (page: number) => Promise<void>;
   /** Resolve a TOC/internal link href to a location in the open book. */
   resolveHref: (href: string, fromHref?: string) => Promise<BookLocation | null>;
   /** Remove a book from the shelf (deletes its stored handle + files). */
@@ -846,9 +851,23 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
       // No EPUB parse and no whole-book block stream: open the native document
       // once, remember its page count + outline, and let PdfReaderPanel convert
       // pages on demand through /vision.
-      if (meta.format === 'pdf' || isPdfFileName(meta.fileName)) {
+      //
+      // The bytes decide, not the name: a PDF uploaded to the account shelf
+      // under the ebook mime comes back as `<sha>.epub`, and an extension-only
+      // check sent it through JSZip ("Can't find end of central directory").
+      const looksLikePdf =
+        meta.format === 'pdf'
+        || isPdfFileName(meta.fileName)
+        || (meta.format !== 'epub' && await isPdfFile(fileUri));
+      if (looksLikePdf) {
         try {
           const info = await openPdf(fileUri);
+          if (meta.format !== 'pdf') {
+            // Repair the record once, so the next open is cheap and the shelf
+            // agrees about what this entry is.
+            await updateEpubMeta(id, { format: 'pdf' });
+            setBooks(prev => prev.map((b) => (b.id === id ? { ...b, format: 'pdf' as const } : b)));
+          }
           // Replacing an open book: release its handle first (a PDF session and
           // an EPUB model are mutually exclusive).
           await modelRef.current?.close().catch(() => undefined);
@@ -862,6 +881,8 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
             pageCount: info.pageCount,
             outline: info.outline,
             title: info.title,
+            // Resume where the reader left off (SPEC-089 § Reading position).
+            initialPage: meta.pdfPage && meta.pdfPage > 0 ? meta.pdfPage : 1,
           });
           setOpenBookId(id);
           setCoverTapped(true);
@@ -1037,6 +1058,33 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
     }
   }, []);
 
+  /**
+   * Remember the PDF page being read (SPEC-089 § Reading position).
+   *
+   * A PDF has no block location, so `pdfPage` is its resume point. Called on
+   * every page change from the panel; opening a page is deliberate (thumbnail /
+   * TOC), not a scroll, so no debounce is needed.
+   */
+  const savePdfPage = useCallback(async (page: number) => {
+    const id = openBookIdRef.current;
+    if (!id || !Number.isInteger(page) || page < 1) return;
+    const at = Date.now();
+    try {
+      await updateEpubMeta(id, { pdfPage: page, lastReadAt: at });
+      setBooks(prev => prev.map((b) => (b.id === id ? { ...b, pdfPage: page, lastReadAt: at } : b)));
+    } catch (err) {
+      log(`[pdf] could not save the page: ${(err as Error)?.message ?? err}`);
+      return;
+    }
+    // Queue the row so the page follows the book to another device (SPEC-065).
+    try {
+      const meta = await getEpub(id);
+      if (meta) await enqueueEpubBookUpsert(meta);
+    } catch (err) {
+      log(`[pdf] could not queue the page: ${(err as Error)?.message ?? err}`);
+    }
+  }, []);
+
   const resolveHref = useCallback(async (href: string, fromHref?: string) => {
     return modelRef.current?.resolveHref(href, fromHref) ?? null;
   }, []);
@@ -1103,6 +1151,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
     close,
     dismissCover,
     saveLocation,
+    savePdfPage,
     resolveHref,
     removeBook,
     removeBooks,

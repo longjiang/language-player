@@ -43,6 +43,28 @@ export function isPdfFileName(name: string): boolean {
   return /\.pdf$/i.test(name);
 }
 
+/**
+ * True when the stored bytes are a PDF, whatever the file is called.
+ *
+ * The extension is not reliable: a PDF uploaded to the account shelf under the
+ * ebook mime is downloaded back as `<sha>.epub`, so an extension-only check
+ * sends real PDFs through the EPUB parser (JSZip then fails with "Can't find
+ * end of central directory"). `%PDF-` is the only honest signal short of
+ * parsing; base64 of it starts `JVBERi`.
+ */
+export async function isPdfFile(uri: string): Promise<boolean> {
+  try {
+    const head = await FileSystem.readAsStringAsync(uri, {
+      encoding: FileSystem.EncodingType.Base64,
+      position: 0,
+      length: 8,
+    });
+    return head.startsWith('JVBERi');
+  } catch {
+    return false;
+  }
+}
+
 /** True when this build can render PDFs at all (i.e. it is not Expo Go). */
 export function canRenderPdf(): boolean {
   return isPdfRenderAvailable();

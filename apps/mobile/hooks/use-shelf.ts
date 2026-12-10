@@ -49,6 +49,7 @@ import {
   ShelfError,
 } from '@/lib/shelf-sync';
 import { dataUrlMime, dataUrlToBytes } from '@/lib/shelf-plan';
+import { isPdfFile } from '@/lib/pdf-reader';
 
 /** The mime the ebook shelf stores/expects for each local book. */
 export const EBOOK_MIME = 'application/epub+zip';
@@ -129,14 +130,28 @@ export interface UseShelfResult {
 /** A stable local handle for a book downloaded from the shelf. The sha256 is
  *  hex, so it is a safe file name on every platform, and a re-download of the
  *  same item reuses it instead of leaving a second copy behind. */
+/**
+ * Store extension for a downloaded ebook, from the row's MIME.
+ *
+ * Both helpers used to hardcode `.epub` (they predate mobile PDF support,
+ * SPEC-130 shipped while PDFs were web-only), so a PDF uploaded from web landed
+ * on the phone as `<sha>.epub` with a `.epub` display name and no way to tell
+ * what it was. The bytes are still the authority — the caller sniffs them and
+ * records `format` — but the name should not lie.
+ */
+function ebookExtForShelfItem(item: ShelfItem): 'pdf' | 'epub' {
+  return item.mime === 'application/pdf' ? 'pdf' : 'epub';
+}
+
 function localIdForShelfItem(item: ShelfItem): string {
-  return `${item.sha256}.epub`;
+  return `${item.sha256}.${ebookExtForShelfItem(item)}`;
 }
 
 /** The name a downloaded book shows on the shelf. */
 function fileNameForShelfItem(item: ShelfItem): string {
+  const ext = ebookExtForShelfItem(item);
   const title = item.title.trim();
-  return title ? `${title}.epub` : `${item.sha256.slice(0, 8)}.epub`;
+  return title ? `${title}.${ext}` : `${item.sha256.slice(0, 8)}.${ext}`;
 }
 
 export function useShelf(): UseShelfResult {
@@ -390,6 +405,11 @@ export function useShelf(): UseShelfResult {
         setDownloadProgress((prev) => ({ ...prev, [item.sha256]: 0.2 }));
         const { mime } = await downloadShelfFile(item.sha256, item.kind, target);
         setDownloadProgress((prev) => ({ ...prev, [item.sha256]: 0.8 }));
+        // The bytes decide the format, not the row's mime: a PDF uploaded under
+        // the ebook mime (older web builds, or a `.epub`-named PDF) still
+        // downloads with an ebook mime, and an extension/mime-only check sent
+        // it through the EPUB parser ("Can't find end of central directory").
+        const format: EpubMeta['format'] = await isPdfFile(target) ? 'pdf' : 'epub';
         const meta: EpubMeta = {
           // The downloaded book is a first-class library entry: same record
           // shape as an imported one, so it opens, resumes and re-renders
@@ -397,6 +417,7 @@ export function useShelf(): UseShelfResult {
           id: localId,
           bookId: item.sha256,
           fileName: fileNameForShelfItem(item),
+          format,
           fileSize: item.byteSize,
           language: item.l2 || null,
           coverUrl: null,

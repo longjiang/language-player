@@ -41,6 +41,9 @@ export interface EpubMeta {
    *  as the cover; legacy entries default to 'epub'. (SPEC-089 / ADR-0061 — web
    *  has carried this field since the PDF reader shipped.) */
   format?: 'epub' | 'pdf';
+  /** Last PDF page read (1-based). A PDF has no block stream, so the page is
+   *  its resume point (SPEC-089 § Reading position). */
+  pdfPage?: number;
   /** L2 the book was uploaded under (normalized primary subtag), or null
    *  for legacy books imported before per-L2 tagging. */
   language: string | null;

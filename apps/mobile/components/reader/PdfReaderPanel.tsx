@@ -45,6 +45,10 @@ export interface PdfReaderPanelProps {
   fileName: string;
   pageCount: number;
   outline: PdfOutlineNode[];
+  /** Page to open (1-based) — the stored resume point (SPEC-089). */
+  initialPage?: number;
+  /** Called after a page opens, so the shelf remembers it. */
+  onPageChange?: (page: number) => void;
   onClose: () => void;
 }
 
@@ -61,7 +65,15 @@ const PREVIEW_MAX_DIM = 1600;
 /** How many thumbnails to render before the user scrolls the rail. */
 const THUMB_EAGER_COUNT = 8;
 
-export function PdfReaderPanel({ uri, fileName, pageCount, outline, onClose }: PdfReaderPanelProps) {
+export function PdfReaderPanel({
+  uri,
+  fileName,
+  pageCount,
+  outline,
+  initialPage = 1,
+  onPageChange,
+  onClose,
+}: PdfReaderPanelProps) {
   const t = useT();
   const { l1Lang, l2Lang } = useLanguage();
   const { display, getL2, updateL2 } = useSettingsContext();
@@ -129,6 +141,9 @@ export function PdfReaderPanel({ uri, fileName, pageCount, outline, onClose }: P
     setConverting(true);
     setMd('');
     setOcrError(null);
+    // Persist the resume point when the page is chosen, not when OCR finishes:
+    // a slow or failed conversion must still remember where the reader is.
+    onPageChange?.(page);
     try {
       const markdown = await ocrPdfPage(uri, page);
       setMd(markdown);
@@ -139,15 +154,16 @@ export function PdfReaderPanel({ uri, fileName, pageCount, outline, onClose }: P
     } finally {
       setConverting(false);
     }
-  }, [uri]);
+  }, [uri, onPageChange]);
 
-  // Auto-open page 1 once (web parity: the reader opens onto content, not a grid).
+  // Auto-open the resume page once (web parity: the reader opens onto content,
+  // not a grid; the page itself is the stored position).
   const didAutoOpenRef = useRef(false);
   useEffect(() => {
     if (didAutoOpenRef.current) return;
     didAutoOpenRef.current = true;
-    void openPage(1);
-  }, [openPage]);
+    void openPage(initialPage);
+  }, [openPage, initialPage]);
 
   // ── Full-size preview (tap the CURRENT page in the rail) ──
   useEffect(() => {

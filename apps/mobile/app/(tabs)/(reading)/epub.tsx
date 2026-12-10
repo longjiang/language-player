@@ -793,6 +793,8 @@ export default function EpubReaderScreen() {
         fileName={epub.pdfDoc.fileName}
         pageCount={epub.pdfDoc.pageCount}
         outline={epub.pdfDoc.outline}
+        initialPage={epub.pdfDoc.initialPage}
+        onPageChange={(page) => { void epub.savePdfPage(page); }}
         onClose={handleClose}
       />
     );
