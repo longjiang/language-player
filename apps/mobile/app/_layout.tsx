@@ -16,6 +16,7 @@ import { logerr } from '@/lib/logger';
 import { useAppFonts } from '@/lib/fonts';
 import { initOfflineMode } from '@/lib/offline-mode';
 import { TokenizationWorkerHost } from '@/components/TokenizationWorkerHost';
+import { logPdfSpike } from '@/lib/pdf-spike';
 import { mapWebUrlToAppRoute } from '@/lib/web-url-mapper';
 
 // ── Custom toast config ──
@@ -129,6 +130,17 @@ export default function RootLayout() {
   // active from the very first app request (including auth/settings sync).
   useEffect(() => {
     void initOfflineMode().finally(() => setOfflineModeReady(true));
+  }, []);
+
+  // TEMPORARY (SPEC-089 § Mobile implementation, ADR-0061 task item 1): run the
+  // native PDF render spike when Metro is started with EXPO_PUBLIC_PDF_SPIKE=1
+  // (Debug builds inline EXPO_PUBLIC_* at serve time, so a normal session never
+  // runs it). Remove with lib/pdf-spike.ts and app/pdf-spike.tsx once the PDF
+  // reader ships. The device path exists because devicectl cannot open a deep
+  // link, which is how the screen is reached on a simulator.
+  useEffect(() => {
+    if (process.env.EXPO_PUBLIC_PDF_SPIKE !== '1') return;
+    void logPdfSpike();
   }, []);
 
   // Web → app links (SPEC-069): translate https://languageplayer.io/... URLs
