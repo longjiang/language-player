@@ -191,6 +191,21 @@ function findActiveCueIndex(timeSec) {
   return -1;
 }
 
+/** Index of the last cue whose start time is at or before `timeSec` — the
+ *  "still-current line" rule used between cues, matching
+ *  @langplayer/shared `findActiveLineIndex` (SPEC-026) that apps/web and
+ *  apps/mobile use. Returns -1 only when the playhead is before the first cue
+ *  (or there are no cues). */
+function findLastCueStartedAtOrBefore(timeSec) {
+  const { cues } = STATE;
+  let idx = -1;
+  for (let i = 0; i < cues.length; i++) {
+    if (cues[i].start <= timeSec) idx = i;
+    else break;
+  }
+  return idx;
+}
+
 /** Log the parsed cue time range so timestamp-offset issues are visible. */
 function logCueTimeRange(source) {
   const first = STATE.cues[0];
@@ -382,7 +397,11 @@ function getDuration() {
 
 function seekTo(timeSec) {
   // Immediately highlight the target cue — don't wait for video to catch up
-  const targetIdx = findActiveCueIndex(timeSec);
+  // Highlight the target line immediately. At-or-before semantics (not exact
+  // containment) so seeking into a gap between lines still lands on the line
+  // the learner clicked, and so the time-based update below sees the same index
+  // and does not move it again.
+  const targetIdx = findLastCueStartedAtOrBefore(timeSec);
   const seekTarget = isNetflix ? timeSec + netflixTimelineOffset : timeSec;
   if (targetIdx >= 0) {
     STATE.activeCueIdx = targetIdx;
@@ -1300,6 +1319,8 @@ function updateActiveCue(timeSec) {
   }
 
   // No time match — try to re-anchor from the subtitle Netflix is rendering.
+  // This also re-derives netflixTimelineOffset, so it must keep running even
+  // though a gap is no longer treated as "no active line".
   const displaySync = syncNetflixActiveCueFromDisplayed(timeSec);
   if (displaySync === 'matched') return;
 
@@ -1307,13 +1328,34 @@ function updateActiveCue(timeSec) {
   // until the next check rather than flickering it off.
   if (displaySync === 'throttled' && STATE.activeCueIdx >= 0) return;
 
-  if (STATE.activeCueIdx === -1) return;
-  // Gap between cues with nothing displayed: the highlight is cleared. This is
-  // the transition the side panel reacts to (its lazy work window re-anchors on
-  // line 0 when activeCueIdx is -1), so log it with the reason.
-  log(`[CUE] active line ${STATE.activeCueIdx} → -1 at ${timeSec.toFixed(3)}s `
-    + `(no cue owns this time; displayed match: ${displaySync})`);
-  STATE.activeCueIdx = newIdx;
+  // Between cues (a gap in the dialogue) the active line is the LAST line that
+  // has started, not "none" — the same rule apps/web + apps/mobile use
+  // (findActiveLineIndex in SPEC-026). Reporting -1 here made the side panel
+  // re-anchor its lazy work window on line 0 on every gap, re-fetch the
+  // transcript's first chunk and blink the highlight off; the panel's own
+  // scroll then drifted away from the playhead. Only report -1 when the video
+  // is genuinely before its first cue.
+  const contentTime = timeSec - (isNetflix ? netflixTimelineOffset : 0);
+  const gapIdx = findLastCueStartedAtOrBefore(contentTime);
+  if (gapIdx < 0) {
+    if (STATE.activeCueIdx === -1) return;
+    log(`[CUE] before the first cue at ${timeSec.toFixed(3)}s: clearing active line ${STATE.activeCueIdx}`);
+    STATE.activeCueIdx = -1;
+    renderTranscript();
+    return;
+  }
+  if (gapIdx === STATE.activeCueIdx) return;
+  // Guard against a drifted Netflix offset (or a mis-detected line) moving the
+  // highlight — and with it the panel's scroll — many lines away in one step.
+  // Playback advances the line one at a time, so a big jump here is a clock
+  // problem, not a line change; keep the current line and let the displayed-text
+  // re-anchor / next cue resolve it.
+  if (STATE.activeCueIdx >= 0 && Math.abs(gapIdx - STATE.activeCueIdx) > 8) {
+    log(`[CUE] gap at ${timeSec.toFixed(3)}s: suppressed jump ${STATE.activeCueIdx} → ${gapIdx} (${Math.abs(gapIdx - STATE.activeCueIdx)} lines; keeping the current line)`);
+    return;
+  }
+  log(`[CUE] gap at ${timeSec.toFixed(3)}s: active line ${STATE.activeCueIdx} → ${gapIdx} (last line started at or before the playhead; displayed match: ${displaySync})`);
+  STATE.activeCueIdx = gapIdx;
   renderTranscript();
 }
 
