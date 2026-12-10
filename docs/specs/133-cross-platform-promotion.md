@@ -147,7 +147,7 @@ moment the gap closes.
 
 | Gap | Today | Parity status |
 | --- | --- | --- |
-| PDF reader | Web only | [SPEC-089](089-pdf-and-image-reader.md) (in progress). Mobile's reading tab is EPUB / web reader / image reader / notes — no PDF. **Not yet listed in the SPEC-049 parity inventory** |
+| PDF reader | Web only | [SPEC-089](089-pdf-and-image-reader.md) (in progress). Mobile's reading tab is EPUB / web reader / image reader / notes — no PDF. Recorded as [SPEC-049](049-mobile-feature-parity.md) §9.9; the approach is decided in [ADR-0061](../adr/0061-mobile-pdf-native-rendering-module.md) (a local native renderer), implementation not started |
 | Chinese grammar browser | **Closed** — 2026-12-10 | [SPEC-119](119-grammar-browser.md) § Mobile port: mobile now has the browser, both HSK scales, the level/keyword/field-scoped/category/lecture filters, the category tree, the detail route with `‹`/`›` and SPEC-120 progress, and the matched 2010 point is a link on both platforms ([SPEC-121](121-focus-on-form-chips.md)). `packages/shared/src/nav.ts` resolves Study → Grammar for both apps. **No promotion may use this gap** — it is closed |
 | Drag-select / gesture dictionary | **Closed** — 2026-12-10 | [SPEC-084](084-mobile-selection-dictionary.md) — all six tasks plus **device verification complete (2026-12-10)**: native long-press/drag selection on the ruby paragraph and plain paths, the native edit menu as the tooltip (Copy / Read Aloud / Look Up), the sentence-context popup with Phrases cards, and the selection/tap supersede rules. [SPEC-049 §8](049-mobile-feature-parity.md) is updated to Ported. **No promotion may use this gap** — it is closed |
 | Large screen + hardware keyboard | Web **and iPad** | [SPEC-052](052-mobile-large-screen-ipad-layout-parity-with-web.md) — an iPad with a keyboard is the same ergonomics. The argument is valid **against a phone** ("more room on an iPad or a computer"), never as a web-only claim |
@@ -919,14 +919,14 @@ live pass; they are not an analytics pipeline (§12).
 - **Rotating a promo id is a product decision.** Because dismissals are keyed by
   `<scope>:<promoId>` and synced, changing a promo's id revives it for every user
   who dismissed it. Say so in the code next to the id constants.
-- **The parity record this spec depends on (one of three still missing).** The
-  owner's intent is mobile↔web parity for the PDF reader, the grammar browser and
-  the drag-select dictionary (§3.2). The latter two are settled and written down —
-  SPEC-119 § Mobile port for grammar, and SPEC-049 §8 rewritten for native
-  selection (SPEC-084, device verification complete) — so only the PDF reader is
-  unrecorded: SPEC-049's inventory never mentions it. That row belongs in
-  SPEC-049, or the next reader will re-derive the same wrong conclusions this
-  draft did.
+- **The parity record this spec depends on (now complete, implementation open).**
+  The owner's intent is mobile↔web parity for the PDF reader, the grammar browser
+  and the drag-select dictionary (§3.2). All three are written down: SPEC-119
+  § Mobile port for grammar, SPEC-049 §8 for native selection (SPEC-084, device
+  verification complete), and — since 2026-12-10 — SPEC-049 §9.9 for the PDF
+  reader, whose approach is [ADR-0061](../adr/0061-mobile-pdf-native-rendering-module.md).
+  What remains is implementation, not a missing record; the PDF row stays in §3.2
+  until the reader ships.
 - **An ADR only if** the platform link table (§9.2) grows into a policy question
   (*is it product data that belongs in `packages/shared`?* — ADR-0060 is the
   precedent for yes) or if dismissals move off the settings blob to their own

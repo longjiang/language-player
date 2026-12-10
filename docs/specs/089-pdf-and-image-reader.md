@@ -2,8 +2,9 @@
 
 ## Metadata
 - **Spec ID**: SPEC-089
-- **Feature**: PDF bookshelf entries (cover, thumbnails, AI page→markdown, TOC/thumbnails buttons) and the image reader (vision OCR) — **web implemented; mobile PDF reverted**
-- **Status**: in-progress — web implemented only. Web PDF support and the image reader are implemented (web `dbc39d9d`, image `53cf12e1`). **Mobile PDF support was reverted and does not exist**: it landed in `64745e95`, then was rolled back by `a563180a`, `79da12e0` (roll apps/mobile back to 3.4.0 to clear a Release black-screen) and `d53a6561` ("drop standalone PDF screen + its new i18n keys — match web (epub-embedded)"). Mobile now has **no PDF code, no PDF route, and no `EpubMeta.format` field** — the only occurrence of `pdf` in mobile app code is a comment in `apps/mobile/lib/parse-markdown.ts:125`. Mobile claims in the body below are **aspirational, not as-built**.
+- **Feature**: PDF bookshelf entries (cover, thumbnails, AI page→markdown, TOC/thumbnails buttons) and the image reader (vision OCR) — **web implemented; mobile PDF planned on a native module**
+- **Status**: in-progress — web implemented; mobile PDF **not implemented**. Mobile's approach is decided in [ADR-0061](../adr/0061-mobile-pdf-native-rendering-module.md): a local Expo module (`apps/mobile/modules/pdf-render`, PDFKit on iOS / `PdfRenderer` on Android) rather than pdf.js in a WebView. Mobile currently has **no PDF code, no `EpubMeta.format` field and no PDF route** — the only `pdf` references left in app code are a filename regex in `apps/mobile/components/reader/EpubBookshelf.tsx:349` and comments in `lib/parse-markdown.ts:125` / `learning-path/MethodologyNote.tsx`. Two earlier attempts were removed, both recorded under [Revision](#revision): pdf.js in a hidden WebView (`9914eccd`) and a third-party native renderer (`56803bd0d` → `ea19aae33`). **The mobile sections below are the plan, not as-built**; § Mobile implementation carries the task list.
+- **Revision note (2026-12-10)**: an earlier revision of this metadata cited commits `64745e95`, `a563180a`, `79da12e0` and `d53a6561`. Those hashes do not exist in this repository's history (they came from a rewritten branch); the trail below uses the commits that do.
 - **ROADMAP Phase**: Phase 5 (Content Features) — Reading
 - **See also**: [SPEC-090 — Image Reader](090-image-reader.md), [EPUB Reader Architecture](../arch/013-epub-reader-architecture.md), [SPEC-087 — Paginated Reader](087-paginated-reader.md), [SPEC-085 — EBook Reader Interface](085-ebook-reader-interface.md)
 
@@ -89,14 +90,62 @@ book it is opened from.
 
 ## Architecture
 
-| | Web | Mobile |
+| | Web | Mobile (ADR-0061) |
 |---|---|---|
-| PDF rendering | `pdfjs-dist` (client, canvas) | pdf.js ESM + worker inside a hidden `react-native-webview` (data: URLs) — no native modules |
-| Shelf meta | `EpubMeta.format: 'epub' \| 'pdf'` (IndexedDB) | same field (`epub-store.ts`, FileSystem) |
-| AI page→markdown | `pdfPageToMarkdown()` → `POST /vision` (page image, "extract as markdown" prompt) | same endpoint; page image from `PdfViewer.renderPage(page, 1.5)` |
-| TOC | pdf.js outline (dest→page) | pdf.js outline in the WebView, posted back |
-| Reader panel | `components/reader/pdf-reader-panel.tsx` | `components/reader/PdfReaderPanel.tsx` |
-| Bottom bar | `PaginatedReader.onOpenToc` + new `onOpenThumbnails` | same |
+| PDF rendering | `pdfjs-dist` 4.10.38 in the browser; each page rasterised on a `<canvas>` and returned as a PNG data URL (`apps/web/src/lib/pdf-book.ts`) | local Expo module `apps/mobile/modules/pdf-render`: **PDFKit** (iOS) / framework **`PdfRenderer`** (Android); `render()` writes a JPEG/PNG **file** to the cache directory and returns its URI. No pdf.js, no WebView, no `mjs` Metro change |
+| Shelf meta | `EpubMeta.format: 'epub' \| 'pdf'` (IndexedDB) | **To add**: the same field on mobile's `EpubMeta` (`apps/mobile/lib/epub-store.ts`, AsyncStorage) — absent today |
+| AI page→markdown | `pdfPageToMarkdown()` → `POST /vision` with `IMAGE_OCR_PROMPT` | same endpoint and prompt; the page image comes from `render(uri, page, { maxDimension: 1600 })`. **Not implementable on mobile without a native build** (see § Mobile implementation) |
+| TOC | pdf.js outline (`dest` → page) | PDFKit `outlineRoot` on iOS; **PdfBox-Android** `PDDocumentOutline` on Android (follow-up item — the OS has no document-outline API, so until it lands the outline is empty and the TOC button is absent, which is web's behaviour for an outline-less PDF) |
+| Reader panel | `components/reader/pdf-reader-panel.tsx` | `components/reader/PdfReaderPanel.tsx`, embedded in `app/(tabs)/(reading)/epub.tsx` — **no standalone screen and no navigation entry** (web parity) |
+| Bottom bar | `PaginatedReader.onOpenToc` + `onOpenThumbnails` | same two props; mobile's `PaginatedReader` has only `onOpenToc` today (`components/reader/PaginatedReader.tsx:179`) |
+
+### Mobile implementation (ADR-0061)
+
+**Status: not implemented.** The decision, the rejected alternatives and the
+consequences are in [ADR-0061](../adr/0061-mobile-pdf-native-rendering-module.md).
+Nothing below exists in the tree yet.
+
+The module `PdfRender` exposes three async functions (native page indices are
+0-based; the app wrapper exposes 1-based pages to match `msg.pdf_page`):
+
+```
+open(uri) → { pageCount, outline: OutlineNode[], title: string | null }
+render(uri, page, { scale?, maxDimension?, format?: 'jpeg'|'png', quality? }) → { uri, width, height }
+close(uri) → void
+```
+
+- **Files, not data URLs.** Thumbnails go straight into `<Image source={{ uri }}>`;
+  the OCR image is read from a file. This is the main reason the module exists:
+  web's per-thumbnail PNG data URL is fine in a browser and wrong on a phone.
+- **`maxDimension` replaces the downscale ladder.** A page rendered with
+  `maxDimension: 1600` and JPEG quality ~90 stays under the production `/vision`
+  body ceiling documented in [SPEC-090](090-image-reader.md) (a body around
+  2.5 MiB or more fails behind the front end while localhost accepts it).
+- **One handle per book per session**, unlike web, which re-parses the whole file
+  for every thumbnail, page and preview (`pdf-book.ts` `openDoc` per call).
+- **Optional at runtime**: JS resolves the module with
+  `requireOptionalNativeModule('PdfRender')`. Without it (Expo Go) PDF import is
+  hidden; EPUB is unaffected.
+- **Encrypted PDFs are rejected** with the existing unreadable-record path
+  ([ADR-0049](../adr/0049-unreadable-epub-record-recovery.md)); PDFKit and
+  `PdfRenderer` cannot open locked documents. pdf.js on web could, with a
+  password — a known, recorded difference.
+- **Reused as-is**: `msg.pdf_page`, `msg.pdf_tap_page_hint`, `action.thumbnails`,
+  `action.show_sidebar`, `title.chapters`, `msg.recognizing_text` all exist in all
+  18 locales, so the port adds **no i18n keys** (the reverted standalone screen had
+  invented `title.pdf_reader` / `msg.pdf_open_prompt`, which web does not use).
+- **No reading-progress row** for PDFs, matching web (`totalChars` stays 0).
+
+#### Task items
+
+| # | Item | Notes |
+|---|---|---|
+| 1 | **Spike**: `modules/pdf-render` + a dev-only harness that opens a fixture PDF, renders pages, returns the outline, and logs timings | Gate: if the render path or the PDFKit bridge fails, stop and revisit ADR-0061 |
+| 2 | Android outline via PdfBox-Android (Gradle AAR), cached on the shelf entry | Needs an Android build + device; the OS exposed no alternative |
+| 3 | `EpubMeta.format`, PDF import (extension branch, content-hash id, first-page cover, `application/pdf` shelf upload) | Reuses `hooks/use-epub.ts` `pickFile` / `openBook`; `sanitizeEpubId` currently hard-codes `.epub` |
+| 4 | `PdfReaderPanel` embedded in the EPUB reader: auto-open page 1, per-page OCR with the image reader's 90 s timeout + retry, TOC sheet, thumbnails sidebar, `onOpenThumbnails` on `PaginatedReader` | Web's silent blank page on OCR failure is **not** ported: mobile shows the image reader's error + Retry |
+| 5 | Zoomable full-size preview | No pinch-zoom exists anywhere on mobile; this also closes the image reader's missing preview (SPEC-090) |
+| 6 | Docs + verification: this spec, `SPEC-049` row, `ARCH-013`, and the Release-validation record | SPEC-130 D5 (PDF sync web-only) is a separate follow-up |
 
 ### Image reader flow
 `Open image` (Reading menu → Image Reader) → paste/drop/pick one or more
@@ -109,32 +158,72 @@ immediately.
 ## Caching
 
 Vision results are cached server-side by `/vision` (keyed by prompt + image
-bytes), so re-opening a PDF page or image is instant and free. The mobile
-PDF thumbnails and the rendered cover are cached locally in the app.
+bytes), so re-opening a PDF page or image is instant and free.
+
+- **Web**: rendered page thumbnails and the current page's markdown live in
+  component state only — opening the panel again re-renders every thumbnail and
+  re-requests every page (cheap only because `/vision` is cached). The shelf cover
+  is persisted as a PNG data URL in `EpubMeta.coverUrl`.
+- **Mobile (planned, ADR-0061)**: the module caches rendered pages per
+  URI + page + options in the cache directory, so thumbnails survive a page
+  switch; the cover is persisted like web's. Page markdown is still not
+  client-cached (web parity) — only the server's `/vision` cache makes a re-open
+  cheap. Image-reader OCR results are separate: the mobile gallery persists them
+  per language (SPEC-090).
 
 ## Verification
 
+**Web** (as-built):
+
 - Import a PDF → shelf tile shows page 1; open → page 1 is read with a
   right-side thumbnails sidebar; switching pages, the current-page outline,
-  the full-page preview modal, and the TOC + Thumbnails-toggle buttons work
-  (web + mobile).
+  the full-page preview modal, and the TOC + Thumbnails-toggle buttons work.
 - Open an image → OCR text appears in the paginated reader.
-- Typecheck both apps (`apps/web`, `apps/mobile`); runtime verification of
-  the mobile WebView pdf.js path is outstanding (needs a simulator/device run).
-- OS file-open (mobile `lib/file-open.ts`) is **unimplemented / removed** — it
-  was discarded because a Release build black-screens at launch
-  (`[runtime not ready]: TypeError: Cannot read property 'timeout' of
-  undefined`; no crash report; Debug unaffected). Files are imported via the
-  in-app pickers.
-- **Known gap — a failed PDF page→markdown render is a blank page.** When
-  `/vision` fails for a PDF page, `pdf-reader-panel.tsx` (`openPage`) swallows
-  it into `{ md: '', blocks: [] }`, so the reader shows an empty page with no
-  error and no retry. The image reader gained an error state + Retry button
-  (SPEC-090, 2026-11-01); that fix was deliberately **not** applied to the PDF
-  panel, so this failure mode remains open.
+
+**Mobile** (planned — nothing below has shipped):
+
+- Task item 1 is a spike: open a fixture PDF with `modules/pdf-render`, render
+  pages at thumbnail and OCR scales, read the outline, and log timings. It runs
+  on a **development build** (Expo Go cannot load the module).
+- Android needs its own run: the spike environment used for iOS has no Android
+  emulator or attached device, and the PdfBox outline path (item 2) cannot be
+  exercised on iOS at all.
+- **Release validation is mandatory before shipping.** TestFlight 3.4.1 (b15)
+  black-screened at launch for a cause that was never found, and PDF was inside
+  that rollback without ever being exonerated — see
+  [build-ledger](../versioning/build-ledger.md) and
+  [ARCH-013](../arch/013-epub-reader-architecture.md). Ship behind a TestFlight
+  run plus a Play internal track, from a single revertable commit group.
+- `npx turbo typecheck` for the JS side; the web build check only if web code
+  changes.
+
+**Known web gap — a failed PDF page→markdown render is a blank page.** When
+`/vision` fails for a PDF page, `pdf-reader-panel.tsx` (`openPage`) swallows it
+into `{ md: '', blocks: [] }`, so the reader shows an empty page with no error and
+no retry. The image reader gained an error state + Retry button (SPEC-090,
+2026-11-01); that fix was deliberately **not** applied to the web PDF panel, so
+the failure mode remains open there. The mobile port does **not** inherit it: it
+reuses the image reader's timeout + error + Retry path, and fixing web is its own
+task item.
+
+**OS file-open is unimplemented** (mobile `lib/file-open.ts` was removed for the
+Release black screen above). Files are imported through the in-app pickers.
 
 ## Revision
 
+- **Mobile approach: a local native module, not pdf.js in a WebView
+  (2026-12-10).** [ADR-0061](../adr/0061-mobile-pdf-native-rendering-module.md)
+  replaces the "pdf.js ESM + worker in a hidden `react-native-webview`" plan with
+  `apps/mobile/modules/pdf-render` (PDFKit on iOS, `PdfRenderer` on Android,
+  PdfBox for the Android outline). The WebView plan was implemented once
+  (`9914eccd`, 2026-08-25: vendored `pdf.min.mjs` + `pdf.worker.min.mjs` as assets
+  and `mjs` in Metro's `assetExts`), was **never verified on a device**, and was
+  discarded with the 3.4.0 rollback. The native package that replaced it
+  (`56803bd0d`, `@dariyd/react-native-pdf-page-image`) was then dropped "pending a
+  CocoaPods environment fix" (`ea19aae33`) and its embedded variant reverted
+  (`92af92419` → `fe344d926`). A standalone PDF screen was also reverted to match
+  web's embedded model (`cf9d8e272`). The metadata's earlier commit hashes
+  (`64745e95`, `a563180a`, `79da12e0`, `d53a6561`) do not exist in this history.
 - **Image reader → standalone route**: the image reader moved out of the epub
   reader's bookshelf "Open image" action into its own route
   (`/[l1]/[l2]/image-reader` web, `(tabs)/(reading)/image-reader` mobile) with
