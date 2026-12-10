@@ -75,7 +75,14 @@ public final class PdfRenderModule: Module {
         height: max(1, (bounds.height * effective).rounded())
       )
 
-      let renderer = UIGraphicsImageRenderer(size: size)
+      // Render at 1x so the output pixel size equals the size computed above.
+      // UIGraphicsImageRenderer otherwise multiplies by the screen scale (2x on
+      // iPad, 3x on iPhone), which silently made `maxDimension: 1600` produce a
+      // 3200- or 4800-pixel image — 4-9x the /vision payload budget.
+      let renderFormat = UIGraphicsImageRendererFormat.default()
+      renderFormat.scale = 1
+      renderFormat.opaque = true
+      let renderer = UIGraphicsImageRenderer(size: size, format: renderFormat)
       let image = renderer.image { ctx in
         // White paper, like every PDF viewer; JPEG has no alpha channel.
         UIColor.white.setFill()
