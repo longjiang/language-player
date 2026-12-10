@@ -7,7 +7,7 @@
 - **Type**: runbook / reference
 - **Status**: draft
 - **Created**: 2026-08-14
-- **Last Updated**: 2026-12-05
+- **Last Updated**: 2026-12-09
 - **ROADMAP Phase**: Cross-cutting (all phases)
 - **Scope**: Classic web (v2), Next.js web (v3), admin console (`apps/admin`), iOS App Store, Google Play, Chrome Web Store, Flask backend
 - **See also**:
@@ -309,25 +309,24 @@ Restart with the previous dependency set if a new requirement broke the app
 
 **Store record:** App Store Connect app ID `6520385296` · bundle ID
 `ca.zerotohero.go` · full build/QA/upload details in [SPEC-048 § 3](../specs/048-mobile-release-plan.md) ·
-**last upload:** 3.12.0 build 33 → App Store Connect / TestFlight (uploaded
-2026-12-06 from `960a6a6d` — the Level Test port and its onboarding level step,
-the Learning Path screen, shelf cloud sync for books and images (SPEC-130),
-EPUB reading-progress sync (SPEC-065), a per-language image gallery, IPA
-phonetic typography, and reader indent/line-pitch fixes; the archive was the
-first to be built after a full `expo prebuild`, because this checkout's `ios/`
-and `android/` still predated `expo-audio`, `expo-image-picker` and
-`react-native-uiscene-bridge` — see § 4.2 note 3) ·
-**b32 tester note:** set with `scripts/appstore-beta-note.mjs 3.11.0 32`
-(2026-12-04, 1,758 chars, read back and verified) once the ASC API key was
-restored at `scripts/AuthKey_27QTP89G4X.p8` ·
+**last upload:** 3.13.0 build 34 → App Store Connect / TestFlight (uploaded
+2026-12-09 from `4c811c58` — the unified auth-aware Pro banner (SPEC-134), the
+cross-app promo cards and one shared product navigation registry, image-reader
+and shelf sync polish including 2 MiB multipart uploads (SPEC-130/113), every
+lemma analysis in the dictionary popup, and the canonical ruby pronunciation
+guide plus offline Hindi romanization (SPEC-136); built after a full `expo
+prebuild` + `pod install` because this checkout's `ios/` was cleared by prebuild
+— see § 4.2 note 3 and § 10 for the Transporter retry) ·
+**b34 tester note:** set with `scripts/appstore-beta-note.mjs 3.13.0 34`
+(2026-12-09, 2,007 chars, read back and verified) ·
 **in review:** nothing as of 2026-12-04 — 3.7.3 build 28 was submitted
 2026-10-26 (review submission `b61afc68`, release type `AFTER_APPROVAL`, so it
 went live by itself once approved; see **live**) ·
 **live:** 3.7.3 build 28 is `READY_FOR_SALE` (checked 2026-11-08;
 `upload.mjs appstore status` lists it alongside 3.7.0). Its binary is the
 2026-10-05 upload, so everything merged after `c44aafd2` is *not* in it —
-3.8.0 (b29), 3.9.0 (b30), 3.10.0 (b31) and 3.11.0 (b32) carry that work to
-testers only.
+3.8.0 (b29), 3.9.0 (b30), 3.10.0 (b31), 3.11.0 (b32), 3.12.0 (b33) and
+3.13.0 (b34) carry that work to testers only.
 3.7.0 build 25 was approved earlier (checked 2026-10-01; submitted 2026-09-25,
 review submission `6b81745f`, release type `AFTER_APPROVAL`). Note 3.5.0–3.6.2
 and 3.7.1 (b26), 3.7.2 (b27), 3.8.0 (b29), 3.9.0 (b30), 3.10.0 (b31) and
@@ -944,6 +943,17 @@ node scripts/tag-release.mjs --extension
   once — answer "None of the algorithms mentioned above" or re-upload a new
   build number.
 - **Transporter needs an `.ipa`**, not the `.xcarchive`.
+- **`Could not upload file` with `bytes transmitted: 0` right after "Creating
+  reservations" is usually local resource pressure, not the IPA.** Seen on
+  3.13.0 (b34), 2026-12-09: the upload ran while a concurrent `assembleDebug`
+  Gradle build had the 8 GB machine at ~65 MB free RAM; Transporter created the
+  reservation and then aborted the 29 MB transfer instantly with no ITMS
+  detail. The identical command succeeded once the Gradle build finished (full
+  29 MB transferred, `DBG-X: Returning 0`). Retry the same IPA before
+  re-archiving, and keep a big concurrent build off the machine during an
+  upload. The resumable state lives in
+  `~/Library/Caches/com.apple.amp.itmstransporter/upload-tracking-files/<uuid>.upload.json`
+  (`complete: false`, empty `etagByPartNumber`) when this happens.
 
 ### Android / Play API
 
