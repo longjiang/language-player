@@ -21,7 +21,19 @@
 |---|---|---|---|
 | 2026-08-13 | `1.0.77` | first release | rejected 2026-08-16 (keyword spam in the listing); listing copy rewritten |
 | 2026-08-25 | `1.0.110.14` | first approved release | approved, live |
-| 2026-12-09 | `1.0.110.242` | SPEC-135 web-parity catch-up + AI-reply fixes + `/get-apps` link fix | pending review |
+| 2026-12-09 | `1.0.110.242` | SPEC-135 web-parity catch-up + AI-reply fixes + `/get-apps` link fix | approved — live |
+| 2026-12-09 | `1.0.110.269` | transcript scroll fix (SPEC-026 autoscroll decision, gap persistence, window-scoped translation skeleton), errors-only logging in store builds, refreshed description in 18 locales | pending review |
+
+### Store listing follow-up — Detailed description (blocked while under review)
+
+`1.0.110.269` carries the new **Summary** inside the package, and the dashboard
+shows it as "Summary from package", so no manual edit is needed for that field.
+The **Detailed description** is listing-only (the API cannot write listing text,
+ARCH-029 § 6.3) and the dashboard disables every listing field while a submission
+is under review — so the refreshed copy in [Description](#description) must be
+pasted into **Store listing → Description** and resubmitted after Google
+approves `1.0.110.269`. Until then the store serves the pre-refresh description
+(758 characters) with the new Summary.
 
 ## Overview
 
