@@ -845,6 +845,44 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
 }) => {
   const listRef = useRef<HTMLDivElement>(null);
   const prevActiveRef = useRef(activeCueIdx);
+  /** Latest active cue index, readable from the drift sampler without making it
+   *  a dependency of the sampler effect. */
+  const activeIdxRef = useRef(activeCueIdx);
+  activeIdxRef.current = activeCueIdx;
+
+  // ── TEMPORARY scroll diagnostics ─────────────────────────────────────────
+  // Reported defect: while playing, the transcript viewport drifts away from
+  // the active line and is only pulled back when the next cue's timestamp
+  // arrives. The panel owns its own console, so these lines are relayed through
+  // the background to the panel tab's content script, landing next to the
+  // content script's [SYNC]/[CUE]/[PUSH] trail in the page console. Remove
+  // together with those (see background.js panelDiag).
+  const diag = useCallback((text: string) => {
+    log(text);
+    try { chrome.runtime.sendMessage({ action: 'panelDiag', text }).catch(() => {}); } catch {}
+  }, []);
+
+  /** Snapshot of the cue list's scroll geometry, plus where the active line sits
+   *  inside it (offsets are relative to the list's content box). */
+  const listDiag = useCallback((el?: HTMLElement | null): string => {
+    const list = listRef.current;
+    if (!list) return 'list=null';
+    const lr = list.getBoundingClientRect();
+    const parts = [
+      `scrollTop=${Math.round(list.scrollTop)}`,
+      `height=${Math.round(list.scrollHeight)}`,
+      `view=${Math.round(list.clientHeight)}`,
+    ];
+    if (el) {
+      const er = el.getBoundingClientRect();
+      parts.push(
+        `activeTop=${Math.round(er.top - lr.top + list.scrollTop)}`,
+        `activeInView=${Math.round(er.top - lr.top)}..${Math.round(er.bottom - lr.top)}`,
+      );
+    }
+    return parts.join(' ');
+  }, []);
+
   // SPEC-135 EXT-19: web shows translations by default (shared display default).
   const [showTranslation, setShowTranslation] = useState(true);
   const [showPhonetics, setShowPhonetics] = useState(true);
@@ -1123,6 +1161,7 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
 
   useEffect(() => {
     const activeChanged = activeCueIdx !== prevActiveRef.current;
+    const prevIdx = prevActiveRef.current;
     prevActiveRef.current = activeCueIdx;
 
     const win = computeCueWindow(activeCueIdx, cues.length);
@@ -1130,6 +1169,7 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
     // Before playback starts, tokenize the window so the panel isn't showing
     // raw text when the video begins.
     if (activeCueIdx < 0) {
+      diag(`[SCROLL] no active line (idx -1, prev ${prevIdx}), cues=${cues.length}, window=${win.start}-${win.end}`);
       const texts = cues.slice(win.start, win.end + 1).map(c => c.text);
       if (texts.length > 0) preFetch(texts, l2Code);
       return;
@@ -1140,7 +1180,10 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
       `[data-index="${activeCueIdx}"]`,
     ) as HTMLElement | null;
     if (el) {
+      diag(`[SCROLL] idx ${prevIdx} → ${activeCueIdx}: center ${smoothScroll ? 'smooth' : 'instant'} | before ${listDiag(el)}`);
       el.scrollIntoView({ behavior: smoothScroll ? 'smooth' : 'auto', block: 'center' });
+    } else {
+      diag(`[SCROLL] idx ${prevIdx} → ${activeCueIdx}: NO ELEMENT for data-index (cues=${cues.length}) | ${listDiag()}`);
     }
 
     // Only pre-fetch when the active cue crosses into a new window boundary.
@@ -1158,7 +1201,37 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
     if (texts.length > 0) {
       preFetch(texts, l2Code);
     }
-  }, [activeCueIdx, cues, l2Code, preFetch]);
+  }, [activeCueIdx, cues, l2Code, preFetch, diag, listDiag]);
+
+  // TEMPORARY: sample whether the active line is actually in view while
+  // playback runs, so a drift between two cue changes (the reported symptom)
+  // shows up as a sequence of these lines instead of only being visible on
+  // screen. Logged only when the snapshot changes.
+  useEffect(() => {
+    let last = '';
+    const timer = window.setInterval(() => {
+      const list = listRef.current;
+      if (!list) return;
+      const idx = activeIdxRef.current;
+      const el = idx >= 0
+        ? (list.querySelector(`[data-index="${idx}"]`) as HTMLElement | null)
+        : null;
+      const lr = list.getBoundingClientRect();
+      let placement = 'no-element';
+      if (el) {
+        const er = el.getBoundingClientRect();
+        const top = Math.round(er.top - lr.top);
+        const bottom = Math.round(er.bottom - lr.top);
+        const inView = bottom > 0 && top < list.clientHeight;
+        placement = `${inView ? 'in-view' : 'OUT-OF-VIEW'} [${top}..${bottom}]`;
+      }
+      const snapshot = `[SCROLL] drift idx=${idx} ${placement} scrollTop=${Math.round(list.scrollTop)} height=${Math.round(list.scrollHeight)}`;
+      if (snapshot === last) return;
+      last = snapshot;
+      diag(snapshot);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [diag]);
 
   // Defensive resolution of the "Hard words only" phonetics scope (a crash that
   // blanked the side panel was an undeclared state variable referenced here). If

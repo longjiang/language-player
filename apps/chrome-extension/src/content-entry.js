@@ -491,9 +491,26 @@ function safeBuildPanelState(loadingL2) {
   }
 }
 
+/** Last panel state pushed, for the [PUSH] diagnostic trail. The side panel's
+ *  scroll can only jump when the cue list length or the active index changes
+ *  underneath it, so every such change is logged with both values. Together
+ *  with the panel's own [SCROLL] lines (relayed here through panelDiag) this
+ *  shows whether a jump originates in the content script or in the panel. */
+let lastPushedSummary = { cues: -1, idx: -2, status: null };
+
 function pushPanelState(loadingL2) {
+  const state = safeBuildPanelState(loadingL2);
+  const cuesLen = state.cues.length;
+  if (cuesLen !== lastPushedSummary.cues
+    || state.activeCueIdx !== lastPushedSummary.idx
+    || state.subtitleStatus !== lastPushedSummary.status) {
+    log(`[PUSH] cues ${lastPushedSummary.cues} → ${cuesLen}, `
+      + `idx ${lastPushedSummary.idx} → ${state.activeCueIdx}, `
+      + `status ${lastPushedSummary.status} → ${state.subtitleStatus}`);
+    lastPushedSummary = { cues: cuesLen, idx: state.activeCueIdx, status: state.subtitleStatus };
+  }
   try {
-    chrome.runtime.sendMessage({ action: 'panelState', state: safeBuildPanelState(loadingL2) })
+    chrome.runtime.sendMessage({ action: 'panelState', state })
       .catch(() => {});
   } catch {}
 }
@@ -1291,6 +1308,11 @@ function updateActiveCue(timeSec) {
   if (displaySync === 'throttled' && STATE.activeCueIdx >= 0) return;
 
   if (STATE.activeCueIdx === -1) return;
+  // Gap between cues with nothing displayed: the highlight is cleared. This is
+  // the transition the side panel reacts to (its lazy work window re-anchors on
+  // line 0 when activeCueIdx is -1), so log it with the reason.
+  log(`[CUE] active line ${STATE.activeCueIdx} → -1 at ${timeSec.toFixed(3)}s `
+    + `(no cue owns this time; displayed match: ${displaySync})`);
   STATE.activeCueIdx = newIdx;
   renderTranscript();
 }
@@ -1710,6 +1732,15 @@ function startContentEntryScript() {
       requestSubtitleDetection({ retry: !!message.retry })
         .then(() => sendResponse({ ok: true }))
         .catch((err) => sendResponse({ ok: false, error: err?.message || 'detection failed' }));
+      return true;
+    }
+
+    // TEMPORARY diagnostics relay from the side panel (see background.js
+    // panelDiag). The panel's [SCROLL] lines are logged here so the transcript
+    // scroll decisions sit next to [SYNC]/[CUE]/[PUSH] in the page console.
+    if (message.action === 'panelDiag') {
+      log('[PANEL]', message.text);
+      sendResponse({ ok: true });
       return true;
     }
 
