@@ -1270,6 +1270,7 @@
         "feedback_matching": "Dopasowywanie punktów gramatycznych…",
         "feedback_too_short": "Dodaj jedno lub dwa zdania, a następnie poproś o informację zwrotną.",
         "feedback_truncated": "Ta notatka jest długa, więc sprawdzono tylko pierwszą część.",
+        "file_open_failed": "Nie można otworzyć tego pliku {format}.",
         "find_videos_matched": "Znajdź filmy dopasowane do Twojego poziomu",
         "first_sync_confirm_delete": "Spowoduje to usunięcie wszystkich książek i obrazów z tego urządzenia. Nie zostaną przesłane. Czy na pewno?",
         "first_sync_irreversible": "Usunięcie jest trwałe.",

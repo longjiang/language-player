@@ -1270,6 +1270,7 @@
         "feedback_matching": "جارٍ مطابقة النقاط النحوية…",
         "feedback_too_short": "أضف جملة أو جملتين ثم اطلب الملاحظات.",
         "feedback_truncated": "هذه الملاحظة طويلة، لذا تم فحص الجزء الأول فقط.",
+        "file_open_failed": "تعذر فتح ملف {format} هذا.",
         "find_videos_matched": "ابحث عن فيديوهات مناسبة لمستواك",
         "first_sync_confirm_delete": "سيؤدي هذا إلى حذف كل الكتب والصور من هذا الجهاز، ولن يتم رفعها. هل أنت متأكد؟",
         "first_sync_irreversible": "الحذف نهائي.",

@@ -1255,6 +1255,7 @@
         "feedback_matching": "正在比對語法點…",
         "feedback_too_short": "先寫一兩句，再請求回饋。",
         "feedback_truncated": "這篇筆記較長，只檢查了前面部分。",
+        "file_open_failed": "無法開啟此 {format} 檔案。",
         "find_videos_matched": "找到適合您程度的影片",
         "first_sync_confirm_delete": "這將從此裝置刪除所有書籍和圖片，且不會上傳。確定嗎？",
         "first_sync_irreversible": "移除後無法復原。",

@@ -1255,6 +1255,7 @@
         "feedback_matching": "正在匹配语法点…",
         "feedback_too_short": "先写一两句，再请求反馈。",
         "feedback_truncated": "这篇笔记较长，只检查了前面部分。",
+        "file_open_failed": "无法打开此 {format} 文件。",
         "find_videos_matched": "找到适合您水平的视频",
         "first_sync_confirm_delete": "这将从此设备删除所有书籍和图片，且不会上传。确定吗？",
         "first_sync_irreversible": "移除后无法恢复。",

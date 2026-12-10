@@ -1270,6 +1270,7 @@
         "feedback_matching": "Dil bilgisi konuları eşleştiriliyor…",
         "feedback_too_short": "Bir iki cümle ekleyip geri bildirim isteyin.",
         "feedback_truncated": "Bu not uzun olduğu için yalnızca ilk kısmı kontrol edildi.",
+        "file_open_failed": "Bu {format} dosyası açılamadı.",
         "find_videos_matched": "Seviyenize uygun videolar bulun",
         "first_sync_confirm_delete": "Bu, tüm kitap ve görselleri bu cihazdan siler. Yüklenmeyecekler. Emin misiniz?",
         "first_sync_irreversible": "Kaldırma kalıcıdır.",

@@ -1270,6 +1270,7 @@
         "feedback_matching": "Mencocokkan poin tata bahasa…",
         "feedback_too_short": "Tambahkan satu atau dua kalimat, lalu minta umpan balik.",
         "feedback_truncated": "Catatan ini panjang, jadi hanya bagian pertama yang diperiksa.",
+        "file_open_failed": "Tidak dapat membuka file {format} ini.",
         "find_videos_matched": "Temukan video yang cocok dengan level Anda",
         "first_sync_confirm_delete": "Ini menghapus semua buku dan gambar dari perangkat ini dan tidak akan diunggah. Yakin?",
         "first_sync_irreversible": "Penghapusan bersifat permanen.",

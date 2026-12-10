@@ -1270,6 +1270,7 @@
         "feedback_matching": "Grammaticapunten koppelen…",
         "feedback_too_short": "Voeg een of twee zinnen toe en vraag dan om feedback.",
         "feedback_truncated": "Deze notitie is lang, dus alleen het eerste deel is gecontroleerd.",
+        "file_open_failed": "Kan dit {format}-bestand niet openen.",
         "find_videos_matched": "Vind video's die bij uw niveau passen",
         "first_sync_confirm_delete": "Dit verwijdert alle boeken en afbeeldingen van dit apparaat. Ze worden niet geüpload. Weet je het zeker?",
         "first_sync_irreversible": "Verwijderen is permanent.",

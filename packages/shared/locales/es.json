@@ -1270,6 +1270,7 @@
         "feedback_matching": "Buscando puntos de gramática…",
         "feedback_too_short": "Añade una o dos frases y luego pide comentarios.",
         "feedback_truncated": "Esta nota es larga, así que solo se revisó la primera parte.",
+        "file_open_failed": "No se pudo abrir este archivo {format}.",
         "find_videos_matched": "Encuentra videos adaptados a tu nivel",
         "first_sync_confirm_delete": "Esto elimina todos los libros e imágenes de este dispositivo. No se subirán. ¿Seguro?",
         "first_sync_irreversible": "La eliminación es permanente.",

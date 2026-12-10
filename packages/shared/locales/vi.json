@@ -1270,6 +1270,7 @@
         "feedback_matching": "Đang đối chiếu điểm ngữ pháp…",
         "feedback_too_short": "Thêm một hai câu rồi yêu cầu phản hồi.",
         "feedback_truncated": "Ghi chú này dài nên chỉ phần đầu được kiểm tra.",
+        "file_open_failed": "Không thể mở tệp {format} này.",
         "find_videos_matched": "Tìm video phù hợp với trình độ của bạn",
         "first_sync_confirm_delete": "Thao tác này xóa mọi sách và hình ảnh khỏi thiết bị này. Chúng sẽ không được tải lên. Bạn chắc chắn chứ?",
         "first_sync_irreversible": "Việc xóa là vĩnh viễn.",

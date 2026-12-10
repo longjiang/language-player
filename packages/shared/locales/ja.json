@@ -1270,6 +1270,7 @@
         "feedback_matching": "文法項目を照合しています…",
         "feedback_too_short": "一文か二文を追加してから、フィードバックを求めてください。",
         "feedback_truncated": "このノートは長いため、前半部分のみを確認しました。",
+        "file_open_failed": "この{format}ファイルを開けませんでした。",
         "find_videos_matched": "自分のレベルに合った動画を見つける",
         "first_sync_confirm_delete": "このデバイスからすべての本と画像を削除します。アップロードはされません。よろしいですか？",
         "first_sync_irreversible": "削除は元に戻せません。",

@@ -1270,6 +1270,7 @@
         "feedback_matching": "Grammatikpunkte werden zugeordnet…",
         "feedback_too_short": "Füge ein oder zwei Sätze hinzu und frage dann nach Feedback.",
         "feedback_truncated": "Diese Notiz ist lang, daher wurde nur der erste Teil geprüft.",
+        "file_open_failed": "Diese {format}-Datei konnte nicht geöffnet werden.",
         "find_videos_matched": "Finde Videos, die deinem Niveau entsprechen",
         "first_sync_confirm_delete": "Dies löscht alle Bücher und Bilder von diesem Gerät. Sie werden nicht hochgeladen. Bist du sicher?",
         "first_sync_irreversible": "Das Entfernen ist dauerhaft.",

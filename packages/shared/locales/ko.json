@@ -1270,6 +1270,7 @@
         "feedback_matching": "문법 항목을 대조하는 중…",
         "feedback_too_short": "한두 문장을 추가한 뒤 피드백을 요청하세요.",
         "feedback_truncated": "이 노트가 길어서 앞부분만 확인했습니다.",
+        "file_open_failed": "이 {format} 파일을 열 수 없습니다.",
         "find_videos_matched": "내 레벨에 맞는 비디오 찾기",
         "first_sync_confirm_delete": "이 기기에서 모든 책과 이미지를 삭제합니다. 업로드되지 않습니다. 계속할까요?",
         "first_sync_irreversible": "삭제는 되돌릴 수 없습니다.",

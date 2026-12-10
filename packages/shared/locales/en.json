@@ -1312,6 +1312,7 @@
         "feedback_matching": "Matching grammar points…",
         "feedback_too_short": "Add a sentence or two, then ask for feedback.",
         "feedback_truncated": "This note is long, so only the first part was checked.",
+        "file_open_failed": "Could not open this {format} file.",
         "find_videos_matched": "Find videos matched to your level",
         "first_sync_confirm_delete": "This deletes every book and image from this device. They will not be uploaded. Are you sure?",
         "first_sync_irreversible": "Removal is permanent.",
