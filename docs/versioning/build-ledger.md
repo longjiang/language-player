@@ -91,11 +91,12 @@ uploads and dev (Debug) builds, one row per commit, chronological.
 | 72 | 6be1fafb | 2026-11-26 | — | dev 44 (Debug; archived; lp-dev-44-android-6be1fafb412c.apk; bf6ec752b4d91b71e73c38987b254daf749876891690f954d6272bd1d1de7d1f) |
 | 73 | 7e4d2eb4 | 2026-11-26 | — | dev 45 (Debug; archived; lp-dev-45-android-7e4d2eb4ea51.apk; 49d9ce95206aff70cf11a988820941bfa3368d6e2e579df2e8c2c374a29a201a) |
 | 74 | 02a5ec4f | 2026-11-26 | — | dev 46 (Debug; archived; lp-dev-46-ios-device-02a5ec4fc775.zip; 5e7896e5242d73129f6650c6ca89f041aa7d60dc59dd98d807713442ac2f1c2c) |
-| 75 | d119418c | 2026-11-26 | — | dev 47 (Debug; active; lp-dev-47-ios-device-d119418c966e.zip; bb7c3af3d56733b02f228581bb8f85c3d52013bcbea6677ebd1b7883724b3e87) |
+| 75 | d119418c | 2026-11-26 | — | dev 47 (Debug; archived; lp-dev-47-ios-device-d119418c966e.zip; bb7c3af3d56733b02f228581bb8f85c3d52013bcbea6677ebd1b7883724b3e87) |
 | 76 | a3a6faa5 | 2026-12-04 | 3.11.0 — iOS TestFlight (b32, consumed) | — |
 | 77 | 960a6a6d | 2026-12-06 | 3.12.0 — iOS TestFlight (b33, consumed) | — |
 | 78 | 4c811c58 | 2026-12-10 | 3.13.0 — iOS TestFlight (b34, consumed) | dev 48 (Debug; active; lp-dev-48-android-4c811c58f822.apk; 26642a0b64efa938806bd03efeb93c84fab21e1cf42dd731c1de1ce794cea9eb) |
 | 79 | 4be3fc4a | 2026-12-10 | — | dev 49 (Debug; active; lp-dev-49-ios-device-4be3fc4aecdc.zip; f005a697c3f78b2db025736dc1f4423b1b439310815aeb4c0cb90cf0b30db55d) |
+| 80 | 4d911bee | 2026-12-10 | — | dev 50 (Debug; active; lp-dev-50-ios-device-4d911bee0c2d.zip; 5b70205551edc62b80c1dd6e7225b758a19cb7b58ea74c3283b19fd43f8bc1fb) |
 
 ## Preserved working builds (deleted 2026-08-29)
 

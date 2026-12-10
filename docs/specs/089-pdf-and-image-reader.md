@@ -148,10 +148,49 @@ close(uri) → void
 | 6 | Docs + verification: this spec, `SPEC-049` row, `ARCH-013`, and the Release-validation record | SPEC-130 D5 (PDF sync web-only) is a separate follow-up |
 
 Item 1's code landed on 2026-12-10: `apps/mobile/modules/pdf-render` (Swift +
-Kotlin, the JS wrapper) and the temporary harness `apps/mobile/app/pdf-spike.tsx`,
-reachable by deep link (`languageplayer://pdf-spike`) and disabled outside dev
-builds. Measured results are recorded in § Spike results below once a device run
-exists; the harness and its fixture are deleted when the reader ships.
+Kotlin, the JS wrapper) and the temporary harness `app/pdf-spike.tsx` /
+`lib/pdf-spike.ts`, reachable by deep link on a simulator
+(`languageplayer://pdf-spike`) or headlessly at boot when Metro is started with
+`EXPO_PUBLIC_PDF_SPIKE=1`. The harness and its fixture are deleted when the
+reader ships.
+
+#### Spike results (2026-12-10, iPad Air 11-inch M4, iPadOS 27.2.1, dev 50)
+
+40-page fixture (26 KB of text) with a 4-chapter / 8-section outline, rendered
+through `PdfRender` in a device Debug build:
+
+| Step | Result |
+|---|---|
+| `open` (page count + outline) | **43 ms** — 40 pages, 12 outline nodes, no metadata title |
+| thumbnail, `maxDimension: 320`, JPEG q70 | **4 ms** — 226×320, 15 KB |
+| OCR page, `maxDimension: 1600`, JPEG q90 | **5 ms** — 1131×1600, 276 KB |
+| OCR page, `maxDimension: 1600`, PNG | **82 ms** — 1131×1600, **74 KB** |
+| 5 further thumbnails (amortised) | **99 ms** total (~20 ms each) |
+| cached re-render of the same page/options | **1 ms** |
+| outline mapping | `Chapter 1 → page 1`, 2 children, page numbers correct |
+
+Findings that change the plan:
+
+1. **`maxDimension` was measured in points, not pixels** — the first run
+   (dev 49) produced 2262×3200 for a 1600 request because
+   `UIGraphicsImageRenderer` multiplied the computed size by the device scale
+   (2× here, 3× on an iPhone). Fixed in `f24d00b3` by rendering with a 1× opaque
+   format, so iOS and Android now both size the bitmap in pixels. **The numbers
+   above are post-fix.**
+2. **PNG beats JPEG for a text page**: 74 KB vs 276 KB at the same dimensions,
+   and it is lossless. The PDF page path should ask the module for
+   `format: 'png'`; both encodings are far under the `/vision` body ceiling, but
+   PNG leaves far more headroom and matches the image reader's text preference
+   (SPEC-090 § Vision pipeline). The module keeps JPEG as its default.
+3. **Rendering is not the bottleneck.** A page costs single-digit milliseconds
+   and a thumbnail ~20 ms, so a 300-page sidebar ranges to a few seconds of lazy
+   work while `/vision` costs seconds per page. The native module is worth having
+   for memory and open time, not for page-read latency (ADR-0061).
+4. **The outline is complete and correctly mapped** — the recursive walk handles
+   nested `PDFOutline` nodes and resolves each destination page index.
+5. **Android is still unverified.** No Android device or emulator is attached to
+   this environment, so the Kotlin path has not been run; it is also the half
+   that lacks an outline until task item 2. Android is the next gate.
 
 ### Image reader flow
 `Open image` (Reading menu → Image Reader) → paste/drop/pick one or more
@@ -188,12 +227,13 @@ bytes), so re-opening a PDF page or image is instant and free.
 
 **Mobile** (planned — nothing below has shipped):
 
-- Task item 1 is a spike: open a fixture PDF with `modules/pdf-render`, render
-  pages at thumbnail and OCR scales, read the outline, and log timings. It runs
-  on a **development build** (Expo Go cannot load the module).
-- Android needs its own run: the spike environment used for iOS has no Android
-  emulator or attached device, and the PdfBox outline path (item 2) cannot be
-  exercised on iOS at all.
+- Task item 1's spike **passed on iOS** on 2026-12-10 (iPad Air M4, dev 50):
+  the module opens the fixture, walks its outline, renders thumbnails and an OCR
+  page as files, caches repeat renders, and the numbers are in § Spike results.
+  It runs only in a **development build** — Expo Go cannot load the module.
+- Android needs its own run: this environment has no Android emulator or attached
+  device, so the Kotlin renderer has never executed, and the PdfBox outline path
+  (item 2) cannot be exercised on iOS at all.
 - **Release validation is mandatory before shipping.** TestFlight 3.4.1 (b15)
   black-screened at launch for a cause that was never found, and PDF was inside
   that rollback without ever being exonerated — see
