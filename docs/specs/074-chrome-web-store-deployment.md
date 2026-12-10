@@ -11,6 +11,18 @@
 > `https://chromewebstore.google.com/detail/language-player/cbkhenammkocfidciagbbibkleoenbej`
 > (item ID `cbkhenammkocfidciagbbibkleoenbej`, manifest version `1.0.110.14`).
 
+> ⏳ **Update submitted 2026-12-09:** manifest `1.0.110.242`, built from
+> `c854546da` and tagged `ext-v1.0.110.242`, uploaded and submitted for public
+> review through the API (`state=PENDING_REVIEW`, no warnings; the ZIP carries
+> `fonts/`). The store keeps serving `1.0.110.145` until Google approves it, so
+> "live version" and "submitted version" differ until then. Release history:
+
+| Submitted | Manifest version | Contents | Outcome |
+|---|---|---|---|
+| 2026-08-13 | `1.0.77` | first release | rejected 2026-08-16 (keyword spam in the listing); listing copy rewritten |
+| 2026-08-25 | `1.0.110.14` | first approved release | approved, live |
+| 2026-12-09 | `1.0.110.242` | SPEC-135 web-parity catch-up + AI-reply fixes + `/get-apps` link fix | pending review |
+
 ## Overview
 
 Publish `apps/chrome-extension/` (Language Player — interactive dual subtitles for language learning on streaming sites) to the Chrome Web Store. This spec captures the exact store requirements, listing copy, packaging steps, and the upload flow so the extension can be published and then updated repeatably.
