@@ -240,11 +240,24 @@ async function chromeStatus() {
   const status = await cwsApi(name, `${name}:fetchStatus`, token, { method: 'GET' });
   console.log(`[chrome] ${status.name ?? name}`);
   if (status.itemId) console.log(`  itemId: ${status.itemId}`);
+  /** "channel@crxVersion" for each distribution channel of a revision, so the
+   *  version gate ("never reuse a published version", SPEC-076) is checkable
+   *  without opening the dashboard. */
+  const revisionVersions = (revision) => (revision?.distributionChannels ?? [])
+    .map((ch) => `${ch.channel ?? 'default'}@${ch.crxVersion ?? '?'}`)
+    .join(', ');
   if (status.publishedItemRevisionStatus) {
     console.log(`  published: ${status.publishedItemRevisionStatus.state}`);
+    const versions = revisionVersions(status.publishedItemRevisionStatus);
+    if (versions) console.log(`  published versions: ${versions}`);
   }
   if (status.submittedItemRevisionStatus) {
     console.log(`  submitted: ${status.submittedItemRevisionStatus.state}`);
+    const versions = revisionVersions(status.submittedItemRevisionStatus);
+    if (versions) console.log(`  submitted versions: ${versions}`);
+  }
+  if (process.env.CWS_DEBUG_JSON === '1') {
+    console.log('[chrome] raw status JSON:', JSON.stringify(status, null, 2));
   }
   if (status.lastAsyncUploadState) console.log(`  lastAsyncUploadState: ${status.lastAsyncUploadState}`);
   if (status.warned) console.log('  ⚠ warned: true (policy warning — check dashboard)');

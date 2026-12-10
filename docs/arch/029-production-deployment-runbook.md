@@ -751,8 +751,15 @@ alternative: Play Console → Release management → upload the AAB.
 ### 6.1 Build (auto-bumps version)
 
 ```bash
-node apps/chrome-extension/build.mjs
+node apps/chrome-extension/build.mjs --store
 ```
+
+**`--store` is required for anything uploaded.** It injects `LOG_LEVEL=1`
+(errors only) and minifies the bundles; without it the build is the verbose,
+readable dev build and store users would get the `[SYNC]`/`[PUSH]`/`[CUE]`
+console trail (see ARCH-019 § build settings and SPEC-074 § Packaging). Only the
+store build goes into the ZIP — rebuild dev afterwards if you want to keep
+debugging the unpacked copy.
 
 Every source change rebuilds `dist/` and bumps the **4th** version component
 in `manifest.json` (`MAJOR.MINOR.PATCH.BUILD`, SPEC-076). `content.css`,
