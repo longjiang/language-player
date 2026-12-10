@@ -357,6 +357,14 @@ export interface ProficiencyLevel<Scale extends string = string> {
   value: number | string;
   /** Normalized 1–7 difficulty. 1 = beginner, 7 = advanced/native. */
   numeric: number;
+  /**
+   * Provenance of the level (SPEC-124): a real curriculum source or an
+   * inference from frequency data. Optional because older payloads and
+   * client-side values predate it.
+   */
+  basis?: 'curriculum' | 'provisional';
+  /** Source id the level came from (e.g. `cov-2026-12`, `lemma`, `zipf-mapped`). */
+  source?: string;
 }
 
 /** Study material coverage for a dictionary entry (ADR 0006). */
@@ -397,6 +405,12 @@ export interface DictionaryEntry extends LexicalEntry {
   frequency?: number | null;
   /** 1–7 integer derived from Zipf frequency thresholds. 1 = most common, 7 = rarest. */
   frequencyLevel?: number | null;
+  /**
+   * Whether `levels` is a real curriculum placement or a frequency-band
+   * inference (SPEC-124). The mobile offline overlay (SPEC-137) never
+   * overwrites a `curriculum` entry.
+   */
+  levelBasis?: 'curriculum' | 'provisional' | null;
 
   // ── Study material coverage ──
   /** Study materials (textbooks, courses) that cover this entry.

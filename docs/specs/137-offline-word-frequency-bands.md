@@ -272,21 +272,19 @@ band_meta (
 -- Badge overlay, keyed by dictionary entry id (exact per-entry parity).
 band_entry (
   entry_id   TEXT PRIMARY KEY,    -- dictionary row id, e.g. 'cedict:1234'
-  head       TEXT NOT NULL,
-  head_key   TEXT NOT NULL,       -- lowercased head, for the fallback lookup
+  head_key   TEXT,                -- lowercased head fallback; only populated for HSK
+                                  -- languages (their band_word table is not built)
   band       INTEGER NOT NULL,    -- 1..7
-  level_label TEXT NOT NULL,      -- 'Pre-A1' … 'C2'
-  numeric    INTEGER NOT NULL,
   source     TEXT NOT NULL        -- served provenance string (see below)
 );
 
 -- Word List population (SPEC-126 collapse rules), one row per head.
+-- Built for CEFR Word List languages only; HSK languages use hsk_word.
 band_word (
   head_key    TEXT PRIMARY KEY,   -- lowercased head
   head        TEXT NOT NULL,
+  entry_id    TEXT,               -- dictionary entry the card opens
   band        INTEGER NOT NULL,
-  level_label TEXT NOT NULL,
-  numeric     INTEGER NOT NULL,
   pos         TEXT,               -- already mapped to the word-list POS keys
   tokens      INTEGER NOT NULL DEFAULT 0,
   source      TEXT NOT NULL,
@@ -306,7 +304,6 @@ hsk_word (
   entry_id     TEXT NOT NULL,      -- resolved CEDICT entry id (SPEC-126 _pick_entry)
   head         TEXT NOT NULL,
   pinyin       TEXT NOT NULL,
-  head_search  TEXT NOT NULL,      -- lowercased head
   pinyin_search TEXT NOT NULL,     -- tone-less pinyin, for the keyword filter
   level        TEXT NOT NULL,      -- '1'…'6', '7-9' (2025 only)
   numeric      INTEGER NOT NULL,   -- cross-scale band 1..7
@@ -320,6 +317,22 @@ CREATE INDEX idx_hsk_word_order ON hsk_word(scale, ordinal);
 `source` carries the **served** provenance string, not the raw `word_band.source`: the server serves
 `cov-2026-12` when the underlying row is `fetched`, and `lemma` / `targeted` / `zipf-mapped` otherwise
 (`utils_dictionary.py:568-580`). The client therefore copies `source` verbatim and never re-derives it.
+
+**Sizing (as built, 2026-12-10).** The label is not stored: the client derives
+`level_label` from `band` with `SCALES.cefr.labels` in `@langplayer/shared`, and `numeric` equals
+`band`, so neither is duplicated per row. Measured gzipped sidecar payloads:
+
+| Language | band_entry | band_word | hsk_word | gzip |
+|---|---:|---:|---:|---:|
+| fr | 15,693 | 15,653 | — | 1.00 MB |
+| de | 16,290 | 15,872 | — | 1.03 MB |
+| ja | 25,235 | 25,358 | — | 1.25 MB |
+| zh | 21,326 | — (HSK list) | 15,948 | 1.59 MB |
+| lzh | — (no bands) | — | 15,948 | 0.70 MB |
+| hi (no bands) | — | — | — | ~1 KB |
+
+First build is under 6 s per language and cached by content version afterwards, so the artifact is a
+sub-2 MB refresh rather than a 17–46 MB dictionary re-download.
 
 **HSK sizing and build (required, D10).** The roster rows are small because the syllabi are small, and
 they are already version-tracked (`data/dictionaries/hsk_3.0_2025.csv`, `hsk_2010.csv`), so this part is
@@ -397,12 +410,13 @@ Clients treat the token as opaque and only test equality.
 Both are additive; old clients ignore them and new clients ignore unknown fields.
 
 1. **`GET /dictionary/download/bands?l2=<code>`** — the gzipped precompiled sidecar.
-   - Headers: `X-Band-Version`, `X-Band-Ladder`, `X-Band-Has-Bands`, `X-Band-Count`.
+   - Headers: `X-Band-Version`, `X-Band-Ladder`, `X-Band-Has-Bands`, `X-Band-Has-Hsk`,
+     `X-Band-Count`.
    - `Content-Disposition: attachment; filename="bands_<l2>.db.gz"`.
    - Same `format` rules as the dictionary endpoint are not needed: this artifact is only useful as a
      file. (A JSON variant may be added for debugging; it is not a client path.)
 2. **`GET /dictionary/download/languages`** — add per language:
-   `bandVersion`, `bandLadder`, `hasBands`, `bandEntries`. Existing fields are unchanged.
+   `bandVersion`, `bandLadder`, `hasBands`, `bandEntries`, `hasHsk`. Existing fields are unchanged.
 
 ### Caching
 
@@ -450,8 +464,8 @@ row = bands.byEntryId(entry.id) ?? bands.byHeadKey(entry.head.toLowerCase())
 if row != null:
     entry.frequencyLevel = row.band
     entry.levelBasis     = "provisional"
-    entry.levels         = [{ scale: "cefr", value: row.level_label,
-                              numeric: row.numeric, basis: "provisional",
+    entry.levels         = [{ scale: "cefr", value: SCALES.cefr.labels[row.band],
+                              numeric: row.band, basis: "provisional",
                               source: row.source }]
 else:
     entry.frequencyLevel = null        # online: no implicit Zipf fallback for a banded language

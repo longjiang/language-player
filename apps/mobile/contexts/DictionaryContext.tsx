@@ -23,7 +23,9 @@ import {
   hasOfflineDictionaryByL2,
   getDownloadedCountByL2,
   saveDictMeta,
+  saveBandMeta,
 } from '@/lib/dictionary-db';
+import { downloadAndInstallBandSidecar } from '@/lib/band-sidecar';
 import {
   downloadPrecompiledDictionary,
 } from '@/lib/dictionary-download';
@@ -61,7 +63,7 @@ export interface DownloadState {
   progress: number; // 0–100
   downloaded: number;
   total: number;
-  phase?: 'dictionary' | 'insert' | 'lemma' | 'tokenizer' | 'finalizing';
+  phase?: 'dictionary' | 'insert' | 'bands' | 'lemma' | 'tokenizer' | 'finalizing';
   error?: string;
 }
 
@@ -485,6 +487,32 @@ export function DictionaryProvider({ children }: { children: ReactNode }) {
         downloaded: total,
         total,
       });
+
+      // ── SPEC-137: Download the band sidecar ──
+      // The dictionary payload's levels are a snapshot from export time. The
+      // sidecar carries the current bands (badges + offline Word List) and is
+      // tiny, so it is refreshed independently of the 17–46 MB dictionary.
+      // Non-fatal: without it the dictionary still works, badges fall back to
+      // the snapshot, and the offline-dictionaries screen offers an update.
+      if (cancelMap.get(l2)) throw new Error('Download cancelled');
+      try {
+        update({
+          status: 'downloading',
+          phase: 'bands',
+          progress: 91,
+          downloaded: total,
+          total,
+        });
+        const bandMeta = await downloadAndInstallBandSidecar(l2, controller.signal);
+        await saveBandMeta(db, {
+          ...bandMeta,
+          downloaded_at: new Date().toISOString(),
+        });
+        log('[DictContext] ✅ band sidecar installed — l2:', l2, 'version:', bandMeta.version, 'hasBands:', bandMeta.hasBands);
+      } catch (e: any) {
+        if (cancelMap.get(l2)) throw new Error('Download cancelled');
+        logwarn('[DictContext] ⚠️ band sidecar download failed (non-fatal) — l2:', l2, e?.message ?? e);
+      }
 
       // ── SPEC-018 Phase 2a: Download lemma table as sidecar ──
       const tokenConfig = TOKENIZER_CONFIG[l2];

@@ -17,6 +17,12 @@ import * as SQLite from 'expo-sqlite';
 import { Directory, File, Paths } from 'expo-file-system';
 import type { DictionaryEntry, DictMeta } from '@langplayer/shared';
 import { dictDbLogger } from '@/lib/logger';
+import {
+  applyOfflineBands,
+  deleteAllBandSidecars,
+  deleteBandSidecar,
+  type StoredBandMeta,
+} from './band-sidecar';
 
 const { log, logwarn, logerr } = dictDbLogger;
 
@@ -106,6 +112,18 @@ export async function openDictionaryDB(): Promise<SQLite.SQLiteDatabase> {
         entry_count INTEGER NOT NULL,
         size_bytes INTEGER,
         version TEXT
+      );
+
+      -- SPEC-137: version of the offline band sidecar installed per language.
+      CREATE TABLE IF NOT EXISTS band_meta (
+        l2 TEXT PRIMARY KEY,
+        downloaded_at TEXT NOT NULL,
+        band_version TEXT NOT NULL,
+        ladder_version TEXT,
+        has_bands INTEGER NOT NULL DEFAULT 0,
+        has_hsk INTEGER NOT NULL DEFAULT 0,
+        band_entries INTEGER NOT NULL DEFAULT 0,
+        size_bytes INTEGER
       );
     `);
 
@@ -774,7 +792,7 @@ export async function lookupOfflineByL2(
       log('[DictDB] precompiled lookup — l2:', l2, 'text:', text, 'file:', dictionaryDbFileName(l2));
       const results = await lookupOffline(l2Db, text, l2, byDefinition, exactOnly);
       if (results && results.length > 0) {
-        return results;
+        return await applyOfflineBands(l2, results);
       }
       log('[DictDB] precompiled miss — l2:', l2, 'text:', text, '— falling back to legacy central table');
     } catch (e) {
@@ -796,7 +814,7 @@ export async function lookupOfflineByL2(
     }
     const legacy = await lookupOffline(db, text, l2, byDefinition, exactOnly);
     log('[DictDB] legacy result — l2:', l2, 'text:', text, 'rows:', legacy?.length ?? 0);
-    return legacy;
+    return legacy ? await applyOfflineBands(l2, legacy) : null;
   } catch (e) {
     logwarn('[DictDB] legacy lookup skipped — the central DB is unavailable — l2:', l2, 'text:', text, 'error:', (e as Error)?.message ?? e);
     return null;
@@ -901,6 +919,12 @@ export async function lookupOfflineManyByL2(
     }
   }
 
+  // SPEC-137: one overlay pass over every cached entry; the map holds the same
+  // object references, so mutating them in place updates the cached entries.
+  const batchedEntries = [...out.values()].flat();
+  if (batchedEntries.length > 0) {
+    await applyOfflineBands(l2, batchedEntries);
+  }
   return out;
 }
 
@@ -994,7 +1018,7 @@ export async function autocompleteOffline(
       if (rows.length > 0) {
         const ranked = rankAndParse(rows);
         log('[DictDB] ✅ offline autocomplete hit — l2:', l2, 'query:', query, 'rows:', ranked.length);
-        return ranked;
+        return await applyOfflineBands(l2, ranked);
       }
     } catch (e) {
       logwarn('[DictDB] ❌ offline autocomplete failed — l2:', l2, 'query:', query, 'error:', (e as Error)?.message ?? e);
@@ -1015,7 +1039,7 @@ export async function autocompleteOffline(
       `%${qNorm}%`,
       `%${qLower}%`,
     ]);
-    return rankAndParse(rows);
+    return await applyOfflineBands(l2, rankAndParse(rows));
   } catch (e) {
     const msg = (e as Error)?.message ?? String(e);
     if (msg.includes('no such table')) {
@@ -1075,7 +1099,7 @@ export async function lookupEntriesSharingChar(
     try {
       const entries = await query(l2Db);
       log('[DictDB] head-char rows — l2:', l2, 'char:', char, 'rows:', entries.length);
-      return entries;
+      return await applyOfflineBands(l2, entries);
     } catch (e) {
       logwarn('[DictDB] head-char lookup failed — l2:', l2, 'char:', char, 'error:', (e as Error)?.message ?? e);
     }
@@ -1109,7 +1133,8 @@ export async function getOfflineEntryById(
       const entry = await query(l2Db);
       if (entry) {
         log('[DictDB] ✅ offline entry hit — l2:', l2, 'entryId:', entryId, 'head:', entry.head);
-        return entry;
+        const [decorated] = await applyOfflineBands(l2, [entry]);
+        return decorated ?? entry;
       }
     } catch (e) {
       logwarn('[DictDB] ❌ offline entry lookup failed — l2:', l2, 'entryId:', entryId, 'error:', (e as Error)?.message ?? e);
@@ -1122,7 +1147,10 @@ export async function getOfflineEntryById(
       log('[DictDB] legacy entry lookup skipped — no legacy table for l2:', l2);
       return null;
     }
-    return await query(db);
+    const legacyEntry = await query(db);
+    if (!legacyEntry) return null;
+    const [decorated] = await applyOfflineBands(l2, [legacyEntry]);
+    return decorated ?? legacyEntry;
   } catch (e) {
     logwarn('[DictDB] ❌ legacy offline entry lookup failed — l2:', l2, 'entryId:', entryId, 'error:', (e as Error)?.message ?? e);
     return null;
@@ -1340,6 +1368,88 @@ export async function getAllDictMeta(
   }
 }
 
+// ── Band sidecar metadata (SPEC-137) ─────────
+
+function bandMetaFromRow(row: StoredBandMeta): StoredBandMeta {
+  return {
+    ...row,
+    hasBands: !!row.hasBands,
+    hasHsk: !!row.hasHsk,
+  };
+}
+
+/** Record the installed band sidecar version for a language. */
+export async function saveBandMeta(
+  db: SQLite.SQLiteDatabase,
+  meta: StoredBandMeta,
+): Promise<void> {
+  await withDictionaryDbWrite(() =>
+    db.runAsync(
+      `INSERT OR REPLACE INTO band_meta
+       (l2, downloaded_at, band_version, ladder_version, has_bands, has_hsk, band_entries, size_bytes)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        meta.l2,
+        meta.downloaded_at,
+        meta.version,
+        meta.ladder,
+        meta.hasBands ? 1 : 0,
+        meta.hasHsk ? 1 : 0,
+        meta.bandEntries,
+        meta.bytes,
+      ],
+    ),
+  );
+}
+
+/** Read the recorded band sidecar metadata for one language. */
+export async function getBandMeta(
+  db: SQLite.SQLiteDatabase,
+  l2: string,
+): Promise<StoredBandMeta | null> {
+  try {
+    const row = await db.getFirstAsync<StoredBandMeta>(
+      `SELECT l2, downloaded_at, band_version AS version, ladder_version AS ladder,
+              has_bands AS hasBands, has_hsk AS hasHsk, band_entries AS bandEntries,
+              size_bytes AS bytes
+       FROM band_meta WHERE l2 = ?`,
+      [l2],
+    );
+    return row ? bandMetaFromRow(row) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Recorded band sidecar metadata for every language that has one. */
+export async function getAllBandMeta(
+  db: SQLite.SQLiteDatabase,
+): Promise<StoredBandMeta[]> {
+  try {
+    const rows = await db.getAllAsync<StoredBandMeta>(
+      `SELECT l2, downloaded_at, band_version AS version, ladder_version AS ladder,
+              has_bands AS hasBands, has_hsk AS hasHsk, band_entries AS bandEntries,
+              size_bytes AS bytes
+       FROM band_meta ORDER BY l2`,
+    );
+    return (rows ?? []).map(bandMetaFromRow);
+  } catch {
+    return [];
+  }
+}
+
+/** Drop the recorded band sidecar metadata for one language. */
+export async function deleteBandMeta(
+  db: SQLite.SQLiteDatabase,
+  l2: string,
+): Promise<void> {
+  try {
+    await db.runAsync('DELETE FROM band_meta WHERE l2 = ?', [l2]);
+  } catch {
+    /* band_meta may not exist in a very old database */
+  }
+}
+
 // ── Delete ────────────────────────────────────
 
 /**
@@ -1377,6 +1487,14 @@ async function deleteDictionaryUnlocked(
     await db.runAsync('DELETE FROM dict_meta WHERE l2 = ?', [l2]);
   } catch {
     // dict_meta may not exist if orphan cleanup dropped it
+  }
+  // SPEC-137: the band sidecar is part of the downloaded language; delete it
+  // with the dictionary so a re-download cannot leave a newer sidecar behind.
+  await deleteBandSidecar(l2);
+  try {
+    await db.runAsync('DELETE FROM band_meta WHERE l2 = ?', [l2]);
+  } catch {
+    // band_meta may not exist in an old database
   }
   await shrinkDictionaryDB(db);
 }
@@ -1420,6 +1538,8 @@ async function deleteAllDictionariesUnlocked(
   // Clear shared tables
   await db.execAsync('DELETE FROM llm_cache');
   await db.execAsync('DELETE FROM dict_meta');
+  await deleteAllBandSidecars();
+  try { await db.execAsync('DELETE FROM band_meta'); } catch { /* old database */ }
   // Flush WAL to recover space
   log('[DictDB] 🧹 WAL checkpoint after delete-all');
   try { await db.execAsync('PRAGMA wal_checkpoint(TRUNCATE)'); } catch {}

@@ -32,6 +32,7 @@ export const lemmatizeLogger = createLogger('[LP Mobile]', 'lemmatize');
 export const tokenizedTextLogger = createLogger('[LP Mobile]', 'tokenized-text');
 export const bootLogger = createLogger('[LP Mobile]', 'boot');
 export const dictDbLogger = createLogger('[LP Mobile]', 'dictdb');
+export const bandSidecarLogger = createLogger('[LP Mobile]', 'band-sidecar');
 export const syncLogger = createLogger('[LP Mobile]', 'sync');
 export const srsLogger = createLogger('[LP Mobile]', 'srs');
 export const dictionaryEntryLogger = createLogger('[LP Mobile]', 'dictionaryEntry');
