@@ -450,7 +450,14 @@ export default function EpubPage() {
         const sha256 = await sha256OfBlob(new Blob([file.data]));
         const added = await epub.addBook(file.data, file.fileName, l2.code);
         if (!added) {
-          failed.push({ fileName: file.fileName, fileSize: file.fileSize, reasonKey: 'msg.epub_parse_error' });
+          // Name the format that actually failed to open ("Could not open this
+          // PDF file.") — a PDF import that fails used to be reported as EPUB.
+          failed.push({
+            fileName: file.fileName,
+            fileSize: file.fileSize,
+            reasonKey: 'msg.file_open_failed',
+            reasonValues: { format: /\.pdf$/i.test(file.fileName) ? 'PDF' : 'EPUB' },
+          });
           continue;
         }
         const synced = await shelf.syncImportedBook({
@@ -872,6 +879,8 @@ export default function EpubPage() {
               pageCount={epub.pdfDoc!.pageCount}
               outline={epub.pdfDoc!.outline}
               fileName={epub.fileName ?? 'book.pdf'}
+              initialPage={epub.pdfDoc!.page}
+              onPageChange={(page) => { void epub.savePdfPage(page); }}
               l1={l1}
               l2={l2}
               ctx={ctx}

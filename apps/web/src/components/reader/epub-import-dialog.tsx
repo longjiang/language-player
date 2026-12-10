@@ -38,7 +38,7 @@ export function EpubImportDialog({ failures, onClose }: EpubImportDialogProps) {
             <li key={`${f.fileName}-${i}`} className="rounded-md border border-border bg-muted/40 px-3 py-2">
               <p className="break-all font-medium text-foreground">{f.fileName}</p>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                {formatFileSize(f.fileSize)} · {t(f.reasonKey)}
+                {formatFileSize(f.fileSize)} · {t(f.reasonKey, f.reasonValues)}
               </p>
             </li>
           ))}

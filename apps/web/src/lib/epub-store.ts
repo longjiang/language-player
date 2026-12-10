@@ -297,6 +297,9 @@ export interface EpubMeta {
   /** Book container format. PDFs live on the same shelf with their first
    *  page as the cover; legacy entries default to 'epub'. */
   format?: 'epub' | 'pdf';
+  /** Last PDF page read (1-based). EPUBs persist a block location instead;
+   *  a PDF has no block stream, so the page is the resume point (SPEC-089). */
+  pdfPage?: number;
   /** L2 the book was uploaded under (normalized primary subtag), or null
    *  for legacy books imported before per-L2 tagging. */
   language: string | null;

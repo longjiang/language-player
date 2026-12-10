@@ -73,6 +73,12 @@ export interface EpubSearchMatch {
   end: number;
 }
 
+/** True when the stored bytes are a PDF (`%PDF-`), whatever the file name. */
+function isPdfBytes(data: ArrayBuffer): boolean {
+  if (data.byteLength < 5) return false;
+  return new TextDecoder().decode(new Uint8Array(data.slice(0, 5))) === '%PDF-';
+}
+
 export interface UseEpubReturn {
   /** The whole-book model (epubjs-backed). */
   book: EpubBook | null;
@@ -109,7 +115,14 @@ export interface UseEpubReturn {
   openBookId: string | null;
   /** PDF reading session (format: 'pdf' entries): the binary + page/outline
    *  info, so the reader can render thumbnails and convert pages. */
-  pdfDoc: { id: string; data: ArrayBuffer; pageCount: number; outline: PdfOutlineItem[] } | null;
+  pdfDoc: {
+    id: string;
+    data: ArrayBuffer;
+    pageCount: number;
+    outline: PdfOutlineItem[];
+    /** Page the reader should open (1-based, from the stored resume point). */
+    page: number;
+  } | null;
   /** Reload the bookshelf list from IndexedDB. */
   refreshBooks: () => Promise<EpubSummary[]>;
   /** Open a stored book; returns the location to resume at (or null).
@@ -136,6 +149,8 @@ export interface UseEpubReturn {
   clearError: () => void;
   /** Persist the current reading location + progress. */
   saveLocation: (location: BookLocation) => Promise<void>;
+  /** Remember the PDF page being read (SPEC-089 § Reading position). */
+  savePdfPage: (page: number) => Promise<void>;
   /** Resolve an href (TOC/link) to a location. */
   resolveHref: (href: string, fromHref?: string) => Promise<BookLocation | null>;
 }
@@ -219,12 +234,20 @@ export function useEpub(): UseEpubReturn {
   const [unreadable, setUnreadable] = useState<Record<string, EpubUnavailableKind>>({});
   const [openFailureId, setOpenFailureId] = useState<string | null>(null);
   const [openBookId, setOpenBookId] = useState<string | null>(null);
+  /** Id of the open PDF session, for close()/savePdfPage() (kept out of state
+   *  so those callbacks keep a stable identity). */
+  const pdfDocIdRef = useRef<string | null>(null);
   const [pdfDoc, setPdfDoc] = useState<{
     id: string;
     data: ArrayBuffer;
     pageCount: number;
     outline: PdfOutlineItem[];
+    /** Page the reader should open (1-based, from the stored resume point). */
+    page: number;
   } | null>(null);
+  useEffect(() => {
+    pdfDocIdRef.current = pdfDoc?.id ?? null;
+  }, [pdfDoc]);
 
   const bookRef = useRef<EpubBook | null>(null);
   const currentBookIdRef = useRef<string | null>(null);
@@ -510,12 +533,21 @@ export function useEpub(): UseEpubReturn {
 
     // PDF entries: no spine/block model — the reader shows the thumbnails
     // grid and converts tapped pages to markdown via the vision model.
-    if (stored.meta.format === 'pdf') {
+    // A PDF is identified by `format`, by extension, or — because a shelf
+    // download can name a PDF `.epub` (its mime came from the uploader) — by
+    // the file's own `%PDF-` header. Opening one as an EPUB fails in JSZip.
+    if (stored.meta.format === 'pdf' || isPdfBytes(stored.data) || /\.pdf$/i.test(stored.meta.fileName)) {
+      if (stored.meta.format !== 'pdf') {
+        // Repair the record once, so the shelf and the next open agree.
+        void updateEpubMeta(id, { format: 'pdf' }).catch(() => undefined);
+      }
       setPdfDoc({
         id,
         data: stored.data,
         pageCount: 1,
         outline: [],
+        // Resume where the reader left off (SPEC-089 § Reading position).
+        page: stored.meta.pdfPage && stored.meta.pdfPage > 0 ? stored.meta.pdfPage : 1,
       });
       // Resolve the real page count + outline in the background (rendering
       // the first page for the reader's cover is already done at import).
@@ -774,6 +806,21 @@ export function useEpub(): UseEpubReturn {
   }, []);
 
   /** Close book and return to the bookshelf (the handle is kept). */
+  /**
+   * Remember the PDF page being read (SPEC-089 § Reading position). A PDF has
+   * no block location, so `pdfPage` is its resume point; a page change is a
+   * deliberate action (thumbnail / TOC), so no debounce is needed.
+   */
+  const savePdfPage = useCallback(async (page: number) => {
+    const id = pdfDocIdRef.current;
+    if (!id || !Number.isInteger(page) || page < 1) return;
+    try {
+      await updateEpubMeta(id, { pdfPage: page, lastReadAt: Date.now() });
+    } catch (err) {
+      epubStorageErr(`savePdfPage ${id}: ${errMessage(err)}`);
+    }
+  }, []);
+
   const close = useCallback(async () => {
     bookRef.current = null;
     currentBookIdRef.current = null;
@@ -869,6 +916,7 @@ export function useEpub(): UseEpubReturn {
     clearError,
     dismissCover,
     saveLocation,
+    savePdfPage,
     resolveHref,
   };
 }

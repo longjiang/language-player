@@ -43,6 +43,8 @@ export interface EpubFileError {
   fileName: string;
   fileSize: number;
   reasonKey: string;
+  /** Values for the key's placeholders (e.g. `{ format: 'PDF' }`). */
+  reasonValues?: Record<string, string>;
 }
 
 export interface EpubUploadResult {

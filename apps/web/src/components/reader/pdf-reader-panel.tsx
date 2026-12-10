@@ -42,6 +42,8 @@ export function PdfReaderPanel({
   pageCount,
   outline,
   fileName,
+  initialPage = 1,
+  onPageChange,
   l1,
   l2,
   ctx,
@@ -53,6 +55,10 @@ export function PdfReaderPanel({
   pageCount: number;
   outline: PdfOutlineItem[];
   fileName: string;
+  /** Page to open (1-based) — the stored resume point (SPEC-089). */
+  initialPage?: number;
+  /** Called after a page opens, so the shelf can remember it. */
+  onPageChange?: (page: number) => void;
   l1: { code: string; name: string };
   l2: { code: string; name: string; direction?: string };
   ctx: Partial<SavedWordContext>;
@@ -151,6 +157,9 @@ export function PdfReaderPanel({
     setCurrentPage(page);
     setConverting(true);
     setConverted(null);
+    // Persist the resume point as soon as the page is chosen (not when OCR
+    // finishes): a slow or failed conversion must still remember the page.
+    onPageChange?.(page);
     log('[LP Web] pdf page → vision OCR', { page });
     try {
       const img = await renderPdfPage(data, page, 1.5);
@@ -169,8 +178,8 @@ export function PdfReaderPanel({
   useEffect(() => {
     if (didAutoOpenRef.current) return;
     didAutoOpenRef.current = true;
-    void openPage(1);
-  }, [openPage]);
+    void openPage(initialPage);
+  }, [openPage, initialPage]);
 
   /** Toggle the sidebar: collapse the desktop panel / open the mobile sheet. */
   const toggleSidebar = useCallback(() => {
