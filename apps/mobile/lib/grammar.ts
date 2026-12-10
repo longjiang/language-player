@@ -539,6 +539,23 @@ export function browserPath(restore?: string | null): string {
   return restore ? `${GRAMMAR_ROUTE}?${QUERY.restore}=${encodeURIComponent(restore)}` : GRAMMAR_ROUTE;
 }
 
+/**
+ * The matched 2010 point of a 2025 item, as a label + detail path (SPEC-119 § Detail page).
+ *
+ * A chip / detail view only knows the bank row's id (`matched_bank_id`, resolved server-side by
+ * the per-id endpoint) and the label it printed (`2010_code` + `2010_structure`), so this is the
+ * one place both the browser's detail route and the Focus on Form dialog build the link from.
+ */
+export function matchedBankTarget(
+  row: GrammarItemRow,
+  returnQuery = '',
+): { label: string; path: string } | null {
+  if (!row.matched_bank_id) return null;
+  const label = [row['2010_code'], row['2010_structure']].map((part) => (part || '').trim()).filter(Boolean).join(' ');
+  if (!label) return null;
+  return { label, path: detailPath(row.matched_bank_id, '2010', returnQuery) };
+}
+
 /** The list state a detail visit arrived from, if any. */
 export function returnedQuery(params: { [QUERY.returnTo]?: string | string[] }): string | null {
   const value = params[QUERY.returnTo];

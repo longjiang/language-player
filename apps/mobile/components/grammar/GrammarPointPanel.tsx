@@ -17,56 +17,60 @@ import {
   rowBreadcrumb,
   rowExamples,
   rowGloss,
+  rowKey,
   rowLectureUrl,
   rowTitle,
-  type GrammarItemRow,
+  type GrammarRow,
+  type GrammarScale,
 } from '@/lib/grammar';
 
 /**
- * A grammar point's detail view, as the mobile Focus on Form dialog renders it (SPEC-121).
+ * A grammar point's detail body, for both scales (SPEC-119 § Detail page / § Mobile port).
  *
- * This is the mobile counterpart of `apps/web/src/components/grammar/grammar-point-panel.tsx`:
- * same content, same order (point → examples → dictionary → study progress), ported rather than
- * re-invented. Two web-only affordances are gone on purpose — the category breadcrumb's links
- * (it was text there too) and the matched 2010 point's *link*, because mobile has no grammar
- * route to send the reader to yet.
+ * This is the mobile counterpart of `apps/web/src/components/grammar/grammar-point-panel.tsx` and
+ * the body of the browser's detail route as well as the Focus on Form dialog (SPEC-121) — one
+ * implementation, so the two surfaces cannot drift. It takes the scale because the 2010 bank rows
+ * read every column differently from the 2025 items (SPEC-119 § Risks: two schemas), and it takes
+ * the matched 2010 point as a callback rather than a URL because only the caller knows the route.
  *
- * Translations are batched into one `/translate` call for the title and every sentence, rather
- * than one call per line: the dialog is long, and one request is what the textbook's own prose
- * already does.
+ * Order is the spec's: the point (title, gloss, breadcrumb, matched point, lecture) → examples →
+ * dictionary → study progress. Translations are batched into one `/translate` call for the title
+ * and every sentence, as the dialog already did.
  */
 export function GrammarPointPanel({
   row,
+  scale,
   extraExamples = [],
-  matchedBankLabel,
+  matchedBank = null,
   showProgress = true,
 }: {
-  row: GrammarItemRow;
+  row: GrammarRow;
+  scale: GrammarScale;
   /** Task-specific sentences, printed above the row's own (SPEC-121). */
   extraExamples?: string[];
-  /** `code structure` of the matched 2010 point, when there is one. */
-  matchedBankLabel?: string | null;
+  /** The matched 2010 point, as a label + navigation callback, when there is one. */
+  matchedBank?: { label: string; onPress: () => void } | null;
   showProgress?: boolean;
 }) {
   const t = useT();
   const { l1Lang, l2Lang } = useLanguage();
 
-  const title = rowTitle('2025', row);
+  const title = rowTitle(scale, row);
   const examples = useMemo(() => {
-    const own = rowExamples('2025', row);
+    const own = rowExamples(scale, row);
     const seen = new Set(own);
     const custom = extraExamples.map((s) => s.trim()).filter((s) => s && !seen.has(s));
     return [...custom, ...own];
-  }, [extraExamples, row]);
+  }, [extraExamples, row, scale]);
 
   // [title, ...examples] in one request; a failed or pending translation is simply absent.
   const lines = useMemo(() => [title, ...examples], [title, examples]);
   const translations = useTextListTranslation(lines, l1Lang.code, l2Lang.code, true);
   const translationAt = (index: number) => translations?.[index] ?? '';
 
-  const highlight = useMemo(() => highlightForms('2025', row), [row]);
-  const term = lookupTerm('2025', row);
-  const lecture = rowLectureUrl('2025', row);
+  const highlight = useMemo(() => highlightForms(scale, row), [row, scale]);
+  const term = lookupTerm(scale, row);
+  const lecture = rowLectureUrl(scale, row);
   const breadcrumb = rowBreadcrumb(row);
 
   const [entry, setEntry] = useState<DictionaryEntry | null>(null);
@@ -101,16 +105,23 @@ export function GrammarPointPanel({
         {titleTranslation && titleTranslation !== title && (
           <Text className="mt-1 text-sm text-muted-foreground">{titleTranslation}</Text>
         )}
-        <Text className="mt-1 text-sm text-muted-foreground">{rowGloss('2025', row) || '—'}</Text>
+        <Text className="mt-1 text-sm text-muted-foreground">{rowGloss(scale, row) || '—'}</Text>
 
         {breadcrumb.length > 0 && (
           <Text className="mt-2 text-[11px] text-muted-foreground">{breadcrumb.join(' › ')}</Text>
         )}
 
-        {matchedBankLabel && (
-          <Text className="mt-2 text-xs text-muted-foreground">
-            {t('label.matched_point')}: {matchedBankLabel}
-          </Text>
+        {matchedBank && (
+          <Pressable
+            onPress={matchedBank.onPress}
+            accessibilityRole="link"
+            className="mt-2 self-start"
+          >
+            <Text className="text-xs text-muted-foreground">
+              {t('label.matched_point')}:{' '}
+              <Text className="text-primary underline">{matchedBank.label}</Text>
+            </Text>
+          </Pressable>
         )}
 
         {lecture && (
@@ -167,7 +178,9 @@ export function GrammarPointPanel({
       )}
 
       {/* 5. Study progress (SPEC-120). */}
-      {showProgress && <GrammarCompleteButton row={row} />}
+      {showProgress && (
+        <GrammarCompleteButton scale={scale} pointId={rowKey(scale, row)} l2Code={l2Lang.code} />
+      )}
     </View>
   );
 }
@@ -177,21 +190,29 @@ export function GrammarPointPanel({
  *
  * The same shape as web's: not optimistic, so the spinner is what the learner sees while the
  * write is in flight and the label flips only once it landed. A guest's mark is the device copy
- * and flips immediately.
+ * and flips immediately. The scale is part of the record, so a 2025 point and a 2010 row with the
+ * same id do not share a tick.
  */
-function GrammarCompleteButton({ row }: { row: GrammarItemRow }) {
+function GrammarCompleteButton({
+  scale,
+  pointId,
+  l2Code,
+}: {
+  scale: GrammarScale;
+  pointId: string;
+  l2Code: string;
+}) {
   const t = useT();
-  const { l2Lang } = useLanguage();
-  const { isComplete, isPending, setComplete } = useGrammarProgress(l2Lang.code);
+  const { isComplete, isPending, setComplete } = useGrammarProgress(l2Code);
   const [busy, setBusy] = useState(false);
 
-  const complete = isComplete('2025', row.id);
-  const working = busy || isPending('2025', row.id);
+  const complete = isComplete(scale, pointId);
+  const working = busy || isPending(scale, pointId);
 
   const onPress = async () => {
     if (working) return;
     setBusy(true);
-    await setComplete('2025', row.id, !complete);
+    await setComplete(scale, pointId, !complete);
     setBusy(false);
   };
 

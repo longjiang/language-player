@@ -18,12 +18,13 @@ import { GrammarPointPanel } from './GrammarPointPanel';
 export function GrammarPointDialog({
   row,
   extraExamples,
-  matchedBankLabel,
+  matchedBank,
   onClose,
 }: {
   row: GrammarItemRow | null;
   extraExamples: string[];
-  matchedBankLabel?: string | null;
+  /** The matched 2010 point, as a label + navigation callback (SPEC-119 § Mobile port). */
+  matchedBank?: { label: string; onPress: () => void } | null;
   onClose: () => void;
 }) {
   const t = useT();
@@ -51,8 +52,9 @@ export function GrammarPointDialog({
             {row && (
               <GrammarPointPanel
                 row={row}
+                scale="2025"
                 extraExamples={extraExamples}
-                matchedBankLabel={matchedBankLabel}
+                matchedBank={matchedBank}
               />
             )}
           </ScrollView>

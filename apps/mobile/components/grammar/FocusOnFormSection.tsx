@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useRouter } from 'expo-router';
 import { Linking, Pressable, Text, View } from 'react-native';
 import { BookOpen, Play } from 'lucide-react-native';
 import {
@@ -15,6 +16,7 @@ import { TokenizedText } from '@/components/TokenizedText';
 import { ICON_MUTED, ICON_PRIMARY } from '@/lib/theme-colors';
 import {
   highlightForms,
+  matchedBankTarget,
   rowExamples,
   rowLectureUrl,
   rowTitle,
@@ -35,6 +37,7 @@ export function FocusOnFormSection({ points }: { points: FocusOnFormPoint[] }) {
   const t = useT();
   const { l1Lang, l2Lang } = useLanguage();
   const { getL2 } = useSettingsContext();
+  const router = useRouter();
   const [open, setOpen] = useState<{ row: GrammarItemRow; examples: string[] } | null>(null);
 
   // Instructional prose follows the instructions' rule: the L2 line is the content, the L1 line
@@ -66,11 +69,17 @@ export function FocusOnFormSection({ points }: { points: FocusOnFormPoint[] }) {
       <GrammarPointDialog
         row={open?.row ?? null}
         extraExamples={open?.examples ?? []}
-        matchedBankLabel={
-          open?.row?.matched_bank_id && open.row['2010_code']
-            ? `${open.row['2010_code']} ${open.row['2010_structure']}`
-            : null
-        }
+        matchedBank={((): { label: string; onPress: () => void } | null => {
+          // SPEC-119 § Mobile port landed the bank route, so the matched point is a link now
+          // rather than the dead text SPEC-121 had to show.
+          if (!open?.row) return null;
+          const target = matchedBankTarget(open.row);
+          if (!target) return null;
+          return {
+            label: target.label,
+            onPress: () => router.push(target.path as never),
+          };
+        })()}
         onClose={() => setOpen(null)}
       />
     </View>

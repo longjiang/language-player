@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { ArrowRight, BookOpen, FilePenLine, RotateCcw, X } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
 import {
   feedbackSourceChars,
   type CorrectiveFeedback,
@@ -21,6 +22,7 @@ import { Pressable } from '@/components/ui/pressable';
 import { MarkdownExplanation } from '@/components/dictionary/MarkdownExplanation';
 import { useGrammarItem } from '@/hooks/use-grammar-item';
 import { GrammarPointDialog } from '@/components/grammar/GrammarPointDialog';
+import { matchedBankTarget } from '@/lib/grammar';
 import { FeedbackWordCard } from '@/components/reader/FeedbackWordCard';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import {
@@ -442,14 +444,15 @@ function GrammarChipDialog({
   onClose: () => void;
 }) {
   const row = useGrammarItem(id);
+  const router = useRouter();
+  // SPEC-119 § Mobile port landed the bank route: the matched point links to it (SPEC-121).
+  const target = row ? matchedBankTarget(row) : null;
   return (
     <GrammarPointDialog
       row={row}
       extraExamples={[quote]}
-      matchedBankLabel={
-        row?.matched_bank_id && row['2010_code']
-          ? `${row['2010_code']} ${row['2010_structure']}`
-          : null
+      matchedBank={
+        target ? { label: target.label, onPress: () => router.push(target.path as never) } : null
       }
       onClose={onClose}
     />
