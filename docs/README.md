@@ -215,6 +215,12 @@ docs/
 | 0053 | [Task state syncs through Flask, and user files live in a private store on the shared host](adr/0053-task-data-sync-and-user-files.md) | accepted | 2026-11-24 |
 | 0054 | [A sale is a featured coupon; the window lives on the coupon row](adr/0054-sale-window-on-coupon-row.md) | accepted | 2026-11-25 |
 | 0055 | [AI Chat: server-side role-play conversations, one shared chat core, Pro-only](adr/0055-ai-chat-roleplay.md) | accepted | 2026-11-29 |
+| 0056 | [A textbook role-play task runs AI Chat's own conversation surface, and the conversation id is a task response](adr/0056-textbook-roleplay-uses-ai-chat.md) | accepted | 2026-11-29 |
+| 0057 | [Saved task state is discarded only when the task itself changed](adr/0057-content-version-gate-compatibility.md) | accepted | 2026-11-29 |
+| 0058 | [Reader content syncs through the user-file store, and the shelf is bounded per language](adr/0058-reader-content-sync-and-shelf-limits.md) | accepted | 2026-12-05 |
+| 0059 | [Phonetic transcriptions are typeset with a dedicated IPA face, not the UI text face](adr/0059-phonetic-transcription-typeface.md) | accepted | 2026-12-06 |
+| 0060 | [The product navigation list lives in `packages/shared`](adr/0060-shared-navigation-registry.md) | accepted | 2026-12-09 |
+| 0061 | [Mobile PDF pages are rendered by a local native module, not pdf.js in a WebView](adr/0061-mobile-pdf-native-rendering-module.md) | accepted | 2026-12-10 |
 
 ## Architecture Docs
 
