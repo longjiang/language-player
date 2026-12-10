@@ -1391,7 +1391,10 @@ gap register, acceptance criteria and commit history; this is the as-built.
   with `messages`/`regenerate` through the background relay — the SSE body is
   parsed when the response completes (the relay is not incremental), free-form
   input, conversation history, regenerate/copy, presets that retire, and the
-  web/mobile loading design. Examples from Videos is deliberately not ported
+  web/mobile loading design. A reply's regenerate/copy actions are icon-only
+  buttons in web's order (regenerate, then copy; copy flashes a check and
+  both disabled while streaming), so the row does not change width with the
+  locale. Examples from Videos is deliberately not ported
   (the extension has no embedded video playback).
 - **Pro state (EXT-5).** One shared subscription store per JS context,
   `classifySubscriptionResponse` (SPEC-053), last-known plan cached per user in

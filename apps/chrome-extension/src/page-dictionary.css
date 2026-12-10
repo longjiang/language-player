@@ -400,22 +400,40 @@ body,
 
 .lpv-chat-actions {
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: 4px;
 }
 
+/* Icon-only reply actions (SPEC-135 AC-38), sized like web's `h-5 w-5`
+   buttons with a 12 px glyph: a text label was locale-dependent and pushed the
+   row wider in every language except English. */
 .lpv-chat-action {
-  border: 1px solid hsl(var(--lpv-border));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
   background: transparent;
   color: hsl(var(--lpv-muted-foreground));
-  border-radius: 6px;
-  padding: 2px 8px;
-  font-size: 11px;
   cursor: pointer;
 }
 
 .lpv-chat-action:hover:not(:disabled) {
   background: hsl(var(--lpv-card));
   color: hsl(var(--lpv-foreground));
+}
+
+.lpv-chat-action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.lpv-chat-action:focus-visible {
+  outline: 2px solid hsl(var(--lpv-ring, var(--lpv-primary)));
+  outline-offset: 1px;
 }
 
 .lpv-chat-form {

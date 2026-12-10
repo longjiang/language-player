@@ -362,6 +362,7 @@ lands (or corrected in the same commit as the relevant EXT item):
 | AC-35 | TTS picks a quality-ranked voice for the L2, defaults to rate 1.0, and does not speak with a mismatched voice; per-script L2 font stacks verified or the gap documented. |
 | AC-36 | `node apps/chrome-extension/build.mjs` and `node scripts/check-extension-permissions.mjs` pass in every phase; no new permission/host match. |
 | AC-37 | Backticked L2 spans in an AI reply read like web's `MarkdownExplanation` tokens — bold, inherited size and colour, no chip background, no underline, not purple — while staying tappable (hover is the only affordance). Fenced code blocks keep monospace styling. |
+| AC-38 | The AI reply's actions are icon-only buttons in web's order — regenerate (refresh icon) then copy — with `aria-label`/`title` from the existing translation keys, copy showing a check for ~1.5 s, and both disabled while a reply is streaming. |
 
 ## Verification plan
 
@@ -558,6 +559,14 @@ These rows depend on runtime behavior that a static audit cannot prove; reproduc
   the generic code style — purple, 12 px, chip background, dotted underline —
   while web renders them bold with no decoration; inline code now matches web
   and fenced blocks keep monospace. AC-25 / AC-37 and ARCH-019 record the rules.
+- **AI-reply actions are icons, in web order (2026-12-09).** The
+  row under a reply was two text buttons ("复制" / "重新生成") in copy-then-
+  regenerate order, so its width changed with the locale and it read differently
+  from web. It now matches `ai-explanation.tsx`: regenerate (`RefreshCw`) first,
+  copy (`Copy`) second, both 20×20 icon buttons with the existing labels on
+  `aria-label`/`title`, copy flashing a `Check` for 1.5 s, and both disabled
+  while a reply streams. Two icons were added to the extension's inline SVG set
+  (no new dependency). AC-38 and ARCH-019 record it.
 - **Documentation pass complete (2026-12-09):** ARCH-019 gained the SPEC-135
   as-built section (superseding the stale streaming / same-Pro-gates / full-parity
   claims), the five superseded specs record their extension implementation

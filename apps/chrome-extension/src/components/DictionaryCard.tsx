@@ -30,7 +30,7 @@ import { fetchInflectedForms } from '../saved-words';
 import { apiFetch } from '../api-fetch';
 import { Markdown } from './Markdown';
 import { ProBanner } from './ProBanner';
-import { Bookmark, BookmarkCheck, BookOpen, ChevronDown, ChevronUp, Copy, Ellipsis, Globe, Image, Loader, Quote, Sparkles, Video, Volume2, X } from './Icons';
+import { Bookmark, BookmarkCheck, BookOpen, Check, ChevronDown, ChevronUp, Copy, Ellipsis, Globe, Image, Loader, Quote, RefreshCw, Sparkles, Video, Volume2, X } from './Icons';
 import { Button } from './ui/button';
 import { log, logwarn, logerr, t } from '../i18n';
 import { applySpeechToUtterance, loadSpeechSettings } from '../extension-settings';
@@ -793,6 +793,10 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
   const [chatBusy, setChatBusy] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  /** Which reply's copy button shows the check, for 1.5 s (web
+   *  `AiExplanation` shows the same confirmation). */
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [cacheVersion, setCacheVersion] = useState(0);
 
   useEffect(() => subscribeToCache(() => setCacheVersion((v) => v + 1)), []);
@@ -1208,6 +1212,22 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
     await sendMessage(label, buildPresetPrompt(kind), kind);
   }, [isPro, chatBusy, token, l2Code, l2DisplayName, sendMessage, buildPresetPrompt]);
 
+  /** Copy a reply and flash its icon into a check (web `handleCopy` parity:
+   *  same 1.5 s confirmation, same failure log). */
+  const handleCopyReply = useCallback((id: string, text: string) => {
+    navigator.clipboard.writeText(text).then(() => {
+      setCopiedId(id);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedId(null), 1500);
+    }).catch((err: unknown) => {
+      log('AI reply copy failed', { error: String(err) });
+    });
+  }, []);
+
+  useEffect(() => () => {
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+  }, []);
+
   /** Re-run the last assistant reply as the end of the conversation: later
    *  turns are dropped first, then the reply is re-requested with the surviving
    *  history (web regenerate semantics). */
@@ -1418,24 +1438,32 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
                           ? <span className="lpv-chat-failed">{t('aiChatReplyFailed')}</span>
                           : <div className="lpv-explain-loading"><span className="lpv-spinner lpv-spinner-sm" /> {t('gettingAiResponse')}</div>}
                       {message.role === 'assistant' && message.text && (
+                        /* Web order: regenerate first, then copy; both are
+                           icon-only with an aria-label/title, so the row does
+                           not grow with the locale (SPEC-135 AC-38). */
                         <div className="lpv-chat-actions">
-                          <button
-                            type="button"
-                            className="lpv-chat-action"
-                            onClick={() => navigator.clipboard.writeText(message.text).catch(() => {})}
-                          >
-                            {t('copy')}
-                          </button>
                           {message.id === lastAssistantId && (
                             <button
                               type="button"
                               className="lpv-chat-action"
+                              aria-label={t('regenerate')}
+                              title={t('regenerate')}
                               disabled={chatBusy}
                               onClick={handleRegenerate}
                             >
-                              {t('regenerate')}
+                              <RefreshCw size={12} />
                             </button>
                           )}
+                          <button
+                            type="button"
+                            className="lpv-chat-action"
+                            aria-label={t('copy')}
+                            title={t('copy')}
+                            disabled={chatBusy}
+                            onClick={() => handleCopyReply(message.id, message.text)}
+                          >
+                            {copiedId === message.id ? <Check size={12} /> : <Copy size={12} />}
+                          </button>
                         </div>
                       )}
                     </div>
