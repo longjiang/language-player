@@ -7,6 +7,8 @@ export default function VocabLayout() {
       <Stack.Screen name="saved-words" />
       {/* Study → Word List (SPEC-126). */}
       <Stack.Screen name="word-list" />
+      {/* Study → Grammar (SPEC-119 § Mobile port). */}
+      <Stack.Screen name="grammar/index" />
       {/* Study → Level Test (SPEC-127). */}
       <Stack.Screen name="level-test" />
       <Stack.Screen name="review" />

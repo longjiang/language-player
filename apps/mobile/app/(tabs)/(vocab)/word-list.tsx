@@ -33,6 +33,7 @@ import { OfflineFeatureNotice } from '@/components/OfflineFeatureNotice';
 import { SearchBar } from '@/components/ui/search-bar';
 import { Pressable } from '@/components/ui/pressable';
 import { ErrorNotice } from '@/components/ui/error-notice';
+import { Pill, Pills } from '@/components/ui/pills';
 import { WordListCard } from '@/components/word-list/WordListCard';
 import { fetchWordListPage, WORD_LIST_PAGE_SIZE } from '@/lib/word-list';
 
@@ -527,63 +528,5 @@ export default function WordListScreen() {
         />
       )}
     </PageContainer>
-  );
-}
-
-// ── Small controls ────────────────────────────────────────────────────────
-
-function Pill({
-  label,
-  active,
-  onPress,
-}: {
-  label: string;
-  active: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="radio"
-      accessibilityState={{ checked: active }}
-      className={`rounded-full border px-2.5 py-1 ${
-        active ? 'border-primary bg-primary' : 'border-border'
-      }`}
-    >
-      <Text
-        className={`text-xs ${active ? 'text-primary-foreground' : 'text-muted-foreground'}`}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
-function Pills<T extends string>({
-  options,
-  value,
-  onChange,
-  label,
-}: {
-  options: { value: T; label: string }[];
-  value: T;
-  onChange: (next: T) => void;
-  label?: string;
-}) {
-  return (
-    <View
-      className="flex-row flex-wrap gap-1.5"
-      accessibilityRole="radiogroup"
-      accessibilityLabel={label}
-    >
-      {options.map((option) => (
-        <Pill
-          key={option.value || 'all'}
-          label={option.label}
-          active={value === option.value}
-          onPress={() => onChange(option.value)}
-        />
-      ))}
-    </View>
   );
 }
