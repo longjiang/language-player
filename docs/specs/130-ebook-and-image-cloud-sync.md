@@ -32,7 +32,7 @@ Recorded per document, per the docs-first change workflow (rule 1).
 | [SPEC-065](065-epub-progress-sync.md) § Dedupe / `bookId` | **Consistent with D1 (SHA-256)** for the server sync key. **Mobile's local id is `md5-…`** (`apps/mobile/hooks/use-epub.ts`) and must migrate. | SPEC-065 § Dedupe: `bookId` = SHA-256 of bytes | Mobile migrates its local id to SHA-256 (§ Migration). |
 | [SPEC-053](053-mobile-offline-mode.md) Phase 2 | **Contradicts** (EPUB shelf local-only) | SPEC-065 § Context repeats it | Amended with SPEC-065. |
 | [SPEC-085](085-ebook-reader-interface.md) § Shelf / import | **Silent on upload; import pipeline is device-only** | Import = copy → parse → cover → save (mobile `importing` phase) | The import progress bar gains upload and hash stages (§ Import Progress). Unreadable-record recovery (ADR-0049) must cover remote-only books. |
-| [SPEC-089](089-pdf-and-image-reader.md) | **In progress; mobile PDF does not exist** | "Mobile PDF support was reverted" | PDFs sync on web only in v1 (D5). |
+| [SPEC-089](089-pdf-and-image-reader.md) | **Consistent (2026-12-10)** — mobile PDF exists on iOS (ADR-0061) | "Mobile PDF support was reverted" | D5 unblocked: a mobile PDF now uploads with `application/pdf`. A PDF downloaded on mobile is identified by its file name until the shelf row carries `format` |
 | [SPEC-090](090-image-reader.md) § Persistence, § Vision pipeline | **Contradicts "sync works the same as ebook" on mobile** | "Mobile: **not persisted**" | Mobile image shelf must be persisted first (Phase 0). The OCR copy is the downscaled one, so the synced image is the downscaled copy (D4). |
 | [ADR-0053](../adr/0053-task-data-sync-and-user-files.md) decision 11 | **Contradicts for the shelf limit** | "Pro gating is content access, never a per-attempt or per-byte allowance. File storage is bounded by retention policy, not by plan." | A per-language **count** on the shelf is neither per-attempt nor per-byte. Accepted by product owner (D2); exception recorded in ADR-0058. |
 | [ADR-0034](../adr/0034-pro-gating-freemium-strategy.md) D5 | **Contradicts if read broadly** | "Paywalling core content: rejected" | Accepted as a shelf-count exception (D2). Reading, opening and deleting stay free on every plan. Recorded in ADR-0058. |
@@ -646,7 +646,11 @@ authoritative answers; the reasons are kept so future readers can see why.
    it (SPEC-113 § Privacy). The legal position is the product owner's to confirm.
 4. **D4 — Byte caps.** Ebook: 32 MiB. Image: 2 MiB, the post-downscale OCR size; the original is
    not uploaded, so the stored image is the downscaled copy.
-5. **D5 — PDFs on web only in v1.** Mobile PDF sync waits for a mobile PDF reader.
+5. **D5 — PDFs on web only in v1 — superseded 2026-12-10.** It waited for a mobile PDF
+   reader; [SPEC-089 § Mobile implementation](089-pdf-and-image-reader.md) now provides one
+   (iOS; Android reads without a TOC), so a mobile PDF is uploaded with
+   `application/pdf` like web's. Follow-up: carry `format` on the shelf row so a download
+   does not have to infer it from the file name.
 6. **D6 — Separate pools for ebooks and images.** Free 3 and Pro 50 each, per language, not shared.
 7. **D7 — Sync the OCR result.** Stored as `ocr_markdown` on the image row, so other devices do not
    re-run `/vision`.
