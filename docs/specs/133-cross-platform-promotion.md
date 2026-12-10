@@ -147,9 +147,15 @@ moment the gap closes.
 | Gap | Today | Parity status |
 | --- | --- | --- |
 | PDF reader | Web only | [SPEC-089](089-pdf-and-image-reader.md) (in progress). Mobile's reading tab is EPUB / web reader / image reader / notes — no PDF. **Not yet listed in the SPEC-049 parity inventory** |
-| Chinese grammar browser | Web only | [SPEC-119](119-grammar-browser.md) implemented on web; mobile has no grammar route and `packages/shared/src/nav.ts` declares `platforms: ['web']`. **No mobile parity spec exists yet** |
+| Chinese grammar browser | **Closed** — 2026-12-10 | [SPEC-119](119-grammar-browser.md) § Mobile port: mobile now has the browser, both HSK scales, the level/keyword/field-scoped/category/lecture filters, the category tree, the detail route with `‹`/`›` and SPEC-120 progress, and the matched 2010 point is a link on both platforms ([SPEC-121](121-focus-on-form-chips.md)). `packages/shared/src/nav.ts` resolves Study → Grammar for both apps. **No promotion may use this gap** — it is closed |
 | Drag-select / gesture dictionary | Web; mobile in progress | [SPEC-084](084-mobile-selection-dictionary.md) (all six tasks implemented, device verification pending). [SPEC-049 §8](049-mobile-feature-parity.md) still calls native selection "N/A on native", which is now stale — the two docs disagree |
 | Large screen + hardware keyboard | Web **and iPad** | [SPEC-052](052-mobile-large-screen-ipad-layout-parity-with-web.md) — an iPad with a keyboard is the same ergonomics. The argument is valid **against a phone** ("more room on an iPad or a computer"), never as a web-only claim |
+
+**A closed row stays here as the record.** The grammar gap closed on 2026-12-10
+(SPEC-119 § Mobile port), so it is no longer a difference to describe — any
+"browse the grammar syllabus on the web" copy is now false, exactly as the
+paragraph above warns. The `Today` column says **Closed** rather than repeating
+the old state.
 
 ### 3.3 Not promoted, by decision
 
@@ -394,7 +400,8 @@ explaining the multi-surface account, and (c) giving a phone-sized screen a
 larger alternative without pretending the web app is the only big-screen client.
 
 > **Dropped from an earlier draft:** "Open on the web" rows for PDF and the
-> grammar browser (they pointed at gaps that parity will close), and the
+> grammar browser (they pointed at gaps that parity would close — the grammar gap
+> **closed 2026-12-10**, SPEC-119 § Mobile port; PDF's is still open), and the
 > offline-review completion card (owner: no). See §14 for the decision log.
 
 **B1 — "Other platforms" card in the mobile About dialog.**
@@ -909,14 +916,14 @@ live pass; they are not an analytics pipeline (§12).
 - **Rotating a promo id is a product decision.** Because dismissals are keyed by
   `<scope>:<promoId>` and synced, changing a promo's id revives it for every user
   who dismissed it. Say so in the code next to the id constants.
-- **The parity records this spec depends on (still missing).** The owner's intent
-  is mobile↔web parity for the PDF reader, the grammar browser and the
-  drag-select dictionary (§3.2). Two of those are not written down anywhere a
-  reader would find them: SPEC-049's inventory never mentions PDF or grammar, and
-  its §8 still calls native selection "N/A on native" while SPEC-084 implements
-  it. If parity is the plan, those rows belong in SPEC-049 (and a mobile grammar
-  spec needs to exist), or the next reader will re-derive the same wrong
-  conclusions this draft did.
+- **The parity records this spec depends on (two of three still missing).** The
+  owner's intent is mobile↔web parity for the PDF reader, the grammar browser and
+  the drag-select dictionary (§3.2). The grammar record now exists — SPEC-119
+  § Mobile port (2026-12-10) — so the remaining gaps are elsewhere: SPEC-049's
+  inventory never mentions PDF (grammar can now be added there as ported), and its
+  §8 still calls native selection "N/A on native" while SPEC-084 implements it.
+  If parity is the plan, those rows belong in SPEC-049, or the next reader will
+  re-derive the same wrong conclusions this draft did.
 - **An ADR only if** the platform link table (§9.2) grows into a policy question
   (*is it product data that belongs in `packages/shared`?* — ADR-0060 is the
   precedent for yes) or if dismissals move off the settings blob to their own
