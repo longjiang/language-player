@@ -53,10 +53,11 @@ export interface NavLink {
   key: string;
   route: NavRouteId;
   /**
-   * Platforms that render this item. Defaults to both. `grammar` is web-only
-   * because mobile has no grammar screen yet (SPEC-119); the shared list says so
-   * instead of leaving a hole in the mobile route map, so the omission is
-   * deliberate and visible.
+   * Platforms that render this item. Defaults to both. No link restricts the
+   * platform today (grammar was web-only until SPEC-119 § Mobile port landed its
+   * mobile screen); the field stays so a genuinely platform-specific item can
+   * declare the gap here instead of leaving a hole in one route map, which
+   * `nav.test.ts` would read as a typo.
    */
   platforms?: readonly NavPlatform[];
   /**
@@ -104,7 +105,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     label: 'Study',
     links: [
       { key: 'title.dictionary', route: 'dictionary' },
-      { key: 'title.grammar', route: 'grammar', platforms: ['web'], requiresChinese: true },
+      { key: 'title.grammar', route: 'grammar', requiresChinese: true },
       { key: 'title.word_list', route: 'word-list', requiresWordList: true },
       { key: 'title.level_test', route: 'level-test', requiresWordList: true },
       { key: 'title.learning_path', route: 'learning-path' },
@@ -159,6 +160,7 @@ export const NAV_ROUTES: Record<NavPlatform, NavRoutes> = {
     epub: '/(tabs)/(reading)/epub',
     'image-reader': '/(tabs)/(reading)/image-reader',
     dictionary: '/(tabs)/(vocab)',
+    grammar: '/(tabs)/(vocab)/grammar',
     'word-list': '/(tabs)/(vocab)/word-list',
     'level-test': '/(tabs)/(vocab)/level-test',
     'learning-path': '/(tabs)/(vocab)/learning-path',

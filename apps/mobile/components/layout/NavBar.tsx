@@ -26,6 +26,7 @@ const SF_SYMBOLS: Partial<Record<NavRouteId, string>> = {
   epub: 'book',
   'image-reader': 'photo',
   dictionary: 'character.book.closed',
+  grammar: 'text.book.closed',
   'word-list': 'list.bullet.rectangle',
   'level-test': 'gauge',
   'learning-path': 'map',

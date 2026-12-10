@@ -44,9 +44,14 @@ describe('NAV_GROUPS', () => {
     }
   });
 
-  it('keeps grammar web-only', () => {
+  it('resolves grammar on both platforms', () => {
+    // SPEC-119 § Mobile port gave mobile the browser and the detail route, so
+    // the item is no longer platform-restricted (ADR-0060 keeps the path map
+    // complete for both apps).
     const grammar = NAV_GROUPS.flatMap((g) => g.links).find((link) => link.route === 'grammar');
-    expect(grammar?.platforms).toEqual(['web']);
+    expect(grammar?.platforms).toBeUndefined();
+    expect(NAV_ROUTES.web.grammar).toBe('grammar');
+    expect(NAV_ROUTES.mobile.grammar).toBe('/(tabs)/(vocab)/grammar');
   });
 });
 
@@ -76,10 +81,12 @@ describe('navGroupsFor', () => {
     ]);
   });
 
-  it('never offers Grammar on mobile, which has no grammar screen', () => {
-    expect(studyKeys('zh', 'mobile', true)).not.toContain('title.grammar');
+  it('offers Grammar on mobile for Chinese (SPEC-119 § Mobile port)', () => {
+    expect(studyKeys('zh', 'mobile', true)).toContain('title.grammar');
     // Everything else Chinese gets is still there.
     expect(studyKeys('zh', 'mobile', true)).toContain('title.tasks');
+    // And still nothing for a non-Chinese L2: grammar data is `zh` only.
+    expect(studyKeys('fr', 'mobile', true)).not.toContain('title.grammar');
   });
 
   it('drops Word List and Level Test for an L2 with no word-list data', () => {
