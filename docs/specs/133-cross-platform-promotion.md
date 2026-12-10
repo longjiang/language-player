@@ -140,22 +140,25 @@ Two rows need a caveat:
 
 ### 3.2 Gaps being closed — **not** promotion material
 
-These are real differences today. None of them may be used to sell a surface:
-the owner's intent is parity, and a promotion built on a gap becomes a lie the
+These were real differences when this spec was written; the table keeps them as
+the record as they close. None of them may be used to sell a surface: the
+owner's intent is parity, and a promotion built on a gap becomes a lie the
 moment the gap closes.
 
 | Gap | Today | Parity status |
 | --- | --- | --- |
 | PDF reader | Web only | [SPEC-089](089-pdf-and-image-reader.md) (in progress). Mobile's reading tab is EPUB / web reader / image reader / notes — no PDF. **Not yet listed in the SPEC-049 parity inventory** |
 | Chinese grammar browser | **Closed** — 2026-12-10 | [SPEC-119](119-grammar-browser.md) § Mobile port: mobile now has the browser, both HSK scales, the level/keyword/field-scoped/category/lecture filters, the category tree, the detail route with `‹`/`›` and SPEC-120 progress, and the matched 2010 point is a link on both platforms ([SPEC-121](121-focus-on-form-chips.md)). `packages/shared/src/nav.ts` resolves Study → Grammar for both apps. **No promotion may use this gap** — it is closed |
-| Drag-select / gesture dictionary | Web; mobile in progress | [SPEC-084](084-mobile-selection-dictionary.md) (all six tasks implemented, device verification pending). [SPEC-049 §8](049-mobile-feature-parity.md) still calls native selection "N/A on native", which is now stale — the two docs disagree |
+| Drag-select / gesture dictionary | **Closed** — 2026-12-10 | [SPEC-084](084-mobile-selection-dictionary.md) — all six tasks plus **device verification complete (2026-12-10)**: native long-press/drag selection on the ruby paragraph and plain paths, the native edit menu as the tooltip (Copy / Read Aloud / Look Up), the sentence-context popup with Phrases cards, and the selection/tap supersede rules. [SPEC-049 §8](049-mobile-feature-parity.md) is updated to Ported. **No promotion may use this gap** — it is closed |
 | Large screen + hardware keyboard | Web **and iPad** | [SPEC-052](052-mobile-large-screen-ipad-layout-parity-with-web.md) — an iPad with a keyboard is the same ergonomics. The argument is valid **against a phone** ("more room on an iPad or a computer"), never as a web-only claim |
 
-**A closed row stays here as the record.** The grammar gap closed on 2026-12-10
-(SPEC-119 § Mobile port), so it is no longer a difference to describe — any
-"browse the grammar syllabus on the web" copy is now false, exactly as the
-paragraph above warns. The `Today` column says **Closed** rather than repeating
-the old state.
+**A closed row stays here as the record.** Two rows have closed since this spec
+was accepted: the Chinese grammar browser (2026-12-10, SPEC-119 § Mobile port)
+and the drag-select dictionary (2026-12-10, SPEC-084 device verification
+complete and SPEC-049 §8 updated). Neither is a difference to describe any more —
+copy that sends a learner to the web "for grammar" or "for drag-select" is now
+false, exactly as the paragraph above warns. The `Today` column says **Closed**
+rather than repeating the old state.
 
 ### 3.3 Not promoted, by decision
 
@@ -916,14 +919,14 @@ live pass; they are not an analytics pipeline (§12).
 - **Rotating a promo id is a product decision.** Because dismissals are keyed by
   `<scope>:<promoId>` and synced, changing a promo's id revives it for every user
   who dismissed it. Say so in the code next to the id constants.
-- **The parity records this spec depends on (two of three still missing).** The
+- **The parity record this spec depends on (one of three still missing).** The
   owner's intent is mobile↔web parity for the PDF reader, the grammar browser and
-  the drag-select dictionary (§3.2). The grammar record now exists — SPEC-119
-  § Mobile port (2026-12-10) — so the remaining gaps are elsewhere: SPEC-049's
-  inventory never mentions PDF (grammar can now be added there as ported), and its
-  §8 still calls native selection "N/A on native" while SPEC-084 implements it.
-  If parity is the plan, those rows belong in SPEC-049, or the next reader will
-  re-derive the same wrong conclusions this draft did.
+  the drag-select dictionary (§3.2). The latter two are settled and written down —
+  SPEC-119 § Mobile port for grammar, and SPEC-049 §8 rewritten for native
+  selection (SPEC-084, device verification complete) — so only the PDF reader is
+  unrecorded: SPEC-049's inventory never mentions it. That row belongs in
+  SPEC-049, or the next reader will re-derive the same wrong conclusions this
+  draft did.
 - **An ADR only if** the platform link table (§9.2) grows into a policy question
   (*is it product data that belongs in `packages/shared`?* — ADR-0060 is the
   precedent for yes) or if dismissals move off the settings blob to their own

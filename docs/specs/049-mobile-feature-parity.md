@@ -168,16 +168,25 @@ zh-only as on web.
 
 ## 8. Native Text Selection & Selection Actions
 
-React Native has no `window.getSelection()` — native text-selection actions
-(8.1–8.3) are web-only. The mobile equivalent is TokenizedText's **tap-to-lookup**
-dictionary popup, which opens directly on word tap (no action menu).
+React Native has no `window.getSelection()`, but the feature is **ported as a
+native equivalent** by [SPEC-084](084-mobile-selection-dictionary.md):
+`TokenizedText` now hosts real native selection — long-press/drag on the native
+ruby paragraph view (iOS `UITextView`, Android `TextView` +
+`ReplacementSpan`s) and on the plain path — with the **native edit menu as the
+tooltip** (Copy / Read Aloud / Look Up, no Select All). "Look Up" opens the
+dictionary popup with the selected text as its lemma-less lookup term. Tap
+remains the single-word shortcut. Device verification completed 2026-12-10.
 
 | # | Feature | Web commits | Status |
 |---|---|---|---|
-| 8.1 | Native text-selection actions on `TokenizedText` | `f8933c22`, `b5ed5433` | N/A on native — RN has no `getSelection`; tap-to-lookup is the interaction model |
-| 8.2 | Selection opens the dictionary popup (instead of the action menu) | `8bcbf886` | N/A on native — mobile token tap opens the dictionary popup directly |
-| 8.3 | Canonical phrase cards in the selection dictionary popup | `4dda1406`, `09f99c08`, `4dda1406` | N/A on native — same as 8.2 |
+| 8.1 | Native text-selection actions on `TokenizedText` | `f8933c22`, `b5ed5433` | **Ported (native equivalent)** — SPEC-084 Tasks 1–4: native paragraph selection on both platforms, the JS bridge and `selectionDictionary` on both host paths; the native context menu carries the actions (rev. 2026-09-07) and the selection-release guard stops a one-character selection from also firing a token tap (rev. 2026-09-11) |
+| 8.2 | Selection opens the dictionary popup (instead of the action menu) | `8bcbf886` | **Ported (native equivalent)** — the menu's **Look Up** action opens `DictionaryPopup` for the selection, with the selection's sentence as `context` |
+| 8.3 | Canonical phrase cards in the selection dictionary popup | `4dda1406`, `09f99c08`, `4dda1406` | **Ported** — SPEC-084 Task 5 adds the Phrases section (`/extract-phrases` → phrase cards) to the mobile popup |
 | 8.4 | Pass the immediate sentence as selection popup context | `9263d87a` | **Ported (equivalent)** — mobile TokenizedText now passes the line text as `context` to its dictionary popup (biases AI explanation + translations) |
+
+Enabled in the same places as web (SPEC-084 Task 6): the paginated readers (notes,
+EPUB, web reader) and the single-line subtitle transcript — not the SRS review
+card, the tokenizer page or the on-video band.
 
 ## 9. EPUB Reader & Bookshelf
 

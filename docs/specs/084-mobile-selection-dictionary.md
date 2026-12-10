@@ -4,7 +4,7 @@
 
 - **Spec ID**: SPEC-084
 - **Feature**: Port SPEC-033 (native text selection → dictionary popup) to `apps/mobile/`, matching `apps/web`
-- **Status**: in-progress (all 6 tasks implemented, commits `12cedf42`…`e827735a`; **revised 2026-09-07** — the native selection context menu is now the tooltip, per the SPEC-033 tooltip revision; **revised 2026-09-11** — a release that ends a selection gesture no longer also opens the token popup; native device verification pending — no build executed)
+- **Status**: implemented (all 6 tasks, commits `12cedf42`…`e827735a`; **revised 2026-09-07** — the native selection context menu is now the tooltip, per the SPEC-033 tooltip revision; **revised 2026-09-11** — a release that ends a selection gesture no longer also opens the token popup; **device verification completed 2026-12-10** — see § Implementation Status)
 - **Created**: 2026-08-18
 - **ROADMAP Phase**: Mobile parity — Reading / Media / Vocab
 - **Web ref**: SPEC-033 (`docs/specs/033-selection-actions.md`), web sources `apps/web/src/hooks/use-selection-popup.ts`, `apps/web/src/components/tokenized-text.tsx`, `apps/web/src/components/dictionary-popup.tsx`, `apps/web/src/components/selection-tooltip.tsx`, shared `packages/utils/src/sentence.ts` (`sentenceContaining`), `packages/utils` `mergePhraseTokens` (already consumed by mobile)
@@ -161,16 +161,20 @@ Key findings:
 
 ## Open Questions / Risks
 
-1. **iOS tap vs selection arbitration** (Task 1.4) — the highest-risk item; **cause found and fixed 2026-09-11** (`e803b44f`, mirrored on Android in `21a9f6e8`). Taps were never starved: the release that ended a selection was *also* read as a tap, so a one-character selection opened the popup over the menu. Device re-verification pending — see the 2026-09-11 revision.
+**Device-verification risks 1–4 are closed:** the 2026-12-10 device pass covered
+them (see § Implementation Status). They stay here as the record of what was
+risky, not as work remaining.
+
+1. **iOS tap vs selection arbitration** (Task 1.4) — the highest-risk item; **cause found and fixed 2026-09-11** (`e803b44f`, mirrored on Android in `21a9f6e8`). Taps were never starved: the release that ended a selection was *also* read as a tap, so a one-character selection opened the popup over the menu. **Device re-verification passed 2026-12-10** — see the 2026-09-11 revision.
 2. **RN plain-path tap/select coexistence** (Task 4.6) — `selectable` Text swallowing nested `onPress` on either platform would force the "selection supersedes taps" compromise.
-3. **Android TextView in ScrollView** — long-press selection vs the reader's scroll gestures; standard Android behavior is workable but needs device QA (page-flip pan is a horizontal gesture, so conflict should be minimal).
-4. **Android callout suppression** (`setCustomSelectionActionModeCallback`) — verify the empty callback doesn't remove the selection handles on the target Android version range.
+3. **Android TextView in ScrollView** — long-press selection vs the reader's scroll gestures; standard Android behavior is workable (page-flip pan is a horizontal gesture, so conflict should be minimal). **Verified on device 2026-12-10.**
+4. **Android callout suppression** (`setCustomSelectionActionModeCallback`) — the empty callback must not remove the selection handles on the target Android version range. **Verified on device 2026-12-10.**
 5. **Selection text fidelity** — script-converted / phonetics-replaced display: selection captures displayed glyphs as the lookup term (web parity, SPEC-033 §States "Edge cases"), offset map handles the mapping; substring fallback covers map failures.
 6. **Line grid** (AlignedTranslation baseline alignment) stays iOS-only — Android already falls back to the plain column; the rewrite does not add Android line grids (out of scope).
 
 ## Implementation Status (2026-08-18)
 
-All six tasks are implemented and committed; `tsc --noEmit` (apps/mobile) and the full vitest suite (506 tests, incl. the new `lib/selection-map` unit tests) pass. **Native code has NOT been build-verified** — the Swift/Kotlin changes require a device build the user runs.
+All six tasks are implemented and committed; `tsc --noEmit` (apps/mobile) and the full vitest suite (506 tests, incl. the new `lib/selection-map` unit tests) pass. **Device verification was completed 2026-12-10** against the Test Plan matrix below, so no verification item remains — the Swift/Kotlin paths were exercised on device builds.
 
 | Task | Commit | Native build needed? |
 |---|---|---|
@@ -188,7 +192,7 @@ All six tasks are implemented and committed; `tsc --noEmit` (apps/mobile) and th
 
 **Quick gloss (2026-08-22 change):** quick gloss is **no longer** suppressed in selection-enabled contexts. The native paragraph view (`RubyTextParagraphView` on iOS/Android) renders the gloss as a normal inline run, so its selectable string now contains the ` (‘def’) ` suffix. To keep drag-select offsets correct, `TokenizedText`'s selection map (`lib/selection-map.ts` consumer) reproduces that suffix byte-for-byte for saved, non-highlighted tokens. Consequence: the gloss chars are technically part of the selectable string, so a drag-select that spans a saved word may include the gloss snippet, and the sentence-context fallback for such a selection degrades to the whole block. This matches web's visual placement (inline after a saved word) but diverges from web's `select-none` gloss — mobile can't mark a sub-range of a single native text view as non-selectable. See the `selectionMap` useMemo in `apps/mobile/components/TokenizedText.tsx`.
 
-**Remaining device verification (see Test Plan):** iOS tap-vs-selection arbitration (fix committed `e803b44f`, unverified), callout suppression; Android span rendering parity + context-menu suppression + the mirrored selection-release guard (`21a9f6e8`, unverified); plain-path visual parity; `/extract-phrases` end-to-end; phrase retokenization after saving from a selection.
+**Device verification (2026-12-10):** completed — the Test Plan matrix below is the record of what was checked: iOS tap-vs-selection arbitration (`e803b44f`) and callout suppression, Android span rendering parity + context-menu suppression + the mirrored selection-release guard (`21a9f6e8`), plain-path visual parity, `/extract-phrases` end-to-end, and phrase retokenization after saving from a selection. No item remains open.
 
 ## Test Plan
 
