@@ -6,7 +6,7 @@
 - **Type**: reference
 - **Status**: draft
 - **Created**: 2026-08-13
-- **Last Updated**: 2026-10-18
+- **Last Updated**: 2026-12-09
 - **ROADMAP Phase**: Cross-cutting (all phases)
 - **Scope**: Web (active), Admin (active), Mobile (active), Chrome Extension (active), Classic Nuxt (reference), Flask backend
 - **See also**:
@@ -800,6 +800,8 @@ The real UDIDs are device identifiers and are deliberately not committed.
 Read them with
 `xcrun devicectl list devices --json-output /tmp/devices.json`
 (`hardwareProperties.udid`, per step 2 above).
+Android devices are listed under
+[Known Android devices](#known-android-devices).
 
 **2. Start Metro with the current IP** (check `lsof -ti:8081` first — one
 instance only)
@@ -979,6 +981,74 @@ the bundle.
 > minutes, run CocoaPods/Gradle). Never run them without the user's go-ahead.
 > See [SPEC-064 — iOS Development Build Runbook](../specs/064-ios-development-build-runbook.md)
 > for the full physical-device procedure.
+
+#### Known Android devices
+
+| Device | Model | Android | ABI | Install notes |
+|---|---|---|---|---|
+| Xiaomi REDMI Pad 2 | `25040RP0AC` (codename `taiko`, HyperOS `V816`) | 16 (SDK 36) | arm64-v8a | Needs “USB 安装” (Install via USB) on, and the on-tablet confirmation dialog accepted on every `adb install` — see below. First installed 2026-12-09 with dev 48. |
+
+Hardware serials are deliberately not committed (this document is public); read
+a connected device's serial with `adb devices -l`.
+
+#### First install over USB on a Xiaomi/HyperOS device
+
+`adb install` fails immediately with
+
+```text
+Failure [INSTALL_FAILED_USER_RESTRICTED: Install canceled by user]
+```
+
+even though USB debugging is on. Two device-side settings are involved:
+
+1. **Developer options → USB 安装 (“Install via USB”) must be on.** While it is
+   off, every adb install is rejected, however the APK is pushed.
+2. **Accept the confirmation dialog on the tablet.** Each install then shows
+   “USB 安装提示 … 正在通过USB安装此应用，是否继续?” with a nine-second
+   countdown on the *Reject* button; ignoring it cancels the install and returns
+   the same error. Tap **继续安装 (“Continue install”)**.
+
+Both can be driven from the Mac: `adb shell input tap <x> <y>` works with
+`USB调试（安全设置）` (USB debugging security settings) **off** — that toggle is
+needed to change permissions and simulate clicks *inside apps*, not for the
+system Settings switch or the install dialog. Screenshot to find the
+coordinates, then tap the centre of the switch / button:
+
+```bash
+adb exec-out screencap -p > /tmp/tablet.png
+adb shell input tap <x> <y>
+```
+
+Verified on the REDMI Pad 2, 2026-12-09: dev 48 installed this way, then loaded
+its bundle and probed the API
+(`[LP Mobile] [connectivity] API probe {"online": true, "status": 200}`).
+
+#### Point an Android device at the current Metro host
+
+A Debug build loads JS from Metro, and it reads the dev-server host from
+`debug_http_host` (a stale value is the usual “Unable to load script” cause).
+Two equivalent ways:
+
+- **Dev menu** → *Settings → Debug server host & port for device* →
+  `<mac-lan-ip>:8081`, or
+- **write the preference directly.** The build is debuggable, so `run-as` works.
+  Read the file first — it is the app's whole React Native preferences map:
+
+  ```bash
+  adb shell run-as ca.zerotohero.go cat shared_prefs/ca.zerotohero.go_preferences.xml
+  LAN_IP=$(node -p "require('./.dev-builds/metro-runtime.json').host")   # or ipconfig getifaddr en0
+  printf '%s' "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\" ?><map><string name=\"debug_http_host\">${LAN_IP}:8081</string></map>" > /tmp/lp-prefs.xml
+  adb push /tmp/lp-prefs.xml /data/local/tmp/lp-prefs.xml
+  adb shell run-as ca.zerotohero.go cp /data/local/tmp/lp-prefs.xml shared_prefs/ca.zerotohero.go_preferences.xml
+  adb shell am force-stop ca.zerotohero.go   # the value is read at process start
+  ```
+
+While the cable is attached, `adb reverse tcp:8081 tcp:8081` is the
+no-preference alternative (the debug default is `localhost:8081`). The stored
+LAN host is what keeps working after unplugging, on the same Wi-Fi.
+
+Verified 2026-12-09 on the REDMI Pad 2: with the USB reverse removed, a cold
+launch fetched the bundle over Wi-Fi and the API probe answered `200`.
 
 #### Android over Wi-Fi (no cable) — wireless debugging
 
