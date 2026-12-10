@@ -98,9 +98,9 @@ function GrammarChip({
   const { l1Lang, l2Lang } = useLanguage();
   const row = useGrammarItem(point.grammarPointId);
 
-  const title = row ? rowTitle(row) : '';
+  const title = row ? rowTitle('2025', row) : '';
   const customExamples = (point.examples ?? []).map((s) => s.trim()).filter(Boolean);
-  const example = row ? (customExamples[0] ?? rowExamples(row)[0] ?? '') : '';
+  const example = row ? (customExamples[0] ?? rowExamples('2025', row)[0] ?? '') : '';
 
   // Title and sentence in one request; a pending or failed translation renders nothing.
   const lines = [title, example].filter(Boolean);
@@ -110,8 +110,8 @@ function GrammarChip({
 
   if (!row) return null;
 
-  const lecture = rowLectureUrl(row);
-  const highlight = highlightForms(row);
+  const lecture = rowLectureUrl('2025', row);
+  const highlight = highlightForms('2025', row);
 
   const content = (
     <View className="gap-1">

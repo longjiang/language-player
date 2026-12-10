@@ -51,9 +51,9 @@ export function GrammarPointPanel({
   const t = useT();
   const { l1Lang, l2Lang } = useLanguage();
 
-  const title = rowTitle(row);
+  const title = rowTitle('2025', row);
   const examples = useMemo(() => {
-    const own = rowExamples(row);
+    const own = rowExamples('2025', row);
     const seen = new Set(own);
     const custom = extraExamples.map((s) => s.trim()).filter((s) => s && !seen.has(s));
     return [...custom, ...own];
@@ -64,9 +64,9 @@ export function GrammarPointPanel({
   const translations = useTextListTranslation(lines, l1Lang.code, l2Lang.code, true);
   const translationAt = (index: number) => translations?.[index] ?? '';
 
-  const highlight = useMemo(() => highlightForms(row), [row]);
-  const term = lookupTerm(row);
-  const lecture = rowLectureUrl(row);
+  const highlight = useMemo(() => highlightForms('2025', row), [row]);
+  const term = lookupTerm('2025', row);
+  const lecture = rowLectureUrl('2025', row);
   const breadcrumb = rowBreadcrumb(row);
 
   const [entry, setEntry] = useState<DictionaryEntry | null>(null);
@@ -101,7 +101,7 @@ export function GrammarPointPanel({
         {titleTranslation && titleTranslation !== title && (
           <Text className="mt-1 text-sm text-muted-foreground">{titleTranslation}</Text>
         )}
-        <Text className="mt-1 text-sm text-muted-foreground">{rowGloss(row) || '—'}</Text>
+        <Text className="mt-1 text-sm text-muted-foreground">{rowGloss('2025', row) || '—'}</Text>
 
         {breadcrumb.length > 0 && (
           <Text className="mt-2 text-[11px] text-muted-foreground">{breadcrumb.join(' › ')}</Text>

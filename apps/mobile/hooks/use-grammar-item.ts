@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { fetchGrammarItem, type GrammarItemRow } from '@/lib/grammar';
+import type { GrammarItemRow } from '@/lib/grammar';
+import { fetchGrammarItem } from '@/lib/grammar-data';
 
 /**
  * One grammar item by id, cached for the session (SPEC-121).
