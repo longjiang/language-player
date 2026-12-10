@@ -857,38 +857,6 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
   const lastScrollAtRef = useRef(0);
   /** Timestamp until which a manual scroll suppresses auto-scroll. */
   const userScrollUntilRef = useRef(0);
-  /** Dedupe for the [SCROLL] diagnostic line (see ensureActiveVisible). */
-  const lastScrollLogRef = useRef('');
-
-  // ── Scroll decisions (panel console, LOG_LEVEL 3) ────────────────────────
-  // One deduped line per distinct scroll decision, so a future "the transcript
-  // stopped following the video" report can be diagnosed from the side panel's
-  // console instead of by instrumenting it again. The panel owns its own
-  // console; these lines are not relayed into the page.
-  const diag = useCallback((text: string) => {
-    log(text);
-  }, []);
-
-  /** Snapshot of the cue list's scroll geometry, plus where the active line sits
-   *  inside it (offsets are relative to the list's content box). */
-  const listDiag = useCallback((el?: HTMLElement | null): string => {
-    const list = listRef.current;
-    if (!list) return 'list=null';
-    const lr = list.getBoundingClientRect();
-    const parts = [
-      `scrollTop=${Math.round(list.scrollTop)}`,
-      `height=${Math.round(list.scrollHeight)}`,
-      `view=${Math.round(list.clientHeight)}`,
-    ];
-    if (el) {
-      const er = el.getBoundingClientRect();
-      parts.push(
-        `activeTop=${Math.round(er.top - lr.top + list.scrollTop)}`,
-        `activeInView=${Math.round(er.top - lr.top)}..${Math.round(er.bottom - lr.top)}`,
-      );
-    }
-    return parts.join(' ');
-  }, []);
 
   // SPEC-135 EXT-19: web shows translations by default (shared display default).
   const [showTranslation, setShowTranslation] = useState(true);
@@ -1186,7 +1154,7 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
   // @langplayer/shared): scroll only when the line is near an edge or fully out
   // of view, throttled, and paused for a few seconds after the learner scrolls
   // the transcript by hand.
-  const ensureActiveVisible = useCallback((reason: string) => {
+  const ensureActiveVisible = useCallback(() => {
     const list = listRef.current;
     const idx = activeIdxRef.current;
     if (!list || idx < 0) return;
@@ -1214,18 +1182,12 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
       now: Date.now(),
     });
 
-    const line = `[SCROLL] ${reason} idx=${idx} ${decision.shouldScroll ? 'scroll' : decision.reason} `
-      + `(out=${isFullyOut} edge=${isNearEdge} prev=${scrolledIdxRef.current}) | ${listDiag(el)}`;
-    if (line !== lastScrollLogRef.current) {
-      lastScrollLogRef.current = line;
-      diag(line);
-    }
     if (!decision.shouldScroll) return;
 
     scrolledIdxRef.current = idx;
     lastScrollAtRef.current = Date.now();
     el.scrollIntoView({ behavior: decision.animated ? 'smooth' : 'auto', block: 'center' });
-  }, [smoothScroll, diag, listDiag]);
+  }, [smoothScroll]);
 
   // `TranscriptAppInner` renders an empty state (no cue list, so no listRef)
   // until the first cues arrive, so both guards below must re-run when the list
@@ -1253,27 +1215,18 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
     };
   }, [hasCues]);
 
-  // Re-check on a short tick and when the list's content height changes, so a
-  // layout swing between two cue changes cannot leave the active line
-  // off-screen. 500 ms keeps a correction imperceptible; the shared decision
-  // function's throttle/cooldown stops it from fighting the learner.
+  // Re-check on a short tick, so a reflow between two cue changes (translations
+  // landing, ruby arriving) cannot leave the active line off-screen. 500 ms
+  // keeps a correction imperceptible; the shared decision function's
+  // throttle/cooldown stops it from fighting the learner.
   useEffect(() => {
-    const list = listRef.current;
-    if (!list) return;
-    let lastHeight = list.scrollHeight;
-    const timer = window.setInterval(() => {
-      if (!listRef.current) return;
-      const height = listRef.current.scrollHeight;
-      const reflowed = Math.abs(height - lastHeight) > 8;
-      lastHeight = height;
-      ensureActiveVisible(reflowed ? 'reflow' : 'tick');
-    }, 500);
+    if (!listRef.current) return;
+    const timer = window.setInterval(() => ensureActiveVisible(), 500);
     return () => window.clearInterval(timer);
   }, [ensureActiveVisible, hasCues]);
 
   useEffect(() => {
     const activeChanged = activeCueIdx !== prevActiveRef.current;
-    const prevIdx = prevActiveRef.current;
     prevActiveRef.current = activeCueIdx;
 
     const win = computeCueWindow(activeCueIdx, cues.length);
@@ -1281,7 +1234,6 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
     // Before playback starts, tokenize the window so the panel isn't showing
     // raw text when the video begins.
     if (activeCueIdx < 0) {
-      diag(`[SCROLL] no active line (idx -1, prev ${prevIdx}), cues=${cues.length}, window=${win.start}-${win.end}`);
       const texts = cues.slice(win.start, win.end + 1).map(c => c.text);
       if (texts.length > 0) preFetch(texts, l2Code);
       return;
@@ -1291,11 +1243,7 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
     const el = listRef.current?.querySelector(
       `[data-index="${activeCueIdx}"]`,
     ) as HTMLElement | null;
-    if (el) {
-      ensureActiveVisible('cue-change');
-    } else {
-      diag(`[SCROLL] idx ${prevIdx} → ${activeCueIdx}: NO ELEMENT for data-index (cues=${cues.length}) | ${listDiag()}`);
-    }
+    if (el) ensureActiveVisible();
 
     // Only pre-fetch when the active cue crosses into a new window boundary.
     // Window size = WINDOW_LOOKAHEAD_LINES / 2 so we re-fetch roughly when the
@@ -1312,7 +1260,7 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
     if (texts.length > 0) {
       preFetch(texts, l2Code);
     }
-  }, [activeCueIdx, cues, l2Code, preFetch, diag, listDiag, ensureActiveVisible]);
+  }, [activeCueIdx, cues, l2Code, preFetch, ensureActiveVisible]);
 
   // Defensive resolution of the "Hard words only" phonetics scope (a crash that
   // blanked the side panel was an undeclared state variable referenced here). If
