@@ -10,13 +10,16 @@ import React from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { LanguagePicker } from '@/components/LanguagePicker';
 import { e2e } from '@/lib/e2e';
-import { readStoredLevel } from '@/hooks/use-progress-level';
+import { log } from '@/lib/logger';
+import { readLevelForGate } from '@/hooks/use-progress-level';
 
 export default function SelectLanguageScreen() {
   const { setL1Lang, setL2Lang } = useLanguage();
+  const { user } = useAuth();
   const insets = useSafeAreaInsets();
 
   async function handleConfirm(l1: string, l2: string) {
@@ -24,7 +27,8 @@ export default function SelectLanguageScreen() {
     await setL2Lang(l2);
     // The level drives the video filter, hard-word highlighting and review
     // ordering, so a language with no level gets asked once before the tabs.
-    const level = await readStoredLevel(l2);
+    const { level, source } = await readLevelForGate(l2, { authenticated: !!user });
+    log('[LP Mobile] [level-gate] onboarding confirm', { l1, l2, level, source });
     if (level === undefined) {
       router.replace('/level-setup' as any);
       return;

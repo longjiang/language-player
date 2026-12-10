@@ -6,7 +6,8 @@
 - **Feature**: The onboarding sequence as built — sign-up/sign-in entry, the L1/L2 picker, the level
   step, and the same level step when a learner switches to a language with no level yet
 - **Status**: complete (documented retrospectively, 2026-12-05 — the behaviour shipped in
-  `ae0673b66`; this spec records it, it did not precede it)
+  `ae0673b66`; this spec records it, it did not precede it). Amended 2026-12-09 for the
+  cloud-aware gate and the level step's button labels (3.13.0).
 - **Created**: 2026-12-05
 - **ROADMAP Phase**: Phase 2 — Auth + Core Navigation
 - **See also**:
@@ -113,6 +114,11 @@ which door it came through.
 | Primary | `action.continue` — enabled only once a level is chosen; writes `progress[l2].level` on selection, so Skip never undoes a choose-then-change |
 | Secondary | `action.skip` — always available, writes nothing |
 
+Both labels render inside `<Text className={buttonTextClass(variant)}>`: the app `Button` is a bare
+`Pressable` and React Native drops a raw string child, which shipped the primary as an unlabelled
+purple bar (fixed 2026-12-09). The select shows the stored level once it arrives, never overriding a
+choice already made.
+
 The card is centred (`mx-auto w-full max-w-xl`) inside the clamped page.
 
 ### Exit
@@ -157,6 +163,18 @@ export async function readStoredLevel(l2Code: string): Promise<number | undefine
 The web reader parses the `zthProgress` store synchronously; the mobile reader awaits one
 SecureStore read and populates the module-level cache the hooks already use.
 
+**`zthProgress` is a cache, not the source of truth.** On a freshly signed-in device it is empty
+while the account already has the level, so a local-only read would re-ask a question the profile
+has answered (the 3.13.0 defect: signing in as an existing learner on the Redmi tablet showed the
+level step for French at C1). Mobile therefore gates on
+`readLevelForGate(l2Code): { level, source }` — `readStoredLevel` first, then `GET /progress` for an
+authenticated learner, seeding SecureStore with the value it found so later gates and surfaces read
+it locally. `source` is `local` / `cloud` / `none` and is logged, which is how the gate's decision is
+diagnosed.
+
+**Web still reads local storage only** (`readStoredLevel`) — the same hole, not yet ported: its two
+handlers are synchronous. Treat that as a known gap, not as intended behaviour.
+
 ## Storage & state
 
 | What | Where | Written by |
@@ -174,7 +192,7 @@ step is cheap to show again and carries no progress worth resuming.
 
 | Gate | Effect |
 |---|---|
-| `progress[l2].level` undefined | step 2 / the switch prompt appear |
+| `progress[l2].level` undefined locally **and** on the server | step 2 / the switch prompt appear |
 | `supportsLevelTest(l2)` | the test link appears; the route exists (same predicate as Word List) |
 | No gate on the level step itself | any of the 110 L2s can have a level; only the *test* needs level data |
 | `[l1]/[l2]` subtree static | the level-setup route is a static page: no `searchParams`, no request-time API (SPEC-108) |
@@ -201,6 +219,7 @@ already carries the test on that page.
 | Step 1, no pair yet | picker with the welcome title, defaults `en` → unset L2; Next disabled until an L2 is chosen |
 | Step 1 → step 2 | the card replaces the picker; no page load |
 | Level exists | no step 2 at all — straight to Explore |
+| Level exists only on the server (fresh device) | no step 2 — the gate resolves it from `GET /progress` before deciding |
 | Step 2, nothing chosen | select shows the placeholder; Continue disabled; Skip enabled |
 | Step 2, chosen | Continue enabled; the level is already written (so a later change is honoured) |
 | Test clicked | `/[l1]/[l2]/level-test`; the learner returns to Explore from the result, not to the step |
@@ -250,6 +269,9 @@ already carries the test on that page.
    taking it from the Study menu leaves the result on screen.
 9. `npx turbo typecheck` passes for both apps; `npm run build:check -w apps/web` lists
    `/[l1]/[l2]/level-setup` for each supported pair.
+10. A learner who signs in on a new device is not asked for a level the account already has:
+    confirming a pair whose level lives only on the server goes straight to Explore on that level
+    (mobile; see the web gap under *Reading the level before navigating*).
 
 ## Accepted gaps (reviewed 2026-12-05)
 
@@ -275,7 +297,7 @@ Every question this spec raised has been answered. What remains is accepted, not
 | Onboarding route (mobile) | `apps/mobile/app/select-language.tsx` |
 | Level step (mobile) | `apps/mobile/app/level-setup.tsx`, `apps/mobile/components/settings/LevelPicker.tsx` |
 | Switcher (mobile) | `apps/mobile/components/layout/LanguageSwitcher.tsx` |
-| Level read (mobile) | `apps/mobile/hooks/use-progress-level.ts` — `readStoredLevel` |
+| Level read (mobile) | `apps/mobile/hooks/use-progress-level.ts` — `readStoredLevel` (local) and `readLevelForGate` (local → `GET /progress` → seed, used by both gates) |
 | Return target | `apps/web/src/lib/level-test.ts` / `apps/mobile/lib/level-test.ts` — `setLevelTestReturnTo` / `takeLevelTestReturnTo` |
 | Picker (both) | `apps/web/src/components/language-picker*.tsx`, `apps/mobile/components/LanguagePicker.tsx` (ADR-0017) |
 | Last-pair fallback | `apps/web/src/lib/last-language-pair.ts` |

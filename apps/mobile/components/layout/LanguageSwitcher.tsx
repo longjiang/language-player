@@ -3,12 +3,14 @@ import { View, Text, Animated } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { router, useSegments } from 'expo-router';
 import { ChevronDown } from 'lucide-react-native';
+import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useResponsive } from '@/hooks/use-responsive';
 import * as Dialog from '@/components/ui/dialog';
 import { LanguagePicker } from '@/components/LanguagePicker';
 import { ICON_MUTED } from '@/lib/theme-colors';
-import { readStoredLevel } from '@/hooks/use-progress-level';
+import { log } from '@/lib/logger';
+import { readLevelForGate } from '@/hooks/use-progress-level';
 
 /** True when the user is already on the Explore tab (media index). */
 function isExplore(segments: string[]): boolean {
@@ -17,6 +19,7 @@ function isExplore(segments: string[]): boolean {
 
 export function LanguageSwitcher() {
   const { l1Lang, l2Lang, setL1Lang, setL2Lang } = useLanguage();
+  const { user } = useAuth();
   const segments = useSegments();
   const { isMd } = useResponsive();
   const [open, setOpen] = useState(false);
@@ -42,7 +45,17 @@ export function LanguageSwitcher() {
     await setL2Lang(l2);
     setOpen(false);
     // Ask once on the way into a language that has no level yet.
-    if (l2Changed && (await readStoredLevel(l2)) === undefined) {
+    const gate = l2Changed
+      ? await readLevelForGate(l2, { authenticated: !!user })
+      : null;
+    log('[LP Mobile] [level-gate] switch', {
+      from: l2Lang.code,
+      to: l2,
+      l2Changed,
+      level: gate?.level,
+      source: gate?.source,
+    });
+    if (l2Changed && gate?.level === undefined) {
       router.push('/level-setup' as never);
       return;
     }

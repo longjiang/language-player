@@ -5,7 +5,7 @@
  * both ask one question and offer the test as the escape hatch.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,7 +16,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useProgress } from '@/hooks/use-progress';
 import { useT } from '@/hooks/use-t';
 import { LevelPicker } from '@/components/settings/LevelPicker';
-import { Button } from '@/components/ui/button';
+import { Button, buttonTextClass } from '@/components/ui/button';
 import { Pressable } from '@/components/ui/pressable';
 
 export default function LevelSetupScreen() {
@@ -26,6 +26,12 @@ export default function LevelSetupScreen() {
   const l2Code = baseCode(l2Lang.code);
   const { level, setLevel } = useProgress(l2Code);
   const [selected, setSelected] = useState<number | undefined>(level);
+
+  // The level arrives from the server after mount on a fresh device; show it
+  // without ever overriding a choice the learner has already made.
+  useEffect(() => {
+    setSelected((prev) => (prev === undefined ? level : prev));
+  }, [level]);
 
   const finish = () => router.replace('/(tabs)/(media)' as never);
 
@@ -71,10 +77,10 @@ export default function LevelSetupScreen() {
 
       <View className="gap-2">
         <Button onPress={finish} disabled={selected === undefined}>
-          {t('action.save')}
+          <Text className={buttonTextClass('default')}>{t('action.save')}</Text>
         </Button>
         <Button variant="ghost" onPress={finish}>
-          {t('action.skip')}
+          <Text className={buttonTextClass('ghost')}>{t('action.skip')}</Text>
         </Button>
       </View>
     </View>

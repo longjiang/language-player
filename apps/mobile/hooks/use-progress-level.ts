@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import * as SecureStore from 'expo-secure-store';
+import { getProgress } from '@langplayer/api-client';
 
 const STORAGE_KEY = 'zthProgress';
 
@@ -56,6 +57,41 @@ export async function readStoredLevel(l2Code: string): Promise<number | undefine
     return level;
   } catch {
     return undefined;
+  }
+}
+
+/**
+ * Level presence check for navigation gates (onboarding confirm, language
+ * switch) — SPEC-128 "level exists → no step".
+ *
+ * `readStoredLevel` is local-only, and a fresh install has no SecureStore copy
+ * yet: the learner signed in on this device minutes ago, so the only copy of
+ * their level is on the server. Ask it before deciding the level is missing,
+ * then seed the local store so later gates and surfaces agree without a second
+ * request. Anonymous callers (no token) fall through to `none` on the 401.
+ */
+export async function readLevelForGate(
+  l2Code: string,
+  { authenticated }: { authenticated: boolean },
+): Promise<{ level: number | undefined; source: 'local' | 'cloud' | 'none' }> {
+  const local = await readStoredLevel(l2Code);
+  if (local !== undefined) return { level: local, source: 'local' };
+  // Signed out (and before a session exists) there is nothing to ask.
+  if (!authenticated) return { level: undefined, source: 'none' };
+
+  try {
+    const res = await getProgress();
+    const level = parseLevel(res?.progress?.[l2Code]?.level);
+    if (level === undefined) return { level: undefined, source: 'none' };
+
+    const raw = await SecureStore.getItemAsync(STORAGE_KEY);
+    const store = raw ? (JSON.parse(raw) as Record<string, { level?: unknown } | null>) : {};
+    store[l2Code] = { ...(store[l2Code] ?? {}), level };
+    await SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(store));
+    invalidateLevelCache(l2Code);
+    return { level, source: 'cloud' };
+  } catch {
+    return { level: undefined, source: 'none' };
   }
 }
 
