@@ -8,8 +8,11 @@
   re-downloading the dictionary payload
 - **Status**: draft (proposed)
 - **Created**: 2026-12-10
-- **Last Updated**: 2026-12-10 (rev. 2 — added the build-provenance review, the version-tracked serving
-  band artifact, and the evaluated alternative of baking bands into `dictionaries.db`)
+- **Last Updated**: 2026-12-10 (rev. 3 — HSK offline Word List is **required**, not optional: Chinese
+  learners are the largest user base and `zh`/`lzh` are the only languages whose Word List would not
+  work offline; adds the HSK roster tables to the sidecar. Rev. 2 added the build-provenance review,
+  the version-tracked serving band artifact, and the evaluated alternative of baking bands into
+  `dictionaries.db`)
 - **ROADMAP Phase**: Phase 4: Dictionary (offline follow-up)
 - **Amends**: the offline clauses of [SPEC-124](124-word-frequency-bands.md) (`§States and
   provenance`, `§Production rollout`), [SPEC-013](013-mobile-offline-dictionary.md) (derived level
@@ -50,17 +53,29 @@ well under 1 MB gzip) that is refreshed on its own schedule. Offline lookup rema
 (no change to the tier order in [SPEC-013](013-mobile-offline-dictionary.md)); the sidecar is overlaid
 on the offline entry before it is rendered.
 
+The same artifact also carries the **HSK syllabus rosters** for `zh` and `lzh` (about 0.3 MB gzip extra),
+because the Word List is roster-based for those languages and Chinese learners are the largest user
+base. Without that, the flagship language pair would be the one where the offline Word List — the
+browse-by-level study surface — does not work, while nine smaller CEFR languages do.
+
 ## Goals
 
 1. A downloaded dictionary shows the **same CEFR badge as the online app** for the same word, without
    re-downloading the dictionary.
 2. A frequency reband (`SERVING_LADDER` change, recalibration, backfill, Zipf map change) propagates
    to devices as a **sub-1 MB refresh**, not a 17–46 MB re-download.
-3. The **Word List works offline** for banded CEFR languages, using the same sidecar, with the same
-   filters, facets, ordering and paging semantics as SPEC-126.
-4. Users can see that offline data is stale and refresh it in one tap; the app never silently keeps
+3. The **Word List works offline** for banded CEFR languages **and for HSK languages (`zh`, `lzh`)**,
+   using the same sidecar, with the same filters, facets, ordering and paging semantics as SPEC-126.
+4. **HSK offline is required, not optional.** Chinese learners are the largest user base, and `zh`/`lzh`
+   are the only Word List languages whose data is a syllabus roster rather than a frequency band. If
+   HSK were left out, the flagship language pair would be the one where the "download a dictionary and
+   use the app offline" promise visibly fails: the Chinese dictionary, reader and popup would work
+   offline, but Study → Word List — the browse-by-level surface HSK learners actually study from —
+   would be unavailable. Shipping offline support for nine CEFR languages while the tenth and largest
+   is missing is not an acceptable state.
+5. Users can see that offline data is stale and refresh it in one tap; the app never silently keeps
    an old badge as if it were current.
-5. No change to the online contract, the dictionary payload shape, or the offline-first lookup order.
+6. No change to the online contract, the dictionary payload shape, or the offline-first lookup order.
 
 ## Non-goals
 
@@ -70,7 +85,8 @@ on the offline entry before it is rendered.
 - Background downloading of full dictionaries (explicitly rejected in ADR-0031 and SPEC-013 §Open
   Questions).
 - Solving non-English offline definitions (SPEC-013 §L1≠en behaviour).
-- HSK offline Word List in the first iteration (see §Word List offline, Phase 4b).
+- Authoring or changing the HSK syllabi: `data/dictionaries/hsk_3.0_2025.csv` and `hsk_2010.csv` are the
+  authoritative, already-tracked rosters; this spec only ships them to the device.
 
 ## Decisions
 
@@ -82,9 +98,10 @@ on the offline entry before it is rendered.
 | D4 | **A reband does not invalidate the dictionary payload.** `_DICT_EXPORT_VERSION` is not bumped for band changes, and the export cache key intentionally does not include `word_frequency.db`. The sidecar cache key does. | 2026-12-10 |
 | D5 | **Sidecar versions are opaque equality tokens**, computed by the server from the inputs that can change a band. Clients compare equality; they never order versions. | 2026-12-10 |
 | D6 | **Curriculum levels win**, exactly as online: `levelBasis === "curriculum"` entries are never overlaid. | 2026-12-10 |
-| D7 | **Word List offline ships in the same spec**, reusing the sidecar (Phase 4), after the badge overlay (Phase 2). HSK rosters are Phase 5. | 2026-12-10 |
+| D7 | **Word List offline ships in the same spec**, reusing the sidecar (Phases 4–5), after the badge overlay (Phase 2). Both CEFR and HSK lists are in scope. | 2026-12-10 |
 | D8 | **Do not bake band data into `dictionaries.db`.** The dictionary DB and the band data stay separately built and separately versioned; the reasons are in §Alternative considered below. | 2026-12-10 |
 | D9 | **Version-track the pruned serving band table.** Commit per-language CSVs of the population that serving, the Word List and the sidecar actually consume, and derive `band_version` from their content hash. This is what makes the band DB and the sidecar reproducible from a clean clone. | 2026-12-10 |
+| D10 | **HSK offline is required and uses the same sidecar mechanism.** The roster rows are added to the `zh`/`lzh` sidecar, built by reusing `build_hsk_index` from the already-tracked syllabus CSVs. A bundled app asset is rejected (a roster update would need an app release) and deriving the list from `cedict.level` is rejected (SPEC-126 decision 2: it duplicates homographs/variants and disagrees with the roster). | 2026-12-10 |
 
 ## Why a sidecar — cost and feasibility
 
@@ -96,7 +113,8 @@ become slow? Measured on 2026-12-10 (this machine, arm64 Python 3.10, local prod
 | Band lookup inside `_enrich_entry` | one `dict.get` — `_load_word_bands` loads the whole language into an in-memory dict once per process (`utils_dictionary.py:464-516`); no per-entry I/O |
 | Full French export build (381,102 entries, enrichment included) | **25.6 s** build + **2.4 s** JSON serialisation → 184 MB raw JSON; server then writes SQLite + gzip (final gzip 28 MB) |
 | Band index build for the sidecar (`build_cefr_index` reuse) | **fr 4.9 s / 15,693 rows**, **de 5.3 s / 21,583 rows**, **ja 1.1 s / 25,358 rows** |
-| Sidecar payload size (JSON estimate; SQLite/gzip similar) | **~76–84 bytes/row → ~1.2–1.9 MB raw, roughly 0.3–0.5 MB gzip** |
+| HSK roster build for the sidecar (`build_hsk_index` reuse) | **hsk_2025 0.25 s / 10,959 rows / 0.20 MB gzip**, **hsk_2010 0.05 s / 4,989 rows / 0.09 MB gzip** |
+| Sidecar payload size (JSON estimate; SQLite/gzip similar) | **~76–84 bytes/row → ~1.2–1.9 MB raw, roughly 0.3–0.5 MB gzip**, plus ~0.3 MB gzip HSK for `zh`/`lzh` |
 
 So the band *lookup* is free relative to the work the export already does. The expensive part is
 rebuilding and re-shipping the whole payload. Two consequences drive the design:
@@ -276,11 +294,43 @@ band_word (
 );
 CREATE INDEX idx_band_word_order ON band_word(ordinal);
 CREATE INDEX idx_band_entry_head_key ON band_entry(head_key);
+
+-- HSK roster for zh/lzh only (SPEC-126 §Data sources). One row per syllabus word.
+hsk_meta (
+  scale        TEXT PRIMARY KEY,   -- 'hsk_2025' | 'hsk_2010'
+  row_count    INTEGER NOT NULL,
+  built_at     TEXT NOT NULL
+);
+hsk_word (
+  scale        TEXT NOT NULL,      -- 'hsk_2025' | 'hsk_2010'
+  entry_id     TEXT NOT NULL,      -- resolved CEDICT entry id (SPEC-126 _pick_entry)
+  head         TEXT NOT NULL,
+  pinyin       TEXT NOT NULL,
+  head_search  TEXT NOT NULL,      -- lowercased head
+  pinyin_search TEXT NOT NULL,     -- tone-less pinyin, for the keyword filter
+  level        TEXT NOT NULL,      -- '1'…'6', '7-9' (2025 only)
+  numeric      INTEGER NOT NULL,   -- cross-scale band 1..7
+  pos          TEXT,               -- mapped POS key; NULL on hsk_2010 (no POS column)
+  ordinal      INTEGER NOT NULL,   -- server order (numeric, head)
+  PRIMARY KEY (scale, head, level) -- a head can appear in more than one level: 71 heads in HSK 2025
+);
+CREATE INDEX idx_hsk_word_order ON hsk_word(scale, ordinal);
 ```
 
 `source` carries the **served** provenance string, not the raw `word_band.source`: the server serves
 `cov-2026-12` when the underlying row is `fetched`, and `lemma` / `targeted` / `zipf-mapped` otherwise
 (`utils_dictionary.py:568-580`). The client therefore copies `source` verbatim and never re-derives it.
+
+**HSK sizing and build (required, D10).** The roster rows are small because the syllabi are small, and
+they are already version-tracked (`data/dictionaries/hsk_3.0_2025.csv`, `hsk_2010.csv`), so this part is
+reproducible today with no new artifact: measured **`hsk_2025` 10,959 rows / 0.54 MB raw / 0.20 MB gzip**
+(bands 300 / 198 / 499 / 997 / 1,595 / 1,792 / 5,578; 10,887 distinct heads, 71 of which appear in more
+than one level) and **`hsk_2010` 4,989 rows / 0.22 MB raw / 0.09 MB gzip** (bands
+150 / 146 / 298 / 598 / 1,299 / 2,498), built by reusing `build_hsk_index`
+(`routes/word_list.py:298-335`). The `zh` and `lzh` sidecars each carry both scales (~0.3 MB gzip
+extra); the duplication is cheaper than a second artifact kind and keeps one sidecar per downloaded
+language. HSK `entry_id`s are advisory: the client must fall back to a head lookup if an id no longer
+resolves, so a CEDICT revision does not require a new sidecar.
 
 ### Build rules
 
@@ -298,8 +348,14 @@ CREATE INDEX idx_band_entry_head_key ON band_entry(head_key);
   describe.
 - **`band_word`** carries the word-list columns (`head`, `level_label`, `numeric`, `pos`, `tokens`) and
   a precomputed `ordinal`, so the offline Word List pages in server order without client sorting.
+- **Word List population.** For HSK languages, build `hsk_word` from `build_hsk_index(scale)`
+  (`routes/word_list.py:298-335`), which reads the tracked roster CSVs, matches each word to its CEDICT
+  entry with `_pick_entry` (pinyin-aware) and collapse the roster duplicates. Both scales are built for
+  `zh` and `lzh`. The list must match the online list, not `cedict.level` (SPEC-126 §Data sources
+  decisions 1–2).
 - **Curriculum languages** (`zh`, `lzh`, `ru`): the sidecar contains only the frequency-derived rows.
-  HSK / Open Russian levels stay in the dictionary payload and are never overlaid.
+  HSK / Open Russian levels stay in the dictionary payload and are never overlaid. HSK *list* rows are
+  separate data and do not participate in the badge overlay.
 - **Languages without bands** (`hi`, `ta`, `ur`, `hy`, plus the 40 Wiktionary-only languages): serve a
   valid sidecar with `has_bands = 0` and empty tables. The client treats `has_bands = 0` as "keep the
   entry's legacy Zipf level", which matches the online fallback (`utils_dictionary.py:592-611`).
@@ -308,17 +364,25 @@ CREATE INDEX idx_band_entry_head_key ON band_entry(head_key);
 
 ### Versioning
 
-`band_version` is an opaque equality token derived from the tracked serving artifact (D9):
+`band_version` is an opaque equality token derived from the tracked inputs that feed the sidecar (D9):
 
 ```
-band_version = f"{SERVING_LADDER}-{BAND_SIDECAR_SCHEMA}-{sha256(serving_band_<ladder>_<lang>.csv)[:16]}"
+band_version = f"{SERVING_LADDER}-{BAND_SIDECAR_SCHEMA}-{sha256(inputs)[:16]}"
 ```
+
+`inputs` is the ordered concatenation of every tracked file that determines this language's sidecar
+rows: the language's `serving_band_<ladder>_<lang>.csv`, plus — for `zh`/`lzh` — both HSK roster CSVs
+(`hsk_3.0_2025.csv`, `hsk_2010.csv`). Hashing the roster files is what makes an HSK syllabus update
+propagate as a sidecar refresh with no app release.
 
 - `SERVING_LADDER` is the serving ladder (`utils_dictionary.py:56`).
 - `BAND_SIDECAR_SCHEMA` is a small integer bumped whenever the sidecar schema or the build rules change.
-- The SHA-256 is taken over the tracked per-language CSV, so **identical inputs produce an identical
-  token** and a rebuild no longer causes a spurious client refresh. The token changes exactly when the
-  reviewable band data for that language changes.
+- Because the hash covers the tracked inputs, **identical inputs produce an identical token** and a
+  rebuild no longer causes a spurious client refresh. The token changes exactly when the reviewable
+  data for that language changes.
+- Dictionary-only changes (a CEDICT/EDICT revision) do **not** change the token: `band_entry` and
+  `hsk_word` ids are advisory and the client falls back to a head lookup, so a dictionary refresh does
+  not need a sidecar rebuild.
 
 During the transition, before the tracked CSVs exist for a language, the builder may fall back to an
 mtime suffix (`-wf<ns>-dict<ns>`); a client never mixes the two forms, and the fallback is removed once
@@ -438,12 +502,16 @@ Details that matter:
 | New app, old server (fields absent) | Treat as unknown: no update prompt, freeze the snapshot; do not crash |
 | Language without bands | `has_bands = 0`; entry's legacy Zipf level is kept, matching online |
 
-## Word List offline (Phase 4)
+## Word List offline (Phases 4–5)
 
-The index SPEC-126 needs is mostly already on the device: `band_word` holds the level/pos/order
+The index SPEC-126 needs is mostly already on the device: the sidecar holds the level/pos/order
 columns, and the downloaded dictionary holds the cards. The plan is an offline data adapter behind
 `fetchWordListPage` (`apps/mobile/lib/word-list.ts`) — the screen keeps its controls, filters and
-`Load more`; only the data source changes.
+`Load more`; only the data source changes. The adapter has two backings selected by
+`WORD_LIST_HSK_L2S` (`packages/shared/src/word-list.ts:77`): `band_word` for CEFR languages and
+`hsk_word` for HSK languages.
+
+**Phase 4 — CEFR (`band_word`):**
 
 | SPEC-126 behaviour | Offline implementation |
 |---|---|
@@ -457,16 +525,30 @@ columns, and the downloaded dictionary holds the cards. The plan is an offline d
 | Card | Resolve the entry by `band_word` → dictionary entry (id where available, else head) from the offline dictionary, then run the same SPEC-137 badge overlay |
 | Unsupported / no data | `available: false` → the existing empty state; never a blank grid |
 
-**Scope for Phase 4:** banded CEFR languages only. HSK languages (`zh`, `lzh`) keep a `requires
-connection` state, because their list is roster-based (`hsk_3.0_2025.csv` / `hsk_2010.csv`) and the
-scale-switch semantics need the roster on device — that is Phase 5, either as a bundled asset (~11 k
-rows) or as a second sidecar kind.
+**Phase 5 — HSK (`hsk_word`, required):**
 
-**Notice fix (same phase):** `word-list.tsx` currently passes `requiresDictionary` to
+| SPEC-126 behaviour | Offline implementation |
+|---|---|
+| Scale switch | `hsk_2025` · `hsk_2010` pills are already local (`wordListScalesFor(l2)`, same source as online); the adapter reads the matching `hsk_word.scale`. Switching resets level/POS and keeps the keyword, per SPEC-126 |
+| Level pills | `SELECT level, COUNT(*) … GROUP BY numeric`; HSK 2025 shows 1–6 and 7-9, HSK 2010 shows 1–6 only (the roster has no 7-9 band) |
+| POS categories | `pos` is populated for `hsk_2025` only; `hasPos=false` hides the Categories toggle for `hsk_2010`, exactly as online |
+| Keyword `q` | Case-insensitive substring of `head_search`, **or** of `pinyin_search` (tone-less pinyin: `ai` finds 爱 and 买) |
+| Field scoping | `head` / `pinyin` / all — the picker is already local (`keywordFields(l2)`) |
+| Ordering | `ORDER BY ordinal` — the server's `(numeric, head)` order precomputed |
+| Paging / cards | 60 per page; resolve `entry_id` against the offline CEDICT file, falling back to the roster head if the id no longer resolves, then the badge overlay (curriculum levels win) |
+| `available` | The `zh`/`lzh` sidecar always carries both scales; `available: false` only if the sidecar is missing (then the screen shows the update state, not a network error) |
+
+Both scales are present in one sidecar, so the offline list behaves identically for `zh` and `lzh` and
+does not depend on `cedict.level` for membership (SPEC-126 decision 2). The badge on a card can still
+differ from the roster level — that is the same online inconsistency SPEC-126 records, not a new one.
+
+**Notice fix (same phases):** `word-list.tsx` currently passes `requiresDictionary` to
 `OfflineFeatureNotice`, which tells the user to download a dictionary when they have none — the
 dictionary does not make the list work — and hides the notice when they do, leaving an unexplained
-error. Replace it with three honest states: (a) sidecar present → list works; (b) banded language
-without a current sidecar → "Update offline data"; (c) HSK or no band data → "needs a connection".
+error. Replace it with honest states: (a) sidecar present and current → the list works offline;
+(b) sidecar missing/stale → "Update offline data" with a refresh action; (c) no sidecar because the
+language has no list data → a plain "needs a connection" message. There is no state in which the Word
+List asks the user to download a full dictionary.
 
 ## States and edge cases
 
@@ -475,8 +557,13 @@ without a current sidecar → "Update offline data"; (c) HSK or no band data →
 - **Dictionary deleted** — delete the sidecar and its `band_meta` row together (one action, as today).
 - **Download cancelled mid-sidecar** — dictionary stays installed; sidecar temp file removed; state
   becomes "Update available", never a half-written sidecar.
-- **Language with no bands** — empty sidecar, `has_bands = 0`, snapshot kept; Word List shows
+- **Language with no bands** — empty sidecar, `has_bands = 0`, snapshot kept; CEFR Word List shows
   `available: false` when opened offline.
+- **HSK language (`zh`/`lzh`)** — sidecar always carries both roster scales; the Word List works
+  offline with the scale switch, level pills and POS categories (2025 only). A missing sidecar shows
+  the "Update offline data" state, never a network error.
+- **HSK roster id no longer resolves** — fall back to a head lookup in the downloaded CEDICT file; this
+  is why a CEDICT revision does not require a sidecar refresh.
 - **Curriculum entry in a banded language** (`zh` non-HSK row, `ru` covered row) — curriculum wins;
   non-curriculum rows of the same language get the overlay.
 - **Sidecar version changes while a lookup is in flight** — lookups read the currently opened handle;
@@ -487,11 +574,11 @@ without a current sidecar → "Update offline data"; (c) HSK or no band data →
 | Phase | Scope | Definition of done |
 |---|---|---|
 | P0 | Build provenance (D9): `import_serving_bands.py` that prunes `word_band` to the serving population and writes `serving_band_cov-2026-12_<lang>.csv`; commit the 39 CSVs (433,517 rows, 16.0 MB) and a `band_run` metadata JSON; CI step regenerates from `word_frequency.db` + `dictionaries.db` and fails on drift; document the serving-only DB rebuild | A clean clone plus tracked CSVs rebuilds the serving band table and the sidecar with **no Sketch Engine or Supabase access**; two builds are byte-identical and produce the same `bandVersion` |
-| P1 | Server: sidecar builder (`import_band_sidecar.py` or a function used by the route), schema, `band_meta`, content-hash version token, `/dictionary/download/bands`, manifest fields, content-addressed remote-cache key | `bands_fr.db.gz` downloads and opens; its rows match `build_cefr_index('fr')` and the live `/dictionary/lookup` badges on a sample; editing a `serving_band_*.csv` changes `bandVersion` and rebuilds the sidecar; an identical rebuild does **not** change it |
+| P1 | Server: sidecar builder (`import_band_sidecar.py` or a function used by the route), schema (`band_*`, plus `hsk_*` for `zh`/`lzh`), `band_meta`, content-hash version token, `/dictionary/download/bands`, manifest fields, content-addressed remote-cache key | `bands_fr.db.gz` downloads and opens; its rows match `build_cefr_index('fr')` and the live `/dictionary/lookup` badges on a sample; `bands_zh.db.gz` contains both HSK scales matching `build_hsk_index`; editing a `serving_band_*.csv` or an HSK roster CSV changes `bandVersion` and rebuilds the sidecar; an identical rebuild does **not** change it |
 | P2 | Client: `band_meta` migration, sidecar download/install in `startDownload`, `applyOfflineBands` in the three offline read helpers, delete-with-dictionary | Airplane mode: `cuillère` offline shows B2 (same as online) after a sidecar refresh even though the dictionary payload was built before the reband; curriculum badges unchanged (`学生` HSK, `вода` Open Russian) |
 | P3 | Update surfacing: manifest comparison, "Update available" + one-tap sidecar refresh, auto-refresh on foreground/L2 switch, distinct dictionary-update state | Sidecar-only update downloads < 1 MB and does not touch `dict_{l2}.db`; a stale-language row shows the indicator after a new tracked band CSV is published; no full dictionary re-download is triggered |
-| P4 | Offline Word List adapter + honest notices | Airplane mode: level facets, POS facets, keyword filter, ordering, paging match the online list for a sample page; HSK shows `requires connection`; no dictionary-download prompt for a feature the dictionary does not power |
-| P5 (optional) | HSK offline roster (bundled asset or roster sidecar) | Airplane mode: HSK 2025/2010 lists work, oldest scale switch behaves as SPEC-126 |
+| P4 | Offline Word List adapter for **CEFR** languages (`band_word`) + honest notices | Airplane mode: level facets, POS facets, keyword filter, ordering, paging match the online list for a sample page; no dictionary-download prompt for a feature the dictionary does not power |
+| P5 (**required**) | Offline Word List for **HSK** languages (`hsk_word`) — both scales, scale switch, level pills, POS categories (2025 only), tone-less pinyin keyword and field scoping | Airplane mode: `zh` and `lzh` lists match the online roster counts level by level (2025: 300/198/499/997/1,595/1,792/5,578; 2010: 150/146/298/598/1,299/2,498), the 2025↔2010 switch resets level/POS and keeps the keyword, pinyin search finds 爱 for `ai`, and HSK 2010 has no Categories toggle |
 
 ## Acceptance criteria
 
@@ -510,8 +597,12 @@ without a current sidecar → "Update offline data"; (c) HSK or no band data →
 - [ ] Offline-first tier order is unchanged; a downloaded dictionary still wins over the online tier.
 - [ ] Sidecar gzip is under 2 MB for every supported language and the sidecar build is under 10 s per
       language on the production-sized DBs.
-- [ ] Offline Word List: facets, keyword, ordering and paging reproduce the server's list for the
-      sampled pages; an offline user with a sidecar can browse levels end to end.
+- [ ] Offline Word List (CEFR): facets, keyword, ordering and paging reproduce the server's list for
+      the sampled pages; an offline user with a sidecar can browse levels end to end.
+- [ ] Offline Word List (HSK, required): `zh` and `lzh` level counts match the rosters exactly
+      (2025: 300/198/499/997/1,595/1,792/5,578; 2010: 150/146/298/598/1,299/2,498), the scale switch
+      behaves as SPEC-126, pinyin keyword search works, and HSK 2010 hides POS categories.
+- [ ] The HSK roster rows add **under 0.5 MB gzip** to the `zh`/`lzh` sidecar and build in under 1 s.
 - [ ] The `requiresDictionary` notice no longer appears for the Word List in any state.
 
 ## Risks
@@ -531,6 +622,13 @@ without a current sidecar → "Update offline data"; (c) HSK or no band data →
   instead of failing the download. `has_bands = 0` is only for "no bands", not "server missing data".
 - **Word List count drift.** Case-collapsed `band_word` rows can make offline counts differ from the
   server by a handful for case-distinct heads; documented rather than papered over.
+- **HSK roster vs badge mismatch.** The HSK list level comes from the syllabus roster while the card
+  badge comes from `cedict.level`; the two already disagree online for 77 of 2,935 sampled 2025 entries
+  (SPEC-126 §Data sources). The offline list reproduces the roster, so it reproduces that known
+  inconsistency — it must not be "fixed" client-side by reading `cedict.level`.
+- **HSK roster updates.** A syllabus CSV change alters the `zh`/`lzh` `bandVersion` (the version hash
+  covers the roster files) and refreshes the sidecar without an app release; the roster CSVs stay the
+  single source of truth, so no second copy of HSK data is maintained.
 - **Storage.** One extra file per downloaded language (≈0.3–2 MB); negligible next to the dictionary
   itself, but it must be deleted with the dictionary.
 - **Licensing.** The sidecar contains derived band labels, not corpus text; the SPEC-124 licensing
@@ -560,14 +658,12 @@ without a current sidecar → "Update offline data"; (c) HSK or no band data →
 2. **Should the export eventually drop its baked level fields?** It would shrink the payload and remove
    the misleading snapshot, but changing the shape needs `_DICT_EXPORT_VERSION` and a full re-download
    for every language. Not now; revisit with the next dictionary-data change.
-3. **HSK offline (Phase 5)** — bundled asset or roster sidecar? Depends on whether the roster needs to
-   change between app releases.
-4. **Should the Word List gain a "downloaded data only" indicator** so users know the list is offline
+3. **Should the Word List gain a "downloaded data only" indicator** so users know the list is offline
    data rather than live? Cosmetic; decide with the UI pass.
-5. **Switch production serving to a serving-only band DB built from the tracked CSVs (follow-up to
+4. **Switch production serving to a serving-only band DB built from the tracked CSVs (follow-up to
    D9)?** It would shrink the host artifact from 1.06–3.11 GB to tens of MB and make the served data
    fully reproducible. It is a separate ops/deploy change; this spec only makes it possible.
-6. **Tracked artifact format and size.** The pruned CSV is 16.0 MB / 433,517 rows across 39 languages
+5. **Tracked artifact format and size.** The pruned CSV is 16.0 MB / 433,517 rows across 39 languages
    (plain text, diffable, delta-compressed by git). If the repo prefers smaller, the same rows can be
    committed gzipped (3.2 MB) at the cost of unreadable diffs. Recommendation: keep plain CSV.
 
@@ -578,8 +674,11 @@ without a current sidecar → "Update offline data"; (c) HSK or no band data →
   `data/word_bands/serving_band_<ladder>_<lang>.csv` (D9, P0) — the tracked serving population.
 - `zerotohero-python-server/import_dict_to_sqlite.py` — the reproducible dictionary DB build; its
   output defines the pruned population, so the band artifact is regenerated after it.
-- `zerotohero-python-server/routes/word_list.py` — `build_cefr_index` / `_resolve_entries` (sidecar
-  population, reused rather than reimplemented).
+- `zerotohero-python-server/routes/word_list.py` — `build_cefr_index` / `_resolve_entries` (CEFR
+  sidecar population) and `build_hsk_index` / `_pick_entry` / `read_hsk_roster` (HSK roster rows),
+  reused rather than reimplemented.
+- `zerotohero-python-server/data/dictionaries/hsk_3.0_2025.csv`, `hsk_2010.csv` — the tracked HSK
+  syllabi that the `zh`/`lzh` sidecar carries (no new data source).
 - `zerotohero-python-server/routes/dictionary.py` — `_build_precompiled_db_gz`, remote-cache patterns,
   `/dictionary/download/languages`.
 - `zerotohero-python-server/utils_dictionary.py` — `_load_word_bands`, `_is_vocabulary_entry`,
