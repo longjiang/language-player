@@ -128,12 +128,12 @@ node apps/chrome-extension/build.mjs
 # Create upload ZIP (manifest.json must be at ZIP root)
 VERSION=$(node -p "require('./apps/chrome-extension/manifest.json').version")
 rm -rf /tmp/lp-ext-pkg && mkdir -p /tmp/lp-ext-pkg
-cp -R apps/chrome-extension/{manifest.json,src,dist,_locales,icons} /tmp/lp-ext-pkg/
+cp -R apps/chrome-extension/{manifest.json,src,dist,_locales,icons,fonts} /tmp/lp-ext-pkg/
 cd /tmp/lp-ext-pkg && rm -rf src/content.js   # legacy dead file
 zip -r -X /tmp/language-player-extension-v$VERSION.zip . -x "*.DS_Store"
 ```
 
-**ZIP contents**: `manifest.json`, `src/`, `dist/` (content.js, content.css, netflix-main-world.js, lang-names.json, popup-options.js), `_locales/` (18), `icons/`.
+**ZIP contents**: `manifest.json`, `src/`, `dist/` (content.js, content.css, netflix-main-world.js, lang-names.json, popup-options.js), `_locales/` (18), `icons/`, `fonts/` (the phonetic WOFF2 plus its OFL licence). `fonts/` was missing from this list until 2026-12-09 — see [ARCH-029 § 6.2](../arch/029-production-deployment-runbook.md).
 
 Built ZIP: `/tmp/language-player-extension-v1.0.77.zip` (373 KB, 2026-08-12).
 

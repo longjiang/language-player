@@ -764,9 +764,20 @@ to those need a new ZIP + resubmit but no build step.
 ```bash
 VERSION=$(node -p "require('./apps/chrome-extension/manifest.json').version")
 rm -rf /tmp/lp-ext-pkg && mkdir -p /tmp/lp-ext-pkg
-cp -R apps/chrome-extension/{manifest.json,src,dist,_locales,icons} /tmp/lp-ext-pkg/
+cp -R apps/chrome-extension/{manifest.json,src,dist,_locales,icons,fonts} /tmp/lp-ext-pkg/
 cd /tmp/lp-ext-pkg && rm -rf src/content.js   # legacy dead file
 zip -r -X /tmp/language-player-extension-v$VERSION.zip . -x "*.DS_Store"
+```
+
+**`fonts/` is required** (added 2026-12-09 to this list): every `dist/*.css`
+resolves `@font-face` to `<root>/fonts/LPPhonetic-Regular.woff2`, the manifest
+lists it in `web_accessible_resources`, and the SIL OFL licence file ships with
+it. Copying only the five directories above produced a ZIP that installed and
+loaded but silently lost the phonetic font for rare Han codepoints. Before
+uploading, check that every path the manifest references is in the ZIP:
+
+```bash
+unzip -l /tmp/language-player-extension-v$VERSION.zip | grep -E "manifest.json|fonts/"
 ```
 
 ### 6.3 Upload & publish (browserless API, since 2026-08-16)
