@@ -4,7 +4,7 @@
 
 - **Spec ID**: SPEC-084
 - **Feature**: Port SPEC-033 (native text selection → dictionary popup) to `apps/mobile/`, matching `apps/web`
-- **Status**: implemented (all 6 tasks, commits `12cedf42`…`e827735a`; **revised 2026-09-07** — the native selection context menu is now the tooltip, per the SPEC-033 tooltip revision; **revised 2026-09-11** — a release that ends a selection gesture no longer also opens the token popup; **device verification completed 2026-12-10** — see § Implementation Status)
+- **Status**: implemented (all 6 tasks, commits `12cedf42`…`e827735a`; **revised 2026-09-07** — the native selection context menu is now the tooltip, per the SPEC-033 tooltip revision; **revised 2026-09-11** — a release that ends a selection gesture no longer also opens the token popup; **revised 2026-12-10** — a tap on the live selection or its handles no longer opens a token popup, so grabbing a handle can't destroy the selection; **device verification completed 2026-12-10** — see § Implementation Status)
 - **Created**: 2026-08-18
 - **ROADMAP Phase**: Mobile parity — Reading / Media / Vocab
 - **Web ref**: SPEC-033 (`docs/specs/033-selection-actions.md`), web sources `apps/web/src/hooks/use-selection-popup.ts`, `apps/web/src/components/tokenized-text.tsx`, `apps/web/src/components/dictionary-popup.tsx`, `apps/web/src/components/selection-tooltip.tsx`, shared `packages/utils/src/sentence.ts` (`sentenceContaining`), `packages/utils` `mergePhraseTokens` (already consumed by mobile)
@@ -39,6 +39,62 @@ The suppression logs to the native console; in Metro the fix is observable as th
 |---|---|---|
 | iOS (`RubyTextParagraphView.swift`) | `e803b44f` | cause confirmed from device logs; fix pending the same manual check on a dev build |
 | Android (`RubyTextParagraphView.kt`) | `21a9f6e8` | mechanism mirrored from the iOS evidence; **not** reproduced from Android logs — pending manual check |
+
+## Revision 2026-12-10 — a handle grab is not a token tap
+
+**Bug (iOS, reported from the web reader):** after selecting a range, dragging the
+right handle to extend the selection sometimes made the whole selection disappear
+instead of expanding it. About one attempt in two failed.
+
+**Cause**, confirmed from device logs (Metro, `[LP Mobile]`). The selection was
+destroyed by a **token tap**, not by the drag. With `觀測紀錄` selected (offsets
+39–43) the right handle sits between it and `以來`, and a handle grab was
+delivered to `handleTap` as a tap:
+
+```
+SELECTION-TRACK start=39 end=43 len=4 t=…
+POPUP-TRIGGER=tap word="以來" index=23 sinceSelectionMs=1882 lastSelection=39-43
+```
+
+Why it is a tap at all: a native selection handle sits ON its boundary, so
+grabbing the right handle is a touch at the insertion point `NSMaxRange(selection)`
+— the character under the finger resolves to the **first unselected** one (`以來`
+starts exactly at the selection end), and the left handle resolves to the
+character before `selection.location`. The 2026-09-11 guard only drops a tap whose
+touch *created* the selection; a later touch that grabs the handle (or lands just
+beside the knob) is a stationary / sub-slop release, so by movement alone it is a
+legitimate tap. It opened the token popup for the neighbouring token, and
+`handlePressWord`'s `clearSelectionNonce` collapsed the selection. That is the
+"some of the time": landing on the knob starts the drag, landing beside it fires
+the tap.
+
+**Fix (both platforms):** a tap whose UTF-16 offset falls inside the live
+selection or in a handle grab zone (the selected text, one character past
+`selectionEnd`, and the character before `selectionStart`) is **not** a token tap
+— it is ignored, so the native selection survives and the drag continues. A tap on
+**any other word** is unchanged: it still opens that token's popup and clears the
+selection (§ Test Plan "Tap after a selection"). A short post-collapse grace window
+also covers UIKit/Android collapsing the selection on the grab touch-down before
+the tap is recognized. Suppression logs
+`token tap ignored — offset … is inside/next to the live selection`.
+
+| Platform | File | Functions |
+|---|---|---|
+| iOS | `apps/mobile/modules/ruby-text/ios/RubyTextParagraphView.swift` | `isInLiveSelectionGrabZone`, `handleTap`, `textViewDidChangeSelection` |
+| Android | `apps/mobile/modules/ruby-text/android/src/main/java/expo/modules/rubytext/RubyTextParagraphView.kt` | `isInLiveSelectionGrabZone`, `onTouchEvent`, `onSelectionChanged` |
+
+**Diagnostics added with the fix (Debug/dev builds only):** a collapsed selection
+change logs the range it collapsed from and how long it had been live; a
+`rebuild()` while a selection is live logs that re-applying the text will collapse
+it; `collapseSelection()` logs the `clearSelection` nonce. A repeat "the selection
+went away" report can then be attributed to a tap, the JS clear-nonce, or a
+re-render without another guess (this is how the 2026-09-11 and 2026-12-10 causes
+were found).
+
+**Verification (device, 2026-12-10):** to be confirmed on the next dev build —
+select a range, grab the right handle and drag: the selection extends and the
+`token tap ignored — offset … is inside/next to the live selection` line appears
+instead of `POPUP-TRIGGER=tap`.
 
 ## Overview
 
@@ -166,8 +222,8 @@ them (see § Implementation Status). They stay here as the record of what was
 risky, not as work remaining.
 
 1. **iOS tap vs selection arbitration** (Task 1.4) — the highest-risk item; **cause found and fixed 2026-09-11** (`e803b44f`, mirrored on Android in `21a9f6e8`). Taps were never starved: the release that ended a selection was *also* read as a tap, so a one-character selection opened the popup over the menu. **Device re-verification passed 2026-12-10** — see the 2026-09-11 revision.
-2. **RN plain-path tap/select coexistence** (Task 4.6) — `selectable` Text swallowing nested `onPress` on either platform would force the "selection supersedes taps" compromise.
-3. **Android TextView in ScrollView** — long-press selection vs the reader's scroll gestures; standard Android behavior is workable (page-flip pan is a horizontal gesture, so conflict should be minimal). **Verified on device 2026-12-10.**
+2. **RN plain-path tap/select coexistence** (Task 4.6) — `selectable` Text swallowing nested `onPress` on either platform would force the "selection supersedes taps" compromise. **Narrowed 2026-12-10:** selection supersedes taps only on the live selection and a one-character grab margin around its handles — the 2026-12-10 fix. Taps on every other word still open their popup (the "no dead zone" half of the row is kept for them).
+3. **Android TextView in ScrollView** — long-press selection vs the reader's scroll gestures; standard Android behavior is workable (page-flip pan is a horizontal gesture, so conflict should be minimal). **Verified on device 2026-12-10.** Observed while diagnosing the 2026-12-10 bug: the reader's page-turn pan can activate during a handle drag (`👉 swipe snap back dx=22`) without turning the page; it did not destroy the selection, so it is left as-is until a report says otherwise.
 4. **Android callout suppression** (`setCustomSelectionActionModeCallback`) — the empty callback must not remove the selection handles on the target Android version range. **Verified on device 2026-12-10.**
 5. **Selection text fidelity** — script-converted / phonetics-replaced display: selection captures displayed glyphs as the lookup term (web parity, SPEC-033 §States "Edge cases"), offset map handles the mapping; substring fallback covers map failures.
 6. **Line grid** (AlignedTranslation baseline alignment) stays iOS-only — Android already falls back to the plain column; the rewrite does not add Android line grids (out of scope).
@@ -187,6 +243,7 @@ All six tasks are implemented and committed; `tsc --noEmit` (apps/mobile) and th
 | 2026-09-11 — selection-release guard (iOS) | `e803b44f` | Yes (Swift) |
 | 2026-09-11 — selection-release guard (Android parity) | `21a9f6e8` | Yes (Kotlin) |
 | 2026-09-11 — popup-trigger diagnostics (JS, temporary) | `37b8c84f` | — |
+| 2026-12-10 — handle-grab guard: a tap inside/next to the live selection is not a token tap (both platforms) | this change | Yes (Swift + Kotlin) |
 
 **Notable implementation finding (vs spec draft):** this RN version's `Text` has no `onSelectionChange` (TextInput only), so the plain RN-Text path cannot host selection. `selectionDictionary` therefore routes word-replace / phonetics-off contexts through the native paragraph view as well (line box without the reading slot), making the paragraph view the single selection host on both platforms. Byeonggi remains suppressed in selection-enabled selectable paths so native offsets equal `displayTexts` + indent exactly.
 
@@ -202,10 +259,17 @@ All six tasks are implemented and committed; `tsc --noEmit` (apps/mobile) and th
   |---|---|---|
   | Ruby paragraph (ja book) | long-press select → native menu (Copy / Read Aloud / Look Up); Look Up → popup; tap still works; no Select All | same after Task 2 rewrite; no Select All |
   | **Single-character selection** (2026-09-11 fix) | long-press ONE character → native menu only, NO dictionary popup; Look Up → popup; Read Aloud → speaks that character | same |
-  | **Tap after a selection** (no dead zone) | with a selection up, tap another word → its token popup opens and the selection clears | same |
+  | **Handle drag** (2026-12-10 fix) | select a range, then grab the right handle and drag: the selection **extends** and never disappears; same for the left handle; the selection highlight/menu stay up during the drag | same |
+  | **Tap after a selection** (no dead zone) | with a selection up, tap a word that is not inside/adjacent to the selection → its token popup opens and the selection clears. A tap **on the selection or its handles** does nothing (it is the grab/dismiss gesture, not a lookup) — one character beyond either end is also treated as part of the selection | same |
   | Plain path (phonetics off) | select → popup | select → popup |
   | extractPhrases | Phrases cards + pronunciation | same |
   | Supersede | selection closes token popup & vice versa | same |
   | Save from selection | phrase retokenization highlights the saved phrase | same |
 - **Regression**: ruby rendering (readings position, line height, saved-word highlight) unchanged on both platforms; reader page-turn pan unaffected; plain tap-to-lookup on a word with no selection up unchanged.
 - **Log check for the 2026-09-11 fix** (Metro, `[LP Mobile]`): a single-character long-press emits `SELECTION-TRACK … len=1` and then **no** `POPUP-TRIGGER=tap` (and no `SELECTION-ACTION` unless the menu item is tapped). Before the fix the same gesture emitted `POPUP-TRIGGER=tap` with a small `sinceSelectionMs`. A genuine quick tap still emits `POPUP-TRIGGER=tap` with `sinceSelectionMs=none`.
+- **Log check for the 2026-12-10 fix** (Xcode/simulator console, native `[LP Mobile] [RubyTextParagraph]`):
+  grabbing a handle emits `token tap ignored — offset … is inside/next to the live selection …`
+  and **no** Metro `POPUP-TRIGGER=tap` follows the `SELECTION-TRACK` lines. If the selection
+  still disappears, the new `selection collapsed from … after …ms` /
+  `collapseSelection (clearSelection nonce …)` / `rebuild with a live selection …` lines say
+  which path did it.

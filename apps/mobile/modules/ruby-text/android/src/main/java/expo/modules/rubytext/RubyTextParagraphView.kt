@@ -34,6 +34,7 @@ import expo.modules.kotlin.viewevent.EventDispatcher
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** One tappable text run inside a paragraph-level ruby renderer. */
@@ -174,6 +175,21 @@ class RubyTextParagraphView(context: Context, appContext: AppContext) : AppCompa
    *  that ENDED a selection gesture from a genuine token tap. Mirrors iOS's
    *  `TokenTapGesture.touchDownTime` / `lastSelectionChangeTime`. */
   private var lastSelectionChangeTime = 0L
+  /** Last NON-collapsed selection range (start, end). Kept after a collapse:
+   *  TextView can collapse the selection on the touch-down that starts a handle
+   *  grab, before the tap is delivered, and the 2026-12-10 report needs that
+   *  range to tell "tap on the handle" apart from "tap on another word".
+   *  Mirrors iOS `lastLiveSelection`. */
+  private var lastLiveSelectionStart = -1
+  private var lastLiveSelectionEnd = -1
+  /** `SystemClock.uptimeMillis()` of the last collapsed selection change. A tap
+   *  that arrives shortly after is the touch that collapsed it (a handle grab),
+   *  not a tap on a word — see [isInLiveSelectionGrabZone]. */
+  private var lastSelectionCollapseTime = 0L
+  /** Whether the selection is (or was, until the change being handled) live.
+   *  Keeps the collapse diagnostic to one line per collapse instead of one per
+   *  collapsed event (every tap moves the caret and collapses the range). */
+  private var hadLiveSelection = false
 
   private fun dp(value: Float): Float = value * density
 
@@ -250,6 +266,10 @@ class RubyTextParagraphView(context: Context, appContext: AppContext) : AppCompa
     val start = selectionStart
     val end = selectionEnd
     if (start >= 0 && end >= 0 && start != end) {
+      Log.i(
+        "LP Mobile",
+        "[RubyText] collapseSelection (clearSelection nonce $clearSelection) — collapse requested by JS"
+      )
       // TextView.setSelection is not exposed on this compile stub; the
       // static Selection helper is the equivalent buffer-level operation
       // (TextView.setSelection(int) delegates to it internally).
@@ -267,8 +287,63 @@ class RubyTextParagraphView(context: Context, appContext: AppContext) : AppCompa
       // selection gesture so its release is not also read as a token tap
       // (see onTouchEvent).
       lastSelectionChangeTime = SystemClock.uptimeMillis()
+      lastLiveSelectionStart = min(selStart, selEnd)
+      lastLiveSelectionEnd = max(selStart, selEnd)
+      hadLiveSelection = true
       onSelection(mapOf("start" to selStart, "end" to selEnd))
+    } else if (hadLiveSelection) {
+      // Diagnostic: a collapse is exactly how a selection is lost. Log what it
+      // collapsed from and how long it had been stable so the next "the
+      // selection went away" report is attributable (tap elsewhere, a
+      // clearSelection nonce, or a native gesture) without guessing. Only the
+      // live→collapsed transition is logged: every later tap keeps the range
+      // collapsed and must not repeat the line.
+      hadLiveSelection = false
+      lastSelectionCollapseTime = SystemClock.uptimeMillis()
+      Log.i(
+        "LP Mobile",
+        "[RubyText] selection collapsed from $lastLiveSelectionStart..<$lastLiveSelectionEnd after " +
+          "${lastSelectionCollapseTime - lastSelectionChangeTime}ms"
+      )
     }
+  }
+
+  /** True when [offset] belongs to the LIVE selection (its text or one of its
+   *  two handle grab points) rather than to a word.
+   *
+   *  Android's selection handles sit ON the selection's boundaries: the right
+   *  handle is grabbed at the insertion point `selectionEnd`, so the character
+   *  under the finger resolves to the FIRST UNSELECTED one (e.g. with
+   *  觀測紀錄 selected, the handle is grabbed on the 來 of 以來 — the token that
+   *  starts exactly at the selection end); the left handle resolves to the
+   *  character just before `selectionStart`.
+   *
+   *  The 2026-09-11 guard only drops the release that *created* a selection. A
+   *  later touch that grabs a handle (or lands just beside the knob) is a
+   *  stationary / sub-slop release — movement alone still makes it a valid tap —
+   *  so it opened a token popup for that neighbouring character, and the
+   *  popup's `clearSelection` collapsed the selection mid-drag. That is the
+   *  2026-12-10 report (iOS confirmed from device logs; the mechanism is
+   *  identical here). A tap on any OTHER word is deliberately unaffected: it
+   *  still opens that token's popup and clears the selection (SPEC-084). */
+  private fun isInLiveSelectionGrabZone(offset: Int): Boolean {
+    val start = selectionStart
+    val end = selectionEnd
+    if (start >= 0 && end >= 0 && start != end) {
+      val lo = min(start, end)
+      val hi = max(start, end)
+      return offset in (lo - 1)..hi
+    }
+    // TextView may collapse the selection on the grab touch-down before the tap
+    // is delivered: a tap that resolves into the range we JUST lost is still
+    // that grab. The window is short so an old, dismissed selection can never
+    // make a word un-tappable.
+    if (lastLiveSelectionStart >= 0 &&
+      SystemClock.uptimeMillis() - lastSelectionCollapseTime < 2000L
+    ) {
+      return offset in lastLiveSelectionStart..lastLiveSelectionEnd
+    }
+    return false
   }
 
   /** Emit the base-text line grid once the view's own layout is up to date —
@@ -345,13 +420,24 @@ class RubyTextParagraphView(context: Context, appContext: AppContext) : AppCompa
           val layout = layout
           if (layout != null) {
             val offset = characterOffsetAt(layout, event.x, event.y)
-            val run = runAt(offset)
-            if (run?.tappable == true) {
+            // A tap on the selection itself or on/near one of its handles is a
+            // selection interaction, not a word lookup: opening a popup here
+            // collapses the selection the user is still adjusting (2026-12-10
+            // report). Mirrors iOS `handleTap`.
+            if (isInLiveSelectionGrabZone(offset)) {
               Log.i(
                 "LP Mobile",
-                "[RubyText] paragraph tap x=${event.x.toInt()} y=${event.y.toInt()} offset=$offset token=${run.tokenId} text=\"${run.text}\""
+                "[RubyText] paragraph tap ignored — offset $offset is inside/next to the live selection $selStart..$selEnd; selection stays"
               )
-              onTokenTap(mapOf("tokenId" to run.tokenId))
+            } else {
+              val run = runAt(offset)
+              if (run?.tappable == true) {
+                Log.i(
+                  "LP Mobile",
+                  "[RubyText] paragraph tap x=${event.x.toInt()} y=${event.y.toInt()} offset=$offset token=${run.tokenId} text=\"${run.text}\""
+                )
+                onTokenTap(mapOf("tokenId" to run.tokenId))
+              }
             }
           }
         }
@@ -404,6 +490,16 @@ class RubyTextParagraphView(context: Context, appContext: AppContext) : AppCompa
   }
 
   private fun rebuild() {
+    // Diagnostic: setText re-creates the buffer and resets the selection, so a
+    // props-driven rebuild during a selection is another way the selection
+    // disappears. If a future report shows this line, the fix is to preserve
+    // (or skip) the text re-application, not the tap arbitration.
+    if (selectionStart >= 0 && selectionEnd >= 0 && selectionStart != selectionEnd) {
+      Log.i(
+        "LP Mobile",
+        "[RubyText] rebuild with a live selection $selectionStart..<$selectionEnd — re-applying the text collapses it"
+      )
+    }
     if (runs.isEmpty()) {
       runRanges = emptyList()
       setText("")

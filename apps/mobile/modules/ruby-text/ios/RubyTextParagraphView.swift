@@ -80,6 +80,19 @@ internal final class RubyTextParagraphView: ExpoView {
   /// non-collapsed changes are stamped: a tap that merely dismisses an old
   /// selection (the textView collapses it) must still count as a tap.
   private var lastSelectionChangeTime: CFTimeInterval = 0
+  /// Last NON-collapsed selection range (UTF-16). Kept after a collapse: UIKit
+  /// can collapse the selection on the touch-down that starts a handle grab,
+  /// before the tap is recognized, and the 2026-12-10 report needs that range
+  /// to tell "tap on the handle" apart from "tap on another word".
+  private var lastLiveSelection = NSRange(location: 0, length: 0)
+  /// CACurrentMediaTime() of the last collapsed selection change. A tap that
+  /// arrives shortly after is the touch that collapsed it (a handle grab), not
+  /// a tap on a word — see `isInLiveSelectionGrabZone`.
+  private var lastSelectionCollapseTime: CFTimeInterval = 0
+  /// Whether the selection is (or was, until the change being handled) live.
+  /// Keeps the collapse diagnostic to one line per collapse instead of one per
+  /// collapsed event (every tap moves the caret and collapses the range).
+  private var hadLiveSelection = false
   let onTokenTap = EventDispatcher()
   let onLineGrid = EventDispatcher()
   /// Selection changed (SPEC-084): { start, end } — UTF-16 offsets into the
@@ -144,6 +157,16 @@ internal final class RubyTextParagraphView: ExpoView {
   /// text blank even after the frame is set, so we re-apply once bounds exist.
   private var hasLaidOutText = false
 
+  /// Dev-build diagnostic channel for the selection / token-tap arbitration
+  /// (SPEC-084). Debug-only: a device build is the only way to reproduce touch
+  /// behavior, and these lines are how a "the selection disappeared" report is
+  /// attributed to a tap, a clear-nonce, or a re-render without guessing.
+  static func log(_ message: String) {
+#if DEBUG
+    print("[LP Mobile] [RubyTextParagraph] \(message)")
+#endif
+  }
+
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
     RubyTextParagraphView.lastDiagnosticsView = self
@@ -200,6 +223,7 @@ internal final class RubyTextParagraphView: ExpoView {
   /// (web clear() parity — SPEC-084 Task 1.3).
   private func collapseSelection() {
     guard textView.selectedRange.length > 0 else { return }
+    Self.log("collapseSelection (clearSelection nonce \(clearSelection)) — collapse requested by JS")
     textView.selectedRange = NSRange(location: NSMaxRange(textView.selectedRange), length: 0)
   }
 
@@ -279,6 +303,41 @@ internal final class RubyTextParagraphView: ExpoView {
     return lastSelectionChangeTime >= tokenTap.touchDownTime
   }
 
+  /// True when a tap at `offset` belongs to the LIVE selection (its text or one
+  /// of its two handle grab points) rather than to a word.
+  ///
+  /// The native selection handles sit ON the selection's boundaries: grabbing
+  /// the RIGHT handle is a touch at the insertion point `NSMaxRange(selection)`,
+  /// so the character under the finger resolves to the FIRST UNSELECTED one
+  /// (e.g. with 觀測紀錄 selected, the handle is grabbed on the 來 of 以來 —
+  /// the token that starts exactly at the selection end). Grabbing the LEFT
+  /// handle resolves to the character just before `selection.location`.
+  ///
+  /// The 2026-09-11 guard only drops the release that *created* a selection. A
+  /// later touch that grabs a handle (or lands just beside the knob) is a
+  /// stationary / sub-slop release — movement alone still makes it a valid tap —
+  /// so it opened a token popup for that neighbouring character, and the
+  /// popup's `clearSelection` collapsed the selection mid-drag. That is the
+  /// 2026-12-10 report: "dragging the right handle sometimes makes the
+  /// selection go away instead of extending it" (confirmed from device logs:
+  /// `SELECTION-TRACK 39-43` → `POPUP-TRIGGER=tap word="以來" lastSelection=39-43`).
+  ///
+  /// A tap on any OTHER word is deliberately unaffected: it still opens that
+  /// token's popup and clears the selection (SPEC-084 Test Plan).
+  private func isInLiveSelectionGrabZone(offset: Int) -> Bool {
+    let sel = textView.selectedRange
+    if sel.length > 0 {
+      return offset >= sel.location - 1 && offset <= NSMaxRange(sel)
+    }
+    // UIKit may collapse the selection on the grab touch-down, before the tap
+    // is recognized: a tap that resolves into the range we JUST lost is still
+    // that grab. The window is short so an old, dismissed selection can never
+    // make a word un-tappable.
+    guard lastLiveSelection.length > 0,
+          CACurrentMediaTime() - lastSelectionCollapseTime < 2.0 else { return false }
+    return offset >= lastLiveSelection.location && offset <= NSMaxRange(lastLiveSelection)
+  }
+
   @objc
   private func handleTap(_ gesture: UITapGestureRecognizer) {
     // A release that ended a SELECTION gesture must not also open a token
@@ -294,11 +353,19 @@ internal final class RubyTextParagraphView: ExpoView {
     // 721 ms later by POPUP-TRIGGER=tap with no SELECTION-ACTION.
     if selectionEstablishedDuringCurrentTouch {
       let sel = textView.selectedRange
-      print("[LP Mobile] [RubyTextParagraph] token tap ignored — release ended a selection gesture (selection \(sel.location)..<\(NSMaxRange(sel))); native menu stays up")
+      Self.log("token tap ignored — release ended a selection gesture (selection \(sel.location)..<\(NSMaxRange(sel))); native menu stays up")
       return
     }
     let point = gesture.location(in: textView)
     guard let offset = characterOffset(at: point) else { return }
+    // A tap on the selection itself or on/near one of its handles is a
+    // selection interaction, not a word lookup: opening a popup here collapses
+    // the selection the user is still adjusting (2026-12-10 report).
+    if isInLiveSelectionGrabZone(offset: offset) {
+      let sel = textView.selectedRange
+      Self.log("token tap ignored — offset \(offset) is inside/next to the live selection \(sel.location)..<\(NSMaxRange(sel)) (last live \(lastLiveSelection.location)..<\(NSMaxRange(lastLiveSelection))); selection stays")
+      return
+    }
     // A tap in the empty space past the last glyph resolves to the text end
     // (offset == total). Don't open a token popup from an empty-space tap —
     // the surrounding RN Pressable seeks the line instead. Taps ON a glyph
@@ -307,11 +374,11 @@ internal final class RubyTextParagraphView: ExpoView {
     // at/past the end caret; see the geometry commentary above.)
     let total = runs.reduce(0) { $0 + ($1.text as NSString).length }
     guard offset < total else {
-      print("[LP Mobile] [RubyTextParagraph] empty-space tap x=\(Int(point.x)) y=\(Int(point.y)) offset=\(offset) total=\(total) — ignoring (no token popup)")
+      Self.log("empty-space tap x=\(Int(point.x)) y=\(Int(point.y)) offset=\(offset) total=\(total) — ignoring (no token popup)")
       return
     }
     guard let run = run(atUtf16Offset: offset), run.tappable else { return }
-    print("[LP Mobile] [RubyTextParagraph] tap x=\(Int(point.x)) y=\(Int(point.y)) offset=\(offset) token=\(run.tokenId) text=\"\(run.text)\"")
+    Self.log("tap x=\(Int(point.x)) y=\(Int(point.y)) offset=\(offset) token=\(run.tokenId) text=\"\(run.text)\"")
     onTokenTap(["tokenId": run.tokenId])
   }
 
@@ -377,6 +444,13 @@ internal final class RubyTextParagraphView: ExpoView {
   }
 
   private func rebuild() {
+    // Diagnostic: re-assigning `attributedText` resets `selectedRange`, so a
+    // props-driven rebuild during a selection is another way the selection
+    // disappears. If a future report shows this line, the fix is to preserve
+    // (or skip) the text re-application, not the tap arbitration.
+    if textView.selectedRange.length > 0 {
+      Self.log("rebuild with a live selection \(textView.selectedRange.location)..<\(NSMaxRange(textView.selectedRange)) — re-applying the attributed text collapses it")
+    }
     attributedString = makeAttributedString()
     hasLaidOutText = false
     if bounds.width > 0, bounds.height > 0 {
@@ -633,11 +707,26 @@ extension RubyTextParagraphView: UITextViewDelegate {
   /// dictionary popup — the native edit menu is the tooltip.
   func textViewDidChangeSelection(_ textView: UITextView) {
     let sel = textView.selectedRange
-    guard sel.length > 0 else { return }
+    guard sel.length > 0 else {
+      // Diagnostic: a collapse is exactly how a selection is lost. Log what it
+      // collapsed from and how long it had been stable so the next "the
+      // selection went away" report is attributable (tap elsewhere, a
+      // clearSelection nonce, or a native gesture) without guessing. Only the
+      // live→collapsed transition is logged: every later tap keeps the range
+      // collapsed and must not repeat the line.
+      if hadLiveSelection {
+        hadLiveSelection = false
+        lastSelectionCollapseTime = CACurrentMediaTime()
+        Self.log("selection collapsed from \(lastLiveSelection.location)..<\(NSMaxRange(lastLiveSelection)) after \(Int((lastSelectionCollapseTime - lastSelectionChangeTime) * 1000))ms")
+      }
+      return
+    }
     // Stamp only NON-collapsed changes: this is what marks the current touch
     // as a selection gesture so its release is not also read as a token tap
     // (see selectionEstablishedDuringCurrentTouch).
     lastSelectionChangeTime = CACurrentMediaTime()
+    lastLiveSelection = sel
+    hadLiveSelection = true
     onSelection(["start": sel.location, "end": sel.location + sel.length])
   }
 
