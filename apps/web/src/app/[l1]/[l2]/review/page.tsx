@@ -66,6 +66,7 @@ import {
   type SrsFields,
   type DictionaryEntry,
   type SavedLexicalItemRecord,
+  resolveSavedWordSource,
 } from '@langplayer/shared';
 import { useSettingsContext } from '@/providers/settings-provider';
 import { useSubscriptionContext } from '@/providers/subscription-provider';
@@ -1454,6 +1455,36 @@ export default function ReviewPage() {
 
   const currentCard = cards[currentIndex];
   const currentCardState = currentCard ? fsrs.getCardState(currentCard.srs) : null;
+
+  // Diagnostic (SPEC-066 source attribution): which source line the card will
+  // render, and the fields it was resolved from — logged once per card. Mobile
+  // emits the same shape in its `[srs] context-loaded` line, so a web/mobile
+  // parity report can be confirmed from logs on both surfaces rather than
+  // inferred (a video title with no `youtube_id` — a Netflix page saved via the
+  // extension — used to be dropped on mobile).
+  const lastSourceLogRef = useRef('');
+  useEffect(() => {
+    const word = currentCard?.word;
+    if (!word?.id) return;
+    const ctx = word.context;
+    const info = resolveSavedWordSource(ctx);
+    const shape = [
+      word.id, info.kind, info.title ?? '', info.replayable,
+      ctx?.videoTitle ?? '', ctx?.youtube_id ?? '', ctx?.textTitle ?? '',
+    ].join('|');
+    if (shape === lastSourceLogRef.current) return;
+    lastSourceLogRef.current = shape;
+    log('[SRS] context source', {
+      wordId: word.id,
+      kind: info.kind,
+      title: info.title ?? null,
+      replayable: info.replayable,
+      videoTitle: ctx?.videoTitle ?? null,
+      youtubeId: ctx?.youtube_id ?? null,
+      textTitle: ctx?.textTitle ?? null,
+    });
+  }, [currentCard?.word.id, currentCard?.word.context]);
+
   // The behavior mode for the CURRENT card: 'mixed' resolves to choose for new
   // cards, scrabble for a card reviewed exactly once, and spell for a card
   // reviewed more than once (SPEC-066 mixed mode).

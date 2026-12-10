@@ -94,6 +94,7 @@ import {
   type LemmatizedToken,
   type SavedWordContext,
   PLATFORM_LINKS,
+  resolveSavedWordSource,
 } from '@langplayer/shared';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PYTHON_API_URL } from '@/lib/api-url';
@@ -1765,11 +1766,26 @@ export default function ReviewScreen() {
     const highlightTerms = Array.from(new Set(
       [...instanceForms, ...(card.word.forms ?? []), card.word.head ?? ''].filter(Boolean),
     ));
+    // Which source attribution the card will render, and the fields it was
+    // resolved from. `SavedWordSource` is the only consumer; logging the
+    // resolution (not the component's render) keeps one line per card and lets
+    // a web/mobile parity report be confirmed against both surfaces instead of
+    // inferred (a video title with no `youtube_id` used to be dropped here).
+    const latestContext = instances[instances.length - 1]?.context ?? card.word.context;
+    const sourceInfo = resolveSavedWordSource(latestContext);
     log('[srs] context-loaded', {
       wordId: card.word.id,
       head: wordLabel(card.word),
       count: instances.length,
       hasSavedTranslation: instances.some((inst) => !!inst.context.translation),
+      source: {
+        kind: sourceInfo.kind,
+        title: sourceInfo.title ?? null,
+        replayable: sourceInfo.replayable,
+        videoTitle: latestContext?.videoTitle ?? null,
+        youtubeId: latestContext?.youtube_id ?? null,
+        textTitle: latestContext?.textTitle ?? null,
+      },
       highlight: {
         highlightTerms,
         contextText: instances[instances.length - 1]?.context.text ?? null,

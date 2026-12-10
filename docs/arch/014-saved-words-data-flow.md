@@ -443,7 +443,7 @@ SavedWordsPage                  (apps/web/src/app/[l1]/[l2]/saved-words/page.tsx
 | **Definition** | `InlineDefinition` component (see below) |
 | **Pronunciation** | `InlineDefinition` component (see below) |
 | **Context line** | `safeCtx.text` (truncated, with `…` prefix/suffix), only when `≠ head` |
-| **Source** | `SavedWordSource` — reads `context.youtube_id`/`videoTitle` vs `textTitle` |
+| **Source** | `SavedWordSource` — reads `context.youtube_id`/`videoTitle` vs `textTitle`, resolved once by the shared `resolveSavedWordSource()` (`packages/shared/src/saved-word-context.ts`): a stored video title always renders (even without a `youtube_id`), the book title is the fallback, and only replayability depends on `youtube_id` (SPEC-066) |
 | **SRS dot** | Rendered by the shared `DictionaryEntryCard` (compact + full, both apps) via `@langplayer/utils` `getSrsReviewStatus(useSrs().getCard(l2, word.id))` — blue/red/green matching the review page |
 
 > **Saved-context playback (2026-09-xx).** When a saved word's context is from a

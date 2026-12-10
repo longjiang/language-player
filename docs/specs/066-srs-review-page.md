@@ -619,7 +619,15 @@ snapshot**:
   render path, parity added 2026-08-24; the cross-boundary split is web-only
   for now — see SPEC-033 Open Questions).
 - A text-action menu (copy / speak / AI explain / translate) on the context.
-- Source attribution (video/book title + localized date).
+- Source attribution (video/book title + localized date). Attribution is
+  resolved by the shared `resolveSavedWordSource()`
+  (`packages/shared/src/saved-word-context.ts`) so web and mobile agree: a
+  stored video title is rendered **even when the context carries no
+  `youtube_id`** (a Netflix page saved through the Chrome extension, or the web
+  player's overlay band), the book/reader title is the fallback when no video
+  title is stored, and the date alone is shown when neither exists. The play
+  affordance is independent of the title and appears only with a `youtube_id`
+  (see [Context playback](#context-playback-2026-09-xx)).
 - SRS info line: `{interval}d` (or "new") and reviewed count.
 - A "Show Definition" action to flip the card.
 - No tap-to-rate zones on the card — rating is only via the explicit buttons
@@ -670,6 +678,15 @@ The replayable video is built from the context with the shared
 `0`), returns `null` for non-video (book/reader) contexts, and is reused by
 both apps. No new player was added — the existing subs-search modal is
 refactored/reused as-is.
+
+**A title does not require a `youtube_id`.** Attribution and replayability are
+decided separately by `resolveSavedWordSource()`: the source line shows the
+stored video/book title with the localized date even when the context cannot be
+replayed (no `youtube_id` — e.g. a streaming-site page saved by the Chrome
+extension, which stores the page title but no video id, or the web player's
+overlay band). Only the play affordance depends on `youtube_id`. Mobile
+previously required both fields and dropped the title, showing the date alone
+(fixed 2026-12-10).
 
 ### Card back (after flip)
 
@@ -1546,6 +1563,7 @@ orphaned.
 | 19 | Scrabble keyboard-fill | Hidden `<input>`, reliable on any desktop keyboard | Hidden `TextInput` with `showSoftInputOnFocus={false}`; relies on hardware-keyboard support, whose availability/behaviour varies by device & OS | Both gate on `supportsScrabbleKeyboard` and use a hidden focused field that never summons the soft keyboard/IME; mobile is best-effort for physical keyboards (on-screen touch blocks remain the primary input there). Web's rate/reveal/undo shortcuts ignore this field's keystrokes. |
 | 20 | Scrabble tap/drag layer | Pointer events with pointer capture + a 5px drag threshold | `react-native-gesture-handler` `Exclusive(Pan(8px), Tap())` per tile, composed with the card's native scroll gesture | **Resolved (2026-09-15)** — the mobile tiles previously used `PanResponder`, which iOS cannot shield from the card's `ScrollView`: taps never reached a tile and a drag scrolled the card. Mobile now uses native recognizers and blocks the card's scroll gesture. |
 | 21 | Answer-input visibility with the software keyboard | Not applicable — a hardware keyboard has no overlay, and the browser scrolls a focused field into view | The spell answer row is pinned above the keyboard by a spacer of the keyboard's height (ADR-0047) | **Mobile-only by design.** The constraint only exists on touch devices: the mobile card's scroll viewport is as tall as the window, which the software keyboard overlays. Mobile no longer puts a typed answer at the end of scroll content for that reason; scrabble keeps its in-card placement because its tiles are dragged and it never summons the soft keyboard (disparity 20). |
+| 22 | Source attribution with no `youtube_id` | Rendered the stored video title with the date (`youtube_id || videoTitle`) | Required **both** `youtube_id` and `videoTitle`, and only rendered the video branch when a replayable video existed — so a context saved from a streaming site via the Chrome extension (title, no video id) or from the web player's overlay band showed the date alone | **Resolved (2026-12-10)** — attribution now comes from the shared `resolveSavedWordSource()`: video title → book title → date, independent of replayability; only the play affordance depends on `youtube_id`. Both review pages log the resolution as `[SRS] context source` / `[srs] context-loaded`'s `source` block. |
 
 ## Implementation Status (2026-08-11)
 
