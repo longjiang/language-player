@@ -494,17 +494,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         }
         sendResponse({ ok: true });
         return true;
-    } else if (request.action === "panelDiag") {
-        // TEMPORARY diagnostics relay: the side panel owns its own console,
-        // which is awkward to inspect while reproducing a playback bug. Forward
-        // the panel's diagnostic lines to the panel's tab so the content script
-        // can log them in the page console, where [SYNC]/[CUE]/[PUSH] already
-        // live. Remove together with the [SCROLL] instrumentation.
-        if (sidePanelTabId != null) {
-            chrome.tabs.sendMessage(sidePanelTabId, { action: 'panelDiag', text: request.text }).catch(() => {});
-        }
-        sendResponse({ ok: true });
-        return true;
     } else if (request.action === "closePanel") {
         // Video change (e.g. YouTube SPA navigation to another video): close
         // the side panel so a left-running autoplay doesn't keep the panel

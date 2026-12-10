@@ -513,8 +513,8 @@ function safeBuildPanelState(loadingL2) {
 /** Last panel state pushed, for the [PUSH] diagnostic trail. The side panel's
  *  scroll can only jump when the cue list length or the active index changes
  *  underneath it, so every such change is logged with both values. Together
- *  with the panel's own [SCROLL] lines (relayed here through panelDiag) this
- *  shows whether a jump originates in the content script or in the panel. */
+ *  this shows whether a scroll jump originates in the content script (cue list
+ *  or index changed) or in the panel's own layout. */
 let lastPushedSummary = { cues: -1, idx: -2, status: null };
 
 function pushPanelState(loadingL2) {
@@ -1774,15 +1774,6 @@ function startContentEntryScript() {
       requestSubtitleDetection({ retry: !!message.retry })
         .then(() => sendResponse({ ok: true }))
         .catch((err) => sendResponse({ ok: false, error: err?.message || 'detection failed' }));
-      return true;
-    }
-
-    // TEMPORARY diagnostics relay from the side panel (see background.js
-    // panelDiag). The panel's [SCROLL] lines are logged here so the transcript
-    // scroll decisions sit next to [SYNC]/[CUE]/[PUSH] in the page console.
-    if (message.action === 'panelDiag') {
-      log('[PANEL]', message.text);
-      sendResponse({ ok: true });
       return true;
     }
 

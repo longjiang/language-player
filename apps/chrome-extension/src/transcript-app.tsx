@@ -860,16 +860,13 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
   /** Dedupe for the [SCROLL] diagnostic line (see ensureActiveVisible). */
   const lastScrollLogRef = useRef('');
 
-  // ── TEMPORARY scroll diagnostics ─────────────────────────────────────────
-  // Reported defect: while playing, the transcript viewport drifts away from
-  // the active line and is only pulled back when the next cue's timestamp
-  // arrives. The panel owns its own console, so these lines are relayed through
-  // the background to the panel tab's content script, landing next to the
-  // content script's [SYNC]/[CUE]/[PUSH] trail in the page console. Remove
-  // together with those (see background.js panelDiag).
+  // ── Scroll decisions (panel console, LOG_LEVEL 3) ────────────────────────
+  // One deduped line per distinct scroll decision, so a future "the transcript
+  // stopped following the video" report can be diagnosed from the side panel's
+  // console instead of by instrumenting it again. The panel owns its own
+  // console; these lines are not relayed into the page.
   const diag = useCallback((text: string) => {
     log(text);
-    try { chrome.runtime.sendMessage({ action: 'panelDiag', text }).catch(() => {}); } catch {}
   }, []);
 
   /** Snapshot of the cue list's scroll geometry, plus where the active line sits
