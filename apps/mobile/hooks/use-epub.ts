@@ -43,11 +43,56 @@ import { subscribeEntity } from '@/lib/sync-engine';
 import type { TocItem } from '@/lib/epub-parser';
 import type { ContentBlock } from '@/lib/parse-markdown';
 import { log, logerr } from '@/lib/logger';
+import {
+  closePdf,
+  isPdfFileName,
+  openPdf,
+  renderPdfCover,
+  type PdfOutlineNode,
+} from '@/lib/pdf-reader';
 import { useT } from '@/hooks/use-t';
 import { isOfflineModeError } from '@/lib/offline-mode';
 
 /** One SHA-256 backfill per app session, however often the shelf reloads. */
 let bookIdMigrationStarted = false;
+
+/**
+ * An open PDF shelf entry (SPEC-089 / ADR-0061).
+ *
+ * PDFs are not parsed into a whole-book block stream: each page becomes
+ * markdown on demand through `/vision`, so the session carries only what the
+ * native renderer reported (page count, outline) plus the file handle's URI.
+ * `PdfReaderPanel` owns everything else (current page, its converted markdown).
+ */
+export interface PdfBookSession {
+  /** Local shelf handle (`EpubMeta.id`). */
+  id: string;
+  /** `file://` URI of the stored PDF. */
+  uri: string;
+  fileName: string;
+  pageCount: number;
+  outline: PdfOutlineNode[];
+  /** PDF metadata title, when the document carries one. */
+  title: string | null;
+}
+
+/**
+ * Local shelf handle for a picked file. `sanitizeEpubId` always appends
+ * `.epub`; a PDF handle must keep the right extension because
+ * `libraryFileUri(id)` reuses it as the stored file's name (SPEC-089).
+ */
+function bookHandleFor(displayName: string): string {
+  const handle = sanitizeEpubId(displayName);
+  return /\.pdf$/i.test(displayName) ? handle.replace(/\.epub$/i, '.pdf') : handle;
+}
+
+/** The id a skeleton card is keyed by: a zip shows its unwrapped `.epub` name. */
+function skeletonIdFor(fileName: string): string {
+  const isZip = /\.(epub\.)?zip$/i.test(fileName);
+  return bookHandleFor(
+    isZip ? `${fileName.replace(/\.epub\.zip$/i, '').replace(/\.zip$/i, '')}.epub` : fileName,
+  );
+}
 
 /**
  * The shelf upload stage of an import (SPEC-130 § Import progress, ADR-0058
@@ -65,6 +110,8 @@ export interface ImportedBookUpload {
   /** `file://` URI of the stored book. */
   fileUri: string;
   fileName: string;
+  /** `application/pdf` for PDFs; the shelf defaults to `application/epub+zip`. */
+  mime?: string;
   /** Language the book counts against on the shelf. */
   l2: string;
   title: string;
@@ -165,12 +212,18 @@ export interface UseEpubReturn {
   books: EpubSummary[];
   /** Id of the currently open book, or null when showing the bookshelf. */
   openBookId: string | null;
+  /** The open PDF session (SPEC-089), or null for an EPUB / the bookshelf.
+   *  When set, the reader screen renders `PdfReaderPanel` instead of the EPUB
+   *  paginated reader — PDFs have no whole-book block stream. */
+  pdfDoc: PdfBookSession | null;
   loading: boolean;
   /** Books currently being imported — the shelf renders a pulsating
    *  skeleton card per entry (title from the file name) until it lands. */
   importing: Array<{ id: string; fileName: string; phase: number }>;
-  /** Error message (already localized, or null). */
+  /** Error message (a translation key, or null). */
   error: string | null;
+  /** Value for the `{format}` placeholder of `msg.file_open_failed`, if any. */
+  errorFormat: 'PDF' | 'EPUB' | null;
   /** True when the reader was explicitly closed for this L2 (persisted) —
    *  the bookshelf must NOT auto-open the last book until a book is opened
    *  again (user request: closed stays closed across nav + relaunch). */
@@ -238,6 +291,8 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
   const t = useT();
   const [books, setBooks] = useState<EpubSummary[]>([]);
   const [openBookId, setOpenBookId] = useState<string | null>(null);
+  /** Open PDF session (SPEC-089). Mutually exclusive with `model`. */
+  const [pdfDoc, setPdfDoc] = useState<PdfBookSession | null>(null);
   const [loading, setLoading] = useState(false);
   /** In-flight imports (one skeleton card per picked file). Phase is the
    *  overall 0–1 progress over the import pipeline (copy → parse → cover → save
@@ -245,6 +300,9 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
    *  callback, so finer granularity isn't available. */
   const [importing, setImporting] = useState<Array<{ id: string; fileName: string; phase: number }>>([]);
   const [error, setError] = useState<string | null>(null);
+  /** Format named by `msg.file_open_failed` ("Could not open this PDF file."),
+   *  or null for messages that take no placeholder. */
+  const [errorFormat, setErrorFormat] = useState<'PDF' | 'EPUB' | null>(null);
   /** Set when an open attempt failed — a null `openBook` result alone is not a
    *  failure signal (a re-open of the already-open book also returns null). */
   const [openFailureId, setOpenFailureId] = useState<string | null>(null);
@@ -288,7 +346,12 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
   }, [l2Code]);
 
   const modelRef = useRef<EpubBookModel | null>(null);
+  /** Latest PDF session, for close() (which must not re-create on state change). */
+  const pdfDocRef = useRef<PdfBookSession | null>(null);
   const openBookIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    pdfDocRef.current = pdfDoc;
+  }, [pdfDoc]);
   const openLoadingRef = useRef(false);
   const migratedRef = useRef(false);
   /** Latest uploader, kept in a ref so `pickFile`'s identity (and therefore the
@@ -308,6 +371,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
     setCoverTapped(skipCover);
     setInitialLocation(resume);
     setError(null);
+      setErrorFormat(null);
     setOpenFailureId(null);
   }, []);
 
@@ -468,6 +532,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
     if (result.canceled || !result.assets?.length) return;
     const assets = result.assets;
     setError(null);
+      setErrorFormat(null);
 
     let importedCount = 0;
     // Content digests already seen in this batch, so two identical files picked
@@ -480,11 +545,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
     const phaseOf = (id: string, phase: number) =>
       setImporting((prev) => prev.map((it) => (it.id === id ? { ...it, phase } : it)));
     setImporting(assets.map((a) => ({
-      id: sanitizeEpubId(
-        /\.(epub\.)?zip$/i.test(a.name)
-          ? `${a.name.replace(/\.epub\.zip$/i, '').replace(/\.zip$/i, '')}.epub`
-          : a.name,
-      ),
+      id: skeletonIdFor(a.name),
       fileName: a.name,
       phase: 0,
     })));
@@ -499,11 +560,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
         let stagingPath: string | null = null;
         // Skeleton id is derived from the picked name (before any zip
         // unwrap) — hoisted so the catch block can drop the card on failure.
-        const skeletonId = sanitizeEpubId(
-          /\.(epub\.)?zip$/i.test(asset.name)
-            ? `${asset.name.replace(/\.epub\.zip$/i, '').replace(/\.zip$/i, '')}.epub`
-            : asset.name,
-        );
+        const skeletonId = skeletonIdFor(asset.name);
         try {
           const isZipName = /\.(epub\.)?zip$/i.test(asset.name);
           let displayName = isZipName
@@ -513,7 +570,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
           // re-uploaded, so pre-hash imports (stored under a non-hashed id)
           // update their handle in place instead of duplicating the entry.
           const existingEntry = books.find((b) => b.fileName === displayName);
-          const id = existingEntry ? existingEntry.id : sanitizeEpubId(displayName);
+          const id = existingEntry ? existingEntry.id : bookHandleFor(displayName);
           const dropSkeleton = () =>
             setImporting((prev) => prev.filter((it) => it.id !== skeletonId && it.id !== id));
           const dest = libraryFileUri(id);
@@ -587,10 +644,15 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
           // (title/author/TOC) + the cover — the heavy spine→blocks
           // conversion is deferred until the book is opened (openEpubBook).
           // This is why web import feels instant.
-          const m = await inspectEpubBook(dest, displayName);
+          // PDFs have no package to inspect: the title is the file name and the
+          // cover is page 1 rendered by the native module (SPEC-089/ADR-0061).
+          const isPdf = isPdfFileName(displayName);
+          const m = isPdf ? null : await inspectEpubBook(dest, displayName);
           phaseOf(skeletonId, 0.6);
-          let coverUrl = m.coverUrl;
-          if (coverUrl?.startsWith('file://')) {
+          let coverUrl = m?.coverUrl ?? null;
+          if (isPdf) {
+            coverUrl = await renderPdfCover(dest, id);
+          } else if (coverUrl?.startsWith('file://')) {
             // Persist the extracted cover next to the book (cacheDirectory
             // temp files can be purged). Both sides are already file:// URIs —
             // pass them through as-is (a second 'file://' prefix or a bare
@@ -620,8 +682,11 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
             // language sniffing.
             language: fallbackLanguage,
             coverUrl,
-            title: m.title,
-            author: m.author,
+            // 'epub' is the implicit default for legacy entries, so only PDFs
+            // write the field (web does the same).
+            ...(isPdf ? { format: 'pdf' as const } : {}),
+            title: m?.title ?? displayName.replace(/\.[^.]+$/, ''),
+            author: m?.author ?? '',
             lastLocation: null,
             // totalChars is only known after the full openEpubBook conversion;
             // it is filled in when the book is opened (openBook). Until then the
@@ -645,7 +710,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
           await loadBooks();
           // The parser's temp files are no longer needed — free them before the
           // upload so a large book is not held twice while it uploads.
-          await m.cleanup();
+          await m?.cleanup();
           // ── Upload stage (SPEC-130 / ADR-0058 decision 4) ──
           // The book is on the server by the time the bar completes. A failed
           // upload is not an import failure: the book stays usable locally and
@@ -659,6 +724,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
                 sha256: bookId,
                 fileUri: dest,
                 fileName: displayName,
+                mime: isPdf ? 'application/pdf' : undefined,
                 l2: fallbackLanguage ?? l2Ref.current,
                 title: reconciled.title || displayName.replace(/\.[^.]+$/, ''),
                 onProgress: (fraction) => phaseOf(skeletonId, 0.65 + fraction * 0.35),
@@ -737,7 +803,10 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
     }
     openLoadingRef.current = true;
     setLoading(true);
+    /** Format for an open-failure message ("Could not open this PDF file."). */
+    let openErrorFormat: 'PDF' | 'EPUB' | null = null;
     setError(null);
+      setErrorFormat(null);
     log('[epub] openBook start', { id });
     try {
       let meta = books.find((b) => b.id === id) ?? null;
@@ -759,6 +828,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
         failOpen('unreadable');
         return null;
       }
+      openErrorFormat = isPdfFileName(meta.fileName) ? 'PDF' : 'EPUB';
       const fileUri = libraryFileUri(id);
       const info = await FileSystem.getInfoAsync(fileUri);
       if (!info.exists) {
@@ -772,6 +842,55 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
         failOpen('unreadable');
         return null;
       }
+      // ── PDF (SPEC-089 / ADR-0061) ──
+      // No EPUB parse and no whole-book block stream: open the native document
+      // once, remember its page count + outline, and let PdfReaderPanel convert
+      // pages on demand through /vision.
+      if (meta.format === 'pdf' || isPdfFileName(meta.fileName)) {
+        try {
+          const info = await openPdf(fileUri);
+          // Replacing an open book: release its handle first (a PDF session and
+          // an EPUB model are mutually exclusive).
+          await modelRef.current?.close().catch(() => undefined);
+          modelRef.current = null;
+          openBookIdRef.current = id;
+          setModel(null);
+          setPdfDoc({
+            id,
+            uri: fileUri,
+            fileName: meta.fileName,
+            pageCount: info.pageCount,
+            outline: info.outline,
+            title: info.title,
+          });
+          setOpenBookId(id);
+          setCoverTapped(true);
+          setInitialLocation(null);
+          setError(null);
+      setErrorFormat(null);
+          setErrorFormat(null);
+          setOpenFailureId(null);
+          clearUnavailable(id);
+          const openedAt = Date.now();
+          await updateEpubMeta(id, { lastReadAt: openedAt });
+          setBooks(prev => prev.map((b) => (b.id === id ? { ...b, lastReadAt: openedAt } : b)));
+          if (l2Ref.current) {
+            void setLastOpenBook(l2Ref.current, id).then(() => setLastOpenBookState(id));
+          }
+          log(`[pdf] opened "${meta.fileName}" pages=${info.pageCount} outline=${info.outline.length}`);
+          return null;
+        } catch (err) {
+          // Locked, damaged, or missing module: badge it and say which format
+          // could not be opened (not "this EPUB file").
+          log(`[pdf] open failed for "${meta.fileName}": ${(err as Error)?.message ?? err}`);
+          setErrorFormat('PDF');
+          setError('msg.file_open_failed');
+          setOpenFailureId(id);
+          markUnavailable(id, 'unreadable');
+          return null;
+        }
+      }
+
       const m = await openEpubBook(fileUri, meta.fileName, { coverUri: await coverUriIfExists(meta.coverUrl) });
       // Resume from the portable (cross-device) position when it resolves; it is
       // the only position a pull from another device updates. Falls back to the
@@ -811,7 +930,15 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
       if (opts?.quiet) {
         markUnavailable(id, 'error');
       } else {
-        setError(isOfflineModeError(e) ? 'error.offline_mode_blocked' : 'msg.epub_parse_error');
+        if (isOfflineModeError(e)) {
+          setError('error.offline_mode_blocked');
+          setErrorFormat(null);
+        } else {
+          // "Could not open this {format} file." — the message must name the
+          // format the user actually picked (SPEC-089 fix; "EPUB" was hardcoded).
+          setError('msg.file_open_failed');
+          setErrorFormat(openErrorFormat);
+        }
         setOpenFailureId(id);
       }
       return null;
@@ -846,12 +973,18 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
     }
     await modelRef.current?.close().catch(() => {});
     modelRef.current = null;
+    // Release the native PDF document (frees the parsed file + page cache).
+    const closingPdf = pdfDocRef.current;
+    if (closingPdf) void closePdf(closingPdf.uri).catch(() => undefined);
+    pdfDocRef.current = null;
+    setPdfDoc(null);
     openBookIdRef.current = null;
     setModel(null);
     setOpenBookId(null);
     setCoverTapped(false);
     setInitialLocation(null);
     setError(null);
+      setErrorFormat(null);
     setOpenFailureId(null);
   }, []);
 
@@ -929,6 +1062,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
     // banner keep showing a removed book's message.
     setOpenFailureId(null);
     setError(null);
+      setErrorFormat(null);
     await loadBooks();
   }, [books, close, loadBooks, clearUnavailable]);
 
@@ -939,8 +1073,10 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
   return {
     books,
     openBookId,
+    pdfDoc,
     loading,
     error,
+    errorFormat,
     /** Persisted explicit-close latch for this L2 (blocks auto-open). */
     readerClosed,
     /** Book left open in this L2 (the auto-open gate), or null. */
@@ -953,8 +1089,8 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
     blocks: model?.blocks ?? null,
     chapterLabels: model?.chapterLabels ?? [],
     totalChars: model?.totalChars ?? 0,
-    fileName: model?.fileName ?? null,
-    epubTitle: model?.title ?? '',
+    fileName: pdfDoc?.fileName ?? model?.fileName ?? null,
+    epubTitle: pdfDoc?.title ?? model?.title ?? '',
     epubAuthor: model?.author ?? '',
     coverUrl: model?.coverUrl ?? null,
     coverTapped,

@@ -585,7 +585,11 @@ export default function EpubReaderScreen() {
 
   // `epub.error` is a translation KEY (see use-epub.ts) — render it directly so
   // "the file is gone" is distinguishable from "this EPUB cannot be parsed".
-  const errorText = epub.error ? t(epub.error) : null;
+  // `msg.file_open_failed` carries a `{format}` placeholder ("Could not open
+  // this PDF file."); other keys take no values.
+  const errorText = epub.error
+    ? t(epub.error, epub.errorFormat ? { format: epub.errorFormat } : undefined)
+    : null;
 
   // The book reader is active — the final render path after the bookshelf,
   // opening, error and cover screens.
