@@ -22,10 +22,15 @@ import {
   deleteDictionary as deleteDictDB,
   hasOfflineDictionaryByL2,
   getDownloadedCountByL2,
+  getBandMeta,
   saveDictMeta,
   saveBandMeta,
 } from '@/lib/dictionary-db';
-import { downloadAndInstallBandSidecar } from '@/lib/band-sidecar';
+import {
+  downloadAndInstallBandSidecar,
+  getRemoteBandVersion,
+} from '@/lib/band-sidecar';
+import { AppState } from 'react-native';
 import {
   downloadPrecompiledDictionary,
 } from '@/lib/dictionary-download';
@@ -103,6 +108,8 @@ interface DictionaryContextValue {
   getDownloadedCount: (l2: string) => Promise<number>;
   /** Bumps whenever a download state changes (for availability re-checks). */
   downloadStatesVersion: number;
+  /** Refresh just the band sidecar (SPEC-137) and record its version. */
+  updateBandData: (l2: string) => Promise<boolean>;
 }
 
 const DictionaryContext = createContext<DictionaryContextValue | null>(null);
@@ -376,6 +383,70 @@ export function DictionaryProvider({ children }: { children: ReactNode }) {
   const isOfflineAvailable = useCallback(async (l2: string): Promise<boolean> => {
     return hasOfflineDictionaryByL2(l2);
   }, []);
+
+  // ── SPEC-137: band sidecar refresh ──
+  // The sidecar is small (sub-2 MB) and versioned independently of the
+  // dictionary payload, so it can refresh on its own: no full re-download.
+  const updateBandData = useCallback(async (l2: string): Promise<boolean> => {
+    try {
+      const meta = await downloadAndInstallBandSidecar(l2);
+      const db = await openDictionaryDB();
+      await saveBandMeta(db, {
+        ...meta,
+        downloaded_at: new Date().toISOString(),
+      });
+      // Cached entries carry the previous overlay; drop them so the next read
+      // shows the new band.
+      sessionCache.clear();
+      log('[DictContext] ✅ band data updated — l2:', l2, 'version:', meta.version, 'hasBands:', meta.hasBands);
+      return true;
+    } catch (e: any) {
+      logwarn('[DictContext] ⚠️ band data update failed — l2:', l2, e?.message ?? e);
+      return false;
+    }
+  }, []);
+
+  // Guard the opportunistic HEAD check: the effect dependencies can change
+  // often, and a 60 s per-language window is plenty for a sub-2 MB refresh.
+  const bandRefreshRef = useRef<{ l2: string; at: number } | null>(null);
+  const bandRefreshInFlight = useRef(false);
+
+  /** Refresh the sidecar when the server advertises a newer version. */
+  const refreshBandSidecarIfStale = useCallback(async (l2: string): Promise<void> => {
+    try {
+      if (status.effectiveOffline) return;
+      if (bandRefreshInFlight.current) return;
+      const last = bandRefreshRef.current;
+      if (last && last.l2 === l2 && Date.now() - last.at < 60_000) return;
+      bandRefreshRef.current = { l2, at: Date.now() };
+      if (!(await hasOfflineDictionaryByL2(l2))) return;
+      bandRefreshInFlight.current = true;
+      const remoteVersion = await getRemoteBandVersion(l2);
+      if (!remoteVersion) return;
+      const db = await openDictionaryDB();
+      const stored = await getBandMeta(db, l2);
+      if (stored?.version === remoteVersion) return;
+      log('[DictContext] band sidecar stale — l2:', l2, 'stored:', stored?.version ?? '(none)', 'remote:', remoteVersion);
+      await updateBandData(l2);
+    } catch (e: any) {
+      logwarn('[DictContext] band sidecar refresh skipped — l2:', l2, e?.message ?? e);
+    } finally {
+      bandRefreshInFlight.current = false;
+    }
+  }, [status.effectiveOffline, updateBandData]);
+
+  // Auto-refresh on L2 activation and when the app returns to the foreground
+  // (SPEC-137 P3). HEAD check only; the body is fetched only when stale.
+  useEffect(() => {
+    void refreshBandSidecarIfStale(l2Code);
+  }, [l2Code, refreshBandSidecarIfStale]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refreshBandSidecarIfStale(l2Code);
+    });
+    return () => subscription.remove();
+  }, [l2Code, refreshBandSidecarIfStale]);
 
   const getDownloadedCount = useCallback(async (l2: string): Promise<number> => {
     return getDownloadedCountByL2(l2);
@@ -687,7 +758,7 @@ export function DictionaryProvider({ children }: { children: ReactNode }) {
         sidebarSource, setSidebarSource, detailHead, setDetailHead,
         startDownload, cancelDownload, deleteDictionary,
         getDownloadState, isOfflineAvailable, getDownloadedCount,
-        downloadStatesVersion,
+        downloadStatesVersion, updateBandData,
       }}
     >
       {children}

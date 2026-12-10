@@ -343,6 +343,24 @@ export async function applyOfflineBands(
   }
 }
 
+/** Current sidecar version advertised by the server, without downloading it. */
+export async function getRemoteBandVersion(l2: string): Promise<string | null> {
+  try {
+    const response = await fetch(
+      `${PYTHON_API_URL}/dictionary/download/bands?l2=${encodeURIComponent(l2)}`,
+      { method: 'HEAD' },
+    );
+    if (!response.ok) return null;
+    return response.headers.get('X-Band-Version');
+  } catch (e) {
+    logwarn(
+      '[BandSidecar] HEAD check failed — l2:', l2,
+      (e as Error)?.message ?? e,
+    );
+    return null;
+  }
+}
+
 // ── Download / install ───────────────────────────────────
 
 async function validateSidecarFile(

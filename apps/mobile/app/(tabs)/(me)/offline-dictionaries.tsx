@@ -12,7 +12,9 @@ import { SUPPORTED_L2S, TOKENIZER_CONFIG, POPULAR_L2S, getAppsSrcUrl } from '@la
 import enLocale from '@langplayer/shared/locales/en.json';
 import { ICON_MUTED, ICON_PRIMARY } from '@/lib/theme-colors';
 import { Download, Trash2, CheckCircle2, AlertTriangle, RefreshCw, MoreVertical } from 'lucide-react-native';
-import { log } from '@/lib/logger';
+import { log, logwarn } from '@/lib/logger';
+import { getAllBandMeta, getBandMeta, openDictionaryDB } from '@/lib/dictionary-db';
+import type { StoredBandMeta } from '@/lib/band-sidecar';
 import { renderTaggedText } from '@/lib/tagged-text';
 
 // ── Language name lookup ─────────────────────
@@ -57,6 +59,10 @@ interface LangStatus {
   downloaded: number;
   capped: boolean;
   version: string;
+  /** SPEC-137: current band sidecar version the server advertises. */
+  bandVersion?: string;
+  hasBands?: boolean;
+  hasHsk?: boolean;
   checked: boolean;
 }
 
@@ -101,6 +107,7 @@ export default function OfflineDictionariesScreen() {
     deleteDictionary,
     isOfflineAvailable,
     getDownloadedCount,
+    updateBandData,
   } = useDictionaryContext();
 
   const l1IsEn = l1Lang.code === 'en';
@@ -125,6 +132,9 @@ export default function OfflineDictionariesScreen() {
   // Downloaded languages (checked on mount)
   const [downloaded, setDownloaded] = useState<Set<string>>(new Set());
   const [downloadedCounts, setDownloadedCounts] = useState<Map<string, number>>(new Map());
+  // Installed band sidecar versions, for the "update available" indicator.
+  const [bandMetas, setBandMetas] = useState<Map<string, StoredBandMeta>>(new Map());
+  const [bandUpdating, setBandUpdating] = useState<Set<string>>(new Set());
 
   // ── Load downloaded status on mount ──
   useEffect(() => {
@@ -143,6 +153,14 @@ export default function OfflineDictionariesScreen() {
       log('[OfflineDict] 📋 downloaded dicts found:', dl.size, '—', [...dl].join(', ') || '(none)');
       setDownloaded(dl);
       setDownloadedCounts(counts);
+      try {
+        const db = await openDictionaryDB();
+        const metas = await getAllBandMeta(db);
+        setBandMetas(new Map(metas.map((meta) => [meta.l2, meta])));
+        log('[OfflineDict] 📦 band sidecar versions:', metas.length);
+      } catch (e: any) {
+        logwarn('[OfflineDict] band metadata load failed:', e?.message ?? e);
+      }
     })();
   }, []);
 
@@ -155,7 +173,16 @@ export default function OfflineDictionariesScreen() {
         const baseUrl = require('@/lib/api-url').PYTHON_API_URL;
         const res = await fetch(`${baseUrl}/dictionary/download/languages`);
         const data = await res.json();
-        const langs = (data.languages ?? {}) as Record<string, { totalEntries: number; freqCount: number; downloaded: number; capped: boolean; version: string }>;
+        const langs = (data.languages ?? {}) as Record<string, {
+          totalEntries: number;
+          freqCount: number;
+          downloaded: number;
+          capped: boolean;
+          version: string;
+          bandVersion?: string;
+          hasBands?: boolean;
+          hasHsk?: boolean;
+        }>;
         const count = Object.keys(langs).length;
         log('[OfflineDict] ✅ batch response —', count, 'languages — took', Date.now() - fetchStart, 'ms');
         log('[OfflineDict] 📋 available:', Object.keys(langs).sort().join(', '));
@@ -168,6 +195,9 @@ export default function OfflineDictionariesScreen() {
             downloaded: info.downloaded,
             capped: info.capped,
             version: info.version,
+            bandVersion: info.bandVersion,
+            hasBands: info.hasBands,
+            hasHsk: info.hasHsk,
             checked: true,
           });
         }
@@ -194,6 +224,7 @@ export default function OfflineDictionariesScreen() {
       setDownloaded((prev) => new Set(prev).add(l2));
       const count = await getDownloadedCount(l2);
       setDownloadedCounts((prev) => new Map(prev).set(l2, count));
+      await refreshBandMeta(l2);
       log('[OfflineDict] ✅ handleDownload finished — l2:', l2, 'count:', count);
     } catch (e: any) {
       const wasCancelled = e?.message === 'Download cancelled';
@@ -212,6 +243,41 @@ export default function OfflineDictionariesScreen() {
         const count = await getDownloadedCount(l2).catch(() => 0);
         setDownloadedCounts((prev) => new Map(prev).set(l2, count));
       }
+    }
+  };
+
+  /** Re-read the installed band sidecar version for one language. */
+  const refreshBandMeta = async (l2: string): Promise<void> => {
+    try {
+      const db = await openDictionaryDB();
+      const meta = await getBandMeta(db, l2);
+      setBandMetas((prev) => {
+        const next = new Map(prev);
+        if (meta) next.set(l2, meta);
+        else next.delete(l2);
+        return next;
+      });
+    } catch (e: any) {
+      logwarn('[OfflineDict] band metadata refresh failed:', e?.message ?? e);
+    }
+  };
+
+  const handleUpdateBand = async (l2: string) => {
+    if (bandUpdating.has(l2)) return;
+    log('[OfflineDict] 🔄 updating band data — l2:', l2);
+    setBandUpdating((prev) => new Set(prev).add(l2));
+    try {
+      const ok = await updateBandData(l2);
+      await refreshBandMeta(l2);
+      if (!ok) {
+        Alert.alert(t('msg.level_data_update_failed'));
+      }
+    } finally {
+      setBandUpdating((prev) => {
+        const next = new Set(prev);
+        next.delete(l2);
+        return next;
+      });
     }
   };
 
@@ -271,6 +337,13 @@ export default function OfflineDictionariesScreen() {
     const isDownloading = state.status === 'downloading';
     const isFailed = state.status === 'failed';
     const name = getLanguageName(l2, localeLangNames);
+    // SPEC-137: the band sidecar refreshes independently of the dictionary.
+    const installedBand = bandMetas.get(l2);
+    const bandUpdateAvailable =
+      isDownloaded &&
+      !!status?.bandVersion &&
+      installedBand?.version !== status.bandVersion;
+    const isUpdatingBand = bandUpdating.has(l2);
 
     return (
       <View key={l2} className="mb-2 rounded-lg border border-border bg-card p-3">
@@ -320,6 +393,24 @@ export default function OfflineDictionariesScreen() {
             <Text className="text-xs text-muted-foreground">
               {t('label.downloaded')} · {t('label.words', { count: downloadedCounts.get(l2) ?? 0 })}
             </Text>
+          </View>
+        )}
+        {/* SPEC-137: word-level data update (sidecar only, not the dictionary) */}
+        {isDownloaded && bandUpdateAvailable && (
+          <View className="mt-1 flex-row items-center gap-1.5">
+            <RefreshCw size={11} color={ICON_MUTED} />
+            <Text className="flex-1 text-xs text-muted-foreground">
+              {t('msg.level_data_update_available')}
+            </Text>
+            <Pressable
+              onPress={() => handleUpdateBand(l2)}
+              disabled={isUpdatingBand}
+              className="rounded-md bg-primary/10 px-2 py-1"
+            >
+              <Text className="text-xs font-medium text-primary">
+                {isUpdatingBand ? t('msg.updating_level_data') : t('action.update')}
+              </Text>
+            </Pressable>
           </View>
         )}
         {!isDownloaded && status?.checked && status.totalEntries > 0 && (
