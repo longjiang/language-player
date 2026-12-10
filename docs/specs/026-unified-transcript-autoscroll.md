@@ -2,13 +2,14 @@
 
 ## Metadata
 - **Spec ID**: SPEC-026
-- **Feature**: Unified transcript auto-scroll logic across web and mobile
+- **Feature**: Unified transcript auto-scroll logic across web, mobile and the Chrome extension side panel
 - **Status**: complete
 - **Created**: 2026-07-28
 - **See also**:
-  - `packages/shared/src/transcript-scroll.ts` — shared decision function (only mobile uses it today)
+  - `packages/shared/src/transcript-scroll.ts` — shared decision function (`decideAutoScroll`, `findActiveLineIndex`, `SCROLL`, `EDGE_MARGIN`)
   - `apps/web/src/hooks/use-transcript-auto-scroll.ts` — web hook (~230 lines, all inline)
   - `apps/mobile/hooks/use-transcript-auto-scroll.ts` — mobile hook (~130 lines, delegates to shared)
+  - `apps/chrome-extension/src/transcript-app.tsx` — extension side-panel transcript (`ensureActiveVisible`, delegates to shared; see ARCH-019)
   - `apps/web/src/components/video/subtitle-display.tsx` — web SubtitleDisplay
   - `apps/mobile/components/video/SubtitleDisplay.tsx` — mobile SubtitleDisplay
   - `apps/mobile/hooks/use-active-line-index.ts` — extracted active-line-index hook (mobile only)

@@ -9,6 +9,7 @@
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import type { DictionaryEntry, LemmatizedToken } from '@langplayer/shared';
 import { glyphLangTag } from '@langplayer/shared';
+import { decideAutoScroll, EDGE_MARGIN, SCROLL } from '@langplayer/shared';
 import { buildRuby, baseCode, subscribeToCache, enqueueLookupWords, sentenceContaining, shouldShowPhonetics, isRTL, katakanaToHiragana, mergePhraseTokens, getCachedEntryById, rubyReading, getCachedEntries, resolveByeonggi } from '@langplayer/utils';
 import type { RubySegment } from '@langplayer/utils';
 import { Ellipsis } from './components/Icons';
@@ -849,6 +850,15 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
    *  a dependency of the sampler effect. */
   const activeIdxRef = useRef(activeCueIdx);
   activeIdxRef.current = activeCueIdx;
+  /** Last active index the transcript actually scrolled to (seek detection and
+   *  "initial load" for the shared autoscroll decision). */
+  const scrolledIdxRef = useRef(-1);
+  /** Timestamp of the last auto-scroll execution. */
+  const lastScrollAtRef = useRef(0);
+  /** Timestamp until which a manual scroll suppresses auto-scroll. */
+  const userScrollUntilRef = useRef(0);
+  /** Dedupe for the [SCROLL] diagnostic line (see ensureActiveVisible). */
+  const lastScrollLogRef = useRef('');
 
   // ── TEMPORARY scroll diagnostics ─────────────────────────────────────────
   // Reported defect: while playing, the transcript viewport drifts away from
@@ -1159,6 +1169,111 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
     prefetchWindowRef.current = -1;
   }, [cues]);
 
+  // A new track/video (cue content changed, not just a cloned array identity)
+  // starts a fresh scroll session: the previous scroll target must not make the
+  // first line of the new track look like a 900-line "seek".
+  const cuesSignature = `${cues.length}\u0000${cues[0]?.text ?? ''}\u0000${cues[cues.length - 1]?.text ?? ''}`;
+  useEffect(() => {
+    scrolledIdxRef.current = -1;
+    lastScrollAtRef.current = 0;
+    userScrollUntilRef.current = 0;
+  }, [cuesSignature]);
+
+  // ── Active-line scroll guard (SPEC-026 parity) ────────────────────────────
+  // Scrolling to the active line must be a *decision*, not unconditional
+  // centering: a reflow between two cue changes (translation skeletons landing,
+  // phonetics/ruby arriving, a font swap) can move the active line out of view
+  // with no index change, and then nothing brings it back until the next
+  // timestamp — the reported "current line out of view" symptom. This uses the
+  // same rule as apps/web + apps/mobile (`decideAutoScroll` from
+  // @langplayer/shared): scroll only when the line is near an edge or fully out
+  // of view, throttled, and paused for a few seconds after the learner scrolls
+  // the transcript by hand.
+  const ensureActiveVisible = useCallback((reason: string) => {
+    const list = listRef.current;
+    const idx = activeIdxRef.current;
+    if (!list || idx < 0) return;
+    const el = list.querySelector(`[data-index="${idx}"]`) as HTMLElement | null;
+    if (!el) return;
+
+    const lr = list.getBoundingClientRect();
+    const er = el.getBoundingClientRect();
+    const viewH = list.clientHeight;
+    const top = er.top - lr.top;
+    const bottom = er.bottom - lr.top;
+    const isFullyOut = bottom <= 0 || top >= viewH;
+    const edge = viewH * EDGE_MARGIN;
+    const isNearEdge = top < edge || bottom > viewH - edge;
+
+    const decision = decideAutoScroll({
+      activeIndex: idx,
+      prevScrolledIndex: scrolledIdxRef.current,
+      isFullyOut,
+      isNearEdge,
+      lastAutoScrollTime: lastScrollAtRef.current,
+      userScrolledUntil: userScrollUntilRef.current,
+      smoothScrollEnabled: smoothScroll,
+      isInitialLoad: scrolledIdxRef.current < 0,
+      now: Date.now(),
+    });
+
+    const line = `[SCROLL] ${reason} idx=${idx} ${decision.shouldScroll ? 'scroll' : decision.reason} `
+      + `(out=${isFullyOut} edge=${isNearEdge} prev=${scrolledIdxRef.current}) | ${listDiag(el)}`;
+    if (line !== lastScrollLogRef.current) {
+      lastScrollLogRef.current = line;
+      diag(line);
+    }
+    if (!decision.shouldScroll) return;
+
+    scrolledIdxRef.current = idx;
+    lastScrollAtRef.current = Date.now();
+    el.scrollIntoView({ behavior: decision.animated ? 'smooth' : 'auto', block: 'center' });
+  }, [smoothScroll, diag, listDiag]);
+
+  // `TranscriptAppInner` renders an empty state (no cue list, so no listRef)
+  // until the first cues arrive, so both guards below must re-run when the list
+  // appears — a `[]`-dependency effect would run once against a null ref and
+  // never attach.
+  const hasCues = cues.length > 0;
+
+  // Manual scrolling suppresses auto-scroll for a moment, so reading ahead is
+  // not yanked back by the next cue. Wheel/touch/key intent is used instead of
+  // a `scroll` listener so the panel's own smooth scrolling is not mistaken for
+  // the learner.
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const markIntent = () => {
+      userScrollUntilRef.current = Date.now() + SCROLL.USER_COOLDOWN_MS;
+    };
+    list.addEventListener('wheel', markIntent, { passive: true });
+    list.addEventListener('touchstart', markIntent, { passive: true });
+    list.addEventListener('keydown', markIntent);
+    return () => {
+      list.removeEventListener('wheel', markIntent);
+      list.removeEventListener('touchstart', markIntent);
+      list.removeEventListener('keydown', markIntent);
+    };
+  }, [hasCues]);
+
+  // Re-check on a short tick and when the list's content height changes, so a
+  // layout swing between two cue changes cannot leave the active line
+  // off-screen. 500 ms keeps a correction imperceptible; the shared decision
+  // function's throttle/cooldown stops it from fighting the learner.
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    let lastHeight = list.scrollHeight;
+    const timer = window.setInterval(() => {
+      if (!listRef.current) return;
+      const height = listRef.current.scrollHeight;
+      const reflowed = Math.abs(height - lastHeight) > 8;
+      lastHeight = height;
+      ensureActiveVisible(reflowed ? 'reflow' : 'tick');
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [ensureActiveVisible, hasCues]);
+
   useEffect(() => {
     const activeChanged = activeCueIdx !== prevActiveRef.current;
     const prevIdx = prevActiveRef.current;
@@ -1180,8 +1295,7 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
       `[data-index="${activeCueIdx}"]`,
     ) as HTMLElement | null;
     if (el) {
-      diag(`[SCROLL] idx ${prevIdx} → ${activeCueIdx}: center ${smoothScroll ? 'smooth' : 'instant'} | before ${listDiag(el)}`);
-      el.scrollIntoView({ behavior: smoothScroll ? 'smooth' : 'auto', block: 'center' });
+      ensureActiveVisible('cue-change');
     } else {
       diag(`[SCROLL] idx ${prevIdx} → ${activeCueIdx}: NO ELEMENT for data-index (cues=${cues.length}) | ${listDiag()}`);
     }
@@ -1201,37 +1315,7 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
     if (texts.length > 0) {
       preFetch(texts, l2Code);
     }
-  }, [activeCueIdx, cues, l2Code, preFetch, diag, listDiag]);
-
-  // TEMPORARY: sample whether the active line is actually in view while
-  // playback runs, so a drift between two cue changes (the reported symptom)
-  // shows up as a sequence of these lines instead of only being visible on
-  // screen. Logged only when the snapshot changes.
-  useEffect(() => {
-    let last = '';
-    const timer = window.setInterval(() => {
-      const list = listRef.current;
-      if (!list) return;
-      const idx = activeIdxRef.current;
-      const el = idx >= 0
-        ? (list.querySelector(`[data-index="${idx}"]`) as HTMLElement | null)
-        : null;
-      const lr = list.getBoundingClientRect();
-      let placement = 'no-element';
-      if (el) {
-        const er = el.getBoundingClientRect();
-        const top = Math.round(er.top - lr.top);
-        const bottom = Math.round(er.bottom - lr.top);
-        const inView = bottom > 0 && top < list.clientHeight;
-        placement = `${inView ? 'in-view' : 'OUT-OF-VIEW'} [${top}..${bottom}]`;
-      }
-      const snapshot = `[SCROLL] drift idx=${idx} ${placement} scrollTop=${Math.round(list.scrollTop)} height=${Math.round(list.scrollHeight)}`;
-      if (snapshot === last) return;
-      last = snapshot;
-      diag(snapshot);
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [diag]);
+  }, [activeCueIdx, cues, l2Code, preFetch, diag, listDiag, ensureActiveVisible]);
 
   // Defensive resolution of the "Hard words only" phonetics scope (a crash that
   // blanked the side panel was an undeclared state variable referenced here). If
