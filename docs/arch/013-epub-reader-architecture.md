@@ -858,5 +858,15 @@ into a whole-book block stream. `app/(tabs)/(reading)/epub.tsx` renders
   known silent blank page.
 
 There is no standalone PDF screen and no navigation entry, matching web. The
-PDF is uploaded to the account shelf with `application/pdf`; a PDF downloaded
-from the shelf is recognised by its file name when its metadata has no `format`.
+PDF is uploaded to the account shelf with `application/pdf`.
+
+A PDF's reading position is its **page** (`EpubMeta.pdfPage`, 1-based, saved
+when a page opens and resumed on the next open — web does the same); it is not a
+percentage, so the shelf shows no progress bar for one.
+
+A PDF is recognised by `format`, then a `.pdf` name, then the file's `%PDF-`
+header — the last one matters because a shelf download used to store every
+ebook as `<sha>.epub` with the uploader's mime dropped, which sent real PDFs
+through the EPUB parser. Downloads are now named from `ShelfItem.mime` and
+record `format` from the bytes; an older record repairs itself the first time it
+is opened.

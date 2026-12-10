@@ -97,7 +97,9 @@ book it is opened from.
 | AI page→markdown | `pdfPageToMarkdown()` → `POST /vision` with `IMAGE_OCR_PROMPT` | same endpoint and prompt; the page image comes from `render(uri, page, { maxDimension: 1600 })`. **Not implementable on mobile without a native build** (see § Mobile implementation) |
 | TOC | pdf.js outline (`dest` → page) | PDFKit `outlineRoot` on iOS; **PdfBox-Android** `PDDocumentOutline` on Android (follow-up item — the OS has no document-outline API, so until it lands the outline is empty and the TOC button is absent, which is web's behaviour for an outline-less PDF) |
 | Reader panel | `components/reader/pdf-reader-panel.tsx` | `components/reader/PdfReaderPanel.tsx`, embedded in `app/(tabs)/(reading)/epub.tsx` — **no standalone screen and no navigation entry** (web parity) |
-| Bottom bar | `PaginatedReader.onOpenToc` + `onOpenThumbnails` | same two props; mobile's `PaginatedReader` has only `onOpenToc` today (`components/reader/PaginatedReader.tsx:179`) |
+| Bottom bar | `PaginatedReader.onOpenToc` + `onOpenThumbnails` | the same two props (`components/reader/PaginatedReader.tsx`) |
+| Reading position | `EpubMeta.pdfPage` (1-based), saved when a page opens, resumed on open | the same field on mobile's `EpubMeta` (AsyncStorage) |
+| Recognizing a PDF | `format: 'pdf'`, else the `%PDF-` header | `format: 'pdf'`, else the `.pdf` name, else the `%PDF-` header |
 
 ### Mobile implementation (ADR-0061)
 
@@ -144,6 +146,34 @@ close(uri) → void
   18 locales, so the port adds **no i18n keys** (the reverted standalone screen had
   invented `title.pdf_reader` / `msg.pdf_open_prompt`, which web does not use).
 - **No reading-progress row** for PDFs, matching web (`totalChars` stays 0).
+
+#### Reading position (web + mobile)
+
+A PDF has no block location, so its resume point is the **page**: `EpubMeta.pdfPage`
+(1-based). It is written when a page is *chosen* — not when its conversion
+finishes — so a slow or failed `/vision` call still remembers where the reader
+is, and it is read when the entry opens: the reader opens that page instead of
+page 1. EPUBs are unchanged (`lastLocation`/`readChars`).
+
+- Web: `useEpub.savePdfPage()` → `updateEpubMeta({ pdfPage })`; the panel calls
+  `onPageChange` from `openPage` and takes `initialPage`.
+- Mobile: the same two calls through `savePdfPage()` / the panel's
+  `initialPage`, and the row is queued for the other devices (SPEC-065 outbox).
+- The shelf still shows **no progress percentage** for a PDF (web behaviour):
+  the page is a resume point, not a measured fraction of the book.
+
+#### Recognizing a PDF when its name lies
+
+`format` is the primary signal, but it is not always present: a mobile shelf
+download used to store every ebook as `<sha>.epub` and drop the row's `mime`, so
+a PDF uploaded from web arrived named `.epub` and took the EPUB path (JSZip:
+"Can't find end of central directory"). Three fixes, all in place:
+
+1. `ShelfItem.mime` now names a download `.pdf` (and its display name) instead
+   of hardcoding `.epub`;
+2. the download records `format` from the bytes, not the mime;
+3. `openBook` (web and mobile) falls back to the `%PDF-` header, and repairs the
+   stored record's `format` the first time it does.
 
 #### Task items
 
@@ -273,6 +303,16 @@ Release black screen above). Files are imported through the in-app pickers.
 
 ## Revision
 
+- **PDF reading position + honest format detection (2026-12-10).** A PDF now
+  remembers its page (`EpubMeta.pdfPage`, saved on page open, resumed on open —
+  web and mobile) instead of always opening page 1, and the shelf still shows no
+  progress percentage (the page is a resume point, not a fraction of the book).
+  A PDF is now identified by `format`, then its `.pdf` name, then its `%PDF-`
+  header, because a mobile shelf download had been storing a PDF as
+  `<sha>.epub` while dropping the row's `mime`; downloads are named from the
+  mime and record `format` from the bytes. On web, a failed **import** now says
+  "Could not open this PDF file." instead of naming EPUB (the import-issues
+  dialog passes `{format}` to `msg.file_open_failed`).
 - **Mobile approach: a local native module, not pdf.js in a WebView
   (2026-12-10).** [ADR-0061](../adr/0061-mobile-pdf-native-rendering-module.md)
   replaces the "pdf.js ESM + worker in a hidden `react-native-webview`" plan with
