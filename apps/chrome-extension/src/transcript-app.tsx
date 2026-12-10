@@ -1311,6 +1311,17 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
     <>
       {/* Scrollable cue list */}
       <div ref={listRef} className="lpv-cue-list" style={cueListStyle}>
+        {/* The per-line translation skeleton (`translationLoading` below)
+            reserves a row's height so a line does not jump when its translation
+            lands — but it must only cover the lines the translation hook is
+            actually working on. `translating` is global to the whole fetch, so
+            an unscoped skeleton rendered a placeholder under *every*
+            untranslated line (949 of them in a 41-minute episode), inflating
+            the list by ~10,000 px for the duration of each chunk request and
+            leaving the panel's scroll position ~100 lines away from the active
+            line once the height collapsed back (the reported transcript jump).
+            Scoped to the rolling window (SPEC-021 / SPEC-135 EXT-13 lookahead
+            skeleton), any reflow is bounded to ±WINDOW_LOOKAHEAD_LINES lines. */}
         {visibleCues.map((cue, i) => (
           <CueLine
             key={i}
@@ -1334,7 +1345,7 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
             onSeekTo={handleSeekTo}
             onTokenClick={handleTokenClick}
             translation={translated.get(i) || ''}
-            translationLoading={translating && !translated.get(i)}
+            translationLoading={translating && !translated.get(i) && isInWindow(i)}
             showTranslation={effectiveShowTranslation}
             onExplainLine={handleExplainLine}
             explainLoading={false}
