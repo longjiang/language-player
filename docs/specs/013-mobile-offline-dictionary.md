@@ -5,6 +5,8 @@
 - **Feature**: Offline dictionary download + hybrid online/offline lookup for the mobile app
 - **Status**: complete
 - **Created**: 2026-07-25
+- **Last Updated**: 2026-12-10 (amendment: downloaded entries carry a frozen level snapshot; current
+  bands come from the SPEC-137 band sidecar)
 - **ROADMAP Phase**: Phase 7+ — Mobile Integration / Dictionary Enhancement
 - **Based on**: [ADR-0008: Mobile App Dictionary Architecture — Online Lookup + Offline Download](../adr/0008-go-dictionary-architecture.md)
 - **See also**:
@@ -12,6 +14,9 @@
   - [ARCH-007: Next.js Dictionary Architecture](../arch/007-nextjs-dictionary-architecture.md)
   - [ADR-0006: Consolidated Lexical Data Types](../adr/0006-consolidated-lexical-data-types.md)
   - [ADR-0007: Dictionary Hub UX](../adr/0007-dictionary-hub-ux.md)
+  - [SPEC-124: Word Frequency Bands](124-word-frequency-bands.md) — where the level data comes from
+  - [SPEC-137: Offline Word Frequency Bands](137-offline-word-frequency-bands.md) — how downloaded
+    dictionaries stay current without a full re-download
 
 ---
 
@@ -623,9 +628,40 @@ All new keys follow the established naming conventions from `translations.csv`. 
 
 ---
 
+## Amendment (2026-12-10): derived level data
+
+This spec predates SPEC-124, which moved word levels from a stored dictionary column to a
+register-aware band computed at serve time. That changes what a downloaded entry's level means.
+
+- **A downloaded entry's level is a snapshot.** `/dictionary/download` builds entries through the same
+  `_enrich_entry` path as an online lookup, so each `entry_json` carries `levels`, `frequencyLevel` and
+  `levelBasis` as they were **at export time**. The server caches that payload by `dictionaries.db`
+  mtime + `_DICT_EXPORT_VERSION`, so it is not rebuilt when the band data changes.
+- **The band sidecar is authoritative offline.** Downloaded dictionaries are overlaid with a small,
+  independently versioned per-language band sidecar before display
+  ([SPEC-137](137-offline-word-frequency-bands.md)). The overlay runs in the offline read helpers
+  (`lookupOfflineByL2`, `lookupOfflineManyByL2`, `getOfflineEntryById`), not in the UI, so every
+  surface agrees. Curriculum levels (HSK, Open Russian) come from the entries themselves and are never
+  overlaid.
+- **The tier order is unchanged.** Memory → offline SQLite → online stays exactly as specified in
+  §Implementation Plan Phase 4; offline remains the preferred source. The fix is current offline data,
+  not a switch to online.
+- **Refresh is split by artifact.** A dictionary content change remains a user-initiated re-download
+  (ADR-0031). A band change refreshes only the sidecar (auto on foreground/L2 activation, plus a manual
+  "Update available" action) — never the 17–46 MB dictionary payload. Until a sidecar exists, the entry's
+  snapshot level is shown; that is a documented degraded state, surfaced as an update indicator.
+- **Previously documented, never implemented:** §Edge Cases "Dictionary update on server" and
+  §Open Questions 2 ("visual indicator when an update is available") are now specified concretely as
+  the SPEC-137 update states, which distinguish a **band update** from a **dictionary update**.
+- **Word List.** It is server-side today (SPEC-126); downloading a dictionary does not make it work
+  offline. SPEC-137 Phase 4 supplies an offline path from the same data, and until it ships the Word
+  List must not prompt users to download a dictionary it does not read.
+
 ## Backward Compatibility
 
-- Existing online lookup via `POST /dictionary/lookup` is unchanged. The offline fallback is purely additive.
+- Existing online lookup via `POST /dictionary/lookup` is unchanged. The offline fallback is purely
+  additive — with one refinement since SPEC-124: offline entries are decorated with current band data
+  before display (see §Amendment 2026-12-10); the lookup tier order is unchanged.
 - `DictionaryContext` API expands but does not break existing consumers (`doSearch`, `clearSearch`, `results`, `loading`, etc. remain).
 - Recent searches in SecureStore are unchanged.
 - No migration needed for existing users — they simply start with no downloaded dictionaries and continue online-only until they choose to download.

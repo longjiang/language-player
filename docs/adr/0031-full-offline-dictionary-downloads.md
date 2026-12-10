@@ -7,6 +7,9 @@
 - [ADR-0008](0008-go-dictionary-architecture.md) — original offline-download architecture
 - [SPEC-013](../specs/013-mobile-offline-dictionary.md) — offline dictionary spec
 - [SPEC-022](../specs/022-tokenizer-auto-download-ui.md) — download UI spec
+- [SPEC-124](../specs/124-word-frequency-bands.md) — how word levels are derived at serve time
+- [SPEC-137](../specs/137-offline-word-frequency-bands.md) — versioned band sidecar that keeps
+  downloaded dictionaries current without a full re-download
 
 ## Context
 
@@ -55,6 +58,12 @@ entries) transfers as a ~17 MB gzip, English (511,526 entries) ~46 MB.
    compatibility (`0`, `all`, or `none` also means full).
 4. Bump `_DICT_EXPORT_VERSION` whenever the export shape or cap policy changes
    so stale precompiled builds are regenerated instead of served from cache.
+   **Band data is not part of this payload contract (note added 2026-12-10):**
+   a frequency reband must *not* bump this version. It is delivered by the
+   small, independently versioned band sidecar in
+   [SPEC-137](../specs/137-offline-word-frequency-bands.md); bumping here would
+   rebuild every language's export and force a 17–46 MB re-download for data
+   worth a few hundred kilobytes.
 
 ## Consequences
 
@@ -68,3 +77,15 @@ entries) transfers as a ~17 MB gzip, English (511,526 entries) ~46 MB.
   are served from cache.
 - **Existing users keep their capped dictionaries** until they manually
   refresh/update; there is no forced re-download.
+- **Derived band data is not stored in this payload's contract (2026-12-10).** The
+  entries this ADR ships are enriched with word levels at export time, so their
+  `levels`/`frequencyLevel` are a frozen snapshot rather than current serving
+  state. A frequency reband is therefore delivered as a separate, small,
+  per-language **band sidecar** that the client overlays on offline lookups and
+  the Word List, refreshed automatically or with a one-tap update; the
+  dictionary file itself is only re-downloaded when its own content changes.
+  The offline lookup tier order is unchanged (offline stays preferred). Full
+  design and acceptance criteria: [SPEC-137](../specs/137-offline-word-frequency-bands.md).
+  The practical consequence for the "manually refresh/update" path above is that
+  a user now has two distinct updates — **band update** (small, automatic) and
+  **dictionary update** (manual) — rather than one silent staleness.

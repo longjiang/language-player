@@ -7,10 +7,13 @@
   coverage-based, cross-language-consistent frequency bands for dictionary ordering and badges
 - **Status**: in-progress (core pipeline implemented; full-catalog and low-resource data rollout pending — see §Remaining work)
 - **Created**: 2026-12-04
-- **Last Updated**: 2026-12-09 (rev. 5 — recorded what is and is not version-tracked, corrected the
-  raw-ingestion artefact description, and added the procedure for restoring the built database to a
-  second dev machine; rev. 4 was the 2026-12-05 rollout reconciliation — full platform catalog
-  required, frWaC retained, per-language ladders confirmed, French residual tail closed)
+- **Last Updated**: 2026-12-10 (rev. 6 — offline downloaded-dictionary band freshness split out to
+  [SPEC-137](137-offline-word-frequency-bands.md), which also adds a version-tracked pruned serving
+  band table; corrected the offline-export provenance note and the "mobile needs no change" rollout
+  claim; rev. 5 recorded what is and is not version-tracked, corrected the raw-ingestion artefact
+  description, and added the procedure for restoring the built database to a second dev machine;
+  rev. 4 was the 2026-12-05 rollout reconciliation — full platform catalog required, frWaC retained,
+  per-language ladders confirmed, French residual tail closed)
 - **ROADMAP Phase**: Phase 4: Dictionary (follow-up)
 - **Replaces**: the curriculum-level scope this spec carried when it was created in `2fa5e97e5`
   ("Curriculum Word Levels — Real CEFR/Exam Data for Languages Without It"). The curriculum work is
@@ -22,6 +25,8 @@
   - [ADR-0006 — Consolidated Lexical Data Types](../adr/0006-consolidated-lexical-data-types.md) — `levels[]` shape
   - [SPEC-066 — SRS Review Page](066-srs-review-page.md) — level-first new-card ordering consumes these bands
   - [SPEC-047 — Corpus Tab (Sketch Engine)](047-corpus-tab-sketch-engine.md) — consumes the same corpus list
+  - [SPEC-137 — Offline Word Frequency Bands](137-offline-word-frequency-bands.md) — how downloaded
+    dictionaries get current bands without re-downloading the dictionary payload
 
 ## Overview
 
@@ -223,12 +228,14 @@ allows: better inputs, comparable bands, and provenance so nobody has to guess w
 |---|---|---|
 | `word_frequency` / `band_definition` rows | `zerotohero-python-server/data/word_frequency.db` (SQLite) | no — built |
 | Ladder source of truth | `zerotohero-python-server/data/word_bands/band_definition_<version>.csv` plus per-language `…_<lang>.csv` and `…-speech.csv` | yes, in the Python repo |
+| Serving band table (pruned) — added by SPEC-137 D9 | `zerotohero-python-server/data/word_bands/serving_band_<ladder>_<lang>.csv` | yes, in the Python repo (39 files, 433,517 rows, 16.0 MB) |
 | Zipf fallback lists | `zerotohero-python-server/data/frequency-lists/zipf_frequency_list_<code>.csv` | yes, in the Python repo |
 | Concept inventory (pivot gate) | `zerotohero-python-server/data/word_pivot/concepts.csv` | yes, in the Python repo |
 | Ingestion substrate — the "raw data" | Sketch Engine corpus API (licensed, remote) and Supabase `youtube_videos.subs_l2`, read during ingestion only | n/a — not persisted as files |
 | Platform checkpoint (resume state) | `zerotohero-python-server/data/word_frequency/{lang}/platform.checkpoint.json`, deleted after a successful save | no — gitignored |
 
-**Only the inputs are version-tracked; the counts are not.** The 41 ladder CSVs
+**Only the inputs are version-tracked; the counts are not** — amended 2026-12-10 for the *serving*
+population. The 41 ladder CSVs
 (`band_definition_cov-2026-12.csv`, one per banded language, and `-speech`), the 42 Zipf lists and
 `word_pivot/concepts.csv` are committed in the Python server repo. The frequency counts are not:
 `fetch` pages Sketch Engine and writes the records straight into `word_frequency` / `corpus_stats`, and
@@ -238,6 +245,14 @@ only in the built SQLite database. A checkout without `data/word_frequency.db` t
 it (needs the Sketch Engine key/subscription, Supabase access and the spaCy models — §Implementation
 plan P7) or receives the built file (§Production rollout). Everything derived — the `.db`, its
 `.bak-*` / `.new` siblings and `word_pivot/report_*.json` — is gitignored.
+
+**Amendment (2026-12-10, [SPEC-137](137-offline-word-frequency-bands.md) D9): the serving population is
+now version-tracked too.** A pruned `serving_band_<ladder>_<lang>.csv` per language (the `word_band`
+rows serving actually consumes: easiest band per lemma, dictionary headwords only, ~433 k rows /
+16.0 MB total) is committed so the serving band table and the offline band sidecar can be rebuilt from a
+clean clone without Sketch Engine or Supabase. Corpus ingestion stays external; only the serving output
+is tracked, and a reband becomes a reviewable CSV diff. The full 3.37 M-row ingestion evidence remains
+out of git by design.
 
 **Not Supabase.** Everything here is derived, static, and read on every dictionary lookup — and that
 lookup already runs in the Flask process against a local SQLite file (`data/dictionaries.db`, opened
@@ -590,7 +605,15 @@ Rules:
   Zipf-mapped row are unclassified (`levels: null`); the legacy runtime fallback exists only for
   languages with no band table.
 - **`source` records provenance**: `cov-2026-12` (fetched), `lemma`, `targeted`, or `zipf-mapped`.
-- Offline exports filter `redistributable = 0` sources.
+- **As-built note (2026-12-10) — no `redistributable` gate ships today.** The `level_sources` table and
+  `redistributable` flag described in §Data model are not implemented in the server; every served band
+  is corpus-derived, so there is nothing to filter yet. The `basis`/`source` strings above are the
+  provenance the offline export actually carries.
+- **A downloaded dictionary carries a frozen band snapshot.** `/dictionary/download` enriches each entry
+  at export time, so its `levels`/`frequencyLevel` are a point-in-time copy, not current data. The
+  mobile client treats them as informational and overlays a versioned per-language band sidecar before
+  display, so a reband costs a small sidecar refresh instead of a 17–46 MB dictionary re-download — see
+  [SPEC-137](137-offline-word-frequency-bands.md).
 
 ## Zipf-mapped tail
 
@@ -819,6 +842,9 @@ the count naturally, but manually guessing labels to make the residual zero is o
       it, ja, ko, lt, lv, mk, ms, nb, nl, pl, pt, ro, ru, sk, sl, sv, uk, vi and zh. The 0.5 platform
       weight is now backed by the complete catalog for the three-register languages. Turkish, the
       last holdout, is complete (P7).
+- [ ] A reband reaches downloaded dictionaries **without** re-downloading the dictionary payload:
+      the band sidecar ([SPEC-137](137-offline-word-frequency-bands.md)) is versioned and refreshed
+      independently, and offline badges and the offline Word List read it.
 - [ ] `hy`/`hi`/`ta`/`ur` each have either a validated corpus-to-bands rollout or a recorded failed
       probe; existing `hi`/`ta`/`ur` Zipf coverage is reused, and Armenian's missing Zipf list is
       explicitly resolved or left unmapped (P8). **Deferred** — see the P8 entry above; these four
@@ -941,7 +967,11 @@ Verified 2026-12-09: 1,064,660,992-byte file (SHA-256 `a1cdab8e…e90b7`), `quic
 `word_frequency` / 1,784,022 `word_band` / 82 `corpus_stats` rows, 39 banded languages including `tr`;
 the local `_band_for` results matched the host's live `cuillère`, `Wasser` and `okumak` responses.
 
-Web and mobile need no change: the fields are additive and the badge label is unchanged.
+Online clients need no change: the fields are additive and the badge label is unchanged. The mobile
+**offline** path does need a change: downloaded dictionaries keep a frozen band snapshot, which the
+client refreshes through the band sidecar defined in
+[SPEC-137](137-offline-word-frequency-bands.md). That sidecar — not `_DICT_EXPORT_VERSION` — is the
+reband delivery channel, so a reband neither rebuilds every export nor forces a dictionary re-download.
 
 ## Open questions
 
@@ -991,4 +1021,5 @@ Recorded so the analysis is not repeated from scratch.
 - `packages/shared/src/levels.ts` (`formatProficiencyLevel`, `SCALES`)
 - `apps/web/src/components/dictionary-entry-card.tsx`, `apps/web/src/components/token-span.tsx`,
   `apps/web/src/hooks/use-new-card-levels.ts`
-- Offline dictionary export (`get_download_entries`)
+- Offline dictionary export (`get_download_entries`) and its versioned band sidecar
+  ([SPEC-137](137-offline-word-frequency-bands.md); reuses `routes/word_list.py::build_cefr_index`)
