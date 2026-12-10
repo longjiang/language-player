@@ -842,7 +842,7 @@ the count naturally, but manually guessing labels to make the residual zero is o
       it, ja, ko, lt, lv, mk, ms, nb, nl, pl, pt, ro, ru, sk, sl, sv, uk, vi and zh. The 0.5 platform
       weight is now backed by the complete catalog for the three-register languages. Turkish, the
       last holdout, is complete (P7).
-- [ ] A reband reaches downloaded dictionaries **without** re-downloading the dictionary payload:
+- [x] A reband reaches downloaded dictionaries **without** re-downloading the dictionary payload:
       the band sidecar ([SPEC-137](137-offline-word-frequency-bands.md)) is versioned and refreshed
       independently, and offline badges and the offline Word List read it.
 - [ ] `hy`/`hi`/`ta`/`ur` each have either a validated corpus-to-bands rollout or a recorded failed

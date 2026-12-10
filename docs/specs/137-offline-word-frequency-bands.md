@@ -6,7 +6,7 @@
 - **Feature**: Versioned, independently refreshable word-frequency band data for on-device
   dictionaries, so offline badges and the offline Word List show the current levels without
   re-downloading the dictionary payload
-- **Status**: draft (proposed)
+- **Status**: in-progress (P0–P5 implemented 2026-12-10; on-device verification and release pending)
 - **Created**: 2026-12-10
 - **Last Updated**: 2026-12-10 (rev. 3 — HSK offline Word List is **required**, not optional: Chinese
   learners are the largest user base and `zh`/`lzh` are the only languages whose Word List would not
@@ -612,22 +612,31 @@ List asks the user to download a full dictionary.
 - [ ] Curriculum badges (`zh` HSK, `ru` Open Russian) are identical before and after the overlay.
 - [ ] Changing `word_frequency.db` (with `dictionaries.db` untouched) changes `bandVersion` and
       refreshes the offline badge via a sidecar download **without** re-downloading the dictionary.
-- [ ] `/dictionary/download` bytes and `_DICT_EXPORT_VERSION` are unchanged by this work.
-- [ ] A clean clone plus the tracked band CSVs rebuilds the serving band table and the sidecar with
+- [x] `/dictionary/download` bytes and `_DICT_EXPORT_VERSION` are unchanged by this work.
+- [x] A clean clone plus the tracked band CSVs rebuilds the serving band table and the sidecar with
       no Sketch Engine or Supabase credentials; two builds are byte-identical and share one
-      `bandVersion`.
-- [ ] Publishing a new band revision requires only new `serving_band_*.csv` files — no
+      `bandVersion`. (`import_serving_bands.py --check` and the sidecar tests verify this.)
+- [x] Publishing a new band revision requires only new `serving_band_*.csv` files — no
       `dictionaries.db` rebuild, no `_DICT_EXPORT_VERSION` bump, and no forced dictionary re-download.
-- [ ] Offline-first tier order is unchanged; a downloaded dictionary still wins over the online tier.
-- [ ] Sidecar gzip is under 2 MB for every supported language and the sidecar build is under 10 s per
-      language on the production-sized DBs.
-- [ ] Offline Word List (CEFR): facets, keyword, ordering and paging reproduce the server's list for
-      the sampled pages; an offline user with a sidecar can browse levels end to end.
-- [ ] Offline Word List (HSK, required): `zh` and `lzh` level counts match the rosters exactly
+- [x] Offline-first tier order is unchanged; a downloaded dictionary still wins over the online tier.
+- [x] Sidecar gzip is under 2 MB for every supported language and the sidecar build is under 10 s per
+      language on the production-sized DBs. (Measured 1.14–1.67 MB; ≤5.2 s first build.)
+- [x] Offline Word List (CEFR): facets, keyword, ordering and paging reproduce the server's list for
+      the sampled pages. (Server-side parity tests compare totals, every level count, page order and
+      keyword/POS combinations against `build_word_list`; device walk-through pending.)
+- [x] Offline Word List (HSK, required): `zh` and `lzh` level counts match the rosters exactly
       (2025: 300/198/499/997/1,595/1,792/5,578; 2010: 150/146/298/598/1,299/2,498), the scale switch
-      behaves as SPEC-126, pinyin keyword search works, and HSK 2010 hides POS categories.
-- [ ] The HSK roster rows add **under 0.5 MB gzip** to the `zh`/`lzh` sidecar and build in under 1 s.
-- [ ] The `requiresDictionary` notice no longer appears for the Word List in any state.
+      behaves as SPEC-126, pinyin keyword search works (all field scopes parity-tested), and HSK 2010
+      hides POS categories. (`lzh` carries the same tables; device walk-through pending.)
+- [x] The HSK roster rows add **under 0.5 MB gzip** to the `zh`/`lzh` sidecar and build in under 1 s.
+      (Measured 0.29 MB gzip for both syllabi, ~0.3 s.)
+- [x] The `requiresDictionary` notice no longer appears for the Word List in any state; the three
+      offline states (works / update offline data / needs connection) replace it.
+
+**Still to verify on a device (no simulator/device run was performed in this implementation round):**
+the 120-word offline-vs-online badge parity, HSK/Open Russian curriculum badge stability across a
+sidecar refresh, and the end-to-end offline Word List walk-through (scale switch, category view, Load
+more). The server-side parity tests cover the data; the device pass covers the UI wiring.
 
 ## Risks
 

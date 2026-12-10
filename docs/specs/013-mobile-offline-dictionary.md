@@ -653,11 +653,12 @@ register-aware band computed at serve time. That changes what a downloaded entry
 - **Previously documented, never implemented:** §Edge Cases "Dictionary update on server" and
   §Open Questions 2 ("visual indicator when an update is available") are now specified concretely as
   the SPEC-137 update states, which distinguish a **band update** from a **dictionary update**.
-- **Word List.** It is server-side today (SPEC-126); downloading a dictionary does not make it work
-  offline. SPEC-137 Phases 4–5 supply an offline path from the same data — CEFR languages from the
-  band sidecar, and `zh`/`lzh` from the HSK roster tables carried in the same sidecar (required, since
-  Chinese learners are the largest user base) — and until they ship the Word List must not prompt
-  users to download a dictionary it does not read.
+- **Word List.** It is server-side (SPEC-126); downloading a dictionary alone does not make it work
+  offline. SPEC-137 Phases 4–5 (implemented 2026-12-10) supply an offline path from the same data —
+  CEFR languages from the band sidecar, and `zh`/`lzh` from the HSK roster tables carried in the same
+  sidecar (required, since Chinese learners are the largest user base). The Word List no longer
+  prompts users to download a dictionary it does not read; it offers the offline-data update or an
+  honest connection message instead.
 
 ## Backward Compatibility
 
