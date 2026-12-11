@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { EXPLORE_FILTER_DEFAULTS } from './explore-filter';
 import {
   createSettingsV2,
   normalizeSettingsV2,
@@ -132,6 +133,15 @@ describe('per-L2 translation migration', () => {
     expect(entry.tokenSpan.phonetics.show).toBe('ruby');
     expect(entry.tokenSpan.definition.show).toBe(false);
     expect(entry.content.tvShowFilter).toBeNull();
+    // SPEC-004: the Explore/Media filter bar is a nested per-L2 preference.
+    expect(entry.content.explore).toEqual(EXPLORE_FILTER_DEFAULTS);
+  });
+
+  it('normalizes a corrupt stored Explore filter instead of trusting it', () => {
+    const entry = normalizeL2Settings({
+      content: { explore: { selection: 99, excludeMusic: 'yes', profileLevelAtSelection: 42 } },
+    } as unknown as Partial<L2Settings>);
+    expect(entry.content.explore).toEqual(EXPLORE_FILTER_DEFAULTS);
   });
 
   it('createSettingsV2 seeds a new language with the per-L2 translation default', () => {

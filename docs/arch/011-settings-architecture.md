@@ -218,6 +218,7 @@ never used Language Player). Mirrors Classic's `l2Settings[l2Code].l1`.
 | TTS rate | `speech.rate` | `1.0` | Speech |
 | TV show filter | `content.tvShowFilter` | `null` | **no control, no writer** |
 | Category filter | `content.categoryFilter` | `null` | **no control, no writer** |
+| Explore/Media filter bar | `content.explore` (`selection`, `excludeMusic`) | `selection: null` (seeds from the profile level), `excludeMusic: false` | Explore/Media page (not Settings) |
 
 **Why per-language:**
 
@@ -242,6 +243,13 @@ never used Language Player). Mirrors Classic's `l2Settings[l2Code].l1`.
 - **Content filters** (`tvShowFilter`, `categoryFilter`) — content is
   language-scoped. These two are **schema-only today**: no screen writes them
   (they are carried over from Classic's per-L2 design).
+- **Explore/Media filter bar** (`content.explore`) — content is language-scoped,
+  so the selected pill (All / level / Kids) and the exclude-music toggle are
+  remembered per language rather than globally; the Explore/Media page is the
+  writer (SPEC-004). `selection: null` means "never chosen" and the page falls
+  back to the profile level; `profileLevelAtSelection` is internal bookkeeping
+  recording which profile level the choice was made against, so a later
+  profile-level change re-syncs the selection. Neither is shown in Settings.
 
 #### Migration: `display.translation` global → per-L2 (2026-09-11)
 
@@ -511,7 +519,9 @@ simply ignored for that utterance. Diagnostics via the `speech` log domain
   is `tokenizedText.enabled`, and `autoPronounce` has no counterpart.
 - `playback.speed` is a schema field with **no control in either app** (it has
   never been written since the V2 migration), and `l2[code].content`
-  (`tvShowFilter`, `categoryFilter`) has no control and no writer.
+  (`tvShowFilter`, `categoryFilter`) has no control and no writer. (The third
+  `content` field, `content.explore`, DOES have a writer — the Explore/Media
+  filter bar, SPEC-004.)
 - **`display.translation` is per-L2, not global** (moved 2026-09-11). The
   design's `global.display.translation` no longer exists; the shipped path is
   `l2[code].display.translation`.

@@ -1,4 +1,5 @@
 export * from './types';
+export * from './explore-filter';
 export * from './constants';
 export * from './levels';
 export * from './tokens';

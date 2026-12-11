@@ -1,4 +1,5 @@
 import type { PromoDismissals } from './platforms';
+import { EXPLORE_FILTER_DEFAULTS, normalizeExploreFilter, type ExploreFilterSettings } from './explore-filter';
 // ──────────────────────────────────────────────
 // Domain Types — shared across web, mobile, and API
 // ──────────────────────────────────────────────
@@ -1052,6 +1053,10 @@ export interface ContentSettings {
   tvShowFilter: string | null;
   /** Only show videos in this category. `null` = all categories. */
   categoryFilter: string | null;
+  /** Explore/Media page filter bar (SPEC-004): the All/level/Kids pill and the
+   *  exclude-music toggle. Persisted so the page remembers the learner's
+   *  choice; `selection: null` = never chosen → seed from the profile level. */
+  explore: ExploreFilterSettings;
 }
 
 // ── Defaults ───────────────────────────────────
@@ -1108,6 +1113,7 @@ export const SPEECH_DEFAULTS: SpeechSettings = {
 export const CONTENT_DEFAULTS: ContentSettings = {
   tvShowFilter: null,
   categoryFilter: null,
+  explore: { ...EXPLORE_FILTER_DEFAULTS },
 };
 
 export const L2_DEFAULTS: L2Settings = {
@@ -1227,7 +1233,14 @@ export function normalizeL2Settings(
         ?? L2_DISPLAY_DEFAULTS.translation,
     },
     speech: { ...SPEECH_DEFAULTS, ...(e.speech ?? {}) },
-    content: { ...CONTENT_DEFAULTS, ...(e.content ?? {}) },
+    content: {
+      ...CONTENT_DEFAULTS,
+      ...(e.content ?? {}),
+      // Nested one level deeper than the rest of `content`.
+      explore: normalizeExploreFilter(
+        (e.content as { explore?: Partial<ExploreFilterSettings> } | undefined)?.explore,
+      ),
+    },
   };
 }
 
