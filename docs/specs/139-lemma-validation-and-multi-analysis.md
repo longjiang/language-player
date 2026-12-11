@@ -225,6 +225,15 @@ There is no scanning, stemmer, trie, or per-request file read. Two static, read-
 
 **Why hash tables.** Every operation is an exact-match lookup on a static key set — the two questions are "does this exact surface have an audited correction?" and "is this exact lemma in the lexicon?". That is precisely a hash-table workload: average O(1), no ordering, no range or prefix queries. A list scan would be O(491k) per token; a sorted array + binary search would be O(log n) with worse cache behavior; SQLite would add a query per token. Python's `dict`/`set` are open-addressing hash tables; the string hash (SipHash) is computed once per key object and cached, so a lookup is a hash, a mask to a slot, and one or two probes. Worst-case collisions degrade to O(n) in a bucket, but the data is trusted and static, and Python randomizes hashes per process, so there is no hash-flooding path from subtitle text.
 
+**Measured against SQLite.** Same Spanish data, 200k random probes, warm page cache, Python 3.10:
+
+| Operation | In-memory dict / set | SQLite file |
+|---|---|---|
+| surface → lemma (491,547 rows) | 0.18 µs | 6.47 µs |
+| lemma membership (67,739 rows) | 0.07 µs | 4.72 µs |
+
+The runtime correction map is far smaller than 491k entries, so its probes are faster still (~0.05 µs). SQLite's advantage is memory and startup, not latency: the full surface map costs ~160 MB RSS in a dict versus a 26.6 MB database, and SQLite needs no per-worker load (~0.2 s for the lemma set). That is why the full map stays in audit/export tooling and SQLite is only the fallback for ad-hoc surface lookups — the request path is the ~6 MB lemma set plus the small correction map, where SQLite would be ~70–100× slower per token.
+
 **Per-token flow.**
 
 1. Non-word tokens (`PROPN`, `PUNCT`, `SYM`, `NUM`, empty) are skipped — no lookup. Proper nouns are deliberately excluded so a surname is never "corrected" into a common lemma.
