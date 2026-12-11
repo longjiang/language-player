@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ActivityIndicator, FlatList, PanResponder, ScrollView, useWindowDimensions } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { useIsFocused, useLocalSearchParams } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -82,6 +82,12 @@ export default function WatchScreen() {
   const { level: userLevel, loaded: progressLoaded } = useProgress(l2Code);
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const isWide = screenWidth / screenHeight > 1;
+  /** Whether this screen is the one on screen. The watch screen STAYS MOUNTED
+   *  when the user navigates away (it lives in a stack that stays in the tree),
+   *  and a detached YouTube iframe keeps its audio playing — so the player is
+   *  only rendered while focused. Programmatic pause is a no-op for the YouTube
+   *  iframe on iOS (`YouTubePlayer`), so unmounting is what actually stops it. */
+  const isFocused = useIsFocused();
 
   const playerRef = useRef<YouTubePlayerHandle>(null);
   const [video, setVideo] = useState<YouTubeVideo | null>(null);
@@ -446,26 +452,27 @@ export default function WatchScreen() {
 
   const isSubtitles = playback.transcriptMode === 'subtitles';
 
-  // ── Keep the playhead across a layout-branch change ──
-  // Rotation (and the subtitles ⇄ transcript switch) changes which of the three
-  // render branches is live, and each branch puts the player in a different
-  // place in the tree — so the YouTube iframe is unmounted and a fresh player
-  // starts at 0 while the rest of the screen keeps its state. SPEC-010 is
-  // explicit that playback must continue "across mode/layout changes", so the
-  // last polled time is handed to the new player as its start time (the player
-  // cues a start time once it is ready — `YouTubePlayer`'s cue-seek).
-  const layoutBranch = `${isSubtitles ? 'subtitles' : 'transcript'}-${isWide ? 'wide' : 'narrow'}`;
-  const prevLayoutBranchRef = useRef(layoutBranch);
+  // ── Keep the playhead across a player remount ──
+  // Three things unmount the YouTube iframe while the screen keeps its state:
+  // a rotation, the subtitles ⇄ transcript switch (each layout branch mounts the
+  // player in a different place in the tree), and leaving the screen (the player
+  // is only rendered while focused, so a backgrounded watch screen stops
+  // playing). A fresh player otherwise starts at 0 / at the position saved when
+  // the video loaded, so the last polled time is handed to it as its start time
+  // — the player cues that once it is ready (`YouTubePlayer`'s cue-seek).
+  // SPEC-010 requires playback to continue across mode/layout changes.
+  const playerSession = `${isFocused ? 'focused' : 'blurred'}-${isSubtitles ? 'subtitles' : 'transcript'}-${isWide ? 'wide' : 'narrow'}`;
+  const prevPlayerSessionRef = useRef(playerSession);
   useEffect(() => {
-    if (prevLayoutBranchRef.current === layoutBranch) return;
-    prevLayoutBranchRef.current = layoutBranch;
+    if (prevPlayerSessionRef.current === playerSession) return;
+    prevPlayerSessionRef.current = playerSession;
     const resumeAt = Math.floor(lastTimeRef.current);
-    log('[LP Mobile] watch: layout branch changed — resuming playback', {
-      branch: layoutBranch,
+    log('[LP Mobile] watch: player remounted (layout/focus) — resuming playback', {
+      session: playerSession,
       resumeAt,
     });
     if (resumeAt > 1) setStartTime(resumeAt);
-  }, [layoutBranch]);
+  }, [playerSession]);
 
   const handleTogglePanel = useCallback(() => {
     updatePlayback({ transcriptMode: isSubtitles ? 'transcript' : 'subtitles' });
@@ -491,7 +498,7 @@ export default function WatchScreen() {
   // the API response arrives.
   const effectiveYoutubeId = video?.youtube_id ?? (typeof videoId === 'string' ? videoId : '');
 
-  const playerElement = (
+  const playerElement = !isFocused ? null : (
     <YouTubePlayer
       ref={playerRef}
       youtubeId={effectiveYoutubeId}

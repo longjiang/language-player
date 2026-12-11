@@ -408,3 +408,20 @@ Not changed: the iframe is still remounted (the branches genuinely lay the playe
 out differently), and the player still opens with `autoplay`, so a video that was
 paused resumes playing at the restored position. Both are recorded here rather
 than silently left to drift.
+
+## Revision (2026-12-11) — Leaving the watch screen stops playback
+
+The mobile watch screen **stays mounted** when the user navigates away (it lives
+in a stack that remains in the tree, e.g. tapping Media in the app header), and a
+YouTube iframe that is merely hidden keeps its audio playing — so the video
+carried on behind the Explore grid. `YouTubePlayer` cannot pause it
+programmatically on iOS (the play/pause postMessage never reaches the iframe;
+only `seekTo`, which injects JavaScript, works), so **unmounting is what stops
+it**: the player is rendered only while the screen is focused
+(`useIsFocused()` in `apps/mobile/app/(tabs)/(media)/watch/[videoId].tsx`).
+
+Coming back remounts the player and resumes at the last polled playhead — the
+same mechanism as a rotation or a subtitles ⇄ transcript switch (see the
+previous revision). Leaving the app entirely (backgrounding) is **not** covered
+by this: navigation focus does not change, so the iframe stays mounted; that is
+recorded here as a known gap rather than silently assumed fixed.
