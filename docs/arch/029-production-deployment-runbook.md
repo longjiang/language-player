@@ -659,7 +659,7 @@ TestFlight metadata in § 4.3.1.
 
 **Store record:** Google Play app ID `4975392680448759197` · package
 `ca.zerotohero.go` · full runbook in [SPEC-067](../specs/067-google-play-release-runbook.md) ·
-**last upload:** 3.4.6 versionCode 20 → Internal testing (2026-09-01).
+**last upload:** 3.14.0 (versionCode 35) → Internal testing (2026-12-10, published from the console — see § 5.5).
 
 ### 5.1 Version gate
 
@@ -739,6 +739,49 @@ alternative: Play Console → Release management → upload the AAB.
    ```bash
    rm -rf apps/mobile/android/app/build/outputs/bundle/release/app-release.aab
    ```
+
+### 5.5 Foreground-service declaration (the Play gate that blocks `edits:commit`)
+
+**Verified 2026-12-10 while shipping 3.14.0 (b35).** The app declares two
+foreground-service types through `expo-audio` in `apps/mobile/app.config.js`:
+`FOREGROUND_SERVICE_MEDIA_PLAYBACK` (background audio playback, the plugin
+default) and `FOREGROUND_SERVICE_MICROPHONE` (`enableBackgroundRecording: true`,
+so a 30-minute speaking task keeps recording with the screen off — SPEC-111 G7).
+Because `targetSdk` is 36 (≥ 34), Play requires a declaration for each type, and
+until it exists **`scripts/upload.mjs android` fails at the commit step**:
+
+```text
+✖  Play API 403: You must let us know whether your app uses any Foreground Service permissions.
+```
+
+What actually happened, in order — the ordering is the trap:
+
+1. **The declaration is not offered until a build carrying the permission is on
+   a track.** Before b35 was published, App content showed 10 actioned
+   declarations, none for FGS, and Policy status said "No issues found". Both
+   the API and the console looked like dead ends.
+2. **The API cannot create it, and the console API is gone.** `androidpublisher`
+   has no declaration endpoint; the undocumented console RPC used by some
+   projects (`playconsoleapps-pa.clients6.google.com/v1/apps/<appId>/foregroundServiceTypes:save`)
+   answers **404** now, as do its GET variants — do not build tooling on it.
+3. **The console's release flow does not enforce the gate.** Uploading the same
+   AAB through *Internal testing → Create release* validated with no FGS error
+   and published normally; only the API commit refuses. That may be a
+   console/API drift, so treat the console path as the release path when the
+   API is blocked, and expect to file the declaration afterwards.
+4. **Publishing is what surfaces the form.** Immediately after b35 went live,
+   App content showed *"1 declaration needs attention — Foreground service
+   permissions — Declaration overdue"* listing both permissions.
+5. **The form wants a demo video per type.** Selecting a use case — *Media
+   playback* under media playback, *Background audio input* under microphone —
+   reveals a required **Video link** field for that type. The declaration cannot
+   be saved without two links to recordings that show a user triggering each
+   background behaviour. Budget for recording them before a release, not after.
+
+Runbook consequence: if the commit 403s, publish through the console to unblock
+the release, then complete the declaration (two screen recordings: audio
+continuing while backgrounded/locked, and a speaking take still recording with
+the screen off). Once it is saved, `scripts/upload.mjs android` works again.
 
 ---
 
@@ -969,6 +1012,12 @@ node scripts/tag-release.mjs --extension
 - **versionCode must increase across ALL tracks** and is shared with iOS
   (`PRODUCT_BUILD_NUMBER`, SPEC-076). Never reuse a number, even after a
   rejection or rollback — record it in the ledger immediately.
+- **A foreground-service 403 means "publish from the console, then declare".**
+  `edits:commit` refuses a bundle whose manifest declares
+  `FOREGROUND_SERVICE_*` without a declaration, while the console's own release
+  flow accepts it, and the declaration form only appears *after* such a build is
+  on a track. It then requires one demo video per declared type. Full sequence
+  in § 5.5 — do not spend time hunting for an API, there is none.
 
 ### Chrome Web Store
 
