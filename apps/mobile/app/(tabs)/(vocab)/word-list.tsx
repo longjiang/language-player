@@ -337,16 +337,36 @@ export default function WordListScreen() {
     })),
   ];
 
+  const offlineNotice = (
+    <OfflineFeatureNotice
+      l2Code={l2}
+      messageKey={
+        offlineWordListState === 'needs-update'
+          ? 'msg.offline_data_needs_update'
+          : undefined
+      }
+    />
+  );
+
+  // First load: none of the chrome is usable before the first response — and
+  // rendering it made the level-pill row (a horizontal ScrollView, which is
+  // flexGrow/flexShrink by default) stretch into a full-height bar. Show only
+  // the spinner. A later filter change keeps the cards and adds a spinner
+  // beside the count (SPEC-126 § States, mobile).
+  if (loading && !data) {
+    return (
+      <PageContainer maxWidth="7xl">
+        {offlineNotice}
+        <View className="flex-1 items-center justify-center py-24">
+          <ActivityIndicator size="large" color={ICON_MUTED} />
+        </View>
+      </PageContainer>
+    );
+  }
+
   return (
     <PageContainer maxWidth="7xl">
-      <OfflineFeatureNotice
-        l2Code={l2}
-        messageKey={
-          offlineWordListState === 'needs-update'
-            ? 'msg.offline_data_needs_update'
-            : undefined
-        }
-      />
+      {offlineNotice}
       <View className="flex-row items-center justify-between gap-2 px-4 pt-4 pb-2">
         <Text className="flex-1 text-3xl font-bold text-foreground">
           {t('title.word_list')}
@@ -362,10 +382,21 @@ export default function WordListScreen() {
       </View>
 
 
+      {/* A horizontal ScrollView defaults to flexGrow/flexShrink 1, so in this
+          column it either filled the screen (one pill stretched into a
+          full-height bar) or was squeezed until the pill labels were clipped.
+          Sizing it to its content, with the pills centered instead of
+          stretched, fixes both (`RCTScrollView`'s own base style). */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 4, gap: 6 }}
+        style={{ flexGrow: 0, flexShrink: 0 }}
+        contentContainerStyle={{
+          paddingHorizontal: 16,
+          paddingBottom: 4,
+          gap: 6,
+          alignItems: 'center',
+        }}
       >
         {levelOptions.map((level) => (
           <Pill
@@ -421,9 +452,14 @@ export default function WordListScreen() {
       )}
 
       <View className="flex-row items-center justify-between px-4 pb-2">
-        <Text className="text-xs text-muted-foreground">
-          {t('label.words', { count: data?.total ?? 0 })}
-        </Text>
+        <View className="flex-row items-center gap-1.5">
+          <Text className="text-xs text-muted-foreground">
+            {t('label.words', { count: data?.total ?? 0 })}
+          </Text>
+          {loading && (
+            <ActivityIndicator size="small" color={ICON_MUTED} />
+          )}
+        </View>
         {showViewToggle && (
           <Pills
             options={[
@@ -445,11 +481,7 @@ export default function WordListScreen() {
         </View>
       )}
 
-      {loading && !data ? (
-        <View className="flex-1 items-center justify-center py-12">
-          <ActivityIndicator size="large" color={ICON_MUTED} />
-        </View>
-      ) : words.length === 0 && !loading ? (
+      {words.length === 0 && !loading ? (
         <View className="mx-4 mt-4 items-center rounded-lg border border-dashed border-border p-8">
           <Text className="text-sm text-muted-foreground">{t('msg.no_results')}</Text>
         </View>
