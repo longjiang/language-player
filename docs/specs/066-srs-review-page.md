@@ -17,7 +17,8 @@
   swap or remount the card being answered (2026-10-06); the new-card deck is
   selected and served **most-frequent-first** by dictionary difficulty level
   instead of newest-saved-first (2026-11-08); the next-review label is localized
-  on every runtime (2026-12-10)
+  on every runtime and its sentence is composed inside the message so zh/ja
+  punctuation and spacing stay correct (2026-12-10)
 - **Created**: 2026-08-11
 - **ROADMAP Phase**: Phase 6: User Features
 
@@ -1442,6 +1443,17 @@ the label used to fall back to English "today"/"tomorrow" inside an otherwise
 Chinese/Japanese sentence. Both review pages now pass `time.today`,
 `time.tomorrow` and `time.yesterday` into the util; `Intl.RelativeTimeFormat`
 (browsers, Node) and finally the English word are fallbacks only.
+
+The second half of the empty-state copy ("next review: …", or "save more words")
+is a **placeholder inside** `msg.no_cards_due_desc` / `msg.all_done_desc`
+(`{followUp}`), not a JSX sibling. Concatenating two translated sentences in
+JSX hardcoded one separator for all 18 locales, which rendered
+`…可供学习。 下次复习日期：…` in Chinese — a space Chinese typography does not
+have, and the same padding appeared around the deck name
+(`您的 法语 卡组`). `msg.next_review_date` is a label (`Next review: {date}.` /
+`下次复习日期：{date}。`) so it reads correctly with either a relative phrase
+(`今天 18:26`) or an absolute date, and the zh/ja values carry no spaces around
+`{deck}` or `{total}`. See ARCH-009 § Composing sentences.
 
 ### Loading states
 

@@ -1961,10 +1961,13 @@ export default function ReviewPage() {
         <CheckCircle2 className="w-12 h-12 text-green-500" />
         <h2 className="text-xl font-semibold">{t('msg.all_done_for_now')}</h2>
         <p className="text-muted-foreground text-center max-w-md">
-          {t('msg.all_done_desc')}
-          {nextDue && (
-            <> {t('msg.next_review')}: {formatNextDueLabel(nextDue.due, l1.code, new Date(), dayWords)}.</>
-          )}
+          {t('msg.all_done_desc', {
+            followUp: nextDue
+              ? t('msg.next_review_date', {
+                  date: formatNextDueLabel(nextDue.due, l1.code, new Date(), dayWords),
+                })
+              : '',
+          })}
         </p>
         <div className="flex gap-3">
           <Link href={`/${l1.code}/${l2.code}/explore`}>
@@ -1987,12 +1990,15 @@ export default function ReviewPage() {
         <CheckCircle2 className="w-12 h-12 text-green-500" />
         <h2 className="text-xl font-semibold">{t('msg.no_cards_due')}</h2>
         <p className="text-muted-foreground text-center max-w-md">
-          {t('msg.no_cards_due_desc', { total: Object.keys(langCards).length, deck: l2.name })}
-          {nextDue ? (
-            <> {t('msg.next_review_date', { date: formatNextDueLabel(nextDue.due, l1.code, new Date(), dayWords) })}</>
-          ) : (
-            <> {t('msg.save_more_words')}</>
-          )}
+          {t('msg.no_cards_due_desc', {
+            total: Object.keys(langCards).length,
+            deck: l2.name,
+            followUp: nextDue
+              ? t('msg.next_review_date', {
+                  date: formatNextDueLabel(nextDue.due, l1.code, new Date(), dayWords),
+                })
+              : t('msg.save_more_words'),
+          })}
         </p>
         <Link href={`/${l1.code}/${l2.code}/explore`}>
           <Button>{t('action.explore_videos')}</Button>

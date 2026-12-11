@@ -2150,10 +2150,13 @@ export default function ReviewScreen() {
         <CheckCircle2 size={56} color={ICON_PRIMARY} style={{ marginBottom: 16 }} />
         <Text className="mb-2 text-xl font-semibold text-foreground">{t('msg.all_done_for_now')}</Text>
         <Text className="mb-4 text-center text-base text-muted-foreground">
-          {t('msg.all_done_desc')}
-          {nextDue && (
-            <>{' '}{t('msg.next_review')}: {formatNextDueLabel(nextDue.due, l1Lang.code, new Date(), dayWords)}.</>
-          )}
+          {t('msg.all_done_desc', {
+            followUp: nextDue
+              ? t('msg.next_review_date', {
+                  date: formatNextDueLabel(nextDue.due, l1Lang.code, new Date(), dayWords),
+                })
+              : '',
+          })}
         </Text>
         <Button
           onPress={() => router.push('/(tabs)/(media)' as any)}
@@ -2179,12 +2182,15 @@ export default function ReviewScreen() {
         <CheckCircle2 size={56} color={ICON_PRIMARY} style={{ marginBottom: 16 }} />
         <Text className="mb-2 text-xl font-semibold text-foreground">{t('msg.no_cards_due')}</Text>
         <Text className="mb-4 text-center text-base text-muted-foreground">
-          {t('msg.no_cards_due_desc', { total: Object.keys(langCards).length, deck: l2Lang.name })}
-          {nextDue ? (
-            <> {t('msg.next_review_date', { date: formatNextDueLabel(nextDue.due, l1Lang.code, new Date(), dayWords) })}</>
-          ) : (
-            <> {t('msg.save_more_words')}</>
-          )}
+          {t('msg.no_cards_due_desc', {
+            total: Object.keys(langCards).length,
+            deck: l2Lang.name,
+            followUp: nextDue
+              ? t('msg.next_review_date', {
+                  date: formatNextDueLabel(nextDue.due, l1Lang.code, new Date(), dayWords),
+                })
+              : t('msg.save_more_words'),
+          })}
         </Text>
         <Button
           onPress={() => router.push('/(tabs)/(media)' as any)}

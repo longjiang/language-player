@@ -7,7 +7,7 @@
 - **Type**: as-built
 - **Status**: accepted
 - **Created**: 2026-07-23
-- **Last Updated**: 2026-10-18
+- **Last Updated**: 2026-12-10
 - **ROADMAP Phase**: Cross-cutting (i18n)
 - **Scope**: Web (Next.js), Mobile (React Native/Expo), Chrome Extension
 - **Supersedes**: [ADR-0009](../adr/0009-go-i18n-migration-react-intl.md) (implementation complete; this doc documents the ongoing pipeline)
@@ -236,6 +236,35 @@ Both libraries support the ICU MessageFormat standard:
 ```
 
 ICU keywords (`one`, `other`, `plural`, `select`, `#`) must **never** be translated — they are part of the ICU syntax, not user-facing text.
+
+### Composing sentences: use a placeholder, not string concatenation
+
+When one translated sentence has to carry another, put the second one in the
+**message**, not next to it in JSX:
+
+```tsx
+// WRONG — the hardcoded space and punctuation are wrong for zh/ja
+{t('msg.no_cards_due_desc', { total, deck })} {t('msg.next_review_date', { date })}
+
+// RIGHT — each locale decides the separator and the punctuation
+{t('msg.no_cards_due_desc', { total, deck, followUp: t('msg.next_review_date', { date }) })}
+```
+
+`msg.no_cards_due_desc` and `msg.all_done_desc` end with `{followUp}`; the
+English value spaces it (`. {followUp}`) while zh-Hans / zh-Hant / ja append it
+directly (`。{followUp}`). Concatenating in JSX froze one separator for all 18
+locales and produced `…可供学习。 下次复习日期：…` in Chinese.
+
+### Placeholder spacing in continuous-script locales
+
+zh-Hans, zh-Hant and ja are written without spaces between words, so a
+placeholder must not be padded: write `您的{deck}卡组中有{total}张卡片`, never
+`您的 {deck} 卡组中有 {total} 张卡片`. The same applies to sentences that end in a
+full-width period — nothing goes between `。` and the next sentence. Latin,
+Cyrillic, Arabic, Korean and Thai values keep the spaces they need. `{date}`-style
+values may themselves be a phrase ("今天 18:26"), which is why date sentences
+are written as a label (`Next review: {date}.`) rather than as a sentence that
+assumes an absolute date ("Your next review is on {date}.").
 
 ## Key Naming Conventions
 

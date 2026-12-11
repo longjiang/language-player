@@ -401,7 +401,7 @@ Use `{$key}` in docs to reference UI strings. At render time these resolve to th
 | `msg.new_cards_available` | {count, plural, one {new card available} other {new cards available}} today (of {limit}/day). |
 | `msg.new_cards_per_day_desc` | Maximum number of new words to introduce each day. |
 | `msg.next_review` | Next review |
-| `msg.next_review_date` | Your next review is on {date}. |
+| `msg.next_review_date` | Next review: {date}. |
 | `msg.no_active_subscription` | No active subscription found. |
 | `msg.no_cards_due` | No Cards Due |
 | `msg.no_cards_due_desc` | You have {total} {total, plural, one {card} other {cards}} in your {deck} deck, but none are due for review yet. New cards become available each day. |
