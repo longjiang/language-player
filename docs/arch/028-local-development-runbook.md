@@ -408,8 +408,11 @@ is found. Check in this order:
    Prove what a build mirrors with:
    `node scripts/verify-dev-build.mjs latest` (re-hashes the artifact,
    checks `ip.txt` on device builds, confirms the commit exists in git).
-   Only build via `scripts/dev-build.mjs` when none of the retained builds
-   suits (or when native code changed since the last one).
+   An `active` row does not prove the file is still on disk — dev 52's zip
+   was missing while older builds remained (2026-12-11), which the re-hash
+   catches before you plan an install. Only build via `scripts/dev-build.mjs`
+   when none of the retained builds suits (or when native code changed since
+   the last one).
 2. Then fall back to the older searches: `.app`/`.ipa`/`.xcarchive` under
    `apps/mobile/ios/build`, `apps/mobile/build/devbuild` (dev-build outputs),
    `tmp/release/` (release artifacts — usually gone, they are deleted after a

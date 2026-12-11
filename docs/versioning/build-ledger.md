@@ -96,11 +96,12 @@ uploads and dev (Debug) builds, one row per commit, chronological.
 | 77 | 960a6a6d | 2026-12-06 | 3.12.0 — iOS TestFlight (b33, consumed) | — |
 | 78 | 4c811c58 | 2026-12-10 | 3.13.0 — iOS TestFlight (b34, consumed) | dev 48 (Debug; archived; lp-dev-48-android-4c811c58f822.apk; 26642a0b64efa938806bd03efeb93c84fab21e1cf42dd731c1de1ce794cea9eb) |
 | 79 | 4be3fc4a | 2026-12-10 | — | dev 49 (Debug; archived; lp-dev-49-ios-device-4be3fc4aecdc.zip; f005a697c3f78b2db025736dc1f4423b1b439310815aeb4c0cb90cf0b30db55d) |
-| 80 | 4d911bee | 2026-12-10 | — | dev 50 (Debug; active; lp-dev-50-ios-device-4d911bee0c2d.zip; 5b70205551edc62b80c1dd6e7225b758a19cb7b58ea74c3283b19fd43f8bc1fb) |
+| 80 | 4d911bee | 2026-12-10 | — | dev 50 (Debug; archived; lp-dev-50-ios-device-4d911bee0c2d.zip; 5b70205551edc62b80c1dd6e7225b758a19cb7b58ea74c3283b19fd43f8bc1fb) |
 | 81 | 5364449a | 2026-12-10 | — | dev 51 (Debug; active; lp-dev-51-android-5364449a6e00.apk; 8005fca1d924759f6fbe424fa32bfb13effe4e751d348ad111d9b42af7aa461b) |
 | 82 | b080e318 | 2026-12-10 | 3.14.0 — iOS TestFlight (b35, consumed) · 3.14.0 — Android Internal testing (b35, consumed) | — |
-| 83 | 63efefc3 | 2026-12-11 | — | dev 52 (Debug; active; lp-dev-52-ios-device-63efefc3161d.zip; 05b87c592580a8416f73d577801b4aba5f7fd330aacaa2630fba3be23ae89879) |
+| 83 | 63efefc3 | 2026-12-11 | — | dev 52 (Debug; artifact missing 2026-12-11; lp-dev-52-ios-device-63efefc3161d.zip; 05b87c592580a8416f73d577801b4aba5f7fd330aacaa2630fba3be23ae89879) |
 | 84 | f56dfe7b | 2026-12-11 | 3.15.0 — iOS TestFlight (b36, consumed) · 3.15.0 — Android Internal testing (b36, consumed) | — |
+| 85 | 895e0838 | 2026-12-11 | — | dev 53 (Debug; active; lp-dev-53-ios-device-895e08388c1e.zip; 85bb4fd6b5fa4046b509abbc6ee0fabfe6960f85cbe5cc7b4430c0da9ecdcf89) |
 
 ## Preserved working builds (deleted 2026-08-29)
 
@@ -171,3 +172,14 @@ descriptions are kept as a historical record of what they were.
   contain `Frameworks/React.framework` (dev 41 had 0 entries, dev 40 had 9), and
   `nm -u …/ExpoModulesCore.framework/ExpoModulesCore | grep -c getDebugPropsDescription` must be `1`.
   dev 41's artifact was deleted; the number is not reused.
+- **2026-12-11 — dev 52's artifact went missing; dev 53 rebuilt it (iPad 10 install).** The ledger
+  listed dev 52 (`63efefc3`) as active, but its zip was absent from `.dev-builds/`, `.dev-builds/archive/`,
+  the Xcode `Debug-iphoneos` output and CoreDevice's `AppInstallationBinaryDeltas` cache, so
+  `node scripts/verify-dev-build.mjs latest` failed with *artifact not found* while dev 49 and 50 were
+  still on disk — the retention window had kept older builds and lost the newest. Installing was not
+  possible from what remained: `apps/mobile/modules/ruby-text/ios/RubyTextParagraphView.swift` gained
+  the SPEC-084 selection/token-tap arbitration (`1d6561893`, in dev 52 and HEAD) after dev 50
+  (`4d911bee`, 2026-12-10 12:58), so dev 50's native binary predates code that is live on the device.
+  Rebuilt as **dev 53** (`895e0838`) and installed on the iPad 10; dev 52's number is not reused.
+  Verify the artifact exists before trusting a row: `node scripts/verify-dev-build.mjs latest` re-hashes
+  the zip, so a missing file is caught there rather than at install time.
