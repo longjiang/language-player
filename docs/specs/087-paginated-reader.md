@@ -221,9 +221,11 @@ height its backdrop box actually has, so the keyboard, which shrinks that box,
 shrinks the dialog with it).
 An empty chat is therefore a short dialog rather than a full-height one with
 dead space below the input, and a streamed answer grows the dialog downward
-instead of growing it symmetrically. The web dialog is still a fixed
-`h-[min(70vh,560px)]` (`reader-panel.tsx`) — a recorded parity gap, not a
-decision.
+instead of growing it symmetrically. **The web dialog is content-sized too**
+(`max-h-[80vh]` + the scroll area's `min-h-0 flex-1 overflow-y-auto`,
+`reader-panel.tsx`): it is the same size-rule, with one deliberate difference —
+web keeps the dialog **centred** like every other web dialog, while mobile pins
+the top edge at the 10 % inset it used to occupy.
 
 ### 7.2 Notes reader "Corrective feedback"
 

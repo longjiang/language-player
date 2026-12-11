@@ -501,7 +501,12 @@ export function ReaderPanel({
       {/* ── "Ask AI" summary chat — opens on the toolbar button, auto-summarizes
           the current page, and preloads the summary follow-up buttons. ── */}
       <Dialog open={askAiOpen} onOpenChange={setAskAiOpen}>
-        <DialogContent className="flex h-[min(70vh,560px)] flex-col sm:max-w-lg">
+        {/* Content-sized, like the mobile dialog (SPEC-087 § Dialog sizing):
+            an empty chat is short instead of a fixed-height box of dead space,
+            and a long transcript scrolls once it reaches the cap. The dialog
+            stays CENTRED — every web dialog is — where mobile pins the old top
+            edge. */}
+        <DialogContent className="flex max-h-[80vh] flex-col sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{t('action.ask_ai')}</DialogTitle>
           </DialogHeader>
