@@ -8,7 +8,7 @@
 - **Created**: 2026-12-11
 - **ROADMAP Phase**: Phase 9 — Backend Consolidation (cross-cutting NLP; dictionary-visible)
 - **Governing decisions**: [ADR-0018](../adr/0018-tokenizer-prefer-simplemma-over-spacy.md) (tokenizer ordering), [ADR-0029](../adr/0029-registry-single-source-of-truth.md) (registry is the single source of truth), [ARCH-016](../arch/016-server-tokenization.md) (unified token schema: `lemmas[]`, first entry is the primary analysis)
-- **Related specs**: [SPEC-057](057-alternative-tokenizers-difficult-l2s.md) §4.6 (trimmed spaCy for de/es/it), [SPEC-132](132-popup-dictionary-all-lemmas.md) (popup looks up every lemma analysis), [SPEC-125](125-popup-dictionary-surface-entry.md) (surface entry), [SPEC-018](018-local-tokenization-mobile.md) (offline lemma tables), [SPEC-061](061-video-lemmatization-supabase-cache.md) / [ARCH-034](../arch/034-video-lemmatization-cache.md) (whole-video cache), [SPEC-106](106-derived-data-maintenance.md) (derived data)
+- **Related specs**: [SPEC-057](057-alternative-tokenizers-difficult-l2s.md) §4.6 (trimmed spaCy for de/es/it), [SPEC-132](132-popup-dictionary-all-lemmas.md) (popup looks up every lemma analysis), [SPEC-125](125-popup-dictionary-surface-entry.md) (surface entry), [SPEC-018](018-local-tokenization-mobile.md) (offline lemma tables), [SPEC-061](061-video-lemmatization-supabase-cache.md) / [ARCH-034](../arch/034-video-lemmatization-cache.md) (whole-video cache), [SPEC-106](106-derived-data-maintenance.md) (derived data), [SPEC-109](109-subs-search-forms-filter.md) (inflection-driven forms filter)
 - **Reported**: mobile iPad, document reader + video subtitles, 2026-12-11
 
 ---
@@ -236,10 +236,35 @@ A new offline tool — proposed `zerotohero-python-server/scripts/audit_lemma_co
    - **F1**: engine lemma ∉ lexicon, and the surface has a lemma-table mapping → propose the table's lemma(s).
    - **F2**: token `pos == ADJ` and the surface's table mapping contains a verb-shaped lemma (`-ar/-er/-ir`, or a lemma already attested in the lexicon) → propose as an `add`. Apply this to **every inflected surface** in the table — gender and number variants (`disecada`, `disecadas`, `disecado`, `disecados`), not only the masculine singular.
    - **F3**: hand-curated only (no automatic proposal).
+   - **Cross-check** (optional, where the language has a usable inflector): require the proposed lemma to generate the surface; a mismatch goes to manual review rather than being rejected automatically.
 4. Emit a report (counts, samples, per-language) and a candidate JSON. A human reviews the diff; the committed file is the runtime input.
 5. Re-run the tool when the spaCy model or the lemma table changes; CI compares the committed file against the fixtures.
 
 Runtime heuristics are intentionally limited to "lemma ∉ lexicon + audited entry exists". No suffix rules at request time, no runtime scans.
+
+### Inflectors: build-time cross-check, not a lexicon
+
+The server already has forward inflection endpoints — `inflect_pattern` (en/fr/de/es/it/nl), `inflect_pymorphy` (ru/uk, full lexeme), `inflect_japanese`, and `inflect_korean` — used by the forms filter (`useInflectedSearchTerms`, SPEC-109). They are useful to this spec, but only in the audit, and they do not replace the lexicon:
+
+| Inflector | Languages | Shape | Covers the reported forms? |
+|---|---|---|---|
+| `pattern` | en, fr, de, es, it, nl | Hand-curated **verb** form sets per language; forward only | **No for Spanish**: the config requests only present + past imperfective (13 forms) — no future, no participle, so it would not generate `omitirán` or `disecada`. German produces `gemacht` but not `gemachte`. |
+| `pymorphy2` | ru, uk | Full lexeme (all POS, all forms) | Yes for ru/uk. ru is not a spaCy language; uk is spaCy on the video path only |
+| Japanese / Korean | ja, ko | Table-driven verb/adjective conjugation | Not relevant: dedicated tokenizers, not spaCy |
+
+What they are good for in this spec:
+
+- **Cross-check**: where the inflector covers the form, assert `surface ∈ inflect(proposed_lemma)` before a `primary`/`add` is committed. This catches bad table rows and wrong candidate lemmas.
+- **Candidate discovery** where the TSV has no row: build a reverse index from inflector output for the language's verb lexicon and intersect it with the lexicon.
+- **Quality signal, not authority**: pattern's Spanish coverage is deliberately partial and its output is generated, not attested; a mismatch should send the entry to manual review, never auto-reject a correct TSV row.
+
+What they cannot do:
+
+- They cannot validate that a **lemma is a word** — they will happily inflect a non-word. The lexicon (TSV / Simplemma lemma set) remains the validity authority.
+- They do not cover most of the affected languages: no inflector exists for `ca`, `da`, `el`, `fi`, `hr`, `lt`, `mk`, `no`, `pl`, `pt`, `ro`, `sv`.
+- They are not a runtime component: pattern/pymorphy are too slow and too fragile per token, and the correction file already carries the result.
+
+Extending `pattern_inflections['es']` with future forms (which `pattern.es` can produce) and a participle rule/table is a reasonable follow-up because it would also improve the forms filter, but the spec does not depend on it: the TSV already maps every reported surface.
 
 ---
 
@@ -251,6 +276,7 @@ Runtime heuristics are intentionally limited to "lemma ∉ lexicon + audited ent
 |---|---|---|---|
 | **False replacement** of a valid but rare lemma missing from the lexicon (proper nouns, neologisms, regionalisms) | a surname absent from the TSV | Medium | Skip `PROPN`, `PUNCT`, spaces; only replace when the surface has a table mapping; keep a per-language allowlist; review the F1 report sample |
 | **Participle noise** — adding a verb that is not the intended reading of a lexicalized adjective | es `colorado → colorar`, `pesado → pesar` | Medium | Product decision: show both analyses, adjective first (SPEC-132 already renders groups); restrict `add` to audited entries, not every `-ado` form; measure popup cards per tap |
+| **Inflector mismatch** — treating generated forms as attestation | pattern.es missing future/participles; German missing feminine `gemachte` | Medium | Use inflectors only as an audit cross-check where they cover the form; never auto-reject a TSV row on a mismatch; never use them as the validity lexicon |
 | **POS ambiguity regression** — "fixing" a correct POS choice | `como` (SCONJ) vs `comer` | Low if rule enforced | Never override a lemma that is in the lexicon; only F1 replacements are allowed |
 | **`-ido` ambiguity** — participle could be `-er` or `-ir` | `comido→comer`, `vivido→vivir` | Low | Use the table's exact surface mapping, never suffix heuristics |
 | **Model upgrade changes fixtures** | `omitir` added to `lemma_index` in a future model | Medium | Pin fixtures in CI; re-run the audit on upgrade; corrections remain harmless if the engine already produces the right lemma |
@@ -369,7 +395,7 @@ Each item is a separate commit; documentation updates ship with the behavior the
 
 | # | Task | Deliverable / acceptance |
 |---|---|---|
-| 1 | **Audit tool + baseline report** | `audit_lemma_corrections.py`; report for `es` with F1/F2 counts and samples; no runtime change |
+| 1 | **Audit tool + baseline report** | `audit_lemma_corrections.py` (lexicon + optional inflector cross-check); report for `es` with F1/F2 counts and samples; no runtime change |
 | 2 | **Correction layer + Spanish data** | `data/lemmatization-corrections/es.json`; `_normalize_spacy` hook; unit tests for `omitirán → omitir`, `estampado → [estampado, estampar]`, and `disecada → [disecado, disecar]`; cached-video fixture test; logs at `LOG_LEVEL=3` |
 | 3 | **Extend to de/it and the video-path languages** | Audit + reviewed data for languages where the report shows real F1/F2 cases; `hr` deferred if no lexicon |
 | 4 | **Offline export alignment** | Export applies corrections; `LEMMA_TABLE_VERSION` 3; size/entry-count telemetry; test that the mobile table yields the same order |
@@ -401,6 +427,7 @@ Diagnostics first: task 2 adds a `log()` line per corrected token (`surface → 
 4. **Raw cache**: accept stale raw for v1, or bump `spa` to `v3` proactively? (Recommendation: accept stale raw; the normalized endpoints are corrected and no current raw consumer is affected.)
 5. **Saved words**: migrate entries saved as `omitier`, or leave them? (Recommendation: leave; add a one-off optional script if users report it.)
 6. **Scope of F3**: hand-curated fixes such as `considerárseles` and `omitía` (NOUN) — include in the same file, or a separate curated list? (Recommendation: same file, separate `manual` section.)
+7. **Inflector coverage**: extend `pattern_inflections['es']` with future/participle forms so the audit can cross-check Spanish (and the forms filter benefits), or rely on the TSV alone for v1? (Recommendation: rely on the TSV for v1; treat the config extension as a separate improvement.)
 7. **Offline fallback on version mismatch**: keep v2 readable until v3 downloads, or hard-require v3? (Recommendation: keep v2 readable; correctness improves, availability does not regress.)
 
 ---
@@ -424,4 +451,4 @@ Diagnostics first: task 2 adds a `log()` line per corrected token (`surface → 
 - [SPEC-132 — Popup Dictionary Looks Up Every Lemma Analysis](132-popup-dictionary-all-lemmas.md)
 - [SPEC-018 — Mobile Local Tokenization & Lemmatization](018-local-tokenization-mobile.md)
 - [SPEC-106 — Derived Data Maintenance](106-derived-data-maintenance.md)
-- Code: `zerotohero-python-server/lemmatize_unified.py`, `lemmatize_spacy.py`, `lemmatize_export.py`, `utils_cache.py`, `utils_nlp.py`, `app_directus.py`; `apps/mobile/lib/tokenizer.ts`, `tokenizer-db.ts`; `packages/shared/src/constants.ts`
+- Code: `zerotohero-python-server/lemmatize_unified.py`, `lemmatize_spacy.py`, `lemmatize_export.py`, `utils_cache.py`, `utils_nlp.py`, `app_directus.py`, `inflect_pattern.py`, `inflect_pymorphy.py`; `apps/mobile/lib/tokenizer.ts`, `tokenizer-db.ts`; `packages/shared/src/constants.ts`, `packages/utils/src/search-terms.ts`
