@@ -233,7 +233,7 @@ There is no scanning, stemmer, trie, or per-request file read. Two static, read-
 4. Only if an entry exists: **lookup 2** `lemma not in lexicon` (set membership), and only if the entry has a `primary`. This is the F1 gate.
 5. `add` entries apply when `pos == "ADJ"` (F2), using the same entry — no third lookup.
 
-So the common token costs one lower/casefold + one dict probe (~120–150 ns measured); a corrected token costs one extra set probe (~40 ns). The lexicon is **never** consulted for tokens without a correction entry, which is why the per-token cost stays flat regardless of how large the lexicon grows.
+So the common token costs one NFC + casefold + one dict probe (~225 ns measured); a corrected token adds a set probe (~40 ns). The lexicon is **never** consulted for tokens without a correction entry, which is why the per-token cost stays flat regardless of how large the lexicon grows.
 
 **Lifecycle and concurrency.** Both structures are loaded lazily per language on first use and never mutated afterwards — no resizing, no eviction, no lock on the read path. `functools.lru_cache(maxsize=None)` on `get_corrections(l2)` / `get_lemma_lexicon(l2)` is sufficient; a load race can at worst build the same immutable object twice. Gunicorn runs up to 4 `gthread` workers × 4 threads; concurrent reads of an immutable dict/set are safe under the GIL.
 
@@ -342,7 +342,7 @@ Measured locally on 2026-12-11 (macOS, Python 3.10, spaCy 3.7.5 / `es_core_news_
 | Spanish export payload | 491,547 entries; 14.5 MB raw JSON; **1.5 MB gzip** | Offline download is manageable; the `lemmaTableSize: 280_000` estimate in `TOKENIZER_CONFIG` is stale |
 | Audit run | ~14 ms per 200 tokens → ~35 s for 491k surfaces (plus model load) | Offline tooling only; never in the request path |
 
-Request-path cost (measured, Python 3.10, local Mac): a 1M-token simulation of the hook — `casefold` + `dict.get` + set membership — runs at **305 ns/token**; the common no-entry path is ~120–150 ns because the lexicon check short-circuits. Individual costs: set membership 40 ns, dict lookup 45 ns, `lower()` 76 ns. A 200-token block therefore costs ≈0.06 ms. The correction JSON is small — ~0.2 KB/entry, so even 10k entries ≈2 MB. First use per worker pays the lazy load (~0.2 s for the lemma set); gunicorn runs up to 4 `gthread` workers with `preload_app = False` ([`gunicorn.conf.py`](../../zerotohero-python-server/gunicorn.conf.py)), so the budget is per worker: keep it under ~10 MB each.
+Request-path cost (measured, Python 3.10, local Mac): a 1M-token simulation of the real path — `NFC` + `casefold` + `dict.get` + set membership — runs at **239 ns/token**; the common no-entry path is **225 ns** because the lexicon check short-circuits. `NFC` + `casefold` alone is 182 ns, i.e. normalization dominates; set membership is 40 ns and a dict lookup 45 ns. A 200-token block therefore costs ≈0.05 ms. The correction JSON is small — ~0.2 KB/entry, so even 10k entries ≈2 MB. First use per worker pays the lazy load (~0.2 s for the lemma set); gunicorn runs up to 4 `gthread` workers with `preload_app = False` ([`gunicorn.conf.py`](../../zerotohero-python-server/gunicorn.conf.py)), so the budget is per worker: keep it under ~10 MB each.
 
 Payload growth: one extra lemma object only for audited `add` surfaces (a subset of `ADJ` tokens). Negligible for text and video responses; no change to the raw cache format.
 
