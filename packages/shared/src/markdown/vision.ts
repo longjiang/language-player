@@ -5,7 +5,10 @@
  * alongside the downscaled base64 image). Kept in one place so the two client
  * apps never drift apart, and so the two OCR use cases share one body style:
  *
- *  - `IMAGE_READER_OCR_PROMPT` — the standalone image reader (web + mobile).
+ *  - `imageReaderOcrPrompt(l2Name)` — the prompt the image reader (web +
+ *    mobile) actually sends. It opens with an L2-only rule (`l2OnlyRule`) and
+ *    otherwise uses the same body as `IMAGE_READER_OCR_PROMPT`, the
+ *    language-agnostic variant kept for callers/tests without an L2 name.
  *    ALWAYS starts with a single generated `# <title>` heading (SPEC-090), then
  *    the transcription. The title is metadata: when the image has no visible
  *    document title the model invents a short descriptive one instead of the
@@ -53,6 +56,32 @@ const REFLOW_RULES =
   '- Separate elements with a blank line: one blank line between paragraphs, ' +
   'between rows or items, between captions, and between speech bubbles. Never ' +
   'put a blank line inside an element.\n' +
+  '\n';
+
+/**
+ * Emphasis rule — IMAGE READER ONLY.
+ *
+ * The shared `STRUCTURE_RULE` only mentions emphasis in passing, and the vision
+ * model reliably ignored it: a museum card whose first line is bold and whose
+ * last word is bold-italic came back as flat text with **zero** emphasis
+ * markers (verified against `/vision` on 2026-12-11; the same image with the
+ * explicit markers below returns `**bold line**` and `(*Diodon hystrix*)`).
+ * The reader has always been able to render both (shared `parseMarkdownBlocks`
+ * → `formats` → `TokenizedText`), so the loss was entirely the prompt.
+ *
+ * Deliberately NOT part of `IMAGE_OCR_PROMPT`: the PDF page prompt is frozen
+ * byte-for-byte so its server-side cache entries stay valid.
+ */
+const IMAGE_READER_EMPHASIS_RULE =
+  'MARK the emphasis you see in the image - it is part of the transcription, ' +
+  'not decoration:\n' +
+  '- Visibly BOLD, heavier text (e.g. a card or heading line) goes in ' +
+  '**double asterisks**.\n' +
+  '- Visibly ITALIC, slanted text goes in *single asterisks*; never use ' +
+  'underscores or bare HTML.\n' +
+  '- A word that is both bold and slanted goes in ***triple asterisks***.\n' +
+  '- Mark only what the image itself shows; never use emphasis to make a ' +
+  'title or a whole paragraph look important.\n' +
   '\n';
 
 /** Markdown-preservation rule, shared by both prompts. */
@@ -143,6 +172,7 @@ export const IMAGE_READER_OCR_PROMPT =
   IMAGE_READER_READABILITY_RULE +
   IMAGE_READER_BODY_RULE +
   REFLOW_RULES +
+  IMAGE_READER_EMPHASIS_RULE +
   STRUCTURE_RULE +
   COMIC_RULE +
   IMAGE_READER_CLOSER;
@@ -153,10 +183,12 @@ export const IMAGE_READER_OCR_PROMPT =
  * prompt with different output rules — the L2-only rule (revision 2) is an
  * output change, so pre-revision text can contain other languages and must be
  * re-read; the readability verdict line (revision 3) is another, because a
- * result without it cannot say whether its image was legible. PDF page results
+ * result without it cannot say whether its image was legible; the explicit
+ * emphasis markers (revision 4) are a third, because pre-4 text has no
+ * bold/italic ranges and can only fix itself by being re-read. PDF page results
  * are not stamped: `IMAGE_OCR_PROMPT` is frozen.
  */
-export const IMAGE_READER_OCR_PROMPT_REVISION = 3;
+export const IMAGE_READER_OCR_PROMPT_REVISION = 4;
 
 /** Scoped opener: states the L2 restriction before anything else, so the prompt
  *  never opens with "transcribe ALL text" and then narrows it. */
@@ -199,6 +231,9 @@ export function imageReaderOcrPrompt(l2Name: string): string {
     IMAGE_READER_READABILITY_RULE +
     IMAGE_READER_BODY_RULE +
     REFLOW_RULES +
+    // Same emphasis rule as the language-agnostic variant: this function is the
+    // one both apps actually send (the const is for callers with no L2 name).
+    IMAGE_READER_EMPHASIS_RULE +
     STRUCTURE_RULE +
     COMIC_RULE +
     IMAGE_READER_CLOSER

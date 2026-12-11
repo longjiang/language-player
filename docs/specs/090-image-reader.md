@@ -78,6 +78,19 @@ paginated reader, with a thumbnail sidebar for multi-image navigation. It is
    **preserves** `\n` as a hard line break, so sentences fragmented on mobile
    instead of reflowing. One continuous line per element reflows identically on
    both, so the reader needs no post-processing.
+   **Emphasis is named explicitly (revision 4, 2026-12-11).** The shared
+   "preserve meaningful Markdown structure … only where the source clearly
+   shows it" line was ignored by the vision model: a museum card whose first line
+   is bold — and whose last word is bold-italic — came back as flat text with
+   **zero** `*` markers, so no italics ever reached the reader (the pipeline
+   below already renders bold/italic: `parseMarkdownBlocks` keeps them as
+   `formats` ranges, `TokenizedText` maps them onto tokens and the native ruby
+   paragraph applies the italic trait). Both image-reader prompts now ask for
+   `**bold**`, `*italic*` and `***both***` explicitly, and say emphasis is part of
+   the transcription, not decoration. Verified against `/vision` on the same
+   image: revision 3 returned no markers; revision 4 returns a bold heading line
+   and `(*Diodon hystrix*)` italic. The **PDF** prompt stays untouched and
+   frozen (§ *Cache*), so PDF pages keep whatever emphasis behaviour they had.
 4. The reader **always** pulls the leading `# <title>` heading out as the image
    title (web + mobile `extractTitle`; used for the title bar, the thumbnail
    label and the saved-word context). The **LLM generates it**: the visible
@@ -486,6 +499,11 @@ from before this revision as stale**: the persisted gallery records the prompt
 revision each result was produced under, and an entry whose revision is older is
 re-OCR'd when it is next opened, replacing the multilingual text it still holds.
 PDF page entries are still unaffected (`IMAGE_OCR_PROMPT` is unchanged).
+
+**Revision 4 adds the emphasis rule**, so every stored image result from
+revisions 1–3 is treated as stale and re-OCR'd the next time it is opened (same
+mechanism, same `hasCurrentText` check) — pre-4 text holds no emphasis ranges and
+can only gain them by being read again.
 
 **A shelf row's text is current-revision text (revised 2026-12-10).** The row
 carries `ocr_markdown` but no revision, and every upload writes
@@ -903,3 +921,29 @@ on the error channel with its error name and message. See § Revision, 2026-12-0
   them" strategy, which reflowed on web but fragmented on mobile because the
   React Native reader preserves `\n`. Downscale quality constant was
   `IMAGE_OCR_QUALITY = 0.9` (was documented as 0.82).
+
+## Revision (2026-12-11) — Emphasis: the model, not the renderer
+
+**Reported:** italics never appear in the image reader, even when the photographed
+card clearly has them (e.g. a museum card whose first line is bold and whose last
+word is bold-italic). The question was whether the model drops the emphasis or
+the client fails to render it.
+
+**Answer, measured:** the client renders it — `parseMarkdownBlocks` turns
+`**bold**` / `*italic*` / `***both***` into `formats` ranges, `TokenizedText` maps
+them onto tokens, and the native ruby paragraph applies the italic trait — while
+the **model emitted no emphasis at all**. Reproduction with the real
+`imageReaderOcrPrompt('Spanish')` against the local `/vision`, same image, same
+`/vision` cache settings:
+
+| Prompt | Markers in the OCR markdown |
+|---|---|
+| revision 3 (shared "preserve meaningful Markdown" line) | `**` ×0, `*` ×0 |
+| revision 4 (explicit emphasis rule) | `**bold heading line**`, `(*Diodon hystrix*)` |
+
+So the fix is a prompt change (§ *Vision pipeline* step 3) plus the revision bump
+that makes stored text re-read (§ *Cache*). Two limits are recorded rather than
+hidden: a bold-italic word **inside** an already-bold line can still come back as
+plain bold (the model does not attend to the slant in that case — an extra nested
+emphasis instruction was tested and did not change the output), and PDF pages keep
+the frozen `IMAGE_OCR_PROMPT`, so they do not get the emphasis rule.
