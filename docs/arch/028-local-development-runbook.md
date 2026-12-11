@@ -1385,6 +1385,8 @@ print(t['omitirán'], t['estampado'][:2], t['disecada'][:2])"
 
 The mobile app's `LEMMA_TABLE_VERSION` is now `3`; a v2 install re-downloads
 the corrected table after the next app build (not on a server deploy alone).
+The v2 table stays readable while `isLemmaTableCurrent()` refreshes it, so the
+upgrade does not drop offline users to Snowball.
 
 > ⚠️ Starting/stopping Flask remains the user's job — the commands above are
 > for you to run or hand to the user; an agent must not start the server.

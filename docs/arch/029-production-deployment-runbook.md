@@ -363,9 +363,10 @@ restart or the JSON did not arrive.
 `omitirán → [omitir]`, `estampado → [estampado, estampar]`,
 `disecada → [disecado, disecar]`. `LEMMA_TABLE_VERSION` is `3` in the mobile
 app, but that constant is compiled into the app: existing v2 installs will not
-force a re-download until they pick up the new build. Server-side correction is
-immediate; offline parity for existing installs is gated on the next mobile
-release (section 4).
+force a re-download until they pick up the new build. After the update, the v2
+table stays readable while `isLemmaTableCurrent()` fetches v3, so offline users
+are not dropped to Snowball. Server-side correction is immediate; offline
+parity for existing installs is gated on the next mobile release (section 4).
 
 Rollback:
 

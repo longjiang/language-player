@@ -37,6 +37,7 @@ vi.mock('@/lib/tokenizer-db', async () => {
   const fixtures = await import('./fixtures');
   return {
     hasLemmaTable: async (l2: string) => fixtures.hasLemmaFixture(l2),
+    isLemmaTableCurrent: async (l2: string) => fixtures.hasLemmaFixture(l2),
     lookupLemmasBatch: async (l2: string, words: string[]) =>
       fixtures.lookupLemmasBatch(l2, words),
     downloadLemmaTable: async () => {},

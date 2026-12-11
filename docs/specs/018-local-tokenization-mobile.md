@@ -502,7 +502,9 @@ or table source changes so existing installs automatically re-download on the
 next background refresh instead of keeping the previous table (e.g. the old
 50k-capped slices). `LEMMA_TABLE_VERSION` is **3** as of 2026-12-11 (SPEC-139
 corrected tables); a v2 install re-downloads only after it picks up the app
-build that carries the bump.
+build that carries the bump. A v2 table stays **readable** meanwhile
+(`LEMMA_TABLE_MIN_VERSION = 2`), and `isLemmaTableCurrent()` triggers the v3
+refresh without dropping to Snowball.
 
 **Single source of truth (ADR-0029)**: the offline lemma-table export derives
 each language's data source from `LEMMATIZER_REGISTRY` — TSV for

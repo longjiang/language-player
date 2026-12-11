@@ -497,7 +497,9 @@ for each surface it emits `[export_primary/primary, ...adds, ...TSV lemmas]`.
 So Spanish `estampado` exports `["estampado", "estampar"]` and `disecada`
 exports `["disecado", "disecar"]`, while `omitirán` exports `["omitir"]`.
 The mobile `LEMMA_TABLE_VERSION` is now `3`; existing v2 installs re-download
-the corrected table on the next app build. The table is still context-free —
+the corrected table on the next app build. A v2 table stays readable while
+`isLemmaTableCurrent()` refreshes it (`LEMMA_TABLE_MIN_VERSION = 2`), so the
+upgrade does not degrade offline users to Snowball. The table is still context-free —
 corrections only affect audited surfaces, not arbitrary homographs.
 
 ### Surface-as-Lemma

@@ -274,6 +274,44 @@ A new offline tool — proposed `zerotohero-python-server/scripts/audit_lemma_co
 
 Runtime heuristics are intentionally limited to "lemma ∉ lexicon + audited entry exists". No suffix rules at request time, no runtime scans.
 
+#### Manual F3 curation
+
+F3 (context-dependent mis-tags) is never generated automatically. The workflow:
+
+1. **Trigger** — an F3 sample in the audit report, a user report, or a
+   token/dictionary mismatch (e.g. `considerárseles` tagged `NOUN` and
+   lemmatized to `considerársel`).
+2. **Capture evidence** — the sentence, token, engine `lemma`/`pos`/`morph`,
+   the TSV mapping, the dictionary headword(s), and the inflector output when
+   it covers the form.
+3. **Choose the shape**:
+   - a valid secondary reading exists → `add` only, with `export_primary` set
+     to the reading that stays first; never replace;
+   - the engine lemma is invalid and no valid reading exists → `primary`
+     (plus `pos` when the token is also mis-tagged);
+   - the token is only wrong in some contexts → do **not** add a global
+     replacement; defer or use `add`.
+4. **Add the entry** with `"source": "manual"`, a `reason` that includes the
+   sentence/evidence, and a fixture test in `test_lemma_corrections.py`.
+5. **Review and re-check** — run the test, then re-run the audit when the spaCy
+   model upgrades; a manual entry that the engine now gets right is harmless
+   (the replacement is conditional) but should be re-evaluated.
+
+Worked example — `considerárseles` (added in v1):
+
+```json
+"considerárseles": {
+  "primary": "considerar",
+  "pos": "VERB",
+  "source": "manual",
+  "reason": "spaCy tags the enclitic form as NOUN and returns considerársel; audited F3 fix (SPEC-057 §4.6)"
+}
+```
+
+The same file holds automatic and manual entries; the `manual` source makes
+the provenance explicit during review.
+
+
 ### Inflectors: build-time cross-check, not a lexicon
 
 The server already has forward inflection endpoints — `inflect_pattern` (en/fr/de/es/it/nl), `inflect_pymorphy` (ru/uk, full lexeme), `inflect_japanese`, and `inflect_korean` — used by the forms filter (`useInflectedSearchTerms`, SPEC-109). Their engines, routes, response contract, caching and known failure modes are documented in [ARCH-038](../arch/038-inflectors.md). They are useful to this spec, but only in the audit, and they do not replace the lexicon:
@@ -296,7 +334,7 @@ What they cannot do:
 - They do not cover most of the affected languages: no inflector exists for `ca`, `da`, `el`, `fi`, `hr`, `lt`, `mk`, `no`, `pl`, `pt`, `ro`, `sv`.
 - They are not a runtime component: pattern/pymorphy are too slow and too fragile per token, and the correction file already carries the result.
 
-Extending `pattern_inflections['es']` with future forms (which `pattern.es` can produce) and a participle rule/table is a reasonable follow-up because it would also improve the forms filter, but the spec does not depend on it: the TSV already maps every reported surface.
+**How the Spanish grid would be extended (deferred).** `pattern_inflections['es']` is not a conjugation engine; it is a set of *slots* passed to `pattern.es.conjugate`. The current grid requests only PRESENT and PAST imperfective, which is why 13 rows come back. Adding a `FUTURE` block with `(person, number, mood, aspect)` keys would generate `omitirán` (`conjugate(..., tense=FUTURE, person=3, number=PLURAL)` → `omitirán`); the dict values are ignored. Participles are **not** a person/number slot: `conjugate(..., tense=PAST, aspect=PERFECTIVE)` returns the preterite (`disecó`), and `tense=PARTICIPLE` is not supported, so `-ado/-ido` needs a rule/table (including irregulars) or another engine. That is why v1 keeps the TSV as the source and leaves the config extension as a separate improvement for the forms filter.
 
 ---
 
@@ -401,7 +439,7 @@ A rebuild is only needed if corrections become context-dependent (requires `morp
 | **Divergence grows** | Online becomes POS-aware + multi-analysis; offline stays first-candidate + single. Two devices can show different primary lemmas for the same word. |
 | **Regenerating from raw spaCy** | The pending SPEC-057 item ("regenerate mobile lemma tables from trimmed spaCy") would import `omitier` and the missing participles. It must be conditioned on this spec's corrections or dropped. |
 | **Cap interactions** | `fi`, `pl`, `tr`, `sw` are capped at 50,000 rows. A correction row outside the cap cannot be shipped unless the cap policy changes. |
-| **Stale installs** | `LEMMA_TABLE_VERSION` is now `3` in [`tokenizer-db.ts`](../../apps/mobile/lib/tokenizer-db.ts). Existing v2 devices see `hasLemmaTable()` return false and re-download (background or manual). A device that is offline at that moment falls back to Snowball/surface — a temporary regression. |
+| **Stale installs** | `LEMMA_TABLE_VERSION` is `3`, but `hasLemmaTable()` now accepts `LEMMA_TABLE_MIN_VERSION = 2`: a v2 table stays readable while `isLemmaTableCurrent()` fails and the background refresh downloads v3. No Snowball degradation during the upgrade. |
 | **Size estimate** | `lemmaTableSize` for `es` is now 1,500,000 bytes (measured: 1.5 MB gzipped / 14.5 MB raw). Progress UI and any download budget use the real size. |
 
 ### Proposed offline design
@@ -417,7 +455,7 @@ A rebuild is only needed if corrections become context-dependent (requires `morp
 
 - v3 tables are written with `INSERT OR REPLACE` and delete the old rows first ([`tokenizer-db.ts`](../../apps/mobile/lib/tokenizer-db.ts) `storeLemmaTable`), so the switch is atomic per language.
 - The background download is throttled and skipped in Offline Mode; a manual dictionary re-download must force it.
-- Consider allowing a v2 table to remain readable (with a warning) when v3 cannot be fetched, instead of silently degrading to Snowball. This is an Open Question.
+- Implemented: a v2 table remains readable (`LEMMA_TABLE_MIN_VERSION = 2`) while `isLemmaTableCurrent()` triggers the v3 refresh; `storeLemmaTable` replaces the rows atomically when it lands.
 
 ---
 
@@ -428,7 +466,7 @@ Each item is a separate commit; documentation updates ship with the behavior the
 | # | Task | Deliverable / acceptance |
 |---|---|---|
 | 1 | **Audit tool + baseline report** | ⏳ Remaining — `audit_lemma_corrections.py` (lexicon + optional inflector cross-check); report for `es` with F1/F2 counts and samples; no runtime change |
-| 2 | **Correction layer + Spanish data** | ✅ Implemented — `lemma_corrections.py`, `data/lemmatization-corrections/es.json` (60 entries), `_normalize_spacy` hook, `test_lemma_corrections.py`; cached-video raw applies on read |
+| 2 | **Correction layer + Spanish data** | ✅ Implemented — `lemma_corrections.py`, `data/lemmatization-corrections/es.json` (61 entries, one manual F3), `_normalize_spacy` hook, `test_lemma_corrections.py`; cached-video raw applies on read |
 | 3 | **Extend to de/it and the video-path languages** | ⏳ Remaining — audit + reviewed data where the report shows real F1/F2 cases; `hr` deferred if no lexicon |
 | 4 | **Offline export alignment** | ✅ Implemented — export applies corrections; `LEMMA_TABLE_VERSION` 3; `lemmaTableSize` updated; test asserts the mobile order |
 | 5 | **Docs + cache decision** | ✅ Implemented — ARCH-016/017/018/028/029/034 and SPEC-013/018/057 updated; no `v3` cache namespace needed (read-path); SPEC-106 audit not triggered |
@@ -451,16 +489,27 @@ Diagnostics: the server logs a debug line per replacement (`surface → old/new`
 
 ---
 
-## Open questions
+## Decisions (resolved 2026-12-11)
 
-1. **Participle secondaries**: always show the verb analysis for `ADJ + VerbForm=Part`, or only when the adjective is not itself the dominant sense? (Recommendation: always — SPEC-132 already supports multiple groups; adjective stays first.)
-2. **Correction data home**: committed JSON vs a Supabase table. (Recommendation: JSON in the repo, reviewed like code; it is small and versioned with the code.)
-3. **Lexicon authority for `hr`** (and any language without a TSV/Simplemma export): dictionary headwords vs wordfreq top-N vs defer. (Recommendation: defer; do not ship low-confidence corrections.)
-4. **Raw cache**: accept stale raw for v1, or bump `spa` to `v3` proactively? (Recommendation: accept stale raw; the normalized endpoints are corrected and no current raw consumer is affected.)
-5. **Saved words**: migrate entries saved as `omitier`, or leave them? (Recommendation: leave; add a one-off optional script if users report it.)
-6. **Scope of F3**: hand-curated fixes such as `considerárseles` and `omitía` (NOUN) — include in the same file, or a separate curated list? (Recommendation: same file, separate `manual` section.)
-7. **Inflector coverage**: extend `pattern_inflections['es']` with future/participle forms so the audit can cross-check Spanish (and the forms filter benefits), or rely on the TSV alone for v1? (Recommendation: rely on the TSV for v1; treat the config extension as a separate improvement.)
-7. **Offline fallback on version mismatch**: keep v2 readable until v3 downloads, or hard-require v3? (Recommendation: keep v2 readable; correctness improves, availability does not regress.)
+1. **Participle secondaries — always.** Every audited `ADJ + VerbForm=Part`
+   entry appends the verb analysis; the adjective stays first. SPEC-132 already
+   renders multiple groups.
+2. **Correction data home — committed JSON.** `data/lemmatization-corrections/`
+   is reviewed like code and versioned with the code; no Supabase table.
+3. **Lexicon authority for `hr` — defer.** No low-confidence corrections; the
+   language stays on the engine until a lexicon exists.
+4. **Raw cache — accept stale raw.** Corrections are read-path; no `spa` `v3/`
+   namespace bump and no purge. Only a future context-dependent correction or a
+   raw consumer would require a rebuild.
+5. **Saved words — leave.** Entries saved as `omitier` stay; an optional
+   one-off migration script is only warranted if users report it.
+6. **F3 — same file, manual provenance.** Hand-curated fixes live in `es.json`
+   with `"source": "manual"`; see [Manual F3 curation](#manual-f3-curation).
+7. **Inflector coverage — TSV for v1.** The `pattern_inflections['es']`
+   extension (future/participle slots) is deferred; it would benefit the forms
+   filter, not correctness, and is documented above.
+8. **Offline fallback — keep v2 readable.** `LEMMA_TABLE_MIN_VERSION = 2` and
+   `isLemmaTableCurrent()` allow the v3 refresh without degrading to Snowball.
 
 ---
 
@@ -483,4 +532,5 @@ Diagnostics: the server logs a debug line per replacement (`surface → old/new`
 - [SPEC-132 — Popup Dictionary Looks Up Every Lemma Analysis](132-popup-dictionary-all-lemmas.md)
 - [SPEC-018 — Mobile Local Tokenization & Lemmatization](018-local-tokenization-mobile.md)
 - [SPEC-106 — Derived Data Maintenance](106-derived-data-maintenance.md)
-- Code: `zerotohero-python-server/lemmatize_unified.py`, `lemmatize_spacy.py`, `lemmatize_export.py`, `utils_cache.py`, `utils_nlp.py`, `app_directus.py`, `inflect_pattern.py`, `inflect_pymorphy.py`; `apps/mobile/lib/tokenizer.ts`, `tokenizer-db.ts`; `packages/shared/src/constants.ts`, `packages/utils/src/search-terms.ts`
+- [ARCH-038 — Inflectors](../arch/038-inflectors.md) (forward vs reverse direction, `/inflect-*` coverage and limits)
+- Code: `zerotohero-python-server/lemma_corrections.py`, `data/lemmatization-corrections/es.json`, `lemmatize_unified.py`, `lemmatize_spacy.py`, `lemmatize_export.py`, `utils_cache.py`, `utils_nlp.py`, `app_directus.py`, `inflect_pattern.py`, `inflect_pymorphy.py`; `apps/mobile/lib/tokenizer.ts`, `tokenizer-db.ts`; `packages/shared/src/constants.ts`, `packages/utils/src/search-terms.ts`

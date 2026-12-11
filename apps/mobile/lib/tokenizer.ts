@@ -583,12 +583,12 @@ function backgroundDownloadLemmaTable(l2: string, apiUrl: string): void {
   lemmaDownloadState.set(l2, Date.now());
 
   // Don't await — fire and forget
-  void import('@/lib/tokenizer-db').then(async ({ hasLemmaTable, downloadLemmaTable }) => {
-    // The table may already be installed (from a manual offline-dictionary
-    // download). Don't re-download it in the background — especially not in
+  void import('@/lib/tokenizer-db').then(async ({ isLemmaTableCurrent, downloadLemmaTable }) => {
+    // A v2 table stays readable (hasLemmaTable) while this refresh runs; only
+    // skip when the installed table is already current. Don't download in
     // Offline Mode, where the fetch is blocked and just logs a scary error.
-    if (await hasLemmaTable(l2)) {
-      log(`[lemmatize] ✅ lemma table already installed — l2=${l2}`);
+    if (await isLemmaTableCurrent(l2)) {
+      log(`[lemmatize] ✅ lemma table already current — l2=${l2}`);
       return;
     }
     if (isOfflineModeEnabled()) {

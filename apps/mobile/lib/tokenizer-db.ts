@@ -49,6 +49,15 @@ export interface LemmaTableProgress {
  */
 const LEMMA_TABLE_VERSION = 3;
 
+/**
+ * Oldest table version that stays readable while an upgrade downloads.
+ * A v2 table is usable (correct lemmas for the pre-SPEC-139 export); a v3
+ * table is current (carries the audited correction order). Keeping the floor
+ * below the current version avoids degrading offline users to Snowball while
+ * the corrected table is fetched.
+ */
+const LEMMA_TABLE_MIN_VERSION = 2;
+
 /** Escape a string for safe inclusion in a SQL string literal. */
 function esc(s: string): string {
   return s.replace(/'/g, "''");
@@ -102,6 +111,20 @@ async function ensureLemmaTable(db: SQLite.SQLiteDatabase, l2: string): Promise<
  * Check if a lemma table has been downloaded for a language.
  */
 export async function hasLemmaTable(l2: string): Promise<boolean> {
+  const db = await openDictionaryDB();
+  const row = await db.getFirstAsync<{ cnt: number }>(
+    'SELECT COUNT(*) as cnt FROM lemma_meta WHERE l2 = ? AND version >= ?',
+    [l2, LEMMA_TABLE_MIN_VERSION],
+  );
+  return (row?.cnt ?? 0) > 0;
+}
+
+/**
+ * Check whether the installed table is the current version. A v2 table is
+ * readable (hasLemmaTable) but not current, so the background refresh still
+ * runs without leaving the user without a table.
+ */
+export async function isLemmaTableCurrent(l2: string): Promise<boolean> {
   const db = await openDictionaryDB();
   const row = await db.getFirstAsync<{ cnt: number }>(
     'SELECT COUNT(*) as cnt FROM lemma_meta WHERE l2 = ? AND version >= ?',
