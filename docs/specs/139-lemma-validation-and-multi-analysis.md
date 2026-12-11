@@ -93,6 +93,8 @@ Source: [`lemmatize_unified.py`](../../zerotohero-python-server/lemmatize_unifie
 
 Source: [`utils_nlp.py`](../../zerotohero-python-server/utils_nlp.py) lines 6–31. The whole-video cache is built by `lemmatizer_by_lang()`, which resolves **spaCy** for all of the following. Their video lemmas are therefore exposed to F1/F2 even when the text endpoint uses a different engine. Raw cache is normalized with `_normalize_spacy()` on read.
 
+These 19 are the **video-path languages** used in the rollout: their video cache is spaCy-built even when `/lemmatize-normalized` uses Simplemma or LemmatizationList, so a correction file for one of them fixes **video lemmas only**. `de`/`es`/`it`/`hr` are the only ones where both paths use spaCy (`es` is done; `hr` is deferred for lack of a lexicon).
+
 | l2 | Text-path engine | Lexicon source |
 |---|---|---|
 | `ca` | LemmatizationList | TSV |
@@ -482,7 +484,7 @@ Each item is a separate commit; documentation updates ship with the behavior the
 |---|---|---|
 | 1 | **Audit tool + baseline report** | ✅ Implemented — `scripts/audit_lemma_corrections.py` (TSV + Wiktionary + wordfreq, F1/F2 candidates, frequency stratification); [Spanish baseline](139-audit-baseline-es.md) |
 | 2 | **Correction layer + Spanish data** | ✅ Implemented — `lemma_corrections.py`, `data/lemmatization-corrections/es.json` (61 entries, one manual F3), `_normalize_spacy` hook, `test_lemma_corrections.py`; cached-video raw applies on read |
-| 3 | **Extend to de/it and the video-path languages** | ⏳ Remaining — audit + reviewed data where the report shows real F1/F2 cases; `hr` deferred if no lexicon |
+| 3 | **Extend to de/it and the video-path languages** | ⏳ Remaining — de/it (both paths) plus the 15 video-only spaCy languages: ca, da, el, en, fi, fr, lt, mk, no, nl, pl, pt, ro, sv, uk (Scope B). `hr` deferred (no lexicon). Audit + reviewed data where the report shows real F1/F2 cases |
 | 4 | **Offline export alignment** | ✅ Implemented — export applies corrections; `LEMMA_TABLE_VERSION` 3; `lemmaTableSize` updated; test asserts the mobile order |
 | 5 | **Docs + cache decision** | ✅ Implemented — ARCH-016/017/018/028/029/034 and SPEC-013/018/057 updated; no `v3` cache namespace needed (read-path); SPEC-106 audit not triggered |
 
