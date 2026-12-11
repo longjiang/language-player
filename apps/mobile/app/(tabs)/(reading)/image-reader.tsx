@@ -55,8 +55,9 @@ import { subscribeConnectivity } from '@/lib/connectivity';
 import { ICON_MUTED, ICON_ON_PRIMARY } from '@/lib/theme-colors';
 import {
   ArrowLeft, ImageIcon, Clipboard as ClipboardIcon, X, Camera, Images, FolderOpen, RefreshCw,
-  CloudDownload, CloudOff, TriangleAlert,
+  CloudDownload, CloudOff, TriangleAlert, PanelRight, PanelRightClose, Plus, Upload,
 } from 'lucide-react-native';
+import { Sidebar, useSidebar } from '@/components/ui/sidebar';
 import * as Dialog from '@/components/ui/dialog';
 
 /** One loaded image and its vision-OCR result (lazy, per selection). */
@@ -202,23 +203,49 @@ function serverMessage(body: string): string {
   return '';
 }
 
+/** Aspect ratio a sidebar thumbnail starts at, before its image reports its own.
+ *  The sidebar keeps every picture at its real shape (web parity — neither
+ *  cropped nor forced to 3:2), so a tall receipt still reads as a tall receipt. */
+const THUMB_FALLBACK_RATIO = 3 / 2;
+
+/**
+ * A local gallery image as a sidebar thumbnail: the panel's full width at the
+ * image's own aspect ratio. The ratio arrives with the image (`onLoad`), so a
+ * picture that never loads simply keeps the 3:2 placeholder box. Deliberately
+ * not an accessibility element of its own — the card around it is the button and
+ * carries the label.
+ */
+function SidebarThumb({ uri }: { uri: string }) {
+  const [ratio, setRatio] = useState(THUMB_FALLBACK_RATIO);
+  return (
+    <Image
+      source={{ uri }}
+      style={{ width: '100%', aspectRatio: ratio }}
+      resizeMode="cover"
+      onLoad={(event) => {
+        const { width, height } = event.nativeEvent.source;
+        if (width > 0 && height > 0) setRatio(width / height);
+      }}
+    />
+  );
+}
+
 /**
  * The picture of an online-only shelf image, loaded from a short-lived signed
  * URL so it can be shown without being downloaded onto the device. Until the
  * URL arrives (or if it cannot be loaded) a cloud icon stands in for it.
  */
 function ShelfImageThumb({
-  sha256, width, height, title, onlineOnlyLabel,
+  sha256, title, onlineOnlyLabel,
 }: {
   sha256: string;
-  width: number;
-  height: number;
   /** Shown only when the picture cannot be loaded (offline). */
   title: string;
   onlineOnlyLabel: string;
 }) {
   const [uri, setUri] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [ratio, setRatio] = useState(THUMB_FALLBACK_RATIO);
   useEffect(() => {
     let cancelled = false;
     shelfFileUrl(sha256, 'image').then(
@@ -232,11 +259,15 @@ function ShelfImageThumb({
   }, [sha256]);
   if (uri && !failed) {
     return (
-      <View style={{ width, height }}>
+      <View className="w-full" style={{ aspectRatio: ratio }}>
         <Image
           source={{ uri }}
-          style={{ width, height }}
+          style={{ width: '100%', aspectRatio: ratio }}
           resizeMode="cover"
+          onLoad={(event) => {
+            const { width, height } = event.nativeEvent.source;
+            if (width > 0 && height > 0) setRatio(width / height);
+          }}
           onError={() => {
             log(`[image-reader] thumbnail failed to load sha=${sha256.slice(0, 12)}`);
             setFailed(true);
@@ -246,7 +277,7 @@ function ShelfImageThumb({
             icon on a dark scrim (legible on any image). */}
         <View
           pointerEvents="none"
-          className="absolute left-0.5 top-0.5 rounded-full bg-black/60 p-0.5"
+          className="absolute left-1 top-1 rounded-full bg-black/60 p-0.5"
           accessibilityLabel={onlineOnlyLabel}
         >
           <CloudDownload size={10} color={ICON_ON_PRIMARY} />
@@ -257,12 +288,12 @@ function ShelfImageThumb({
   // No picture: a cloud while it loads. When it cannot be loaded (offline, an
   // expired URL) the card says what it is in words.
   return (
-    <View style={{ width, height }} className="items-center justify-center px-1">
+    <View className="w-full items-center justify-center gap-0.5 px-2" style={{ aspectRatio: THUMB_FALLBACK_RATIO }}>
       <CloudDownload size={failed ? 16 : 20} color={ICON_MUTED} />
       {failed && (
         <>
-          <Text numberOfLines={1} className="mt-0.5 text-center text-[9px] text-foreground">{title}</Text>
-          <Text numberOfLines={1} className="text-center text-[8px] text-muted-foreground">{onlineOnlyLabel}</Text>
+          <Text numberOfLines={1} className="text-center text-[10px] text-foreground">{title}</Text>
+          <Text numberOfLines={1} className="text-center text-[9px] text-muted-foreground">{onlineOnlyLabel}</Text>
         </>
       )}
     </View>
@@ -277,6 +308,11 @@ export default function ImageReaderScreen() {
   const showTranslation = getL2(l2Lang.code).display.translation;
   const router = useRouter();
   const { isMd } = useResponsive();
+  // The thumbnails live in the standard right-hand sidebar (web parity,
+  // SPEC-090 § Sidebar): a slide-in sheet that starts closed on narrow screens
+  // and a persistent collapsible panel on wide ones. Shared with the web reader,
+  // the word list and My Channels, so the chrome matches the rest of the app.
+  const { isWide, sidebarOpen, mobileOpen, setMobileOpen, toggle: toggleSidebar } = useSidebar();
   // The account's shelf (SPEC-130): images are uploaded as the downscaled OCR
   // copy, with the OCR markdown, so another device does not pay for /vision.
   const shelf = useShelf();
@@ -1500,7 +1536,146 @@ export default function ImageReaderScreen() {
     );
   }
 
-  // ── Loaded state: thumbnail rail + OCR'd reader ──
+  // ── Loaded state: OCR'd reader + right-hand thumbnail sidebar (SPEC-090 §
+  // Sidebar) ──
+  //
+  // The thumbnails are the images' shelf, so the sidebar has to render when this
+  // device holds nothing but the account does — that is when the online-only
+  // cards matter. One chronological column, newest at the bottom, plus the
+  // dashed "add next image" tile; the reader keeps the rest of the width.
+  const sidebarContent = (
+    <View className="gap-3">
+      {/* Nothing in the list yet and the shelf list is still being read: say so
+          rather than sitting empty. A download is NOT shown here — its own card
+          carries the spinner, so this used to put a second "loading" placeholder
+          above a list that was not empty at all (SPEC-090 § Sidebar). */}
+      {shelf.loading && railRows.length === 0 && (
+        <View className="w-full flex-row items-center justify-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2">
+          <ActivityIndicator size="small" color={ICON_MUTED} />
+          <Text className="text-xs text-muted-foreground">{t('msg.loading')}</Text>
+        </View>
+      )}
+      {/* One chronological list: this device's copies and the account's
+          online-only images (tap one to download and open it, SPEC-130 — the
+          sidebar is the images' shelf). */}
+      {railRows.map((row) => {
+        const im = row.local;
+        const item = row.remote;
+        if (im) {
+          return (
+            <Pressable
+              key={row.key}
+              onPress={() => selectImage(im.id)}
+              className={`relative w-full overflow-hidden rounded-lg border-2 ${im.id === highlightedLocalId ? 'border-primary' : 'border-border'}`}
+              accessibilityRole="button"
+              accessibilityLabel={im.title || im.name}
+            >
+              <SidebarThumb uri={im.uri} />
+              {im.converting && (
+                <View className="absolute inset-0 items-center justify-center bg-background/60">
+                  <ActivityIndicator size="small" color={ICON_MUTED} />
+                </View>
+              )}
+              <Pressable
+                onPress={() => removeImage(im.id)}
+                className="absolute right-1 top-1 rounded-full bg-background/80 p-1"
+                accessibilityRole="button"
+                accessibilityLabel={t('action.remove')}
+              >
+                <X size={12} color={ICON_MUTED} />
+              </Pressable>
+              {/* A failed upload, marked exactly where an online-only card shows
+                  its cloud: same corner, same scrim, icon only. The label is
+                  spoken (no room for a tooltip on touch) and a tap retries
+                  (SPEC-090 § Upload failed). */}
+              {!im.converting && !retryingIds.has(im.id) && im.md && isImageUnsynced(im.sha256, shelf.items) && (
+                <Pressable
+                  onPress={() => void retryImageSync(im)}
+                  className="absolute left-1 top-1 rounded-full bg-black/60 p-1"
+                  accessibilityRole="button"
+                  accessibilityLabel={retryingIds.has(im.id) ? t('msg.syncing') : `${t('msg.sync_failed')} ${t('action.retry')}`}
+                >
+                  {retryingIds.has(im.id)
+                    ? <RefreshCw size={12} color={ICON_ON_PRIMARY} />
+                    : <CloudOff size={12} color={ICON_ON_PRIMARY} />}
+                </Pressable>
+              )}
+            </Pressable>
+          );
+        }
+        if (item) {
+          return (
+            <Pressable
+              key={row.key}
+              onPress={() => void openRemoteImage(item)}
+              className={`relative w-full overflow-hidden rounded-lg border-2 border-dashed bg-muted/40 ${downloadingSha === item.sha256 ? 'border-primary' : 'border-border'}`}
+              accessibilityRole="button"
+              accessibilityLabel={item.title || t('msg.online_only')}
+            >
+              {/* The picture itself, shown without downloading it onto the
+                  device (SPEC-090 § Online-only images). */}
+              <ShelfImageThumb
+                sha256={item.sha256}
+                title={item.title || item.sha256.slice(0, 8)}
+                onlineOnlyLabel={t('msg.online_only')}
+              />
+              {downloadingSha === item.sha256 && (
+                <View className="absolute inset-0 items-center justify-center bg-background/60">
+                  <ActivityIndicator size="small" color={ICON_MUTED} />
+                </View>
+              )}
+              <Pressable
+                onPress={() => removeRemoteImage(item)}
+                className="absolute right-1 top-1 rounded-full bg-background/80 p-1"
+                accessibilityRole="button"
+                accessibilityLabel={t('action.remove')}
+              >
+                <X size={12} color={ICON_MUTED} />
+              </Pressable>
+            </Pressable>
+          );
+        }
+        return null;
+      })}
+
+      {/* Dashed "add next image" tile below the last thumbnail (web parity: the
+          sidebar is where images are added — the title bar has no such button). */}
+      <View
+        className="w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-border p-3"
+        style={{ aspectRatio: 3 / 2 }}
+      >
+        <Plus size={20} color={ICON_MUTED} />
+        <View className="flex-row flex-wrap items-center justify-center gap-1.5">
+          <ContextMenu
+            items={imageSourceItems}
+            itemPressDelayMs={SOURCE_SHEET_DISMISS_MS}
+            trigger={(
+              <Pressable
+                className="flex-row items-center gap-1 rounded-md bg-primary px-2 py-1 active:opacity-90"
+                accessibilityRole="button"
+                accessibilityLabel={t('action.select_images')}
+              >
+                <Upload size={12} color={ICON_ON_PRIMARY} />
+                <Text className="text-[11px] font-medium text-primary-foreground">
+                  {t('action.select_images')}
+                </Text>
+              </Pressable>
+            )}
+          />
+          <Pressable
+            onPress={() => void pasteFromClipboard()}
+            className="flex-row items-center gap-1 rounded-md border border-border px-2 py-1 active:bg-muted"
+            accessibilityRole="button"
+            accessibilityLabel={t('action.paste')}
+          >
+            <ClipboardIcon size={12} color={ICON_MUTED} />
+            <Text className="text-[11px] font-medium text-foreground">{t('action.paste')}</Text>
+          </Pressable>
+        </View>
+      </View>
+    </View>
+  );
+
   return (
     <View className="flex-1 bg-background">
       {firstEnablePrompt}
@@ -1538,134 +1713,24 @@ export default function ImageReaderScreen() {
         <Text numberOfLines={1} className="flex-1 text-lg font-bold text-foreground">
           {current?.title || current?.name || t('title.image_reader')}
         </Text>
-        <ContextMenu
-          items={imageSourceItems}
-          itemPressDelayMs={SOURCE_SHEET_DISMISS_MS}
-          trigger={(
-            <Pressable
-              className="flex-row items-center gap-1 rounded-md border border-border px-2.5 py-1.5 active:bg-muted"
-              accessibilityRole="button"
-              accessibilityLabel={t('action.select_images')}
-            >
-              <Text className="text-xs font-medium text-foreground">{t('action.select_images')}</Text>
-            </Pressable>
-          )}
-        />
+        {/* Sidebar toggle (web parity § Sidebar): opens the slide-in sheet on a
+            narrow screen, collapses the persistent panel on a wide one. Selecting
+            and pasting moved into the sidebar's add-next tile, which is where the
+            web reader keeps them — there is no select/paste in the title bar. */}
         <Pressable
-          onPress={() => void pasteFromClipboard()}
-          className="flex-row items-center gap-1 rounded-md border border-border px-2.5 py-1.5 active:bg-muted"
+          onPress={toggleSidebar}
+          className="rounded-md p-1.5 active:bg-muted"
           accessibilityRole="button"
-          accessibilityLabel={t('action.paste')}
+          accessibilityLabel={
+            isWide
+              ? (sidebarOpen ? t('action.collapse_sidebar') : t('action.expand_sidebar'))
+              : t('action.show_sidebar')
+          }
         >
-          <ClipboardIcon size={14} color={ICON_MUTED} />
-          <Text className="text-xs font-medium text-foreground">{t('action.paste')}</Text>
+          {isWide && sidebarOpen
+            ? <PanelRightClose size={20} color={ICON_MUTED} />
+            : <PanelRight size={20} color={ICON_MUTED} />}
         </Pressable>
-      </View>
-
-      {/* Thumbnail rail */}
-      <View className="border-b border-border">
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingVertical: 12 }}
-        >
-          {/* Nothing in the rail yet and the shelf list is still being read:
-              say so rather than sitting empty. A download is NOT shown here —
-              its own card carries the spinner (below), so this used to put a
-              second "loading" placeholder at the far left of a rail that was not
-              empty at all (SPEC-090 § Sidebar). */}
-          {shelf.loading && railRows.length === 0 && (
-            <View className="flex-row items-center justify-center gap-1.5 rounded-lg border border-border bg-muted/40 px-3">
-              <ActivityIndicator size="small" color={ICON_MUTED} />
-              <Text className="text-[10px] text-muted-foreground">{t('msg.loading')}</Text>
-            </View>
-          )}
-          {/* One chronological list: this device's copies and the account's
-              online-only images (tap one to download and open it, SPEC-130 —
-              the rail is the images' shelf). */}
-          {railRows.map((row) => {
-            const im = row.local;
-            const item = row.remote;
-            if (im) {
-              return (
-                <Pressable
-                  key={row.key}
-                  onPress={() => selectImage(im.id)}
-                  className={`relative overflow-hidden rounded-lg border-2 ${im.id === highlightedLocalId ? 'border-primary' : 'border-border'}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={im.name}
-                >
-                  <Image source={{ uri: im.uri }} style={{ width: 88, height: 60 }} resizeMode="cover" />
-                  {im.converting && (
-                    <View className="absolute inset-0 items-center justify-center bg-background/60">
-                      <ActivityIndicator size="small" color={ICON_MUTED} />
-                    </View>
-                  )}
-                  <Pressable
-                    onPress={() => removeImage(im.id)}
-                    className="absolute right-0.5 top-0.5 rounded-full bg-background/80 p-0.5"
-                    accessibilityRole="button"
-                    accessibilityLabel={t('action.remove')}
-                  >
-                    <X size={12} color={ICON_MUTED} />
-                  </Pressable>
-                  {/* A failed upload, marked exactly where an online-only card
-                      shows its cloud: same corner, same scrim, icon only. The
-                      label is spoken (no room for a tooltip on touch) and a tap
-                      retries (SPEC-090 § Upload failed). */}
-                  {!im.converting && !retryingIds.has(im.id) && im.md && isImageUnsynced(im.sha256, shelf.items) && (
-                    <Pressable
-                      onPress={() => void retryImageSync(im)}
-                      className="absolute left-0.5 top-0.5 rounded-full bg-black/60 p-0.5"
-                      accessibilityRole="button"
-                      accessibilityLabel={retryingIds.has(im.id) ? t('msg.syncing') : `${t('msg.sync_failed')} ${t('action.retry')}`}
-                    >
-                      {retryingIds.has(im.id)
-                        ? <RefreshCw size={10} color={ICON_ON_PRIMARY} />
-                        : <CloudOff size={10} color={ICON_ON_PRIMARY} />}
-                    </Pressable>
-                  )}
-                </Pressable>
-              );
-            }
-            if (item) {
-              return (
-                <Pressable
-                  key={row.key}
-                  onPress={() => void openRemoteImage(item)}
-                  className={`relative items-center justify-center overflow-hidden rounded-lg border-2 border-dashed bg-muted/40 ${downloadingSha === item.sha256 ? 'border-primary' : 'border-border'}`}
-                  style={{ width: 88, height: 60 }}
-                  accessibilityRole="button"
-                  accessibilityLabel={item.title || t('msg.online_only')}
-                >
-                  {/* The picture itself, shown without downloading it onto the
-                      device (SPEC-090 § Online-only images). */}
-                  <ShelfImageThumb
-                    sha256={item.sha256}
-                    width={88}
-                    height={60}
-                    title={item.title || item.sha256.slice(0, 8)}
-                    onlineOnlyLabel={t('msg.online_only')}
-                  />
-                  {downloadingSha === item.sha256 && (
-                    <View className="absolute inset-0 items-center justify-center bg-background/60">
-                      <ActivityIndicator size="small" color={ICON_MUTED} />
-                    </View>
-                  )}
-                  <Pressable
-                    onPress={() => removeRemoteImage(item)}
-                    className="absolute right-0.5 top-0.5 rounded-full bg-background/80 p-0.5"
-                    accessibilityRole="button"
-                    accessibilityLabel={t('action.remove')}
-                  >
-                    <X size={12} color={ICON_MUTED} />
-                  </Pressable>
-                </Pressable>
-              );
-            }
-            return null;
-          })}
-        </ScrollView>
       </View>
 
       {notice && (
@@ -1680,120 +1745,136 @@ export default function ImageReaderScreen() {
         </View>
       )}
 
-      {/* OCR result (tokenized text) */}
-      <View className="flex-1">
-        {downloadingSha ? (
-          // An online-only image was selected: it is downloaded automatically
-          // and opens as soon as it has arrived.
-          <View className="flex-1 items-center justify-center">
-            <ActivityIndicator size="large" color={ICON_MUTED} />
-            <Text className="mt-3 text-sm text-muted-foreground">{t('msg.loading')}</Text>
-          </View>
-        ) : !current ? (
-          // Nothing selected: the usual drop / select / paste placeholder.
-          dropPlaceholder
-        ) : current && current.unconfirmed && !current.converting ? (
-          /* Read, but the model judged the image hard to read: the text stays
-             hidden until the user answers (SPEC-090 § Low-quality images). */
-          <View className="flex-1 items-center justify-center gap-3 px-8">
-            <TriangleAlert size={24} color={ICON_MUTED} />
-            <Text className="text-center text-sm text-foreground">
-              {t('msg.image_reader_low_quality_title')}
-            </Text>
-            <Text className="text-center text-xs text-muted-foreground">
-              {t('msg.image_reader_low_quality_body')}
-            </Text>
-            <View className="flex-row items-center gap-2">
+      {/* Reader pane (left) + thumbnail sidebar (right) */}
+      <View className="flex-1 flex-row">
+        <View className="flex-1">
+          {downloadingSha ? (
+            // An online-only image was selected: it is downloaded automatically
+            // and opens as soon as it has arrived.
+            <View className="flex-1 items-center justify-center">
+              <ActivityIndicator size="large" color={ICON_MUTED} />
+              <Text className="mt-3 text-sm text-muted-foreground">{t('msg.loading')}</Text>
+            </View>
+          ) : !current ? (
+            // Nothing selected: the usual drop / select / paste placeholder.
+            dropPlaceholder
+          ) : current && current.unconfirmed && !current.converting ? (
+            /* Read, but the model judged the image hard to read: the text stays
+               hidden until the user answers (SPEC-090 § Low-quality images). */
+            <View className="flex-1 items-center justify-center gap-3 px-8">
+              <TriangleAlert size={24} color={ICON_MUTED} />
+              <Text className="text-center text-sm text-foreground">
+                {t('msg.image_reader_low_quality_title')}
+              </Text>
+              <Text className="text-center text-xs text-muted-foreground">
+                {t('msg.image_reader_low_quality_body')}
+              </Text>
+              <View className="flex-row items-center gap-2">
+                <Pressable
+                  onPress={() => cancelUnconfirmed(current)}
+                  className="rounded-md border border-border px-3.5 py-2 active:bg-muted"
+                  accessibilityRole="button"
+                  accessibilityLabel={t('action.cancel')}
+                >
+                  <Text className="text-xs font-medium text-foreground">{t('action.cancel')}</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => void acceptLowQuality(current)}
+                  className="rounded-md bg-primary px-3.5 py-2 active:opacity-90"
+                  accessibilityRole="button"
+                  accessibilityLabel={t('action.use_anyway')}
+                >
+                  <Text className="text-xs font-medium text-primary-foreground">{t('action.use_anyway')}</Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : current ? (current.converting || (!current.error && !hasCurrentText(current)) ? (
+            <View className="flex-1 items-center justify-center">
+              <ActivityIndicator size="large" color={ICON_MUTED} />
+              <Text className="mt-3 text-sm text-muted-foreground">{t('msg.recognizing_text')}</Text>
+            </View>
+          ) : current.error ? (
+            <View className="flex-1 items-center justify-center gap-3 px-8">
+              <Text className="text-center text-sm text-destructive">{t('msg.image_reader_ocr_error')}</Text>
+              {current.detail && (
+                <Text className="text-center text-xs text-muted-foreground">{current.detail}</Text>
+              )}
+              {/* Retry re-runs the OCR for this same image — the photo is already
+                  loaded, so there is nothing to pick again. */}
               <Pressable
-                onPress={() => cancelUnconfirmed(current)}
-                className="rounded-md border border-border px-3.5 py-2 active:bg-muted"
+                onPress={() => retryOcr(current)}
+                className="flex-row items-center gap-1.5 rounded-md border border-border px-3.5 py-2 active:bg-muted"
                 accessibilityRole="button"
-                accessibilityLabel={t('action.cancel')}
+                accessibilityLabel={t('action.retry')}
               >
-                <Text className="text-xs font-medium text-foreground">{t('action.cancel')}</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => void acceptLowQuality(current)}
-                className="rounded-md bg-primary px-3.5 py-2 active:opacity-90"
-                accessibilityRole="button"
-                accessibilityLabel={t('action.use_anyway')}
-              >
-                <Text className="text-xs font-medium text-primary-foreground">{t('action.use_anyway')}</Text>
+                <RefreshCw size={14} color={ICON_MUTED} />
+                <Text className="text-xs font-medium text-foreground">{t('action.retry')}</Text>
               </Pressable>
             </View>
-          </View>
-        ) : current ? (current.converting || (!current.error && !hasCurrentText(current)) ? (
-          <View className="flex-1 items-center justify-center">
-            <ActivityIndicator size="large" color={ICON_MUTED} />
-            <Text className="mt-3 text-sm text-muted-foreground">{t('msg.recognizing_text')}</Text>
-          </View>
-        ) : current.error ? (
-          <View className="flex-1 items-center justify-center gap-3 px-8">
-            <Text className="text-center text-sm text-destructive">{t('msg.image_reader_ocr_error')}</Text>
-            {current.detail && (
-              <Text className="text-center text-xs text-muted-foreground">{current.detail}</Text>
-            )}
-            {/* Retry re-runs the OCR for this same image — the photo is already
-                loaded, so there is nothing to pick again. */}
-            <Pressable
-              onPress={() => retryOcr(current)}
-              className="flex-row items-center gap-1.5 rounded-md border border-border px-3.5 py-2 active:bg-muted"
-              accessibilityRole="button"
-              accessibilityLabel={t('action.retry')}
-            >
-              <RefreshCw size={14} color={ICON_MUTED} />
-              <Text className="text-xs font-medium text-foreground">{t('action.retry')}</Text>
-            </Pressable>
-          </View>
-        ) : (
-          <PaginatedReader
-            blocks={pagination.blocks}
-            visibleBlocks={pagination.visibleBlocks}
-            page={pagination.page}
-            totalPages={pagination.totalPages}
-            hasMeasured={pagination.hasMeasured}
-            loadingTokens={pagination.loadingTokens}
-            tokenCache={pagination.tokenCache}
-            blockTranslations={pagination.blockTranslations}
-            isTranslating={pagination.isTranslating}
-            prevPage={pagination.prevPage}
-            nextPage={pagination.nextPage}
-            goToPage={pagination.goToPage}
-            handleMeasureBlock={pagination.handleMeasureBlock}
-            onVisibleBlocksChange={pagination.onVisibleBlocksChange}
-            contentWidth={pagination.contentWidth}
-            measureStart={pagination.measureStart}
-            measureEnd={pagination.measureEnd}
-            measureNonce={pagination.measureNonce}
-            onViewportLayout={pagination.handleViewportLayout}
-            hasPrev={pagination.hasPrev}
-            hasNext={pagination.hasNext}
-            flipping={pagination.flipping}
-            measuring={pagination.measuring}
-            l2Code={l2Lang.code}
-            l1Code={l1Lang.code}
-            showTranslation={showTranslation}
-            onToggleTranslation={() => {
-              const next = !showTranslation;
-              updateL2(l2Lang.code, {
-                display: { ...getL2(l2Lang.code).display, translation: next },
-              });
-            }}
-            showTextActions
-            translationSideBySide={isMd}
-            selectionDictionary
-            firstLineIndent
-            onOpenLink={handleOpenLink}
-            onOpenSearch={tocSearch.openSearch}
-            onOpenAskAi={() => setAskAiOpen(true)}
-            onPageTextChange={setCurrentPageText}
-            // Saved words carry the OCR `# title` (web parity: apps/web
-            // image-reader passes `title || name || Image Reader`).
-            ctx={{ textTitle: current?.title || current?.name || t('title.image_reader') }}
-            textScale={1}
-            t={t}
-          />
-        )) : null}
+          ) : (
+            <PaginatedReader
+              blocks={pagination.blocks}
+              visibleBlocks={pagination.visibleBlocks}
+              page={pagination.page}
+              totalPages={pagination.totalPages}
+              hasMeasured={pagination.hasMeasured}
+              loadingTokens={pagination.loadingTokens}
+              tokenCache={pagination.tokenCache}
+              blockTranslations={pagination.blockTranslations}
+              isTranslating={pagination.isTranslating}
+              prevPage={pagination.prevPage}
+              nextPage={pagination.nextPage}
+              goToPage={pagination.goToPage}
+              handleMeasureBlock={pagination.handleMeasureBlock}
+              onVisibleBlocksChange={pagination.onVisibleBlocksChange}
+              contentWidth={pagination.contentWidth}
+              measureStart={pagination.measureStart}
+              measureEnd={pagination.measureEnd}
+              measureNonce={pagination.measureNonce}
+              onViewportLayout={pagination.handleViewportLayout}
+              hasPrev={pagination.hasPrev}
+              hasNext={pagination.hasNext}
+              flipping={pagination.flipping}
+              measuring={pagination.measuring}
+              l2Code={l2Lang.code}
+              l1Code={l1Lang.code}
+              showTranslation={showTranslation}
+              onToggleTranslation={() => {
+                const next = !showTranslation;
+                updateL2(l2Lang.code, {
+                  display: { ...getL2(l2Lang.code).display, translation: next },
+                });
+              }}
+              showTextActions
+              translationSideBySide={isMd}
+              selectionDictionary
+              firstLineIndent
+              onOpenLink={handleOpenLink}
+              onOpenSearch={tocSearch.openSearch}
+              onOpenAskAi={() => setAskAiOpen(true)}
+              onPageTextChange={setCurrentPageText}
+              // Saved words carry the OCR `# title` (web parity: apps/web
+              // image-reader passes `title || name || Image Reader`).
+              ctx={{ textTitle: current?.title || current?.name || t('title.image_reader') }}
+              textScale={1}
+              t={t}
+            />
+          )) : null}
+        </View>
+
+        {/* Thumbnail sidebar — right, collapsible (SPEC-090 § Sidebar): a
+            persistent panel on a wide screen, a slide-in sheet that starts
+            closed on a narrow one (opened by the header's toggle). */}
+        <Sidebar
+          open={mobileOpen}
+          onOpenChange={setMobileOpen}
+          sidebarOpen={sidebarOpen}
+          title={t('label.images')}
+          desktopClassName="w-60 ml-3"
+          bodyClassName="p-4"
+        >
+          {sidebarContent}
+        </Sidebar>
       </View>
 
       {/* Low-quality warning: the model could not read the uploaded image cleanly

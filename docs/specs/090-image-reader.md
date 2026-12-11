@@ -3,7 +3,10 @@
 ## Metadata
 - **Spec ID**: SPEC-090
 - **Feature**: Standalone image reader — OCR images via DeepSeek Vision into tokenized, interactive text (web + mobile)
-- **Status**: in-progress — web implemented; mobile partial (see below)
+- **Status**: in-progress — web implemented; mobile implemented too since
+  2026-12-10, including the thumbnail sidebar. The full-size zoomable preview
+  is still missing on mobile (§ Preview & zoom); OS file-open is unimplemented
+  on both apps (§ Entry surfaces).
 - **ROADMAP Phase**: Phase 5 (Content Features) — Reading
 - **See also**: [SPEC-089 — PDF & Image Reader](089-pdf-and-image-reader.md), [SPEC-083 — Unified Markdown](083-mobile-unified-markdown.md), [ARCH-013 — EPUB Reader Architecture](../arch/013-epub-reader-architecture.md), [ADR-0012](../adr/0012-custom-epub-parser-mobile.md), [ADR-0022](../adr/0022-epub-web-book-model-on-epubjs.md)
 
@@ -128,6 +131,21 @@ paginated reader, with a thumbnail sidebar for multi-image navigation. It is
 - Right-side, **collapsible** standard `Sidebar` (web `components/ui/sidebar`;
   mobile `components/ui/sidebar` + `useSidebar`): a desktop persistent panel +
   a mobile slide-in sheet.
+- **Mobile: the sidebar replaced the top thumbnail strip (2026-12-10).** The
+  reader used to draw a horizontally scrolling rail of 88×60 cropped thumbnails
+  across the top of the screen, above the OCR text. It cost the text a strip of
+  a phone screen on every image, and the rest of the gallery was hidden behind a
+  sideways scroll with nothing to say it was there. The image reader now renders
+  the **same shared `Sidebar` every other reader screen uses**: one column of
+  full-width thumbnails (each at its own aspect ratio — a tall receipt stays
+  tall, as on web), the retrieval indicator, the remove/upload markers and the
+  dashed add-next tile. On a narrow screen the sheet **starts closed** and the
+  header's sidebar toggle opens it; from `SIDEBAR_BREAKPOINT` (`LG_BREAKPOINT`,
+  1024 px) up it is a persistent panel that can be collapsed with the same
+  toggle, exactly like the web reader at `lg`. The header is therefore title +
+  back + toggle: **Select images / Paste moved into the add-next tile**, their
+  only home on web too. The empty reader still offers both in its placeholder,
+  so a gallery with no images is never without a way to add one.
 - **A retrieval indicator**, the first thing in the sidebar: a spinner with
   `msg.loading` while the shelf list is being read **and the list is still
   empty** (mobile: the same, at the start of the rail). Without it a device
@@ -489,6 +507,11 @@ Keys: `title.image_reader`, `msg.drop_images_here`, `msg.image_reader_supported`
 `action.select_images`,
 `action.paste`. (All locales.)
 
+The thumbnail sidebar (§ Sidebar) and its toggle reuse the standard reader keys
+rather than adding new ones: `label.images` (panel title), `action.show_sidebar`
+(narrow-screen toggle), `action.collapse_sidebar` / `action.expand_sidebar`
+(wide-screen toggle), and `msg.loading` for the retrieval indicator.
+
 Low-quality images (§ Low-quality images): `msg.image_reader_low_quality_title`,
 `msg.image_reader_low_quality_body`, `action.use_anyway` ("Use it anyway", next
 to the existing `action.cancel`).
@@ -613,7 +636,10 @@ on the error channel with its error name and message. See § Revision, 2026-12-0
   image with no visible document title (`# <title>` first line of the OCR); the
   sidebar label and the saved-word context use the same title.
 - Sidebar collapses on desktop / sheets on mobile; the add-next tile adds
-  images.
+  images. On a phone the sheet starts **closed** — the reader opens on the OCR
+  text — and the header's toggle opens it; on a tablet (≥ 1024 px) the panel is
+  open beside the text and the same toggle collapses it. The title bar holds no
+  select/paste button on either app (they are in the add-next tile).
 - Preview opens on clicking the current thumbnail; click/pinch zoom + drag pan.
 - Gallery persists across navigation/refresh on web (IndexedDB); mobile keeps it
   in memory only (§ Persistence).
@@ -621,6 +647,17 @@ on the error channel with its error name and message. See § Revision, 2026-12-0
 
 ## Revision
 
+- **Mobile gets the web layout: the gallery moves into the sidebar
+  (2026-12-10)**: the mobile image reader drew the gallery as a horizontal
+  thumbnail rail across the top of the screen. It now renders the **shared
+  `Sidebar`** the web reader uses: one column of full-width, aspect-correct
+  thumbnails on the right, closed by default behind the header's sidebar toggle
+  on a phone and a persistent collapsible panel from 1024 px up, with the
+  retrieval indicator, the remove ×, the "not synced" retry marker and the
+  dashed add-next tile. Select images / Paste moved out of the title bar into
+  that tile — where the web reader has kept them since the sidebar revision —
+  and the empty reader keeps its own placeholder buttons. Governs § Sidebar and
+  § Verification.
 - **One spinner and one highlight while a cloud image downloads
   (2026-12-10)**: tapping an online-only image showed **two** spinners in the
   sidebar — the retrieval tile at the far left (it was conditioned on
