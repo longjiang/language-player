@@ -53,6 +53,12 @@ stranding lines. Reader-panel pages (`ReaderPanel`) also mark their lines as
 `deferTokenization` so the panel's own per-page lemmatization isn't duplicated
 by every `TokenizedText` instance.
 
+**Note (2026-12-11, SPEC-139)**: The lookup effect already collects every entry
+in `tokens[i].lemmas`, so the audited Spanish second analysis
+(`estampado` → `estampado` + `estampar`, `disecada` → `disecado` + `disecar`)
+reaches batch lookup with no mobile change. The server-side correction is
+read-path; cached video raw needs no rebuild.
+
 ---
 
 ### ⬜ Optimization Gaps

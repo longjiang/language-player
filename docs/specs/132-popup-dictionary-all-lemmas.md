@@ -17,6 +17,12 @@
 
 ## Overview
 
+> **Update (2026-12-11, SPEC-139):** Spanish now exercises this path with a
+> second analysis for audited adjectival participles (`estampado` →
+> `estampado` + `estampar`, `disecada` → `disecado` + `disecar`). The popup
+> already looks up every entry in `lemmas[]`; no popup change was needed.
+
+
 The popup resolved a tapped token to **one** lookup text and showed that text's
 entries. Since SPEC-125 it also appends the clicked surface form's own entries,
 but the lemma side still stopped at the first text that produced results.
