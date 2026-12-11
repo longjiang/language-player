@@ -362,7 +362,14 @@ export default function WatchScreen() {
     })();
   }, [videoId, l2Code]);
 
-  const handleTimeUpdate = useCallback((time: number) => setCurrentTime(time), []);
+  /** Last playhead the player polled into `currentTime`. Kept in a ref because
+   *  a layout-branch change unmounts the player (see the resume effect below)
+   *  and the new instance needs the time the old one had reached. */
+  const lastTimeRef = useRef(0);
+  const handleTimeUpdate = useCallback((time: number) => {
+    lastTimeRef.current = time;
+    setCurrentTime(time);
+  }, []);
   const handleDuration = useCallback((d: number) => setDuration(d), []);
   const handleStateChange = useCallback((state: string) => {
     setPaused(state !== 'playing');
@@ -438,6 +445,27 @@ export default function WatchScreen() {
   }, []);
 
   const isSubtitles = playback.transcriptMode === 'subtitles';
+
+  // ── Keep the playhead across a layout-branch change ──
+  // Rotation (and the subtitles ⇄ transcript switch) changes which of the three
+  // render branches is live, and each branch puts the player in a different
+  // place in the tree — so the YouTube iframe is unmounted and a fresh player
+  // starts at 0 while the rest of the screen keeps its state. SPEC-010 is
+  // explicit that playback must continue "across mode/layout changes", so the
+  // last polled time is handed to the new player as its start time (the player
+  // cues a start time once it is ready — `YouTubePlayer`'s cue-seek).
+  const layoutBranch = `${isSubtitles ? 'subtitles' : 'transcript'}-${isWide ? 'wide' : 'narrow'}`;
+  const prevLayoutBranchRef = useRef(layoutBranch);
+  useEffect(() => {
+    if (prevLayoutBranchRef.current === layoutBranch) return;
+    prevLayoutBranchRef.current = layoutBranch;
+    const resumeAt = Math.floor(lastTimeRef.current);
+    log('[LP Mobile] watch: layout branch changed — resuming playback', {
+      branch: layoutBranch,
+      resumeAt,
+    });
+    if (resumeAt > 1) setStartTime(resumeAt);
+  }, [layoutBranch]);
 
   const handleTogglePanel = useCallback(() => {
     updatePlayback({ transcriptMode: isSubtitles ? 'transcript' : 'subtitles' });

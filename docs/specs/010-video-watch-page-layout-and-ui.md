@@ -382,3 +382,29 @@ For **local media** (`HTML5Player` on `/local-media`), we'll need to render over
 | Users don't discover how to switch to transcript mode | `◧` button uses the familiar `PanelRightOpen` icon suggesting "open side panel." Tooltip reads "Show transcript & queue." |
 | Queue navigation lost in subtitles mode | Users must exit to transcript mode to browse the queue. This is intentional — subtitles mode is for focused watching of a single video. |
 | LP-specific controls (line nav, queue nav) hard to find | All five buttons (`⏮ ← → ⏭ ◧`) are in the reduced control bar, always visible in both modes. Keyboard shortcuts work regardless. |
+
+---
+
+## Revision (2026-12-11) — Mobile keeps the playhead across a layout change
+
+Design goal 5 (*"Seamless toggle — switching between modes is instant, preserving
+video position and state"*) and goal 6 (*"playback continues uninterrupted …
+across mode/layout changes"*) were not true on mobile. The watch screen renders
+one of three branches — `subtitles + wide`, `subtitles + narrow`, `transcript`
+(wide/narrow) — and each branch mounts `YouTubePlayer` in a different place in
+the tree, so a **device rotation** (or a subtitles ⇄ transcript switch) unmounted
+the iframe and a fresh player started at 0 while the rest of the screen kept its
+state. The saved position is only read once, on video load
+(`getSavedPosition(videoId)`), so it could not cover the remount.
+
+`apps/mobile/app/(tabs)/(media)/watch/[videoId].tsx` now remembers the last
+playhead the player polled into `currentTime` (`lastTimeRef`) and, when the
+layout branch changes, hands it to the new player as its `startTime` — which
+`YouTubePlayer` cues as soon as the new iframe reports ready. A rotation (or a
+panel switch) therefore continues from where the video was, within one poll
+interval (≤ 500 ms).
+
+Not changed: the iframe is still remounted (the branches genuinely lay the player
+out differently), and the player still opens with `autoplay`, so a video that was
+paused resumes playing at the restored position. Both are recorded here rather
+than silently left to drift.
