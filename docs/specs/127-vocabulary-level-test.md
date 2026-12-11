@@ -617,9 +617,9 @@ shared interface above.
 | Prompt + validator | `packages/utils/src/level-test-choices.ts` |
 | Choice manager | `packages/utils/src/level-test-manager.ts` |
 | Types + gate | `packages/shared/src/level-test.ts` (`supportsLevelTest` = `supportsWordList`) |
-| Mobile screens | `apps/mobile/app/(tabs)/(vocab)/level-test.tsx`, `level-test-result.tsx`, `apps/mobile/app/level-setup.tsx` |
+| Mobile screens | `apps/mobile/app/(tabs)/(vocab)/level-test.tsx` (one file — all four phases: intro, running/item, result, paused/error), `apps/mobile/app/level-setup.tsx` |
 | Level step (mobile) | `apps/mobile/components/settings/LevelPicker.tsx`, used by `select-language.tsx`, `level-setup.tsx` and the profile |
-| Mobile components | `apps/mobile/components/level-test/{Intro,Item,Result}.tsx` |
+| Mobile components | *none* — the mobile port renders each phase inline in the screen above; there is no `apps/mobile/components/level-test/` directory |
 | Mobile nav | `packages/shared/src/nav.ts` (shared registry, ADR-0060) rendered by `HamburgerDrawer.tsx` (phones) and `NavBar.tsx` (≥768) + `(vocab)/_layout.tsx` |
 | Endpoint | `zerotohero-python-server/routes/word_list.py` (same blueprint, same index) |
 | Tests | `packages/utils/src/level-test.test.ts`, `level-test-choices.test.ts`, `apps/web/src/hooks/use-level-test.test.tsx` (start → item → answer), `zerotohero-python-server/test_level_test.py` |
@@ -841,6 +841,15 @@ Three implementation notes belong here rather than in the body:
 8. **Mobile has no component tests in this repo.** The vitest config only collects
    `apps/mobile/lib/**`, so the mobile screen is verified by the device run; its storage layer is
    plain functions the web tests' logic already covers.
+9. **Mobile button labels must be `<Text>` (2026-12-11).** The mobile port passed bare strings as
+   `Button` children on six controls (Resume / Start / Start over, Retry, Skip, Apply level, See
+   words, Retake). React Native's `Button` root is a `Pressable`/`View`, and a raw string child of a
+   `View` renders **nothing** — every one of those buttons drew as a solid colored bar with no
+   label in both themes. Each label is now `<Text className={buttonTextClass(variant)}>`, the rule
+   `apps/mobile/components/ui/button.tsx` documents. An AST sweep of `apps/mobile/**/*.tsx` found no
+   other `Button` with a non-`<Text>` child, so the defect was confined to this screen (the other
+   white-on-primary pairs all go through `buttonTextClass`).
+   
 
 ## Open questions
 

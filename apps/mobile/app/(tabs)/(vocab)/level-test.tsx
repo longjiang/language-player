@@ -10,7 +10,7 @@ import { useProgress } from '@/hooks/use-progress';
 import { useT } from '@/hooks/use-t';
 import { useLevelTest } from '@/hooks/use-level-test';
 import { PageContainer } from '@/components/layout/PageContainer';
-import { Button } from '@/components/ui/button';
+import { Button, buttonTextClass } from '@/components/ui/button';
 import { Pressable } from '@/components/ui/pressable';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { takeLevelTestReturnTo } from '@/lib/level-test';
@@ -139,11 +139,18 @@ export default function LevelTestScreen() {
           </Text>
 
           <View className="mt-6 gap-2">
+            {/* React Native renders NOTHING for a bare string child of a
+                `Button` (its root is a Pressable/View) — every label must be a
+                `<Text>` with the variant's text color (buttonTextClass). */}
             <Button onPress={() => onApply(result.level)} disabled={alreadyApplied}>
-              {alreadyApplied ? t('level_test.applied') : t('level_test.apply', { level: label(result.level) })}
+              <Text className={buttonTextClass('default')}>
+                {alreadyApplied ? t('level_test.applied') : t('level_test.apply', { level: label(result.level) })}
+              </Text>
             </Button>
             <Button variant="outline" onPress={() => onSeeWords(result.level)}>
-              {t('level_test.see_words', { level: label(result.level) })}
+              <Text className={buttonTextClass('outline')}>
+                {t('level_test.see_words', { level: label(result.level) })}
+              </Text>
             </Button>
             {result.responses && result.responses.length > 0 && (
               <Button variant="ghost" onPress={() => setShowAnswers((open) => !open)}>
@@ -156,7 +163,7 @@ export default function LevelTestScreen() {
               </Button>
             )}
             <Button variant="ghost" onPress={controller.start}>
-              {t('level_test.retake')}
+              <Text className={buttonTextClass('ghost')}>{t('level_test.retake')}</Text>
             </Button>
           </View>
 
@@ -213,10 +220,14 @@ export default function LevelTestScreen() {
             </Text>
             <View className="w-full gap-2 pt-2">
               {controller.hasSavedRun && (
-                <Button onPress={controller.resume}>{t('level_test.resume')}</Button>
+                <Button onPress={controller.resume}>
+                  <Text className={buttonTextClass('default')}>{t('level_test.resume')}</Text>
+                </Button>
               )}
               <Button variant={controller.hasSavedRun ? 'outline' : 'default'} onPress={controller.start}>
-                {controller.hasSavedRun ? t('level_test.start_over') : t('level_test.start')}
+                <Text className={buttonTextClass(controller.hasSavedRun ? 'outline' : 'default')}>
+                  {controller.hasSavedRun ? t('level_test.start_over') : t('level_test.start')}
+                </Text>
               </Button>
             </View>
           </View>
@@ -236,9 +247,11 @@ export default function LevelTestScreen() {
               {controller.phase === 'paused' ? t('level_test.paused') : t('level_test.generating_failed')}
             </Text>
             <View className="flex-row gap-2">
-              <Button onPress={controller.retryItem}>{t('action.retry')}</Button>
+              <Button onPress={controller.retryItem}>
+                <Text className={buttonTextClass('default')}>{t('action.retry')}</Text>
+              </Button>
               <Button variant="outline" onPress={controller.skipItem}>
-                {t('action.skip')}
+                <Text className={buttonTextClass('outline')}>{t('action.skip')}</Text>
               </Button>
             </View>
           </View>
