@@ -3,7 +3,7 @@
 ## Metadata
 
 - **Spec ID**: SPEC-139
-- **Feature**: A server-side post-correction layer that validates every tokenizer-produced lemma against a lexicon and can attach a second analysis to a token (e.g. the verb behind an adjectival participle). Fixes Spanish `omitirán → omitier` (not a word) and `estampado → estampado` (missing `estampar`), and is designed to cover every language that can hit the same failure classes.
+- **Feature**: A server-side post-correction layer that validates every tokenizer-produced lemma against a lexicon and can attach a second analysis to a token (e.g. the verb behind an adjectival participle). Fixes Spanish `omitirán → omitier` (not a word) and `estampado` / `disecada` (adjective lemma shown, verb analysis missing), and is designed to cover every language that can hit the same failure classes.
 - **Status**: **proposed (unimplemented)** — this document specifies the work; no runtime code exists for it yet.
 - **Created**: 2026-12-11
 - **ROADMAP Phase**: Phase 9 — Backend Consolidation (cross-cutting NLP; dictionary-visible)
@@ -15,12 +15,13 @@
 
 ## Overview
 
-The unified pipeline trusts the language engine's lemma. For rule-based engines that is unsafe: a generated candidate can be a non-word, and a POS-aware engine can legitimately pick one analysis while dropping another that a learner needs. The two reported Spanish cases are:
+The unified pipeline trusts the language engine's lemma. For rule-based engines that is unsafe: a generated candidate can be a non-word, and a POS-aware engine can legitimately pick one analysis while dropping another that a learner needs. The reported Spanish cases are:
 
 | Surface | Engine output | Why it is wrong for the product |
 |---|---|---|
 | `omitirán` | lemma `omitier` | Not a Spanish word. The dictionary then AI-generates a card for `omitier` that says it is probably a misspelling of `omitir`. |
 | `estampado` | lemma `estampado` (ADJ) | Valid adjective, but the popup never receives `estampar`, so the verb card the learner expects cannot appear (SPEC-132 can only look up analyses the tokenizer supplied). |
+| `disecada` | lemma `disecado` (ADJ) | Same class: the feminine participle resolves to the masculine adjective headword, and the verb `disecar` is never sent, so the verb card is missing. |
 
 This spec proposes a **correction layer at the normalization boundary**: the tokenizer remains the segmentation/POS engine, but its lemma output is validated against a per-language lexicon and amended from audited data before the unified response (and the offline export) is produced.
 
@@ -40,20 +41,24 @@ omitiría  → omitier   VERB
 omitir    → omitir    VERB   (infinitive is fine)
 partirán  → partir    VERB   (other -ir verbs are fine)
 estampado → estampado ADJ    Gender=Masc|Number=Sing|VerbForm=Part
+disecada  → disecado  ADJ    Gender=Fem|Number=Sing|VerbForm=Part
 ```
 
 Root cause of `omitier`: spaCy's Spanish lemmatizer is rule-based and, for future 3pl, proposes `rán → er` (`omitier`, the -er rule) and `án → ∅` (`omitir`). It filters candidates against a 2,277-entry verb lemma index — and **`omitir` is not in that index** (`partir`, `vivir` are). With no valid candidate, it returns the rule candidates in order and the first one wins. `token.lemma_` is then the only lemma stored ([`lemmatize_spacy.py`](../../zerotohero-python-server/lemmatize_spacy.py) `lemmatize()`), and `_normalize_spacy()` emits exactly one analysis ([`lemmatize_unified.py`](../../zerotohero-python-server/lemmatize_unified.py)).
 
 Root cause of the missing `estampar`: `estampado` is tagged `ADJ` (`VerbForm=Part`). The adjective lemmatizer returns the adjective lemma, which is a real headword, so the engine is not "wrong" — it simply never offers the verb analysis. The server normalizer keeps one analysis, and the popup only looks up what it receives.
 
-Both reported surfaces map correctly in the Spanish LemmatizationList TSV:
+`disecada` is the same F2 class, not an F1 error: the surface is feminine, but the dictionary adjective headword is the masculine `disecado`, which is a real lemma. What is missing is the verb `disecar`; the TSV maps it from every inflected form.
+
+All reported surfaces map correctly in the Spanish LemmatizationList TSV:
 
 ```
 omitir   → omitirán
 estampar → estampado, estampada
+disecar  → disecada, disecadas, disecado, disecados
 ```
 
-So the data needed to correct both cases already exists server-side; it is just not applied to the online path.
+So the data needed to correct these cases already exists server-side; it is just not applied to the online path.
 
 ### Why the offline dictionary is not the cause
 
@@ -68,7 +73,7 @@ If the offline path had produced these tokens, the lemma line would read `omitir
 | ID | Class | Description | Engines exposed |
 |---|---|---|---|
 | **F1** | Invalid/incorrect primary lemma | Rule-generated candidate is not a word, or a real word that is the wrong lemma for the surface | Rule-based lemmatizers: spaCy `rule` mode (de/es/it/hr); any future rule engine |
-| **F2** | Lost secondary analysis | Engine picks one POS analysis and the other valid analysis (usually verb vs adjective/participle, or homograph) is never emitted | Every engine that returns one lemma: spaCy, Simplemma, LemmatizationList (first candidate), kuromoji |
+| **F2** | Lost secondary analysis | Engine picks one POS analysis and the other valid analysis (usually verb vs adjective/participle, or homograph) is never emitted. Spanish: `estampado → estampar`, `disecada → disecar` | Every engine that returns one lemma: spaCy, Simplemma, LemmatizationList (first candidate), kuromoji |
 | **F3** | Context-dependent errors | Even POS-aware engines mis-tag (es `omitía → NOUN`, `considerárseles → considerársel`; it `corsi` as ADJ) | spaCy de/es/it/hr |
 | **F4** | Online/offline divergence | Offline table ordering/multiplicity differs from the online engine's output | All languages with `hasLemmaTable` |
 
@@ -165,7 +170,12 @@ One reviewed JSON per corrected language, e.g. `zerotohero-python-server/data/le
       "reason": "spaCy candidates omitier (rán→er) + omitir (án→∅); lemma_index lacks omitir, so omitier wins"
     },
     "estampado": {
+      "primary": "estampado",
       "add": [{ "lemma": "estampar", "pos": "VERB", "reason": "adjectival participle" }]
+    },
+    "disecada": {
+      "primary": "disecado",
+      "add": [{ "lemma": "disecar", "pos": "VERB", "reason": "feminine adjectival participle" }]
     }
   }
 }
@@ -174,7 +184,7 @@ One reviewed JSON per corrected language, e.g. `zerotohero-python-server/data/le
 Rules for the file:
 
 - Keyed by **surface**, not lemma, so it can be applied without re-running the engine and works on cached raw.
-- `primary` only replaces a lemma that fails lexicon validation. It must never override a valid POS-aware choice (`como`, `corso`).
+- `primary` has two roles. Online, it replaces the engine lemma **only** when that lemma fails lexicon validation (so it must never override a valid POS-aware choice such as `como` or `corso`). Offline, it is the export's first lemma — this is how `disecada` keeps `disecado` ahead of `disecar` even though the TSV only maps the verb. When `primary` already equals the engine/table lemma it is a no-op online.
 - `add` entries carry the expected `pos` of the token (the raw token already has `pos`), so the layer does not need `morph` and works on existing cached raw.
 - Every entry has a `reason`; the file is reviewed like code.
 
@@ -221,10 +231,10 @@ A new offline tool — proposed `zerotohero-python-server/scripts/audit_lemma_co
 2. Run the trimmed spaCy model over a source set:
    - all surfaces in the language's TSV (491,547 for `es`),
    - plus the SPEC-056 corpus and a wordfreq top-N sample,
-   - plus the two reported sentences as fixtures.
+   - plus the reported sentences as fixtures.
 3. Flag:
    - **F1**: engine lemma ∉ lexicon, and the surface has a lemma-table mapping → propose the table's lemma(s).
-   - **F2**: token `pos == ADJ` and the surface's table mapping contains a verb-shaped lemma (`-ar/-er/-ir`, or a lemma already attested in the lexicon) → propose as an `add`.
+   - **F2**: token `pos == ADJ` and the surface's table mapping contains a verb-shaped lemma (`-ar/-er/-ir`, or a lemma already attested in the lexicon) → propose as an `add`. Apply this to **every inflected surface** in the table — gender and number variants (`disecada`, `disecadas`, `disecado`, `disecados`), not only the masculine singular.
    - **F3**: hand-curated only (no automatic proposal).
 4. Emit a report (counts, samples, per-language) and a candidate JSON. A human reviews the diff; the committed file is the runtime input.
 5. Re-run the tool when the spaCy model or the lemma table changes; CI compares the committed file against the fixtures.
@@ -247,6 +257,8 @@ Runtime heuristics are intentionally limited to "lemma ∉ lexicon + audited ent
 | **Saved words/SRS keyed on a bad lemma** | user saved `omitier` | Medium | Primary changes do not migrate old saved words; decide on a one-off migration (Open Questions) |
 | **Derived data drift** | word frequency, video difficulty, search indexes | Low–Medium | Audit consumers before enabling; run SPEC-106 maintenance if counts change |
 | **Offline/online divergence** | `estampado`: online ADJ primary, offline `estampar` | High without work | Align the export from the same correction file (see Offline parity) |
+
+`disecada` illustrates why the adjective must stay primary: in `piel disecada` ("tanned/dried hide") the adjective is the likely reading, while `disecar` (to stuff/taxidermy) is the etymological verb. Both cards are legitimate; the learner picks. The layer must add the verb, not replace the adjective.
 
 ### Measurement plan
 
@@ -290,9 +302,9 @@ Sources: [`utils_cache.py`](../../zerotohero-python-server/utils_cache.py) `_lem
 
 ### Verdict for the proposed v1
 
-**No cache bust is required.** Both corrections use only data present in the cached raw token: the surface, the engine lemma, and `pos`. The layer is applied after retrieval, so an entry written years ago returns the corrected lemmas today.
+**No cache bust is required.** These corrections use only data present in the cached raw token: the surface, the engine lemma, and `pos`. The layer is applied after retrieval, so an entry written years ago returns the corrected lemmas today.
 
-Verification (must be part of the implementation task): pick an existing `lemmatized_subs/spa/...` entry containing `omitirán`/`estampado`, call the normalized endpoint before and after the hook, and assert the response changes while the raw file does not.
+Verification (must be part of the implementation task): pick an existing `lemmatized_subs/spa/...` entry containing `omitirán` / `estampado` / `disecada`, call the normalized endpoint before and after the hook, and assert the response changes while the raw file does not.
 
 ### If a rebuild is ever required
 
@@ -321,8 +333,8 @@ A rebuild is only needed if corrections become context-dependent (requires `morp
 ### Current state
 
 - The offline lemma table is the **same** LemmatizationList TSV served by `/lemmatization/export` ([`lemmatize_export.py`](../../zerotohero-python-server/lemmatize_export.py)).
-- It already gives the right lemma for both reported cases (`omitirán → omitir`, `estampado → estampar`), so offline users would not see `omitier`.
-- But it is context-free and single-candidate: offline picks the first listed lemma (`como → comer` risk), and `estampado` resolves only to `estampar` — the adjective card is lost, the mirror image of the online bug.
+- It already gives the right lemma for the reported cases (`omitirán → omitir`, `estampado → estampar`, `disecada → disecar`), so offline users would not see `omitier`.
+- But it is context-free and single-candidate: offline picks the first listed lemma (`como → comer` risk), and `estampado`/`disecada` resolve only to the verb — the adjective card is lost, the mirror image of the online bug.
 
 ### Risks
 
@@ -336,11 +348,11 @@ A rebuild is only needed if corrections become context-dependent (requires `morp
 
 ### Proposed offline design
 
-1. **Single source of truth**: build the export from the TSV **plus the correction file**, so `surface → [ordered lemmas]` matches the online normalizer's order (`[primary, ...adds]`).
+1. **Single source of truth**: build the export from the TSV **plus the correction file**. For each surface, emit `[primary (if present), ...adds, ...table lemmas not already listed]`, deduped — so `disecada` exports `["disecado", "disecar"]` even though the TSV only maps `disecar`, and the offline order matches the online normalizer.
 2. Keep the TSV as the source for lemmas that need no correction; do not regenerate from raw spaCy.
 3. Bump `LEMMA_TABLE_VERSION` to `3` when the corrected tables ship. Verify the background download path and the manual "download offline dictionary" path both store v3.
 4. Measure the real export size per language and replace the `lemmaTableSize` estimates (or have the export report `entry_count`/`Content-Length` and persist it).
-5. Accept documented divergence where offline has no POS: offline may keep the context-free primary, but the correction file's ordering should at least make the reported cases identical (`omitir`, and `estampado, estampar`).
+5. Accept documented divergence where offline has no POS: it cannot disambiguate by context, but the ordered export makes the reported cases match online (`omitir`; `estampado, estampar`; `disecado, disecar`).
 6. For languages without a table (`hr`), offline parity is not achievable in this spec; document the gap rather than pretending.
 
 ### Device migration
@@ -358,7 +370,7 @@ Each item is a separate commit; documentation updates ship with the behavior the
 | # | Task | Deliverable / acceptance |
 |---|---|---|
 | 1 | **Audit tool + baseline report** | `audit_lemma_corrections.py`; report for `es` with F1/F2 counts and samples; no runtime change |
-| 2 | **Correction layer + Spanish data** | `data/lemmatization-corrections/es.json`; `_normalize_spacy` hook; unit tests for `omitirán → omitir` and `estampado → [estampado, estampar]`; cached-video fixture test; logs at `LOG_LEVEL=3` |
+| 2 | **Correction layer + Spanish data** | `data/lemmatization-corrections/es.json`; `_normalize_spacy` hook; unit tests for `omitirán → omitir`, `estampado → [estampado, estampar]`, and `disecada → [disecado, disecar]`; cached-video fixture test; logs at `LOG_LEVEL=3` |
 | 3 | **Extend to de/it and the video-path languages** | Audit + reviewed data for languages where the report shows real F1/F2 cases; `hr` deferred if no lexicon |
 | 4 | **Offline export alignment** | Export applies corrections; `LEMMA_TABLE_VERSION` 3; size/entry-count telemetry; test that the mobile table yields the same order |
 | 5 | **Docs + cache decision** | Update SPEC-057 §4.6, ARCH-016, SPEC-132/SPEC-018; record whether a `v3` namespace bump is needed; SPEC-106 audit if derived data is affected |
@@ -371,7 +383,8 @@ Diagnostics first: task 2 adds a `log()` line per corrected token (`surface → 
 
 - `omitirán` → `lemmas: ["omitir"]` in `/lemmatize-normalized` and in a normalized cached video line.
 - `estampado` → `lemmas: ["estampado", "estampar"]` (SPANISH; adjective primary).
-- The popup for each token shows the expected cards (`omitir`; `estampado` + `estampar`) and no AI card for a non-word.
+- `disecada` → `lemmas: ["disecado", "disecar"]` (SPANISH; adjective primary).
+- The popup for each token shows the expected cards (`omitir`; `estampado` + `estampar`; `disecado` + `disecar`) and no AI card for a non-word.
 - Invalid-lemma rate on the per-language corpus does not regress; the manual precision sample meets the targets above.
 - Runtime memory stays within the per-worker budget; no full TSV load.
 - Offline export v3 reproduces the same ordered lemmas for the fixtures.
