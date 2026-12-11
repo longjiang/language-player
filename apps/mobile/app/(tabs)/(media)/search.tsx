@@ -11,6 +11,7 @@ import { e2e } from '@/lib/e2e';
 import { useVideos, apiClient } from '@langplayer/api-client';
 import { VideoGrid } from '@/components/video/VideoGrid';
 import { baseCode } from '@langplayer/utils';
+import { dropUnavailableVideos } from '@/lib/video-availability';
 import {
   formatTagSearchQuery,
   isTagSearchQuery,
@@ -94,7 +95,8 @@ export default function SearchScreen() {
       const res = byTag
         ? await videosApi.searchByTitle({ tag: searchTerm, l2: baseCode(l2Lang.code), limit: 50 })
         : await videosApi.searchByTitle({ q: searchTerm, l2: baseCode(l2Lang.code), limit: 50 });
-      setResults(Array.isArray(res) ? res : []);
+      // SPEC-138: hide results whose YouTube cover no longer exists.
+      setResults(await dropUnavailableVideos(Array.isArray(res) ? res : []));
     } catch (err: any) {
       setError(localizedError(t, err, 'error.something_went_wrong'));
     } finally {

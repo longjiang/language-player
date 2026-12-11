@@ -8,6 +8,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useT } from '@/hooks/use-t';
 import { apiClient } from '@langplayer/api-client';
 import { baseCode } from '@langplayer/utils';
+import { dropUnavailableVideos } from '@/lib/video-availability';
 import type { YouTubeVideo } from '@langplayer/shared';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { VideoGrid } from '@/components/video/VideoGrid';
@@ -66,8 +67,10 @@ export default function MyChannelsScreen() {
           sort: '-date',
         },
       })
-      .then((data) => {
-        if (!cancelled) setVideos(Array.isArray(data) ? data : []);
+      .then(async (data) => {
+        // SPEC-138: hide videos whose YouTube cover no longer exists.
+        const available = await dropUnavailableVideos(Array.isArray(data) ? data : []);
+        if (!cancelled) setVideos(available);
       })
       .catch(() => {
         if (!cancelled) setError(true);

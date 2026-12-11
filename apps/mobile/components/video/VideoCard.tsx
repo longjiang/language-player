@@ -1,7 +1,8 @@
-import React from 'react';
-import { View, Text, Image } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, Image, type ImageErrorEvent } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { router } from 'expo-router';
+import { Film } from 'lucide-react-native';
 import type { YouTubeVideo } from '@langplayer/shared';
 import { getLevelFromDifficulty, formatNumericLevel, primaryScale, LEVEL_HEX_COLORS } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
@@ -10,6 +11,7 @@ import { useVideoPlayer } from '@/contexts/VideoPlayerContext';
 import { useDifficultyProfile } from '@/hooks/use-difficulty-profile';
 import { e2e } from '@/lib/e2e';
 import { ICON_MUTED } from '@/lib/theme-colors';
+import { videoCoverUrl } from '@/lib/video-thumbnail';
 import { ChannelActionsMenu } from './ChannelActionsMenu';
 import type { QueueType } from '@langplayer/utils';
 
@@ -53,10 +55,6 @@ function formatViews(views: number | undefined): string {
   return String(views);
 }
 
-function youtubeThumbnail(id: string): string {
-  return `https://img.youtube.com/vi/${id}/mqdefault.jpg`;
-}
-
 export function VideoCard({ video, layout = 'card', videos, queueType = 'recommended', isActive = false, testID: testIDOverride, showActionsMenu = true }: VideoCardProps) {
   const t = useT();
   const { l2Lang } = useLanguage();
@@ -67,8 +65,26 @@ export function VideoCard({ video, layout = 'card', videos, queueType = 'recomme
   const level = getLevelFromDifficulty(video.difficulty, profiles?.[l2Lang.code]);
   const levelLabel = level != null ? formatNumericLevel(level, primaryScale(l2Lang.code)).short : null;
   const levelColor = level != null ? (LEVEL_HEX_COLORS[level] ?? ICON_MUTED) : undefined;
-  const thumbnail = youtubeThumbnail(video.youtube_id);
+  const thumbnail = videoCoverUrl(video.youtube_id);
   const testID = testIDOverride ?? `video-card-${video.youtube_id}`;
+
+  // SPEC-138: a cover that will not load renders a muted tile instead of a
+  // blank box (iOS rejects any non-200 thumbnail, so a deleted video used to
+  // show nothing at all). Tracked by id so a recycled card never inherits the
+  // previous video's failure; the response code tells a deleted video (404)
+  // apart from an offline/blocked request, which must not be labelled.
+  const [failedCoverId, setFailedCoverId] = useState<string | null>(null);
+  const [failedCoverStatus, setFailedCoverStatus] = useState<number | null>(null);
+  const coverFailed = failedCoverId === video.youtube_id;
+  const coverUnavailable = coverFailed && failedCoverStatus === 404;
+
+  const handleCoverError = (event: ImageErrorEvent) => {
+    // iOS reports the HTTP status through RCTImageView's error payload; the
+    // React Native type does not model it, and Android may omit it entirely.
+    const { responseCode } = event.nativeEvent as { responseCode?: number | null };
+    setFailedCoverStatus(typeof responseCode === 'number' ? responseCode : null);
+    setFailedCoverId(video.youtube_id);
+  };
 
   const handlePress = () => {
     if (videos && videos.length > 0) {
@@ -86,7 +102,17 @@ export function VideoCard({ video, layout = 'card', videos, queueType = 'recomme
         {...e2e(testID)}
       >
         <View className="relative h-14 w-24">
-          <Image source={{ uri: thumbnail }} className="h-14 w-24 rounded-md" />
+          {coverFailed ? (
+            <View className="h-14 w-24 items-center justify-center rounded-md bg-muted">
+              <Film size={16} color={ICON_MUTED} />
+            </View>
+          ) : (
+            <Image
+              source={{ uri: thumbnail }}
+              className="h-14 w-24 rounded-md"
+              onError={handleCoverError}
+            />
+          )}
           {levelLabel && levelColor && (
             <View className="absolute left-0.5 top-0.5 rounded px-1 py-0" style={{ backgroundColor: levelColor }}>
               <Text className="text-[10px] font-bold text-primary-foreground">{levelLabel}</Text>
@@ -114,7 +140,20 @@ export function VideoCard({ video, layout = 'card', videos, queueType = 'recomme
       {...e2e(testID)}
     >
       <View className="relative">
-        <Image source={{ uri: thumbnail }} className="aspect-video w-full" />
+        {coverFailed ? (
+          <View className="aspect-video w-full items-center justify-center bg-muted">
+            <Film size={28} color={ICON_MUTED} />
+            {coverUnavailable ? (
+              <Text className="mt-1 text-xs text-muted-foreground">{t('label.unavailable')}</Text>
+            ) : null}
+          </View>
+        ) : (
+          <Image
+            source={{ uri: thumbnail }}
+            className="aspect-video w-full"
+            onError={handleCoverError}
+          />
+        )}
         {levelLabel && levelColor && (
           <View className="absolute left-2 top-2 rounded px-1.5 py-0.5" style={{ backgroundColor: levelColor }}>
             <Text className="text-xs font-bold text-primary-foreground">{levelLabel}</Text>

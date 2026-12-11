@@ -73,7 +73,7 @@ longer contains the dead video.
 
 The watch-page queue (`VideoQueueList`) and any other surface that deliberately
 shows a known video keep the row, but the cover becomes a muted tile with a
-film-off icon; mobile adds the localized `label.unavailable` label when the
+film icon; mobile adds the localized `label.unavailable` label when the
 platform reports the specific 404 (`responseCode` on the image error event). A
 network failure shows the neutral tile without the label, so "offline" is never
 mislabelled "deleted".
@@ -137,21 +137,24 @@ Verdicts are cached in memory per app session, keyed by `youtube_id`:
   development would silently fail open on every card.
 - The four surfaces above `await dropUnavailableVideos(...)` on the fetched page
   before `setVideos` / `setResults`.
-- `components/video/video-card.tsx` renders a muted film-off tile when the
-  cover image errors, instead of a broken image.
+- `components/video/video-card.tsx` renders a muted film tile when the cover
+  image errors, instead of a broken image. It makes no claim about *why*, since
+  the browser only reports that the image failed — YouTube's own grey "…"
+  placeholder is what marks an unavailable video for a reader of the web feed.
 
 ### Mobile
 
 - **`lib/video-thumbnail.ts`** — `videoCoverUrl(id, quality)` is the single
-  cover-URL builder (`i.ytimg.com`), used by the card and the probe.
+  cover-URL builder (`img.youtube.com`, the host the cards already used), shared
+  by the card and the probe so the URL shown and the URL probed cannot drift.
 - **`lib/video-availability.ts`** — `dropUnavailableVideos(videos, signal)`
-  probes that direct URL with `HEAD` (no proxy exists on mobile; the app already
-  loads thumbnails from the same host).
+  probes that direct URL with `HEAD` (mobile has no asset proxy; the cards
+  already load covers from the same host).
 - The four surfaces above `await dropUnavailableVideos(...)` before setting
   their list state; `hasMore` still uses the **raw** page length so a hidden
   video cannot end pagination early.
 - `components/video/VideoCard.tsx` tracks the id whose cover failed and renders
-  a muted tile: film-off icon, plus `t('label.unavailable')` when
+  a muted tile: film icon, plus `t('label.unavailable')` when
   `onError`'s `nativeEvent.responseCode === 404` (iOS reports it through
   `RCTImageView`'s error payload; Android may not, hence the icon-only variant).
 
@@ -163,6 +166,13 @@ Verdicts are cached in memory per app session, keyed by `youtube_id`:
   concurrency cap, budget expiry keeping unresolved videos, caller abort, the
   settled-only cache (no re-probe; `unknown` retried), and the
   `onUnavailable` callback.
+- `apps/web/src/lib/video-availability.test.ts` (4 cases) — probes the
+  same-origin proxy path with `HEAD` (never `img.youtube.com` — ADR-0046),
+  drops a 404, keeps 429, skips an empty page, and does not re-probe a judged
+  video.
+- `apps/mobile/lib/video-availability.test.ts` (6 cases) — `videoCoverUrl`
+  builds/encodes the card URL, probes it with `HEAD`, drops 404/410, keeps
+  5xx, keeps the page when the request throws, and never re-probes.
 - Manual, by design (needs a network): the two Explore feeds with a dead id in
   the page. Logs to look for (`LOG_LEVEL=3`):
   - web console: `[LP Web] hid N video(s) with no cover image: <ids>`

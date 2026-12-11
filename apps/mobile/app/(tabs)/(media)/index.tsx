@@ -13,6 +13,7 @@ import { PageContainer } from '@/components/layout/PageContainer';
 import { OfflineFeatureNotice } from '@/components/OfflineFeatureNotice';
 import type { YouTubeVideo } from '@langplayer/shared';
 import { baseCode } from '@langplayer/utils';
+import { dropUnavailableVideos } from '@/lib/video-availability';
 import { logwarn } from '@/lib/logger';
 
 export default function ExploreScreen() {
@@ -60,9 +61,13 @@ export default function ExploreScreen() {
         madeForKids: kidsMode,
       });
       if (seq !== requestSeqRef.current) return;
-      const newVideos = Array.isArray(res) ? res : (res as any)?.videos ?? (res as any)?.data ?? [];
+      const newVideos: YouTubeVideo[] = Array.isArray(res) ? res : (res as any)?.videos ?? (res as any)?.data ?? [];
+      // SPEC-138: drop videos whose YouTube cover no longer exists while the
+      // grid still shows its loading state, so no card is painted then removed.
+      const available = await dropUnavailableVideos(newVideos);
+      if (seq !== requestSeqRef.current) return;
       setVideos((prev) => {
-        const combined = append ? [...prev, ...newVideos] : newVideos;
+        const combined = append ? [...prev, ...available] : available;
         // Deduplicate — paginated responses can overlap between pages.
         const seen = new Set<string>();
         return combined.filter((v: YouTubeVideo) => {
@@ -71,6 +76,7 @@ export default function ExploreScreen() {
           return true;
         });
       });
+      // Raw page length: a hidden video must not end pagination early.
       setHasMore(newVideos.length >= 24);
       setError(null);
     } catch (err) {

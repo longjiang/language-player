@@ -18,6 +18,7 @@ import { YouTubePlayer } from '@/components/video/YouTubePlayer';
 import { AlertCircle } from 'lucide-react-native';
 import { ICON_MUTED, ICON_PRIMARY, ICON_DESTRUCTIVE } from '@/lib/theme-colors';
 import { baseCode } from '@langplayer/utils';
+import { dropUnavailableVideos } from '@/lib/video-availability';
 import { ChannelActionsMenu } from '@/components/video/ChannelActionsMenu';
 import type { YouTubeVideo } from '@langplayer/shared';
 import { PageContainer } from '@/components/layout/PageContainer';
@@ -68,7 +69,9 @@ export default function ChannelPage() {
         );
 
         if (!append && res.channel) setChannel(res.channel);
-        setVideos((prev) => (append ? [...prev, ...res.videos] : res.videos));
+        // SPEC-138: hide videos whose YouTube cover no longer exists.
+        const available = await dropUnavailableVideos(res.videos);
+        setVideos((prev) => (append ? [...prev, ...available] : available));
         setHasMore(res.hasMore);
       } catch (err: any) {
         // Never surface raw axios messages (e.g. "Request failed with status
