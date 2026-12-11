@@ -169,8 +169,10 @@ No consumer should assume a canonical row set: the forms dialog counts
 is the typed entry point — `japanese(lemma, verbType?)`, `korean(lemma)`,
 `pattern(lemma, iso639_3)`, `pymorphy(lemma, iso639_3)` — returning
 `Promise<InflectedForm[]>`. It is a thin `apiClient.get` wrapper; note that it
-takes **ISO 639-3** for pattern/pymorphy (unlike the raw `fetch` call sites,
-which pass 639-1 — see [Known limitations](#known-limitations)).
+takes **ISO 639-3** for pattern/pymorphy while the hand-built URLs in the forms
+hooks pass 639-1. Both flavours are accepted since the normalization described in
+[Resolved](#resolved-2026-12-11), but new callers should prefer the shared
+`inflectionQuery()` helper over a hand-built URL.
 
 ---
 
@@ -518,7 +520,7 @@ Docstring drift worth knowing (each verified by counting):
 - [SPEC-139](../specs/139-lemma-validation-and-multi-analysis.md)'s table describes
   Japanese/Korean as "table-driven verb/adjective conjugation" — true of Korean
   (adjectives end in 다), but Japanese adjectives are not exposed by any route
-  (item 7).
+  ([Known limitations](#known-limitations) item 3).
 
 ---
 
@@ -540,12 +542,15 @@ Docstring drift worth knowing (each verified by counting):
    keeps `[]` (not a fabricated paradigm) the answer for no input.
 5. **Correcting a conjugation requires a cache purge.** There is no engine version
    in the cache key.
-6. **Mind the language-code flavour.** pattern accepts both ISO flavours; pymorphy
-   accepts 639-3 only; ja/ko ignore it. Any new caller should reuse
-   `useInflection()` (which sends 639-3) rather than hand-rolling a URL.
-7. **Don't add a POS gate to the UI without adding one to the engine.** The
-   Conjugations tab is shown for every entry in an inflectable language; item 4
-   above is the visible result for pattern languages.
+6. **Mind the language-code flavour.** pattern and pymorphy accept both ISO
+   flavours; ja/ko ignore it. New callers should reuse `useInflection()` (639-3)
+   or `inflectionQuery()` (base code + Japanese `verb_type`), not a hand-built
+   URL — the pymorphy mismatch in [Resolved](#resolved-2026-12-11) came from
+   exactly that duplication.
+7. **The POS gate lives in the UI because the engine has no POS input.** Only
+   pattern languages are gated, and only on a *known* non-verb; if the engine
+   ever learns to tag, the gate should move next to the conjugation call rather
+   than stay duplicated across the tab, the table and the hooks.
 
 ---
 
