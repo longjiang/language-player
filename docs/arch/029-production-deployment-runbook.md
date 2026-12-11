@@ -7,7 +7,7 @@
 - **Type**: runbook / reference
 - **Status**: draft
 - **Created**: 2026-08-14
-- **Last Updated**: 2026-12-09
+- **Last Updated**: 2026-12-11
 - **ROADMAP Phase**: Cross-cutting (all phases)
 - **Scope**: Classic web (v2), Next.js web (v3), admin console (`apps/admin`), iOS App Store, Google Play, Chrome Web Store, Flask backend
 - **See also**:
@@ -309,16 +309,26 @@ Restart with the previous dependency set if a new requirement broke the app
 
 **Store record:** App Store Connect app ID `6520385296` · bundle ID
 `ca.zerotohero.go` · full build/QA/upload details in [SPEC-048 § 3](../specs/048-mobile-release-plan.md) ·
-**last upload:** 3.13.0 build 34 → App Store Connect / TestFlight (uploaded
-2026-12-09 from `4c811c58` — the unified auth-aware Pro banner (SPEC-134), the
-cross-app promo cards and one shared product navigation registry, image-reader
-and shelf sync polish including 2 MiB multipart uploads (SPEC-130/113), every
-lemma analysis in the dictionary popup, and the canonical ruby pronunciation
-guide plus offline Hindi romanization (SPEC-136); built after a full `expo
-prebuild` + `pod install` because this checkout's `ios/` was cleared by prebuild
-— see § 4.2 note 3 and § 10 for the Transporter retry) ·
-**b34 tester note:** set with `scripts/appstore-beta-note.mjs 3.13.0 34`
-(2026-12-09, 2,007 chars, read back and verified) ·
+**last upload:** 3.15.0 build 36 → App Store Connect / TestFlight (uploaded
+2026-12-11 from `f56dfe7bd` — the mobile image-reader gallery moved into the
+standard thumbnail sidebar plus the current-thumbnail full-size preview, one
+spinner/highlight while a cloud image downloads, shelf image text and upload-
+failure notices with the multipart `bytes()` upload fix, and the review
+empty-state separator / next-review day i18n fixes; built after a full `expo
+prebuild` + `pod install` because this checkout's `ios/` was stale — see § 4.2
+note 3) ·
+**b36 tester note:** set with `scripts/appstore-beta-note.mjs 3.15.0 36`
+(2026-12-11, read back and verified) ·
+**previous uploads:** 3.14.0 build 35 → TestFlight (uploaded 2026-12-10 from
+`b080e318` — mobile PDF reader (ADR-0061), PDF reading position, format-aware
+open-failure message, shelf-download format fix) · 3.13.0 build 34 → TestFlight
+(uploaded 2026-12-09 from `4c811c58` — the unified auth-aware Pro banner
+(SPEC-134), the cross-app promo cards and one shared product navigation
+registry, image-reader and shelf sync polish including 2 MiB multipart uploads
+(SPEC-130/113), every lemma analysis in the dictionary popup, and the canonical
+ruby pronunciation guide plus offline Hindi romanization (SPEC-136); built after
+a full `expo prebuild` + `pod install` because this checkout's `ios/` was
+cleared by prebuild — see § 4.2 note 3 and § 10 for the Transporter retry) ·
 **in review:** nothing as of 2026-12-04 — 3.7.3 build 28 was submitted
 2026-10-26 (review submission `b61afc68`, release type `AFTER_APPROVAL`, so it
 went live by itself once approved; see **live**) ·
@@ -659,7 +669,11 @@ TestFlight metadata in § 4.3.1.
 
 **Store record:** Google Play app ID `4975392680448759197` · package
 `ca.zerotohero.go` · full runbook in [SPEC-067](../specs/067-google-play-release-runbook.md) ·
-**last upload:** 3.14.0 (versionCode 35) → Internal testing (2026-12-10, published from the console — see § 5.5).
+**last upload:** 3.15.0 (versionCode 36) → Internal testing (2026-12-11,
+published from the console through the Brave MCP browser because the Play API
+still refuses the commit — see § 5.5). **Previous:** 3.14.0 (versionCode 35) →
+Internal testing (2026-12-10, also published from the console). The API path
+has been blocked since b35 by the outstanding foreground-service declaration.
 
 ### 5.1 Version gate
 
@@ -782,6 +796,32 @@ Runbook consequence: if the commit 403s, publish through the console to unblock
 the release, then complete the declaration (two screen recordings: audio
 continuing while backgrounded/locked, and a speaking take still recording with
 the screen off). Once it is saved, `scripts/upload.mjs android` works again.
+
+**Recurred on 3.15.0 (b36), 2026-12-11 — and the console path still works.**
+The declaration was still unfiled a day after b35, so `edits:commit` answered the
+same 403 while the AAB itself uploaded fine (`Uploaded bundle versionCode 36`).
+The console flow again accepted the identical AAB with no FGS error: only a
+benign "no deobfuscation file" warning, then *Save and publish* → *Available to
+internal testers*. The console release is done **through the Brave MCP browser**
+(the user's Play Console session is signed in there — see § 10 "Agent operation
+rules"), in this order:
+
+1. **Test and release → Testing → Internal testing → Create new release.**
+2. **Upload** the signed AAB. `upload_file` only accepts paths under the MCP
+   server's own `os.tmpdir()` (e.g. `/var/folders/…/T/`), so copy the artifact
+   there first; a path under `/tmp` or in the repo is rejected as "not within
+   any of the configured workspace roots". The console also does **not** offer
+   the bundle in *Add from library* when it was uploaded through an API edit
+   session, so upload from disk.
+3. Leave *Include app versions from your previous release* empty, keep the
+   suggested release name (`36 (3.15.0)`), fill the release notes for `en-US`,
+   then **Next → Save and publish** (confirm the "Publish change on Google
+   Play?" dialog).
+4. Verify the track summary shows `Latest release: 36 (3.15.0)` and *Available
+   to internal testers*, then record the consumed number (`record-build.mjs`).
+
+Do not retry the API commit until the declaration is actually saved; the 403 is
+the declaration, not the bundle.
 
 ---
 
@@ -1056,6 +1096,36 @@ node scripts/tag-release.mjs --extension
   installable.
 - **The AAB/IPA must embed the production API URL** and never
   `localhost`/`127.0.0.1` — check before upload (SPEC-048 § 3.2, SPEC-067 § 3.6).
+
+### Agent operation rules (added 2026-12-11)
+
+These are instructions for an AI coding agent running this runbook, not for a
+human operator.
+
+- **Never let one blocked platform stall a multi-platform release.** When the
+  request covers several platforms (e.g. iOS and Android) and one of them hits a
+  block — a store gate, a missing credential, or a step that only exists in a
+  vendor UI — complete every other platform end to end first (build, verify,
+  upload, record the ledger entry), then report the block with the exact action
+  needed to clear it. Do not stop and wait for an answer while unblocked work
+  remains; the user can answer while the other platform is being shipped.
+- **Finish browser-only store steps with the Brave MCP browser; do not hand them
+  back to the user as instructions.** The Brave MCP browser is signed in to the
+  user's App Store Connect and Google Play Console sessions. Both consoles use
+  the account **`longjiang2005@gmail.com`** — never switch to the other Google
+  accounts on this machine. Typical steps that need it: publishing a Play
+  release when `edits:commit` is gated (§ 5.5), uploading a listing image, or
+  answering a console-only declaration. Use the Play Console paths in § 5.5 /
+  SPEC-067 (§ 10's console paths were re-verified there, 2026-12-11).
+- **The MCP upload is restricted to the MCP server's temp dir.** `upload_file`
+  rejects any path outside the MCP server's `os.tmpdir()` (on this Mac
+  `/var/folders/<…>/T/`) with *"not within any of the configured workspace
+  roots"* — copy the artifact there first. A copy under `/tmp` (canonical
+  `/private/tmp`) or inside the repo is still rejected.
+- **Keep the release ledger honest about how a build shipped.** A build
+  published from the console is as consumed as an API upload; record it with
+  `record-build.mjs` and note the console path in the store record, so the next
+  agent does not mistake an API 403 for a failed release.
 
 ## 11. Netlify — Admin (`apps/admin`)
 
