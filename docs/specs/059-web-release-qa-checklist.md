@@ -95,7 +95,8 @@ comments go in brackets.
 #### M. Media  **· SPEC-023 ref:** Tier 2 · **Run on:** Chrome
 
 - ⬜ Explore feed — loading skeletons, video cards, level filter seeded from
-  saved level, infinite scroll, empty/error + retry states
+  saved level and remembered across navigation/reload, exclude-music toggle
+  remembered too, infinite scroll, empty/error + retry states
 - ⬜ Music page — same level filter + pagination via `/api/videos/recommend-music`
 - ⬜ Video card → watch page; card shows title, channel, level
 - ⬜ Live TV — channel list sorted by latency, category/country filters,

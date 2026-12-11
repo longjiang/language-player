@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useEffect, useRef, useCallback } from 'react';
 import { useLanguage } from '@/providers/language-provider';
 import { useT } from '@/hooks/use-t';
 import { useProgress } from '@/hooks/use-progress';
 import { useExploreCache } from '@/providers/explore-cache-provider';
+import { useSettingsContext } from '@/providers/settings-provider';
 import { VideoGrid } from '@/components/video/video-grid';
 import { LevelFilter } from '@/components/video/level-filter';
 import { StreamingExtensionBanner } from '@/components/promo/streaming-extension-banner';
@@ -13,45 +14,90 @@ import { AlertCircle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { languageName, baseCode } from '@/lib/language-data';
+import { log } from '@/lib/logger';
+import {
+  needsProfileLevelResync,
+  resolveExploreSelection,
+  selectionForLevel,
+  withExploreSelection,
+  type ExploreFilterSettings,
+  type ExplorePillSelection,
+} from '@langplayer/shared';
 
 export default function ExplorePage() {
   const { l1, l2 } = useLanguage();
   const t = useT();
-  const { level: savedLevel, loaded: progressLoaded } = useProgress(baseCode(l2.code));
-  const [level, setLevel] = useState<number | undefined>(undefined);
-  // Kids mode: shows recommended kids videos of ALL levels; mutually
-  // exclusive with the level pills. When active, level is cleared.
-  const [kidsMode, setKidsMode] = useState(false);
-  // Default feed includes music & entertainment; the toggle below the pills
-  // flips to the discovery feed (which excludes them).
-  const [excludeMusic, setExcludeMusic] = useState(false);
+  const l2Code = baseCode(l2.code);
+  const { level: profileLevel, loaded: progressLoaded } = useProgress(l2Code);
+  const { getL2, updateL2, loaded: settingsLoaded, cloudHydrated } = useSettingsContext();
   const exploreCache = useExploreCache();
 
-  // Seed the filter from the user's saved level once on first load.
-  // A ref tracks whether we've seeded so clicking "All" (undefined) isn't
-  // overridden back to the saved level on re-render.
-  const seededRef = useRef(false);
+  // ── Filters are a per-L2 preference (SPEC-004) ─────────────────
+  // One persisted value backs the mutually-exclusive pill group, so All /
+  // level / Kids can never be saved in an inconsistent combination. `null`
+  // means the learner never chose → follow the profile level.
+  const explore = getL2(l2Code).content.explore;
+  const { level, kids } = resolveExploreSelection(explore.selection, profileLevel);
+  const selection: ExplorePillSelection = kids ? 'kids' : selectionForLevel(level);
 
+  const writeExplore = useCallback(
+    (patch: Partial<ExploreFilterSettings>) => {
+      const current = getL2(l2Code).content;
+      updateL2(l2Code, {
+        content: { ...current, explore: { ...current.explore, ...patch } },
+      });
+    },
+    [getL2, l2Code, updateL2],
+  );
+
+  const handleSelection = useCallback(
+    (next: ExplorePillSelection) => {
+      log('[LP Web] explore: filter selection', {
+        l2: l2Code,
+        selection: next,
+        profileLevel: profileLevel ?? null,
+      });
+      writeExplore(withExploreSelection(getL2(l2Code).content.explore, next, profileLevel));
+    },
+    [getL2, l2Code, profileLevel, writeExplore],
+  );
+
+  const handleExcludeMusic = useCallback(
+    (excludeMusic: boolean) => {
+      log('[LP Web] explore: exclude music', { l2: l2Code, excludeMusic });
+      writeExplore({ excludeMusic });
+    },
+    [l2Code, writeExplore],
+  );
+
+  // The profile level changed elsewhere (Settings, level test, another
+  // device): keep the chosen level filter in sync. Before the filter was
+  // persisted the page re-seeded from the saved level on every mount, which is
+  // the behavior this preserves. Gated on `cloudHydrated` so the re-sync never
+  // races (and clobbers) a settings hydrate.
   useEffect(() => {
-    if (!seededRef.current && progressLoaded && savedLevel !== undefined && !kidsMode) {
-      seededRef.current = true;
-      setLevel(savedLevel);
-    }
-  }, [progressLoaded, savedLevel, kidsMode]);
+    if (!settingsLoaded || !progressLoaded || !cloudHydrated) return;
+    if (!needsProfileLevelResync(explore, profileLevel)) return;
+    log('[LP Web] explore: profile level changed — resyncing filter', {
+      l2: l2Code,
+      from: explore.selection,
+      to: profileLevel,
+    });
+    writeExplore(withExploreSelection(explore, selectionForLevel(profileLevel), profileLevel));
+  }, [cloudHydrated, explore, l2Code, profileLevel, progressLoaded, settingsLoaded, writeExplore]);
 
-  // Defer the video fetch until progress is loaded AND the level filter
-  // has been seeded, so we don't fire two requests (once without level,
-  // once with the saved level).
-  const deferFetch = !progressLoaded || (savedLevel !== undefined && !kidsMode && level === undefined);
+  // Defer the video fetch until progress AND settings are loaded, so we don't
+  // fire two requests (once without the filter, once with the saved one).
+  const deferFetch = !progressLoaded || !settingsLoaded;
 
   const { videos, loading, error, hasMore, loadMore, retry } = useVideos({
-    l2: baseCode(l2.code),
-    // Kids mode shows all levels, so drop the level when kids is active.
-    level: kidsMode ? undefined : level,
+    l2: l2Code,
+    // Kids shows all levels, so `level` is already undefined there.
+    level,
     cache: exploreCache,
     defer: deferFetch,
-    madeForKids: kidsMode,
-    excludeMusic,
+    madeForKids: kids,
+    excludeMusic: explore.excludeMusic,
   });
 
   // ── Infinite scroll ─────────────────────────────────────────────
@@ -90,13 +136,7 @@ export default function ExplorePage() {
 
       {/* Level filter + Kids pill (kids & levels mutually exclusive) */}
       <div className="mb-3">
-        <LevelFilter
-          selected={level}
-          onChange={setLevel}
-          kidsSelected={kidsMode}
-          onKidsChange={setKidsMode}
-          l2Code={baseCode(l2.code)}
-        />
+        <LevelFilter selection={selection} onChange={handleSelection} l2Code={l2Code} />
       </div>
 
       {/* SPEC-133 A6 — streaming sites belong on the discovery surface: this is
@@ -106,7 +146,11 @@ export default function ExplorePage() {
       {/* Exclude music & entertainment toggle (below the pills) — a shadcn/radix
           Switch, not a checkbox. */}
       <div className="mb-6 flex items-center gap-2">
-        <Switch id="exclude-music-switch" checked={excludeMusic} onCheckedChange={setExcludeMusic} />
+        <Switch
+          id="exclude-music-switch"
+          checked={explore.excludeMusic}
+          onCheckedChange={handleExcludeMusic}
+        />
         <label
           htmlFor="exclude-music-switch"
           className="cursor-pointer select-none text-sm text-muted-foreground"

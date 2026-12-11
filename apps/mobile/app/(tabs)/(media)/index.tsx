@@ -1,7 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { View, Text } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { useSettingsContext } from '@/contexts/SettingsContext';
 import { useT } from '@/hooks/use-t';
 import { e2e } from '@/lib/e2e';
 import { useVideos } from '@langplayer/api-client';
@@ -12,53 +14,117 @@ import { Root as Switch } from '@/components/ui/switch';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { OfflineFeatureNotice } from '@/components/OfflineFeatureNotice';
 import type { YouTubeVideo } from '@langplayer/shared';
+import {
+  needsProfileLevelResync,
+  resolveExploreSelection,
+  selectionForLevel,
+  withExploreSelection,
+  type ExploreFilterSettings,
+  type ExplorePillSelection,
+} from '@langplayer/shared';
 import { baseCode } from '@langplayer/utils';
 import { dropUnavailableVideos } from '@/lib/video-availability';
-import { logwarn } from '@/lib/logger';
+import { log, logwarn } from '@/lib/logger';
 
 export default function ExploreScreen() {
   const { l2Lang } = useLanguage();
   const { user } = useAuth();
   const t = useT();
-  const { level: savedLevel, loaded: progressLoaded } = useProgress(l2Lang.code);
+  const l2Code = l2Lang.code;
+  const { level: profileLevel, loaded: progressLoaded, reload: reloadProgress } = useProgress(l2Code);
+  const { getL2, updateL2, loaded: settingsLoaded, cloudHydrated } = useSettingsContext();
   const { getRecommendations } = useVideos();
 
   const [videos, setVideos] = useState<YouTubeVideo[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [level, setLevel] = useState<number | undefined>(undefined);
-  // Kids mode: shows recommended kids videos of ALL levels; mutually
-  // exclusive with the level pills. When active, level is cleared.
-  const [kidsMode, setKidsMode] = useState(false);
-  // Default feed includes music & entertainment; the toggle below the pills
-  // flips to the discovery feed (which excludes them).
-  const [excludeMusic, setExcludeMusic] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [page, setPage] = useState(1);
-  const seededRef = useRef(false);
   const requestSeqRef = useRef(0);
 
+  // ── Filters are a per-L2 preference (SPEC-004) ─────────────────
+  // One persisted value backs the mutually-exclusive pill group, so All /
+  // level / Kids can never be saved in an inconsistent combination. `null`
+  // means the learner never chose → follow the profile level.
+  const explore = getL2(l2Code).content.explore;
+  const { level, kids } = resolveExploreSelection(explore.selection, profileLevel);
+  const selection: ExplorePillSelection = kids ? 'kids' : selectionForLevel(level);
+
+  const writeExplore = useCallback(
+    (patch: Partial<ExploreFilterSettings>) => {
+      const current = getL2(l2Code).content;
+      updateL2(l2Code, {
+        content: { ...current, explore: { ...current.explore, ...patch } },
+      });
+    },
+    [getL2, l2Code, updateL2],
+  );
+
+  const handleSelection = useCallback(
+    (next: ExplorePillSelection) => {
+      log('[LP Mobile] explore: filter selection', {
+        l2: l2Code,
+        selection: next,
+        profileLevel: profileLevel ?? null,
+      });
+      writeExplore(withExploreSelection(getL2(l2Code).content.explore, next, profileLevel));
+    },
+    [getL2, l2Code, profileLevel, writeExplore],
+  );
+
+  const handleExcludeMusic = useCallback(
+    (excludeMusic: boolean) => {
+      log('[LP Mobile] explore: exclude music', { l2: l2Code, excludeMusic });
+      writeExplore({ excludeMusic });
+    },
+    [l2Code, writeExplore],
+  );
+
+  // The profile level changed elsewhere (Settings, level test, another
+  // device): keep the chosen level filter in sync. Before the filter was
+  // persisted the page re-seeded from the saved level on every mount, which is
+  // the behavior this preserves. Gated on `cloudHydrated` so the re-sync never
+  // races (and clobbers) a settings hydrate.
   useEffect(() => {
-    if (!seededRef.current && progressLoaded && savedLevel !== undefined && !kidsMode) {
-      seededRef.current = true;
-      setLevel(savedLevel);
-    }
-  }, [progressLoaded, savedLevel, kidsMode]);
+    if (!settingsLoaded || !progressLoaded || !cloudHydrated) return;
+    if (!needsProfileLevelResync(explore, profileLevel)) return;
+    log('[LP Mobile] explore: profile level changed — resyncing filter', {
+      l2: l2Code,
+      from: explore.selection,
+      to: profileLevel,
+    });
+    writeExplore(withExploreSelection(explore, selectionForLevel(profileLevel), profileLevel));
+  }, [cloudHydrated, explore, l2Code, profileLevel, progressLoaded, settingsLoaded, writeExplore]);
+
+  // The Profile screen is pushed on top of this one, so this screen stays
+  // mounted while the profile level is edited through a different useProgress
+  // instance. Re-read the level when focus returns so the re-sync above sees
+  // the change (SPEC-004). The first focus is skipped — the mount load covers it.
+  const firstFocusRef = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      if (firstFocusRef.current) {
+        firstFocusRef.current = false;
+        return;
+      }
+      void reloadProgress();
+    }, [reloadProgress]),
+  );
 
   const fetchVideos = async (append: boolean, pageNum: number) => {
     const seq = ++requestSeqRef.current;
     setLoading(true);
     try {
       const res = await getRecommendations({
-        l2: baseCode(l2Lang.code),
-        // Kids mode shows all levels, so drop the level when kids is active.
-        level: kidsMode ? undefined : level,
+        l2: baseCode(l2Code),
+        // Kids mode shows all levels, so `level` is already undefined there.
+        level,
         limit: 24,
         page: pageNum,
         userId: user?.id,
-        categoryMode: excludeMusic ? 'discovery' : 'mixed',
-        madeForKids: kidsMode,
+        categoryMode: explore.excludeMusic ? 'discovery' : 'mixed',
+        madeForKids: kids,
       });
       if (seq !== requestSeqRef.current) return;
       const newVideos: YouTubeVideo[] = Array.isArray(res) ? res : (res as any)?.videos ?? (res as any)?.data ?? [];
@@ -92,10 +158,10 @@ export default function ExploreScreen() {
   };
 
   useEffect(() => {
-    if (!progressLoaded) return;
+    if (!progressLoaded || !settingsLoaded) return;
     setPage(1);
     fetchVideos(false, 1);
-  }, [l2Lang.code, level, kidsMode, excludeMusic, progressLoaded]);
+  }, [l2Code, level, kids, explore.excludeMusic, progressLoaded, settingsLoaded]);
 
   const handleLoadMore = () => {
     if (loading || !hasMore) return;
@@ -120,10 +186,10 @@ export default function ExploreScreen() {
         </Text>
       </View>
       <OfflineFeatureNotice />
-      <LevelFilter level={level} onSelect={setLevel} kidsSelected={kidsMode} onKidsChange={setKidsMode} l2Code={l2Lang.code} />
+      <LevelFilter selection={selection} onChange={handleSelection} l2Code={l2Code} />
         {/* Exclude music & entertainment toggle (below the pills) */}
         <View className="flex-row items-center px-4 py-2">
-          <Switch checked={excludeMusic} onCheckedChange={setExcludeMusic} />
+          <Switch checked={explore.excludeMusic} onCheckedChange={handleExcludeMusic} />
           <Text className="ml-3 text-sm text-muted-foreground">{t('filter.exclude_music_and_entertainment')}</Text>
         </View>
         {error && videos.length === 0 && (

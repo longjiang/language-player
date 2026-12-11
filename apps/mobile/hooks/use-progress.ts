@@ -203,5 +203,29 @@ export function useProgress(l2Code: string) {
 
   const setTime = useCallback((time: number) => persist({ time }), [persist]);
 
-  return { level: parseLevel(progress.level), time: progress.time, loaded, setLevel, setTime };
+  /**
+   * Re-read this L2's level from device storage.
+   *
+   * The profile level is edited through a different `useProgress` instance (the
+   * Profile screen). A screen that stays mounted underneath it in the navigation
+   * stack — the Media/Explore tab — keeps its own stale copy, so it re-reads on
+   * focus (SPEC-004: the Explore filter tracks the profile level).
+   */
+  const reload = useCallback(async () => {
+    try {
+      const raw = await SecureStore.getItemAsync(STORAGE_KEY);
+      const store: ProgressStore = raw ? JSON.parse(raw) : {};
+      const entry = store[l2Code];
+      setProgress(entry ? { ...entry, level: parseLevel(entry.level) } : {});
+    } catch { /* corrupted data */ }
+  }, [l2Code]);
+
+  return {
+    level: parseLevel(progress.level),
+    time: progress.time,
+    loaded,
+    setLevel,
+    setTime,
+    reload,
+  };
 }

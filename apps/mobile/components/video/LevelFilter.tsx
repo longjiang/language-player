@@ -1,25 +1,24 @@
 import React, { useMemo } from 'react';
 import { Text, ScrollView } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
-import { formatNumericLevel, primaryScale } from '@langplayer/shared';
+import { formatNumericLevel, primaryScale, type ExplorePillSelection } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
 import { e2e } from '@/lib/e2e';
 import { levelBadgeStyle } from '@/lib/level-colors';
 
 interface LevelFilterProps {
-  level: number | undefined;
-  onSelect: (level: number | undefined) => void;
-  /** When the Kids pill is active, level is cleared (kids shows all levels).
-   *  Kids and level pills are mutually exclusive. */
-  kidsSelected?: boolean;
-  onKidsChange?: (kids: boolean) => void;
+  /** Active content pill: `0` = All, `1`–`7` = level, `'kids'` = Kids.
+   *  Kids and a level are mutually exclusive, so the whole group is one value
+   *  (persisted per-L2 in `settings_v2` — see SPEC-004). */
+  selection: ExplorePillSelection;
+  onChange: (selection: ExplorePillSelection) => void;
   /** ISO 639-1 language code for language-specific level labels (HSK, JLPT, etc.) */
   l2Code: string;
 }
 
 const LEVELS = [1, 2, 3, 4, 5, 6, 7];
 
-export function LevelFilter({ level, onSelect, l2Code, kidsSelected = false, onKidsChange }: LevelFilterProps) {
+export function LevelFilter({ selection, onChange, l2Code }: LevelFilterProps) {
   const t = useT();
   const scale = primaryScale(l2Code);
 
@@ -36,20 +35,20 @@ export function LevelFilter({ level, onSelect, l2Code, kidsSelected = false, onK
       contentContainerStyle={{ paddingHorizontal: 16, gap: 6, alignItems: 'center' }}
     >
       <Pressable
-        onPress={() => { onKidsChange?.(false); onSelect(undefined); }}
-        className={`rounded-full px-3 py-1 ${!kidsSelected && level === undefined ? 'bg-primary' : 'bg-muted'}`}
+        onPress={() => onChange(0)}
+        className={`rounded-full px-3 py-1 ${selection === 0 ? 'bg-primary' : 'bg-muted'}`}
         {...e2e('level-filter-all')}
       >
-        <Text className={`text-sm font-bold ${!kidsSelected && level === undefined ? 'text-primary-foreground' : 'text-muted-foreground'}`}>
+        <Text className={`text-sm font-bold ${selection === 0 ? 'text-primary-foreground' : 'text-muted-foreground'}`}>
           {t('filter.all')}
         </Text>
       </Pressable>
       {LEVELS.map((l, i) => {
-        const active = !kidsSelected && level === l;
+        const active = selection === l;
         return (
           <Pressable
             key={l}
-            onPress={() => { onKidsChange?.(false); onSelect(active ? undefined : l); }}
+            onPress={() => onChange(l)}
             className={`rounded-full px-3 py-1 ${active ? '' : 'bg-muted'}`}
             style={active ? levelBadgeStyle(l) : undefined}
             {...e2e(`level-filter-${l}`)}
@@ -60,18 +59,16 @@ export function LevelFilter({ level, onSelect, l2Code, kidsSelected = false, onK
           </Pressable>
         );
       })}
-      {onKidsChange && (
-        <Pressable
-          onPress={() => { onKidsChange(true); onSelect(undefined); }}
-          className={`rounded-full px-3 py-1 ${kidsSelected ? '' : 'bg-muted'}`}
-          style={kidsSelected ? levelBadgeStyle(1) : undefined}
-          {...e2e('level-filter-kids')}
-        >
-          <Text className={`text-sm font-bold ${kidsSelected ? 'text-white' : 'text-muted-foreground'}`}>
-            {t('filter.kids')}
-          </Text>
-        </Pressable>
-      )}
+      <Pressable
+        onPress={() => onChange('kids')}
+        className={`rounded-full px-3 py-1 ${selection === 'kids' ? '' : 'bg-muted'}`}
+        style={selection === 'kids' ? levelBadgeStyle(1) : undefined}
+        {...e2e('level-filter-kids')}
+      >
+        <Text className={`text-sm font-bold ${selection === 'kids' ? 'text-white' : 'text-muted-foreground'}`}>
+          {t('filter.kids')}
+        </Text>
+      </Pressable>
     </ScrollView>
   );
 }
