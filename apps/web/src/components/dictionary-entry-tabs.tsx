@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { isInflectable, type DictionaryEntry, type SavedWordContext } from '@langplayer/shared';
-import { DEFAULT_AI_FOLLOW_UPS } from '@langplayer/utils';
+import { DEFAULT_AI_FOLLOW_UPS, impliesNoInflection } from '@langplayer/utils';
 import { BookOpen, Film, Binary, Sparkles, Library, Globe } from 'lucide-react';
 import { useT } from '@/hooks/use-t';
 import { baseCode } from '@/lib/language-data';
@@ -95,8 +95,11 @@ export function DictionaryEntryTabs({
   );
 
   // Only languages with an inflection endpoint get the Conjugations tab
-  // (e.g. hidden entirely for Chinese, Thai, Vietnamese).
-  const hasInflections = isInflectable(baseCode(l2Code));
+  // (e.g. hidden entirely for Chinese, Thai, Vietnamese). For pattern's
+  // verb-only grid, a known noun/adjective entry has no table to show.
+  const base = baseCode(l2Code);
+  const hasInflections =
+    isInflectable(base) && !impliesNoInflection(base, entry.part_of_speech);
   const inflectionsTab = { key: 'inflections', label: t('title.conjugations'), icon: <Binary className="h-4 w-4" /> };
   const externalTab = { key: 'external', label: t('action.external_search'), icon: <Globe className="h-4 w-4" /> };
 
@@ -181,7 +184,12 @@ export function DictionaryEntryTabs({
           />
         </div>
         <div className={effectiveTab === 'inflections' ? '' : 'hidden'}>
-          <InflectionTable head={entry.head} l2Code={l2Code} embedded />
+          <InflectionTable
+            head={entry.head}
+            l2Code={l2Code}
+            partOfSpeech={entry.part_of_speech}
+            embedded
+          />
         </div>
         <div className={effectiveTab === 'corpus' ? '' : 'hidden'}>
           <CorpusPanel

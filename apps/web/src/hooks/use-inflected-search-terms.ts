@@ -10,6 +10,8 @@ import {
   writtenFormVariants,
   entryKanaForm,
   inflectionEndpoint,
+  inflectionQuery,
+  impliesNoInflection,
   type WrittenFormEntry,
 } from '@langplayer/utils';
 
@@ -126,12 +128,14 @@ export function useInflectedSearchTerms(
       //    forever. On timeout we fall back to the written variants.
       let inflected: string[] = [];
       const endpoint = inflectionEndpoint(base);
-      if (isInflectable(base) && endpoint) {
+      // Pattern's grid is verb-only; a noun entry would search fabricated
+      // forms (Haus → hausen). Known non-verbs skip the request entirely.
+      if (isInflectable(base) && endpoint && !impliesNoInflection(base, e.part_of_speech)) {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), INFLECTION_TIMEOUT_MS);
         try {
           const res = await fetch(
-            `${PYTHON_API_URL}${endpoint}?text=${encodeURIComponent(e.head)}&lang=${base}`,
+            `${PYTHON_API_URL}${endpoint}?${inflectionQuery(e.head, base, e.part_of_speech)}`,
             { signal: controller.signal },
           );
           if (res.ok) {

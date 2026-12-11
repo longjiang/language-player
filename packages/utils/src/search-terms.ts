@@ -12,6 +12,13 @@ export interface WrittenFormEntry {
   /** Dictionary entry id — used to correlate corpus-discovered surface forms. */
   id?: string;
   head: string;
+  /**
+   * Part of speech from the dictionary entry (EDICT tags like "v1,vt" for
+   * Japanese, "verb"/"noun" for Wiktionary-sourced languages). Passed to the
+   * inflector as `verb_type` and used to suppress fabricated paradigms —
+   * see ARCH-038.
+   */
+  part_of_speech?: string | null;
   alternate?: string | null;
   han_script?: {
     simplified?: string;
@@ -135,6 +142,58 @@ export const INFLECTION_ENDPOINTS: Record<string, string> = {
 export function inflectionEndpoint(l2Code: string): string | null {
   const base = (l2Code.split('-')[0] ?? l2Code).toLowerCase();
   return INFLECTION_ENDPOINTS[base] ?? null;
+}
+
+/**
+ * Languages served by `pattern`'s hand-curated, verb-only grid (ARCH-038).
+ * Pattern fills every configured slot for whatever it is given, so a noun gets
+ * a fabricated verb paradigm (`Haus` → `hausen`). Only these languages need a
+ * POS gate; pymorphy2 returns real declensions for nouns and adjectives, and
+ * the Japanese/Korean engines already return the head row alone for a non-verb.
+ */
+export const PATTERN_INFLECTOR_LANGS: readonly string[] = [
+  'en', 'de', 'es', 'fr', 'it', 'nl',
+];
+
+/**
+ * True when the entry's part of speech proves the inflector would fabricate
+ * forms, so the Conjugations surface should be suppressed.
+ *
+ * Only pattern languages are gated, and only when the POS is known: an unknown
+ * POS keeps today's behavior (show the table) rather than hiding a valid one.
+ */
+export function impliesNoInflection(
+  l2Code: string,
+  partOfSpeech?: string | null,
+): boolean {
+  const base = (l2Code.split('-')[0] ?? l2Code).toLowerCase();
+  if (!PATTERN_INFLECTOR_LANGS.includes(base)) return false;
+  const pos = partOfSpeech?.trim().toLowerCase();
+  if (!pos) return false;
+  return !pos.includes('verb');
+}
+
+/**
+ * Query string for an `/inflect-*` request.
+ *
+ * `text` carries the lemma and `lang` the base L2 code. Japanese also forwards
+ * the entry's EDICT part_of_speech as `verb_type` — without it an ichidan verb
+ * is classified as godan (`食べる` → `食べります`, ARCH-038). Other languages
+ * ignore the parameter, so it is deliberately only sent for `ja`.
+ *
+ * Built by hand rather than with `URLSearchParams` because React Native's URL
+ * implementation is incomplete; every caller already uses `encodeURIComponent`.
+ */
+export function inflectionQuery(
+  head: string,
+  l2Code: string,
+  partOfSpeech?: string | null,
+): string {
+  const base = (l2Code.split('-')[0] ?? l2Code).toLowerCase();
+  let query = `text=${encodeURIComponent(head)}&lang=${base}`;
+  const verbType = base === 'ja' ? partOfSpeech?.trim() : '';
+  if (verbType) query += `&verb_type=${encodeURIComponent(verbType)}`;
+  return query;
 }
 
 /** The form groups a learner can include in a subs search (SPEC-109). */

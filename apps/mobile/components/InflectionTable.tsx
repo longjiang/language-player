@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { useInflection } from '@langplayer/api-client';
 import type { InflectedForm } from '@langplayer/shared';
+import { impliesNoInflection } from '@langplayer/utils';
 import { useT } from '@/hooks/use-t';
 import { localizedError } from '@/lib/errors';
 import { ICON_MUTED } from '@/lib/theme-colors';
@@ -34,8 +35,13 @@ interface InflectionTableProps {
   head: string;
   /** ISO 639-1 language code of the target language. */
   l2Code: string;
-  /** Verb type hint for Japanese ichidan verbs ("v1"). Ignored for other languages. */
-  verbType?: 'v1';
+  /**
+   * The entry's part of speech (EDICT tags like "v1,vt" for Japanese,
+   * "verb"/"noun" for pattern languages). Japanese uses it as the inflector's
+   * `verb_type`; pattern languages use it to suppress a fabricated paradigm
+   * for a non-verb. See ARCH-038.
+   */
+  partOfSpeech?: string | null;
   /** When true, removes outer card styling and hides the title (for use inside a scroll section). */
   embedded?: boolean;
 }
@@ -51,7 +57,7 @@ interface InflectionTableProps {
  * Renders nothing if the language has no inflection support
  * (e.g., Chinese, Vietnamese, Thai).
  */
-export function InflectionTable({ head, l2Code, verbType, embedded = false }: InflectionTableProps) {
+export function InflectionTable({ head, l2Code, partOfSpeech, embedded = false }: InflectionTableProps) {
   const inflection = useInflection();
   const t = useT();
   const [forms, setForms] = useState<InflectedForm[] | null>(null);
@@ -60,9 +66,12 @@ export function InflectionTable({ head, l2Code, verbType, embedded = false }: In
 
   const iso639_3 = ISO_639_1_TO_3[l2Code];
   const isSupported = iso639_3 != null;
+  // pattern conjugates whatever it is handed, so a known noun/adjective entry
+  // would show a table of invented verbs (Haus → hausen, ARCH-038).
+  const fabricated = impliesNoInflection(l2Code, partOfSpeech);
 
   useEffect(() => {
-    if (!isSupported || !head) return;
+    if (!isSupported || fabricated || !head) return;
 
     let cancelled = false;
     setLoading(true);
@@ -71,7 +80,7 @@ export function InflectionTable({ head, l2Code, verbType, embedded = false }: In
     let promise: Promise<InflectedForm[]>;
 
     if (JP_LANGS.has(l2Code)) {
-      promise = inflection.japanese(head, verbType);
+      promise = inflection.japanese(head, partOfSpeech ?? undefined);
     } else if (KO_LANGS.has(l2Code)) {
       promise = inflection.korean(head);
     } else if (PATTERN_LANGS.has(l2Code)) {
@@ -98,10 +107,11 @@ export function InflectionTable({ head, l2Code, verbType, embedded = false }: In
       });
 
     return () => { cancelled = true; };
-  }, [head, l2Code, verbType]);
+  }, [head, l2Code, partOfSpeech, fabricated]);
 
-  // ── Don't render if language has no inflection ──
-  if (!isSupported) return null;
+  // ── Don't render if language has no inflection, or the entry is not a verb
+  //    in a verb-only engine ──
+  if (!isSupported || fabricated) return null;
 
   // ── Loading ──
   if (loading) {

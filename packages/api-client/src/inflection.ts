@@ -19,11 +19,13 @@ export function useInflection() {
      * Get all conjugation forms for a Japanese verb or adjective.
      *
      * @param lemma  Dictionary form (e.g., "食べる", "動く", "する", "高い").
-     * @param verbType  Optional: "v1" for ichidan verbs. Defaults to godan detection.
-     *                  Only needed for る-ending verbs where ambiguity exists
-     *                  (e.g., 食べる="v1" vs 作る=godan).
+     * @param verbType  Optional EDICT/JMdict part of speech from the entry
+     *                  ("v1,vt" for 食べる, "v5r,vt" for 作る, "v5k-s,vi" for
+     *                  行く). Without it the backend infers the class from the
+     *                  dictionary form and keeps -iru stems godan, so pass the
+     *                  tag when the entry has one (ARCH-038).
      */
-    japanese: (lemma: string, verbType?: 'v1') =>
+    japanese: (lemma: string, verbType?: string) =>
       apiClient.get<InflectedForm[]>('/inflect-japanese', {
         params: { text: lemma, lang: 'jpn', ...(verbType ? { verb_type: verbType } : {}) },
       }),

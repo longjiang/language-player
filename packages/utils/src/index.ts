@@ -133,7 +133,10 @@ export {
   entryKanaForm,
   buildFormSearchTerms,
   inflectionEndpoint,
+  inflectionQuery,
+  impliesNoInflection,
   INFLECTION_ENDPOINTS,
+  PATTERN_INFLECTOR_LANGS,
 } from './search-terms';
 export type {
   WrittenFormEntry,

@@ -5,6 +5,8 @@ import {
   baseCode,
   entryKanaForm,
   inflectionEndpoint,
+  inflectionQuery,
+  impliesNoInflection,
   reduceSearchTerms,
   writtenFormVariants,
 } from '@langplayer/utils';
@@ -57,10 +59,12 @@ export function useInflectedSearchTerms(entry: DictionaryEntry | null, l2Code: s
 
       let inflected: string[] = [];
       const endpoint = inflectionEndpoint(base);
-      if (isInflectable(base) && endpoint) {
+      // Pattern's grid is verb-only; a noun entry would search fabricated
+      // forms (Haus → hausen). Known non-verbs skip the request entirely.
+      if (isInflectable(base) && endpoint && !impliesNoInflection(base, e.part_of_speech)) {
         try {
           const res = await fetch(
-            `${PYTHON_API_URL}${endpoint}?text=${encodeURIComponent(e.head)}&lang=${base}`,
+            `${PYTHON_API_URL}${endpoint}?${inflectionQuery(e.head, base, e.part_of_speech)}`,
           );
           if (res.ok) {
             const data = await res.json();

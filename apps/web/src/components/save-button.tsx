@@ -13,6 +13,7 @@ import { isInflectable, isWordSaved } from '@langplayer/shared';
 import { baseCode } from '@/lib/language-data';
 import { dedupeSearchTerms } from '@/lib/mutually-exclusive';
 import { PYTHON_API_URL } from '@/lib/api-url';
+import { inflectionQuery } from '@langplayer/utils';
 import { Button } from '@/components/ui/button';
 
 /** Python inflection endpoints per language (membership is decided by
@@ -37,7 +38,7 @@ async function fetchInflectedForms(head: string, l2Code: string): Promise<string
 
   try {
     const res = await fetch(
-      `${PYTHON_API_URL}${endpoint}?text=${encodeURIComponent(head)}&lang=${base}`,
+      `${PYTHON_API_URL}${endpoint}?${inflectionQuery(head, base)}`,
     );
     if (!res.ok) return [head];
     const data = await res.json();

@@ -107,7 +107,7 @@ attestation, which is why a generator is sufficient.
 | `GET /inflect-pattern` | `inflect_pattern.inflect(lemma, lang)` | en, de, es, fr, it, nl | 639-1 **or** 639-3 — normalized ([`inflect_pattern.py:354`](../../zerotohero-python-server/inflect_pattern.py)) | — |
 | `GET /inflect-pymorphy` | `inflect_pymorphy.inflect(lemma, lang)` | ru, uk | 639-1 **or** 639-3 — normalized to the pymorphy code; anything else raises | — |
 | `GET /inflect-korean` | `inflect_korean.inflect(lemma, lang)` | ko | ignored (always Korean) | — |
-| `GET /inflect-japanese` | `inflect_japanese.inflect(lemma, lang, verb_type)` | ja | ignored (always Japanese) | `verb_type=v1` for ichidan verbs |
+| `GET /inflect-japanese` | `inflect_japanese.inflect(lemma, lang, verb_type)` | ja | ignored (always Japanese) | `verb_type` = the entry's EDICT/JMdict tag (`v1,vt`, `v5r,vt`, `v5k-s,vi`, …) |
 
 Registration: [`routes/text_routes.py:100`](../../zerotohero-python-server/routes/text_routes.py)
 (three via `register_text_endpoint`, Japanese via a custom handler at line 105
@@ -212,7 +212,9 @@ Two consequences fall out of that design:
   emitted.
 - **Every configured slot is requested for every lemma.** The grid is
   language-shaped, not word-shaped, so a noun gets a verb paradigm:
-  `Haus` → `hausen`, `hause`, `haust`; `cat` → `catting`, `catted`.
+  `Haus` → `hausen`, `hause`, `haust`; `cat` → `catting`, `catted`. The engine
+  has no POS input, so the UI does the gating — see
+  [POS gating](#pos-gating-pattern-languages-only).
 
 `pattern` 3.6 (the `patternfork-nosql` pin) ends its lexicon `_read()` generator
 with `raise StopIteration`, which Python ≥3.7 converts to `RuntimeError` under
@@ -299,13 +301,34 @@ for form in parsed.lexeme:
   (`_conjugate_suru`, line 157) and `来る`/`くる` (`_conjugate_kuru`, line 208).
 - `inflect()` (line 259) prepends a `head` row and emits `1 + N` rows, tagging
   every conjugation `table: "conjugation"`.
-- **Non-verbs are detected by their last character.** A lemma whose final kana is
-  not one of the ten endings returns just the head row (`ナウマン象` → 1 row), and
-  the UI hides the panel when it receives ≤1 row.
-- **The る ambiguity is the caller's problem.** Godan and ichidan both end in る,
-  and detection defaults to godan unless `verb_type='v1'` is passed. The cache key
-  encodes the choice: `f"{lemma}|{verb_type or 'godan'}"`, under inflector name
-  `japanese`, lang `jpn`.
+- **Verb class comes from the dictionary, then from the form.**
+  `_resolve_verb_class()` returns `(index, is_iku)` in this order of authority:
+  1. an EDICT/JMdict tag in `verb_type` — the entry's `part_of_speech`, which the
+     clients pass (`inflectionQuery()` in
+     [`search-terms.ts`](../../packages/utils/src/search-terms.ts));
+  2. a non-verb tag (`n`, `adj-i`, `adv`, `exp`, …) → index `-1`, so only the
+     head row is returned (`ナウマン象` → 1 row) and the UI hides the panel;
+  3. inference from the dictionary form — **`-eru` stems are ichidan** unless the
+     lemma is one of the nine godan exceptions (蹴る, 滑る, 焦る, 湿る, 練る,
+     茂る, 照る, 蘇る, 翻る); everything else is classified by its final kana.
+
+  `-iru` stems stay godan when untagged (切る vs 見る is genuinely ambiguous), so
+  the tag is the reliable source there.
+- **EDICT tags map straight onto the columns**: `v1`/`v1-s` → 9 (ichidan),
+  `v5u`, `v5k`, `v5g`, `v5s`, `v5t`, `v5m`, `v5b`, `v5n`, `v5r` → 0–8 (godan),
+  `v5k-s` → 1 with the 行く flag.
+- **行く is the one irregular く-verb.** It conjugates on the く column but its
+  て/た family is って/った (行って, 行った, 行っている, 行っとく). Every affected
+  suffix is the い-initial one, so `conjugate()` substitutes a leading `い` for
+  `っ` instead of carrying a second hardcoded table. The flag comes from the
+  `v5k-s` tag or from the lemma (`行く`, `いく`); the ゆく reading is only
+  irregular when its tag says so.
+- **The cache key is the resolved class**, `f"{lemma}|{index}"` (plus `|iku`),
+  under inflector name `japanese`, lang `jpn`. Keying on the resolved index
+  rather than the raw argument means a word reached with and without a tag
+  shares one entry, and the pre-2026-12 godan entries for る-verbs are never
+  read again. Tags are listed in EDICT's `part_of_speech` column, e.g.
+  食べる `v1,vt`, 作る `v5r,vt`, 行く `v5k-s,vi`.
 - **Adjective support exists but is unreachable.** `conjugate_adjective()` (line
   325) and `inflect_adjective()` (line 344) implement い-adjective forms, but no
   route imports them: `/inflect-japanese` calls `inflect()` only, and
@@ -378,6 +401,24 @@ Two shared switches decide whether a language gets any of this:
 Everything else — Chinese, Thai, Vietnamese and the other isolating languages, the
 remaining ~100 learning languages — has no inflection endpoint and no Conjugations tab.
 
+### POS gating (pattern languages only)
+
+`pattern` fills every configured slot for whatever it is handed, so its table is
+only meaningful for verbs. `impliesNoInflection(l2Code, partOfSpeech)` (in
+[`search-terms.ts`](../../packages/utils/src/search-terms.ts)) returns true for
+a pattern language whose entry POS is **known and not a verb**; the Conjugations
+tab, the table component and the forms filter all skip in that case. A missing
+POS is treated as unknown and keeps the old behaviour, so an entry without
+metadata never loses a valid table.
+
+Only pattern languages are gated:
+
+| Engine | Nouns | Gate |
+|---|---|---|
+| pattern | fabricated verb paradigm (`Haus` → `hausen`) | yes, on a known non-verb POS |
+| pymorphy2 | real declensions (`книга` → 13 case forms) | no — nouns are legitimate |
+| japanese / korean | engine returns the head row alone | no — the table hides itself at ≤1 row |
+
 **Duplication to watch:** the ISO 639-1 → 639-3 table needed for the
 pattern/pymorphy calls exists three times — `inflection-table.tsx:13`, the mobile
 `InflectionTable.tsx:10`, and inline in `save-button.tsx:20` (which also re-declares
@@ -428,9 +469,7 @@ All entries below were reproduced on 2026-12-11 against the current checkout
 
 | # | Symptom | Cause | Blast radius |
 |---|---|---|---|
-| 2 | Japanese ichidan verbs conjugate as godan in the UI: `食べる` → `食べります`, `食べらない` | `verb_type='v1'` is never supplied. The prop exists on both `InflectionTable`s but no caller passes it, and `DictionaryEntry` carries no verb-type field | Every ichidan verb's Conjugations tab; the whole `食べる`/`見る` class |
-| 3 | `行く` → `行いた` / `行いて` | `行く`'s て-form is irregular (行って) and is not special-cased — only `する` and `来る` are | A high-frequency verb; inherited from Classic's JS tables, not a port regression |
-| 4 | German/English **nouns** get a fabricated verb paradigm (`Haus` → `hausen`, `cat` → `catting`); `text=` empty returns an English "have" paradigm | `pattern` has no POS gate and every configured slot is filled for every input | Conjugations tab for pattern languages, where the tab is shown for every entry regardless of POS |
+| 4 | `GET /inflect-pattern?text=` (empty lemma) returns an English "have" paradigm | pattern treats `''` as a verb and fills every slot; the other engines return 1 row or raise | Any caller that passes an empty lemma — in-app callers always pass a headword |
 | 5 | Some Korean forms differ from Classic | The Python port diverges from `conjugator.js` on several irregular classes. A 20-verb, 740-row comparison found **9 verbs** with at least one differing form. Python is wrong in most of them: `하다` past `해았어요` (Classic `했어요`), `낫다` `나` (`나아`), `짓다` `져` (`지어`), `그렇다`/`파랗다` `그래아`/`파래아` (`그래`/`파래`), and the nominalization of `살다`/`놀다`/`만들다` as `삼`/`놈`/`만듬` (`삶`/`놂`/`만듦`). One case is a **fix**: `듣다` → `들어요`, where Classic produced `㭤어요` | Korean Conjugations tab and search terms |
 | 6 | An unsupported language returns HTTP 200 with an `error` row | `inflect_pattern` treats it as data, deliberately | Any caller that checks only `res.ok` — both forms hooks filter the row; `useInflection()` consumers must too |
 | 7 | Japanese い-adjectives (`高い`) get no conjugation | `inflect_adjective()` is implemented but no route calls it | Japanese adjectives |
@@ -450,6 +489,22 @@ All entries below were reproduced on 2026-12-11 against the current checkout
   **Fix**: `inflect_pymorphy` normalizes either flavour to the pymorphy code and
   keys the cache by canonical 639-3, so all call sites share one entry. Covered
   by `test_inflect_pymorphy_accepts_iso639_1`.
+
+- **Japanese ichidan verbs conjugated as godan.** `食べる` produced 食べります /
+  食べらない because `verb_type` was never supplied: the prop existed, no caller
+  passed it, and the backend defaulted to godan for every る-verb.
+  **Fix**: the entry's EDICT `part_of_speech` now travels to the endpoint as
+  `verb_type` (table + both forms hooks), and the backend infers `-eru` stems as
+  ichidan when no tag arrives (the save button has no POS). Covered by
+  `test_inflect_japanese.py` and the endpoint tests in `test_app.py`.
+- **行く took the regular く row** (行いた / 行いて). **Fix**: the `v5k-s` tag and
+  the lemma are recognized as the irregular く-verb, whose て/た family is
+  って/った.
+- **pattern conjugated nouns.** A German noun entry showed a fabricated verb
+  paradigm (Haus → hausen) in the Conjugations tab and fed those surfaces to the
+  forms filter. **Fix**: `impliesNoInflection()` suppresses the tab, the search
+  request and the table for a *known* non-verb POS in a pattern language. An
+  unknown POS keeps the old behaviour rather than hiding a valid table.
 
 Docstring drift worth knowing (each verified by counting):
 
@@ -502,10 +557,13 @@ python3.10 -c "
 import inflect_japanese as j, inflect_korean as k
 print(len(j._CONJUGATION_FORMS), len(k._CONJUGATION_FORMS))   # 45, 35
 print(len(j.inflect('動く', cache=False)))                    # 45 rows (godan)
-print(len(j.inflect('食べる', verb_type='v1', cache=False)))   # 44 rows (ichidan)
-print(j.inflect('食べる', cache=False)[:2])                   # 食べります — no verb_type ⇒ godan
+print(len(j.inflect('食べる', cache=False)))                  # 44 rows (-eru ⇒ ichidan)
+print(j.inflect('食べる', cache=False)[1])                    # 食べます (polite affirmative)
+print(j.inflect('食べる', verb_type='v1,vt', cache=False)[1]) # 食べます (EDICT tag)
+print(j.inflect('滑る', cache=False)[1])                      # 滑ります (e-row godan exception)
 print([f for f in j.inflect('行く', cache=False) if f['field']=='past tense'])
-# [{'table': 'conjugation', 'field': 'past tense', 'form': '行いた'}]
+# [{'table': 'conjugation', 'field': 'past tense', 'form': '行った'}]
+print(len(j.inflect('猫', verb_type='n', cache=False)))       # 1 row — non-verb tag
 print(len(k.inflect('먹다', cache=False)))                    # 36 rows
 "
 ```
@@ -534,6 +592,10 @@ p.inflect('идти','ru',cache=False)                           # NotImplemente
 Korean accuracy was measured by exporting all conjugation functions from Classic's
 `conjugator.js` under Node and diffing the 740 rows produced for 20 verbs against
 `inflect_korean.inflect()`; 9 verbs had at least one difference (item 5).
+
+The verb-class rules (EDICT tags, the `-eru` inference, the godan exceptions, the
+行く て/た family) are pinned by `test_inflect_japanese.py`; the endpoint tests in
+`test_app.py` cover the HTTP path including `verb_type`.
 
 Japanese tables were compared as `(name, suffixes)` sets against
 `zerotohero-nuxt/static/vendor/jp-conjugations/jp-conjugations.js`: 45 entries

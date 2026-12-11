@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { isInflectable, type DictionaryEntry, type SavedWordContext } from '@langplayer/shared';
-import { DEFAULT_AI_FOLLOW_UPS } from '@langplayer/utils';
+import { DEFAULT_AI_FOLLOW_UPS, impliesNoInflection } from '@langplayer/utils';
 import { BookOpen, Film, Binary, Sparkles, Library, Globe } from 'lucide-react-native';
 import { useT } from '@/hooks/use-t';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -83,8 +83,10 @@ export function DictionaryEntryTabs({
   } = useInflectedSearchTerms(entry, l2Code);
 
   // Only languages with an inflection endpoint get the Conjugations tab
-  // (e.g. hidden entirely for Chinese, Thai, Vietnamese).
-  const hasInflections = isInflectable(l2Code);
+  // (e.g. hidden entirely for Chinese, Thai, Vietnamese). For pattern's
+  // verb-only grid, a known noun/adjective entry has no table to show.
+  const hasInflections =
+    isInflectable(l2Code) && !impliesNoInflection(l2Code, entry.part_of_speech);
   const inflectionsTab = { key: 'inflections', label: t('title.conjugations'), icon: () => <Binary size={14} color={ICON_MUTED} /> };
   const corpusTab = { key: 'corpus', label: t('title.corpus'), icon: () => <Library size={14} color={ICON_MUTED} /> };
   const externalTab = { key: 'external', label: t('action.external_search'), icon: () => <Globe size={14} color={ICON_MUTED} /> };
@@ -159,7 +161,12 @@ export function DictionaryEntryTabs({
   );
   const inflectionsPanel = (
     <View className={embedded ? 'px-0 pt-4' : 'p-4'}>
-      <InflectionTable head={entry.head} l2Code={l2Code} embedded />
+      <InflectionTable
+        head={entry.head}
+        l2Code={l2Code}
+        partOfSpeech={entry.part_of_speech}
+        embedded
+      />
     </View>
   );
   const corpusPanel = (
