@@ -289,6 +289,11 @@ export default function ImageReaderScreen() {
   const [images, setImages] = useState<ImageEntry[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** Untranslated reason the last shelf sync failed (`HTTP 413 — file_too_large
+   *  · uploading the bytes`), rendered under `msg.sync_failed`. A Release build
+   *  prints nothing else, so this line is what makes a report actionable
+   *  without a device-console capture (same precedent as the OCR `detail`). */
+  const [syncDetail, setSyncDetail] = useState<string | null>(null);
   /** Image waiting for the user's answer about a low-quality warning
    *  (SPEC-090 § Low-quality images). */
   const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -469,8 +474,11 @@ export default function ImageReaderScreen() {
             im.id === id ? { ...im, syncError: true } : im
           )));
           setNotice(t('msg.sync_failed'));
+          setSyncDetail(synced.detail ?? null);
           return;
         }
+        // The row is up to date: any earlier reason is no longer true.
+        setSyncDetail(null);
         if (synced.sha256) {
           // Remember the shelf key so the rail can tell which shelf images this
           // device already holds (it shows the rest as cloud cards).
@@ -664,6 +672,11 @@ export default function ImageReaderScreen() {
   const selectImage = useCallback((id: string) => {
     userPickedRef.current = true;
     setCurrentId(id);
+    // A notice describes the last thing that happened, so it must not survive
+    // the next choice: a leftover "Couldn't sync this item" read as if opening
+    // the image the user just picked had failed.
+    setNotice(null);
+    setSyncDetail(null);
     const entry = imagesRef.current.find((im) => im.id === id);
     if (entry) touchSelection(entry);
     if (entry && !hasCurrentText(entry) && !entry.converting) void runOcr(id);
@@ -676,6 +689,23 @@ export default function ImageReaderScreen() {
     log('[image-reader] OCR retry', { name: entry.name, detail: entry.detail ?? '(none)' });
     void runOcr(entry.id, entry);
   }, [runOcr]);
+
+  /**
+   * The pending pane must always have a request behind it.
+   *
+   * The reader shows "Recognizing text…" for a selected entry that holds no
+   * current text, so every path that leaves an entry in that state has to start
+   * its OCR (web has the same effect). The shelf download did not: it dropped
+   * the stored text in unstamped, nothing re-read it, and the spinner ran
+   * forever (release 3.14). Restored and picked entries are handled where they
+   * are created; this is the catch-all, and it is also what re-reads text an
+   * older prompt produced (SPEC-090 § Cache).
+   */
+  useEffect(() => {
+    const entry = current;
+    if (!entry || entry.converting || entry.error || hasCurrentText(entry)) return;
+    void runOcr(entry.id, entry);
+  }, [current, runOcr]);
 
   /** Append entries, select the first new one, and OCR it immediately.
    *  `failedCount` counts the picked files that could not be read, so the reader
@@ -907,6 +937,7 @@ export default function ImageReaderScreen() {
       // non-info-level: a failed server delete leaves the image on the account; the status is the only record of why.
       logerr(`[image-reader] remove: shelf delete failed for ${sha256.slice(0, 12)} — ${(err as Error)?.message ?? err}`);
       setNotice(t('msg.sync_failed'));
+      setSyncDetail(`${(err as Error)?.message ?? String(err)} · removing it from the shelf`.slice(0, 200));
     }
   }, [t]);
 
@@ -992,6 +1023,9 @@ export default function ImageReaderScreen() {
       const dataUrl = entry.dataUrl ?? await readImageDataUrl(entry.uri);
       if (!dataUrl) {
         setNotice(t('msg.sync_failed'));
+        // The bytes are gone from this device, so no upload is even attempted:
+        // say that, or it reads like the server refused the image.
+        setSyncDetail('The stored image could not be read · reading the image');
         return;
       }
       const payload = await downscaleImage(dataUrl);
@@ -999,12 +1033,15 @@ export default function ImageReaderScreen() {
         payloadDataUrl: payload,
         l2: galleryL2,
         title: entry.title ?? entry.name,
-        ocrMarkdown: entry.md ?? '',
+        // An older prompt's result must not be uploaded: another device would
+        // then read text the current rules would never produce (SPEC-090 § Cache).
+        ocrMarkdown: hasCurrentText(entry) ? entry.md : '',
       });
       if (!result.ok) {
         log(`[image-reader] retry sync failed (${result.error ?? 'unknown'})`);
         setImages((prev) => prev.map((im) => (im.id === entry.id ? { ...im, syncError: true } : im)));
         setNotice(t('msg.sync_failed'));
+        setSyncDetail(result.detail ?? null);
         return;
       }
       if (result.sha256) {
@@ -1013,10 +1050,12 @@ export default function ImageReaderScreen() {
         )));
       }
       setNotice(null);
+      setSyncDetail(null);
       log(`[image-reader] retry sync ok sha=${result.sha256?.slice(0, 12) ?? '(none)'}`);
     } catch (err) {
       logwarn('[image-reader] retry sync failed:', (err as Error)?.message ?? err);
       setNotice(t('msg.sync_failed'));
+      setSyncDetail(`${(err as Error)?.message ?? String(err)} · retrying the upload`.slice(0, 200));
     } finally {
       setRetryingIds((prev) => {
         const next = new Set(prev);
@@ -1109,6 +1148,13 @@ export default function ImageReaderScreen() {
         // The image's own age, not the download's: the rail is chronological.
         addedAt: item.addedAt || Date.now(),
         sha256: item.sha256,
+        // The row's text is current-revision text by construction: every upload
+        // sends `hasCurrentText(entry) ? entry.md : ''`, so an older prompt's
+        // result never reaches a row (SPEC-130 § Image Sync). Leaving the
+        // revision unstamped made `hasCurrentText` read stored text as stale,
+        // the pane waited for an OCR nothing had started, and the
+        // "Recognizing text…" spinner never ended (release 3.14).
+        ocrRevision: md ? IMAGE_READER_OCR_PROMPT_REVISION : undefined,
       };
       // The OCR text rides the shelf row (ADR-0058 decision 8), so this device
       // reads the image without paying for /vision again.
@@ -1119,6 +1165,9 @@ export default function ImageReaderScreen() {
     } catch (err) {
       log(`[image-reader] shelf image download failed: ${(err as Error)?.message ?? err}`);
       setNotice(t('msg.sync_failed'));
+      // The download is what failed here — not the upload — so the detail names
+      // it, or the two look identical to the user.
+      setSyncDetail(`${(err as Error)?.message ?? String(err)} · downloading the image`.slice(0, 200));
     } finally {
       setDownloadingSha(null);
     }
@@ -1610,7 +1659,17 @@ export default function ImageReaderScreen() {
         </ScrollView>
       </View>
 
-      {notice && <Text className="px-4 py-2 text-center text-xs text-destructive">{notice}</Text>}
+      {notice && (
+        <View className="px-4 py-2">
+          <Text className="text-center text-xs text-destructive">{notice}</Text>
+          {/* Untranslated diagnostic (not prose): the HTTP status, the server's
+              code and the step that failed, so a Release-build report can be
+              acted on from a screenshot (SPEC-090 § Logging). */}
+          {syncDetail && (
+            <Text className="mt-0.5 text-center text-[10px] text-muted-foreground">{syncDetail}</Text>
+          )}
+        </View>
+      )}
 
       {/* OCR result (tokenized text) */}
       <View className="flex-1">

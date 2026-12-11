@@ -24,7 +24,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as FileSystem from 'expo-file-system/legacy';
 import type { ShelfItem } from '@langplayer/shared';
 import { useAuth } from '@/contexts/AuthContext';
-import { log } from '@/lib/logger';
+import { log, logerr } from '@/lib/logger';
 import {
   ensureLibraryDir,
   libraryFileUri,
@@ -58,6 +58,12 @@ export interface SyncResult {
   ok: boolean;
   /** A translation KEY (`msg.sync_failed`) or a server error code. */
   error?: string;
+  /** Untranslated reason the upload failed — the HTTP status and the server's
+   *  code, plus the stage it died at, or the caught error. Rendered under
+   *  `msg.sync_failed` and logged on the error channel: a Release build has no
+   *  console, so a screenshot of the notice is the only evidence a report can
+   *  carry (SPEC-090 § Logging). */
+  detail?: string;
   /** The shelf key, when it could be computed. */
   sha256?: string;
 }
@@ -317,20 +323,35 @@ export function useShelf(): UseShelfResult {
     }): Promise<SyncResult> => {
       let sha256: string | null = null;
       let serverLimit: number | undefined;
+      /** Where the attempt is, so a failure names the step that died. */
+      let stage = 'reading the image';
       try {
         if (input.knownSha256) {
           log(`[LP Mobile] Shelf: image already keyed, refreshing metadata only sha=${input.knownSha256.slice(0, 12)}`);
-          await updateShelfMetadata(input.knownSha256, 'image', {
-            title: input.title ?? '',
-            ocrMarkdown: input.ocrMarkdown,
-          });
-          await refresh();
-          return { ok: true, sha256: input.knownSha256 };
+          stage = 'refreshing the row';
+          try {
+            await updateShelfMetadata(input.knownSha256, 'image', {
+              title: input.title ?? '',
+              ocrMarkdown: input.ocrMarkdown,
+            });
+            await refresh();
+            return { ok: true, sha256: input.knownSha256 };
+          } catch (err) {
+            // 404 means the row is gone (deleted on another device, or an
+            // upload that never completed). Refreshing metadata can never
+            // succeed, and treating it as a failed sync is what left such an
+            // image marked "not synced" for good, with no way back: the bytes
+            // have to be uploaded instead (SPEC-090 § Online-only images).
+            if (!(err instanceof ShelfError) || err.status !== 404) throw err;
+            log(`[LP Mobile] Shelf: image row is gone, uploading the bytes instead sha=${input.knownSha256.slice(0, 12)}`);
+          }
         }
+        stage = 'keying the image';
         const bytes = dataUrlToBytes(input.payloadDataUrl);
         const mime = dataUrlMime(input.payloadDataUrl) || 'image/jpeg';
         sha256 = await sha256Bytes(bytes);
         log(`[LP Mobile] Shelf: image keyed for upload sha=${sha256.slice(0, 12)} bytes=${bytes.byteLength}`);
+        stage = 'asking whether to upload';
         const init = await initShelfUpload({
           kind: 'image',
           sha256,
@@ -348,6 +369,7 @@ export function useShelf(): UseShelfResult {
           await refresh();
           return { ok: true, sha256 };
         }
+        stage = 'uploading the bytes';
         await uploadShelfFile({
           kind: 'image',
           sha256,
@@ -358,15 +380,25 @@ export function useShelf(): UseShelfResult {
           ocrMarkdown: input.ocrMarkdown,
           onProgress: input.onProgress,
         });
+        stage = 'refreshing the shelf';
         await refresh();
         return { ok: true, sha256 };
       } catch (err) {
         const code = err instanceof ShelfError ? err.code : null;
-        log(`[LP Mobile] Shelf: image upload failed (image stays local) code=${code ?? '-'} err=${String(err)}`);
+        const status = err instanceof ShelfError ? err.status : null;
+        // Untranslated: the width of this line is fixed by the notice it sits
+        // under, so it names the status, the server's code and the stage only.
+        const detail = status
+          ? `HTTP ${status}${code ? ` — ${code}` : ''} · ${stage}`
+          : `${String((err as Error)?.message ?? err).slice(0, 160)} · ${stage}`;
+        // non-info-level: the upload failed and the only copy of the image is on
+        // this device; this line is the sole record of why, and it has to print
+        // in a Release build, where the log level defaults to errors only.
+        logerr(`[LP Mobile] Shelf: image sync failed at ${stage} code=${code ?? '-'} err=${String(err)}`);
         if (code === 'book_limit_reached') {
           setLimitHit({ kind: 'image', limit: serverLimit ?? 0 });
         }
-        return { ok: false, error: code ?? 'msg.sync_failed', sha256: sha256 ?? undefined };
+        return { ok: false, error: code ?? 'msg.sync_failed', sha256: sha256 ?? undefined, detail };
       }
     },
     [refresh],

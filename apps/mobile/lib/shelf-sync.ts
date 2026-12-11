@@ -60,6 +60,18 @@ export class ShelfError extends Error {
   }
 }
 
+/** Machine-readable code from a failed response body (`{ code, error }`), when
+ *  the server sent one. A gate/proxy error answers HTML, so this is best-effort:
+ *  the status is still what the caller reports. */
+async function errorCode(res: Response): Promise<string | null> {
+  try {
+    const body = (await res.json()) as Record<string, unknown> | null;
+    return typeof body?.code === 'string' ? body.code : null;
+  } catch {
+    return null;
+  }
+}
+
 async function shelfJson<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await authenticatedFetch(`${PYTHON_API_URL}${path}`, init);
   const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
@@ -172,7 +184,18 @@ export async function uploadShelfFile(input: {
           body: form,
         },
       );
-      if (!res.ok) throw new ShelfError(`part ${index} failed`, res.status);
+      if (!res.ok) {
+        // The part is where an image upload usually dies (the gate in front of
+        // the API answers 413/418, Flask answers 415 for a mime/magic
+        // mismatch), and the body carries the code that says which. Without it
+        // the caller could only report "couldn't sync".
+        const code = await errorCode(res);
+        throw new ShelfError(
+          `part ${index} failed with HTTP ${res.status}${code ? ` ${code}` : ''}`,
+          res.status,
+          code,
+        );
+      }
     } finally {
       try {
         temp.delete();

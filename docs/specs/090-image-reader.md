@@ -200,6 +200,19 @@ but not on this device is listed as an **online-only** card. Rules for those car
   (≤ 2 MiB, the downscaled OCR copy); a server-generated thumbnail would save
   bandwidth but needs a Flask endpoint and image processing on the host, so it is
   deliberately not part of this change.
+- **A downloaded copy is named after the row's MIME (revised 2026-12-10).**
+  `extForMime` parsed only a `data:` URL, so the plain `image/png` on a shelf row
+  fell through to `jpg`: a PNG came off the shelf as `<id>.jpg` and was later
+  rebuilt as a JPEG data URL. It now accepts a bare MIME type too.
+- **A row that is gone is uploaded, not "refreshed" (revised 2026-12-10).** OCR of
+  an entry that already carries a `sha256` refreshes its row's metadata only
+  (`syncImage({ knownSha256 })`). That is right while the row exists — but a row
+  can be gone (removed on another device, or an upload that never completed),
+  and the refresh can then only answer `404`: the image stayed marked "not
+  synced" for good, with nothing the user could do. A `404` now falls through to
+  a real upload of the payload, on both apps. The retry path also uploads only
+  `hasCurrentText(entry) ? entry.md : ''` — text an older prompt produced must
+  never reach a shelf row another device will read (§ Cache).
 - **An image the account does not hold is marked, icon only (revised 2026-12-09).** The **shelf
   list is the authority**, not the entry's `sha256`: the reader backfills that hash locally, so a
   key proves the hash and says nothing about whether the upload happened. A local image missing
@@ -434,6 +447,33 @@ revision each result was produced under, and an entry whose revision is older is
 re-OCR'd when it is next opened, replacing the multilingual text it still holds.
 PDF page entries are still unaffected (`IMAGE_OCR_PROMPT` is unchanged).
 
+**A shelf row's text is current-revision text (revised 2026-12-10).** The row
+carries `ocr_markdown` but no revision, and every upload writes
+`hasCurrentText(entry) ? entry.md : ''` — so a non-empty row value was produced
+under the current prompt by construction. A download therefore stamps it with
+`IMAGE_READER_OCR_PROMPT_REVISION` instead of leaving it unstamped. Left
+unstamped, `hasCurrentText` read the row's text as stale, so:
+
+- on **mobile** nothing started the OCR at all (the download set the text and
+  moved on), and the pane sat on "Recognizing text…" **forever** — the spinner
+  with no request behind it, reported from release 3.14;
+- on **web** the post-restore effect noticed the stale text and re-ran
+  `/vision`, so a download paid for the OCR again and overwrote the text it
+  already had (ADR-0058 decision 8 exists to avoid exactly that).
+
+Both apps now stamp it. The residual case — a row written by a build older than
+revision 3, whose text holds every language in the image — is displayed rather
+than re-read, because the row carries nothing that could date it. Carrying an
+`ocr_revision` column on `user_book_files` (and in `ShelfItem`) is the follow-up
+that would let a client date a row properly; it is not needed for this fix.
+
+**The pending pane always has a request behind it (mobile, revised 2026-12-10).**
+Web already had an effect that started the OCR for the selected image whenever it
+held no current result; mobile only did so at creation and on selection, which is
+how the download could leave it pending. Mobile now has the same effect, so any
+entry left pending — a restored entry whose text predates the revision, or one
+nothing else picked up — is read instead of spinning.
+
 ## i18n
 
 Keys: `title.image_reader`, `msg.drop_images_here`, `msg.image_reader_supported`,
@@ -461,7 +501,17 @@ but is kept in the CSV.)
 
 The OCR failure state renders `msg.image_reader_ocr_error` plus an
 **untranslated** diagnostic line (`detail`): `HTTP <status> — <server message>`,
-the caught error message, or a timeout notice. That line exists so a
+the caught error message, or a timeout notice.
+
+A failed **shelf sync** uses the same shape (mobile, revised 2026-12-10):
+`msg.sync_failed` with an untranslated line under it naming the HTTP status, the
+server's code and the step that failed
+(`HTTP 413 — file_too_large · uploading the bytes`), or the caught error. A
+Release build prints no console output, so the message alone ("Couldn't sync this
+item") left a report with nothing to act on. The line is cleared when the image
+is switched or a later attempt succeeds — a notice describes the last thing that
+happened, and a leftover one read as if opening the newly picked image had
+failed. That line exists so a
 Release-build failure can be reported from a screenshot without a device-console
 capture. Both apps show it, and both draw an `action.retry` button under it:
 retrying re-runs the OCR for the image that is already loaded, so a failure
@@ -509,6 +559,18 @@ the default-off `epubLog` gate): the HTTP status, the server's `message`, and
 the first 300 bytes of the body — an empty 200 is reported too, since that is
 what "recognized nothing" actually looks like in the response.
 
+A failed **shelf upload** is logged on the error channel as well (mobile
+`use-shelf.syncImage`, revised 2026-12-10), with the stage it died at
+(`refreshing the row` / `asking whether to upload` / `uploading the bytes` /
+`refreshing the shelf`), the HTTP status, the server's `code` and the reason
+string — and the part upload now reads the failed response's body for its
+`code` (`413`, `415 file_type_mismatch`, `418`/`502` from the gate, `429` from
+the limiter). It used to log on the info channel, which a Release build never
+prints, so an upload that failed on a device — the only report there was — left
+no record anywhere; the on-screen `detail` line above is that record now.
+Nothing about the failure removes the image: it stays in the gallery, marked
+*Upload failed*, and the automatic retry (SPEC-130 § Import) still applies.
+
 Paste is logged on the same app-wide channel, so a device-only paste failure can
 be diagnosed from the logs: whether `navigator.clipboard.read` exists, the
 `types` of every clipboard item returned, which branch produced the image
@@ -552,6 +614,24 @@ on the error channel with its error name and message. See § Revision, 2026-12-0
 
 ## Revision
 
+- **A shelf image no longer spins forever, and a failed upload says why
+  (2026-12-10)**: three defects from release 3.14.0, reported from a device. (1)
+  Tapping an online-only image downloaded it and stopped: the row's OCR text was
+  stored without its prompt revision, `hasCurrentText` therefore read it as
+  stale, and the pane waited on an OCR nothing had started — the
+  "Recognizing text…" spinner never ended (mobile; web re-ran `/vision` instead,
+  paying for text it already had). The text is now stamped, and mobile gained
+  web's effect that starts the OCR for any selected image with no current
+  result. (2) A failed upload reported only `msg.sync_failed`, with the reason
+  on the info channel — invisible in a Release build. It now shows and logs the
+  status, the server's code and the failing step (`HTTP 413 — file_too_large ·
+  uploading the bytes`), the part upload reads the failed response's `code`, and
+  the notice is cleared when the image is switched. (3) OCR of an image whose
+  row is gone refreshed metadata for a row that no longer existed (`404`), which
+  could never succeed and left the image unsynced with no way back; a `404` now
+  falls through to a real upload. Also fixed: a shelf download was stored with
+  a `.jpg` name whatever its MIME (`extForMime` parsed only `data:` URLs), and
+  the retry path uploaded text an older prompt had produced.
 - **OCR limited to the L2 (2026-12-06)**: the prompt used to say "transcribe ALL
   text written in this image", so a multilingual image returned text in every
   language it contained and the tokenized reader filled with languages the user

@@ -111,9 +111,15 @@ export function imageFileUri(l2: string, id: string, ext: string): string {
   return `${imageReaderDir(l2)}${id}.${ext}`;
 }
 
-/** Image file extension for a data URL / content type. */
+/** Image file extension for a data URL or a bare content type.
+ *
+ *  Both forms reach this: the picker hands over a `data:` URL, while a shelf
+ *  row carries a plain mime (`image/png`). Only the `data:` form used to be
+ *  parsed, so a shelf download's `image/png` fell through to `jpg` and a PNG
+ *  was stored under a `.jpg` name (and rebuilt later as a JPEG data URL). */
 export function extForMime(mimeOrDataUrl: string): string {
-  const mime = mimeOrDataUrl.match(/^data:([^;,]+)/)?.[1] ?? '';
+  const declared = mimeOrDataUrl.match(/^data:([^;,]+)/)?.[1];
+  const mime = declared ?? (/[/.]/.test(mimeOrDataUrl) ? mimeOrDataUrl : '');
   if (/png/i.test(mime)) return 'png';
   if (/webp/i.test(mime)) return 'webp';
   if (/gif/i.test(mime)) return 'gif';

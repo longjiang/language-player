@@ -287,12 +287,24 @@ export function useShelf(): UseShelfResult {
           log('[LP Web] Shelf: image already keyed, refreshing metadata only', {
             sha256: input.knownSha256.slice(0, 12),
           });
-          await updateShelfMetadata(input.knownSha256, 'image', {
-            title: input.title ?? '',
-            ocrMarkdown: input.ocrMarkdown,
-          });
-          await refresh();
-          return { ok: true, sha256: input.knownSha256 };
+          try {
+            await updateShelfMetadata(input.knownSha256, 'image', {
+              title: input.title ?? '',
+              ocrMarkdown: input.ocrMarkdown,
+            });
+            await refresh();
+            return { ok: true, sha256: input.knownSha256 };
+          } catch (err) {
+            // 404 means the row is gone (deleted on another device, or an
+            // upload that never completed). Refreshing metadata can never
+            // succeed, and treating it as a failed sync leaves the image marked
+            // "not synced" for good: upload its bytes instead (SPEC-090
+            // § Online-only images). Mobile does the same.
+            if (!(err instanceof ShelfError) || err.status !== 404) throw err;
+            log('[LP Web] Shelf: image row is gone, uploading the bytes instead', {
+              sha256: input.knownSha256.slice(0, 12),
+            });
+          }
         }
         const blob = dataUrlToBlob(input.payloadDataUrl);
         const sha256 = await sha256OfBlob(blob);

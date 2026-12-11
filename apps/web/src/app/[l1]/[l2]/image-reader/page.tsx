@@ -765,6 +765,12 @@ export default function ImageReaderPage() {
         sha256: item.sha256,
         // The image's own age, not the download's: the sidebar is chronological.
         addedAt: item.addedAt,
+        // The row's text is current-revision text by construction: every upload
+        // sends `hasCurrentText(entry) ? entry.md : ''`, so an older prompt's
+        // result never reaches a row (SPEC-130 § Image Sync). Without the stamp
+        // `hasCurrentText` reads it as stale, so the effect below re-runs
+        // /vision for every download — paying twice for text we already have.
+        ocrRevision: md ? IMAGE_READER_OCR_PROMPT_REVISION : undefined,
       };
       // The OCR text travels with the shelf row (ADR-0058 decision 8), so a
       // second device reads the image without paying for /vision again. Only an

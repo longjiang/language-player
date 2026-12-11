@@ -59,6 +59,7 @@ vi.mock('@/lib/logger', () => ({
 }));
 
 import {
+  extForMime,
   imageFileUri,
   imageReaderDir,
   loadImageGallery,
@@ -209,6 +210,18 @@ describe('image reader gallery store', () => {
     await saveImageGallery('en', { entries: [], currentId: null });
 
     expect(files.has(imageFileUri('en', 'a', 'png'))).toBe(true);
+  });
+
+  it('reads an extension from a bare mime as well as a data URL', () => {
+    // A shelf row carries a plain mime, not a data URL: only the `data:` form
+    // used to be parsed, so a PNG downloaded from the shelf was stored as
+    // `<id>.jpg` and later rebuilt as a JPEG data URL.
+    expect(extForMime('image/png')).toBe('png');
+    expect(extForMime('image/webp')).toBe('webp');
+    expect(extForMime('image/jpeg')).toBe('jpg');
+    expect(extForMime('data:image/png;base64,AAAA')).toBe('png');
+    // Unknown / empty input still lands on the reader's default copy format.
+    expect(extForMime('')).toBe('jpg');
   });
 
   it('uses a per-language directory layout like the EPUB library', () => {
