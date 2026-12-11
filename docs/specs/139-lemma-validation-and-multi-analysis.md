@@ -193,19 +193,53 @@ Rules for the file:
 In `_normalize_spacy(raw, l2)` ([`lemmatize_unified.py`](../../zerotohero-python-server/lemmatize_unified.py)):
 
 ```python
-corrections = get_corrections(l2)      # lazy, small JSON, cached per worker
-lexicon = get_lemma_lexicon(l2)        # lazy, set of lemma strings, cached per worker
+corrections = get_corrections(l2)   # dict: NFC-lowercased surface -> Correction
+lexicon = get_lemma_lexicon(l2)     # set: NFC-lowercased lemma strings
 
 for t in raw:
     surface, lemma, pos = t["word"], t["lemma"], t["pos"]
-    entry = corrections.get(surface.lower())
-    if surface and lemma not in lexicon and entry and entry.primary:
-        lemma = entry.primary
+    if pos in ("PUNCT", "SYM", "PROPN", "NUM") or not surface.strip():
+        out.append({"text": surface, "lemmas": [{"lemma": lemma, "part_of_speech": pos}]})
+        continue
+
+    key = unicodedata.normalize("NFC", surface).casefold()
+    entry = corrections.get(key)          # hash lookup 1 — common path stops here
     lemmas = [{"lemma": lemma, "part_of_speech": pos}]
-    if pos == "ADJ" and entry and entry.add:
-        lemmas.extend({"lemma": a.lemma, "part_of_speech": a.pos} for a in entry.add)
-    ...
+    if entry is not None:
+        if entry["primary"] and lemma not in lexicon:   # hash lookup 2 — only for corrected surfaces
+            lemma = entry["primary"]
+            lemmas[0]["lemma"] = lemma
+        if pos == "ADJ" and entry.get("add"):
+            lemmas.extend({"lemma": a["lemma"], "part_of_speech": a["pos"]} for a in entry["add"])
+    out.append({"text": surface, "lemmas": lemmas})
 ```
+
+#### Lookup mechanics (hash tables)
+
+There is no scanning, stemmer, trie, or per-request file read. Two static, read-only structures are built once per worker:
+
+| Structure | Python type | Key | Value | Spanish size |
+|---|---|---|---|---|
+| Correction map | `dict[str, Correction]` | NFC-lowercased **surface** | `primary` / `add[]` / `reason` | depends on audit; ~0.2 KB/entry, so 10k entries ≈ 2 MB |
+| Lemma lexicon | `set[str]` | NFC-lowercased **lemma** | membership only | 67,739 strings: 2.1 MB table + ~4 MB strings |
+
+**Why hash tables.** Every operation is an exact-match lookup on a static key set — the two questions are "does this exact surface have an audited correction?" and "is this exact lemma in the lexicon?". That is precisely a hash-table workload: average O(1), no ordering, no range or prefix queries. A list scan would be O(491k) per token; a sorted array + binary search would be O(log n) with worse cache behavior; SQLite would add a query per token. Python's `dict`/`set` are open-addressing hash tables; the string hash (SipHash) is computed once per key object and cached, so a lookup is a hash, a mask to a slot, and one or two probes. Worst-case collisions degrade to O(n) in a bucket, but the data is trusted and static, and Python randomizes hashes per process, so there is no hash-flooding path from subtitle text.
+
+**Per-token flow.**
+
+1. Non-word tokens (`PROPN`, `PUNCT`, `SYM`, `NUM`, empty) are skipped — no lookup. Proper nouns are deliberately excluded so a surname is never "corrected" into a common lemma.
+2. `key = NFC(surface).casefold()` — accent-preserving, no stemming. NFC matters because macOS-sourced text can be NFD while the TSV is NFC.
+3. **Lookup 1** `corrections.get(key)`: one dict probe. Most tokens have no entry, so the common path ends here and the engine lemma is emitted unchanged.
+4. Only if an entry exists: **lookup 2** `lemma not in lexicon` (set membership), and only if the entry has a `primary`. This is the F1 gate.
+5. `add` entries apply when `pos == "ADJ"` (F2), using the same entry — no third lookup.
+
+So the common token costs one lower/casefold + one dict probe (~120–150 ns measured); a corrected token costs one extra set probe (~40 ns). The lexicon is **never** consulted for tokens without a correction entry, which is why the per-token cost stays flat regardless of how large the lexicon grows.
+
+**Lifecycle and concurrency.** Both structures are loaded lazily per language on first use and never mutated afterwards — no resizing, no eviction, no lock on the read path. `functools.lru_cache(maxsize=None)` on `get_corrections(l2)` / `get_lemma_lexicon(l2)` is sufficient; a load race can at worst build the same immutable object twice. Gunicorn runs up to 4 `gthread` workers × 4 threads; concurrent reads of an immutable dict/set are safe under the GIL.
+
+**Failure modes (fail-open).** Missing correction file → empty dict, engine lemma passes through. Missing lexicon → skip `primary` replacement (cannot validate) but still apply audited `add` entries. Malformed entry → log at info level and ignore that entry. No exception may escape the normalizer; a tokenization endpoint must never 500 because a correction file is missing.
+
+**What is *not* loaded at runtime.** The full 491,547-entry `surface → [lemmas]` map (~160 MB RSS) is audit/export tooling only. The runtime needs the 67,739-entry lemma set plus the small correction map. If a future correction ever needs an ad-hoc surface lookup, the 24 MB SQLite sidecar (≈6 µs/query) is the fallback — never the in-memory full map.
 
 The same correction application should be factored into a helper used by `_normalize_lemmatization_list()` if corrections are later applied to LemmatizationList-routed languages. For v1 only `_normalize_spacy` is hooked.
 
@@ -303,12 +337,12 @@ Measured locally on 2026-12-11 (macOS, Python 3.10, spaCy 3.7.5 / `es_core_news_
 |---|---|---|
 | `lemmatization-es.txt` | 497,560 rows; 491,547 surfaces; 67,739 distinct lemmas; 11.1 MB | Source data already shipped |
 | Full `{surface: [lemmas]}` dict in memory | ~160 MB RSS per process | **Do not load at runtime**; 4 gunicorn workers would add ~640 MB |
-| Lemma **set** only | ≈22 MB total RSS in an otherwise-empty Python process (a few MB incremental); load ~0.2 s | Runtime-viable; matches the 67,739 lemmas |
+| Lemma **set** only | 2.1 MB table + ~4 MB strings; ≈22 MB total RSS in an otherwise-empty Python process; load ~0.2 s | Runtime-viable; matches the 67,739 lemmas |
 | SQLite sidecar (optional) | 24.1 MB on disk; 0.59 s to build; ~6 µs per indexed lookup | Fallback for on-demand surface lookups if a precomputed correction map is insufficient |
 | Spanish export payload | 491,547 entries; 14.5 MB raw JSON; **1.5 MB gzip** | Offline download is manageable; the `lemmaTableSize: 280_000` estimate in `TOKENIZER_CONFIG` is stale |
 | Audit run | ~14 ms per 200 tokens → ~35 s for 491k surfaces (plus model load) | Offline tooling only; never in the request path |
 
-Request-path cost: two hash lookups per token (correction map + lexicon set) — sub-microsecond. The correction JSON is small (proposed <100 KB per language). First use per worker pays the lazy load; gunicorn runs up to 4 `gthread` workers with `preload_app = False` ([`gunicorn.conf.py`](../../zerotohero-python-server/gunicorn.conf.py)), so the budget is per worker: keep it under ~10 MB each.
+Request-path cost (measured, Python 3.10, local Mac): a 1M-token simulation of the hook — `casefold` + `dict.get` + set membership — runs at **305 ns/token**; the common no-entry path is ~120–150 ns because the lexicon check short-circuits. Individual costs: set membership 40 ns, dict lookup 45 ns, `lower()` 76 ns. A 200-token block therefore costs ≈0.06 ms. The correction JSON is small — ~0.2 KB/entry, so even 10k entries ≈2 MB. First use per worker pays the lazy load (~0.2 s for the lemma set); gunicorn runs up to 4 `gthread` workers with `preload_app = False` ([`gunicorn.conf.py`](../../zerotohero-python-server/gunicorn.conf.py)), so the budget is per worker: keep it under ~10 MB each.
 
 Payload growth: one extra lemma object only for audited `add` surfaces (a subset of `ADJ` tokens). Negligible for text and video responses; no change to the raw cache format.
 
