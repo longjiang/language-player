@@ -735,9 +735,12 @@ export function DictionaryPopup({
             }}
           >
             <View className="px-4 pt-4 pb-8">
-              {/* Header — surface form as headline, lemma below when different */}
+              {/* Header — surface form as headline, lemma below when different.
+                  The gap to the first block below is the header margin PLUS that
+                  block's own top margin (AiExplanation's explain button carries
+                  mt-4), so this stays tight: 4px here + 16px there. */}
               <View
-                className="mb-3 flex-row items-center justify-between"
+                className="mb-1 flex-row items-center justify-between"
                 onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
               >
                 <View className="flex-1 mr-2">
