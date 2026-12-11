@@ -536,6 +536,16 @@ before changing access paths — one
 `console.log(Object.keys(res), JSON.stringify(res).slice(0, 200))` beats
 multiple wrong commits.
 
+**Web search before telling the user where to click.** Any instruction that
+sends someone through a third-party UI (Google Play Console, App Store
+Connect, Netlify, Expo/EAS, a vendor dashboard) must be preceded by a search
+for the current path. These consoles rename and regroup pages without notice —
+Play Console's 2026 redesign moved *App content* to **Monitor and improve →
+Policy and programs** and turned "App integrity" into "Protected with Play", so
+a remembered path sends the user hunting through menus for minutes. Prefer the
+vendor's own help page, then a recent first-hand report; if only stale sources
+exist, say so instead of presenting the path as certain.
+
 Operational guidance lives near the relevant workflows:
 [Terminal & Server Start Conventions](#terminal--server-start-conventions)
 (Metro escalation) and the [API Client Precautions](#api-client-precautions-for-mobile-porting)

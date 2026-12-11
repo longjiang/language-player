@@ -101,6 +101,15 @@ single reply unblocks the work. Be concrete:
 Never make the user your diagnostic instrument for something you can observe
 yourself (see rule 5).
 
+**UI instructions are researched, never recalled.** Before telling the user
+where to click in a third-party console (Google Play Console, App Store
+Connect, a vendor dashboard), search for the current path and prefer the
+vendor's own help page plus a recent first-hand report. These consoles rename
+and regroup pages without notice — Play Console's 2026 redesign moved *App
+content* under **Monitor and improve → Policy and programs** — so a remembered
+path sends the user hunting through menus. If only stale sources exist, say so
+rather than presenting the path as certain.
+
 ## 4. Commit after each task item
 
 A **task item** is a unit from the user's list or the agreed plan — for example
