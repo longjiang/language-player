@@ -1261,6 +1261,7 @@
         "failed_to_load_url": "URL을 불러오지 못했습니다.",
         "failed_to_load_user": "사용자를 불러오지 못했습니다.",
         "failed_to_load_watch_history": "시청 기록을 불러오지 못했습니다",
+        "failed_to_load_word_list": "단어 목록을 불러오지 못했습니다",
         "feature_requires_connection": "이 기능에는 인터넷 연결이 필요합니다. 현재 오프라인 상태입니다.",
         "featured_only_one": "한 번에 하나의 쿠폰만 추천할 수 있으며, 해당 쿠폰이 랜딩 페이지의 공개 세일이 됩니다.",
         "feedback_analyzing": "텍스트를 읽는 중…",

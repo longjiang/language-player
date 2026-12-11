@@ -1261,6 +1261,7 @@
         "failed_to_load_url": "URL yüklenemedi",
         "failed_to_load_user": "Kullanıcı yüklenemedi.",
         "failed_to_load_watch_history": "İzleme geçmişi yüklenemedi",
+        "failed_to_load_word_list": "Kelime listesi yüklenemedi",
         "feature_requires_connection": "Bu özellik internet bağlantısı gerektirir. Çevrimdışısınız.",
         "featured_only_one": "Aynı anda yalnızca bir kupon öne çıkarılabilir; bu kupon açılış sayfasındaki genel satış olur.",
         "feedback_analyzing": "Metniniz okunuyor…",

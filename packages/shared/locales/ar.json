@@ -1261,6 +1261,7 @@
         "failed_to_load_url": "فشل تحميل الرابط",
         "failed_to_load_user": "فشل تحميل المستخدم.",
         "failed_to_load_watch_history": "فشل تحميل سجل المشاهدة",
+        "failed_to_load_word_list": "تعذر تحميل قائمة الكلمات",
         "feature_requires_connection": "تتطلب هذه الميزة اتصالاً بالإنترنت. أنت غير متصل.",
         "featured_only_one": "يمكن تمييز كوبون واحد فقط في كل مرة؛ ويصبح هو العرض العام في الصفحة الرئيسية.",
         "feedback_analyzing": "جارٍ قراءة نصك…",

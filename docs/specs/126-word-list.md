@@ -218,14 +218,22 @@ Reused rather than duplicated: `label.scale`, `label.level`, `label.all`,
 
 ## States
 
-- **Loading**: the first page is server-rendered, so the initial paint is real
-  cards; a scale/filter change keeps the current cards visible with a spinner
-  in the count line until the next page arrives.
+- **Loading**: the route is a data-free shell and the first page is fetched in
+  the browser after hydration, so reaching the page never waits on the API; the
+  first paint is a skeleton (`word-list/loading.tsx` plus the browser's own
+  first-paint skeleton). A scale/filter change keeps the current cards visible
+  with a spinner in the count line until the next page arrives.
+  *(Amended 2026-12-11: the page used to await its first page on the server.
+  That blocked navigation for the whole round-trip, and a cold index build
+  (measured up to ~23 s) could outlive the edge proxy and replace the document
+  with a 504 — see § Risks and § Production verification.)*
 - **Empty (no matches)**: "No words match" + **Clear filters**.
 - **Empty (language unsupported)**: a short notice and a link to the dictionary;
   the nav item is not rendered for that L2 at all.
-- **Error**: the fetch failing renders the page with an error notice and a
-  Retry button — never a blank grid.
+- **Error**: a failed first fetch renders the page chrome with
+  `msg.failed_to_load_word_list` and a **Retry** button — never a blank grid and
+  never a server/proxy error document. A failed filter change keeps the cards
+  and adds the same notice above the grid.
 - **Edge cases**: HSK 2010 (no POS → no Categories toggle); a word with no
   definition (impossible after the headword filter — the API guarantees an
   entry); a keyword that matches pinyin only; a level with more words than one

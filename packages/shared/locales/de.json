@@ -1261,6 +1261,7 @@
         "failed_to_load_url": "URL konnte nicht geladen werden",
         "failed_to_load_user": "Benutzer konnte nicht geladen werden.",
         "failed_to_load_watch_history": "Fehler beim Laden des Wiedergabeverlaufs",
+        "failed_to_load_word_list": "Wortliste konnte nicht geladen werden",
         "feature_requires_connection": "Für diese Funktion ist eine Internetverbindung erforderlich. Du bist offline.",
         "featured_only_one": "Es kann nur ein Gutschein hervorgehoben werden; er wird zur öffentlichen Aktion auf der Startseite.",
         "feedback_analyzing": "Dein Text wird gelesen…",

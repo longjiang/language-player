@@ -1303,6 +1303,7 @@
         "failed_to_load_url": "Failed to load URL",
         "failed_to_load_user": "Failed to load user.",
         "failed_to_load_watch_history": "Failed to load watch history",
+        "failed_to_load_word_list": "Failed to load the word list",
         "feature_requires_connection": "This feature needs an internet connection. You're offline.",
         "featured_only_one": "One coupon can be featured at a time; it becomes the public sale on the landing page.",
         "feedback_analyzing": "Reading your text…",

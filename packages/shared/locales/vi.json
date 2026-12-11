@@ -1261,6 +1261,7 @@
         "failed_to_load_url": "Không thể tải URL",
         "failed_to_load_user": "Không tải được người dùng.",
         "failed_to_load_watch_history": "Không thể tải lịch sử xem",
+        "failed_to_load_word_list": "Không thể tải danh sách từ",
         "feature_requires_connection": "Tính năng này cần kết nối internet. Bạn đang ngoại tuyến.",
         "featured_only_one": "Chỉ có thể làm nổi bật một mã giảm giá tại một thời điểm; mã đó trở thành khuyến mãi công khai trên trang đích.",
         "feedback_analyzing": "Đang đọc văn bản của bạn…",

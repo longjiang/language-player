@@ -1261,6 +1261,7 @@
         "failed_to_load_url": "Nie udało się załadować adresu URL",
         "failed_to_load_user": "Nie udało się wczytać użytkownika.",
         "failed_to_load_watch_history": "Nie udało się załadować historii oglądania",
+        "failed_to_load_word_list": "Nie udało się załadować listy słów",
         "feature_requires_connection": "Ta funkcja wymaga połączenia z internetem. Jesteś offline.",
         "featured_only_one": "Wyróżnić można jednocześnie tylko jeden kupon; staje się on publiczną promocją na stronie docelowej.",
         "feedback_analyzing": "Czytanie tekstu…",

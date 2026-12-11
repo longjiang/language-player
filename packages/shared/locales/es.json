@@ -1261,6 +1261,7 @@
         "failed_to_load_url": "Error al cargar la URL",
         "failed_to_load_user": "No se pudo cargar el usuario.",
         "failed_to_load_watch_history": "Error al cargar el historial de visualización",
+        "failed_to_load_word_list": "No se pudo cargar la lista de palabras",
         "feature_requires_connection": "Esta función necesita conexión a internet. Estás sin conexión.",
         "featured_only_one": "Solo se puede destacar un cupón a la vez; se convierte en la oferta pública de la página de inicio.",
         "feedback_analyzing": "Leyendo tu texto…",

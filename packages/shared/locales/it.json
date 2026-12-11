@@ -1261,6 +1261,7 @@
         "failed_to_load_url": "Impossibile caricare l'URL",
         "failed_to_load_user": "Caricamento utente non riuscito.",
         "failed_to_load_watch_history": "Impossibile caricare la cronologia di visione",
+        "failed_to_load_word_list": "Impossibile caricare l'elenco di parole",
         "feature_requires_connection": "Questa funzione richiede una connessione internet. Sei offline.",
         "featured_only_one": "È possibile mettere in evidenza un solo coupon alla volta; diventa l'offerta pubblica della landing page.",
         "feedback_analyzing": "Lettura del tuo testo…",

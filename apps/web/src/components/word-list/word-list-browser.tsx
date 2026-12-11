@@ -16,13 +16,13 @@ import {
 import { useT } from '@/hooks/use-t';
 import { WordList } from '@/components/dictionary/word-list';
 import { WordListCard } from '@/components/word-list/word-list-card';
+import { WordListSkeleton } from '@/components/word-list/word-list-skeleton';
 import {
   buildEntryRouteWithList,
   entryToNavItem,
   setWordListNav,
 } from '@/lib/word-list-navigation';
-import { log } from '@/lib/logger';
-import type { WordListLoadResult } from '@/lib/word-list-data';
+import { log, logerr } from '@/lib/logger';
 import {
   filtersFromParams,
   filtersKey,
@@ -37,10 +37,18 @@ import {
 
 const GRID_COLUMNS = 'sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4';
 
+/**
+ * Upper bound on one page request. The Flask index is built on the first
+ * request per language and process; measured cold builds reach ~23 s in
+ * production (SPEC-126 § Risks), so the timeout is generous — its job is to
+ * turn a hung request into the page's Retry state, not to cut off a slow
+ * index build.
+ */
+const REQUEST_TIMEOUT_MS = 90_000;
+
 interface WordListBrowserProps {
   l1: string;
   l2: string;
-  result: WordListLoadResult;
 }
 
 interface CategoryState {
@@ -57,32 +65,34 @@ interface CategoryState {
  * advanced panel, list/category toggle) with two deliberate differences:
  * the rows are word cards, and there is no completion checkbox.
  *
- * The server hands over the default page; every filter change fetches the
+ * The browser owns *all* of the data: the route ships an empty shell and this
+ * component fetches the first page after hydration (SPEC-126 § States,
+ * amended 2026-12-11). That is what keeps navigation instant — awaiting the
+ * endpoint on the server let a cold Flask index build stall the whole document
+ * past the edge timeout (a 504 "Inactivity Timeout" instead of the page).
+ * The first paint is a skeleton, and a failed first fetch is an in-page notice
+ * with Retry, never a server error page. Every filter change then fetches the
  * matching page from `/dictionary/word-list`, because the banded lists are too
  * large to ship as props (SPEC-126 § API). Filters are mirrored into the query
  * string so a filtered view is shareable and survives back/forward.
  */
-export function WordListBrowser({ l1, l2, result }: WordListBrowserProps) {
+export function WordListBrowser({ l1, l2 }: WordListBrowserProps) {
   const t = useT();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const queryString = searchParams.toString();
 
-  const defaultFilters = filtersFromParams(new URLSearchParams(), l2);
   const [filters, setFilters] = useState<WordListFilters>(() =>
     filtersFromParams(new URLSearchParams(queryString), l2),
   );
-  const [data, setData] = useState<WordListResponse | null>(
-    result.ok ? result.data : null,
-  );
-  // Which filter set `data` describes. The initial server response only
-  // matches the default filters; a URL with filters fetches on mount.
-  const [dataKey, setDataKey] = useState<string | null>(
-    result.ok ? filtersKey(defaultFilters) : null,
-  );
-  const [error, setError] = useState<string | null>(result.ok ? null : result.error);
-  const [loading, setLoading] = useState(false);
+  const [data, setData] = useState<WordListResponse | null>(null);
+  // Which filter set `data` describes. `null` until the first page arrives, so
+  // the fetch effect runs on mount for every filter combination (including a
+  // URL with filters, where the default view would be the wrong page).
+  const [dataKey, setDataKey] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
   const [advancedOpen, setAdvancedOpen] = useState(() => Boolean(filters.field));
@@ -102,26 +112,46 @@ export function WordListBrowser({ l1, l2, result }: WordListBrowserProps) {
 
   const fetchPage = useCallback(
     async (active: WordListFilters, offset: number): Promise<WordListResponse> => {
-      const response = await fetch(wordListRequestUrl(l2, active, offset), {
-        cache: 'no-store',
-      });
-      if (!response.ok) {
-        throw new Error(`word list responded ${response.status}`);
+      try {
+        const response = await fetch(wordListRequestUrl(l2, active, offset), {
+          cache: 'no-store',
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        });
+        if (!response.ok) {
+          throw new Error(`word list responded ${response.status}`);
+        }
+        const next = (await response.json()) as WordListResponse;
+        log('[LP Web] word list page loaded', {
+          l2,
+          scale: next.scale,
+          level: active.level,
+          q: active.q,
+          field: active.field,
+          pos: active.pos,
+          offset,
+          total: next.total,
+          words: next.words.length,
+          available: next.available,
+        });
+        return next;
+      } catch (cause) {
+        // non-info-level: a caught request failure — the URL and stack are what
+        // identify which page/offset failed; the UI only shows Retry.
+        logerr(
+          '[LP Web] word list request failed',
+          {
+            l2,
+            scale: active.scale,
+            level: active.level,
+            q: active.q,
+            field: active.field,
+            pos: active.pos,
+            offset,
+          },
+          cause instanceof Error ? cause.stack ?? cause.message : String(cause),
+        );
+        throw cause;
       }
-      const next = (await response.json()) as WordListResponse;
-      log('[LP Web] word list page loaded', {
-        l2,
-        scale: next.scale,
-        level: active.level,
-        q: active.q,
-        field: active.field,
-        pos: active.pos,
-        offset,
-        total: next.total,
-        words: next.words.length,
-        available: next.available,
-      });
-      return next;
     },
     [l2],
   );
@@ -293,14 +323,29 @@ export function WordListBrowser({ l1, l2, result }: WordListBrowserProps) {
     }
   };
 
+  // ── First paint: skeleton until the API answers ──────────────────────
+  // Data-free, so it renders immediately on navigation; the route's
+  // `loading.tsx` renders the same chrome while the chunk loads.
+  if (!data && !error) {
+    return <WordListSkeleton />;
+  }
+
   // ── Error (no data to show) ──────────────────────────────────────────
+  // A failed first page is an in-page notice with Retry — the route itself
+  // renders normally, so the user never gets a server/proxy error document.
   if (!data) {
     return (
-      <div className="mx-auto w-full max-w-5xl px-4 py-10">
+      <div className="mx-auto w-full max-w-5xl px-4 py-6">
+        <h1 className="mb-4 text-2xl font-bold text-foreground">
+          {t('title.word_list')}
+        </h1>
         <div className="rounded-lg border border-border bg-card p-6 text-center">
-          <p className="text-sm text-muted-foreground">
-            {error ?? t('msg.no_results')}
+          <p className="text-sm font-medium text-foreground">
+            {t('msg.failed_to_load_word_list')}
           </p>
+          {error && (
+            <p className="mt-1 break-words text-xs text-muted-foreground">{error}</p>
+          )}
           <button
             type="button"
             onClick={reload}
@@ -380,7 +425,8 @@ export function WordListBrowser({ l1, l2, result }: WordListBrowserProps) {
 
       {error && (
         <div className="mb-3 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-          {error}
+          {t('msg.failed_to_load_word_list')}
+          {error && <span className="ml-1 opacity-70">({error})</span>}
           <button type="button" onClick={reload} className="ml-2 underline">
             {t('action.retry')}
           </button>

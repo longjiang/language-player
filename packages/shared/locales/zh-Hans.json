@@ -1246,6 +1246,7 @@
         "failed_to_load_url": "加载 URL 失败",
         "failed_to_load_user": "加载用户失败。",
         "failed_to_load_watch_history": "加载观看记录失败",
+        "failed_to_load_word_list": "加载词汇表失败",
         "feature_requires_connection": "此功能需要网络连接。你当前处于离线状态。",
         "featured_only_one": "同一时间只能精选一个优惠券；它将成为落地页的公开展示促销。",
         "feedback_analyzing": "正在阅读你的文本…",

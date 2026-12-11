@@ -1261,6 +1261,7 @@
         "failed_to_load_url": "Échec du chargement de l'URL",
         "failed_to_load_user": "Échec du chargement de l'utilisateur.",
         "failed_to_load_watch_history": "Échec du chargement de l'historique de visionnage",
+        "failed_to_load_word_list": "Échec du chargement de la liste de mots",
         "feature_requires_connection": "Cette fonction nécessite une connexion internet. Vous êtes hors ligne.",
         "featured_only_one": "Un seul coupon peut être mis en vedette à la fois ; il devient l'offre publique de la page d'accueil.",
         "feedback_analyzing": "Lecture de votre texte…",
