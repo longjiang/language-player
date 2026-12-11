@@ -234,7 +234,10 @@ mobile `apps/mobile/app/(tabs)/(reading)/index.tsx`:
 - A **dotted (dashed) drag-and-drop area** — visually matching the Image
   Reader's drop zone — with a message explaining what the Notes Reader is and
   that text files can be dragged/pasted in to import them
-- **Buttons:**
+- **Buttons:** the three actions below share **one wrapping row**
+  (`flex flex-wrap items-center justify-center gap-2`, web parity): they stay
+  inline when they fit and reflow onto a second line when the width — or a
+  longer label in another locale — requires it. No action gets a row of its own.
   - **New Note** — creates an empty note and opens it (editor mode)
   - **Browse** — opens the OS file picker, **multi-select**; each text file
     (`.txt`/`.md`) is imported as its own note titled with the file name
@@ -432,3 +435,14 @@ Now, with web parity (`apps/web`'s web reader is a full-height flex column:
   instead of the `windowHeight − 260` fallback.
 - Only the empty state (curated reading suggestions) scrolls; the reader keeps
   its own page scroll.
+
+## Revision (2026-12-11) — Mobile notes drop zone: Paste joins the button row
+
+The mobile default screen split its three actions across two rows — New Note and
+Import Files inline, **Paste on a centred row of its own below them** — while web
+has always drawn all three in one wrapping row
+(`flex flex-wrap items-center justify-center gap-2`,
+`apps/web/src/app/[l1]/[l2]/reader/page.tsx`). Mobile now uses the same single
+wrapping row (`apps/mobile/app/(tabs)/(reading)/index.tsx`), so the three sit
+inline on a tablet and reflow onto a second line on a phone or under a longer
+locale's labels. The §"Notes Reader Default Screen" button list records the rule.

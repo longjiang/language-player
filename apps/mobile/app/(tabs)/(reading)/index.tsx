@@ -433,8 +433,11 @@ export default function ReaderScreen() {
               {t('msg.notes_reader_intro')}
             </Text>
             {notice && <Text className="text-center text-xs text-destructive">{notice}</Text>}
-            {/* New + Import Files on one row, Paste centered below */}
-            <View className="flex-row items-center justify-center gap-2">
+            {/* One wrapping row of all three actions — web parity (its
+                `flex flex-wrap items-center justify-center gap-2`). Paste used
+                to sit alone on a second row; `flex-wrap` is what reflows them
+                on a narrow screen or with a longer label translation. */}
+            <View className="flex-row flex-wrap items-center justify-center gap-2">
               <Pressable
                 onPress={handleNewNote}
                 className="flex-row items-center gap-1.5 rounded-md bg-primary px-3.5 py-2 active:opacity-90"
@@ -453,8 +456,6 @@ export default function ReaderScreen() {
                 <FolderOpen size={14} color={ICON_ON_PRIMARY} />
                 <Text className="text-xs font-medium text-primary-foreground">{t('action.import_files')}</Text>
               </Pressable>
-            </View>
-            <View className="flex-row items-center justify-center gap-2">
               <Pressable
                 onPress={() => void pasteClipboardIntoNewNote()}
                 className="flex-row items-center gap-1.5 rounded-md border border-border px-3.5 py-2 active:bg-muted"
