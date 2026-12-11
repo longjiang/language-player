@@ -77,13 +77,20 @@ export interface WordListResponse {
 export const WORD_LIST_HSK_L2S = ['zh', 'lzh'] as const;
 
 /**
- * Languages whose Word List is the CEFR frequency bands (SPEC-124).
+ * Languages whose Word List is the CEFR frequency bands (SPEC-124) — the
+ * *rolled-out* set, which is deliberately smaller than what the backend can
+ * serve.
  *
- * Kept in step with the languages that have a slice in
- * `zerotohero-python-server/data/word_frequency.db` for the serving ladder.
- * When bands are rolled out for another language, add it here *and* rerun the
- * band import — the nav item and the page's 404 both read this list, and the
- * endpoint reports `available: false` for anything missing.
+ * The serving ladder in `zerotohero-python-server/data/word_frequency.db` holds
+ * band slices for many more languages (39 on 2026-12-11, e.g. `ar`, `bg`, `nl`,
+ * `tr`, `vi`), and `GET /dictionary/word-list` answers `available: true` with
+ * rows for them. They are hidden here because the nav item and the page's 404
+ * both read this list — so adding a language is a product rollout decision, and
+ * the endpoint's `available: true` is not the gate.
+ *
+ * When a language is rolled out, add it here after confirming the dictionary
+ * headwords resolve (the endpoint's `total` is the card count) — SPEC-126
+ * § Production verification records the method.
  */
 export const WORD_LIST_BAND_L2S = [
   'de',

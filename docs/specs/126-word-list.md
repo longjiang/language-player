@@ -60,7 +60,7 @@ checkbox** — this is a browsing surface, not a course tracker.
 |---|---|---|---|
 | HSK 2025 | `zh`, `lzh` | `data/dictionaries/hsk_3.0_2025.csv` (the syllabus roster: head, pinyin, level, POS), each word matched to its CEDICT entry | 11,000 syllabus rows → 10,959 cards (300 at level 1 … 5,578 at 7-9) |
 | HSK 2010 | `zh`, `lzh` | `data/dictionaries/hsk_2010.csv` (same roster role), each word matched to its CEDICT entry | 5,000 rows → 4,989 cards (levels 1–6 only) |
-| CEFR | `fr`, `de`, `es`, `it`, `pt`, `en`, `ru`, `ja`, `ko` | `word_band` in `data/word_frequency.db` (serving ladder `cov-2026-12`), collapsed to the easiest band per lemma | 9,482 (ko) – 22,134 (fr) after the dictionary-headword filter |
+| CEFR | `fr`, `de`, `es`, `it`, `pt`, `en`, `ru`, `ja`, `ko` | `word_band` in `data/word_frequency.db` (serving ladder `cov-2026-12`), collapsed to the easiest band per lemma | 15,670 (ru) – 26,949 (ko) after the dictionary-headword filter (verified against production 2026-12-11; the earlier 9,482–22,134 figures predate the pruned serving population) |
 
 Two deliberate data decisions:
 
@@ -182,10 +182,56 @@ Why server-side filtering and paging instead of SPEC-119's client-side model:
 the HSK lists are ~11k rows and the banded lists ~22k, which is too much to
 ship as a prop. The index is built once per process per (language, scale),
 cached, and invalidated when `dictionaries.db` / `word_frequency.db` change; the
-first banded request for a language costs a few seconds, later ones are instant.
+first banded request for a language builds that index (measured 5–28 s, see
+§ Risks), later ones are instant.
 
 A language whose bands are missing returns `available: false` with HTTP 200
 rather than a 500, so a data rollback degrades to the empty state.
+
+## Production verification (2026-12-11)
+
+Direct `curl` against the deployed Flask backend
+(`https://pythonvps.zerotohero.ca/dictionary/word-list?l2=<l2>&limit=60`) for
+every language the app offers. The data is correct everywhere; the 504 in the
+bug report was **latency**, not a bad payload.
+
+| L2 | Offered | Scale | HTTP | `available` | `total` |
+|---|---|---|---|---|---|
+| `zh` | yes | `hsk_2025` | 200 | true | 10,959 |
+| `lzh` | yes | `hsk_2025` | 200 | true | 10,959 |
+| `de` | yes | `cefr` | 200 | true | 21,583 |
+| `en` | yes | `cefr` | 200 | true | 15,723 |
+| `es` | yes | `cefr` | 200 | true | 16,008 |
+| `fr` | yes | `cefr` | 200 | true | 15,693 |
+| `it` | yes | `cefr` | 200 | true | 15,817 |
+| `ja` | yes | `cefr` | 200 | true | 25,358 |
+| `ko` | yes | `cefr` | 200 | true | 26,949 |
+| `pt` | yes | `cefr` | 200 | true | 15,872 |
+| `ru` | yes | `cefr` | 200 | true | 15,670 |
+| `th` | no bands | — | 200 | false | 0 |
+
+Also checked: `zh&scale=hsk_2010` (200, 4,989 rows), a level filter
+(`ru&level=B1` → 990), offset paging (`ru&offset=60` starts at `идти`, disjoint
+from page 0 which ends at `уже`), and an unknown `l2` (200, `available: false`).
+
+Two findings from the same run:
+
+1. **A cold index build is the latency source, and it is per worker.** The
+   response time depends on whether the worker that answers has that language
+   cached, not on the query: the same `/fr` request measured 0.22 s (warm) and
+   12.1 s (cold), and cold requests on production reached `it` 14.2 s,
+   `pt` 22.7 s and `nl` 27.5 s. A fresh local process reproduced the same range
+   (see § Risks for the breakdown and the tie to the 504). The payload itself is
+   correct in every case.
+2. **The endpoint serves more languages than the app offers.** The serving
+   ladder has band slices for 39 languages (`ar`, `bg`, `nl`, `tr`, `vi`, … —
+   all `available: true` with real rows, e.g. `nl` 16,108, `tr` 7,068, `ar`
+   7,860, `vi` 9,936), but `WORD_LIST_BAND_L2S` only rolls out nine, so the nav
+   item and the route stay hidden (and the route 404s) for the rest. That is
+   acceptable while rollout is incomplete, but the shared registry's comment
+   claimed it was "kept in step" with the database — corrected in
+   `packages/shared/src/word-list.ts`. Widening the list is a product decision,
+   not a data one.
 
 ## Components
 
@@ -203,6 +249,7 @@ rather than a 500, so a data rollback degrades to the empty state.
 New keys (all 18 locales):
 
 `title.word_list`, `msg.word_list_desc`, `msg.no_words_match`,
+`msg.failed_to_load_word_list`,
 `label.words`, `label.part_of_speech`, and the POS keys
 `pos.noun`, `pos.verb`, `pos.adjective`, `pos.adverb`, `pos.pronoun`,
 `pos.numeral`, `pos.measure_word`, `pos.quantifier`, `pos.conjunction`,
@@ -309,7 +356,7 @@ both mobile surfaces (drawer on phones, persistent header nav at ≥768) from th
 
 | # | Question | Decision |
 |---|---|---|
-| 1 | Which languages? | **All languages that have level data**: HSK for `zh`/`lzh`, CEFR bands for every language with a band slice. No placeholder pages. |
+| 1 | Which languages? | **All languages that have level data**: HSK for `zh`/`lzh`, CEFR bands for every language with a band slice. No placeholder pages. *(2026-12-11: the serving band table now carries slices for 39 languages while the shipped rollout list is the nine in `WORD_LIST_BAND_L2S`; widening it is a separate product decision — see § Production verification.)* |
 | 2 | Where does the card change apply? | **The compact word card only** (saved-words grid + Word List). The full entry page and search results keep the dictionary name and both image links. |
 | 3 | Route? | `/[l1]/[l2]/word-list` under Study, next to Grammar. |
 | 4 | Category source? | **HSK 2025 POS column, first POS only**, localised. HSK 2010 has no POS, so no category view there. |
@@ -326,11 +373,31 @@ None blocking.
   language except Chinese, a word's band is speculative (SPEC-124). The card
   badge already says so with its provenance; the Word List inherits that and
   must not imply exam placement.
-- **First-request latency.** A banded language's index takes ~4–6 s to build on
-  a cold process. It is cached, but a deploy restarts the cache; if that becomes
-  visible, precompute the index into `word_frequency.db` at import time.
-- **CEFR lists are top-heavy.** Most words land in C2 (~16k French), which is
-  correct for a frequency tail but makes "C2" the least useful pill. A
-  sub-banding of C2 is a data question, not a UI one.
+- **First-request latency (measured 2026-12-11).** The index is built on the
+  first request per process per (language, scale). A fresh process took 1.0 s
+  (ja), 1.3 s (ko), 5.2 s (fr), 5.4 s (de), 6.8 s (it), 6.9 s (en), 12.3 s (ru),
+  13.0 s (pt) and 22.2 s (es); HSK builds are 0.1–0.3 s. Production showed the
+  same range from a cold worker: `it` 14.2 s, `pt` 22.7 s, `nl` 27.5 s, `fr`
+  12.1 s. The cost is `_resolve_entries`, not the band read: ru spends 0.07 s
+  reading its 21,914 band rows and 13.7 s resolving 15,670 of them to full
+  dictionary entries to keep only headwords. The cache is per process, so every
+  deploy and every automated gunicorn worker recycle (`max_requests = 1000`
+  ± 100) starts cold again, and up to 4 workers each pay on their own first
+  request for a language.
+  Before the 2026-12-11 client-fetch change the web page awaited this build
+  during its server render; a 14–28 s build plus render time exceeded the edge
+  proxy's ~30 s inactivity timeout and returned the reported 504. The page no
+  longer waits on it, but the first visitor per language still does. Next step:
+  precompute the resolved index (SPEC-137's `band_word`) so the endpoint reads
+  it instead of resolving dictionary entries at request time.
+- **The endpoint serves more languages than the app offers.** The serving band
+  table holds slices for 39 languages (sampled on production: `ar`, `bg`, `nl`,
+  `tr`, `vi` all answer `available: true` with rows), while
+  `WORD_LIST_BAND_L2S` rolls out nine; for the others the nav item is hidden and
+  the route 404s. That gap is a product decision, not a bug — see
+  § Production verification for the totals and the corrected registry comment.
+- **CEFR lists are top-heavy.** Most words land in C2 (7,785 of 15,693 French,
+  verified 2026-12-11), which is correct for a frequency tail but makes "C2"
+  the least useful pill. A sub-banding of C2 is a data question, not a UI one.
 - **The dictionary name is gone from saved-words.** A learner who wants to know
   which dictionary a definition came from must open the entry page.
