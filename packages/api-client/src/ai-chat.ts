@@ -11,6 +11,7 @@ import type {
   AiChatConversation,
   AiChatMessage,
   AiChatSegment,
+  AiChatSegmentType,
 } from '@langplayer/shared';
 import { apiClient } from './client';
 import { streamSseJson, type SseDiagnostics } from './sse';
@@ -125,9 +126,21 @@ export interface AiChatStreamActions {
   abort: () => void;
 }
 
-/** Accumulated state of one streamed turn, updated by `applyAiChatStreamEvent`. */
+/**
+ * Accumulated state of one streamed turn, updated by `applyAiChatStreamEvent`.
+ *
+ * `pending` is the segment type opened by a `{ s }` event that has not received
+ * any text yet. The server emits `{ s }` for a marker line and only then the
+ * text deltas, and it trims empty segments away before persisting — so a reply
+ * that ends on a bare `SAY:` would leave the client one empty segment longer
+ * than the stored message. Holding the type here until the first delta arrives
+ * keeps the streamed segments identical to the persisted ones (SPEC-115 § Stream
+ * a turn: the client "cannot drift from the stored shape"), and stops an empty
+ * assistant bubble from rendering at the end of a reply.
+ */
 export interface AiChatStreamEventState {
   segments: AiChatSegment[];
+  pending: AiChatSegmentType | null;
   title: string | null;
   avatar: AiChatAvatar | null;
   error: string | null;
@@ -137,7 +150,7 @@ export function emptyAiChatStreamState(
   title: string | null = null,
   avatar: AiChatAvatar | null = null,
 ): AiChatStreamEventState {
-  return { segments: [], title, avatar, error: null };
+  return { segments: [], pending: null, title, avatar, error: null };
 }
 
 /**
@@ -151,14 +164,21 @@ export function applyAiChatStreamEvent(
 ): AiChatStreamEventState {
   if (typeof event.s === 'string') {
     if (event.s === 'dialogue' || event.s === 'narration') {
-      return {
-        ...state,
-        segments: [...state.segments, { type: event.s, text: '' }],
-      };
+      // Provisional: the segment only materializes when its first text arrives,
+      // so a marker with no text behind it (a reply cut off after `SAY:`)
+      // leaves no empty segment — the shape the server persists.
+      return { ...state, pending: event.s };
     }
     return state;
   }
   if (typeof event.t === 'string') {
+    if (state.pending) {
+      return {
+        ...state,
+        pending: null,
+        segments: [...state.segments, { type: state.pending, text: event.t }],
+      };
+    }
     if (state.segments.length === 0) {
       return { ...state, segments: [{ type: 'dialogue', text: event.t }] };
     }
@@ -184,6 +204,22 @@ export function applyAiChatStreamEvent(
     return { ...state, error: event.e };
   }
   return state;
+}
+
+/**
+ * The transcript shape the server persists (SPEC-115 § Stream a turn): every
+ * segment trimmed, whitespace-only ones gone. The live transcript is finalized
+ * the same way when the stream ends, so what the user watched stream is exactly
+ * what a reload shows — a reply that ends on a stray space cannot leave an
+ * empty bubble behind either.
+ */
+export function finalizeAiChatSegments(segments: AiChatSegment[]): AiChatSegment[] {
+  const out: AiChatSegment[] = [];
+  for (const segment of segments) {
+    const text = segment.text.trim();
+    if (text) out.push({ ...segment, text });
+  }
+  return out;
 }
 
 /**
@@ -270,6 +306,8 @@ export function useAiChatStream(
     let finalAvatar = eventState.avatar;
     let finalError = eventState.error;
 
+    finalSegments = finalizeAiChatSegments(finalSegments);
+
     if (controllerRef.current !== controller) {
       return {
         diagnostics,
@@ -292,6 +330,9 @@ export function useAiChatStream(
       finalError = diagnostics.error;
       setError(diagnostics.error);
     }
+    // Flip the live transcript to the persisted shape before the caller re-reads
+    // the conversation, so a dropped marker/space never survives a frame.
+    setSegments(finalSegments);
     setLoading(false);
     return {
       diagnostics,

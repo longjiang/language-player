@@ -163,10 +163,26 @@ export function ChatConversationView({
       }
       try {
         const detail = await getAiChatConversation(conversationId);
+        // The server persists the turn before it closes the stream, so this
+        // read must already contain it. Log the shape: if the stored reply ever
+        // differs from the streamed one, this line is where it shows.
+        log('[LP Mobile] ai chat turn re-read', {
+          id: conversationId,
+          messages: detail.messages.length,
+          lastSegments: detail.messages[detail.messages.length - 1]?.segments.length ?? 0,
+          streamedSegments: result.segments.length,
+        });
         setConversation(detail.conversation);
         setMessages(detail.messages);
         cacheConversation({ ...detail.conversation, messages: detail.messages });
-      } catch {
+      } catch (err) {
+        // Quietly keeping the streamed reply is what makes a vanished answer
+        // invisible in the logs — say it happened, and with what.
+        log('[LP Mobile] ai chat turn re-read failed — keeping the streamed reply', {
+          id: conversationId,
+          keptSegments: result.segments.length,
+          error: (err as Error)?.message ?? String(err),
+        });
         if (result.segments.length > 0) {
           setMessages((prev) => [
             ...prev,

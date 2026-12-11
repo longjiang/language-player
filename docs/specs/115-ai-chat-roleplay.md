@@ -1050,6 +1050,19 @@ The protocol markers (`SAY:` / `NARRATION:`) are **never sent to the client**; t
 server strips them and sends typed segment events. The client therefore has no parser
 and cannot drift from the stored shape.
 
+A client segment is **provisional until its first delta**: `{ s }` only records the
+type it opened, and the segment is materialized when the first `{ t }` arrives
+(`applyAiChatStreamEvent` in `packages/api-client/src/ai-chat.ts`). The server opens
+a segment on the marker line and trims empty ones before persisting, so a reply that
+ends on a bare `SAY:` — a truncated or empty spoken part — is stored with the
+narration only. Without the provisional step the client kept that extra empty
+segment and drew an empty assistant bubble under the reply (observed on a shipped
+mobile build, 2026-12-11); with it, the streamed transcript and the stored message
+always agree, and a marker-only reply surfaces as `empty_reply` instead of an empty
+bubble. When the stream ends the transcript is finalized to the persisted shape as
+well (`finalizeAiChatSegments`: every segment trimmed, whitespace-only ones dropped),
+so a stream that stops on a stray space cannot leave an empty bubble either.
+
 Persistence rule: the assistant message is written **once, after the final token**,
 as the parsed segment array. If the client disconnects mid-stream, no partial
 assistant message is stored; the student message is already stored, so the

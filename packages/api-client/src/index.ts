@@ -57,6 +57,7 @@ export {
   useAiChatStream,
   applyAiChatStreamEvent,
   emptyAiChatStreamState,
+  finalizeAiChatSegments,
 } from './ai-chat';
 export type {
   AiChatListResponse,

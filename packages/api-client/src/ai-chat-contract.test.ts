@@ -36,6 +36,7 @@ import { createApiClient } from './client';
 import {
   applyAiChatStreamEvent,
   emptyAiChatStreamState,
+  finalizeAiChatSegments,
   useAiChatStream,
 } from './ai-chat';
 import { streamSseJson } from './sse';
@@ -74,7 +75,10 @@ async function replay(wire: string) {
   });
   let state = emptyAiChatStreamState();
   for (const event of events) state = applyAiChatStreamEvent(state, event);
-  return { diagnostics, state };
+  // What the hook hands the UI when the stream ends (the shape the server
+  // persists), so the fixture comparison covers the transcript, not just the
+  // raw event fold.
+  return { diagnostics, state: { ...state, segments: finalizeAiChatSegments(state.segments) } };
 }
 
 beforeAll(() => {
@@ -186,6 +190,88 @@ describe('AI Chat client/server contract', () => {
     expect(turn.avatar).toEqual(opener.avatar);
     expect(result.current.segments).toEqual(opener.segments);
     expect(result.current.loading).toBe(false);
+  });
+
+  it('drops a segment marker that never receives text', async () => {
+    // The model ended its reply on a bare `SAY:` line (a truncated or empty
+    // spoken part): the server opens the segment, then finds it empty and
+    // trims it before persisting — it is not in the stored message at all.
+    // The client must not invent an empty dialogue bubble for it, or the
+    // streamed transcript differs from what a reload shows (SPEC-115 § Stream a
+    // turn: the client "cannot drift from the stored shape").
+    const wire =
+      'data: {"s": "narration"}\n\n'
+      + 'data: {"t": "El sol de la mañana pega fuerte."}\n\n'
+      + 'data: {"s": "dialogue"}\n\n'
+      + 'data: [DONE]\n\n';
+
+    const { state } = await replay(wire);
+    expect(state.segments).toEqual([
+      { type: 'narration', text: 'El sol de la mañana pega fuerte.' },
+    ]);
+    expect(state.error).toBeNull();
+
+    const { result } = renderHook(() =>
+      useAiChatStream({ fetchImpl: async () => sseResponse(wire) }),
+    );
+    let turn: any = null;
+    await act(async () => {
+      turn = await result.current.send({
+        conversationId: created.id,
+        text: 'hola',
+        clientMessageId: 'contract-bare-marker',
+      });
+    });
+    expect(turn.error).toBeNull();
+    expect(turn.segments).toEqual(state.segments);
+    expect(result.current.segments).toEqual(state.segments);
+  });
+
+  it('trims a segment whose only delta is whitespace', async () => {
+    // The stream ended right after a space inside a freshly opened segment: the
+    // server trims the segment to nothing and drops it, so the client must not
+    // keep a whitespace-only bubble either.
+    const wire =
+      'data: {"s": "narration"}\n\n'
+      + 'data: {"t": "You enter the shop."}\n\n'
+      + 'data: {"s": "dialogue"}\n\n'
+      + 'data: {"t": " "}\n\n'
+      + 'data: [DONE]\n\n';
+    const { state } = await replay(wire);
+    expect(state.segments).toEqual([
+      { type: 'narration', text: 'You enter the shop.' },
+    ]);
+
+    const { result } = renderHook(() =>
+      useAiChatStream({ fetchImpl: async () => sseResponse(wire) }),
+    );
+    let turn: any = null;
+    await act(async () => {
+      turn = await result.current.send({
+        conversationId: created.id,
+        text: 'hola',
+        clientMessageId: 'contract-whitespace',
+      });
+    });
+    expect(turn.segments).toEqual(state.segments);
+    expect(result.current.segments).toEqual(state.segments);
+  });
+
+  it('reports an empty reply when the marker is the whole answer', async () => {
+    const wire = 'data: {"s": "dialogue"}\n\ndata: [DONE]\n\n';
+    const { result } = renderHook(() =>
+      useAiChatStream({ fetchImpl: async () => sseResponse(wire) }),
+    );
+    let turn: any = null;
+    await act(async () => {
+      turn = await result.current.send({
+        conversationId: created.id,
+        text: 'hola',
+        clientMessageId: 'contract-markers-only',
+      });
+    });
+    expect(turn.segments).toEqual([]);
+    expect(turn.error).toBe('empty_reply');
   });
 
   it('surfaces a Flask JSON error from the stream endpoint as the error code', async () => {
