@@ -849,6 +849,12 @@ Three implementation notes belong here rather than in the body:
    `apps/mobile/components/ui/button.tsx` documents. An AST sweep of `apps/mobile/**/*.tsx` found no
    other `Button` with a non-`<Text>` child, so the defect was confined to this screen (the other
    white-on-primary pairs all go through `buttonTextClass`).
+10. **Mobile page padding (2026-12-11).** The screen rendered flush against the app header:
+    the title sat ~8 px under the header rule and, because `PageContainer` is a width cap rather
+    than an inset, on a phone the full-width buttons ran edge-to-edge. All four phases now share
+    `PAGE_PADDING` — 16 px top and sides, 40 px bottom scroll tail — the same `px-4 pt-4` rhythm
+    the sibling vocab screens use. (On a tablet `PageContainer`'s `max-w-3xl` cap already centres
+    the column; the side padding is what fixes the phone.)
    
 
 ## Open questions

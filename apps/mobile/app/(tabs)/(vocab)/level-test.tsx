@@ -15,6 +15,12 @@ import { Pressable } from '@/components/ui/pressable';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { takeLevelTestReturnTo } from '@/lib/level-test';
 
+/** Page padding for every phase of the screen: 16px top (the title must clear
+ *  the app header rule), 16px sides (PageContainer is a width cap, not an
+ *  inset, so on a phone the buttons would otherwise run edge-to-edge) and a
+ *  40px bottom scroll tail. Matches the sibling vocab screens' px-4/pt-4. */
+const PAGE_PADDING = { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 40 };
+
 /**
  * Study → Level Test (SPEC-127), mobile port.
  *
@@ -97,7 +103,11 @@ export default function LevelTestScreen() {
     const alreadyApplied = appliedLevel === result.level;
     return (
       <PageContainer>
-        <ScrollView contentContainerClassName="pb-10">
+        {/* Page padding: the screen sits directly under the app header, so
+            without it the title hugs the header rule and (on a phone, where
+            PageContainer adds no inset of its own) the buttons run
+            edge-to-edge. 16px matches the sibling vocab screens (px-4 pt-4). */}
+        <ScrollView contentContainerStyle={PAGE_PADDING}>
           {header}
           <View className="items-center gap-1">
             <Text className="text-2xl font-semibold text-foreground">
@@ -209,7 +219,7 @@ export default function LevelTestScreen() {
   if (controller.phase === 'idle') {
     return (
       <PageContainer>
-        <ScrollView contentContainerClassName="pb-10">
+        <ScrollView contentContainerStyle={PAGE_PADDING}>
           {header}
           <View className="items-center gap-3 pt-6">
             <Text className="text-center text-sm text-muted-foreground">
@@ -240,7 +250,7 @@ export default function LevelTestScreen() {
   if (controller.phase === 'paused' || controller.phase === 'error') {
     return (
       <PageContainer>
-        <ScrollView contentContainerClassName="pb-10">
+        <ScrollView contentContainerStyle={PAGE_PADDING}>
           {header}
           <View className="items-center gap-3 pt-10">
             <Text className="text-center text-sm text-muted-foreground">
@@ -264,7 +274,7 @@ export default function LevelTestScreen() {
   const progress = Math.min(controller.total, controller.answered + 1);
   return (
     <PageContainer>
-      <ScrollView contentContainerClassName="pb-10">
+      <ScrollView contentContainerStyle={PAGE_PADDING}>
         {header}
         <View className="gap-1">
           <View className="flex-row items-center justify-between">
