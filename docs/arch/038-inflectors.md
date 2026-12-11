@@ -105,7 +105,7 @@ attestation, which is why a generator is sufficient.
 | Route | Module entry point | Languages | `lang` handling | Extra |
 |---|---|---|---|---|
 | `GET /inflect-pattern` | `inflect_pattern.inflect(lemma, lang)` | en, de, es, fr, it, nl | 639-1 **or** 639-3 — normalized ([`inflect_pattern.py:354`](../../zerotohero-python-server/inflect_pattern.py)) | — |
-| `GET /inflect-pymorphy` | `inflect_pymorphy.inflect(lemma, lang)` | ru, uk | **ISO 639-3 only** (`rus`, `ukr`) — anything else raises | — |
+| `GET /inflect-pymorphy` | `inflect_pymorphy.inflect(lemma, lang)` | ru, uk | 639-1 **or** 639-3 — normalized to the pymorphy code; anything else raises | — |
 | `GET /inflect-korean` | `inflect_korean.inflect(lemma, lang)` | ko | ignored (always Korean) | — |
 | `GET /inflect-japanese` | `inflect_japanese.inflect(lemma, lang, verb_type)` | ja | ignored (always Japanese) | `verb_type=v1` for ichidan verbs |
 
@@ -272,9 +272,13 @@ for form in parsed.lexeme:
 - **The analyzer is constructed per request** (`get_pymorphy_instance`, line 13;
   `pymorphy2` is imported lazily to keep server startup fast). Measured locally:
   ~40 ms for a warm analyzer, ~45 ms for the parse.
-- **`lang` must be ISO 639-3.** `get_pymorphy_instance` accepts only `rus` and
-  `ukr` and raises `NotImplementedError` otherwise. This is the sharpest edge in
-  the whole subsystem — see [Known limitations](#known-limitations).
+- **`lang` accepts both ISO flavours.** `_canonical_lang()` resolves `ru`/`uk`
+  and `rus`/`ukr` to the same language, and the cache key is always the
+  canonical 639-3, so the Conjugations tab (639-3) and the forms filter (639-1)
+  share entries. A genuinely unsupported code still raises
+  `NotImplementedError`. Before 2026-12-11 the wrapper accepted 639-3 only,
+  which silently disabled conjugations in the forms filter for ru/uk — see
+  [Resolved](#resolved-2026-12-11).
 
 ---
 
@@ -424,7 +428,6 @@ All entries below were reproduced on 2026-12-11 against the current checkout
 
 | # | Symptom | Cause | Blast radius |
 |---|---|---|---|
-| 1 | Russian/Ukrainian **forms filter** never gets conjugations; the subs search silently falls back to the head + script variants | The forms hooks send `lang=ru` / `lang=uk` (639-1) while `get_pymorphy_instance` accepts only `rus`/`ukr`. The call raises, the route returns 500, and `res.ok` is false so `inflected` stays `[]` | [`use-inflected-search-terms.ts:134`](../../apps/web/src/hooks/use-inflected-search-terms.ts) (web), [`:63`](../../apps/mobile/hooks/use-inflected-search-terms.ts) (mobile), and [`save-button.tsx:40`](../../apps/web/src/components/save-button.tsx). The **Conjugations tab is unaffected** — `InflectionTable` sends 639-3 |
 | 2 | Japanese ichidan verbs conjugate as godan in the UI: `食べる` → `食べります`, `食べらない` | `verb_type='v1'` is never supplied. The prop exists on both `InflectionTable`s but no caller passes it, and `DictionaryEntry` carries no verb-type field | Every ichidan verb's Conjugations tab; the whole `食べる`/`見る` class |
 | 3 | `行く` → `行いた` / `行いて` | `行く`'s て-form is irregular (行って) and is not special-cased — only `する` and `来る` are | A high-frequency verb; inherited from Classic's JS tables, not a port regression |
 | 4 | German/English **nouns** get a fabricated verb paradigm (`Haus` → `hausen`, `cat` → `catting`); `text=` empty returns an English "have" paradigm | `pattern` has no POS gate and every configured slot is filled for every input | Conjugations tab for pattern languages, where the tab is shown for every entry regardless of POS |
@@ -434,6 +437,19 @@ All entries below were reproduced on 2026-12-11 against the current checkout
 | 8 | `GET /inflect-japanese?text=` (missing/empty `text`) returns 500 | `_get_verb_type_index('')` indexes `verb[-1]` | Only malformed requests; all in-app callers pass a headword |
 | 9 | Russian headers/rows render as raw tags (`VERB`, `ГЛ,несов,…`) | `InflectionTable` translates only `conjugation` | Cosmetic, ru/uk only |
 | 10 | No rate limiting on any `/inflect-*` route | No default `Flask-Limiter` limits, no per-route limit | Cheap lemmas are cache hits; a cold pymorphy request is ~45 ms of CPU |
+
+### Resolved (2026-12-11)
+
+- **Russian/Ukrainian forms filter had no conjugations.** The forms hooks
+  (`use-inflected-search-terms.ts:134` web, `:63` mobile) and `save-button.tsx:40`
+  build the URL by hand and sent ISO 639-1 (`lang=ru`), while
+  `get_pymorphy_instance` accepted only `rus`/`ukr`. The call raised, the route
+  returned 500, `res.ok` was false, and `inflected` stayed `[]` — so Russian and
+  Ukrainian learners searched the head form only. The Conjugations tab was
+  unaffected because it sends 639-3 through `useInflection()`.
+  **Fix**: `inflect_pymorphy` normalizes either flavour to the pymorphy code and
+  keys the cache by canonical 639-3, so all call sites share one entry. Covered
+  by `test_inflect_pymorphy_accepts_iso639_1`.
 
 Docstring drift worth knowing (each verified by counting):
 
