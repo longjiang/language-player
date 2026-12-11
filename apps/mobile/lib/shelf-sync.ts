@@ -27,12 +27,13 @@
  * Native's FormData takes a file descriptor rather than in-memory bytes.
  */
 
-import { File, Paths } from 'expo-file-system';
+import { File } from 'expo-file-system';
 import * as FileSystem from 'expo-file-system/legacy';
 import type { ShelfItem, ShelfKind } from '@langplayer/shared';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { log } from '@/lib/logger';
+import { filePart } from './form-data-part';
 import { sha256Hex } from '@/lib/sha256';
 import {
   SHELF_CHUNK_BYTES,
@@ -164,44 +165,35 @@ export async function uploadShelfFile(input: {
     // NUL byte (every image/EPUB part does) before Flask runs (verified
     // 2026-12-09), so the raw body is only ever usable in local development.
     //
-    // React Native's FormData accepts a file descriptor, not in-memory bytes,
-    // so the slice goes to one cache file for the duration of the request.
-    const temp = new File(Paths.cache, `lp-shelf-${sha256.slice(0, 12)}-${index}-${Date.now()}.part`);
-    try {
-      temp.create({ overwrite: true, intermediates: true });
-      temp.write(part);
-      const form = new FormData();
-      form.append('file', {
-        uri: temp.uri,
-        name: `${sha256.slice(0, 12)}.part${index}`,
-        type: 'application/octet-stream',
-      } as unknown as Blob);
-      const res = await authenticatedFetch(
-        `${PYTHON_API_URL}/files/${sha256}/chunk?${params}`,
-        {
-          method: 'POST',
-          // No Content-Type: the platform must set the multipart boundary.
-          body: form,
-        },
+    // The part shape matters too: the app's global `fetch` is Expo's, which
+    // rejects React Native's `{ uri, name, type }` descriptor with
+    // "Unsupported FormDataPart implementation" (`filePart`). It takes the bytes
+    // through `bytes()`, so the slice never needs a temp file.
+    const form = new FormData();
+    form.append('file', filePart({
+      name: `${sha256.slice(0, 12)}.part${index}`,
+      type: 'application/octet-stream',
+      bytes: () => part,
+    }));
+    const res = await authenticatedFetch(
+      `${PYTHON_API_URL}/files/${sha256}/chunk?${params}`,
+      {
+        method: 'POST',
+        // No Content-Type: the platform must set the multipart boundary.
+        body: form,
+      },
+    );
+    if (!res.ok) {
+      // The part is where an image upload usually dies (the gate in front of
+      // the API answers 413/418, Flask answers 415 for a mime/magic mismatch),
+      // and the body carries the code that says which. Without it the caller
+      // could only report "couldn't sync".
+      const code = await errorCode(res);
+      throw new ShelfError(
+        `part ${index} failed with HTTP ${res.status}${code ? ` ${code}` : ''}`,
+        res.status,
+        code,
       );
-      if (!res.ok) {
-        // The part is where an image upload usually dies (the gate in front of
-        // the API answers 413/418, Flask answers 415 for a mime/magic
-        // mismatch), and the body carries the code that says which. Without it
-        // the caller could only report "couldn't sync".
-        const code = await errorCode(res);
-        throw new ShelfError(
-          `part ${index} failed with HTTP ${res.status}${code ? ` ${code}` : ''}`,
-          res.status,
-          code,
-        );
-      }
-    } finally {
-      try {
-        temp.delete();
-      } catch {
-        /* A leftover cache part is harmless; the shelf row was not written. */
-      }
     }
     onProgress?.(((index + 1) / total) * 0.8);
   }

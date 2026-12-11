@@ -413,14 +413,52 @@ Consequences:
 - **Diagnose by the Network-tab status, not the console message.** 418/413/502 and
   "CORS error" are gate outcomes; 401 is Flask.
 
+### The native part shape — Expo's `fetch`, not React Native's (2026-12-10)
+
+The gate decides whether a body may cross; the **client build** decides whether the
+body is ever assembled. On mobile it is not the same code as on web:
+
+- The app's global `fetch` is **Expo's own**. `expo/winter/runtime.native.ts`
+  installs it, and it converts `FormData` itself
+  (`expo/src/winter/fetch/convertFormData.ts`) instead of handing it to the native
+  HTTP layer.
+- It accepts exactly three part values: a **string**, a **`Blob`**, or an object
+  with **`bytes()`**. React Native's proprietary `{ uri, name, type }` file
+  descriptor — the shape RN's own `fetch` documents — makes it **throw
+  `Unsupported FormDataPart implementation`** (there is a unit test in Expo
+  asserting that).
+- That throw happens while the request body is built, so **nothing leaves the
+  device**: no HTTP status, no server log, and the app can only report its own
+  generic failure (`msg.sync_failed` on the mobile image reader gave it away as
+  `Unsupported FormDataPart implementation · uploading the bytes`).
+
+It shipped as a release bug. The multipart switch (§ above) replaced raw bodies
+with `{ uri, name, type }` parts on mobile, was verified with `curl` and in the
+browser, and was never run on a device — so **every** mobile upload broke after it:
+image-shelf chunks and recorded takes both. Rules:
+
+- **Build the part with `filePart()`** (`apps/mobile/lib/form-data-part.ts`), which
+  returns the object Expo's converter handles and carries the explicit filename and
+  content type. Do not pass a `{ uri, name, type }` object; do not write a temp
+  cache file per part (the old recipe — the bytes go through `bytes()`).
+- **The content type has to be explicit where the server reads it.** `/files`
+  takes the mime from the part (`uploaded.mimetype`), so a recording sends
+  `audio/mp4`; the shelf chunk endpoint takes its mime from the query string, so
+  `application/octet-stream` is fine there.
+- **Exercise wire-format changes on a device.** Browser tests pass a real `Blob`
+  and cannot fail the way the native converter does.
+  `apps/mobile/tests/shelf-sync.test.ts` pins the shape now; it runs under the
+  mobile vitest config (`npm run test:tokenizer-mobile -- apps/mobile/tests/shelf-sync.test.ts`).
+
 ### Checklist for a new upload surface
 
 1. **Do not add a second upload path.** Register a kind and use `/files*` and
    `/books*` (§ API); the upload shape is this spec's.
 2. **Send multipart from day one.** Web: `FormData` with a `file` part and **no
-   manual `Content-Type`** (the browser adds the boundary). React Native:
-   `FormData` takes a `{ uri, name, type }` descriptor, so write in-memory bytes to
-   one temp cache file per part (see `apps/mobile/lib/shelf-sync.ts`).
+   manual `Content-Type`** (the browser adds the boundary). React Native: build the
+   part with `filePart()` (§ The native part shape) — Expo's fetch rejects RN's
+   `{ uri, name, type }` descriptor, and the part needs its explicit filename and
+   content type.
 3. **Keep part bodies ≤2 MiB** so the multipart body stays under the gate's cap.
 4. **Probe production, not just localhost.** A local Flask server has no gate: a
    raw-body upload works there and breaks only after deploy.

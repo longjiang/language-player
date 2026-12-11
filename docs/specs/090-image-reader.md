@@ -632,7 +632,10 @@ on the error channel with its error name and message. See § Revision, 2026-12-0
   previous image is not drawn as current while a download is pending).
   Governs § Sidebar and § Empty state & selection.
 - **A shelf image no longer spins forever, and a failed upload says why
-  (2026-12-10)**: three defects from release 3.14.0, reported from a device. (1)
+  (2026-12-10)**: the upload's root cause was found the same day on a device —
+  Expo's `fetch` rejected the multipart part the mobile client built, so nothing
+  was ever sent; see [SPEC-113 § The native part shape](../specs/113-user-file-store.md#the-native-part-shape--expos-fetch-not-react-natives-2026-12-10).
+  The `detail` line under `msg.sync_failed` is what named it. three defects from release 3.14.0, reported from a device. (1)
   Tapping an online-only image downloaded it and stopped: the row's OCR text was
   stored without its prompt revision, `hasCurrentText` therefore read it as
   stale, and the pane waited on an OCR nothing had started — the

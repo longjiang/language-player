@@ -7,7 +7,10 @@
  * it has the bytes in memory; the size cap is the same 32 MiB.)
  */
 
+import { File } from 'expo-file-system';
+
 import { PYTHON_API_URL } from './api-url';
+import { filePart } from './form-data-part';
 import { log } from '@/lib/logger';
 
 export interface RecordingRow {
@@ -50,13 +53,16 @@ export async function uploadRecording(input: UploadRecordingInput): Promise<void
   form.append('ownerId', input.taskId);
   form.append('slot', input.slot);
   form.append('durationMs', String(input.durationMs));
-  // React Native's FormData accepts a { uri, name, type } file descriptor; the
-  // DOM type does not describe it, hence the cast.
-  form.append('file', {
-    uri: input.uri,
+  // Not React Native's `{ uri, name, type }` descriptor: the app's global fetch
+  // is Expo's, which rejects it ("Unsupported FormDataPart implementation") and
+  // takes the bytes through `bytes()` instead (`filePart`). The explicit mime
+  // stays, because the `/files` route reads the part's content type.
+  const recorded = new File(input.uri);
+  form.append('file', filePart({
     name: input.fileName,
     type: input.mime,
-  } as unknown as Blob);
+    bytes: () => recorded.bytes(),
+  }));
 
   const res = await fetch(`${PYTHON_API_URL}/files`, {
     method: 'POST',
