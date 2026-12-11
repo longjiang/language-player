@@ -2033,7 +2033,10 @@
         "hours": "uur",
         "min": "min",
         "months_and_days": "{months} en {days}",
-        "sec": "sec"
+        "sec": "sec",
+        "today": "vandaag",
+        "tomorrow": "morgen",
+        "yesterday": "gisteren"
     },
     "title": {
         "about": "Over",

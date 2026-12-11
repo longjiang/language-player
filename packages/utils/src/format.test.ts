@@ -24,6 +24,28 @@ describe('formatNextDueLabel', () => {
     }
   });
 
+  it('uses caller-supplied translated day words (the Hermes i18n fix)', () => {
+    const dayWords = { today: '今天', tomorrow: '明天', yesterday: '昨天' };
+    const at = (d: number, h: number) => new Date(2026, 7, d, h, 0).getTime();
+    // Intl.RelativeTimeFormat would say "tomorrow"; the explicit translation wins.
+    expect(formatNextDueLabel(at(17, 9), 'zh-Hans', now, dayWords)).toMatch(/^明天 /);
+    expect(formatNextDueLabel(at(16, 15), 'zh-Hans', now, dayWords)).toMatch(/^今天 /);
+    expect(formatNextDueLabel(at(15, 23), 'zh-Hans', now, dayWords)).toMatch(/^昨天 /);
+  });
+
+  it('keeps supplied day words when Intl.RelativeTimeFormat is missing (Hermes)', () => {
+    const saved = (Intl as { RelativeTimeFormat?: unknown }).RelativeTimeFormat;
+    (Intl as { RelativeTimeFormat?: unknown }).RelativeTimeFormat = undefined;
+    try {
+      const dayWords = { today: '今天', tomorrow: '明天', yesterday: '昨天' };
+      const label = formatNextDueLabel(new Date(2026, 7, 16, 15, 0).getTime(), 'zh-Hans', now, dayWords);
+      expect(label).toMatch(/^今天 /);
+      expect(label).not.toContain('today');
+    } finally {
+      (Intl as { RelativeTimeFormat?: unknown }).RelativeTimeFormat = saved;
+    }
+  });
+
   it('never throws — the Hermes regression this guards', () => {
     const saved = (Intl as { RelativeTimeFormat?: unknown }).RelativeTimeFormat;
     (Intl as { RelativeTimeFormat?: unknown }).RelativeTimeFormat = undefined;

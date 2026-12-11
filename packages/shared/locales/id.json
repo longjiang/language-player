@@ -2033,7 +2033,10 @@
         "hours": "jam",
         "min": "menit",
         "months_and_days": "{months} dan {days}",
-        "sec": "detik"
+        "sec": "detik",
+        "today": "hari ini",
+        "tomorrow": "besok",
+        "yesterday": "kemarin"
     },
     "title": {
         "about": "Tentang",

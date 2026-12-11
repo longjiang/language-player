@@ -2033,7 +2033,10 @@
         "hours": "時間",
         "min": "分",
         "months_and_days": "{months}と{days}",
-        "sec": "秒"
+        "sec": "秒",
+        "today": "今日",
+        "tomorrow": "明日",
+        "yesterday": "昨日"
     },
     "title": {
         "about": "このアプリについて",

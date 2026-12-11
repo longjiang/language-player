@@ -2033,7 +2033,10 @@
         "hours": "ساعات",
         "min": "دقيقة",
         "months_and_days": "{months} و{days}",
-        "sec": "ثانية"
+        "sec": "ثانية",
+        "today": "اليوم",
+        "tomorrow": "غدًا",
+        "yesterday": "أمس"
     },
     "title": {
         "about": "حول",

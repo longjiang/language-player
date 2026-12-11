@@ -2033,7 +2033,10 @@
         "hours": "giờ",
         "min": "phút",
         "months_and_days": "{months} và {days}",
-        "sec": "giây"
+        "sec": "giây",
+        "today": "hôm nay",
+        "tomorrow": "ngày mai",
+        "yesterday": "hôm qua"
     },
     "title": {
         "about": "Giới thiệu",

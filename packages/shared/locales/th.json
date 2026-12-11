@@ -2033,7 +2033,10 @@
         "hours": "ชั่วโมง",
         "min": "นาที",
         "months_and_days": "{months} และ {days}",
-        "sec": "วินาที"
+        "sec": "วินาที",
+        "today": "วันนี้",
+        "tomorrow": "พรุ่งนี้",
+        "yesterday": "เมื่อวาน"
     },
     "title": {
         "about": "เกี่ยวกับ",

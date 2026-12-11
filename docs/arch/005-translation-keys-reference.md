@@ -7,7 +7,7 @@
 - **Type**: reference
 - **Status**: accepted
 - **Created**: 2026-07-24
-- **Last Updated**: 2026-10-01
+- **Last Updated**: 2026-12-10
 - **ROADMAP Phase**: Cross-cutting (i18n)
 - **Scope**: All apps — `translations.csv` is the single source of truth
 
@@ -634,6 +634,9 @@ Use `{$key}` in docs to reference UI strings. At render time these resolve to th
 | `time.hours` | hours |
 | `time.min` | min |
 | `time.sec` | sec |
+| `time.today` | today |
+| `time.tomorrow` | tomorrow |
+| `time.yesterday` | yesterday |
 | `title.about` | About |
 | `title.account` | Account |
 | `title.all_categories` | All Categories |

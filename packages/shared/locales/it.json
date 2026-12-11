@@ -2033,7 +2033,10 @@
         "hours": "ore",
         "min": "min",
         "months_and_days": "{months} e {days}",
-        "sec": "sec"
+        "sec": "sec",
+        "today": "oggi",
+        "tomorrow": "domani",
+        "yesterday": "ieri"
     },
     "title": {
         "about": "Informazioni",

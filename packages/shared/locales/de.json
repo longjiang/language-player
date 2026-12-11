@@ -2033,7 +2033,10 @@
         "hours": "Stunden",
         "min": "Min",
         "months_and_days": "{months} und {days}",
-        "sec": "Sek"
+        "sec": "Sek",
+        "today": "heute",
+        "tomorrow": "morgen",
+        "yesterday": "gestern"
     },
     "title": {
         "about": "Über",

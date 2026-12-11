@@ -2130,6 +2130,14 @@ export default function ReviewScreen() {
     );
   }
 
+  // Translated day words for the next-review label — Hermes has no
+  // Intl.RelativeTimeFormat, so formatNextDueLabel cannot localize them itself.
+  const dayWords = {
+    today: t('time.today'),
+    tomorrow: t('time.tomorrow'),
+    yesterday: t('time.yesterday'),
+  };
+
   // All done — just finished reviewing all due cards
   if (justCompleted) {
     const langCards: Record<string, SrsFields> = store.cards[l2Code] ?? {};
@@ -2144,7 +2152,7 @@ export default function ReviewScreen() {
         <Text className="mb-4 text-center text-base text-muted-foreground">
           {t('msg.all_done_desc')}
           {nextDue && (
-            <>{' '}{t('msg.next_review')}: {formatNextDueLabel(nextDue.due, l1Lang.code)}.</>
+            <>{' '}{t('msg.next_review')}: {formatNextDueLabel(nextDue.due, l1Lang.code, new Date(), dayWords)}.</>
           )}
         </Text>
         <Button
@@ -2173,7 +2181,7 @@ export default function ReviewScreen() {
         <Text className="mb-4 text-center text-base text-muted-foreground">
           {t('msg.no_cards_due_desc', { total: Object.keys(langCards).length, deck: l2Lang.name })}
           {nextDue ? (
-            <> {t('msg.next_review_date', { date: formatNextDueLabel(nextDue.due, l1Lang.code) })}</>
+            <> {t('msg.next_review_date', { date: formatNextDueLabel(nextDue.due, l1Lang.code, new Date(), dayWords) })}</>
           ) : (
             <> {t('msg.save_more_words')}</>
           )}

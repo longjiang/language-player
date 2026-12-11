@@ -2010,7 +2010,10 @@
     "time": {
         "hours": "小时",
         "min": "分钟",
-        "sec": "秒"
+        "sec": "秒",
+        "today": "今天",
+        "tomorrow": "明天",
+        "yesterday": "昨天"
     },
     "title": {
         "about": "关于",

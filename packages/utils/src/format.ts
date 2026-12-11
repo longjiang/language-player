@@ -52,17 +52,29 @@ export function getNextReviewInterval(
   return { value: Math.ceil(hours / 24), unit: 'days' };
 }
 
+/** Translated day words for the near-day branch of `formatNextDueLabel`.
+ *  Callers pass `time.today` / `time.tomorrow` / `time.yesterday` so the word
+ *  is localized on every runtime instead of falling back to English. */
+export interface NextDueDayWords {
+  today: string;
+  tomorrow: string;
+  yesterday: string;
+}
+
 /** Locale-aware "next review" label: today/tomorrow include the time, later
  *  dates fall back to a plain date.
  *
- *  Hermes (React Native) has no `Intl.RelativeTimeFormat`, so the near-day
- *  branch falls back to a manual label — same capability-check pattern as
- *  sentence.ts's `Intl.Segmenter` guard. Every Intl call here is guarded so
- *  the label can never throw on any runtime. */
+ *  The day word is a *translation*, not something a date library can derive:
+ *  Hermes (React Native) has no `Intl.RelativeTimeFormat`, so relying on it
+ *  silently rendered English "today"/"tomorrow" inside a localized sentence.
+ *  Callers therefore pass `dayWords`; `Intl.RelativeTimeFormat` (browsers,
+ *  Node) and finally a plain English word are only fallbacks. Every Intl call
+ *  here is guarded so the label can never throw on any runtime. */
 export function formatNextDueLabel(
   dueMs: number,
   locale = 'en',
   now: Date = new Date(),
+  dayWords?: Partial<NextDueDayWords>,
 ): string {
   if (!Number.isFinite(dueMs)) return '';
   const due = new Date(dueMs);
@@ -84,6 +96,10 @@ export function formatNextDueLabel(
   })();
 
   if (dayDiff >= -1 && dayDiff <= 1) {
+    const translated =
+      dayDiff === -1 ? dayWords?.yesterday : dayDiff === 1 ? dayWords?.tomorrow : dayWords?.today;
+    if (translated) return `${translated} ${time}`;
+
     const hasRelative =
       typeof Intl !== 'undefined' &&
       typeof (Intl as { RelativeTimeFormat?: unknown }).RelativeTimeFormat === 'function';

@@ -2033,7 +2033,10 @@
         "hours": "saat",
         "min": "dakika",
         "months_and_days": "{months} ve {days}",
-        "sec": "saniye"
+        "sec": "saniye",
+        "today": "bugün",
+        "tomorrow": "yarın",
+        "yesterday": "dün"
     },
     "title": {
         "about": "Hakkında",

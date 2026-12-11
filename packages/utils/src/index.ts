@@ -20,6 +20,7 @@ export {
   formatNextDueLabel,
   getNextReviewInterval,
 } from './format';
+export type { NextDueDayWords } from './format';
 export {
   pushSettingsDiag,
   readSettingsDiag,

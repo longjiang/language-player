@@ -2033,7 +2033,10 @@
         "hours": "godz.",
         "min": "min",
         "months_and_days": "{months} i {days}",
-        "sec": "sek"
+        "sec": "sek",
+        "today": "dzisiaj",
+        "tomorrow": "jutro",
+        "yesterday": "wczoraj"
     },
     "title": {
         "about": "O aplikacji",

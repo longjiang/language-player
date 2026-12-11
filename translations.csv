@@ -2055,6 +2055,9 @@ time.hours,hours,小时,小時,ساعات,Stunden,horas,heures,jam,ore,時間,�
 time.min,min,分钟,分鐘,دقيقة,Min,min,min,menit,min,分,분,min,min,min,мин,นาที,dakika,phút
 time.months_and_days,{months} and {days},,,{months} و{days},{months} und {days},{months} y {days},{months} et {days},{months} dan {days},{months} e {days},{months}と{days},{months}와(과) {days},{months} en {days},{months} i {days},{months} e {days},{months} и {days},{months} และ {days},{months} ve {days},{months} và {days}
 time.sec,sec,秒,秒,ثانية,Sek,seg,sec,detik,sec,秒,초,sec,sek,seg,сек,วินาที,saniye,giây
+time.today,today,今天,今天,اليوم,heute,hoy,aujourd'hui,hari ini,oggi,今日,오늘,vandaag,dzisiaj,hoje,сегодня,วันนี้,bugün,hôm nay
+time.tomorrow,tomorrow,明天,明天,غدًا,morgen,mañana,demain,besok,domani,明日,내일,morgen,jutro,amanhã,завтра,พรุ่งนี้,yarın,ngày mai
+time.yesterday,yesterday,昨天,昨天,أمس,gestern,ayer,hier,kemarin,ieri,昨日,어제,gisteren,wczoraj,ontem,вчера,เมื่อวาน,dün,hôm qua
 title.about,About,关于,關於,حول,Über,Acerca de,À propos,Tentang,Informazioni,このアプリについて,정보,Over,O aplikacji,Sobre,О приложении,เกี่ยวกับ,Hakkında,Giới thiệu
 title.account,Account,账户,帳戶,حساب,Konto,Cuenta,Compte,Akun,Account,アカウント,계정,Account,Konto,Conta,Аккаунт,บัญชี,Hesap,Tài khoản
 title.add_phase,Add to database,添加到数据库,新增到資料庫,الإضافة إلى قاعدة البيانات,Zur Datenbank hinzufügen,Añadir a la base de datos,Ajouter à la base,Tambahkan ke basis data,Aggiungi al database,データベースに追加,데이터베이스에 추가,Aan database toevoegen,Dodaj do bazy,Adicionar à base de dados,Добавить в базу,เพิ่มลงฐานข้อมูล,Veritabanına ekle,Thêm vào cơ sở dữ liệu

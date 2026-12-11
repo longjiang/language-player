@@ -16,7 +16,8 @@
   the session deck is frozen against background syncing so a sync can no longer
   swap or remount the card being answered (2026-10-06); the new-card deck is
   selected and served **most-frequent-first** by dictionary difficulty level
-  instead of newest-saved-first (2026-11-08)
+  instead of newest-saved-first (2026-11-08); the next-review label is localized
+  on every runtime (2026-12-10)
 - **Created**: 2026-08-11
 - **ROADMAP Phase**: Phase 6: User Features
 
@@ -1432,6 +1433,15 @@ all key off the resolved mode rather than the raw selector value.
 - **All done**: "No more cards to review" + next review time (current
   behavior; no session stats or progress line — the blue/red/green header
   counts are the progress indicator).
+
+**The next-review label is fully localized (2026-12-10).** `formatNextDueLabel`
+(`packages/utils/src/format.ts`) renders a near day as the relative day word
+plus the clock time. That day word is a translation, not something Intl can be
+relied on to produce: Hermes (React Native) has no `Intl.RelativeTimeFormat`, so
+the label used to fall back to English "today"/"tomorrow" inside an otherwise
+Chinese/Japanese sentence. Both review pages now pass `time.today`,
+`time.tomorrow` and `time.yesterday` into the util; `Intl.RelativeTimeFormat`
+(browsers, Node) and finally the English word are fallbacks only.
 
 ### Loading states
 

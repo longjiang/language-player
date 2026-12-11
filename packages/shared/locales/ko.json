@@ -2033,7 +2033,10 @@
         "hours": "시간",
         "min": "분",
         "months_and_days": "{months}와(과) {days}",
-        "sec": "초"
+        "sec": "초",
+        "today": "오늘",
+        "tomorrow": "내일",
+        "yesterday": "어제"
     },
     "title": {
         "about": "정보",

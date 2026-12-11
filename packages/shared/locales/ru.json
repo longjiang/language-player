@@ -2033,7 +2033,10 @@
         "hours": "часы",
         "min": "мин",
         "months_and_days": "{months} и {days}",
-        "sec": "сек"
+        "sec": "сек",
+        "today": "сегодня",
+        "tomorrow": "завтра",
+        "yesterday": "вчера"
     },
     "title": {
         "about": "О приложении",
