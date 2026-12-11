@@ -212,6 +212,19 @@ transcript on mount and saves on every message change (web: `localStorage`;
 mobile: `AsyncStorage`). A **Clear conversation** button (shown when a session
 exists) resets and removes the stored copy.
 
+**Dialog sizing (mobile).** The mobile chat is a modal anchored near the top:
+its **top edge is fixed at 10% of the screen height** and never moves, while its
+**height follows the transcript** up to 80% of the screen, after which the
+transcript scrolls (`ReaderAskAiSheet.tsx` — the top inset reproduces the top
+edge the old fixed-height, centred box had, and the ceiling is derived from the
+height its backdrop box actually has, so the keyboard, which shrinks that box,
+shrinks the dialog with it).
+An empty chat is therefore a short dialog rather than a full-height one with
+dead space below the input, and a streamed answer grows the dialog downward
+instead of growing it symmetrically. The web dialog is still a fixed
+`h-[min(70vh,560px)]` (`reader-panel.tsx`) — a recorded parity gap, not a
+decision.
+
 ### 7.2 Notes reader "Corrective feedback"
 
 A button after Ask AI, on the notes reader only, opens a report on the whole
