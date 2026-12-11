@@ -303,8 +303,9 @@ Leaving the editor for the reader is also the moment an unwanted placeholder
 title is replaced by a real one:
 
 - **Trigger** — every Edit → Read switch: tapping the **Read** tab and
-  **Tokenize** alike. A note opened straight into Read is *not* auto-titled (no
-  switch happened). Web runs it in `handleTokenize` (the single exit from the
+  **Tokenize** alike. A note opened straight into Read — by selecting it, by
+  importing it, or by **pasting** it — is *not* auto-titled (no switch
+  happened). Web runs it in `handleTokenize` (the single exit from the
   editor — `ReaderPanel` routes its Read tab through `onTokenize`), mobile in
   `handleTabChange` off the critical path, so the tab switches immediately.
 - **Only for placeholders** — the title is replaced only while it still reads
@@ -446,3 +447,13 @@ has always drawn all three in one wrapping row
 wrapping row (`apps/mobile/app/(tabs)/(reading)/index.tsx`), so the three sit
 inline on a tablet and reflow onto a second line on a phone or under a longer
 locale's labels. The §"Notes Reader Default Screen" button list records the rule.
+
+## Revision (2026-12-11) — Mobile paste lands in the reader
+
+The **Paste** button on mobile created the note and opened it on **Edit**, so a
+pasted article had to be tokenized by hand; web has always opened it on **Read**
+(its paste handler sets `activeTab = 'read'`). Mobile now does the same: the
+paste handler saves the pasted text first, then switches to the reader, so the
+first page is already paginated. A pasted note therefore joins imported ones in
+the "opened straight into Read" case of § *Auto-title from the first line* — it
+is **not** auto-titled, because no Edit → Read switch happened.

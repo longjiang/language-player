@@ -370,9 +370,12 @@ export default function ReaderScreen() {
     }
   }, [l2Lang.code, notes, isWide, t]);
 
-  /** Paste button — create a new note from the clipboard text. The note is
-   *  saved before the note-change effect flips the reader into it, so the
-   *  pasted text is already in the note body when the editor opens. */
+  /** Paste button — create a new note from the clipboard text and land in the
+   *  reader, already tokenized. Web has always done this (its paste handler
+   *  sets `activeTab = 'read'`); mobile used to open the note in Edit and make
+   *  the user tap Read. The note is saved BEFORE the tab is set, so the reader
+   *  opens on the pasted text; a note opened straight into Read is not
+   *  auto-titled (no Edit → Read switch happened — SPEC-009). */
   const pasteClipboardIntoNewNote = useCallback(async () => {
     try {
       const content = await Clipboard.getStringAsync();
@@ -382,9 +385,10 @@ export default function ReaderScreen() {
       const id = await notes.createNote(t('msg.untitled_note'));
       if (id >= 0) {
         await notes.saveNote(id, content, '');
-        // Mark as a fresh create AFTER saving so the note-change effect keeps
-        // the editor open on this note (with its text) instead of read mode.
-        justCreatedRef.current = true;
+        setActiveTab('read');
+        log('[LP Mobile] notes reader: pasted note opened in the reader', {
+          noteId: id, chars: content.length,
+        });
       }
     } catch {
       setNotice(t('msg.no_text_in_clipboard'));
