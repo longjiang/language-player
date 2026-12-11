@@ -694,6 +694,12 @@ export default function ImageReaderPage() {
    */
   const [remoteImages, setRemoteImages] = useState<ShelfItem[]>([]);
   const [downloadingSha, setDownloadingSha] = useState<string | null>(null);
+  /** Which gallery card is drawn as current. A cloud image being downloaded is
+   *  the one the reader is showing (the pane is its loading state), so the image
+   *  that still holds `currentId` must not look selected beside it — otherwise
+   *  two thumbnails carry the highlight and the spinner looks like it landed on
+   *  the wrong one (SPEC-090 § Empty state & selection). */
+  const highlightedLocalId = downloadingSha ? null : currentId;
   const backfilledRef = useRef(false);
 
   useEffect(() => {
@@ -1587,10 +1593,12 @@ export default function ImageReaderPage() {
             bodyClassName="p-4"
           >
             <div className="flex flex-col items-center gap-3">
-              {/* Something is being fetched (the shelf list, or an image being
-                  downloaded): say so in the sidebar, otherwise a fresh device
-                  just sits on an empty rail with no sign of activity. */}
-              {(shelf.loading || downloadingSha) && (
+              {/* Nothing in the sidebar yet and the shelf list is still being
+                  read: say so rather than sitting empty. A download is NOT
+                  shown here — its own card carries the spinner, so this used to
+                  put a second "loading" placeholder above a list that was not
+                  empty at all (SPEC-090 § Sidebar). */}
+              {shelf.loading && sidebarRows.length === 0 && (
                 <div className="flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   <span>{t('msg.loading')}</span>
@@ -1621,13 +1629,13 @@ export default function ImageReaderPage() {
                       else selectImage(im.id);
                     }}
                     className={`group relative w-full cursor-pointer overflow-hidden rounded-lg border-2 transition-colors ${
-                      im.id === currentId ? 'border-primary' : 'border-border hover:border-muted-foreground/50'
+                      im.id === highlightedLocalId ? 'border-primary' : 'border-border hover:border-muted-foreground/50'
                     }`}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     {/* Retain the image's original aspect ratio (no forced 3:2 crop). */}
                     <img src={im.dataUrl} alt={im.title || im.name} className="block w-full h-auto" />
-                    {im.id === currentId && (
+                    {im.id === highlightedLocalId && (
                       <div className="absolute inset-0 ring-2 ring-inset ring-primary" />
                     )}
                     {im.converting && (

@@ -129,9 +129,13 @@ paginated reader, with a thumbnail sidebar for multi-image navigation. It is
   mobile `components/ui/sidebar` + `useSidebar`): a desktop persistent panel +
   a mobile slide-in sheet.
 - **A retrieval indicator**, the first thing in the sidebar: a spinner with
-  `msg.loading` while the shelf list is being read or an image is being
-  downloaded (mobile: the same, at the start of the rail). Without it a device
-  whose shelf is still loading shows an empty rail with no sign of activity.
+  `msg.loading` while the shelf list is being read **and the list is still
+  empty** (mobile: the same, at the start of the rail). Without it a device
+  whose shelf is still loading sits on an empty rail with no sign of activity.
+  It deliberately does **not** cover a download (revised 2026-12-10): the
+  downloading card carries that spinner itself (§ Empty state & selection), so
+  including the download here put a second "loading" tile at the far-left of a
+  rail that was not empty, next to the card that already showed one.
 - **One chronological list.** Local copies and online-only shelf images are
   interleaved in a **single** order by when the image was added, **latest at the
   bottom** — the sidebar reads downwards in time. Before this revision they were
@@ -145,8 +149,11 @@ paginated reader, with a thumbnail sidebar for multi-image navigation. It is
   there is. Equal stamps keep their existing order, so a multi-file drop stays in
   the order it was chosen.
 - Thumbnail list: a **single centered column of large thumbnails** with 16px
-  inner padding, **current image highlighted**. Clicking a non-current
-  thumbnail selects it; clicking the **current** thumbnail opens the preview.
+  inner padding, **exactly one thumbnail highlighted**: the image being read, or
+  — while a cloud image downloads — the card being loaded (the previous image
+  keeps the selection, but must not look selected beside the pending one;
+  revised 2026-12-10). Clicking a non-current thumbnail selects it; clicking the
+  **current** thumbnail opens the preview.
 - Below the last thumbnail, a dashed **"add next image"** tile holding
   **Select images** and **Paste** buttons.
 - Title bar: title (LLM title → file name) + sidebar toggle. There is **no**
@@ -614,6 +621,16 @@ on the error channel with its error name and message. See § Revision, 2026-12-0
 
 ## Revision
 
+- **One spinner and one highlight while a cloud image downloads
+  (2026-12-10)**: tapping an online-only image showed **two** spinners in the
+  sidebar — the retrieval tile at the far left (it was conditioned on
+  `shelf.loading || downloadingSha`) and the tapped card's own overlay — and the
+  highlight stayed on the previously selected image until the download
+  finished, so the spinner appeared to belong to the thumbnail after it. The
+  retrieval tile is now the empty-and-still-loading state only, and the tapped
+  card takes the highlight the moment the download starts (both apps; the
+  previous image is not drawn as current while a download is pending).
+  Governs § Sidebar and § Empty state & selection.
 - **A shelf image no longer spins forever, and a failed upload says why
   (2026-12-10)**: three defects from release 3.14.0, reported from a device. (1)
   Tapping an online-only image downloaded it and stopped: the row's OCR text was

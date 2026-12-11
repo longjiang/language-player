@@ -1106,6 +1106,12 @@ export default function ImageReaderScreen() {
   }, [images, remoteImages, shelf.items]);
 
   const [downloadingSha, setDownloadingSha] = useState<string | null>(null);
+  /** Which gallery card is drawn as current. A cloud image being downloaded is
+   *  the one the reader is showing (the pane is its loading state), so the image
+   *  that still holds `currentId` must not look selected beside it — otherwise
+   *  two thumbnails carry the highlight and the spinner looks like it landed on
+   *  the wrong one (SPEC-090 § Empty state & selection). */
+  const highlightedLocalId = downloadingSha ? null : currentId;
   const backfilledRef = useRef(false);
   useEffect(() => {
     if (!galleryReady || backfilledRef.current) return;
@@ -1563,9 +1569,12 @@ export default function ImageReaderScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingVertical: 12 }}
         >
-          {/* Something is being fetched (the shelf list, or an image being
-              downloaded): say so in the rail rather than sitting empty. */}
-          {(shelf.loading || downloadingSha) && (
+          {/* Nothing in the rail yet and the shelf list is still being read:
+              say so rather than sitting empty. A download is NOT shown here —
+              its own card carries the spinner (below), so this used to put a
+              second "loading" placeholder at the far left of a rail that was not
+              empty at all (SPEC-090 § Sidebar). */}
+          {shelf.loading && railRows.length === 0 && (
             <View className="flex-row items-center justify-center gap-1.5 rounded-lg border border-border bg-muted/40 px-3">
               <ActivityIndicator size="small" color={ICON_MUTED} />
               <Text className="text-[10px] text-muted-foreground">{t('msg.loading')}</Text>
@@ -1582,7 +1591,7 @@ export default function ImageReaderScreen() {
                 <Pressable
                   key={row.key}
                   onPress={() => selectImage(im.id)}
-                  className={`relative overflow-hidden rounded-lg border-2 ${im.id === currentId ? 'border-primary' : 'border-border'}`}
+                  className={`relative overflow-hidden rounded-lg border-2 ${im.id === highlightedLocalId ? 'border-primary' : 'border-border'}`}
                   accessibilityRole="button"
                   accessibilityLabel={im.name}
                 >
