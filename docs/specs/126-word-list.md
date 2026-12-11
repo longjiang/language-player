@@ -137,6 +137,12 @@ The word cards are laid out like the saved-words grid: one column on phones,
 (server-side `offset`/`limit`). There is no infinite scroll and no completion
 checkbox.
 
+**Rows are equal height on both clients.** A web CSS grid stretches its items
+to the row; mobile does the same by giving each card the row's height (the
+`DictionaryEntryCard` `grow` opt-in inside a stretched cell), so one long
+definition no longer leaves the neighbouring card's bottom edge ragged
+(amended 2026-12-11).
+
 ## Word card
 
 The grid renders `DictionaryEntryCard` in its compact variant, fed by the entry
@@ -180,10 +186,11 @@ asked for.
 
 Why server-side filtering and paging instead of SPEC-119's client-side model:
 the HSK lists are ~11k rows and the banded lists ~22k, which is too much to
-ship as a prop. The index is built once per process per (language, scale),
-cached, and invalidated when `dictionaries.db` / `word_frequency.db` change; the
-first banded request for a language builds that index (measured 5–28 s, see
-§ Risks), later ones are instant.
+ship as a prop. The index is built per (language, scale), cached in the process
+*and* on disk (`cache/word_list/<l2>-<scale>-<hash>.json.gz`), and invalidated
+when `dictionaries.db` / `word_frequency.db` change. A cold build is ~1.2 s for
+the biggest language and a cached read 0.03 s — see § Risks for the
+measurements and the 2026-12-11 fix that replaced the 5–28 s build.
 
 A language whose bands are missing returns `available: false` with HTTP 200
 rather than a 500, so a data rollback degrades to the empty state.
@@ -274,6 +281,12 @@ Reused rather than duplicated: `label.scale`, `label.level`, `label.all`,
   That blocked navigation for the whole round-trip, and a cold index build
   (measured up to ~23 s) could outlive the edge proxy and replace the document
   with a 504 — see § Risks and § Production verification.)*
+  **Mobile has no server render**, so before the first response there are no
+  usable controls: the first load shows only the centred spinner — no scale or
+  level pills, no keyword field, no advanced panel, no count line and no
+  view toggle (the pill row used to stretch into a full-height bar while it
+  waited). A later filter change keeps the current cards and adds the spinner
+  beside the count, same as web.
 - **Empty (no matches)**: "No words match" + **Clear filters**.
 - **Empty (language unsupported)**: a short notice and a link to the dictionary;
   the nav item is not rendered for that L2 at all.
@@ -373,23 +386,31 @@ None blocking.
   language except Chinese, a word's band is speculative (SPEC-124). The card
   badge already says so with its provenance; the Word List inherits that and
   must not imply exam placement.
-- **First-request latency (measured 2026-12-11).** The index is built on the
-  first request per process per (language, scale). A fresh process took 1.0 s
-  (ja), 1.3 s (ko), 5.2 s (fr), 5.4 s (de), 6.8 s (it), 6.9 s (en), 12.3 s (ru),
-  13.0 s (pt) and 22.2 s (es); HSK builds are 0.1–0.3 s. Production showed the
-  same range from a cold worker: `it` 14.2 s, `pt` 22.7 s, `nl` 27.5 s, `fr`
-  12.1 s. The cost is `_resolve_entries`, not the band read: ru spends 0.07 s
-  reading its 21,914 band rows and 13.7 s resolving 15,670 of them to full
-  dictionary entries to keep only headwords. The cache is per process, so every
-  deploy and every automated gunicorn worker recycle (`max_requests = 1000`
-  ± 100) starts cold again, and up to 4 workers each pay on their own first
-  request for a language.
-  Before the 2026-12-11 client-fetch change the web page awaited this build
-  during its server render; a 14–28 s build plus render time exceeded the edge
-  proxy's ~30 s inactivity timeout and returned the reported 504. The page no
-  longer waits on it, but the first visitor per language still does. Next step:
-  precompute the resolved index (SPEC-137's `band_word`) so the endpoint reads
-  it instead of resolving dictionary entries at request time.
+- **First-request latency — fixed 2026-12-11.** The index used to be built on
+  the first request per *process* per (language, scale), by resolving every head
+  through its dictionary into a full, enriched entry (`_resolve_entries`),
+  and production recycled each of its up to four gthread workers after 1000
+  requests (`gunicorn.conf.py` `max_requests`), so the build kept coming back.
+  Measured before the fix: a fresh process 1.0 s (ja), 1.3 s (ko), 5.2 s (fr),
+  5.4 s (de), 6.8 s (it), 6.9 s (en), 12.3 s (ru), 13.0 s (pt), 22.2 s (es);
+  production from a cold worker `it` 14.2 s / 14.7 s, `pt` 22.7 s, `nl` 27.5 s,
+  `fr` 12.1 s, `es` 28.2 s. Before the client-fetch change the web page awaited
+  that build during its server render, and a 14–28 s build plus render exceeded
+  the edge proxy's ~30 s inactivity timeout (the reported 504).
+  Two changes, same day:
+  1. the index resolves **ids only** (`batch_lookup_ids`, ~0.07 ms per head
+     instead of ~0.5 ms building an entry) — 9.3 s → 1.2 s for es, with the
+     same head set and the same entry ids on es/de/ja/ko/zh;
+  2. the built index is **persisted** (`cache/word_list/…json.gz`, keyed by the
+     row shape, language/scale and the source files' change token), so a worker
+     reads 0.03 s instead of rebuilding after a recycle or a deploy.
+  Residual: a data revision (a new `dictionaries.db` / `word_frequency.db`)
+  still costs one rebuild per language and scale — ~1–2 s for a banded
+  language, ~0.1 s for HSK — and `ru` still resolves through full entries
+  because its enrichment polyfills `part_of_speech`, which the vocabulary test
+  reads. `WORD_LIST_INDEX_CACHE=0` disables the file cache; the route logs
+  `[word-list] built index …` or `[word-list] index cache hit …` with the row
+  count and build time.
 - **The endpoint serves more languages than the app offers.** The serving band
   table holds slices for 39 languages (sampled on production: `ar`, `bg`, `nl`,
   `tr`, `vi` all answer `available: true` with rows), while
