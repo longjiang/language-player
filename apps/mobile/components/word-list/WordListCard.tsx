@@ -4,6 +4,13 @@ import type { WordListWord } from '@langplayer/shared';
 import { DictionaryEntryCard } from '@/components/dictionary/DictionaryEntryCard';
 import { useGlyphLang } from '@/hooks/use-glyph-lang';
 
+/**
+ * Cards fill the grid cell they sit in, so every card in a row shares the
+ * row's height (SPEC-126 § Grid). A stable object keeps the style prop from
+ * changing identity on every render.
+ */
+const FILL_CELL = { flexGrow: 1 } as const;
+
 interface WordListCardProps {
   word: WordListWord;
   l1Code: string;
@@ -52,6 +59,7 @@ export function WordListCard({ word, l1Code, l2Code, onPress }: WordListCardProp
       saveContext={{ form: word.head, text: word.head, textTitle: '' }}
       hideSourceName
       hideGoogleImages
+      rootStyle={FILL_CELL}
     />
   );
 }

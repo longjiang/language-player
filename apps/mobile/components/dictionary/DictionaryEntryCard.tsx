@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text } from 'react-native';
+import { View, Text, type StyleProp, type ViewStyle } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { Button } from '@/components/ui/button';
 import { router } from 'expo-router';
@@ -58,6 +58,12 @@ interface DictionaryEntryCardProps {
    * China and the second link is noise on a browsing grid.
    */
   hideGoogleImages?: boolean;
+  /**
+   * Extra style for the card root. The Word List grid uses it to make every
+   * card in a row fill the row's height (`flexGrow: 1`) so a short definition
+   * does not leave a ragged bottom edge next to a long one (SPEC-126 § Grid).
+   */
+  rootStyle?: StyleProp<ViewStyle>;
 }
 
 /** Cap a source title to 5 space-delimited words or 15 characters, whichever is shorter. */
@@ -120,6 +126,7 @@ export function DictionaryEntryCard({
   pronunciation: pronunciationOverride,
   hideSourceName = false,
   hideGoogleImages = false,
+  rootStyle,
 }: DictionaryEntryCardProps) {
   // Imperative `router` (not useRouter): the compact variant renders inside
   // sheets/dialogs (dictionary sidebar, popup) whose rendering context varies
@@ -325,6 +332,7 @@ export function DictionaryEntryCard({
           ? {}
           : { onPress: () => { onPress?.(entry); } })}
         className={`rounded-xl border border-border bg-card px-4 pt-4 pb-2${isHeadOnly ? '' : ' active:bg-muted'}`}
+        style={rootStyle}
       >
         {/* Head + alt + pronunciation + badges */}
         <View className="flex-row items-start">
