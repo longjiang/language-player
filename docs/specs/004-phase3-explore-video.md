@@ -30,6 +30,7 @@
 - **`VideoGrid`** — Responsive grid: 4 cols → 2 cols → 1 col
 - **`LevelFilter`** — CEFR pill selector: All / A1 / A2 / B1 / B2 / C1 / C2 / Native, color-coded. **Revised 2026-09-07**: adds a **Kids** pill (mutually exclusive with the level pills — selecting it shows recommended kids videos of all levels and clears the level; the feed requests `made_for_kids=1` with no level). The **default** feed sends `made_for_kids=0` so it excludes kids videos — they are only available through the Kids pill. A separate **"Exclude music & entertainment"** toggle below the pills (a shadcn/radix **Switch**, not a checkbox) flips the default feed (which now includes music/entertainment) to the discovery feed (`category_mode=discovery`). The dedicated Music & Entertainment page was removed.
 - **Explore page** — Real data fetching, loading skeleton cards (8-placeholder), error state with retry, empty state with suggestion, "Load More" button with spinner
+- **Unavailable videos** — a video whose YouTube cover image no longer exists (deleted/private) is dropped from the fetched page **before** the grid renders it, by probing the thumbnail's status ([SPEC-138](138-video-unavailability.md)). Applies to every `VideoGrid` surface (Explore, search, channel, my-channels) on web and mobile. A card that is still shown (watch-page queue) renders a muted film-off tile instead of a broken image.
 
 ### Part C: Video Player (`/[l1]/[l2]/watch/[videoId]`)
 

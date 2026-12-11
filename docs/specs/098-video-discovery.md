@@ -16,6 +16,7 @@
   - [ARCH-035 — Caption Selection](../arch/035-caption-selection.md) — how a candidate's transcript is chosen
   - [ARCH-003 — Python Backend Architecture](../arch/003-python-backend-architecture.md)
   - [SPEC-039 — Full Database Migration](039-full-database-migration-supabase.md) — § 5.8, the admin surface this joins
+  - [SPEC-138 — Unavailable video cards](138-video-unavailability.md) — the client-side complement: the feeds hide videos whose cover image 404s, which costs no Data API quota
 
 ## Overview
 

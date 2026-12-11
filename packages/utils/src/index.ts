@@ -451,3 +451,4 @@ export type {
   LevelTestChoiceValidation,
 } from './level-test-choices';
 export * from './epub-location';
+export * from './video-availability';
