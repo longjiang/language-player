@@ -162,6 +162,8 @@ The same package ships a self-contained browser UMD build that only needs a `<sc
 
 The bridge waits at most **1.5 s** for an in-flight warm, so the first visible line prefers the WebView without stalling the UI. Individual tokenize requests time out after **3 s**; init/warm times out after **30 s**.
 
+**SPEC-139 corrections are server-side.** The online path (`lemmatizeText()` → `/lemmatize-normalized` → `_normalize_spacy`) applies the audited lemma-correction layer on read. The local fallback above does not: offline lemmas come from the downloaded lemma table, which carries the same corrected order for audited surfaces (`LEMMA_TABLE_VERSION` 3). A language without a downloaded table keeps the Snowball/surface behaviour described below.
+
 ---
 
 ## Lifecycle & Reset

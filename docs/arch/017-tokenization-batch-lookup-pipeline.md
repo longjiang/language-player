@@ -5,7 +5,7 @@
 - **Feature**: Lemmatization, dictionary batch lookup, and request optimization strategies
 - **Status**: active (maintained)
 - **Created**: 2026-07-26
-- **Updated**: 2026-09-02 — web cross-boundary retokenization (split stage + fragment re-lemmatization) added to the token-rendering architecture
+- **Updated**: 2026-12-11 — SPEC-139 read-path lemma corrections added to the lemmatization layer
 - **ROADMAP Phase**: Cross-cutting (all phases)
 - **Scope**: Web (Next.js), Mobile (React Native/Expo), Python (Flask)
 - **See also**: [SPEC-019: Mobile Tokenization & Batch Lookup Completion](../specs/019-mobile-tokenization-batch-lookup-completion.md) — mobile gap closure plan
@@ -106,6 +106,25 @@ Response:
 5. `TokenizedText` checks the cache before falling back to per-line `POST /lemmatize-normalized`
 
 The MD5 key scheme means two subtitle lines with identical text share one cache entry across the entire transcript. On the server, `load_from_lemmatized_subs_cache` / `save_to_lemmatized_subs_cache` persist results to disk so subsequent requests for the same video are instant.
+
+### Lemma corrections (SPEC-139)
+
+All three lemmatization endpoints return tokens produced by
+`lemmatize_unified.lemmatize()`, and the spaCy normalizer applies the audited
+correction layer there (`lemma_corrections.apply_corrections`):
+
+- **Single + batch** (`/lemmatize-normalized`, `/lemmatize-normalized/batch`):
+  each text is lemmatized through the same pipeline, so both get corrected
+  lemmas. The batch endpoint is a loop over `lemmatize()` — there is no
+  separate path to keep in sync.
+- **Video** (`/lemmatize-video-normalized`): cached raw lines are normalized on
+  read, so the correction applies to existing whole-video cache entries
+  without a rebuild.
+- **Schema**: unchanged. A corrected token still carries `lemmas[]`; SPEC-139
+  may append a second analysis (e.g. `estampado` → `[estampado, estampar]`).
+
+See [ARCH-016](016-server-tokenization.md#lemma-corrections-spec-139-implemented-2026-12-11)
+and [SPEC-139](../specs/139-lemma-validation-and-multi-analysis.md).
 
 ### Response Shape
 

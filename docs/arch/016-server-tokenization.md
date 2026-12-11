@@ -7,10 +7,10 @@
 - **Type**: as-built
 - **Status**: accepted
 - **Created**: 2026-07-26
-- **Last Updated**: 2026-09-06
+- **Last Updated**: 2026-12-11
 - **ROADMAP Phase**: Cross-cutting (backend NLP)
 - **Scope**: `zerotohero-python-server/` (Flask, active)
-- **Source files**: `zerotohero-python-server/lemmatize_*.py`, `routes/text_routes.py`, `utils_nlp.py`, `utils_cache.py`, `romanize.py`, `app_directus.py`
+- **Source files**: `zerotohero-python-server/lemmatize_*.py`, `lemma_corrections.py`, `data/lemmatization-corrections/*.json`, `routes/text_routes.py`, `utils_nlp.py`, `utils_cache.py`, `romanize.py`, `app_directus.py`
 
 ---
 
@@ -161,6 +161,7 @@ Every `POST /lemmatize-normalized` request flows through `lemmatize_unified.lemm
 
 3. NORMALIZATION
    ├── _normalize() dispatches to the correct per-lemmatizer normalizer
+   ├── SPEC-139: _normalize_spacy() applies audited lemma corrections first
    ├── Converts raw format → unified schema:
    │   { "tokens": [{ "text": str, "lemmas": [{ "lemma": str, "part_of_speech": str }],
    │                  "pronunciation": str | null }] }
@@ -184,6 +185,30 @@ Every `POST /lemmatize-normalized` request flows through `lemmatize_unified.lemm
 6. RESPONSE
    └── JSON with "tokens" key in unified schema
 ```
+
+### Lemma corrections (SPEC-139, implemented 2026-12-11)
+
+Before a spaCy token becomes a unified token, `_normalize_spacy()` calls
+`lemma_corrections.apply_corrections(raw, l2)` ([`lemma_corrections.py`](../../zerotohero-python-server/lemma_corrections.py)).
+The layer:
+
+- validates the engine lemma against the language's LemmatizationList lemma
+  column (loaded once per worker, ~6 MB for `es`);
+- applies audited entries from
+  `data/lemmatization-corrections/<l2>.json`:
+  - `primary` **replaces** an invalid lemma (and can override
+    `part_of_speech`, e.g. a verb form spaCy tagged `PROPN`);
+  - `add` **appends** a second analysis without replacing the engine lemma
+    (the adjective/participle + verb case).
+- is **fail-open** and **read-path**: the per-text and whole-video caches still
+  store the engine's raw output, and the correction runs after retrieval, so
+  existing cached content is fixed without a cache rebuild;
+- is hooked into `_normalize_spacy()` only. Spanish is the first data set;
+  other spaCy languages are covered by the same mechanism once audited data
+  exists.
+
+See [SPEC-139](../specs/139-lemma-validation-and-multi-analysis.md) for the
+failure classes, data contract and language coverage.
 
 ### The LEMMATIZER_REGISTRY
 
@@ -548,6 +573,9 @@ never served.
 [{"word": "The", "lemma": "the", "pos": "DET"}, ...]
 ```
 
+SPEC-139 may add a `lemmas` list (and override `lemma`/`pos`) before
+normalization; `_normalize_spacy()` consumes `t["lemmas"]` when present.
+
 **How it works**:
 1. Lazy-load spaCy models (kept in memory after first use)
 2. `spacy.prefer_gpu()` for GPU acceleration
@@ -753,6 +781,8 @@ cache/lemmatization/{lemmatizer_name}/{lang_code}/{md5_hash}
 - **Value**: JSON-serialized raw lemmatizer output (not normalized)
 - **Scope**: Local disk only
 - **Invalidation**: Manual deletion only
+- **SPEC-139**: corrections run **after** this cache is read; raw cached output
+  is not rewritten, so a correction takes effect without deleting entries.
 
 Each lemmatizer module calls `load_from_lemmatization_cache()` before processing and `save_to_lemmatization_cache()` after. The cache is checked at the lemmatizer level, before normalization.
 
@@ -1115,3 +1145,5 @@ These 21 languages only have Simplemma available among the general-purpose token
 - **ADR-0018**: Tokenizer selection — prefer Simplemma/LemmatizationList over spaCy
 - **ARCH-004**: Python dictionary database schema (dictionary lookups consume tokenized text)
 - **SPEC-013**: Mobile offline dictionary (mobile app consumes server tokenization)
+- **SPEC-139**: Server lemma validation and multi-analysis corrections (read-path correction layer)
+- **ARCH-038**: Inflectors — forward form generation (why inflectors are not a validity lexicon)

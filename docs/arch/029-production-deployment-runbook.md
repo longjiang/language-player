@@ -303,6 +303,81 @@ systemctl --user restart gunicorn
 Restart with the previous dependency set if a new requirement broke the app
 (`pip install -r requirements.txt` again after checkout).
 
+### 3.4 Lemma corrections (SPEC-139)
+
+The correction layer ships **in git** — no generated artifact to copy:
+
+- `zerotohero-python-server/lemma_corrections.py`
+- `zerotohero-python-server/data/lemmatization-corrections/es.json` (small, committed)
+- `data/lemmatization-lists/lemmatization-es.txt` (already on the host)
+
+Deploy with the normal pull + restart — **no `pip install` change** and no
+database migration:
+
+```bash
+cd /home/dh_rqe96h/zerotohero-python
+git pull
+systemctl --user restart gunicorn
+```
+
+The restart is required even though only data changed: each gunicorn worker
+loads the correction JSON and the 67,739-lemma lexicon lazily and caches them
+for its lifetime.
+
+**Do not purge caches.** The layer is read-path: the per-text
+`spacy-trim-v2` raw entries and the whole-video `lemmatized_subs/spa/*` raw
+entries still contain the old lemmas, but `/lemmatize-normalized`,
+`/lemmatize-normalized/batch`, and `/lemmatize-video-normalized` normalize on
+read and therefore return the corrected lemmas. Do **not** add `spa` to the
+`v3/` cache namespace for this change; that is only for rewriting raw output.
+
+Verify on the host:
+
+```bash
+curl -s https://pythonvps.zerotohero.ca/lemmatize-normalized \
+  -H 'Content-Type: application/json' \
+  -d '{"text":"las comisarías que omitirán el pago","l2":"es"}' \
+  | python3 -c "
+import json,sys
+t=[x for x in json.load(sys.stdin)['tokens'] if x['text']=='omitirán'][0]
+print([(l['lemma'], l['part_of_speech']) for l in t['lemmas']])"
+# [('omitir', 'VERB')]
+
+curl -s https://pythonvps.zerotohero.ca/lemmatize-normalized \
+  -H 'Content-Type: application/json' \
+  -d '{"text":"Piel disecada de pollo","l2":"es"}' \
+  | python3 -c "
+import json,sys
+t=[x for x in json.load(sys.stdin)['tokens'] if x['text']=='disecada'][0]
+print([(l['lemma'], l['part_of_speech']) for l in t['lemmas']])"
+# [('disecado', 'ADJ'), ('disecar', 'VERB')]
+```
+
+Also confirm a **cached** video is corrected without a rebuild: open a Spanish
+video whose subtitle contains `omitirán` (or call
+`/lemmatize-video-normalized?video_id=…&lang=es`) and check the returned token
+lemmas. If the normalized response still shows `omitier`, the worker did not
+restart or the JSON did not arrive.
+
+**Offline table.** The export endpoint now emits the corrected order:
+`omitirán → [omitir]`, `estampado → [estampado, estampar]`,
+`disecada → [disecado, disecar]`. `LEMMA_TABLE_VERSION` is `3` in the mobile
+app, but that constant is compiled into the app: existing v2 installs will not
+force a re-download until they pick up the new build. Server-side correction is
+immediate; offline parity for existing installs is gated on the next mobile
+release (section 4).
+
+Rollback:
+
+```bash
+cd /home/dh_rqe96h/zerotohero-python
+git checkout <previous-good-commit>
+systemctl --user restart gunicorn
+```
+
+No cache cleanup is needed on rollback either; the old raw caches were never
+modified.
+
 ---
 
 ## 4. Apple App Store (iOS)

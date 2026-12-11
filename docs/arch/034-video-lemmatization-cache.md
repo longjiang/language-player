@@ -178,6 +178,7 @@ a whole-video entry at **insert time**, before the video is ever watched:
 | No remote→local copy-back on a remote hit | Avoids write amplification and keeps local disk small; the cost is remote latency on every read of an offloaded entry. |
 | Version the namespace per language (`v2/`), not globally | Only `kor` and `lzh` changed output format; a global bump would discard every other language's cache for nothing. |
 | Decode HTML entities **before** hashing | The client hashes decoded text; the server must produce the same keys or every lookup misses (SPEC-091). |
+| Apply SPEC-139 corrections **during normalize**, not in the raw cache | Audited lemma fixes (`omitirán → omitir`, `estampado + estampar`) reach existing raw entries without a `spa` namespace bump; raw consumers keep the engine output, and normalized endpoints are corrected on every read. |
 
 ---
 
@@ -195,6 +196,14 @@ The two server-side keys are easy to confuse. A whole-video entry is
 `lemmatized_subs/kor/67`; a per-line entry is
 `lemmatization/kiwi/kor/9f2c…`. They live in different buckets and are written
 by different code paths.
+
+**SPEC-139 corrections are read-path.** `normalize_by_lang()` applies the
+audited lemma-correction layer after reading the raw entry, so a Spanish video
+cached before SPEC-139 still returns `omitir` for `omitirán` and the
+`estampado` + `estampar` pair. The raw cache is never rewritten; only the
+normalized response changes. A `v3` namespace bump is therefore **not** needed
+for the correction layer (it is still the mechanism for a genuine raw-format
+change).
 
 ---
 

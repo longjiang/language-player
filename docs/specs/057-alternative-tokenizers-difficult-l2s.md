@@ -310,13 +310,24 @@ tagger+lemmatizer-only configuration.
    directly: de 5/5, it 5/5, es 4/5 (`considerárseles` still wrong — needs
    an `attribute_ruler` rule or table entry). LemmatizationList remains the
    transitional offline-table source for mobile.
+   **2026-12-11 — SPEC-139 correction layer implemented (Spanish v1).** The
+   `es_core_news_sm` model also produces `omitirán → omitier`, `disecada →
+   disecado` (verb lost), and similar forms even though the corpus hard spots
+   above pass. A read-path layer (`lemma_corrections.py` +
+   `data/lemmatization-corrections/es.json`) now validates the lemma against
+   the Spanish TSV lemma column and applies audited `primary`/`add` entries;
+   the offline export and mobile table v3 use the same data. The audit for
+   de/it (and the wider video-path set) remains.
 2. **Remaining — table curation (no new dependencies).** Add
    `considerárseles→considerar` and the missing German forms to the TSVs for
    offline parity until spaCy-backed tables land.
 3. **Pending — regenerate mobile lemma tables** from the trimmed spaCy
    engine (ADR-0029) so offline headwords match the server's POS-aware
    output. Until then `/lemmatization/export` serves the existing TSVs
-   (transitional `SPACY_TSV_EXPORT_LANGS`).
+   (transitional `SPACY_TSV_EXPORT_LANGS`). **Do not regenerate from raw
+   spaCy without SPEC-139 corrections** — that would copy `omitier` and drop
+   the participle verbs into the offline table. The export already applies
+   the correction map; `LEMMA_TABLE_VERSION` is 3.
 
 ### 4.7 Thai (th) — B in v2, target A
 

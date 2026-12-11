@@ -6,7 +6,7 @@
 - **Type**: reference
 - **Status**: draft
 - **Created**: 2026-08-13
-- **Last Updated**: 2026-12-09
+- **Last Updated**: 2026-12-11
 - **ROADMAP Phase**: Cross-cutting (all phases)
 - **Scope**: Web (active), Admin (active), Mobile (active), Chrome Extension (active), Classic Nuxt (reference), Flask backend
 - **See also**:
@@ -1323,6 +1323,71 @@ the terminal only shows the two startup lines.
 - Always use `python3.10`, never bare `python` / `python3`
 - After killing Flask, the reloader child can keep the port:
   `lsof -ti:5001 | xargs kill -9`
+
+### Lemma corrections (SPEC-139)
+
+The audited lemma-correction layer is server-side and file-backed; there is
+**no database migration**. Three files matter:
+
+| File | Role |
+|---|---|
+| `zerotohero-python-server/lemma_corrections.py` | Loads the data, applies replacements/additions in `_normalize_spacy` |
+| `zerotohero-python-server/data/lemmatization-corrections/es.json` | The audited entries (surface → `primary` / `add`) |
+| `zerotohero-python-server/data/lemmatization-lists/lemmatization-es.txt` | The lemma column is the validity lexicon (already present) |
+
+Start Flask exactly as above. The first Spanish lemmatization request per
+worker loads the JSON and builds the 67,739-lemma set (~0.2 s, once per
+process). **The debug reloader watches `.py` files, not JSON/TSV** — after
+editing `es.json`, restart Flask (or touch a `.py` file) or the per-process
+cache keeps serving the old entries.
+
+Verify (these are the SPEC-139 fixtures):
+
+```bash
+curl -s http://127.0.0.1:5001/lemmatize-normalized \
+  -H 'Content-Type: application/json' \
+  -d '{"text":"las comisarías que omitirán el pago","l2":"es"}' \
+  | python3.10 -c "
+import json,sys
+t=[x for x in json.load(sys.stdin)['tokens'] if x['text']=='omitirán'][0]
+print([(l['lemma'], l['part_of_speech']) for l in t['lemmas']])"
+
+curl -s http://127.0.0.1:5001/lemmatize-normalized \
+  -H 'Content-Type: application/json' \
+  -d '{"text":"Piel disecada de pollo","l2":"es"}' \
+  | python3.10 -c "
+import json,sys
+t=[x for x in json.load(sys.stdin)['tokens'] if x['text']=='disecada'][0]
+print([(l['lemma'], l['part_of_speech']) for l in t['lemmas']])"
+```
+
+Expected: `[('omitir', 'VERB')]` and
+`[('disecado', 'ADJ'), ('disecar', 'VERB')]`. `estampado` behaves the same way
+as `disecada` (`estampado` + `estampar`).
+
+Tests (no server start needed):
+
+```bash
+cd zerotohero-python-server
+python3.10 -m pytest test_lemma_corrections.py -q
+```
+
+Offline-export check (the mobile table is built from the same data):
+
+```bash
+cd zerotohero-python-server
+python3.10 -c "
+import lemmatize_export as le
+t = le.export_table('es')['table']
+print(t['omitirán'], t['estampado'][:2], t['disecada'][:2])"
+# ['omitir'] ['estampado', 'estampar'] ['disecado', 'disecar']
+```
+
+The mobile app's `LEMMA_TABLE_VERSION` is now `3`; a v2 install re-downloads
+the corrected table after the next app build (not on a server deploy alone).
+
+> ⚠️ Starting/stopping Flask remains the user's job — the commands above are
+> for you to run or hand to the user; an agent must not start the server.
 
 ---
 
