@@ -245,8 +245,11 @@ mobile `apps/mobile/app/(tabs)/(reading)/index.tsx`:
     and if **more than one** was imported the side panel also opens. Imported
     notes carry an **"Imported" badge** in the notes list for the rest of the
     session (cleared on reload/restart — session-only, no data-model change).
-  - **Paste** — creates a new note with the clipboard text; **Ctrl/Cmd-V**
-    (web) does the same while no note is open
+  - **Paste** — creates a new note with the clipboard text and opens it on
+    **Read** (tokenized immediately); **Ctrl/Cmd-V** (web) does the same while
+    no note is open. Because that path has no Edit → Read switch, the note is
+    **auto-titled from the pasted text** explicitly (see § *Auto-title from the
+    first line*) — a pasted note never keeps the "Untitled" placeholder.
   - **The notes list** — there is **no** button of its own in the drop zone.
     The title bar's sidebar toggle carries the `action.list_all_notes` label on
     this screen (see §"Zone 1: Title Bar") and opens the notes side panel
@@ -306,11 +309,14 @@ Leaving the editor for the reader is also the moment an unwanted placeholder
 title is replaced by a real one:
 
 - **Trigger** — every Edit → Read switch: tapping the **Read** tab and the
-  **Read** button below the editor alike. A note opened straight into Read — by
-  selecting it, by importing it, or by **pasting** it — is *not* auto-titled (no
-  switch happened). Web runs it in `handleTokenize` (the single exit from the
-  editor — `ReaderPanel` routes its Read tab through `onTokenize`), mobile in
-  `handleTabChange` off the critical path, so the tab switches immediately.
+  **Read** button below the editor alike — **and the Paste action**, which lands
+  the note in the reader with no switch at all (both apps arm a one-shot title
+  pass for the pasted note id). A note opened straight into Read by *selecting*
+  or *importing* it is **not** auto-titled: no switch happened, and an imported
+  note keeps its file name. Web runs the switch case in `handleTokenize` (the
+  single exit from the editor — `ReaderPanel` routes its Read tab through
+  `onTokenize`), mobile in `handleTabChange` off the critical path, so the tab
+  switches immediately.
 - **Only for placeholders** — the title is replaced only while it still reads
   as `msg.untitled_note` in the current interface language, the English
   `Untitled`, or is empty. A title the user typed is never overwritten, and a
@@ -470,3 +476,15 @@ textarea and that row is **gone** (web has none — the textarea's own margin is
 the separation), and the second button reads **Read** instead of **Tokenize** on
 both platforms, with the Read tab's icon — it is the Edit → Read switch, not a
 separate "tokenize" step, and the tab/button pair now names it the same way.
+
+## Revision (2026-12-11) — Pasted notes are auto-titled
+
+Pasting creates a note and opens it straight in the reader, and a note opened
+straight into Read is normally *not* auto-titled (no Edit → Read switch — see
+§ *Auto-title from the first line*). For Paste that rule left the note stuck on
+the "Untitled" placeholder forever, so **the Paste action is now the second
+auto-title trigger**: both apps arm a one-shot pass for the pasted note id and
+title it from the first line of the pasted text once that text is the note's body
+(web `apps/web/src/app/[l1]/[l2]/reader/page.tsx`, mobile
+`apps/mobile/app/(tabs)/(reading)/index.tsx`). Imported notes are unchanged —
+they keep their file name.

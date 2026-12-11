@@ -255,6 +255,11 @@ export default function ReaderPage() {
   /** Browse button — open the multi-select file picker. */
   const handleBrowse = useCallback(() => fileInputRef.current?.click(), []);
 
+  /** A pasted note opens straight into Read (no Edit → Read switch), so the
+   *  auto-title every switch performs is triggered for it by the effect below
+   *  once the pasted body is in place. */
+  const pendingPasteTitleNoteIdRef = useRef<number | null>(null);
+
   /** Paste button — create a new note from the clipboard text. */
   const pasteClipboardIntoNewNote = useCallback(async () => {
     try {
@@ -268,6 +273,7 @@ export default function ReaderPage() {
       setText(created.text || text); setTranslation(''); setTitle(created.title || t('msg.untitled_note'));
       setCurrentNoteId(created.id); setDirty(false); setActiveTab('read');
       setInitialLocation(null);
+      pendingPasteTitleNoteIdRef.current = created.id;
       router.replace(`/${l1.code}/${l2.code}/reader?noteId=${created.id}`, { scroll: false });
     } catch {
       setNotice(t('msg.no_text_in_clipboard'));
@@ -394,6 +400,16 @@ export default function ReaderPage() {
       logwarn(`[LP Web] notes reader: auto-title save failed noteId=${currentNoteId}`, e?.message ?? e);
     }
   }, [currentNoteId, text, title, t, handleLemmatize]);
+
+  /** Paste lands the note straight in the reader, so the auto-title runs for it
+   *  here instead of on a tab switch. Fires once, when the pasted body is the
+   *  open note's body, and clears itself. */
+  useEffect(() => {
+    const id = pendingPasteTitleNoteIdRef.current;
+    if (id == null || currentNoteId !== id || !text.trim()) return;
+    pendingPasteTitleNoteIdRef.current = null;
+    void autoTitleNote();
+  }, [currentNoteId, text, autoTitleNote]);
 
   // The Read tab and the Tokenize button both land here — the only way out of
   // the editor (ReaderPanel routes its Read tab through onTokenize).

@@ -257,6 +257,17 @@ export default function ReaderScreen() {
     }
   }, [notes, t, text, l2Lang.code]);
 
+  /** Paste lands the new note straight in the reader (no Edit → Read switch),
+   *  so the auto-title every switch performs has to be triggered for it once
+   *  the pasted body is the note's body. Cleared the moment it fires. */
+  const pendingPasteTitleNoteIdRef = useRef<number | null>(null);
+  useEffect(() => {
+    const id = pendingPasteTitleNoteIdRef.current;
+    if (id == null || notes.currentNoteId !== id || !text.trim()) return;
+    pendingPasteTitleNoteIdRef.current = null;
+    void autoTitleNote();
+  }, [notes.currentNoteId, text, autoTitleNote]);
+
   /** The ONLY way the Edit/Read tab moves — an explicit user action (tapping a
    *  tab, or Tokenize). Nothing else may switch it (see the editor-session
    *  effect above). Logged so an implicit switch is visible in the logs.
@@ -386,6 +397,9 @@ export default function ReaderScreen() {
       if (id >= 0) {
         await notes.saveNote(id, content, '');
         setActiveTab('read');
+        // Title it from the pasted text (the effect above fires once the body
+        // is in the note); a pasted note has no Edit → Read switch to do it.
+        pendingPasteTitleNoteIdRef.current = id;
         log('[LP Mobile] notes reader: pasted note opened in the reader', {
           noteId: id, chars: content.length,
         });
