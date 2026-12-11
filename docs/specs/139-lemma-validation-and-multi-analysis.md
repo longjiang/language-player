@@ -1,0 +1,414 @@
+# SPEC-139 — Server Lemma Validation and Multi-Analysis Corrections
+
+## Metadata
+
+- **Spec ID**: SPEC-139
+- **Feature**: A server-side post-correction layer that validates every tokenizer-produced lemma against a lexicon and can attach a second analysis to a token (e.g. the verb behind an adjectival participle). Fixes Spanish `omitirán → omitier` (not a word) and `estampado → estampado` (missing `estampar`), and is designed to cover every language that can hit the same failure classes.
+- **Status**: **proposed (unimplemented)** — this document specifies the work; no runtime code exists for it yet.
+- **Created**: 2026-12-11
+- **ROADMAP Phase**: Phase 9 — Backend Consolidation (cross-cutting NLP; dictionary-visible)
+- **Governing decisions**: [ADR-0018](../adr/0018-tokenizer-prefer-simplemma-over-spacy.md) (tokenizer ordering), [ADR-0029](../adr/0029-registry-single-source-of-truth.md) (registry is the single source of truth), [ARCH-016](../arch/016-server-tokenization.md) (unified token schema: `lemmas[]`, first entry is the primary analysis)
+- **Related specs**: [SPEC-057](057-alternative-tokenizers-difficult-l2s.md) §4.6 (trimmed spaCy for de/es/it), [SPEC-132](132-popup-dictionary-all-lemmas.md) (popup looks up every lemma analysis), [SPEC-125](125-popup-dictionary-surface-entry.md) (surface entry), [SPEC-018](018-local-tokenization-mobile.md) (offline lemma tables), [SPEC-061](061-video-lemmatization-supabase-cache.md) / [ARCH-034](../arch/034-video-lemmatization-cache.md) (whole-video cache), [SPEC-106](106-derived-data-maintenance.md) (derived data)
+- **Reported**: mobile iPad, document reader + video subtitles, 2026-12-11
+
+---
+
+## Overview
+
+The unified pipeline trusts the language engine's lemma. For rule-based engines that is unsafe: a generated candidate can be a non-word, and a POS-aware engine can legitimately pick one analysis while dropping another that a learner needs. The two reported Spanish cases are:
+
+| Surface | Engine output | Why it is wrong for the product |
+|---|---|---|
+| `omitirán` | lemma `omitier` | Not a Spanish word. The dictionary then AI-generates a card for `omitier` that says it is probably a misspelling of `omitir`. |
+| `estampado` | lemma `estampado` (ADJ) | Valid adjective, but the popup never receives `estampar`, so the verb card the learner expects cannot appear (SPEC-132 can only look up analyses the tokenizer supplied). |
+
+This spec proposes a **correction layer at the normalization boundary**: the tokenizer remains the segmentation/POS engine, but its lemma output is validated against a per-language lexicon and amended from audited data before the unified response (and the offline export) is produced.
+
+The layer is deliberately **read-path**, not engine-path. Both the per-text lemma cache and the whole-video cache store the tokenizer's raw output and normalize on read ([`app_directus.py`](../../zerotohero-python-server/app_directus.py) calls `normalize_by_lang(..., lemmatizer_module=...)` per cached line). Correcting in the normalizer therefore fixes existing cached content without a cache purge — which is the difference between a one-day fix and a multi-day backfill.
+
+---
+
+## Evidence (2026-12-11)
+
+Reproduced locally with the server's installed engine — spaCy 3.7.5, `es_core_news_sm` 3.7.0, trimmed pipeline:
+
+```
+omitirán  → omitier   VERB   Mood=Ind|Number=Plur|Person=3|Tense=Fut|VerbForm=Fin
+omitirá   → omitier   VERB
+omitieron → omiteír   VERB
+omitiría  → omitier   VERB
+omitir    → omitir    VERB   (infinitive is fine)
+partirán  → partir    VERB   (other -ir verbs are fine)
+estampado → estampado ADJ    Gender=Masc|Number=Sing|VerbForm=Part
+```
+
+Root cause of `omitier`: spaCy's Spanish lemmatizer is rule-based and, for future 3pl, proposes `rán → er` (`omitier`, the -er rule) and `án → ∅` (`omitir`). It filters candidates against a 2,277-entry verb lemma index — and **`omitir` is not in that index** (`partir`, `vivir` are). With no valid candidate, it returns the rule candidates in order and the first one wins. `token.lemma_` is then the only lemma stored ([`lemmatize_spacy.py`](../../zerotohero-python-server/lemmatize_spacy.py) `lemmatize()`), and `_normalize_spacy()` emits exactly one analysis ([`lemmatize_unified.py`](../../zerotohero-python-server/lemmatize_unified.py)).
+
+Root cause of the missing `estampar`: `estampado` is tagged `ADJ` (`VerbForm=Part`). The adjective lemmatizer returns the adjective lemma, which is a real headword, so the engine is not "wrong" — it simply never offers the verb analysis. The server normalizer keeps one analysis, and the popup only looks up what it receives.
+
+Both reported surfaces map correctly in the Spanish LemmatizationList TSV:
+
+```
+omitir   → omitirán
+estampar → estampado, estampada
+```
+
+So the data needed to correct both cases already exists server-side; it is just not applied to the online path.
+
+### Why the offline dictionary is not the cause
+
+If the offline path had produced these tokens, the lemma line would read `omitir` (TSV) or `omit` (Snowball), and `estampar` (TSV). The observed `omitier` is unique to the trimmed spaCy model. Spanish has no dictionary segmentation (`TOKENIZER_CONFIG.es` = snowball + lemma table), and the offline dictionary never selects lemmas. The reported screenshots are the server path.
+
+---
+
+## Scope — every language that can hit these failure classes
+
+### Failure classes
+
+| ID | Class | Description | Engines exposed |
+|---|---|---|---|
+| **F1** | Invalid/incorrect primary lemma | Rule-generated candidate is not a word, or a real word that is the wrong lemma for the surface | Rule-based lemmatizers: spaCy `rule` mode (de/es/it/hr); any future rule engine |
+| **F2** | Lost secondary analysis | Engine picks one POS analysis and the other valid analysis (usually verb vs adjective/participle, or homograph) is never emitted | Every engine that returns one lemma: spaCy, Simplemma, LemmatizationList (first candidate), kuromoji |
+| **F3** | Context-dependent errors | Even POS-aware engines mis-tag (es `omitía → NOUN`, `considerárseles → considerársel`; it `corsi` as ADJ) | spaCy de/es/it/hr |
+| **F4** | Online/offline divergence | Offline table ordering/multiplicity differs from the online engine's output | All languages with `hasLemmaTable` |
+
+### A. Online text path (`LEMMATIZER_REGISTRY`)
+
+Source: [`lemmatize_unified.py`](../../zerotohero-python-server/lemmatize_unified.py) lines 128–170.
+
+| l2 | Engine | F1/F2 exposure | Lexicon available for validation |
+|---|---|---|---|
+| `de` | spaCy `de_core_news_sm` (trimmed) | Yes | `lemmatization-de.txt` |
+| `es` | spaCy `es_core_news_sm` (trimmed) | **Yes — reported** | `lemmatization-es.txt` |
+| `it` | spaCy `it_core_news_sm` (trimmed) | Yes | `lemmatization-it.txt` |
+| `hr` | spaCy `hr_core_news_sm` | Yes | **None** (no LemmatizationList, no Simplemma coverage) |
+| `hi` / `hin` | spaCy `xx_ent_wiki_sm` | No — model has no lemmatizer (surface fallback) | n/a |
+
+### B. Video path (`utils_nlp.tokenizers`)
+
+Source: [`utils_nlp.py`](../../zerotohero-python-server/utils_nlp.py) lines 6–31. The whole-video cache is built by `lemmatizer_by_lang()`, which resolves **spaCy** for all of the following. Their video lemmas are therefore exposed to F1/F2 even when the text endpoint uses a different engine. Raw cache is normalized with `_normalize_spacy()` on read.
+
+| l2 | Text-path engine | Lexicon source |
+|---|---|---|
+| `ca` | LemmatizationList | TSV |
+| `da` | Simplemma | Simplemma data (exportable) |
+| `de` | spaCy | TSV |
+| `el` | Simplemma | Simplemma data (already exported, `lemmatization-el-simplemma.txt`) |
+| `en` | LemmatizationList | TSV |
+| `es` | spaCy | TSV |
+| `fi` | Simplemma | Simplemma data (export capped at 50k rows) |
+| `fr` | LemmatizationList | TSV |
+| `hr` | spaCy | **None** |
+| `it` | spaCy | TSV |
+| `lt` | Simplemma | Simplemma data |
+| `mk` | Simplemma | Simplemma data |
+| `no` / `nb` | Simplemma | Simplemma data |
+| `nl` | Simplemma | Simplemma data |
+| `pl` | Simplemma | Simplemma data (capped) |
+| `pt` | LemmatizationList | TSV |
+| `ro` | LemmatizationList | TSV |
+| `sv` | LemmatizationList | TSV |
+| `uk` | LemmatizationList | TSV |
+
+`kor` appears in the spaCy list but is caught earlier by `lemmatize_korean`, so it is not a spaCy language in practice. `hi` is not in the video list.
+
+### C. Offline tables
+
+Every language with `hasLemmaTable` in `TOKENIZER_CONFIG` ([`constants.ts`](../../packages/shared/src/constants.ts)) is exposed to F4: the export is a static TSV (or Simplemma-derived) table while the online engine is POS-aware. Spanish is the sharpest case today: online says `estampado` (ADJ) and offline says `estampar`, so the two surfaces show different primary lemmas.
+
+### D. Out of scope for this spec
+
+- Non-spaCy engines that are wrong for language-specific reasons (the dedicated tokenizers: jieba, MeCab, Kiwi, pymorphy2, CAMeL, Zeyrek, …).
+- Redesigning the popup (SPEC-125/SPEC-132 already render multiple analyses).
+- Dictionary entry generation (AI or otherwise).
+- Changing the tokenizer choice (that was SPEC-057; this spec keeps the engines).
+
+---
+
+## Proposed solution
+
+### Decision
+
+**Option A (this spec): validate and amend lemmas at the normalization boundary.**
+
+The normalizer receives the engine's raw tokens, the tokenizer's POS, and the `l2`. It:
+
+1. Looks up the tokenizer lemma in a per-language **lexicon** (the lemma column of the language's lemma table, or a Simplemma-derived lexicon).
+2. If the lemma is missing from the lexicon and the surface has an audited **correction entry**, replaces the primary lemma.
+3. If the token is a valid analysis of another word (e.g. `ADJ` + `VerbForm=Part`) and an audited **secondary entry** exists, appends it to `lemmas[]` (primary stays first, per ARCH-016).
+4. Otherwise returns the engine lemma unchanged.
+
+Corrections and secondary analyses come from a reviewed data file — not from runtime heuristics.
+
+### Rejected alternatives
+
+| Option | Why rejected |
+|---|---|
+| **B. Switch es/de/it back to LemmatizationList/Simplemma** | Fixes F1 for many forms but loses the POS disambiguation that motivated trimmed spaCy (SPEC-057 §4.6: `como→como` SCONJ not `comer`; `corsi→corso`), and would regress F2/F3 differently. |
+| **C. Fix the popup/dictionary layer** | Wrong layer: the bad lemma is already in the token and in saved-word keys; the popup cannot recover `estampar` because it is never sent. |
+| **D. Patch the spaCy model data in place** | Model-version-specific, not auditable, lost on upgrade, and cannot cover Simplemma/LemmatizationList/video-path formats. |
+| **E. Regenerate offline tables from raw trimmed spaCy** (pending SPEC-057 item) | Would copy `omitier` into the offline table. Only acceptable with this spec's corrections applied. |
+
+### Data file
+
+One reviewed JSON per corrected language, e.g. `zerotohero-python-server/data/lemmatization-corrections/es.json`:
+
+```json
+{
+  "version": 1,
+  "l2": "es",
+  "model": "es_core_news_sm@3.7.0",
+  "lexicon": { "source": "lemmatization-es.txt", "lemmas": 67739 },
+  "entries": {
+    "omitirán": {
+      "primary": "omitir",
+      "reason": "spaCy candidates omitier (rán→er) + omitir (án→∅); lemma_index lacks omitir, so omitier wins"
+    },
+    "estampado": {
+      "add": [{ "lemma": "estampar", "pos": "VERB", "reason": "adjectival participle" }]
+    }
+  }
+}
+```
+
+Rules for the file:
+
+- Keyed by **surface**, not lemma, so it can be applied without re-running the engine and works on cached raw.
+- `primary` only replaces a lemma that fails lexicon validation. It must never override a valid POS-aware choice (`como`, `corso`).
+- `add` entries carry the expected `pos` of the token (the raw token already has `pos`), so the layer does not need `morph` and works on existing cached raw.
+- Every entry has a `reason`; the file is reviewed like code.
+
+### Runtime hook
+
+In `_normalize_spacy(raw, l2)` ([`lemmatize_unified.py`](../../zerotohero-python-server/lemmatize_unified.py)):
+
+```python
+corrections = get_corrections(l2)      # lazy, small JSON, cached per worker
+lexicon = get_lemma_lexicon(l2)        # lazy, set of lemma strings, cached per worker
+
+for t in raw:
+    surface, lemma, pos = t["word"], t["lemma"], t["pos"]
+    entry = corrections.get(surface.lower())
+    if surface and lemma not in lexicon and entry and entry.primary:
+        lemma = entry.primary
+    lemmas = [{"lemma": lemma, "part_of_speech": pos}]
+    if pos == "ADJ" and entry and entry.add:
+        lemmas.extend({"lemma": a.lemma, "part_of_speech": a.pos} for a in entry.add)
+    ...
+```
+
+The same correction application should be factored into a helper used by `_normalize_lemmatization_list()` if corrections are later applied to LemmatizationList-routed languages. For v1 only `_normalize_spacy` is hooked.
+
+### Why the normalizer and not the engine
+
+| | Normalizer (read path) | Engine (write path) |
+|---|---|---|
+| Existing per-text raw cache | Corrected on every response | Stale until cache namespace bump |
+| Existing whole-video raw cache | Corrected on every response | Stale until `spa` namespace bump |
+| New entries | Corrected | Corrected |
+| Raw consumers (`/lemmatize-video`, `utils_nlp.lemmas_from_text`) | Still raw/uncorrected | Corrected |
+| Cache invalidation cost | None | Per-language rebuild |
+
+The only losers are raw consumers, which are audited in the cache section below.
+
+---
+
+## Data pipeline (audit first, no blind generation)
+
+A new offline tool — proposed `zerotohero-python-server/scripts/audit_lemma_corrections.py` — produces the correction file:
+
+1. Build the **lexicon** for the language (lemma column of the TSV; Simplemma dictionary for languages without a TSV; dictionary headword set for `hr` if available).
+2. Run the trimmed spaCy model over a source set:
+   - all surfaces in the language's TSV (491,547 for `es`),
+   - plus the SPEC-056 corpus and a wordfreq top-N sample,
+   - plus the two reported sentences as fixtures.
+3. Flag:
+   - **F1**: engine lemma ∉ lexicon, and the surface has a lemma-table mapping → propose the table's lemma(s).
+   - **F2**: token `pos == ADJ` and the surface's table mapping contains a verb-shaped lemma (`-ar/-er/-ir`, or a lemma already attested in the lexicon) → propose as an `add`.
+   - **F3**: hand-curated only (no automatic proposal).
+4. Emit a report (counts, samples, per-language) and a candidate JSON. A human reviews the diff; the committed file is the runtime input.
+5. Re-run the tool when the spaCy model or the lemma table changes; CI compares the committed file against the fixtures.
+
+Runtime heuristics are intentionally limited to "lemma ∉ lexicon + audited entry exists". No suffix rules at request time, no runtime scans.
+
+---
+
+## Accuracy evaluation
+
+### Risks and mitigations
+
+| Risk | Example | Likelihood | Mitigation |
+|---|---|---|---|
+| **False replacement** of a valid but rare lemma missing from the lexicon (proper nouns, neologisms, regionalisms) | a surname absent from the TSV | Medium | Skip `PROPN`, `PUNCT`, spaces; only replace when the surface has a table mapping; keep a per-language allowlist; review the F1 report sample |
+| **Participle noise** — adding a verb that is not the intended reading of a lexicalized adjective | es `colorado → colorar`, `pesado → pesar` | Medium | Product decision: show both analyses, adjective first (SPEC-132 already renders groups); restrict `add` to audited entries, not every `-ado` form; measure popup cards per tap |
+| **POS ambiguity regression** — "fixing" a correct POS choice | `como` (SCONJ) vs `comer` | Low if rule enforced | Never override a lemma that is in the lexicon; only F1 replacements are allowed |
+| **`-ido` ambiguity** — participle could be `-er` or `-ir` | `comido→comer`, `vivido→vivir` | Low | Use the table's exact surface mapping, never suffix heuristics |
+| **Model upgrade changes fixtures** | `omitir` added to `lemma_index` in a future model | Medium | Pin fixtures in CI; re-run the audit on upgrade; corrections remain harmless if the engine already produces the right lemma |
+| **Saved words/SRS keyed on a bad lemma** | user saved `omitier` | Medium | Primary changes do not migrate old saved words; decide on a one-off migration (Open Questions) |
+| **Derived data drift** | word frequency, video difficulty, search indexes | Low–Medium | Audit consumers before enabling; run SPEC-106 maintenance if counts change |
+| **Offline/online divergence** | `estampado`: online ADJ primary, offline `estampar` | High without work | Align the export from the same correction file (see Offline parity) |
+
+### Measurement plan
+
+- New metric: **invalid-lemma rate** = tokens whose primary lemma is not in the lexicon / word tokens, computed per language on the SPEC-056 corpus and a sample of real video lines.
+- Target: the reported fixtures always pass; invalid-lemma rate improves or stays flat per language; a 100-correction manual sample has ≥90% correct replacements and ≤2% harmful replacements.
+- Regression: popup entry counts per tap for the sample; no new AI-generated card for a corrected surface.
+- Do not claim language-wide improvement until the audit report exists for that language.
+
+---
+
+## Performance evaluation
+
+Measured locally on 2026-12-11 (macOS, Python 3.10, spaCy 3.7.5 / `es_core_news_sm` 3.7.0):
+
+| Item | Measurement | Implication |
+|---|---|---|
+| `lemmatization-es.txt` | 497,560 rows; 491,547 surfaces; 67,739 distinct lemmas; 11.1 MB | Source data already shipped |
+| Full `{surface: [lemmas]}` dict in memory | ~160 MB RSS per process | **Do not load at runtime**; 4 gunicorn workers would add ~640 MB |
+| Lemma **set** only | ≈22 MB total RSS in an otherwise-empty Python process (a few MB incremental); load ~0.2 s | Runtime-viable; matches the 67,739 lemmas |
+| SQLite sidecar (optional) | 24.1 MB on disk; 0.59 s to build; ~6 µs per indexed lookup | Fallback for on-demand surface lookups if a precomputed correction map is insufficient |
+| Spanish export payload | 491,547 entries; 14.5 MB raw JSON; **1.5 MB gzip** | Offline download is manageable; the `lemmaTableSize: 280_000` estimate in `TOKENIZER_CONFIG` is stale |
+| Audit run | ~14 ms per 200 tokens → ~35 s for 491k surfaces (plus model load) | Offline tooling only; never in the request path |
+
+Request-path cost: two hash lookups per token (correction map + lexicon set) — sub-microsecond. The correction JSON is small (proposed <100 KB per language). First use per worker pays the lazy load; gunicorn runs up to 4 `gthread` workers with `preload_app = False` ([`gunicorn.conf.py`](../../zerotohero-python-server/gunicorn.conf.py)), so the budget is per worker: keep it under ~10 MB each.
+
+Payload growth: one extra lemma object only for audited `add` surfaces (a subset of `ADJ` tokens). Negligible for text and video responses; no change to the raw cache format.
+
+---
+
+## Cache analysis and rebuild plan
+
+### What is cached today
+
+| Cache | Key | Stores | Corrected by read-path hook? |
+|---|---|---|---|
+| Per-text lemma cache (`lemmatization` bucket, namespace `spacy-trim-v2`) | `(lang, hash(text))` | Raw engine token dicts | **Yes** — normalization happens after retrieval |
+| Whole-video cache (`lemmatized_subs`) | `{iso639-3}/{video_id}` (only `kor`/`lzh` are `v2/`) | Raw engine token dicts per subtitle line | **Yes** — `normalize_by_lang()` runs per line on read |
+| Client in-memory `TokenCache` (web/mobile) | line text | Normalized tokens, per session | N/A — refetched on reload |
+
+Sources: [`utils_cache.py`](../../zerotohero-python-server/utils_cache.py) `_lemmatized_subs_key`, [`app_directus.py`](../../zerotohero-python-server/app_directus.py) normalized video path, [`use-video-token-cache.ts`](../../apps/mobile/hooks/use-video-token-cache.ts).
+
+### Verdict for the proposed v1
+
+**No cache bust is required.** Both corrections use only data present in the cached raw token: the surface, the engine lemma, and `pos`. The layer is applied after retrieval, so an entry written years ago returns the corrected lemmas today.
+
+Verification (must be part of the implementation task): pick an existing `lemmatized_subs/spa/...` entry containing `omitirán`/`estampado`, call the normalized endpoint before and after the hook, and assert the response changes while the raw file does not.
+
+### If a rebuild is ever required
+
+A rebuild is only needed if corrections become context-dependent (requires `morph`/`tag` that old raw lacks), if the engine output itself is rewritten, or if a raw consumer must be fixed.
+
+**Option 1 — namespace bump, lazy rebuild (recommended if that day comes).**
+
+1. Add the affected language(s) to `_lemmatized_subs_key()` (`spa` → `v3/spa/{id}`), and bump the per-text namespace (`spacy-trim-v3`). Make the per-text namespace language-scoped first — the current name is shared by de/es/it and a bump would invalidate all three.
+2. Old keys stay orphaned until deleted; new keys rebuild on first view (no downtime, no thundering herd).
+3. Optional warm: iterate cached video IDs for the language and call `/lemmatize-video-normalized` with a small concurrency limit. Cost per video ≈ lines × per-line spaCy time; the whole-video cache exists precisely to avoid per-line calls at read time, so warm at low priority.
+4. Clean up old keys with the batched cache-delete path (`delete_from_lemmatized_subs_cache_many`); remember the remote host has **no copy-back**, so remote old entries need an explicit delete too.
+5. Never purge globally: `v3/` is per language, and a global purge discards every other language's cache for nothing (ARCH-034 migration note 2).
+
+**Option 2 — purge + lazy rebuild.** Same cost, frees storage sooner, risks a cold spike. Use only under storage pressure.
+
+**Cost sizing before choosing:** count keys under `lemmatized_subs/<iso3>/` locally and on the remote host for the affected language. The local dev cache has no `spa` directory (only `deu`, `eng`, `fra`, …), so production sizing must come from the deployed cache, not the repo.
+
+### Derived data
+
+`utils_nlp.lemmas_from_text()` / `lemmas_from_lines()` are the raw-lemma helpers used for lexical diversity (MTLD). A repository search found no callers outside `utils_nlp.py` itself, but video difficulty and word-frequency pipelines must be re-checked before the layer changes any raw output. If they do consume raw lemmas, follow SPEC-106 rather than silently recomputing.
+
+---
+
+## Offline parity evaluation
+
+### Current state
+
+- The offline lemma table is the **same** LemmatizationList TSV served by `/lemmatization/export` ([`lemmatize_export.py`](../../zerotohero-python-server/lemmatize_export.py)).
+- It already gives the right lemma for both reported cases (`omitirán → omitir`, `estampado → estampar`), so offline users would not see `omitier`.
+- But it is context-free and single-candidate: offline picks the first listed lemma (`como → comer` risk), and `estampado` resolves only to `estampar` — the adjective card is lost, the mirror image of the online bug.
+
+### Risks
+
+| Risk | Detail |
+|---|---|
+| **Divergence grows** | Online becomes POS-aware + multi-analysis; offline stays first-candidate + single. Two devices can show different primary lemmas for the same word. |
+| **Regenerating from raw spaCy** | The pending SPEC-057 item ("regenerate mobile lemma tables from trimmed spaCy") would import `omitier` and the missing participles. It must be conditioned on this spec's corrections or dropped. |
+| **Cap interactions** | `fi`, `pl`, `tr`, `sw` are capped at 50,000 rows. A correction row outside the cap cannot be shipped unless the cap policy changes. |
+| **Stale installs** | `LEMMA_TABLE_VERSION` is `2` in [`tokenizer-db.ts`](../../apps/mobile/lib/tokenizer-db.ts). Bumping it makes `hasLemmaTable()` return false, so existing devices re-download (background or manual). A device that is offline at that moment falls back to Snowball/surface — a temporary regression. |
+| **Size estimate** | `lemmaTableSize` for `es` is 280,000 bytes; the measured export is 1.5 MB gzipped / 14.5 MB raw. Progress UI and any download budget must use the real size. |
+
+### Proposed offline design
+
+1. **Single source of truth**: build the export from the TSV **plus the correction file**, so `surface → [ordered lemmas]` matches the online normalizer's order (`[primary, ...adds]`).
+2. Keep the TSV as the source for lemmas that need no correction; do not regenerate from raw spaCy.
+3. Bump `LEMMA_TABLE_VERSION` to `3` when the corrected tables ship. Verify the background download path and the manual "download offline dictionary" path both store v3.
+4. Measure the real export size per language and replace the `lemmaTableSize` estimates (or have the export report `entry_count`/`Content-Length` and persist it).
+5. Accept documented divergence where offline has no POS: offline may keep the context-free primary, but the correction file's ordering should at least make the reported cases identical (`omitir`, and `estampado, estampar`).
+6. For languages without a table (`hr`), offline parity is not achievable in this spec; document the gap rather than pretending.
+
+### Device migration
+
+- v3 tables are written with `INSERT OR REPLACE` and delete the old rows first ([`tokenizer-db.ts`](../../apps/mobile/lib/tokenizer-db.ts) `storeLemmaTable`), so the switch is atomic per language.
+- The background download is throttled and skipped in Offline Mode; a manual dictionary re-download must force it.
+- Consider allowing a v2 table to remain readable (with a warning) when v3 cannot be fetched, instead of silently degrading to Snowball. This is an Open Question.
+
+---
+
+## Rollout plan (task items)
+
+Each item is a separate commit; documentation updates ship with the behavior they describe.
+
+| # | Task | Deliverable / acceptance |
+|---|---|---|
+| 1 | **Audit tool + baseline report** | `audit_lemma_corrections.py`; report for `es` with F1/F2 counts and samples; no runtime change |
+| 2 | **Correction layer + Spanish data** | `data/lemmatization-corrections/es.json`; `_normalize_spacy` hook; unit tests for `omitirán → omitir` and `estampado → [estampado, estampar]`; cached-video fixture test; logs at `LOG_LEVEL=3` |
+| 3 | **Extend to de/it and the video-path languages** | Audit + reviewed data for languages where the report shows real F1/F2 cases; `hr` deferred if no lexicon |
+| 4 | **Offline export alignment** | Export applies corrections; `LEMMA_TABLE_VERSION` 3; size/entry-count telemetry; test that the mobile table yields the same order |
+| 5 | **Docs + cache decision** | Update SPEC-057 §4.6, ARCH-016, SPEC-132/SPEC-018; record whether a `v3` namespace bump is needed; SPEC-106 audit if derived data is affected |
+
+Diagnostics first: task 2 adds a `log()` line per corrected token (`surface → old/new`, reason) so the fix can be confirmed from real device/server logs before declaring it done. No `logwarn`/`logerr` (not an error path).
+
+---
+
+## Acceptance criteria
+
+- `omitirán` → `lemmas: ["omitir"]` in `/lemmatize-normalized` and in a normalized cached video line.
+- `estampado` → `lemmas: ["estampado", "estampar"]` (SPANISH; adjective primary).
+- The popup for each token shows the expected cards (`omitir`; `estampado` + `estampar`) and no AI card for a non-word.
+- Invalid-lemma rate on the per-language corpus does not regress; the manual precision sample meets the targets above.
+- Runtime memory stays within the per-worker budget; no full TSV load.
+- Offline export v3 reproduces the same ordered lemmas for the fixtures.
+- Existing `spa` cache entries are corrected without a rebuild (verified by fixture).
+- All checks: `npx turbo typecheck`, relevant Python tests, `npm run check:docs`.
+
+---
+
+## Open questions
+
+1. **Participle secondaries**: always show the verb analysis for `ADJ + VerbForm=Part`, or only when the adjective is not itself the dominant sense? (Recommendation: always — SPEC-132 already supports multiple groups; adjective stays first.)
+2. **Correction data home**: committed JSON vs a Supabase table. (Recommendation: JSON in the repo, reviewed like code; it is small and versioned with the code.)
+3. **Lexicon authority for `hr`** (and any language without a TSV/Simplemma export): dictionary headwords vs wordfreq top-N vs defer. (Recommendation: defer; do not ship low-confidence corrections.)
+4. **Raw cache**: accept stale raw for v1, or bump `spa` to `v3` proactively? (Recommendation: accept stale raw; the normalized endpoints are corrected and no current raw consumer is affected.)
+5. **Saved words**: migrate entries saved as `omitier`, or leave them? (Recommendation: leave; add a one-off optional script if users report it.)
+6. **Scope of F3**: hand-curated fixes such as `considerárseles` and `omitía` (NOUN) — include in the same file, or a separate curated list? (Recommendation: same file, separate `manual` section.)
+7. **Offline fallback on version mismatch**: keep v2 readable until v3 downloads, or hard-require v3? (Recommendation: keep v2 readable; correctness improves, availability does not regress.)
+
+---
+
+## Out of scope
+
+- Replacing spaCy, Simplemma, or LemmatizationList (ADR-0018 / SPEC-057 decisions stand).
+- Fixing the dedicated tokenizers (jieba, MeCab, Kiwi, pymorphy2, CAMeL, Zeyrek).
+- UI changes beyond what SPEC-132 already does.
+- Dictionary/AI prompt changes.
+- A general "lemma quality" score across all 110 L2s; this spec covers the spaCy-exposed set and the offline tables.
+
+---
+
+## References
+
+- [ARCH-016 — Server-Side Tokenization Pipeline](../arch/016-server-tokenization.md)
+- [ARCH-034 — Video Lemmatization Cache](../arch/034-video-lemmatization-cache.md)
+- [SPEC-057 — Alternative Tokenizers for Difficult L2s](057-alternative-tokenizers-difficult-l2s.md) §4.6
+- [SPEC-061 — Supabase Video Lemmatization + Cache ID Rebinding](061-video-lemmatization-supabase-cache.md)
+- [SPEC-132 — Popup Dictionary Looks Up Every Lemma Analysis](132-popup-dictionary-all-lemmas.md)
+- [SPEC-018 — Mobile Local Tokenization & Lemmatization](018-local-tokenization-mobile.md)
+- [SPEC-106 — Derived Data Maintenance](106-derived-data-maintenance.md)
+- Code: `zerotohero-python-server/lemmatize_unified.py`, `lemmatize_spacy.py`, `lemmatize_export.py`, `utils_cache.py`, `utils_nlp.py`, `app_directus.py`; `apps/mobile/lib/tokenizer.ts`, `tokenizer-db.ts`; `packages/shared/src/constants.ts`
