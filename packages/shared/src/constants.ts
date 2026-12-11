@@ -286,7 +286,7 @@ export const TOKENIZER_CONFIG: Record<string, TokenizerConfig> = {
   da: { snowballCode: 'danish', hasLemmaTable: true, lemmaTableSize: 150_000 },
   de: { snowballCode: 'german', hasLemmaTable: true, lemmaTableSize: 300_000 },
   en: { snowballCode: 'english', hasLemmaTable: true, lemmaTableSize: 200_000 },
-  es: { snowballCode: 'spanish', hasLemmaTable: true, lemmaTableSize: 280_000 },
+  es: { snowballCode: 'spanish', hasLemmaTable: true, lemmaTableSize: 1_500_000 },
   fi: { snowballCode: 'finnish', hasLemmaTable: true, lemmaTableSize: 250_000 },
   fr: { snowballCode: 'french', hasLemmaTable: true, lemmaTableSize: 250_000 },
   ga: { snowballCode: 'irish', hasLemmaTable: true, lemmaTableSize: 120_000 },

@@ -405,6 +405,14 @@ GET /lemmatization/export?l2=de&format=json
 
 The server reads LemmatizationList TSV files (`data/lemmatization-lists/lemmatization-{code}.txt`) and Simplemma Python dictionaries, merges, filters by frequency, and returns as compressed JSON. On the device, the JSON is stored in SQLite and queried via a simple `surface → [lemmas]` lookup.
 
+**SPEC-139 corrections (2026-12-11).** The export now merges the TSV with
+`data/lemmatization-corrections/<l2>.json` before serving: each surface becomes
+`[export_primary/primary, ...adds, ...TSV lemmas]`, deduped. Spanish exports
+`omitirán → ["omitir"]`, `estampado → ["estampado", "estampar"]`, and
+`disecada → ["disecado", "disecar"]`, matching the online normalizer's order.
+`es` is 491,547 surfaces / ~14.5 MB raw / ~1.5 MB gzipped. The offline table
+remains context-free outside the audited surfaces.
+
 **Fallback chain order**: Snowball stemmer (if available for the language) → downloaded lemma table lookup → regex + surface-as-lemma.
 
 ##### Russian — generated pymorphy2 table (research 2026-08-08)
@@ -492,7 +500,9 @@ Stored lemma tables carry a version stamp (`lemma_meta.version`,
 `LEMMA_TABLE_VERSION` in `tokenizer-db.ts`). Bump it when the download policy
 or table source changes so existing installs automatically re-download on the
 next background refresh instead of keeping the previous table (e.g. the old
-50k-capped slices).
+50k-capped slices). `LEMMA_TABLE_VERSION` is **3** as of 2026-12-11 (SPEC-139
+corrected tables); a v2 install re-downloads only after it picks up the app
+build that carries the bump.
 
 **Single source of truth (ADR-0029)**: the offline lemma-table export derives
 each language's data source from `LEMMATIZER_REGISTRY` — TSV for

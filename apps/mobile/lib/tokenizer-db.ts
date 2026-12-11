@@ -47,7 +47,7 @@ export interface LemmaTableProgress {
  * Bump when the download policy or table source changes so existing installs
  * re-download instead of keeping stale rows (e.g. old 50k-capped tables).
  */
-const LEMMA_TABLE_VERSION = 2;
+const LEMMA_TABLE_VERSION = 3;
 
 /** Escape a string for safe inclusion in a SQL string literal. */
 function esc(s: string): string {

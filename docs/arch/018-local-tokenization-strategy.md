@@ -491,6 +491,15 @@ function lemmatizeLocal(word: string): string[] {
 }
 ```
 
+**SPEC-139 correction layer.** `/lemmatization/export` now merges the
+LemmatizationList TSV with the audited correction file before serving a table:
+for each surface it emits `[export_primary/primary, ...adds, ...TSV lemmas]`.
+So Spanish `estampado` exports `["estampado", "estampar"]` and `disecada`
+exports `["disecado", "disecar"]`, while `omitirán` exports `["omitir"]`.
+The mobile `LEMMA_TABLE_VERSION` is now `3`; existing v2 installs re-download
+the corrected table on the next app build. The table is still context-free —
+corrections only affect audited surfaces, not arbitrary homographs.
+
 ### Surface-as-Lemma
 
 For the ~166 languages in Categories B, D, and E where surface form = lemma:

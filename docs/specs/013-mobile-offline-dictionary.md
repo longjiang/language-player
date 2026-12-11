@@ -5,8 +5,7 @@
 - **Feature**: Offline dictionary download + hybrid online/offline lookup for the mobile app
 - **Status**: complete
 - **Created**: 2026-07-25
-- **Last Updated**: 2026-12-10 (amendment: downloaded entries carry a frozen level snapshot; current
-  bands come from the SPEC-137 band sidecar)
+- **Last Updated**: 2026-12-11 (lemma-table sidecar now carries SPEC-139 corrections; `LEMMA_TABLE_VERSION` 3)
 - **ROADMAP Phase**: Phase 7+ — Mobile Integration / Dictionary Enhancement
 - **Based on**: [ADR-0008: Mobile App Dictionary Architecture — Online Lookup + Offline Download](../adr/0008-go-dictionary-architecture.md)
 - **See also**:
@@ -288,6 +287,14 @@ The mobile client downloads `?format=db`, decompresses the payload with
 instead of inserting rows into the shared `dictionary.db`. Dictionaries
 downloaded with the older NDJSON/insert path remain readable through the
 legacy central-table fallback.
+
+**Lemma-table sidecar (SPEC-018 / SPEC-139).** Downloading a dictionary also
+triggers the lemma-table export into SQLite. As of 2026-12-11 that export
+merges the audited correction file, so Spanish surfaces come with the
+corrected order (`omitirán → [omitir]`, `estampado → [estampado, estampar]`,
+`disecada → [disecado, disecar]`). `LEMMA_TABLE_VERSION` is **3**; `es` is
+~1.5 MB gzipped (491,547 surfaces). The dictionary payload and the
+exact → lemma → fuzzy lookup chain are unchanged.
 
 ---
 
