@@ -931,6 +931,10 @@ export default function ImageReaderPage() {
   const selectImage = useCallback((id: string) => {
     userPickedRef.current = true;
     setCurrentId(id);
+    // A notice describes the last thing that happened, so it must not survive
+    // the next choice: a leftover "Couldn't sync this item" read as if opening
+    // the image just picked had failed (mobile does the same).
+    setNotice(null);
     const entry = imagesRef.current.find((im) => im.id === id);
     if (entry) touchSelection(entry);
     if (entry && !hasCurrentText(entry) && !entry.converting) {

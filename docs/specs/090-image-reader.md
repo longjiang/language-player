@@ -508,10 +508,10 @@ A failed **shelf sync** uses the same shape (mobile, revised 2026-12-10):
 server's code and the step that failed
 (`HTTP 413 — file_too_large · uploading the bytes`), or the caught error. A
 Release build prints no console output, so the message alone ("Couldn't sync this
-item") left a report with nothing to act on. The line is cleared when the image
-is switched or a later attempt succeeds — a notice describes the last thing that
-happened, and a leftover one read as if opening the newly picked image had
-failed. That line exists so a
+item") left a report with nothing to act on. On both apps the notice is cleared
+when another image is selected, and on mobile the detail is too — a notice
+describes the last thing that happened, and a leftover one read as if opening
+the newly picked image had failed. That line exists so a
 Release-build failure can be reported from a screenshot without a device-console
 capture. Both apps show it, and both draw an `action.retry` button under it:
 retrying re-runs the OCR for the image that is already loaded, so a failure
