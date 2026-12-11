@@ -452,27 +452,22 @@ export default function WatchScreen() {
 
   const isSubtitles = playback.transcriptMode === 'subtitles';
 
-  // ── Keep the playhead across a player remount ──
-  // Three things unmount the YouTube iframe while the screen keeps its state:
-  // a rotation, the subtitles ⇄ transcript switch (each layout branch mounts the
-  // player in a different place in the tree), and leaving the screen (the player
-  // is only rendered while focused, so a backgrounded watch screen stops
-  // playing). A fresh player otherwise starts at 0 / at the position saved when
-  // the video loaded, so the last polled time is handed to it as its start time
-  // — the player cues that once it is ready (`YouTubePlayer`'s cue-seek).
-  // SPEC-010 requires playback to continue across mode/layout changes.
-  const playerSession = `${isFocused ? 'focused' : 'blurred'}-${isSubtitles ? 'subtitles' : 'transcript'}-${isWide ? 'wide' : 'narrow'}`;
-  const prevPlayerSessionRef = useRef(playerSession);
+  // ── Resume playback after the one remaining player remount ──
+  // Rotation and the subtitles ⇄ transcript switch no longer unmount the player
+  // (the render section below is ONE tree whose shape never changes). The one
+  // remount left is leaving the screen: the player is only rendered while
+  // focused — an unfocused watch screen must stop playing, and pausing the
+  // YouTube iframe programmatically is not possible on iOS — so a fresh player
+  // mounts on return and is cued to the last polled playhead here.
+  const prevFocusedRef = useRef(isFocused);
   useEffect(() => {
-    if (prevPlayerSessionRef.current === playerSession) return;
-    prevPlayerSessionRef.current = playerSession;
+    if (prevFocusedRef.current === isFocused) return;
+    prevFocusedRef.current = isFocused;
+    if (isFocused) return; // captured on the way OUT; used by the next mount
     const resumeAt = Math.floor(lastTimeRef.current);
-    log('[LP Mobile] watch: player remounted (layout/focus) — resuming playback', {
-      session: playerSession,
-      resumeAt,
-    });
+    log('[LP Mobile] watch: screen blurred — stopped playback', { resumeAt });
     if (resumeAt > 1) setStartTime(resumeAt);
-  }, [playerSession]);
+  }, [isFocused]);
 
   const handleTogglePanel = useCallback(() => {
     updatePlayback({ transcriptMode: isSubtitles ? 'transcript' : 'subtitles' });
@@ -536,145 +531,7 @@ export default function WatchScreen() {
     </View>
   ) : null;
 
-  // ── Subtitles Mode: Wide (landscape) ──
-  if (isSubtitles && isWide) {
-    return (
-      <View testID="watch-screen" className="flex-1 bg-black">
-        <View
-          className="relative flex-1"
-          onLayout={(e) => {
-            setPlayerContainerWidth(e.nativeEvent.layout.width);
-            const frameHeight = e.nativeEvent.layout.height;
-            setPlayerAvailHeight(frameHeight);
-            bandFrameHeightRef.current = frameHeight;
-            if (bandTopRef.current !== null && bandHeightRef.current > 0) {
-              const maxTop = Math.max(0, frameHeight - bandHeightRef.current);
-              const nextTop = Math.min(maxTop, bandTopRef.current);
-              bandTopRef.current = nextTop;
-              setBandTop(nextTop);
-            }
-          }}
-        >
-          {playerElement}
-          <View
-            {...bandPanResponder.panHandlers}
-            className={`absolute z-10 min-h-24 self-center rounded-xl bg-black/70 pb-2 ${bandTop === null ? 'bottom-0' : ''}`}
-            style={[
-              { alignSelf: 'center', maxWidth: Math.max(0, screenWidth - 64), width: 'auto' },
-              bandTop === null ? { bottom: 0 } : { top: bandTop },
-            ]}
-            onLayout={(e) => {
-              bandHeightRef.current = e.nativeEvent.layout.height;
-              bandLayoutTopRef.current = e.nativeEvent.layout.y;
-            }}
-          >
-            <SubtitleDisplay
-              singleLine
-              overlay
-              lines={subtitleLines}
-              activeLineIndex={activeLineIndex}
-              currentTime={currentTime}
-              tokenCache={tokenCache}
-              tokenCacheLoaded={tokenCacheLoaded}
-              notes={video?.notes}
-              onSeekToLine={handleSeekToLine}
-            />
-            <View className="flex-row justify-center pb-2 pt-1">
-              <VideoControlBar
-                reduced
-                subtitlesBand
-                playerRef={playerRef}
-                currentTime={currentTime}
-                duration={duration}
-                paused={paused}
-                onPauseToggle={handlePauseToggle}
-                onPreviousLine={handlePreviousLine}
-                onNextLine={handleNextLine}
-                onPreviousVideo={playPrevious}
-                onNextVideo={playNext}
-                onTogglePanel={handleTogglePanel}
-                hasPreviousLine={activeLineIndex > 0}
-                hasNextLine={subtitleStartTimes.length > 0}
-                hasPreviousVideo={hasPrevious}
-                hasNextVideo={hasNext}
-                panelOpen={!isSubtitles}
-                liked={liked}
-                onToggleLike={handleToggleLike}
-                likeDisabled={likeDisabled}
-                onSaveToPlaylist={openPlaylistDialog}
-                playlistDisabled={playlistDisabled}
-              />
-            </View>
-            {videoLoadStatus}
-          </View>
-        </View>
-        <AddToPlaylistDialog
-          open={playlistDialogOpen}
-          onOpenChange={setPlaylistDialogOpen}
-          video={video}
-        />
-      </View>
-    );
-  }
-
-  // ── Subtitles Mode: Narrow (portrait) ──
-  if (isSubtitles) {
-    return (
-      <View testID="watch-screen" className="flex-1 bg-background">
-        <View onLayout={(e) => setPlayerContainerWidth(e.nativeEvent.layout.width)}>
-          {playerElement}
-        </View>
-        {/* Web parity: active line + controls in one band below the player */}
-        <View className="bg-card border-t border-border">
-          {/* Single-line mode: the reduced control bar sits ABOVE the subtitle
-              and is centered horizontally (SPEC-010 §Subtitles mode narrow). */}
-          <View className="flex-row justify-center px-2 py-1">
-            <VideoControlBar
-              reduced
-              playerRef={playerRef}
-              currentTime={currentTime}
-              duration={duration}
-              paused={paused}
-              onPauseToggle={handlePauseToggle}
-              onPreviousLine={handlePreviousLine}
-              onNextLine={handleNextLine}
-              onPreviousVideo={playPrevious}
-              onNextVideo={playNext}
-              onTogglePanel={handleTogglePanel}
-              hasPreviousLine={subtitleStartTimes.length > 0}
-              hasNextLine={subtitleStartTimes.length > 0}
-              hasPreviousVideo={hasPrevious}
-              hasNextVideo={hasNext}
-              panelOpen={!isSubtitles}
-              liked={liked}
-              onToggleLike={handleToggleLike}
-              likeDisabled={likeDisabled}
-              onSaveToPlaylist={openPlaylistDialog}
-              playlistDisabled={playlistDisabled}
-            />
-          </View>
-          <SubtitleDisplay
-            singleLine
-            lines={subtitleLines}
-            activeLineIndex={activeLineIndex}
-            currentTime={currentTime}
-            tokenCache={tokenCache}
-            tokenCacheLoaded={tokenCacheLoaded}
-            notes={video?.notes}
-            onSeekToLine={handleSeekToLine}
-          />
-          {videoLoadStatus}
-        </View>
-        <AddToPlaylistDialog
-          open={playlistDialogOpen}
-          onOpenChange={setPlaylistDialogOpen}
-          video={video}
-        />
-      </View>
-    );
-  }
-
-  // ── Transcript Mode ──
+  // ── Shared pieces used by every layout ──
   const videoInfo = video ? (
     <View>
       <VideoMeta video={video} />
@@ -712,74 +569,217 @@ export default function WatchScreen() {
     />
   );
 
-  // Wide (landscape) left column: the player contain-fits to the column height
-  // (SPEC-010), which can push the control bar and video info below the fold.
-  // Wrap it in a ScrollView so wide screens can scroll to what's below the
-  // video (SPEC-052 web parity) — RN's `overflow-y-auto` on a View does NOT
-  // scroll; only a ScrollView does.
-  const videoColumnContent = (
-    <>
-      <View onLayout={(e) => setPlayerContainerWidth(e.nativeEvent.layout.width)}>
-        {playerElement}
-      </View>
+  const subtitlesOverlay = isSubtitles && isWide;
+  // Player column: one ScrollView in every layout. It scrolls only in wide
+  // transcript mode (the contain-fitted player + control bar + info can exceed
+  // the column, SPEC-052 web parity); elsewhere it is scroll-disabled and
+  // content-sized, exactly like the plain View it replaces.
+  const playerColumnScroll = isWide
+    ? `min-w-0 flex-1${isSubtitles ? '' : ' px-4 py-6'}`
+    : undefined;
+  // The content view inside the ScrollView: it must fill the frame in the
+  // landscape overlay layout (so the player wrapper is the full frame the band
+  // anchors to) and stack the column in wide transcript mode.
+  const playerContentClass = subtitlesOverlay
+    ? 'flex-1'
+    : (!isSubtitles && isWide ? 'space-y-4' : undefined);
 
-      {/* Reduced control bar — only LP-specific controls per SPEC-010 */}
-      <View className={`flex-row justify-end ${isWide ? '' : 'border-b border-border px-2 py-1'}`}>
-        <VideoControlBar
-          reduced
-          playerRef={playerRef}
-          currentTime={currentTime}
-          duration={duration}
-          paused={paused}
-          onPauseToggle={handlePauseToggle}
-          onPreviousLine={handlePreviousLine}
-          onNextLine={handleNextLine}
-          onPreviousVideo={playPrevious}
-          onNextVideo={playNext}
-          onTogglePanel={handleTogglePanel}
-          hasPreviousLine={subtitleStartTimes.length > 0}
-          hasNextLine={subtitleStartTimes.length > 0}
-          hasPreviousVideo={hasPrevious}
-          hasNextVideo={hasNext}
-          panelOpen={!isSubtitles}
-          liked={liked}
-          onToggleLike={handleToggleLike}
-          likeDisabled={likeDisabled}
-          onSaveToPlaylist={openPlaylistDialog}
-          playlistDisabled={playlistDisabled}
-        />
-      </View>
-
-      {videoLoadStatus}
-
-      {/* Video info moves to the left column on wide screens (web parity) */}
-      {isWide && videoInfo}
-    </>
-  );
-
+  // ── ONE render tree for every layout ──
+  // Rotation (isWide) and the subtitles ⇄ transcript switch used to select one
+  // of three top-level branches, and each branch mounted the player somewhere
+  // else in the tree — so the YouTube iframe was destroyed and reloaded on every
+  // rotation/mode switch (the video jumped and the screen flashed black).
+  // Now the tree SHAPE never changes: the flags only change styles and which
+  // SIBLINGS render AFTER the player, so the player keeps its identity and
+  // playback continues (SPEC-010 goals 5/6: "across mode/layout changes").
+  //
+  //   root → row container → player-column ScrollView → content view
+  //        → player wrapper (ALWAYS the first child) → {player} + conditionals
+  //
+  // Anything added before the player wrapper would re-index it: add after.
   return (
-    <View testID="watch-screen" accessibilityLabel={t('label.watch_screen')} className="flex-1 bg-background">
-      {/* Wide (landscape): player + info left, transcript/queue right column */}
-      <View className={isWide ? 'flex-1 flex-row min-h-0' : 'flex-1 min-h-0'}>
-        {isWide ? (
-          /* Wide: scrollable player column (SPEC-052 web parity) */
-          <ScrollView
-            className="min-w-0 flex-1 px-4 py-6"
-            onLayout={(e) => setPlayerAvailHeight(e.nativeEvent.layout.height)}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-          >
-            <View className="space-y-4">{videoColumnContent}</View>
-          </ScrollView>
-        ) : (
-          /* Narrow: natural-height player column (player + control bar only) */
-          <View>{videoColumnContent}</View>
-        )}
+    <View
+      testID="watch-screen"
+      accessibilityLabel={t('label.watch_screen')}
+      className={`flex-1 ${subtitlesOverlay ? 'bg-black' : 'bg-background'}`}
+    >
+      {/* Row container — only wide transcript mode splits player | panel. */}
+      <View className={`flex-1 min-h-0${!isSubtitles && isWide ? ' flex-row' : ''}`}>
+        <ScrollView
+          className={playerColumnScroll}
+          // RN's ScrollView base style is flexGrow/flexShrink 1, i.e. it FILLS
+          // its parent unless told otherwise. That is what the wide layouts want,
+          // but the narrow ones replace a content-sized plain View (player, then
+          // the band or the transcript panel below) — there the ScrollView must
+          // stay content-sized or it would eat the panel's height.
+          style={isWide ? undefined : { flexGrow: 0, flexShrink: 0 }}
+          contentContainerStyle={subtitlesOverlay ? { flexGrow: 1 } : undefined}
+          scrollEnabled={!isSubtitles && isWide}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          onLayout={(e) => {
+            // The height the player contain-fits against: the full frame in the
+            // landscape overlay, the visible column in wide transcript mode.
+            const frameHeight = e.nativeEvent.layout.height;
+            setPlayerAvailHeight(frameHeight);
+            bandFrameHeightRef.current = frameHeight;
+            if (bandTopRef.current !== null && bandHeightRef.current > 0) {
+              const maxTop = Math.max(0, frameHeight - bandHeightRef.current);
+              const nextTop = Math.min(maxTop, bandTopRef.current);
+              bandTopRef.current = nextTop;
+              setBandTop(nextTop);
+            }
+          }}
+        >
+          <View className={playerContentClass}>
+            {/* ── Player — always the first child (see the tree note above) ── */}
+            <View
+              className={subtitlesOverlay ? 'relative flex-1' : undefined}
+              onLayout={(e) => setPlayerContainerWidth(e.nativeEvent.layout.width)}
+            >
+              {playerElement}
+              {/* Landscape subtitles: the overlay band floats on the frame. */}
+              {subtitlesOverlay && (
+                <View
+                  {...bandPanResponder.panHandlers}
+                  className={`absolute z-10 min-h-24 self-center rounded-xl bg-black/70 pb-2 ${bandTop === null ? 'bottom-0' : ''}`}
+                  style={[
+                    { alignSelf: 'center', maxWidth: Math.max(0, screenWidth - 64), width: 'auto' },
+                    bandTop === null ? { bottom: 0 } : { top: bandTop },
+                  ]}
+                  onLayout={(e) => {
+                    bandHeightRef.current = e.nativeEvent.layout.height;
+                    bandLayoutTopRef.current = e.nativeEvent.layout.y;
+                  }}
+                >
+                  <SubtitleDisplay
+                    singleLine
+                    overlay
+                    lines={subtitleLines}
+                    activeLineIndex={activeLineIndex}
+                    currentTime={currentTime}
+                    tokenCache={tokenCache}
+                    tokenCacheLoaded={tokenCacheLoaded}
+                    notes={video?.notes}
+                    onSeekToLine={handleSeekToLine}
+                  />
+                  <View className="flex-row justify-center pb-2 pt-1">
+                    <VideoControlBar
+                      reduced
+                      subtitlesBand
+                      playerRef={playerRef}
+                      currentTime={currentTime}
+                      duration={duration}
+                      paused={paused}
+                      onPauseToggle={handlePauseToggle}
+                      onPreviousLine={handlePreviousLine}
+                      onNextLine={handleNextLine}
+                      onPreviousVideo={playPrevious}
+                      onNextVideo={playNext}
+                      onTogglePanel={handleTogglePanel}
+                      hasPreviousLine={activeLineIndex > 0}
+                      hasNextLine={subtitleStartTimes.length > 0}
+                      hasPreviousVideo={hasPrevious}
+                      hasNextVideo={hasNext}
+                      panelOpen={!isSubtitles}
+                      liked={liked}
+                      onToggleLike={handleToggleLike}
+                      likeDisabled={likeDisabled}
+                      onSaveToPlaylist={openPlaylistDialog}
+                      playlistDisabled={playlistDisabled}
+                    />
+                  </View>
+                  {videoLoadStatus}
+                </View>
+              )}
+            </View>
 
-        {/* Tabbed panel: transcript / queue (info tab only on narrow) */}
-        <View className={isWide ? 'min-h-0 w-[320px] border-l border-border' : 'min-h-0 flex-1'}>
-          {transcriptPanel}
-        </View>
+            {/* Portrait subtitles: active line + controls in one band below the player. */}
+            {isSubtitles && !isWide && (
+              <View className="bg-card border-t border-border">
+                {/* Single-line mode: the reduced control bar sits ABOVE the
+                    subtitle and is centered horizontally (SPEC-010). */}
+                <View className="flex-row justify-center px-2 py-1">
+                  <VideoControlBar
+                    reduced
+                    playerRef={playerRef}
+                    currentTime={currentTime}
+                    duration={duration}
+                    paused={paused}
+                    onPauseToggle={handlePauseToggle}
+                    onPreviousLine={handlePreviousLine}
+                    onNextLine={handleNextLine}
+                    onPreviousVideo={playPrevious}
+                    onNextVideo={playNext}
+                    onTogglePanel={handleTogglePanel}
+                    hasPreviousLine={subtitleStartTimes.length > 0}
+                    hasNextLine={subtitleStartTimes.length > 0}
+                    hasPreviousVideo={hasPrevious}
+                    hasNextVideo={hasNext}
+                    panelOpen={!isSubtitles}
+                    liked={liked}
+                    onToggleLike={handleToggleLike}
+                    likeDisabled={likeDisabled}
+                    onSaveToPlaylist={openPlaylistDialog}
+                    playlistDisabled={playlistDisabled}
+                  />
+                </View>
+                <SubtitleDisplay
+                  singleLine
+                  lines={subtitleLines}
+                  activeLineIndex={activeLineIndex}
+                  currentTime={currentTime}
+                  tokenCache={tokenCache}
+                  tokenCacheLoaded={tokenCacheLoaded}
+                  notes={video?.notes}
+                  onSeekToLine={handleSeekToLine}
+                />
+                {videoLoadStatus}
+              </View>
+            )}
+
+            {/* Transcript mode: the reduced LP control bar under the player. */}
+            {!isSubtitles && (
+              <View className={`flex-row justify-end ${isWide ? '' : 'border-b border-border px-2 py-1'}`}>
+                <VideoControlBar
+                  reduced
+                  playerRef={playerRef}
+                  currentTime={currentTime}
+                  duration={duration}
+                  paused={paused}
+                  onPauseToggle={handlePauseToggle}
+                  onPreviousLine={handlePreviousLine}
+                  onNextLine={handleNextLine}
+                  onPreviousVideo={playPrevious}
+                  onNextVideo={playNext}
+                  onTogglePanel={handleTogglePanel}
+                  hasPreviousLine={subtitleStartTimes.length > 0}
+                  hasNextLine={subtitleStartTimes.length > 0}
+                  hasPreviousVideo={hasPrevious}
+                  hasNextVideo={hasNext}
+                  panelOpen={!isSubtitles}
+                  liked={liked}
+                  onToggleLike={handleToggleLike}
+                  likeDisabled={likeDisabled}
+                  onSaveToPlaylist={openPlaylistDialog}
+                  playlistDisabled={playlistDisabled}
+                />
+              </View>
+            )}
+
+            {!isSubtitles && videoLoadStatus}
+            {/* Video info moves to the left column on wide screens (web parity). */}
+            {!isSubtitles && isWide && videoInfo}
+          </View>
+        </ScrollView>
+
+        {/* Transcript / queue panel — transcript mode only; the player column
+            keeps its slot whether or not the panel renders. */}
+        {!isSubtitles && (
+          <View className={isWide ? 'min-h-0 w-[320px] border-l border-border' : 'min-h-0 flex-1'}>
+            {transcriptPanel}
+          </View>
+        )}
       </View>
 
       {/* Add-to-playlist dialog */}

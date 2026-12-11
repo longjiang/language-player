@@ -385,29 +385,39 @@ For **local media** (`HTML5Player` on `/local-media`), we'll need to render over
 
 ---
 
-## Revision (2026-12-11) — Mobile keeps the playhead across a layout change
+## Revision (2026-12-11) — Mobile watch page is ONE render tree
 
 Design goal 5 (*"Seamless toggle — switching between modes is instant, preserving
 video position and state"*) and goal 6 (*"playback continues uninterrupted …
-across mode/layout changes"*) were not true on mobile. The watch screen renders
-one of three branches — `subtitles + wide`, `subtitles + narrow`, `transcript`
-(wide/narrow) — and each branch mounts `YouTubePlayer` in a different place in
-the tree, so a **device rotation** (or a subtitles ⇄ transcript switch) unmounted
-the iframe and a fresh player started at 0 while the rest of the screen kept its
-state. The saved position is only read once, on video load
-(`getSavedPosition(videoId)`), so it could not cover the remount.
+across mode/layout changes"*) were not true on mobile. The screen selected one of
+three top-level branches — `subtitles + wide`, `subtitles + narrow`, `transcript`
+(wide/narrow) — and each branch mounted `YouTubePlayer` in a different place in
+the tree, so a **device rotation** (or a subtitles ⇄ transcript switch) destroyed
+the iframe and built a new player at 0 while the rest of the screen kept its
+state. A first fix cued the new player to the last polled playhead, which
+preserved the timestamp but still paid an iframe reload (a black flash) on every
+rotation.
 
-`apps/mobile/app/(tabs)/(media)/watch/[videoId].tsx` now remembers the last
-playhead the player polled into `currentTime` (`lastTimeRef`) and, when the
-layout branch changes, hands it to the new player as its `startTime` — which
-`YouTubePlayer` cues as soon as the new iframe reports ready. A rotation (or a
-panel switch) therefore continues from where the video was, within one poll
-interval (≤ 500 ms).
+`apps/mobile/app/(tabs)/(media)/watch/[videoId].tsx` now renders **one tree whose
+shape never changes**:
 
-Not changed: the iframe is still remounted (the branches genuinely lay the player
-out differently), and the player still opens with `autoplay`, so a video that was
-paused resumes playing at the restored position. Both are recorded here rather
-than silently left to drift.
+```
+root → row container → player-column ScrollView → content view
+     → player wrapper (always the first child) → {player} + conditional siblings
+```
+
+The layout flags only change styles and which **siblings after** the player
+render: the player column is a single `ScrollView` (scroll-enabled and
+`flex-1` only in wide transcript mode; content-sized and scroll-disabled
+elsewhere, with `flexGrow/flexShrink: 0` to defeat RN's ScrollView default of
+filling its parent), and the landscape overlay band, the portrait band, the
+transcript control bar, the load status, the video info and the transcript
+panel are conditional siblings, never a different parent. Rotation and the mode
+switch therefore keep the player mounted — playback continues with no reload and
+no flash.
+
+Still true: the player opens with `autoplay`, so a video that was paused resumes
+playing after a rotation. Recorded rather than silently left to drift.
 
 ## Revision (2026-12-11) — Leaving the watch screen stops playback
 
@@ -420,8 +430,10 @@ only `seekTo`, which injects JavaScript, works), so **unmounting is what stops
 it**: the player is rendered only while the screen is focused
 (`useIsFocused()` in `apps/mobile/app/(tabs)/(media)/watch/[videoId].tsx`).
 
-Coming back remounts the player and resumes at the last polled playhead — the
-same mechanism as a rotation or a subtitles ⇄ transcript switch (see the
-previous revision). Leaving the app entirely (backgrounding) is **not** covered
-by this: navigation focus does not change, so the iframe stays mounted; that is
-recorded here as a known gap rather than silently assumed fixed.
+Coming back remounts the player and is cued to the last polled playhead
+(`lastTimeRef` → `startTime`, applied by `YouTubePlayer`'s cue-seek). This is now
+the **only** remount: rotation and the subtitles ⇄ transcript switch keep the
+player mounted (see the previous revision). Leaving the app entirely
+(backgrounding) is **not** covered by this: navigation focus does not change, so
+the iframe stays mounted; that is recorded here as a known gap rather than
+silently assumed fixed.
