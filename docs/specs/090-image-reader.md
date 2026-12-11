@@ -4,9 +4,9 @@
 - **Spec ID**: SPEC-090
 - **Feature**: Standalone image reader — OCR images via DeepSeek Vision into tokenized, interactive text (web + mobile)
 - **Status**: in-progress — web implemented; mobile implemented too since
-  2026-12-10, including the thumbnail sidebar. The full-size zoomable preview
-  is still missing on mobile (§ Preview & zoom); OS file-open is unimplemented
-  on both apps (§ Entry surfaces).
+  2026-12-10, including the thumbnail sidebar and the full-size zoomable
+  preview. The only unwritten entry point is OS file-open, which is
+  unimplemented on both apps (§ Entry surfaces).
 - **ROADMAP Phase**: Phase 5 (Content Features) — Reading
 - **See also**: [SPEC-089 — PDF & Image Reader](089-pdf-and-image-reader.md), [SPEC-083 — Unified Markdown](083-mobile-unified-markdown.md), [ARCH-013 — EPUB Reader Architecture](../arch/013-epub-reader-architecture.md), [ADR-0012](../adr/0012-custom-epub-parser-mobile.md), [ADR-0022](../adr/0022-epub-web-book-model-on-epubjs.md)
 
@@ -303,7 +303,22 @@ Clicking the current image thumbnail opens a **full-size preview**:
 
 - **Web**: Radix `Dialog` + a `ZoomableImage` — click toggles zoom (1× ↔ 2×),
   Ctrl+wheel / trackpad pinch zooms continuously, drag pans while zoomed.
-- **Mobile**: **not built.** There is no `ZoomableImage` and no pinch-zoom component anywhere in `apps/mobile/components` or `apps/mobile/app`. A mobile full-size preview with tap/pinch/pan gestures was specified but never implemented, so mobile currently has no zoom on the loaded image.
+- **Mobile** (built 2026-12-10): an RN `Modal` over a dimmed backdrop holding the
+  **same `ZoomableImage` the PDF page preview uses**
+  (`apps/mobile/components/reader/ZoomableImage.tsx`) — tap toggles 1× ↔ 2×,
+  pinch zooms continuously to 4×, one-finger drag pans while zoomed, and the ×
+  button (or the system back gesture) closes it. It shows the picture at full
+  resolution; nothing is downscaled for it. Before this, mobile had no preview
+  at all — the PDF reader had a zoomable one (SPEC-089) and the image reader had
+  nothing, so a phone user could never see the source image larger than a
+  sidebar thumbnail.
+- Both apps use the same rule for **which tap previews**: the thumbnail of the
+  image being read opens the preview, a thumbnail of another image selects that
+  image instead (§ Sidebar). On a narrow screen the sidebar is itself an RN
+  `Modal`, so tapping the current thumbnail closes the sheet first and the
+  preview is presented ~350 ms later (`PREVIEW_PRESENT_DELAY_MS`): iOS drops a
+  presentation that starts while another one is still in flight, which would
+  make the tap appear to do nothing.
 
 ## Persistence
 
@@ -641,12 +656,24 @@ on the error channel with its error name and message. See § Revision, 2026-12-0
   open beside the text and the same toggle collapses it. The title bar holds no
   select/paste button on either app (they are in the add-next tile).
 - Preview opens on clicking the current thumbnail; click/pinch zoom + drag pan.
-- Gallery persists across navigation/refresh on web (IndexedDB); mobile keeps it
-  in memory only (§ Persistence).
+  The preview sits above the reader and closes back to it; on a phone the sidebar
+  sheet is closed first (a second RN `Modal` cannot present over a dismissing
+  one).
+- Gallery persists across navigation/refresh on both apps (web IndexedDB,
+  mobile AsyncStorage + files, § Persistence).
 - Typecheck both apps (`apps/web`, `apps/mobile`).
 
 ## Revision
 
+- **Mobile gets a full-size, zoomable preview (2026-12-10)**: tapping the image
+  being read opened nothing on mobile — the picture was only ever visible as a
+  sidebar thumbnail, while the PDF reader had had a zoomable preview since
+  SPEC-089. The image reader now opens the **shared `ZoomableImage`** in an RN
+  `Modal` (tap 1× ↔ 2×, pinch to 4×, drag to pan), at full resolution. The tap
+  rule is web parity: the current thumbnail previews, a different thumbnail
+  selects. On a phone the sidebar is an RN `Modal` too, so the sheet is closed
+  and the preview presented once it has gone (`PREVIEW_PRESENT_DELAY_MS`).
+  Governs § Preview & zoom and § Verification.
 - **Mobile gets the web layout: the gallery moves into the sidebar
   (2026-12-10)**: the mobile image reader drew the gallery as a horizontal
   thumbnail rail across the top of the screen. It now renders the **shared

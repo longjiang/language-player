@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View, Text, ScrollView, ActivityIndicator, Pressable, Image, Linking, AppState,
+  View, Text, ScrollView, ActivityIndicator, Pressable, Image, Linking, AppState, Modal,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -58,6 +59,7 @@ import {
   CloudDownload, CloudOff, TriangleAlert, PanelRight, PanelRightClose, Plus, Upload,
 } from 'lucide-react-native';
 import { Sidebar, useSidebar } from '@/components/ui/sidebar';
+import { ZoomableImage } from '@/components/reader/ZoomableImage';
 import * as Dialog from '@/components/ui/dialog';
 
 /** One loaded image and its vision-OCR result (lazy, per selection). */
@@ -191,6 +193,13 @@ function downscaleWithTimeout(dataUrl: string, ms: number): Promise<string> {
  *  camera path never hit this because it awaits the permission prompt first. */
 const SOURCE_SHEET_DISMISS_MS = 400;
 
+/** How long the sidebar sheet is given to finish dismissing before the
+ *  full-size preview is presented. The sheet is an RN `Modal` presented from
+ *  this screen and the preview is a second one; iOS refuses a presentation that
+ *  starts while another is still in flight, which would leave the preview
+ *  invisible (the tap reads as doing nothing). */
+const PREVIEW_PRESENT_DELAY_MS = 350;
+
 /** Best-effort human-readable reason from a failed `/vision` response body
  *  (Flask answers `{ status, message }`). Empty string when there is none. */
 function serverMessage(body: string): string {
@@ -313,6 +322,7 @@ export default function ImageReaderScreen() {
   // and a persistent collapsible panel on wide ones. Shared with the web reader,
   // the word list and My Channels, so the chrome matches the rest of the app.
   const { isWide, sidebarOpen, mobileOpen, setMobileOpen, toggle: toggleSidebar } = useSidebar();
+  const insets = useSafeAreaInsets();
   // The account's shelf (SPEC-130): images are uploaded as the downscaled OCR
   // copy, with the OCR markdown, so another device does not pay for /vision.
   const shelf = useShelf();
@@ -324,6 +334,9 @@ export default function ImageReaderScreen() {
 
   const [images, setImages] = useState<ImageEntry[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(null);
+  /** Id of the image whose full-size preview is open. Only the image being read
+   *  can be previewed (tapping another thumbnail selects it — web parity). */
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   /** Untranslated reason the last shelf sync failed (`HTTP 413 — file_too_large
    *  · uploading the bytes`), rendered under `msg.sync_failed`. A Release build
@@ -997,6 +1010,40 @@ export default function ImageReaderScreen() {
     if (entry?.sha256) void removeFromShelf(entry.sha256);
   }, [currentId, removeFromShelf]);
 
+  // ── Full-size preview (SPEC-090 § Preview & zoom) ──
+  /** The image whose preview dialog is open; null when it is closed. */
+  const previewEntry = useMemo(
+    () => images.find((im) => im.id === previewId) ?? null,
+    [images, previewId],
+  );
+
+  /** The image went away (removed here or by the low-quality dialog): the
+   *  preview cannot outlive the entry it was showing. */
+  useEffect(() => {
+    if (previewId && !images.some((im) => im.id === previewId)) setPreviewId(null);
+  }, [images, previewId]);
+
+  /**
+   * Open the full-size, zoomable preview of an image (web `previewId` dialog).
+   * Web parity: tapping the thumbnail of the image being read previews it;
+   * tapping any other thumbnail selects that image instead.
+   */
+  const openPreview = useCallback((entry: ImageEntry) => {
+    log(`[image-reader] preview: "${entry.title || entry.name}" (${entry.id})`);
+    // On a narrow screen the sidebar is an RN `Modal` presented from this
+    // screen, and the preview is a second one: iOS drops a presentation that
+    // starts while another is still in flight, so the sheet is closed first and
+    // the preview presented once it has gone.
+    if (!isWide) {
+      setMobileOpen(false);
+      setTimeout(() => setPreviewId(entry.id), PREVIEW_PRESENT_DELAY_MS);
+      return;
+    }
+    setPreviewId(entry.id);
+  }, [isWide, setMobileOpen]);
+
+  const closePreview = useCallback(() => setPreviewId(null), []);
+
   /**
    * Accept text the model judged hard to read: show it, and only now upload the
    * image to the shelf (SPEC-090 § Low-quality images) — a rejected image never
@@ -1557,7 +1604,8 @@ export default function ImageReaderScreen() {
       )}
       {/* One chronological list: this device's copies and the account's
           online-only images (tap one to download and open it, SPEC-130 — the
-          sidebar is the images' shelf). */}
+          sidebar is the images' shelf). Tapping the image being read opens its
+          full-size preview; tapping another selects it (web parity). */}
       {railRows.map((row) => {
         const im = row.local;
         const item = row.remote;
@@ -1565,7 +1613,7 @@ export default function ImageReaderScreen() {
           return (
             <Pressable
               key={row.key}
-              onPress={() => selectImage(im.id)}
+              onPress={() => (im.id === currentId ? openPreview(im) : selectImage(im.id))}
               className={`relative w-full overflow-hidden rounded-lg border-2 ${im.id === highlightedLocalId ? 'border-primary' : 'border-border'}`}
               accessibilityRole="button"
               accessibilityLabel={im.title || im.name}
@@ -1876,6 +1924,39 @@ export default function ImageReaderScreen() {
           {sidebarContent}
         </Sidebar>
       </View>
+
+      {/* Full-size preview of the image being read (web parity: tapping the
+          current thumbnail opens it). Pinch zooms, tap toggles 1× ↔ 2×, drag pans
+          while zoomed — the same ZoomableImage the PDF page preview uses. */}
+      <Modal
+        visible={previewEntry !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={closePreview}
+        supportedOrientations={['portrait', 'landscape']}
+      >
+        <View className="flex-1 bg-black/80" style={{ paddingTop: insets.top + 8 }}>
+          <View className="flex-row justify-end px-4 py-2">
+            <Pressable
+              onPress={closePreview}
+              className="rounded-full bg-background/90 p-2"
+              accessibilityRole="button"
+              accessibilityLabel={t('action.close')}
+            >
+              <X size={18} color={ICON_MUTED} />
+            </Pressable>
+          </View>
+          <View className="flex-1 p-3">
+            {previewEntry ? (
+              <ZoomableImage
+                uri={previewEntry.uri}
+                accessibilityLabel={previewEntry.title || previewEntry.name}
+                style={{ width: '100%', height: '100%' }}
+              />
+            ) : null}
+          </View>
+        </View>
+      </Modal>
 
       {/* Low-quality warning: the model could not read the uploaded image cleanly
           (a photo that never finished downloading from iCloud, a blurry shot).
