@@ -141,9 +141,7 @@ The shape is not as rigid in practice as the type suggests:
 | Slot pattern could not fill | `conjugate()` raised `StopIteration` | a row with `form: null` (e.g. English `cat` → `PAST` / `None`) |
 | Slot has no person/number/mood | `field` is built from empty parts | the literal string `"None"` (the pattern infinitive row) |
 | Nothing to conjugate | Japanese/Korean non-verb | a single `{table: 'head', field: 'head', form: lemma}` row |
-| Empty input, pymorphy | `morph.parse('')[0]` | `{table: null, field: 'НЕИЗВ', form: ''}` |
-| Empty input, Japanese | `_get_verb_type_index('')` indexes `verb[-1]` | unhandled `IndexError` → 500 |
-| Empty input, pattern | pattern's own default | an English paradigm for **"have"** |
+| Empty or whitespace lemma | the guard at the top of each `inflect()` | `[]`, HTTP 200 (see [Resolved](#resolved-2026-12-11)) |
 
 Consumers therefore filter by hand: both `useInflectedSearchTerms` hooks drop
 `table === 'error'`, the string `'Unsupported language'`, empty and one-character
@@ -469,13 +467,11 @@ All entries below were reproduced on 2026-12-11 against the current checkout
 
 | # | Symptom | Cause | Blast radius |
 |---|---|---|---|
-| 4 | `GET /inflect-pattern?text=` (empty lemma) returns an English "have" paradigm | pattern treats `''` as a verb and fills every slot; the other engines return 1 row or raise | Any caller that passes an empty lemma — in-app callers always pass a headword |
-| 5 | Some Korean forms differ from Classic | The Python port diverges from `conjugator.js` on several irregular classes. A 20-verb, 740-row comparison found **9 verbs** with at least one differing form. Python is wrong in most of them: `하다` past `해았어요` (Classic `했어요`), `낫다` `나` (`나아`), `짓다` `져` (`지어`), `그렇다`/`파랗다` `그래아`/`파래아` (`그래`/`파래`), and the nominalization of `살다`/`놀다`/`만들다` as `삼`/`놈`/`만듬` (`삶`/`놂`/`만듦`). One case is a **fix**: `듣다` → `들어요`, where Classic produced `㭤어요` | Korean Conjugations tab and search terms |
-| 6 | An unsupported language returns HTTP 200 with an `error` row | `inflect_pattern` treats it as data, deliberately | Any caller that checks only `res.ok` — both forms hooks filter the row; `useInflection()` consumers must too |
-| 7 | Japanese い-adjectives (`高い`) get no conjugation | `inflect_adjective()` is implemented but no route calls it | Japanese adjectives |
-| 8 | `GET /inflect-japanese?text=` (missing/empty `text`) returns 500 | `_get_verb_type_index('')` indexes `verb[-1]` | Only malformed requests; all in-app callers pass a headword |
-| 9 | Russian headers/rows render as raw tags (`VERB`, `ГЛ,несов,…`) | `InflectionTable` translates only `conjugation` | Cosmetic, ru/uk only |
-| 10 | No rate limiting on any `/inflect-*` route | No default `Flask-Limiter` limits, no per-route limit | Cheap lemmas are cache hits; a cold pymorphy request is ~45 ms of CPU |
+| 1 | Some Korean forms differ from Classic | The Python port diverges from `conjugator.js` on several irregular classes. A 20-verb, 740-row comparison found **9 verbs** with at least one differing form. Python is wrong in most of them: `하다` past `해았어요` (Classic `했어요`), `낫다` `나` (`나아`), `짓다` `져` (`지어`), `그렇다`/`파랗다` `그래아`/`파래아` (`그래`/`파래`), and the nominalization of `살다`/`놀다`/`만들다` as `삼`/`놈`/`만듬` (`삶`/`놂`/`만듦`). One case is a **fix**: `듣다` → `들어요`, where Classic produced `㭤어요` | Korean Conjugations tab and search terms |
+| 2 | An unsupported language returns HTTP 200 with an `error` row | `inflect_pattern` treats it as data, deliberately | Any caller that checks only `res.ok` — both forms hooks filter the row; `useInflection()` consumers must too |
+| 3 | Japanese い-adjectives (`高い`) get no conjugation | `inflect_adjective()` is implemented but no route calls it | Japanese adjectives |
+| 4 | Russian headers/rows render as raw tags (`VERB`, `ГЛ,несов,…`) | `InflectionTable` translates only `conjugation` | Cosmetic, ru/uk only |
+| 5 | No rate limiting on any `/inflect-*` route | No default `Flask-Limiter` limits, no per-route limit | Cheap lemmas are cache hits; a cold pymorphy request is ~45 ms of CPU |
 
 ### Resolved (2026-12-11)
 
@@ -505,6 +501,12 @@ All entries below were reproduced on 2026-12-11 against the current checkout
   forms filter. **Fix**: `impliesNoInflection()` suppresses the tab, the search
   request and the table for a *known* non-verb POS in a pattern language. An
   unknown POS keeps the old behaviour rather than hiding a valid table.
+- **An empty lemma behaved differently per engine**: pattern returned a full
+  English "have" paradigm, pymorphy2 a single `НЕИЗВ` row, Korean a head row
+  with an empty form, and Japanese raised `IndexError` (HTTP 500). **Fix**:
+  every `inflect()` returns `[]` for an empty or whitespace-only lemma, before
+  the cache. Covered by
+  `test_inflect_endpoints_return_no_forms_for_an_empty_lemma`.
 
 Docstring drift worth knowing (each verified by counting):
 
@@ -534,7 +536,8 @@ Docstring drift worth knowing (each verified by counting):
    highlighting use; adding fields is safe, renaming it is not.
 4. **Filter failure modes at the call site, not in the engine.** The `error` row
    and `form: null` are part of the contract today; the shared hooks already strip
-   them.
+   them. Keep the empty-lemma guard at the top of every `inflect()` — it is what
+   keeps `[]` (not a fabricated paradigm) the answer for no input.
 5. **Correcting a conjugation requires a cache purge.** There is no engine version
    in the cache key.
 6. **Mind the language-code flavour.** pattern accepts both ISO flavours; pymorphy
@@ -591,7 +594,8 @@ p.inflect('идти','ru',cache=False)                           # NotImplemente
 
 Korean accuracy was measured by exporting all conjugation functions from Classic's
 `conjugator.js` under Node and diffing the 740 rows produced for 20 verbs against
-`inflect_korean.inflect()`; 9 verbs had at least one difference (item 5).
+`inflect_korean.inflect()`; 9 verbs had at least one difference
+([Known limitations](#known-limitations) item 1).
 
 The verb-class rules (EDICT tags, the `-eru` inference, the godan exceptions, the
 行く て/た family) are pinned by `test_inflect_japanese.py`; the endpoint tests in
@@ -602,5 +606,9 @@ Japanese tables were compared as `(name, suffixes)` sets against
 each, identical suffixes, three renamed duplicates.
 
 Row counts for pattern (12/30/13/48/50/15) and pymorphy (`идти` 71, `книга` 13)
-were measured with the probes above, as were the per-request analyzer cost
-(~40 ms warm) and the empty-input behaviours.
+were measured with the probes above, as was the per-request analyzer cost
+(~40 ms warm).
+
+The empty-lemma contract is covered by
+`test_inflect_endpoints_return_no_forms_for_an_empty_lemma` in `test_app.py`
+(all four routes → `200 []`, including a whitespace-only lemma).
