@@ -262,7 +262,7 @@ export default function ReaderScreen() {
    *  effect above). Logged so an implicit switch is visible in the logs.
    *  Edit → Read also runs the auto-title, off the critical path: the tab
    *  switches immediately and the title lands when the rename resolves. */
-  const handleTabChange = useCallback((tab: 'edit' | 'read', source: 'tab' | 'tokenize' | 'empty_state') => {
+  const handleTabChange = useCallback((tab: 'edit' | 'read', source: 'tab' | 'read_button' | 'empty_state') => {
     if (tab === 'read' && activeTab === 'edit') void autoTitleNote();
     setActiveTab(prev => {
       if (prev !== tab) log('[LP Mobile] notes reader: tab switched by user', { from: prev, to: tab, source });
@@ -591,8 +591,14 @@ export default function ReaderScreen() {
                   autoCorrect={false}
                 />
               </View>
-              <View className="flex-row gap-2 border-t border-border px-4 py-3">
+              {/* Action row, web parity (`flex flex-shrink-0 gap-2` with both
+                  buttons `flex-1`): the two split the width evenly and no
+                  divider sits above the row — the textarea's own margin is the
+                  separation. The second button is labelled Read (it is the
+                  Edit -> Read switch, the same action as the Read tab). */}
+              <View className="flex-row gap-2 px-4 pb-3">
                 <Button
+                  className="flex-1"
                   onPress={handleAddSampleText}
                   disabled={loadingSample}
                   variant="outline"
@@ -607,13 +613,14 @@ export default function ReaderScreen() {
                   </Text>
                 </Button>
                 <Button
-                  onPress={() => handleTabChange('read', 'tokenize')}
+                  className="flex-1"
+                  onPress={() => handleTabChange('read', 'read_button')}
                   disabled={!text.trim()}
                   variant="default"
                 >
-                  <Sparkles size={14} color="#fff" />
+                  <BookOpen size={14} color={ICON_ON_PRIMARY} />
                   <Text className={buttonTextClass('default')}>
-                    {t('action.tokenize')}
+                    {t('action.read')}
                   </Text>
                 </Button>
               </View>

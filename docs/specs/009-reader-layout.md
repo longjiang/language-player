@@ -270,9 +270,12 @@ An **open note** has two tabs (the tabs exist only for an open note — see the
 default screen above):
 
 - **Edit** — a plain textarea for the note's text, with **Add Sample Text** and
-  **Tokenize** below it. The textarea keeps a **margin around it** — it never
-  touches the window/panel edges — matching the web editor, which sits inside
-  the page's `px-4` with its own `p-4`. (Mobile adds the margin on a wrapper
+  **Read** below it. The two share that row **full width** (each `flex-1`, web
+  parity) and there is **no divider line** above it — the textarea's own margin
+  is the separation. (The action was labelled **Tokenize** until 2026-12-11; it
+  is the same Edit → Read switch either way.) The textarea keeps a **margin
+  around it** — it never touches the window/panel edges — matching the web
+  editor, which sits inside the page's `px-4` with its own `p-4`. (Mobile adds the margin on a wrapper
   `View`; it does not restyle the shared `Textarea`, whose contract keeps
   padding/border/radius at the component.) Notes autosave while typing.
 - **Read** — the paginated, tokenized reader with translation (SPEC-087).
@@ -282,7 +285,7 @@ The tab moves **only on an explicit user action**:
 | Action | Result |
 |---|---|
 | Tap/click **Edit** | Shows the textarea |
-| Tap/click **Read**, or **Tokenize** | Shows the paginated reader |
+| Tap/click the **Read** tab, or the **Read** button below the editor | Shows the paginated reader |
 | **New Note**, or opening an empty note | Opens on **Edit** |
 | Selecting a note that has text | Opens on **Read** |
 | Import / paste that opens a note | Follows the two rules above |
@@ -290,9 +293,9 @@ The tab moves **only on an explicit user action**:
 **Editing text never switches tabs.** Autosaving, note sync, or a server
 refresh may replace the open note's body underneath the editor, but that must
 not move the tab — the user leaves the editor only by tapping **Read** or
-**Tokenize**. (Both apps decide the tab from the body they just loaded — a note
+**Read** (the button). (Both apps decide the tab from the body they just loaded — a note
 with no text opens on Edit — and set it only in explicit handlers: select note
-→ read (edit when the body is empty), new note → edit, Tokenize / Read tab →
+→ read (edit when the body is empty), new note → edit, Read tab / Read button →
 read. Mobile tracks its open editor session by note id + the body it was loaded
 with, and adopts an incoming body only while the text is untouched —
 `apps/mobile/app/(tabs)/(reading)/index.tsx`.)
@@ -302,10 +305,10 @@ with, and adopts an incoming body only while the text is untouched —
 Leaving the editor for the reader is also the moment an unwanted placeholder
 title is replaced by a real one:
 
-- **Trigger** — every Edit → Read switch: tapping the **Read** tab and
-  **Tokenize** alike. A note opened straight into Read — by selecting it, by
-  importing it, or by **pasting** it — is *not* auto-titled (no switch
-  happened). Web runs it in `handleTokenize` (the single exit from the
+- **Trigger** — every Edit → Read switch: tapping the **Read** tab and the
+  **Read** button below the editor alike. A note opened straight into Read — by
+  selecting it, by importing it, or by **pasting** it — is *not* auto-titled (no
+  switch happened). Web runs it in `handleTokenize` (the single exit from the
   editor — `ReaderPanel` routes its Read tab through `onTokenize`), mobile in
   `handleTabChange` off the critical path, so the tab switches immediately.
 - **Only for placeholders** — the title is replaced only while it still reads
@@ -370,7 +373,7 @@ ReaderPage
 | Select a note in sidebar | Loads that note in the reader (Edit when its body is empty) |
 | Select a chapter in sidebar | Loads that chapter in the reader |
 | Click "New Note" | Creates a blank note, switches to edit tab |
-| Click "Tokenize" (or the Read tab) | Switches to the read tab — the only way in — and auto-titles a note still titled "Untitled" from its first line (10 tokens max) |
+| Click "Read" (the tab, or the button below the editor) | Switches to the read tab — the only way in — and auto-titles a note still titled "Untitled" from its first line (10 tokens max) |
 | Edit a note's text | Stays on the current tab (an autosave never switches tabs) |
 | Rename a note | Inline title editing via pencil icon next to the title (saved notes only; both apps), or the sidebar's more-menu |
 | Close EPUB | Returns to upload screen |
@@ -457,3 +460,13 @@ paste handler saves the pasted text first, then switches to the reader, so the
 first page is already paginated. A pasted note therefore joins imported ones in
 the "opened straight into Read" case of § *Auto-title from the first line* — it
 is **not** auto-titled, because no Edit → Read switch happened.
+
+## Revision (2026-12-11) — Editor actions: full width, one label, no divider
+
+Reviewing the mobile notes editor against web turned up three small drifts, all
+fixed on that screen: the action row now splits the width evenly (both buttons
+`flex-1`, matching web's `flex gap-2` row), the **divider line** between the
+textarea and that row is **gone** (web has none — the textarea's own margin is
+the separation), and the second button reads **Read** instead of **Tokenize** on
+both platforms, with the Read tab's icon — it is the Edit → Read switch, not a
+separate "tokenize" step, and the tab/button pair now names it the same way.

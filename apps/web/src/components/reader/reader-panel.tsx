@@ -352,8 +352,10 @@ export function ReaderPanel({
               )}
               {t('action.add_sample_text')}
             </Button>
+            {/* The Edit -> Read switch. Labelled Read (it was "Tokenize" until
+                2026-12-11) with the Read tab's icon — mobile parity. */}
             <Button size="sm" className="flex-1" onClick={onTokenize}>
-              <Sparkles className="mr-1 h-3.5 w-3.5" />{t('action.tokenize')}
+              <BookOpen className="mr-1 h-3.5 w-3.5" />{t('action.read')}
             </Button>
           </div>
         </div>
