@@ -96,3 +96,41 @@ export async function GET(request: Request, props: { params: Promise<{ target: s
     return new NextResponse(null, { status: 502 });
   }
 }
+
+/**
+ * Status-only probe of a relayed asset (SPEC-138).
+ *
+ * The video feeds ask for a thumbnail's status to decide whether a video still
+ * exists, and a `HEAD` keeps that from downloading the image. In production
+ * `netlify.toml` rewrites the YouTube hosts straight to the CDN, so this
+ * handler only actually runs under `next dev` — without it, every probe there
+ * would answer 405 and unavailable videos would stay visible while developing.
+ */
+export async function HEAD(request: Request, props: { params: Promise<{ target: string[] }> }) {
+  const { target } = await props.params;
+
+  // Same two rejections as GET, without a body: a probe only needs the status.
+  const { search } = new URL(request.url);
+  if (search) return new NextResponse(null, { status: 400 });
+
+  const parsed = parseAssetProxyTarget(target);
+  if (!parsed.ok) {
+    log(
+      `[LP Web] asset-proxy HEAD rejected reason=${parsed.reason} ` +
+        `target=${(target ?? []).join('/')} detail=${parsed.detail}`,
+    );
+    return new NextResponse(null, { status: parsed.reason === 'host' ? 403 : 400 });
+  }
+
+  try {
+    const upstream = await fetch(parsed.url, {
+      method: 'HEAD',
+      redirect: 'follow',
+      cache: 'no-store',
+    });
+    return new NextResponse(null, { status: upstream.status });
+  } catch (e) {
+    log(`[LP Web] asset-proxy HEAD failed for ${parsed.url.href}: ${(e as Error)?.message ?? e}`);
+    return new NextResponse(null, { status: 502 });
+  }
+}

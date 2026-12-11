@@ -10,6 +10,7 @@ import { apiClient } from '@langplayer/api-client';
 import type { YouTubeVideo } from '@langplayer/shared';
 import { formatTagSearchQuery, isTagSearchQuery, parseTagSearchQuery } from '@langplayer/shared';
 import { languageName, baseCode } from '@/lib/language-data';
+import { dropUnavailableVideos } from '@/lib/video-availability';
 import { Search, Loader2, AlertCircle, Film, Tag, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
@@ -108,7 +109,8 @@ export default function SearchPage() {
         l2: baseCode(l2.code),
         limit: 50,
       });
-      setResults(data);
+      // SPEC-138: hide results whose YouTube cover no longer exists.
+      setResults(await dropUnavailableVideos(data));
     } catch (err: any) {
       setError(err?.message ?? t('error.something_went_wrong'));
     } finally {

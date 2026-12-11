@@ -5,6 +5,7 @@ import { useSession } from 'next-auth/react';
 import { useLanguage } from '@/providers/language-provider';
 import { useT } from '@/hooks/use-t';
 import { baseCode } from '@/lib/language-data';
+import { dropUnavailableVideos } from '@/lib/video-availability';
 import { useChannelPreferences } from '@/hooks/use-channel-preferences';
 import { ChannelCard, type Channel } from '@/components/video/channel-card';
 import { VideoGrid } from '@/components/video/video-grid';
@@ -77,8 +78,10 @@ export default function MyChannelsPage() {
         `&channelIds=${encodeURIComponent(subscribedIds)}&limit=100`,
     )
       .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!cancelled) setVideos(data?.videos ?? []);
+      .then(async (data) => {
+        // SPEC-138: hide videos whose YouTube cover no longer exists.
+        const available = await dropUnavailableVideos(data?.videos ?? []);
+        if (!cancelled) setVideos(available);
       })
       .catch(() => {
         if (!cancelled) setVideosError(true);

@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import Link from 'next/link';
-import { Play, Eye, Clock } from 'lucide-react';
+import { Play, Eye, Clock, Film } from 'lucide-react';
 import type { YouTubeVideo } from '@langplayer/shared';
 import { getLevelFromDifficulty, formatNumericLevel, primaryScale } from '@langplayer/shared';
 import { levelBgClass } from '@/lib/level-colors';
@@ -57,6 +57,11 @@ export function VideoCard({ video, videos, queueType, layout = 'card', isActive,
   const { playVideo } = useVideoPlayer();
   const t = useT();
   const profiles = useDifficultyProfile();
+  // SPEC-138: a cover that fails to load renders a muted tile instead of a
+  // broken image. Tracked by id (not a boolean) so a recycled card never shows
+  // the previous video's failure.
+  const [failedCoverId, setFailedCoverId] = useState<string | null>(null);
+  const coverFailed = failedCoverId === video.youtube_id;
   const level = getLevelFromDifficulty(video.difficulty, profiles?.[l2.code]);
   const duration = formatDuration(video.duration);
   const views = formatViews(video.views, l1.code);
@@ -82,12 +87,19 @@ export function VideoCard({ video, videos, queueType, layout = 'card', isActive,
       }`}
     >
       <div className="relative h-12 w-20 shrink-0 overflow-hidden rounded bg-muted">
-        <img
-          src={youtubeThumbnail(video.youtube_id)}
-          alt=""
-          className="h-full w-full object-cover"
-          loading="lazy"
-        />
+        {coverFailed ? (
+          <div className="flex h-full w-full items-center justify-center" aria-hidden="true">
+            <Film className="h-5 w-5 text-muted-foreground" />
+          </div>
+        ) : (
+          <img
+            src={youtubeThumbnail(video.youtube_id)}
+            alt=""
+            className="h-full w-full object-cover"
+            loading="lazy"
+            onError={() => setFailedCoverId(video.youtube_id)}
+          />
+        )}
         {level != null && (
           <span
             className={`absolute left-1 top-1 rounded px-1 py-0 text-[10px] font-bold text-primary-foreground ${levelBgClass(level)}`}
@@ -111,12 +123,19 @@ export function VideoCard({ video, videos, queueType, layout = 'card', isActive,
     <div className="group relative overflow-hidden rounded-xl border border-border bg-card transition-all hover:border-primary/30 hover:shadow-lg">
       {/* Thumbnail */}
       <div className="relative aspect-video overflow-hidden bg-muted">
-        <img
-          src={youtubeThumbnail(video.youtube_id)}
-          alt={video.title ?? t('a11y.video_thumbnail')}
-          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-          loading="lazy"
-        />
+        {coverFailed ? (
+          <div className="flex h-full w-full items-center justify-center" aria-hidden="true">
+            <Film className="h-8 w-8 text-muted-foreground" />
+          </div>
+        ) : (
+          <img
+            src={youtubeThumbnail(video.youtube_id)}
+            alt={video.title ?? t('a11y.video_thumbnail')}
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+            loading="lazy"
+            onError={() => setFailedCoverId(video.youtube_id)}
+          />
+        )}
         {/* Play overlay */}
         <div className="absolute inset-0 flex items-center justify-center bg-foreground/0 text-background transition-colors group-hover:bg-foreground/20">
           <Play className="h-12 w-12 opacity-0 transition-opacity group-hover:opacity-100" fill="currentColor" />

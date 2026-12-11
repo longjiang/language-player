@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import type { YouTubeVideo } from '@langplayer/shared';
 import type { VideoListResult } from '@/lib/video-service';
+import { dropUnavailableVideos } from '@/lib/video-availability';
 
 interface UseVideosOptions {
   l2: string;
@@ -91,7 +92,9 @@ export function useVideos({ l2, level, pageSize = 12, cache, defer, endpoint = '
         if (!res.ok) throw new Error(`Failed to load videos (${res.status})`);
 
         const data: VideoListResult = await res.json();
-        const newVideos = data.videos ?? [];
+        // SPEC-138: a video whose YouTube cover no longer exists is dropped
+        // here, while the grid is still showing its loading skeleton.
+        const newVideos = await dropUnavailableVideos(data.videos ?? []);
 
         setVideos((prev) => {
           const combined = append ? [...prev, ...newVideos] : newVideos;

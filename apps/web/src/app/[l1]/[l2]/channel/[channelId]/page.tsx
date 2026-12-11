@@ -9,6 +9,7 @@ import { ChannelActionsMenu } from '@/components/video/channel-actions-menu';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { languageName, baseCode } from '@/lib/language-data';
+import { dropUnavailableVideos } from '@/lib/video-availability';
 import type { YouTubeVideo } from '@langplayer/shared';
 
 interface ChannelInfo {
@@ -51,7 +52,9 @@ export default function ChannelPage() {
 
         const data: ChannelResponse = await res.json();
         if (!append && data.channel) setChannel(data.channel);
-        setVideos((prev) => (append ? [...prev, ...data.videos] : data.videos));
+        // SPEC-138: hide videos whose YouTube cover no longer exists.
+        const available = await dropUnavailableVideos(data.videos);
+        setVideos((prev) => (append ? [...prev, ...available] : available));
         setHasMore(data.hasMore);
       } catch (err: any) {
         setError(err.message ?? 'Failed to load channel videos');
