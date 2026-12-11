@@ -100,6 +100,7 @@ uploads and dev (Debug) builds, one row per commit, chronological.
 | 81 | 5364449a | 2026-12-10 | — | dev 51 (Debug; active; lp-dev-51-android-5364449a6e00.apk; 8005fca1d924759f6fbe424fa32bfb13effe4e751d348ad111d9b42af7aa461b) |
 | 82 | b080e318 | 2026-12-10 | 3.14.0 — iOS TestFlight (b35, consumed) · 3.14.0 — Android Internal testing (b35, consumed) | — |
 | 83 | 63efefc3 | 2026-12-11 | — | dev 52 (Debug; active; lp-dev-52-ios-device-63efefc3161d.zip; 05b87c592580a8416f73d577801b4aba5f7fd330aacaa2630fba3be23ae89879) |
+| 84 | f56dfe7b | 2026-12-11 | 3.15.0 — iOS TestFlight (b36, consumed) · 3.15.0 — Android Internal testing (b36, consumed) | — |
 
 ## Preserved working builds (deleted 2026-08-29)
 
