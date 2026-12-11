@@ -97,6 +97,13 @@ The two tables are not exact inverses: a language can be outside `PHONETICS_SUPP
 - **Mobile reader**: `apps/mobile/components/reader/PaginatedReader.tsx` passes `showPhonetics: isPhoneticsEligible(l2Code)`.
 - **Mobile tokenized text**: `apps/mobile/components/TokenizedText.tsx` does **not** apply the gate today — drift, recorded below.
 - **Extension**: `apps/chrome-extension/src/transcript-app.tsx` does **not** apply the gate today — same drift.
+- **Settings**: the Phonetics section (mode + "show for" scope) is **hidden**
+  when `isPhoneticsEligible(l2Code)` is false — web
+  `apps/web/src/components/settings/display-settings.tsx`, mobile
+  `apps/mobile/components/settings/DisplaySettings.tsx` (2026-12-11). A
+  suppressed language has no reading to show, so the controls would be a
+  setting that changes nothing; the stored value is left untouched, so
+  switching to an eligible L2 restores the user's choice.
 - **Rendering**: web builds a flat run of bare `<ruby>` siblings (ADR-0039); mobile uses the native ruby module or the View-column fallback (ADR-0038). Both consume the shared `buildRuby()` output, so a language listed above renders the same reading everywhere.
 
 ## Known drifts from this spec (status)
@@ -105,6 +112,7 @@ The two tables are not exact inverses: a language can be outside `PHONETICS_SUPP
 2. **Hindi was eligible on paper but showed no ruby.** *(Resolved 2026-12-09, items 3–4.)* `hi` is not in `PHONETICS_SUPPRESSED`, but neither the server nor the offline mobile pipeline produced a Devanagari reading, so the gate passed and no ruby rendered. The server now romanizes Hindi (`romanize_hi`, ISO 15919-style) and the offline mobile port ships in `apps/mobile/lib/romanize.ts`, so web, extension, mobile-online and mobile-offline all render the reading (verified live: `/lemmatize-normalized` returns `maiṁ hiṁdī sīkha rahā hūm̐` for the TC-23 sample).
 3. **Internal docs described Japanese ruby wrongly.** *(Resolved 2026-12-09.)* [SPEC-055](055-local-tokenizer-testing.md) said "ruby is katakana, not romaji"; [ARCH-030](../arch/030-ruby-text-native-rendering.md) said "word-level for ja". Shipped behavior is hiragana furigana per kanji (see [§ The canonical list](#the-canonical-list)); both docs were corrected.
 4. **Mobile was internally inconsistent.** *(Resolved 2026-12-09, item 2.)* The paginated reader gated phonetics by eligibility; the general `TokenizedText` did not. Both now compute the reading through `rubyReading()`, so the gate is shared.
+5. **Settings offered the Phonetics controls to every language.** *(Resolved 2026-12-11.)* Both apps' Display section showed "Show phonetics" (reading above the word / replace the word / off) and its "show for" scope for every L2, including Latin-script ones where the render gate suppresses every reading — a control that could not change anything. The section is now hidden unless `isPhoneticsEligible(l2Code)` (§ *How the clients enforce it*); the stored value is preserved for the next eligible language.
 
 ## Re-evaluation triggers
 

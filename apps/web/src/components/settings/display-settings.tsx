@@ -12,6 +12,7 @@ import { TokenizedText } from '@/components/tokenized-text';
 import { TextActionMenu } from '@/components/text-action-menu';
 import { renderInlineMarkdown } from '@/components/text-action-panels';
 import { clampTranslationSize } from '@/lib/reader-text-size';
+import { isPhoneticsEligible } from '@langplayer/utils';
 import { SectionHeader } from '@/components/settings/SectionHeader';
 import { SegmentedRow } from '@/components/settings/SegmentedRow';
 import { ToggleRow } from '@/components/settings/ToggleRow';
@@ -228,38 +229,44 @@ export function DisplaySettings() {
               />
             </SectionHeader>
 
-            {/* Phonetics */}
-            <SectionHeader title={t('setting.phonetics')}>
-              <SegmentedRow
-                label={t('label.show_phonetics')}
-                value={l2Settings.tokenSpan.phonetics.show === false ? 'off' : l2Settings.tokenSpan.phonetics.show}
-                onChange={(v: string) => {
-                  const ts = l2Settings.tokenSpan;
-                  const show = v === 'off' ? false : v as 'ruby' | 'word';
-                  const conditions = show === 'word' ? 'always' : ts.phonetics.conditions;
-                  updateL2(l2.code, { tokenSpan: { ...ts, phonetics: { ...ts.phonetics, show, conditions } } });
-                }}
-                options={[
-                  { value: 'ruby', label: t('setting.phonetics_on_top') },
-                  { value: 'word', label: t('setting.phonetics_replace') },
-                  { value: 'off', label: t('setting.off') },
-                ]}
-              />
-              {l2Settings.tokenSpan.phonetics.show === 'ruby' && (
+            {/* Phonetics — only where a reading can actually render. The gate
+                is `isPhoneticsEligible` (SPEC-136): Latin-script languages and
+                Burmese never show ruby, so these controls would change
+                nothing. The saved value is untouched, so switching to an
+                eligible L2 restores the user's choice. */}
+            {isPhoneticsEligible(l2.code) && (
+              <SectionHeader title={t('setting.phonetics')}>
                 <SegmentedRow
-                  label={t('label.phonetics_conditions')}
-                  value={l2Settings.tokenSpan.phonetics.conditions}
+                  label={t('label.show_phonetics')}
+                  value={l2Settings.tokenSpan.phonetics.show === false ? 'off' : l2Settings.tokenSpan.phonetics.show}
                   onChange={(v: string) => {
                     const ts = l2Settings.tokenSpan;
-                    updateL2(l2.code, { tokenSpan: { ...ts, phonetics: { ...ts.phonetics, conditions: v as 'always' | 'hardWords' } } });
+                    const show = v === 'off' ? false : v as 'ruby' | 'word';
+                    const conditions = show === 'word' ? 'always' : ts.phonetics.conditions;
+                    updateL2(l2.code, { tokenSpan: { ...ts, phonetics: { ...ts.phonetics, show, conditions } } });
                   }}
                   options={[
-                    { value: 'always', label: t('setting.all_words') },
-                    { value: 'hardWords', label: t('setting.hard_words_only') },
+                    { value: 'ruby', label: t('setting.phonetics_on_top') },
+                    { value: 'word', label: t('setting.phonetics_replace') },
+                    { value: 'off', label: t('setting.off') },
                   ]}
                 />
-              )}
-            </SectionHeader>
+                {l2Settings.tokenSpan.phonetics.show === 'ruby' && (
+                  <SegmentedRow
+                    label={t('label.phonetics_conditions')}
+                    value={l2Settings.tokenSpan.phonetics.conditions}
+                    onChange={(v: string) => {
+                      const ts = l2Settings.tokenSpan;
+                      updateL2(l2.code, { tokenSpan: { ...ts, phonetics: { ...ts.phonetics, conditions: v as 'always' | 'hardWords' } } });
+                    }}
+                    options={[
+                      { value: 'always', label: t('setting.all_words') },
+                      { value: 'hardWords', label: t('setting.hard_words_only') },
+                    ]}
+                  />
+                )}
+              </SectionHeader>
+            )}
 
             {/* Word-Level Display */}
             <SectionHeader title={t('setting.word_level_display')}>

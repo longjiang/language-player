@@ -5,7 +5,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useSettingsContext } from '@/contexts/SettingsContext';
 import { useT } from '@/hooks/use-t';
 import { getSampleSentence, loadSampleShort } from '@langplayer/shared';
-import { clampTranslationSize, translationSizeFactor } from '@langplayer/utils';
+import { clampTranslationSize, isPhoneticsEligible, translationSizeFactor } from '@langplayer/utils';
 import { TokenizedText } from '@/components/TokenizedText';
 import { TextActionMenu } from '@/components/TextActionMenu';
 import { parseInlineMarkdownRanges, renderInlineMarkdown } from '@/lib/inline-markdown';
@@ -194,36 +194,43 @@ export function DisplaySettings() {
               />
             </View>
 
-            {/* Phonetics */}
-            <View className="mb-5">
-              <SectionHeader title={t('setting.phonetics')} />
-              <Text className="text-sm font-medium text-foreground mb-1.5">{t('label.show_phonetics')}</Text>
-              <SegmentedRow
-                options={['ruby', 'word', 'off'] as const}
-                value={l2Settings.tokenSpan.phonetics.show === false ? 'off' : l2Settings.tokenSpan.phonetics.show}
-                onChange={(v) => {
-                  const ts = l2Settings.tokenSpan;
-                  updateL2(l2Lang.code, {
-                    tokenSpan: { ...ts, phonetics: { ...ts.phonetics, show: v === 'off' ? false : (v as any), conditions: v === 'word' ? ('always' as const) : ts.phonetics.conditions } },
-                  });
-                }}
-                renderLabel={(v) => t(v === 'ruby' ? 'setting.phonetics_on_top' : v === 'word' ? 'setting.phonetics_replace' : 'setting.off')}
-              />
-              {l2Settings.tokenSpan.phonetics.show === 'ruby' && (
-                <>
-                  <Text className="text-sm font-medium text-foreground mt-4 mb-1.5">{t('label.phonetics_conditions')}</Text>
-                  <SegmentedRow
-                    options={['always', 'hardWords'] as const}
-                    value={l2Settings.tokenSpan.phonetics.conditions}
-                    onChange={(v) => {
-                      const ts = l2Settings.tokenSpan;
-                      updateL2(l2Lang.code, { tokenSpan: { ...ts, phonetics: { ...ts.phonetics, conditions: v } } });
-                    }}
-                    renderLabel={(v) => t(v === 'always' ? 'setting.all_words' : 'setting.hard_words_only')}
-                  />
-                </>
-              )}
-            </View>
+            {/* Phonetics — only where a reading can actually render. The
+                language gate is `isPhoneticsEligible` (SPEC-136): Latin-script
+                languages and Burmese never show ruby, so offering "reading
+                above the word / replace the word / off" here would be a
+                control that changes nothing. The saved value is left alone —
+                switching to an eligible L2 restores it. */}
+            {isPhoneticsEligible(l2Lang.code) && (
+              <View className="mb-5">
+                <SectionHeader title={t('setting.phonetics')} />
+                <Text className="text-sm font-medium text-foreground mb-1.5">{t('label.show_phonetics')}</Text>
+                <SegmentedRow
+                  options={['ruby', 'word', 'off'] as const}
+                  value={l2Settings.tokenSpan.phonetics.show === false ? 'off' : l2Settings.tokenSpan.phonetics.show}
+                  onChange={(v) => {
+                    const ts = l2Settings.tokenSpan;
+                    updateL2(l2Lang.code, {
+                      tokenSpan: { ...ts, phonetics: { ...ts.phonetics, show: v === 'off' ? false : (v as any), conditions: v === 'word' ? ('always' as const) : ts.phonetics.conditions } },
+                    });
+                  }}
+                  renderLabel={(v) => t(v === 'ruby' ? 'setting.phonetics_on_top' : v === 'word' ? 'setting.phonetics_replace' : 'setting.off')}
+                />
+                {l2Settings.tokenSpan.phonetics.show === 'ruby' && (
+                  <>
+                    <Text className="text-sm font-medium text-foreground mt-4 mb-1.5">{t('label.phonetics_conditions')}</Text>
+                    <SegmentedRow
+                      options={['always', 'hardWords'] as const}
+                      value={l2Settings.tokenSpan.phonetics.conditions}
+                      onChange={(v) => {
+                        const ts = l2Settings.tokenSpan;
+                        updateL2(l2Lang.code, { tokenSpan: { ...ts, phonetics: { ...ts.phonetics, conditions: v } } });
+                      }}
+                      renderLabel={(v) => t(v === 'always' ? 'setting.all_words' : 'setting.hard_words_only')}
+                    />
+                  </>
+                )}
+              </View>
+            )}
 
             {/* Word-level display */}
             <View className="mb-5">
