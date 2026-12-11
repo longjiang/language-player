@@ -842,8 +842,8 @@ Three implementation notes belong here rather than in the body:
    `apps/mobile/lib/**`, so the mobile screen is verified by the device run; its storage layer is
    plain functions the web tests' logic already covers.
 9. **Mobile button labels must be `<Text>` (2026-12-11).** The mobile port passed bare strings as
-   `Button` children on six controls (Resume / Start / Start over, Retry, Skip, Apply level, See
-   words, Retake). React Native's `Button` root is a `Pressable`/`View`, and a raw string child of a
+   `Button` children on seven controls (Apply level, See words, Retake, Resume, Start / Start
+   over, Retry, Skip). React Native's `Button` root is a `Pressable`/`View`, and a raw string child of a
    `View` renders **nothing** — every one of those buttons drew as a solid colored bar with no
    label in both themes. Each label is now `<Text className={buttonTextClass(variant)}>`, the rule
    `apps/mobile/components/ui/button.tsx` documents. An AST sweep of `apps/mobile/**/*.tsx` found no
