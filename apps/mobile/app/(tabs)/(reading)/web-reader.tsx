@@ -210,147 +210,164 @@ export default function WebReaderScreen() {
       <OfflineFeatureNotice />
       {/* Main content — persistent panel on wide screens, sheet on narrow */}
       <View className="flex-1 pt-2" style={{ flexDirection: isWide ? 'row' : 'column' }}>
-        <View className="flex-1">
-          <ScrollView className="flex-1" keyboardShouldPersistTaps="handled">
-            {/* ── Header ── */}
-            <View className="px-4 pt-5 pb-3 flex-row items-center gap-3">
-              <Globe size={24} color={ICON_MUTED} />
-              <View className="flex-1 min-w-0">
-                <Text className="text-xl font-bold text-foreground" numberOfLines={1}>
-                  {title || t('title.web_reader')}
-                </Text>
-              </View>
-              {!!title && (
-                <Button
-                  onPress={handleHome}
-                  variant="ghost"
-                  size="icon"
-                  accessibilityLabel={t('title.web_reader')}
-                >
-                  <Home size={18} color={ICON_MUTED} />
-                </Button>
-              )}
+        {/* Left column: the fixed header + URL bar sit at the top and the
+            reader owns the rest of the height. The reader panel must be a flex
+            child of a BOUNDED container: while it sat inside a page-level
+            ScrollView its `flex-1` had nothing to fill, so a short article
+            collapsed the panel to its own content height and left a dead strip
+            below the page bar (web parity: apps/web's web-reader is a
+            full-height flex column whose reader panel is `flex-1 min-h-0`). */}
+        <View className="flex-1 flex-col">
+          {/* ── Header ── */}
+          <View className="px-4 pt-5 pb-3 flex-row items-center gap-3">
+            <Globe size={24} color={ICON_MUTED} />
+            <View className="flex-1 min-w-0">
+              <Text className="text-xl font-bold text-foreground" numberOfLines={1}>
+                {title || t('title.web_reader')}
+              </Text>
+            </View>
+            {!!title && (
               <Button
-                onPress={toggle}
+                onPress={handleHome}
                 variant="ghost"
                 size="icon"
-                accessibilityLabel={t(isWide && sidebarOpen ? 'action.hide_sidebar' : 'action.show_sidebar')}
-                accessibilityRole="button"
+                accessibilityLabel={t('title.web_reader')}
               >
-                {isWide && sidebarOpen ? (
-                  <PanelRightClose size={18} color={ICON_MUTED} />
+                <Home size={18} color={ICON_MUTED} />
+              </Button>
+            )}
+            <Button
+              onPress={toggle}
+              variant="ghost"
+              size="icon"
+              accessibilityLabel={t(isWide && sidebarOpen ? 'action.hide_sidebar' : 'action.show_sidebar')}
+              accessibilityRole="button"
+            >
+              {isWide && sidebarOpen ? (
+                <PanelRightClose size={18} color={ICON_MUTED} />
+              ) : (
+                <PanelRightOpen size={18} color={ICON_MUTED} />
+              )}
+            </Button>
+          </View>
+
+          {/* ── URL input ── */}
+          <View className="px-4 mb-4">
+            <View className="flex-row gap-2">
+              <Input
+                className="flex-1"
+                value={url}
+                onChangeText={setUrl}
+                placeholder={t('placeholder.paste_url', { l2: t(`lang.${l2Lang.code}`) })}
+                placeholderTextColor={ICON_MUTED}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+                returnKeyType="go"
+                onSubmitEditing={() => handleLoad()}
+              />
+              <Button
+                onPress={() => handleLoad()}
+                disabled={!url.trim() || loading}
+                variant="default"
+              >
+                {loading ? (
+                  <ActivityIndicator size="small" color={ICON_MUTED} />
                 ) : (
-                  <PanelRightOpen size={18} color={ICON_MUTED} />
+                  <Text className={buttonTextClass('default')}>
+                    {t('action.load')}
+                  </Text>
                 )}
               </Button>
             </View>
+          </View>
 
-            {/* ── URL input ── */}
-            <View className="px-4 mb-4">
-              <View className="flex-row gap-2">
-                <Input
-                  className="flex-1"
-                  value={url}
-                  onChangeText={setUrl}
-                  placeholder={t('placeholder.paste_url', { l2: t(`lang.${l2Lang.code}`) })}
-                  placeholderTextColor={ICON_MUTED}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  keyboardType="url"
-                  returnKeyType="go"
-                  onSubmitEditing={() => handleLoad()}
-                />
-                <Button
-                  onPress={() => handleLoad()}
-                  disabled={!url.trim() || loading}
-                  variant="default"
-                >
-                  {loading ? (
-                    <ActivityIndicator size="small" color={ICON_MUTED} />
-                  ) : (
-                    <Text className={buttonTextClass('default')}>
-                      {t('action.load')}
-                    </Text>
-                  )}
-                </Button>
-              </View>
+          {/* ── Error ── */}
+          {error && (
+            <View className="mx-4 mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 dark:border-red-800 dark:bg-red-950">
+              <Text className="text-sm text-red-700">{error}</Text>
             </View>
+          )}
 
-            {/* ── Error ── */}
-            {error && (
-              <View className="mx-4 mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 dark:border-red-800 dark:bg-red-950">
-                <Text className="text-sm text-red-700">{error}</Text>
-              </View>
-            )}
+          {/* ── Content: PaginatedReader — fills every remaining pixel of the
+              column (page area + page bar), so short pages leave the bar at
+              the bottom of the screen instead of floating under the text. ── */}
+          {text && pagination.blocks && (
+            <View className="flex-1">
+              <PaginatedReader
+                blocks={pagination.blocks}
+                visibleBlocks={pagination.visibleBlocks}
+                page={pagination.page}
+                totalPages={pagination.totalPages}
+                hasMeasured={pagination.hasMeasured}
+                loadingTokens={pagination.loadingTokens}
+                tokenCache={pagination.tokenCache}
+                blockTranslations={pagination.blockTranslations}
+                isTranslating={pagination.isTranslating}
+                prevPage={pagination.prevPage}
+                nextPage={pagination.nextPage}
+                goToPage={pagination.goToPage}
+                handleMeasureBlock={pagination.handleMeasureBlock}
+                onVisibleBlocksChange={pagination.onVisibleBlocksChange}
+                contentWidth={pagination.contentWidth}
+                // Report the reader's real page-display area (as the epub /
+                // image readers do). The hook paginates to that height — the
+                // `windowHeight - 260` fallback can't know how much of the
+                // screen the header + URL bar actually take, so the page
+                // would be laid out taller than the space it now fills.
+                onViewportLayout={pagination.handleViewportLayout}
+                // Measuring-window state (as the epub/image readers and the
+                // tokenizer card pass it): this reader paginates from an
+                // estimate, and the hidden window is what refines those
+                // boundaries to an exact page count. Without the window
+                // bounds PaginatedReader's defaults (-1/-1) never satisfy its
+                // mount condition, so the refine silently never ran.
+                measuredWindow={pagination.measuredWindow}
+                measureStart={pagination.measureStart}
+                measureEnd={pagination.measureEnd}
+                measureNonce={pagination.measureNonce}
+                flipping={pagination.flipping}
+                measuring={pagination.measuring}
+                l2Code={l2Lang.code}
+                l1Code={l1Lang.code}
+                showTranslation={showTranslation}
+                onToggleTranslation={() => updateL2(l2Lang.code, {
+                  display: { ...getL2(l2Lang.code).display, translation: !showTranslation },
+                })}
+                showTextActions
+                translationSideBySide={isMd}
+                selectionDictionary
+                onOpenLink={handleOpenLinkInReader}
+                onOpenToc={tocSearch.headings.length > 0 ? tocSearch.openToc : undefined}
+                onOpenSearch={tocSearch.openSearch}
+                onOpenAskAi={() => setAskAiOpen(true)}
+                onPageTextChange={setCurrentPageText}
+                highlight={tocSearch.highlight}
+                // Saved words carry the page <title> (web parity:
+                // apps/web web-reader passes `title || 'Web Reader'`).
+                ctx={{ textTitle: title || t('title.web_reader') }}
+                t={t}
+              />
+            </View>
+          )}
 
-            {/* ── Content: PaginatedReader ── */}
-            {text && pagination.blocks && (
-              <View className="flex-1">
-                <PaginatedReader
-                  blocks={pagination.blocks}
-                  visibleBlocks={pagination.visibleBlocks}
-                  page={pagination.page}
-                  totalPages={pagination.totalPages}
-                  hasMeasured={pagination.hasMeasured}
-                  loadingTokens={pagination.loadingTokens}
-                  tokenCache={pagination.tokenCache}
-                  blockTranslations={pagination.blockTranslations}
-                  isTranslating={pagination.isTranslating}
-                  prevPage={pagination.prevPage}
-                  nextPage={pagination.nextPage}
-                  goToPage={pagination.goToPage}
-                  handleMeasureBlock={pagination.handleMeasureBlock}
-                  onVisibleBlocksChange={pagination.onVisibleBlocksChange}
-                  contentWidth={pagination.contentWidth}
-                  // Measuring-window state (as the epub/image readers and the
-                  // tokenizer card pass it): this reader paginates from an
-                  // estimate, and the hidden window is what refines those
-                  // boundaries to an exact page count. Without the window
-                  // bounds PaginatedReader's defaults (-1/-1) never satisfy its
-                  // mount condition, so the refine silently never ran.
-                  measuredWindow={pagination.measuredWindow}
-                  measureStart={pagination.measureStart}
-                  measureEnd={pagination.measureEnd}
-                  measureNonce={pagination.measureNonce}
-                  flipping={pagination.flipping}
-                  measuring={pagination.measuring}
-                  l2Code={l2Lang.code}
-                  l1Code={l1Lang.code}
-                  showTranslation={showTranslation}
-                  onToggleTranslation={() => updateL2(l2Lang.code, {
-                    display: { ...getL2(l2Lang.code).display, translation: !showTranslation },
-                  })}
-                  showTextActions
-                  translationSideBySide={isMd}
-                  selectionDictionary
-                  onOpenLink={handleOpenLinkInReader}
-                  onOpenToc={tocSearch.headings.length > 0 ? tocSearch.openToc : undefined}
-                  onOpenSearch={tocSearch.openSearch}
-                  onOpenAskAi={() => setAskAiOpen(true)}
-                  onPageTextChange={setCurrentPageText}
-                  highlight={tocSearch.highlight}
-                  // Saved words carry the page <title> (web parity:
-                  // apps/web web-reader passes `title || 'Web Reader'`).
-                  ctx={{ textTitle: title || t('title.web_reader') }}
-                  t={t}
-                />
-              </View>
-            )}
+          {/* ── Loading state: spinner only until the first content is
+              ready (with lazy pagination the estimated first page renders
+              as soon as a small block window is measured) ── */}
+          {loading && !text && (
+            <View className="flex-1 items-center justify-center py-16">
+              <ActivityIndicator size="large" color={ICON_MUTED} />
+            </View>
+          )}
 
-            {/* ── Loading state: spinner only until the first content is
-                ready (with lazy pagination the estimated first page renders
-                as soon as a small block window is measured) ── */}
-            {loading && !text && (
-              <View className="flex-1 items-center justify-center py-16">
-                <ActivityIndicator size="large" color={ICON_MUTED} />
-              </View>
-            )}
-
-            {/* ── Empty state: suggestions only (web parity — no hero block;
-                the curated reading cards fill the space). Visited sites live
-                in the sidebar. ── */}
-            {!text && !loading && (
-              <View className="flex-1 px-4 py-6">
+          {/* ── Empty state: suggestions only (web parity — no hero block;
+              the curated reading cards fill the space). Visited sites live
+              in the sidebar. Only this branch scrolls (the reader manages
+              its own page scroll), so the suggestion cards keep overflowing
+              into a scrollable area instead of a page-level scroll. ── */}
+          {!text && !loading && (
+            <ScrollView className="flex-1" keyboardShouldPersistTaps="handled">
+              <View className="px-4 py-6">
                 {/* SPEC-133 B5 — the honest extension pitch, shown at the
                     moment the learner is about to paste a URL. (There is no
                     article footer to use: the reader is paginated, so a
@@ -375,8 +392,8 @@ export default function WebReaderScreen() {
                   onLoad={handleLoad}
                 />
               </View>
-            )}
-          </ScrollView>
+            </ScrollView>
+          )}
         </View>
 
         {/* Visited-sites sidebar — shared panel + sheet (web parity) */}

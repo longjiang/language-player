@@ -408,3 +408,27 @@ Two behaviors that were never written down are now specified above:
 - **Mobile's "List All Notes" button** lives in its own right-aligned row above
   the dotted drop area, spaced off the app header — recorded in §"Notes Reader
   Default Screen" (shipped in `e568d7dd` without a spec update).
+
+## Revision (2026-12-11) — Mobile web reader fills the remaining height
+
+The mobile web reader was the one reader screen that put the whole page —
+header, URL bar and the paginated panel — inside a page-level `ScrollView`
+(`apps/mobile/app/(tabs)/(reading)/web-reader.tsx`). A `flex-1` child of a
+`ScrollView` has no bounded height to fill, so a **short article collapsed the
+reader panel to its own content height**: the page bar (counter / translation
+switch / TOC / search / Ask AI) floated directly under the last paragraph and
+the rest of the screen was dead space below it — a direct violation of this
+spec's Zone 2 rule that the content area **fills the remaining height**.
+
+Now, with web parity (`apps/web`'s web reader is a full-height flex column:
+`h-[calc(100vh-57px)] flex flex-col`, reader `min-h-0 flex-1 flex flex-col`):
+
+- Header and URL bar are fixed at the top of a bounded column; the reader panel
+  is `flex-1` in that column, so the page area fills the available height and
+  the page bar sits at the bottom of the screen.
+- The screen reports its measured page-display area to the pagination hook
+  (`onViewportLayout`) — the same wiring the EPUB, image and notes readers
+  already have — so page breaks match the space the panel really occupies
+  instead of the `windowHeight − 260` fallback.
+- Only the empty state (curated reading suggestions) scrolls; the reader keeps
+  its own page scroll.
