@@ -1,0 +1,528 @@
+# Inflectors — Forward Form Generation and the `/inflect-*` Endpoints
+
+## Metadata
+
+- **Arch ID**: ARCH-038
+- **Feature**: The four backend inflectors (`inflect_pattern`, `inflect_pymorphy`, `inflect_japanese`, `inflect_korean`), their shared `/inflect-*` contract, their consumers, and their known failure modes
+- **Type**: as-built
+- **Status**: accepted
+- **Created**: 2026-12-11
+- **Last Updated**: 2026-12-11
+- **ROADMAP Phase**: Phase 9 — Backend Consolidation (cross-cutting NLP; dictionary-visible)
+- **Scope**: Flask backend (`zerotohero-python-server/`), Next.js Web (`apps/web/`), React Native Mobile (`apps/mobile/`). Classic (Nuxt) and the archived GO app are reference only.
+- **See also**:
+  - [SPEC-109 — Subs Search Forms Filter](../specs/109-subs-search-forms-filter.md) — the main consumer: "Conjugations" is one of the form groups sent to `/subs-search`
+  - [SPEC-139 — Server Lemma Validation and Multi-Analysis Corrections](../specs/139-lemma-validation-and-multi-analysis.md) — the inverse direction (surface → lemma) and why inflectors are **not** a validity lexicon
+  - [ARCH-003 — Python Backend Architecture Reference](003-python-backend-architecture.md) — blueprint/route layout this doc plugs into
+  - [ARCH-007 — Next.js Dictionary Architecture](007-nextjs-dictionary-architecture.md) — the dictionary entry surfaces that render inflection tables
+  - [ARCH-034 — Video Lemmatization Cache](034-video-lemmatization-cache.md) and [SPEC-037 — Two-Tier Remote Cache](../specs/037-two-tier-remote-cache-offload.md) — the cache layer the inflectors write into
+  - [ARCH-016 — Server Tokenization](016-server-tokenization.md), [ARCH-017 — Tokenization Batch Lookup](017-tokenization-batch-lookup-pipeline.md) — the pipeline that produces the lemmas inflectors take as input
+  - [ADR-0018 — Tokenizer: Prefer Simplemma over spaCy](../adr/0018-tokenizer-prefer-simplemma-over-spacy.md)
+  - Source: [`inflect_pattern.py`](../../zerotohero-python-server/inflect_pattern.py), [`inflect_pymorphy.py`](../../zerotohero-python-server/inflect_pymorphy.py), [`inflect_japanese.py`](../../zerotohero-python-server/inflect_japanese.py), [`inflect_korean.py`](../../zerotohero-python-server/inflect_korean.py), [`routes/text_routes.py`](../../zerotohero-python-server/routes/text_routes.py)
+
+---
+
+## Overview
+
+The four inflectors answer one question: **given this dictionary headword, which
+surface forms does it generate?** They exist so the dictionary can show a learner
+a conjugation table, and so search/highlighting can find the word in the forms it
+actually takes in subtitle text.
+
+The contract is uniform. The engines behind it are not.
+
+```
+/dictionary/entry  ──►  head (lemma)  ──►  /inflect-*  ──►  [{ table, field, form }]
+                                                              │
+                                     ┌────────────────────────┴───────────────────┐
+                                     ▼                                            ▼
+                        Conjugations tab (display)                  forms filter → /subs-search
+                        groups rows by `table`,                      takes only `form`, prunes
+                        label is `field`                             substrings (SPEC-109)
+```
+
+Two properties matter more than any implementation detail:
+
+1. **They are forward generators: `lemma → forms`.** Nothing in the stack calls
+   them with a surface form to get a lemma back. That direction belongs to the
+   tokenizers and lemmatizers ([ARCH-016](016-server-tokenization.md),
+   [ARCH-017](017-tokenization-batch-lookup-pipeline.md)), and to the correction
+   layer proposed in [SPEC-139](../specs/139-lemma-validation-and-multi-analysis.md).
+2. **Generated is not attested.** An inflector will happily conjugate a noun, a
+   non-word, or the empty string. Its output is a hypothesis about morphology,
+   never evidence that a form is a real word — which is exactly why
+   [SPEC-139](../specs/139-lemma-validation-and-multi-analysis.md) keeps the
+   lexicon as the validity authority and uses inflectors only as a cross-check.
+
+The single most important thing to understand when reading the code: `table` and
+`field` **do not mean the same thing in each engine**, and only Japanese/Korean
+produce the `head` / `conjugation` vocabulary the UI knows how to translate.
+
+| Inflector | Languages | `table` means | `field` means |
+|---|---|---|---|
+| `inflect_pattern` | en, de, es, fr, it, nl | tense (`INFINITIVE`, `PRESENT`, `PAST`, `FUTURE`, `CONDITIONAL`) | `person_number_mood`, e.g. `3_SG_INDICATIVE` |
+| `inflect_pymorphy` | ru, uk | POS tag (`INFN`, `VERB`, `GRND`, `PRTF`, `NOUN`, …) | Russian tag description, e.g. `ГЛ,несов,неперех ед,1л,наст,изъяв` |
+| `inflect_japanese` | ja | `head`, then `conjugation` | form name, e.g. `te form`, `past tense` |
+| `inflect_korean` | ko | `head`, then `conjugation` | form name, e.g. `declarative present informal high` |
+
+---
+
+## Context
+
+Three historical layers are visible in today's code, and each explains a quirk:
+
+1. **Japanese and Korean were browser libraries first.** Classic conjugated
+   client-side in Web Workers (`zerotohero-nuxt/static/vendor/jp-conjugations/jp-conjugations.js`
+   and `.../korean_conjugation/html/korean/conjugator.js`). The Python modules are
+   direct ports — same suffix tables, same merge rules, same irregular-verb
+   detection — moved server-side so web and mobile share one implementation and a
+   phone doesn't have to ship the tables.
+2. **European languages and Russian were always server-side.** `pattern` ships a
+   verb lexicon; `pymorphy2` is a Python package. Classic's
+   `static/js/inflectors/pattern-inflector.js` and `pymorphy-inflector.js` already
+   called Flask.
+3. **The route layer was refactored after those clients were written.** The
+   original routes were declared in `app.py` and took the lemma as `lemma=`
+   (see `git show 0ad7283:app.py`); the blueprint refactor
+   (`ec0cf77 chore(refactor): separate routes into different files`) replaced
+   them with `register_text_endpoint`, which reads `text=`. The current Python
+   accepts only `text`. Classic's two Web Workers still send `lemma=`, so against
+   this backend they receive an empty lemma — `pattern` returns an English "have"
+   paradigm and `pymorphy2` a single `НЕИЗВ` row. Classic is reference-only and
+   being retired; the note matters because a missing conjugation table in Classic
+   is a client/route mismatch, not an inflector defect.
+
+Today's consumers are the Conjugations tab, the subs-search forms filter
+(SPEC-109), saved-word form lists, and highlight sets. None of them needs
+attestation, which is why a generator is sufficient.
+
+---
+
+## The Contract
+
+### Routes
+
+| Route | Module entry point | Languages | `lang` handling | Extra |
+|---|---|---|---|---|
+| `GET /inflect-pattern` | `inflect_pattern.inflect(lemma, lang)` | en, de, es, fr, it, nl | 639-1 **or** 639-3 — normalized ([`inflect_pattern.py:354`](../../zerotohero-python-server/inflect_pattern.py)) | — |
+| `GET /inflect-pymorphy` | `inflect_pymorphy.inflect(lemma, lang)` | ru, uk | **ISO 639-3 only** (`rus`, `ukr`) — anything else raises | — |
+| `GET /inflect-korean` | `inflect_korean.inflect(lemma, lang)` | ko | ignored (always Korean) | — |
+| `GET /inflect-japanese` | `inflect_japanese.inflect(lemma, lang, verb_type)` | ja | ignored (always Japanese) | `verb_type=v1` for ichidan verbs |
+
+Registration: [`routes/text_routes.py:100`](../../zerotohero-python-server/routes/text_routes.py)
+(three via `register_text_endpoint`, Japanese via a custom handler at line 105
+because it takes `verb_type`). All four are **GET-only** — the helper is called
+with `methods=('GET',)`.
+
+The query parameter is `text`. There is no `lemma` parameter and no POST body
+parsing for these routes ([`text_routes.py:88-98`](../../zerotohero-python-server/routes/text_routes.py)).
+
+There is **no Next.js proxy** for these endpoints — clients call Flask directly
+(`apps/web/src/lib/api-url.ts`), unlike auth and video routes.
+
+These routes carry **no rate limit**: `Flask-Limiter` is initialized in
+[`app.py:143`](../../zerotohero-python-server/app.py) with no default limits, and
+no `/inflect-*` route declares one.
+
+### Response shape
+
+One shape for all four engines — `InflectedForm` in
+[`packages/shared/src/types.ts:806`](../../packages/shared/src/types.ts):
+
+```ts
+{ table: string; field: string; form: string }
+```
+
+The shape is not as rigid in practice as the type suggests:
+
+| Behaviour | Where | What a consumer sees |
+|---|---|---|
+| Unsupported language | `inflect_pattern` returns a **row**, not an error status | HTTP 200 + `{table: 'error', field: 'error', form: 'Unsupported language'}` |
+| Slot pattern could not fill | `conjugate()` raised `StopIteration` | a row with `form: null` (e.g. English `cat` → `PAST` / `None`) |
+| Slot has no person/number/mood | `field` is built from empty parts | the literal string `"None"` (the pattern infinitive row) |
+| Nothing to conjugate | Japanese/Korean non-verb | a single `{table: 'head', field: 'head', form: lemma}` row |
+| Empty input, pymorphy | `morph.parse('')[0]` | `{table: null, field: 'НЕИЗВ', form: ''}` |
+| Empty input, Japanese | `_get_verb_type_index('')` indexes `verb[-1]` | unhandled `IndexError` → 500 |
+| Empty input, pattern | pattern's own default | an English paradigm for **"have"** |
+
+Consumers therefore filter by hand: both `useInflectedSearchTerms` hooks drop
+`table === 'error'`, the string `'Unsupported language'`, empty and one-character
+forms, and forms identical to the head
+([`apps/web/src/hooks/use-inflected-search-terms.ts:142-153`](../../apps/web/src/hooks/use-inflected-search-terms.ts)).
+
+### Row counts
+
+Row count is a property of the **engine**, not of the word:
+
+| Inflector | Rows for a normal case | Notes |
+|---|---|---|
+| pattern | fixed per language: en 12, de 30, es 13, fr 48, it 50, nl 15 | the same count for a verb, a noun, and `''` |
+| pymorphy | one row per form in the parsed lexeme: `идти` 71, `книга` 13 | varies by POS and paradigm size |
+| japanese | 1 head + up to 44 conjugations — `動く` 45, ichidan verbs 44 | empty-suffix slots are skipped |
+| korean | 1 head + up to 35 — `먹다` 36 | only for `다`-final lemmas |
+
+No consumer should assume a canonical row set: the forms dialog counts
+`inflectedTerms.length`, and the table renders whatever groups arrive.
+
+### Client wrapper
+
+`useInflection()` in
+[`packages/api-client/src/inflection.ts`](../../packages/api-client/src/inflection.ts)
+is the typed entry point — `japanese(lemma, verbType?)`, `korean(lemma)`,
+`pattern(lemma, iso639_3)`, `pymorphy(lemma, iso639_3)` — returning
+`Promise<InflectedForm[]>`. It is a thin `apiClient.get` wrapper; note that it
+takes **ISO 639-3** for pattern/pymorphy (unlike the raw `fetch` call sites,
+which pass 639-1 — see [Known limitations](#known-limitations)).
+
+---
+
+## Engine: `pattern` (en, de, es, fr, it, nl)
+
+[`inflect_pattern.py`](../../zerotohero-python-server/inflect_pattern.py) is a
+**configuration** over the `pattern` NLP library, not a conjugator of its own.
+
+`pattern_inflections` (line 6) maps a two-letter code to a module name and a
+`verb_forms` grid:
+
+```python
+'en': {
+    'module': 'pattern.en',
+    'verb_forms': {
+        'PRESENT': {
+            (3, 'SG', 'INDICATIVE', 'IMPERFECTIVE'): ('he is', 'VBZ'),
+            ...
+        },
+    },
+}
+```
+
+How the grid is consumed ([`inflect_pattern.py:305`](../../zerotohero-python-server/inflect_pattern.py)):
+
+1. Look up the language; an unknown code returns the `error` row.
+2. Import the language module (`pattern.en`, `pattern.de`, …).
+3. For every `(tense, key)` in the grid, unpack `(person, number, mood, aspect)`
+   and call `conjugate(lemma, tense=eval(tense.upper()), person=…,
+   number=eval(number.upper()), mood=eval(mood.upper()), aspect=…)`.
+
+Two consequences fall out of that design:
+
+- **The dictionary values are ignored.** The English config stores example
+  strings like `('he is', 'VBZ')` for the 3rd-person singular; only the key is
+  used. The values are documentation, and the `'VB'`/`'VBZ'` tags are never
+  emitted.
+- **Every configured slot is requested for every lemma.** The grid is
+  language-shaped, not word-shaped, so a noun gets a verb paradigm:
+  `Haus` → `hausen`, `hause`, `haust`; `cat` → `catting`, `catted`.
+
+`pattern` 3.6 (the `patternfork-nosql` pin) ends its lexicon `_read()` generator
+with `raise StopIteration`, which Python ≥3.7 converts to `RuntimeError` under
+PEP 479 the first time a language's verb lexicon loads lazily. The module
+monkeypatches `pattern.text._read` with a list-returning equivalent at import
+([`inflect_pattern.py:253-303`](../../zerotohero-python-server/inflect_pattern.py)),
+guarded by a `_pep479_patched` flag so repeated imports are inert. Upstream is
+unmaintained, so the patch lives here rather than in a dependency fork.
+
+Language coverage is deliberately partial — this is the fact
+[SPEC-139](../specs/139-lemma-validation-and-multi-analysis.md) leans on:
+
+| Language | Slots configured | Rows | Consequence |
+|---|---|---|---|
+| en | INFINITIVE 1 + PRESENT 5 + PAST 6 | 12 | no future; participles come from the two `PROGRESSIVE` slots (`going` / `gone`) |
+| es | INFINITIVE **empty** + PRESENT 7 + PAST 6, indicative only | 13 | no future and only a **present** participle (`siendo`), so neither `omitirán` (future) nor `disecada` (past participle) can be generated |
+| de | INFINITIVE 1 + PRESENT 16 + PAST 13, including imperative and subjunctive | 30 | participles yes (`machend` / `gemacht`), but no inflected or feminine forms (`gemachte`) |
+| fr | INFINITIVE 1 + PRESENT 22 + PAST 19 + FUTURE 6 (its conditional forms live in PRESENT as a `CONDITIONAL` mood) | 48 | future, conditional and participles |
+| it | INFINITIVE 1 + PRESENT 18 + PAST 19 + FUTURE 6 + CONDITIONAL 6 | 50 | the largest grid of the six |
+| nl | INFINITIVE 1 + PRESENT 7 + PAST 7, indicative only | 15 | present/past plus participles, no future |
+
+The row counts are not affected by the lemma: `inflect('', lang)` returns the same
+12/30/13/48/50/15 rows as a real verb. The two `PROGRESSIVE` rows are the
+participle slots — `PRESENT/PROGRESSIVE` yields the present participle (`going`,
+`machend`) and `PAST/PROGRESSIVE` the past participle (`gone`, `gemacht`).
+Spanish configures only the present one, which is the structural reason it cannot
+produce `disecada`.
+
+`lang` normalization tries the 639-1 dictionary first and falls back to a
+639-3 → 639-1 map, so `lang=deu` and `lang=de` both work; an unknown code falls
+through to the `error` row rather than raising.
+
+---
+
+## Engine: `pymorphy2` (ru, uk)
+
+[`inflect_pymorphy.py`](../../zerotohero-python-server/inflect_pymorphy.py) is
+the simplest and the most complete: 72 lines, no tables.
+
+```python
+morph = pymorphy2.MorphAnalyzer(lang='ru' | 'uk')
+parsed = morph.parse(lemma)[0]
+for form in parsed.lexeme:
+    {'table': form.tag.POS, 'field': form.tag.cyr_repr, 'form': form.word}
+```
+
+- **All POS, all forms.** Nouns decline (`книга` → 13 case/number forms), verbs
+  conjugate (`идти` → 71 forms including `INFN`, `VERB`, `GRND`, `PRTF`). This is
+  the only inflector that returns non-verb paradigms, which is why Russian and
+  Ukrainian get a useful Conjugations tab for any headword.
+- **`table` is the POS tag** (`INFN`, `VERB`, `GRND`, `PRTF`, `NOUN`, …) and
+  `field` is the full grammatical description in Russian. The UI's label map only
+  translates `conjugation`, so Russian headers render as raw POS tags and the
+  field column as Cyrillic tag text — correct, but untranslated.
+- **`parse(lemma)[0]`** takes the first of pymorphy's ordered parses, so an
+  ambiguous spelling gets one POS's lexeme, not a union.
+- **The analyzer is constructed per request** (`get_pymorphy_instance`, line 13;
+  `pymorphy2` is imported lazily to keep server startup fast). Measured locally:
+  ~40 ms for a warm analyzer, ~45 ms for the parse.
+- **`lang` must be ISO 639-3.** `get_pymorphy_instance` accepts only `rus` and
+  `ukr` and raises `NotImplementedError` otherwise. This is the sharpest edge in
+  the whole subsystem — see [Known limitations](#known-limitations).
+
+---
+
+## Engine: Japanese
+
+[`inflect_japanese.py`](../../zerotohero-python-server/inflect_japanese.py) is a
+**suffix table** over a 10-column verb-type system.
+
+- `_VERB_ENDINGS` (line 16) is `["う","く","ぐ","す","つ","む","ぶ","ぬ","る","る"]`:
+  indices 0–8 are godan (五段) rows keyed by final kana, index 9 is ichidan (一段).
+- `_CONJUGATION_FORMS` (line 25) holds **45 named rows**, each a list of 10
+  suffixes — one per verb type. An empty string means "not applicable"
+  (`conjunctive` and `short potential` have none for ichidan; `advisory` is empty
+  for every type but ichidan's `よ`).
+- `_get_verb_type_index()` (line 95) returns the row index and the stem — the lemma
+  minus its last character. `conjugate()` (line 122) then emits `stem + suffix` for
+  every non-empty suffix. Irregulars are hardcoded outside the table: `する`
+  (`_conjugate_suru`, line 157) and `来る`/`くる` (`_conjugate_kuru`, line 208).
+- `inflect()` (line 259) prepends a `head` row and emits `1 + N` rows, tagging
+  every conjugation `table: "conjugation"`.
+- **Non-verbs are detected by their last character.** A lemma whose final kana is
+  not one of the ten endings returns just the head row (`ナウマン象` → 1 row), and
+  the UI hides the panel when it receives ≤1 row.
+- **The る ambiguity is the caller's problem.** Godan and ichidan both end in る,
+  and detection defaults to godan unless `verb_type='v1'` is passed. The cache key
+  encodes the choice: `f"{lemma}|{verb_type or 'godan'}"`, under inflector name
+  `japanese`, lang `jpn`.
+- **Adjective support exists but is unreachable.** `conjugate_adjective()` (line
+  325) and `inflect_adjective()` (line 344) implement い-adjective forms, but no
+  route imports them: `/inflect-japanese` calls `inflect()` only, and
+  `inflect_adjective` has no caller anywhere in the backend.
+
+The tables are a faithful port of Classic's `jp-conjugations.js`: comparing all 45
+entries as `(name, suffixes)` sets, the only differences are three disambiguating
+renames (`polite affirmative` → `polite affirmative (past)`, plus `plain negative
+(past)` and `polite negative (past)`), because Classic reused the present-tense
+names for the same-index past rows.
+
+---
+
+## Engine: Korean
+
+[`inflect_korean.py`](../../zerotohero-python-server/inflect_korean.py) is
+**rule-based over Hangul jamo**, ported from Classic's `conjugator.js`.
+
+- Hangul syllables are decomposed into lead / vowel / padchim
+  (`_is_hangeul`, `_lead`, `_vowel`, `_padchim`, `_join`). All of it is internal
+  Unicode arithmetic; the `jamo` import at line 20 only sets a `_JAMO_AVAILABLE`
+  flag that nothing reads, so the module docstring's "Requires: pip install jamo"
+  is stale — Korean conjugation works without the package.
+- Six irregular classes are detected from the stem: ㅅ (`_is_s_irregular`), ㄹ
+  (`_is_l_irregular`), 르 (`_is_l_euh_irregular`), ㅎ (`_is_h_irregular`), ㅂ
+  (`_is_p_irregular`), ㄷ (`_is_d_irregular`).
+- Concatenation goes through `_merge()` (line 413), which walks an **ordered**
+  rule list and takes the first match: padchim borrowing
+  (`_no_padchim_rule`), ㄹ+ㅁ coalescence, then a long cascade of vowel
+  contractions (ㅐ+ㅓ, ㅡ+ㅓ, ㅜ+ㅓ, ㅗ+ㅏ, …), then 으-insertion, then plain
+  concatenation.
+- `_CONJUGATION_FORMS` (line 733) registers **35 named forms**: declarative,
+  inquisitive, imperative and propositive in the tense × politeness × formality
+  combinations actually implemented (future only as declarative; imperative and
+  propositive only as present), plus two connectives and a nominalization.
+- `conjugate()` (line 786) runs every form and **swallows per-form exceptions**
+  (`except Exception: pass`), so a broken rule drops one form instead of failing
+  the request. `regular=None` resolves to `False` (apply irregular rules).
+- `inflect()` (line 814) prepends the `head` row and only conjugates lemmas ending
+  in `다`; anything else returns the head row alone.
+
+---
+
+## Consumers
+
+| Consumer | Direction | Uses | Notes |
+|---|---|---|---|
+| Conjugations tab — [`inflection-table.tsx`](../../apps/web/src/components/inflection-table.tsx), [`InflectionTable.tsx`](../../apps/mobile/components/InflectionTable.tsx) | display | all three fields | Groups by `table`, labels rows by `field`; hides itself when `forms.length <= 1`; routes to the right engine via `useInflection()` |
+| Forms filter — [`use-inflected-search-terms.ts`](../../apps/web/src/hooks/use-inflected-search-terms.ts) / [mobile](../../apps/mobile/hooks/use-inflected-search-terms.ts) | search terms | `form` only | Builds `inflectedTerms` for [SPEC-109](../specs/109-subs-search-forms-filter.md); 10 s `AbortController` timeout so `loading` always resolves |
+| Search-term pruning — [`packages/utils/src/search-terms.ts`](../../packages/utils/src/search-terms.ts) | search terms | `form` only | `INFLECTION_ENDPOINTS` map (line 121), `inflectionEndpoint()` (line 135), `reduceSearchTerms()`, `buildFormSearchTerms()` |
+| Subs search — [`subs-search-results.tsx`](../../apps/web/src/components/video/subs-search-results.tsx) / [mobile](../../apps/mobile/components/video/SubsSearchResults.tsx) | search | group counts | Renders the "Conjugations" checkbox with a per-group term count |
+| Save action — [`save-button.tsx`](../../apps/web/src/components/save-button.tsx) | saved data | `form` only | Web fetches all forms on save so every form highlights; mobile's [`SaveButton.tsx`](../../apps/mobile/components/dictionary/SaveButton.tsx) stores only `context.form` — a parity gap |
+| Highlighting — [`tokenized-text.tsx:989`](../../apps/web/src/components/tokenized-text.tsx) | highlight set | `form` only | Corpus-discovered surfaces are folded into the `inflected` group via `addExtraForm()` (web only) |
+
+The forms filter deliberately keeps the head **out** of the conjugations group, so
+"Conjugations only" really searches conjugated forms without the lemma
+(`buildFormSearchTerms` in `packages/utils/src/search-terms.ts`).
+
+### Guards
+
+Two shared switches decide whether a language gets any of this:
+
+- [`packages/shared/src/language-data.ts:147`](../../packages/shared/src/language-data.ts)
+  — `INFLECTABLE_LANGUAGES` / `isInflectable()`: `ja, ko, en, de, it, es, fr, nl,
+  ru, uk`. Handles BCP 47 (`zh-Hans` → `zh`).
+- [`packages/utils/src/search-terms.ts:121`](../../packages/utils/src/search-terms.ts)
+  — `INFLECTION_ENDPOINTS` / `inflectionEndpoint()`: the L2 → route map, shared by
+  web and mobile so both request the same conjugations.
+
+Everything else — Chinese, Thai, Vietnamese and the other isolating languages, the
+remaining ~100 learning languages — has no inflection endpoint and no Conjugations tab.
+
+**Duplication to watch:** the ISO 639-1 → 639-3 table needed for the
+pattern/pymorphy calls exists three times — `inflection-table.tsx:13`, the mobile
+`InflectionTable.tsx:10`, and inline in `save-button.tsx:20` (which also re-declares
+its own `INFLECT_ENDPOINTS` instead of importing the shared one). The `lang=ru`
+failure below is the other half of the same problem: the shared endpoint map is
+keyed by 639-1, and the raw `fetch` call sites pass that 639-1 code straight to an
+engine that requires 639-3.
+
+---
+
+## Caching
+
+Every inflector caches through the two-tier store described in
+[SPEC-037](../specs/037-two-tier-remote-cache-offload.md), bucket `inflection`:
+
+```python
+# utils_cache.py:15
+key = f'{inflector_name}/{lang}/{md5(lemma)}'
+```
+
+| Inflector | `inflector_name` | `lang` in the key | Lemma component |
+|---|---|---|---|
+| pattern | `pattern` | normalized 639-1 (`en`) | `md5(lemma)` |
+| pymorphy | `spacy` (legacy name) | whatever the caller sent (`rus`) | `md5(lemma)` |
+| japanese | `japanese` | `jpn` (fixed) | `md5(f"{lemma}|{verb_type or 'godan'}")` |
+| korean | `korean` | `kor` (fixed) | `md5(lemma)` |
+
+Read path: local disk → shared host → miss (compute) → local write. Pruning
+([`prune_cache.py`](../../zerotohero-python-server/prune_cache.py)) is
+size-capped and oldest-first, offloading cold entries to the shared host.
+
+**There is no engine version in the key.** A corrected paradigm keeps serving the
+old output until that entry is aged out or deleted by hand. If you fix a
+conjugation rule, plan to purge the affected `cache/inflection/<inflector>/<lang>/`
+entries — otherwise only new lemmas get the fix.
+
+The `pymorphy` bucket name `spacy` is a historical leftover (the call site passed
+`'spacy'`); it does not share entries with any lemmatizer because the bucket is
+`inflection`.
+
+---
+
+## Known Limitations
+
+All entries below were reproduced on 2026-12-11 against the current checkout
+(Python 3.10, no server start; the commands are in
+[Verification](#verification)).
+
+| # | Symptom | Cause | Blast radius |
+|---|---|---|---|
+| 1 | Russian/Ukrainian **forms filter** never gets conjugations; the subs search silently falls back to the head + script variants | The forms hooks send `lang=ru` / `lang=uk` (639-1) while `get_pymorphy_instance` accepts only `rus`/`ukr`. The call raises, the route returns 500, and `res.ok` is false so `inflected` stays `[]` | [`use-inflected-search-terms.ts:134`](../../apps/web/src/hooks/use-inflected-search-terms.ts) (web), [`:63`](../../apps/mobile/hooks/use-inflected-search-terms.ts) (mobile), and [`save-button.tsx:40`](../../apps/web/src/components/save-button.tsx). The **Conjugations tab is unaffected** — `InflectionTable` sends 639-3 |
+| 2 | Japanese ichidan verbs conjugate as godan in the UI: `食べる` → `食べります`, `食べらない` | `verb_type='v1'` is never supplied. The prop exists on both `InflectionTable`s but no caller passes it, and `DictionaryEntry` carries no verb-type field | Every ichidan verb's Conjugations tab; the whole `食べる`/`見る` class |
+| 3 | `行く` → `行いた` / `行いて` | `行く`'s て-form is irregular (行って) and is not special-cased — only `する` and `来る` are | A high-frequency verb; inherited from Classic's JS tables, not a port regression |
+| 4 | German/English **nouns** get a fabricated verb paradigm (`Haus` → `hausen`, `cat` → `catting`); `text=` empty returns an English "have" paradigm | `pattern` has no POS gate and every configured slot is filled for every input | Conjugations tab for pattern languages, where the tab is shown for every entry regardless of POS |
+| 5 | Some Korean forms differ from Classic | The Python port diverges from `conjugator.js` on several irregular classes. A 20-verb, 740-row comparison found **9 verbs** with at least one differing form. Python is wrong in most of them: `하다` past `해았어요` (Classic `했어요`), `낫다` `나` (`나아`), `짓다` `져` (`지어`), `그렇다`/`파랗다` `그래아`/`파래아` (`그래`/`파래`), and the nominalization of `살다`/`놀다`/`만들다` as `삼`/`놈`/`만듬` (`삶`/`놂`/`만듦`). One case is a **fix**: `듣다` → `들어요`, where Classic produced `㭤어요` | Korean Conjugations tab and search terms |
+| 6 | An unsupported language returns HTTP 200 with an `error` row | `inflect_pattern` treats it as data, deliberately | Any caller that checks only `res.ok` — both forms hooks filter the row; `useInflection()` consumers must too |
+| 7 | Japanese い-adjectives (`高い`) get no conjugation | `inflect_adjective()` is implemented but no route calls it | Japanese adjectives |
+| 8 | `GET /inflect-japanese?text=` (missing/empty `text`) returns 500 | `_get_verb_type_index('')` indexes `verb[-1]` | Only malformed requests; all in-app callers pass a headword |
+| 9 | Russian headers/rows render as raw tags (`VERB`, `ГЛ,несов,…`) | `InflectionTable` translates only `conjugation` | Cosmetic, ru/uk only |
+| 10 | No rate limiting on any `/inflect-*` route | No default `Flask-Limiter` limits, no per-route limit | Cheap lemmas are cache hits; a cold pymorphy request is ~45 ms of CPU |
+
+Docstring drift worth knowing (each verified by counting):
+
+- `inflect_japanese`'s module docstring says "44 conjugation forms"; the registry
+  holds **45** names.
+- `packages/api-client/src/inflection.ts` says Korean has "36 conjugation forms";
+  `_CONJUGATION_FORMS` holds **35** (a normal verb returns 36 rows including the
+  head).
+- [SPEC-139](../specs/139-lemma-validation-and-multi-analysis.md)'s table describes
+  Japanese/Korean as "table-driven verb/adjective conjugation" — true of Korean
+  (adjectives end in 다), but Japanese adjectives are not exposed by any route
+  (item 7).
+
+---
+
+## Rules for Changing an Inflector
+
+1. **Adding a language** requires all of: a config entry or module; a route
+   (`register_text_endpoint` or a custom handler); the language code in
+   `INFLECTABLE_LANGUAGES`; an entry in `INFLECTION_ENDPOINTS`; and the
+   639-1 → 639-3 mapping in **both** `InflectionTable` copies. Miss one and the
+   language gets no tab, or a tab that always fails.
+2. **Never change the `table` values of an existing engine.** They are the UI's
+   group keys, they are in cached responses, and consumers key off `head` /
+   `conjugation` specifically.
+3. **Keep the `{table, field, form}` shape.** `form` is the only field search and
+   highlighting use; adding fields is safe, renaming it is not.
+4. **Filter failure modes at the call site, not in the engine.** The `error` row
+   and `form: null` are part of the contract today; the shared hooks already strip
+   them.
+5. **Correcting a conjugation requires a cache purge.** There is no engine version
+   in the cache key.
+6. **Mind the language-code flavour.** pattern accepts both ISO flavours; pymorphy
+   accepts 639-3 only; ja/ko ignore it. Any new caller should reuse
+   `useInflection()` (which sends 639-3) rather than hand-rolling a URL.
+7. **Don't add a POS gate to the UI without adding one to the engine.** The
+   Conjugations tab is shown for every entry in an inflectable language; item 4
+   above is the visible result for pattern languages.
+
+---
+
+## Verification
+
+Everything in this document was checked against the checkout, without starting
+Flask. The probes that back the non-obvious claims:
+
+```bash
+cd zerotohero-python-server
+python3.10 -c "
+import inflect_japanese as j, inflect_korean as k
+print(len(j._CONJUGATION_FORMS), len(k._CONJUGATION_FORMS))   # 45, 35
+print(len(j.inflect('動く', cache=False)))                    # 45 rows (godan)
+print(len(j.inflect('食べる', verb_type='v1', cache=False)))   # 44 rows (ichidan)
+print(j.inflect('食べる', cache=False)[:2])                   # 食べります — no verb_type ⇒ godan
+print([f for f in j.inflect('行く', cache=False) if f['field']=='past tense'])
+# [{'table': 'conjugation', 'field': 'past tense', 'form': '行いた'}]
+print(len(k.inflect('먹다', cache=False)))                    # 36 rows
+"
+```
+
+```bash
+python3.10 -c "
+import inflect_pattern as p
+print(len(p.inflect('go','en',cache=False)))                 # 12
+print(p.inflect('Haus','de',cache=False)[:2])                # hausen / hause — a noun, conjugated
+print(p.inflect('go','ru',cache=False))                      # error row: ru is not a pattern language
+"
+```
+
+```bash
+python3.10 -c "
+import inflect_pymorphy as p
+print(len(p.inflect('книга','rus',cache=False)))             # 13
+print(p.inflect('идти','rus',cache=False)[:2])               # INFN / VERB rows
+"
+python3.10 -c "
+import inflect_pymorphy as p
+p.inflect('идти','ru',cache=False)                           # NotImplementedError: 'ru' ≠ 'rus'
+"
+```
+
+Korean accuracy was measured by exporting all conjugation functions from Classic's
+`conjugator.js` under Node and diffing the 740 rows produced for 20 verbs against
+`inflect_korean.inflect()`; 9 verbs had at least one difference (item 5).
+
+Japanese tables were compared as `(name, suffixes)` sets against
+`zerotohero-nuxt/static/vendor/jp-conjugations/jp-conjugations.js`: 45 entries
+each, identical suffixes, three renamed duplicates.
+
+Row counts for pattern (12/30/13/48/50/15) and pymorphy (`идти` 71, `книга` 13)
+were measured with the probes above, as were the per-request analyzer cost
+(~40 ms warm) and the empty-input behaviours.

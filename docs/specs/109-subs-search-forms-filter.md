@@ -8,6 +8,7 @@
 - **Revised**: 2026-12-07 — added "Result replacement" (one search per word,
   in-place enrichment refresh) after a duplicate-search / results-vanish bug.
 - **ROADMAP Phase**: Media — Subtitle Search
+- **See also**: [ARCH-038 — Inflectors](../arch/038-inflectors.md) — the `/inflect-*` engines that produce the Conjugations group, and the languages/limits behind them
 
 ## Overview
 The subs-search quick filter bar (above the result list, on the dictionary entry's

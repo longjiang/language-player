@@ -261,6 +261,7 @@ docs/
 | 035 | [Caption Selection — which transcript a video resolves to](arch/035-caption-selection.md) | The single rule the Python backend uses to choose a YouTube caption track for a language — locale candidates,… |
 | 036 | [Subs-Search Architecture](arch/036-subs-search-architecture.md) | Subs-search — how dictionary "Examples" find and display matching video subtitles |
 | 037 | [Video Content Schema & Index Inventory](arch/037-video-content-schema.md) | As-built `youtube_videos` columns, indexes, constraints and search routing |
+| 038 | [Inflectors — Forward Form Generation](arch/038-inflectors.md) | The four `/inflect-*` engines (pattern, pymorphy2, Japanese, Korean) — shared shape, consumers, caching, and known limits |
 
 ## Quick Reference
 
