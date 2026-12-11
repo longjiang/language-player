@@ -4,7 +4,7 @@
 
 - **Spec ID**: SPEC-139
 - **Feature**: A server-side post-correction layer that validates every tokenizer-produced lemma against a lexicon and can attach a second analysis to a token (e.g. the verb behind an adjectival participle). Fixes Spanish `omitirán → omitier` (not a word) and `estampado` / `disecada` (adjective lemma shown, verb analysis missing), and is designed to cover every language that can hit the same failure classes.
-- **Status**: **implemented (v1, 2026-12-11)** — server read-path correction layer, Spanish audited data, offline export alignment, and mobile lemma-table v3. The audit tool and non-Spanish languages remain (see [Rollout plan](#rollout-plan-task-items)).
+- **Status**: **implemented (v1, 2026-12-11)** — server read-path correction layer, Spanish audited data, offline export alignment, mobile lemma-table v3, and the audit tool + Spanish baseline. Non-Spanish languages remain (see [Rollout plan](#rollout-plan-task-items)).
 - **Created**: 2026-12-11
 - **ROADMAP Phase**: Phase 9 — Backend Consolidation (cross-cutting NLP; dictionary-visible)
 - **Governing decisions**: [ADR-0018](../adr/0018-tokenizer-prefer-simplemma-over-spacy.md) (tokenizer ordering), [ADR-0029](../adr/0029-registry-single-source-of-truth.md) (registry is the single source of truth), [ARCH-016](../arch/016-server-tokenization.md) (unified token schema: `lemmas[]`, first entry is the primary analysis)
@@ -459,13 +459,28 @@ A rebuild is only needed if corrections become context-dependent (requires `morp
 
 ---
 
+## Baseline (2026-12-11, Spanish)
+
+The first full audit ([`139-audit-baseline-es.md`](139-audit-baseline-es.md)) ran
+the trimmed model over 491,547 surfaces:
+
+| Class | Count | Note |
+|---|---:|---|
+| F1 candidates | 292,996 (59.6%) | 276,690 are zipf < 0.5; common-word buckets are 2.2% at zipf 4–5 and 1.0% at 5+ |
+| F2 candidates | 31,362 (6.4%) | highest-confidence queue; 9 already covered |
+| Existing entries | 61 | covers 41 F1 + 9 F2 of the wider set |
+
+The raw F1 count is **not** a defect rate: the model mangles rare vocabulary
+(`abalaustrar → abalaustracer`) and the lexicon is incomplete. The actionable
+queue is F2 + high-frequency F1; see the report's "Next steps".
+
 ## Rollout plan (task items)
 
 Each item is a separate commit; documentation updates ship with the behavior they describe.
 
 | # | Task | Deliverable / acceptance |
 |---|---|---|
-| 1 | **Audit tool + baseline report** | ⏳ Remaining — `audit_lemma_corrections.py` (lexicon + optional inflector cross-check); report for `es` with F1/F2 counts and samples; no runtime change |
+| 1 | **Audit tool + baseline report** | ✅ Implemented — `scripts/audit_lemma_corrections.py` (TSV + Wiktionary + wordfreq, F1/F2 candidates, frequency stratification); [Spanish baseline](139-audit-baseline-es.md) |
 | 2 | **Correction layer + Spanish data** | ✅ Implemented — `lemma_corrections.py`, `data/lemmatization-corrections/es.json` (61 entries, one manual F3), `_normalize_spacy` hook, `test_lemma_corrections.py`; cached-video raw applies on read |
 | 3 | **Extend to de/it and the video-path languages** | ⏳ Remaining — audit + reviewed data where the report shows real F1/F2 cases; `hr` deferred if no lexicon |
 | 4 | **Offline export alignment** | ✅ Implemented — export applies corrections; `LEMMA_TABLE_VERSION` 3; `lemmaTableSize` updated; test asserts the mobile order |
@@ -532,5 +547,6 @@ Diagnostics: the server logs a debug line per replacement (`surface → old/new`
 - [SPEC-132 — Popup Dictionary Looks Up Every Lemma Analysis](132-popup-dictionary-all-lemmas.md)
 - [SPEC-018 — Mobile Local Tokenization & Lemmatization](018-local-tokenization-mobile.md)
 - [SPEC-106 — Derived Data Maintenance](106-derived-data-maintenance.md)
+- [SPEC-139 audit baseline — Spanish](139-audit-baseline-es.md)
 - [ARCH-038 — Inflectors](../arch/038-inflectors.md) (forward vs reverse direction, `/inflect-*` coverage and limits)
 - Code: `zerotohero-python-server/lemma_corrections.py`, `data/lemmatization-corrections/es.json`, `lemmatize_unified.py`, `lemmatize_spacy.py`, `lemmatize_export.py`, `utils_cache.py`, `utils_nlp.py`, `app_directus.py`, `inflect_pattern.py`, `inflect_pymorphy.py`; `apps/mobile/lib/tokenizer.ts`, `tokenizer-db.ts`; `packages/shared/src/constants.ts`, `packages/utils/src/search-terms.ts`
