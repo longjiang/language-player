@@ -444,7 +444,7 @@ SavedWordsPage                  (apps/web/src/app/[l1]/[l2]/saved-words/page.tsx
 | **Pronunciation** | `InlineDefinition` component (see below) |
 | **Context line** | `safeCtx.text` (truncated, with `…` prefix/suffix), only when `≠ head` |
 | **Source** | `SavedWordSource` — reads `context.youtube_id`/`videoTitle` vs `textTitle`, resolved once by the shared `resolveSavedWordSource()` (`packages/shared/src/saved-word-context.ts`): a stored video title always renders (even without a `youtube_id`), the book title is the fallback, and only replayability depends on `youtube_id` (SPEC-066) |
-| **SRS dot** | Rendered by the shared `DictionaryEntryCard` (compact + full, both apps) via `@langplayer/utils` `getSrsReviewStatus(useSrs().getCard(l2, word.id))` — blue/red/green matching the review page |
+| **SRS dot** | Rendered by the shared `DictionaryEntryCard` (compact + full, both apps) from `@langplayer/utils` `getSrsReviewStatus(...)` — blue/red/green matching the review page. A list container that already owns an SRS store passes the resolved status down (`srsStatus`), so the card does not mount `useSrs()` per card (see § Mobile saved-words grid) |
 
 > **Saved-context playback (2026-09-xx).** When a saved word's context is from a
 > YouTube video (has `youtube_id`), the source line becomes a tappable control
@@ -503,6 +503,32 @@ panel's own `ScrollView` disabled via `scrollable={false}` — only the mounted
 rows resolve entries. The saved-words screen was already gated: it enriches on
 viewability (`ENRICH_BUFFER` rows).
 
+
+#### Mobile saved-words grid — equal-height cards, stable rows, one SRS store
+
+The mobile saved-words screen (`apps/mobile/app/(tabs)/(vocab)/saved-words.tsx`)
+renders the same cards as the Word List through one grid row
+(`apps/mobile/components/word-list/WordGrid.tsx`, SPEC-126 § Grid), so every
+card in a row shares the row's height. Three rules keep unsaving fast, because
+a card mount is not free — it used to hydrate the SRS deck, enumerate TTS
+voices and start entry enrichment:
+
+1. **Stable row keys.** `FlatList` rows are keyed by their first card
+   (`wordGridRowKey`), never by position. With an index key, removing one word
+   re-identifies every later row, so every card below it unmounts and remounts.
+2. **One SRS store per page.** The page mounts `useSrs()` once and builds a
+   `wordId → status` map, passing `srsStatus` into each card. `useSrs()` is the
+   whole-deck row-API store: every instance issues its own `GET /srs`
+   (ADR-0040 § one-time hydration), so a per-card hook turned an N-word page
+   into N deck fetches. Cards without a passed status (popup, sidebar, related
+   words) still fall back to their own hook.
+3. **Session-wide TTS voices.** `SpeakButton` → `useSpeech()` reads
+   `lib/device-voices.ts`, which caches `getAvailableVoicesAsync()` for the
+   session (ARCH-031 § Integration), instead of enumerating per mounted card.
+
+Diagnostics at `LOG_LEVEL=3`: `[LP Mobile] [SavedWords] remove start` is paired
+with `card unmount` / `card mount` per word id — unsaving one word should
+produce one unmount and no mounts.
 
 #### Sidebar Source Resolution
 

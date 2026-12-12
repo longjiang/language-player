@@ -152,7 +152,8 @@ interface VoiceCandidate {
 |---|---|---|
 | Web | `apps/web/src/hooks/use-speech.ts` | `pickBestVoice` over candidates mapped from `speechSynthesis.getVoices()`; no-match → logwarn, no utterance |
 | Web | `apps/web/src/components/voice-picker.tsx` | L2-only list, no group header, no speaker icons, right-aligned locale tag |
-| Mobile | `apps/mobile/hooks/use-speech.ts` | enumerates `getAvailableVoicesAsync()` once per session, auto-picks best voice (previously passed language only — OS default voice = lowest tier) |
+| Mobile | `apps/mobile/hooks/use-speech.ts` | auto-picks the best voice (previously passed language only — OS default voice = lowest tier) |
+| Mobile | `apps/mobile/lib/device-voices.ts` | `getInstalledVoices()` enumerates `getAvailableVoicesAsync()` once per session and caches the promise for every `useSpeech()` / `VoicePicker` instance (a failed enumeration is not cached) |
 | Mobile | `apps/mobile/components/VoicePicker.tsx` | native `MenuView` kept (per decision 2026-09-02: items are plain strings, no per-item layout); "other voices" fallback removed; Auto always present |
 
 ## Diagnostics

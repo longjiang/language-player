@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as Speech from 'expo-speech';
 import { useSettingsContext } from '@/contexts/SettingsContext';
+import { getInstalledVoices } from '@/lib/device-voices';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { log, logwarn, speechLogger } from '@/lib/logger';
 import {
@@ -35,26 +36,17 @@ export function useSpeech() {
   const voiceURI = speech.voiceURI;
   const rate = speech.rate ?? SPEECH_DEFAULTS.rate;
 
-  // Cache the installed-voice list per session. expo-speech enumerates voices
-  // on BOTH iOS and Android (the Android module maps native quality >
-  // QUALITY_NORMAL to "Enhanced"); on web it throws, which we tolerate.
+  // The installed-voice list is enumerated once per app session by
+  // `getInstalledVoices()` and shared by every hook instance (ARCH-031).
+  // expo-speech enumerates voices on BOTH iOS and Android (the Android module
+  // maps native quality > QUALITY_NORMAL to "Enhanced"); on web it throws,
+  // which the loader tolerates.
   const voicesRef = useRef<VoiceCandidate[]>([]);
   useEffect(() => {
     let cancelled = false;
-    Speech.getAvailableVoicesAsync()
-      .then((voices) => {
-        if (cancelled) return;
-        voicesRef.current = voices.map((v) => ({
-          identifier: v.identifier,
-          name: v.name,
-          lang: v.language,
-          quality: v.quality,
-        }));
-        speechLogger.log('enumerated %d voices', voicesRef.current.length);
-      })
-      .catch((err) => {
-        logwarn('voice enumeration unavailable on this platform:', err);
-      });
+    getInstalledVoices().then((voices) => {
+      if (!cancelled) voicesRef.current = voices;
+    });
     return () => {
       cancelled = true;
     };

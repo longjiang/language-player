@@ -3,6 +3,7 @@ import { View, Text } from 'react-native';
 import { MenuView } from '@react-native-menu/menu';
 import { Pressable } from '@/components/ui/pressable';
 import * as Speech from 'expo-speech';
+import { getInstalledVoices } from '@/lib/device-voices';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useSettingsContext } from '@/contexts/SettingsContext';
 import { useT } from '@/hooks/use-t';
@@ -27,12 +28,18 @@ export function VoicePicker() {
   const rate = l2Settings?.speech.rate ?? 1.0;
   const selectedVoice = l2Settings?.speech.voiceURI ?? null;
 
-  // Load installed voices (expo-speech enumerates on both iOS and Android;
-  // the web build throws, which the catch tolerates — picker stays hidden).
+  // Load installed voices from the session-wide enumeration cache (expo-speech
+  // enumerates on both iOS and Android; the web build throws, which the loader
+  // tolerates — the picker stays hidden).
   useEffect(() => {
-    Speech.getAvailableVoicesAsync().then((voices) => {
-      setVoiceList(voices.map((v) => ({ identifier: v.identifier, name: v.name, language: v.language })));
-    }).catch(() => {});
+    let cancelled = false;
+    getInstalledVoices().then((voices) => {
+      if (cancelled) return;
+      setVoiceList(voices.map((v) => ({ identifier: v.identifier, name: v.name, language: v.lang })));
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const l2Voices = voiceList.filter((v) => v.language.startsWith(l2Lang.code + '-') || v.language === l2Lang.code);

@@ -153,6 +153,12 @@ build its own `width: 100 / numColumns` cells and never passed the opt-in, which
 is why its cards stayed ragged until it adopted the shared row (amended
 2026-12-11).
 
+Grid rows are keyed by their first card (`wordGridRowKey`), not by position. A
+position key re-identifies every later row when an earlier one disappears,
+which unmounts and remounts every card below it — expensive, because a card
+mount hydrates the SRS deck and enumerates TTS voices (ARCH-014 § Mobile
+saved-words grid).
+
 
 ## Word card
 

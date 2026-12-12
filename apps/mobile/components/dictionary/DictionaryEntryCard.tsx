@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { router } from 'expo-router';
 import type { DictionaryEntry, SavedWordContext } from '@langplayer/shared';
 import { buildImageSearchUrls, buildPlaybackVideoFromContext, formatProficiencyLevel, primaryScale, shouldShowLevel } from '@langplayer/shared';
-import { baseCode, formatPronunciation, getSrsReviewStatus } from '@langplayer/utils';
+import { baseCode, formatPronunciation, getSrsReviewStatus, type SrsReviewStatus } from '@langplayer/utils';
 import { useT } from '@/hooks/use-t';
 import { useScriptPreference } from '@/hooks/use-script-preference';
 import { useGlyphLang } from '@/hooks/use-glyph-lang';
@@ -59,11 +59,21 @@ interface DictionaryEntryCardProps {
    */
   hideGoogleImages?: boolean;
   /**
-   * Extra style for the card root. The Word List grid uses it to make every
-   * card in a row fill the row's height (`flexGrow: 1`) so a short definition
-   * does not leave a ragged bottom edge next to a long one (SPEC-126 § Grid).
+   * Extra style for the card root. The Word List and saved-words grids use it
+   * to make every card in a row fill the row's height (`flexGrow: 1`) so a
+   * short definition does not leave a ragged bottom edge next to a long one
+   * (SPEC-126 § Grid).
    */
   rootStyle?: StyleProp<ViewStyle>;
+  /**
+   * SRS review status supplied by a list container that already owns the SRS
+   * store (e.g. the saved-words page). When present the card renders the dot
+   * from this value and does NOT mount its own `useSrs()` — each hook instance
+   * hydrates the whole deck with its own `GET /srs`, so a per-card hook turns a
+   * long word list into one deck fetch per card (ADR-0040 § one-time `GET
+   * /srs` hydration per page load). `null` means "looked up, no card".
+   */
+  srsStatus?: SrsReviewStatus;
 }
 
 /** Cap a source title to 5 space-delimited words or 15 characters, whichever is shorter. */
@@ -89,6 +99,31 @@ const SRS_STATUS_LABEL_KEY: Record<'new' | 'learning' | 'review', string> = {
   learning: 'msg.srs_status_learning',
   review: 'msg.srs_status_review',
 };
+
+/**
+ * The SRS review-status dot.
+ *
+ * A card that receives `srsStatus` from its container renders it directly. A
+ * card without one falls back to the SRS hook — kept in a child component so
+ * that fallback mounts only for cards that actually need it: `useSrs()` is not
+ * free, every instance hydrates the whole deck with its own `GET /srs`
+ * (ADR-0040), so a grid of N cards must pass the status down from one store.
+ */
+function SrsStatusDotView({ status }: { status: SrsReviewStatus }) {
+  const t = useT();
+  if (!status) return null;
+  return (
+    <View
+      className={`h-2.5 w-2.5 rounded-full ${SRS_STATUS_DOT_CLASSES[status]}`}
+      accessibilityLabel={t(SRS_STATUS_LABEL_KEY[status])}
+    />
+  );
+}
+
+function SrsStatusDotFromHook({ l2Code, entryId }: { l2Code: string; entryId: string }) {
+  const { getCard } = useSrs();
+  return <SrsStatusDotView status={getSrsReviewStatus(getCard(l2Code, entryId))} />;
+}
 
 /**
  * Highlights every occurrence of the saved word's surface form inside the
@@ -127,6 +162,7 @@ export function DictionaryEntryCard({
   hideSourceName = false,
   hideGoogleImages = false,
   rootStyle,
+  srsStatus: srsStatusProp,
 }: DictionaryEntryCardProps) {
   // Imperative `router` (not useRouter): the compact variant renders inside
   // sheets/dialogs (dictionary sidebar, popup) whose rendering context varies
@@ -139,7 +175,6 @@ export function DictionaryEntryCard({
   // Bing and Google are offered, each scoped to the target language).
   const [imageSearch, setImageSearch] = useState<{ url: string; titleKey: string } | null>(null);
   const { hasWord, savedWords, saveWord, removeWord } = useSavedWords(l2Lang.code);
-  const { getCard } = useSrs();
   const [wordSaved, setWordSaved] = React.useState(false);
   const lastLoggedEntryRef = useRef<DictionaryEntry | null>(null);
 
@@ -228,18 +263,18 @@ export function DictionaryEntryCard({
   const playbackVideo = savedCtx ? buildPlaybackVideoFromContext(savedCtx) : null;
 
   // ── Shared: SRS review-status dot — shown when this entry is a saved word
-  // with an SRS card. Uses the shared getSrsReviewStatus and matches the review
-  // page's blue/red/green deck-count indicator. Rendered beside the level
-  // badges in BOTH compact and full mode.
-  const srsStatus = savedRecord
-    ? getSrsReviewStatus(getCard(l2Lang.code, entry.id))
-    : null;
-  const srsDot = srsStatus ? (
-    <View
-      className={`h-2.5 w-2.5 rounded-full ${SRS_STATUS_DOT_CLASSES[srsStatus]}`}
-      accessibilityLabel={t(SRS_STATUS_LABEL_KEY[srsStatus])}
-    />
-  ) : null;
+  // with an SRS card. Matches the review page's blue/red/green deck-count
+  // indicator. Rendered beside the level badges in BOTH compact and full mode.
+  // A container that already owns the SRS store passes `srsStatus`, so the
+  // card does not mount the hook (and its `GET /srs`) once per card.
+  const srsDot =
+    l2Code && savedRecord ? (
+      srsStatusProp !== undefined ? (
+        <SrsStatusDotView status={srsStatusProp} />
+      ) : (
+        <SrsStatusDotFromHook l2Code={l2Lang.code} entryId={entry.id} />
+      )
+    ) : null;
 
   const scale = primaryScale(l2Code);
   // Format each level with its own scale so HSK badges show the year/version

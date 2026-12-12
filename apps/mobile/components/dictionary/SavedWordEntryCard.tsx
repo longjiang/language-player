@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { useT } from '@/hooks/use-t';
@@ -7,6 +7,8 @@ import type { SavedWordMeta } from '@/contexts/SavedWordsContext';
 import { DictionaryEntryCard } from '@/components/dictionary/DictionaryEntryCard';
 import { BookmarkCheck } from 'lucide-react-native';
 import { ICON_MUTED } from '@/lib/theme-colors';
+import { log } from '@/lib/logger';
+import type { SrsReviewStatus } from '@langplayer/utils';
 
 /**
  * The card fills the grid cell it sits in, so every card in a row shares the
@@ -18,6 +20,12 @@ interface SavedWordEntryCardProps {
   word: SavedWordMeta;
   l1Code: string;
   l2Code: string;
+  /**
+   * Review status resolved once by the page's SRS store — passed down so each
+   * card does not mount its own `useSrs()` / `GET /srs` (ADR-0040 § one-time
+   * hydration). `null` means "looked up, no card".
+   */
+  srsStatus?: SrsReviewStatus;
   /** Called when the card is tapped (navigates to entry detail page). */
   onClick: () => void;
   /** Called when the user removes the word from saved words. */
@@ -37,10 +45,19 @@ export function SavedWordEntryCard({
   word,
   l1Code,
   l2Code,
+  srsStatus,
   onClick,
   onRemove,
 }: SavedWordEntryCardProps) {
   const t = useT();
+
+  // Diagnostic at LOG_LEVEL=3: a card mount is not free (SRS hydration, TTS
+  // voice enumeration), so the grid must keep card identity stable when a
+  // sibling is removed. Pair these lines to see whether that holds.
+  useEffect(() => {
+    log('[SavedWords] card mount', word.id);
+    return () => log('[SavedWords] card unmount', word.id);
+  }, [word.id]);
 
   const head = word.head || word.forms?.[0] || word.id;
   const entry = word.canonicalEntry ?? null;
@@ -48,9 +65,13 @@ export function SavedWordEntryCard({
   // Normalize the enriched entry's id to the saved word's id so the card's
   // bookmark state + saved-metadata lookup (keyed on entry.id) stay tied to
   // the saved record (matches web's fetchSavedWordEntry normalization).
-  const entryForCard: DictionaryEntry | null = entry
-    ? (entry.id === word.id ? entry : { ...entry, id: word.id })
-    : null;
+  // Keep the entry object's identity when the ids already match: a fresh
+  // object each render re-runs the card's per-entry effects and defeats the
+  // memoized subtrees for no benefit.
+  const entryForCard = useMemo<DictionaryEntry | null>(() => {
+    if (!entry) return null;
+    return entry.id === word.id ? entry : { ...entry, id: word.id };
+  }, [entry, word.id]);
 
   const hasContext = !!(word.context && (word.context as unknown as SavedWordContext).form);
   const safeCtx: SavedWordContext | undefined =
@@ -108,6 +129,7 @@ export function SavedWordEntryCard({
       onPress={onClick}
       hideSourceName
       hideGoogleImages
+      srsStatus={srsStatus}
       rootStyle={FILL_CELL}
     />
   );

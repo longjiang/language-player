@@ -14,11 +14,13 @@ import { gridColumnCount } from '@/lib/constants';
 import { decomposeWordId } from '@langplayer/shared';
 import { Trash2, Download, BookOpen } from 'lucide-react-native';
 import { ICON_MUTED } from '@/lib/theme-colors';
-import { logwarn } from '@/lib/logger';
+import { log, logwarn } from '@/lib/logger';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { OfflineFeatureNotice } from '@/components/OfflineFeatureNotice';
 import { SavedWordEntryCard } from '@/components/dictionary/SavedWordEntryCard';
-import { WordGridRow, chunkWordGridRows } from '@/components/word-list/WordGrid';
+import { WordGridRow, chunkWordGridRows, wordGridRowKey } from '@/components/word-list/WordGrid';
+import { useSrs } from '@/hooks/use-srs';
+import { getSrsReviewStatus, type SrsReviewStatus } from '@langplayer/utils';
 
 /** Lazy enrichment: only fetch dictionary entries for rows visible on screen. */
 const ENRICH_BUFFER = 20; // enrich visible + this many extra rows below
@@ -30,6 +32,10 @@ export default function SavedWordsScreen() {
   const router = useRouter();
   const t = useT();
   const { width: screenWidth } = useResponsive();
+  // One SRS store for the whole page: every `useSrs()` instance hydrates the
+  // deck with its own `GET /srs`, so the cards must not call the hook
+  // themselves (ADR-0040 § one-time hydration; mirrors the web saved-words page).
+  const { getCard } = useSrs();
 
   // Responsive tiling like the explore/media grid (item 2.4).
   // Phones stay single-column; tablets/desktop tile.
@@ -42,6 +48,16 @@ export default function SavedWordsScreen() {
     () => savedWords[l2Lang.code] ?? [],
     [savedWords, l2Lang.code],
   );
+
+  // Review-status map, resolved once per deck change and passed down to the
+  // cards (see ›One SRS store‹ above).
+  const srsStatusByWordId = useMemo(() => {
+    const map = new Map<string, SrsReviewStatus>();
+    for (const w of allWords) {
+      map.set(w.id, getSrsReviewStatus(getCard(l2Lang.code, w.id)));
+    }
+    return map;
+  }, [allWords, getCard, l2Lang.code]);
 
   // Filter + keep newest-first order (matches Next.js — sort toggle removed).
   const words = useMemo(() => {
@@ -246,7 +262,14 @@ export default function SavedWordsScreen() {
       {/* Tiled saved-word entry cards, grouped by Today / Earlier */}
       <FlatList
         data={rows}
-        keyExtractor={(row, index) => `${row.kind}-${index}`}
+        // Key rows by content, never by position: an index key re-identifies
+        // every later row when one is removed, unmounting and remounting every
+        // card below it (each mount costs SRS hydration + TTS enumeration).
+        keyExtractor={(row, index) =>
+          row.kind === 'header'
+            ? `header-${row.title}-${row.count}`
+            : wordGridRowKey(row.items[0]?.id, index)
+        }
         onViewableItemsChanged={handleViewableItemsChanged}
         viewabilityConfig={viewabilityConfig}
         contentContainerStyle={{ paddingBottom: 16 }}
@@ -271,6 +294,7 @@ export default function SavedWordsScreen() {
                   word={w}
                   l1Code={l1Lang.code}
                   l2Code={l2Lang.code}
+                  srsStatus={srsStatusByWordId.get(w.id)}
                   onClick={() => handleWordPress(w)}
                   onRemove={() => handleRemove(w)}
                 />

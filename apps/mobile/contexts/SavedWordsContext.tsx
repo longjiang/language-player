@@ -284,6 +284,9 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
   }, [queueRowOp]);
 
   const removeWord = useCallback((l2Code: string, wordId: string) => {
+    // Diagnostic at LOG_LEVEL=3, paired with the saved-word card's mount /
+    // unmount lines: unsaving must not remount the cards below it.
+    log('[SavedWords] remove start', { l2Code, wordId });
     setSavedWords((prev) => {
       const next = { ...prev, [l2Code]: (prev[l2Code] ?? []).filter((w) => w.id !== wordId) };
       SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(next));
