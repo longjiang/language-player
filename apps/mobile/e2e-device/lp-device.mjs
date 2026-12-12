@@ -25,6 +25,8 @@
  *   LP_DEVICE_SERVER   Appium URL            (default http://127.0.0.1:4723)
  *   LP_DEVICE_UDID     device udid           (or pass --udid to `session`)
  *   LP_DEVICE_STATE    session state file    (default <tmp>/lp-device-session.json)
+ *   LP_DEVICE_WDA_PORT pin the WebDriverAgent port — use it when Appium reuses
+ *                      a WDA cached from a different device (see README)
  *   LP_DEVICE_LOG      0 off, 1 error, 2 warn, 3 info (default 2)
  */
 
@@ -123,9 +125,11 @@ const commands = {
   async session(args) {
     const udid = argValue(args, "--udid") ?? process.env.LP_DEVICE_UDID;
     const bundle = argValue(args, "--bundle") ?? DEFAULT_BUNDLE;
+    const wdaPort = wdaPortFromEnv();
     if (!udid) throw new Error("session needs --udid <udid> (xcrun devicectl list devices)");
 
     log(`creating a session for ${udid}; the first one builds WebDriverAgent…`);
+    if (wdaPort) log(`pinning WebDriverAgent to port ${wdaPort} (no cached WDA reuse)`);
     const value = await http("POST", `${SERVER}/session`, {
       capabilities: {
         alwaysMatch: {
@@ -139,6 +143,7 @@ const commands = {
           "appium:noReset": true,
           "appium:allowProvisioningDeviceRegistration": true,
           "appium:newCommandTimeout": 3600,
+          ...(wdaPort ? { "appium:wdaLocalPort": wdaPort } : {}),
         },
       },
     });
@@ -311,6 +316,24 @@ const commands = {
 function argValue(args, flag) {
   const i = args.indexOf(flag);
   return i >= 0 ? args[i + 1] : undefined;
+}
+
+/**
+ * Appium reuses a cached WDA instance when the port matches — including one a
+ * previous session left behind for a *different* device. The reused instance
+ * then fails with the device-side `XCTDaemonErrorDomain Code=41 "Not authorized
+ * for performing UI testing actions"`, which reads like a missing device
+ * authorization but is really the wrong device. Pinning the port gives this
+ * session a WDA of its own.
+ */
+function wdaPortFromEnv() {
+  const raw = process.env.LP_DEVICE_WDA_PORT;
+  if (!raw) return undefined;
+  const port = Number(raw);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error(`LP_DEVICE_WDA_PORT must be a TCP port, got "${raw}"`);
+  }
+  return port;
 }
 
 // ── entry ──────────────────────────────────────────────────────────────────

@@ -22,7 +22,10 @@ for the same procedure in the runbook.
    Touch ID / Face ID ("enable UI automation"); approving it is what actually
    enables the session. Approve it promptly: if the prompt times out, the
    session fails with `Timed out while enabling automation mode` and has to be
-   started again. There is one prompt **per session**, not per command.
+   started again. There is one prompt **per session**, not per command. The
+   device's own prerequisite is **Settings → Developer → Enable UI
+   Automation** (separate from Developer Mode, and it stays on across
+   sessions).
 
 3. **An Appium server with the XCUITest driver.** It is tooling, not a project
    dependency; install it somewhere outside the workspace:
@@ -87,6 +90,7 @@ that doesn't forward to a native view will not appear.
 | `LP_DEVICE_UDID` | — | Device udid for `session` (or use `--udid`) |
 | `LP_DEVICE_TEAM` | `9CS9PCBX32` | Signing team |
 | `LP_DEVICE_STATE` | `<tmp>/lp-device-session.json` | Where the session id is kept |
+| `LP_DEVICE_WDA_PORT` | — (Appium's `8100`) | Pin the WebDriverAgent port. Set it when a WDA cached from another device is being reused — see the `Code=41` row below |
 | `LP_DEVICE_LOG` | `2` | `0` off, `1` errors, `2` warnings, `3` info |
 
 The session is **stateful**: every command except `session` reads the state file,
@@ -98,6 +102,7 @@ so a stale file (or a device that went to sleep) fails with
 | Symptom | Cause | Fix |
 |---|---|---|
 | `Timed out while enabling automation mode` | The fingerprint/Face ID prompt that enables automation was not approved in time (or the device is asleep / on the lock screen) | Approve the prompt as soon as it appears, then run `session` again |
+| `XCTDaemonErrorDomain Code=41 "Not authorized for performing UI testing actions"` within seconds, after Appium logged `Will reuse previously cached WDA instance at 'http://127.0.0.1:8100/'` | Appium attached to a WDA left behind by an **earlier session on a different device**; the reused instance fails against the device you named. The message is misleading — it is not a device-authorization problem | `LP_DEVICE_WDA_PORT=8101 node apps/mobile/e2e-device/lp-device.mjs session --udid <udid>` gives the session a WDA of its own (this is what the iPad 10 needed on 2026-12-11). Restarting the Appium server also clears the cache |
 | `Not authorized for performing UI testing actions` | The device slept during an idle session, so its automation authorization lapsed | Wake it, `quit`, then `session` again — and approve the new prompt |
 | `error: No Accounts` / profile "doesn't include the currently selected device" / `CoreDevice was unable to create bookmark data` | Appium or `xcodebuild` ran with a redirected or sandboxed `$HOME` | Start the server with the real `$HOME`; do not copy profiles around |
 | `no such element` on a `testID` that exists in code | Either the element is not on the current screen, or the `testID` is on a wrapper rather than a native view | `tree` to see the actual screen; if it is on screen, move the id to the innermost native view (or use `tapxy`) |
@@ -117,6 +122,24 @@ so a stale file (or a device that went to sleep) fails with
 - `type` — `hola` into `search-input`, read back from the element's value.
 - `tapxy`, `swipe`, `activate`, `quit` — accepted by the device, and `quit`
   leaves no session behind (`find` then reports "no live session").
+
+2026-12-11, iPad (10th generation, `iPad13,18`), iPadOS 27.2.1, app
+`ca.zerotohero.go` 3.11.0 (build 32), Xcode 27.2 — the second device, reached
+from the same Mac and Appium server:
+
+- `session` — only after `LP_DEVICE_WDA_PORT=8101`; without it Appium reused the
+  WDA cached from the iPad Air M4 session and reported `Code=41 "Not
+  authorized"`.
+- `tree` (58 named elements on Explore, 124 on Search), `shot`, `find`
+  (exit 0 present, exit 2 absent).
+- `tap level-filter-5` switched the Explore feed to CEFR B2 — all 25 visible
+  cards re-rendered as `CEFR B2`.
+- `type search-input noticias` read back `noticias`; `tap search-button`
+  returned 49 results from Flask, proving the device reached the LAN API URL.
+- `swipe 400 600 400 250` scrolled the results list; `tap header-logo` returned
+  to Explore.
+- Coordinates are **device points**: this iPad's screenshots are 1640×2360 px,
+  so a y of 1900 lands on the on-screen keyboard and types into it.
 
 Left behind on the device: `ca.zerotohero.wda.runner`, the WDA runner app.
 Uninstall it when the iPad goes back to plain manual QA.

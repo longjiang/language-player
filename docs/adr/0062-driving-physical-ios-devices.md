@@ -107,6 +107,17 @@ first three: `Timed out while enabling automation mode` means the device's
 **fingerprint/Face ID prompt was not approved** before XCTest gave up. The
 device, not the toolchain, was waiting on a human.
 
+A fifth looks exactly like a device-authorization failure and is not one.
+Appium caches a WDA instance per port and reuses it across sessions, so a
+session for device B attaches to the WDA that device A's finished session left
+on `8100` and fails with `XCTDaemonErrorDomain Code=41 "Not authorized for
+performing UI testing actions"` within seconds of `Will reuse previously cached
+WDA instance at 'http://127.0.0.1:8100/'`. The device named in the session is
+fine; the runner answering it is the other device's. Pin a port per device
+(`LP_DEVICE_WDA_PORT`, i.e. the `appium:wdaLocalPort` capability) rather than
+restarting the server, which drops every warm connection. Found on 2026-12-11
+when the iPad 10 session reused the Air M4's WDA.
+
 ## Consequences
 
 **Good**
@@ -152,3 +163,9 @@ device, not the toolchain, was waiting on a human.
   failed with `Timed out while enabling automation mode` until the device's
   Touch ID prompt was approved, which is the constraint that makes this a
   human-in-the-loop path rather than an unattended one.
+- **2026-12-11** — verified on a second device, the iPad (10th generation,
+  `iPad13,18`, iPadOS 27.2.1). Screenshot, tree, tap-by-`testID`, typing,
+  swipe and `find` all worked against the app's own `testID`s
+  (`level-filter-5`, `search-input`, `search-button`, `header-logo`). The
+  session needed `appium:wdaLocalPort` because the Air M4's cached WDA was
+  still on `8100`; `lp-device.mjs` now exposes it as `LP_DEVICE_WDA_PORT`.

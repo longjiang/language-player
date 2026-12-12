@@ -1205,9 +1205,13 @@ location is in [Android over Wi-Fi](#android-over-wi-fi-no-cable--wireless-debug
 signed onto the device. The tracked entry point is
 `apps/mobile/e2e-device/` (see its `README.md`); this is what it does by hand.
 
-1. **Check the device is paired and in Developer Mode.** `xcrun devicectl list
-   devices` must show it as `connected`, and the app must already be installed
-   (an iOS dev build — never Expo Go).
+1. **Check the device is paired and in Developer Mode** — and that its
+   **Settings → Developer → Enable UI Automation** toggle is on. That toggle is
+   a *separate* prerequisite from Developer Mode: without it every session dies
+   with `Not authorized for performing UI testing actions`. With it on, the
+   device still asks for Touch ID / passcode once per session (step 4).
+   `xcrun devicectl list devices` must show it as `connected`, and the app must
+   already be installed (an iOS dev build — never Expo Go).
 
 2. **Install the tooling outside the workspace** — it is not a project
    dependency:
@@ -1249,6 +1253,23 @@ signed onto the device. The tracked entry point is
    The first session builds, signs, installs and launches WDA (~66 s with a warm
    DerivedData, minutes when cold). `noReset` attaches to the dev build already
    on the device rather than reinstalling it.
+
+   **A second device needs its own WDA port.** Appium keeps a WDA instance and
+   reuses it whenever the port matches, so a session for device B can attach to
+   the WDA that device A's finished session left on `8100` —
+   `Will reuse previously cached WDA instance at 'http://127.0.0.1:8100/'` in
+   the log — and then fails with `XCTDaemonErrorDomain Code=41 "Not authorized
+   for performing UI testing actions"`. That error looks like a missing device
+   authorization and is not one; the iPad 10 hit it twice on 2026-12-11 while
+   the Air M4's WDA was still cached. Pin the port:
+
+   ```bash
+   LP_DEVICE_WDA_PORT=8101 node apps/mobile/e2e-device/lp-device.mjs session --udid <udid>
+   ```
+
+   The first session on a new port rebuilds and relaunches WDA on that device,
+   which is what makes the port a distinct instance. Restarting the Appium
+   server clears the cache too, but loses the warm connection for every device.
 
    **Approve the fingerprint prompt.** Every session makes the device ask for
    Touch ID / Face ID to enable UI automation, and approving it is what actually
