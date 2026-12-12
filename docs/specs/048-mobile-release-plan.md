@@ -103,9 +103,9 @@ Maestro assertions to manual checks.
   or a TestFlight / Ad Hoc build. Expo Go cannot run this app on a real
   device: SDK 57 native modules (incl. IAP) are not in Expo Go, and the
   bundle id is `ca.zerotohero.go`, not `host.exp.Exponent`.
-- Use a **real device** for any check marked *device* (audio, network,
-  payments); otherwise the iOS simulator is fine.
-- Recommended minimum: iPhone (real), iPad (simulator), Android phone (real,
+- Use a **real device** for every check — there is no simulator fallback on
+  this machine (see the status change above).
+- Recommended minimum: iPhone (real), iPad (real), Android phone (real,
   once a build exists).
 - Platform split: run the full checklist once on iOS, then the Android subset
   — see [§ 1.3](#13-platform-split--ios-first-android-subset).
@@ -423,6 +423,13 @@ screenshots in SPEC-067 § 4.4)oid build exists (§ 4) — it runs
 after the first AAB is built.
 
 ### 1.4 Simulator vs real device — concrete steps
+
+> ⚠️ **The simulator block below is deprecated.** Per the 2026-08-29 status
+> change in [§ 1.1](#11-how-to-run), this machine has no simulator runtimes, so
+> every row runs on a **physical device**. The simulator commands are kept
+> because a machine that still has runtimes can use them; do not mark a row as
+> passed from a simulator here. To operate a device (screenshot, tap, type) see
+> [ARCH-028 § Drive the device from the Mac](../arch/028-local-development-runbook.md#drive-the-device-from-the-mac).
 
 **The local Flask flag.** `EXPO_PUBLIC_API_URL` selects which Flask server the
 app talks to. It is read at **bundle time** in `lib/api-url.ts`, so set it
