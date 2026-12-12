@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { View, Text, FlatList, Image, ActivityIndicator } from 'react-native';
-import { MenuView } from '@react-native-menu/menu';
 import { Pressable } from '@/components/ui/pressable';
 import { Input } from '@/components/ui/input';
+import { DropdownPicker } from '@/components/ui/dropdown-picker';
 import { router } from 'expo-router';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { baseCode } from '@langplayer/utils';
@@ -13,7 +13,7 @@ import { localizedError } from '@/lib/errors';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { useResponsive } from '@/hooks/use-responsive';
 import { gridColumnCount } from '@/lib/constants';
-import { Tv, AlertCircle, ChevronDown } from 'lucide-react-native';
+import { Tv, AlertCircle } from 'lucide-react-native';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { OfflineFeatureNotice } from '@/components/OfflineFeatureNotice';
 
@@ -30,43 +30,6 @@ const SORT_OPTIONS: { key: SortKey; labelKey: string }[] = [
   { key: 'views', labelKey: 'sort.by_views' },
   { key: 'title', labelKey: 'sort.by_title' },
 ];
-
-/** Dropdown picker — native UIMenu on iOS, PopupMenu on Android. */
-function DropdownPicker<T extends string>({
-  value,
-  options,
-  getLabel,
-  onChange,
-}: {
-  value: T;
-  options: T[];
-  getLabel: (opt: T) => string;
-  onChange: (opt: T) => void;
-}) {
-  // Native menu actions; `state: 'on'` shows a checkmark on the selected option.
-  const actions = options.map((opt) => ({
-    id: opt,
-    title: getLabel(opt),
-    state: (opt === value ? 'on' : 'off') as 'on' | 'off',
-  }));
-
-  return (
-    <MenuView
-      onPressAction={({ nativeEvent }) => onChange(nativeEvent.event as T)}
-      actions={actions}
-    >
-      <Pressable
-        className="flex-row items-center gap-1 rounded-md border border-input bg-background px-3 shadow-sm shadow-black/5"
-        style={{ height: 40 }}
-      >
-        <Text className="text-sm text-foreground flex-1" numberOfLines={1}>
-          {getLabel(value)}
-        </Text>
-        <ChevronDown size={14} color={ICON_MUTED} />
-      </Pressable>
-    </MenuView>
-  );
-}
 
 export default function TvShowsScreen() {
   const { l1Lang, l2Lang } = useLanguage();

@@ -81,6 +81,44 @@ const NATIVE_LANGUAGE_NAMES: Record<string, string> = {
   vi: 'Tiếng Việt',
 };
 
+/**
+ * Localized display name for a content locale tag.
+ *
+ * `youtube_videos.locale` holds BCP-47-ish tags (`es`, `es-419`, `pt-BR`,
+ * `zh-Hant`), not plain language codes, so a language-name table alone is not
+ * enough: `es-419` must read "Latin American Spanish", not "Spanish".
+ *
+ * Resolution order (SPEC-140):
+ * 1. `Intl.DisplayNames` in the interface language — the richest result, and
+ *    available in web browsers and Hermes.
+ * 2. The app's `lang.*` translation keys, which include region and script
+ *    variants (`lang.zh-Hant`, `lang.pt-BR`, …).
+ * 3. The base language's `lang.*` key.
+ * 4. The raw tag.
+ *
+ * `t` is the platform translation function (web/mobile `useT()`).
+ */
+export function localeDisplayName(
+  tag: string,
+  uiLocale: string,
+  t: (key: string, values?: Record<string, string | number>) => string,
+): string {
+  const clean = (tag ?? '').trim();
+  if (!clean) return '';
+  try {
+    const name = new Intl.DisplayNames([uiLocale], { type: 'language' }).of(clean);
+    if (name && name !== clean) return name;
+  } catch {
+    // Some runtimes lack Intl.DisplayNames; the locale keys still work.
+  }
+  const keys = [`lang.${clean}`, `lang.${clean.split('-')[0]}`];
+  for (const key of keys) {
+    const label = t(key);
+    if (label && label !== key) return label;
+  }
+  return clean;
+}
+
 /** Native self-name for a language code (fallback: English name). */
 export function nativeLanguageName(code: string): string {
   return (

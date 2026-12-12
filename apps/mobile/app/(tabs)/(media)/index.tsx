@@ -6,19 +6,24 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useSettingsContext } from '@/contexts/SettingsContext';
 import { useT } from '@/hooks/use-t';
 import { e2e } from '@/lib/e2e';
-import { useVideos } from '@langplayer/api-client';
+import { useVideos, apiClient } from '@langplayer/api-client';
 import { useProgress } from '@/hooks/use-progress';
 import { VideoGrid } from '@/components/video/VideoGrid';
 import { LevelFilter } from '@/components/video/LevelFilter';
+import { ContentFilterBar } from '@/components/video/ContentFilterBar';
 import { Root as Switch } from '@/components/ui/switch';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { OfflineFeatureNotice } from '@/components/OfflineFeatureNotice';
 import type { YouTubeVideo } from '@langplayer/shared';
 import {
+  EMPTY_CONTENT_FACETS,
+  exploreFeedFilters,
+  isExcludeMusicOverridden,
   needsProfileLevelResync,
   resolveExploreSelection,
   selectionForLevel,
   withExploreSelection,
+  type ContentFacets,
   type ExploreFilterSettings,
   type ExplorePillSelection,
 } from '@langplayer/shared';
@@ -31,7 +36,11 @@ export default function ExploreScreen() {
   const { user } = useAuth();
   const t = useT();
   const l2Code = l2Lang.code;
-  const { level: profileLevel, loaded: progressLoaded, reload: reloadProgress } = useProgress(l2Code);
+  const {
+    level: profileLevel,
+    loaded: progressLoaded,
+    reload: reloadProgress,
+  } = useProgress(l2Code);
   const { getL2, updateL2, loaded: settingsLoaded, cloudHydrated } = useSettingsContext();
   const { getRecommendations } = useVideos();
 
@@ -81,6 +90,57 @@ export default function ExploreScreen() {
     [l2Code, writeExplore],
   );
 
+  // ── SPEC-140 category / locale filters ─────────────────────────
+  const handleCategory = useCallback(
+    (category: number | null) => {
+      log('[LP Mobile] explore: category filter', { l2: l2Code, category });
+      writeExplore({ category });
+    },
+    [l2Code, writeExplore],
+  );
+
+  const handleLocale = useCallback(
+    (locale: string | null) => {
+      log('[LP Mobile] explore: locale filter', { l2: l2Code, locale });
+      writeExplore({ locale });
+    },
+    [l2Code, writeExplore],
+  );
+
+  // The menus are populated from the catalog so a filter that matches nothing
+  // in this language is never offered; a failed request leaves them at "All".
+  const [facets, setFacets] = useState<ContentFacets>(EMPTY_CONTENT_FACETS);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiClient
+      .get<ContentFacets>('/videos/facets', { params: { l2: baseCode(l2Code) } })
+      .then((data) => {
+        if (cancelled || !data) return;
+        const next: ContentFacets = {
+          categories: Array.isArray(data.categories) ? data.categories : [],
+          locales: Array.isArray(data.locales) ? data.locales : [],
+        };
+        log('[LP Mobile] explore: facets loaded', {
+          l2: l2Code,
+          categories: next.categories.length,
+          locales: next.locales,
+        });
+        setFacets(next);
+      })
+      .catch(() => {
+        // Menus stay at "All"; the feed itself is unaffected.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [l2Code]);
+
+  // A selected category is authoritative: it suppresses the coarse
+  // exclude-music mode for the request without erasing the stored preference.
+  const feedFilters = exploreFeedFilters(explore);
+  const excludeMusicOverridden = isExcludeMusicOverridden(explore);
+
   // The profile level changed elsewhere (Settings, level test, another
   // device): keep the chosen level filter in sync. Before the filter was
   // persisted the page re-seeded from the saved level on every mount, which is
@@ -123,11 +183,16 @@ export default function ExploreScreen() {
         limit: 24,
         page: pageNum,
         userId: user?.id,
-        categoryMode: explore.excludeMusic ? 'discovery' : 'mixed',
+        categoryMode: feedFilters.excludeMusic ? 'discovery' : 'mixed',
         madeForKids: kids,
+        // SPEC-140 hard filters (category is authoritative over the mode).
+        category: feedFilters.category,
+        locale: feedFilters.locale,
       });
       if (seq !== requestSeqRef.current) return;
-      const newVideos: YouTubeVideo[] = Array.isArray(res) ? res : (res as any)?.videos ?? (res as any)?.data ?? [];
+      const newVideos: YouTubeVideo[] = Array.isArray(res)
+        ? res
+        : ((res as any)?.videos ?? (res as any)?.data ?? []);
       // SPEC-138: drop videos whose YouTube cover no longer exists while the
       // grid still shows its loading state, so no card is painted then removed.
       const available = await dropUnavailableVideos(newVideos);
@@ -161,7 +226,16 @@ export default function ExploreScreen() {
     if (!progressLoaded || !settingsLoaded) return;
     setPage(1);
     fetchVideos(false, 1);
-  }, [l2Code, level, kids, explore.excludeMusic, progressLoaded, settingsLoaded]);
+  }, [
+    l2Code,
+    level,
+    kids,
+    feedFilters.excludeMusic,
+    feedFilters.category,
+    feedFilters.locale,
+    progressLoaded,
+    settingsLoaded,
+  ]);
 
   const handleLoadMore = () => {
     if (loading || !hasMore) return;
@@ -177,35 +251,53 @@ export default function ExploreScreen() {
 
   return (
     <PageContainer maxWidth="7xl" {...e2e('explore-screen')}>
+      {/* Title only — the former subtitle restated what the filters do
+          (SPEC-140). */}
       <View className="px-4 pt-4 pb-1">
         <Text className="text-3xl font-bold text-foreground">
           {t('msg.explore_media_for', { l2: l2Lang.name })}
         </Text>
-        <Text className="mt-1 text-base text-muted-foreground">
-          {t('msg.find_videos_matched')}
-        </Text>
       </View>
       <OfflineFeatureNotice />
       <LevelFilter selection={selection} onChange={handleSelection} l2Code={l2Code} />
-        {/* Exclude music & entertainment toggle (below the pills) */}
-        <View className="flex-row items-center px-4 py-2">
-          <Switch checked={explore.excludeMusic} onCheckedChange={handleExcludeMusic} />
-          <Text className="ml-3 text-sm text-muted-foreground">{t('filter.exclude_music_and_entertainment')}</Text>
-        </View>
-        {error && videos.length === 0 && (
-          <View className="mx-4 mt-4 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3">
-            <Text className="text-base text-destructive">{t(error as any)}</Text>
-          </View>
-        )}
-        <VideoGrid
-          videos={videos}
-          loading={loading}
-          hasMore={hasMore}
-          onLoadMore={handleLoadMore}
-          onRefresh={handleRefresh}
-          refreshing={refreshing}
-          queueType="recommended"
+      {/* Exclude music & entertainment toggle + Filters (SPEC-140), below the
+            pills. The switch is disabled — but not cleared — while an explicit
+            category is selected. */}
+      <View className="flex-row flex-wrap items-center gap-2 px-4 py-2">
+        <Switch
+          checked={explore.excludeMusic}
+          onCheckedChange={handleExcludeMusic}
+          disabled={excludeMusicOverridden}
         />
+        <Text
+          className={`text-sm ${
+            excludeMusicOverridden ? 'text-muted-foreground/50' : 'text-muted-foreground'
+          }`}
+        >
+          {t('filter.exclude_music_and_entertainment')}
+        </Text>
+        <ContentFilterBar
+          category={explore.category}
+          locale={explore.locale}
+          facets={facets}
+          onCategoryChange={handleCategory}
+          onLocaleChange={handleLocale}
+        />
+      </View>
+      {error && videos.length === 0 && (
+        <View className="mx-4 mt-4 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3">
+          <Text className="text-base text-destructive">{t(error as any)}</Text>
+        </View>
+      )}
+      <VideoGrid
+        videos={videos}
+        loading={loading}
+        hasMore={hasMore}
+        onLoadMore={handleLoadMore}
+        onRefresh={handleRefresh}
+        refreshing={refreshing}
+        queueType="recommended"
+      />
     </PageContainer>
   );
 }

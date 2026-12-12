@@ -4,7 +4,14 @@ import { Pressable } from '@/components/ui/pressable';
 import { router } from 'expo-router';
 import { Film } from 'lucide-react-native';
 import type { YouTubeVideo } from '@langplayer/shared';
-import { getLevelFromDifficulty, formatNumericLevel, primaryScale, LEVEL_HEX_COLORS } from '@langplayer/shared';
+import {
+  getLevelFromDifficulty,
+  formatNumericLevel,
+  primaryScale,
+  youTubeCategoryLabel,
+  localeDisplayName,
+  LEVEL_HEX_COLORS,
+} from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useVideoPlayer } from '@/contexts/VideoPlayerContext';
@@ -57,7 +64,7 @@ function formatViews(views: number | undefined): string {
 
 export function VideoCard({ video, layout = 'card', videos, queueType = 'recommended', isActive = false, testID: testIDOverride, showActionsMenu = true }: VideoCardProps) {
   const t = useT();
-  const { l2Lang } = useLanguage();
+  const { l1Lang, l2Lang } = useLanguage();
   const { playVideo } = useVideoPlayer();
   const profiles = useDifficultyProfile();
   const duration = formatDuration(video.duration);
@@ -67,6 +74,18 @@ export function VideoCard({ video, layout = 'card', videos, queueType = 'recomme
   const levelColor = level != null ? (LEVEL_HEX_COLORS[level] ?? ICON_MUTED) : undefined;
   const thumbnail = videoCoverUrl(video.youtube_id);
   const testID = testIDOverride ?? `video-card-${video.youtube_id}`;
+  // SPEC-140: category and locale are named as plain text next to the views,
+  // resolved at render time so they follow the interface language; a missing
+  // value renders nothing.
+  const categoryLabel =
+    video.category != null
+      ? youTubeCategoryLabel(Number(video.category), t, (id) =>
+          t('label.category_n', { n: id }),
+        )
+      : null;
+  const localeLabel = video.locale
+    ? localeDisplayName(video.locale, l1Lang.code, t)
+    : null;
 
   // SPEC-138: a cover that will not load renders a muted tile instead of a
   // blank box (iOS rejects any non-200 thumbnail, so a deleted video used to
@@ -123,9 +142,25 @@ export function VideoCard({ video, layout = 'card', videos, queueType = 'recomme
           <Text className={`text-xs font-medium ${isActive ? 'text-primary' : 'text-foreground'}`} numberOfLines={2}>
             {video.title ?? ''}
           </Text>
-          <View className="mt-1 flex-row items-center gap-2">
-            {views ? <Text className="text-xs text-muted-foreground">{views}</Text> : null}
-            {duration ? <Text className="text-xs text-muted-foreground">{duration}</Text> : null}
+          <View className="mt-1 flex-row items-center gap-1.5 overflow-hidden">
+            {views ? <Text className="shrink-0 text-xs text-muted-foreground">{views}</Text> : null}
+            {duration ? <Text className="shrink-0 text-xs text-muted-foreground">{duration}</Text> : null}
+            {categoryLabel ? (
+              <>
+                <Text className="shrink-0 text-xs text-muted-foreground">·</Text>
+                <Text className="text-xs text-muted-foreground" numberOfLines={1}>
+                  {categoryLabel}
+                </Text>
+              </>
+            ) : null}
+            {localeLabel ? (
+              <>
+                <Text className="shrink-0 text-xs text-muted-foreground">·</Text>
+                <Text className="text-xs text-muted-foreground" numberOfLines={1}>
+                  {localeLabel}
+                </Text>
+              </>
+            ) : null}
           </View>
         </View>
         {showActionsMenu && <ChannelActionsMenu channelId={video.channel_id} video={video} />}
@@ -172,8 +207,28 @@ export function VideoCard({ video, layout = 'card', videos, queueType = 'recomme
           </Text>
           {showActionsMenu && <ChannelActionsMenu channelId={video.channel_id} video={video} />}
         </View>
-        <View className="mt-1.5 flex-row items-center gap-2">
-          {views ? <Text className="text-xs text-muted-foreground">{t('label.views_count', { count: views })}</Text> : null}
+        <View className="mt-1.5 flex-row flex-wrap items-center gap-x-2 gap-y-1">
+          {views ? (
+            <Text className="shrink-0 text-xs text-muted-foreground">
+              {t('label.views_count', { count: views })}
+            </Text>
+          ) : null}
+          {categoryLabel ? (
+            <>
+              <Text className="text-xs text-muted-foreground">·</Text>
+              <Text className="text-xs text-muted-foreground" numberOfLines={1}>
+                {categoryLabel}
+              </Text>
+            </>
+          ) : null}
+          {localeLabel ? (
+            <>
+              <Text className="text-xs text-muted-foreground">·</Text>
+              <Text className="text-xs text-muted-foreground" numberOfLines={1}>
+                {localeLabel}
+              </Text>
+            </>
+          ) : null}
         </View>
       </View>
     </Pressable>
