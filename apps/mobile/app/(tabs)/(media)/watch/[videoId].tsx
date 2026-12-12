@@ -552,6 +552,8 @@ export default function WatchScreen() {
           tokenCacheLoaded={tokenCacheLoaded}
           notes={video?.notes}
           onSeekToLine={handleSeekToLine}
+          youtubeId={effectiveYoutubeId}
+          videoTitle={video?.title}
         />
       }
       queue={<VideoQueueList currentYoutubeId={effectiveYoutubeId} />}
@@ -662,6 +664,8 @@ export default function WatchScreen() {
                     tokenCacheLoaded={tokenCacheLoaded}
                     notes={video?.notes}
                     onSeekToLine={handleSeekToLine}
+                    youtubeId={effectiveYoutubeId}
+                    videoTitle={video?.title}
                   />
                   <View className="flex-row justify-center pb-2 pt-1">
                     <VideoControlBar
@@ -733,6 +737,8 @@ export default function WatchScreen() {
                   tokenCacheLoaded={tokenCacheLoaded}
                   notes={video?.notes}
                   onSeekToLine={handleSeekToLine}
+                  youtubeId={effectiveYoutubeId}
+                  videoTitle={video?.title}
                 />
                 {videoLoadStatus}
               </View>

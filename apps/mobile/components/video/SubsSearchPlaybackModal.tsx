@@ -473,6 +473,8 @@ export function SubsSearchPlaybackModal({
                 notes={currentVideo?.notes}
                 defaultLine={defaultSubtitleLine}
                 onSeekToLine={(t) => playerRef.current?.seekTo(t)}
+                youtubeId={currentVideo?.youtube_id}
+                videoTitle={currentVideo?.title}
               />
             </View>
           ) : (
@@ -507,6 +509,8 @@ export function SubsSearchPlaybackModal({
                     notes={currentVideo?.notes}
                     defaultLine={defaultSubtitleLine}
                     onSeekToLine={(t) => playerRef.current?.seekTo(t)}
+                    youtubeId={currentVideo?.youtube_id}
+                    videoTitle={currentVideo?.title}
                   />
                 }
                 queue={

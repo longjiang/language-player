@@ -45,9 +45,17 @@ interface SubtitleDisplayProps {
   singlelineTextScale?: number;
   /** When true (single-line mode), renders transparent/white for an on-video band. */
   overlay?: boolean;
+  /** YouTube id of the video being watched — stored on a word's save context so
+   *  the review card can replay the exact scene (web parity: apps/web's
+   *  `SubtitleDisplay` passes the same value as `context.youtube_id`). */
+  youtubeId?: string;
+  /** Title of the video being watched — stored on a word's save context so the
+   *  saved-word source line reads "🎬 Show Title · Jul 18" instead of the date
+   *  alone (SPEC-066 §Card front). */
+  videoTitle?: string;
 }
 
-export function SubtitleDisplay({ lines, activeLineIndex, currentTime, tokenCache, tokenCacheLoaded, onSeekToLine, notes, highlightTerms, defaultLine, singleLine = false, singlelineTextScale = SINGLELINE_TEXT_SCALE, overlay = false }: SubtitleDisplayProps) {
+export function SubtitleDisplay({ lines, activeLineIndex, currentTime, tokenCache, tokenCacheLoaded, onSeekToLine, notes, highlightTerms, defaultLine, singleLine = false, singlelineTextScale = SINGLELINE_TEXT_SCALE, overlay = false, youtubeId, videoTitle }: SubtitleDisplayProps) {
   const { l1Lang, l2Lang } = useLanguage();
   const t = useT();
   const { display, playback, tokenizedText, getL2 } = useSettingsContext();
@@ -273,6 +281,10 @@ export function SubtitleDisplay({ lines, activeLineIndex, currentTime, tokenCach
                     // SPEC-084: selection on the transcript single-line mode,
                     // not the on-video band.
                     selectionDictionary={!overlay}
+                    // Where this line came from, carried onto a saved word so
+                    // its review card can name the video and replay the scene
+                    // (SPEC-066 §Card front / §Context playback, web parity).
+                    ctx={{ starttime: shownLine.starttime, youtube_id: youtubeId, videoTitle }}
                   />
                 </View>
                 {showTranslation && shownLine.l1Line ? (
@@ -361,6 +373,9 @@ export function SubtitleDisplay({ lines, activeLineIndex, currentTime, tokenCach
                       highlightTerms={highlightTerms}
                       notes={notes}
                       textScale={1}
+                      // Per-line attribution for a saved word — see the
+                      // single-line call above (SPEC-066 §Card front).
+                      ctx={{ starttime: item.starttime, youtube_id: youtubeId, videoTitle }}
                       // NOTE: selectionDictionary is intentionally OFF here.
                       // It routes the text through the native paragraph
                       // (RubyTextParagraphView), whose tap handler maps an

@@ -443,7 +443,7 @@ SavedWordsPage                  (apps/web/src/app/[l1]/[l2]/saved-words/page.tsx
 | **Definition** | `InlineDefinition` component (see below) |
 | **Pronunciation** | `InlineDefinition` component (see below) |
 | **Context line** | `safeCtx.text` (truncated, with `…` prefix/suffix), only when `≠ head` |
-| **Source** | `SavedWordSource` — reads `context.youtube_id`/`videoTitle` vs `textTitle`, resolved once by the shared `resolveSavedWordSource()` (`packages/shared/src/saved-word-context.ts`): a stored video title always renders (even without a `youtube_id`), the book title is the fallback, and only replayability depends on `youtube_id` (SPEC-066) |
+| **Source** | `SavedWordSource` — reads `context.youtube_id`/`videoTitle` vs `textTitle`, resolved once by the shared `resolveSavedWordSource()` (`packages/shared/src/saved-word-context.ts`): a stored video title always renders (even without a `youtube_id`), the book title is the fallback, and only replayability depends on `youtube_id` (SPEC-066). The fields are only present if the saving surface stored them: web `SubtitleDisplay` passes `context={{ starttime, youtube_id, videoTitle }}` and mobile `SubtitleDisplay` passes the same through `TokenizedText` `ctx` (2026-12-11 — mobile video surfaces previously passed nothing, so their saves showed the date alone) |
 | **SRS dot** | Rendered by the shared `DictionaryEntryCard` (compact + full, both apps) from `@langplayer/utils` `getSrsReviewStatus(...)` — blue/red/green matching the review page. A list container that already owns an SRS store passes the resolved status down (`srsStatus`), so the card does not mount `useSrs()` per card (see § Mobile saved-words grid) |
 
 > **Saved-context playback (2026-09-xx).** When a saved word's context is from a

@@ -630,6 +630,15 @@ snapshot**:
   title is stored, and the date alone is shown when neither exists. The play
   affordance is independent of the title and appears only with a `youtube_id`
   (see [Context playback](#context-playback-2026-09-xx)).
+- Attribution is only as good as what the saving surface stored, so every
+  video surface supplies it at save time (2026-12-11): the web
+  `SubtitleDisplay` passes `context={{ starttime, youtube_id, videoTitle }}`,
+  and the mobile `SubtitleDisplay` passes the same three through
+  `TokenizedText`'s `ctx` to the save button. Before that fix the mobile video
+  surfaces passed **no** `ctx` at all, so a word saved on mobile carried neither
+  a title nor a `youtube_id` — its review card could only ever show the date,
+  and its source line had no play affordance. Mobile reader surfaces were
+  already covered (`ctx.textTitle`).
 - SRS info line: `{interval}d` (or "new") and reviewed count.
 - A "Show Definition" action to flip the card.
 - No tap-to-rate zones on the card — rating is only via the explicit buttons

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, Text } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { Video, BookOpen, Play } from 'lucide-react-native';
-import { ICON_MUTED } from '@/lib/theme-colors';
+import { ICON_MUTED, ICON_PRIMARY } from '@/lib/theme-colors';
 import { useT } from '@/hooks/use-t';
 import { buildPlaybackVideoFromContext, resolveSavedWordSource } from '@langplayer/shared';
 import type { SavedWordContext } from '@langplayer/shared';
@@ -79,7 +79,10 @@ export function SavedWordSource({ context, date, locale = 'en' }: SavedWordSourc
         className="mt-1 flex-row items-center gap-1 active:opacity-70"
       >
         {content}
-        <Play size={12} color={ICON_MUTED} />
+        {/* Web parity: the play affordance is primary-coloured (apps/web
+            saved-word-source.tsx uses `text-primary`), while the title/date stay
+            muted. */}
+        <Play size={12} color={ICON_PRIMARY} />
       </Pressable>
       <SubsSearchPlaybackModal
         videos={[playbackVideo]}

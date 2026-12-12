@@ -216,11 +216,13 @@ export interface TokenizedTextProps {
    *  tokenized text rendered inside the popup itself (the context-sentence
    *  card) where a nested popup would stack on top. */
   disablePopup?: boolean;
-  /** Reader attribution context threaded to the dictionary popup's save
+  /** Reader/video attribution context threaded to the dictionary popup's save
    *  flow: saved words carry `ctx.textTitle` (book/chapter/webpage/image
-   *  title) — web parity of the `context` prop on apps/web TokenizedText
-   *  (apps/web/src/components/tokenized-text.tsx). */
-  ctx?: { textTitle?: string; youtube_id?: string; videoTitle?: string };
+   *  title) and, from a video surface, `ctx.starttime`/`youtube_id`/
+   *  `videoTitle` — web parity of the `context` prop on apps/web
+   *  TokenizedText (apps/web/src/components/tokenized-text.tsx), which is a
+   *  `Partial<SavedWordContext>`. */
+  ctx?: { starttime?: number; textTitle?: string; youtube_id?: string; videoTitle?: string };
 }
 
 /**
@@ -2151,6 +2153,7 @@ function tokenizedTextPropsEqual(prev: TokenizedTextProps, next: TokenizedTextPr
     prev.debugFontFamily === next.debugFontFamily &&
     prev.debugRubyFontFamily === next.debugRubyFontFamily &&
     prev.debugRubyMetrics === next.debugRubyMetrics &&
+    prev.ctx?.starttime === next.ctx?.starttime &&
     prev.ctx?.textTitle === next.ctx?.textTitle &&
     prev.ctx?.youtube_id === next.ctx?.youtube_id &&
     prev.ctx?.videoTitle === next.ctx?.videoTitle
