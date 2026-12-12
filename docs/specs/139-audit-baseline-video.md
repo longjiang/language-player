@@ -1,4 +1,4 @@
-# SPEC-139 lemma audit — de/it and the video path
+# SPEC-139 lemma audit — de/it and the spaCy-generated lemmatization cache
 
 - **Generated**: 2026-12-11 (one run per language; models are the trimmed sm models)
 - **Method**: the server's audit tool over each language's lemma-table surfaces.
@@ -7,8 +7,8 @@
   mapping contains a verb-shaped lemma the engine never emits.
 - **Why this report exists**: the whole-video cache is built by
   `utils_nlp.tokenizers` → spaCy for 19 languages. For 15 of them the text
-  endpoint uses Simplemma or LemmatizationList, so their video lemmas are
-  spaCy's even though `/lemmatize-normalized` is fine.
+  endpoint uses Simplemma or LemmatizationList, so their cache lemmas are
+  spaCy-generated even though `/lemmatize-normalized` is fine.
 
 > **Read this first.** F1 is a **candidate** count, not a user-facing defect
 > rate. Rare vocabulary dominates (the Spanish baseline had 70% of F1 in the
