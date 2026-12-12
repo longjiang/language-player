@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { View, Text } from 'react-native';
+import React, { useState, useLayoutEffect, useEffect, useRef, useCallback } from 'react';
+import { Pressable, View, Text } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -46,7 +46,7 @@ export default function ExploreScreen() {
 
   const [videos, setVideos] = useState<YouTubeVideo[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [page, setPage] = useState(1);
@@ -175,6 +175,7 @@ export default function ExploreScreen() {
   const fetchVideos = async (append: boolean, pageNum: number) => {
     const seq = ++requestSeqRef.current;
     setLoading(true);
+    setFailed(false);
     try {
       const res = await getRecommendations({
         l2: baseCode(l2Code),
@@ -183,7 +184,7 @@ export default function ExploreScreen() {
         limit: 24,
         page: pageNum,
         userId: user?.id,
-        categoryMode: feedFilters.excludeMusic ? 'discovery' : 'mixed',
+        categoryMode: feedFilters.category != null ? undefined : feedFilters.excludeMusic ? 'discovery' : 'mixed',
         madeForKids: kids,
         // SPEC-140 hard filters (category is authoritative over the mode).
         category: feedFilters.category,
@@ -209,11 +210,11 @@ export default function ExploreScreen() {
       });
       // Raw page length: a hidden video must not end pagination early.
       setHasMore(newVideos.length >= 24);
-      setError(null);
+      setPage(pageNum);
     } catch (err) {
       if (seq !== requestSeqRef.current) return;
       logwarn('[explore] Fetch failed:', err);
-      if (videos.length === 0) setError('msg.no_videos_found');
+      if (!append) setFailed(true);
     } finally {
       if (seq === requestSeqRef.current) {
         setLoading(false);
@@ -222,9 +223,10 @@ export default function ExploreScreen() {
     }
   };
 
-  useEffect(() => {
+  // Clear the old feed before painting a new filter. Pagination and pull-to-refresh keep their cards.
+  useLayoutEffect(() => {
     if (!progressLoaded || !settingsLoaded) return;
-    setPage(1);
+    setVideos([]);
     fetchVideos(false, 1);
   }, [
     l2Code,
@@ -240,7 +242,6 @@ export default function ExploreScreen() {
   const handleLoadMore = () => {
     if (loading || !hasMore) return;
     const nextPage = page + 1;
-    setPage(nextPage);
     fetchVideos(true, nextPage);
   };
 
@@ -284,20 +285,24 @@ export default function ExploreScreen() {
           onLocaleChange={handleLocale}
         />
       </View>
-      {error && videos.length === 0 && (
+      {failed && videos.length === 0 ? (
         <View className="mx-4 mt-4 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3">
-          <Text className="text-base text-destructive">{t(error as any)}</Text>
+          <Text className="text-base text-destructive">{t('error.something_went_wrong')}</Text>
+          <Pressable accessibilityRole="button" onPress={handleRefresh} className="py-3">
+            <Text className="text-primary">{t('action.retry')}</Text>
+          </Pressable>
         </View>
+      ) : (
+        <VideoGrid
+          videos={videos}
+          loading={loading}
+          hasMore={hasMore}
+          onLoadMore={handleLoadMore}
+          onRefresh={handleRefresh}
+          refreshing={refreshing}
+          queueType="recommended"
+        />
       )}
-      <VideoGrid
-        videos={videos}
-        loading={loading}
-        hasMore={hasMore}
-        onLoadMore={handleLoadMore}
-        onRefresh={handleRefresh}
-        refreshing={refreshing}
-        queueType="recommended"
-      />
     </PageContainer>
   );
 }

@@ -77,6 +77,10 @@ accepted and ignored.
   category restores whatever the toggle was set to.
 - Changing either filter refetches page 1 of the feed. The web cache key that
   restores the previous page on navigation includes both filters.
+- On mobile, changing the level, Kids, exclusion switch, category or locale
+  replaces the old cards with the grid spinner through page one and cover checks.
+  Only the latest request can show results or a retryable error. Pagination
+  and pull-to-refresh keep the current cards visible.
 - With no matches the existing empty state is shown.
 
 ### Video cards (all surfaces, web + mobile)
