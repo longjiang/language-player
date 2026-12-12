@@ -218,7 +218,7 @@ never used Language Player). Mirrors Classic's `l2Settings[l2Code].l1`.
 | TTS rate | `speech.rate` | `1.0` | Speech |
 | TV show filter | `content.tvShowFilter` | `null` | **no control, no writer** |
 | Category filter | `content.categoryFilter` | `null` | **no control, no writer** |
-| Explore/Media filter bar | `content.explore` (`selection`, `excludeMusic`) | `selection: null` (seeds from the profile level), `excludeMusic: false` | Explore/Media page (not Settings) |
+| Explore/Media filter bar | `content.explore` (`selection`, `excludeMusic`, `category`, `locale`) | `selection: null` (seeds from the profile level), `excludeMusic: false`, `category: null`, `locale: null` | Explore/Media page (not Settings) |
 
 **Why per-language:**
 
@@ -244,12 +244,18 @@ never used Language Player). Mirrors Classic's `l2Settings[l2Code].l1`.
   language-scoped. These two are **schema-only today**: no screen writes them
   (they are carried over from Classic's per-L2 design).
 - **Explore/Media filter bar** (`content.explore`) — content is language-scoped,
-  so the selected pill (All / level / Kids) and the exclude-music toggle are
-  remembered per language rather than globally; the Explore/Media page is the
-  writer (SPEC-004). `selection: null` means "never chosen" and the page falls
-  back to the profile level; `profileLevelAtSelection` is internal bookkeeping
-  recording which profile level the choice was made against, so a later
-  profile-level change re-syncs the selection. Neither is shown in Settings.
+  so the selected pill (All / level / Kids), the exclude-music toggle and the
+  Category / Locale menus (SPEC-140) are remembered per language rather than
+  globally; the Explore/Media page is the writer (SPEC-004). `selection: null`
+  means "never chosen" and the page falls back to the profile level;
+  `profileLevelAtSelection` is internal bookkeeping recording which profile
+  level the choice was made against, so a later profile-level change re-syncs
+  the selection. `category` (a YouTube category id) and `locale` (a BCP-47-ish
+  tag matched exactly against `youtube_videos.locale`) are the SPEC-140
+  filters; both default to `null` = All. They are independent of each other and
+  of `excludeMusic`, which is never cleared by them — a selected category only
+  *overrides* it for the request (see `exploreFeedFilters`). None of this is
+  shown in Settings.
 
 #### Migration: `display.translation` global → per-L2 (2026-09-11)
 

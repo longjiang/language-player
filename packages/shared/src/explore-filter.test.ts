@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   EXPLORE_FILTER_DEFAULTS,
+  exploreFeedFilters,
+  hasContentFilters,
+  isExcludeMusicOverridden,
   needsProfileLevelResync,
   normalizeExploreFilter,
   resolveExploreSelection,
@@ -92,5 +95,97 @@ describe('profile-level re-sync', () => {
   it('does not re-sync when no profile level is known (yet)', () => {
     const picked = withExploreSelection(normalizeExploreFilter({}), 2, undefined);
     expect(needsProfileLevelResync(picked, undefined)).toBe(false);
+  });
+});
+
+/**
+ * SPEC-140 — the Category and Locale filters behind the "Filters" toggle.
+ *
+ * They are persisted in the same `content.explore` blob, and a selected
+ * category is authoritative: it disables (but never erases) the exclude-music
+ * preference and replaces the coarse music/discovery mode in the request.
+ */
+describe('SPEC-140 category and locale filters', () => {
+  it('defaults to All categories and All locales', () => {
+    expect(EXPLORE_FILTER_DEFAULTS.category).toBeNull();
+    expect(EXPLORE_FILTER_DEFAULTS.locale).toBeNull();
+  });
+
+  it('keeps a valid category id and locale tag', () => {
+    const filter = normalizeExploreFilter({ category: 27, locale: 'es-419' });
+    expect(filter.category).toBe(27);
+    expect(filter.locale).toBe('es-419');
+  });
+
+  it('trims a locale tag', () => {
+    expect(normalizeExploreFilter({ locale: '  pt-BR  ' }).locale).toBe('pt-BR');
+  });
+
+  it('rejects malformed categories and locales instead of trusting them', () => {
+    expect(normalizeExploreFilter({ category: 0 }).category).toBeNull();
+    expect(normalizeExploreFilter({ category: -3 }).category).toBeNull();
+    expect(normalizeExploreFilter({ category: 2.5 }).category).toBeNull();
+    expect(normalizeExploreFilter({ category: '27' as never }).category).toBeNull();
+    expect(normalizeExploreFilter({ locale: '' }).locale).toBeNull();
+    expect(normalizeExploreFilter({ locale: 'es; drop table' }).locale).toBeNull();
+    expect(normalizeExploreFilter({ locale: 42 as never }).locale).toBeNull();
+  });
+
+  it('does not clear the stored exclude-music value when a category is set', () => {
+    const filter = normalizeExploreFilter({ category: 27, excludeMusic: true });
+    expect(filter.category).toBe(27);
+    // The switch is disabled in the UI but its value survives, so clearing the
+    // category restores the learner's previous choice.
+    expect(filter.excludeMusic).toBe(true);
+  });
+});
+
+describe('exploreFeedFilters', () => {
+  it('passes the unfiltered request through unchanged', () => {
+    expect(exploreFeedFilters(normalizeExploreFilter({ excludeMusic: true }))).toEqual({
+      category: undefined,
+      locale: undefined,
+      excludeMusic: true,
+    });
+  });
+
+  it('omits the discovery mode while a category is selected', () => {
+    const filter = normalizeExploreFilter({ category: 27, excludeMusic: true });
+    expect(exploreFeedFilters(filter)).toEqual({
+      category: 27,
+      locale: undefined,
+      excludeMusic: false,
+    });
+  });
+
+  it('sends the locale alongside the category', () => {
+    const filter = normalizeExploreFilter({ category: 27, locale: 'es-419' });
+    expect(exploreFeedFilters(filter)).toEqual({
+      category: 27,
+      locale: 'es-419',
+      excludeMusic: false,
+    });
+  });
+
+  it('keeps exclude-music when only a locale is selected', () => {
+    const filter = normalizeExploreFilter({ locale: 'es-419', excludeMusic: true });
+    expect(exploreFeedFilters(filter)).toEqual({
+      category: undefined,
+      locale: 'es-419',
+      excludeMusic: true,
+    });
+  });
+});
+
+describe('filter state helpers', () => {
+  it('reports when the exclude-music switch is overridden', () => {
+    expect(isExcludeMusicOverridden(normalizeExploreFilter({}))).toBe(false);
+    expect(isExcludeMusicOverridden(normalizeExploreFilter({ category: 10 }))).toBe(true);
+  });
+
+  it('reports whether any SPEC-140 filter narrows the feed', () => {
+    expect(hasContentFilters(normalizeExploreFilter({}))).toBe(false);
+    expect(hasContentFilters(normalizeExploreFilter({ category: 10 }))).toBe(true);
+    expect(hasContentFilters(normalizeExploreFilter({ locale: 'es' }))).toBe(true);
   });
 });
