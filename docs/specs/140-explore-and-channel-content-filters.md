@@ -99,6 +99,10 @@ accepted and ignored.
   offer a filter that matches no channel.
 - Filtering is client-side: `GET /channels` already returns the whole directory
   for a language, and each row now carries its dominant `category`/`locale`.
+- These two selections are **page-local** (component state, like the TV-shows
+  locale filter), not a persisted preference: the channels directory is a
+  browse-once surface and a stale filter would silently hide most of it on the
+  next visit. They also reset when the language changes.
 - Channel cards themselves are unchanged (no labels added).
 
 ## API
@@ -223,6 +227,19 @@ existing `category.*` keys and locale names from `Intl.DisplayNames`.
 | `src/app/[l1]/[l2]/explore/page.tsx` | Removed the subtitle line; reads/writes `category` + `locale`; disables the exclude-music switch while a category is selected; loads facets; passes both filters to `useVideos`. |
 | `src/hooks/use-videos.ts` | `category` / `locale` options, request params (`categories`, `locale`) and cache-key components. |
 | `src/components/video/video-card.tsx` | Category and locale labels after the views in both layouts (`·`-separated, plain text, omitted when absent). |
+| `src/app/[l1]/[l2]/channels/page.tsx` | The same `ContentFilterBar` above the directory; options derived from the channels' dominant values (count-ordered) and applied client-side. |
+| `src/components/video/channel-card.tsx` | `Channel` gains `category` / `locale`. |
+
+### Mobile (`apps/mobile`)
+
+| File | Change |
+|---|---|
+| `packages/api-client/src/videos.ts` | `getRecommendations` accepts `category` / `locale` and sends `categories` / `locale`. |
+| `packages/shared/src/language-data.ts` | `localeDisplayName(tag, uiLocale, t)` — `Intl.DisplayNames`, then the `lang.*` keys (including region/script variants), then the raw tag. Used for the card and menu labels so `es-419` reads "Latin American Spanish" rather than "Spanish". |
+| `components/ui/dropdown-picker.tsx` | **New** — the app's native `MenuView` dropdown, extracted from the TV-shows screen (which now imports it) so the filter menus are the same control as every other select in the app. |
+| `components/video/ContentFilterBar.tsx` | **New** toggle + panel; renders the two native dropdowns. |
+| `app/(tabs)/(media)/index.tsx` | Removed the subtitle line; filters, facets fetch, disabled exclude-music switch, and both filters on the recommendation call. |
+| `components/video/VideoCard.tsx` | Category and locale labels in both layouts (`·`-separated plain text, omitted when absent). |
 
 ### Backend (`zerotohero-python-server`, commit `c22a369`)
 

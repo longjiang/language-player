@@ -1,12 +1,28 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLanguage } from '@/providers/language-provider';
 import { useT } from '@/hooks/use-t';
 import { languageName, baseCode } from '@/lib/language-data';
 import { ChannelCard, type Channel } from '@/components/video/channel-card';
+import { ContentFilterBar } from '@/components/video/content-filter-bar';
 import { Loader2, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import type { ContentFacets } from '@langplayer/shared';
+
+/** Options ordered by how many channels carry each value, most first. */
+function facetOptions<T extends number | string>(
+  values: (T | null | undefined)[],
+): T[] {
+  const counts = new Map<T, number>();
+  for (const value of values) {
+    if (value == null) continue;
+    counts.set(value, (counts.get(value) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])))
+    .map(([value]) => value);
+}
 
 export default function ChannelsPage() {
   const { l1, l2 } = useLanguage();
@@ -14,6 +30,10 @@ export default function ChannelsPage() {
   const [channels, setChannels] = useState<Channel[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  // SPEC-140: the directory is returned whole, so its filters are page-local
+  // (like the TV-shows locale filter) rather than a persisted preference.
+  const [category, setCategory] = useState<number | null>(null);
+  const [locale, setLocale] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -34,6 +54,33 @@ export default function ChannelsPage() {
     return () => { cancelled = true; };
   }, [l2.code]);
 
+  // The menus are built from the channels' dominant category/locale, so a
+  // filter can never be offered that matches no channel.
+  const facets: ContentFacets = useMemo(
+    () => ({
+      categories: facetOptions(channels.map((channel) => channel.category)),
+      locales: facetOptions(channels.map((channel) => channel.locale)),
+    }),
+    [channels],
+  );
+
+  const filtered = useMemo(
+    () =>
+      channels.filter(
+        (channel) =>
+          (category == null || channel.category === category) &&
+          (locale == null || channel.locale === locale),
+      ),
+    [channels, category, locale],
+  );
+
+  // A filter whose value the new language's directory does not carry would
+  // silently empty the page; reset when the language changes.
+  useEffect(() => {
+    setCategory(null);
+    setLocale(null);
+  }, [l2.code]);
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-8">
       <div className="mb-6">
@@ -42,6 +89,19 @@ export default function ChannelsPage() {
         </h1>
         <p className="mt-1 text-muted-foreground">{t('title.channels')}</p>
       </div>
+
+      {/* Filters (SPEC-140) — same control as the explore page, above the list */}
+      {!loading && !error && channels.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <ContentFilterBar
+            category={category}
+            locale={locale}
+            facets={facets}
+            onCategoryChange={setCategory}
+            onLocaleChange={setLocale}
+          />
+        </div>
+      )}
 
       {loading && (
         <div className="flex justify-center py-16">
@@ -59,15 +119,15 @@ export default function ChannelsPage() {
         </div>
       )}
 
-      {!loading && !error && channels.length === 0 && (
+      {!loading && !error && filtered.length === 0 && (
         <div className="rounded-2xl border-2 border-dashed border-border p-12 text-center">
           <p className="text-muted-foreground">{t('msg.no_videos_found')}</p>
         </div>
       )}
 
-      {!loading && !error && channels.length > 0 && (
+      {!loading && !error && filtered.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {channels.map((channel) => (
+          {filtered.map((channel) => (
             <ChannelCard key={channel.channel_id} channel={channel} />
           ))}
         </div>
