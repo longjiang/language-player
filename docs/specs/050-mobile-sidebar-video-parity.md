@@ -111,6 +111,9 @@ Update `apps/mobile/app/(tabs)/(media)/watch/[videoId].tsx`:
   left, `TranscriptQueuePanel` in a fixed ~320px right column.
 - Transcript mode + narrow/portrait: keep the current stacked tabbed layout,
   with `info` passed so it appears as a tab (matches web).
+- In mobile transcript mode, center the loading indicator in the transcript pane
+  until the caption request (including any fallback) finishes. Keep playback and
+  the queue available. Hide Ask AI during loading and on video load failure.
 
 ### Step 3 — Migrate the dictionary sidebar
 

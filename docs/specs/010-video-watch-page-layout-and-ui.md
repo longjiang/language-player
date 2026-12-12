@@ -37,6 +37,8 @@ A `playback.transcriptMode` setting already exists in the settings page (`'trans
    subtitles load in the background. Loading/error status surfaces below the
    player, never replacing it, so playback continues uninterrupted through the
    load and across mode/layout changes.
+   On mobile, show loading inside the transcript tab and defer Ask AI until
+   loading finishes (see SPEC-050, Step 2).
 
 ---
 

@@ -255,7 +255,11 @@ export default function WatchScreen() {
   // Fetch video metadata + subtitles
   useEffect(() => {
     if (!videoId) return;
+    let cancelled = false;
     setLoading(true);
+    setPanelTab(tab => tab === 'ai' ? 'transcript' : tab);
+    setSubtitleLines([]);
+    setSubtitleStartTimes([]);
     setError(null);
 
     (async () => {
@@ -301,6 +305,7 @@ export default function WatchScreen() {
           // subtitle `[n]` markers can be resolved to note badges on the client.
           notes: parseNotes(rawVideo.notes),
         };
+        if (cancelled) return;
         setVideo(v);
         setDuration(v.duration ?? 0);
         // Aspect-ratio trace: log the native aspect ratio returned by the
@@ -351,7 +356,7 @@ export default function WatchScreen() {
           }
         }
 
-        if (lines.length > 0) {
+        if (!cancelled && lines.length > 0) {
           const synced: SubtitleSyncedLine[] = lines.map((l) => ({
             starttime: l.starttime,
             l2Line: l.line,
@@ -361,11 +366,12 @@ export default function WatchScreen() {
           setSubtitleStartTimes(synced.map((l) => l.starttime));
         }
       } catch (err: any) {
-        setError(localizedError(t, err, 'msg.video_unavailable'));
+        if (!cancelled) setError(localizedError(t, err, 'msg.video_unavailable'));
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     })();
+    return () => { cancelled = true; };
   }, [videoId, l2Code]);
 
   /** Last playhead the player polled into `currentTime`. Kept in a ref because
@@ -515,7 +521,7 @@ export default function WatchScreen() {
   // Non-blocking status shown below the player while metadata/subs load, so
   // the player is never replaced by a full-screen spinner (SPEC-010 web
   // parity: loading/error surface below the player, never over it).
-  const videoLoadStatus = !video ? (
+  const videoLoadStatus = (
     <View className="flex-row items-center justify-center gap-2 py-3">
       {error ? (
         <>
@@ -529,7 +535,7 @@ export default function WatchScreen() {
         </>
       )}
     </View>
-  ) : null;
+  );
 
   // ── Shared pieces used by every layout ──
   const videoInfo = video ? (
@@ -543,7 +549,9 @@ export default function WatchScreen() {
     <TranscriptQueuePanel
       activeTab={panelTab}
       onTabChange={setPanelTab}
-      transcript={
+      transcript={loading ? (
+        <View className="flex-1 justify-center">{videoLoadStatus}</View>
+      ) : (
         <SubtitleDisplay
           lines={subtitleLines}
           activeLineIndex={activeLineIndex}
@@ -555,9 +563,9 @@ export default function WatchScreen() {
           youtubeId={effectiveYoutubeId}
           videoTitle={video?.title}
         />
-      }
+      )}
       queue={<VideoQueueList currentYoutubeId={effectiveYoutubeId} />}
-      askAi={
+      askAi={!loading && !error && (
         <ScrollView className="flex-1" keyboardShouldPersistTaps="handled">
           <VideoAskAiContent
             videoTitle={video?.title ?? ''}
@@ -566,7 +574,7 @@ export default function WatchScreen() {
             storageKey={`lp-ask-ai:video:${videoId}`}
           />
         </ScrollView>
-      }
+      )}
       info={isWide ? undefined : videoInfo}
     />
   );
@@ -693,7 +701,7 @@ export default function WatchScreen() {
                       playlistDisabled={playlistDisabled}
                     />
                   </View>
-                  {videoLoadStatus}
+                  {!video && videoLoadStatus}
                 </View>
               )}
             </View>
@@ -740,7 +748,7 @@ export default function WatchScreen() {
                   youtubeId={effectiveYoutubeId}
                   videoTitle={video?.title}
                 />
-                {videoLoadStatus}
+                {!video && videoLoadStatus}
               </View>
             )}
 
@@ -773,7 +781,7 @@ export default function WatchScreen() {
               </View>
             )}
 
-            {!isSubtitles && videoLoadStatus}
+            {!isSubtitles && error && videoLoadStatus}
             {/* Video info moves to the left column on wide screens (web parity). */}
             {!isSubtitles && isWide && videoInfo}
           </View>
