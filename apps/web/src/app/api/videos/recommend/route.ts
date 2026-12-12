@@ -13,6 +13,16 @@ export async function GET(request: Request) {
   const excludeIds = searchParams.get('exclude_ids')?.split(',').filter(Boolean) ?? undefined;
   const categoryMode = searchParams.get('category_mode') as 'mixed' | 'discovery' | 'music' | null;
   const madeForKidsParam = searchParams.get('made_for_kids');
+  // SPEC-140 content filters. `categories` is a comma-separated id list;
+  // `locale` is one exact tag. Both are forwarded verbatim.
+  const categoriesParam = searchParams.get('categories');
+  const categories = categoriesParam
+    ? categoriesParam
+        .split(',')
+        .map((value) => parseInt(value, 10))
+        .filter((value) => Number.isFinite(value))
+    : undefined;
+  const locale = searchParams.get('locale') ?? undefined;
 
   // Get user ID from session so Python backend can filter watch history + channel prefs
   const session = await auth();
@@ -27,6 +37,8 @@ export async function GET(request: Request) {
     excludeIds,
     categoryMode ?? undefined,
     madeForKidsParam !== null ? madeForKidsParam === '1' : undefined,
+    categories,
+    locale,
   );
 
   return NextResponse.json(result);

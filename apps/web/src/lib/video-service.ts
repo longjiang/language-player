@@ -41,6 +41,8 @@ export async function getRecommendedVideos(
   excludeIds?: string[],
   categoryMode?: 'mixed' | 'discovery' | 'music',
   madeForKids?: boolean,
+  categories?: number[],
+  locale?: string,
 ): Promise<VideoListResult> {
   try {
     const params = new URLSearchParams();
@@ -52,6 +54,10 @@ export async function getRecommendedVideos(
     if (excludeIds && excludeIds.length > 0) params.set('exclude_ids', excludeIds.join(','));
     if (categoryMode) params.set('category_mode', categoryMode);
     if (madeForKids !== undefined) params.set('made_for_kids', madeForKids ? '1' : '0');
+    // SPEC-140 content filters — omitted entirely when "All" is selected so an
+    // unfiltered feed is byte-identical to the pre-filter request.
+    if (categories && categories.length > 0) params.set('categories', categories.join(','));
+    if (locale) params.set('locale', locale);
 
     const res = await fetch(`${PYTHON_URL}/recommend-videos?${params}`, {
       cache: 'no-store', // per-user — must not be cached globally
