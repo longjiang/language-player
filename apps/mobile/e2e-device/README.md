@@ -48,7 +48,7 @@ for the same procedure in the runbook.
 ```bash
 D="node apps/mobile/e2e-device/lp-device.mjs"
 
-$D session --udid <udid>     # first one builds, signs and installs WDA (~66s warm)
+$D session --udid <udid>     # Wi-Fi reuses cached WDA. Wired setup may build WDA
 $D tree                      # accessibility tree → /tmp/lp-device-tree.xml
 $D shot /tmp/shot.png        # screenshot
 $D find level-filter-3       # exit 0 = present, 2 = absent, 1 = error
@@ -62,7 +62,7 @@ $D quit                      # end the session
 
 | Command | What it does |
 |---|---|
-| `session [--udid <u>] [--bundle <id>]` | Create a session; writes the state file. The first call builds WDA |
+| `session [--udid <u>] [--bundle <id>]` | Create a session; writes the state file. Wi-Fi requires cached WDA |
 | `quit` | End the session and remove the state file |
 | `shot [file]` | Screenshot → PNG (default `/tmp/lp-device-shot.png`) |
 | `tree [file]` | XCUITest accessibility tree → XML, prints the named-element count |
@@ -73,6 +73,15 @@ $D quit                      # end the session
 | `activate` | Bring the app to the foreground |
 | `relaunch` | Relaunch the app with the recorded Metro host — the fix for the `No script URL provided` redbox |
 | `find <accessibility-id>` | Report presence; exit code 0 / 2 |
+
+### Wi-Fi on macOS
+
+With Appium running, use the normal `session --udid` command. The CLI
+discovers the CoreDevice tunnel, reuses or starts the cached signed WDA
+device runner without building, and connects Appium through
+`appium:webDriverAgentUrl`. Run `quit` afterward to release the session and
+any runner it started. See [ARCH-028](../../../docs/arch/028-local-development-runbook.md#drive-the-device-from-the-mac)
+for prerequisites and troubleshooting.
 
 ### Selectors are `testID`s
 
@@ -90,7 +99,7 @@ that doesn't forward to a native view will not appear.
 | `LP_DEVICE_UDID` | — | Device udid for `session` (or use `--udid`) |
 | `LP_DEVICE_TEAM` | `9CS9PCBX32` | Signing team |
 | `LP_DEVICE_STATE` | `<tmp>/lp-device-session.json` | Where the session id is kept |
-| `LP_DEVICE_WDA_PORT` | — (Appium's `8100`) | Pin the WebDriverAgent port. Set it when a WDA cached from another device is being reused — see the `Code=41` row below |
+| `LP_DEVICE_WDA_PORT` | Wired `8100`, Wi-Fi cached port | Select the cached runner by port on Wi-Fi. On USB, pin the forwarded port. Set it when a WDA cached from another device is being reused — see the `Code=41` row below |
 | `LP_DEVICE_LOG` | `2` | `0` off, `1` errors, `2` warnings, `3` info |
 
 The session is **stateful**: every command except `session` reads the state file,

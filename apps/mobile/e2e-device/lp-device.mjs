@@ -9,7 +9,7 @@
  * Usage:
  *   node apps/mobile/e2e-device/lp-device.mjs <command> [args]
  *
- *   session [--udid <udid>] [--bundle <id>]   create a session (first one builds WDA)
+ *   session [--udid <udid>] [--bundle <id>]   create a session (wired setup may build WDA)
  *   quit                                      end the session
  *   shot   [file]                             screenshot (default /tmp/lp-device-shot.png)
  *   tree   [file]                             dump the accessibility tree, print a summary
@@ -30,6 +30,7 @@
  *   LP_DEVICE_LOG      0 off, 1 error, 2 warn, 3 info (default 2)
  */
 
+import { prepareWifi, stopRunner } from "./wifi-wda.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -43,9 +44,6 @@ const LOG_LEVEL = Number(process.env.LP_DEVICE_LOG ?? 2);
 
 function log(...args) {
   if (LOG_LEVEL >= 3) console.log("[LP Mobile] [e2e-device]", ...args);
-}
-function logwarn(...args) {
-  if (LOG_LEVEL >= 2) console.warn("[LP Mobile] [e2e-device]", ...args);
 }
 function logerr(...args) {
   if (LOG_LEVEL >= 1) console.error("[LP Mobile] [e2e-device]", ...args);
@@ -128,39 +126,61 @@ const commands = {
     const wdaPort = wdaPortFromEnv();
     if (!udid) throw new Error("session needs --udid <udid> (xcrun devicectl list devices)");
 
-    log(`creating a session for ${udid}; the first one builds WebDriverAgent…`);
-    if (wdaPort) log(`pinning WebDriverAgent to port ${wdaPort} (no cached WDA reuse)`);
-    const value = await http("POST", `${SERVER}/session`, {
-      capabilities: {
-        alwaysMatch: {
-          platformName: "iOS",
-          "appium:automationName": "XCUITest",
-          "appium:udid": udid,
-          "appium:bundleId": bundle,
-          "appium:xcodeOrgId": DEFAULT_TEAM,
-          "appium:xcodeSigningId": "Apple Development",
-          "appium:updatedWDABundleId": `${bundle}.wda.runner`,
-          "appium:noReset": true,
-          "appium:allowProvisioningDeviceRegistration": true,
-          "appium:newCommandTimeout": 3600,
-          ...(wdaPort ? { "appium:wdaLocalPort": wdaPort } : {}),
+    if (readState()?.runner) throw new Error("Quit the existing Wi-Fi session first");
+    await http("GET", SERVER + "/status");
+    const wifi = await prepareWifi(udid, wdaPort, log);
+    let value;
+    try {
+      value = await http("POST", `${SERVER}/session`, {
+        capabilities: {
+          alwaysMatch: {
+            platformName: "iOS",
+            "appium:automationName": "XCUITest",
+            "appium:udid": udid,
+            "appium:noReset": true,
+            "appium:newCommandTimeout": 3600,
+            ...(wifi?.capabilities ?? {
+              "appium:bundleId": bundle,
+              "appium:xcodeOrgId": DEFAULT_TEAM,
+              "appium:xcodeSigningId": "Apple Development",
+              "appium:updatedWDABundleId": `${bundle}.wda.runner`,
+              "appium:allowProvisioningDeviceRegistration": true,
+              ...(wdaPort ? { "appium:wdaLocalPort": wdaPort } : {}),
+            }),
+          },
         },
-      },
-    });
-    const state = {
-      sessionId: value.sessionId,
-      udid,
-      bundle,
-      platformVersion: value.capabilities?.platformVersion,
-      createdAt: new Date().toISOString(),
-    };
-    fs.writeFileSync(STATE_PATH, JSON.stringify(state, null, 2));
+      });
+      if (wifi) {
+        await http("POST", `${SERVER}/session/${value.sessionId}/execute/sync`, {
+          script: "mobile: activateApp", args: [{ bundleId: bundle }],
+        });
+      }
+      const state = {
+        runner: wifi?.runner,
+        sessionId: value.sessionId,
+        udid,
+        bundle,
+        platformVersion: value.capabilities?.platformVersion,
+        createdAt: new Date().toISOString(),
+      };
+      fs.writeFileSync(STATE_PATH, JSON.stringify(state, null, 2));
+    } catch (error) {
+      if (value?.sessionId) await http("DELETE", SERVER + "/session/" + value.sessionId).catch(() => {});
+      stopRunner(wifi?.runner);
+      throw error;
+    }
+    const state = requireSession();
     out(`session ${state.sessionId} (iOS ${state.platformVersion ?? "?"}) → ${STATE_PATH}`);
   },
 
   async quit() {
     const state = requireSession();
-    await http("DELETE", `${SERVER}/session/${state.sessionId}`);
+    try {
+      await http("DELETE", `${SERVER}/session/${state.sessionId}`);
+    } catch (error) {
+      if (!/invalid session id/i.test(error.message)) throw error;
+    }
+    stopRunner(state.runner);
     fs.rmSync(STATE_PATH, { force: true });
     out(`session ${state.sessionId} ended`);
   },

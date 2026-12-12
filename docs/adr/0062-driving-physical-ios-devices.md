@@ -53,6 +53,21 @@ Three boundaries make this safe to live next to what already exists:
    workspace (`/tmp`, or globally) and never enters the app bundle or
    `package.json`.
 
+### Wi-Fi transport clarification (2026-12-12)
+
+On macOS, Xcode can see a paired Wi-Fi device while Appium reports an
+unknown UDID because its tunnel registry is empty. A dedicated local port
+alone cannot resolve discovery. For CoreDevice `localNetwork` connections,
+use the selected UDID's current IPv6 tunnel and supply the running WDA
+endpoint as `appium:webDriverAgentUrl`. This skips Appium's device discovery.
+Appium still owns the WebDriver session and all UI commands. Only readiness
+checks go directly to WDA.
+
+Reuse a matching runner or start a cached signed device test with
+`xcodebuild test-without-building`. Never silently rebuild on this path.
+Keep normal Appium discovery for wired devices. See ARCH-028 for lifecycle
+and troubleshooting.
+
 ## What the session looks like
 
 The capabilities that worked against the iPad (values verified 2026-12-11):
@@ -142,7 +157,7 @@ when the iPad 10 session reused the Air M4's WDA.
 - **A WDA runner app stays installed on the device** as
   `ca.zerotohero.wda.runner`. It is harmless, but it is a second app on the
   iPad; uninstall it when the device is only being used for manual QA.
-- The first session **builds WDA** (~66 s here, and several minutes on a cold
+- The first wired session **builds WDA** (~66 s here, and several minutes on a cold
   DerivedData). Later sessions reuse the build.
 - A session is **stateful and long-lived** (`newCommandTimeout`), unlike the
   one-shot Android `adb` commands. A stale session must be quit before a new

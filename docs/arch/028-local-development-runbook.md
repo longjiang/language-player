@@ -1250,6 +1250,34 @@ signed onto the device. The tracked entry point is
    appium:allowProvisioningDeviceRegistration  true
    ```
 
+   **Wi-Fi via CoreDevice (macOS, ADR-0062).** With the local Appium server
+   running, use the same CLI for either transport. Use the hardware UDID.
+
+   ```bash
+   node apps/mobile/e2e-device/lp-device.mjs session --udid <udid>
+   node apps/mobile/e2e-device/lp-device.mjs tree
+   node apps/mobile/e2e-device/lp-device.mjs quit
+   ```
+
+   For `localNetwork`, the CLI verifies the UDID with `devicectl device info
+   details` and discovers the current tunnel address each session. It reads
+   the newest matching device runner's `USE_PORT` from the WebDriverAgent
+   DerivedData test plan. Set `LP_DEVICE_WDA_PORT` to select a specific cached
+   port. The port printed by WDA is useful even when its LAN address is
+   unreachable. Pass the tunnel URL as `http://[<IPv6>]:<port>` to Appium via
+   `appium:webDriverAgentUrl`. The CLI handles this automatically.
+
+   If WDA is down, the CLI starts the cached test without building and waits
+   up to 90 seconds for readiness. Unlock the device and approve automation.
+   Missing runner? Check the signed device runner and port in DerivedData.
+   Missing tunnel? Reconnect in Xcode and retry. Use `LP_DEVICE_LOG=3` for
+   the runner log path. The CLI activates the existing app via Appium.
+   Run `quit` when finished. It stops only the runner this session started.
+   Use distinct `LP_DEVICE_STATE` paths for simultaneous devices.
+
+   **Standard Appium discovery (wired).** Obtain build consent before a
+   session that needs to build WDA.
+
    The first session builds, signs, installs and launches WDA (~66 s with a warm
    DerivedData, minutes when cold). `noReset` attaches to the dev build already
    on the device rather than reinstalling it.
