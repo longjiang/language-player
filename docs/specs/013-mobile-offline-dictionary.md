@@ -5,7 +5,7 @@
 - **Feature**: Offline dictionary download + hybrid online/offline lookup for the mobile app
 - **Status**: complete
 - **Created**: 2026-07-25
-- **Last Updated**: 2026-12-11 (lemma-table sidecar now carries SPEC-139 corrections; `LEMMA_TABLE_VERSION` 3)
+- **Last Updated**: 2026-12-11 (lemma-table sidecar now carries SPEC-139 corrections + the Spanish participle index; `LEMMA_TABLE_VERSION` 4)
 - **ROADMAP Phase**: Phase 7+ — Mobile Integration / Dictionary Enhancement
 - **Based on**: [ADR-0008: Mobile App Dictionary Architecture — Online Lookup + Offline Download](../adr/0008-go-dictionary-architecture.md)
 - **See also**:
@@ -292,7 +292,8 @@ legacy central-table fallback.
 triggers the lemma-table export into SQLite. As of 2026-12-11 that export
 merges the audited correction file, so Spanish surfaces come with the
 corrected order (`omitirán → [omitir]`, `estampado → [estampado, estampar]`,
-`disecada → [disecado, disecar]`). `LEMMA_TABLE_VERSION` is **3**; `es` is
+`disecada → [disecado, disecar]`, `puesto/puesta → [puesto, poner]`).
+`LEMMA_TABLE_VERSION` is **4**; `es` is
 ~1.5 MB gzipped (491,547 surfaces). The dictionary payload and the
 exact → lemma → fuzzy lookup chain are unchanged.
 

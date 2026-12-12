@@ -309,6 +309,7 @@ The correction layer ships **in git** — no generated artifact to copy:
 
 - `zerotohero-python-server/lemma_corrections.py`
 - `zerotohero-python-server/data/lemmatization-corrections/es.json` (small, committed)
+- `zerotohero-python-server/data/participle-alternatives/es.json` (29,183 entries, committed)
 - `data/lemmatization-lists/lemmatization-es.txt` (already on the host)
 
 Deploy with the normal pull + restart — **no `pip install` change** and no
@@ -361,11 +362,12 @@ restart or the JSON did not arrive.
 
 **Offline table.** The export endpoint now emits the corrected order:
 `omitirán → [omitir]`, `estampado → [estampado, estampar]`,
-`disecada → [disecado, disecar]`. `LEMMA_TABLE_VERSION` is `3` in the mobile
-app, but that constant is compiled into the app: existing v2 installs will not
-force a re-download until they pick up the new build. After the update, the v2
-table stays readable while `isLemmaTableCurrent()` fetches v3, so offline users
-are not dropped to Snowball. Server-side correction is immediate; offline
+`disecada → [disecado, disecar]`, and `puesto/puesta → [puesto, poner]`.
+`LEMMA_TABLE_VERSION` is `4` in the mobile app, but that constant is compiled
+into the app: existing v2/v3 installs will not force a re-download until they
+pick up the new build. After the update, the older table stays readable while
+`isLemmaTableCurrent()` fetches v4, so offline users are not dropped to
+Snowball. Server-side correction is immediate; offline
 parity for existing installs is gated on the next mobile release (section 4).
 
 Rollback:

@@ -45,9 +45,10 @@ export interface LemmaTableProgress {
 /**
  * Version stamp for downloaded lemma tables (SPEC-018 cap policy, 2026-08-08).
  * Bump when the download policy or table source changes so existing installs
- * re-download instead of keeping stale rows (e.g. old 50k-capped tables).
+ * re-download instead of keeping stale rows. v4 adds the SPEC-139 participle
+ * primary/alternative order (`puesto -> [puesto, poner]`).
  */
-const LEMMA_TABLE_VERSION = 3;
+const LEMMA_TABLE_VERSION = 4;
 
 /**
  * Oldest table version that stays readable while an upgrade downloads.

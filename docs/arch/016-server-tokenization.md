@@ -10,7 +10,7 @@
 - **Last Updated**: 2026-12-11
 - **ROADMAP Phase**: Cross-cutting (backend NLP)
 - **Scope**: `zerotohero-python-server/` (Flask, active)
-- **Source files**: `zerotohero-python-server/lemmatize_*.py`, `lemma_corrections.py`, `data/lemmatization-corrections/*.json`, `routes/text_routes.py`, `utils_nlp.py`, `utils_cache.py`, `romanize.py`, `app_directus.py`
+- **Source files**: `zerotohero-python-server/lemmatize_*.py`, `lemma_corrections.py`, `data/lemmatization-corrections/*.json`, `data/participle-alternatives/*.json`, `routes/text_routes.py`, `utils_nlp.py`, `utils_cache.py`, `romanize.py`, `app_directus.py`
 
 ---
 
@@ -200,12 +200,17 @@ The layer:
     `part_of_speech`, e.g. a verb form spaCy tagged `PROPN`);
   - `add` **appends** a second analysis without replacing the engine lemma
     (the adjective/participle + verb case).
+- merges the **participle index**
+  `data/participle-alternatives/<l2>.json` (29,183 Spanish surfaces): an `ADJ`
+  token gets the table verb appended add-only, so `puesta` becomes
+  `[puesto, poner]` while noun `puesto`, `casa`, and `como` are untouched.
+  This is the SPEC-139 root fix; the per-surface F2 entries are transitional.
 - is **fail-open** and **read-path**: the per-text and whole-video caches still
   store the engine's raw output, and the correction runs after retrieval, so
   existing cached content is fixed without a cache rebuild;
-- is hooked into `_normalize_spacy()` only. Spanish is the first data set;
-  other spaCy languages are covered by the same mechanism once audited data
-  exists.
+- is hooked into `_normalize_spacy()` only. Spanish has both the F1/F3 data and
+  the participle index; `de`/`it`/`fr`/`pt`/`ca` still use transitional F2
+  entries until their indexes land.
 
 See [SPEC-139](../specs/139-lemma-validation-and-multi-analysis.md) for the
 failure classes, data contract and language coverage.

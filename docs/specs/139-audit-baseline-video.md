@@ -59,9 +59,10 @@ endpoint stays on LemmatizationList. The offline export applies the same file,
 so the exported table also gains the verb analysis for those surfaces.
 
 These F2 seeds are **transitional**. The `puesto` case (online `[puesto]`, export
-`[poner]`, no entry) shows that per-surface F2 data is a bridge, not a root fix;
-SPEC-139 now proposes a systematic participle-alternative merge shared by the
-online normalizer and the export generator.
+`[poner]`, no entry) showed that per-surface F2 data is a bridge, not a root
+fix. SPEC-139's systematic participle-alternative merge is now implemented for
+Spanish (`puesto/puesta → [puesto, poner]`); the de/it/fr/pt/ca seeds remain
+until their indexes land.
 
 **No data was seeded for the other ten.** The model does not expose a reliable
 participle shape for them (`nl`, `da`, `sv`, `no`, `en`, `lt`, `mk`, `el`,

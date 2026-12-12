@@ -1538,6 +1538,14 @@ Expected: `[('omitir', 'VERB')]` and
 `[('disecado', 'ADJ'), ('disecar', 'VERB')]`. `estampado` behaves the same way
 as `disecada` (`estampado` + `estampar`).
 
+Participle index (SPEC-139 root fix; Spanish):
+
+```bash
+cd zerotohero-python-server
+python3.10 scripts/build_participle_alternatives.py --l2 es
+# 29,183 entries -> data/participle-alternatives/es.json
+```
+
 Tests (no server start needed):
 
 ```bash
@@ -1556,7 +1564,7 @@ print(t['omitirán'], t['estampado'][:2], t['disecada'][:2])"
 # ['omitir'] ['estampado', 'estampar'] ['disecado', 'disecar']
 ```
 
-The mobile app's `LEMMA_TABLE_VERSION` is now `3`; a v2 install re-downloads
+The mobile app's `LEMMA_TABLE_VERSION` is now `4`; a v2/v3 install re-downloads
 the corrected table after the next app build (not on a server deploy alone).
 The v2 table stays readable while `isLemmaTableCurrent()` refreshes it, so the
 upgrade does not drop offline users to Snowball.
