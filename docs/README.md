@@ -157,7 +157,7 @@ docs/
 | 128 | [Onboarding & Level Setup — the language sequence and the level prompt](specs/128-onboarding-and-level-setup.md) | 2 | ✅ Complete |
 | 133 | [Cross-Platform Promotion (web ↔ mobile ↔ Chrome extension)](specs/133-cross-platform-promotion.md) | 5 | 🔄 In progress |
 | 136 | [Ruby Pronunciation Guides — Canonical Language List](specs/136-ruby-pronunciation-guides.md) | 4 | ✅ Complete |
-| 140 | [Explore & Channels Content Filters (Category + Locale)](specs/140-explore-and-channel-content-filters.md) | 3 | 🔄 In progress |
+| 140 | [Explore & Channels Content Filters (Category + Locale)](specs/140-explore-and-channel-content-filters.md) | 3 | ✅ Complete |
 
 ## ADRs
 

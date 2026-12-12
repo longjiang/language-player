@@ -39,6 +39,7 @@
 ## Phase 3: Explore + Video Player ✅
 
 - ✅ `/explore` page — fetch videos from API, lazy load, level filter
+- ✅ Explore + Channels content filters — Category and Locale menus (persisted per L2 on Explore, page-local on Channels), category/locale labels on every video card, localized names for both (SPEC-140)
 - ✅ Video cards with thumbnails, difficulty badges, duration, views (grid + list variants)
 - ✅ Video player page (`/[l1]/[l2]/watch/[videoId]`)
 - ✅ YouTube iframe integration with IFrame API (play/pause/seek/speed)

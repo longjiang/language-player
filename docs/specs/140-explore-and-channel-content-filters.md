@@ -6,7 +6,7 @@
 - **Feature**: Category and locale filters on the Explore/Media feed and the
   Channels directory (web + mobile), plus localized category/locale labels on
   every video card
-- **Status**: 🔄 In progress
+- **Status**: ✅ Complete (2026-12-11)
 - **Created**: 2026-12-11
 - **ROADMAP Phase**: Phase 3 — Explore + Video Player (channels: Phase 5 —
   Content Features)
