@@ -1,5 +1,14 @@
 # E2E Testing (Maestro)
 
+> ⚠️ **These flows run on an iOS simulator only.** Maestro does not support
+> physical iOS devices ("Executing tests on physical iOS devices is not
+> supported yet" — [Maestro docs](https://docs.maestro.dev/get-started/supported-platform/ios/uikit)),
+> so nothing in this directory can drive a real iPad or iPhone.
+>
+> To operate a physical device, use
+> [`apps/mobile/e2e-device/`](../e2e-device/README.md) (Appium + XCUITest) —
+> see [ADR-0062](../../../docs/adr/0062-driving-physical-ios-devices.md).
+
 This directory contains Maestro end-to-end test flows for the mobile app.
 
 ## Prerequisites

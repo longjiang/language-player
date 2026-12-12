@@ -7,6 +7,17 @@
 > The Tier 0–9 catalog below is kept as the source list for that human QA
 > checklist; the Maestro flows under `apps/mobile/e2e/` are preserved but not
 > a release gate.
+>
+> **Corrected 2026-12-11** — **Maestro cannot run on a physical iOS device.**
+> Its docs state "Executing tests on physical iOS devices is not supported
+> yet", and its README says "Physical iOS devices are not yet supported"; the
+> 2.13.0 fix ("building the iOS driver for physical devices works again on
+> Xcode 27.1") is about *building* the driver, not running a flow on hardware.
+> Everything in this spec therefore describes a **simulator** capability. To
+> operate a real iPad/iPhone, use the Appium + XCUITest path in
+> [ADR-0062](../adr/0062-driving-physical-ios-devices.md) and
+> `apps/mobile/e2e-device/` — see
+> [ARCH-028 § Drive the device from the Mac](../arch/028-local-development-runbook.md#drive-the-device-from-the-mac).
 
 ## Metadata
 - **Spec ID**: SPEC-023
@@ -27,7 +38,7 @@ This spec covers the full E2E testing strategy: tool selection, test environment
 | Criteria | Maestro | Detox | Appium |
 |---|---|---|---|
 | Setup complexity | Low — install CLI, no native config | High — native build config, device registry | High — server setup, driver config |
-| Expo compatibility | ✅ Works with Expo Go (**iOS simulator only**) + dev builds (**required on physical devices**) | ⚠️ Requires dev build + detox-native setup | ⚠️ Works but needs appium-xcuitest-driver |
+| Expo compatibility | ✅ Works with Expo Go (**iOS simulator only**) + dev builds (**simulator only**) · ⛔ no physical iOS device support | ⚠️ Requires dev build + detox-native setup | ⚠️ Works but needs appium-xcuitest-driver — and it is the only one of the three that runs on a physical device |
 | Flow authoring | YAML (human-readable, git-friendly) | JS/TS (Jest + async/await) | JS/TS (WebDriverIO or similar) |
 | Platform integration | ✅ Native CLI, easy to script | ✅ via Detox CLI | ✅ via Appium service |
 | Wait-for-element | ✅ Built-in, no manual sleep | ✅ Built-in | ✅ But more verbose |
@@ -36,6 +47,11 @@ This spec covers the full E2E testing strategy: tool selection, test environment
 | Community momentum | Growing fast (Expo team recommends) | Mature (Wix) | Mature but declining for RN |
 
 **Decision: Maestro** — It's the simplest to set up, has native-first YAML syntax, and is recommended by the Expo team for E2E testing.
+
+> **Scope of that decision (2026-12-11):** Maestro was chosen for the
+> **simulator**. It is not a physical-device tool, so this decision does not
+> cover the iPad/iPhone QA that SPEC-048 actually runs — that path is
+> [ADR-0062](../adr/0062-driving-physical-ios-devices.md).
 
 ### Expo Go vs Dev Build
 
