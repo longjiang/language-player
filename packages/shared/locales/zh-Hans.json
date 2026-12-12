@@ -1892,6 +1892,7 @@
         "mark_correct": "标记为正确",
         "mixed_mode": "混合模式",
         "no_definition_available": "词典中未找到此单词。",
+        "rating_undone": "已撤销评分",
         "recall_mode": "回忆模式",
         "scrabble_mode": "拼字模式",
         "scrabble_prompt": "排列字母",

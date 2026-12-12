@@ -1914,6 +1914,7 @@
         "mark_correct": "正解としてマーク",
         "mixed_mode": "ミックスモード",
         "no_definition_available": "この単語は辞書に見つかりません。",
+        "rating_undone": "評価を取り消しました",
         "recall_mode": "想起モード",
         "scrabble_mode": "スクラブルモード",
         "scrabble_prompt": "文字を並べる",

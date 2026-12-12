@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { State } from 'ts-fsrs';
 import {
+  restoreReviewFront,
   countDueCards,
   countDeckStates,
   compareReviewQueueEntries,
@@ -665,5 +666,27 @@ describe('effectiveDailyNewLimit (ADR-0034 D4, revised 2026-09-16)', () => {
     expect(effectiveDailyNewLimit(200, false)).toBe(FREE_SRS_DAILY_NEW_CARDS);
     // Free users may still choose a smaller deck.
     expect(effectiveDailyNewLimit(5, false)).toBe(5);
+  });
+});
+
+describe('restoreReviewFront', () => {
+  const a = { id: 'a' };
+  const b = { id: 'b' };
+  const other = { word: b, srs: newCard(1) };
+  const undo = { wordId: a.id, prevSrs: newCard(2) };
+  const restored = { word: a, srs: undo.prevSrs };
+
+  it('overrides sort order without duplicating the restored card', () => {
+    const live = [other, { word: a, srs: newCard(3) }];
+    expect(restoreReviewFront(live, [a, b], undo)).toEqual([restored, other]);
+    expect(live[0]).toBe(other);
+  });
+
+  it('returns the last card even when the active queue excludes it', () => {
+    expect(restoreReviewFront([], [a], undo)).toEqual([restored]);
+  });
+
+  it('does not resurrect an unsaved word', () => {
+    expect(restoreReviewFront([other], [b], undo)).toEqual([other]);
   });
 });

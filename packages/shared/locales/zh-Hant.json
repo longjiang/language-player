@@ -1879,6 +1879,7 @@
         "mark_correct": "標記為正確",
         "mixed_mode": "混合模式",
         "no_definition_available": "詞典中未找到此單詞。",
+        "rating_undone": "已撤銷評分",
         "recall_mode": "回憶模式",
         "scrabble_mode": "拼字模式",
         "scrabble_prompt": "排列字母",

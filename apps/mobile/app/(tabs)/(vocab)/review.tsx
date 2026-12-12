@@ -659,18 +659,24 @@ export default function ReviewScreen() {
     // oldest-due-first (compareReviewQueueEntries).
     .sort((a, b) => fsrs.compareReviewQueueEntries(a, b, wordLevels)),
   [liveDueCards, store, l2Code, wordLevels]);
+  const [pendingUndo, setPendingUndo] = useState<UndoState | null>(null);
   const deckIsStale = adoptedDeckGen !== deckGen;
   const deckIsEmptyButLive = sessionDeck.length === 0 && liveDeckCards.length > 0;
   const deckAdopted = deckIsStale || deckIsEmptyButLive;
   // Adopt the live deck in-render when it is stale, so an advance shows the next
   // card in the same commit (never a flash of the rated card); other renders
   // walk the frozen snapshot.
-  const dueCards = deckAdopted ? liveDeckCards : sessionDeck;
+  // Override sorting for this adoption only. Subsequent advances use normal priority.
+  const dueCards = useMemo(() => {
+    if (!deckAdopted) return sessionDeck;
+    return pendingUndo ? fsrs.restoreReviewFront(liveDeckCards, l2SavedWords, pendingUndo) : liveDeckCards;
+  }, [deckAdopted, sessionDeck, pendingUndo, liveDeckCards, l2SavedWords]);
   useEffect(() => {
     if (!deckAdopted) return;
-    setSessionDeck(liveDeckCards);
+    setSessionDeck(dueCards);
+    setPendingUndo(null);
     setAdoptedDeckGen(deckGen);
-  }, [deckAdopted, deckGen, liveDeckCards]);
+  }, [deckAdopted, deckGen, dueCards]);
 
   // Diagnostic (SPEC-066 sync isolation): the session-vs-live deck shape, logged
   // only when it CHANGES. A background sync that leaves the shape identical —
@@ -1644,13 +1650,13 @@ export default function ReviewScreen() {
       setJustCompleted(false);
     }
 
-    // Reset currentIndex so the undone card reappears at the top, and re-derive
-    // the session deck so it is actually in it again.
     setCurrentIndex(0);
+    setPendingUndo(state);
     advanceDeck();
     setRated(false);
     undoRef.current = null;
-  }, [l2Code, updateCard, advanceDeck]);
+    Toast.show({ type: 'success', text1: t('review.rating_undone'), visibilityTime: 1600, position: 'top' });
+  }, [l2Code, updateCard, advanceDeck, srsCardMeta, t]);
 
   // ── Clamp currentIndex if it exceeds the cards array (cards shrunk after removal) ──
   useEffect(() => {

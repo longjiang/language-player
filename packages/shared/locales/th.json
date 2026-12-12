@@ -1914,6 +1914,7 @@
         "mark_correct": "ทำเครื่องหมายว่าถูกต้อง",
         "mixed_mode": "โหมดผสม",
         "no_definition_available": "ไม่พบคำนี้ในพจนานุกรมของเรา",
+        "rating_undone": "ยกเลิกการให้คะแนนแล้ว",
         "recall_mode": "โหมดทบทวนความจำ",
         "scrabble_mode": "โหมดสแคร็บเบิล",
         "scrabble_prompt": "เรียงตัวอักษร",

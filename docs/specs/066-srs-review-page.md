@@ -797,7 +797,10 @@ translation is not a leak.
   the due queue, and a colored toast offers Undo for 3 seconds.
 - Undo restores the card's previous scheduling state (memory state and step),
   clears the completed state if it was the last card, and returns the undone
-  card to the top of the queue.
+  card to the top of the queue immediately, even if another card now sorts first.
+  On web and mobile, pressing Undo visibly dims the button. A successful undo
+  replaces the rating toast with a brief localized “Rating undone” confirmation.
+  The web keyboard shortcut gives the same confirmation.
 - When all due cards are rated, show "No more cards to review" plus the next
   review time (current behavior).
 

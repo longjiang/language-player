@@ -721,3 +721,14 @@ export function compareReviewQueueEntries(
   }
   return a.srs.due - b.srs.due;
 }
+
+/** SPEC-066: Undo takes priority over queue sorting and the active new-card window. */
+export function restoreReviewFront<W extends { id: string }, S>(
+  live: { word: W; srs: S }[],
+  saved: readonly W[],
+  undo: { wordId: string; prevSrs: S },
+) {
+  const word = saved.find(w => w.id === undo.wordId);
+  if (!word) return live;
+  return [{ word, srs: undo.prevSrs }, ...live.filter(card => card.word.id !== word.id)];
+}

@@ -59,7 +59,9 @@ const toastConfig = {
         text2Style={{ color: '#ffffffcc', fontSize: 12 }}
         renderTrailingIcon={() => handleUndo ? (
           <Pressable
+            accessibilityRole="button"
             onPress={handleUndo}
+            style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1, transform: [{ scale: pressed ? 0.94 : 1 }] })}
             className="mr-4 my-2.5 items-center justify-center rounded-md border border-white/60 px-3"
           >
             <Text className="text-sm font-medium text-white">{undoLabel ?? 'Undo'}</Text>

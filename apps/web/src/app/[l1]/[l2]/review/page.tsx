@@ -555,18 +555,24 @@ export default function ReviewPage() {
   const [adoptedDeckGen, setAdoptedDeckGen] = useState(-1);
   const [sessionDeck, setSessionDeck] = useState<Omit<ReviewCard, 'entry'>[]>([]);
   const advanceDeck = useCallback(() => setDeckGen((gen) => gen + 1), []);
+  const [pendingUndo, setPendingUndo] = useState<UndoState | null>(null);
   const deckIsStale = adoptedDeckGen !== deckGen;
   const deckIsEmptyButLive = sessionDeck.length === 0 && liveDueCards.length > 0;
   const deckAdopted = deckIsStale || deckIsEmptyButLive;
   // Adopt the live deck in-render when it is stale, so an advance shows the next
   // card in the same commit (never a flash of the rated card); other renders
   // walk the frozen snapshot.
-  const dueCards = deckAdopted ? liveDueCards : sessionDeck;
+  // Override sorting for this adoption only. Subsequent advances use normal priority.
+  const dueCards = useMemo(() => {
+    if (!deckAdopted) return sessionDeck;
+    return pendingUndo ? fsrs.restoreReviewFront(liveDueCards, l2SavedWords, pendingUndo) : liveDueCards;
+  }, [deckAdopted, sessionDeck, pendingUndo, liveDueCards, l2SavedWords]);
   useEffect(() => {
     if (!deckAdopted) return;
-    setSessionDeck(liveDueCards);
+    setSessionDeck(dueCards);
+    setPendingUndo(null);
     setAdoptedDeckGen(deckGen);
-  }, [deckAdopted, deckGen, liveDueCards]);
+  }, [deckAdopted, deckGen, dueCards]);
 
   // Diagnostic (SPEC-066 sync isolation): the session-vs-live deck shape, logged
   // only when it CHANGES. A background sync that leaves the shape identical —
@@ -734,14 +740,8 @@ export default function ReviewPage() {
             <p className="text-xs text-white/80 truncate">{nextReviewLabel}</p>
           </div>
           <button
-            onClick={() => {
-              if (ratingToastIdRef.current != null) {
-                toast.dismiss(ratingToastIdRef.current);
-                ratingToastIdRef.current = null;
-              }
-              handleUndo();
-            }}
-            className="shrink-0 rounded-lg border border-white/60 px-4 py-1.5 text-sm font-medium text-white hover:bg-white/10 transition-colors"
+            onClick={() => handleUndo()}
+            className="shrink-0 rounded-lg border border-white/60 px-4 py-1.5 text-sm font-medium text-white hover:bg-white/10 active:opacity-60 transition-colors"
           >
             {t('action.undo')}
           </button>
@@ -789,15 +789,14 @@ export default function ReviewPage() {
       setJustCompleted(false);
     }
 
-    // Reset currentIndex so the undone card reappears at the top, and re-derive
-    // the session deck so it is actually in it again.
     setCurrentIndex(0);
+    setPendingUndo(state);
     advanceDeck();
+    setRated(false);
     undoRef.current = null;
-
-    // No toast here — the undo action within the rating toast is
-    // feedback enough, and a second toast would be redundant.
-  }, [l2Code, updateCard, advanceDeck]);
+    toast.success(t('review.rating_undone'), { id: ratingToastIdRef.current ?? undefined, duration: 1600 });
+    ratingToastIdRef.current = null;
+  }, [l2Code, updateCard, advanceDeck, srsCardMeta, t]);
 
   /**
    * Load (from the shared cache) or generate one test slot for the current
