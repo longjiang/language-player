@@ -4,7 +4,7 @@
 
 - **Spec ID**: SPEC-139
 - **Feature**: A server-side post-correction layer that validates every tokenizer-produced lemma against a lexicon and can attach a second analysis to a token (e.g. the verb behind an adjectival participle). Fixes Spanish `omitirán → omitier` (not a word) and `estampado` / `disecada` (adjective lemma shown, verb analysis missing), and is designed to cover every language that can hit the same failure classes.
-- **Status**: **implemented (v1, 2026-12-11)** — server read-path correction layer, Spanish audited data, offline export alignment, mobile lemma-table v3, and the audit tool + Spanish baseline. Non-Spanish languages remain (see [Rollout plan](#rollout-plan-task-items)).
+- **Status**: **implemented (v1 + task 3 partial, 2026-12-11)** — server read-path correction layer, Spanish data, offline export, mobile lemma-table v3, audit tool + Spanish baseline, and task 3: all 15 video-path languages + de/it audited, F2 data seeded for de/it/fr/pt/ca. The other ten video languages are report-only (see [task 3 coverage](#task-3-coverage-2026-12-11)).
 - **Created**: 2026-12-11
 - **ROADMAP Phase**: Phase 9 — Backend Consolidation (cross-cutting NLP; dictionary-visible)
 - **Governing decisions**: [ADR-0018](../adr/0018-tokenizer-prefer-simplemma-over-spacy.md) (tokenizer ordering), [ADR-0029](../adr/0029-registry-single-source-of-truth.md) (registry is the single source of truth), [ARCH-016](../arch/016-server-tokenization.md) (unified token schema: `lemmas[]`, first entry is the primary analysis)
@@ -476,6 +476,24 @@ The raw F1 count is **not** a defect rate: the model mangles rare vocabulary
 (`abalaustrar → abalaustracer`) and the lexicon is incomplete. The actionable
 queue is F2 + high-frequency F1; see the report's "Next steps".
 
+### Task 3 coverage (2026-12-11)
+
+All 15 spaCy video-path languages plus de/it were audited with
+[`139-audit-baseline-video.md`](139-audit-baseline-video.md). F2 data (add-only)
+was seeded where a participle-shape gate and manual review were reliable:
+
+| Language | Path | Seeded entries |
+|---|---|---:|
+| `es` | text + video | 61 |
+| `de`, `it` | text + video | 50 each |
+| `ca`, `fr`, `pt` | video only | 50 each |
+| `da`, `el`, `en`, `fi`, `lt`, `mk`, `no`, `nl`, `pl`, `ro`, `sv`, `uk` | video only | 0 — report-only |
+
+The no-data group either lacks a reliable participle shape in the model or
+produced noun/finite-form noise in the preview (`ro`). F1 remains manual-only
+for every language because the source tables have their own errors (`sein →
+mein`).
+
 ## Rollout plan (task items)
 
 Each item is a separate commit; documentation updates ship with the behavior they describe.
@@ -484,7 +502,7 @@ Each item is a separate commit; documentation updates ship with the behavior the
 |---|---|---|
 | 1 | **Audit tool + baseline report** | ✅ Implemented — `scripts/audit_lemma_corrections.py` (TSV + Wiktionary + wordfreq, F1/F2 candidates, frequency stratification); [Spanish baseline](139-audit-baseline-es.md) |
 | 2 | **Correction layer + Spanish data** | ✅ Implemented — `lemma_corrections.py`, `data/lemmatization-corrections/es.json` (61 entries, one manual F3), `_normalize_spacy` hook, `test_lemma_corrections.py`; cached-video raw applies on read |
-| 3 | **Extend to de/it and the video-path languages** | ⏳ Remaining — de/it (both paths) plus the 15 video-only spaCy languages: ca, da, el, en, fi, fr, lt, mk, no, nl, pl, pt, ro, sv, uk (Scope B). `hr` deferred (no lexicon). Audit + reviewed data where the report shows real F1/F2 cases |
+| 3 | **Extend to de/it and the video-path languages** | 🟡 Partially implemented — all 15 video-path languages + de/it audited; high-confidence F2 data seeded for de/it/fr/pt/ca (50 each); [video baseline](139-audit-baseline-video.md). The other ten are report-only (no reliable participle shape / noisy table); `hr` still deferred |
 | 4 | **Offline export alignment** | ✅ Implemented — export applies corrections; `LEMMA_TABLE_VERSION` 3; `lemmaTableSize` updated; test asserts the mobile order |
 | 5 | **Docs + cache decision** | ✅ Implemented — ARCH-016/017/018/028/029/034 and SPEC-013/018/057 updated; no `v3` cache namespace needed (read-path); SPEC-106 audit not triggered |
 
@@ -550,5 +568,6 @@ Diagnostics: the server logs a debug line per replacement (`surface → old/new`
 - [SPEC-018 — Mobile Local Tokenization & Lemmatization](018-local-tokenization-mobile.md)
 - [SPEC-106 — Derived Data Maintenance](106-derived-data-maintenance.md)
 - [SPEC-139 audit baseline — Spanish](139-audit-baseline-es.md)
+- [SPEC-139 audit baseline — de/it and the video path](139-audit-baseline-video.md)
 - [ARCH-038 — Inflectors](../arch/038-inflectors.md) (forward vs reverse direction, `/inflect-*` coverage and limits)
 - Code: `zerotohero-python-server/lemma_corrections.py`, `data/lemmatization-corrections/es.json`, `lemmatize_unified.py`, `lemmatize_spacy.py`, `lemmatize_export.py`, `utils_cache.py`, `utils_nlp.py`, `app_directus.py`, `inflect_pattern.py`, `inflect_pymorphy.py`; `apps/mobile/lib/tokenizer.ts`, `tokenizer-db.ts`; `packages/shared/src/constants.ts`, `packages/utils/src/search-terms.ts`
