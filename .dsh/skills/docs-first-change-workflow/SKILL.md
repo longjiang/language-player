@@ -127,10 +127,24 @@ Before each commit:
    listed there, web release preparation, or an explicit request. Production
    and native builds, including the isolated web check, require explicit
    consent. Honor consent already given.
-3. Inspect `git status` and `git diff`; stage only files belonging to this
+3. Test the changed flow on each affected platform, including both when
+   shared code affects both. Verify the running version includes the change.
+   - **Mobile:** Run `xcrun devicectl list devices`. When **iPad 10** is
+     available, select it by its current UDID and verify the target before
+     interacting. Follow [the physical device guide](../../../apps/mobile/e2e-device/README.md)
+     (ADR-0062, ARCH-028). Reuse the installed development build and Metro
+     session when suitable. Build consent rules still apply.
+   - **Web:** Test in **Brave through the ChatGPT browser extension**.
+     Discover the current connection by family `brave` and type `extension`.
+     Use its browser tab API to inspect and exercise the local app. Never
+     fall back to desktop Computer Use or another browser.
+   - Check the visible result against the acceptance criteria. Restore any
+     temporary settings and test data. If a target is unavailable, continue
+     independent checks and report the blocker and unverified behavior.
+4. Inspect `git status` and `git diff`; stage only files belonging to this
    item and leave unrelated work-in-progress unstaged.
-4. Include the rule-2 documentation change in the same commit.
-5. Run `git diff --cached --check` on the staged item. Never push.
+5. Include the rule-2 documentation change in the same commit.
+6. Run `git diff --cached --check` on the staged item. Never push.
 
 Rules:
 
@@ -184,7 +198,7 @@ fixes it, unless it is generally useful at `LOG_LEVEL=3`.
 - [ ] Contradictions surfaced, or the documentation gap proposed and approved
 - [ ] Clarifying questions answered (batched, with defaults)
 - [ ] Work split into task items — confirmed if the user did not list them
-- [ ] Per item: implement → checks → doc update → commit → report hash
+- [ ] Per item: implement → checks → platform tests → doc update → commit → report hash
 - [ ] Diagnostics: logging added → logs requested with exact repro → problem
       confirmed → fixed → same logs re-checked
 
@@ -193,5 +207,6 @@ fixes it, unless it is generally useful at `LOG_LEVEL=3`.
 - Documents consulted, with paths.
 - Consistency verdict: consistent / contradicted (resolved how) / undocumented
   (what was added).
+- Platform tests performed, target, observed results, and any gaps.
 - Commits: hash + subject, one per task item.
 - Open questions, deviations, and known gaps.
