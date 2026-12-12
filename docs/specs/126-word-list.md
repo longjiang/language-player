@@ -143,6 +143,17 @@ to the row; mobile does the same by giving each card the row's height (the
 definition no longer leaves the neighbouring card's bottom edge ragged
 (amended 2026-12-11).
 
+Mobile keeps that rule in one component, `components/word-list/WordGrid.tsx`
+(`WordGridRow` + `chunkWordGridRows`), and **both** grids render through it:
+the Word List (list and categories views) and the saved-words grid. Each cell
+is `flex: 1`, the row's cells stretch to the tallest one, and the card opts in
+with `rootStyle={{ flexGrow: 1 }}`; trailing empty cells are spacers so a
+partially filled last row keeps its column width. The saved-words grid used to
+build its own `width: 100 / numColumns` cells and never passed the opt-in, which
+is why its cards stayed ragged until it adopted the shared row (amended
+2026-12-11).
+
+
 ## Word card
 
 The grid renders `DictionaryEntryCard` in its compact variant, fed by the entry

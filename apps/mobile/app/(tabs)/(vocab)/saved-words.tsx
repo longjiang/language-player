@@ -18,6 +18,7 @@ import { logwarn } from '@/lib/logger';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { OfflineFeatureNotice } from '@/components/OfflineFeatureNotice';
 import { SavedWordEntryCard } from '@/components/dictionary/SavedWordEntryCard';
+import { WordGridRow, chunkWordGridRows } from '@/components/word-list/WordGrid';
 
 /** Lazy enrichment: only fetch dictionary entries for rows visible on screen. */
 const ENRICH_BUFFER = 20; // enrich visible + this many extra rows below
@@ -82,8 +83,8 @@ export default function SavedWordsScreen() {
     const out: Row[] = [];
     for (const g of groups) {
       out.push({ kind: 'header', title: g.title, count: g.data.length });
-      for (let i = 0; i < g.data.length; i += numColumns) {
-        out.push({ kind: 'words', items: g.data.slice(i, i + numColumns) });
+      for (const items of chunkWordGridRows(g.data, numColumns)) {
+        out.push({ kind: 'words', items });
       }
     }
     return out;
@@ -260,28 +261,21 @@ export default function SavedWordsScreen() {
               </View>
             );
           }
-          // Words row — tile cards horizontally, matching explore's grid.
+          // Words row — the same grid row the Word List uses, so both grids
+          // share one equal-height rule (SPEC-126 § Grid).
           return (
-            <View
-              className="mb-3 flex-row px-4"
-              style={numColumns > 1 ? { gap: 8 } : { gap: 0 }}
-            >
+            <WordGridRow numColumns={numColumns}>
               {item.items.map((w) => (
-                <View
+                <SavedWordEntryCard
                   key={w.id}
-                  style={{ width: `${100 / numColumns}%` as `${number}%` }}
-                  className="px-0.5"
-                >
-                  <SavedWordEntryCard
-                    word={w}
-                    l1Code={l1Lang.code}
-                    l2Code={l2Lang.code}
-                    onClick={() => handleWordPress(w)}
-                    onRemove={() => handleRemove(w)}
-                  />
-                </View>
+                  word={w}
+                  l1Code={l1Lang.code}
+                  l2Code={l2Lang.code}
+                  onClick={() => handleWordPress(w)}
+                  onRemove={() => handleRemove(w)}
+                />
               ))}
-            </View>
+            </WordGridRow>
           );
         }}
         ListEmptyComponent={

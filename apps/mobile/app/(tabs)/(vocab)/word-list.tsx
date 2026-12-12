@@ -36,6 +36,7 @@ import { ErrorNotice } from '@/components/ui/error-notice';
 import { useOfflineWordListState } from '@/hooks/use-offline-word-list';
 import { Pill, Pills } from '@/components/ui/pills';
 import { WordListCard } from '@/components/word-list/WordListCard';
+import { WordGridRow, chunkWordGridRows, wordGridRowKey } from '@/components/word-list/WordGrid';
 import { fetchWordListPage, WORD_LIST_PAGE_SIZE } from '@/lib/word-list';
 
 interface CategoryState {
@@ -159,13 +160,10 @@ export default function WordListScreen() {
 
   const words = data?.words ?? [];
 
-  const rows = useMemo(() => {
-    const out: WordListWord[][] = [];
-    for (let index = 0; index < words.length; index += numColumns) {
-      out.push(words.slice(index, index + numColumns));
-    }
-    return out;
-  }, [words, numColumns]);
+  const rows = useMemo(
+    () => chunkWordGridRows(words, numColumns),
+    [words, numColumns],
+  );
 
   const loadMore = useCallback(async () => {
     if (!data || loading || loadingMore) return;
@@ -513,22 +511,26 @@ export default function WordListScreen() {
                       </View>
                     ) : (
                       <>
-                        <View className="flex-row flex-wrap">
-                          {state.words.map((word) => (
-                            <View
-                              key={`${word.head}-${word.level}`}
-                              style={{ width: `${100 / numColumns}%` as `${number}%` }}
-                              className="p-0.5"
-                            >
+                        {chunkWordGridRows(state.words, numColumns).map((row, rowIndex) => (
+                          <WordGridRow
+                            key={wordGridRowKey(
+                              row[0] ? `${row[0].head}-${row[0].level}` : undefined,
+                              rowIndex,
+                            )}
+                            numColumns={numColumns}
+                            className="mb-1 px-0"
+                          >
+                            {row.map((word) => (
                               <WordListCard
+                                key={`${word.head}-${word.level}`}
                                 word={word}
                                 l1Code={l1Lang.code}
                                 l2Code={l2}
                                 onPress={openWord}
                               />
-                            </View>
-                          ))}
-                        </View>
+                            ))}
+                          </WordGridRow>
+                        ))}
                         {state.words.length < state.total && (
                           <Pressable
                             onPress={() => void loadMoreCategory(group)}
@@ -548,27 +550,27 @@ export default function WordListScreen() {
       ) : (
         <FlatList
           data={rows}
-          keyExtractor={(row, index) => `${row[0]?.head ?? 'row'}-${row[0]?.level ?? ''}-${index}`}
+          keyExtractor={(row, index) =>
+            wordGridRowKey(
+              row[0] ? `${row[0].head}-${row[0].level}` : undefined,
+              index,
+            )
+          }
           contentContainerStyle={{ paddingBottom: 24 }}
           onEndReached={() => void loadMore()}
           onEndReachedThreshold={0.4}
           renderItem={({ item }) => (
-            <View className="mb-3 flex-row px-4" style={numColumns > 1 ? { gap: 8 } : { gap: 0 }}>
+            <WordGridRow numColumns={numColumns}>
               {item.map((word) => (
-                <View
+                <WordListCard
                   key={`${word.head}-${word.level}`}
-                  style={{ width: `${100 / numColumns}%` as `${number}%` }}
-                  className="px-0.5"
-                >
-                  <WordListCard
-                    word={word}
-                    l1Code={l1Lang.code}
-                    l2Code={l2}
-                    onPress={openWord}
-                  />
-                </View>
+                  word={word}
+                  l1Code={l1Lang.code}
+                  l2Code={l2}
+                  onPress={openWord}
+                />
               ))}
-            </View>
+            </WordGridRow>
           )}
           ListFooterComponent={
             loadingMore ? (

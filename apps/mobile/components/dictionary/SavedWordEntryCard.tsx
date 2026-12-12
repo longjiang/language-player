@@ -8,6 +8,12 @@ import { DictionaryEntryCard } from '@/components/dictionary/DictionaryEntryCard
 import { BookmarkCheck } from 'lucide-react-native';
 import { ICON_MUTED } from '@/lib/theme-colors';
 
+/**
+ * The card fills the grid cell it sits in, so every card in a row shares the
+ * row's height (SPEC-126 § Grid). Same opt-in as `WordListCard`.
+ */
+const FILL_CELL = { flexGrow: 1 } as const;
+
 interface SavedWordEntryCardProps {
   word: SavedWordMeta;
   l1Code: string;
@@ -57,7 +63,7 @@ export function SavedWordEntryCard({
   // head + remove row instead of spinning forever.
   if (!entryForCard && word.unresolvable) {
     return (
-      <View className="rounded-xl border border-border bg-card px-4 pt-4 pb-2">
+      <View className="rounded-xl border border-border bg-card px-4 pt-4 pb-2" style={FILL_CELL}>
         <View className="flex-row items-center gap-2">
           <Text className="flex-1 text-lg font-bold text-muted-foreground/60" numberOfLines={1}>
             {head}
@@ -74,7 +80,7 @@ export function SavedWordEntryCard({
 
   if (!entryForCard) {
     return (
-      <View className="rounded-xl border border-border bg-card px-4 pt-4 pb-2">
+      <View className="rounded-xl border border-border bg-card px-4 pt-4 pb-2" style={FILL_CELL}>
         <View className="flex-row items-center gap-2">
           <Text className="flex-1 text-lg font-bold text-muted-foreground/60" numberOfLines={1}>
             {head}
@@ -102,6 +108,7 @@ export function SavedWordEntryCard({
       onPress={onClick}
       hideSourceName
       hideGoogleImages
+      rootStyle={FILL_CELL}
     />
   );
 }
