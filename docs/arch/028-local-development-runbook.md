@@ -1185,6 +1185,14 @@ signed onto the device. The tracked entry point is
    DerivedData, minutes when cold). `noReset` attaches to the dev build already
    on the device rather than reinstalling it.
 
+   **Approve the fingerprint prompt.** Every session makes the device ask for
+   Touch ID / Face ID to enable UI automation, and approving it is what actually
+   starts the session. It is one prompt per session, not per command. If it is
+   not approved in time the session fails with `Timed out while enabling
+   automation mode`, and an idle session whose device slept later reports
+   `Not authorized for performing UI testing actions` — wake the device and
+   start a new session in both cases.
+
 5. **Address elements by `testID`.** React Native forwards `testID` to
    `accessibilityIdentifier`, and XCUITest reports it as the element `name`, so
    the ids SPEC-023 already defines are the selector vocabulary here too —

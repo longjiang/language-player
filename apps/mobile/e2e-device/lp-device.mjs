@@ -254,8 +254,11 @@ const commands = {
       out(`found ${selector}`);
     } catch (error) {
       // Only "not in the tree" means missing — a dead session or a refused
-      // connection must not be reported as a missing element.
-      if (!/not found in the accessibility tree/.test(error.message)) throw error;
+      // connection must not be reported as a missing element. Appium says
+      // "no such element"; our own lookup says "not found in the accessibility tree".
+      if (!/no such element|not found in the accessibility tree/.test(error.message)) {
+        throw error;
+      }
       out(`missing ${selector}`);
       process.exitCode = 2;
     }

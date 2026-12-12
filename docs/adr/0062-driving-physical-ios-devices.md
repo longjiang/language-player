@@ -102,6 +102,11 @@ These three errors cost the most time and all come from the same root:
 keychain from `~/Library`; a redirected or sandboxed home breaks signing even
 though `codesign` itself succeeds. Do not "fix" this by copying profiles around.
 
+A fourth failure belongs to a different cause and is easy to misread as the
+first three: `Timed out while enabling automation mode` means the device's
+**fingerprint/Face ID prompt was not approved** before XCTest gave up. The
+device, not the toolchain, was waiting on a human.
+
 ## Consequences
 
 **Good**
@@ -117,6 +122,12 @@ though `codesign` itself succeeds. Do not "fix" this by copying profiles around.
 
 **Costs and limits**
 
+- **A human has to approve automation, once per session.** Every session makes
+  the device prompt for Touch ID / Face ID ("enable UI automation"); approving
+  it is what starts the session. Miss the prompt and it fails with `Timed out
+  while enabling automation mode`, and the retry needs a fresh session (and a
+  fresh prompt). This is why an agent cannot start a session unattended: budget
+  one human touch per session, not per command.
 - **A WDA runner app stays installed on the device** as
   `ca.zerotohero.wda.runner`. It is harmless, but it is a second app on the
   iPad; uninstall it when the device is only being used for manual QA.
@@ -137,3 +148,7 @@ though `codesign` itself succeeds. Do not "fix" this by copying profiles around.
 - **2026-12-11** — accepted after the first successful device session on the
   iPad Air M4 (iPadOS 27.2.1). Maestro's hardware limitation and the dead `idb`
   companion are the reasons the existing SPEC-023 tooling could not be reused.
+- **2026-12-11** — added the biometric gate: a second session in the same hour
+  failed with `Timed out while enabling automation mode` until the device's
+  Touch ID prompt was approved, which is the constraint that makes this a
+  human-in-the-loop path rather than an unattended one.

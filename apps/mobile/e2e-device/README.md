@@ -17,8 +17,12 @@ for the same procedure in the runbook.
    xcrun devicectl list devices      # the target must show as "connected"
    ```
 
-2. **The iPad/iPhone must be awake and unlocked.** UI automation cannot start on
-   a sleeping or lock-screen device — see the troubleshooting table.
+2. **The iPad/iPhone must be awake and unlocked — and you must approve the
+   fingerprint prompt.** Starting UI automation makes the device ask for
+   Touch ID / Face ID ("enable UI automation"); approving it is what actually
+   enables the session. Approve it promptly: if the prompt times out, the
+   session fails with `Timed out while enabling automation mode` and has to be
+   started again. There is one prompt **per session**, not per command.
 
 3. **An Appium server with the XCUITest driver.** It is tooling, not a project
    dependency; install it somewhere outside the workspace:
@@ -91,10 +95,10 @@ so a stale file (or a device that went to sleep) fails with
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `Timed out while enabling automation mode` | The device is asleep or sitting on the lock screen | Wake it and unlock to the home screen, then re-run `session` |
-| `Not authorized for performing UI testing actions` | The screen slept during an idle session | Same — wake the device; the old session is dead, `quit` and recreate |
+| `Timed out while enabling automation mode` | The fingerprint/Face ID prompt that enables automation was not approved in time (or the device is asleep / on the lock screen) | Approve the prompt as soon as it appears, then run `session` again |
+| `Not authorized for performing UI testing actions` | The device slept during an idle session, so its automation authorization lapsed | Wake it, `quit`, then `session` again — and approve the new prompt |
 | `error: No Accounts` / profile "doesn't include the currently selected device" / `CoreDevice was unable to create bookmark data` | Appium or `xcodebuild` ran with a redirected or sandboxed `$HOME` | Start the server with the real `$HOME`; do not copy profiles around |
-| `no such element` on a `testID` that exists in code | The `testID` is on a wrapper, not a native view | Move it to the innermost native view, or use `tapxy` |
+| `no such element` on a `testID` that exists in code | Either the element is not on the current screen, or the `testID` is on a wrapper rather than a native view | `tree` to see the actual screen; if it is on screen, move the id to the innermost native view (or use `tapxy`) |
 | `invalid session id` | The session timed out or the server restarted | `quit`, then `session` again |
 
 ## What was verified, and when
@@ -102,11 +106,14 @@ so a stale file (or a device that went to sleep) fails with
 2026-12-11, iPad Air 11-inch (M4, `iPad16,8`), iPadOS 27.2.1, app
 `ca.zerotohero.go` 3.11.0 (build 32), Xcode 27.2:
 
-- `session`, `tree` (112 elements), `shot`, `find`, `tap` (CEFR filter changed
-  and the feed refetched), `type` (`hola` into `search-input`, read back from the
-  element's value).
-- `tapxy`, `swipe`, `activate`, `quit` use the same W3C/Appium endpoints but were
-  not exercised end-to-end in that run.
+- `session` — including the Touch ID approval that enables automation.
+- `tree` (112 named elements on Explore), `shot`, `find` (exit 0 present,
+  exit 2 absent, exit 1 for no session).
+- `tap` — `search-tag-noticias` wrote `#noticias` into `search-input`, and
+  `level-filter-3` switched the feed, whose cards then all read `CEFR A2`.
+- `type` — `hola` into `search-input`, read back from the element's value.
+- `tapxy`, `swipe`, `activate`, `quit` — accepted by the device, and `quit`
+  leaves no session behind (`find` then reports "no live session").
 
 Left behind on the device: `ca.zerotohero.wda.runner`, the WDA runner app.
 Uninstall it when the iPad goes back to plain manual QA.
