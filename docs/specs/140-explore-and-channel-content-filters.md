@@ -240,6 +240,8 @@ existing `category.*` keys and locale names from `Intl.DisplayNames`.
 | `components/video/ContentFilterBar.tsx` | **New** toggle + panel; renders the two native dropdowns. |
 | `app/(tabs)/(media)/index.tsx` | Removed the subtitle line; filters, facets fetch, disabled exclude-music switch, and both filters on the recommendation call. |
 | `components/video/VideoCard.tsx` | Category and locale labels in both layouts (`·`-separated plain text, omitted when absent). |
+| `app/(tabs)/(media)/channels.tsx` | Same filter panel above the directory; options from the channels' dominant values, filtering client-side, reset on language change. |
+| `components/video/ChannelCard.tsx` | `Channel` gains `category` / `locale`. |
 
 ### Backend (`zerotohero-python-server`, commit `c22a369`)
 

@@ -13,6 +13,10 @@ export interface Channel {
   title?: string | null;
   subscribers?: number | null;
   video_count?: number | null;
+  /** SPEC-140: dominant category id over the channel's stored videos. */
+  category?: number | null;
+  /** SPEC-140: dominant locale tag over the channel's stored videos. */
+  locale?: string | null;
 }
 
 function formatCount(value: number | null | undefined): string {

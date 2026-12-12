@@ -1,17 +1,36 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, ActivityIndicator, ScrollView } from 'react-native';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useT } from '@/hooks/use-t';
 import { apiClient } from '@langplayer/api-client';
 import { baseCode } from '@langplayer/utils';
+import type { ContentFacets } from '@langplayer/shared';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { ChannelCard, type Channel } from '@/components/video/ChannelCard';
+import { ContentFilterBar } from '@/components/video/ContentFilterBar';
+import { log } from '@/lib/logger';
+
+/** Options ordered by how many channels carry each value, most first. */
+function facetOptions<T extends number | string>(values: (T | null | undefined)[]): T[] {
+  const counts = new Map<T, number>();
+  for (const value of values) {
+    if (value == null) continue;
+    counts.set(value, (counts.get(value) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])))
+    .map(([value]) => value);
+}
 
 export default function ChannelsScreen() {
   const { l2Lang } = useLanguage();
   const t = useT();
   const [channels, setChannels] = useState<Channel[]>([]);
   const [loading, setLoading] = useState(true);
+  // SPEC-140: the directory is returned whole, so its filters are page-local
+  // rather than a persisted preference.
+  const [category, setCategory] = useState<number | null>(null);
+  const [locale, setLocale] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -19,14 +38,54 @@ export default function ChannelsScreen() {
     apiClient
       .get<Channel[]>('/channels', { params: { l2: baseCode(l2Lang.code) } })
       .then((data) => {
-        if (!cancelled) setChannels(Array.isArray(data) ? data : []);
+        if (cancelled) return;
+        setChannels(Array.isArray(data) ? data : []);
       })
       .catch(() => {})
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [l2Lang.code]);
+
+  // Menus are built from the channels' dominant category/locale, so a filter
+  // can never be offered that matches no channel.
+  const facets: ContentFacets = useMemo(
+    () => ({
+      categories: facetOptions(channels.map((channel) => channel.category)),
+      locales: facetOptions(channels.map((channel) => channel.locale)),
+    }),
+    [channels],
+  );
+
+  const filtered = useMemo(
+    () =>
+      channels.filter(
+        (channel) =>
+          (category == null || channel.category === category) &&
+          (locale == null || channel.locale === locale),
+      ),
+    [channels, category, locale],
+  );
+
+  // A filter carried over from another language's directory would silently
+  // empty this one; reset when the language changes.
+  useEffect(() => {
+    setCategory(null);
+    setLocale(null);
+  }, [l2Lang.code]);
+
+  useEffect(() => {
+    log('[LP Mobile] channels: filters', {
+      l2: l2Lang.code,
+      category,
+      locale,
+      total: channels.length,
+      visible: filtered.length,
+    });
+  }, [category, locale, channels.length, filtered.length, l2Lang.code]);
 
   return (
     <PageContainer maxWidth="7xl">
@@ -45,13 +104,30 @@ export default function ChannelsScreen() {
             {t('msg.no_videos_found')}
           </Text>
         ) : (
-          <View className="flex-row flex-wrap gap-3 px-4 pt-2">
-            {channels.map((channel) => (
-              <View key={channel.channel_id} className="w-[48%]">
-                <ChannelCard channel={channel} />
+          <>
+            <View className="flex-row flex-wrap items-center px-4 pb-2">
+              <ContentFilterBar
+                category={category}
+                locale={locale}
+                facets={facets}
+                onCategoryChange={setCategory}
+                onLocaleChange={setLocale}
+              />
+            </View>
+            {filtered.length === 0 ? (
+              <Text className="py-16 text-center text-base text-muted-foreground">
+                {t('msg.no_videos_found')}
+              </Text>
+            ) : (
+              <View className="flex-row flex-wrap gap-3 px-4 pt-2">
+                {filtered.map((channel) => (
+                  <View key={channel.channel_id} className="w-[48%]">
+                    <ChannelCard channel={channel} />
+                  </View>
+                ))}
               </View>
-            ))}
-          </View>
+            )}
+          </>
         )}
       </ScrollView>
     </PageContainer>
