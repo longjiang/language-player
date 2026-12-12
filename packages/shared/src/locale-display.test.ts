@@ -13,18 +13,20 @@ function makeT(entries: Record<string, string>) {
   return (key: string) => entries[key] ?? key;
 }
 
-const RealDisplayNames = Intl.DisplayNames;
+// `Intl` is declared readonly by the lib types but is writable at runtime;
+// cast once so the fallback path can be exercised deterministically.
+const IntlMutable = Intl as unknown as { DisplayNames: unknown };
+const RealDisplayNames = IntlMutable.DisplayNames;
 
 /** Simulate a runtime without `Intl.DisplayNames` (the fallback path). */
 function withoutIntlDisplayNames() {
-  // @ts-expect-error — deliberately removing the constructor for the test
-  Intl.DisplayNames = function () {
+  IntlMutable.DisplayNames = function () {
     throw new Error('Intl.DisplayNames unavailable');
   };
 }
 
 afterEach(() => {
-  Intl.DisplayNames = RealDisplayNames;
+  IntlMutable.DisplayNames = RealDisplayNames;
 });
 
 describe('localeDisplayName', () => {
