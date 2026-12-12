@@ -560,6 +560,70 @@ recording `pid`, and the device's last-seen address. The installer trusts it
 listening — so a record left behind by a killed session can never point the app
 at a dead host.
 
+#### Prepare a new iOS device — Developer Mode
+
+A device can be paired, trusted and plugged in and still refuse everything.
+`xcrun devicectl list devices` lists it as `available (paired)`, but installing a
+build fails, and the reason is buried:
+
+```
+system: Installing cryptex com.apple.MobileAsset.DDI is disallowed
+        because developer mode is not enabled.
+```
+
+(`xcrun devicectl device info apps` says the same thing as "the developer disk
+image could not be mounted", error 12052.)
+
+**The toggle is not there yet.** Developer Mode is hidden until the device has
+been prepared for development. Apple's documentation: "Developer Mode only
+appears in Settings **if you initiate pairing or if you previously paired the
+device to a Mac**"; and Apple DTS, on exactly this symptom, adds that you "need
+to connect the device to Xcode first so that Xcode can prepare the device for
+development, including making Developer Mode available". A freshly restored or
+newly updated device has nothing to tap, so "open Settings and turn it on"
+fails before it starts.
+
+**Prepare it from the Mac.** Xcode 27 calls this **Device Hub** — the old
+Devices window is gone. Either command below makes Xcode prepare the device;
+the build-system one is enough and needs no GUI:
+
+```bash
+# the device must be unlocked and trusted first
+xcrun devicectl list devices
+
+cd apps/mobile/ios
+xcodebuild -showdestinations -project LanguagePlayer3.xcodeproj -scheme LanguagePlayer3 | grep -i ipad
+
+# or, for the GUI route, then select the device in the sidebar:
+open -a /Applications/Xcode.app/Contents/Applications/DeviceHub.app
+```
+
+**Then on the device:** Settings → **Privacy & Security → Security → Developer
+Mode** → on → **Restart** → after it boots, unlock it, tap **Turn On** on the
+confirmation alert and enter the passcode.
+
+**Verify from the Mac** before trying to install anything:
+
+```bash
+xcrun devicectl device info details --device <udid> --json-output - | grep -i developerMode
+#   "developerModeStatus" : "enabled"
+
+xcrun devicectl device info ddiServices --device <udid>
+#   • contentIsCompatible: true
+```
+
+Once enabled, `devicectl list devices` reports `connected` instead of
+`available (paired)`, and installs proceed. Full walkthrough:
+[SPEC-064 § 2.3](../specs/064-ios-development-build-runbook.md#23-developer-mode-ipad--required).
+
+> The install-a-development-build-first route that some guides give (tap the app
+> icon, accept the alert) **cannot** bootstrap this: installing needs the
+> developer disk image, and the disk image needs Developer Mode. Use Xcode.
+
+Developer Mode is per device and survives reboots. It is a **different** prompt
+from the fingerprint one that UI automation needs on every session — see
+[Drive the device from the Mac](#drive-the-device-from-the-mac).
+
 #### iOS (iPhone/iPad)
 
 Requires: device connected and unlocked, Developer Mode enabled, and the
@@ -1128,6 +1192,7 @@ component is [ADR-0062](../adr/0062-driving-physical-ios-devices.md).
 | Type | `adb shell input text <text>` | Appium `POST /element/{id}/value` |
 | Read the UI | `adb shell uiautomator dump` | Appium `GET /source` (XCUITest accessibility tree) |
 | Logs | `adb logcat` | Metro terminal; the device console is not exposed through adb |
+| Relaunch with the Metro host | `adb shell am force-stop` + `am start` | `lp-device.mjs relaunch` |
 | Extra component | none — adb is enough | **Appium + WebDriverAgent** |
 
 **Android** works with the primitives already shown above
@@ -1192,6 +1257,19 @@ signed onto the device. The tracked entry point is
    automation mode`, and an idle session whose device slept later reports
    `Not authorized for performing UI testing actions` — wake the device and
    start a new session in both cases.
+
+   **If the app lands on a redbox, relaunch it.** Appium launches the app under
+   test itself when the session starts, and that launch carries no arguments — so
+   a Debug build, which takes its Metro host from `-RCT_jsLocation` at launch,
+   comes up on `No script URL provided … unsanitizedScriptURLString = (null)`.
+   The session is healthy; only the app's launch was wrong:
+
+   ```bash
+   node apps/mobile/e2e-device/lp-device.mjs relaunch   # uses .dev-builds/metro-runtime.json
+   ```
+
+   That relaunches with the recorded Metro host, and `tree` then shows the real
+   UI. It is the iOS counterpart of the `adb shell am start` step on Android.
 
 5. **Address elements by `testID`.** React Native forwards `testID` to
    `accessibilityIdentifier`, and XCUITest reports it as the element `name`, so

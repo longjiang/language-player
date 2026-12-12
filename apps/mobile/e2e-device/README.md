@@ -53,6 +53,7 @@ $D tap level-filter-3
 $D type search-input hola
 $D swipe 400 900 400 300     # x1 y1 x2 y2 [durationMs], device points
 $D activate                  # bring the app back to the foreground
+$D relaunch                  # relaunch with the Metro host (fixes the redbox)
 $D quit                      # end the session
 ```
 
@@ -67,6 +68,7 @@ $D quit                      # end the session
 | `type <accessibility-id> <text>` | Focus an element and type into it |
 | `swipe <x1> <y1> <x2> <y2> [ms]` | Swipe between two points |
 | `activate` | Bring the app to the foreground |
+| `relaunch` | Relaunch the app with the recorded Metro host — the fix for the `No script URL provided` redbox |
 | `find <accessibility-id>` | Report presence; exit code 0 / 2 |
 
 ### Selectors are `testID`s
@@ -100,6 +102,7 @@ so a stale file (or a device that went to sleep) fails with
 | `error: No Accounts` / profile "doesn't include the currently selected device" / `CoreDevice was unable to create bookmark data` | Appium or `xcodebuild` ran with a redirected or sandboxed `$HOME` | Start the server with the real `$HOME`; do not copy profiles around |
 | `no such element` on a `testID` that exists in code | Either the element is not on the current screen, or the `testID` is on a wrapper rather than a native view | `tree` to see the actual screen; if it is on screen, move the id to the innermost native view (or use `tapxy`) |
 | `invalid session id` | The session timed out or the server restarted | `quit`, then `session` again |
+| `No script URL provided … unsanitizedScriptURLString = (null)` | Appium launched the Debug build itself, and that launch carries no `-RCT_jsLocation` | `relaunch` |
 
 ## What was verified, and when
 

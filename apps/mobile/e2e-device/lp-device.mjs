@@ -18,6 +18,7 @@
  *   type   <accessibility-id> <text>          focus an element and type into it
  *   swipe  <x1> <y1> <x2> <y2> [ms]           swipe between two points
  *   activate                                  bring the app to the foreground
+ *   relaunch                                  relaunch with the Metro host argument
  *   find   <accessibility-id>                 report whether an element exists
  *
  * Environment:
@@ -30,6 +31,8 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 // ── logging ────────────────────────────────────────────────────────────────
 // Gated by LP_DEVICE_LOG so a scripted run can be silent. Command *results*
@@ -244,6 +247,46 @@ const commands = {
     const { bundle } = requireSession();
     await http("POST", `${sessionUrl()}/appium/device/activate_app`, { bundleId: bundle });
     out(`activated ${bundle}`);
+  },
+
+  /**
+   * A Debug build takes its Metro host from `-RCT_jsLocation` at launch. Appium
+   * launches the app itself when the session starts, and that launch carries no
+   * arguments, so the app comes up on the "No script URL provided" redbox. This
+   * relaunches it with the host that `start-metro.sh` recorded.
+   */
+  async relaunch() {
+    const { udid, bundle } = requireSession();
+    const runtimePath = fileURLToPath(new URL("../../../.dev-builds/metro-runtime.json", import.meta.url));
+    let host = process.env.LP_DEVICE_METRO_HOST;
+    let port = process.env.LP_DEVICE_METRO_PORT;
+    if (!host) {
+      let runtime;
+      try {
+        runtime = JSON.parse(fs.readFileSync(runtimePath, "utf8"));
+      } catch {
+        throw new Error(
+          `no recorded Metro session at ${runtimePath}. Start it with scripts/start-metro.sh, or set LP_DEVICE_METRO_HOST.`
+        );
+      }
+      host = runtime.host;
+      port = port ?? runtime.port;
+    }
+    const location = `${host}:${port ?? 8081}`;
+    // '--' is essential: without it devicectl parses -RCT_jsLocation as its own flag.
+    const result = spawnSync(
+      "xcrun",
+      [
+        "devicectl", "device", "process", "launch",
+        "--terminate-existing", "--device", udid, bundle,
+        "--", "-RCT_jsLocation", location,
+      ],
+      { encoding: "utf8" }
+    );
+    if (result.status !== 0) {
+      throw new Error(`devicectl launch failed: ${(result.stderr || result.stdout || "").trim().slice(0, 300)}`);
+    }
+    out(`relaunched ${bundle} against ${location}`);
   },
 
   async find(args) {

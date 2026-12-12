@@ -54,16 +54,29 @@ present in Expo Go, and the app's bundle id is `ca.zerotohero.go`, not
 
 ### 2.3 Developer Mode (iPad — required)
 
+> **The toggle may not be there yet (verified 2026-12-11, iPadOS 27.2.1).**
+> Developer Mode is hidden until the device has been prepared for development.
+> If **Privacy & Security** has no Developer Mode row, connect the iPad and let
+> Xcode prepare it — `xcodebuild -showdestinations` or Xcode 27's **Device Hub**
+> (`Xcode ▸ Open Developer Tool ▸ Device Hub`, then select the device) — and the
+> row appears. Installing a development build first cannot bootstrap this: the
+> install needs the developer disk image, which needs Developer Mode.
+> Prerequisites, the exact steps, and the two commands that verify the result
+> are in
+> [ARCH-028 § Prepare a new iOS device — Developer Mode](../arch/028-local-development-runbook.md#prepare-a-new-ios-device--developer-mode).
+
 1. On the iPad, open **Settings** (the gray gear icon).
 2. Tap **Privacy & Security** (left sidebar on iPad).
-3. Scroll down to **Developer Mode** (near the bottom).
+3. Scroll down to **Developer Mode** (under **Security**, near the bottom).
 4. Tap the toggle to **ON**.
 5. Tap **Restart** when the dialog asks you to restart.
-6. After the restart, confirm the prompt to enable Developer Mode
-   (enter the passcode if asked).
+6. After the restart, unlock the iPad, confirm the prompt to enable Developer
+   Mode and enter the passcode if asked.
 
 > Without this, Xcode cannot install or launch a development-signed build —
-> the build fails before it even starts.
+> the build fails before it even starts. Verify from the Mac with
+> `xcrun devicectl device info details --device <udid> --json-output -`, which
+> must say `"developerModeStatus" : "enabled"`.
 
 ### 2.4 Register the iPad with your Apple Developer account (Mac)
 
