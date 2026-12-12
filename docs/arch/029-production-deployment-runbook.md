@@ -387,17 +387,26 @@ modified.
 
 **Store record:** App Store Connect app ID `6520385296` · bundle ID
 `ca.zerotohero.go` · full build/QA/upload details in [SPEC-048 § 3](../specs/048-mobile-release-plan.md) ·
-**last upload:** 3.15.0 build 36 → App Store Connect / TestFlight (uploaded
-2026-12-11 from `f56dfe7bd` — the mobile image-reader gallery moved into the
-standard thumbnail sidebar plus the current-thumbnail full-size preview, one
-spinner/highlight while a cloud image downloads, shelf image text and upload-
-failure notices with the multipart `bytes()` upload fix, and the review
-empty-state separator / next-review day i18n fixes; built after a full `expo
-prebuild` + `pod install` because this checkout's `ios/` was stale — see § 4.2
-note 3) ·
-**b36 tester note:** set with `scripts/appstore-beta-note.mjs 3.15.0 36`
-(2026-12-11, read back and verified) ·
-**previous uploads:** 3.14.0 build 35 → TestFlight (uploaded 2026-12-10 from
+**last upload:** 3.16.0 build 37 → App Store Connect / TestFlight (uploaded
+2026-12-11 from `574c8e7b` — the Explore/Media category + locale filters with a
+per-L2 remembered selection (SPEC-140), the Spanish lemma/participle index v4
+and multi-analysis dictionary lookups (SPEC-139), instant unsaving with the
+video name on saved-word review cards, pasted notes opening tokenized in the
+reader, the watch player's orientation/focus fixes, Word List row-height and
+loading fixes (SPEC-126), hidden broken cover images (SPEC-138), and phonetics
+hidden where no reading renders; built after `expo prebuild --platform all`
+cleared both native dirs — see § 4.2 note 3, § 5.2 for the re-applied Android
+signing config, and § 10 for the Xcode 27 `ExpoModulesJSI` archive false
+positive) ·
+**b37 tester note:** set with `scripts/appstore-beta-note.mjs 3.16.0 37`
+(2026-12-11, 2010 chars, read back and verified) ·
+**previous uploads:** 3.15.0 build 36 → TestFlight (uploaded 2026-12-11 from
+`f56dfe7bd` — the mobile image-reader gallery moved into the standard thumbnail
+sidebar plus the current-thumbnail full-size preview, one spinner/highlight
+while a cloud image downloads, shelf image text and upload-failure notices with
+the multipart `bytes()` upload fix, and the review empty-state separator /
+next-review day i18n fixes; note set with `appstore-beta-note.mjs 3.15.0 36`) ·
+3.14.0 build 35 → TestFlight (uploaded 2026-12-10 from
 `b080e318` — mobile PDF reader (ADR-0061), PDF reading position, format-aware
 open-failure message, shelf-download format fix) · 3.13.0 build 34 → TestFlight
 (uploaded 2026-12-09 from `4c811c58` — the unified auth-aware Pro banner
@@ -490,6 +499,22 @@ and verify the embedded bundle contains the production URL and no localhost
 >    release silently lacks `NSMicrophoneUsageDescription` and the ADR-0055
 >    `UISceneConfiguration`, and the latter makes iOS 27 kill the app at
 >    launch. Seen on 3.12.0 (b33), 2026-12-06.
+>
+>    **Every prebuild on this checkout behaves as destructive — assume it, even
+>    without `--clean`.** On 3.16.0 (b37), 2026-12-11,
+>    `npx expo prebuild --platform all --no-install` printed
+>    `Clearing android, ios` / `Cleared android, ios code` and recreated both
+>    projects from the template, so `ios/Pods`, `ios/Podfile.lock`, the
+>    `.xcworkspace`, `android/key.properties`, `android/local.properties` and
+>    the release signing config in `android/app/build.gradle` were all gone
+>    afterwards. Budget for `pod install` (see § 10 for its sandbox and
+>    prebuilt-flavor checks) and for re-creating the Android files per
+>    [SPEC-067 § 3.4](../specs/067-google-play-release-runbook.md#34-configure-release-signing-one-time-per-generated-project):
+>    `key.properties` from `~/.android/lp-upload-credentials.txt`,
+>    `local.properties` with
+>    `sdk.dir=/opt/homebrew/share/android-commandlinetools`, plus the
+>    `keystoreProperties` loader and the `signingConfigs.release` block.
+>    Confirm the AAB is signed with the upload key before uploading.
 
 Release artifacts are **never stored on the Desktop**. They go to the
 repo-local, gitignored temp folder `tmp/release/` (repo root) and are deleted
@@ -747,11 +772,13 @@ TestFlight metadata in § 4.3.1.
 
 **Store record:** Google Play app ID `4975392680448759197` · package
 `ca.zerotohero.go` · full runbook in [SPEC-067](../specs/067-google-play-release-runbook.md) ·
-**last upload:** 3.15.0 (versionCode 36) → Internal testing (2026-12-11,
-published from the console through the Brave MCP browser because the Play API
-still refuses the commit — see § 5.5). **Previous:** 3.14.0 (versionCode 35) →
-Internal testing (2026-12-10, also published from the console). The API path
-has been blocked since b35 by the outstanding foreground-service declaration.
+**last upload:** 3.16.0 (versionCode 37) → Internal testing (2026-12-11,
+published from the console through the Brave MCP browser: the API upload of the
+bundle succeeded, then `edits:commit` returned the foreground-service 403 and a
+retry hit a transient API 503 before that — see § 5.5). **Previous:** 3.15.0
+(versionCode 36) → Internal testing (2026-12-11, also published from the
+console). The API path has been blocked since b35 by the outstanding
+foreground-service declaration.
 
 ### 5.1 Version gate
 
@@ -900,6 +927,14 @@ rules"), in this order:
 
 Do not retry the API commit until the declaration is actually saved; the 403 is
 the declaration, not the bundle.
+
+**Recurred again on 3.16.0 (b37), 2026-12-11**, with one extra wrinkle worth
+knowing: the first API attempt uploaded the bundle and then failed at the track
+step with `Play API 503: The service is currently unavailable` (transient
+Google-side). The retry uploaded the same AAB again cleanly and only then hit
+the same foreground-service 403 at `Committing edit…`, after which the console
+flow above published `37 (3.16.0)` with no FGS error. So a 503 is not the
+declaration — just retry the same command once; a 403 at commit is.
 
 ---
 
@@ -1077,6 +1112,24 @@ node scripts/tag-release.mjs --extension
 
 ### iOS / Transporter
 
+- **On Xcode 27 the archive reports `ARCHIVE FAILED` for a false positive in
+  `expo-modules-jsi` — the archive is still complete, so export it.** Seen on
+  3.16.0 (b37), 2026-12-11 (Xcode 27.2, `expo-modules-jsi` 57.0.4). The
+  `[CP-User] Build ExpoModulesJSI xcframework` phase shells out to a nested
+  `xcodebuild -quiet`; Xcode 27 prints
+  `error: the following command failed with exit code 0 but produced no further
+  output` for a `SwiftCompile` that actually succeeded, and the outer build
+  treats that line as fatal ([expo#50482](https://github.com/expo/expo/issues/50482),
+  fixed upstream in [expo#50587](https://github.com/expo/expo/pull/50587) /
+  [#50483](https://github.com/expo/expo/pull/50483); upgrade
+  `expo-modules-jsi` past 57.0.4 to drop it). Diagnose it before assuming a real
+  failure: the log's only `error:` line is that one, `LanguagePlayer3.app` was
+  built, code-signed and store-validated, and
+  `tmp/release/<archive>.xcarchive` contains the app, `Frameworks/ExpoModulesJSI.framework`
+  freshly built plus its `.dSYM`. Then run the normal
+  `xcodebuild -exportArchive …` — it succeeds (`** EXPORT SUCCEEDED **`) and the
+  IPA verifies and uploads normally. Do **not** burn a build number on a
+  re-archive unless the export fails or the framework is missing.
 - **Xcode 26 ships only a shim.** `xcrun iTMSTransporter` fails with OSStatus
   error `-10661` until the free **Transporter** app is installed (Mac App
   Store). The script prefers
