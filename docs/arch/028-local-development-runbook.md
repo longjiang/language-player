@@ -1114,6 +1114,93 @@ When in doubt, the fix sequence is: (1) confirm `/status` from the phone
 browser, (2) cold-restart the app via adb, (3) read `adb logcat` for the real
 bundle error instead of guessing.
 
+#### Drive the device from the Mac
+
+Installing and launching is only half of "test it on the device". Operating it —
+screenshot, accessibility tree, tap, type — is asymmetric between the platforms,
+and the iOS side is the one that needs an extra component. The choice of that
+component is [ADR-0062](../adr/0062-driving-physical-ios-devices.md).
+
+| | Android | iOS |
+|---|---|---|
+| Screenshot | `adb exec-out screencap -p > /tmp/x.png` | Appium `GET /screenshot` |
+| Tap | `adb shell input tap <x> <y>` | Appium `POST /element/{id}/click`, or a W3C pointer action at a point |
+| Type | `adb shell input text <text>` | Appium `POST /element/{id}/value` |
+| Read the UI | `adb shell uiautomator dump` | Appium `GET /source` (XCUITest accessibility tree) |
+| Logs | `adb logcat` | Metro terminal; the device console is not exposed through adb |
+| Extra component | none — adb is enough | **Appium + WebDriverAgent** |
+
+**Android** works with the primitives already shown above
+([first install](#first-install-over-usb-on-a-xiaomihyperos-device),
+[Metro host](#point-an-android-device-at-the-current-metro-host)): screenshot to
+find a coordinate, then `input tap`. `adb` is not on `PATH` by default; its
+location is in [Android over Wi-Fi](#android-over-wi-fi-no-cable--wireless-debugging).
+
+**iOS has no equivalent shell**, so it needs a WebDriverAgent runner built and
+signed onto the device. The tracked entry point is
+`apps/mobile/e2e-device/` (see its `README.md`); this is what it does by hand.
+
+1. **Check the device is paired and in Developer Mode.** `xcrun devicectl list
+   devices` must show it as `connected`, and the app must already be installed
+   (an iOS dev build — never Expo Go).
+
+2. **Install the tooling outside the workspace** — it is not a project
+   dependency:
+
+   ```bash
+   mkdir -p /tmp/lp-ios-driver && cd /tmp/lp-ios-driver
+   npm init -y && npm i appium@latest
+   APPIUM_HOME=/tmp/lp-ios-driver/.appium ./node_modules/.bin/appium driver install xcuitest
+   ```
+
+3. **Start the server from a shell that has the real `$HOME`.** Appium writes
+   `~/.cache/appium`, and `xcodebuild` reads the developer account, provisioning
+   profiles and keychain from `~/Library`. A redirected or sandboxed `HOME`
+   produces `error: No Accounts`, a profile that "doesn't include the currently
+   selected device", and `CoreDevice was unable to create bookmark data` — all
+   three at once, for this one reason.
+
+   ```bash
+   cd /tmp/lp-ios-driver
+   APPIUM_HOME=/tmp/lp-ios-driver/.appium ./node_modules/.bin/appium server --port 4723 --log /tmp/appium.log
+   ```
+
+4. **Create a session** with the app's bundle id, the signing team, and a WDA
+   runner bundle id of its own (values used successfully on 2026-12-11):
+
+   ```
+   platformName                  iOS
+   appium:automationName         XCUITest
+   appium:udid                   <device udid>
+   appium:bundleId               ca.zerotohero.go
+   appium:xcodeOrgId             9CS9PCBX32
+   appium:xcodeSigningId         Apple Development
+   appium:updatedWDABundleId     ca.zerotohero.wda.runner
+   appium:derivedDataPath        /tmp/lp-ios-driver/DerivedData
+   appium:noReset                true
+   appium:allowProvisioningDeviceRegistration  true
+   ```
+
+   The first session builds, signs, installs and launches WDA (~66 s with a warm
+   DerivedData, minutes when cold). `noReset` attaches to the dev build already
+   on the device rather than reinstalling it.
+
+5. **Address elements by `testID`.** React Native forwards `testID` to
+   `accessibilityIdentifier`, and XCUITest reports it as the element `name`, so
+   the ids SPEC-023 already defines are the selector vocabulary here too —
+   `level-filter-3`, `video-card-first`, `search-input`, `header-search-button`.
+
+**Two things left behind:** the WDA runner stays installed as
+`ca.zerotohero.wda.runner` (uninstall it after a session if the iPad is going
+back to plain manual QA), and a session holds the device until it is quit.
+
+**What not to reach for:** `idb` / `idb_companion` (the companion here is a
+2022 build and drops iOS 27 devices), Maestro (simulator-only — see
+[`apps/mobile/e2e/README.md`](../../apps/mobile/e2e/README.md)), and the
+Xcode 27 MCP bridge (`xcrun mcpbridge` exposes no tools unless Xcode has a
+workspace open). The full comparison is in
+[ADR-0062](../adr/0062-driving-physical-ios-devices.md).
+
 ### Verify
 
 - Metro: `lsof -ti:8081`, bundle line in the terminal

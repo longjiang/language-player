@@ -1,0 +1,112 @@
+# Driving a physical iOS device (Appium + XCUITest)
+
+Operate a real iPhone/iPad from the Mac: screenshot, accessibility tree, tap,
+type, swipe. This is **not** the E2E suite in `../e2e/` — that one is Maestro and
+runs on simulators only. See [ADR-0062](../../../docs/adr/0062-driving-physical-ios-devices.md)
+for why this path exists and what was rejected, and
+[ARCH-028 § Drive the device from the Mac](../../../docs/arch/028-local-development-runbook.md#drive-the-device-from-the-mac)
+for the same procedure in the runbook.
+
+## Prerequisites
+
+1. **A paired device in Developer Mode** with an iOS **development build** of the
+   app already installed (`node scripts/install-dev-build.mjs --device <udid>`).
+   Never Expo Go.
+
+   ```bash
+   xcrun devicectl list devices      # the target must show as "connected"
+   ```
+
+2. **The iPad/iPhone must be awake and unlocked.** UI automation cannot start on
+   a sleeping or lock-screen device — see the troubleshooting table.
+
+3. **An Appium server with the XCUITest driver.** It is tooling, not a project
+   dependency; install it somewhere outside the workspace:
+
+   ```bash
+   mkdir -p /tmp/lp-ios-driver && cd /tmp/lp-ios-driver
+   npm init -y && npm i appium@latest
+   APPIUM_HOME=/tmp/lp-ios-driver/.appium ./node_modules/.bin/appium driver install xcuitest
+
+   # run it with the REAL $HOME — xcodebuild reads the developer account and
+   # provisioning state from ~/Library, and Appium writes ~/.cache/appium
+   APPIUM_HOME=/tmp/lp-ios-driver/.appium ./node_modules/.bin/appium server --port 4723
+   ```
+
+   Verified with Appium 4.1.0 + `appium-xcuitest-driver` 13.9.4 (WebDriverAgent
+   16.x) on Xcode 27.2.
+
+## Use
+
+```bash
+D="node apps/mobile/e2e-device/lp-device.mjs"
+
+$D session --udid <udid>     # first one builds, signs and installs WDA (~66s warm)
+$D tree                      # accessibility tree → /tmp/lp-device-tree.xml
+$D shot /tmp/shot.png        # screenshot
+$D find level-filter-3       # exit 0 = present, 2 = absent, 1 = error
+$D tap level-filter-3
+$D type search-input hola
+$D swipe 400 900 400 300     # x1 y1 x2 y2 [durationMs], device points
+$D activate                  # bring the app back to the foreground
+$D quit                      # end the session
+```
+
+| Command | What it does |
+|---|---|
+| `session [--udid <u>] [--bundle <id>]` | Create a session; writes the state file. The first call builds WDA |
+| `quit` | End the session and remove the state file |
+| `shot [file]` | Screenshot → PNG (default `/tmp/lp-device-shot.png`) |
+| `tree [file]` | XCUITest accessibility tree → XML, prints the named-element count |
+| `tap <accessibility-id>` | Tap an element by `testID` |
+| `tapxy <x> <y>` | Tap a point (device points, half the screenshot pixels on a 2× iPad) |
+| `type <accessibility-id> <text>` | Focus an element and type into it |
+| `swipe <x1> <y1> <x2> <y2> [ms]` | Swipe between two points |
+| `activate` | Bring the app to the foreground |
+| `find <accessibility-id>` | Report presence; exit code 0 / 2 |
+
+### Selectors are `testID`s
+
+React Native forwards `testID` to `accessibilityIdentifier`, which XCUITest
+reports as the element `name`. So the ids SPEC-023 already defines are the
+selector vocabulary here too — `login-email-input`, `video-card-first`,
+`search-input`. Use `tree` to discover them; a `testID` nested inside a wrapper
+that doesn't forward to a native view will not appear.
+
+### Environment
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `LP_DEVICE_SERVER` | `http://127.0.0.1:4723` | Appium URL |
+| `LP_DEVICE_UDID` | — | Device udid for `session` (or use `--udid`) |
+| `LP_DEVICE_TEAM` | `9CS9PCBX32` | Signing team |
+| `LP_DEVICE_STATE` | `<tmp>/lp-device-session.json` | Where the session id is kept |
+| `LP_DEVICE_LOG` | `2` | `0` off, `1` errors, `2` warnings, `3` info |
+
+The session is **stateful**: every command except `session` reads the state file,
+so a stale file (or a device that went to sleep) fails with
+`invalid session id` / `not authorized`. `quit` then `session` again.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `Timed out while enabling automation mode` | The device is asleep or sitting on the lock screen | Wake it and unlock to the home screen, then re-run `session` |
+| `Not authorized for performing UI testing actions` | The screen slept during an idle session | Same — wake the device; the old session is dead, `quit` and recreate |
+| `error: No Accounts` / profile "doesn't include the currently selected device" / `CoreDevice was unable to create bookmark data` | Appium or `xcodebuild` ran with a redirected or sandboxed `$HOME` | Start the server with the real `$HOME`; do not copy profiles around |
+| `no such element` on a `testID` that exists in code | The `testID` is on a wrapper, not a native view | Move it to the innermost native view, or use `tapxy` |
+| `invalid session id` | The session timed out or the server restarted | `quit`, then `session` again |
+
+## What was verified, and when
+
+2026-12-11, iPad Air 11-inch (M4, `iPad16,8`), iPadOS 27.2.1, app
+`ca.zerotohero.go` 3.11.0 (build 32), Xcode 27.2:
+
+- `session`, `tree` (112 elements), `shot`, `find`, `tap` (CEFR filter changed
+  and the feed refetched), `type` (`hola` into `search-input`, read back from the
+  element's value).
+- `tapxy`, `swipe`, `activate`, `quit` use the same W3C/Appium endpoints but were
+  not exercised end-to-end in that run.
+
+Left behind on the device: `ca.zerotohero.wda.runner`, the WDA runner app.
+Uninstall it when the iPad goes back to plain manual QA.
