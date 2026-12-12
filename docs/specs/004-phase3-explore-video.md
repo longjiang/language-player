@@ -31,6 +31,16 @@
 - **`LevelFilter`** — CEFR pill selector: All / A1 / A2 / B1 / B2 / C1 / C2 / Native, color-coded. **Revised 2026-09-07**: adds a **Kids** pill (mutually exclusive with the level pills — selecting it shows recommended kids videos of all levels and clears the level; the feed requests `made_for_kids=1` with no level). The **default** feed sends `made_for_kids=0` so it excludes kids videos — they are only available through the Kids pill. A separate **"Exclude music & entertainment"** toggle below the pills (a shadcn/radix **Switch**, not a checkbox) flips the default feed (which now includes music/entertainment) to the discovery feed (`category_mode=discovery`). The dedicated Music & Entertainment page was removed.
 
   **Revised 2026-12-11 — the filter bar persists per language.** The mutually-exclusive pill (All / level / Kids) and the exclude-music toggle used to be component state and reset on every mount; they now live in the synced settings blob (`settings_v2` → `l2[code].content.explore`, [ARCH-011](../arch/011-settings-architecture.md)), so the choice survives navigation, reload/relaunch, and follows the account across web + mobile. `selection` is `null` (never chosen → the feed still seeds from the profile level), `0` (All), `1`–`7` (level) or `'kids'`; `excludeMusic` is the discovery toggle. When the profile level changes after a level/All pill was chosen, the page re-syncs the selection to the new profile level automatically (Kids mode is independent and is left alone) — preserving the pre-persistence behavior where a remount re-seeded from the saved level. Shared logic lives in `packages/shared/src/explore-filter.ts`; the profile-level change is detected on mount/reload on web and on focus on mobile (the Media screen stays mounted underneath the Profile screen).
+
+  **Revised 2026-12-11 — Category and Locale filters.** A **Filters** toggle next to
+  the exclude-music switch reveals Category and Locale menus (defaults: All categories /
+  All locales). Both are persisted per L2 in the same `content.explore` blob (`category`,
+  `locale`) and are sent to the feed as `categories` / `locale`. While a category is
+  selected the exclude-music switch is disabled and `category_mode` is not sent, so the
+  explicit category is authoritative. The header subtitle line (`msg.find_videos_matched`,
+  plus the captions/Live TV hints on web) was removed. See
+  [SPEC-140](140-explore-and-channel-content-filters.md) for the filter semantics, the
+  `/videos/facets` endpoint, and the category/locale labels added to every video card.
 - **Explore page** — Real data fetching, loading skeleton cards (8-placeholder), error state with retry, empty state with suggestion, "Load More" button with spinner
 - **Unavailable videos** — a video whose YouTube cover image no longer exists (deleted/private) is dropped from the fetched page **before** the grid renders it, by probing the thumbnail's status ([SPEC-138](138-video-unavailability.md)). Applies to every `VideoGrid` surface (Explore, search, channel, my-channels) on web and mobile. A card that is still shown (watch-page queue) renders a muted film-off tile instead of a broken image.
 

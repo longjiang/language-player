@@ -37,6 +37,14 @@ No new backend endpoints are required. Existing Flask endpoints are reused:
 | Videos from subscribed channels | `GET /search-videos?l2=<code>&channelIds=a,b,c&limit=100&sort=-date` |
 | Channel preferences | `GET/PUT /channel-preferences` |
 
+**2026-12-11 (SPEC-140):** each `/channels` row also carries `category` and `locale` — the
+channel's **dominant** values (the category/locale of most of its stored videos, ties broken
+by the lowest category id / alphabetically lowest locale), derived from `youtube_videos` and
+cached per language for 5 minutes. The directory itself is still returned whole; the client
+filters it by those two fields. No new endpoint and no schema change: `youtube_channels` has
+no category or locale column (its `country` is a different granularity). See
+[SPEC-140](140-explore-and-channel-content-filters.md).
+
 Web adds two thin Next.js proxies so pages keep using `/api/...`:
 
 - `GET /api/channels?l2=...` → Flask `/channels`
@@ -69,6 +77,10 @@ cleared or the key changes. A TTL/versioned key is a possible follow-up.
 - Responsive grid of channel cards (thumbnail, title, subscriber/video counts,
   link to `/channel/{channelId}`, `ChannelActionsMenu`)
 - Data from `/api/channels?l2=...`
+- **Filters (SPEC-140):** a "Filters" toggle above the grid reveals Category and
+  Locale menus, populated from the channels' dominant `category`/`locale`. The
+  filter is applied client-side to the already-returned directory; the cards
+  themselves are unchanged.
 
 ### 4.2 Subscribed-content feed (`/my-channels`)
 

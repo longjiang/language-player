@@ -36,6 +36,33 @@ mismatch that is the *root cause* of both jon's fallback and his empty high-leve
 > `_recommend_videos_core` gained a real `_MUSIC_MODE_MIXED` arm (no category filter), and
 > the paginated cache key now includes the mode so mixed ↔ discovery don't cross-contaminate.
 
+> **Contract change 2026-12-11 (SPEC-140 content filters):** GET `/recommend-videos` accepts
+> two more hard filters — `categories` (comma-separated category ids) and `locale` (one
+> locale tag, matched exactly against `youtube_videos.locale`). They are ANDed with every
+> existing predicate (level band, `made_for_kids`, excludes, not-interested channels).
+> An explicit `categories` list **replaces** the `category_mode` predicate (the clients
+> never send both; the precedence keeps a stale client from producing a contradictory,
+> empty feed). The filters are strict: a combination with no matches returns `[]` rather
+> than a relaxed feed.
+>
+> Consequences for the pipeline described below:
+> - `_filter_neighbors` adds `v.category = any(…)` / `v.locale = …`.
+> - `_cold_start_seed` seeds from the most-viewed video **matching the filters**, and
+>   `_cold_start_seed` / `_fallback_neighbors` caches are keyed by the filter combination
+>   (plus `ef` for the neighbor cache).
+> - `_fill_random_in_band` respects the filters, so the random tail can never leak an
+>   off-filter video into a filtered feed.
+> - `_cache_key` includes the sorted categories and the locale; filtered and unfiltered
+>   feeds must not share a page-cache entry.
+> - `_mode_preference_ids` scopes the preference signal to the selected categories (when
+>   the scoped signal is thinner than `R6_MIN_SIGNAL`, the full signal is used and the hard
+>   filter still applies).
+> - The legacy fallback (`_recommend_videos_core`) threads both filters through
+>   `get_videos_from_l2_except` → `content.search_videos`, which already supported them.
+>
+> Nothing else in this spec changes: the HNSW scan, `ef_search`, the strict band and the
+> page-cache TTL are untouched.
+
 All numbers below were verified against the live database on 2026-08-05
 (`verify_recommendation_assessment.py`, `verify_fallback_source.py`, and prior
 `profiling_*.py` scripts).
