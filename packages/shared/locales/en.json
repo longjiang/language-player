@@ -423,6 +423,7 @@
     },
     "filter": {
         "all": "All",
+        "all_categories": "All categories",
         "all_locales": "All Locales",
         "cefr_a1": "A1",
         "cefr_a2": "A2",

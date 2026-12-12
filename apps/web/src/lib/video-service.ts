@@ -3,7 +3,12 @@
  * Used by Server Components in the Next.js App Router.
  */
 
-import type { YouTubeVideo, SubtitleLine } from '@langplayer/shared';
+import type {
+  YouTubeVideo,
+  SubtitleLine,
+  ContentFacets,
+} from '@langplayer/shared';
+import { EMPTY_CONTENT_FACETS } from '@langplayer/shared';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { assetProxyUrl } from '@/lib/asset-proxy';
 import { logerr } from '@/lib/logger';
@@ -69,6 +74,38 @@ export async function getRecommendedVideos(
   } catch (error) {
     logerr('getRecommendedVideos error:', error);
     return { videos: [], total: 0, page: 1, hasMore: false };
+  }
+}
+
+/**
+ * Categories and locales present in a language's catalog (SPEC-140), used to
+ * populate the explore page's filter menus.
+ *
+ * A facets failure must never break the feed: the menus degrade to "All",
+ * which is the same feed the page already showed before the filters existed.
+ */
+export async function getVideoFacets(l2: string): Promise<ContentFacets> {
+  try {
+    const res = await fetch(
+      `${PYTHON_URL}/videos/facets?l2=${encodeURIComponent(l2)}`,
+      { cache: 'no-store' },
+    );
+    if (!res.ok) {
+      logerr('[LP Web] facets: backend error', res.status);
+      return EMPTY_CONTENT_FACETS;
+    }
+    const data = await res.json();
+    return {
+      categories: Array.isArray(data?.categories)
+        ? data.categories.filter((c: unknown): c is number => typeof c === 'number')
+        : [],
+      locales: Array.isArray(data?.locales)
+        ? data.locales.filter((l: unknown): l is string => typeof l === 'string')
+        : [],
+    };
+  } catch (error) {
+    logerr('[LP Web] facets: request failed', error);
+    return EMPTY_CONTENT_FACETS;
   }
 }
 

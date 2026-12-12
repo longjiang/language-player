@@ -411,6 +411,7 @@
     },
     "filter": {
         "all": "Semua",
+        "all_categories": "Semua kategori",
         "all_locales": "Semua Lokal",
         "cefr_a1": "A1",
         "cefr_a2": "A2",

@@ -411,6 +411,7 @@
     },
     "filter": {
         "all": "すべて",
+        "all_categories": "すべてのカテゴリ",
         "all_locales": "すべての地域",
         "cefr_a1": "A1",
         "cefr_a2": "A2",

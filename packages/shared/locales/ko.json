@@ -411,6 +411,7 @@
     },
     "filter": {
         "all": "전체",
+        "all_categories": "모든 카테고리",
         "all_locales": "모든 위치",
         "cefr_a1": "A1",
         "cefr_a2": "A2",

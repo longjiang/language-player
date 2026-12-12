@@ -4,9 +4,15 @@ import { useCallback, useState } from 'react';
 import Link from 'next/link';
 import { Play, Eye, Clock, Film } from 'lucide-react';
 import type { YouTubeVideo } from '@langplayer/shared';
-import { getLevelFromDifficulty, formatNumericLevel, primaryScale } from '@langplayer/shared';
+import {
+  getLevelFromDifficulty,
+  formatNumericLevel,
+  primaryScale,
+  youTubeCategoryLabel,
+} from '@langplayer/shared';
 import { levelBgClass } from '@/lib/level-colors';
 import { youtubeThumbnail } from '@/lib/video-service';
+import { displayLanguageName } from '@/lib/language-data';
 import { useLanguage } from '@/providers/language-provider';
 import { useVideoPlayer } from '@/providers/video-player-provider';
 import { useT } from '@/hooks/use-t';
@@ -65,6 +71,16 @@ export function VideoCard({ video, videos, queueType, layout = 'card', isActive,
   const level = getLevelFromDifficulty(video.difficulty, profiles?.[l2.code]);
   const duration = formatDuration(video.duration);
   const views = formatViews(video.views, l1.code);
+  // SPEC-140: the card names the video's category and locale as plain text
+  // next to the views. Both are resolved at render time, so the labels follow
+  // the interface language without a refetch; missing values render nothing.
+  const categoryLabel =
+    video.category != null
+      ? youTubeCategoryLabel(Number(video.category), t, (id) =>
+          t('label.category_n', { n: id }),
+        )
+      : null;
+  const localeLabel = video.locale ? displayLanguageName(video.locale, l1.code) : null;
 
   const handleClick = useCallback(
     (e: React.MouseEvent) => {
@@ -112,9 +128,21 @@ export function VideoCard({ video, videos, queueType, layout = 'card', isActive,
         <p className={`truncate text-xs font-medium ${isActive ? 'text-primary' : ''}`}>
           {video.title ?? t('label.untitled_video')}
         </p>
-        <div className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
-          {duration && <span>{duration}</span>}
-          {views && <span>{views}</span>}
+        <div className="mt-0.5 flex items-center gap-1.5 overflow-hidden text-xs text-muted-foreground">
+          {duration && <span className="shrink-0">{duration}</span>}
+          {views && <span className="shrink-0">{views}</span>}
+          {categoryLabel && (
+            <>
+              <span className="shrink-0" aria-hidden="true">·</span>
+              <span className="truncate">{categoryLabel}</span>
+            </>
+          )}
+          {localeLabel && (
+            <>
+              <span className="shrink-0" aria-hidden="true">·</span>
+              <span className="truncate">{localeLabel}</span>
+            </>
+          )}
         </div>
       </div>
       {showActionsMenu && <ChannelActionsMenu channelId={video.channel_id} video={video} />}
@@ -164,15 +192,27 @@ export function VideoCard({ video, videos, queueType, layout = 'card', isActive,
           </h3>
           {showActionsMenu && <ChannelActionsMenu channelId={video.channel_id} video={video} />}
         </div>
-        <div className="mt-1.5 flex items-center gap-3 text-xs text-muted-foreground">
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           {views && (
-            <span className="flex items-center gap-1">
+            <span className="flex shrink-0 items-center gap-1">
               <Eye className="h-3 w-3" />
               {views}
             </span>
           )}
+          {categoryLabel && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="min-w-0 truncate">{categoryLabel}</span>
+            </>
+          )}
+          {localeLabel && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="min-w-0 truncate">{localeLabel}</span>
+            </>
+          )}
           {duration && (
-            <span className="flex items-center gap-1">
+            <span className="flex shrink-0 items-center gap-1">
               <Clock className="h-3 w-3" />
               {duration}
             </span>

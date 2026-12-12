@@ -411,6 +411,7 @@
     },
     "filter": {
         "all": "Todo",
+        "all_categories": "Todas las categorías",
         "all_locales": "Todas las ubicaciones",
         "cefr_a1": "A1",
         "cefr_a2": "A2",

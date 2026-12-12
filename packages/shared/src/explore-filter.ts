@@ -152,6 +152,21 @@ export function isExcludeMusicOverridden(
   return explore.category != null;
 }
 
+/**
+ * Categories and locales present in one language's catalog (SPEC-140).
+ *
+ * `GET /videos/facets` returns them most-common-first; the explore filter
+ * menus render them in that order and fall back to "All" when the list is
+ * empty (e.g. the facets request failed).
+ */
+export interface ContentFacets {
+  categories: number[];
+  locales: string[];
+}
+
+/** An empty facet set — the safe value while loading or after a failure. */
+export const EMPTY_CONTENT_FACETS: ContentFacets = { categories: [], locales: [] };
+
 /** Whether a SPEC-140 filter is narrowing the feed (drives the empty state). */
 export function hasContentFilters(explore: ExploreFilterSettings): boolean {
   return explore.category != null || explore.locale != null;

@@ -411,6 +411,7 @@
     },
     "filter": {
         "all": "Tous",
+        "all_categories": "Toutes les catégories",
         "all_locales": "Tous les pays",
         "cefr_a1": "A1",
         "cefr_a2": "A2",

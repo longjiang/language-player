@@ -204,6 +204,31 @@ user left it and simply has no effect while a category is selected).
 Category and locale *values* need no new keys: category names come from the
 existing `category.*` keys and locale names from `Intl.DisplayNames`.
 
+## Implementation
+
+### Shared (`packages/shared`)
+
+| File | Change |
+|---|---|
+| `src/explore-filter.ts` | `ExploreFilterSettings.category` / `.locale` (+ defaults, normalization), `exploreFeedFilters` (the authoritative-category rule), `isExcludeMusicOverridden`, `hasContentFilters`, and the `ContentFacets` type + `EMPTY_CONTENT_FACETS`. |
+| `src/explore-filter.test.ts` | Normalization, the no-cross-field-coercion rule, and every `exploreFeedFilters` combination. |
+
+### Web (`apps/web`)
+
+| File | Change |
+|---|---|
+| `src/app/api/videos/facets/route.ts` | **New** proxy → Flask `/videos/facets`. Covered by the existing `/api/videos` middleware bypass. |
+| `src/lib/video-service.ts` | `getVideoFacets(l2)`; a facets failure logs and returns `EMPTY_CONTENT_FACETS` so the feed still renders. |
+| `src/components/video/content-filter-bar.tsx` | **New** "Filters" toggle + Category/Locale panel. Renders as a fragment so the toggle joins the caller's row and the `w-full` panel wraps below it. Uses the shadcn `Select` (same primitive as the TV-shows toolbar). Lists a saved value even when it is no longer in the facets, so it can still be cleared. |
+| `src/app/[l1]/[l2]/explore/page.tsx` | Removed the subtitle line; reads/writes `category` + `locale`; disables the exclude-music switch while a category is selected; loads facets; passes both filters to `useVideos`. |
+| `src/hooks/use-videos.ts` | `category` / `locale` options, request params (`categories`, `locale`) and cache-key components. |
+| `src/components/video/video-card.tsx` | Category and locale labels after the views in both layouts (`·`-separated, plain text, omitted when absent). |
+
+### Backend (`zerotohero-python-server`, commit `c22a369`)
+
+`app_recommendations.py`, `routes/video.py`, `utils_content.py` and
+`test_video_filters.py` — see § API and § Vector path above.
+
 ## Testing
 
 - **Backend unit tests** (`zerotohero-python-server/test_video_filters.py`):

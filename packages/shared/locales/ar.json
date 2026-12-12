@@ -411,6 +411,7 @@
     },
     "filter": {
         "all": "الكل",
+        "all_categories": "جميع الفئات",
         "all_locales": "جميع المواقع",
         "cefr_a1": "A1",
         "cefr_a2": "A2",

@@ -411,6 +411,7 @@
     },
     "filter": {
         "all": "Tất cả",
+        "all_categories": "Tất cả danh mục",
         "all_locales": "Tất cả khu vực",
         "cefr_a1": "A1",
         "cefr_a2": "A2",

@@ -411,6 +411,7 @@
     },
     "filter": {
         "all": "Alles",
+        "all_categories": "Alle categorieën",
         "all_locales": "Alle talen",
         "cefr_a1": "A1",
         "cefr_a2": "A2",

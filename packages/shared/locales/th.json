@@ -411,6 +411,7 @@
     },
     "filter": {
         "all": "ทั้งหมด",
+        "all_categories": "ทุกหมวดหมู่",
         "all_locales": "ทุกภาษา",
         "cefr_a1": "A1",
         "cefr_a2": "A2",

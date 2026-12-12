@@ -411,6 +411,7 @@
     },
     "filter": {
         "all": "All",
+        "all_categories": "Все категории",
         "all_locales": "Все регионы",
         "cefr_a1": "A1",
         "cefr_a2": "A2",

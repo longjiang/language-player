@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef, useCallback, useState } from 'react';
 import { useLanguage } from '@/providers/language-provider';
 import { useT } from '@/hooks/use-t';
 import { useProgress } from '@/hooks/use-progress';
@@ -8,6 +8,7 @@ import { useExploreCache } from '@/providers/explore-cache-provider';
 import { useSettingsContext } from '@/providers/settings-provider';
 import { VideoGrid } from '@/components/video/video-grid';
 import { LevelFilter } from '@/components/video/level-filter';
+import { ContentFilterBar } from '@/components/video/content-filter-bar';
 import { StreamingExtensionBanner } from '@/components/promo/streaming-extension-banner';
 import { useVideos } from '@/hooks/use-videos';
 import { AlertCircle, Loader2 } from 'lucide-react';
@@ -16,10 +17,14 @@ import { Switch } from '@/components/ui/switch';
 import { languageName, baseCode } from '@/lib/language-data';
 import { log } from '@/lib/logger';
 import {
+  EMPTY_CONTENT_FACETS,
+  exploreFeedFilters,
+  isExcludeMusicOverridden,
   needsProfileLevelResync,
   resolveExploreSelection,
   selectionForLevel,
   withExploreSelection,
+  type ContentFacets,
   type ExploreFilterSettings,
   type ExplorePillSelection,
 } from '@langplayer/shared';
@@ -70,6 +75,59 @@ export default function ExplorePage() {
     [l2Code, writeExplore],
   );
 
+  // ── SPEC-140 category / locale filters ─────────────────────────
+  const handleCategory = useCallback(
+    (category: number | null) => {
+      log('[LP Web] explore: category filter', { l2: l2Code, category });
+      writeExplore({ category });
+    },
+    [l2Code, writeExplore],
+  );
+
+  const handleLocale = useCallback(
+    (locale: string | null) => {
+      log('[LP Web] explore: locale filter', { l2: l2Code, locale });
+      writeExplore({ locale });
+    },
+    [l2Code, writeExplore],
+  );
+
+  // The menus are populated from the catalog, not from a static YouTube list:
+  // offering a category (or locale) this language has no videos for would
+  // always produce an empty feed. A failed request leaves them at "All".
+  const [facets, setFacets] = useState<ContentFacets>(EMPTY_CONTENT_FACETS);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/videos/facets?l2=${encodeURIComponent(l2Code)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        const next: ContentFacets = {
+          categories: Array.isArray(data.categories) ? data.categories : [],
+          locales: Array.isArray(data.locales) ? data.locales : [],
+        };
+        log('[LP Web] explore: facets loaded', {
+          l2: l2Code,
+          categories: next.categories.length,
+          locales: next.locales,
+        });
+        setFacets(next);
+      })
+      .catch(() => {
+        // Menus stay at "All"; the feed itself is unaffected.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [l2Code]);
+
+  // A selected category is authoritative: `exploreFeedFilters` suppresses the
+  // coarse exclude-music mode for the request without erasing the stored
+  // preference.
+  const feedFilters = exploreFeedFilters(explore);
+  const excludeMusicOverridden = isExcludeMusicOverridden(explore);
+
   // The profile level changed elsewhere (Settings, level test, another
   // device): keep the chosen level filter in sync. Before the filter was
   // persisted the page re-seeded from the saved level on every mount, which is
@@ -97,7 +155,9 @@ export default function ExplorePage() {
     cache: exploreCache,
     defer: deferFetch,
     madeForKids: kids,
-    excludeMusic: explore.excludeMusic,
+    excludeMusic: feedFilters.excludeMusic,
+    category: feedFilters.category,
+    locale: feedFilters.locale,
   });
 
   // ── Infinite scroll ─────────────────────────────────────────────
@@ -122,16 +182,12 @@ export default function ExplorePage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8">
-      {/* Header */}
+      {/* Header — title only. The former subtitle line restated what the
+          filter bar below already does (SPEC-140). */}
       <div className="mb-6">
         <h1 className="text-3xl font-bold">
           {t('msg.explore_media_for', { l2: languageName(l2.code, l1.code) })}
         </h1>
-        <p className="mt-1 text-muted-foreground">
-          {t('msg.find_videos_matched')} •{' '}
-          {l2.has.youtube ? t('msg.youtube_captions') : t('msg.translated_subtitles')}
-          {l2.has.liveTV ? ` • ${t('msg.live_tv_available')}` : ''}
-        </p>
       </div>
 
       {/* Level filter + Kids pill (kids & levels mutually exclusive) */}
@@ -143,20 +199,32 @@ export default function ExplorePage() {
           where the learner is choosing what to watch. Dismissible for good. */}
       <StreamingExtensionBanner />
 
-      {/* Exclude music & entertainment toggle (below the pills) — a shadcn/radix
-          Switch, not a checkbox. */}
-      <div className="mb-6 flex items-center gap-2">
+      {/* Exclude music & entertainment toggle + Filters (SPEC-140), below the
+          pills. The toggle is a shadcn/radix Switch, not a checkbox. */}
+      <div className="mb-6 flex flex-wrap items-center gap-2">
         <Switch
           id="exclude-music-switch"
           checked={explore.excludeMusic}
           onCheckedChange={handleExcludeMusic}
+          disabled={excludeMusicOverridden}
         />
         <label
           htmlFor="exclude-music-switch"
-          className="cursor-pointer select-none text-sm text-muted-foreground"
+          className={`select-none text-sm ${
+            excludeMusicOverridden
+              ? 'cursor-not-allowed text-muted-foreground/50'
+              : 'cursor-pointer text-muted-foreground'
+          }`}
         >
           {t('filter.exclude_music_and_entertainment')}
         </label>
+        <ContentFilterBar
+          category={explore.category}
+          locale={explore.locale}
+          facets={facets}
+          onCategoryChange={handleCategory}
+          onLocaleChange={handleLocale}
+        />
       </div>
 
       {/* Loading — first load */}

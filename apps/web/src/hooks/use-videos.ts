@@ -22,6 +22,10 @@ interface UseVideosOptions {
   madeForKids?: boolean;
   /** When true, exclude music & entertainment (category_mode=discovery). */
   excludeMusic?: boolean;
+  /** SPEC-140: only this YouTube category id (`categories` on the wire). */
+  category?: number;
+  /** SPEC-140: only this locale tag (matched exactly against `locale`). */
+  locale?: string;
 }
 
 interface UseVideosResult {
@@ -39,13 +43,18 @@ function cacheKey(
   endpoint: string,
   madeForKids?: boolean,
   excludeMusic?: boolean,
+  category?: number,
+  locale?: string,
 ): string {
-  const base = `${l2}:${level ?? 'all'}:${madeForKids ? 'kids' : 'allAges'}:${excludeMusic ? 'noMusic' : 'mixed'}`;
+  // SPEC-140: the category/locale filters are part of the identity of a feed,
+  // so restoring a cached page can never show a different filter's videos.
+  const filters = `${category ?? 'allCats'}:${locale ?? 'allLocales'}`;
+  const base = `${l2}:${level ?? 'all'}:${madeForKids ? 'kids' : 'allAges'}:${excludeMusic ? 'noMusic' : 'mixed'}:${filters}`;
   return endpoint === '/api/videos/recommend' ? base : `${endpoint}:${base}`;
 }
 
-export function useVideos({ l2, level, pageSize = 12, cache, defer, endpoint = '/api/videos/recommend', madeForKids, excludeMusic }: UseVideosOptions): UseVideosResult {
-  const key = cacheKey(l2, level, endpoint, madeForKids, excludeMusic);
+export function useVideos({ l2, level, pageSize = 12, cache, defer, endpoint = '/api/videos/recommend', madeForKids, excludeMusic, category, locale }: UseVideosOptions): UseVideosResult {
+  const key = cacheKey(l2, level, endpoint, madeForKids, excludeMusic, category, locale);
 
   // Restore from cache on mount / level change if available
   const [videos, setVideos] = useState<YouTubeVideo[]>(() => {
@@ -87,6 +96,9 @@ export function useVideos({ l2, level, pageSize = 12, cache, defer, endpoint = '
         // kids videos (made_for_kids=1) and drops the level to show all levels.
         params.set('category_mode', excludeMusic ? 'discovery' : 'mixed');
         params.set('made_for_kids', madeForKids ? '1' : '0');
+        // SPEC-140 content filters — hard filters on the recommendation call.
+        if (category != null) params.set('categories', String(category));
+        if (locale) params.set('locale', locale);
 
         const res = await fetch(`${endpoint}?${params}`);
         if (!res.ok) throw new Error(`Failed to load videos (${res.status})`);
@@ -121,7 +133,7 @@ export function useVideos({ l2, level, pageSize = 12, cache, defer, endpoint = '
         setLoading(false);
       }
     },
-    [l2, level, pageSize, cache, key, endpoint, madeForKids, excludeMusic],
+    [l2, level, pageSize, cache, key, endpoint, madeForKids, excludeMusic, category, locale],
   );
 
   // Need to track the current key for the fetchEffect

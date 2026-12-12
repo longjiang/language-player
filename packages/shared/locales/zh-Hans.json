@@ -403,6 +403,7 @@
     },
     "filter": {
         "all": "全部",
+        "all_categories": "所有类别",
         "all_locales": "所有地区",
         "cefr_a1": "A1",
         "cefr_a2": "A2",
