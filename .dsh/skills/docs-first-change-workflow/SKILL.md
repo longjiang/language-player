@@ -119,13 +119,18 @@ Before each commit:
 
 1. Re-check the item's acceptance criteria; finish it rather than committing
    something "mostly done".
-2. Run the required checks for what you touched: `npx turbo typecheck`, and
-   `npm run build:check -w apps/web` when web code changed. Do not run a
-   production/native build without explicit consent (`AGENTS.md` § Commands).
+2. Follow [AGENTS.md § Pre-commit verification](../../../AGENTS.md#pre-commit-verification).
+   Automatically run `npx turbo typecheck`, ESLint on changed lintable files,
+   relevant unit tests, and `git diff --check`. Run `npm run check:docs` for docs.
+   Fast checks need no confirmation. Skip build prompts for routine changes.
+   Require `npm run build:check -w apps/web` only for build-sensitive changes
+   listed there, web release preparation, or an explicit request. Production
+   and native builds, including the isolated web check, require explicit
+   consent. Honor consent already given.
 3. Inspect `git status` and `git diff`; stage only files belonging to this
    item and leave unrelated work-in-progress unstaged.
 4. Include the rule-2 documentation change in the same commit.
-5. Never push.
+5. Run `git diff --cached --check` on the staged item. Never push.
 
 Rules:
 

@@ -100,10 +100,19 @@ npx turbo typecheck           # Type-check all (safe with dev running)
 npm run build:check -w apps/web  # Safe build check (uses isolated .next-check/, safe with dev running)
 ```
 
-**⚠️ Builds require explicit, clarified consent — and never rebuild if a usable build already exists.**
+#### Pre-commit verification
+
+- **Run fast checks automatically before every commit, without asking for confirmation.** Run `npx turbo typecheck` from the root, ESLint on changed lintable files using their workspace config, relevant unit tests, and `git diff --check`. Check staged changes with `git diff --cached --check` before committing. Run independent checks concurrently where practical. For documentation changes also run `npm run check:docs`.
+- **Skip the isolated web build for routine changes** such as UI feedback, translations, and review logic. Do not request build approval for these changes.
+- **Require `npm run build:check -w apps/web`** for web release preparation, an explicit request, or changes affecting Next.js configuration, web dependencies or build tooling, routing or middleware, server/client boundaries, static generation, server rendering, global CSS, or bundling. Assess the effect of the change, including shared code. Editing a page component alone does not change routing.
+- The isolated check runs a production build. When required, obtain explicit consent unless already granted. Report which checks ran and any gaps. Resolve failures before committing.
+
+#### Build consent
+
+**Production and native builds require explicit consent. Reuse a suitable existing build whenever possible.**
 
 - **Never build or rebuild unless the user explicitly asks.** Builds take 15–20+ minutes and block the user's machine. This includes `npx expo run:ios`, `npx expo run:android`, `npx expo prebuild`, `npx turbo build`, `npm run build`, `npx next build`, and any other command that triggers a native or production build. When a build is needed, tell the user the command to run and wait for them to confirm it succeeded.
-- **Before building, confirm the target explicitly.** Ask whether the user wants a simulator build (`Debug-iphonesimulator`) or a device build (`Debug-iphoneos`), and which device if physical. One binary cannot serve both: a simulator build cannot be installed on a device, and a device build cannot run in the simulator. Never build until the user clarifies.
+- **Before building for iOS, confirm the target explicitly.** Ask whether the user wants a simulator build (`Debug-iphonesimulator`) or a device build (`Debug-iphoneos`), and which device if physical. One binary cannot serve both: a simulator build cannot be installed on a device, and a device build cannot run in the simulator. Never build until the user clarifies.
 - **The dev-build pipeline is ARCH-028 / SPEC-076 — use it, don't improvise.** Mobile dev (Debug) builds are built, recorded, and retained through the **unified build ledger** (`docs/versioning/build-ledger.md`, one row per commit, artifacts under the gitignored `.dev-builds/`). Use:
   - `node scripts/dev-build.mjs <ios-sim|ios-device|android>` — the tracked way to make a Debug build (Metro-connected, Debug config only, refuses a dirty git tree, bakes `ip.txt` on device builds, records a ledger row, retains only the 3 most recent dev builds, `--keep N`/`--allow-dirty`/`--dry-run`).
   - `node scripts/verify-dev-build.mjs <N|latest>` — prove what a build mirrors (re-hash vs ledger, `ip.txt`, embedded commit, commit exists in git).
@@ -452,7 +461,7 @@ Sidebar category names (Media, Reading, Vocab, etc.) are translated via `title.{
   `node_modules/@next/swc-linux-x64-gnu`, and `node_modules/@turbo/linux-64`
   are still present before committing, or Netlify's Linux build will fail.
 - Never edit files in `zerotohero-nuxt/`, `language-player-3/`, or `apps/mobile-go-legacy/` — they are reference-only
-- Always do a type check with `npx turbo typecheck` and build check with `npm run build:check -w apps/web` before committing. Never push.
+- Follow [Pre-commit verification](#pre-commit-verification) for every task item. Never push.
 
 ### Debugging & Verification
 
