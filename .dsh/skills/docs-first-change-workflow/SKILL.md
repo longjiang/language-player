@@ -1,14 +1,13 @@
 ---
 name: docs-first-change-workflow
-description: Carry out a change by first reading the repository's ADRs, specs, and architecture docs; warn before implementing anything they contradict, propose documentation updates for undocumented changes, ask clarifying questions, commit after each task item, and add logging in order to obtain real diagnostic logs.
-whenToUse: Use when implementing, modifying, or debugging behavior in this repository, or whenever a request could touch a documented decision, specification, or architectural boundary.
+description: Use for every code change in the Language Player monorepo, including features, refactors, fixes, and debugging. Review governing docs before the first edit, resolve conflicts and gaps with the user, diagnose with logs, and verify and commit each task item separately.
 ---
 
 # Docs-first change workflow
 
 Apply these rules in order. They are not a checklist to run at the end:
 documentation review happens **before the first edit**, and a commit closes each
-task item.
+task item. When debugging, apply rule 5 during the item, before the fix and commit.
 
 ## 1. Read the relevant documentation before touching code
 
@@ -155,13 +154,13 @@ changing it. `AGENTS.md` § Debugging & Verification applies.
    debugging traces; reserve `logwarn()`/`logerr()` for real errors that need a
    stack trace and flag them with `// non-info-level: <reason — stack trace
    needed>`.
-3. **Log the actual value**, not a guess:
-   `log('[LP Web] response keys:', Object.keys(res), JSON.stringify(res).slice(0, 200))`.
+3. **Log the actual values** needed to distinguish branches. Exclude secrets and
+   personal data. For example, `log('[LP Web] result count', results.length)`.
 4. **Confirm from the logs before fixing.** Do not change behavior on a
    hypothesis the logs have not confirmed. After the fix, re-check the same
    logs before calling it done.
-5. **Then ask the user for the logs** — after the instrumentation exists, not
-   instead of it. Give the exact reproduction steps, the level to enable
+5. **Request logs only if you cannot observe them yourself.** Instrument first,
+   then collect evidence before fixing. Give the exact reproduction steps, the level to enable
    (`NEXT_PUBLIC_LOG_LEVEL=3`, `EXPO_PUBLIC_LOG_LEVEL=3`, or `setLogLevel(3)`),
    the console filter (Verbose/All), and the specific lines to send. For long
    sessions, tee output to a file (e.g. `/tmp/metro.log`) so history survives.
