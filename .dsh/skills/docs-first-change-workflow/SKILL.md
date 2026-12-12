@@ -1,11 +1,17 @@
 ---
 name: docs-first-change-workflow
-description: Use for every code change in the Language Player monorepo, including features, refactors, fixes, and debugging. Review governing docs before the first edit, resolve conflicts and gaps with the user, diagnose with logs, and verify and commit each task item separately.
+description: Use for every code change in the Language Player monorepo, including features, refactors, fixes, and debugging. Also use for physical iPad testing or control through Appium following ARCH-028. Review governing docs before the first edit, resolve conflicts and gaps with the user, diagnose with logs, and verify and commit each task item separately.
 ---
 
 # Docs-first change workflow
 
-Apply these rules in order. They are not a checklist to run at the end:
+For **any physical iPad task**, first read and follow
+[ARCH-028 § iPad 10 quick start](../../../docs/arch/028-local-development-runbook.md#ipad-10-quick-start).
+Use the tracked Appium helper even when standalone discovery fails over Wi-Fi.
+For a test-only request, report the observed result and clean up the session.
+No edit or commit is needed.
+
+For code changes, apply these rules in order. They are not a checklist to run at the end:
 documentation review happens **before the first edit**, and a commit closes each
 task item. When debugging, apply rule 5 during the item, before the fix and commit.
 
@@ -129,11 +135,10 @@ Before each commit:
    consent. Honor consent already given.
 3. Test the changed flow on each affected platform, including both when
    shared code affects both. Verify the running version includes the change.
-   - **Mobile:** Run `xcrun devicectl list devices`. When **iPad 10** is
-     available, select it by its current UDID and verify the target before
-     interacting. Follow [the physical device guide](../../../apps/mobile/e2e-device/README.md)
-     (ADR-0062, ARCH-028). Reuse the installed development build and Metro
-     session when suitable. Build consent rules still apply.
+   - **Mobile:** Test on **iPad 10** when available. Follow the ARCH-028
+     quick start above before declaring the device unavailable. Verify the
+     current UDID and app screen, exercise the change, then run the helper's
+     `quit` command. Reuse suitable builds and Metro. Build consent still applies.
    - **Web:** Test in **Brave through the ChatGPT browser extension**.
      Discover the current connection by family `brave` and type `extension`.
      Use its browser tab API to inspect and exercise the local app. Never

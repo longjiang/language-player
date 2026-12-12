@@ -1201,9 +1201,52 @@ component is [ADR-0062](../adr/0062-driving-physical-ios-devices.md).
 find a coordinate, then `input tap`. `adb` is not on `PATH` by default; its
 location is in [Android over Wi-Fi](#android-over-wi-fi-no-cable--wireless-debugging).
 
-**iOS has no equivalent shell**, so it needs a WebDriverAgent runner built and
-signed onto the device. The tracked entry point is
-`apps/mobile/e2e-device/` (see its `README.md`); this is what it does by hand.
+##### iPad 10 quick start
+
+Use the [tracked Appium CLI](../../apps/mobile/e2e-device/README.md) first.
+This path was verified on the physical iPad 10 over Wi-Fi on 2026-12-12.
+It keeps UI actions in Appium as required by [ADR-0062](../adr/0062-driving-physical-ios-devices.md).
+
+1. From the repo root, run `xcrun devicectl list devices`. Match the connected
+   **iPad 10** by name and model. Copy its hardware UDID, even when another
+   iPad is connected. Check that the installed development build and running
+   Metro session serve the intended change. Follow the build consent rules
+   in AGENTS.md before any build, including a first wired WDA build.
+2. Check `curl -fsS http://127.0.0.1:4723/status`. Reuse a healthy local
+   Appium server. If absent, use setup step 3 below in a separate terminal.
+   Check for the existing installation in `/tmp/lp-ios-driver` before installing.
+   If the sandbox blocks device services or localhost, request the necessary
+   access and retry before diagnosing a device failure.
+3. Ask the user to keep the iPad unlocked and approve the automation prompt
+   when it appears. Replace the placeholder and keep the same state path
+   across commands, including when running in separate shells.
+
+   ```bash
+   D=apps/mobile/e2e-device/lp-device.mjs
+   RUN=$(mktemp -d)
+   export LP_DEVICE_STATE="$RUN/session.json"
+   LP_DEVICE_LOG=3 node "$D" session --udid '<hardware-udid>'
+   node "$D" tree "$RUN/tree.xml"
+   node "$D" shot "$RUN/screen.png"
+   ```
+
+4. Inspect the tree or screenshot for Language Player and the expected screen
+   before tapping. Prefer `tap <testID>`. Recheck the UI after each action.
+   If Metro is missing from the launch arguments, follow the redbox recovery
+   below. Restore temporary settings and test data.
+5. Always run `node "$D" quit` after a successful session, even if a test
+   fails. Stop only an Appium server you started for this task. Leave shared
+   services and installed apps intact.
+
+**If Appium reports an unknown UDID or missing tunnel registry**, check
+whether Xcode sees the device. On Wi-Fi, use the current helper's `session`
+command. It supplies `appium:webDriverAgentUrl` via CoreDevice automatically.
+A raw Appium discovery failure alone does not establish that the iPad is
+unavailable. Do not hardcode an old tunnel address, switch to direct WDA
+commands, or rebuild to resolve discovery. For a helper failure, check the
+runner log and transport-specific troubleshooting in step 4 below.
+
+##### Physical iOS setup and troubleshooting
 
 1. **Check the device is paired and in Developer Mode** — and that its
    **Settings → Developer → Enable UI Automation** toggle is on. That toggle is
@@ -1231,11 +1274,11 @@ signed onto the device. The tracked entry point is
 
    ```bash
    cd /tmp/lp-ios-driver
-   APPIUM_HOME=/tmp/lp-ios-driver/.appium ./node_modules/.bin/appium server --port 4723 --log /tmp/appium.log
+   APPIUM_HOME=/tmp/lp-ios-driver/.appium ./node_modules/.bin/appium server --address 127.0.0.1 --port 4723 --log /tmp/appium.log
    ```
 
-4. **Create a session** with the app's bundle id, the signing team, and a WDA
-   runner bundle id of its own (values used successfully on 2026-12-11):
+4. **Use the quick start for session creation.** The following wired
+   capabilities are for reference when diagnosing standard discovery:
 
    ```
    platformName                  iOS
@@ -1325,9 +1368,7 @@ signed onto the device. The tracked entry point is
    the ids SPEC-023 already defines are the selector vocabulary here too —
    `level-filter-3`, `video-card-first`, `search-input`, `header-search-button`.
 
-**Two things left behind:** the WDA runner stays installed as
-`ca.zerotohero.wda.runner` (uninstall it after a session if the iPad is going
-back to plain manual QA), and a session holds the device until it is quit.
+The signed WDA runner stays installed for reuse. End the session with `quit`.
 
 **What not to reach for:** `idb` / `idb_companion` (the companion here is a
 2022 build and drops iOS 27 devices), Maestro (simulator-only — see
