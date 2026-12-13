@@ -313,7 +313,7 @@ export default function WatchHistoryScreen() {
                     ) : null}
                     {dateStr ? <Text className="text-xs text-muted-foreground">{dateStr}</Text> : null}
                     {progressPct > 0 ? (
-                      <Text className="text-xs font-medium text-primary">{t('msg.watched_progress', { pct: progressPct })}</Text>
+                      <Text className="text-xs font-medium text-primary">{t('msg.watched_progress', { pct: `${progressPct}%` })}</Text>
                     ) : null}
                   </View>
                 </View>
