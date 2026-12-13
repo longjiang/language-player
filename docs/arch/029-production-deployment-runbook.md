@@ -236,6 +236,13 @@ Run each command and stop on failure. If `git pull` conflicts with local
 changes, inspect before discarding anything — the checkout may contain
 server-only config (`.env`) that must be preserved.
 
+> **The server's `.env` must carry `REMOTE_CACHE_KEY`.** Since 2026-12-12 it is
+> the only source of the shared host's `X-Cache-Key`; the `~/.lp_cache_key`
+> fallback was removed (ARCH-034). Without it, every offload and remote read
+> gets a `401` that the code treats as a miss — nothing raises, but the shared
+> cache silently goes unused and `prune_cache.py` stops draining the local
+> buckets. `.env` is gitignored, so a fresh checkout needs the value copied in.
+
 > **Data artifacts are not in git.** Large generated databases are gitignored,
 > so `git pull` does not ship them. The SPEC-124 word bands live in
 > `data/word_frequency.db` (generated; its size depends on the completed register ingestion and will grow

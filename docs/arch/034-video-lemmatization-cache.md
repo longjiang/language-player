@@ -7,7 +7,7 @@
 - **Type**: as-built
 - **Status**: accepted
 - **Created**: 2026-10-16
-- **Last Updated**: 2026-12-12 (offload content type / WAF, off-VPS import)
+- **Last Updated**: 2026-12-12 (offload content type / WAF, off-VPS import, cache key from .env)
 - **ROADMAP Phase**: Phase 9: Backend Consolidation (cross-cutting)
 - **Scope**: Flask backend (`zerotohero-python-server/`), Next.js Web, React Native Mobile. Classic and the archived GO app are reference only.
 - **See also**:
@@ -235,7 +235,13 @@ write:  local cache/{bucket}/{key}  (only)     [offload job handles the host]
   unused), `delete-flask-cache.php` (DELETE), `delete-flask-cache-batch.php`
   (POST, up to 5,000 bucket/key items per request — used by
   `remote_cache.delete_many()` for bulk channel deletes).
-- **Auth**: `X-Cache-Key` header, from `REMOTE_CACHE_KEY` or `~/.lp_cache_key`.
+- **Auth**: `X-Cache-Key` header, from `REMOTE_CACHE_KEY` — the process
+  environment first, else the project's gitignored `.env`
+  (`zerotohero-python-server/.env`, read with python-dotenv). The
+  `~/.lp_cache_key` fallback was removed on 2026-12-12: it was a second copy of
+  the secret that a fresh checkout did not carry and had to be kept in sync by
+  hand. A host with neither source sends an empty header, which the endpoint
+  answers with `401` and every caller already treats as a cache miss.
 - **Content-Type: `application/json`, always** — the host stores the body
   verbatim and never parses it, so the label is not about the payload format.
   It selects whether the host's WAF reads the body: a scanned body containing a
