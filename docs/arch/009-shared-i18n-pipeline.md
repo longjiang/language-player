@@ -250,9 +250,11 @@ When one translated sentence has to carry another, put the second one in the
 {t('msg.no_cards_due_desc', { total, deck, followUp: t('msg.next_review_date', { date }) })}
 ```
 
-`msg.no_cards_due_desc` and `msg.all_done_desc` end with `{followUp}`; the
+`msg.no_cards_due_desc` ends with `{followUp}`. The
 English value spaces it (`. {followUp}`) while zh-Hans / zh-Hant / ja append it
-directly (`。{followUp}`). Concatenating in JSX froze one separator for all 18
+directly (`。{followUp}`). The completion screen uses `msg.all_done_desc`
+with `{lineBreak}` between sentences and a newline inside the optional
+`{followUp}` value so a missing date leaves no blank line. Concatenating in JSX froze one separator for all 18
 locales and produced `…可供学习。 下次复习日期：…` in Chinese.
 
 ### Placeholder spacing in continuous-script locales

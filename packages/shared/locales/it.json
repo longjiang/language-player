@@ -1122,7 +1122,7 @@
         "ai_pro_feature": "Funzionalità Pro: Ottieni spiegazioni con intelligenza artificiale sulle parole nel contesto.",
         "ai_pro_feature_login": "Se hai Pro, <login>accedi</login>.",
         "all_done": "Tutto fatto!",
-        "all_done_desc": "Hai ripassato tutte le carte in scadenza. Torna più tardi per ulteriori ripassi o esplora i video per salvare nuove parole. {followUp}",
+        "all_done_desc": "Hai ripassato tutte le carte in scadenza.{lineBreak}Torna più tardi per ulteriori ripassi o esplora i video per salvare nuove parole.{followUp}",
         "all_done_for_now": "Tutto fatto per ora!",
         "all_forms": "Tutte le forme",
         "all_languages": "Tutte le lingue",

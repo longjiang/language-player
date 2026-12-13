@@ -1122,7 +1122,7 @@
         "ai_pro_feature": "Profi-Funktion: KI-Erklärungen für Wörter im Kontext erhalten.",
         "ai_pro_feature_login": "Wenn Sie Pro haben, bitte <login>melden Sie sich an</login>.",
         "all_done": "Alles erledigt!",
-        "all_done_desc": "Du hast alle fälligen Karten wiederholt. Komm später für weitere Wiederholungen zurück oder entdecke Videos, um neue Wörter zu speichern. {followUp}",
+        "all_done_desc": "Du hast alle fälligen Karten wiederholt.{lineBreak}Komm später für weitere Wiederholungen zurück oder entdecke Videos, um neue Wörter zu speichern.{followUp}",
         "all_done_for_now": "Für jetzt ist alles erledigt!",
         "all_forms": "Alle Formen",
         "all_languages": "Alle Sprachen",

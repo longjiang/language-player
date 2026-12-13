@@ -61,12 +61,12 @@ import type { SrsFields } from '@langplayer/utils';
 import { useT } from '@/hooks/use-t';
 import { useNewCardLevels } from '@/hooks/use-new-card-levels';
 import { useResponsive } from '@/hooks/use-responsive';
-import { ICON_MUTED, ICON_PRIMARY } from '@/lib/theme-colors';
+import { ICON_MUTED, ICON_PRIMARY, ICON_SUCCESS } from '@/lib/theme-colors';
 import { toTraditional, toSimplified } from '@/lib/chinese-script';
 import Toast from 'react-native-toast-message';
 import * as Clipboard from 'expo-clipboard';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { CheckCircle2, BookOpen, RefreshCw, Brain, ListChecks, Keyboard, ChevronDown, Shuffle, Blocks, Copy, Check } from 'lucide-react-native';
+import { Bookmark, Compass, CheckCircle2, BookOpen, RefreshCw, Brain, ListChecks, Keyboard, ChevronDown, Shuffle, Blocks, Copy, Check } from 'lucide-react-native';
 import { MenuView } from '@react-native-menu/menu';
 import { SavedWordSource } from '@/components/dictionary/SavedWordSource';
 import { DictionaryEntryTabs } from '@/components/dictionary/DictionaryEntryTabs';
@@ -2153,25 +2153,28 @@ export default function ReviewScreen() {
 
     return (
       <View className="flex-1 items-center justify-center bg-background p-4">
-        <CheckCircle2 size={56} color={ICON_PRIMARY} style={{ marginBottom: 16 }} />
+        <CheckCircle2 size={48} color={ICON_SUCCESS} style={{ marginBottom: 16 }} />
         <Text className="mb-2 text-xl font-semibold text-foreground">{t('msg.all_done_for_now')}</Text>
-        <Text className="mb-4 text-center text-base text-muted-foreground">
+        <Text className="max-w-xl text-center text-base text-muted-foreground">
           {t('msg.all_done_desc', {
+            lineBreak: '\n',
             followUp: nextDue
-              ? t('msg.next_review_date', {
+              ? '\n' + t('msg.next_review_date', {
                   date: formatNextDueLabel(nextDue.due, l1Lang.code, new Date(), dayWords),
                 })
               : '',
           })}
         </Text>
-        <Button
-          onPress={() => router.push('/(tabs)/(media)' as any)}
-          className="mt-4"
-        >
-          <Text className={buttonTextClass('default')}>
-            {t('action.explore_videos')}
-          </Text>
-        </Button>
+        <View className="mt-4 flex-row flex-wrap justify-center gap-3">
+          <Button variant="outline" onPress={() => router.push('/(tabs)/(vocab)/saved-words')}>
+            <Bookmark size={16} color={ICON_MUTED} />
+            <Text className={buttonTextClass('outline')}>{t('title.saved_words')}</Text>
+          </Button>
+          <Button variant="outline" onPress={() => router.push('/(tabs)/(media)')}>
+            <Compass size={16} color={ICON_MUTED} />
+            <Text className={buttonTextClass('outline')}>{t('title.explore_media')}</Text>
+          </Button>
+        </View>
       </View>
     );
   }

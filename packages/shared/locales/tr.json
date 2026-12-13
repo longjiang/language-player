@@ -1122,7 +1122,7 @@
         "ai_pro_feature": "Profesyonel özellik: Kelimelerin bağlam içindeki yapay zeka açıklamalarını alın.",
         "ai_pro_feature_login": "Pro'nuz varsa lütfen <login>giriş yapın</login>.",
         "all_done": "Hepsi Tamam!",
-        "all_done_desc": "Tüm gecikmiş kartları gözden geçirdiniz. Daha fazla tekrar için daha sonra gelin veya yeni kelimeler kaydetmek için videoları keşfedin. {followUp}",
+        "all_done_desc": "Tüm gecikmiş kartları gözden geçirdiniz.{lineBreak}Daha fazla tekrar için daha sonra gelin veya yeni kelimeler kaydetmek için videoları keşfedin.{followUp}",
         "all_done_for_now": "Şimdilik Her Şey Tamamlandı!",
         "all_forms": "Tüm biçimler",
         "all_languages": "Tüm Diller",

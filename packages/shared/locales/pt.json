@@ -1122,7 +1122,7 @@
         "ai_pro_feature": "Recurso premium: Obtenha explicações com IA para palavras no contexto.",
         "ai_pro_feature_login": "Se você tem Pro, <login>entre</login>.",
         "all_done": "Tudo concluído!",
-        "all_done_desc": "Você revisou todos os cartões pendentes. Volte mais tarde para mais revisões ou explore vídeos para salvar novas palavras. {followUp}",
+        "all_done_desc": "Você revisou todos os cartões pendentes.{lineBreak}Volte mais tarde para mais revisões ou explore vídeos para salvar novas palavras.{followUp}",
         "all_done_for_now": "Tudo pronto por agora!",
         "all_forms": "Todas as formas",
         "all_languages": "Todos os idiomas",

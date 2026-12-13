@@ -1122,7 +1122,7 @@
         "ai_pro_feature": "Tính năng Pro: Nhận giải thích từ ngữ trong ngữ cảnh bằng AI.",
         "ai_pro_feature_login": "Nếu bạn có Pro, hãy <login>đăng nhập</login>.",
         "all_done": "Hoàn thành tất cả!",
-        "all_done_desc": "Bạn đã ôn hết các thẻ hiện đến hạn. Hãy quay lại sau để ôn thêm, hoặc khám phá video để lưu từ mới. {followUp}",
+        "all_done_desc": "Bạn đã ôn hết các thẻ hiện đến hạn.{lineBreak}Hãy quay lại sau để ôn thêm, hoặc khám phá video để lưu từ mới.{followUp}",
         "all_done_for_now": "Tạm thời đã xong!",
         "all_forms": "Tất cả các dạng",
         "all_languages": "Tất cả ngôn ngữ",

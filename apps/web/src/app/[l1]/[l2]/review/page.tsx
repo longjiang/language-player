@@ -72,7 +72,7 @@ import { useSettingsContext } from '@/providers/settings-provider';
 import { useSubscriptionContext } from '@/providers/subscription-provider';
 import { buildEntryRoute } from '@/lib/entry-route';
 import { PYTHON_API_URL } from '@/lib/api-url';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { TokenizedText } from '@/components/tokenized-text';
 import { TextActionMenu } from '@/components/text-action-menu';
 import { TranslationSkeleton } from '@/components/ui/translation-skeleton';
@@ -88,6 +88,8 @@ import ReactMarkdown from 'react-markdown';
 import {
   Loader2,
   ArrowLeft,
+  Bookmark,
+  Compass,
   CheckCircle2,
   BookOpen,
   RefreshCw,
@@ -1959,18 +1961,22 @@ export default function ReviewPage() {
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
         <CheckCircle2 className="w-12 h-12 text-green-500" />
         <h2 className="text-xl font-semibold">{t('msg.all_done_for_now')}</h2>
-        <p className="text-muted-foreground text-center max-w-md">
+        <p className="text-muted-foreground text-center whitespace-pre-line max-w-xl">
           {t('msg.all_done_desc', {
+            lineBreak: '\n',
             followUp: nextDue
-              ? t('msg.next_review_date', {
+              ? '\n' + t('msg.next_review_date', {
                   date: formatNextDueLabel(nextDue.due, l1.code, new Date(), dayWords),
                 })
               : '',
           })}
         </p>
-        <div className="flex gap-3">
-          <Link href={`/${l1.code}/${l2.code}/explore`}>
-            <Button>{t('action.explore_videos')}</Button>
+        <div className="flex flex-wrap justify-center gap-3">
+          <Link href={`/${l1.code}/${l2.code}/saved-words`} className={buttonVariants({ variant: 'outline' })}>
+            <Bookmark className="size-4" /> {t('title.saved_words')}
+          </Link>
+          <Link href={`/${l1.code}/${l2.code}/explore`} className={buttonVariants({ variant: 'outline' })}>
+            <Compass className="size-4" /> {t('title.explore_media')}
           </Link>
         </div>
       </div>

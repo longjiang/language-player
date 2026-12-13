@@ -1122,7 +1122,7 @@
         "ai_pro_feature": "Fitur premium: Dapatkan penjelasan kata dengan AI berdasarkan konteks.",
         "ai_pro_feature_login": "Jika Anda punya Pro, silakan <login>masuk</login>.",
         "all_done": "Semua Selesai!",
-        "all_done_desc": "Anda telah meninjau semua kartu yang jatuh tempo. Kembali lagi nanti untuk peninjauan lebih lanjut, atau jelajahi video untuk menyimpan kata baru. {followUp}",
+        "all_done_desc": "Anda telah meninjau semua kartu yang jatuh tempo.{lineBreak}Kembali lagi nanti untuk peninjauan lebih lanjut, atau jelajahi video untuk menyimpan kata baru.{followUp}",
         "all_done_for_now": "Selesai untuk Saat Ini!",
         "all_forms": "Semua bentuk",
         "all_languages": "Semua Bahasa",

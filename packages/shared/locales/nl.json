@@ -1122,7 +1122,7 @@
         "ai_pro_feature": "Pro-functie: Krijg AI-uitleg van woorden in context.",
         "ai_pro_feature_login": "Heb je Pro? <login>Log in</login>.",
         "all_done": "Alles gedaan!",
-        "all_done_desc": "Je hebt alle vervallen kaarten bekeken. Kom later terug voor meer herhalingen of bekijk video’s om nieuwe woorden op te slaan. {followUp}",
+        "all_done_desc": "Je hebt alle vervallen kaarten bekeken.{lineBreak}Kom later terug voor meer herhalingen of bekijk video’s om nieuwe woorden op te slaan.{followUp}",
         "all_done_for_now": "Klaar voor nu!",
         "all_forms": "Alle vormen",
         "all_languages": "Alle talen",

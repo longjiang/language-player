@@ -1122,7 +1122,7 @@
         "ai_pro_feature": "プロ機能：文脈に応じた単語のAI解説を取得できます。",
         "ai_pro_feature_login": "Pro をお持ちの場合は<login>ログイン</login>してください。",
         "all_done": "すべて完了！",
-        "all_done_desc": "復習すべきカードはすべて終了しました。後でもう一度復習するか、動画を探索して新しい単語を保存してください。{followUp}",
+        "all_done_desc": "復習すべきカードはすべて終了しました。{lineBreak}後でもう一度復習するか、動画を探索して新しい単語を保存してください。{followUp}",
         "all_done_for_now": "一旦すべて完了！",
         "all_forms": "すべての活用形",
         "all_languages": "すべての言語",
