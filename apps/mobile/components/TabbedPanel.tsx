@@ -31,6 +31,7 @@ interface TabbedPanelProps {
    * its children instead of collapsing to the available flex basis (zero).
    */
   fill?: boolean;
+  hideTabDivider?: boolean;
 }
 
 type DisplayMode = 'full' | 'compact' | 'icon';
@@ -96,6 +97,7 @@ export function TabbedPanel({
   className,
   contentClassName,
   fill = false,
+  hideTabDivider = false,
 }: TabbedPanelProps) {
   const isControlled = controlledTab !== undefined;
   const [internalTab, setInternalTab] = useState(defaultTab ?? tabs[0]?.key ?? '');
@@ -167,7 +169,7 @@ export function TabbedPanel({
           setContainerWidth(width);
         }}
       >
-        <Tabs.List>
+        <Tabs.List style={hideTabDivider ? { borderBottomWidth: 0 } : undefined}>
           {tabs.map((tab) => {
             const showLabel = shouldShowLabel(tab, mode, activeTab);
             return (

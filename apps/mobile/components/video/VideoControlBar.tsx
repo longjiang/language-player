@@ -4,7 +4,7 @@ import { Pressable } from '@/components/ui/pressable';
 import {
   Play, Pause, SkipBack, SkipForward, RotateCcw,
   ChevronUp, ChevronDown, ChevronLeft, ChevronRight,
-  Info, Clock, PanelRightOpen, PanelRightClose, Heart, Bookmark,
+  Info, Clock, PanelRightOpen, PanelRightClose, Heart, Bookmark, Share2,
 } from 'lucide-react-native';
 import { useT } from '@/hooks/use-t';
 import { ICON_MUTED, ICON_ON_PRIMARY, ICON_DESTRUCTIVE } from '@/lib/theme-colors';
@@ -37,6 +37,7 @@ interface VideoControlBarProps {
   onToggleLike?: () => void;
   likeDisabled?: boolean;
   /** Add-to-playlist handler. When omitted, the bookmark button is hidden. */
+  onShare?: () => void;
   onSaveToPlaylist?: () => void;
   playlistDisabled?: boolean;
   /** Optional count text shown between the previous/next line buttons. */
@@ -77,6 +78,7 @@ export function VideoControlBar({
   liked = false,
   onToggleLike,
   likeDisabled = false,
+  onShare,
   onSaveToPlaylist,
   playlistDisabled = false,
   videoCountText,
@@ -155,6 +157,16 @@ export function VideoControlBar({
             className={`rounded p-1.5 ${playlistDisabled ? 'opacity-30' : 'active:bg-muted'}`}
           >
             <Bookmark size={16} color={reducedIconColor} />
+          </Pressable>
+        )}
+        {onShare && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('action.share')}
+            onPress={onShare}
+            className="rounded p-1.5 active:bg-muted"
+          >
+            <Share2 size={16} color={reducedIconColor} />
           </Pressable>
         )}
         {onTogglePanel && (

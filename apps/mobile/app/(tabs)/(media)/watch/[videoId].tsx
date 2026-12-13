@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, ActivityIndicator, FlatList, PanResponder, ScrollView, useWindowDimensions } from 'react-native';
+import { Alert, Platform, Share, View, Text, ActivityIndicator, FlatList, PanResponder, ScrollView, useWindowDimensions } from 'react-native';
 import { useIsFocused, useLocalSearchParams } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -29,7 +29,7 @@ import { PYTHON_API_URL } from '@/lib/api-url';
 import { ICON_MUTED, ICON_DESTRUCTIVE } from '@/lib/theme-colors';
 import { parseSubtitleCSV, parseNotes } from '@langplayer/utils';
 import { AlertCircle } from 'lucide-react-native';
-import { SUPPORTED_L2S, type SubtitleSyncedLine, type YouTubeVideo } from '@langplayer/shared';
+import { SITE_ORIGIN, SUPPORTED_L2S, type SubtitleSyncedLine, type YouTubeVideo } from '@langplayer/shared';
 
 const WATCH_POS_PREFIX = 'lp-watch-pos-';
 const SAVE_POS_INTERVAL = 5000;
@@ -66,7 +66,7 @@ async function savePosition(videoId: string, time: number) {
 
 export default function WatchScreen() {
   const { videoId, l2 } = useLocalSearchParams<{ videoId: string; l2?: string }>();
-  const { l2Lang, setL2Lang } = useLanguage();
+  const { l1Lang, l2Lang, setL2Lang } = useLanguage();
   const requestedL2 =
     typeof l2 === 'string' && (SUPPORTED_L2S as readonly string[]).includes(l2.trim())
       ? l2.trim()
@@ -75,6 +75,14 @@ export default function WatchScreen() {
   // content (SPEC-048 Tier 9). The param wins over the persisted pair.
   const l2Code = requestedL2 ?? l2Lang.code;
   const t = useT();
+  const shareVideo = async () => {
+    const url = `${SITE_ORIGIN}/${l1Lang.code}/${l2Code}/watch/${encodeURIComponent(videoId)}`;
+    try {
+      await Share.share(Platform.OS === 'ios' ? { url } : { message: url });
+    } catch (error) {
+      Alert.alert(t('action.share'), localizedError(t, error));
+    }
+  };
   const { playNext, playPrevious, hasNext, hasPrevious, ensureQueue, restoreQueueIfCurrent, setQueue, queueState } = useVideoPlayer();
   const { playback, updatePlayback } = useSettingsContext();
   const { isLiked, toggleLike, isSignedIn } = useUserLibraryContext();
@@ -697,6 +705,7 @@ export default function WatchScreen() {
                       liked={liked}
                       onToggleLike={handleToggleLike}
                       likeDisabled={likeDisabled}
+                      onShare={shareVideo}
                       onSaveToPlaylist={openPlaylistDialog}
                       playlistDisabled={playlistDisabled}
                     />
@@ -732,6 +741,7 @@ export default function WatchScreen() {
                     liked={liked}
                     onToggleLike={handleToggleLike}
                     likeDisabled={likeDisabled}
+                    onShare={shareVideo}
                     onSaveToPlaylist={openPlaylistDialog}
                     playlistDisabled={playlistDisabled}
                   />
@@ -754,7 +764,7 @@ export default function WatchScreen() {
 
             {/* Transcript mode: the reduced LP control bar under the player. */}
             {!isSubtitles && (
-              <View className={`flex-row justify-end ${isWide ? '' : 'border-b border-border px-2 py-1'}`}>
+              <View className={`flex-row justify-end ${isWide ? '' : 'px-2 py-1'}`}>
                 <VideoControlBar
                   reduced
                   playerRef={playerRef}
@@ -775,6 +785,7 @@ export default function WatchScreen() {
                   liked={liked}
                   onToggleLike={handleToggleLike}
                   likeDisabled={likeDisabled}
+                  onShare={shareVideo}
                   onSaveToPlaylist={openPlaylistDialog}
                   playlistDisabled={playlistDisabled}
                 />

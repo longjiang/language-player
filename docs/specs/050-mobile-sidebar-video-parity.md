@@ -107,6 +107,10 @@ API ([web `video-queue-panel.tsx`](../../apps/web/src/components/video/video-que
 Update `apps/mobile/app/(tabs)/(media)/watch/[videoId].tsx`:
 
 - Keep subtitles mode as-is.
+- In both modes, Share between the bookmark and panel toggle opens the native
+  share sheet with the production web watch URL for the current L1, L2 and video.
+  Omit the horizontal dividers under the stacked controls and video tabs while
+  retaining the active tab underline.
 - Transcript mode + wide/landscape: player + control bar + video info on the
   left, `TranscriptQueuePanel` in a fixed ~320px right column.
 - Transcript mode + narrow/portrait: keep the current stacked tabbed layout,

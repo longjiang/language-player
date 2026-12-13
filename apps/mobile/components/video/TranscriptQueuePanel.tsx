@@ -57,6 +57,7 @@ export function TranscriptQueuePanel({
       activeTab={tab}
       onTabChange={handleTabChange}
       fill
+      hideTabDivider
       className={`h-full min-h-0 ${className ?? ''}`}
       contentClassName="min-h-0 p-4"
     >
