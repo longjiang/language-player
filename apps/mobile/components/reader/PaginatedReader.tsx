@@ -27,6 +27,7 @@ import { resolveReaderImageSource } from '@/lib/reader-assets';
 import { isReaderTextBlock, localTextBlockIndex } from '@/lib/reader-sentence-highlight';
 import { readerLogger, translationLogger, log as appLog } from '@/lib/logger';
 import { HIGHLIGHT_CLASS } from '@/lib/highlight';
+import { isNativeRubyParagraphActive } from '@/components/RubyText';
 import { computeRubyLayout, typeFaceFontFamily } from '@/lib/ruby-layout';
 import { glyphLangTag, isHanLanguage } from '@langplayer/shared';
 import {
@@ -558,9 +559,7 @@ export function PaginatedReader({
   const persistedSplit = display.translationSplit;
   const [liveSplit, setLiveSplit] = useState(persistedSplit);
   const appliedSplit = liveSplit;
-  // The L2 tokenized text's leading (user setting, default 1.625). The
-  // stacked translation column uses the SAME leading so its line pitch
-  // matches the L2 text exactly (narrow screens / below md).
+  // Base leading excludes the pronunciation band (SPEC-087 §3).
   const translationLeading = tokenSettings.leading ?? 1.625;
   const onSplitChange = useCallback((r: number) => setLiveSplit(r), []);
   const onSplitCommit = useCallback((r: number) => {
@@ -837,7 +836,7 @@ export function PaginatedReader({
       <View className="flex-1">
         <View style={{ paddingLeft: readerPad.left, paddingRight: readerPad.right }}>
           {blocks.map((block, bi) =>
-              renderBlock(block, bi, blocks, blocks, tokenCache, blockTranslations, isTranslating, showTranslation, l2Code, l1Code, contentWidth, showTextActions, onOpenLink, highlight, textScale, zoomRem, translationSideBySide, undefined, false, translationFactor, appliedSplit, onSplitChange, onSplitCommit, activeSentence, sentenceMapFor, getTokenPressHandler, lineGrids, getLineGridHandler, firstLineIndent, false, undefined, hideSplitHandle, selectionDictionary, translationLeading, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, maxImageHeight, ctx),
+              renderBlock(block, bi, blocks, blocks, tokenCache, blockTranslations, isTranslating, showTranslation, l2Code, l1Code, contentWidth, showTextActions, onOpenLink, highlight, textScale, zoomRem, translationSideBySide, undefined, false, translationFactor, appliedSplit, onSplitChange, onSplitCommit, activeSentence, sentenceMapFor, getTokenPressHandler, lineGrids, getLineGridHandler, firstLineIndent, false, undefined, hideSplitHandle, selectionDictionary, translationLeading, phonetics.show, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, maxImageHeight, ctx),
           )}
         </View>
         {onToggleTranslation && (
@@ -906,7 +905,7 @@ export function PaginatedReader({
                         contentWidth + the hidden measuring mirror). */}
                     <View style={{ width: contentWidth, alignSelf: 'center' }}>
                       {visibleBlocks.map((block, bi) =>
-                        renderBlock(block, bi, blocks, visibleBlocks, tokenCache, blockTranslations, isTranslating, showTranslation, l2Code, l1Code, contentWidth, showTextActions, onOpenLink, highlight, textScale, zoomRem, translationSideBySide, handleBlockLayout, true, translationFactor, appliedSplit, onSplitChange, onSplitCommit, activeSentence, sentenceMapFor, getTokenPressHandler, lineGrids, getLineGridHandler, firstLineIndent, flipping, lazyPagination ? upgradedBlocks : undefined, hideSplitHandle, selectionDictionary, translationLeading, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, maxImageHeight, ctx),
+                        renderBlock(block, bi, blocks, visibleBlocks, tokenCache, blockTranslations, isTranslating, showTranslation, l2Code, l1Code, contentWidth, showTextActions, onOpenLink, highlight, textScale, zoomRem, translationSideBySide, handleBlockLayout, true, translationFactor, appliedSplit, onSplitChange, onSplitCommit, activeSentence, sentenceMapFor, getTokenPressHandler, lineGrids, getLineGridHandler, firstLineIndent, flipping, lazyPagination ? upgradedBlocks : undefined, hideSplitHandle, selectionDictionary, translationLeading, phonetics.show, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, maxImageHeight, ctx),
                       )}
                     </View>
                   </ScrollView>
@@ -1310,6 +1309,7 @@ function renderBlock(
   hideSplitHandle = false,
   selectionDictionary = false,
   translationLeading = 1.625,
+  phoneticsShow: string | false = false,
   debugFontFamily: string | null = null,
   debugRubyFontFamily: string | null = null,
   debugRubyMetrics = false,
@@ -1484,7 +1484,10 @@ function renderBlock(
         );
       }
     }
-    const trFontSize = translationFactor * 14 * blockScale * headingFactor;
+    const originalSize = 16 * blockScale * headingFactor;
+    // Preserve the existing aligned column. Stacked text scales from the
+    // actual TokenizedText base size, including heading and zoom factors.
+    const trFontSize = translationFactor * (translationSideBySide ? 14 * blockScale * headingFactor : originalSize);
     // SPEC-082 web AlignedTranslation parity: when the block's L2 text has
     // reported its measured line grid, the side-by-side translation renders
     // line-by-line on the L2 grid (each line's baseline = the L2 line's
@@ -1495,7 +1498,20 @@ function renderBlock(
     // the SAME leading ratio (user setting, not a fixed leading-relaxed) and
     // the same first-line indentation (the \u3000 the tokenized text starts
     // with when firstLineIndent is on, so the translation aligns under it).
-    const trLineHeight = Math.round(trFontSize * translationLeading);
+    let trLineHeight = Math.round(trFontSize * translationLeading);
+    if (!translationSideBySide && showTranslation && phoneticsShow === 'ruby') {
+      // Match TokenizedText's native paragraph and fallback reading bands.
+      const layout = computeRubyLayout(baseCode(l2Code), {
+        fontSize: originalSize,
+        lineHeight: Math.round(originalSize * translationLeading),
+        showPhonetics: true,
+        phoneticsShow,
+      });
+      const pitch = isNativeRubyParagraphActive()
+        ? layout.linePitch
+        : layout.baseLeading + layout.readingSize - layout.rubyPull;
+      trLineHeight = Math.round(pitch * translationFactor);
+    }
     const indentPrefix = firstLineIndent && block.type === 'paragraph' ? '\u3000' : '';
     const transEl = isPlain && showTranslation ? (
       // During rapid flipping the translation is deferred, but the skeleton

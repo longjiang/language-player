@@ -125,6 +125,31 @@ function textRects(root: HTMLElement, keep?: (node: Text) => boolean): DOMRect[]
   return out;
 }
 
+/** Stacked paragraphs wrap independently. Scale the average rendered
+ *  source line (including ruby) as a unitless multiple of the base font.
+ *  Count base rows only, ignoring tiny vertical differences across scripts. */
+export function stackedReaderLeading(anchor: HTMLElement, leading: number): number {
+  const block = anchor.firstElementChild;
+  if (!block || !anchor.querySelector('ruby')) return leading;
+  const base = firstTextNode(anchor);
+  if (!base?.parentElement) return leading;
+  const size = parseFloat(getComputedStyle(base.parentElement).fontSize);
+  if (!(size > 0)) return leading;
+  // clientHeight and computed font size both exclude heading CSS zoom.
+  const tops = textRects(anchor, node => !!node.data.trim() && !isAuxiliary(node, anchor))
+    .filter(rect => rect.height > 0)
+    .map(rect => rect.top)
+    .sort((a, b) => a - b);
+  let rows = 0;
+  let last = -Infinity;
+  for (const top of tops) {
+    if (top - last < size / 2) continue;
+    rows++;
+    last = top;
+  }
+  return rows ? Math.max(leading, block.clientHeight / rows / size) : leading;
+}
+
 /** Top of the single character at `offset` in `node`. */
 function charTop(node: Text, offset: number): number {
   const range = document.createRange();

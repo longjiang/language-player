@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useT } from '@/hooks/use-t';
 import { useLanguage } from '@/providers/language-provider';
 import { useGlyphLang } from '@/hooks/use-glyph-lang';
@@ -18,7 +18,7 @@ import {
   TEXT_ACTION_ASK_AI_PRESETS,
   TEXT_ACTION_ASK_AI_INITIAL_PRESET,
 } from '@langplayer/utils';
-import { AlignedTranslation } from '@/components/reader/aligned-translation';
+import { AlignedTranslation, stackedReaderLeading } from '@/components/reader/aligned-translation';
 import { SegmentedTranslation } from '@/components/reader/sentence-highlight';
 import { TranslationSplitHandle } from '@/components/reader/translation-split-handle';
 import { TranslationSkeleton } from '@/components/ui/translation-skeleton';
@@ -169,9 +169,7 @@ export function TextActionMenu({
   // size itself and only needs the ratio.
   const translationRatio = clampTranslationSize(tokenizedText.translationSize);
   const l2Scale = translationFactor ?? 1;
-  // The L2 tokenized text's leading (user setting, default 1.625). The
-  // stacked translation column uses the SAME leading so its line pitch
-  // matches the L2 text exactly (narrow screens / below md).
+  // Base leading excludes any extra space reserved by ruby.
   const translationLeading = tokenizedText.leading ?? 1.625;
   // Show the draggable splitter only when the caller wired a ratio + handler
   // (readers); everything else keeps the fixed default split and no handle.
@@ -224,6 +222,18 @@ export function TextActionMenu({
   }, [sideBySideBreakpoint]);
 
   const useAlignedTranslation = !!aligned && !translationBelow && isSideBySide;
+  const stackedReader = renderColumn && !!aligned && !useAlignedTranslation;
+  const [stackedLeading, setStackedLeading] = useState(translationLeading);
+  useLayoutEffect(() => {
+    const anchor = l2Ref.current;
+    if (!stackedReader || !anchor) return;
+    // Tokenization and font loading can change the reading band after mount.
+    const measure = () => setStackedLeading(stackedReaderLeading(anchor, translationLeading));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(anchor);
+    return () => observer.disconnect();
+  }, [stackedReader, translationLeading, text, aligned?.measureNonce]);
 
   const {
     activeAction,
@@ -283,7 +293,7 @@ export function TextActionMenu({
                 ? { fontSize: `${translationFontSize ?? (translationRatio * l2Scale)}rem`, lineHeight: translationLeading }
                 : useAlignedTranslation
                 ? { flexBasis: 0, flexGrow: trGrow, flexShrink: 1, lineHeight: translationLeading }
-                : { fontSize: `${translationFontSize ?? (translationRatio * l2Scale)}rem`, flexBasis: 0, flexGrow: trGrow, flexShrink: 1, lineHeight: translationLeading }
+                : { fontSize: `${translationFontSize ?? (translationRatio * l2Scale)}rem`, flexBasis: 0, flexGrow: trGrow, flexShrink: 1, lineHeight: stackedReader ? stackedLeading : translationLeading }
             }
           >
             {useAlignedTranslation ? (
