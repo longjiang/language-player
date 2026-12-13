@@ -104,7 +104,7 @@ export function Content({ children, className, containerClassName, onStartShould
     <View className={cn('absolute inset-0 flex items-center justify-center', containerClassName)}>
       <DialogPrimitive.Content
         className={cn(
-          'bg-background border-border z-50 w-full max-w-md flex-col gap-4 rounded-lg border p-6 shadow-lg shadow-black/5',
+          'bg-background border-foreground/25 z-50 w-full max-w-md flex-col gap-4 rounded-lg border p-6 shadow-lg',
           className
         )}
         onStartShouldSetResponder={onStartShouldSetResponder ?? (() => false)}
@@ -158,7 +158,7 @@ export function SheetContent({
     >
       <View className="flex-1 justify-end" pointerEvents="box-none">
         <DialogPrimitive.Content
-          className={cn('rounded-t-xl border-t border-border bg-background px-4 pb-8 pt-4 max-h-[75%]', className)}
+          className={cn('rounded-t-xl border-t border-foreground/25 bg-background px-4 pb-8 pt-4 max-h-[75%]', className)}
           // Same scroll fix as Content (see above): the sheet must never
           // claim the JS responder away from its ScrollView.
           onStartShouldSetResponder={onStartShouldSetResponder ?? (() => false)}
@@ -212,7 +212,7 @@ export function DrawerContent({ children, className, topOffset = 0, open, drawer
     >
       <DialogPrimitive.Content
         forceMount={effectiveForceMount}
-        className={cn('border-l border-border bg-background p-4 shadow-lg', className)}
+        className={cn('border-l border-foreground/25 bg-background p-4 shadow-lg', className)}
         style={{ width: drawerWidth }}
         {...props}
       >

@@ -195,6 +195,10 @@ marked "ignore for now" are intentionally deferred.
 
 ### Bottom-sheet policy (2026-08-07)
 
+Use a one-pixel outline at 25% foreground opacity on exposed dialog and sheet
+edges in both themes, including the mobile dictionary popup. Web also uses a
+soft shadow. Keep the existing breakpoints and anchoring.
+
 Bottom sheets are now reserved for phones and narrow iPad windows
 (width < `md`, 768px). On larger screens every sheet-style surface renders as
 a centered dialog instead, matching `apps/web`. The language picker sizing bug

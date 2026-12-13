@@ -732,7 +732,7 @@ export function DictionaryPopup({
         >
           <View
             testID="dictionary-popup"
-            className={isMd ? 'w-full max-w-lg overflow-hidden rounded-xl bg-background' : 'rounded-t-xl bg-background'}
+            className={isMd ? 'w-full max-w-lg overflow-hidden rounded-xl border border-foreground/25 bg-background' : 'rounded-t-xl border-t border-x border-foreground/25 bg-background'}
             style={{
               maxHeight: popupHeight,
             }}

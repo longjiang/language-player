@@ -35,7 +35,7 @@ const SheetOverlay = React.forwardRef<
 })
 
 const sheetContentVariants = cva(
-  "fixed z-50 flex flex-col bg-background text-foreground shadow-lg ring-1 ring-foreground/10 outline-none duration-200",
+  "fixed z-50 flex flex-col bg-background text-foreground shadow-xl ring-1 ring-foreground/25 outline-none duration-200",
   {
     variants: {
       side: {
