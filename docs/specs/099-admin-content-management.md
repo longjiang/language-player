@@ -847,8 +847,12 @@ so the deployed admin origin cannot be dropped without a failing test
   `/content/videos/<id>` deep link. Adding the endpoint is an Open Question.
 - **Channel delete is L2-scoped, and only delete exists.** Deleting a channel
   removes its row and every video stored under it in the selected language;
-  other languages' registrations are untouched. There is still no
-  create/edit/hide path for `youtube_channels`.
+  other languages' registrations are untouched. Registration (create + refresh)
+  is available from 2026-12-12 as `POST /admin/channels/register`, and
+  `POST /admin/channels/add` registers the channel it walks
+  ([SPEC-096](096-admin-video-ingestion.md#post-adminchannelsregister)); the
+  console still has no create/edit UI, so registering is an API call and there
+  is no hide path.
 - **Deleting a show does not detach its videos** (the backend deletes only
   the show row), so orphans keep their `tv_show` / `talk` id until edited.
 - **Cross-language shows list is approximate.** The `l2` returned by

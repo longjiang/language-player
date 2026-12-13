@@ -9,7 +9,9 @@
   lemmatization cache and scoring difficulty
 - **Status**: complete (2026-10-16); extended 2026-10-19 with the read-only
   discovery and transcript-check phases; 2026-10-22 added the discover-phase
-  metadata cache (SPEC-098)
+  metadata cache (SPEC-098); 2026-12-12 added channel registration
+  (`POST /admin/channels/register` + registration inside
+  `POST /admin/channels/add`)
 - **Created**: 2026-10-16
 - **Implemented**: 2026-10-16 — five commits, `ec70774` → `1df1911`
   (`zerotohero-python-server`). 2026-10-19 — `7f6025e` added
@@ -41,13 +43,15 @@ and MySQL. That path no longer matches the stack: the content lives in
 Supabase (SPEC-038/039), it never scored difficulty, it created talk / TV-show
 rows as a side effect, and it cannot be called over HTTP.
 
-This spec adds ten `is_admin`-gated Flask endpoints. Seven ingest YouTube
-content directly into `public.youtube_videos` through one shared pipeline
-(the five below, plus `POST /admin/videos/sweep-unavailable` and
-`POST /admin/videos/discover` from [SPEC-098](098-video-discovery.md)). Three
-more are **read-only**: they enumerate, screen and list transcripts so the
-admin console can review candidates before writing anything (SPEC-099's
-Discover → Check transcripts → Add flow).
+This spec adds eleven `is_admin`-gated Flask endpoints: eight that write, three
+that are **read-only**. Seven of the writers ingest YouTube content directly
+into `public.youtube_videos` through one shared pipeline (the five ingestion
+endpoints, plus `POST /admin/videos/sweep-unavailable` and
+`POST /admin/videos/discover` from [SPEC-098](098-video-discovery.md)); one
+writes the channel's own `public.youtube_channels` row so the channel appears
+in the Explore → Channels directory. The three read-only endpoints enumerate,
+screen and list transcripts so the admin console can review candidates before
+writing anything (SPEC-099's Discover → Check transcripts → Add flow).
 
 ```text
 Discover + Check (write nothing)
@@ -68,6 +72,7 @@ Add (the pipeline below)  ◄────────────────┘
       ├─ eligibility                  ── unavailable / not embeddable /
       │                                   region-restricted / locale-mismatch
       ├─ talk / tv_show               ── assigned, created from the first video
+      ├─ channel row                  ── youtube_channels upsert (directory)
       ├─ caption pipeline             ── subs_l2 CSV (starttime,duration,line)
       ├─ lemmatize_video()            ── lemmatized_subs cache entry (ARCH-034)
       ├─ score_lemmas()               ── lex_div / word_freq / difficulty (ARCH-032)
@@ -320,7 +325,8 @@ with a non-admin token, so a new unguarded route fails the suite.
 | `/admin/videos/add` | POST | Add one video |
 | `/admin/videos/add-batch` | POST | Add a list of ids |
 | `/admin/channels/resolve` | GET | Handle / URL / id → channel id |
-| `/admin/channels/add` | POST | Add (or update) a whole channel's uploads |
+| `/admin/channels/register` | POST | Create or refresh the channel's `youtube_channels` row (directory entry) |
+| `/admin/channels/add` | POST | Add (or update) a whole channel's uploads, registering the channel |
 | `/admin/playlists/add` | POST | Add (or update) a whole playlist |
 | `/admin/videos/sweep-unavailable` | POST | Find (and optionally delete) stored videos YouTube no longer serves |
 | `/admin/videos/discover` | POST | Find candidates from search terms — [SPEC-098](098-video-discovery.md) |
@@ -569,6 +575,61 @@ Resolution tries `channels.list?forHandle=` first and falls back to
 `forUsername=` so legacy `/c/` and `/user/` URLs still resolve.
 `404` when nothing matches, `502` when the lookup itself failed.
 
+### `POST /admin/channels/register`
+
+```json
+{ "channel": "@name", "l2": "en" }
+```
+
+```json
+{
+  "channel": { "id": 22345, "channel_id": "UC…", "title": "…", "thumbnail": "…",
+               "subscribers": 15100000, "video_count": 6327, "l2": 50,
+               "l2Code": "en", "description": "…", "custom_url": "@name",
+               "country": "US", "views": 2147483647 },
+  "created": true,
+  "l2": "en"
+}
+```
+
+`201` when the row was created, `200` when an existing row was refreshed, `400`
+for a missing reference or an unknown language, `404` when no channel matches,
+`502` when the YouTube lookup itself failed.
+
+**Why it exists.** Ingestion writes `youtube_videos.channel_id`; the Explore →
+Channels directory reads `youtube_channels`, and after the Directus-era crawler
+was deleted **nothing in the codebase wrote that table** (SPEC-099 listed a
+create/edit path for it as out of scope). A channel imported by id, by
+`add-batch`, or by a views-ordered driver was therefore watchable at
+`/…/channel/<channel_id>` but invisible in the directory. Registering is
+idempotent, so it is safe for a re-run and safe to call before or after any
+ingestion.
+
+**One row per `(channel_id, l2)`.** The directory is per language, so a channel
+used as learning material for two languages has two rows, exactly like
+`youtube_videos`.
+
+**Field mapping.** `snippet.title` → `title`, `snippet.thumbnails.default.url`
+→ `thumbnail`, `snippet.description` → `description`, `snippet.customUrl` →
+`custom_url`, `snippet.country` → `country`, `snippet.publishedAt` → `date`,
+`statistics.subscriberCount/videoCount` → `subscribers`/`video_count`. Only
+fields the API returned are written, so a refresh cannot blank a column with an
+absent field (the rule `metadata_from_api()` applies to videos).
+
+**`views` is clamped to int4.** The column is `integer`, and a popular
+channel's lifetime view count overflows it — Dr. Eric Berg DC reports
+3,918,204,088. Legacy rows already hold the clamped value for the same reason
+(TheEllenShow, OWN and PBS NewsHour all sit at exactly `2147483647`), so
+registration clamps rather than failing the request. Widening the column is a
+separate schema decision, not part of this pipeline.
+
+**`id` allocation.** `youtube_channels.id` is a `bigint` primary key with no
+default and no sequence (legacy Directus ids), so a new row allocates
+`max(id) + 1` and retries on a primary-key collision, the same way
+`_insert_new_video()` retries a video id.
+
+The endpoint writes `status = 'draft'`, matching every existing row.
+
 ### `POST /admin/channels/add` and `POST /admin/playlists/add`
 
 ```json
@@ -582,6 +643,11 @@ Resolution tries `channels.list?forHandle=` first and falls back to
 Both walk a playlist (`channels/add` uses the channel's `UU…` uploads
 playlist) and run each video through the same pipeline, then add
 `"channel"` (channels only) and `"playlist_id"` to the batch response shape.
+`channels/add` also **registers** the channel — the same upsert as
+`POST /admin/channels/register`, run and committed before the walk — and adds
+`channel_row` and `channel_created` to the response, so "add a channel" leaves
+the directory entry behind even if the walk later fails or is stopped after one
+page. A playlist walk registers nothing: a playlist can span several channels.
 
 **Walk options** (both endpoints, and `talk`/`tv_show` on `add-batch` too):
 
@@ -649,22 +715,23 @@ caption *listings* are cached by the caption layer, not the table rows.
 
 | File | Role |
 |---|---|
-| `zerotohero-python-server/utils_video_import.py` | The ingestion pipeline (single, list, channel, playlist), show assignment, the unavailable sweep; `list_video_ids()` enumerates without importing |
+| `zerotohero-python-server/utils_video_import.py` | The ingestion pipeline (single, list, channel, playlist), show assignment, channel registration (`register_channel()`), the unavailable sweep; `list_video_ids()` enumerates without importing |
 | `zerotohero-python-server/utils_video_screening.py` | The read-only discovery screen: DB existence, metadata, caption-track listing, summary |
 | `zerotohero-python-server/utils_video_discovery.py` | Search terms, scraping, vetting — [SPEC-098](098-video-discovery.md) |
 | `zerotohero-python-server/routes/admin.py` | The admin ingestion, discovery and sweep endpoints |
 | `zerotohero-python-server/utils_youtube.py` | Batched `videos.list` + availability, `video_import_block_reason()`, `l2_locales()`, channel/playlist reference parsing and resolution |
 | `zerotohero-python-server/utils_video_lemma.py` | `compute_lex_div` / `compute_word_freq` / `score_lemmas` / `lemmatize_and_score_video`; cache-key translation in `get_lemmas_from_video` |
-| `zerotohero-python-server/utils_content.py` | `next_video_id()`, `get_videos_by_youtube_ids()`, show lookup + survey, sweep paging |
+| `zerotohero-python-server/utils_content.py` | `next_video_id()`, `get_videos_by_youtube_ids()`, show lookup + survey, sweep paging, `upsert_channel()` + `_channel_payload()` (the directory row) |
 | `zerotohero-python-server/caption_selection.py` | The caption rule the transcript step uses (ARCH-035) |
 | `zerotohero-python-server/app_youtubecaptions.py` | Transcript download, shared with every other caption consumer |
 | `zerotohero-python-server/test_admin_video_import.py` | Importer unit + route tests (64 cases) |
+| `zerotohero-python-server/test_admin_channel_registration.py` | Channel registration: payload mapping, the int4 views clamp, per-language upsert, route contract, and registration from a channel walk (18 cases) |
 | `zerotohero-python-server/test_admin_video_screening.py` | Discovery enumeration + screening tests (22 cases) |
 | `zerotohero-python-server/test_video_discovery.py` | Discovery tests (12 cases) |
 
 ## Testing
 
-`python3.10 -m pytest test_admin_video_import.py test_admin_video_screening.py test_video_discovery.py` covers:
+`python3.10 -m pytest test_admin_video_import.py test_admin_video_screening.py test_video_discovery.py test_admin_channel_registration.py` covers:
 
 - eligibility matrix (unavailable / not embeddable / region-restricted /
   locale-mismatch, and `force` overriding the two soft checks),
@@ -706,6 +773,21 @@ caption *listings* are cached by the caption layer, not the table rows.
 - `/admin/videos/transcripts` returns results without metadata and validates
   the language/id list.
 
+`test_admin_channel_registration.py` covers channel registration:
+
+- the `channels.list` → column mapping, and that an absent field is omitted so a
+  refresh cannot blank a column,
+- the `views` clamp to the int4 column maximum, and that a value that fits is
+  kept unchanged,
+- the created path (id allocated, `channel_id` / `l2` / `status` set) versus the
+  refresh path (an update, never an insert), and the missing-`channel_id`
+  rejection,
+- the route contract: `201` created, `200` refreshed, `400` for a missing
+  reference or unknown language, `404` unknown channel, `502` failed lookup,
+  `401` without an admin token,
+- `import_channel()` registering the channel it walks and reporting
+  `channel_row` / `channel_created`.
+
 Everything network- or NLP-shaped (YouTube API, caption pipeline,
 lemmatizer, database) is faked; the tests assert the ingestion *decisions*.
 
@@ -724,6 +806,18 @@ lemmatizer, database) is faked; the tests assert the ingestion *decisions*.
   `update_video` call the shared tokenizer, so an imported or edited continua
   video is searchable immediately. `backfill_subs_ngram_tsv.py` remains the
   repair tool for rows written by other paths.
+- **Ingesting by id does not register the channel.** `POST /admin/videos/add`,
+  `/add-batch`, `/discover` and a playlist walk write `youtube_videos` only;
+  only `POST /admin/channels/add` and `POST /admin/channels/register` create the
+  `youtube_channels` directory row. A channel populated by id or by a
+  views-ordered driver is watchable at `/…/channel/<channel_id>` and hidden from
+  Explore → Channels until it is registered.
+- **`youtube_channels.views` is clamped to int4.** The column is `integer`, so a
+  channel whose lifetime views exceed 2,147,483,647 stores `2147483647` — the
+  same value the legacy rows already hold. The displayed total is therefore a
+  floor, not an exact count, for the largest channels.
+- **Registration stores `status = 'draft'`,** like every other row in the table;
+  there is no published/hidden lifecycle on `youtube_channels`.
 - **Duplicates are rejected by a unique index.**
   `youtube_videos_youtube_id_l2_key` (added 2026-10-19) enforces one row per
   `(youtube_id, l2)`. The importer's existence check is the normal path; a
