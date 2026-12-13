@@ -112,6 +112,7 @@ so a stale file (or a device that went to sleep) fails with
 |---|---|---|
 | `Timed out while enabling automation mode` | The fingerprint/Face ID prompt that enables automation was not approved in time (or the device is asleep / on the lock screen) | Approve the prompt as soon as it appears, then run `session` again |
 | `XCTDaemonErrorDomain Code=41 "Not authorized for performing UI testing actions"` within seconds, after Appium logged `Will reuse previously cached WDA instance at 'http://127.0.0.1:8100/'` | Appium attached to a WDA left behind by an **earlier session on a different device**; the reused instance fails against the device you named. The message is misleading — it is not a device-authorization problem | `LP_DEVICE_WDA_PORT=8101 node apps/mobile/e2e-device/lp-device.mjs session --udid <udid>` gives the session a WDA of its own (this is what the iPad 10 needed on 2026-12-11). Restarting the Appium server also clears the cache |
+| The same `Code=41` on the first command of a session for **one** device, with `WDA session startup took` a few ms in the Appium log | A `WebDriverAgentRunner` left on **this** device by a session that never ran `quit` (agent run killed, terminal closed, laptop slept). It still answers `/status`, so it is reused after its automation authorization lapsed. `LP_DEVICE_WDA_PORT` does not help — the stale instance is on the device, not in Appium's cache | `xcrun devicectl device info processes --device <udid> \| grep WebDriverAgentRunner`, then `xcrun devicectl device process terminate --device <udid> --pid <pid>`, then `session` again. See ARCH-028 § *A runner left over from an unfinished session blocks the next one* |
 | `Not authorized for performing UI testing actions` | The device slept during an idle session, so its automation authorization lapsed | Wake it, `quit`, then `session` again — and approve the new prompt |
 | `error: No Accounts` / profile "doesn't include the currently selected device" / `CoreDevice was unable to create bookmark data` | Appium or `xcodebuild` ran with a redirected or sandboxed `$HOME` | Start the server with the real `$HOME`; do not copy profiles around |
 | `no such element` on a `testID` that exists in code | Either the element is not on the current screen, or the `testID` is on a wrapper rather than a native view | `tree` to see the actual screen; if it is on screen, move the id to the innermost native view (or use `tapxy`) |
@@ -149,6 +150,19 @@ from the same Mac and Appium server:
   to Explore.
 - Coordinates are **device points**: this iPad's screenshots are 1640×2360 px,
   so a y of 1900 lands on the on-screen keyboard and types into it.
+
+2026-12-12, iPad (10th generation, `iPad13,18`), iPadOS 27.2.1, app
+`ca.zerotohero.go`, Xcode 27.2, Appium 4.1.0 — same iPad, driven again from a
+different agent harness:
+
+- `session` — `activateApp` failed `Code=41` while the `WebDriverAgentRunner`
+  left by the 2026-12-11 run was still on the device; after terminating that
+  process a fresh runner came up and `activateApp` succeeded.
+- `tree` (49 named elements on the open reader), `shot`, `find header-logo`
+  (exit 0 present).
+- `tapxy` — the 翻译 switch went `1 → 0` and back to `1`.
+- `quit` — ended the session, removed the state file, and stopped the runner it
+  started: no `WebDriverAgentRunner` process remained on the device.
 
 Left behind on the device: `ca.zerotohero.wda.runner`, the WDA runner app.
 Uninstall it when the iPad goes back to plain manual QA.

@@ -1244,7 +1244,10 @@ command. It supplies `appium:webDriverAgentUrl` via CoreDevice automatically.
 A raw Appium discovery failure alone does not establish that the iPad is
 unavailable. Do not hardcode an old tunnel address, switch to direct WDA
 commands, or rebuild to resolve discovery. For a helper failure, check the
-runner log and transport-specific troubleshooting in step 4 below.
+runner log and transport-specific troubleshooting in step 4 below. If a Wi-Fi
+session dies on its first command with `Code=41 "Not authorized for performing
+UI testing actions"`, a runner left by an unfinished earlier session is still on
+the device — see step 4 below and terminate it.
 
 ##### Physical iOS setup and troubleshooting
 
@@ -1341,6 +1344,31 @@ runner log and transport-specific troubleshooting in step 4 below.
    The first session on a new port rebuilds and relaunches WDA on that device,
    which is what makes the port a distinct instance. Restarting the Appium
    server clears the cache too, but loses the warm connection for every device.
+
+   **A runner left over from an unfinished session blocks the next one.** The
+   same `Code=41` also happens with a *single* device, and then the port pin
+   above does not help. A session that ended without `quit` — an agent run that
+   was killed, a closed terminal, a laptop that slept — leaves its
+   `WebDriverAgentRunner-Runner.app` alive on the device. That instance keeps
+   answering `/status`, so the helper reuses it instead of launching a fresh one,
+   and its automation authorization has since lapsed. The Appium log shows reuse
+   rather than a launch: `appium:webDriverAgentUrl` pointing at the CoreDevice
+   tunnel plus `WDA session startup took 24ms`, where a real launch takes
+   seconds. Terminate the device-side runner; the next `session` then launches a
+   fresh WDA from the cached test:
+
+   ```bash
+   xcrun devicectl device info processes --device <udid> | grep WebDriverAgentRunner
+   xcrun devicectl device process terminate --device <udid> --pid <pid>
+   node apps/mobile/e2e-device/lp-device.mjs session --udid <udid>
+   ```
+
+   Verified on the iPad 10 over Wi-Fi on 2026-12-12: a runner left by a
+   2026-12-11 session still answered `/status` with `"ready": true` and failed
+   the session's first `activateApp` with `Code=41`; after terminating it, a
+   fresh session created normally and `activateApp` succeeded. The durable fix
+   is procedural — always run `quit`, including when a harness stops an agent
+   mid-task.
 
    **Approve the fingerprint prompt.** Every session makes the device ask for
    Touch ID / Face ID to enable UI automation, and approving it is what actually
