@@ -113,7 +113,7 @@ function LanguagePanel({
               onPress={() => onSelect(item)}
             >
               {!isL1 && (
-                <Text className="text-base leading-none mr-2">{flagEmoji(item)}</Text>
+                <Text className="mr-2 text-base leading-6">{flagEmoji(item)}</Text>
               )}
               <Text
                 className={`text-sm flex-1 flex-shrink mr-2 ${
@@ -123,7 +123,7 @@ function LanguagePanel({
                 {getName(item)}
               </Text>
               {!isL1 && isExperimentalL2(item) && (
-                <Text className="rounded-full border border-warm-500/30 bg-warm-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warm-600 dark:text-warm-400">
+                <Text className="mr-2 rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-semibold text-foreground">
                   {t('label.experimental')}
                 </Text>
               )}

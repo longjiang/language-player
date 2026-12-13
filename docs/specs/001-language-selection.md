@@ -73,6 +73,11 @@ Users select their native language (L1) and target language (L2). These choices 
 - Language data is static (from `@langplayer/shared`), no API needed
 - User preferences for L1/L2 saved via `PUT /auth/preferences`
 
+## Mobile picker rows
+
+Both picker layouts leave room for the full flag or globe emoji and display
+the experimental label with foreground text on a muted background.
+
 ## Dependencies
 - `@langplayer/shared` (SUPPORTED_L1S, SUPPORTED_L2S constants)
 - `@langplayer/utils` (languageNameFromCode)
