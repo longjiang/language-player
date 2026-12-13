@@ -258,7 +258,7 @@ function splitImagesFromPhrasing(
  *  "only images" (emit standalone ImageBlocks). */
 function nodeCarriesText(node: any): boolean {
   if (node.type === 'image' || node.type === 'html') return false;
-  if (node.type === 'text') return (node.value ?? '').trim().length > 0;
+  if (node.type === 'text' || node.type === 'inlineCode') return (node.value ?? '').trim().length > 0;
   const children: any[] = node.children ?? [];
   return children.length > 0 && children.some(nodeCarriesText);
 }

@@ -146,6 +146,10 @@ the block on open (`prompt.explain_selected_text`), replacing the previous
 one-shot `buildExplainBlockPrompt` panel. A `summaryInstruction?: boolean` field
 on the prompt preset controls whether the summary instruction is appended.
 
+On mobile, a completed reply stays visible when the dialog switches from
+streaming text to Markdown. A backticked phrase on its own counts as text.
+If parsing produces no blocks, the dialog keeps showing the original lines.
+
 **Video watch-page tab is the exception.** The video "Ask AI" tab (`VideoAskAi`
 web / `VideoAskAiContent` mobile) reuses the same `TEXT_ACTION_ASK_AI_PRESETS`
 but opens in **`demandMode`** — it does NOT auto-stream the initial

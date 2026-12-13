@@ -209,3 +209,9 @@ describe('parseMarkdownBlocks — id anchors (EPUB fragments)', () => {
     expect(blocks.some((b) => b.kind === 'html')).toBe(true);
   });
 });
+
+it('keeps a reply made entirely of a backticked phrase after streaming', () => {
+  expect(textBlocks('`epigráfico`')).toMatchObject([
+    { text: 'epigráfico', formats: [{ type: 'code', start: 0, end: 10 }] },
+  ]);
+});

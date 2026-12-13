@@ -42,7 +42,8 @@ export function MarkdownExplanation({ text, l2Code, streaming = false }: Markdow
 
   if (!text) return null;
 
-  if (streaming) {
+  // Keep the original reply visible if Markdown yields no display blocks.
+  if (streaming || blocks.length === 0) {
     return (
       <View>
         {lines.map((line, i) => (
