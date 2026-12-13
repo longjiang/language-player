@@ -85,9 +85,10 @@ accepted and ignored.
 
 ### Video cards (all surfaces, web + mobile)
 
-- Below/after the view count the card shows the video's category and locale as
-  **plain text** (separated by `·`), not badges: `1.2M views · Education ·
-  Latin American Spanish`.
+- Grid cards show the duration only on the thumbnail. Below the video title,
+  a round channel avatar sits beside two lines of text. The first shows channel
+  name · views and the second shows category · locale. Omit missing values and
+  their separators. Cards share one channel directory lookup per language.
 - Values are resolved at render time from `video.category` and `video.locale`,
   so the label follows the current UI language (L1) without a refetch.
 - Empty/unknown values render nothing (no placeholder dash):

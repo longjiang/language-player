@@ -74,3 +74,4 @@ export type {
   SituationDetailsInput,
   SituationDetailsResponse,
 } from './ai-chat';
+export { createChannelTitleLookup } from './channel-titles';

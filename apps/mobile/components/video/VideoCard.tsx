@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, Image, type ImageErrorEvent } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { router } from 'expo-router';
@@ -20,7 +20,13 @@ import { e2e } from '@/lib/e2e';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { videoCoverUrl } from '@/lib/video-thumbnail';
 import { ChannelActionsMenu } from './ChannelActionsMenu';
-import type { QueueType } from '@langplayer/utils';
+import { baseCode, type QueueType } from '@langplayer/utils';
+import { PYTHON_API_URL } from '@/lib/api-url';
+import { apiClient, createChannelTitleLookup } from '@langplayer/api-client';
+
+const lookupTitle = createChannelTitleLookup((l2) =>
+  apiClient.get('/channels', { params: { l2 } }),
+);
 
 interface VideoCardProps {
   video: YouTubeVideo;
@@ -67,6 +73,23 @@ export function VideoCard({ video, layout = 'card', videos, queueType = 'recomme
   const { l1Lang, l2Lang } = useLanguage();
   const { playVideo } = useVideoPlayer();
   const profiles = useDifficultyProfile();
+  const channelId = layout === 'card' ? video.channel_id : undefined;
+  const language = baseCode(l2Lang.code);
+  const [channel, setChannel] = useState<{ id: string; language: string; title: string }>();
+  const [failedAvatar, setFailedAvatar] = useState<string>();
+  useEffect(() => {
+    if (!channelId) return;
+    let cancelled = false;
+    void lookupTitle(language, channelId).then((title) => {
+      if (!cancelled && title) setChannel({ id: channelId, language, title });
+    });
+    return () => { cancelled = true; };
+  }, [channelId, language]);
+  const channelTitle = channel && channel.id === channelId && channel.language === language
+    ? channel.title : undefined;
+  const avatar = channelId && failedAvatar !== channelId
+    ? `${PYTHON_API_URL}/channel-thumbnail?channel_id=${encodeURIComponent(channelId)}`
+    : undefined;
   const duration = formatDuration(video.duration);
   const views = formatViews(video.views);
   const level = getLevelFromDifficulty(video.difficulty, profiles?.[l2Lang.code]);
@@ -207,28 +230,32 @@ export function VideoCard({ video, layout = 'card', videos, queueType = 'recomme
           </Text>
           {showActionsMenu && <ChannelActionsMenu channelId={video.channel_id} video={video} />}
         </View>
-        <View className="mt-1.5 flex-row flex-wrap items-center gap-x-2 gap-y-1">
-          {views ? (
-            <Text className="shrink-0 text-xs text-muted-foreground">
-              {t('label.views_count', { count: views })}
-            </Text>
+        <View className="mt-2 flex-row items-center gap-2">
+          {avatar ? (
+            <Image source={{ uri: avatar }} className="h-8 w-8 rounded-full bg-muted"
+              onError={() => setFailedAvatar(channelId)} />
           ) : null}
-          {categoryLabel ? (
-            <>
-              <Text className="text-xs text-muted-foreground">·</Text>
+          <View className="min-w-0 flex-1 gap-0.5">
+            {channelTitle || views ? (
+              <View className="flex-row items-center">
+                {channelTitle ? (
+                  <Text className="shrink text-xs font-medium text-foreground" numberOfLines={1}>
+                    {channelTitle}
+                  </Text>
+                ) : null}
+                {views ? (
+                  <Text className="text-xs text-muted-foreground" numberOfLines={1}>
+                    {channelTitle ? ' · ' : ''}{t('label.views_count', { count: views })}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
+            {categoryLabel || localeLabel ? (
               <Text className="text-xs text-muted-foreground" numberOfLines={1}>
-                {categoryLabel}
+                {[categoryLabel, localeLabel].filter(Boolean).join(' · ')}
               </Text>
-            </>
-          ) : null}
-          {localeLabel ? (
-            <>
-              <Text className="text-xs text-muted-foreground">·</Text>
-              <Text className="text-xs text-muted-foreground" numberOfLines={1}>
-                {localeLabel}
-              </Text>
-            </>
-          ) : null}
+            ) : null}
+          </View>
         </View>
       </View>
     </Pressable>

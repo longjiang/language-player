@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Play, Eye, Clock, Film } from 'lucide-react';
+import { Play, Film } from 'lucide-react';
 import type { YouTubeVideo } from '@langplayer/shared';
 import {
   getLevelFromDifficulty,
@@ -18,7 +18,15 @@ import { useVideoPlayer } from '@/providers/video-player-provider';
 import { useT } from '@/hooks/use-t';
 import { useDifficultyProfile } from '@/hooks/use-difficulty-profile';
 import { ChannelActionsMenu } from './channel-actions-menu';
-import type { QueueType } from '@langplayer/utils';
+import { baseCode, type QueueType } from '@langplayer/utils';
+import { PYTHON_API_URL } from '@/lib/api-url';
+import { createChannelTitleLookup } from '@langplayer/api-client';
+
+const lookupTitle = createChannelTitleLookup(async (l2) => {
+  const res = await fetch(`/api/channels?l2=${encodeURIComponent(l2)}`);
+  if (!res.ok) throw new Error(res.statusText);
+  return (await res.json()).channels;
+});
 
 interface VideoCardProps {
   video: YouTubeVideo;
@@ -63,6 +71,23 @@ export function VideoCard({ video, videos, queueType, layout = 'card', isActive,
   const { playVideo } = useVideoPlayer();
   const t = useT();
   const profiles = useDifficultyProfile();
+  const channelId = layout === 'card' ? video.channel_id : undefined;
+  const language = baseCode(l2.code);
+  const [channel, setChannel] = useState<{ id: string; language: string; title: string }>();
+  const [failedAvatar, setFailedAvatar] = useState<string>();
+  useEffect(() => {
+    if (!channelId) return;
+    let cancelled = false;
+    void lookupTitle(language, channelId).then((title) => {
+      if (!cancelled && title) setChannel({ id: channelId, language, title });
+    });
+    return () => { cancelled = true; };
+  }, [channelId, language]);
+  const channelTitle = channel && channel.id === channelId && channel.language === language
+    ? channel.title : undefined;
+  const avatar = channelId && failedAvatar !== channelId
+    ? `${PYTHON_API_URL}/channel-thumbnail?channel_id=${encodeURIComponent(channelId)}`
+    : undefined;
   // SPEC-138: a cover that fails to load renders a muted tile instead of a
   // broken image. Tracked by id (not a boolean) so a recycled card never shows
   // the previous video's failure.
@@ -192,31 +217,22 @@ export function VideoCard({ video, videos, queueType, layout = 'card', isActive,
           </h3>
           {showActionsMenu && <ChannelActionsMenu channelId={video.channel_id} video={video} />}
         </div>
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-          {views && (
-            <span className="flex shrink-0 items-center gap-1">
-              <Eye className="h-3 w-3" />
-              {views}
-            </span>
+        <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+          {avatar && (
+            <img src={avatar} alt="" loading="lazy" className="h-8 w-8 shrink-0 rounded-full bg-muted object-cover"
+              onError={() => setFailedAvatar(channelId)} />
           )}
-          {categoryLabel && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="min-w-0 truncate">{categoryLabel}</span>
-            </>
-          )}
-          {localeLabel && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="min-w-0 truncate">{localeLabel}</span>
-            </>
-          )}
-          {duration && (
-            <span className="flex shrink-0 items-center gap-1">
-              <Clock className="h-3 w-3" />
-              {duration}
-            </span>
-          )}
+          <div className="min-w-0 space-y-0.5">
+            <div className="flex items-center">
+              {channelTitle && <span className="truncate font-medium text-foreground">{channelTitle}</span>}
+              {views && (
+                <span className="shrink-0 whitespace-pre">
+                  {channelTitle ? ' · ' : ''}{t('label.views_count', { count: views })}
+                </span>
+              )}
+            </div>
+            <div className="truncate">{[categoryLabel, localeLabel].filter(Boolean).join(' · ')}</div>
+          </div>
         </div>
       </div>
     </div>
