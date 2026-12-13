@@ -831,12 +831,14 @@ TestFlight metadata in § 4.3.1.
 
 **Store record:** Google Play app ID `4975392680448759197` · package
 `ca.zerotohero.go` · full runbook in [SPEC-067](../specs/067-google-play-release-runbook.md) ·
-**last upload:** 3.16.2 (versionCode 39) → Internal testing (2026-12-12,
+**last upload:** 3.17.0 (versionCode 40) → Internal testing (2026-12-13,
 published from the console through the Brave MCP browser: the API uploaded the
-bundle, then `edits:commit` returned the foreground-service 403 — see § 5.5 —
-while the console accepted the identical AAB with only the benign "no
-deobfuscation file" warning; release `39 (3.16.2)` is *Available to internal
-testers*). **Previous:** 3.16.1 (versionCode 38) → Internal testing
+bundle (`Uploaded bundle versionCode 40`) and `edits:commit` again returned the
+foreground-service 403 — see § 5.5 — while the console accepted the identical
+AAB with only the benign "no deobfuscation file" warning; release
+`40 (3.17.0)` is *Available to internal testers*). **Previous:** 3.16.2
+(versionCode 39) → Internal testing
+(2026-12-12, console publish after the same API 403) · 3.16.1 (versionCode 38) → Internal testing
 (2026-12-12) · 3.16.0 (versionCode 37) → Internal testing
 (2026-12-11, API upload succeeded, then `edits:commit` 403'd and a retry hit a
 transient API 503 — see § 5.5) · 3.15.0 (versionCode 36) → Internal testing
@@ -991,12 +993,14 @@ rules"), in this order:
 Do not retry the API commit until the declaration is actually saved; the 403 is
 the declaration, not the bundle.
 
-**Still unfiled on 3.16.2 (b39), 2026-12-12.** The API again uploaded the
-bundle (`Uploaded bundle versionCode 39`) and failed only at `Committing edit…`
-with the same 403; the console published `39 (3.16.2)` with the benign warning
-alone. The declaration remains the action that unblocks the API path — two demo
-videos (audio continuing while backgrounded/locked, and a speaking take still
-recording with the screen off) are still needed.
+**Still unfiled on 3.17.0 (b40), 2026-12-13.** The API again uploaded the
+bundle (`Uploaded bundle versionCode 40`) and failed only at `Committing edit…`
+with the same 403; the console published `40 (3.17.0)` with the benign warning
+alone (uploaded from disk — the bundle was not offered under *Add from
+library*). The declaration remains the action that unblocks the API path — two
+demo videos (audio continuing while backgrounded/locked, and a speaking take
+still recording with the screen off) are still needed. The same recurrence was
+seen on 3.16.2 (b39), 2026-12-12.
 
 **Recurred again on 3.16.0 (b37), 2026-12-11**, with one extra wrinkle worth
 knowing: the first API attempt uploaded the bundle and then failed at the track
@@ -1314,7 +1318,9 @@ human operator.
   back to the user as instructions.** The Brave MCP browser is signed in to the
   user's App Store Connect and Google Play Console sessions. Both consoles use
   the account **`longjiang2005@gmail.com`** — never switch to the other Google
-  accounts on this machine. Typical steps that need it: publishing a Play
+  accounts on this machine. The Play Console lives at **`u/1`**
+  (`.../console/u/1/developers`); `u/0` is a different Google account and lands
+  on the developer-account signup page. Typical steps that need it: publishing a Play
   release when `edits:commit` is gated (§ 5.5), uploading a listing image, or
   answering a console-only declaration. Use the Play Console paths in § 5.5 /
   SPEC-067 (§ 10's console paths were re-verified there, 2026-12-11).
