@@ -7,7 +7,7 @@
 - **Type**: runbook / reference
 - **Status**: draft
 - **Created**: 2026-08-14
-- **Last Updated**: 2026-12-11
+- **Last Updated**: 2026-12-13
 - **ROADMAP Phase**: Cross-cutting (all phases)
 - **Scope**: Classic web (v2), Next.js web (v3), admin console (`apps/admin`), iOS App Store, Google Play, Chrome Web Store, Flask backend
 - **See also**:
@@ -394,7 +394,19 @@ modified.
 
 **Store record:** App Store Connect app ID `6520385296` · bundle ID
 `ca.zerotohero.go` · full build/QA/upload details in [SPEC-048 § 3](../specs/048-mobile-release-plan.md) ·
-**last upload:** 3.16.2 build 39 → App Store Connect / TestFlight (uploaded
+**last upload:** 3.17.0 build 40 → App Store Connect / TestFlight (uploaded
+2026-12-13 from `82c173fe2` — channel avatars with two lines of metadata on
+video grid cards, a channel title search combined with the category and locale
+filters, the mobile player's web watch-link share sheet with the stacked
+dividers removed, dictionary sentence lookup across nearby subtitle cues,
+DeepSeek replies that stay visible without Markdown blocks, and language-picker
+emoji / experimental-badge spacing; native projects were reused from b39
+because no native config changed since, with `Info.plist` and
+`android/app/build.gradle` synced to 3.17.0 (40) instead of regenerated — no
+prebuild or `pod install` was run) ·
+**b40 tester note:** set with `scripts/appstore-beta-note.mjs 3.17.0 40`
+(2026-12-13, 1261 chars, read back and verified) ·
+**previous uploads:** 3.16.2 build 39 → TestFlight (uploaded
 2026-12-12 from `1c73e1c25` — reader stacked-translation spacing that scales
 with the text size, save/unsave progress inside dictionary popups, an Image
 Reader translation that refreshes immediately plus the removed back arrow,
@@ -406,7 +418,7 @@ prebuild` recreated both native projects — see § 4.2 note 3 and § 5.2 for th
 re-applied Android signing config) ·
 **b39 tester note:** set with `scripts/appstore-beta-note.mjs 3.16.2 39`
 (2026-12-12, 1523 chars, read back and verified) ·
-**previous uploads:** 3.16.1 build 38 → TestFlight (uploaded 2026-12-12 from
+3.16.1 build 38 → TestFlight (uploaded 2026-12-12 from
 `7ba89992` — the review card restored immediately on undo, transcript loading
 centered with Ask AI deferred, and the Explore loader shown when filters
 change; note set with `appstore-beta-note.mjs 3.16.1 38`) ·
@@ -441,7 +453,8 @@ a full `expo prebuild` + `pod install` because this checkout's `ios/` was
 cleared by prebuild — see § 4.2 note 3 and § 10 for the Transporter retry) ·
 **in review:** 3.16.2 build 39 — submitted for App Store review 2026-12-12
 (review submission `d33f117f`, release type `AFTER_APPROVAL`, so it goes live by
-itself once approved; version `c9806a4b`). The version record was created with
+itself once approved; version `c9806a4b`; `upload.mjs appstore status` still
+reports `WAITING_FOR_REVIEW` on 2026-12-13). The version record was created with
 `upload.mjs appstore prepare 3.16.2 --release-type after-approval`, which
 carried over the previous version's listing copy and all 22 screenshots
 (iPhone 6.7" ×10, iPad Pro 12.9" ×3, iPad Pro 12.9" 3rd gen ×9), then
@@ -455,7 +468,8 @@ with the PDF reader, progress sync and the current free-tier explanation ·
 `upload.mjs appstore status` lists it alongside 3.7.0). Its binary is the
 2026-10-05 upload, so everything merged after `c44aafd2` is *not* in it —
 3.8.0 (b29) through 3.16.2 (b39) reach the public only when 3.16.2 is approved
-and released; until then those versions are TestFlight-only.
+and released; until then those versions are TestFlight-only, and 3.17.0 (b40)
+is TestFlight-only until a later version is submitted.
 3.7.0 build 25 was approved earlier (checked 2026-10-01; submitted 2026-09-25,
 review submission `6b81745f`, release type `AFTER_APPROVAL`). Note 3.5.0–3.6.2
 and 3.7.1 (b26), 3.7.2 (b27), 3.8.0 (b29), 3.9.0 (b30), 3.10.0 (b31) and
@@ -547,6 +561,19 @@ and verify the embedded bundle contains the production URL and no localhost
 >    `sdk.dir=/opt/homebrew/share/android-commandlinetools`, plus the
 >    `keystoreProperties` loader and the `signingConfigs.release` block.
 >    Confirm the AAB is signed with the upload key before uploading.
+>
+> 4. **Reusing the native projects between uploads is fine when nothing
+>    native changed — skip the destructive prebuild.** If
+>    `git diff <last-release-commit>..HEAD -- apps/mobile/app.config.js
+>    apps/mobile/package.json apps/mobile/modules apps/mobile/plugins` is
+>    empty, the existing `ios/`/`android/` projects already match HEAD, so
+>    syncing the version fields by hand is enough: set
+>    `CFBundleShortVersionString`/`CFBundleVersion` in
+>    `ios/LanguagePlayer3/Info.plist` (prebuild writes them as literals, and
+>    `project.pbxproj` keeps its template defaults) and `versionCode`/
+>    `versionName` in `android/app/build.gradle`, then run
+>    `scripts/verify-version.mjs` — it is what proves the sync. Done for
+>    3.17.0 (b40), 2026-12-13.
 
 Release artifacts are **never stored on the Desktop**. They go to the
 repo-local, gitignored temp folder `tmp/release/` (repo root) and are deleted
