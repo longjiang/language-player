@@ -20,6 +20,7 @@ import {
   mergePhraseTokens,
   resolveByeonggi,
   rubyReading,
+  type SubtitleContext,
   sentenceContaining,
   sentenceForToken,
   tokenMatchesAnyForm,
@@ -91,6 +92,7 @@ export interface TokenizedTextProps {
    *  When provided, `[n]` markers are stripped from the rendered text and each
    *  renders as a solid-circle badge that opens a note dialog on tap. */
   notes?: VideoNote[];
+  subtitleContext?: SubtitleContext;
   highlightTerms?: string[];
   /** Entry ids (e.g. the saved word's id) to highlight by dictionary
    *  resolution, matching web's tokenized-text.tsx. Catches inflected
@@ -239,7 +241,7 @@ export interface TokenizedTextProps {
  *
  * While loading, shows plain undivided text.
  */
-function TokenizedTextImpl({ text: rawText, l2Code, highlightTerms, highlightEntryIds, tokens: preloadedTokens, tokenCache, tokenCacheLoaded, deferTokenization = false, blankVariant = 'slot', karaokeProgress, karaokeDimOpacity = 0.4, leading, testID, phoneticsOnHighlight = false, formats, onOpenLink, phonetics: phoneticsOverride, highlightSaved, quickGloss: quickGlossOverride, showDefinition: showDefinitionOverride, byeonggi: byeonggiOverride, mode: modeOverride, blankHighlighted = false, quickGlossOnBlank = false, bold, textScale, textAlign = 'left', inline = false, inlineFontSize, textColor = 'text-foreground', onTokenPress, selectionDictionary = false, leadingIndent = false, onLineGrid, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, disablePopup = false, ctx, notes }: TokenizedTextProps) {
+function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTerms, highlightEntryIds, tokens: preloadedTokens, tokenCache, tokenCacheLoaded, deferTokenization = false, blankVariant = 'slot', karaokeProgress, karaokeDimOpacity = 0.4, leading, testID, phoneticsOnHighlight = false, formats, onOpenLink, phonetics: phoneticsOverride, highlightSaved, quickGloss: quickGlossOverride, showDefinition: showDefinitionOverride, byeonggi: byeonggiOverride, mode: modeOverride, blankHighlighted = false, quickGlossOnBlank = false, bold, textScale, textAlign = 'left', inline = false, inlineFontSize, textColor = 'text-foreground', onTokenPress, selectionDictionary = false, leadingIndent = false, onLineGrid, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, disablePopup = false, ctx, notes }: TokenizedTextProps) {
   const t = useT();
   // SPEC-093 / SPEC-095: strip inline markers from the text *before*
   // tokenization so the lemmatizer never sees marker junk, recording each
@@ -459,7 +461,7 @@ function TokenizedTextImpl({ text: rawText, l2Code, highlightTerms, highlightEnt
   // context instead of passing the whole block to the dictionary popup.
   const selectedTokenForContext = selectedTokenIndex != null ? tokens[selectedTokenIndex] : undefined;
   const popupContext = selectedTokenForContext
-    ? sentenceForToken(text, tokens, selectedTokenForContext, baseCode(l2Code))
+    ? sentenceForToken(text, tokens, selectedTokenForContext, baseCode(l2Code), subtitleContext)
     : text;
 
   // Batch dictionary lookup layer (matches web's tokenized-text.tsx)
@@ -996,12 +998,12 @@ function TokenizedTextImpl({ text: rawText, l2Code, highlightTerms, highlightEnt
     if (!term.trim()) return null;
     const offset = selectionSourceOffset(selectionMap, textSelection.start);
     if (offset !== null && text.slice(offset, offset + term.length) === term) {
-      return sentenceContaining(text, offset, baseCode(l2Code));
+      return sentenceContaining(text, offset, baseCode(l2Code), subtitleContext);
     }
     const hit = text.indexOf(term);
-    if (hit !== -1) return sentenceContaining(text, hit, baseCode(l2Code));
+    if (hit !== -1) return sentenceContaining(text, hit, baseCode(l2Code), subtitleContext);
     return text;
-  }, [textSelection, selectionMap, text, l2Code]);
+  }, [textSelection, selectionMap, text, l2Code, subtitleContext]);
 
   // ── Phonetics debug summary (Japanese/Korean) — why is ruby/romanization missing? ──
   // Logged through the GLOBAL logger (appLog), not the tokenized-text domain:
@@ -1161,7 +1163,7 @@ function TokenizedTextImpl({ text: rawText, l2Code, highlightTerms, highlightEnt
     // DEBUG (context segmentation): which path the popup context takes.
     const token = tokens[index];
     const context = token
-      ? sentenceForToken(text, tokens, token, baseCode(l2Code))
+      ? sentenceForToken(text, tokens, token, baseCode(l2Code), subtitleContext)
       : text;
     const sinceSelectionMs = lastSelectionAtRef.current === null
       ? null
@@ -1186,7 +1188,7 @@ function TokenizedTextImpl({ text: rawText, l2Code, highlightTerms, highlightEnt
     setTextSelection(null);
     setClearSelectionNonce((n) => n + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tokens, text, onTokenPress, tokenRanges]);
+  }, [tokens, text, onTokenPress, tokenRanges, subtitleContext, l2Code]);
 
   const handleReveal = useCallback((index: number) => {
     setRevealedTokens(prev => new Set(prev).add(index));
@@ -2153,6 +2155,10 @@ function tokenizedTextPropsEqual(prev: TokenizedTextProps, next: TokenizedTextPr
     prev.debugFontFamily === next.debugFontFamily &&
     prev.debugRubyFontFamily === next.debugRubyFontFamily &&
     prev.debugRubyMetrics === next.debugRubyMetrics &&
+    prev.subtitleContext?.lines === next.subtitleContext?.lines &&
+    prev.subtitleContext?.index === next.subtitleContext?.index &&
+    prev.subtitleContext?.limit === next.subtitleContext?.limit &&
+    prev.subtitleContext?.notes === next.subtitleContext?.notes &&
     prev.ctx?.starttime === next.ctx?.starttime &&
     prev.ctx?.textTitle === next.ctx?.textTitle &&
     prev.ctx?.youtube_id === next.ctx?.youtube_id &&

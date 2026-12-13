@@ -1,3 +1,4 @@
+import { extractInlineMarkers } from './blank-markers';
 import type { LemmatizedToken } from '@langplayer/shared';
 
 /**
@@ -141,13 +142,49 @@ export function segmentSentences(text: string, locale = 'und'): SentenceSegment[
   return mergeAbbreviationSegments(raw);
 }
 
+/** Neighbouring cues are read only when a lookup occurs. The display and
+ * token offsets stay local to the tapped cue. */
+export interface SubtitleContext {
+  lines: readonly ({ l2Line: string } | { line: string })[];
+  index: number;
+  limit: number;
+  notes?: boolean;
+}
+
+function subtitleSentence(text: string, offset: number, locale: string, context: SubtitleContext) {
+  const { lines, index, limit, notes } = context;
+  const end = Math.min(limit, lines.length);
+  if (index < 0 || index >= end) return sentenceContaining(text, offset, locale);
+
+  // Bound unpunctuated auto-captions. Never cross a transcript access limit.
+  const radius = 8;
+  let joined = '';
+  let position = offset;
+  for (let i = Math.max(0, index - radius); i < Math.min(end, index + radius + 1); i++) {
+    const cue = lines[i]!;
+    const raw = 'l2Line' in cue ? cue.l2Line : cue.line;
+    const part = i === index ? text : extractInlineMarkers(raw.trim(), { notes }).cleanText;
+    if (!part) continue;
+    if (joined && !/[\s]$/u.test(joined) && !/^[\s,.;:!?，。！？、]/u.test(part) &&
+        !(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]$/u.test(joined) &&
+          /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(part))) {
+      joined += ' ';
+    }
+    if (i === index) position += joined.length;
+    // A soft line break is not a sentence break. Preserve UTF-16 offsets.
+    joined += part.replace(/[\r\n]/g, ' ');
+  }
+  return sentenceContaining(joined, position, locale);
+}
+
 /**
  * Returns the sentence (trimmed) containing the given UTF-16 character offset.
  * Offsets that land between sentences resolve to the nearest preceding
  * sentence; out-of-range offsets fall back to the full text.
  */
-export function sentenceContaining(text: string, offset: number, locale = 'und'): string {
+export function sentenceContaining(text: string, offset: number, locale = 'und', context?: SubtitleContext): string {
   if (!text || offset < 0 || offset > text.length) return text;
+  if (context) return subtitleSentence(text, offset, locale, context);
   const sentences = segmentSentences(text, locale);
   if (sentences.length === 0) return text;
   for (const s of sentences) {
@@ -173,6 +210,7 @@ export function sentenceForToken(
   tokens: LemmatizedToken[],
   token: LemmatizedToken,
   locale = 'und',
+  context?: SubtitleContext,
 ): string {
   if (!text || !token) return text;
   const index = tokens.indexOf(token);
@@ -182,13 +220,13 @@ export function sentenceForToken(
       let offset = 0;
       for (let i = 0; i < index; i++) offset += tokens[i]!.text.length;
       if (offset >= 0 && offset < text.length) {
-        return sentenceContaining(text, offset, locale);
+        return sentenceContaining(text, offset, locale, context);
       }
     }
   }
   if (token.text) {
     const hit = text.indexOf(token.text);
-    if (hit !== -1) return sentenceContaining(text, hit, locale);
+    if (hit !== -1) return sentenceContaining(text, hit, locale, context);
   }
   return text;
 }

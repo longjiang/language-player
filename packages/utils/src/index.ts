@@ -144,7 +144,7 @@ export type {
   SearchFormGroup,
   SearchFormGroups,
 } from './search-terms';
-export type { SentenceSegment } from './sentence';
+export type { SentenceSegment, SubtitleContext } from './sentence';
 export { mergePhraseTokens } from './merge-phrase-tokens';
 export { splitPhraseTokens, type SplitPhraseTokensResult } from './split-phrase-tokens';
 export {

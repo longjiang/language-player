@@ -72,3 +72,11 @@ When a multi-token phrase like 家賃滞納 is saved, `TokenizedText` retokenize
 ## Open Questions
 - Mobile port: React Native `Text` supports `onSelectionChange`, so a similar popup is feasible in `apps/mobile`; it should be ported if this ships as a core interaction.
 - Cross-boundary retokenization (2026-09-02): port the `splitPhraseTokens` stage + fragment re-lemmatization to `apps/mobile` for parity (mobile currently keeps merge-only behavior).
+
+### Subtitle dictionary context on web and mobile
+
+For a tap or supported selection, find the containing sentence across nearby
+captions with the same sentence segmenter as the readers. Use the position in
+the tapped cue, keep that cue's timestamp and leave the rendered captions
+unchanged. Look up to eight cues in each direction to bound unpunctuated
+transcripts. Never include adjacent captions beyond the free transcript limit.

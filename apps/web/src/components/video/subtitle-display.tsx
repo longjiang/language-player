@@ -548,6 +548,11 @@ export function SubtitleDisplay({ youtubeId, currentTime, videoTitle, notes, tok
                   tokenCache={tokenCache}
                   tokenCacheLoaded={tokenCacheLoaded}
                   notes={notes}
+                  subtitleContext={{
+                    lines: bandLines, index: bandActiveIndex,
+                    limit: isPro ? Infinity : FREE_TRANSCRIPT_LINES,
+                    notes: !!notes?.length,
+                  }}
                   context={videoTitle ? { videoTitle } : undefined}
                 />
               </div>
@@ -646,6 +651,11 @@ export function SubtitleDisplay({ youtubeId, currentTime, videoTitle, notes, tok
                 tokenCacheLoaded={tokenCacheLoaded}
                 highlightForms={highlightTerms}
                 notes={notes}
+                subtitleContext={{
+                  lines: effectiveL2Lines, index: activeIndex,
+                  limit: isPro ? Infinity : FREE_TRANSCRIPT_LINES,
+                  notes: !!notes?.length,
+                }}
                 selectionDictionary
                 context={{
                   starttime: shownLine.starttime,
@@ -749,6 +759,11 @@ export function SubtitleDisplay({ youtubeId, currentTime, videoTitle, notes, tok
                     // singleline mode) so the matched line stands out.
                     highlightForms={highlightTerms}
                     notes={notes}
+                    subtitleContext={{
+                      lines: syncedLines, index: i,
+                      limit: isPro ? Infinity : FREE_TRANSCRIPT_LINES,
+                      notes: !!notes?.length,
+                    }}
                     selectionDictionary
                     context={{
                       starttime: line.starttime,

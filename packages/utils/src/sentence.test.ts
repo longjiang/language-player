@@ -133,3 +133,38 @@ describe('sentenceForToken', () => {
     expect(sentenceForToken(text, tokens, tokens[3]!, 'en')).toBe('Second sentence there.');
   });
 });
+
+describe('subtitle lookup context', () => {
+  const lines = [
+    'Bienvenidos a Así es el mundo. En esta ocasión Visitamos EXTREMADURA para',
+    'conocer todo lo que ofrece la histórica ciudad de MÉRIDA, o como se le suele apodar, la',
+    'pequeña Roma. Aquí encontrarás la guía.',
+  ].map(l2Line => ({ l2Line }));
+  const expected = 'En esta ocasión Visitamos EXTREMADURA para conocer todo lo que ofrece la histórica ciudad de MÉRIDA, o como se le suele apodar, la pequeña Roma.';
+
+  it('selects the same complete sentence in any of three cues', () => {
+    for (const [index, word] of ['ocasión', 'MÉRIDA', 'Roma'].entries()) {
+      const text = lines[index]!.l2Line;
+      const start = text.indexOf(word);
+      const tokens = [token(text.slice(0, start)), token(word), token(text.slice(start + word.length))];
+      expect(sentenceForToken(text, tokens, tokens[1]!, 'es', { lines, index, limit: 3 })).toBe(expected);
+    }
+  });
+
+  it('does not cross the visible transcript limit', () => {
+    expect(sentenceContaining(lines[0]!.l2Line, 40, 'es', { lines, index: 0, limit: 1 }))
+      .toBe('En esta ocasión Visitamos EXTREMADURA para');
+  });
+
+  it('anchors repeated words to the tapped cue and handles soft breaks', () => {
+    const cues = [{ line: 'Hello there. Next' }, { line: 'Hello\nagain.' }];
+    expect(sentenceContaining('Hello\nagain.', 0, 'en', { lines: cues, index: 1, limit: 2 }))
+      .toBe('Next Hello again.');
+  });
+
+  it('joins Chinese without inserting spaces and removes note markers', () => {
+    const cues = [{ l2Line: '结束。今天[1]' }, { l2Line: '下雨了。再见。' }];
+    expect(sentenceContaining('下雨了。再见。', 1, 'zh', { lines: cues, index: 1, limit: 2, notes: true }))
+      .toBe('今天下雨了。');
+  });
+});

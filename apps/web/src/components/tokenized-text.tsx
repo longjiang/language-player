@@ -35,6 +35,7 @@ import {
   isPhoneticsEligible,
   kanaFormsForEntries,
   mergePhraseTokens,
+  type SubtitleContext,
   sentenceContaining,
   sentenceForToken,
   splitPhraseTokens,
@@ -97,6 +98,7 @@ export interface TokenizedTextProps {
    * renders as a solid-circle badge that opens a note dialog on tap.
    */
   notes?: VideoNote[];
+  subtitleContext?: SubtitleContext;
   /**
    * Extra multiplier on top of the user's zoom setting from SettingsContext
    * (tokenizedText.zoom). Defaults to 1 (user zoom alone). Only single-line
@@ -231,7 +233,7 @@ export interface TokenizedTextProps {
  * Passes context through for word saving (video title, subtitle line, etc.).
  */
 export const TokenizedText: React.FC<TokenizedTextProps> = ({
-  text: rawText,
+  text: rawText, subtitleContext,
   l2Code,
   textScale,
   inline = false,
@@ -864,8 +866,8 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
   // AI/image-search context) to the sentence the word was clicked in.
   const selectedContextText = useMemo(() => {
     if (!selectedToken) return null;
-    return sentenceForToken(text, displayTokens, selectedToken, baseCode(l2Code));
-  }, [selectedToken, text, displayTokens, l2Code]);
+    return sentenceForToken(text, displayTokens, selectedToken, baseCode(l2Code), subtitleContext);
+  }, [selectedToken, text, displayTokens, l2Code, subtitleContext]);
 
   // Sentence containing the selection — mirrors the token path so arbitrary
   // text selections get the same immediate-sentence context (Intl.Segmenter)
@@ -874,14 +876,14 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
     if (!textSelection) return null;
     const offset = textSelection.startOffset;
     if (offset !== null && text.slice(offset, offset + textSelection.text.length) === textSelection.text) {
-      return sentenceContaining(text, offset, baseCode(l2Code));
+      return sentenceContaining(text, offset, baseCode(l2Code), subtitleContext);
     }
     // Offset mapping fell through (e.g. converted script or phonetics-replaced
     // display) — locate the selection by substring search, like sentenceForToken.
     const hit = text.indexOf(textSelection.text);
-    if (hit !== -1) return sentenceContaining(text, hit, baseCode(l2Code));
+    if (hit !== -1) return sentenceContaining(text, hit, baseCode(l2Code), subtitleContext);
     return text;
-  }, [textSelection, text, l2Code]);
+  }, [textSelection, text, l2Code, subtitleContext]);
 
   // Build a set of saved word forms for quick lookup
   const savedFormSet = useMemo(() => {

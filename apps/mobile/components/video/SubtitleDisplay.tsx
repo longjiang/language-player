@@ -274,6 +274,11 @@ export function SubtitleDisplay({ lines, activeLineIndex, currentTime, tokenCach
                     karaokeProgress={karaokeProgress}
                     highlightTerms={highlightTerms}
                     notes={notes}
+                    subtitleContext={{
+                      lines, index: activeLine ? activeLineIndex : defaultLine ? -1 : 0,
+                      limit: isPro ? Infinity : FREE_TRANSCRIPT_LINES,
+                      notes: !!notes?.length,
+                    }}
                     textScale={singlelineTextScale}
                     textAlign="center"
                     textColor={overlay ? 'text-primary-foreground' : undefined}
@@ -372,6 +377,11 @@ export function SubtitleDisplay({ lines, activeLineIndex, currentTime, tokenCach
                       karaokeProgress={karaokeProgress}
                       highlightTerms={highlightTerms}
                       notes={notes}
+                      subtitleContext={{
+                        lines, index,
+                        limit: isPro ? Infinity : FREE_TRANSCRIPT_LINES,
+                        notes: !!notes?.length,
+                      }}
                       textScale={1}
                       // Per-line attribution for a saved word — see the
                       // single-line call above (SPEC-066 §Card front).
