@@ -140,34 +140,34 @@ export function VideoCard({ video, layout = 'card', videos, queueType = 'recomme
     return (
       <Pressable
         onPress={handlePress}
-        className={`flex-row items-center gap-3 rounded-lg border px-3 py-2 active:bg-muted ${isActive ? 'border-primary bg-primary/5' : 'border-border'}`}
+        className={`flex-row items-center gap-3 rounded-lg border px-3 py-2 active:bg-muted ${isActive ? 'border-primary/50 bg-primary/5' : 'border-transparent'}`}
         {...e2e(testID)}
       >
-        <View className="relative h-14 w-24">
+        <View className="relative h-12 w-20">
           {coverFailed ? (
-            <View className="h-14 w-24 items-center justify-center rounded-md bg-muted">
+            <View className="h-12 w-20 items-center justify-center rounded-md bg-muted">
               <Film size={16} color={ICON_MUTED} />
             </View>
           ) : (
             <Image
               source={{ uri: thumbnail }}
-              className="h-14 w-24 rounded-md"
+              className="h-12 w-20 rounded-md"
               onError={handleCoverError}
             />
           )}
           {levelLabel && levelColor && (
-            <View className="absolute left-0.5 top-0.5 rounded px-1 py-0" style={{ backgroundColor: levelColor }}>
+            <View className="absolute left-1 top-1 rounded px-1 py-0" style={{ backgroundColor: levelColor }}>
               <Text className="text-[10px] font-bold text-primary-foreground">{levelLabel}</Text>
             </View>
           )}
         </View>
         <View className="flex-1">
-          <Text className={`text-xs font-medium ${isActive ? 'text-primary' : 'text-foreground'}`} numberOfLines={2}>
+          <Text className={`text-xs font-medium ${isActive ? 'text-primary' : 'text-foreground'}`} numberOfLines={1}>
             {video.title ?? ''}
           </Text>
-          <View className="mt-1 flex-row items-center gap-1.5 overflow-hidden">
-            {views ? <Text className="shrink-0 text-xs text-muted-foreground">{views}</Text> : null}
+          <View className="mt-0.5 flex-row items-center gap-1.5 overflow-hidden">
             {duration ? <Text className="shrink-0 text-xs text-muted-foreground">{duration}</Text> : null}
+            {views ? <Text className="shrink-0 text-xs text-muted-foreground">{views}</Text> : null}
             {categoryLabel ? (
               <>
                 <Text className="shrink-0 text-xs text-muted-foreground">·</Text>

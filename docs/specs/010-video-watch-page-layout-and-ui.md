@@ -439,3 +439,7 @@ player mounted (see the previous revision). Leaving the app entirely
 (backgrounding) is **not** covered by this: navigation focus does not change, so
 the iframe stays mounted; that is recorded here as a known gap rather than
 silently assumed fixed.
+
+### Queue row styling
+
+Mobile follows the web list with 80 × 48 thumbnails, a single-line title and duration before views. Only the active row has a visible outline at rest.
