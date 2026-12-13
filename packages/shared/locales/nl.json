@@ -2226,6 +2226,11 @@
     "video": {
         "comments": "Reacties",
         "likes": "Likes",
+        "report": "Video melden",
+        "report_audio": "Verkeerde audiotaal",
+        "report_content": "Ongepaste inhoud",
+        "report_sent": "Melding verzonden",
+        "report_subs": "Onjuiste ondertitels",
         "views": "Weergaven"
     },
     "word": {

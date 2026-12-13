@@ -2226,6 +2226,11 @@
     "video": {
         "comments": "댓글",
         "likes": "좋아요",
+        "report": "동영상 신고",
+        "report_audio": "음성 언어가 다름",
+        "report_content": "부적절한 콘텐츠",
+        "report_sent": "신고가 접수되었습니다",
+        "report_subs": "잘못된 자막",
         "views": "조회수"
     },
     "word": {

@@ -2168,6 +2168,11 @@
     "video": {
         "comments": "留言",
         "likes": "讚",
+        "report": "檢舉影片",
+        "report_audio": "音訊語言錯誤",
+        "report_content": "不當內容",
+        "report_sent": "檢舉已送出",
+        "report_subs": "字幕錯誤",
         "views": "觀看次數"
     },
     "word": {

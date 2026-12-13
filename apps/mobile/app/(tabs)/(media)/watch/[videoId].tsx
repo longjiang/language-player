@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Platform, Share, View, Text, ActivityIndicator, FlatList, PanResponder, ScrollView, useWindowDimensions } from 'react-native';
 import { useIsFocused, useLocalSearchParams } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
+import { ReportVideo } from '@/components/video/ReportVideo';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useT } from '@/hooks/use-t';
@@ -706,6 +707,7 @@ export default function WatchScreen() {
                       onToggleLike={handleToggleLike}
                       likeDisabled={likeDisabled}
                       onShare={shareVideo}
+                      reportButton={effectiveYoutubeId ? <ReportVideo key={effectiveYoutubeId} id={effectiveYoutubeId} language={l2Code} /> : null}
                       onSaveToPlaylist={openPlaylistDialog}
                       playlistDisabled={playlistDisabled}
                     />
@@ -742,6 +744,7 @@ export default function WatchScreen() {
                     onToggleLike={handleToggleLike}
                     likeDisabled={likeDisabled}
                     onShare={shareVideo}
+                    reportButton={effectiveYoutubeId ? <ReportVideo key={effectiveYoutubeId} id={effectiveYoutubeId} language={l2Code} /> : null}
                     onSaveToPlaylist={openPlaylistDialog}
                     playlistDisabled={playlistDisabled}
                   />
@@ -786,6 +789,7 @@ export default function WatchScreen() {
                   onToggleLike={handleToggleLike}
                   likeDisabled={likeDisabled}
                   onShare={shareVideo}
+                  reportButton={effectiveYoutubeId ? <ReportVideo key={effectiveYoutubeId} id={effectiveYoutubeId} language={l2Code} /> : null}
                   onSaveToPlaylist={openPlaylistDialog}
                   playlistDisabled={playlistDisabled}
                 />

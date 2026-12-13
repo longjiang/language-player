@@ -2226,6 +2226,11 @@
     "video": {
         "comments": "Bình luận",
         "likes": "Lượt thích",
+        "report": "Báo cáo video",
+        "report_audio": "Sai ngôn ngữ âm thanh",
+        "report_content": "Nội dung không phù hợp",
+        "report_sent": "Đã gửi báo cáo",
+        "report_subs": "Phụ đề không chính xác",
         "views": "Lượt xem"
     },
     "word": {

@@ -2226,6 +2226,11 @@
     "video": {
         "comments": "Komentar",
         "likes": "Suka",
+        "report": "Laporkan video",
+        "report_audio": "Bahasa audio salah",
+        "report_content": "Konten tidak pantas",
+        "report_sent": "Laporan terkirim",
+        "report_subs": "Takarir salah",
         "views": "Penayangan"
     },
     "word": {

@@ -75,3 +75,4 @@ export type {
   SituationDetailsResponse,
 } from './ai-chat';
 export { createChannelTitleLookup } from './channel-titles';
+export * from './video-report';

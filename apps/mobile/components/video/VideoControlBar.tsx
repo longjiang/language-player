@@ -38,6 +38,7 @@ interface VideoControlBarProps {
   likeDisabled?: boolean;
   /** Add-to-playlist handler. When omitted, the bookmark button is hidden. */
   onShare?: () => void;
+  reportButton?: React.ReactNode;
   onSaveToPlaylist?: () => void;
   playlistDisabled?: boolean;
   /** Optional count text shown between the previous/next line buttons. */
@@ -79,6 +80,7 @@ export function VideoControlBar({
   onToggleLike,
   likeDisabled = false,
   onShare,
+  reportButton,
   onSaveToPlaylist,
   playlistDisabled = false,
   videoCountText,
@@ -159,6 +161,7 @@ export function VideoControlBar({
             <Bookmark size={16} color={reducedIconColor} />
           </Pressable>
         )}
+        {reportButton}
         {onShare && (
           <Pressable
             accessibilityRole="button"

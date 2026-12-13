@@ -2226,6 +2226,11 @@
     "video": {
         "comments": "Yorumlar",
         "likes": "Beğeniler",
+        "report": "Videoyu bildir",
+        "report_audio": "Ses dili yanlış",
+        "report_content": "Uygunsuz içerik",
+        "report_sent": "Bildirim gönderildi",
+        "report_subs": "Altyazılar yanlış",
         "views": "Görüntüleme"
     },
     "word": {

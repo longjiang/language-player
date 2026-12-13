@@ -1,0 +1,25 @@
+import { expect, it, vi } from 'vitest';
+import axios from 'axios';
+import { reportVideo } from './video-report';
+
+vi.mock('axios', () => ({ default: { post: vi.fn() } }));
+
+it('requires a description for Other before attempting delivery', async () => {
+  await expect(reportVideo('/api', 'video', 'es', 'option.other', '  ')).rejects.toThrow();
+  expect(axios.post).not.toHaveBeenCalled();
+});
+
+it('sends the video and language without stale details from Other', async () => {
+  vi.mocked(axios.post).mockResolvedValueOnce({ data: { ok: true } });
+  await reportVideo('/api', 'video', 'es', 'video.report_audio', 'discard');
+  expect(axios.post).toHaveBeenCalledWith('/api/classic/feedback', {
+    subject: 'Video report: video',
+    body: 'Video: video\nLearning language: es\nReason: video.report_audio',
+  }, { timeout: 15000 });
+});
+
+it('requires an acknowledgement and includes trimmed details', async () => {
+  vi.mocked(axios.post).mockResolvedValueOnce({ data: {} });
+  await expect(reportVideo('/api', 'video', 'es', 'option.other', ' detail ')).rejects.toThrow();
+  expect(vi.mocked(axios.post).mock.lastCall?.[1]).toMatchObject({ body: expect.stringMatching(/\ndetail$/) });
+});

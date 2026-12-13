@@ -445,3 +445,13 @@ silently assumed fixed.
 Mobile follows the web list with 80 × 48 thumbnails, a single-line title and duration before views. Only the active row has a visible outline at rest.
 
 The mobile Info tab uses the same localized language and region name as video cards for the locale badge.
+
+### Report video
+
+On web and mobile, a flag beside the watch page bookmark opens a report
+dialog. Choose wrong audio language, incorrect subtitles, inappropriate
+content or Other. Only Other shows a required description (up to 2,000
+characters). Disable Send until valid and during submission. Cancel or
+close discards the draft. Send the current YouTube ID, learning language,
+reason and applicable details to Flask /classic/feedback. Confirm success
+only on acknowledgement. Keep the draft available for retry on failure.

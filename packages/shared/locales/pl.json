@@ -2226,6 +2226,11 @@
     "video": {
         "comments": "Komentarze",
         "likes": "Polubienia",
+        "report": "Zgłoś film",
+        "report_audio": "Nieprawidłowy język dźwięku",
+        "report_content": "Nieodpowiednie treści",
+        "report_sent": "Zgłoszenie wysłane",
+        "report_subs": "Nieprawidłowe napisy",
         "views": "Wyświetlenia"
     },
     "word": {

@@ -61,6 +61,7 @@ interface VideoControlBarProps {
   onToggleLike?: () => void;
   likeDisabled?: boolean;
   /** Opens the "save to playlist" dialog. When omitted, the bookmark is hidden. */
+  reportButton?: React.ReactNode;
   onSaveToPlaylist?: () => void;
   playlistDisabled?: boolean;
 }
@@ -91,6 +92,7 @@ export function VideoControlBar({
   liked = false,
   onToggleLike,
   likeDisabled = false,
+  reportButton,
   onSaveToPlaylist,
   playlistDisabled = false,
 }: VideoControlBarProps) {
@@ -215,6 +217,7 @@ export function VideoControlBar({
             <Bookmark className="h-3.5 w-3.5" />
           </Button>
         )}
+        {reportButton}
       </div>
     );
   }
@@ -386,6 +389,7 @@ export function VideoControlBar({
             <Bookmark className="h-4 w-4" />
           </Button>
         )}
+        {reportButton}
       </div>
     </div>
   );

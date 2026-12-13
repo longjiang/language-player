@@ -2275,6 +2275,11 @@
     "video": {
         "comments": "Comments",
         "likes": "Likes",
+        "report": "Report video",
+        "report_audio": "Wrong audio language",
+        "report_content": "Inappropriate content",
+        "report_sent": "Report sent",
+        "report_subs": "Incorrect subtitles",
         "views": "Views"
     },
     "word": {

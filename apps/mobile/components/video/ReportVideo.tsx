@@ -1,0 +1,88 @@
+import React, { useState } from 'react';
+import { ActivityIndicator, Text, TextInput, View } from 'react-native';
+import { Flag, Send, X } from 'lucide-react-native';
+import Toast from 'react-native-toast-message';
+import { reportVideo, videoReportReasons, type VideoReportReason } from '@langplayer/api-client';
+import { Button, buttonTextClass } from '@/components/ui/button';
+import { Pressable } from '@/components/ui/pressable';
+import { DropdownPicker } from '@/components/ui/dropdown-picker';
+import * as Dialog from '@/components/ui/dialog';
+import { useT } from '@/hooks/use-t';
+import { PYTHON_API_URL } from '@/lib/api-url';
+import { ICON_MUTED, ICON_ON_PRIMARY } from '@/lib/theme-colors';
+
+export function ReportVideo({ id, language }: { id: string; language: string }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState<VideoReportReason | ''>('');
+  const [details, setDetails] = useState('');
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const other = reason === 'option.other';
+  const disabled = pending || !reason || (other && !details.trim());
+
+  function close() {
+    setOpen(false);
+    setReason('');
+    setDetails('');
+    setFailed(false);
+  }
+
+  async function send() {
+    if (!reason || disabled) return;
+    setPending(true);
+    setFailed(false);
+    try {
+      await reportVideo(PYTHON_API_URL, id, language, reason, details);
+      close();
+      Toast.show({ type: 'success', text1: t('video.report_sent') });
+    } catch {
+      setFailed(true);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('video.report')} onPress={() => setOpen(true)} className="rounded p-1.5 active:bg-muted">
+        <Flag size={16} color={ICON_MUTED} />
+      </Pressable>
+      <Dialog.Root open={open} onOpenChange={value => { if (!value && !pending) close(); }}>
+        <Dialog.Portal>
+          <Dialog.Content containerClassName="px-4">
+            <View className="flex-row items-center justify-between">
+              <Dialog.Title className="text-lg font-semibold text-foreground">{t('video.report')}</Dialog.Title>
+              <Pressable accessibilityLabel={t('action.close')} hitSlop={8} disabled={pending} onPress={close}>
+                <X size={18} color={ICON_MUTED} />
+              </Pressable>
+            </View>
+            <View pointerEvents={pending ? 'none' : 'auto'} className="gap-2">
+              <Text className="text-sm text-foreground">{t('label.reason')}</Text>
+              <DropdownPicker<VideoReportReason | ''> value={reason} options={[...videoReportReasons]}
+                getLabel={key => key ? t(key) : '—'} accessibilityLabel={t('label.reason')} onChange={setReason} />
+              {other && (
+                <>
+                  <Text className="text-sm text-foreground">{t('placeholder.please_specify')} *</Text>
+                  <TextInput multiline maxLength={2000} textAlignVertical="top" editable={!pending}
+                    accessibilityLabel={t('placeholder.please_specify')} value={details} onChangeText={setDetails}
+                    className="h-24 rounded-md border border-input p-3 text-foreground" />
+                </>
+              )}
+            </View>
+            {failed && <Text accessibilityRole="alert" className="text-destructive">{t('error.something_went_wrong')}</Text>}
+            <View className="flex-row justify-end gap-3">
+              <Button variant="outline" disabled={pending} onPress={close}>
+                <Text className={buttonTextClass('outline')}>{t('action.cancel')}</Text>
+              </Button>
+              <Button disabled={disabled} onPress={send}>
+                <Text className={buttonTextClass('default')}>{t('action.send')}</Text>
+                {pending ? <ActivityIndicator color={ICON_ON_PRIMARY} /> : <Send size={16} color={ICON_ON_PRIMARY} />}
+              </Button>
+            </View>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </>
+  );
+}

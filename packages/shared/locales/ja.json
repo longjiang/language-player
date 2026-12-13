@@ -2226,6 +2226,11 @@
     "video": {
         "comments": "コメント",
         "likes": "いいね",
+        "report": "動画を報告",
+        "report_audio": "音声言語が違う",
+        "report_content": "不適切なコンテンツ",
+        "report_sent": "報告を送信しました",
+        "report_subs": "字幕が間違っている",
         "views": "ビュー"
     },
     "word": {

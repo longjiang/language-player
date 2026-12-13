@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useParams } from 'next/navigation';
+import { ReportVideo } from '@/components/video/report-video';
 import { useLanguage } from '@/providers/language-provider';
 import { useVideoPlayer } from '@/providers/video-player-provider';
 import { useSettingsContext } from '@/providers/settings-provider';
@@ -480,6 +481,7 @@ export default function WatchPage() {
           {v && !isSubtitles && (
             <div className={`flex justify-end${isWide ? '' : ' pb-2'}`}>
               <VideoControlBar
+                reportButton={effectiveYoutubeId ? <ReportVideo key={effectiveYoutubeId} id={effectiveYoutubeId} language={l2Code} /> : null}
                 reduced
                 playerRef={playerRef}
                 currentTime={currentTime}

@@ -2203,6 +2203,11 @@
     "video": {
         "comments": "评论",
         "likes": "点赞",
+        "report": "举报视频",
+        "report_audio": "音频语言错误",
+        "report_content": "不当内容",
+        "report_sent": "举报已发送",
+        "report_subs": "字幕错误",
         "views": "观看次数"
     },
     "word": {
