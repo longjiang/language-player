@@ -1249,13 +1249,20 @@ export default function ImageReaderScreen() {
       // reads the image without paying for /vision again.
       setImages((prev) => [...prev, entry]);
       setCurrentId(id);
+      // A retry that worked must not leave the previous failure's message on
+      // screen: it says the download failed, and it no longer has.
+      setNotice(null);
+      setSyncDetail(null);
       if (!md) void runOcr(id, entry);
       log(`[image-reader] downloaded shelf image ${item.sha256.slice(0, 12)} (ocr=${md ? 'synced' : 'missing'})`);
     } catch (err) {
       log(`[image-reader] shelf image download failed: ${(err as Error)?.message ?? err}`);
-      setNotice(t('msg.sync_failed'));
-      // The download is what failed here — not the upload — so the detail names
-      // it, or the two look identical to the user.
+      // Not `msg.sync_failed`: that line says the item "stays on this device",
+      // which is false for an online-only image this device never held. The
+      // download is what failed, and tapping the card again retries it.
+      setNotice(t('msg.download_failed'));
+      // The detail line names the stage, so a download failure cannot be read
+      // as an upload failure.
       setSyncDetail(`${(err as Error)?.message ?? String(err)} · downloading the image`.slice(0, 200));
     } finally {
       setDownloadingSha(null);

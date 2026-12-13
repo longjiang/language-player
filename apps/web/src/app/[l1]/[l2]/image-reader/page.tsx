@@ -783,11 +783,17 @@ export default function ImageReaderPage() {
       // item that never got OCR'd is left to run it.
       setImages((prev) => [...prev, entry]);
       setCurrentId(entry.id);
+      // A retry that worked must not leave the previous failure's message on
+      // screen: it says the download failed, and it no longer has.
+      setNotice(null);
       if (!md) void runOcr(entry);
       epubLog(`image reader: downloaded shelf image ${item.sha256.slice(0, 12)} (${bytes.byteLength} bytes, ocr=${md ? 'synced' : 'missing'})`);
     } catch (err) {
       epubLog(`image reader: shelf image download failed: ${errMsg(err)}`);
-      setNotice(t('msg.sync_failed'));
+      // Not `msg.sync_failed`: that line says the item "stays on this device",
+      // which is false for an online-only image this device never held. The
+      // download is what failed, and tapping the card again retries it.
+      setNotice(t('msg.download_failed'));
     } finally {
       setDownloadingSha(null);
     }
