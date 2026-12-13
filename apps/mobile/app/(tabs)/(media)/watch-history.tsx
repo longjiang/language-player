@@ -10,7 +10,7 @@ import { useT } from '@/hooks/use-t';
 import { localizedError } from '@/lib/errors';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
-import { Clock, AlertCircle, Play, Trash2 } from 'lucide-react-native';
+import { Clock, AlertCircle, Trash2 } from 'lucide-react-native';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import type { YouTubeVideo } from '@langplayer/shared';
 import { PageContainer } from '@/components/layout/PageContainer';
@@ -198,7 +198,7 @@ export default function WatchHistoryScreen() {
     return (
       <PageContainer maxWidth="4xl">
         <Text className="px-4 py-5 mb-4 text-3xl font-bold text-foreground">{t('title.watch_history')}</Text>
-        <View className="flex-1 items-center justify-center px-8">
+        <View className="mx-4 items-center justify-center rounded-2xl border-2 border-dashed border-border p-12">
           <AlertCircle size={40} className="mb-3 text-muted-foreground" />
           <Text className="text-center text-muted-foreground">{t('msg.not_authenticated')}</Text>
         </View>
@@ -254,8 +254,8 @@ export default function WatchHistoryScreen() {
       </View>
 
       {items.length === 0 ? (
-        <View className="flex-1 items-center justify-center px-8">
-          <Clock size={40} className="mb-3 text-muted-foreground" />
+        <View className="mx-4 items-center justify-center rounded-2xl border-2 border-dashed border-border p-12">
+          <Clock size={48} className="mb-3 text-muted-foreground" />
           <Text className="text-center text-base text-muted-foreground">{t('msg.no_watch_history')}</Text>
         </View>
       ) : (
@@ -286,19 +286,14 @@ export default function WatchHistoryScreen() {
             return (
               <Pressable
                 onPress={() => handlePlay(item)}
-                className="mb-1 flex-row items-center gap-3 rounded-lg border border-border px-3 py-2 active:bg-muted"
+                className="mb-1 flex-row items-center gap-4 rounded-lg px-4 py-3 active:bg-muted/50"
               >
                 {/* Thumbnail */}
-                <View className="relative h-14 w-24 overflow-hidden rounded bg-muted">
+                <View className="relative h-16 w-28 overflow-hidden rounded bg-muted">
                   <Image source={{ uri: thumb }} className="h-full w-full" />
-                  {durationStr ? (
-                    <View className="absolute bottom-0.5 right-0.5 rounded bg-black/70 px-1">
-                      <Text className="text-[10px] text-white">{durationStr}</Text>
-                    </View>
-                  ) : null}
                   {/* Progress bar */}
                   {progressPct > 0 && (
-                    <View className="absolute bottom-0 left-0 right-0 h-0.5 bg-white/30">
+                    <View className="absolute bottom-0 left-0 right-0 h-0.5 bg-muted-foreground/30">
                       <View className="h-full bg-primary" style={{ width: `${progressPct}%` }} />
                     </View>
                   )}
@@ -309,16 +304,19 @@ export default function WatchHistoryScreen() {
                   <Text className="text-sm font-medium text-foreground" numberOfLines={2}>
                     {item.title ?? t('label.untitled_video')}
                   </Text>
-                  <View className="mt-1 flex-row items-center gap-2">
+                  <View className="mt-1 flex-row flex-wrap items-center gap-3">
+                    {durationStr ? (
+                      <View className="flex-row items-center gap-1">
+                        <Clock size={12} color={ICON_MUTED} />
+                        <Text className="text-xs text-muted-foreground">{durationStr}</Text>
+                      </View>
+                    ) : null}
                     {dateStr ? <Text className="text-xs text-muted-foreground">{dateStr}</Text> : null}
-                    {durationStr ? <Text className="text-xs text-muted-foreground">{durationStr}</Text> : null}
                     {progressPct > 0 ? (
-                      <Text className="text-xs text-primary">{progressPct}%</Text>
+                      <Text className="text-xs font-medium text-primary">{t('msg.watched_progress', { pct: progressPct })}</Text>
                     ) : null}
                   </View>
                 </View>
-
-                <Play size={18} className="text-muted-foreground" />
               </Pressable>
             );
           }}

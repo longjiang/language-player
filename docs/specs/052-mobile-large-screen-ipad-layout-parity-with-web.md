@@ -431,7 +431,7 @@ buckets follow Tailwind: `<640`, `640–767`, `768–1023`, `1024–1279`, `≥1
 - [ ] **Channel** — Explore-style grid; channel header card intact; loads once (no 404/loading refetch loop); 404 shows localized copy (no raw axios English).
 - [ ] **Watch** — portrait: subtitle band below player (controls + active line in one card band); landscape: translucent subtitle band overlay on the video (white text, no opaque card); the iframe stays inside the player column.
 - [ ] **Local Media** — with captions: stacked below 1024 with the page scrollable, player + 320px transcript at ≥1024 with independently scrolling columns; without captions: full-width player with the page scrollable so controls are reachable; content capped at 1280; file-bar icons use theme tokens.
-- [ ] **Watch History** — capped at 896; date grouping retained (documented mobile improvement).
+- [ ] **Watch History** — capped at 896; date grouping retained (documented mobile improvement). Rows use web’s 112 × 64 thumbnails, borderless layout, clock and duration, date and localized progress.
 - [ ] **Liked Videos** — capped at 896.
 - [ ] **Playlists** — card grid 1/2/3 at `<640 / 640–1023 / ≥1024`; delete overlay on cards; empty-state "New playlist" opens the dialog; icons use theme tokens.
 - [ ] **Playlist detail** — capped at 896; incomplete last grid rows keep normal card widths; empty/not-found icons use theme tokens.
