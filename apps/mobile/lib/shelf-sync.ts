@@ -236,6 +236,29 @@ export async function sha256Bytes(bytes: Uint8Array): Promise<string> {
 }
 
 /**
+ * Create the directory a download is written into.
+ *
+ * `FileSystem.downloadAsync` (expo-file-system legacy) writes into an existing
+ * directory only: iOS `ensureFileDirectoryExists` throws
+ * `DirectoryNotExistsException` for a destination whose parent is missing, and
+ * nothing creates it. A book's directory is made at import (`ensureLibraryDir`),
+ * but an image shelf download can be the first thing this device ever writes —
+ * a device whose gallery for that L2 is empty has no `image_reader/<l2>/`
+ * directory at all — so the parent is made here, where every shelf download
+ * goes through. Without this, opening an online-only image on a fresh device
+ * failed before the request was even sent ("Couldn't sync this item", 2026-12-12).
+ */
+async function ensureDownloadDirectory(targetUri: string): Promise<void> {
+  const slash = targetUri.lastIndexOf('/');
+  if (slash <= 0) return;
+  try {
+    await FileSystem.makeDirectoryAsync(targetUri.slice(0, slash + 1), { intermediates: true });
+  } catch {
+    // Already exists (or cannot be created — the download below reports that).
+  }
+}
+
+/**
  * Download one shelf file onto this device.
  *
  * The URL from `/books/<sha>/url` is a Flask path carrying a short-lived signed
@@ -256,6 +279,7 @@ export async function downloadShelfFile(
     byteSize: number;
   }>(`/books/${sha256}/url${shelfKindQuery(kind)}`);
 
+  await ensureDownloadDirectory(targetUri);
   const partialUri = `${targetUri}.part`;
   await FileSystem.deleteAsync(partialUri, { idempotent: true }).catch(() => {});
   try {

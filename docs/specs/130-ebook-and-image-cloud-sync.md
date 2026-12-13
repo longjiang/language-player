@@ -289,6 +289,14 @@ that language, and an untagged item shows in every language like an untagged loc
 3. A failed download leaves the card **Online only** with an error and a retry. No partial file
    is kept as readable.
 
+**The local store's directory is created on demand (2026-12-12).** Mobile's
+`FileSystem.downloadAsync` refuses a destination whose directory does not exist
+(`DirectoryNotExistsException`), and a device that holds nothing for a language has no
+`image_reader/<l2>/` directory yet — so the first online-only image opened on a fresh device failed
+before the request was sent. `downloadShelfFile` now creates the destination directory
+(`apps/mobile/lib/shelf-sync.ts`), so a download works on a device that has never written to that
+store.
+
 "Make available offline" from the action menu runs the same download with no reader open.
 
 ### Action menu

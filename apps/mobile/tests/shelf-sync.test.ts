@@ -21,6 +21,10 @@ const captured = vi.hoisted(() => ({
   forms: [] as Array<Array<[string, unknown]>>,
   /** Request bodies/headers that reached the network layer. */
   requests: [] as Array<{ url: string; init?: RequestInit }>,
+  /** Directories the download path created before writing. */
+  madeDirs: [] as string[],
+  /** `downloadAsync` destinations, in call order. */
+  downloads: [] as Array<{ url: string; to: string }>,
 }));
 
 /** React Native's FormData takes any value (its converter decides later). */
@@ -45,7 +49,13 @@ vi.mock('expo-file-system', () => ({
 
 vi.mock('expo-file-system/legacy', () => ({
   deleteAsync: async () => {},
-  downloadAsync: async () => ({ status: 200 }),
+  makeDirectoryAsync: async (dir: string) => {
+    captured.madeDirs.push(dir);
+  },
+  downloadAsync: async (url: string, to: string) => {
+    captured.downloads.push({ url, to });
+    return { status: 200 };
+  },
   moveAsync: async () => {},
   readAsStringAsync: async () => '',
 }));
@@ -55,6 +65,14 @@ vi.mock('@/lib/logger', () => ({ log: () => {}, logwarn: () => {}, logerr: () =>
 vi.mock('@/lib/authenticated-fetch', () => ({
   authenticatedFetch: async (url: string, init?: RequestInit) => {
     captured.requests.push({ url, init });
+    // The signed download URL for one shelf file (SPEC-130 `GET /books/<sha>/url`).
+    if (url.includes('/url?')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ url: '/files/abc?token=t', mime: 'image/png', byteSize: 321 }),
+      };
+    }
     const isChunk = url.includes('/chunk?');
     return {
       ok: true,
@@ -64,7 +82,7 @@ vi.mock('@/lib/authenticated-fetch', () => ({
   },
 }));
 
-import { uploadShelfFile } from '../lib/shelf-sync';
+import { downloadShelfFile, uploadShelfFile } from '../lib/shelf-sync';
 
 const SHA = 'b'.repeat(64);
 const BYTES = new Uint8Array([0xff, 0xd8, 0xff, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]);
@@ -72,6 +90,8 @@ const BYTES = new Uint8Array([0xff, 0xd8, 0xff, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x
 beforeEach(() => {
   captured.forms = [];
   captured.requests = [];
+  captured.madeDirs = [];
+  captured.downloads = [];
 });
 
 describe('uploadShelfFile — multipart part shape', () => {
@@ -121,5 +141,31 @@ describe('uploadShelfFile — multipart part shape', () => {
     const [second] = captured.forms[1]!;
     expect(((first![1] as { bytes: () => Uint8Array }).bytes()).byteLength).toBe(2 * 1024 * 1024);
     expect(((second![1] as { bytes: () => Uint8Array }).bytes()).byteLength).toBe(10);
+  });
+});
+
+describe('downloadShelfFile — destination directory', () => {
+  /**
+   * A device that holds no image for the current L2 has no
+   * `image_reader/<l2>/` directory, and `downloadAsync` refuses a destination
+   * whose parent is missing (`DirectoryNotExistsException`, iOS). Opening an
+   * online-only image on such a device failed before the request was sent
+   * (iPad 10, 2026-12-12); the download path creates the directory instead.
+   */
+  it('creates the target directory before downloading into it', async () => {
+    const target = 'file:///documents/image_reader/es/abc123.png';
+
+    await downloadShelfFile(SHA, 'image', target);
+
+    // The parent, with a trailing slash — `downloadAsync` needs it to exist.
+    expect(captured.madeDirs).toEqual(['file:///documents/image_reader/es/']);
+    // Nothing is written to the final path until the whole file has landed,
+    // and the signed URL is fetched with no auth header (it carries its token).
+    expect(captured.downloads).toEqual([
+      {
+        url: expect.stringMatching(/\/files\/abc\?token=t$/),
+        to: `${target}.part`,
+      },
+    ]);
   });
 });
