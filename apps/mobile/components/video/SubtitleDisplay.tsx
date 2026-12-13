@@ -333,10 +333,12 @@ export function SubtitleDisplay({ lines, activeLineIndex, currentTime, tokenCach
         onScrollToIndexFailed={(info) => {
           flatListRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: true });
         }}
-        ListHeaderComponent={loading ? (
-          <View className="py-1">
-            <Text className="text-xs text-muted-foreground">
-              {showTranslation && loading ? `${t('msg.translating')} ${progress}/${lines.length}` : ''}
+        // Keep one line of space between translation batches. Removing the
+        // header shifts every visible row even when the scroll offset is fixed.
+        ListHeaderComponent={showTranslation ? (
+          <View className="py-1" accessibilityElementsHidden={!loading}>
+            <Text numberOfLines={1} className="text-xs text-muted-foreground">
+              {loading ? `${t('msg.translating')} ${progress}/${lines.length}` : '\u00a0'}
             </Text>
           </View>
         ) : null}

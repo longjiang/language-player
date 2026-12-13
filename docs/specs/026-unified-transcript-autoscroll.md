@@ -377,3 +377,11 @@ This is low-priority since the algorithm is trivial (5 lines), but it eliminates
 4. **Both hooks produce identical scroll decisions** for the same logical state (same `isFullyOut`, `isNearEdge`, timing, etc.).
 5. **No regressions** — existing scroll behavior (centering, throttle, cooldown, initial load instant jump) is preserved on both platforms.
 6. **TypeScript compiles** with `npx turbo typecheck` on both platforms.
+
+### Mobile regression check for translation progress
+
+With translations enabled, play a long video past a five-line batch boundary.
+Track a visible row while the active index and scroll offset stay fixed.
+Its top edge should stay put as translation progress appears and disappears.
+The multiline list reserves one line for progress between batches. With
+translations off, it leaves no header space.
