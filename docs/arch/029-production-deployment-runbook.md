@@ -478,6 +478,12 @@ demo account password was carried over from the live version — the script's
 built-in fallback password must never be used, so set `LP_ASC_DEMO_PASS` from
 the existing review detail when preparing · the App Review note was refreshed
 with the PDF reader, progress sync and the current free-tier explanation ·
+**public beta:** 3.18.0 build 41 was added to the external group *Language
+Player Public Testers* (public link enabled) on 2026-12-13, with an en-US
+build localization added alongside the existing en-CA note, and submitted to
+Beta App Review (`WAITING_FOR_REVIEW` at 13:56 PT that day); the same build is
+already available to internal testers, and external testers get it once Beta
+App Review approves ·
 **live:** 3.7.3 build 28 is `READY_FOR_SALE` (checked 2026-11-08;
 `upload.mjs appstore status` lists it alongside 3.7.0). Its binary is the
 2026-10-05 upload, so everything merged after `c44aafd2` is *not* in it —
@@ -850,12 +856,14 @@ TestFlight metadata in § 4.3.1.
 
 **Store record:** Google Play app ID `4975392680448759197` · package
 `ca.zerotohero.go` · full runbook in [SPEC-067](../specs/067-google-play-release-runbook.md) ·
-**last upload:** 3.17.0 (versionCode 40) → Internal testing (2026-12-13,
-published from the console through the Brave MCP browser: the API uploaded the
-bundle (`Uploaded bundle versionCode 40`) and `edits:commit` again returned the
-foreground-service 403 — see § 5.5 — while the console accepted the identical
-AAB with only the benign "no deobfuscation file" warning; release
-`40 (3.17.0)` is *Available to internal testers*). **Previous:** 3.16.2
+**last upload:** 3.18.0 (versionCode 41) → Internal testing (2026-12-13,
+published from the console through the Brave MCP browser after the API again
+uploaded the bundle (`Uploaded bundle versionCode 41`) and failed at
+`edits:commit` with the foreground-service 403 — see § 5.5 — the console
+accepted the identical AAB with only the benign "no deobfuscation file"
+warning; release `41 (3.18.0)` is *Available to internal testers*).
+**Previous:** 3.17.0 (versionCode 40) → Internal testing
+(2026-12-13, console publish after the same API 403) · 3.16.2
 (versionCode 39) → Internal testing
 (2026-12-12, console publish after the same API 403) · 3.16.1 (versionCode 38) → Internal testing
 (2026-12-12) · 3.16.0 (versionCode 37) → Internal testing
@@ -1012,14 +1020,14 @@ rules"), in this order:
 Do not retry the API commit until the declaration is actually saved; the 403 is
 the declaration, not the bundle.
 
-**Still unfiled on 3.17.0 (b40), 2026-12-13.** The API again uploaded the
-bundle (`Uploaded bundle versionCode 40`) and failed only at `Committing edit…`
-with the same 403; the console published `40 (3.17.0)` with the benign warning
+**Still unfiled on 3.18.0 (b41), 2026-12-13.** The API again uploaded the
+bundle (`Uploaded bundle versionCode 41`) and failed only at `Committing edit…`
+with the same 403; the console published `41 (3.18.0)` with the benign warning
 alone (uploaded from disk — the bundle was not offered under *Add from
 library*). The declaration remains the action that unblocks the API path — two
 demo videos (audio continuing while backgrounded/locked, and a speaking take
 still recording with the screen off) are still needed. The same recurrence was
-seen on 3.16.2 (b39), 2026-12-12.
+seen on 3.17.0 (b40) and 3.16.2 (b39).
 
 **Recurred again on 3.16.0 (b37), 2026-12-11**, with one extra wrinkle worth
 knowing: the first API attempt uploaded the bundle and then failed at the track

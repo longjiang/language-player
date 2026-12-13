@@ -107,7 +107,7 @@ uploads and dev (Debug) builds, one row per commit, chronological.
 | 88 | 1c73e1c2 | 2026-12-12 | 3.16.2 — iOS TestFlight (b39, consumed) · 3.16.2 — Android Internal testing (b39, consumed) | — |
 | 89 | 82c173fe | 2026-12-13 | 3.17.0 — iOS TestFlight (b40, consumed) · 3.17.0 — Android Internal testing (b40, consumed) | — |
 | 90 | 28c1c4c1 | 2026-12-13 | — | dev 54 (Debug; active; lp-dev-54-ios-device-28c1c4c1e04d.zip; 9dd202008d989da867db7829e57e6ecd5f672c247db28cd2fa865a391473279c) · dev 55 (Debug; active (dirty); lp-dev-55-android-28c1c4c1e04d.apk; b4f1132dac36fd1b9f60bd872dd2ff8b491a882b66082be3b4d0495b750292bb) |
-| 91 | 46fd5f5a | 2026-12-13 | 3.18.0 — iOS TestFlight (b41, consumed) | — |
+| 91 | 46fd5f5a | 2026-12-13 | 3.18.0 — iOS TestFlight (b41, consumed) · 3.18.0 — Android Internal testing (b41, consumed) | — |
 
 Android build 38 shipped through Play Console → Internal testing → Create new release after the API rejected the foreground-service declaration at commit (ARCH-029 §5.5). Play confirmed availability to internal testers.
 
