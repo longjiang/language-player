@@ -136,7 +136,7 @@ export function LanguagePicker({
     getNameL1,
     // In dialog mode the picker sizes to its content; `flex-1` collapses to a
     // sliver inside the centered Dialog.Content wrapper.
-    containerClassName: variant === 'dialog' ? 'w-full bg-background' : undefined,
+    containerClassName: variant === 'dialog' ? 'w-full shrink bg-background' : undefined,
   };
 
   if (isWide) {

@@ -200,6 +200,9 @@ Bottom sheets are now reserved for phones and narrow iPad windows
 a centered dialog instead, matching `apps/web`. The language picker sizing bug
 (its `flex-1` root collapsed to a sliver inside the centered `Dialog.Content`)
 was fixed by making dialog mode size to content.
+On short screens the picker and search panel can shrink. The language list
+scrolls within the remaining height so the Chinese script selector and the
+confirmation button stay visible together above the bottom inset.
 
 | Surface | < 768 | ≥ 768 |
 |---|---|---|

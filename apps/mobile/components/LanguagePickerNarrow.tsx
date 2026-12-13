@@ -194,7 +194,7 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
       </View>
 
       {/* Bordered panel: search + language list */}
-      <View className="mx-6 mb-3 rounded-xl border border-border bg-card">
+      <View className="shrink mx-6 mb-3 rounded-xl border border-border bg-card">
         {/* Search */}
         {!isL1 && (
           <View className="px-3 pt-3 pb-1">
@@ -207,9 +207,9 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
           </View>
         )}
 
-        {/* Language list */}
+        {/* Only the list yields space to the footer, including the Chinese script row. */}
         <SectionList
-          className="px-3 pb-3 h-96"
+          className="px-3 pb-3 h-96 shrink"
           sections={sections}
           keyExtractor={(item) => item}
           renderItem={renderLanguageItem}
