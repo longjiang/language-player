@@ -17,7 +17,25 @@
 
 ---
 
-## Overview
+## Mobile playback revision (2026-12-13)
+
+This revision supersedes the mobile estimates, binary visibility and instant
+off-mode behavior in the original design below. Both modes use measured
+FlatList cell bounds, the web 10% edge and 5% critical margins, and the shared
+scroll decision. A comfortable row stays still. Center an edge row with a
+quick native transition when smooth scrolling is off, or a three-second
+ease-out on the UI thread when on. Initial positioning can be instant.
+Dragging interrupts the animation. A distant unmounted target may require
+an approximate seek before its measured position becomes available.
+
+For regression testing, play through variable-height translated rows in each
+mode. Check that the highlight advances without movement inside the safe
+zone, moves toward center at the edge, and follows a new target during
+motion. Drag during playback and seek beyond the mounted window.
+
+## Original design
+
+### Overview
 
 Both web and mobile have a `useTranscriptAutoScroll` hook that keeps the active subtitle line visible as the video plays. They share the same goals — center the active line, throttle to 2s, respect user scrolling for 3s — but the implementations diverged:
 

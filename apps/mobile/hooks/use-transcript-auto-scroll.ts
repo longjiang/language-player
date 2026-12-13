@@ -1,176 +1,164 @@
-import { useRef, useEffect, useCallback, useState } from 'react';
-import type { FlatList, NativeSyntheticEvent, NativeScrollEvent, LayoutChangeEvent } from 'react-native';
-import { decideAutoScroll, SCROLL, type AutoScrollState } from '@langplayer/shared';
-import { log } from '@/lib/logger';
+import { createElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  FlatList,
+  View,
+  type LayoutChangeEvent,
+  type LayoutRectangle,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
+import type { CellRendererProps } from '@react-native/virtualized-lists';
+import {
+  Easing,
+  scrollTo,
+  useAnimatedRef,
+  useDerivedValue,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+import { decideAutoScroll, SCROLL } from '@langplayer/shared';
+import { transcriptPosition } from '@/lib/transcript-position';
 
-// ── Types ──────────────────────────────────────
+export function useTranscriptAutoScroll<T>(
+  activeIndex: number,
+  itemCount: number,
+  smooth: boolean,
+  videoId?: string,
+) {
+  const ref = useAnimatedRef<FlatList<T>>();
+  const index = Math.min(activeIndex, itemCount - 1);
+  const cells = useRef(new Map<number, LayoutRectangle>());
+  const active = useRef(index);
+  const [viewport, setViewport] = useState(0);
+  const [revision, remeasure] = useState(0);
+  const offset = useRef(0);
+  const previous = useRef(-1);
+  const destination = useRef<number | null>(null);
+  const lastTime = useRef(0);
+  const cooldown = useRef(0);
+  const dragging = useRef(false);
+  const motion = useSharedValue(-1);
 
-export interface UseTranscriptAutoScrollOptions {
-  /** Index of the currently active subtitle line (0-based). -1 means none. */
-  activeIndex: number;
-  /** Ref to the FlatList rendering subtitle lines. */
-  flatListRef: React.RefObject<FlatList<any> | null>;
-  /** Whether smoothScroll is enabled (from playback settings). */
-  smoothScrollEnabled: boolean;
-  /** Estimated height of each subtitle item in pixels. Use ~100 with translations, ~56 without. Default 48. */
-  estimatedItemHeight?: number;
-  /** Total number of items in the FlatList. When set, the scroll index is
-   *  clamped to [0, itemCount - 1] — the free-tier transcript truncation
-   *  (ADR-0034) otherwise makes scrollToIndex throw its "out of range"
-   *  invariant once playback passes the visible lines. Default Infinity
-   *  (no clamping) preserves the old behavior for callers without a limit. */
-  itemCount?: number;
-}
+  useDerivedValue(() => {
+    if (motion.value >= 0) scrollTo(ref, 0, motion.value, false);
+  });
 
-export interface UseTranscriptAutoScrollReturn {
-  /** Pass to FlatList's `onScroll` prop. */
-  onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
-  /** Pass to FlatList's `onLayout` prop. */
-  onLayout: (e: LayoutChangeEvent) => void;
-  /** Pass to FlatList's `onScrollBeginDrag` prop to detect user manual scrolling. */
-  onScrollBeginDrag: () => void;
-}
+  useLayoutEffect(() => {
+    active.current = index;
+  }, [index]);
 
-// ── Hook ───────────────────────────────────────
-
-/**
- * Auto-scroll a FlatList to keep the active subtitle line visible.
- *
- * Visibility is computed from scroll position and container height
- * (NOT from `onViewableItemsChanged`, which is unreliable during mount).
- */
-export function useTranscriptAutoScroll({
-  activeIndex,
-  flatListRef,
-  smoothScrollEnabled,
-  estimatedItemHeight = 48,
-  itemCount = Infinity,
-}: UseTranscriptAutoScrollOptions): UseTranscriptAutoScrollReturn {
-  // ── Refs ──
-  const lastAutoScrollTime = useRef(0);
-  const lastScrolledIdx = useRef(-1);
-  const isInitialLoad = useRef(true);
-  const userScrolledUntil = useRef(0);
-
-  // ── Scroll-position-based visibility ──
-  const scrollYRef = useRef(0);
-  const [containerHeight, setContainerHeight] = useState(0);
-  // Epoch bumps whenever scrollY changes enough to change firstVisible,
-  // causing the scroll effect to re-evaluate visibility.
-  const [lastFirstVisible, setLastFirstVisible] = useState(-1);
-
-  const computeFirstVisible = useCallback(() => {
-    if (containerHeight <= 0) return -1;
-    return Math.floor(scrollYRef.current / estimatedItemHeight);
-  }, [containerHeight, estimatedItemHeight]);
-
-  const computeVisibleCount = useCallback(() => {
-    if (containerHeight <= 0) return 0;
-    return Math.max(1, Math.floor(containerHeight / estimatedItemHeight));
-  }, [containerHeight, estimatedItemHeight]);
-
-  const onScroll = useCallback(
-    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-      scrollYRef.current = e.nativeEvent.contentOffset.y;
-      // Don't bump epoch during user cooldown — prevents auto-scroll
-      // from fighting the user's manual scroll.
-      if (Date.now() < userScrolledUntil.current) return;
-      const newFirst = computeFirstVisible();
-      // Only bump epoch when firstVisible actually changes (debounce)
-      if (newFirst !== -1 && newFirst !== lastFirstVisible) {
-        setLastFirstVisible(newFirst);
-      }
-    },
-    [computeFirstVisible, lastFirstVisible],
+  // The cell wrapper is positioned in list coordinates. A renderItem child
+  // would instead report y=0 relative to that wrapper.
+  const CellRendererComponent = useMemo(
+    () =>
+      function TranscriptCell({
+        children,
+        index: i,
+        onLayout,
+        style,
+        onFocusCapture,
+      }: CellRendererProps<T>) {
+        useLayoutEffect(
+          () => () => {
+            cells.current.delete(i);
+          },
+          [i],
+        );
+        const props = {
+          style,
+          onFocusCapture,
+          onLayout(event: LayoutChangeEvent) {
+            const frame = event.nativeEvent.layout;
+            cells.current.set(i, frame);
+            onLayout?.(event);
+            if (i === active.current) remeasure((n) => n + 1);
+          },
+        };
+        return createElement(View, props, children);
+      },
+    [],
   );
 
-  const onLayout = useCallback(
-    (e: LayoutChangeEvent) => {
-      const h = e.nativeEvent.layout.height;
-      if (h > 0 && h !== containerHeight) {
-        log(`[auto-scroll] 📏 container height: ${h}px (≈${Math.floor(h / estimatedItemHeight)} items)`);
-        setContainerHeight(h);
-      }
-    },
-    [containerHeight],
-  );
-
-  // ── Detect user manual scrolling ──
-  const onScrollBeginDrag = useCallback(() => {
-    userScrolledUntil.current = Date.now() + SCROLL.USER_COOLDOWN_MS;
-  }, []);
-
-  // ── Reset state on video change (activeIndex → -1) ──
   useEffect(() => {
-    if (activeIndex === -1) {
-      log('[auto-scroll] 🔄 reset: video changed');
-      isInitialLoad.current = true;
-      lastScrolledIdx.current = -1;
-      lastAutoScrollTime.current = 0;
-      scrollYRef.current = 0;
-    }
-  }, [activeIndex]);
+    previous.current = -1;
+    destination.current = null;
+    lastTime.current = cooldown.current = 0;
+    motion.value = -1;
+  }, [videoId, motion]);
 
-  // ── Main scroll logic ──
   useEffect(() => {
-    if (activeIndex < 0) return;
-    if (containerHeight <= 0) return;
-
-    // Clamp to the FlatList's real item count: the free-tier transcript
-    // truncation (ADR-0034) makes the visible list shorter than the full
-    // transcript, and scrollToIndex throws an invariant for out-of-range
-    // indices. Clamping lands on the last visible line / upgrade banner.
-    const targetIndex =
-      itemCount > 0 ? Math.min(activeIndex, itemCount - 1) : activeIndex;
-    if (targetIndex !== activeIndex) {
-      log(`[auto-scroll] ✂️ clamped scroll index ${activeIndex} → ${targetIndex} (itemCount=${itemCount})`);
-    }
-
-    const firstVisible = computeFirstVisible();
-    const visibleCount = computeVisibleCount();
-    const lastVisible = firstVisible >= 0 ? firstVisible + visibleCount - 1 : -1;
-
-    const isVisible = firstVisible >= 0 && targetIndex >= firstVisible && targetIndex <= lastVisible;
-    const isFullyOut = !isVisible;
-    const isNearEdge = isVisible && (targetIndex === firstVisible || targetIndex === lastVisible);
-
-    // If user recently scrolled, don't treat "fully out" as an emergency —
-    // the user deliberately scrolled away from the active line. Respect cooldown.
+    if (index < 0 || !viewport || dragging.current || !ref.current) return;
     const now = Date.now();
-    const inUserCooldown = now < userScrolledUntil.current;
-    const effectiveFullyOut = inUserCooldown ? false : isFullyOut;
-
-    const state: AutoScrollState = {
-      activeIndex: targetIndex,
-      prevScrolledIndex: lastScrolledIdx.current,
-      isFullyOut: effectiveFullyOut,
+    const initial = previous.current < 0;
+    const cell = cells.current.get(index);
+    if (!cell) {
+      // A distant seek must mount the target before we can center it.
+      if (now >= cooldown.current) {
+        motion.value = -1;
+        destination.current = null;
+        ref.current.scrollToIndex({ index, animated: !initial, viewPosition: 0.5 });
+      }
+      return;
+    }
+    const { target, isNearEdge, isFullyOut } = transcriptPosition(cell, offset.current, viewport);
+    const decision = decideAutoScroll({
+      activeIndex: index,
+      prevScrolledIndex: previous.current,
       isNearEdge,
-      lastAutoScrollTime: lastAutoScrollTime.current,
-      userScrolledUntil: userScrolledUntil.current,
-      smoothScrollEnabled,
-      isInitialLoad: isInitialLoad.current,
+      isFullyOut,
       now,
-    };
-
-    const decision = decideAutoScroll(state);
-
-    log(`[auto-scroll] 🧠 decision: activeIdx=${targetIndex} range=[${firstVisible},${lastVisible}] (scrollY=${scrollYRef.current}px h=${containerHeight}px itemH=${estimatedItemHeight}) isFullyOut=${isFullyOut} effOut=${effectiveFullyOut} isNearEdge=${isNearEdge} userCooldown=${inUserCooldown} isInit=${isInitialLoad.current} prevScrolled=${lastScrolledIdx.current} shouldScroll=${decision.shouldScroll} reason=${decision.reason} animated=${decision.animated}`);
-
-    if (!decision.shouldScroll) return;
-
-    // Execute
-    lastAutoScrollTime.current = Date.now();
-    lastScrolledIdx.current = targetIndex;
-    isInitialLoad.current = false;
-
-    log(`[auto-scroll] 🚀 EXECUTE scrollToIndex: index=${targetIndex} animated=${decision.animated} reason=${decision.reason}`);
-
-    flatListRef.current?.scrollToIndex({
-      index: targetIndex,
-      animated: decision.animated,
-      viewPosition: 0.5,
+      lastAutoScrollTime: lastTime.current,
+      userScrolledUntil: cooldown.current,
+      smoothScrollEnabled: smooth,
+      isInitialLoad: initial,
     });
-  }, [activeIndex, containerHeight, lastFirstVisible, smoothScrollEnabled, flatListRef, computeFirstVisible, computeVisibleCount, itemCount]);
+    // A comfortable first row still completes initial positioning.
+    if (initial) previous.current = index;
+    if (!decision.shouldScroll) return;
+    // Layout events can repeat while a critical row is moving into view.
+    if (
+      previous.current === index &&
+      destination.current === target &&
+      now - lastTime.current < SCROLL.ANIMATION_DURATION_MS
+    )
+      return;
+    destination.current = target;
+    previous.current = index;
+    lastTime.current = now;
+    if (decision.animated) {
+      motion.value = offset.current;
+      motion.value = withTiming(target, {
+        duration: SCROLL.ANIMATION_DURATION_MS,
+        easing: Easing.out(Easing.cubic),
+      });
+    } else {
+      motion.value = -1;
+      ref.current.scrollToOffset({ offset: target, animated: !initial });
+    }
+  }, [index, viewport, revision, smooth, videoId, motion, ref]);
 
-  return { onScroll, onLayout, onScrollBeginDrag };
+  return {
+    ref,
+    CellRendererComponent,
+    scrollEventThrottle: 16,
+    onLayout: (e: LayoutChangeEvent) => setViewport(e.nativeEvent.layout.height),
+    onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      offset.current = e.nativeEvent.contentOffset.y;
+    },
+    onScrollBeginDrag: () => {
+      dragging.current = true;
+      destination.current = null;
+      motion.value = -1;
+    },
+    onScrollEndDrag: () => {
+      dragging.current = false;
+      cooldown.current = Date.now() + SCROLL.USER_COOLDOWN_MS;
+    },
+    onScrollToIndexFailed: (info: { index: number; averageItemLength: number }) => {
+      ref.current?.scrollToOffset({
+        offset: info.averageItemLength * info.index,
+        animated: previous.current >= 0,
+      });
+    },
+  };
 }

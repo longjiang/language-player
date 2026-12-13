@@ -1,5 +1,5 @@
-import React, { useCallback, useRef, useEffect, useMemo, useState } from 'react';
-import { View, Text, FlatList, Animated, Easing } from 'react-native';
+import React, { useMemo } from 'react';
+import { View, Text, FlatList } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useSettingsContext } from '@/contexts/SettingsContext';
@@ -14,7 +14,7 @@ import { renderInlineMarkdown } from '@/lib/inline-markdown';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { ZOOM_TO_REM } from '@/lib/text-scale';
 import { baseCode, translationSizeFactor } from '@langplayer/utils';
-import { SCROLL } from '@langplayer/shared';
+import { useTranscriptAutoScroll } from '@/hooks/use-transcript-auto-scroll';
 import type { SubtitleLine, SubtitleSyncedLine, TokenCache, VideoNote } from '@langplayer/shared';
 
 /** ADR-0034: free users see the first 10 transcript lines. */
@@ -64,18 +64,6 @@ export function SubtitleDisplay({ lines, activeLineIndex, currentTime, tokenCach
   // text size (clamped to [0.5, 1], default 0.8).
   const translationFactor = translationSizeFactor({ tokenizedText });
   const { isPro } = useSubscription();
-  const flatListRef = useRef<FlatList>(null);
-  const userScrolledUntil = useRef(0);
-  const lastScrolledIdx = useRef(-1);
-  const lastAutoScrollTime = useRef(0);
-  const isInitialLoad = useRef(true);
-
-  // ── Animated scroll offset (used when smoothScroll is enabled) ──
-  const scrollAnim = useRef(new Animated.Value(0)).current;
-  const scrollPosRef = useRef(0);
-  const targetOffsetRef = useRef(0);
-  const isAnimatingRef = useRef(false);
-
   // Convert SyncedLine[] → SubtitleLine[] for the translation hook
   const subtitleLines: SubtitleLine[] = useMemo(
     () => lines.map((l) => ({ line: l.l2Line, starttime: l.starttime })),
@@ -95,12 +83,6 @@ export function SubtitleDisplay({ lines, activeLineIndex, currentTime, tokenCach
     [lines, highlightTerms],
   );
 
-  // ── Scroll-position-based visibility ──
-  const scrollYRef = useRef(0);
-  const [containerHeight, setContainerHeight] = useState(0);
-  // Conservative item height estimate for visibility math
-  const estimatedItemHeight = showTranslation ? 100 : 56;
-
   const { translatedLines, loading, progress } = useSubtitleTranslation(
     subtitleLines,
     l1Lang.code,
@@ -119,110 +101,11 @@ export function SubtitleDisplay({ lines, activeLineIndex, currentTime, tokenCach
     [lines, translatedLines, showTranslation],
   );
 
-  // ── Drive FlatList scroll from Animated.Value when smoothScroll is on ──
-  useEffect(() => {
-    const listenerId = scrollAnim.addListener(({ value }) => {
-      flatListRef.current?.scrollToOffset({ offset: value, animated: false });
-    });
-    return () => scrollAnim.removeListener(listenerId);
-  }, [scrollAnim]);
-
-  // ── Smooth scroll helper: timed animation over 3 seconds ──
-  const animateToOffset = useCallback(
-    (offset: number) => {
-      if (isAnimatingRef.current) return;
-      isAnimatingRef.current = true;
-      targetOffsetRef.current = offset;
-      Animated.timing(scrollAnim, {
-        toValue: offset,
-        duration: 3000,
-        useNativeDriver: false,
-        easing: Easing.out(Easing.cubic), // ease-out: starts fast, slows near end
-      }).start(() => {
-        isAnimatingRef.current = false;
-        // If another scroll was requested while animating, resume
-        if (targetOffsetRef.current !== offset) {
-          animateToOffset(targetOffsetRef.current);
-        }
-      });
-    },
-    [scrollAnim],
+  // ADR-0034 limits the rendered list for free accounts.
+  const rows = isPro ? displayLines : displayLines.slice(0, FREE_TRANSCRIPT_LINES);
+  const scroll = useTranscriptAutoScroll<(typeof rows)[number]>(
+    singleLine ? -1 : activeLineIndex, rows.length, playback.smoothScroll, youtubeId,
   );
-
-  const onLayout = useCallback(
-    (e: any) => {
-      const h = e.nativeEvent.layout.height;
-      if (h > 0 && h !== containerHeight) {
-        setContainerHeight(h);
-      }
-    },
-    [containerHeight],
-  );
-
-  const onScrollBeginDrag = useCallback(() => {
-    userScrolledUntil.current = Date.now() + SCROLL.USER_COOLDOWN_MS;
-    // Stop any in-progress animated scroll; let the user take over
-    scrollAnim.stopAnimation();
-    isAnimatingRef.current = false;
-  }, [scrollAnim]);
-
-  useEffect(() => {
-    if (activeLineIndex < 0) return;
-
-    // ADR-0034 pro wall: free users see only the first FREE_TRANSCRIPT_LINES,
-    // so the FlatList is shorter than the full transcript. scrollToIndex with
-    // an index beyond the rendered items throws the "scrollToIndex out of
-    // range" invariant — clamp to the last visible item so the scroll lands
-    // on the upgrade banner instead of crashing.
-    const listItemCount = isPro
-      ? displayLines.length
-      : Math.min(displayLines.length, FREE_TRANSCRIPT_LINES);
-    if (listItemCount <= 0) return;
-    const targetIndex = Math.min(activeLineIndex, listItemCount - 1);
-    if (targetIndex !== activeLineIndex) {
-      log(`[auto-scroll] ✂️ clamped scroll index ${activeLineIndex} → ${targetIndex} (free tier, ${listItemCount} items)`);
-    }
-
-    const now = Date.now();
-    const idxDelta = Math.abs(targetIndex - lastScrolledIdx.current);
-    const isSeek = idxDelta > SCROLL.SEEK_INDEX_DELTA;
-
-    // Compute isFullyOut from scroll position if containerHeight is known
-    let isFullyOut = false;
-    if (containerHeight > 0 && estimatedItemHeight > 0) {
-      const visibleCount = Math.floor(containerHeight / estimatedItemHeight);
-      const firstVisible = Math.floor(scrollYRef.current / estimatedItemHeight);
-      const lastVisible = firstVisible + visibleCount - 1;
-      isFullyOut = targetIndex < firstVisible || targetIndex > lastVisible;
-    } else {
-      // Fallback: treat initial load as fully-out
-      isFullyOut = lastScrolledIdx.current === -1 && targetIndex > 0;
-    }
-
-    // Throttle: skip if we scrolled too recently (unless seek or fully-out)
-    if (!isSeek && !isFullyOut && now - lastAutoScrollTime.current < SCROLL.THROTTLE_MS) return;
-
-    // Bypass cooldown on seek or when line is far out of view
-    if (!isSeek && !isFullyOut && now < userScrolledUntil.current) return;
-
-    lastScrolledIdx.current = targetIndex;
-    lastAutoScrollTime.current = now;
-
-    const targetOffset = targetIndex * estimatedItemHeight - (containerHeight - estimatedItemHeight) / 2;
-
-    if (playback.smoothScroll && !isInitialLoad.current && !isSeek && !isFullyOut) {
-      // Smooth: use Animated.spring driven by scrollAnim
-      animateToOffset(targetOffset);
-    } else {
-      // Instant: jump directly
-      flatListRef.current?.scrollToIndex({
-        index: targetIndex,
-        animated: false,
-        viewPosition: 0.5,
-      });
-    }
-    isInitialLoad.current = false;
-  }, [activeLineIndex, containerHeight, estimatedItemHeight, playback.smoothScroll, animateToOffset, isPro, displayLines.length]);
 
   // ── Single-line subtitle mode ──
   if (singleLine) {
@@ -318,8 +201,8 @@ export function SubtitleDisplay({ lines, activeLineIndex, currentTime, tokenCach
   return (
     <View className="flex-1 bg-background">
       <FlatList
-        ref={flatListRef}
-        data={!isPro ? displayLines.slice(0, FREE_TRANSCRIPT_LINES) : displayLines}
+        {...scroll}
+        data={rows}
         keyExtractor={(_, i) => String(i)}
         // Web-parity: the transcript container (`space-y-2`) has no horizontal
         // padding — the panel's p-4 plus each row's px-3 supply the inset. The
@@ -327,12 +210,6 @@ export function SubtitleDisplay({ lines, activeLineIndex, currentTime, tokenCach
         // remove it entirely (scoped to this multiline FlatList; the single-line
         // band and the shared p-4 panel padding are untouched).
         contentContainerStyle={{ paddingHorizontal: 0 }}
-        onScroll={(e) => { scrollYRef.current = e.nativeEvent.contentOffset.y; }}
-        onLayout={onLayout}
-        onScrollBeginDrag={onScrollBeginDrag}
-        onScrollToIndexFailed={(info) => {
-          flatListRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: true });
-        }}
         // Keep one line of space between translation batches. Removing the
         // header shifts every visible row even when the scroll offset is fixed.
         ListHeaderComponent={showTranslation ? (
