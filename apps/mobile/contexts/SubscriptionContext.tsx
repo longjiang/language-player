@@ -109,7 +109,8 @@ function computeState(sub: SubscriptionRecord | null): Omit<SubscriptionState, '
 // ── Provider ──
 
 export function SubscriptionProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
+  const request = useRef(0);
   const [sub, setSub] = useState<SubscriptionRecord | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -122,6 +123,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const fetchSubscription = useCallback(async () => {
+    const seq = ++request.current;
     const userId = user?.id;
     if (!userId) {
       applySub(null);
@@ -133,9 +135,15 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     // 1. Show the last confirmed record immediately, so a Pro user never
     //    flickers to free while the check is in flight (or when it fails).
     const cached = await readCachedSubscription(userId);
+    if (seq !== request.current) return;
+    if (cached && !subRef.current) {
+      applySub(cached);
+      setLoaded(true);
+    }
 
     // 2. Ask the server.
     const outcome = await checkSubscription();
+    if (seq !== request.current) return;
 
     if (outcome.kind === 'sub') {
       applySub(outcome.sub);
@@ -197,32 +205,16 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     }
   }, [sub?.payment_customer_id, fetchSubscription, applySub]);
 
-  // Load the cached record before the first check so the very first render
-  // already knows about a Pro plan (offline start, Offline Mode).
+  // Invalidate pending reads on account changes. A renewed token also
+  // gives a failed Pro check another chance without waiting for foreground.
   useEffect(() => {
-    const userId = user?.id;
-    if (!userId) return;
-    let cancelled = false;
-    void (async () => {
-      const cached = await readCachedSubscription(userId);
-      if (cancelled || !cached || subRef.current) return;
-      applySub(cached);
-      setLoaded(true);
-      log('[subscription] preloaded the cached record', {
-        userId,
-        type: cached.type,
-        expiresOn: cached.expires_on ?? null,
-      });
-    })();
-    return () => {
-      cancelled = true;
-    };
+    applySub(null);
+    setLoaded(false);
   }, [user?.id, applySub]);
 
-  // Fetch on mount and when user changes
   useEffect(() => {
-    fetchSubscription();
-  }, [fetchSubscription]);
+    void fetchSubscription();
+  }, [fetchSubscription, token]);
 
   // Refetch when the app returns to the foreground — a purchase made on the
   // website (or another device) should show up without restarting the app.

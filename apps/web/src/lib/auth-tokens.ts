@@ -6,12 +6,13 @@
  * status, watch-history recorder, channel preferences) always read the latest
  * access token instead of a token captured in local state at mount time.
  */
+type RefreshAccess = (failedToken: string, body: unknown) => Promise<string | null>;
 let accessToken: string | null = null;
-let refreshAccessToken: (() => Promise<string | null>) | null = null;
+let refreshAccessToken: RefreshAccess | null = null;
 
 export function setAuthTokens(
   access: string | null,
-  refreshAccess: (() => Promise<string | null>) | null,
+  refreshAccess: RefreshAccess | null,
 ): void {
   accessToken = access;
   refreshAccessToken = refreshAccess;
@@ -19,7 +20,7 @@ export function setAuthTokens(
 
 export function getAuthTokens(): {
   accessToken: string | null;
-  refreshAccessToken: (() => Promise<string | null>) | null;
+  refreshAccessToken: RefreshAccess | null;
 } {
   return { accessToken, refreshAccessToken };
 }

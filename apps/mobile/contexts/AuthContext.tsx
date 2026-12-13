@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef, type ReactNode } from 'react';
 import * as SecureStore from 'expo-secure-store';
-import { createApiClient } from '@langplayer/api-client';
+import { router } from 'expo-router';
+import { createApiClient, isRejectedAccessToken, isRejectedRefresh } from '@langplayer/api-client';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { isOfflineModeEnabled, setOfflineModeEnabled } from '@/lib/offline-mode';
 import { getConnectivity } from '@/lib/connectivity';
@@ -27,9 +28,24 @@ let onTokenRefreshed: ((token: string) => void) | null = null;
 type RefreshOutcome =
   | { status: 'refreshed'; token: string }
   | { status: 'rejected' }
+  | { status: 'missing' }
   | { status: 'unreachable' };
 
-let refreshPromise: Promise<RefreshOutcome> | null = null;
+let onSessionEnded: (() => void) | null = null;
+let refreshFlight: { token: string; promise: Promise<RefreshOutcome> } | null = null;
+
+// Serialize storage changes, never network waits. An old refresh must not
+// overwrite a new login or finish wiping its account data.
+let pendingWrite = Promise.resolve();
+function writeSession<T>(work: () => Promise<T>): Promise<T> {
+  const result = pendingWrite.then(work);
+  pendingWrite = result.then(() => {}, () => {});
+  return result;
+}
+
+function offline() {
+  return isOfflineModeEnabled() || getConnectivity() === 'offline';
+}
 
 /** Decode the JWT `exp` claim (ms) for boot-time staleness checks. */
 function tokenExpiresAt(token: string): number {
@@ -43,13 +59,30 @@ function tokenExpiresAt(token: string): number {
   }
 }
 
-async function doRefreshAccessToken(): Promise<RefreshOutcome> {
+async function clearSession() {
+  await SecureStore.deleteItemAsync('authToken');
+  await SecureStore.deleteItemAsync('authRefreshToken');
+  await SecureStore.deleteItemAsync('userInfo');
+  onSessionEnded?.();
+  // Remove the previous user's local data (notes, saved words, progress,
+  // SRS, settings, recents, sync db, Ask-AI transcripts) **and** the content
+  // directories it describes (imported books, local media). Offline
+  // dictionaries/tokenizers, the device-local Offline Mode toggle, the
+  // language preference and device-local textbook state stay.
+  // Dynamic import avoids a module cycle (sync-engine → authenticated-fetch
+  // → AuthContext).
+  const { wipeUserData } = await import('@/lib/user-data-wipe');
+  await wipeUserData().catch((e) => {
+    log('[Auth] logout wipe failed:', (e as Error)?.message ?? e);
+  });
+}
+
+async function doRefreshAccessToken(token: string): Promise<RefreshOutcome> {
   try {
     const refreshToken = await SecureStore.getItemAsync('authRefreshToken');
     if (!refreshToken) {
-      // Nothing to refresh with: there is no session to preserve.
-      log('[Auth] refresh — no stored refresh token; the session cannot be resumed');
-      return { status: 'rejected' };
+      log('[Auth] no stored refresh token, checking for server rejection');
+      return { status: 'missing' };
     }
     const res = await fetch(`${PYTHON_API_URL}/auth/refresh`, {
       method: 'POST',
@@ -57,10 +90,7 @@ async function doRefreshAccessToken(): Promise<RefreshOutcome> {
       body: JSON.stringify({ refreshToken }),
     });
     if (!res.ok) {
-      // 4xx is the server's verdict on this refresh token. Anything else (5xx,
-      // a proxy error page) says nothing about the token, so it must not be
-      // allowed to end the session.
-      if (res.status >= 400 && res.status < 500) {
+      if (isRejectedRefresh(res.status, await res.json().catch(() => null))) {
         log(`[Auth] refresh — server rejected the refresh token (${res.status}); the session is over`);
         return { status: 'rejected' };
       }
@@ -68,17 +98,17 @@ async function doRefreshAccessToken(): Promise<RefreshOutcome> {
       return { status: 'unreachable' };
     }
     const data = await res.json();
-    if (!data?.token) {
+    if (typeof data?.token !== 'string' || !data.token) {
       log('[Auth] refresh — 200 without a token in the body; keeping the session');
       return { status: 'unreachable' };
     }
-    await SecureStore.setItemAsync('authToken', data.token);
-    if (data.refreshToken) {
-      await SecureStore.setItemAsync('authRefreshToken', data.refreshToken);
-    }
-    // Keep useAuth().token consumers (raw fetches, gating) on the fresh token.
-    onTokenRefreshed?.(data.token);
-    return { status: 'refreshed', token: data.token };
+    return await writeSession<RefreshOutcome>(async () => {
+      if (await SecureStore.getItemAsync('authToken') !== token) return { status: 'unreachable' };
+      if (data.refreshToken) await SecureStore.setItemAsync('authRefreshToken', data.refreshToken);
+      await SecureStore.setItemAsync('authToken', data.token);
+      onTokenRefreshed?.(data.token);
+      return { status: 'refreshed', token: data.token };
+    });
   } catch (e) {
     // The overwhelmingly common cause is "there is no network" — the one case
     // where wiping the session is the worst possible answer.
@@ -93,16 +123,27 @@ async function doRefreshAccessToken(): Promise<RefreshOutcome> {
  * because Supabase refresh tokens rotate and a second concurrent grant with
  * the same token would 401.
  */
-function refreshAccessTokenOutcome(): Promise<RefreshOutcome> {
-  refreshPromise ??= doRefreshAccessToken().finally(() => {
-    refreshPromise = null;
-  });
-  return refreshPromise;
-}
-
-export async function refreshAccessToken(): Promise<string | null> {
-  const outcome = await refreshAccessTokenOutcome();
-  return outcome.status === 'refreshed' ? outcome.token : null;
+export async function refreshAccessToken(token: string, body?: unknown): Promise<string | null> {
+  if (offline() || await SecureStore.getItemAsync('authToken') !== token) return null;
+  if (refreshFlight?.token !== token) {
+    const promise = doRefreshAccessToken(token).finally(() => {
+      if (refreshFlight?.promise === promise) refreshFlight = null;
+    });
+    refreshFlight = { token, promise };
+  }
+  const outcome = await refreshFlight.promise;
+  if (outcome.status === 'refreshed') return outcome.token;
+  // At boot local expiry alone cannot establish that an access-only
+  // session is dead. Wait for a real Flask rejection.
+  if (outcome.status === 'rejected' || (outcome.status === 'missing' && isRejectedAccessToken(body))) {
+    await writeSession(async () => {
+      if (await SecureStore.getItemAsync('authToken') !== token || offline()) return;
+      log('[Auth] confirmed session rejection — signing out', { reason: outcome.status });
+      await clearSession();
+      router.replace('/login');
+    });
+  }
+  return null;
 }
 
 export function initApiClient() {
@@ -210,7 +251,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // learner is not logged out for being offline (SPEC-053).
           const expiresAt = tokenExpiresAt(storedToken);
           if (expiresAt > 0 && expiresAt <= Date.now()) {
-            if (isOfflineModeEnabled() || getConnectivity() === 'offline') {
+            if (offline()) {
               // Offline Mode blocks the request, and an auto-detected offline
               // start has no request to make, so skip the refresh and keep the
               // local session until the user goes back online. The next API call
@@ -221,24 +262,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               });
             } else {
               log('[Auth] boot — access token expired; refreshing');
-              const outcome = await refreshAccessTokenOutcome();
-              if (outcome.status === 'refreshed') {
-                log('[Auth] boot — access token refreshed');
-              } else if (outcome.status === 'rejected') {
-                log('[Auth] boot — refresh token rejected; clearing the stored session');
-                await SecureStore.deleteItemAsync('authToken');
-                await SecureStore.deleteItemAsync('authRefreshToken');
-                await SecureStore.deleteItemAsync('userInfo');
-                setToken(null);
-                setUser(null);
-                // No session → Offline Mode must not block auth screens.
-                await setOfflineModeEnabled(false);
-              } else {
-                log('[Auth] boot — could not reach the server to refresh; keeping the stored session');
-              }
+              await refreshAccessToken(storedToken);
             }
           } else {
-            log('[Auth] boot — stored access token is still valid; no refresh needed');
+            log('[Auth] boot — no known local expiry, awaiting server validation');
           }
         } else {
           log('[Auth] boot — no stored session');
@@ -264,17 +291,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Keep the context token in sync whenever the apiClient refreshes it.
   useEffect(() => {
     onTokenRefreshed = (newToken) => setToken(newToken);
-    return () => { onTokenRefreshed = null; };
+    onSessionEnded = () => { setToken(null); setUser(null); };
+    return () => { onTokenRefreshed = null; onSessionEnded = null; };
   }, []);
 
-  const applySession = useCallback(async (token: string, refreshToken: string | null, user: User) => {
+  const applySession = useCallback(async (token: string, refreshToken: string | null, user: User) => writeSession(async () => {
     await SecureStore.setItemAsync('authToken', token);
     if (refreshToken) await SecureStore.setItemAsync('authRefreshToken', refreshToken);
+    else await SecureStore.deleteItemAsync('authRefreshToken');
     await SecureStore.setItemAsync('userInfo', JSON.stringify(user));
     setToken(token);
     setUser(user);
     initApiClient();
-  }, []);
+  }), []);
 
   const login = useCallback(async (email: string, password: string) => {
     const { token, refreshToken, user } = await flaskAuthLogin(email, password);
@@ -287,24 +316,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return await flaskAuthRegister(email, password, firstName, lastName);
   }, []);
 
-  const logout = useCallback(async () => {
-    await SecureStore.deleteItemAsync('authToken');
-    await SecureStore.deleteItemAsync('authRefreshToken');
-    await SecureStore.deleteItemAsync('userInfo');
-    setToken(null);
-    setUser(null);
-    // Remove the previous user's local data (notes, saved words, progress,
-    // SRS, settings, recents, sync db, Ask-AI transcripts) **and** the content
-    // directories it describes (imported books, local media). Offline
-    // dictionaries/tokenizers, the device-local Offline Mode toggle, the
-    // language preference and device-local textbook state stay.
-    // Dynamic import avoids a module cycle (sync-engine → authenticated-fetch
-    // → AuthContext).
-    const { wipeUserData } = await import('@/lib/user-data-wipe');
-    await wipeUserData().catch((e) => {
-      log('[Auth] logout wipe failed:', (e as Error)?.message ?? e);
-    });
-  }, []);
+  const logout = useCallback(() => writeSession(clearSession), []);
 
   return (
     <AuthContext.Provider value={{ user, token, loading, login, register, applySession, logout }}>

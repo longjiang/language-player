@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useState,
+  useRef,
   type ReactNode,
 } from 'react';
 import { useSession } from 'next-auth/react';
@@ -39,11 +40,15 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
   const { data: session } = useSession();
   const userId = session?.user?.id;
   const token = (session?.user as any)?.accessToken as string | undefined;
-  const [sub, setSub] = useState<SubscriptionRecord | null>(null);
+  const [record, setRecord] = useState<{ owner: string; sub: SubscriptionRecord } | null>(null);
+  const sub = record && record.owner === userId ? record.sub : null;
+  const request = useRef(0);
   const [loaded, setLoaded] = useState(false);
 
   const fetchSubscription = useCallback(async () => {
+    const seq = ++request.current;
     if (!userId) {
+      setRecord(null);
       setLoaded(true);
       return;
     }
@@ -56,11 +61,12 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     } catch {
       status = 0; // no response at all
     }
+    if (seq !== request.current) return;
     const outcome = classifySubscriptionResponse(status, body);
     if (outcome.kind === 'sub') {
-      setSub(outcome.sub);
+      setRecord({ owner: userId, sub: outcome.sub });
     } else if (outcome.kind === 'none') {
-      setSub(null);
+      setRecord(null);
     } else {
       // Keep whatever we already have — never downgrade on a failed check.
       log('[subscription] check failed — keeping the last known subscription', {
@@ -71,10 +77,6 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
   }, [userId]);
 
   useEffect(() => {
-    if (!userId) {
-      setLoaded(true);
-      return;
-    }
     void fetchSubscription();
   }, [userId, token, fetchSubscription]);
 
@@ -93,13 +95,15 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       });
       // Optimistic: drop the customer id so auto-renew flags disappear, then
       // re-check for the server's truth.
-      setSub((prev) => (prev ? { ...prev, payment_customer_id: null } : prev));
+      setRecord((prev) => prev && prev.owner === userId
+        ? { ...prev, sub: { ...prev.sub, payment_customer_id: null } }
+        : prev);
       return true;
     } catch (e) {
       log('[subscription] cancel failed', { error: (e as Error)?.message ?? String(e) });
       return false;
     }
-  }, [sub?.payment_customer_id]);
+  }, [sub?.payment_customer_id, userId]);
 
   const planType = sub?.type ?? 'free';
   const isLifetime = planType === 'lifetime';

@@ -21,7 +21,8 @@ export async function authenticatedFetch(
   let res = await fetch(input, { ...init, headers: mergeHeaders(init, accessToken) });
 
   if (res.status === 401 && accessToken && refreshAccessToken) {
-    const newToken = await refreshAccessToken();
+    const body = await res.clone().json().catch(() => null);
+    const newToken = await refreshAccessToken(accessToken, body);
     if (newToken) {
       res = await fetch(input, { ...init, headers: mergeHeaders(init, newToken) });
     }

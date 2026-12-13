@@ -96,3 +96,20 @@ describe('apiClient error normalization', () => {
     });
   });
 });
+
+it('only passes a bearer token actually rejected by Flask to the renewal handler', async () => {
+  const rejected: string[] = [];
+  let token: string | null = null;
+  const client = createApiClient({
+    baseURL: 'http://api.test',
+    getAccessToken: async () => token,
+    refreshAccessToken: async failed => { rejected.push(failed); return null; },
+  });
+  client.defaults.adapter = async config => {
+    throw { config, response: { status: 401 } };
+  };
+  await expect(client.get('/public')).rejects.toMatchObject({ code: '401' });
+  token = 'expired';
+  await expect(client.get('/account')).rejects.toMatchObject({ code: '401' });
+  expect(rejected).toEqual(['expired']);
+});

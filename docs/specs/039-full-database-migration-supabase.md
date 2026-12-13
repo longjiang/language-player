@@ -1069,6 +1069,10 @@ identical from the console.
   (see `apps/web/src/components/api-client-provider.tsx` and
   `apps/admin/src/components/session-token-mirror.tsx`). A dead refresh token
   should clean-logout instead of retrying forever.
+  On web, a 401 for the current bearer token with no refresh token follows
+  the same cleanup path as a rejected grant. Anonymous requests and late
+  responses from an older session cannot trigger that cleanup. Subscription
+  checks keep the last confirmed plan only for the same signed-in account.
 
 ### psycopg2 placeholder errors are literal
 

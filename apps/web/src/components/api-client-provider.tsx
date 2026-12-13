@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useMemo, useCallback, useEffect } from 'react';
-import { createApiClient } from '@langplayer/api-client';
+import { createApiClient, isRejectedAccessToken, isRejectedRefresh } from '@langplayer/api-client';
 import { useSession, signOut } from 'next-auth/react';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log, logwarn, logerr } from '@/lib/logger';
@@ -36,7 +36,7 @@ export function ApiClientProvider({ children }: { children: React.ReactNode }) {
   // so route through a ref to keep the stable refresh callback current.
   const updateRef = useRef(update);
   updateRef.current = update;
-  const refreshInFlight = useRef<Promise<string | null> | null>(null);
+  const refreshInFlight = useRef<{ token: string; promise: Promise<string | null> } | null>(null);
   // Only log a session-state change once per distinct state (status + user id
   // + token presence), so a state that stays broken doesn't spam the console.
   const lastSessionStateRef = useRef<string | null>(null);
@@ -51,46 +51,48 @@ export function ApiClientProvider({ children }: { children: React.ReactNode }) {
    * refresh tokens rotate and a second concurrent grant with the same token
    * would 401.
    */
-  const refreshAccessToken = useCallback((): Promise<string | null> => {
-    refreshInFlight.current ??= (async (): Promise<string | null> => {
-      const user = (sessionRef.current?.user as any) ?? null;
-      const refreshToken = user?.refreshToken as string | undefined;
-      if (!user) {
-        logwarn('[API] refresh skipped — no session user', {
-          hasSession: Boolean(sessionRef.current),
-          userId: null,
-        });
-        return null;
-      }
-      if (!refreshToken) {
-        logwarn('[API] refresh skipped — session has no refresh token', {
-          hasAccessToken: Boolean(user?.accessToken),
-          hasRefreshToken: false,
-          userId: user?.id ?? null,
-          userKeys: Object.keys(user ?? {}),
-        });
-        return null;
-      }
-
+  const refreshAccessToken = useCallback((failedToken: string, body: unknown): Promise<string | null> => {
+    const user = sessionRef.current?.user as { accessToken?: string; refreshToken?: string; id?: string } | undefined;
+    if (!user || user.accessToken !== failedToken) return Promise.resolve(null);
+    if (!user.refreshToken && !isRejectedAccessToken(body)) return Promise.resolve(null);
+    if (refreshInFlight.current?.token === failedToken) return refreshInFlight.current.promise;
+    const promise = (async (): Promise<string | null> => {
+      const { refreshToken } = user;
+      const stillCurrent = () => {
+        const current = sessionRef.current?.user as typeof user | undefined;
+        return current?.id === user.id && current?.accessToken === failedToken &&
+          current.refreshToken === refreshToken;
+      };
+      const endSession = async () => {
+        if (!stillCurrent()) return;
+        log('[API] rejected access token, session cannot be renewed', { hasRefreshToken: !!refreshToken });
+        sessionRef.current = null;
+        setAuthTokens(null, null);
+        clearUserData();
+        await signOut({ redirect: false });
+      };
       try {
+        if (!refreshToken) {
+          await endSession();
+          return null;
+        }
         const res = await fetch(`${PYTHON_API_URL}/auth/refresh`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ refreshToken }),
         });
-        if (res.status === 401 || res.status === 400) {
+        if (!res.ok && isRejectedRefresh(res.status, await res.json().catch(() => null))) {
           // Refresh token is dead — GoTrue answers a rejected/rotated refresh
           // token with 400 invalid_grant (not 401), so treat both as a dead
           // session and clean-logout. Otherwise the app loops 401/400 forever.
-          clearUserData();
-          signOut({ redirect: false }).catch(() => {});
+          await endSession();
           return null;
         }
         if (!res.ok) return null;
 
         const data = await res.json();
         const newToken = data?.token as string | undefined;
-        if (!newToken) return null;
+        if (typeof newToken !== 'string' || !newToken || !stillCurrent()) return null;
         const newRefreshToken = (data?.refreshToken as string | undefined) ?? refreshToken;
 
         // Mirror the fresh pair immediately so getAccessToken and the raw
@@ -117,9 +119,10 @@ export function ApiClientProvider({ children }: { children: React.ReactNode }) {
         return null;
       }
     })().finally(() => {
-      refreshInFlight.current = null;
+      if (refreshInFlight.current?.promise === promise) refreshInFlight.current = null;
     });
-    return refreshInFlight.current;
+    refreshInFlight.current = { token: failedToken, promise };
+    return promise;
   }, []);
 
   // Keep the module-level token mirror in sync with the session and register

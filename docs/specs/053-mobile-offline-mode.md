@@ -83,17 +83,17 @@ tested and ready for shipping**; checks without a ✅/⚠️ marker are marked
 - Skip boot-time auth refresh while Offline Mode is on so an expired access
   token does not log the user out; refresh happens naturally after the user
   returns online.
-- **The same holds for genuinely being offline, toggle or not.** A boot-time
-  refresh only ends the session when the server *rejects* the refresh token (a
-  4xx on `/auth/refresh`, or no stored refresh token at all). A refresh that
-  could not be attempted — `fetch` throwing, a 5xx, a 200 with no token — is
-  inconclusive and keeps the stored session. Otherwise starting the app offline
-  with an expired access token logs the learner out, and they cannot log back in
-  while they are still offline. `doRefreshAccessToken()` in
-  `apps/mobile/contexts/AuthContext.tsx` therefore returns
-  `refreshed | rejected | unreachable`, where it previously collapsed all four
-  failure modes into `null` and the caller answered `null` by deleting
-  `authToken`, `authRefreshToken` and `userInfo`.
+- **The same holds for genuinely being offline, toggle or not.** Boot, Axios
+  and authenticated fetch share a refresh for the current access token. Only
+  a Flask grant rejection (400/401 with an auth error) or a server-confirmed
+  invalid or expired access token with no refresh token ends the session.
+  A local expiry estimate alone never triggers cleanup. Ignore responses from
+  an older session. Offline Mode, loss of connectivity, transport errors,
+  rate limits, proxy pages, 5xx and malformed responses preserve local work,
+  the session and the account's last confirmed plan. On confirmed rejection,
+  run the same user-data wipe as explicit logout (SPEC-062) and return to login.
+  This deletes unsynced account data and imported files. Recheck the plan
+  after successful renewal and ignore obsolete subscription responses.
 - Boot skips the refresh altogether when `isOfflineModeEnabled() ||
   getConnectivity() === 'offline'`, so an offline start never makes a doomed
   request; the next call after going online refreshes normally.

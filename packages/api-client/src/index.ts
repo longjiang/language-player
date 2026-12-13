@@ -1,3 +1,4 @@
+export { isRejectedAccessToken, isRejectedRefresh } from './session-rejection';
 export { apiClient, createApiClient } from './client';
 export { useAuth } from './auth';
 export { useVideos } from './videos';
