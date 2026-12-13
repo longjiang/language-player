@@ -394,7 +394,21 @@ modified.
 
 **Store record:** App Store Connect app ID `6520385296` · bundle ID
 `ca.zerotohero.go` · full build/QA/upload details in [SPEC-048 § 3](../specs/048-mobile-release-plan.md) ·
-**last upload:** 3.17.0 build 40 → App Store Connect / TestFlight (uploaded
+**last upload:** 3.18.0 build 41 → App Store Connect / TestFlight (uploaded
+2026-12-13 from `46fd5f5ac` — the localized report-video dialog beside the
+watch-page bookmark, photo drops in the mobile Image Reader, stacked subtitle
+and transcript spacing that scales with the text size, measured UI-thread
+transcript scrolling with rows stable between translation batches, Watch
+History percent and web-aligned rows plus web-matched video queue rows,
+localized video Info language badges, refreshed Spanish offline lemmas, and
+dialog/sheet edge tokens in both themes; the new local `image-drop` module had
+already been installed into `ios/Pods` (Podfile.lock/Manifest.lock in sync and
+the pod in `Pods.xcodeproj`) so the native projects were reused with
+`Info.plist` and `android/app/build.gradle` synced to 3.18.0 (41) — no
+prebuild or `pod install` was run) ·
+**b41 tester note:** set with `scripts/appstore-beta-note.mjs 3.18.0 41`
+(2026-12-13, 1421 chars, read back and verified) ·
+**previous uploads:** 3.17.0 build 40 → TestFlight (uploaded
 2026-12-13 from `82c173fe2` — channel avatars with two lines of metadata on
 video grid cards, a channel title search combined with the category and locale
 filters, the mobile player's web watch-link share sheet with the stacked
@@ -468,8 +482,9 @@ with the PDF reader, progress sync and the current free-tier explanation ·
 `upload.mjs appstore status` lists it alongside 3.7.0). Its binary is the
 2026-10-05 upload, so everything merged after `c44aafd2` is *not* in it —
 3.8.0 (b29) through 3.16.2 (b39) reach the public only when 3.16.2 is approved
-and released; until then those versions are TestFlight-only, and 3.17.0 (b40)
-is TestFlight-only until a later version is submitted.
+and released; until then those versions are TestFlight-only, as are 3.17.0
+(b40) and 3.18.0 (b41), which will not go public until a later version is
+submitted.
 3.7.0 build 25 was approved earlier (checked 2026-10-01; submitted 2026-09-25,
 review submission `6b81745f`, release type `AFTER_APPROVAL`). Note 3.5.0–3.6.2
 and 3.7.1 (b26), 3.7.2 (b27), 3.8.0 (b29), 3.9.0 (b30), 3.10.0 (b31) and
@@ -562,18 +577,22 @@ and verify the embedded bundle contains the production URL and no localhost
 >    `keystoreProperties` loader and the `signingConfigs.release` block.
 >    Confirm the AAB is signed with the upload key before uploading.
 >
-> 4. **Reusing the native projects between uploads is fine when nothing
->    native changed — skip the destructive prebuild.** If
+> 4. **Reusing the native projects between uploads is fine when they already
+>    match HEAD — skip the destructive prebuild.** The native projects are
+>    current when
 >    `git diff <last-release-commit>..HEAD -- apps/mobile/app.config.js
 >    apps/mobile/package.json apps/mobile/modules apps/mobile/plugins` is
->    empty, the existing `ios/`/`android/` projects already match HEAD, so
->    syncing the version fields by hand is enough: set
+>    empty, **or** every native change in it is already installed: a new local
+>    pod appears in `ios/Podfile.lock` **and** `ios/Pods/Manifest.lock` (both
+>    identical) and in `ios/Pods/Pods.xcodeproj/project.pbxproj`, and its
+>    module is autolinked on Android. Then sync the version fields by hand:
 >    `CFBundleShortVersionString`/`CFBundleVersion` in
 >    `ios/LanguagePlayer3/Info.plist` (prebuild writes them as literals, and
 >    `project.pbxproj` keeps its template defaults) and `versionCode`/
 >    `versionName` in `android/app/build.gradle`, then run
 >    `scripts/verify-version.mjs` — it is what proves the sync. Done for
->    3.17.0 (b40), 2026-12-13.
+>    3.17.0 (b40) with no native changes, and for 3.18.0 (b41) with the
+>    `image-drop` pod already installed.
 
 Release artifacts are **never stored on the Desktop**. They go to the
 repo-local, gitignored temp folder `tmp/release/` (repo root) and are deleted
