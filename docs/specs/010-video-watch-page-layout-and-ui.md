@@ -443,3 +443,5 @@ silently assumed fixed.
 ### Queue row styling
 
 Mobile follows the web list with 80 × 48 thumbnails, a single-line title and duration before views. Only the active row has a visible outline at rest.
+
+The mobile Info tab uses the same localized language and region name as video cards for the locale badge.

@@ -8,6 +8,7 @@ import {
   formatNumericLevel,
   primaryScale,
   youTubeCategoryLabel,
+  localeDisplayName,
   parseVideoTags,
   formatTagSearchQuery,
 } from '@langplayer/shared';
@@ -131,7 +132,7 @@ export function VideoMeta({ video }: VideoMetaProps) {
         )}
         {video.locale && (
           <View className="rounded-full bg-muted px-3 py-1">
-            <Text className="text-xs text-muted-foreground">{video.locale}</Text>
+            <Text className="text-xs text-muted-foreground">{localeDisplayName(video.locale, l1Lang.code, t)}</Text>
           </View>
         )}
         {video.category && (
