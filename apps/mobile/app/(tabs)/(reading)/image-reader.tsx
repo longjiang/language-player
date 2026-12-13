@@ -4,6 +4,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as DocumentPicker from 'expo-document-picker';
+import { ImageDropTarget, type ImageDrop } from '@/components/reader/ImageDropTarget';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Clipboard from 'expo-clipboard';
@@ -150,7 +151,7 @@ function mimeFor(name: string): string {
 /** Build an ImageEntry from a system picker asset (camera or photo library),
  *  reading the file into a data URL the same way the document-picker path
  *  does. The picker's own `mimeType` wins when it reports one. */
-async function entryFromAsset(asset: ImagePicker.ImagePickerAsset): Promise<ImageEntry> {
+async function entryFromAsset(asset: Pick<ImagePicker.ImagePickerAsset, 'uri' | 'fileName' | 'mimeType'>): Promise<ImageEntry> {
   const base64 = await FileSystem.readAsStringAsync(asset.uri, {
     encoding: FileSystem.EncodingType.Base64,
   });
@@ -937,6 +938,20 @@ export default function ImageReaderScreen() {
     { key: 'files', icon: FolderOpen, label: t('action.choose_files'), onPress: () => void addFromPicker() },
   ], [t, addFromCamera, addFromLibrary, addFromPicker]);
 
+  const addFromDrop = useCallback(async ({ images, failed }: ImageDrop) => {
+    const entries: ImageEntry[] = [];
+    for (const image of images) {
+      try {
+        entries.push(await entryFromAsset(image));
+      } catch {
+        failed++;
+      } finally {
+        await FileSystem.deleteAsync(image.uri, { idempotent: true }).catch(() => {});
+      }
+    }
+    await append(entries, failed);
+  }, [append]);
+
   /** Paste an image from the OS clipboard. */
   const pasteFromClipboard = useCallback(async () => {
     try {
@@ -1524,48 +1539,50 @@ export default function ImageReaderScreen() {
   // (SPEC-090 § Empty state).
   const nothingAnywhere = !shelfSurfaceHasContent(images.length, remoteImages.length);
   const dropPlaceholder = (
-    <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
-      <View className="flex-1 items-center justify-center gap-4 px-8 py-10">
-        <ImageIcon size={44} color={ICON_MUTED} />
-        <Text className="text-center text-sm font-medium text-foreground">
-          {t('msg.drop_images_here')}
-        </Text>
-        <Text className="text-center text-xs text-muted-foreground">
-          {t('msg.image_reader_supported')}
-        </Text>
-        <Text className="text-center text-xs text-muted-foreground">
-          {t('msg.image_reader_empty')}
-        </Text>
-        {/* The reader pane shows the notice itself once the rail exists. */}
-        {nothingAnywhere && notice && <Text className="text-center text-xs text-destructive">{notice}</Text>}
-        <View className="flex-row items-center gap-2">
-          <ContextMenu
-            items={imageSourceItems}
-            itemPressDelayMs={SOURCE_SHEET_DISMISS_MS}
-            trigger={(
-              <Pressable
-                className="flex-row items-center gap-1.5 rounded-md bg-primary px-3.5 py-2 active:opacity-90"
-                accessibilityRole="button"
-                accessibilityLabel={t('action.select_images')}
-              >
-                <Text className="text-xs font-medium text-primary-foreground">
-                  {t('action.select_images')}
-                </Text>
-              </Pressable>
-            )}
-          />
-          <Pressable
-            onPress={() => void pasteFromClipboard()}
-            className="flex-row items-center gap-1.5 rounded-md border border-border px-3.5 py-2 active:bg-muted"
-            accessibilityRole="button"
-            accessibilityLabel={t('action.paste')}
-          >
-            <ClipboardIcon size={14} color={ICON_MUTED} />
-            <Text className="text-xs font-medium text-foreground">{t('action.paste')}</Text>
-          </Pressable>
+    <ImageDropTarget style={{ flex: 1 }} onDrop={addFromDrop}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
+        <View className="flex-1 items-center justify-center gap-4 px-8 py-10">
+          <ImageIcon size={44} color={ICON_MUTED} />
+          <Text className="text-center text-sm font-medium text-foreground">
+            {t('msg.drop_images_here')}
+          </Text>
+          <Text className="text-center text-xs text-muted-foreground">
+            {t('msg.image_reader_supported')}
+          </Text>
+          <Text className="text-center text-xs text-muted-foreground">
+            {t('msg.image_reader_empty')}
+          </Text>
+          {/* The reader pane shows the notice itself once the rail exists. */}
+          {nothingAnywhere && notice && <Text className="text-center text-xs text-destructive">{notice}</Text>}
+          <View className="flex-row items-center gap-2">
+            <ContextMenu
+              items={imageSourceItems}
+              itemPressDelayMs={SOURCE_SHEET_DISMISS_MS}
+              trigger={(
+                <Pressable
+                  className="flex-row items-center gap-1.5 rounded-md bg-primary px-3.5 py-2 active:opacity-90"
+                  accessibilityRole="button"
+                  accessibilityLabel={t('action.select_images')}
+                >
+                  <Text className="text-xs font-medium text-primary-foreground">
+                    {t('action.select_images')}
+                  </Text>
+                </Pressable>
+              )}
+            />
+            <Pressable
+              onPress={() => void pasteFromClipboard()}
+              className="flex-row items-center gap-1.5 rounded-md border border-border px-3.5 py-2 active:bg-muted"
+              accessibilityRole="button"
+              accessibilityLabel={t('action.paste')}
+            >
+              <ClipboardIcon size={14} color={ICON_MUTED} />
+              <Text className="text-xs font-medium text-foreground">{t('action.paste')}</Text>
+            </Pressable>
+          </View>
         </View>
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </ImageDropTarget>
   );
 
   if (nothingAnywhere) {
@@ -1687,39 +1704,38 @@ export default function ImageReaderScreen() {
 
       {/* Dashed "add next image" tile below the last thumbnail (web parity: the
           sidebar is where images are added — the title bar has no such button). */}
-      <View
-        className="w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-border p-3"
-        style={{ aspectRatio: 3 / 2 }}
-      >
-        <Plus size={20} color={ICON_MUTED} />
-        <View className="flex-row flex-wrap items-center justify-center gap-1.5">
-          <ContextMenu
-            items={imageSourceItems}
-            itemPressDelayMs={SOURCE_SHEET_DISMISS_MS}
-            trigger={(
-              <Pressable
-                className="flex-row items-center gap-1 rounded-md bg-primary px-2 py-1 active:opacity-90"
-                accessibilityRole="button"
-                accessibilityLabel={t('action.select_images')}
-              >
-                <Upload size={12} color={ICON_ON_PRIMARY} />
-                <Text className="text-[11px] font-medium text-primary-foreground">
-                  {t('action.select_images')}
-                </Text>
-              </Pressable>
-            )}
-          />
-          <Pressable
-            onPress={() => void pasteFromClipboard()}
-            className="flex-row items-center gap-1 rounded-md border border-border px-2 py-1 active:bg-muted"
-            accessibilityRole="button"
-            accessibilityLabel={t('action.paste')}
-          >
-            <ClipboardIcon size={12} color={ICON_MUTED} />
-            <Text className="text-[11px] font-medium text-foreground">{t('action.paste')}</Text>
-          </Pressable>
+      <ImageDropTarget onDrop={addFromDrop} style={{ width: '100%', aspectRatio: 3 / 2 }}>
+        <View className="flex-1 items-center justify-center gap-2 rounded-lg border-2 border-dashed border-border p-3">
+          <Plus size={20} color={ICON_MUTED} />
+          <View className="flex-row flex-wrap items-center justify-center gap-1.5">
+            <ContextMenu
+              items={imageSourceItems}
+              itemPressDelayMs={SOURCE_SHEET_DISMISS_MS}
+              trigger={(
+                <Pressable
+                  className="flex-row items-center gap-1 rounded-md bg-primary px-2 py-1 active:opacity-90"
+                  accessibilityRole="button"
+                  accessibilityLabel={t('action.select_images')}
+                >
+                  <Upload size={12} color={ICON_ON_PRIMARY} />
+                  <Text className="text-[11px] font-medium text-primary-foreground">
+                    {t('action.select_images')}
+                  </Text>
+                </Pressable>
+              )}
+            />
+            <Pressable
+              onPress={() => void pasteFromClipboard()}
+              className="flex-row items-center gap-1 rounded-md border border-border px-2 py-1 active:bg-muted"
+              accessibilityRole="button"
+              accessibilityLabel={t('action.paste')}
+            >
+              <ClipboardIcon size={12} color={ICON_MUTED} />
+              <Text className="text-[11px] font-medium text-foreground">{t('action.paste')}</Text>
+            </Pressable>
+          </View>
         </View>
-      </View>
+      </ImageDropTarget>
     </View>
   );
 

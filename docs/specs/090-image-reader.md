@@ -113,7 +113,10 @@ paginated reader, with a thumbnail sidebar for multi-image navigation. It is
 
 ## Entry surfaces
 
-- **Multi-file** drag & drop (web) or **multi-file picker** (web + mobile).
+- **Multi-file** drag & drop (web + mobile) or **multi-file picker** (web + mobile).
+  On iOS and Android the empty prompt and dashed gallery tile highlight during an image drag.
+  Drop one or more photos to import in order through the picker admission and OCR flow.
+  Builds without the local ImageDrop module retain picker and paste support.
   Every "**Select images**" button (web: empty-state drop zone + sidebar
   "add next image" tile; mobile: empty state + reader header) opens the OS file
   browser on web, and on mobile a **source menu** with the same three choices a

@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["ImageDropModule"] },
+  "android": { "modules": ["expo.modules.imagedrop.ImageDropModule"] }
+}
