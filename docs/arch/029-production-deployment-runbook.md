@@ -387,7 +387,23 @@ modified.
 
 **Store record:** App Store Connect app ID `6520385296` · bundle ID
 `ca.zerotohero.go` · full build/QA/upload details in [SPEC-048 § 3](../specs/048-mobile-release-plan.md) ·
-**last upload:** 3.16.0 build 37 → App Store Connect / TestFlight (uploaded
+**last upload:** 3.16.2 build 39 → App Store Connect / TestFlight (uploaded
+2026-12-12 from `1c73e1c25` — reader stacked-translation spacing that scales
+with the text size, save/unsave progress inside dictionary popups, an Image
+Reader translation that refreshes immediately plus the removed back arrow,
+shelf image downloads that create their folder before writing, failed image
+downloads reported as download failures, an Ask AI menu sized to its content
+with a completed dialogue kept visible beside it, and web/mobile rejected-
+session recovery that no longer logs offline users out; built after `expo
+prebuild` recreated both native projects — see § 4.2 note 3 and § 5.2 for the
+re-applied Android signing config) ·
+**b39 tester note:** set with `scripts/appstore-beta-note.mjs 3.16.2 39`
+(2026-12-12, 1523 chars, read back and verified) ·
+**previous uploads:** 3.16.1 build 38 → TestFlight (uploaded 2026-12-12 from
+`7ba89992` — the review card restored immediately on undo, transcript loading
+centered with Ask AI deferred, and the Explore loader shown when filters
+change; note set with `appstore-beta-note.mjs 3.16.1 38`) ·
+3.16.0 build 37 → App Store Connect / TestFlight (uploaded
 2026-12-11 from `574c8e7b` — the Explore/Media category + locale filters with a
 per-L2 remembered selection (SPEC-140), the Spanish lemma/participle index v4
 and multi-analysis dictionary lookups (SPEC-139), instant unsaving with the
