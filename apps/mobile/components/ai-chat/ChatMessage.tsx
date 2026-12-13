@@ -82,7 +82,7 @@ function DialogueSegment({
             </Text>
           </View>
         ) : (
-          <TextActionMenu text={segment.text} l2Code={l2Code} l1Code={l1Code}>
+          <TextActionMenu fitContent text={segment.text} l2Code={l2Code} l1Code={l1Code}>
             <View className="rounded-2xl rounded-bl-md border border-border bg-card px-3.5 py-2">
               <TokenizedText text={segment.text} l2Code={l2Code} />
             </View>

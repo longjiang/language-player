@@ -42,7 +42,8 @@ interface TextActionMenuProps {
   /** Centers children in the full width and overlays the action button on the
    *  right — used for centered single-line subtitles. Default false. */
   centered?: boolean;
-  /** Keeps the content row intrinsic-width instead of stretching it. */
+  /** Measure the content before shrinking it to leave space for the trigger.
+   * A flex-1 child collapses inside a max-width-only dialogue bubble. */
   fitContent?: boolean;
   /** Extra multiplier on top of the user's zoom for the ⋮ trigger's size.
    *  Must match the `textScale` the adjacent tokenized text renders with
@@ -209,7 +210,7 @@ export function TextActionMenu(props: TextActionMenuProps) {
     <>
       {/* Content row with action button */}
       <View className={`gap-1 ${centered ? 'relative flex-col items-stretch' : 'flex-row items-start'} ${className ?? ''}`}>
-        <View className={centered ? 'w-full pr-8' : fitContent ? 'items-start' : 'flex-1 min-w-0'}>
+        <View className={centered ? 'w-full pr-8' : fitContent ? 'shrink items-start' : 'flex-1 min-w-0'}>
           {/* as any: @types/react ReactNode includes bigint; RN's View expects RN's ReactNode (excludes it).
               This is the standard workaround for the type mismatch in RN projects with @types/react installed. */}
           {children as any}
