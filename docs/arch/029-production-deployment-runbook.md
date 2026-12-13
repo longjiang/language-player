@@ -432,14 +432,23 @@ registry, image-reader and shelf sync polish including 2 MiB multipart uploads
 ruby pronunciation guide plus offline Hindi romanization (SPEC-136); built after
 a full `expo prebuild` + `pod install` because this checkout's `ios/` was
 cleared by prebuild — see § 4.2 note 3 and § 10 for the Transporter retry) ·
-**in review:** nothing as of 2026-12-04 — 3.7.3 build 28 was submitted
-2026-10-26 (review submission `b61afc68`, release type `AFTER_APPROVAL`, so it
-went live by itself once approved; see **live**) ·
+**in review:** 3.16.2 build 39 — submitted for App Store review 2026-12-12
+(review submission `d33f117f`, release type `AFTER_APPROVAL`, so it goes live by
+itself once approved; version `c9806a4b`). The version record was created with
+`upload.mjs appstore prepare 3.16.2 --release-type after-approval`, which
+carried over the previous version's listing copy and all 22 screenshots
+(iPhone 6.7" ×10, iPad Pro 12.9" ×3, iPad Pro 12.9" 3rd gen ×9), then
+`appstore submit` attached the version to the review submission · the public
+What's New (1,751 chars) summarises everything since the 3.7.3 binary, and the
+demo account password was carried over from the live version — the script's
+built-in fallback password must never be used, so set `LP_ASC_DEMO_PASS` from
+the existing review detail when preparing · the App Review note was refreshed
+with the PDF reader, progress sync and the current free-tier explanation ·
 **live:** 3.7.3 build 28 is `READY_FOR_SALE` (checked 2026-11-08;
 `upload.mjs appstore status` lists it alongside 3.7.0). Its binary is the
 2026-10-05 upload, so everything merged after `c44aafd2` is *not* in it —
-3.8.0 (b29), 3.9.0 (b30), 3.10.0 (b31), 3.11.0 (b32), 3.12.0 (b33) and
-3.13.0 (b34) carry that work to testers only.
+3.8.0 (b29) through 3.16.2 (b39) reach the public only when 3.16.2 is approved
+and released; until then those versions are TestFlight-only.
 3.7.0 build 25 was approved earlier (checked 2026-10-01; submitted 2026-09-25,
 review submission `6b81745f`, release type `AFTER_APPROVAL`). Note 3.5.0–3.6.2
 and 3.7.1 (b26), 3.7.2 (b27), 3.8.0 (b29), 3.9.0 (b30), 3.10.0 (b31) and
