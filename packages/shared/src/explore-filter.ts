@@ -217,3 +217,17 @@ export function needsProfileLevelResync(
   if (explore.selection === null || explore.selection === 'kids') return false;
   return explore.profileLevelAtSelection !== profileLevel;
 }
+
+/** SPEC-140 — match directory titles within the selected category and locale. */
+export function filterChannels<T extends {
+  title?: string | null;
+  category?: number | null;
+  locale?: string | null;
+}>(channels: readonly T[], title: string, category: number | null, locale: string | null): T[] {
+  const query = title.trim().toLowerCase();
+  return channels.filter((channel) =>
+    (category == null || channel.category === category) &&
+    (locale == null || channel.locale === locale) &&
+    (!query || channel.title?.toLowerCase().includes(query)),
+  );
+}

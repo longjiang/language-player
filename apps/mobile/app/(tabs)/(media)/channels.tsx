@@ -1,13 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, ActivityIndicator, ScrollView } from 'react-native';
+import { View, Text, ActivityIndicator, ScrollView, TextInput } from 'react-native';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useT } from '@/hooks/use-t';
 import { apiClient } from '@langplayer/api-client';
 import { baseCode } from '@langplayer/utils';
-import type { ContentFacets } from '@langplayer/shared';
+import { filterChannels, type ContentFacets } from '@langplayer/shared';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { ChannelCard, type Channel } from '@/components/video/ChannelCard';
 import { ContentFilterBar } from '@/components/video/ContentFilterBar';
+import { ICON_MUTED } from '@/lib/theme-colors';
 import { log } from '@/lib/logger';
 
 /** Options ordered by how many channels carry each value, most first. */
@@ -29,6 +30,7 @@ export default function ChannelsScreen() {
   const [loading, setLoading] = useState(true);
   // SPEC-140: the directory is returned whole, so its filters are page-local
   // rather than a persisted preference.
+  const [title, setTitle] = useState('');
   const [category, setCategory] = useState<number | null>(null);
   const [locale, setLocale] = useState<string | null>(null);
 
@@ -61,18 +63,14 @@ export default function ChannelsScreen() {
   );
 
   const filtered = useMemo(
-    () =>
-      channels.filter(
-        (channel) =>
-          (category == null || channel.category === category) &&
-          (locale == null || channel.locale === locale),
-      ),
-    [channels, category, locale],
+    () => filterChannels(channels, title, category, locale),
+    [channels, title, category, locale],
   );
 
   // A filter carried over from another language's directory would silently
   // empty this one; reset when the language changes.
   useEffect(() => {
+    setTitle('');
     setCategory(null);
     setLocale(null);
   }, [l2Lang.code]);
@@ -89,7 +87,7 @@ export default function ChannelsScreen() {
 
   return (
     <PageContainer maxWidth="7xl">
-      <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 32 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" className="flex-1" contentContainerStyle={{ paddingBottom: 32 }}>
         <View className="px-4 pt-4 pb-2">
           <Text className="text-3xl font-bold text-foreground">
             {t('msg.channels_for_l2', { l2: l2Lang.name })}
@@ -101,11 +99,23 @@ export default function ChannelsScreen() {
           </View>
         ) : channels.length === 0 ? (
           <Text className="py-16 text-center text-base text-muted-foreground">
-            {t('msg.no_videos_found')}
+            {t('msg.no_channels_found')}
           </Text>
         ) : (
           <>
-            <View className="flex-row flex-wrap items-center px-4 pb-2">
+            <View className="flex-row flex-wrap items-center gap-x-2 px-4 pb-2">
+              <TextInput
+                className="min-w-0 flex-1 rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground"
+                accessibilityLabel={t('placeholder.filter_by_title')}
+                placeholder={t('placeholder.filter_by_title')}
+                placeholderTextColor={ICON_MUTED}
+                value={title}
+                onChangeText={setTitle}
+                autoCapitalize="none"
+                autoCorrect={false}
+                clearButtonMode="while-editing"
+                returnKeyType="search"
+              />
               <ContentFilterBar
                 category={category}
                 locale={locale}
@@ -116,7 +126,7 @@ export default function ChannelsScreen() {
             </View>
             {filtered.length === 0 ? (
               <Text className="py-16 text-center text-base text-muted-foreground">
-                {t('msg.no_videos_found')}
+                {t('msg.no_results')}
               </Text>
             ) : (
               <View className="flex-row flex-wrap gap-3 px-4 pt-2">

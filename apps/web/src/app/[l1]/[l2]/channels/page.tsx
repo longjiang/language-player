@@ -8,7 +8,7 @@ import { ChannelCard, type Channel } from '@/components/video/channel-card';
 import { ContentFilterBar } from '@/components/video/content-filter-bar';
 import { Loader2, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import type { ContentFacets } from '@langplayer/shared';
+import { filterChannels, type ContentFacets } from '@langplayer/shared';
 
 /** Options ordered by how many channels carry each value, most first. */
 function facetOptions<T extends number | string>(
@@ -32,6 +32,7 @@ export default function ChannelsPage() {
   const [error, setError] = useState(false);
   // SPEC-140: the directory is returned whole, so its filters are page-local
   // (like the TV-shows locale filter) rather than a persisted preference.
+  const [title, setTitle] = useState('');
   const [category, setCategory] = useState<number | null>(null);
   const [locale, setLocale] = useState<string | null>(null);
 
@@ -65,18 +66,14 @@ export default function ChannelsPage() {
   );
 
   const filtered = useMemo(
-    () =>
-      channels.filter(
-        (channel) =>
-          (category == null || channel.category === category) &&
-          (locale == null || channel.locale === locale),
-      ),
-    [channels, category, locale],
+    () => filterChannels(channels, title, category, locale),
+    [channels, title, category, locale],
   );
 
   // A filter whose value the new language's directory does not carry would
   // silently empty the page; reset when the language changes.
   useEffect(() => {
+    setTitle('');
     setCategory(null);
     setLocale(null);
   }, [l2.code]);
@@ -93,6 +90,14 @@ export default function ChannelsPage() {
       {/* Filters (SPEC-140) — same control as the explore page, above the list */}
       {!loading && !error && channels.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-2">
+          <input
+            type="search"
+            className="h-9 min-w-0 flex-1 rounded-md border border-border bg-background px-3 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label={t('placeholder.filter_by_title')}
+            placeholder={t('placeholder.filter_by_title')}
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+          />
           <ContentFilterBar
             category={category}
             locale={locale}
@@ -121,7 +126,7 @@ export default function ChannelsPage() {
 
       {!loading && !error && filtered.length === 0 && (
         <div className="rounded-2xl border-2 border-dashed border-border p-12 text-center">
-          <p className="text-muted-foreground">{t('msg.no_videos_found')}</p>
+          <p className="text-muted-foreground">{t(channels.length ? 'msg.no_results' : 'msg.no_channels_found')}</p>
         </div>
       )}
 

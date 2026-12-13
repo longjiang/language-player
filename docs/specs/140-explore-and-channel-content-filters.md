@@ -98,6 +98,9 @@ accepted and ignored.
 ### Channels page (web + mobile)
 
 - The same Filters toggle and the same two menus sit above the channel list.
+- A title field fills the row to the left of Filters. Match partial titles as
+  the user types, ignoring case and surrounding whitespace. Combine the query
+  with both menus and clear it when the learning language changes.
 - Menu options come from the **channels' dominant** category/locale, not from
   the video catalog, so a language whose channels are all `es-419` does not
   offer a filter that matches no channel.

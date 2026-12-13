@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   EXPLORE_FILTER_DEFAULTS,
   exploreFeedFilters,
+  filterChannels,
   hasContentFilters,
   isExcludeMusicOverridden,
   needsProfileLevelResync,
@@ -188,4 +189,17 @@ describe('filter state helpers', () => {
     expect(hasContentFilters(normalizeExploreFilter({ category: 10 }))).toBe(true);
     expect(hasContentFilters(normalizeExploreFilter({ locale: 'es' }))).toBe(true);
   });
+});
+
+it('matches partial channel titles within both filters and restores untitled rows on clear', () => {
+  const rows = [
+    { title: 'CBS News', category: 1, locale: 'en-US' },
+    { title: 'CBS Sports', category: 2, locale: 'en-US' },
+    { title: 'ABC News', category: 1, locale: 'en-AU' },
+    { title: null, category: 1, locale: 'en-US' },
+  ];
+  expect(filterChannels(rows, '  bS ', null, null)).toEqual(rows.slice(0, 2));
+  expect(filterChannels(rows, 'news', 1, 'en-US')).toEqual([rows[0]]);
+  expect(filterChannels(rows, 'sports', 1, null)).toEqual([]);
+  expect(filterChannels(rows, ' ', 1, 'en-US')).toEqual([rows[0], rows[3]]);
 });
