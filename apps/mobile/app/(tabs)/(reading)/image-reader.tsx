@@ -7,7 +7,6 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Clipboard from 'expo-clipboard';
-import { useRouter } from 'expo-router';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useSettingsContext } from '@/contexts/SettingsContext';
 import { useT } from '@/hooks/use-t';
@@ -55,7 +54,7 @@ import { log, logerr, logwarn } from '@/lib/logger';
 import { subscribeConnectivity } from '@/lib/connectivity';
 import { ICON_MUTED, ICON_ON_PRIMARY } from '@/lib/theme-colors';
 import {
-  ArrowLeft, ImageIcon, Clipboard as ClipboardIcon, X, Camera, Images, FolderOpen, RefreshCw,
+  ImageIcon, Clipboard as ClipboardIcon, X, Camera, Images, FolderOpen, RefreshCw,
   CloudDownload, CloudOff, TriangleAlert, PanelRight, PanelRightClose, Plus, Upload,
 } from 'lucide-react-native';
 import { Sidebar, useSidebar } from '@/components/ui/sidebar';
@@ -315,7 +314,6 @@ export default function ImageReaderScreen() {
   const t = useT();
   // Translation lines are PER-L2 (`l2[code].display.translation`).
   const showTranslation = getL2(l2Lang.code).display.translation;
-  const router = useRouter();
   const { isMd } = useResponsive();
   // The thumbnails live in the standard right-hand sidebar (web parity,
   // SPEC-090 § Sidebar): a slide-in sheet that starts closed on narrow screens
@@ -1566,14 +1564,6 @@ export default function ImageReaderScreen() {
       <View className="flex-1 bg-background">
         {firstEnablePrompt}
         <View className="flex-row items-center gap-2 border-b border-border px-4 py-3">
-          <Pressable
-            onPress={() => router.back()}
-            className="rounded-md p-1.5 active:bg-muted"
-            accessibilityRole="button"
-            accessibilityLabel={t('action.back')}
-          >
-            <ArrowLeft size={20} color={ICON_MUTED} />
-          </Pressable>
           <Text numberOfLines={1} className="flex-1 text-lg font-bold text-foreground">
             {t('title.image_reader')}
           </Text>
@@ -1750,14 +1740,6 @@ export default function ImageReaderScreen() {
         </View>
       )}
       <View className="flex-row items-center gap-2 border-b border-border px-4 py-3">
-        <Pressable
-          onPress={() => router.back()}
-          className="rounded-md p-1.5 active:bg-muted"
-          accessibilityRole="button"
-          accessibilityLabel={t('action.back')}
-        >
-          <ArrowLeft size={20} color={ICON_MUTED} />
-        </Pressable>
         <Text numberOfLines={1} className="flex-1 text-lg font-bold text-foreground">
           {current?.title || current?.name || t('title.image_reader')}
         </Text>

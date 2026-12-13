@@ -155,8 +155,9 @@ paginated reader, with a thumbnail sidebar for multi-image navigation. It is
   dashed add-next tile. On a narrow screen the sheet **starts closed** and the
   header's sidebar toggle opens it; from `SIDEBAR_BREAKPOINT` (`LG_BREAKPOINT`,
   1024 px) up it is a persistent panel that can be collapsed with the same
-  toggle, exactly like the web reader at `lg`. The header is therefore title +
-  back + toggle: **Select images / Paste moved into the add-next tile**, their
+  toggle, exactly like the web reader at `lg`. The header shows the title and sidebar toggle. The empty
+  reader shows only the title. Neither state has a back arrow.
+  **Select images / Paste moved into the add-next tile**, their
   only home on web too. The empty reader still offers both in its placeholder,
   so a gallery with no images is never without a way to add one.
 - **A retrieval indicator**, the first thing in the sidebar: a spinner with
