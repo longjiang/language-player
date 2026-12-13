@@ -1,6 +1,7 @@
+import { AskAiDialog } from '@/components/AskAiDialog';
 import React, { useState, useCallback } from 'react';
 import {
-  View, Text, Modal, ScrollView, ActivityIndicator, Alert, Platform, KeyboardAvoidingView,
+  View, Text, Modal, ActivityIndicator, Alert, Platform,
 } from 'react-native';
 import { MenuView } from '@react-native-menu/menu';
 import { Pressable } from '@/components/ui/pressable';
@@ -65,7 +66,7 @@ type ActionKind = 'explain' | 'translate';
  * AI explain and translate open their own result modals.
  */
 export function TextActionMenu(props: TextActionMenuProps) {
-  const { text, l2Code, l1Code, context, className, centered = false, fitContent = false, triggerTextScale = 1, hideSpeak = false, children } = props;
+  const { text, l2Code, l1Code, className, centered = false, fitContent = false, triggerTextScale = 1, hideSpeak = false, children } = props;
   const { l1Lang } = useLanguage();
   const effectiveL1 = l1Code ?? l1Lang.code;
   const t = useT();
@@ -226,47 +227,25 @@ export function TextActionMenu(props: TextActionMenuProps) {
           Explain" component used everywhere else), auto-streaming a concise
           explanation and preloading the summarize / difficult expressions /
           grammar points presets. ── */}
-      <Modal visible={askAiOpen} transparent animationType="fade" onRequestClose={() => setAskAiOpen(false)}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          className="flex-1"
-        >
-          <View className="flex-1 items-center justify-center bg-black/40 px-6">
-            <View className="h-[80%] w-full max-w-md overflow-hidden rounded-xl border border-border bg-card shadow-lg">
-              <View className="flex-row items-center justify-between border-b border-border px-4 py-3">
-                <Text className="flex-1 text-base font-semibold text-foreground" numberOfLines={1}>
-                  {t('action.let_ai_explain')}
-                </Text>
-                <Pressable
-                  onPress={() => setAskAiOpen(false)}
-                  className="rounded p-1 active:bg-muted"
-                  accessibilityRole="button"
-                  accessibilityLabel={t('action.close')}
-                >
-                  <X size={18} color={ICON_MUTED} />
-                </Pressable>
-              </View>
-              <ScrollView className="flex-1 px-4 py-4" keyboardShouldPersistTaps="handled">
-                <AiExplanation
-                  word={text}
-                  contextText={undefined}
-                  contextForm={undefined}
-                  entryFound={true}
-                  autoLoad
-                  followUpPresets={TEXT_ACTION_ASK_AI_PRESETS}
-                  initialPreset={TEXT_ACTION_ASK_AI_INITIAL_PRESET}
-                  readerContent={{
-                    text,
-                    page: text,
-                    chapter: null,
-                    bookUpToChapter: null,
-                  }}
-                />
-              </ScrollView>
-            </View>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+      {askAiOpen && (
+        <AskAiDialog open onClose={() => setAskAiOpen(false)} heading={t('action.let_ai_explain')}>
+          <AiExplanation
+            word={text}
+            contextText={undefined}
+            contextForm={undefined}
+            entryFound={true}
+            autoLoad
+            followUpPresets={TEXT_ACTION_ASK_AI_PRESETS}
+            initialPreset={TEXT_ACTION_ASK_AI_INITIAL_PRESET}
+            readerContent={{
+              text,
+              page: text,
+              chapter: null,
+              bookUpToChapter: null,
+            }}
+          />
+        </AskAiDialog>
+      )}
 
       {/* ── Translate Result Modal ── */}
       <Modal

@@ -132,6 +132,10 @@ including inside markdown headings and bold text, not just body paragraphs.
 
 ### Tokenized-text action menu presets (`TEXT_ACTION_ASK_AI_PRESETS`)
 
+On mobile, the action menu uses the same dialog as the reader (SPEC-087 §7.1).
+Keep the top at 10% of the screen height. Fit the panel to its contents as the
+answer streams, then scroll at 80% height or the smaller keyboard-adjusted cap.
+
 The tokenized-text ⋯ action menu's **Ask AI** (the same `AiExplanation` chat)
 passes `TEXT_ACTION_ASK_AI_PRESETS` — one-tap buttons *Summarize*,
 *Difficult expressions*, and *Grammar points* — scoped to the selected text
