@@ -7,7 +7,7 @@
 - **Type**: as-built
 - **Status**: accepted
 - **Created**: 2026-10-16
-- **Last Updated**: 2026-10-16
+- **Last Updated**: 2026-12-12 (offload content type / WAF, off-VPS import)
 - **ROADMAP Phase**: Phase 9: Backend Consolidation (cross-cutting)
 - **Scope**: Flask backend (`zerotohero-python-server/`), Next.js Web, React Native Mobile. Classic and the archived GO app are reference only.
 - **See also**:
@@ -164,6 +164,18 @@ a whole-video entry at **insert time**, before the video is ever watched:
 - the write goes through the same `save_to_lemmatized_subs_cache()`, so it is
   local-only and the offload job owns the shared host.
 
+**That assumes the import runs on the VPS.** The offload job is a cron on the
+VPS and only sees files on *that* box's disk, so an import driven from a
+developer machine writes entries production never reads: the first watch of
+each video is a VPS local miss → a host miss → re-lemmatize the whole
+transcript on the request path, and the insert-time write buys nothing. The
+backfill is one call per video through the existing
+`save_to_remote_lemmatized_subs_cache(video_id, iso639_3, table)` — it builds
+the same key the serving path reads — so an off-VPS import should be followed
+by that pass, scoped to the imported ids. Do **not** run
+`offload_cache.py --max-age-days 0` for this: it sweeps every bucket and
+language in the local cache and deletes the local copies.
+
 
 ### Key Design Decisions
 
@@ -224,8 +236,21 @@ write:  local cache/{bucket}/{key}  (only)     [offload job handles the host]
   (POST, up to 5,000 bucket/key items per request — used by
   `remote_cache.delete_many()` for bulk channel deletes).
 - **Auth**: `X-Cache-Key` header, from `REMOTE_CACHE_KEY` or `~/.lp_cache_key`.
+- **Content-Type: `application/json`, always** — the host stores the body
+  verbatim and never parses it, so the label is not about the payload format.
+  It selects whether the host's WAF reads the body: a scanned body containing a
+  SQL keyword is answered with `500` instead of `OK`, and `having`, `select`
+  and `information_schema` are ordinary words in subtitle text. Measured on
+  2026-12-12 against 236 imported English videos, **42% of their
+  `lemmatized_subs` entries** contained a blocked word; under the previous
+  `application/octet-stream` label every one of them was unoffloadable.
+  `application/json` bodies are not scanned, and CSV/`transcribe_youtube`
+  payloads store just as well under it. The underlying host rule is still in
+  force for any other client — this is a client-side workaround, not a fix.
 - **Sanitization**: bucket `[a-z0-9_-]`; each key segment `[A-Za-z0-9._-]`.
-  A key with an empty segment returns `None` (no path traversal).
+  A key with an empty segment returns `None`. Note that dots survive the
+  per-segment filter, so `../x` is **not** rejected here — this function does
+  not itself prevent traversal, and the host endpoint is the only guard.
 - **Timeouts**: get 5s, offload 60s, delete 10s, batch delete 10s per chunk.
 - **Failure policy**: every remote failure is non-fatal — a timeout or
   connection error is a cache **miss**, and the caller recomputes. A stored
@@ -249,6 +274,14 @@ bucket under a size cap:
 - A local file is deleted **only after** the remote save succeeds. If the host
   is unreachable, the file is kept and retried on the next run (the loop
   `break`s, so a single failure stops that bucket's pass).
+- **That `break` made the WAF block above a production stall.** Before the
+  content-type change, the first transcript containing `having` or `select`
+  ended the `lemmatized_subs` pass, so — with ~42% of English entries matching
+  — the bucket drained only until it reached one and then stopped every run.
+  The `break` is unchanged: it is right for "the host is down", but it also
+  means one *rejected* entry (a 4xx/5xx on the save) silently halts the rest of
+  the pass. A per-entry failure count with the pass continuing would be the
+  sturdier behaviour.
 - Empty directories are pruned after offloading.
 - Flags: `--dry-run`, `--bucket NAME`.
 
