@@ -2143,7 +2143,7 @@ export default function ReviewPage() {
         {wordCtx.text && (
           <div className="mb-4 p-3 bg-muted/50 rounded-lg text-left w-full">
             <p className="text-xs text-muted-foreground mb-1 font-medium">{t('review.context_label')}</p>
-            <TextActionMenu
+            <TextActionMenu key={currentCard.word.id}
               text={wordCtx.text}
               l2Code={l2Code}
               l1Code={baseCode(l1.code)}

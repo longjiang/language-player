@@ -795,6 +795,9 @@ translation is not a leak.
   shown, parity added 2026-08-24.)
 - After a rating: `ts-fsrs` updates the card's memory state, the card leaves
   the due queue, and a colored toast offers Undo for 3 seconds.
+  On both platforms, replace the rated sentence immediately. While tokenizing
+  the next card, show its own loading state. Never display the previous
+  sentence with the new card’s highlights. Undo follows the same rule.
 - Undo restores the card's previous scheduling state (memory state and step),
   clears the completed state if it was the last card, and returns the undone
   card to the top of the queue immediately, even if another card now sorts first.

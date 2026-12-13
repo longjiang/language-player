@@ -2372,7 +2372,7 @@ export default function ReviewScreen() {
             </View>
           ) : displayInstance && (
             <View className="mb-3 rounded-lg bg-muted/50 p-3">
-              <TextActionMenu text={displayInstance.context.text} l2Code={l2Code} l1Code={baseCode(l1Lang.code)}>
+              <TextActionMenu key={savedWord.id} text={displayInstance.context.text} l2Code={l2Code} l1Code={baseCode(l1Lang.code)}>
                 <TokenizedText
                   text={displayInstance.context.text}
                   l2Code={l2Code}
