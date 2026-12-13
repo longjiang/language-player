@@ -804,13 +804,17 @@ TestFlight metadata in § 4.3.1.
 
 **Store record:** Google Play app ID `4975392680448759197` · package
 `ca.zerotohero.go` · full runbook in [SPEC-067](../specs/067-google-play-release-runbook.md) ·
-**last upload:** 3.16.0 (versionCode 37) → Internal testing (2026-12-11,
-published from the console through the Brave MCP browser: the API upload of the
-bundle succeeded, then `edits:commit` returned the foreground-service 403 and a
-retry hit a transient API 503 before that — see § 5.5). **Previous:** 3.15.0
-(versionCode 36) → Internal testing (2026-12-11, also published from the
-console). The API path has been blocked since b35 by the outstanding
-foreground-service declaration.
+**last upload:** 3.16.2 (versionCode 39) → Internal testing (2026-12-12,
+published from the console through the Brave MCP browser: the API uploaded the
+bundle, then `edits:commit` returned the foreground-service 403 — see § 5.5 —
+while the console accepted the identical AAB with only the benign "no
+deobfuscation file" warning; release `39 (3.16.2)` is *Available to internal
+testers*). **Previous:** 3.16.1 (versionCode 38) → Internal testing
+(2026-12-12) · 3.16.0 (versionCode 37) → Internal testing
+(2026-12-11, API upload succeeded, then `edits:commit` 403'd and a retry hit a
+transient API 503 — see § 5.5) · 3.15.0 (versionCode 36) → Internal testing
+(2026-12-11, published from the console). The API path has been blocked since
+b35 by the outstanding foreground-service declaration.
 
 ### 5.1 Version gate
 
@@ -959,6 +963,13 @@ rules"), in this order:
 
 Do not retry the API commit until the declaration is actually saved; the 403 is
 the declaration, not the bundle.
+
+**Still unfiled on 3.16.2 (b39), 2026-12-12.** The API again uploaded the
+bundle (`Uploaded bundle versionCode 39`) and failed only at `Committing edit…`
+with the same 403; the console published `39 (3.16.2)` with the benign warning
+alone. The declaration remains the action that unblocks the API path — two demo
+videos (audio continuing while backgrounded/locked, and a speaking take still
+recording with the screen off) are still needed.
 
 **Recurred again on 3.16.0 (b37), 2026-12-11**, with one extra wrinkle worth
 knowing: the first API attempt uploaded the bundle and then failed at the track
