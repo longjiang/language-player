@@ -84,8 +84,8 @@ interface SavedWordsContextValue {
   loaded: boolean;
   /** True once the authenticated row-API hydration completed (or failed). */
   cloudHydrated: boolean;
-  saveWord: (l2Code: string, meta: SavedWordMeta) => void;
-  removeWord: (l2Code: string, wordId: string) => void;
+  saveWord: (l2Code: string, meta: SavedWordMeta) => Promise<void>;
+  removeWord: (l2Code: string, wordId: string) => Promise<void>;
   hasWord: (l2Code: string, wordId: string) => boolean;
   clearAll: (l2Code: string) => void;
   refreshEntry: (l2Code: string, wordId: string, l1Code: string) => Promise<void>;
@@ -247,7 +247,7 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
     return unsub;
   }, []);
 
-  const queueRowOp = useCallback((op: {
+  const queueRowOp = useCallback(async (op: {
     type: 'put' | 'delete';
     l2: string;
     wordId: string;
@@ -256,7 +256,7 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
   }) => {
     if (!user) return;
     syncLogger.log(`[SavedWordsContext] enqueue ${op.type} saved_word ${op.l2}::${op.wordId}`);
-    void enqueueSyncOp({
+    await enqueueSyncOp({
       entity: 'saved_word',
       entityId: `${op.l2}::${op.wordId}`,
       op: op.type === 'delete' ? 'delete' : 'upsert',
@@ -280,7 +280,7 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
       SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(next));
       return next;
     });
-    queueRowOp({ type: 'put', l2: l2Code, wordId: meta.id, word: toServerRecord({ ...meta, savedAt }), updatedAt: Date.now() });
+    return queueRowOp({ type: 'put', l2: l2Code, wordId: meta.id, word: toServerRecord({ ...meta, savedAt }), updatedAt: Date.now() });
   }, [queueRowOp]);
 
   const removeWord = useCallback((l2Code: string, wordId: string) => {
@@ -292,7 +292,7 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
       SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(next));
       return next;
     });
-    queueRowOp({ type: 'delete', l2: l2Code, wordId, updatedAt: Date.now() });
+    return queueRowOp({ type: 'delete', l2: l2Code, wordId, updatedAt: Date.now() });
   }, [queueRowOp]);
 
   const hasWord = useCallback((l2Code: string, wordId: string): boolean => {
@@ -307,7 +307,7 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
       return next;
     });
     for (const w of current) {
-      queueRowOp({ type: 'delete', l2: l2Code, wordId: w.id, updatedAt: Date.now() });
+      void queueRowOp({ type: 'delete', l2: l2Code, wordId: w.id, updatedAt: Date.now() });
     }
   }, [queueRowOp, savedWords]);
 

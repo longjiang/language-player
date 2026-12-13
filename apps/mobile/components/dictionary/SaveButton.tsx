@@ -1,89 +1,72 @@
-import React, { useState, useCallback } from 'react';
-import { Pressable } from '@/components/ui/pressable';
-import { Text } from 'react-native';
+import React, { useTransition } from 'react';
+import { ActivityIndicator, Text } from 'react-native';
 import { useRouter } from 'expo-router';
+import { Bookmark, BookmarkCheck } from 'lucide-react-native';
+import type { DictionaryEntry, SavedWordContext } from '@langplayer/shared';
+import { Button, buttonTextClass } from '@/components/ui/button';
 import { useSavedWords } from '@/hooks/use-saved-words';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useT } from '@/hooks/use-t';
-import { ICON_ON_PRIMARY, ICON_UNSAVED } from '@/lib/theme-colors';
-import { Bookmark } from 'lucide-react-native';
-import type { DictionaryEntry, SavedWordContext } from '@langplayer/shared';
+import { ICON_FOREGROUND, ICON_ON_SECONDARY } from '@/lib/theme-colors';
 
 interface SaveButtonProps {
   entry: DictionaryEntry;
-  size?: number;
-  /** Surrounding sentence + surface form, preserved with the saved word. */
   context?: SavedWordContext;
 }
 
-/**
- * Save/unsave button for dictionary entries — a small bordered button with
- * the bookmark icon + "Save Word" / "Saved" label (a larger touch target
- * than a bare bookmark icon, matching the full entry card's save control).
- */
-export function SaveButton({ entry, size = 18, context }: SaveButtonProps) {
+export function SaveButton({ entry, context }: SaveButtonProps) {
   const router = useRouter();
   const t = useT();
   const { user, loading: authLoading } = useAuth();
   const { l2Lang } = useLanguage();
-  const { hasWord, saveWord, removeWord } = useSavedWords();
-  const wordId = entry.id;
-  const [saved, setSaved] = useState(() => hasWord(l2Lang.code, wordId));
+  const { hasWord, saveWord, removeWord, loaded } = useSavedWords();
+  const [pending, startTransition] = useTransition();
+  const saved = hasWord(l2Lang.code, entry.id);
+  const disabled = pending || authLoading || !loaded;
+  const variant = saved ? 'secondary' : 'outline';
+  const Icon = saved ? BookmarkCheck : Bookmark;
+  const color = saved ? ICON_ON_SECONDARY : ICON_FOREGROUND;
 
-  const handlePress = useCallback(() => {
-    if (saved) {
-      removeWord(l2Lang.code, wordId);
-      setSaved(false);
-    } else {
-      if (authLoading) return;
-      if (!user) {
-        router.push('/login' as any);
+  function handlePress() {
+    if (disabled) return;
+    if (!saved && !user) {
+      router.push('/login');
+      return;
+    }
+    // Keep the spinner urgent while the shared state and local outbox update.
+    startTransition(async () => {
+      if (saved) {
+        await removeWord(l2Lang.code, entry.id);
         return;
       }
-      saveWord(l2Lang.code, {
-        id: wordId,
+      await saveWord(l2Lang.code, {
+        id: entry.id,
         head: entry.head,
         dictionaryId: entry.dictionary.id,
         entryId: entry.id,
         ...(context ? { context: context as unknown as Record<string, unknown> } : {}),
         ...(context?.form ? { forms: [context.form] } : {}),
       });
-      setSaved(true);
-    }
-  }, [
-    saved,
-    l2Lang.code,
-    wordId,
-    entry.head,
-    entry.dictionary.id,
-    entry.id,
-    saveWord,
-    removeWord,
-    user,
-    authLoading,
-    router,
-  ]);
+    });
+  }
 
   return (
-    <Pressable
+    <Button
+      variant={variant}
+      size="sm"
+      className="gap-1.5"
       onPress={handlePress}
+      disabled={disabled}
       hitSlop={8}
       accessibilityRole="button"
+      accessibilityState={{ busy: pending, disabled }}
       accessibilityLabel={saved ? t('action.remove_from_saved') : t('action.save_word')}
-      className={`flex-row items-center rounded-md border px-2 py-1 ${
-        saved ? 'border-amber-500 bg-amber-500' : 'border-amber-500/50'
-      }`}
     >
-      <Bookmark
-        size={size}
-        color={saved ? ICON_ON_PRIMARY : ICON_UNSAVED}
-        fill={saved ? ICON_ON_PRIMARY : 'none'}
-        style={{ marginRight: 4 }}
-      />
-      <Text className={`text-xs font-medium ${saved ? 'text-white' : 'text-amber-500/80'}`}>
+      {pending ? <ActivityIndicator size="small" color={color} style={{ width: 16 }} /> : <Icon size={16} color={color} />}
+      <Text className={buttonTextClass(variant)}>
         {saved ? t('label.saved') : t('action.save_word')}
       </Text>
-    </Pressable>
+    </Button>
   );
 }

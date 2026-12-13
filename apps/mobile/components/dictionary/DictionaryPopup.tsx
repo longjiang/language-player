@@ -897,7 +897,6 @@ export function DictionaryPopup({
                       saveButton={
                         <SaveButton
                           entry={entry}
-                          size={20}
                           context={context ? { form: word, text: context, starttime: ctx?.starttime, textTitle: ctx?.textTitle, youtube_id: ctx?.youtube_id, videoTitle: ctx?.videoTitle } : undefined}
                         />
                       }
@@ -923,7 +922,6 @@ export function DictionaryPopup({
                           saveButton={
                             <SaveButton
                               entry={entry}
-                              size={20}
                               context={context ? { form: word, text: context, starttime: ctx?.starttime, textTitle: ctx?.textTitle, youtube_id: ctx?.youtube_id, videoTitle: ctx?.videoTitle } : undefined}
                             />
                           }
