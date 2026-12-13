@@ -13,6 +13,7 @@ import { TextActionMenu } from '@/components/TextActionMenu';
 import { renderInlineMarkdown } from '@/lib/inline-markdown';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { ZOOM_TO_REM } from '@/lib/text-scale';
+import { stackedTranslationHeight } from '@/lib/stacked-translation';
 import { baseCode, translationSizeFactor } from '@langplayer/utils';
 import { useTranscriptAutoScroll } from '@/hooks/use-transcript-auto-scroll';
 import type { SubtitleLine, SubtitleSyncedLine, TokenCache, VideoNote } from '@langplayer/shared';
@@ -63,6 +64,10 @@ export function SubtitleDisplay({ lines, activeLineIndex, currentTime, tokenCach
   // SPEC-082 Task 1: the translation renders at `translationSize` × the L2
   // text size (clamped to [0.5, 1], default 0.8).
   const translationFactor = translationSizeFactor({ tokenizedText });
+  const translationHeight = stackedTranslationHeight(
+    l2Lang.code, 16 * zoomRem * (singleLine ? singlelineTextScale : 1),
+    translationFactor, tokenizedText.leading ?? 1.625, getL2(l2Lang.code).tokenSpan.phonetics.show,
+  );
   const { isPro } = useSubscription();
   // Convert SyncedLine[] → SubtitleLine[] for the translation hook
   const subtitleLines: SubtitleLine[] = useMemo(
@@ -180,7 +185,7 @@ export function SubtitleDisplay({ lines, activeLineIndex, currentTime, tokenCach
                     className={`w-full text-sm text-center leading-relaxed ${overlay ? 'text-primary-foreground/80' : 'text-muted-foreground'}`}
                     style={{
                       fontSize: singleLineTranslationFontSize,
-                      lineHeight: Math.ceil(singleLineTranslationFontSize * 1.625),
+                      lineHeight: translationHeight,
                       marginTop: singleLineTranslationGap,
                     }}
                   >
@@ -282,6 +287,7 @@ export function SubtitleDisplay({ lines, activeLineIndex, currentTime, tokenCach
                       className="w-full text-left text-sm text-muted-foreground"
                       style={{
                         fontSize: translationFactor * 16 * zoomRem,
+                        lineHeight: translationHeight,
                         // Web transcript rows use a small gap (gap-y-2 = 8px);
                         // the old value was a full L2 line pitch (16 × zoom ×
                         // leading ≈ 26px). Match web, scaled by zoom.

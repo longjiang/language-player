@@ -27,7 +27,7 @@ import { resolveReaderImageSource } from '@/lib/reader-assets';
 import { isReaderTextBlock, localTextBlockIndex } from '@/lib/reader-sentence-highlight';
 import { readerLogger, translationLogger, log as appLog } from '@/lib/logger';
 import { HIGHLIGHT_CLASS } from '@/lib/highlight';
-import { isNativeRubyParagraphActive } from '@/components/RubyText';
+import { stackedTranslationHeight } from '@/lib/stacked-translation';
 import { computeRubyLayout, typeFaceFontFamily } from '@/lib/ruby-layout';
 import { glyphLangTag, isHanLanguage } from '@langplayer/shared';
 import {
@@ -1498,20 +1498,9 @@ function renderBlock(
     // the SAME leading ratio (user setting, not a fixed leading-relaxed) and
     // the same first-line indentation (the \u3000 the tokenized text starts
     // with when firstLineIndent is on, so the translation aligns under it).
-    let trLineHeight = Math.round(trFontSize * translationLeading);
-    if (!translationSideBySide && showTranslation && phoneticsShow === 'ruby') {
-      // Match TokenizedText's native paragraph and fallback reading bands.
-      const layout = computeRubyLayout(baseCode(l2Code), {
-        fontSize: originalSize,
-        lineHeight: Math.round(originalSize * translationLeading),
-        showPhonetics: true,
-        phoneticsShow,
-      });
-      const pitch = isNativeRubyParagraphActive()
-        ? layout.linePitch
-        : layout.baseLeading + layout.readingSize - layout.rubyPull;
-      trLineHeight = Math.round(pitch * translationFactor);
-    }
+    const trLineHeight = translationSideBySide
+      ? Math.round(trFontSize * translationLeading)
+      : stackedTranslationHeight(l2Code, originalSize, translationFactor, translationLeading, phoneticsShow);
     const indentPrefix = firstLineIndent && block.type === 'paragraph' ? '\u3000' : '';
     const transEl = isPlain && showTranslation ? (
       // During rapid flipping the translation is deferred, but the skeleton

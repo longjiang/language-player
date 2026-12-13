@@ -63,6 +63,8 @@ interface TextActionMenuProps {
   translationClass?: string;
   /** Always render the translation below the content, even on xl screens. */
   translationBelow?: boolean;
+  /** Include the rendered pronunciation band in stacked subtitle spacing. */
+  scaleSubtitleLeading?: boolean;
   /** Remove the default bottom margin (`mb-4`). Used in dense lists (e.g.
    *  per-line subtitles) where the container supplies its own spacing. */
   noMargin?: boolean;
@@ -120,6 +122,7 @@ export function TextActionMenu({
   translation,
   translationClass = '',
   translationBelow = false,
+  scaleSubtitleLeading = false,
   noMargin = false,
   hideSpeak = false,
   translationFactor,
@@ -222,18 +225,18 @@ export function TextActionMenu({
   }, [sideBySideBreakpoint]);
 
   const useAlignedTranslation = !!aligned && !translationBelow && isSideBySide;
-  const stackedReader = renderColumn && !!aligned && !useAlignedTranslation;
+  const scaleLeading = renderColumn && !useAlignedTranslation && (!!aligned || scaleSubtitleLeading);
   const [stackedLeading, setStackedLeading] = useState(translationLeading);
   useLayoutEffect(() => {
     const anchor = l2Ref.current;
-    if (!stackedReader || !anchor) return;
+    if (!scaleLeading || !anchor) return;
     // Tokenization and font loading can change the reading band after mount.
     const measure = () => setStackedLeading(stackedReaderLeading(anchor, translationLeading));
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(anchor);
     return () => observer.disconnect();
-  }, [stackedReader, translationLeading, text, aligned?.measureNonce]);
+  }, [scaleLeading, translationLeading, text, aligned?.measureNonce]);
 
   const {
     activeAction,
@@ -290,10 +293,10 @@ export function TextActionMenu({
             dir={translationDir}
             style={
               centered
-                ? { fontSize: `${translationFontSize ?? (translationRatio * l2Scale)}rem`, lineHeight: translationLeading }
+                ? { fontSize: `${translationFontSize ?? (translationRatio * l2Scale)}rem`, lineHeight: scaleLeading ? stackedLeading : translationLeading }
                 : useAlignedTranslation
                 ? { flexBasis: 0, flexGrow: trGrow, flexShrink: 1, lineHeight: translationLeading }
-                : { fontSize: `${translationFontSize ?? (translationRatio * l2Scale)}rem`, flexBasis: 0, flexGrow: trGrow, flexShrink: 1, lineHeight: stackedReader ? stackedLeading : translationLeading }
+                : { fontSize: `${translationFontSize ?? (translationRatio * l2Scale)}rem`, flexBasis: 0, flexGrow: trGrow, flexShrink: 1, lineHeight: scaleLeading ? stackedLeading : translationLeading }
             }
           >
             {useAlignedTranslation ? (
@@ -318,7 +321,7 @@ export function TextActionMenu({
             lang={translationGlyphLang}
             dir={translationDir}
             style={centered
-              ? { fontSize: `${translationFontSize ?? (translationRatio * l2Scale)}rem`, lineHeight: translationLeading }
+              ? { fontSize: `${translationFontSize ?? (translationRatio * l2Scale)}rem`, lineHeight: scaleLeading ? stackedLeading : translationLeading }
               : { fontSize: `${translationFontSize ?? (translationRatio * l2Scale)}rem`, flexBasis: 0, flexGrow: trGrow, flexShrink: 1, lineHeight: translationLeading }}
           >
             <TranslationSkeleton

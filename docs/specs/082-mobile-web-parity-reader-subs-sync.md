@@ -68,6 +68,10 @@ multicol a web-only mechanism; mobile keeps its measurement-based reader).
   1. Add a small shared helper (see Shared Logic section): `clampTranslationSize(f)` and `translationSizeFactor(settings)` in `packages/utils/src/` (or a new `reader-text-size.ts` there), re-exported from `packages/utils` index. Web should eventually consume the same helpers (follow-up, non-blocking).
   2. `PaginatedReader.tsx:681` — translation font size = `translationSize * L2FontSize` where L2FontSize is the block's rendered size (mobile uses `blockScale`/`zoomRem` already; multiply the factor in).
   3. `SubtitleDisplay.tsx:237, 307` — same ratio applied to the singleline and multiline translation `Text` styles.
+     On web and mobile, stacked transcript and single-line subtitle translations
+     follow the same spacing rule as SPEC-087 §3. Apply the configured leading
+     at the translation font size and scale any pronunciation band proportionally.
+     Preserve the gap between the original and translation.
   4. Read the setting from `useSettingsContext().tokenizedText.translationSize` (already typed; default 0.8).
 - **Edge cases**: factor clamped to [0.5, 1]; heading blocks in the reader scale by heading depth (web derives `text-2xl/xl/lg × zoom`; mobile should apply the same factor to its heading translation size — currently one hardcoded size).
 - **Test**: render a reader block + subtitle line with factor 0.5 and 1.0; assert translation size scales, L2 size unchanged.

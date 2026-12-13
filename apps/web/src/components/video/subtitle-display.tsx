@@ -534,6 +534,7 @@ export function SubtitleDisplay({ youtubeId, currentTime, videoTitle, notes, tok
               translation={showTranslation && bandActiveTranslation ? bandActiveTranslation : undefined}
               translationClass={cn('text-center', transClass)}
               translationBelow
+              scaleSubtitleLeading
               translationFontSize={0.875 * SINGLELINE_TEXT_SCALE * textZoomFactor}
               noMargin
             >
@@ -631,6 +632,7 @@ export function SubtitleDisplay({ youtubeId, currentTime, videoTitle, notes, tok
             }
             translationClass="text-sm text-center"
             translationBelow
+            scaleSubtitleLeading
             translationFactor={singlelineTextScale * textZoomFactor}
             loading={showTranslation && translating && !activeTranslation}
             noMargin
@@ -739,6 +741,8 @@ export function SubtitleDisplay({ youtubeId, currentTime, videoTitle, notes, tok
                   ) : undefined
                 }
                 translationBelow
+                scaleSubtitleLeading
+                translationFactor={textZoomFactor}
                 translationClass={`text-xs leading-relaxed ${isActive ? 'text-muted-foreground' : 'text-muted-foreground/60'}`}
                 loading={
                   showTranslation && !line.l1Line && translating && isLineInTranslationLookahead(i, activeIndex)
