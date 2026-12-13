@@ -48,7 +48,10 @@ export interface LemmaTableProgress {
  * re-download instead of keeping stale rows. v4 adds the SPEC-139 participle
  * primary/alternative order (`puesto -> [puesto, poner]`).
  */
-const LEMMA_TABLE_VERSION = 4;
+// SPEC-139 adds reviewed Spanish enclitics. Keep other downloads current.
+function lemmaTableVersion(l2: string): number {
+  return l2 === 'es' ? 5 : 4;
+}
 
 /**
  * Oldest table version that stays readable while an upgrade downloads.
@@ -129,7 +132,7 @@ export async function isLemmaTableCurrent(l2: string): Promise<boolean> {
   const db = await openDictionaryDB();
   const row = await db.getFirstAsync<{ cnt: number }>(
     'SELECT COUNT(*) as cnt FROM lemma_meta WHERE l2 = ? AND version >= ?',
-    [l2, LEMMA_TABLE_VERSION],
+    [l2, lemmaTableVersion(l2)],
   );
   return (row?.cnt ?? 0) > 0;
 }
@@ -263,7 +266,7 @@ export async function storeLemmaTable(
     // Store metadata
     await db.runAsync(
       'INSERT OR REPLACE INTO lemma_meta (l2, downloaded_at, entry_count, size_bytes, version) VALUES (?, datetime(\'now\'), ?, ?, ?)',
-      [l2, entries.length, sizeBytes ?? null, LEMMA_TABLE_VERSION],
+      [l2, entries.length, sizeBytes ?? null, lemmaTableVersion(l2)],
     );
     log(`[DictDB] ✅ lemma table insert done — l2: ${l2} rows: ${entries.length} took: ${Date.now() - started}ms`);
   });
