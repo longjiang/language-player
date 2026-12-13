@@ -313,7 +313,9 @@ export default function ImageReaderScreen() {
   const { display, updateDisplay, getL2, updateL2 } = useSettingsContext();
   const t = useT();
   // Translation lines are PER-L2 (`l2[code].display.translation`).
-  const showTranslation = getL2(l2Lang.code).display.translation;
+  // Render the new layout before the app-wide settings update finishes.
+  const savedTranslation = getL2(l2Lang.code).display.translation;
+  const [showTranslation, previewTranslation] = React.useOptimistic(savedTranslation);
   const { isMd } = useResponsive();
   // The thumbnails live in the standard right-hand sidebar (web parity,
   // SPEC-090 § Sidebar): a slide-in sheet that starts closed on narrow screens
@@ -1851,7 +1853,7 @@ export default function ImageReaderScreen() {
               loadingTokens={pagination.loadingTokens}
               tokenCache={pagination.tokenCache}
               blockTranslations={pagination.blockTranslations}
-              isTranslating={pagination.isTranslating}
+              isTranslating={pagination.isTranslating || showTranslation !== savedTranslation}
               prevPage={pagination.prevPage}
               nextPage={pagination.nextPage}
               goToPage={pagination.goToPage}
@@ -1871,8 +1873,11 @@ export default function ImageReaderScreen() {
               showTranslation={showTranslation}
               onToggleTranslation={() => {
                 const next = !showTranslation;
-                updateL2(l2Lang.code, {
-                  display: { ...getL2(l2Lang.code).display, translation: next },
+                React.startTransition(() => {
+                  previewTranslation(next);
+                  updateL2(l2Lang.code, {
+                    display: { ...getL2(l2Lang.code).display, translation: next },
+                  });
                 });
               }}
               showTextActions
