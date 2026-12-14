@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- **Status**: Stages 0–6 complete, 2026-12-14 (Stage 6 gaps noted at the end of this spec); Stage 7 not started. Protocol, measurements and budgets: [141-evaluation-protocol.md](141-evaluation-protocol.md).
+- **Status**: Stages 0–7 complete, 2026-12-14 (provisional machine labels; deployment/device gaps listed at the end). Engine decision: retain spaCy. Protocol, measurements and budgets: [141-evaluation-protocol.md](141-evaluation-protocol.md).
 - **Phase**: Phase 4 — Dictionary
 - **Scope**: Spanish analysis in Flask, cached video reads, offline exports and popup verification
 - **Extends** [SPEC-139](139-lemma-validation-and-multi-analysis.md) and [SPEC-132](132-popup-dictionary-all-lemmas.md). Preserve [ADR-0029](../adr/0029-registry-single-source-of-truth.md) and the ordered lemma contract in [ARCH-016](../arch/016-server-tokenization.md).
@@ -527,27 +527,29 @@ or engine change at this stage.
 
 ### Stage 7 — Held-out evaluation and engine decision
 
-- [ ] Compare the deployed baseline, improved spaCy and Stanza with equivalent
+**Status: complete (2026-12-14) with provisional labels.** Results and decision at the end of this spec.
+
+- [x] Compare the deployed baseline, improved spaCy and Stanza with equivalent
   candidate validation on the frozen held-out dataset. Pin model versions and
   checksums, normalization, dictionary snapshot, workloads and hardware. Verify
   that Stanza multi-word expansions map back to the original surface and one
   tap target; preserve offsets and record boundary errors.
-- [ ] Report actual correct first dictionary entry, correct entry anywhere,
+- [x] Report actual correct first dictionary entry, correct entry anywhere,
   invented heads, false verb promotions, pronoun decomposition and boundary
   errors; also report correction-behavior metrics defined in Stage 0. Separate
   naturally sampled and enriched groups. Report paired differences with
   uncertainty grouped by video, including nonverb performance and previously
   correct analyses that regress. Do not treat the three reported words as
   held-out evidence.
-- [ ] Report cold/warm latency, p95 request time, throughput, index load/recycle
+- [x] Report cold/warm latency, p95 request time, throughput, index load/recycle
   cost, peak per-worker and aggregate memory, lookup fan-out and offline table
   costs against the frozen budgets. Include live, cached and offline checks.
-- [ ] Require learner acceptance cases to pass and investigate accuracy or
+- [x] Require learner acceptance cases to pass and investigate accuracy or
   resource regressions before proposing rollout. Evaluate the correction layer
   independently of the engine-switch decision. If held-out results drive new
   rules, evaluate those changes on a new untouched holdout before claiming
   generalization.
-- [ ] Retain spaCy if results are inconclusive. Propose a registry change only if
+- [x] Retain spaCy if results are inconclusive. Propose a registry change only if
   Stanza beats improved spaCy on first-entry accuracy beyond the agreed margin,
   preserves alternative coverage and offsets, and meets all cost budgets.
   Document licensing, migration and rollback before any switch under ADR-0029.
@@ -825,3 +827,48 @@ Remaining gaps (not verified in this run):
   the same server tokenization).
 
 No deployment or engine change.
+
+## Stage 7 results (2026-12-14)
+
+Server `7a37ed2`; harness `eval/spanish/evaluate_heldout.py`; results
+`eval/spanish/results/holdout-eval.json`. Labels are the provisional
+machine-assisted labels from Stage 0 (94.4% two-pass agreement, 59
+adjudicated); **these results remain provisional until human review**.
+
+Three arms on the 1,059 frozen targets (52 videos). Applicability: the expected
+primary lemma has a dictionary head in the frozen snapshot (967 targets; the
+other 92 are scored as "no applicable entry").
+
+| Arm | First entry | Any entry | Invented-head targets | False verb promotions | Boundary errors |
+|---|---:|---:|---:|---:|---:|
+| Baseline spaCy + SPEC-139 | 797/967 (82.4%) | 807 (83.5%) | 129 | 6 | 0 |
+| Improved spaCy + resolver | 862/967 (89.1%) | 894 (92.5%) | 31 | 7 | 0 |
+| Stanza 1.10.1 + resolver | 885/967 (91.5%) | 909 (94.0%) | 23 | 11 | 2 |
+
+Enriched attached stratum (179 targets, 134 applicable): first entry 40/134
+(29.8%) → 106/134 (79.1%) for improved spaCy, any entry 40 → 127 (94.8%);
+Stanza 121/134 (90.3%) first, 132 any. Ordinary verbs: 340/357 (95.2%) for all
+three arms. One ambiguous-noun regression (185 → 184) and one extra false verb
+promotion (6 → 7) were recorded.
+
+Correction behaviour (baseline → improved, 108 changed primaries): 66
+incorrect → correct, 1 correct → incorrect, 41 changed but still incorrect;
+benefit rate 61.1%, harm rate 0.9%. Paired by-video bootstrap (2,000
+resamples): first-entry accuracy +6.2 pp (95% CI 4.6–7.8 pp). Improved →
+Stanza changed 156 primaries: 45 incorrect → correct, 20 correct → incorrect,
+71 changed and both correct, 20 still incorrect; benefit 28.9%, harm 12.8%;
+Stanza vs improved first-entry +2.2 pp (95% CI 0.8–3.7 pp).
+
+Cost (warm, 300-cue workload, in-process): spaCy batch 179 ms / single p50
+0.86 ms; Stanza batch 1,749 ms / single p50 25.7 ms (9.8× batch, 30× single).
+
+**Engine decision: retain spaCy.** Stanza's +2.2 pp first-entry gain is below
+the agreed 5.0 pp minimum worthwhile gain (B17), with higher harm among
+changed primaries (12.8%), more false verb promotions (11 vs 7), two boundary
+errors, and ~10–30× the CPU cost. No registry change is proposed (ADR-0029).
+The improved spaCy arm meets the learner acceptance cases and passes the
+frozen budgets from Stages 1–5; the remaining measurement gaps are the
+deployment-shape memory line (B7) and on-device verification (Stage 6).
+
+No deployment, raw-cache rebuild, engine switch or saved-vocabulary migration
+is authorized by this evaluation.

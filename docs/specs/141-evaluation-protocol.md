@@ -1,6 +1,6 @@
 # SPEC-141 frozen evaluation protocol — Spanish
 
-- **Status**: Stage 0 frozen and Stage 1 measured, 2026-12-13
+- **Status**: Stages 0–7 measured, 2026-12-14 (labels provisional; results opened at Stage 7)
 - **Governs**: [SPEC-141](141-spanish-subtitle-lemmatization.md) Stages 0–1
 - **Related**: [SPEC-139](139-lemma-validation-and-multi-analysis.md),
   [SPEC-132](132-popup-dictionary-all-lemmas.md),
@@ -44,7 +44,8 @@ are excluded by ID from the held-out sample and remain tuning material only.
 
 Harness revisions: `zerotohero-python-server` `c6eae52` (Stage 0),
 `3dce6fe` (Stage 1), `277a0d8` (Stage 2), `05926ea` (Stage 3),
-`11f3022` (Stage 4) and `9b91e92` (Stage 5); mobile `383567e22` (Stage 5).
+`11f3022` (Stage 4), `9b91e92` (Stage 5), `fa65ab0` (Stage 6) and
+`7a37ed2` (Stage 7); mobile `383567e22` (Stage 5).
 
 ---
 
@@ -329,8 +330,8 @@ offline publication is authorized by Stage 1.
 
 ## 8. Sealing and workflow rules
 
-- Accuracy on the 1,059 held-out targets is **not computed** in Stage 0/1 and
-  stays sealed until Stage 7.
+- Accuracy on the 1,059 held-out targets was sealed through Stage 6 and is
+  now reported (provisionally) in §13.
 - Tuning uses `fixtures.json` only: the five learner acceptance cases, the five
   `saca`/`sacar` contrasts, the attached positives (including reviewed
   `Concédeles`/`CONCEDELES`), the four false-split controls and the
@@ -439,3 +440,34 @@ TypeScript (`apps/mobile/lib/spanish-enclitics.ts`).
 The corpus is regenerated with `python3.10 eval/spanish/enclitic_parity.py`
 (after `scripts/build_spanish_candidates.py --verify`) and replayed by
 `apps/mobile/tests/spanish-enclitics.test.ts`.
+
+---
+
+## 13. Stage 7 results (2026-12-14)
+
+Harness `eval/spanish/evaluate_heldout.py`; results
+`eval/spanish/results/holdout-eval.json`. **Provisional:** the 1,059 labels are
+machine-assisted (two passes + adjudication) and still need human review.
+
+| Arm | First entry | Any entry | Invented targets | False verb | Boundary errors |
+|---|---:|---:|---:|---:|---:|
+| Baseline spaCy + SPEC-139 | 797/967 (82.4%) | 807 (83.5%) | 129 | 6 | 0 |
+| Improved spaCy + resolver | 862/967 (89.1%) | 894 (92.5%) | 31 | 7 | 0 |
+| Stanza 1.10.1 + resolver | 885/967 (91.5%) | 909 (94.0%) | 23 | 11 | 2 |
+
+- Applicable: expected primary lemma has a dictionary head (967 of 1,059).
+- Baseline → improved: 108 changed primaries; 66 incorrect → correct, 1
+  correct → incorrect, 41 still incorrect; benefit 61.1%, harm 0.9%. Paired
+  by-video bootstrap first-entry difference +6.2 pp (95% CI 4.6–7.8 pp).
+- Improved → Stanza: 156 changed; 45 incorrect → correct, 20 correct →
+  incorrect, 71 both correct; benefit 28.9%, harm 12.8%; first-entry
+  difference +2.2 pp (95% CI 0.8–3.7 pp), below the 5.0 pp switch margin.
+- Enriched attached stratum (134 applicable): first 40 → 106 (improved),
+  121 (Stanza); any 40 → 127 → 132. Ordinary verbs 340/357 for all arms.
+- Cost (warm, 300-cue workload): spaCy batch 179 ms / single p50 0.86 ms;
+  Stanza batch 1,749 ms / single p50 25.7 ms (9.8× batch / 30× single).
+- Engine decision: **retain spaCy**. The Stanza gain is below B17, harm is
+  higher, false promotions and boundary errors are worse, and cost is an order
+  of magnitude higher. No registry change (ADR-0029).
+- Open gaps: B7 deployment-shape memory, on-device iPad/extension popup
+  verification, full mobile tokenizer-eval corpus, human label review.
