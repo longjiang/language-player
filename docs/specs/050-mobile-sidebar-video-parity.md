@@ -110,6 +110,10 @@ Update `apps/mobile/app/(tabs)/(media)/watch/[videoId].tsx`:
 - Treat a queue as one watch session. Entering from a grid pushes the watch
   screen. Previous, Next and queue selection replace it, so Back returns to
   the originating screen. Dispatch navigation before saving the queue.
+- When playback ends with another queue item available, show its video card
+  and a 15-second countdown ring. The card and Next video advance immediately.
+  Cancel, leaving the screen or backgrounding dismisses the countdown.
+  At expiry advance once. At the end of the queue show no countdown.
 - Playback ticks update karaoke on the active line without rebuilding unchanged
   transcript rows, the queue list or the Ask AI transcript context.
 - In both modes, Share between the bookmark and panel toggle opens the native

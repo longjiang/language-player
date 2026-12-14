@@ -22,6 +22,7 @@ import { VideoControlBar } from '@/components/video/VideoControlBar';
 import { TranscriptQueuePanel, type TranscriptQueueTab } from '@/components/video/TranscriptQueuePanel';
 import { VideoAskAiContent } from '@/components/video/VideoAskAiContent';
 import { SubtitleDisplay } from '@/components/video/SubtitleDisplay';
+import { UpNextDialog } from '@/components/video/UpNextDialog';
 import { VideoQueueList } from '@/components/video/VideoQueueList';
 import { VideoMeta } from '@/components/video/VideoMeta';
 import { YouTubeChannelCard } from '@/components/video/YouTubeChannelCard';
@@ -392,8 +393,12 @@ export default function WatchScreen() {
     setCurrentTime(time);
   }, []);
   const handleDuration = useCallback((d: number) => setDuration(d), []);
+  const [ended, setEnded] = useState(false);
+  const cancelNext = useCallback(() => setEnded(false), []);
+  useEffect(() => { if (!isFocused) cancelNext(); }, [isFocused, cancelNext]);
   const handleStateChange = useCallback((state: string) => {
     setPaused(state !== 'playing');
+    setEnded(state === 'ended');
   }, []);
 
   // ── Auto-pause: pause video when active subtitle line's duration elapses ──
@@ -512,6 +517,10 @@ export default function WatchScreen() {
   // id, so keying on the URL id first avoids a player destroy+recreate when
   // the API response arrives.
   const effectiveYoutubeId = video?.youtube_id ?? (typeof videoId === 'string' ? videoId : '');
+
+  const nextVideo = queueState.currentVideo?.youtube_id === effectiveYoutubeId
+    ? queueState.queue[queueState.currentIndex + 1]
+    : undefined;
 
   const playerElement = !isFocused ? null : (
     <YouTubePlayer
@@ -815,6 +824,10 @@ export default function WatchScreen() {
           </View>
         )}
       </View>
+
+      {ended && isFocused && nextVideo && (
+        <UpNextDialog key={nextVideo.youtube_id} video={nextVideo} onCancel={cancelNext} onNext={playNext} />
+      )}
 
       {/* Add-to-playlist dialog */}
       <AddToPlaylistDialog
