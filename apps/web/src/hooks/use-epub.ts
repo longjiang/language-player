@@ -224,6 +224,36 @@ export function useEpub(): UseEpubReturn {
   const [pageProgressionDir, setPageProgressionDir] = useState<'ltr' | 'rtl'>('ltr');
   const [books, setBooks] = useState<EpubSummary[]>([]);
 
+  // SPEC-130: repair older local downloads without delaying the shelf or
+  // fetching online-only books. Check coverless books once per mount.
+  const checkedCovers = useRef(new Set<string>());
+  useEffect(() => {
+    let cancelled = false;
+    async function repairCovers() {
+      for (const entry of books) {
+        if (cancelled) return;
+        if (entry.unavailable || entry.coverUrl || checkedCovers.current.has(entry.id)) continue;
+        try {
+          const stored = await loadEpub(entry.id);
+          if (!stored) continue;
+          const coverUrl = isPdfRecord(stored)
+            ? await renderPdfPage(stored.data, 1, 1.2)
+            : (await EpubBook.open(stored.data)).coverUrl;
+          if (!coverUrl || cancelled) continue;
+          await updateEpubMeta(entry.id, { coverUrl });
+          if (!cancelled) setBooks(prev => prev.map(item =>
+            item.id === entry.id ? { ...item, coverUrl } : item));
+        } catch (error) {
+          epubLog('Shelf: cover recovery failed', String(error));
+        } finally {
+          if (!cancelled) checkedCovers.current.add(entry.id);
+        }
+      }
+    }
+    void repairCovers();
+    return () => { cancelled = true; };
+  }, [books]);
+
   // Flush any debounced progress write when the tab is hidden or closed, so the
   // last page turn is not lost to the 2 s debounce (SPEC-065).
   useEffect(() => {

@@ -294,6 +294,44 @@ export interface UseEpubReturn {
 export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubReturn {
   const t = useT();
   const [books, setBooks] = useState<EpubSummary[]>([]);
+
+  // SPEC-130: repair older local downloads without delaying the shelf or
+  // fetching online-only books. Check coverless books once per mount.
+  const checkedCovers = useRef(new Set<string>());
+  useEffect(() => {
+    let cancelled = false;
+    async function repairCovers() {
+      for (const entry of books) {
+        if (cancelled) return;
+        if (entry.unavailable || checkedCovers.current.has(entry.id)) continue;
+        try {
+          if (await coverUriIfExists(entry.coverUrl)) continue;
+          const uri = libraryFileUri(entry.id);
+          const pdf = entry.format === 'pdf' || await isPdfFile(uri);
+          const info = pdf ? null : await inspectEpubBook(uri, `repair_${entry.id}`);
+          let coverUrl: string | null;
+          try {
+            coverUrl = await persistBookCover(entry.id, uri, pdf, info?.coverUrl);
+          } finally {
+            await info?.cleanup();
+            if (pdf && pdfDocRef.current?.uri !== uri && !openLoadingRef.current) {
+              await closePdf(uri).catch(() => undefined);
+            }
+          }
+          if (!coverUrl || cancelled) continue;
+          await updateEpubMeta(entry.id, { coverUrl });
+          if (!cancelled) setBooks(prev => prev.map(item =>
+            item.id === entry.id ? { ...item, coverUrl } : item));
+        } catch (error) {
+          log('[LP Mobile] Shelf: cover recovery failed', String(error));
+        } finally {
+          if (!cancelled) checkedCovers.current.add(entry.id);
+        }
+      }
+    }
+    void repairCovers();
+    return () => { cancelled = true; };
+  }, [books]);
   const [openBookId, setOpenBookId] = useState<string | null>(null);
   /** Open PDF session (SPEC-089). Mutually exclusive with `model`. */
   const [pdfDoc, setPdfDoc] = useState<PdfBookSession | null>(null);

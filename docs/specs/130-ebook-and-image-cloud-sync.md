@@ -109,7 +109,9 @@ book's content hash (`bookId`), independently of its local file name. The visibl
 mobile shelf refreshes when focused, on foreground and every 30 seconds while active.
 
 A device with a local cover can fill a missing preview for a live ebook, including
-earlier imports. A mobile download also extracts the cover for older books that lack a preview. The client downscales to JPEG and uploads a single multipart file
+earlier imports. On both platforms the shelf recovers missing local covers from downloaded
+bytes, including older downloads. Render the first PDF page or extract the EPUB
+cover. Never download a whole book just to recover a preview. The client downscales to JPEG and uploads a single multipart file
 through SPEC-113 `POST /files` with kind `ebook_cover`, owner type `book`, owner ID
 equal to the book SHA-256 and slot `cover`. The slot replaces its previous file,
 has a 128 KiB cap and is removed with the book. It consumes no image shelf slot.
