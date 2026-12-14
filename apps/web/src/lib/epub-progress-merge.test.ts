@@ -15,8 +15,6 @@ import {
   isPdfBytes,
   isPdfRecord,
   resolveRemoteLocation,
-  withTimeout,
-  PROGRESS_RESOLVE_TIMEOUT_MS,
 } from './epub-progress-merge';
 import type { StoredEpub } from './epub-store';
 
@@ -104,18 +102,5 @@ describe('resolveRemoteLocation', () => {
   it('keeps the local position when the record is gone', async () => {
     mockedLoadEpub.mockResolvedValue(null);
     await expect(resolveRemoteLocation('c'.repeat(64), portable)).resolves.toBeNull();
-  });
-});
-
-describe('withTimeout', () => {
-  it('rejects a step that never settles, so the shelf can render', async () => {
-    await expect(withTimeout(new Promise<never>(() => {}), 20, 'parse')).rejects.toThrow(
-      /timed out after 20ms/,
-    );
-  });
-
-  it('passes the value through, and the failure unchanged', async () => {
-    await expect(withTimeout(Promise.resolve('ok'), PROGRESS_RESOLVE_TIMEOUT_MS, 'parse')).resolves.toBe('ok');
-    await expect(withTimeout(Promise.reject(new Error('boom')), PROGRESS_RESOLVE_TIMEOUT_MS, 'parse')).rejects.toThrow('boom');
   });
 });

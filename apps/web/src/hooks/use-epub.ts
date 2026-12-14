@@ -40,8 +40,9 @@ import {
   isPdfRecord,
   resolveRemoteLocation,
   PROGRESS_RESOLVE_TIMEOUT_MS,
-  withTimeout,
 } from '@/lib/epub-progress-merge';
+import { withTimeout } from '@/lib/async-utils';
+import { repairBookNames } from '@/lib/epub-name-repair';
 import { convertAltBookFormat, buildMinimalEpub } from '@langplayer/utils';
 import { epubLog, epubWarn, epubErr, epubStorageErr } from '@/lib/epub-log';
 
@@ -352,6 +353,9 @@ export function useEpub(): UseEpubReturn {
 
   const refreshBooks = useCallback(async (): Promise<EpubSummary[]> => {
     let list = await listEpubs();
+    // Old folder imports are named after a structural asset directory ("images",
+    // "META-INF", …); rename them from the book's own title (ARCH-013 § Uploads).
+    list = await repairBookNames(list);
     list = await mergeRemoteProgress(list);
     setBooks(list);
     setUnreadable((prev) => {

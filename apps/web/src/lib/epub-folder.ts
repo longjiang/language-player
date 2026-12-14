@@ -11,6 +11,19 @@
 
 import JSZip from 'jszip';
 
+/**
+ * Zip entry options that make an archive reproducible.
+ *
+ * A book is keyed by the SHA-256 of its bytes (`parseAndStore`), and JSZip
+ * stamps every entry with the current time by default — including the implicit
+ * directory entries it adds for nested paths, which happen to be the only
+ * difference from one import to the next. Without a fixed date (and without
+ * those implicit entries) the same folder hashed differently each time, so
+ * re-dropping it created a second copy instead of being recognised as "already
+ * in library" — that is how one exported EPUB became two "images" cards.
+ */
+const REPRODUCIBLE_ENTRY = { date: new Date(0), createFolders: false } as const;
+
 export interface EpubFolderFile {
   /** Path inside the EPUB zip (e.g. "META-INF/container.xml"). */
   path: string;
@@ -142,9 +155,9 @@ export async function zipEpubFolder(files: EpubFolderFile[]): Promise<ArrayBuffe
   for (const { path, file } of sorted) {
     const data = await file.arrayBuffer();
     if (path === 'mimetype') {
-      zip.file(path, data, { compression: 'STORE' });
+      zip.file(path, data, { ...REPRODUCIBLE_ENTRY, compression: 'STORE' });
     } else {
-      zip.file(path, data);
+      zip.file(path, data, REPRODUCIBLE_ENTRY);
     }
   }
   return zip.generateAsync({
@@ -204,9 +217,9 @@ export async function unwrapEpubZip(
       if (!rel) continue;
       const data = await f.async('arraybuffer');
       if (rel === 'mimetype') {
-        rezip.file(rel, data, { compression: 'STORE' });
+        rezip.file(rel, data, { ...REPRODUCIBLE_ENTRY, compression: 'STORE' });
       } else {
-        rezip.file(rel, data);
+        rezip.file(rel, data, REPRODUCIBLE_ENTRY);
       }
     }
     const data = await rezip.generateAsync({

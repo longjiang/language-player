@@ -35,6 +35,27 @@ describe('folder EPUB zipping', () => {
     ];
     expect(folderNameFromFiles(files)).toBe('My Book.epub');
   });
+
+  // A book is keyed by the SHA-256 of its bytes, so the same folder must zip to
+  // the same bytes — otherwise re-importing it looks like a new book and the
+  // shelf grows a duplicate (one exported EPUB became two "images" cards).
+  it('zips the same folder to the same bytes, so a re-import dedupes', async () => {
+    const build = () => [
+      file('Book.epub/images/pic.jpg', 'jpeg-bytes'),
+      file('Book.epub/mimetype', 'application/epub+zip'),
+      file('Book.epub/META-INF/container.xml', '<container/>'),
+      file('Book.epub/text/ch1.xhtml', '<html><body>hola</body></html>'),
+    ];
+    const first = new Uint8Array(await zipEpubFolder(build()));
+    // Cross the zip format's 2-second timestamp granularity: without fixed entry
+    // dates — and without JSZip's implicit folder entries, which also get "now" —
+    // the two archives differ here, and the same folder imports as a second book.
+    await new Promise((r) => setTimeout(r, 2200));
+    const second = new Uint8Array(await zipEpubFolder(build()));
+
+    expect(second.byteLength).toBe(first.byteLength);
+    expect(second).toEqual(first);
+  }, 15_000);
 });
 
 async function zipFile(name: string, entries: [string, string | Uint8Array][]): Promise<File> {
