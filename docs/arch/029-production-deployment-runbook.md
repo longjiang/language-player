@@ -394,8 +394,26 @@ modified.
 
 **Store record:** App Store Connect app ID `6520385296` · bundle ID
 `ca.zerotohero.go` · full build/QA/upload details in [SPEC-048 § 3](../specs/048-mobile-release-plan.md) ·
-**last upload:** 3.19.1 build 43 → App Store Connect / TestFlight, **internal
-testing only** (uploaded 2026-12-14 from `2c040a1d9` — two mobile ebook-reader
+**last upload:** 3.19.2 build 44 → App Store Connect / TestFlight, **internal
+testing only — rebuild** (uploaded 2026-12-14 from `38bdf1cce` — no app-code
+commits since 3.19.1 (b43), only the two SPEC-141 docs commits that preceded the
+rebased b43 cut; build 44 is the next shared build number and the patch bump was
+required because plain `v3.19.1` already marks the pre-rebase b43 cut commit;
+same mobile ebook cover-sync/shelf code as b43; native projects reused from b43
+with `Info.plist` and `android/app/build.gradle` synced to 3.19.2 (44) — no
+prebuild or `pod install`) ·
+**b44 tester note:** en-CA and en-US `betaBuildLocalizations.whatsNew` set and
+read back through the App Store Connect API (2026-12-14, 1099 chars each, sha256
+`fd8db601…`, byte-identical; states plainly that this is a rebuild of 3.19.1
+(b43) with no user-visible changes) ·
+**internal-only release:** b43 and b44 were **not** added to the external group
+*Language Player Public Testers* and have **no** Beta App Review submissions
+(both `externalBuildState = READY_FOR_BETA_SUBMISSION`); internal testers get
+them automatically through *Zero to Hero Internal Testers*
+(`internalBuildState = IN_BETA_TESTING`). Do not POST an external relationship
+or submit a beta review for an internal-only build ·
+**previous uploads:** 3.19.1 build 43 → App Store Connect / TestFlight, internal
+testing only (uploaded 2026-12-14 from `2c040a1d9` — two mobile ebook-reader
 changes: shelf titles wrap to two lines on local, online-only and importing
 cards, and the iPad shelf matches books to the account by content hash,
 refreshes on focus/foreground/reconnect and every 30 s, shows online-only cover
@@ -407,13 +425,7 @@ b42 are web-only; native projects reused from b42 with `Info.plist` and
 read back through the App Store Connect API (2026-12-14, 1698 chars each, sha256
 `bf8b7de7…`; the en-CA draft was the team's note text and ASC's auto-created
 empty en-US localization was filled with the same text) ·
-**internal-only release:** b43 was **not** added to the external group *Language
-Player Public Testers* and has **no** Beta App Review submission
-(`externalBuildState = READY_FOR_BETA_SUBMISSION`); internal testers get it
-automatically through *Zero to Hero Internal Testers*
-(`internalBuildState = IN_BETA_TESTING`). Do not POST an external relationship
-or submit a beta review for an internal-only build ·
-**previous uploads:** 3.19.0 build 42 → App Store Connect / TestFlight (uploaded
+3.19.0 build 42 → App Store Connect / TestFlight (uploaded
 2026-12-14 from `df09dd46c` — the mobile watch screen switching subtitles on
 their cue without repainting, queue playback kept on one watch route with a
 cancellable 15-second next-video countdown, word lookup pausing playback,
@@ -520,7 +532,7 @@ with the PDF reader, progress sync and the current free-tier explanation ·
 **public beta:** 3.19.0 build 42 was added to the external group *Language
 Player Public Testers* (public link enabled, `https://testflight.apple.com/join/dtJ4Esza`)
 on 2026-12-14, with the same en-CA/en-US 1892-char build note, and submitted to
-Beta App Review (submission `b6f574bf`, still `WAITING_FOR_REVIEW` at 10:13 PT
+Beta App Review (submission `b6f574bf`, still `WAITING_FOR_REVIEW` at 11:16 PT
 on 2026-12-14; `externalBuildState = WAITING_FOR_BETA_REVIEW`); internal testers
 already have it (`internalBuildState = IN_BETA_TESTING`; the internal group
 *Zero to Hero Internal Testers* has `hasAccessToAllBuilds = true`, so it
@@ -529,16 +541,17 @@ and external testers get b42 once Beta App Review approves. The previous
 build, 3.18.0 build 41, is approved for external testing (submission
 `817e59ca`, submitted 2026-12-13 13:56 PT, now
 `APPROVED` with `externalBuildState = IN_BETA_TESTING`), so the public link
-serves b41 until b42 is approved. 3.19.1 build 43 is internal-only — not in the
-external group and not submitted to Beta App Review (checked 2026-12-14 10:13
-PT) — so it does not affect the public link ·
+serves b41 until b42 is approved. 3.19.1 build 43 and 3.19.2 build 44 are
+internal-only — not in the external group and not submitted to Beta App Review
+(checked 2026-12-14 11:16 PT) — so they do not affect the public link ·
 **live:** 3.7.3 build 28 is `READY_FOR_SALE` (checked 2026-11-08;
 `upload.mjs appstore status` lists it alongside 3.7.0). Its binary is the
 2026-10-05 upload, so everything merged after `c44aafd2` is *not* in it —
 3.8.0 (b29) through 3.16.2 (b39) reach the public only when 3.16.2 is approved
 and released; until then those versions are TestFlight-only, as are 3.17.0
-(b40), 3.18.0 (b41), 3.19.0 (b42) and 3.19.1 (b43, internal-only), which will
-not go public until a later version is submitted.
+(b40), 3.18.0 (b41), 3.19.0 (b42), 3.19.1 (b43, internal-only) and 3.19.2
+(b44, internal-only rebuild), which will not go public until a later version is
+submitted.
 3.7.0 build 25 was approved earlier (checked 2026-10-01; submitted 2026-09-25,
 review submission `6b81745f`, release type `AFTER_APPROVAL`). Note 3.5.0–3.6.2
 and 3.7.1 (b26), 3.7.2 (b27), 3.8.0 (b29), 3.9.0 (b30), 3.10.0 (b31) and
@@ -565,6 +578,14 @@ node scripts/tag-release.mjs --release   # v<version> + v<version>-bN at HEAD
 > commit` (the plain `v<version>` tag points at the cut commit, the ledger row
 > at the record commit). Both clear on the next cut. Seen on 3.9.0 (b30),
 > 2026-11-08.
+>
+> **Rebuilding the same code (b44, 2026-12-14):** a new upload always consumes
+> the next build number. If no app code changed, still bump the patch version
+> when the previous `v<version>` tag already exists at another commit:
+> `verify-version` rejects a same-version upload (`Release tag v3.19.1 already
+> exists at another commit`), and the plain tag is not movable. 3.19.2 (b44)
+> rebuilds 3.19.1's code after the b43 cut was rebased onto docs commits;
+> `v3.19.1` / `v3.19.1-b43` stay at the built commit `2c040a1d9`.
 
 ### 4.2 Build & verify
 
@@ -788,8 +809,8 @@ returned by the API, which is why it must run *after* processing), patches the
 `en-CA` localization — creating it if the build has none — and reads the note
 back before reporting success. Override the locale with `--locale`.
 
-> **Internal-testing-only build (e.g. 3.19.1 b43, 2026-12-14):** for an
-> internal-only release, set the build's tester note and confirm the build
+> **Internal-testing-only build (e.g. 3.19.1 b43 and 3.19.2 b44, 2026-12-14):**
+> for an internal-only release, set the build's tester note and confirm the build
 > appears automatically in *Zero to Hero Internal Testers*
 > (`hasAccessToAllBuilds = true`; ASC rejects an explicit add with `422`). Do
 > **not** add the build to *Language Player Public Testers*, do **not** submit
@@ -797,7 +818,8 @@ back before reporting success. Override the locale with `--locale`.
 > `externalBuildState` stays `READY_FOR_BETA_SUBMISSION`. Internal testers get
 > the build without a Beta App Review wait. ASC may auto-create an empty
 > `en-US` localization on upload; fill it with the same note if internal
-> testers use en-US, as was done for b43 (en-CA and en-US, 1698 chars each).
+> testers use en-US, as was done for b43 and b44 (en-CA and en-US: 1698 and
+> 1099 chars respectively).
 
 The manual equivalent, if the script is unavailable:
 
