@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- **Status**: Stages 0–3 complete, 2026-12-14. Protocol, measurements and budgets: [141-evaluation-protocol.md](141-evaluation-protocol.md).
+- **Status**: Stages 0–4 complete, 2026-12-14; Stage 5 not started. Protocol, measurements and budgets: [141-evaluation-protocol.md](141-evaluation-protocol.md).
 - **Phase**: Phase 4 — Dictionary
 - **Scope**: Spanish analysis in Flask, cached video reads, offline exports and popup verification
 - **Extends** [SPEC-139](139-lemma-validation-and-multi-analysis.md) and [SPEC-132](132-popup-dictionary-all-lemmas.md). Preserve [ADR-0029](../adr/0029-registry-single-source-of-truth.md) and the ordered lemma contract in [ARCH-016](../arch/016-server-tokenization.md).
@@ -383,6 +383,8 @@ new popup contract is introduced.
 
 ### Stage 4 — Server integration and cache behavior
 
+**Status: complete (2026-12-14).** Results at the end of this spec.
+
 Integrate at the existing Spanish SPEC-139 normalization hook in
 `lemmatize_unified.py` / `lemma_corrections.py`. Pass original cue text and full
 raw token context through `lemmatize()` and `normalize_by_lang()` to
@@ -671,3 +673,45 @@ model order. No general accuracy claim follows from these fixtures.
 
 Run `python3.10 -m pytest -q test_spanish*.py test_lemma_corrections.py`
 (106 passed locally, including the model and both artifacts).
+
+## Stage 4 results (2026-12-14)
+
+Backend `11f3022` applies the resolver on the existing Spanish SPEC-139 read
+path via `spanish_read.py`. Nothing is persisted: raw per-text and whole-video
+caches stay engine output and keep their namespaces.
+
+- `lemmatize()` and `normalize_by_lang()` forward the original cue text to
+  `_normalize()` / `_normalize_spacy()`; ranking runs before space recovery
+  and empty-token filtering. Fresh `/lemmatize-normalized`, the batch endpoint
+  and `/lemmatize-video-normalized` share the same resolver call.
+- Legacy cached rows without cue text still get reviewed and verified
+  context-free corrections; surviving engine order is preserved and verified
+  alternatives are appended. Known invented heads (`desayunamo`, `unirtar`)
+  do not survive.
+- Fail-open: a missing, corrupt or schema-incompatible candidate index, or a
+  missing/stale dictionary-head snapshot, leaves the SPEC-139 reviewed output
+  intact and increments the aggregate counters instead of raising.
+- Downstream cache audit: server caches store raw engine output only; the web
+  and mobile token caches are in-memory per session and refetch on reload.
+  No derived cache needed a version bump.
+- Metrics: aggregate counters exposed by `spanish_read.metrics()` (`lines`,
+  `tokens`, `changed_primary`, `corrected`, `extra_heads`,
+  `unknown_snapshot`, `failures`, `unavailable`, elapsed ns); one aggregate
+  INFO line per 10,000 lines, no subtitle text and no per-token logging.
+- Verification on the running local Flask server (`eval/spanish/bench_read.py`,
+  results in `eval/spanish/results/read-bench.json`):
+  - 10 acceptance/contrast fixtures pass through single and batch endpoints
+    with exact text reconstruction and expected primaries;
+  - all 231 cues of workload video 90000007616 return identical tokens from
+    `/lemmatize-video-normalized` and fresh `/lemmatize-normalized`; the raw
+    `/lemmatize-video` cache contains zero `lemmas` keys;
+  - budgets: warm single-cue p95 1.77 ms (B9 <= 5 ms), batch 300 lines
+    81.4-88.1 ms (B10 <= 100 ms), repeated concurrent throughput median
+    1,178.4 req/s vs 1,175.7 baseline (B11 >= 90%), uncached single-cue p95
+    254.04 ms vs 247.61 baseline + 6.4 ms (B12 <= +10 ms), cached video
+    641.9/656.2 ms vs 613.2 baseline <= +10% (B13). The cached-video pair is
+    warm-cache on both sides: the 1,226 ms baseline cold value included
+    building the cache once and was not rebuilt for this run.
+- `test_spanish_read.py` adds 21 integration tests; 127 Spanish tests pass.
+- Remaining gap: per-worker memory and p95 under the 4x4 gthread gunicorn
+  configuration are still unmeasured (local Flask only).

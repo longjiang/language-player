@@ -42,8 +42,9 @@ Frozen source revisions:
 The pilot's `tmp/lpes/` directory is not used by this protocol. Its ten videos
 are excluded by ID from the held-out sample and remain tuning material only.
 
-Harness revisions: `zerotohero-python-server` `c6eae52` (Stage 0) and
-`3dce6fe` (Stage 1).
+Harness revisions: `zerotohero-python-server` `c6eae52` (Stage 0),
+`3dce6fe` (Stage 1), `277a0d8` (Stage 2), `05926ea` (Stage 3) and
+`11f3022` (Stage 4).
 
 ---
 
@@ -222,11 +223,11 @@ Proposed from the measured baseline with headroom, and frozen before rule work.
 | B6 | Per-worker RSS delta, file-backed | ≤ 64 MB | +44.7 MB | pass |
 | B7 | Aggregate added physical memory (all workers) | ≤ 96 MB | not measured (shared pages) | gap |
 | B8 | Concurrent candidate lookups, 8 clients | ≥ 10,000/s | 14,727/s | pass |
-| B9 | Warm single-cue HTTP p95 after integration | ≤ 5.0 ms | 3.5 ms baseline | Stage 2/4 |
-| B10 | Batch HTTP total, 300 lines, after integration | ≤ 100 ms | 67.6 ms baseline | Stage 2/4 |
-| B11 | Concurrent HTTP throughput after integration | ≥ 90% of baseline | 1,175.7 req/s baseline | Stage 2/4 |
-| B12 | Fresh (uncached) single-cue HTTP p95 after integration | ≤ baseline + 10 ms | 247.6 ms baseline | Stage 2/4 |
-| B13 | Cold cached-video load after integration | ≤ baseline + 10% | 1,226 ms baseline | Stage 2/4 |
+| B9 | Warm single-cue HTTP p95 after integration | ≤ 5.0 ms | 1.77 ms | pass |
+| B10 | Batch HTTP total, 300 lines, after integration | ≤ 100 ms | 81.4–88.1 ms | pass |
+| B11 | Concurrent HTTP throughput after integration | ≥ 90% of baseline | 1,178.4 req/s median (100.2%) | pass |
+| B12 | Fresh (uncached) single-cue HTTP p95 after integration | ≤ baseline + 10 ms | +6.4 ms (254.04 vs 247.61) | pass |
+| B13 | Cold cached-video load after integration | ≤ baseline + 10% | +4.7–7.0% warm-to-warm | pass |
 | B14 | Offline download growth (`es`) | ≤ 25% | 1.63 MB gzip now; full enumeration +143…+239% | **fail** |
 | B15 | Offline installed growth (`es`) | ≤ 25% | 27.6 MB now; full enumeration +143…+239% | **fail** |
 | B16 | Non-verb regression (absolute) | ≤ 1.0 pp | — | Stage 7 |
@@ -392,3 +393,26 @@ candidate artifact or the raw engine output. The HTTP baseline necessarily
 exercises the deployed read path, so it populates the per-text lemma cache and
 builds the whole-video cache on its cold call, exactly as a client would; those
 writes are part of the measurement and are recorded in §5.
+
+---
+
+## 11. Stage 4 measurements (2026-12-14)
+
+Backend `11f3022`; harness script `eval/spanish/bench_read.py`; results file
+`eval/spanish/results/read-bench.json`.
+
+| Check | Result |
+|---|---|
+| Acceptance + contrast fixtures over HTTP (single and batch) | 10/10 match, exact text reconstruction, expected primaries |
+| Cached-video vs fresh normalization, workload video 90000007616 | 231/231 cues identical tokens |
+| Raw `/lemmatize-video` cache entries containing unified `lemmas` | 0 |
+| Warm single-cue p95 | 1.77 ms (baseline 3.50 ms, budget B9 5.0 ms) |
+| Batch 300 lines | 81.4–88.1 ms (baseline 64.9–67.6 ms, budget B10 100 ms) |
+| Concurrent 8 clients, 3 × 400 requests | 1,178.4 req/s median (runs 1,222.3 / 1,178.4 / 1,157.6; baseline 1,175.7) |
+| Uncached single-cue (50 cues from untouched workload videos) | p95 254.04 ms, p50 236.57 ms (baseline cold p95 247.61 ms; budget +10 ms) |
+| Cached video, warm cache on both sides | 641.9 / 656.2 ms (baseline 613.2 ms; +4.7–7.0%, budget +10%) |
+
+The 1,226 ms baseline cold video value included building the whole-video cache
+once; that build was not repeated for this run (the cache already existed), so
+the comparable figure is warm-to-warm. B7 (aggregate memory under gunicorn)
+remains unmeasured.
