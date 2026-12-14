@@ -130,7 +130,7 @@ interface PaginatedReaderProps {
   /** Reader attribution context threaded to TokenizedText → DictionaryPopup:
    *  saved words carry `textTitle` (book/chapter/webpage/image title) — web
    *  parity of apps/web's ReaderTextBlock `ctx` prop. */
-  ctx?: { textTitle?: string; youtube_id?: string; videoTitle?: string };
+  ctx?: { textTitle?: string; readerKind?: import('@langplayer/shared').SavedWordContext['readerKind']; youtube_id?: string; videoTitle?: string };
   /** Active search-match highlight (block + char range), if any. */
   highlight?: { blockIndex: number; start: number; end: number } | null;
   /** Text scale for reader blocks (1 = user zoom, SPEC-051). */
@@ -1315,7 +1315,7 @@ function renderBlock(
   debugRubyMetrics = false,
   maxImageHeight = 0,
   /** Reader attribution context → TokenizedText → DictionaryPopup save flow. */
-  ctx?: { textTitle?: string; youtube_id?: string; videoTitle?: string },
+  ctx?: { textTitle?: string; readerKind?: import('@langplayer/shared').SavedWordContext['readerKind']; youtube_id?: string; videoTitle?: string },
 ) {
   const scale = textScale ?? 1;
   const blockScale = scale * zoomRem;

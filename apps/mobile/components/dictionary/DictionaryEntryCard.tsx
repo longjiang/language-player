@@ -11,7 +11,8 @@ import { useScriptPreference } from '@/hooks/use-script-preference';
 import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { BookOpen, Bookmark, BookmarkCheck, ExternalLink, Play, Video } from 'lucide-react-native';
 import { SubsSearchPlaybackModal } from '@/components/video/SubsSearchPlaybackModal';
-import { ICON_MUTED } from '@/lib/theme-colors';
+import { ReaderSourceIcon } from './SavedWordSource';
+import { ICON_MUTED, ICON_PRIMARY } from '@/lib/theme-colors';
 import { SaveButton } from './SaveButton';
 import { SpeakButton } from '@/components/dictionary/SpeakButton';
 import { useSavedWords } from '@/hooks/use-saved-words';
@@ -438,19 +439,18 @@ export function DictionaryEntryCard({
                   accessibilityLabel={t('action.watch')}
                   className="min-w-0 flex-1 flex-row items-center gap-1"
                 >
-                  <Video size={12} color={ICON_MUTED} />
+                  <Play size={15} color={ICON_PRIMARY} fill={ICON_PRIMARY} />
                   {sourceLabel && (
-                    <Text className="flex-1 text-xs text-muted-foreground" numberOfLines={1}>
+                    <Text className="shrink text-xs text-muted-foreground" numberOfLines={1}>
                       {sourceLabel}
                     </Text>
                   )}
-                  <Play size={12} color={ICON_MUTED} />
                 </Pressable>
               ) : (
                 <>
                   {(hasVideoSource || hasTextSource) && (
                     <View className="flex-row items-center gap-1" style={{ marginTop: 3 }}>
-                      {hasVideoSource ? <Video size={12} color={ICON_MUTED} /> : <BookOpen size={12} color={ICON_MUTED} />}
+                      {hasVideoSource ? <Video size={12} color={ICON_MUTED} /> : <ReaderSourceIcon kind={savedCtx?.readerKind} />}
                     </View>
                   )}
                   <Text className="flex-1 text-xs text-muted-foreground" numberOfLines={3}>

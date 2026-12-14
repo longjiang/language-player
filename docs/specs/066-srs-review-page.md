@@ -630,6 +630,9 @@ snapshot**:
   title is stored, and the date alone is shown when neither exists. The play
   affordance is independent of the title and appears only with a `youtube_id`
   (see [Context playback](#context-playback-2026-09-xx)).
+- Mobile places the date next to the source title and uses a primary play
+  button for YouTube. New reader saves carry `readerKind` for image, note,
+  EPUB, web or PDF icons. A title alone gets a generic file icon.
 - Attribution is only as good as what the saving surface stored, so every
   video surface supplies it at save time (2026-12-11): the web
   `SubtitleDisplay` passes `context={{ starttime, youtube_id, videoTitle }}`,

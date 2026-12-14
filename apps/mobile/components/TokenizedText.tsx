@@ -227,7 +227,7 @@ export interface TokenizedTextProps {
    *  `videoTitle` — web parity of the `context` prop on apps/web
    *  TokenizedText (apps/web/src/components/tokenized-text.tsx), which is a
    *  `Partial<SavedWordContext>`. */
-  ctx?: { starttime?: number; textTitle?: string; youtube_id?: string; videoTitle?: string };
+  ctx?: { starttime?: number; textTitle?: string; readerKind?: import('@langplayer/shared').SavedWordContext['readerKind']; youtube_id?: string; videoTitle?: string };
 }
 
 /**
@@ -2168,6 +2168,7 @@ function tokenizedTextPropsEqual(prev: TokenizedTextProps, next: TokenizedTextPr
     prev.subtitleContext?.notes === next.subtitleContext?.notes &&
     prev.ctx?.starttime === next.ctx?.starttime &&
     prev.ctx?.textTitle === next.ctx?.textTitle &&
+    prev.ctx?.readerKind === next.ctx?.readerKind &&
     prev.ctx?.youtube_id === next.ctx?.youtube_id &&
     prev.ctx?.videoTitle === next.ctx?.videoTitle
   );

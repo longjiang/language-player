@@ -211,7 +211,7 @@ interface DictionaryPopupProps {
    *  saved-word source line can name the video/book (SPEC-066 §Card front)
    *  and replay the scene at `starttime`; when absent the save context has no
    *  title. */
-  ctx?: { starttime?: number; textTitle?: string; youtube_id?: string; videoTitle?: string };
+  ctx?: { starttime?: number; textTitle?: string; readerKind?: import('@langplayer/shared').SavedWordContext['readerKind']; youtube_id?: string; videoTitle?: string };
   /** Optional link attached to the tapped token — shows "Open in Reader". */
   linkUrl?: string | null;
   /** Custom handler for the link action (e.g. in-book EPUB navigation). */
@@ -897,7 +897,7 @@ export function DictionaryPopup({
                       saveButton={
                         <SaveButton
                           entry={entry}
-                          context={context ? { form: word, text: context, starttime: ctx?.starttime, textTitle: ctx?.textTitle, youtube_id: ctx?.youtube_id, videoTitle: ctx?.videoTitle } : undefined}
+                          context={context ? { form: word, text: context, starttime: ctx?.starttime, textTitle: ctx?.textTitle, readerKind: ctx?.readerKind, youtube_id: ctx?.youtube_id, videoTitle: ctx?.videoTitle } : undefined}
                         />
                       }
                     />
@@ -922,7 +922,7 @@ export function DictionaryPopup({
                           saveButton={
                             <SaveButton
                               entry={entry}
-                              context={context ? { form: word, text: context, starttime: ctx?.starttime, textTitle: ctx?.textTitle, youtube_id: ctx?.youtube_id, videoTitle: ctx?.videoTitle } : undefined}
+                              context={context ? { form: word, text: context, starttime: ctx?.starttime, textTitle: ctx?.textTitle, readerKind: ctx?.readerKind, youtube_id: ctx?.youtube_id, videoTitle: ctx?.videoTitle } : undefined}
                             />
                           }
                         />

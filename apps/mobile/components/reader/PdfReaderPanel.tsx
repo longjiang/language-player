@@ -298,7 +298,7 @@ export function PdfReaderPanel({
         onOpenThumbnails={sidebar.toggle}
         // Saved words carry the PDF name + page (web passes the file name as the
         // title; the page is what makes a PDF context useful later).
-        ctx={{ textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage ?? 1) })}` }}
+        ctx={{ readerKind: 'pdf', textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage ?? 1) })}` }}
         textScale={1}
         t={t}
       />

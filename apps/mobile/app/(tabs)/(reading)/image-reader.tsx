@@ -1913,7 +1913,7 @@ export default function ImageReaderScreen() {
               onPageTextChange={setCurrentPageText}
               // Saved words carry the OCR `# title` (web parity: apps/web
               // image-reader passes `title || name || Image Reader`).
-              ctx={{ textTitle: current?.title || current?.name || t('title.image_reader') }}
+              ctx={{ readerKind: 'image', textTitle: current?.title || current?.name || t('title.image_reader') }}
               textScale={1}
               t={t}
             />

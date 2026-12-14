@@ -1,12 +1,18 @@
 import React, { useState } from 'react';
 import { View, Text } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
-import { Video, BookOpen, Play } from 'lucide-react-native';
+import { Video, BookOpen, Play, Image, FileText, Globe, File } from 'lucide-react-native';
 import { ICON_MUTED, ICON_PRIMARY } from '@/lib/theme-colors';
 import { useT } from '@/hooks/use-t';
 import { buildPlaybackVideoFromContext, resolveSavedWordSource } from '@langplayer/shared';
 import type { SavedWordContext } from '@langplayer/shared';
 import { SubsSearchPlaybackModal } from '@/components/video/SubsSearchPlaybackModal';
+
+export function ReaderSourceIcon({ kind }: { kind?: SavedWordContext['readerKind'] }) {
+  const Icon = kind === 'image' ? Image : kind === 'epub' ? BookOpen
+    : kind === 'web' ? Globe : kind === 'note' || kind === 'pdf' ? FileText : File;
+  return <Icon size={12} color={ICON_MUTED} />;
+}
 
 interface SavedWordSourceProps {
   /** Context object describing where the word was saved from. */
@@ -48,15 +54,15 @@ export function SavedWordSource({ context, date, locale = 'en' }: SavedWordSourc
 
   // No context at all (legacy/corrupt record) — date only.
   if (!context) {
-    return <Text className="text-xs text-muted-foreground/70">{dateStr}</Text>;
+    return <Text className="mt-3 text-xs text-muted-foreground/70">{dateStr}</Text>;
   }
 
   const content = (
     <>
-      {source.kind === 'video' && <Video size={12} color={ICON_MUTED} />}
-      {source.kind === 'text' && <BookOpen size={12} color={ICON_MUTED} />}
+      {playbackVideo ? <Play size={15} color={ICON_PRIMARY} fill={ICON_PRIMARY} /> : source.kind === 'video' && <Video size={12} color={ICON_MUTED} />}
+      {!playbackVideo && source.kind === 'text' && <ReaderSourceIcon kind={context.readerKind} />}
       {source.title ? (
-        <Text className="flex-1 text-xs text-muted-foreground/70" numberOfLines={1}>
+        <Text className="shrink text-xs text-muted-foreground/70" numberOfLines={1}>
           {source.title}
         </Text>
       ) : null}
@@ -66,7 +72,7 @@ export function SavedWordSource({ context, date, locale = 'en' }: SavedWordSourc
 
   // Not replayable → the attribution line is informational only.
   if (!playbackVideo) {
-    return <View className="mt-1 flex-row items-center gap-1">{content}</View>;
+    return <View className="mt-3 flex-row items-center gap-1">{content}</View>;
   }
 
   // Replayable → the line reopens the subs-search modal at the saved moment.
@@ -76,13 +82,10 @@ export function SavedWordSource({ context, date, locale = 'en' }: SavedWordSourc
         onPress={() => setPlaying(true)}
         accessibilityRole="button"
         accessibilityLabel={t('action.watch')}
-        className="mt-1 flex-row items-center gap-1 active:opacity-70"
+        hitSlop={6}
+        className="mt-3 flex-row items-center gap-1 self-start active:opacity-70"
       >
         {content}
-        {/* Web parity: the play affordance is primary-coloured (apps/web
-            saved-word-source.tsx uses `text-primary`), while the title/date stay
-            muted. */}
-        <Play size={12} color={ICON_PRIMARY} />
       </Pressable>
       <SubsSearchPlaybackModal
         videos={[playbackVideo]}

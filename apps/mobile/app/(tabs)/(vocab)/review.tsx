@@ -2401,8 +2401,6 @@ export default function ReviewScreen() {
                   blankHighlighted={isSpellLike && !spellSubmitted}
                 />
               </TextActionMenu>
-              {/* `SavedWordSource` owns the 4px top gap (mt-1), like the web
-                  card's `mt-1` wrapper — an extra wrapper here doubled it. */}
               <SavedWordSource context={displayInstance.context} date={displayInstance.timestamp ?? savedWord.date} locale={baseCode(l1Lang.code)} />
               {showContextTranslation && (
                 <>

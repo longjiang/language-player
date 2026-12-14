@@ -345,7 +345,7 @@ export default function WebReaderScreen() {
                 highlight={tocSearch.highlight}
                 // Saved words carry the page <title> (web parity:
                 // apps/web web-reader passes `title || 'Web Reader'`).
-                ctx={{ textTitle: title || t('title.web_reader') }}
+                ctx={{ readerKind: 'web', textTitle: title || t('title.web_reader') }}
                 t={t}
               />
             </View>

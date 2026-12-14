@@ -669,6 +669,8 @@ export interface SavedWordContext {
   videoTitle?: string;
   /** Book/chapter title for attribution (future: reader) */
   textTitle?: string;
+  /** Reader of origin. Older records have only a title. */
+  readerKind?: 'image' | 'note' | 'epub' | 'web' | 'pdf';
   /** L1 translation of the line (future use) */
   translation?: string;
 }
