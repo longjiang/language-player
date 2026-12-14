@@ -1,3 +1,4 @@
+import { streamText } from './stream-text';
 import { useState, useRef, useCallback } from 'react';
 import { apiClient } from './client';
 import { streamSseJson, type SseDiagnostics } from './sse';
@@ -39,6 +40,7 @@ export type StreamDiagnostics = SseDiagnostics;
  */
 export function useStreamingExplanation(
   onDiagnostics?: (diagnostics: StreamDiagnostics) => void,
+  updateIntervalMs = 0,
 ): StreamState & StreamActions {
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -79,6 +81,9 @@ export function useStreamingExplanation(
       body.regenerate = true;
     }
 
+    const output = streamText(setText, updateIntervalMs);
+    // Abort fires synchronously before reset or a replacement clears the text.
+    controller.signal.addEventListener('abort', output.flush);
     let eventError: string | null = null;
     try {
       const diagnostics = await streamSseJson({
@@ -86,8 +91,9 @@ export function useStreamingExplanation(
         body,
         signal: controller.signal,
         onEvent: (event) => {
+          if (controllerRef.current !== controller) return;
           if (typeof event.t === 'string') {
-            setText((prev) => prev + event.t);
+            output.append(event.t);
           } else if (typeof event.e === 'string') {
             eventError = event.e;
             setError(event.e);
@@ -100,6 +106,7 @@ export function useStreamingExplanation(
       // doing so re-triggers fetch effects and causes restart cascades.
       if (controllerRef.current !== controller) return;
 
+      output.flush();
       if (!diagnostics.aborted && diagnostics.error && !eventError) {
         setError(diagnostics.error);
       }
@@ -107,12 +114,13 @@ export function useStreamingExplanation(
       setLoading(false);
     } catch (err: any) {
       if (controllerRef.current !== controller) return;
+      output.flush();
       if (err?.name !== 'AbortError') {
         setError(err?.message ?? 'Failed to get AI explanation.');
       }
       setLoading(false);
     }
-  }, [abort]);
+  }, [abort, updateIntervalMs]);
 
   return { text, error, loading, stream, reset, abort };
 }

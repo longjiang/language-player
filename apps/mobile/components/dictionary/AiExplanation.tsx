@@ -240,6 +240,7 @@ export function AiExplanation({ word, contextForm, contextText, entryFound, auto
       },
       [word],
     ),
+    100, // Keep the JS thread available for taps between streamed updates.
   );
   const [showAi, setShowAi] = useState(demandMode);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -360,6 +361,9 @@ export function AiExplanation({ word, contextForm, contextText, entryFound, auto
       });
       return;
     }
+    // Save the question immediately and the answer once the final text
+    // has been mirrored into messages. Avoid serializing every partial reply.
+    if (streamingId !== null && messages.some(m => m.id === streamingId && m.text)) return;
     // Persist only role/text/label — NOT `prompt`, which embeds the full
     // text/book context for content-carrying turns and would blow the storage
     // quota on a large book, silently failing to save. Regenerate is hidden
@@ -374,7 +378,7 @@ export function AiExplanation({ word, contextForm, contextText, entryFound, auto
       persistedCount: persisted.length,
     });
     void savePersistedMessages(storageKey, persisted);
-  }, [messages, storageKey, restoreComplete]);
+  }, [messages, storageKey, restoreComplete, streamingId]);
 
   /** Clear the persisted transcript (and drop the stored copy). */
   const handleClear = useCallback(() => {
@@ -995,9 +999,29 @@ export function AiExplanation({ word, contextForm, contextText, entryFound, auto
     copyTimerRef.current = setTimeout(() => setCopiedId(null), 1500);
   }, [messages]);
 
+  // A slow server leaves JS timers running. A blocked JS thread delays them.
+  // Include the final interval in case the stream finishes before a tick runs.
+  useEffect(() => {
+    if (!__DEV__ || !loading) return;
+    const started = Date.now();
+    let last = started;
+    let maxDelayMs = 0;
+    const sample = () => {
+      const now = Date.now();
+      maxDelayMs = Math.max(maxDelayMs, now - last - 100);
+      last = now;
+    };
+    const timer = setInterval(sample, 100);
+    return () => {
+      clearInterval(timer);
+      sample();
+      askAiLogger.log('AI explain JS timing', { elapsedMs: last - started, maxDelayMs });
+    };
+  }, [loading]);
+
   // Mirror the streaming hook's text into the assistant message being streamed.
   useEffect(() => {
-    if (streamingId === null) return;
+    if (streamingId === null || !explanation) return;
     updateMessage(streamingId, { text: explanation });
   }, [explanation, streamingId, updateMessage]);
 
