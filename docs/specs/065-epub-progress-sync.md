@@ -304,6 +304,7 @@ When a book is imported on mobile, after computing `bookId`, read the matching `
 Web is online-first, so it uses the row endpoints directly (no durable outbox):
 
 - `refreshBooks()`: after loading IndexedDB, call `GET /epub-books`. For each remote row with a local book (`id === bookId`), merge if remote `updated_at` is newer. Keep remote-only rows in a module-level `remoteBooks` map (used only for future import reconciliation).
+  **The pull is bounded (`PROGRESS_PULL_TIMEOUT_MS`, 5 s in `lib/epub-sync.ts`).** The bookshelf renders only after this call returns, and a `fetch` has no timeout of its own: a request the server accepts but never answers (Flask busy, a stalled connection, a token-refresh grant that never returns) left the reader on its loading spinner forever with nothing logged. A timed-out pull is a sync miss, not a reader error — the local positions stay and the next load/open pulls again.
 - `addBook()`: after saving IndexedDB, `PUT /epub-books` with the whole row.
 - `saveLocation()`: keep the immediate IndexedDB write, then a debounced `PUT /epub-books` (~2 s) plus a flush on `visibilitychange`/`pagehide`.
 - `removeBook()`: `DELETE /epub-books/{bookId}` after the local delete.

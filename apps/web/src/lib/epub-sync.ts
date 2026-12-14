@@ -59,6 +59,21 @@ export interface EpubBookUpsert {
 
 const DEBOUNCE_MS = 2000;
 
+/**
+ * How long the progress pull may hold up the reader's first frame (SPEC-065).
+ *
+ * `refreshBooks()` awaits this pull before the bookshelf renders, and a `fetch`
+ * has no timeout of its own. A request the server accepts but never answers —
+ * Flask busy with another request, a stalled connection, or a token refresh
+ * grant that never returns — left the reader on its loading spinner **forever**:
+ * nothing rejects, so nothing is logged, `setInitialized` never runs, and the
+ * only way out is a page reload. The pull is best-effort by contract (the local
+ * library is this device's source of truth), so a stalled pull is a sync miss:
+ * after this long the shelf renders from the local positions and the next
+ * load/open tries again.
+ */
+export const PROGRESS_PULL_TIMEOUT_MS = 5000;
+
 /** bookId → the payload waiting to be sent, plus its timer. */
 const pending = new Map<string, { payload: EpubBookUpsert; timer: ReturnType<typeof setTimeout> }>();
 
@@ -154,9 +169,23 @@ export async function flushProgress(): Promise<void> {
 /** All live rows for the user (optionally one language). */
 export async function fetchProgress(l2?: string): Promise<EpubBookRow[]> {
   const query = l2 ? `?l2=${encodeURIComponent(l2)}` : '';
-  const res = await authenticatedFetch(`${PYTHON_API_URL}/epub-books${query}`, {
-    cache: 'no-store',
-  });
+  let res: Response;
+  try {
+    // Bounded on purpose: the reader's first frame waits for this call (see
+    // PROGRESS_PULL_TIMEOUT_MS). The signal is forwarded by `authenticatedFetch`
+    // to the 401 retry, and to `/auth/refresh`, so the whole grant is covered.
+    res = await authenticatedFetch(`${PYTHON_API_URL}/epub-books${query}`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(PROGRESS_PULL_TIMEOUT_MS),
+    });
+  } catch (err) {
+    // Timeout, or a network error: keep the local positions rather than throwing.
+    log('[LP Web] Progress sync: pull did not complete — keeping the local positions', {
+      l2: l2 ?? 'all',
+      err: String(err),
+    });
+    return [];
+  }
   if (!res.ok) {
     log('[LP Web] Progress sync: fetch failed', { status: res.status });
     return [];

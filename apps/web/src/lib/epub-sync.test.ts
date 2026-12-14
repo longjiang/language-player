@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { toPortableLocation, flushProgress, queueProgress } from './epub-sync';
+import {
+  toPortableLocation,
+  flushProgress,
+  queueProgress,
+  fetchProgress,
+  PROGRESS_PULL_TIMEOUT_MS,
+} from './epub-sync';
 
 // The sync client is a thin wrapper over fetch + a debounce; these tests pin the
 // two things that can silently break the feature: the portable payload shape and
@@ -16,6 +22,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 const payload = (overrides: Record<string, unknown> = {}) => ({
@@ -80,5 +87,34 @@ describe('queueProgress', () => {
     queueProgress(payload({ progress: 0.99 } as Record<string, unknown>));
     await flushProgress();
     expect((calls[0]!.body as Record<string, unknown>).progress).toBeUndefined();
+  });
+});
+
+// The pull is what `refreshBooks()` awaits before the bookshelf renders, so it
+// may never hold the reader's first frame indefinitely: a server that accepts
+// the request and never answers used to leave the page on its spinner forever,
+// with nothing logged and no recovery but a reload.
+describe('fetchProgress', () => {
+  it('bounds the request with a timeout signal', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ books: [] }), { status: 200 })));
+    await fetchProgress('ja');
+    const init = (fetch as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls[0]![1];
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+    expect(PROGRESS_PULL_TIMEOUT_MS).toBeGreaterThan(0);
+    expect(PROGRESS_PULL_TIMEOUT_MS).toBeLessThanOrEqual(10_000);
+  });
+
+  it('falls back to the local positions when the pull is aborted', async () => {
+    const controller = new AbortController();
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal as AbortSignal);
+    vi.stubGlobal('fetch', vi.fn((_url: string, init?: RequestInit) => new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => {
+        reject(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
+      });
+    })));
+
+    const pull = fetchProgress('ja');
+    controller.abort();
+    await expect(pull).resolves.toEqual([]);
   });
 });

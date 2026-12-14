@@ -584,6 +584,14 @@ even express "this file is gone".
   set (e.g. the stored bytes cannot be re-parsed), the error state renders
   *instead of* the "book open, locating the resume point" spinner; the mount
   effect's loading flag is cleared in `finally`.
+- **No spinner may outlive a stalled dependency either.** `finally` only runs
+  when every awaited call settles, so each thing the mount path waits on is
+  bounded: the cross-device progress pull (`GET /epub-books`) aborts after
+  `PROGRESS_PULL_TIMEOUT_MS` (5 s, SPEC-065 § Web implementation) and the shelf
+  then renders from the local library. Before that bound, a request the server
+  accepted but never answered left `/[l1]/[l2]/epub` showing only the loading
+  spinner **forever** — nothing rejected, so nothing was logged, and a reload
+  was the only way out.
 - **A parse failure is not a read failure.** A book that opens but cannot be
   parsed keeps the existing `msg.epub_parse_error` path.
 
