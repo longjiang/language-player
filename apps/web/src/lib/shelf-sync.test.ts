@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  bookUploadCandidates,
   clearUploadFailed,
   getUploadFailure,
   isAvailableOffline,
@@ -132,5 +133,23 @@ describe('upload-failure state (SPEC-130 § States)', () => {
     markUploadFailed('c'.repeat(64), 'server');
     expect(listFailedUploads().map((f) => f.error).sort()).toEqual(['network', 'server']);
     expect(getUploadFailure('d'.repeat(64))).toBeNull();
+  });
+});
+
+describe('bookUploadCandidates', () => {
+  // How a book left local-only before the "Upload failed" state existed gets
+  // another attempt: anything held here and absent from the account's shelf.
+  it('returns local books the account does not have', () => {
+    expect(
+      bookUploadCandidates(['a', 'b', 'c'], ['b']),
+    ).toEqual(['a', 'c']);
+  });
+
+  it('skips books already being retried, and duplicates', () => {
+    expect(bookUploadCandidates(['a', 'a', 'b'], [], ['b'])).toEqual(['a']);
+  });
+
+  it('is empty when everything is on the shelf', () => {
+    expect(bookUploadCandidates(['a', 'b'], ['a', 'b'])).toEqual([]);
   });
 });

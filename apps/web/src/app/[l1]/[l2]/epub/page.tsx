@@ -114,6 +114,8 @@ export default function EpubPage() {
   const router = useRouter();
   const epub = useEpub();
   const shelf = useShelf();
+  /** Stable callback, destructured so the retry-pass effect can depend on it. */
+  const syncLocalOnlyBooks = shelf.syncLocalOnlyBooks;
   const booksFirstEnable = useFirstEnable('books');
   const { setImmersed, registerCloseReader } = useReaderChrome();
   const { tokenizedText } = useSettingsContext();
@@ -306,6 +308,16 @@ export default function EpubPage() {
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // SPEC-130 § Import: a book that is on this device but not on the account gets
+  // another attempt on open — including books imported before the "Upload
+  // failed" state existed. The hook throttles the pass and the server's answer
+  // decides the state (shelf copy, refusal message, or a flagged failure with a
+  // retry on the card).
+  useEffect(() => {
+    if (epub.books.length === 0) return;
+    void syncLocalOnlyBooks(epub.books.map((book) => book.id));
+  }, [epub.books, syncLocalOnlyBooks]);
 
   // Chapter label for the header: nearest preceding TOC entry.
   const chapterLabel = useMemo(() => {

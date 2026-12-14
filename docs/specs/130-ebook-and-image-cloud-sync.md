@@ -754,7 +754,11 @@ Known gaps recorded rather than hidden:
   same entry in the card's action menu, showing `msg.syncing` while it runs), and is retried
   automatically once per open and on `online`. The failure is device state
   (`lp-book-upload-failed`), cleared when an upload succeeds; a plan-limit refusal is *not* a
-  failure and keeps its upgrade message instead. **Mobile books still have no retry UI.**
+  failure and keeps its upgrade message instead. A book left local-only **before** this state
+  existed is still recoverable: on open, any local book that is absent from the account's shelf is
+  re-attempted (throttled, at most 5 per pass), so nothing stays silently unsynced — and the
+  client's answer decides what it becomes (shelf copy, refusal, or a flagged failure).
+  **Mobile books still have no retry UI.**
 - **No per-image availability toggle.** The image reader now lists shelf images this device does
   not hold as cloud cards (tap downloads, and the OCR text comes from the row, so no `/vision`
   call), but "make online only" for a single image has no control yet — the book shelf's action

@@ -19,6 +19,7 @@ import type { ShelfItem } from '@langplayer/shared';
 import { log, logerr } from '@/lib/logger';
 import { loadEpub, saveEpub } from '@/lib/epub-store';
 import {
+  bookUploadCandidates,
   clearUploadFailed,
   downloadShelfFile,
   getUploadFailure,
@@ -38,6 +39,9 @@ import {
 
 /** Automatic upload retries are throttled to one pass a minute (images match). */
 const AUTO_RETRY_THROTTLE_MS = 60_000;
+
+/** One pass uploads at most this many books (each read is a whole book). */
+const BOOK_SYNC_PASS_LIMIT = 5;
 
 export interface UseShelfResult {
   /** Items on the account's shelf, as the server reports them. */
@@ -108,6 +112,12 @@ export interface UseShelfResult {
   retryingUploads: Set<string>;
   /** Retry one book's upload now. Resolves true once it is on the shelf. */
   retryUpload: (sha256: string) => Promise<boolean>;
+  /**
+   * Give local books that are **not** on the account's shelf another chance —
+   * including ones imported before the "Upload failed" state existed. Throttled
+   * (one pass a minute), signed-in only, at most `BOOK_SYNC_PASS_LIMIT` requests.
+   */
+  syncLocalOnlyBooks: (localIds: string[]) => Promise<void>;
   /** Drop this device's copy. The server copy and other devices are untouched. */
   makeOnlineOnly: (item: ShelfItem) => void;
   /** Remove from every device (server + bytes). */
@@ -362,12 +372,19 @@ export function useShelf(): UseShelfResult {
 
   /** Retry every failed upload — once per session, throttled (images do the same). */
   const lastAutoRetryRef = useRef(0);
+  /** Separate throttle for the "not on the shelf yet" pass below. */
+  const lastLocalOnlyPassRef = useRef(0);
   const retryFailedUploads = useCallback(async () => {
     const identity = shelfIdentityRef.current;
     if (identity === null || identity === 'anonymous') return; // no token yet / signed out
     if (Date.now() - lastAutoRetryRef.current < AUTO_RETRY_THROTTLE_MS) return;
+    const failures = listFailedUploads();
+    // Nothing to do must NOT arm the throttle: the "not on the shelf" pass has
+    // its own, and a book left local-only before this state existed has no
+    // failure entry to find.
+    if (failures.length === 0) return;
     lastAutoRetryRef.current = Date.now();
-    for (const failure of listFailedUploads()) {
+    for (const failure of failures) {
       // Sequential: a retry reads the whole book out of IndexedDB.
       await retryUpload(failure.sha256);
     }
@@ -387,6 +404,35 @@ export function useShelf(): UseShelfResult {
     window.addEventListener('online', onOnline);
     return () => window.removeEventListener('online', onOnline);
   }, [retryFailedUploads]);
+
+  /**
+   * Upload the local books the account does not have yet. Covers the books that
+   * were left local-only before the "Upload failed" state existed: the pass
+   * re-uploads them, and the server's answer decides what they are (on the shelf,
+   * a refusal with its upgrade message, or a flagged failure with a retry).
+   */
+  const syncLocalOnlyBooks = useCallback(
+    async (localIds: string[]): Promise<void> => {
+      const identity = shelfIdentityRef.current;
+      if (!loaded || identity === null || identity === 'anonymous') return;
+      if (Date.now() - lastLocalOnlyPassRef.current < AUTO_RETRY_THROTTLE_MS) return;
+      const candidates = bookUploadCandidates(
+        localIds,
+        items.map((item) => item.sha256),
+        inFlight.current,
+      );
+      if (candidates.length === 0) return;
+      lastLocalOnlyPassRef.current = Date.now();
+      log('[LP Web] Shelf: re-uploading books missing from the shelf', {
+        count: Math.min(candidates.length, BOOK_SYNC_PASS_LIMIT),
+        of: candidates.length,
+      });
+      for (const sha256 of candidates.slice(0, BOOK_SYNC_PASS_LIMIT)) {
+        await retryUpload(sha256);
+      }
+    },
+    [loaded, items, retryUpload],
+  );
 
   const syncImage = useCallback(
     async (input: {
@@ -552,6 +598,7 @@ export function useShelf(): UseShelfResult {
     failedUploads,
     retryingUploads,
     retryUpload,
+    syncLocalOnlyBooks,
     makeOnlineOnly,
     removeItem,
   };

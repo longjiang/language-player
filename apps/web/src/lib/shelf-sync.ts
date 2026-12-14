@@ -136,6 +136,32 @@ export function listFailedUploads(): Array<{ sha256: string } & UploadFailure> {
     .sort((a, b) => b.at - a.at);
 }
 
+/**
+ * Books worth (re)uploading: held on this device, **not** on the account's
+ * shelf, and not already being retried.
+ *
+ * This is how a book that was imported before the "Upload failed" state existed
+ * (or while the plan refused it) gets another chance: the next open retries it,
+ * and the answer tells us what it is — a success puts it on the shelf, a refusal
+ * keeps its upgrade message, and anything else marks it *Upload failed* with the
+ * retry affordance. A book already on the shelf never appears here, so the pass
+ * costs one request per unsynced book at most (SPEC-130 § Import).
+ */
+export function bookUploadCandidates(
+  localIds: readonly string[],
+  shelfShas: Iterable<string>,
+  inFlight?: Iterable<string>,
+): string[] {
+  const onShelf = new Set(shelfShas);
+  const busy = new Set(inFlight ?? []);
+  const seen = new Set<string>();
+  return localIds.filter((id) => {
+    if (!id || onShelf.has(id) || busy.has(id) || seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+}
+
 export class ShelfError extends Error {
   status: number;
   code: string | null;
