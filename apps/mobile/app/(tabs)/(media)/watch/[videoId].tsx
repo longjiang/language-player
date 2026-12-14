@@ -465,6 +465,11 @@ export default function WatchScreen() {
     playerRef.current?.seekTo(t);
   }, []);
 
+  const seekFromAi = useCallback((time: number) => {
+    handleSeekToLine(time);
+    setPanelTab('transcript');
+  }, [handleSeekToLine]);
+
   const isSubtitles = playback.transcriptMode === 'subtitles';
 
   // ── Resume playback after the one remaining player remount ──
@@ -564,7 +569,7 @@ export default function WatchScreen() {
         <SubtitleDisplay
           lines={subtitleLines}
           activeLineIndex={activeLineIndex}
-          currentTime={currentTime}
+          currentTime={playback.karaokeMode ? currentTime : 0}
           tokenCache={tokenCache}
           tokenCacheLoaded={tokenCacheLoaded}
           notes={video?.notes}
@@ -578,8 +583,8 @@ export default function WatchScreen() {
         <ScrollView className="flex-1" keyboardShouldPersistTaps="handled">
           <VideoAskAiContent
             videoTitle={video?.title ?? ''}
-            subtitleLines={subtitleLines.map((l) => ({ starttime: l.starttime, l2Line: l.l2Line }))}
-            onSeek={(time) => { handleSeekToLine(time); setPanelTab('transcript'); }}
+            subtitleLines={subtitleLines}
+            onSeek={seekFromAi}
             storageKey={`lp-ask-ai:video:${videoId}`}
           />
         </ScrollView>
@@ -676,7 +681,7 @@ export default function WatchScreen() {
                     overlay
                     lines={subtitleLines}
                     activeLineIndex={activeLineIndex}
-                    currentTime={currentTime}
+                    currentTime={playback.karaokeMode ? currentTime : 0}
                     tokenCache={tokenCache}
                     tokenCacheLoaded={tokenCacheLoaded}
                     notes={video?.notes}
@@ -753,7 +758,7 @@ export default function WatchScreen() {
                   singleLine
                   lines={subtitleLines}
                   activeLineIndex={activeLineIndex}
-                  currentTime={currentTime}
+                  currentTime={playback.karaokeMode ? currentTime : 0}
                   tokenCache={tokenCache}
                   tokenCacheLoaded={tokenCacheLoaded}
                   notes={video?.notes}

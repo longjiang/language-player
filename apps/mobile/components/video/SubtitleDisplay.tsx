@@ -56,7 +56,7 @@ interface SubtitleDisplayProps {
   videoTitle?: string;
 }
 
-export function SubtitleDisplay({ lines, activeLineIndex, currentTime, tokenCache, tokenCacheLoaded, onSeekToLine, notes, highlightTerms, defaultLine, singleLine = false, singlelineTextScale = SINGLELINE_TEXT_SCALE, overlay = false, youtubeId, videoTitle }: SubtitleDisplayProps) {
+export const SubtitleDisplay = React.memo(function SubtitleDisplay({ lines, activeLineIndex, currentTime, tokenCache, tokenCacheLoaded, onSeekToLine, notes, highlightTerms, defaultLine, singleLine = false, singlelineTextScale = SINGLELINE_TEXT_SCALE, overlay = false, youtubeId, videoTitle }: SubtitleDisplayProps) {
   const { l1Lang, l2Lang } = useLanguage();
   const t = useT();
   const { display, playback, tokenizedText, getL2 } = useSettingsContext();
@@ -238,69 +238,14 @@ export function SubtitleDisplay({ lines, activeLineIndex, currentTime, tokenCach
           }
 
           return (
-            <Pressable
-              onPress={() => {
-                log(`[LP Mobile] [subs-multiline] row press → seek ${item.starttime} text="${item.l2Line.slice(0, 40)}"`);
-                onSeekToLine?.(item.starttime);
-              }}
-              className={`rounded-lg px-3 py-2 mb-1 ${isActive ? 'bg-primary/10 border border-primary/30' : ''}`}
-            >
-              <TextActionMenu
-                className="w-full"
-                text={item.l2Line}
-                l2Code={l2Lang.code}
-                l1Code={baseCode(l1Lang.code)}
-              >
-                <View className="w-full flex-col">
-                  <View className="w-full">
-                    <TokenizedText
-                      alignWithActionMenu
-                      text={item.l2Line}
-                      l2Code={l2Lang.code}
-                      tokenCache={tokenCache}
-                      tokenCacheLoaded={tokenCacheLoaded}
-                      karaokeProgress={karaokeProgress}
-                      highlightTerms={highlightTerms}
-                      notes={notes}
-                      subtitleContext={{
-                        lines, index,
-                        limit: isPro ? Infinity : FREE_TRANSCRIPT_LINES,
-                        notes: !!notes?.length,
-                      }}
-                      textScale={1}
-                      // Per-line attribution for a saved word — see the
-                      // single-line call above (SPEC-066 §Card front).
-                      ctx={{ starttime: item.starttime, youtube_id: youtubeId, videoTitle }}
-                      // NOTE: selectionDictionary is intentionally OFF here.
-                      // It routes the text through the native paragraph
-                      // (RubyTextParagraphView), whose tap handler maps an
-                      // empty-space tap (past the last glyph) to the LAST
-                      // token, opening the last word's popup instead of
-                      // seeking the line. With per-token pressables the
-                      // empty-space tap bubbles to the row's seek Pressable,
-                      // while word taps still open the dictionary. So native
-                      // drag-select lives only on the single-line subtitles,
-                      // not the multiline transcript.
-                    />
-                  </View>
-                  {item.l1Line ? (
-                    <Text
-                      className="w-full text-left text-sm text-muted-foreground"
-                      style={{
-                        fontSize: translationFactor * 16 * zoomRem,
-                        lineHeight: translationHeight,
-                        // Web transcript rows use a small gap (gap-y-2 = 8px);
-                        // the old value was a full L2 line pitch (16 × zoom ×
-                        // leading ≈ 26px). Match web, scaled by zoom.
-                        marginTop: Math.ceil(8 * zoomRem),
-                      }}
-                    >
-                      {renderInlineMarkdown(item.l1Line, { markBold: true })}
-                    </Text>
-                  ) : null}
-                </View>
-              </TextActionMenu>
-            </Pressable>
+            <TranscriptRow
+              item={item} index={index} lines={lines} isActive={isActive} isPro={isPro}
+              l1Code={baseCode(l1Lang.code)} l2Code={l2Lang.code}
+              karaokeProgress={karaokeProgress} onSeekToLine={onSeekToLine}
+              tokenCache={tokenCache} tokenCacheLoaded={tokenCacheLoaded}
+              notes={notes} highlightTerms={highlightTerms} youtubeId={youtubeId} videoTitle={videoTitle}
+              translationFactor={translationFactor} translationHeight={translationHeight} zoomRem={zoomRem}
+            />
           );
         }}
         ListFooterComponent={!isPro && displayLines.length > FREE_TRANSCRIPT_LINES ? (
@@ -312,4 +257,94 @@ export function SubtitleDisplay({ lines, activeLineIndex, currentTime, tokenCach
       />
     </View>
   );
-}
+});
+
+type TranscriptRowProps = Pick<SubtitleDisplayProps,
+  'lines' | 'onSeekToLine' | 'tokenCache' | 'tokenCacheLoaded' | 'notes' |
+  'highlightTerms' | 'youtubeId' | 'videoTitle'
+> & {
+  item: SubtitleSyncedLine;
+  index: number;
+  isActive: boolean;
+  isPro: boolean;
+  l1Code: string;
+  l2Code: string;
+  karaokeProgress?: number;
+  translationFactor: number;
+  translationHeight: number;
+  zoomRem: number;
+};
+
+// Keep the per-word context objects inside the memo boundary. Only the
+// active row receives changing karaoke progress on playback ticks.
+const TranscriptRow = React.memo(function TranscriptRow({
+  item, index, lines, isActive, isPro, l1Code, l2Code, karaokeProgress,
+  onSeekToLine, tokenCache, tokenCacheLoaded, notes, highlightTerms,
+  youtubeId, videoTitle, translationFactor, translationHeight, zoomRem,
+}: TranscriptRowProps) {
+  return (
+    <Pressable
+      onPress={() => {
+        log(`[LP Mobile] [subs-multiline] row press → seek ${item.starttime} text="${item.l2Line.slice(0, 40)}"`);
+        onSeekToLine?.(item.starttime);
+      }}
+      className={`rounded-lg px-3 py-2 mb-1 ${isActive ? 'bg-primary/10 border border-primary/30' : ''}`}
+    >
+      <TextActionMenu
+        className="w-full"
+        text={item.l2Line}
+        l2Code={l2Code}
+        l1Code={l1Code}
+      >
+        <View className="w-full flex-col">
+          <View className="w-full">
+            <TokenizedText
+              alignWithActionMenu
+              text={item.l2Line}
+              l2Code={l2Code}
+              tokenCache={tokenCache}
+              tokenCacheLoaded={tokenCacheLoaded}
+              karaokeProgress={karaokeProgress}
+              highlightTerms={highlightTerms}
+              notes={notes}
+              subtitleContext={{
+                lines, index,
+                limit: isPro ? Infinity : FREE_TRANSCRIPT_LINES,
+                notes: !!notes?.length,
+              }}
+              textScale={1}
+              // Per-line attribution for a saved word — see the
+              // single-line call above (SPEC-066 §Card front).
+              ctx={{ starttime: item.starttime, youtube_id: youtubeId, videoTitle }}
+              // NOTE: selectionDictionary is intentionally OFF here.
+              // It routes the text through the native paragraph
+              // (RubyTextParagraphView), whose tap handler maps an
+              // empty-space tap (past the last glyph) to the LAST
+              // token, opening the last word's popup instead of
+              // seeking the line. With per-token pressables the
+              // empty-space tap bubbles to the row's seek Pressable,
+              // while word taps still open the dictionary. So native
+              // drag-select lives only on the single-line subtitles,
+              // not the multiline transcript.
+            />
+          </View>
+          {item.l1Line ? (
+            <Text
+              className="w-full text-left text-sm text-muted-foreground"
+              style={{
+                fontSize: translationFactor * 16 * zoomRem,
+                lineHeight: translationHeight,
+                // Web transcript rows use a small gap (gap-y-2 = 8px);
+                // the old value was a full L2 line pitch (16 × zoom ×
+                // leading ≈ 26px). Match web, scaled by zoom.
+                marginTop: Math.ceil(8 * zoomRem),
+              }}
+            >
+              {renderInlineMarkdown(item.l1Line, { markBold: true })}
+            </Text>
+          ) : null}
+        </View>
+      </TextActionMenu>
+    </Pressable>
+  );
+});

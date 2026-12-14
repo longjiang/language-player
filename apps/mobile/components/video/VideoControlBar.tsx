@@ -212,7 +212,7 @@ export function VideoControlBar({
         <Pressable
           onPress={onPreviousVideo}
           disabled={!hasPreviousVideo || !onPreviousVideo}
-          className={`rounded p-2 ${!hasPreviousVideo || !onPreviousVideo ? 'opacity-30' : ''}`}
+          className={`rounded p-2 ${!hasPreviousVideo || !onPreviousVideo ? 'opacity-30' : 'active:bg-muted'}`}
         >
           <SkipBack size={18} color={ICON_MUTED} />
         </Pressable>
@@ -261,7 +261,7 @@ export function VideoControlBar({
         <Pressable
           onPress={onNextVideo}
           disabled={!hasNextVideo || !onNextVideo}
-          className={`rounded p-2 ${!hasNextVideo || !onNextVideo ? 'opacity-30' : ''}`}
+          className={`rounded p-2 ${!hasNextVideo || !onNextVideo ? 'opacity-30' : 'active:bg-muted'}`}
         >
           <SkipForward size={18} color={ICON_MUTED} />
         </Pressable>

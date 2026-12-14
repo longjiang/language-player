@@ -11,7 +11,6 @@ import { router } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import type { YouTubeVideo } from '@langplayer/shared';
 import {
-  QueueManager,
   getGlobalQueueManager,
   type QueueType,
   type QueueState,
@@ -38,6 +37,7 @@ interface VideoPlayerContextValue {
   /** Restore a persisted queue whose current video matches `videoId` (i.e. the
    *  queue survives a page refresh / cold link). Resolves true if restored. */
   restoreQueueIfCurrent: (videoId: string) => Promise<boolean>;
+  playQueueItem: (youtubeId: string) => void;
   playNext: () => void;
   playPrevious: () => void;
   ensureQueue: (video: YouTubeVideo) => void;
@@ -75,13 +75,18 @@ export function VideoPlayerProvider({ children }: { children: ReactNode }) {
     });
   }, [loadPersistedQueue]);
 
-  const persist = useCallback(
-    (videoYoutubeId?: string) => {
-      const snapshot = qm.getSnapshot(videoYoutubeId ?? '');
-      void SecureStore.setItemAsync(QUEUE_STORAGE_KEY, JSON.stringify(snapshot));
-    },
-    [qm],
-  );
+  // Never stringify the whole queue on the tap path. Superseded positions
+  // can be discarded before the next idle period.
+  useEffect(() => {
+    if (!queueState.currentVideo) return;
+    persistedQueueRef.current = queueState;
+    const task = requestIdleCallback(() => {
+      void SecureStore.setItemAsync(QUEUE_STORAGE_KEY, JSON.stringify(queueState)).catch(() => {
+        // Persistence is best effort, as on restore.
+      });
+    }, { timeout: 1000 });
+    return () => cancelIdleCallback(task);
+  }, [queueState]);
 
   const setQueue = useCallback(
     (
@@ -92,9 +97,8 @@ export function VideoPlayerProvider({ children }: { children: ReactNode }) {
     ) => {
       qm.setVideoAndQueue(video, queue, queueType, metadata);
       setQueueState(qm.getSnapshot(video.youtube_id));
-      persist(video.youtube_id);
     },
-    [qm, persist],
+    [qm],
   );
 
   const playVideo = useCallback(
@@ -106,29 +110,29 @@ export function VideoPlayerProvider({ children }: { children: ReactNode }) {
     ) => {
       qm.setVideoAndQueue(video, queue, queueType, metadata);
       setQueueState(qm.getSnapshot(video.youtube_id));
-      persist(video.youtube_id);
       router.push(`/(tabs)/(media)/watch/${video.youtube_id}?queueType=${queueType}` as any);
     },
-    [qm, persist],
+    [qm],
   );
+
+  // A queue is one watch session. Pushing here retains every previous
+  // transcript and its context subscriptions under the current screen.
+  const playQueueItem = useCallback((youtubeId: string) => {
+    const snapshot = qm.getSnapshot(youtubeId);
+    if (!snapshot.currentVideo || youtubeId === queueState.currentVideo?.youtube_id) return;
+    router.replace(`/(tabs)/(media)/watch/${youtubeId}?queueType=${snapshot.queueType}` as any);
+    setQueueState(snapshot);
+  }, [qm, queueState.currentVideo]);
 
   const playNext = useCallback(() => {
     const next = qm.getNext(queueState.currentVideo?.youtube_id ?? '');
-    if (next) {
-      setQueueState(qm.getSnapshot(next.youtube_id));
-      persist(next.youtube_id);
-      router.push(`/(tabs)/(media)/watch/${next.youtube_id}?queueType=${qm.queueType}` as any);
-    }
-  }, [qm, queueState.currentVideo, persist]);
+    if (next) playQueueItem(next.youtube_id);
+  }, [qm, queueState.currentVideo, playQueueItem]);
 
   const playPrevious = useCallback(() => {
     const prev = qm.getPrevious(queueState.currentVideo?.youtube_id ?? '');
-    if (prev) {
-      setQueueState(qm.getSnapshot(prev.youtube_id));
-      persist(prev.youtube_id);
-      router.push(`/(tabs)/(media)/watch/${prev.youtube_id}?queueType=${qm.queueType}` as any);
-    }
-  }, [qm, queueState.currentVideo, persist]);
+    if (prev) playQueueItem(prev.youtube_id);
+  }, [qm, queueState.currentVideo, playQueueItem]);
 
   const restoreQueueIfCurrent = useCallback(
     async (videoId: string): Promise<boolean> => {
@@ -147,15 +151,14 @@ export function VideoPlayerProvider({ children }: { children: ReactNode }) {
     if (qm.findIndex(video.youtube_id) >= 0) return;
     qm.setVideoAndQueue(video, [video], 'recommended');
     setQueueState(qm.getSnapshot(video.youtube_id));
-    persist(video.youtube_id);
-  }, [qm, persist]);
+  }, [qm]);
 
   const hasNext = !!queueState.currentVideo && qm.getNext(queueState.currentVideo.youtube_id) !== null;
   const hasPrevious = !!queueState.currentVideo && qm.getPrevious(queueState.currentVideo.youtube_id) !== null;
 
   return (
     <VideoPlayerContext.Provider
-      value={{ queueState, playVideo, setQueue, restoreQueueIfCurrent, playNext, playPrevious, ensureQueue, hasNext, hasPrevious }}
+      value={{ queueState, playVideo, playQueueItem, setQueue, restoreQueueIfCurrent, playNext, playPrevious, ensureQueue, hasNext, hasPrevious }}
     >
       {children}
     </VideoPlayerContext.Provider>

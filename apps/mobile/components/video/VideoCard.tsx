@@ -33,6 +33,7 @@ interface VideoCardProps {
   layout?: 'card' | 'list';
   /** When provided, tapping the card starts the video in this queue. */
   videos?: YouTubeVideo[];
+  onQueueSelect?: (youtubeId: string) => void;
   queueType?: QueueType;
   isActive?: boolean;
   /** Optional testID override. When set, this replaces the auto-generated video-card-{youtube_id}. */
@@ -68,7 +69,7 @@ function formatViews(views: number | undefined): string {
   return String(views);
 }
 
-export function VideoCard({ video, layout = 'card', videos, queueType = 'recommended', isActive = false, testID: testIDOverride, showActionsMenu = true }: VideoCardProps) {
+export function VideoCard({ video, layout = 'card', videos, onQueueSelect, queueType = 'recommended', isActive = false, testID: testIDOverride, showActionsMenu = true }: VideoCardProps) {
   const t = useT();
   const { l1Lang, l2Lang } = useLanguage();
   const { playVideo } = useVideoPlayer();
@@ -129,6 +130,7 @@ export function VideoCard({ video, layout = 'card', videos, queueType = 'recomme
   };
 
   const handlePress = () => {
+    if (onQueueSelect) return onQueueSelect(video.youtube_id);
     if (videos && videos.length > 0) {
       playVideo(video, videos, queueType);
       return;

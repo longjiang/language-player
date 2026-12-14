@@ -28,7 +28,7 @@ interface VideoAskAiContentProps {
  * response. The subtitle transcript is preloaded as context for both the
  * preset prompts (`contentKey: 'text'`) and free-form questions.
  */
-export function VideoAskAiContent({ videoTitle, subtitleLines, onSeek, storageKey }: VideoAskAiContentProps) {
+export const VideoAskAiContent = React.memo(function VideoAskAiContent({ videoTitle, subtitleLines, onSeek, storageKey }: VideoAskAiContentProps) {
   const context = useMemo(
     () =>
       formatSubtitleContext(
@@ -55,4 +55,4 @@ export function VideoAskAiContent({ videoTitle, subtitleLines, onSeek, storageKe
       }}
     />
   );
-}
+});
