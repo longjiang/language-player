@@ -1,6 +1,6 @@
 # SPEC-141 frozen evaluation protocol — Spanish
 
-- **Status**: Stages 0–7 measured, 2026-12-14 (labels third-pass machine reviewed; results opened at Stage 7; no human Spanish-speaker review yet)
+- **Status**: Stages 0–7 measured, 2026-12-14 (labels third-pass machine reviewed; the human-review gate was closed by the owner on 2026-12-14; results opened at Stage 7)
 - **Governs**: [SPEC-141](141-spanish-subtitle-lemmatization.md) Stages 0–1
 - **Related**: [SPEC-139](139-lemma-validation-and-multi-analysis.md),
   [SPEC-132](132-popup-dictionary-all-lemmas.md),
@@ -127,10 +127,11 @@ learner get when tapping this token in this cue?**
   `other`), ordered `lemmas`, `alternatives`, `confidence` and a short note.
 
 **Caveat (recorded in the manifest):** all three passes and the adjudication
-are machine-assisted, not independent human Spanish speakers. No human
-Spanish-speaker review has happened; the labels are marked
-`machine-reviewed-labels`. Stage 7 results should still be confirmed by a human
-reviewer before being treated as final.
+are machine-assisted, not independent human Spanish speakers; the labels are
+marked `machine-reviewed-labels`. The **human-review gate was closed by the
+owner on 2026-12-14**, accepting the labels as final for this evaluation
+without a native-speaker pass. This is recorded as an owner decision, not as
+human review.
 
 ### Label definitions
 
@@ -362,8 +363,9 @@ offline publication is authorized by Stage 1.
    throughput under the 4×4 gthread gunicorn shape are unmeasured (B7 gap);
    measure before Stage 4 activation.
 2. **Label quality** — third-pass machine-reviewed labels (94.4% two-pass
-   agreement, 1,042 confirmed / 17 corrected), still not human Spanish-speaker
-   review. Human adjudication is required before Stage 7 results are final.
+   agreement, 1,042 confirmed / 17 corrected), not human Spanish-speaker
+   review. The owner closed the human-review gate on 2026-12-14 and accepted
+   them as final for this evaluation; the provenance caveat remains.
 3. **Single machine** — all latency numbers are from one macOS host with the
    local Flask server; the production host is not replicated.
 4. **Cache behaviour** — the cold HTTP path measures Supabase cache round trips;
@@ -454,9 +456,10 @@ The corpus is regenerated with `python3.10 eval/spanish/enclitic_parity.py`
 ## 13. Stage 7 results (2026-12-14)
 
 Harness `eval/spanish/evaluate_heldout.py`; results
-`eval/spanish/results/holdout-eval.json`. **Not final:** the 1,059 labels are
-machine-reviewed (two passes + adjudication + third review pass) and still
-need human Spanish-speaker review.
+`eval/spanish/results/holdout-eval.json`. The 1,059 labels are machine-reviewed
+(two passes + adjudication + third review pass); the human-review gate was
+closed by the owner on 2026-12-14, accepting them as final for this
+evaluation.
 
 | Arm | First entry | Any entry | Invented targets | False verb | Boundary errors |
 |---|---:|---:|---:|---:|---:|

@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- **Status**: Stages 0–7 complete, 2026-12-14 (labels machine-reviewed by a third pass; no human Spanish-speaker review yet; deployment/device gaps listed at the end). Engine decision: retain spaCy. Protocol, measurements and budgets: [141-evaluation-protocol.md](141-evaluation-protocol.md).
+- **Status**: Stages 0–7 complete, 2026-12-14 (labels machine-reviewed by a third pass; the human-review gate was closed by the owner on 2026-12-14; deployment/device gaps listed at the end). Engine decision: retain spaCy. Protocol, measurements and budgets: [141-evaluation-protocol.md](141-evaluation-protocol.md).
 - **Phase**: Phase 4 — Dictionary
 - **Scope**: Spanish analysis in Flask, cached video reads, offline exports and popup verification
 - **Extends** [SPEC-139](139-lemma-validation-and-multi-analysis.md) and [SPEC-132](132-popup-dictionary-all-lemmas.md). Preserve [ADR-0029](../adr/0029-registry-single-source-of-truth.md) and the ordered lemma contract in [ARCH-016](../arch/016-server-tokenization.md).
@@ -589,9 +589,10 @@ Harness: `zerotohero-python-server` `c6eae52` (Stage 0) and `3dce6fe`
 - Two independent cue-only label passes agreed on 1,000/1,059 targets (94.4%);
   59 disagreements were adjudicated. A third independent review pass then
   checked all 1,059 labels with the current label in view: 1,042 confirmed,
-  17 corrected, 2 reviewer suggestions rejected by the coordinator. Labels are
-  **machine-reviewed, not human-reviewed** — no Spanish-speaker review has
-  happened yet.
+  17 corrected, 2 reviewer suggestions rejected by the coordinator. The labels
+  are machine-reviewed; the **human-review gate was closed by the owner on
+  2026-12-14** (accepted as final for this evaluation without a native-speaker
+  pass), recorded here as an explicit decision.
 - Baseline on the frozen 300-cue workload: in-process single cue p50
   0.87–1.14 ms and batch 0.24–0.27 ms/cue; HTTP single cue 232.7 ms cold
   (per-text cache miss) versus 1.28 ms warm, batch 300 lines 64.9–67.6 ms,
@@ -836,8 +837,9 @@ Server `d9319dd` (third review pass + re-evaluation); harness
 `eval/spanish/evaluate_heldout.py`; results
 `eval/spanish/results/holdout-eval.json`. Labels are the machine-reviewed
 labels from Stage 0 (two passes at 94.4% agreement, 59 adjudicated, third
-review pass: 1,042 confirmed / 17 corrected / 2 suggestions rejected);
-**these results remain non-final until a human Spanish-speaker review**.
+review pass: 1,042 confirmed / 17 corrected / 2 suggestions rejected). The
+owner closed the human-review gate on 2026-12-14, accepting these labels as
+final for this evaluation.
 
 Three arms on the 1,059 frozen targets (52 videos). Applicability: the expected
 primary lemma has a dictionary head in the frozen snapshot (966 targets; the
