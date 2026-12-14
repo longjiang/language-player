@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- **Status**: Stages 0–7 complete, 2026-12-14 (labels machine-reviewed by a third pass; the human-review gate was closed by the owner; deployment-shape, iPad and extension verification completed; only production-host replication remains). Engine decision: retain spaCy. Protocol, measurements and budgets: [141-evaluation-protocol.md](141-evaluation-protocol.md).
+- **Status**: Stages 0–7 complete, 2026-12-14 (labels machine-reviewed by a third pass; the human-review gate was closed by the owner; deployment-shape, iPad, extension and production-host verification completed). Deployed to production on 2026-12-14 via ARCH-029 § 3.5 (artifacts built on the host; gunicorn restarted). Engine decision: retain spaCy. Protocol, measurements and budgets: [141-evaluation-protocol.md](141-evaluation-protocol.md).
 - **Phase**: Phase 4 — Dictionary
 - **Scope**: Spanish analysis in Flask, cached video reads, offline exports and popup verification
 - **Extends** [SPEC-139](139-lemma-validation-and-multi-analysis.md) and [SPEC-132](132-popup-dictionary-all-lemmas.md). Preserve [ADR-0029](../adr/0029-registry-single-source-of-truth.md) and the ordered lemma contract in [ARCH-016](../arch/016-server-tokenization.md).
@@ -819,11 +819,13 @@ Verified:
   search and video scoring are server-side and untouched; one token emits one
   base lemma, so alternatives are not counted as extra occurrences.
 
-Remaining gaps after the 2026-12-14 closure:
+Remaining points after the 2026-12-14 closure (production also verified):
 
-- Production-host replication: the gunicorn measurement, iPad check and
-  extension popup check ran locally on one macOS host; the production Linux
-  host was not exercised.
+- Production Linux host measured (3 workers × 4 threads, no recycle): B7 pass
+  with resolver PSS +1.2 MB/worker and 75.4 MB aggregate upper bound; 734
+  req/s, p95 23.2 ms; B10 warm 300-line batch 101–116 ms is marginally above
+  the 100 ms budget; isolated single-word `unirte` is PROPN-tagged and kept
+  by the proper-name safeguard (see protocol §14).
 - Everything else from the original list was completed on 2026-12-14:
   - deployment-shape gunicorn 4×4 (B7): 4 warm workers at 581.6–603.5 MB RSS,
     p95 8.03 ms, 1,983 req/s at 8 clients, recycle after 4,192 requests,

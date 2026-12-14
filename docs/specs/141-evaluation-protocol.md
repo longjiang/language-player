@@ -360,13 +360,12 @@ offline publication is authorized by Stage 1.
 
 ## 9. Known gaps
 
-1. **Deployment measurement** — measured locally on 2026-12-14 under the
-   4×4 gthread gunicorn shape (see §14): 4 workers at 581.6–603.5 MB RSS
-   each, aggregate 2,368.0 MB; 1,983 req/s at 8 clients, p95 8.03 ms;
-   recycle observed after 4,192 requests; resolver adds 0.6 MB physical
-   footprint per worker plus the 71.8 MB shared read-only index (aggregate
-   upper bound 74.2 MB ≤ 96 MB, B7 pass). The production Linux host is still
-   not replicated; the local macOS run needs a fork-safety measurement flag.
+1. **Deployment measurement** — measured locally (4×4 gthread, 0.6 MB
+   resolver footprint/worker, 1,983 req/s, p95 8.03 ms, recycle after 4,192
+   requests) and replicated on production Linux (3 workers × 4 threads, 734
+   req/s, p95 23.2 ms, resolver PSS +1.2 MB/worker, aggregate upper bound
+   75.4 MB ≤ 96 MB). B10 batch is marginally above 100 ms on the production
+   host (101–116 ms warm); see §14.
 2. **Label quality** — third-pass machine-reviewed labels (94.4% two-pass
    agreement, 1,042 confirmed / 17 corrected), not human Spanish-speaker
    review. The owner closed the human-review gate on 2026-12-14 and accepted
@@ -486,10 +485,12 @@ evaluation.
 - Engine decision: **retain spaCy**. The Stanza gain is below B17, harm is
   higher, false promotions and boundary errors are worse, and cost is an order
   of magnitude higher. No registry change (ADR-0029).
-- Open gaps: production-host replication only; the deployment-shape
-  gunicorn measurement (B7), on-device iPad check, extension popup and full
+- Open gaps: none blocking; the deployment-shape gunicorn measurement (B7),
+  production-host replication, on-device iPad check, extension popup and full
   mobile tokenizer-eval corpus were completed on 2026-12-14 (see §14), and
-  the owner closed the human-review gate.
+  the owner closed the human-review gate. Two observations remain recorded
+  rather than fixed: B10 warm batch on production is marginally over 100 ms,
+  and isolated `unirte` is kept by the PROPN safeguard.
 
 ---
 
@@ -545,5 +546,34 @@ Other closure checks (2026-12-14):
 - **Human-review gate:** closed by the owner on 2026-12-14; the provenance
   caveat (machine review) remains.
 
-Remaining limitation: all measurements are on one macOS host (8 CPUs); the
-production Linux host is not replicated.
+### Production replication (2026-12-14)
+
+Production (`https://pythonvps.zerotohero.ca`, DreamHost VPS checkout
+`/home/dh_rqe96h/zerotohero-python`, commit `f76c4a7`) was verified after
+building the two generated artifacts on the host and restarting gunicorn via
+`systemctl --user restart gunicorn` (ARCH-029 § 3.5). The live unit runs
+**3 gthread workers × 4 threads**, no `max_requests` (no worker recycle) —
+different from the `gunicorn.conf.py` 4×4 / `max_requests=1000` shape assumed
+in earlier local measurements.
+
+| Production check | Result |
+|---|---|
+| Live acceptance cases (curl) | `sacas` contrasts correctly ranked; `desayunamos → desayunar VERB`; `unirte a nuestra membresía → unirse, unir` |
+| Batch endpoint | matches single-cue output |
+| Cached video (`/lemmatize-video-normalized`, 231 lines, warm) | 260 ms |
+| Resolver artifacts loaded in all workers | `spanish-candidates-es.sqlite` open in all 3 worker processes; candidate digest `37b3546e…`, heads snapshot 160,412 keys (`5cc3e446…`) |
+| Worker memory after warm | RSS 1,062 / 1,193 / 1,234 MB; PSS 864 / 1,000 / 1,034 MB (aggregate PSS 2,898 MB, RSS 3,490 MB); mostly spaCy |
+| Resolver added memory (in-process PSS, 5 runs) | **1.2 MB median per worker**; SPEC-139 delta 33 MB; aggregate upper bound 3×1.2 + 71.8 MB shared index = **75.4 MB ≤ 96 MB → B7 pass** |
+| Warm single-cue, 600 requests, 8 clients | **734 req/s**, p50 9.4 ms, p95 23.2 ms, 0 errors |
+| Warm batch, 300 lines (after cache warm) | 101–116 ms — **marginally above the 100 ms B10 budget** on this host (local 8-CPU measurement was 81–88 ms) |
+| First batch (many uncached lines, first run) | 5,022 ms (cold Supabase cache writes) |
+| Public HTTPS end-to-end (cached request) | ~136–142 ms including proxy/network |
+
+Observations to carry forward: B10 is marginally exceeded on the production
+VPS; the isolated single-word cue `unirte` is tagged PROPN by spaCy and is
+preserved by the proper-name safeguard (`unirte` returned unchanged), while
+the membership/context cues pass. No code change was made for either in this
+verification.
+
+Remaining limitation: only the production host was exercised for this
+replication; no other environment (e.g. a staging clone) exists.

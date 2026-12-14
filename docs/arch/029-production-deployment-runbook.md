@@ -388,6 +388,55 @@ systemctl --user restart gunicorn
 No cache cleanup is needed on rollback either; the old raw caches were never
 modified.
 
+### 3.5 Spanish resolver artifacts (SPEC-141)
+
+The resolver code ships in git; two generated artifacts do **not** and must be
+built on the host against its own data:
+
+- `data/spanish-candidates-es.sqlite` (from the Spanish TSV, reviewed
+  corrections and participle data) — `scripts/build_spanish_candidates.py`
+- `data/spanish-verb-heads.bin` (verb heads from the host's
+  `data/dictionaries.db`, bound to the candidate digest and the dictionary
+  size/mtime/WAL revision) — `spanish_heads.py`
+
+```bash
+cd /home/dh_rqe96h/zerotohero-python
+git pull
+venv/bin/python scripts/build_spanish_candidates.py --report /tmp/spanish-candidates-index.json
+venv/bin/python scripts/build_spanish_candidates.py --verify
+venv/bin/python spanish_heads.py
+systemctl --user restart gunicorn
+```
+
+Run `spanish_heads.py` after the candidate build; it prints the snapshot meta
+(`candidates` must equal the candidate index `content_sha256`). The restart is
+required even when the artifacts were already present: each worker caches a
+missing/failed resolver as "unavailable" for its lifetime (`_resolver()`
+lru_cache). Both files are gitignored; no `pip install`, cache purge or
+migration is needed. Without them the resolver fails open and returns the
+SPEC-139 output only (the symptom is `unirte → unirte`, `desayunamos →
+desayunamo` on the live API).
+
+Verify on the host with **curl** (the gate in front of the API answers 403 to
+Python `urllib`'s User-Agent):
+
+```bash
+# unirte a nuestra membresía -> unirse VERB, unir VERB
+# Por la mañana desayunamos ... -> desayunar VERB
+# ¿Dónde lo sacas? -> sacar first; Las sacas de correo -> saca first
+curl -s https://pythonvps.zerotohero.ca/lemmatize-normalized   -H 'Content-Type: application/json'   -d '{"text":"unirte a nuestra membresía.","l2":"es"}'
+```
+
+Live process shape (systemd user unit `gunicorn.service`): `--workers 3
+--worker-class=gthread --threads=4`, no `max_requests` (so no worker recycle),
+preload off. The `gunicorn.conf.py` defaults (4 workers,
+`max_requests=1000`) are not what the unit runs — quote the live shape when
+comparing budgets.
+
+Rollback: check out the previous commit and `systemctl --user restart
+gunicorn`; the generated artifacts are ignored by the old code and no cache or
+saved-word migration is involved.
+
 ---
 
 ## 4. Apple App Store (iOS)
