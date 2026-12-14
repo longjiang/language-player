@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- **Status**: Stages 0–1 complete, 2026-12-13; Stage 2 not started. Protocol, measurements and budgets: [141-evaluation-protocol.md](141-evaluation-protocol.md).
+- **Status**: Stages 0–2 complete, 2026-12-14; Stage 3 in progress. Protocol, measurements and budgets: [141-evaluation-protocol.md](141-evaluation-protocol.md).
 - **Phase**: Phase 4 — Dictionary
 - **Scope**: Spanish analysis in Flask, cached video reads, offline exports and popup verification
 - **Extends** [SPEC-139](139-lemma-validation-and-multi-analysis.md) and [SPEC-132](132-popup-dictionary-all-lemmas.md). Preserve [ADR-0029](../adr/0029-registry-single-source-of-truth.md) and the ordered lemma contract in [ARCH-016](../arch/016-server-tokenization.md).
@@ -613,3 +613,34 @@ Harness: `zerotohero-python-server` `c6eae52` (Stage 0) and `3dce6fe`
 - `irse`/`venirse` are absent from the frozen dictionary snapshot; the
   "no speculative pronominal primary" rule must be testable with controlled
   head snapshots (Stage 3).
+
+## Stage 2 results (2026-12-14)
+
+Backend `277a0d8` adds `spanish_morphology.py` and `spanish_resolver.py`.
+Batch the keys from `discovery_keys` through Stage 1, then supply each raw
+token and its SPEC-139 corrected copy to `resolve`. Ranking and rendering
+are separate. No endpoint or offline table uses this path yet.
+
+- Evidence comes from the existing TSV and project-authored conjugation
+  rules and irregular tables. No new lexicon or runtime dependency.
+  The TSV must attest the host relation or the corresponding vosotros
+  command for infinitives and voseo. An unavailable relation disables
+  that recovery. Reviewed SPEC-139 answers remain available.
+- Validate productive second-person singular and first-person plural
+  present forms and retain the competing preterite where applicable.
+  This is a subset of Spanish morphology. Other finite forms, stem changes
+  and unsupported commands are left to the existing pipeline.
+- For attached forms, verify infinitives, regular and selected irregular
+  gerunds, selected affirmative commands including voseo and the special
+  *vamos + nos* contraction. Require NFC/casefold reattachment including
+  written stress, with the reviewed *CONCEDELES* exception. See the
+  [RAE orthography appendix](https://www.rae.es/diccionario-estudiante/docs/ortografia.pdf)
+  on attached pronouns and voseo. Unaccented *unirselo* fails spelling.
+  Accented *unírselo* can pass. Chain shape alone cannot prove sense.
+- Local model checks also found *suscribiéndotar* and *vámono*. Regression
+  tests cover those predictions, missing data, ambiguity, names, repeated
+  correction, the reviewed additions and both spellings of *Concédeles*.
+
+Run in the backend with
+`python3.10 -m pytest -q test_spanish_resolver.py test_spanish_candidates.py test_lemma_corrections.py`
+(92 passed). No held-out targets or labels were accessed.
