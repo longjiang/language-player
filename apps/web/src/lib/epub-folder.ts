@@ -17,6 +17,19 @@ export interface EpubFolderFile {
   file: File;
 }
 
+/** A dropped directory, flattened into zip paths plus its own name. */
+export interface EpubFolderDrop {
+  files: EpubFolderFile[];
+  /**
+   * The dropped directory's own name — the book's name.
+   *
+   * It cannot be recovered from the flattened paths: those are relative to the
+   * dropped directory (so `mimetype` stays at the zip root), which is why the
+   * name has to come from the entry itself.
+   */
+  folderName: string;
+}
+
 interface EntryLike {
   isFile: boolean;
   isDirectory: boolean;
@@ -66,10 +79,19 @@ export async function readDirectoryEntry(
   return [];
 }
 
-/** Extract entries from a drag-drop DataTransfer, or null when unsupported. */
+/**
+ * Extract entries from a drag-drop DataTransfer, or null when unsupported.
+ *
+ * The returned paths are relative to the dropped directory, so an extracted
+ * EPUB folder keeps `mimetype` (and `META-INF/`, the OPF…) at the zip root —
+ * that is what makes the re-zipped book valid. The book's name therefore comes
+ * from `folderName`, never from the paths: taking it from the first nested path
+ * (the old behaviour) named a Calibre export after its first subdirectory, so
+ * an EPUB whose tree starts with `images/` was imported as **"images"**.
+ */
 export async function folderFilesFromDrop(
   items: DataTransferItemList | DataTransferItem[],
-): Promise<EpubFolderFile[] | null> {
+): Promise<EpubFolderDrop | null> {
   const list = Array.from(items);
   const entries: FileSystemEntry[] = [];
   for (const item of list) {
@@ -79,10 +101,17 @@ export async function folderFilesFromDrop(
   }
   if (entries.length === 0) return null;
   const files = (await Promise.all(entries.map((e) => readDirectoryEntry(e)))).flat();
-  return files.length > 0 ? files : null;
+  if (files.length === 0) return null;
+  const droppedDir = entries.find((e) => e.isDirectory);
+  return { files, folderName: droppedDir?.name || 'book.epub' };
 }
 
-/** Map a `webkitdirectory` input's FileList onto zip paths. */
+/**
+ * Map a `webkitdirectory` input's FileList onto zip paths.
+ *
+ * Unlike a drop, `webkitRelativePath` DOES carry the selected folder, so those
+ * paths include it (a `folderNameFromFiles(files)` call is then meaningful).
+ */
 export function folderFilesFromInput(files: FileList): EpubFolderFile[] {
   return Array.from(files).map((file) => {
     const rel = (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
@@ -90,7 +119,13 @@ export function folderFilesFromInput(files: FileList): EpubFolderFile[] {
   });
 }
 
-/** Top-level folder name from the first entry's path. */
+/**
+ * Top-level folder name from the first entry's path.
+ *
+ * Only valid for paths that INCLUDE the folder (`folderFilesFromInput`, a
+ * `.zip` archive listing). A drag-drop's paths are relative to the dropped
+ * directory — use `EpubFolderDrop.folderName` there.
+ */
 export function folderNameFromFiles(files: EpubFolderFile[]): string {
   const first = files.find((f) => f.path.includes('/'))?.path.split('/')[0];
   return first || 'book.epub';

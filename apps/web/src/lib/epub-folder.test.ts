@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
-import { folderNameFromFiles, unwrapEpubZip, zipEpubFolder, type EpubFolderFile } from './epub-folder';
+import {
+  folderFilesFromDrop,
+  folderNameFromFiles,
+  unwrapEpubZip,
+  zipEpubFolder,
+  type EpubFolderFile,
+} from './epub-folder';
 
 function file(name: string, content: string): EpubFolderFile {
   return { path: name, file: new File([content], name.split('/').pop()!) };
@@ -85,5 +91,74 @@ describe('unwrapEpubZip', () => {
   it('returns null for a zip without an EPUB', async () => {
     const file = await zipFile('archive.zip', [['readme.txt', 'hello']]);
     await expect(unwrapEpubZip(file)).resolves.toBeNull();
+  });
+});
+
+// ── Drag-drop naming ──────────────────────────────────────────────────────
+// Regression: the dropped directory's own name was derived from the first
+// nested path segment, so an extracted EPUB folder whose tree starts with
+// `images/` (a Calibre export — the real case: "2015 Santamarta - Eso no
+// estaba en mi libro de Historia de España.epub", whose readdir order starts
+// with images/) was imported as a book titled **"images"**.
+function fileEntry(name: string, content = 'x'): FileSystemEntry {
+  const file = new File([content], name);
+  return {
+    isFile: true,
+    isDirectory: false,
+    name,
+    file: (ok: (f: File) => void) => ok(file),
+  } as unknown as FileSystemEntry;
+}
+
+function dirEntry(name: string, children: FileSystemEntry[]): FileSystemEntry {
+  let served = false;
+  return {
+    isFile: false,
+    isDirectory: true,
+    name,
+    createReader: () => ({
+      readEntries: (ok: (batch: FileSystemEntry[]) => void) => {
+        // The real reader returns a batch at a time and an empty batch at EOF.
+        if (served) return ok([]);
+        served = true;
+        return ok(children);
+      },
+    }),
+  } as unknown as FileSystemEntry;
+}
+
+/** A DataTransferItem whose webkitGetAsEntry() returns the given entry. */
+const droppedItem = (entry: FileSystemEntry) =>
+  ({ webkitGetAsEntry: () => entry }) as unknown as DataTransferItem;
+
+describe('folderFilesFromDrop', () => {
+  it('names the book after the dropped folder, not its first subdirectory', async () => {
+    const epubFolder = dirEntry('2015 Santamarta - Eso no estaba en mi libro de Historia de España.epub', [
+      dirEntry('images', [fileEntry('cover.jpeg')]),
+      dirEntry('META-INF', [fileEntry('container.xml', '<container/>')]),
+      fileEntry('mimetype', 'application/epub+zip'),
+      dirEntry('text', [fileEntry('ch1.xhtml', '<html/>')]),
+    ]);
+
+    const dropped = await folderFilesFromDrop([droppedItem(epubFolder)]);
+    expect(dropped).not.toBeNull();
+    expect(dropped!.folderName).toBe('2015 Santamarta - Eso no estaba en mi libro de Historia de España.epub');
+    // Paths stay relative to the dropped directory, so the re-zipped EPUB keeps
+    // `mimetype` at its root and is valid.
+    expect(dropped!.files.map((f) => f.path).sort()).toEqual([
+      'META-INF/container.xml',
+      'images/cover.jpeg',
+      'mimetype',
+      'text/ch1.xhtml',
+    ]);
+  });
+
+  it('falls back to a generic name when no directory was dropped', async () => {
+    const dropped = await folderFilesFromDrop([droppedItem(fileEntry('novel.epub', 'zip'))]);
+    expect(dropped!.folderName).toBe('book.epub');
+  });
+
+  it('returns null when the items carry no file-system entries', async () => {
+    await expect(folderFilesFromDrop([{} as DataTransferItem])).resolves.toBeNull();
   });
 });

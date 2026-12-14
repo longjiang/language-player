@@ -9,10 +9,9 @@ import {
 } from 'lucide-react';
 import {
   folderFilesFromDrop,
-  folderNameFromFiles,
   unwrapEpubZip,
   zipEpubFolder,
-  type EpubFolderFile,
+  type EpubFolderDrop,
 } from '@/lib/epub-folder';
 
 /**
@@ -130,8 +129,8 @@ export function EpubUpload({
     onFilesProcessed({ files: loaded, failures });
   }, [onFilesProcessed]);
 
-  const importFolderFiles = useCallback(async (folderFiles: EpubFolderFile[]) => {
-    const folderName = folderNameFromFiles(folderFiles);
+  const importFolderFiles = useCallback(async (dropped: EpubFolderDrop) => {
+    const { files: folderFiles, folderName } = dropped;
     const looksLikeEpub = folderFiles.some(
       (f) => f.path === 'mimetype' || /(^|\/)content\.opf$/i.test(f.path),
     );
@@ -172,10 +171,8 @@ export function EpubUpload({
       // the drop was in flight, a permission error): report it in the import
       // dialog instead of leaving an unhandled rejection in the drop handler.
       try {
-        const folderFiles = await folderFilesFromDrop(e.dataTransfer.items);
-        if (folderFiles && folderFiles.length > 0) {
-          await importFolderFiles(folderFiles);
-        }
+        const dropped = await folderFilesFromDrop(e.dataTransfer.items);
+        if (dropped) await importFolderFiles(dropped);
       } catch (err) {
         logwarn(`EPUB drop: the dropped folder could not be read — ${(err as Error)?.message ?? err}`);
         onFilesProcessed({
