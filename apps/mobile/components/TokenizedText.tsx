@@ -33,6 +33,7 @@ import { lemmatizeText, prewarmLocalLemmatizer } from '@/lib/tokenizer';
 import { enqueueLemmatize } from '@/lib/lemmatize-queue';
 import { lookupOfflineManyByL2 } from '@/lib/dictionary-db';
 import { isOfflineModeEnabled } from '@/lib/offline-mode';
+import { transcriptSpacing } from '@/lib/transcript-spacing';
 import { computeRubyLayout, MOBILE_RUBY_SAVED_BG, typeFaceFontFamily, useMobileRubyColors } from '@/lib/ruby-layout';
 import { getWordDifficulty, type WordDifficulty } from '@/lib/word-difficulty';
 import { PlainTokenSpan, RubyTextParagraphBlock, RubyTokenFlat, RubyTokenSpan, type ParagraphRun, type ParagraphTapAction, type PressWordHandler } from '@/components/tokenized-text-spans';
@@ -196,6 +197,8 @@ export interface TokenizedTextProps {
    *  render paths suppress byeonggi/quick-gloss so selection offsets map
    *  exactly to the source text. */
   selectionDictionary?: boolean;
+  /** Align native text with the transcript or preview action menu. */
+  alignWithActionMenu?: boolean;
   /** When true, indents the first line by one em (U+3000 ideographic space
    *  prefix) — EPUB paragraph typography (SPEC-082 Task 5, web
    *  `[&_p]:indent-[1em]` parity). Rendering-only: `text`/`tokens` unchanged. */
@@ -241,7 +244,7 @@ export interface TokenizedTextProps {
  *
  * While loading, shows plain undivided text.
  */
-function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTerms, highlightEntryIds, tokens: preloadedTokens, tokenCache, tokenCacheLoaded, deferTokenization = false, blankVariant = 'slot', karaokeProgress, karaokeDimOpacity = 0.4, leading, testID, phoneticsOnHighlight = false, formats, onOpenLink, phonetics: phoneticsOverride, highlightSaved, quickGloss: quickGlossOverride, showDefinition: showDefinitionOverride, byeonggi: byeonggiOverride, mode: modeOverride, blankHighlighted = false, quickGlossOnBlank = false, bold, textScale, textAlign = 'left', inline = false, inlineFontSize, textColor = 'text-foreground', onTokenPress, selectionDictionary = false, leadingIndent = false, onLineGrid, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, disablePopup = false, ctx, notes }: TokenizedTextProps) {
+function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTerms, highlightEntryIds, tokens: preloadedTokens, tokenCache, tokenCacheLoaded, deferTokenization = false, blankVariant = 'slot', karaokeProgress, karaokeDimOpacity = 0.4, leading, testID, phoneticsOnHighlight = false, formats, onOpenLink, phonetics: phoneticsOverride, highlightSaved, quickGloss: quickGlossOverride, showDefinition: showDefinitionOverride, byeonggi: byeonggiOverride, mode: modeOverride, blankHighlighted = false, quickGlossOnBlank = false, bold, textScale, textAlign = 'left', inline = false, inlineFontSize, textColor = 'text-foreground', onTokenPress, alignWithActionMenu = false, selectionDictionary = false, leadingIndent = false, onLineGrid, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, disablePopup = false, ctx, notes }: TokenizedTextProps) {
   const t = useT();
   // SPEC-093 / SPEC-095: strip inline markers from the text *before*
   // tokenization so the lemmatizer never sees marker junk, recording each
@@ -1851,7 +1854,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
             });
               if (__DEV__) scheduleTreeLog(text, treeLines);
               if (useParagraph) {
-                return (
+                const paragraph = (
                   <RubyTextParagraphBlock
                     testID={testID}
                     runs={runs}
@@ -1881,6 +1884,8 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
                     onLineGrid={onLineGrid}
                   />
                 );
+                const spacing = alignWithActionMenu && transcriptSpacing(rubyLayout, runs);
+                return spacing ? <View style={[{ width: '100%' }, spacing]}>{paragraph}</View> : paragraph;
               }
               // SPEC-082 Task 5: first-line indent as a leading flex item
               // (U+3000 ideographic space = 1 em) in the wrapping token row.
@@ -2088,7 +2093,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
     if (__DEV__) {
       log(`[TokenizedText] plain-fallback → native paragraph fontSize=${plainRubyLayout.tokenFontSize} linePitch=${plainRubyLayout.linePitch} fontFamily=${String(textStyle.fontFamily)}`);
     }
-    return (
+    const paragraph = (
       <RubyTextParagraphBlock
         testID={testID}
         runs={plainRuns}
@@ -2110,6 +2115,8 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
         onReveal={() => {}}
       />
     );
+    const spacing = alignWithActionMenu && transcriptSpacing(plainRubyLayout, plainRuns);
+    return spacing ? <View style={spacing}>{paragraph}</View> : paragraph;
   }
   return <Text lang={glyphLang} testID={testID} className={textColor} style={[textStyle, fallbackStyle]}>{text}</Text>;
 }

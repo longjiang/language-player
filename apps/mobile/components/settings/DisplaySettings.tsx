@@ -128,6 +128,7 @@ export function DisplaySettings() {
             <View className="rounded-lg border border-border bg-muted p-3">
               <TextActionMenu text={previewText} l2Code={l2Lang.code} l1Code={l1Lang.code}>
                 <TokenizedText
+                  alignWithActionMenu
                   text={parsedPreview.text}
                   l2Code={l2Lang.code}
                   formats={parsedPreview.formats}

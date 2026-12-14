@@ -254,6 +254,7 @@ export function SubtitleDisplay({ lines, activeLineIndex, currentTime, tokenCach
                 <View className="w-full flex-col">
                   <View className="w-full">
                     <TokenizedText
+                      alignWithActionMenu
                       text={item.l2Line}
                       l2Code={l2Lang.code}
                       tokenCache={tokenCache}
