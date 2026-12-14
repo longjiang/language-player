@@ -203,3 +203,7 @@ Mobile and web keep superscript footnote digits and trailing punctuation
 visible outside word lookups, including for cached OCR tokens. After saved
 phrase merging, the popup's analyses and sentence context use the displayed
 token. In “se parecía a él”, tapping “él” must never query “parecer”.
+
+On mobile, a failed single-word request must preserve any available
+dictionary cards. Try the surface even if its lemma request fails. Report
+a request failure if the popup has no cards to show.

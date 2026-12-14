@@ -21,6 +21,7 @@ import {
 } from '@/lib/dictionary-cache';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { lookupOfflineByL2, lookupOfflineManyByL2 } from '@/lib/dictionary-db';
+import { fillPopupGroups } from '@/lib/popup-fallback';
 import { localizedError } from '@/lib/errors';
 import { popupLogger } from '@/lib/logger';
 import { suppressReaderTap } from '@/lib/reader-tap-guard';
@@ -496,32 +497,18 @@ export function DictionaryPopup({
         // entry cards. Secondary analyses stay exact-only — running the rich
         // chain for each of them would add LLM cards (and calls) for readings
         // the learner did not ask about.
-        const primaryIndex = 0;
-        if (groups[primaryIndex].length === 0) {
-          const richRes = await dictRef.current.lookup(primaryText, l2, l1);
-          const richResults = richRes.results ?? [];
-          if (richResults.length > 0) {
-            groups[primaryIndex] = richResults;
-            setCachedEntries(l2, primaryText, richResults);
-            if (l1 !== 'en') {
-              for (const e of richResults) setL1CachedEntry(l2, l1, e);
-            }
+        const indices = alsoLookupSurface ? [0, textBatch.indexOf(word)] : [0];
+        await fillPopupGroups(groups, indices, async index => {
+          const term = textBatch[index]!;
+          const response = await dictRef.current.lookup(term, l2, l1);
+          const entries = response.results ?? [];
+          if (entries.length || index !== 0) setCachedEntries(l2, term, entries);
+          if (index === 0 && l1 !== 'en') {
+            for (const entry of entries) setL1CachedEntry(l2, l1, entry);
           }
-        }
-
-        // Also individually fetch the surface form if it wasn't in the batch.
-        // Unlike web (exact-head batch only), mobile keeps its richer chain
-        // here: when the batch has no exact head for the surface, this is what
-        // lets a missing form still show a card. Divergence recorded in
-        // SPEC-125 § Open questions.
-        const surfaceIndex = textBatch.indexOf(word);
-        if (alsoLookupSurface && surfaceIndex >= 0 && groups[surfaceIndex].length === 0) {
-          const surfaceRes = await dictRef.current.lookup(word, l2, l1);
-          const surfaceResults = surfaceRes.results ?? [];
-          groups[surfaceIndex] = surfaceResults;
-          setCachedEntries(l2, word, surfaceResults);
-        }
-
+          return entries;
+        }, () => cancelled);
+        if (cancelled) return;
         publishResults(groups, 'online');
       } catch (e: any) {
         if (!cancelled) {

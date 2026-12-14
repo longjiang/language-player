@@ -889,3 +889,10 @@ deployment-shape memory line (B7) and on-device verification (Stage 6).
 
 No deployment, raw-cache rebuild, engine switch or saved-vocabulary migration
 is authorized by this evaluation.
+
+### Reader and subtitle regressions (2026-12-14)
+
+The SPEC-139 Spanish corrections file covers three additional audited
+surfaces. The normalized read path must return **vais → ir** in “vosotros
+vais a aprender”, **oían → oír** in “se oían gritos”, and **ansiosa →
+ansioso** in “estaba ansiosa”. Preserve the original text and offsets.
