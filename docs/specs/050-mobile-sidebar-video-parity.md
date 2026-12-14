@@ -114,6 +114,8 @@ Update `apps/mobile/app/(tabs)/(media)/watch/[videoId].tsx`:
   and a 15-second countdown ring. The card and Next video advance immediately.
   Cancel, leaving the screen or backgrounding dismisses the countdown.
   At expiry advance once. At the end of the queue show no countdown.
+- At 640 points of usable transcript width, present original and translation
+  in 3:2 columns. Stack below that width and keep single-line mode unchanged.
 - Playback ticks update karaoke on the active line without rebuilding unchanged
   transcript rows, the queue list or the Ask AI transcript context.
 - In both modes, Share between the bookmark and panel toggle opens the native

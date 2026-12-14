@@ -96,6 +96,7 @@ export const SubtitleDisplay = React.memo(function SubtitleDisplay({ lines, acti
   );
 
   // Translation lines are PER-L2 (`l2[code].display.translation`).
+  const [panelWidth, setPanelWidth] = React.useState(0);
   const showTranslation = getL2(l2Lang.code).display.translation;
 
   // Per-line highlight form: the first highlight term present in each line.
@@ -225,7 +226,7 @@ export const SubtitleDisplay = React.memo(function SubtitleDisplay({ lines, acti
 
   // ── Full transcript list mode ──
   return (
-    <View className="flex-1 bg-background">
+    <View className="flex-1 bg-background" onLayout={event => setPanelWidth(event.nativeEvent.layout.width)}>
       <FlatList
         {...scroll}
         data={rows}
@@ -260,6 +261,7 @@ export const SubtitleDisplay = React.memo(function SubtitleDisplay({ lines, acti
 
           return (
             <TranscriptRow
+              columns={showTranslation && panelWidth >= 640}
               item={item} index={index} lines={lines} isActive={isActive} isPro={isPro}
               l1Code={baseCode(l1Lang.code)} l2Code={l2Lang.code}
               onWordPress={onWordPress} karaokeProgress={karaokeProgress} onSeekToLine={onSeekToLine}
@@ -284,6 +286,7 @@ type TranscriptRowProps = Pick<SubtitleDisplayProps,
   'lines' | 'onWordPress' | 'onSeekToLine' | 'tokenCache' | 'tokenCacheLoaded' | 'notes' |
   'highlightTerms' | 'youtubeId' | 'videoTitle'
 > & {
+  columns: boolean;
   item: SubtitleSyncedLine;
   index: number;
   isActive: boolean;
@@ -299,7 +302,7 @@ type TranscriptRowProps = Pick<SubtitleDisplayProps,
 // Keep the per-word context objects inside the memo boundary. Only the
 // active row receives changing karaoke progress on playback ticks.
 const TranscriptRow = React.memo(function TranscriptRow({
-  item, index, lines, isActive, isPro, l1Code, l2Code, karaokeProgress,
+  columns, item, index, lines, isActive, isPro, l1Code, l2Code, karaokeProgress,
   onWordPress, onSeekToLine, tokenCache, tokenCacheLoaded, notes, highlightTerms,
   youtubeId, videoTitle, translationFactor, translationHeight, zoomRem,
 }: TranscriptRowProps) {
@@ -315,8 +318,8 @@ const TranscriptRow = React.memo(function TranscriptRow({
         l2Code={l2Code}
         l1Code={l1Code}
       >
-        <View className="w-full flex-col">
-          <View className="w-full">
+        <View className={columns ? 'w-full flex-row items-start gap-5' : 'w-full flex-col'}>
+          <View className={columns ? 'min-w-0 flex-[3]' : 'w-full'}>
             <TokenizedText
               onTokenPress={tap.word}
               alignWithActionMenu
@@ -348,19 +351,19 @@ const TranscriptRow = React.memo(function TranscriptRow({
               // not the multiline transcript.
             />
           </View>
-          {item.l1Line ? (
+          {columns || item.l1Line ? (
             <Text
-              className="w-full text-left text-sm text-muted-foreground"
+              className="text-left text-sm text-muted-foreground"
               style={{
                 fontSize: translationFactor * 16 * zoomRem,
                 lineHeight: translationHeight,
                 // Web transcript rows use a small gap (gap-y-2 = 8px);
                 // the old value was a full L2 line pitch (16 × zoom ×
                 // leading ≈ 26px). Match web, scaled by zoom.
-                marginTop: Math.ceil(8 * zoomRem),
+                ...(columns ? { flex: 2 } : { marginTop: Math.ceil(8 * zoomRem) }),
               }}
             >
-              {renderInlineMarkdown(item.l1Line, { markBold: true })}
+              {item.l1Line && renderInlineMarkdown(item.l1Line, { markBold: true })}
             </Text>
           ) : null}
         </View>
