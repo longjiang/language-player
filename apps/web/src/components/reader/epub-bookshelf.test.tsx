@@ -9,7 +9,7 @@ import type { ShelfItem } from '@langplayer/shared';
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
 vi.mock('next-intl', () => ({ useLocale: () => 'en' }));
 vi.mock('@/lib/language-data', () => ({
-  displayLanguageName: (_code: string, _locale: string) => 'Français',
+  displayLanguageName: () => 'Français',
 }));
 // The upload tile pulls in the file picker and the EPUB parser; neither is
 // relevant to what this test pins.
@@ -113,6 +113,15 @@ describe('EpubBookshelf — online-only items', () => {
 });
 
 describe('EpubBookshelf — remote item actions', () => {
+  it('removes a downloaded book through the same account action', async () => {
+    const book = localBook();
+    const onRemoveRemote = vi.fn();
+    renderShelf({ books: [book], isOnShelf: () => true, isOffline: () => true, onRemoveRemote });
+    fireEvent.click(screen.getByLabelText('action.more'));
+    fireEvent.click(await screen.findByText('action.remove'));
+    expect(onRemoveRemote).toHaveBeenCalledWith(expect.objectContaining({ sha256: book.id }));
+  });
+
   it('removes an online-only item through the shelf, not the local delete path', async () => {
     // The regression: the remote card's Remove called the local delete with the
     // sha256, which finds no local record, so the row survived and the card

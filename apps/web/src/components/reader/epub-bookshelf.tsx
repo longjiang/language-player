@@ -47,8 +47,7 @@ interface EpubBookshelfProps {
   isOnShelf?: (sha256: string) => boolean;
   /** Remote card tap: download and then open the book. */
   onOpenRemote?: (item: ShelfItem) => void;
-  /** Remove an online-only item from the shelf on every device (it has no local
-   *  record, so the local delete path cannot remove it). */
+  /** Remove a synced book from the account and this device. */
   onRemoveRemote?: (item: ShelfItem) => void;
   /** Download in flight, keyed by sha256 (0–1). */
   downloadProgress?: Record<string, number>;
@@ -422,7 +421,15 @@ export function EpubBookshelf({
                       {displayName}
                     </span>
                     <BookActionsMenu
-                      onRemove={() => onRemoveBook(book.id)}
+                      onRemove={() => {
+                        // Recovery discards a broken local file only. A normal
+                        // removal of a downloaded title also removes its row.
+                        if (!unavailable && isOnShelf?.(book.id) && onRemoveRemote) {
+                          onRemoveRemote(asShelfItem(book));
+                        } else {
+                          onRemoveBook(book.id);
+                        }
+                      }}
                       onRetryUpload={
                         failed && onRetryUpload ? () => onRetryUpload(book.id) : undefined
                       }

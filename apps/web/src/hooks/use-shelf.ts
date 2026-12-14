@@ -46,6 +46,7 @@ const BOOK_SYNC_PASS_LIMIT = 5;
 export interface UseShelfResult {
   /** Items on the account's shelf, as the server reports them. */
   items: ShelfItem[];
+  accountLoaded: boolean;
   /** Items this device does not hold, for the shelf's remote cards. */
   remote: ShelfItem[];
   limit: number;
@@ -138,12 +139,13 @@ function keyOf(item: Pick<ShelfItem, 'sha256'>): string {
   return item.sha256;
 }
 
-export function useShelf(): UseShelfResult {
+export function useShelf(watchBooks = false): UseShelfResult {
   const [items, setItems] = useState<ShelfItem[]>([]);
   const [limit, setLimit] = useState(0);
   const [isPro, setIsPro] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [loaded, setLoaded] = useState(false);
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  const revision = useRef(0);
   const [downloadProgress, setDownloadProgress] = useState<Record<string, number>>({});
   const [downloadingSha, setDownloadingSha] = useState<string | null>(null);
   const [limitHit, setLimitHit] = useState<{ kind: string; limit: number } | null>(null);
@@ -158,13 +160,27 @@ export function useShelf(): UseShelfResult {
   const shelfIdentityRef = useRef<string | null>(null);
 
   const refresh = useCallback(async (): Promise<boolean> => {
+    const identity = shelfIdentityRef.current;
+    if (!identity || identity === 'anonymous') return false;
+    const request = ++revision.current;
     setLoading(true);
     try {
-      const list = await listShelf();
+      const list = await listShelf(watchBooks ? 'ebook' : undefined);
+      if (request !== revision.current || identity !== shelfIdentityRef.current) return false;
+      if (watchBooks) {
+        const live = new Set(list.items.map(item => item.sha256));
+        // Another device may have completed an upload that failed here.
+        for (const failure of listFailedUploads()) {
+          if (live.has(failure.sha256)) {
+            clearUploadFailed(failure.sha256);
+            setLocalVersion(n => n + 1);
+          }
+        }
+      }
       setItems(list.items);
       setLimit(list.limit);
       setIsPro(list.isPro);
-      setLoaded(true);
+      setLoadedFor(identity);
       return true;
     } catch (err) {
       // non-info-level: a failed shelf read is what makes the account's images
@@ -174,9 +190,9 @@ export function useShelf(): UseShelfResult {
       logerr('[LP Web] Shelf: list failed (local library unaffected)', { err: String(err) });
       return false;
     } finally {
-      setLoading(false);
+      if (request === revision.current) setLoading(false);
     }
-  }, []);
+  }, [watchBooks]);
 
   /**
    * Read the shelf once the session has resolved, and again whenever the
@@ -195,6 +211,7 @@ export function useShelf(): UseShelfResult {
   // `null` while the session is still resolving: any call now would 401.
   const shelfIdentity = sessionStatus === 'loading' ? null : (userId ?? 'anonymous');
   shelfIdentityRef.current = shelfIdentity;
+  const loaded = shelfIdentity !== null && loadedFor === shelfIdentity;
   const identityRef = useRef<string | null>(null);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -205,13 +222,16 @@ export function useShelf(): UseShelfResult {
     }
     if (identityRef.current === shelfIdentity) return;
     identityRef.current = shelfIdentity;
-    log('[LP Web] Shelf: listing for identity', { identity: shelfIdentity, hasToken });
+    revision.current++;
+    setItems([]);
+    setLoadedFor(null);
+    setLoading(false);
+    log('[LP Web] Shelf: listing for identity', { hasToken });
     if (shelfIdentity === 'anonymous') {
       // Nothing to read: a signed-out request would only earn a 401.
-      setItems([]);
       setLimit(0);
       setIsPro(false);
-      setLoaded(true);
+      setLoadedFor(shelfIdentity);
       return;
     }
     void refresh().then((ok) => {
@@ -230,6 +250,25 @@ export function useShelf(): UseShelfResult {
   useEffect(() => () => {
     if (retryTimer.current) clearTimeout(retryTimer.current);
   }, []);
+
+  // Private windows and other devices share no browser storage. Read the
+  // live list again even if the signed-in account has not changed.
+  useEffect(() => {
+    if (!watchBooks || !shelfIdentity || shelfIdentity === 'anonymous') return;
+    const check = () => {
+      if (!document.hidden && navigator.onLine) void refresh();
+    };
+    window.addEventListener('focus', check);
+    window.addEventListener('online', check);
+    document.addEventListener('visibilitychange', check);
+    const timer = window.setInterval(check, 30_000);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', check);
+      window.removeEventListener('online', check);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [watchBooks, shelfIdentity, refresh]);
 
   /**
    * Availability is device state, so it is re-read from the local store rather
@@ -470,6 +509,9 @@ export function useShelf(): UseShelfResult {
    * re-uploads them, and the server's answer decides what they are (on the shelf,
    * a refusal with its upgrade message, or a flagged failure with a retry).
    */
+  // A periodic read must not restart the upload pass.
+  const latestItems = useRef(items);
+  latestItems.current = items;
   const syncLocalOnlyBooks = useCallback(
     async (localIds: string[]): Promise<void> => {
       const identity = shelfIdentityRef.current;
@@ -477,7 +519,7 @@ export function useShelf(): UseShelfResult {
       if (Date.now() - lastLocalOnlyPassRef.current < AUTO_RETRY_THROTTLE_MS) return;
       const candidates = bookUploadCandidates(
         localIds,
-        items.map((item) => item.sha256),
+        latestItems.current.map((item) => item.sha256),
         [...inFlight.current, ...uploadsInFlight.current.keys()],
       );
       if (candidates.length === 0) return;
@@ -490,7 +532,7 @@ export function useShelf(): UseShelfResult {
         await retryUpload(sha256);
       }
     },
-    [loaded, items, retryUpload],
+    [loaded, retryUpload],
   );
 
   const syncImage = useCallback(
@@ -629,6 +671,8 @@ export function useShelf(): UseShelfResult {
   const removeItem = useCallback(
     async (item: ShelfItem) => {
       await removeShelfItem(item.sha256, item.kind);
+      revision.current++;
+      setLoading(false);
       setItems((prev) => prev.filter((entry) => keyOf(entry) !== item.sha256));
       setLocalVersion((n) => n + 1);
     },
@@ -639,6 +683,7 @@ export function useShelf(): UseShelfResult {
 
   return {
     items,
+    accountLoaded: loaded && shelfIdentity !== 'anonymous',
     remote,
     limitHit,
     clearLimitHit,

@@ -229,6 +229,13 @@ Conversely, a book **this device already synced** is never re-uploaded when it i
 shelf: that means another device removed it, which is authoritative for every device (§ Open
 questions 1). Only a book this device never managed to upload is a retry candidate.
 
+**Web ebook shelf refresh.** A signed-in reader checks the live ebook list on focus,
+visibility return, reconnect and every 30 seconds while visible. Only a successful list
+for the current account establishes membership. Match local records by SHA-256 and use the
+account title and language. A stale offline flag cannot hide an online-only row. Omit
+previously synced copies missing from the live list without erasing cached files. Keep
+never-synced and failed imports available. A refresh must not trigger another upload pass.
+
 **A 5xx is transient, never a refusal (revised 2026-12-09).** `502 file_store_unavailable`
 (SPEC-113 § Errors — "the shared host did not answer") means the write did not happen, not that the
 item was rejected. The client keeps the bytes, marks the item *Upload failed*, tells the user (the

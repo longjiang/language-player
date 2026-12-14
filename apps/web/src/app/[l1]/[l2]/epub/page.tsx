@@ -18,7 +18,8 @@ import { EpubSearchPanel } from '@/components/reader/epub-search-panel';
 import { normalizeLanguageCode } from '@/lib/epub-book';
 import { useEpub, markerForLocation } from '@/hooks/use-epub';
 import { useShelf } from '@/hooks/use-shelf';
-import { sha256OfBlob } from '@/lib/shelf-sync';
+import { ebookShelf } from '@/lib/ebook-shelf';
+import { setAvailableOffline, sha256OfBlob } from '@/lib/shelf-sync';
 import {
   FirstEnablePrompt,
   useFirstEnable,
@@ -113,7 +114,7 @@ export default function EpubPage() {
   const t = useT();
   const router = useRouter();
   const epub = useEpub();
-  const shelf = useShelf();
+  const shelf = useShelf(true);
   /** Stable callback, destructured so the retry-pass effect can depend on it. */
   const syncLocalOnlyBooks = shelf.syncLocalOnlyBooks;
   const booksFirstEnable = useFirstEnable('books');
@@ -651,24 +652,20 @@ export default function EpubPage() {
     [shelf.items],
   );
 
-  /**
-   * The books this device actually holds (SPEC-130 § States, "Available
-   * offline"). The device library is the truth, not the availability flag: a
-   * book imported here before the flag existed (or whose upload failed once) is
-   * on this device *and* on the shelf, and the shelf must not render it twice —
-   * once as a local card and again as an "online only" cloud card. The image
-   * reader derives the same thing from its gallery (`remoteShelfItems`).
-   */
-  const localBookIds = useMemo(() => new Set(epub.books.map((book) => book.id)), [epub.books]);
-  const isOfflineBook = useCallback(
-    (sha256: string) => shelf.isOffline(sha256) || localBookIds.has(sha256),
-    [shelf, localBookIds],
+  const { items, accountLoaded, isOffline, uploadFailed } = shelf;
+  const { local: localBooks, remote: remoteBooks } = useMemo(
+    () => ebookShelf(epub.books, items, accountLoaded, (id) => isOffline(id) && !uploadFailed(id)),
+    [epub.books, items, accountLoaded, isOffline, uploadFailed],
   );
-  /** Cloud cards for the shelf items this device does NOT hold. */
-  const remoteBooks = useMemo(
-    () => shelf.remote.filter((item) => !localBookIds.has(item.sha256)),
-    [shelf.remote, localBookIds],
-  );
+
+  // Remember legacy local copies confirmed by the account so a later
+  // removal cannot make them look like new imports.
+  useEffect(() => {
+    if (!accountLoaded) return;
+    for (const book of localBooks) {
+      if (isOnShelf(book.id) && !isOffline(book.id)) setAvailableOffline(book.id, true);
+    }
+  }, [localBooks, isOnShelf, accountLoaded, isOffline]);
 
   /**
    * Download an online-only book onto this device. The action-menu path stops
@@ -700,8 +697,12 @@ export default function EpubPage() {
 
   /** Remove from the shelf on every device, and free the bytes. */
   const handleRemoveShelfItem = useCallback(async (item: ShelfItem) => {
-    await shelf.removeItem(item);
-    await handleRemoveBook(item.sha256);
+    try {
+      await shelf.removeItem(item);
+      await handleRemoveBook(item.sha256);
+    } catch (err) {
+      epubStorageErr(`could not remove shelf book ${item.sha256.slice(0, 12)}: ${errMsg(err)}`);
+    }
   }, [shelf, handleRemoveBook]);
 
   // Dismiss the recovery notice without removing the book.
@@ -1024,7 +1025,7 @@ export default function EpubPage() {
                 linkTag="app"
               />
               <EpubBookshelf
-                books={epub.books}
+                books={localBooks}
                 l2Code={l2.code}
                 onOpenBook={handleOpenBook}
                 onRemoveBook={handleRemoveBook}
@@ -1034,7 +1035,7 @@ export default function EpubPage() {
                 unreadable={epub.unreadable}
                 error={failedOpenId ? null : epub.error ? t(epub.error) : null}
                 remoteBooks={remoteBooks}
-                isOffline={isOfflineBook}
+                isOffline={isOnShelf}
                 onMakeOffline={(item) => { void handleMakeOffline(item); }}
                 onOpenRemote={(item) => { void handleOpenRemote(item); }}
                 onRemoveRemote={(item) => { void handleRemoveShelfItem(item); }}
