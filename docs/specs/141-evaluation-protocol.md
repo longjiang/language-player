@@ -42,7 +42,8 @@ Frozen source revisions:
 The pilot's `tmp/lpes/` directory is not used by this protocol. Its ten videos
 are excluded by ID from the held-out sample and remain tuning material only.
 
-Harness revision: `zerotohero-python-server` `c6eae52` (Stage 0).
+Harness revisions: `zerotohero-python-server` `c6eae52` (Stage 0) and
+`3dce6fe` (Stage 1).
 
 ---
 
@@ -249,7 +250,7 @@ Built by `scripts/build_spanish_candidates.py` from the TSV plus the reviewed
 | Measure | Value |
 |---|---:|
 | Mappings retained | 528,116 |
-| Surfaces | 491,550 |
+| Surfaces | 491,550 (491,547 TSV surfaces + 3 reviewed/participle-only) |
 | Lemmas | 67,738 |
 | Sources | tsv, reviewed, participle (each with its own checksum and order) |
 | File size | 71.8 MB |
@@ -387,4 +388,7 @@ python3.10 -m pytest test_spanish_candidates.py -q
 The harness needs the local Flask server running for sampling and baseline
 measurement (the developer owns that process; the harness never starts it) and
 a built candidate artifact for the Stage 1 benchmark. It never writes to the
-artifact, the raw caches or the raw engine output.
+candidate artifact or the raw engine output. The HTTP baseline necessarily
+exercises the deployed read path, so it populates the per-text lemma cache and
+builds the whole-video cache on its cold call, exactly as a client would; those
+writes are part of the measurement and are recorded in §5.

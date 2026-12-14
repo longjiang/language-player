@@ -543,6 +543,9 @@ commands live in
 [141-evaluation-protocol.md](141-evaluation-protocol.md). Decisions taken in
 these two stages:
 
+Harness: `zerotohero-python-server` `c6eae52` (Stage 0) and `3dce6fe`
+(Stage 1).
+
 ### Frozen evaluation (Stage 0)
 
 - 52 videos / 1,059 targets, sampling frame and locale/stratum quotas fixed;
