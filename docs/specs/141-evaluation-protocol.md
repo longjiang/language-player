@@ -1,0 +1,390 @@
+# SPEC-141 frozen evaluation protocol — Spanish
+
+- **Status**: Stage 0 frozen and Stage 1 measured, 2026-12-13
+- **Governs**: [SPEC-141](141-spanish-subtitle-lemmatization.md) Stages 0–1
+- **Related**: [SPEC-139](139-lemma-validation-and-multi-analysis.md),
+  [SPEC-132](132-popup-dictionary-all-lemmas.md),
+  [ARCH-016](../arch/016-server-tokenization.md),
+  [ARCH-034](../arch/034-video-lemmatization-cache.md),
+  [ADR-0029](../adr/0029-registry-single-source-of-truth.md)
+
+This document freezes the evaluation protocol, the held-out manifest, the
+baseline workloads and the numeric budgets **before** any correction rule is
+written. Held-out accuracy is not computed here and stays sealed until Stage 7.
+Everything below is reproducible from the committed harness in
+`zerotohero-python-server/eval/spanish/`.
+
+---
+
+## 1. What is frozen
+
+| Artifact | Path | Identity |
+|---|---|---|
+| Held-out manifest | `zerotohero-python-server/eval/spanish/holdout/manifest.json` | 52 videos, 1,059 targets, seed 141 |
+| Machine-readable labels | `zerotohero-python-server/eval/spanish/holdout/labels.json` | 1,059 labels (1,000 agreed, 59 adjudicated) |
+| Label passes | `zerotohero-python-server/eval/spanish/holdout/labeling/pass-a*.jsonl`, `pass-b*.jsonl` | two independent passes |
+| Development fixtures | `zerotohero-python-server/eval/spanish/fixtures.json` | acceptance cases, contrasts, false splits |
+| Baseline workloads | `zerotohero-python-server/eval/spanish/workloads.json` | 3 videos, 300 cues |
+| Baseline results | `zerotohero-python-server/eval/spanish/results/baseline-20261214.json` | latency, memory |
+| Stage 1 data audit | `zerotohero-python-server/eval/spanish/results/tsv-audit.json` | TSV, dictionary, feasibility |
+| Stage 1 index report | `zerotohero-python-server/eval/spanish/results/candidates-index.json` | artifact provenance |
+| Stage 1 benchmark | `zerotohero-python-server/eval/spanish/results/index-bench.json` | size, cost, fan-out |
+
+Frozen source revisions:
+
+| Source | Checksum / version | Counts |
+|---|---|---|
+| `data/lemmatization-lists/lemmatization-es.txt` | sha256 `6d3638c27bd9…94129` | 497,560 rows; 491,547 surfaces; 67,738 lemmas; 5,877 multi-lemma surfaces; 0 casefold collisions; all NFC |
+| `data/dictionaries.db` (`wiktionary`, `lang_code='spa'`) | sha256 `060c8df9aac7…49af5c`, 1,503,817,728 bytes | 243,711 heads; 7,158 verb infinitives; 4,740 pronominal verb heads |
+| Engine | spaCy 3.7.5, `es_core_news_sm` 3.5.0 (trimmed: tok2vec, morphologizer, attribute_ruler, lemmatizer) | server `lemmatize_spacy` path |
+| Server revision at pilot/freeze | `627559d` (local backend) | — |
+
+The pilot's `tmp/lpes/` directory is not used by this protocol. Its ten videos
+are excluded by ID from the held-out sample and remain tuning material only.
+
+Harness revision: `zerotohero-python-server` `c6eae52` (Stage 0).
+
+---
+
+## 2. Sampling protocol
+
+Frame: 12 Spanish title searches (`receta`, `documental`, `noticias`, `vlog`,
+`podcast`, `tecnología`, `deporte`, `música`, `enseñanza`, `salud`, `economía`,
+`naturaleza`), up to 100 results each, excluding the 17 pilot video IDs and the
+3 workload videos. Selection then round-robins across searches inside each
+locale quota so one genre cannot fill a locale on its own:
+
+| Locale | Quota | Sampled |
+|---|---:|---:|
+| `es` | 30 | 30 |
+| `es-419` | 12 | 12 |
+| `es-ES` | 5 | 5 |
+| `es-US` | 3 | 3 |
+| `es-MX` | 2 | 2 |
+| **Total** | **52** | **52** |
+
+Per video: cues with at least 5 whitespace-separated words, up to 60 cues
+sampled deterministically with `random.Random("141:<youtube_id>")`. A video
+needs at least 40 usable cues to enter the sample. Each cue is analysed with
+the deployed trimmed spaCy pipeline; targets are stratified:
+
+| Stratum | Quota per video | Frozen count |
+|---|---:|---:|
+| ordinary/irregular verb | 7 | 364 |
+| ambiguous noun (TSV readings disagree or engine contradicts the mapping) | 4 | 208 |
+| attached pronoun candidate | 4 | 179 |
+| adjective | 2 | 104 |
+| proper name | 2 | 100 |
+| non-verb control | 2 | 104 |
+| **Total** | **21** | **1,059** |
+
+Each target records `video`, `start`, `duration`, `cue_sha256`, `token_index`,
+`start_offset`, `end_offset`, `surface`, the engine lemma/POS, the TSV
+candidates and the dictionary heads for those lemmas. Subtitle text is not
+committed: the cue hashes are the identity and the text is re-fetched.
+
+Rebuild and verification:
+
+```bash
+cd zerotohero-python-server
+python3.10 eval/spanish/sample_holdout.py verify   # re-fetch + hash/offset check
+python3.10 eval/spanish/sample_holdout.py build    # rebuild from the frozen ids
+```
+
+`verify` currently reports `verified 1059 targets across 52 videos`.
+
+The sample is a **development/evaluation instrument**, not an estimate of the
+catalog: videos are deliberately enriched across genres, and quotas over-sample
+attached forms and ambiguous nouns relative to natural frequency. Report
+naturally sampled and enriched groups separately.
+
+---
+
+## 3. Labelling protocol
+
+Labels answer one question: **which Spanish dictionary headword(s) should a
+learner get when tapping this token in this cue?**
+
+- The labelling input contains only `id`, `surface` and the cue with the target
+  wrapped in `[[...]]`. It contains no engine lemma/POS and no TSV mapping, so
+  the label cannot anchor on the thing being evaluated.
+- Two independent passes labelled all 1,059 targets from cue context alone.
+  Agreement is exact on the ordered `(lemma, POS)` sequence: **1,000 / 1,059
+  (94.4%)**.
+- The 59 disagreements were adjudicated against the frozen dictionary snapshot;
+  each adjudicated label records `label_status: "adjudicated"` and a note.
+- Every label carries `kind` (`verb`, `noun`, `adjective`, `name`, `adverb`,
+  `other`), ordered `lemmas`, `alternatives`, `confidence` and a short note.
+
+**Caveat (recorded in the manifest):** the two passes are machine-assisted
+provisional labels, not independent human reviewers. Human review is required
+before Stage 7 results are treated as final. The agreement rate and the 59
+adjudications are the audit trail.
+
+### Label definitions
+
+| Term | Definition used for scoring |
+|---|---|
+| Expected analyses | The ordered `lemmas[]` for the token in that cue; first entry is what the popup should show first. |
+| Applicable entry | The expected lemma has a head with a compatible POS in the frozen dictionary snapshot. 805 / 1,059 targets have one; for the rest the correct answer is "no applicable entry", which is not the same as a wrong head. |
+| Invented head | A lemma that is not a head in the frozen snapshot **and** not a well-formed Spanish word for the surface (e.g. `desayunamo`, `unirtar`). A rare but legitimate lemma is not an invented head. |
+| False verb promotion | A non-verb token whose primary analysis becomes a verb. |
+| Decomposition error | A clitic decomposition that is not legal for the host (wrong pronoun order, ineligible finite host, orthographic near miss). |
+| Token-boundary error | The returned token text, offsets or tap target differ from the original surface. |
+| Lookup fan-out | Dictionary/LLM lookups triggered by one tap. |
+
+Scores use the first entry and "any entry" separately; alternatives count for
+"any entry" only.
+
+---
+
+## 4. Metrics (defined now, computed in Stage 7)
+
+Popup level, per reported group (naturally sampled vs enriched; verb vs
+non-verb):
+
+- correct relevant first dictionary entry (rate);
+- correct entry anywhere (rate);
+- invented heads (count/rate);
+- false verb promotions (count/rate on non-verb controls);
+- decomposition errors and token-boundary/offset errors;
+- lookup fan-out per tap.
+
+Correction behaviour, separately for every changed primary:
+
+| Bucket | Meaning |
+|---|---|
+| `changed` | primary lemma/POS differs from the deployed baseline |
+| `incorrect → correct` | benefit |
+| `correct → incorrect` | harm |
+| `unchanged correct` | no-op on a correct analysis |
+| `changed but still incorrect` | movement without a correct answer |
+
+Report absolute accuracy **and** benefit versus harm among changed analyses
+(`benefit / changed`, `harm / changed`). Do not report a single accuracy number
+for the enriched sample alone.
+
+Uncertainty: paired bootstrap by **video** (not by token), 95% interval,
+for every rate above.
+
+---
+
+## 5. Baseline workloads and measurements
+
+Three workload videos, disjoint from both the pilot and the held-out sample:
+
+| YouTube id | Catalog id | Locale |
+|---|---|---|
+| `-GiMrnM5uDw` | 90000007616 | es |
+| `-qIqNvnV6EA` | 90000012465 | es |
+| `0OHMdzd2QPk` | 90000004739 | es |
+
+300 cues (100 per video), frozen by hash in `workloads.json`. Measurements on
+macOS, Python 3.10.4, 8 CPUs, local Flask on `:5001`, warm process:
+
+| Workload | Measurement |
+|---|---|
+| In-process single cue (`engine.analyze([text])`) | p50 0.87–1.14 ms; p95 1.40–2.09 ms |
+| In-process batch (300 cues, one `analyze`) | 72.6–80.7 ms total = 0.24–0.27 ms/cue |
+| HTTP `/lemmatize-normalized`, cache miss | p50 232.7 ms; p95 247.6 ms |
+| HTTP `/lemmatize-normalized`, warm cache | p50 1.28 ms; p95 3.50 ms |
+| HTTP `/lemmatize-normalized/batch` (300 lines) | 64.9–67.6 ms total = 0.22 ms/cue |
+| HTTP concurrent (8 clients × 25 requests) | 1,175.7 req/s; p95 9.95 ms |
+| HTTP `/lemmatize-video-normalized` (231 lines) cold / warm | 1,226 ms / 613 ms |
+| In-process RSS after model load | 387.9 MB |
+| Local Flask RSS | 501.3 MB (dev server, not gunicorn) |
+
+The single-cue cold path is dominated by the per-text lemma cache round trip,
+not by the engine. Budgets below therefore separate engine-path additions from
+cache behaviour.
+
+**Deployment gap (explicit):** the production shape is gunicorn with 4
+`gthread` workers × 4 threads, `preload_app=False`, `max_requests=1000`. It is
+not simulated locally, so per-worker and aggregate memory under that
+configuration remain unmeasured until a deployment-equivalent run before
+Stage 4.
+
+---
+
+## 6. Numeric budgets (decision gate)
+
+Proposed from the measured baseline with headroom, and frozen before rule work.
+"Pass" means measured in Stage 1 on this machine.
+
+| # | Budget | Limit | Measured | Status |
+|---|---|---:|---:|---|
+| B1 | Added candidate-lookup latency per cue, p95 | ≤ 0.5 ms | 0.30–0.45 ms | pass |
+| B2 | Added batch lookup latency, 300 cues | ≤ 50 ms | 6.0 ms | pass |
+| B3 | SQL statements per line (fan-out) | ≤ 2 | 2 | pass |
+| B4 | First-use initialization per thread/worker | ≤ 20 ms | 5.3 ms | pass |
+| B5 | Candidate artifact size on disk | ≤ 128 MB | 71.8 MB | pass |
+| B6 | Per-worker RSS delta, file-backed | ≤ 64 MB | +44.7 MB | pass |
+| B7 | Aggregate added physical memory (all workers) | ≤ 96 MB | not measured (shared pages) | gap |
+| B8 | Concurrent candidate lookups, 8 clients | ≥ 10,000/s | 14,727/s | pass |
+| B9 | Warm single-cue HTTP p95 after integration | ≤ 5.0 ms | 3.5 ms baseline | Stage 2/4 |
+| B10 | Batch HTTP total, 300 lines, after integration | ≤ 100 ms | 67.6 ms baseline | Stage 2/4 |
+| B11 | Concurrent HTTP throughput after integration | ≥ 90% of baseline | 1,175.7 req/s baseline | Stage 2/4 |
+| B12 | Fresh (uncached) single-cue HTTP p95 after integration | ≤ baseline + 10 ms | 247.6 ms baseline | Stage 2/4 |
+| B13 | Cold cached-video load after integration | ≤ baseline + 10% | 1,226 ms baseline | Stage 2/4 |
+| B14 | Offline download growth (`es`) | ≤ 25% | 1.63 MB gzip now; full enumeration +143…+239% | **fail** |
+| B15 | Offline installed growth (`es`) | ≤ 25% | 27.6 MB now; full enumeration +143…+239% | **fail** |
+| B16 | Non-verb regression (absolute) | ≤ 1.0 pp | — | Stage 7 |
+| B17 | Minimum worthwhile gain, first-entry accuracy on verb targets | ≥ 5.0 pp | — | Stage 7 |
+| B18 | Uncertainty | paired 95% bootstrap by video | — | Stage 7 |
+
+B1–B8 are the Stage 1 gates and pass. B9–B13 cannot be evaluated before the
+resolver is integrated (Stage 4). B14–B15 fail on paper already: see §7.3,
+which is why full offline enumeration is **not authorized** by Stage 1 and
+Stage 5 requires an explicit amendment.
+
+---
+
+## 7. Stage 1 results
+
+### 7.1 Candidate artifact
+
+Built by `scripts/build_spanish_candidates.py` from the TSV plus the reviewed
+(`es.json`) and participle (`es.json`) data as separate sources:
+
+| Measure | Value |
+|---|---:|
+| Mappings retained | 528,116 |
+| Surfaces | 491,550 |
+| Lemmas | 67,738 |
+| Sources | tsv, reviewed, participle (each with its own checksum and order) |
+| File size | 71.8 MB |
+| Build time | 4.3 s |
+| Normalized (casefold) collisions | 0 |
+| First lookup (per-thread connection open) | 5.3 ms |
+| Added per-cue lookup, p50 / p95 | 0.12–0.16 ms / 0.30–0.45 ms |
+| Batch lookup, 4,561 surfaces | 6.0 ms (0.02 ms/cue) |
+| SQL statements per line | 2 (exact pass + normalized-miss pass) |
+| Concurrent lookups, 8 clients | 14,727/s |
+| Artifact mutated by lookups | no |
+
+The artifact is **generated, not committed** (gitignored at
+`data/spanish-candidates-es.sqlite`); `--verify` rebuilds the content digest
+and checks that every source checksum still matches. `spanish_candidates.py`
+is not imported by the request path yet: Stage 4 wires it in after Stage 2/3
+validated the resolver.
+
+### 7.2 What the TSV and dictionary actually supply
+
+| Question | Answer |
+|---|---|
+| Surface → lemma(s)? | Yes, 497,560 rows / 491,547 surfaces, stable file order, 5,877 surfaces with more than one lemma. |
+| POS? | **No.** The TSV does not say which lemma is a verb or a noun. |
+| Tense/mood/number? | **No.** Exposed by the engine, not the data. |
+| Host eligibility for clitics? | **No.** A listed lemma is not proof that it can host a clitic chain. |
+| Attached surfaces? | **Absent.** `unirte`, `hacerlo`, `suscribiéndote`, `dímelo`, `vámonos` have no row. |
+| Dictionary heads for the acceptance cases? | `unir`, `unirse`, `suscribir`, `suscribirse`, `ir`, `venir`, `sacar`, `saca`, `desayunar` present; **`irse`, `venirse` absent** (as the draft reported). |
+| Confirmed mappings | `sacas → [saca, sacar]`; `desayunamos → [desayunar]`; `vamos → [ir]`. |
+
+So morphological validation cannot come from the TSV. The host inventory for
+the feasibility estimate uses the dictionary's own `part_of_speech='verb'`
+heads (7,158 infinitives; 4,740 pronominal heads), and the reviewed/
+participle data stays a separate evidence source.
+
+### 7.3 Offline enumeration feasibility
+
+Estimate for infinitive + gerund + affirmative *tú* imperative hosts × 33 legal
+non-dialectal clitic chains (11 one-clitic + 22 two-clitic):
+
+| Measure | Value |
+|---|---:|
+| Hosts × 3 forms × 33 chains | 708,642 rows |
+| Distinct concatenated surfaces | 708,428 |
+| Already present in the TSV | 5,151 |
+| New surfaces without accentual rewrite | 703,277 |
+| Forms needing the written accent (gerund/imperative + clitics) | 472,428 |
+| Estimated new surfaces (upper, after accent rewrite) | 1,175,705 |
+| Current offline table (491,550 rows) | 14.9 MB raw JSON, 1.63 MB gzip, 27.6 MB installed, 56.09 bytes/row |
+| Generated rows installed cost | +39.4 MB (low) to +65.9 MB (upper) |
+| Growth vs current installed table | **+143% to +239%** |
+
+Excluded from the estimate and named as uncertainty: irregular gerunds and
+imperatives (they change some surfaces), dialectal/ethical-dative chains,
+vosotros imperatives, and collision collapse where an accented form coincides
+with an existing word.
+
+**Decision:** full enumeration exceeds B14–B15 by an order of magnitude. Per
+SPEC-141 Stage 5 this is a stop condition, not a reason to trim coverage:
+Stage 5 must evaluate a compact representation or a lightweight offline
+resolver against the same coverage requirements before publishing anything. No
+offline publication is authorized by Stage 1.
+
+### 7.4 Offline download measurements
+
+| Measure | Value |
+|---|---:|
+| Export rows (`/lemmatization/export?l2=es`) | 491,550 |
+| Raw JSON | 14,912,908 bytes |
+| Gzip | 1,626,744 bytes (ratio 0.109) |
+| Local download time | 3.55 s |
+| Installed SQLite (mobile `lemma_es` schema) | 27,570,176 bytes |
+
+---
+
+## 8. Sealing and workflow rules
+
+- Accuracy on the 1,059 held-out targets is **not computed** in Stage 0/1 and
+  stays sealed until Stage 7.
+- Tuning uses `fixtures.json` only: the five learner acceptance cases, the five
+  `saca`/`sacar` contrasts, the attached positives (including reviewed
+  `Concédeles`/`CONCEDELES`), the four false-split controls and the
+  invalid/near-miss negatives.
+- Rule development must not read `holdout/manifest.json` targets or
+  `holdout/labels.json`. The files are committed for reproducibility and audit,
+  not as development material; this is an operational control because a single
+  public repository cannot technically prevent access.
+- Held-out videos are disjoint from the pilot (17 excluded ids) and from the
+  workload videos (3 ids). The sampler's exclusion list and quotas are frozen;
+  changing them requires a new manifest and a new freeze.
+- A rule that is tuned after looking at held-out behaviour must be evaluated on
+  a new untouched sample before any generalization claim.
+
+---
+
+## 9. Known gaps
+
+1. **Deployment measurement** — per-worker and aggregate memory, p95 and
+   throughput under the 4×4 gthread gunicorn shape are unmeasured (B7 gap);
+   measure before Stage 4 activation.
+2. **Label quality** — machine-assisted provisional labels (94.4% agreement),
+   not independent human review. Human adjudication is required before Stage 7
+   results are final.
+3. **Single machine** — all latency numbers are from one macOS host with the
+   local Flask server; the production host is not replicated.
+4. **Cache behaviour** — the cold HTTP path measures Supabase cache round trips;
+   the production cache hit rate is unknown and will change the absolute numbers.
+5. **Offline estimate** — host/chain enumeration is a lower-bound structural
+   estimate; irregular forms and accent collisions can only increase surfaces.
+6. **Scope** — Spanish only. No other language was touched.
+
+---
+
+## 10. Reproduction commands
+
+```bash
+cd zerotohero-python-server
+
+# Stage 0
+python3.10 eval/spanish/sample_holdout.py build --discover   # one-off freeze
+python3.10 eval/spanish/sample_holdout.py verify             # hash/offset check
+python3.10 eval/spanish/label_merge.py export --chunks 4     # labelling input
+python3.10 eval/spanish/label_merge.py merge --pass-a … --pass-b …
+python3.10 eval/spanish/label_merge.py apply --adjudicated …
+python3.10 eval/spanish/baseline.py --runs 2
+
+# Stage 1
+python3.10 eval/spanish/audit_tsv.py
+python3.10 scripts/build_spanish_candidates.py --report eval/spanish/results/candidates-index.json
+python3.10 scripts/build_spanish_candidates.py --verify
+python3.10 eval/spanish/bench_index.py --runs 3
+python3.10 -m pytest test_spanish_candidates.py -q
+```
+
+The harness needs the local Flask server running for sampling and baseline
+measurement (the developer owns that process; the harness never starts it) and
+a built candidate artifact for the Stage 1 benchmark. It never writes to the
+artifact, the raw caches or the raw engine output.

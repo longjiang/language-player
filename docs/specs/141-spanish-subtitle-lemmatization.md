@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- **Status**: Revised draft proposal, 2026-12-13
+- **Status**: Stages 0–1 complete, 2026-12-13; Stage 2 not started. Protocol, measurements and budgets: [141-evaluation-protocol.md](141-evaluation-protocol.md).
 - **Phase**: Phase 4 — Dictionary
 - **Scope**: Spanish analysis in Flask, cached video reads, offline exports and popup verification
 - **Extends** [SPEC-139](139-lemma-validation-and-multi-analysis.md) and [SPEC-132](132-popup-dictionary-all-lemmas.md). Preserve [ADR-0029](../adr/0029-registry-single-source-of-truth.md) and the ordered lemma contract in [ARCH-016](../arch/016-server-tokenization.md).
@@ -121,6 +121,9 @@ acceptable per-line overhead.
 
 ### Stage 0 — Freeze evaluation and resource budgets
 
+**Status: complete (2026-12-13).** Results in
+[141-evaluation-protocol.md](141-evaluation-protocol.md).
+
 Before tuning any rules, commit a reproducible evaluation protocol and record
 baseline measurements. Use the learner acceptance cases, the contrasting
 contexts in Stage 3 and the false-split controls in Stage 2 as development
@@ -162,6 +165,9 @@ of generalization.
 numeric budgets. Keep held-out results sealed until Stage 7.
 
 ### Stage 1 — Candidate data, discovery and feasibility
+
+**Status: complete (2026-12-13).** Results in
+[141-evaluation-protocol.md](141-evaluation-protocol.md) §7.
 
 Extend the Spanish branch of `lemma_corrections.py` and its offline generator.
 Build a versioned surface-to-candidates index from the existing Spanish TSV
@@ -529,3 +535,78 @@ stages depend on the stated exit gates. Numeric budgets, the final evidence
 sources, any storage optimization and offline representation remain measured
 decisions to record, not pre-approved assumptions. This draft does not authorize
 deployment, cache rebuilds or an engine switch.
+
+## Stage 0–1 results (2026-12-13)
+
+The frozen protocol, manifest, baseline measurements, budgets and reproduction
+commands live in
+[141-evaluation-protocol.md](141-evaluation-protocol.md). Decisions taken in
+these two stages:
+
+### Frozen evaluation (Stage 0)
+
+- 52 videos / 1,059 targets, sampling frame and locale/stratum quotas fixed;
+  the 17 pilot videos and the 3 workload videos are excluded.
+- Two independent cue-only label passes agreed on 1,000/1,059 targets (94.4%);
+  59 disagreements were adjudicated. Labels are **provisional and
+  machine-assisted** — human review is required before Stage 7 results are
+  final.
+- Baseline on the frozen 300-cue workload: in-process single cue p50
+  0.87–1.14 ms and batch 0.24–0.27 ms/cue; HTTP single cue 232.7 ms cold
+  (per-text cache miss) versus 1.28 ms warm, batch 300 lines 64.9–67.6 ms,
+  cached video 1,226 ms cold / 613 ms warm.
+- Budgets B1–B18 are frozen. B1–B8 (Stage 1) pass; B9–B13 await integration in
+  Stage 4; B14–B15 fail on paper (see below). Deployment-shape memory remains a
+  gap because the gunicorn 4×4 configuration is not simulated locally.
+
+### Candidate data and discovery (Stage 1)
+
+- Versioned SQLite sidecar: 528,116 mappings from 491,550 surfaces, TSV order
+  preserved, reviewed and participle data as separate sources; 71.8 MB;
+  built in 4.3 s; content digest plus per-source checksums; `--verify` detects
+  a stale or tampered artifact.
+- Read-only lookup interface: exact surface first, NFC+casefold on a miss, two
+  SQL statements per line, no per-request scans, per-thread read-only handles,
+  fail-open on a missing/corrupt artifact. Measured: 0.12–0.16 ms p50 and
+  0.30–0.45 ms p95 per cue, 6.0 ms for a 4,561-surface batch, 14,727
+  lookups/s at 8 clients.
+- Data audit: the TSV supplies surface→lemma(s) only (497,560 rows, 5,877
+  multi-reading surfaces, 0 casefold collisions, all NFC). It supplies **no**
+  POS, tense/mood, host eligibility, or attached surfaces. The dictionary has
+  the acceptance heads `unir`, `unirse`, `suscribir`, `suscribirse`, `ir`,
+  `venir`, `sacar`, `saca`, `desayunar`; `irse` and `venirse` are absent.
+- Feasibility: 7,158 verb hosts × 3 host forms × 33 legal chains ≈ 708,642
+  rows; 703,277 new concatenated surfaces, up to 1,175,705 with the accentual
+  rewrite. That is **+143% to +239%** of the current offline table (27.6 MB
+  installed, 1.63 MB gzip) and fails budgets B14–B15.
+
+### Decisions
+
+1. **SQLite is retained** as the Stage 1 discovery strategy: it meets every
+   Stage 1 budget comfortably, so a memory-mapped or in-memory variant is not
+   justified by measurement.
+2. **Full offline enumeration is not authorized.** Stage 5 must evaluate a
+   compact representation or a lightweight offline resolver against the same
+   coverage requirements and amend this spec before publishing anything; the
+   coverage is not silently reduced.
+3. **Stage 1 does not wire the candidate interface into the read path yet.**
+   The stage text asks to extend the Spanish branch of `lemma_corrections.py`;
+   the artifact and lookup interface are in place, but activation waits for the
+   Stage 2 resolver (validation and ranking) rather than emitting unranked
+   candidates to clients. Stage 2/4 owns the hook. This is a deliberate
+   deviation, recorded here so it is not mistaken for an omission.
+4. **Stage 2 depends on independent morphological evidence.** The TSV cannot
+   establish POS, tense/mood or clitic-host eligibility, and the engine's POS
+   is not evidence about itself. The next dependency is a conjugation/lexeme
+   source (or reviewed irregular tables) that can prove host identity and
+   round-trip `generate()` for the acceptance forms.
+
+### Remaining gaps
+
+- Human review of the 1,059 provisional labels.
+- Deployment-equivalent memory and p95 measurement under gunicorn.
+- Irregular gerund/imperative coverage and accent collisions in the offline
+  estimate.
+- `irse`/`venirse` are absent from the frozen dictionary snapshot; the
+  "no speculative pronominal primary" rule must be testable with controlled
+  head snapshots (Stage 3).
