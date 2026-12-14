@@ -251,6 +251,7 @@ export type TokenSource =
   | 'ko-kuromoji'
   | 'dict-seg'
   | 'lemma-table'
+  | 'spanish-enclitic'
   | 'snowball'
   | 'arabic-stem'
   | 'surface';

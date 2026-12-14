@@ -60,6 +60,10 @@ import {
 } from '@/lib/tokenizer-worker';
 import { cleanJapaneseLemma } from '@/lib/japanese-lemma';
 import { romanize, ROMANIZABLE_LANGS } from '@/lib/romanize';
+import {
+  resolveSpanishEnclitic,
+  spanishDiscoveryKeys,
+} from '@/lib/spanish-enclitics';
 import { cleanPronunciation } from '@langplayer/utils';
 
 const { log, logwarn } = lemmatizeLogger;
@@ -493,7 +497,13 @@ async function lemmatizeLocal(
     try {
       // One SQLite query per chunk instead of one async round-trip per word.
       const { lookupLemmasBatch } = await import('@/lib/tokenizer-db');
-      const results = await lookupLemmasBatch(l2, words);
+      // Spanish also fetches the host-attestation probes (`unid`, `haced`,
+      // `suscribiendo`…) in the same batch, so an attached form can be
+      // decomposed offline against the existing table (SPEC-141 Stage 5).
+      const surfaces = l2 === 'es'
+        ? Array.from(new Set([...words, ...spanishDiscoveryKeys(words)]))
+        : words;
+      const results = await lookupLemmasBatch(l2, surfaces);
       if (results.size > 0) lemmaMap = results;
     } catch {
       // Table query failed — fall through to snowball/surface.
@@ -519,6 +529,20 @@ async function lemmatizeLocal(
         lemmas: lemmaMap.get(word)!.map((l) => ({ lemma: l })),
         source: 'lemma-table' as const,
       };
+    }
+
+    // 1b. Spanish attached pronouns (SPEC-141 Stage 5 amendment): decompose
+    // an attached form against probes attested in the downloaded table and
+    // return the verified base verb. No pronominal head is invented offline.
+    if (l2 === 'es' && lemmaMap) {
+      const enclitic = resolveSpanishEnclitic(word, (surface) => lemmaMap?.get(surface));
+      if (enclitic.length > 0) {
+        return {
+          text: word,
+          lemmas: enclitic.map((lemma) => ({ lemma })),
+          source: 'spanish-enclitic' as const,
+        };
+      }
     }
 
     // 2. Snowball stemmer (only when no lemma table is installed)
