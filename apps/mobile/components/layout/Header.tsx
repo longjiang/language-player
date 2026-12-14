@@ -1,16 +1,15 @@
-import React, { useState } from 'react';
-import { View, Text, Image, LayoutChangeEvent } from 'react-native';
+import React from 'react';
+import { View, Text, Image } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Pressable } from '@/components/ui/pressable';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Search, Menu, X } from 'lucide-react-native';
+import { Search } from 'lucide-react-native';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
 import { useReaderChrome } from '@/contexts/ReaderChromeContext';
 import { e2e } from '@/lib/e2e';
-import { HamburgerDrawer } from './HamburgerDrawer';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { UserMenu } from './UserMenu';
 import { NavBar } from './NavBar';
@@ -21,8 +20,6 @@ export function Header() {
   const insets = useSafeAreaInsets();
   const { isMd, isSm } = useResponsive();
   const { immersed } = useReaderChrome();
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [headerHeight, setHeaderHeight] = useState(0);
 
   // An immersive reader (EPUB) is open — the header hides so the book fills
   // the screen; the reader shows its own chrome (including this same Header
@@ -34,7 +31,6 @@ export function Header() {
       <View
         className="z-50 border-b border-border bg-background px-4 pb-2"
         style={{ paddingTop: insets.top + 8 }}
-        onLayout={(e: LayoutChangeEvent) => setHeaderHeight(e.nativeEvent.layout.height)}
       >
         <View className="flex-row items-center gap-1.5">
           {/* Logo — matches Next.js header.tsx */}
@@ -76,24 +72,10 @@ export function Header() {
           {/* User menu */}
           <UserMenu />
 
-          {/* Hamburger — phones only; md+ uses NavBar */}
-          {!isMd && (
-            <Button
-              onPress={() => setDrawerOpen(!drawerOpen)}
-              variant="ghost"
-              size="icon"
-              {...e2e('header-hamburger-button')}
-            >
-              {drawerOpen ? <X size={22} color={ICON_MUTED} /> : <Menu size={22} color={ICON_MUTED} />}
-            </Button>
-          )}
+          {!isMd && <NavBar compact />}
         </View>
       </View>
 
-      {/* Hamburger drawer — positioned below the header (matches web's top-14 behavior) */}
-      {!isMd && (
-        <HamburgerDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} headerHeight={headerHeight} />
-      )}
     </>
   );
 }

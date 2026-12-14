@@ -7,7 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useSyncStatus } from '@/contexts/SyncStatusContext';
 import { useT } from '@/hooks/use-t';
 import { confirmLogoutIfOffline } from '@/lib/logout-guard';
-import { ICON_PRIMARY } from '@/lib/theme-colors';
+import { ICON_MUTED } from '@/lib/theme-colors';
 import { e2e } from '@/lib/e2e';
 import { AboutDialog } from '@/components/about/AboutDialog';
 import { useSettingsDialog } from '@/contexts/SettingsDialogContext';
@@ -84,7 +84,7 @@ export function UserMenu() {
     id,
     title,
     image: sf(symbol),
-    imageColor: ICON_PRIMARY,
+    imageColor: ICON_MUTED,
     ...(destructive ? { attributes: { destructive: true } } : {}),
   });
 

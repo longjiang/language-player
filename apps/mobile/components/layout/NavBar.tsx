@@ -4,8 +4,9 @@ import { MenuView } from '@react-native-menu/menu';
 import { Pressable } from '@/components/ui/pressable';
 import { router } from 'expo-router';
 import { useT } from '@/hooks/use-t';
-import { ChevronDown } from 'lucide-react-native';
-import { ICON_MUTED, ICON_PRIMARY } from '@/lib/theme-colors';
+import { e2e } from '@/lib/e2e';
+import { ChevronDown, Menu } from 'lucide-react-native';
+import { ICON_MUTED } from '@/lib/theme-colors';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { hasTextbookForL2 } from '@langplayer/textbooks';
 import { navGroupsFor, type NavRouteId } from '@langplayer/shared';
@@ -25,14 +26,14 @@ const SF_SYMBOLS: Partial<Record<NavRouteId, string>> = {
   'web-reader': 'globe',
   epub: 'book',
   'image-reader': 'photo',
-  dictionary: 'character.book.closed',
+  dictionary: 'book.closed',
   grammar: 'text.book.closed',
   'word-list': 'list.bullet.rectangle',
   'level-test': 'gauge',
   'learning-path': 'map',
   review: 'arrow.clockwise',
   tasks: 'checklist',
-  'ai-chat': 'bubble.left.and.bubble.right',
+  'ai-chat': 'bubble.left',
 };
 
 /**
@@ -43,7 +44,7 @@ const SF_SYMBOLS: Partial<Record<NavRouteId, string>> = {
  * The items are shared with `HamburgerDrawer` through the registry, so the
  * tablet surface cannot fall behind the phone drawer (SPEC-052 Phase 3).
  */
-export function NavBar() {
+export function NavBar({ compact = false }: { compact?: boolean }) {
   const t = useT();
   const { l2Lang } = useLanguage();
   // Tasks is textbook-only; the gating lives in the shared registry (ADR-0060).
@@ -63,22 +64,38 @@ export function NavBar() {
     router.push(href as any);
   };
 
+  const groups = navGroups.map(group => ({
+    id: group.label,
+    title: t(`nav.${group.label.toLowerCase()}` as any),
+    displayInline: Platform.OS === 'ios',
+    subactions: group.links.map(link => ({
+      id: link.href,
+      title: t(link.key),
+      image: Platform.OS === 'ios' ? SF_SYMBOLS[link.route] : undefined,
+      imageColor: ICON_MUTED,
+    })),
+  }));
+
+  if (compact) return (
+    <MenuView actions={groups} onPressAction={({ nativeEvent }) => navigate(nativeEvent.event)}>
+      <Pressable className="h-10 w-10 items-center justify-center rounded-lg active:bg-muted"
+        accessibilityLabel={groups.map(group => group.title).join(', ')} {...e2e('header-hamburger-button')}>
+        <Menu size={22} color={ICON_MUTED} />
+      </Pressable>
+    </MenuView>
+  );
+
   return (
     <View className="flex-row items-center gap-1">
-      {navGroups.map((group) => (
+      {groups.map((group) => (
         <MenuView
-          key={group.label}
+          key={group.id}
           onPressAction={({ nativeEvent }) => navigate(nativeEvent.event)}
-          actions={group.links.map((link) => ({
-            id: link.href,
-            title: t(link.key),
-            image: Platform.OS === 'ios' ? (SF_SYMBOLS[link.route] as any) : undefined,
-            imageColor: ICON_PRIMARY,
-          }))}
+          actions={group.subactions}
         >
           <Pressable className="flex-row items-center gap-0.5 rounded-lg px-3 py-1.5 active:bg-muted">
             <Text className="text-sm text-muted-foreground">
-              {t(`nav.${group.label.toLowerCase()}` as any)}
+              {group.title}
             </Text>
             <ChevronDown size={14} color={ICON_MUTED} />
           </Pressable>
