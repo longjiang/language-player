@@ -343,8 +343,8 @@ export function EpubBookshelf({
                         sibling of the opening Pressable (see below). */}
                     <View className="mt-2 flex-row items-center">
                       <Text
-                        className={`min-w-0 flex-1 truncate pr-7 text-sm font-medium ${book.unavailable ? 'text-destructive' : 'text-foreground'}`}
-                        numberOfLines={1}
+                        className={`min-w-0 flex-1 pr-7 text-sm font-medium ${book.unavailable ? 'text-destructive' : 'text-foreground'}`}
+                        numberOfLines={2}
                       >
                         {book.fileName ? book.fileName.replace(/\.(epub|pdf)$/i, '') : t('msg.epub_unreadable_book')}
                       </Text>
@@ -462,8 +462,8 @@ export function EpubBookshelf({
 
                     <View className="mt-2 flex-row items-center">
                       <Text
-                        className="min-w-0 flex-1 truncate pr-7 text-sm font-medium text-foreground"
-                        numberOfLines={1}
+                        className="min-w-0 flex-1 pr-7 text-sm font-medium text-foreground"
+                        numberOfLines={2}
                       >
                         {item.title || item.sha256.slice(0, 8)}
                       </Text>
@@ -622,8 +622,8 @@ function ImportingBookCard({
         </View>
         <View className="mt-2 flex-row items-center">
           <Text
-            className="min-w-0 flex-1 truncate pr-7 text-sm font-medium text-muted-foreground"
-            numberOfLines={1}
+            className="min-w-0 flex-1 pr-7 text-sm font-medium text-muted-foreground"
+            numberOfLines={2}
           >
             {item.fileName.replace(/\.epub$/i, '')}
           </Text>

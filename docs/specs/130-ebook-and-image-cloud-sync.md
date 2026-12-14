@@ -250,6 +250,8 @@ nagging the user with a message on every pass.
 
 ### States of a shelf item (per device)
 
+Web and mobile show up to two lines of the book title on downloaded and online-only cards. Longer titles end in an ellipsis.
+
 | State | Meaning | Shown as |
 |---|---|---|
 | **Importing** | In the import progress bar | The single progress bar on the card |

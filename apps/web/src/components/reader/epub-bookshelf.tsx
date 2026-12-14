@@ -417,7 +417,7 @@ export function EpubBookshelf({
 
                   {/* Title + "..." action menu */}
                   <div className="flex w-full items-center gap-1">
-                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+                    <span className="min-w-0 flex-1 line-clamp-2 [overflow-wrap:anywhere] text-sm font-medium text-foreground">
                       {displayName}
                     </span>
                     <BookActionsMenu
@@ -536,7 +536,7 @@ export function EpubBookshelf({
                     )}
                   </div>
                   <div className="flex w-full items-center gap-1">
-                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+                    <span className="min-w-0 flex-1 line-clamp-2 [overflow-wrap:anywhere] text-sm font-medium text-foreground">
                       {item.title || item.fileId.slice(0, 8)}
                     </span>
                     <BookActionsMenu
