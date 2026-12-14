@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- **Status**: Draft proposal, 2026-12-13
+- **Status**: Revised draft proposal, 2026-12-13
 - **Phase**: Phase 4 — Dictionary
 - **Scope**: Spanish analysis in Flask, cached video reads, offline exports and popup verification
 - **Extends** [SPEC-139](139-lemma-validation-and-multi-analysis.md) and [SPEC-132](132-popup-dictionary-all-lemmas.md). Preserve [ADR-0029](../adr/0029-registry-single-source-of-truth.md) and the ordered lemma contract in [ARCH-016](../arch/016-server-tokenization.md).
@@ -14,7 +14,14 @@ correction layer. A learner tapping a conjugated verb should find the relevant
 infinitive even when the model predicts a noun or invents a word. Keep the
 original spelling, offsets and one tap target for verbs with attached pronouns.
 Defer any engine change until a held-out comparison measures dictionary results
-and server cost. This draft authorizes no deployment or cache rebuild.
+and server cost. Separate candidate discovery, morphological validation,
+contextual ranking and dictionary retrieval. Share the context-free resolver
+and its data with the offline exporter. Prefer the simplest implementation
+that meets the measured quality and resource budgets.
+
+This draft proposes staged implementation and evaluation. It authorizes no
+deployment, raw-cache rebuild, engine registry change or migration of existing
+saved vocabulary. No changes to other languages.
 
 ## Learner acceptance cases
 
@@ -66,82 +73,459 @@ pronoun correctness or false positives on nouns. Keep the groups separate.
 The pilot files in `tmp/lpes/` are local and untracked. The next evaluation
 must have a reproducible manifest independent of that directory.
 
+## Design and implementation constraints
+
+Treat the engine as a source of linguistic predictions, not as the final
+authority on dictionary lookup. The Spanish resolver discovers candidate
+heads, validates their linguistic evidence, applies reviewed corrections and
+ranks the remaining analyses using context when available. Dictionary retrieval
+continues to follow SPEC-132. A legitimate linguistic analysis need not have a
+dictionary entry, and an existing head need not contain the relevant sense.
+Measure actual popup results, not just emitted lemmas.
+
+Preserve the SPEC-139 fail-open behavior, reviewed primaries and `add`
+alternatives, participle merging, proper-name safeguards and POS overrides.
+Do not introduce a second independent correction pipeline. Preserve the registry
+in ADR-0029 and the ordered token contract in ARCH-016. The raw-cache/read-path
+boundary follows [ARCH-034](../arch/034-video-lemmatization-cache.md).
+
+### Implementation planning evidence
+
+The revised work plan reports the following repository and dictionary probes.
+These are planning inputs, not new benchmark results or verified release
+criteria. Record the source revision, data checksums and reproducible commands
+when confirming them in Stage 0 or Stage 1.
+
+- Gunicorn is reportedly capped at four `gthread` workers with four threads
+  each, `preload_app=False` and `max_requests=1000`. A full Python index at the
+  previously reported ~160 MB per worker could therefore add ~640 MB across
+  four workers. Worker recycling makes initialization cost recurring. Confirm
+  actual worker count and memory under the deployment configuration.
+- The TSV reportedly contains both *saca* and *sacar* for *sacas*, and
+  *desayunar* for *desayunamos*. Attached forms such as *unirte*, *hacerlo*,
+  *suscribiéndote*, *dímelo* and *vámonos* are reportedly absent as surface rows.
+- A Spanish Wiktionary data probe reportedly found verb heads for *unir*,
+  *unirse* and *suscribirse*, but no separate heads for *irse* or *venirse*.
+  About 4,741 pronominal heads were reported. Recheck the effective dictionary
+  lookup data, including POS and relevant sense availability, rather than
+  treating this snapshot as a permanent statement about coverage.
+- The existing offline table is reportedly about 491,000 rows, 14.5 MB raw and
+  1.5 MB gzip. Confirm its actual download and installed database sizes before
+  estimating the cost of generated forms.
+
+The pilot's 45 ms spaCy measurement is a warm **batch** measurement, not a
+per-cue or request latency baseline. It cannot be used directly to set an
+acceptable per-line overhead.
+
 ## Implementation sequence
 
-### 1. Recover and validate candidates
+### Stage 0 — Freeze evaluation and resource budgets
 
-- Extend the Spanish branch of `lemma_corrections.py` and its offline generator.
-  Build a versioned surface-to-candidates index from the existing TSV, retaining
-  every distinct mapping. Use exact then lowercase lookup. Load once per worker,
-  with no per-token network queries. Record index size and load cost.
-- Preserve reviewed corrections, original casing, proper-name safeguards and
-  SPEC-139 participle behavior. Replace an unsupported prediction only with a
-  unique verified analysis for that surface and compatible morphology. A wrong
-  model POS alone must not veto a verified conjugation. Update POS with the lemma.
-  Absence from one lexicon alone never proves a word invalid.
-- For compound engine output such as `hacer él`, accept the leading infinitive
-  only if the original surface supports that verb and pronoun combination.
-  Never split arbitrary multi-word lemmas. If data is missing or ambiguous,
-  retain the existing analysis and any verified alternatives.
+Before tuning any rules, commit a reproducible evaluation protocol and record
+baseline measurements. Use the learner acceptance cases, the contrasting
+contexts in Stage 3 and the false-split controls in Stage 2 as development
+fixtures. These examples may be used for tuning, but must not count as evidence
+of generalization.
 
-### 2. Analyze attached pronouns
+- Freeze a separate held-out sample of at least 1,000 annotated targets. Record
+  video IDs, timestamps, cue hashes, sampling code, expected analyses and
+  dictionary snapshot in a versioned manifest independent of `tmp/lpes/`.
+  Keep tuning and evaluation videos disjoint. Freeze labels before inference;
+  keep held-out examples and results inaccessible to rule developers until
+  the implementation and evaluation protocol are locked.
+- Include ordinary and irregular verbs, attached pronouns, ambiguous nouns,
+  adjectives, proper names and nonverb controls across dialects, genres and
+  caption quality. Use independent reviewers and adjudicate disagreements.
+  Report naturally sampled and deliberately enriched groups separately.
+- Define success at the popup level: correct relevant first dictionary entry,
+  correct entry anywhere, invented heads, false verb promotions, decomposition
+  errors, token-boundary/offset errors and lookup fan-out. Define what counts as
+  an applicable entry when the relevant sense is missing from the dictionary.
+- Measure correction behavior separately: primary changed, changed from
+  incorrect to correct, changed from correct to incorrect, unchanged correct,
+  and changed but still incorrect. Compare both absolute accuracy and the
+  benefit versus harm among changed predictions.
+- Measure the deployed baseline on identical single-cue, batch and cached-video
+  workloads, including concurrent requests. Record cold and warm latency,
+  p50/p95 request latency, batch latency, throughput, lookup fan-out, index
+  initialization and worker-recycle cost, peak worker RSS, and proportional
+  set size (PSS) or an equivalent shared-memory-aware measure where available.
+  Record aggregate server memory under the actual worker/thread configuration.
+- Set numeric budgets for added single-cue and batch latency, p95 request
+  latency, throughput, per-worker and total memory, cold load/recycle cost,
+  lookup fan-out, offline download/installed size and installation time.
+  Define acceptable nonverb regression thresholds, minimum worthwhile accuracy
+  gain and uncertainty analysis by video before opening held-out results.
+  These values remain an explicit decision gate, not assumed from the pilot.
 
-- Generate legal one- and two-pronoun candidates for infinitives, gerunds and
-  affirmative imperatives. Validate the host against known inflections and
-  verify that reattaching the pronouns reproduces the surface, accounting for
-  stress marks and irregular forms. Reject suffix-only guesses.
-- Cover *hacerlo*, *unirte*, *suscribiéndote*, *dímelo* and *vámonos*.
-  Include *arte*, *parte*, *muerte* and *clase* as false-split controls.
-  Preserve the reviewed *Concédeles* and *CONCEDELES* cases.
-- Keep pronouns as internal decomposition evidence. They are not alternative
-  dictionary heads for the whole token. A reflexive-looking suffix alone does
-  not establish a pronominal sense. A visible grammar breakdown would require
-  a separate client contract and localization.
+**Exit gate:** commit the frozen protocol, manifest, baseline results and agreed
+numeric budgets. Keep held-out results sealed until Stage 7.
 
-### 3. Rank alternatives and integrate
+### Stage 1 — Candidate data, discovery and feasibility
 
-- Use local syntax to rank verified candidates. For *dónde lo sacas*, the
-  object pronoun and matching finite verb favor *sacar*. For *las sacas de
-  correo*, the determiner and noun phrase favor *saca*. Test contrasting
-  contexts before generalizing a rule. Preserve model order on ties.
-- Emit ordered `lemmas[]`, deduplicated by lemma and POS. Keep the primary
-  fields synchronized. Preserve surface entries and SPEC-132 lookup of all
-  analyses. Verify web, mobile and extension popups, including missing heads.
-- Apply the same resolver to fresh single and batch requests and
-  [cached video reads](061-video-lemmatization-supabase-cache.md). Rank before
-  discarding neighboring tokens. Never persist a contextual choice under a
-  surface-only key. Where old rows lack context, return verified candidates
-  in stable fallback order. Version any changed derived caches separately.
-- Export the same context-free candidates to a new Spanish offline table
-  version after v5. Offline ordering may differ. Verify saved vocabulary,
-  inflection search and frequency consumers use the intended head without
-  counting alternatives as additional occurrences. Leave existing saves intact.
+Extend the Spanish branch of `lemma_corrections.py` and its offline generator.
+Build a versioned surface-to-candidates index from the existing Spanish TSV
+(`data/lemmatization-lists/lemmatization-es.txt`); a generator such as
+`scripts/build_spanish_candidates.py` should retain every distinct mapping and
+stable source order. Include source checksum, schema/index version, counts and
+build provenance. Preserve reviewed and participle data as separate evidence
+sources. Keep generation reproducible and verify the artifact before activation.
 
-## Verification and engine decision
+Discover candidates for every eligible Spanish word token, not only words whose
+engine lemma appears invalid. A valid-looking but contextually wrong lemma
+would otherwise evade correction. Use the exact original surface first, then
+an NFC-normalized lowercase lookup on miss. Document normalization collisions
+and preserve distinct mappings without stripping meaningful accents. Any
+additional casefolding must be tested against the same contract. Do not change
+the original token text or offsets. Reviewed uppercase exceptions remain valid.
 
-- [ ] Add regression fixtures for all acceptance cases, false splits, uppercase
-  passages, mixed casing, punctuation, missing data and repeated correction.
-  Assert unchanged text and offsets, stable ordering and idempotence.
+Start with a read-only SQLite sidecar behind a small candidate lookup interface.
+Fetch the distinct surfaces for a line in one bounded batched query (or a small
+number of queries for normalized misses and parameter limits), not one query per
+token. Use indexed keys, stable candidate ordering and safe per-thread read-only
+connections or an equivalent thread-safe access pattern. Initialize connections
+or mappings once per worker/thread as appropriate; no per-request file scans or
+per-token network queries. Do not mutate the artifact in place.
+
+Benchmark this implementation on the Stage 0 workloads, including index file
+size, initialization, worker recycling, concurrency, actual added per-cue and
+batch cost, and shared-memory-aware total server memory. If SQLite meets the
+budgets comfortably, retain it. Investigate a compact read-only memory-mapped
+index only if measurement demonstrates a meaningful operational benefit or
+SQLite fails a budget. A full in-memory Python dictionary is an optional
+comparison, not a required production design. Do not build three production
+implementations before evidence warrants the complexity.
+
+#### Evidence model and data audit
+
+Use an internal candidate record, not a new client contract. At minimum it
+contains lemma, POS when known, source(s) (`engine`, `tsv`, `reviewed`,
+`participle`, `clitic`), morphological evidence (verb form, person, number,
+tense/mood, clitic chain where known), and dictionary-head evidence. Preserve
+multiple supporting sources and multiple grammatical interpretations of one
+lemma internally; do not invent missing attributes.
+
+Distinguish the following evidence types and record their provenance:
+
+| Evidence | Question |
+|---|---|
+| Lexical | Is the proposed lemma attested? |
+| Morphological | Can the original surface be derived from that lemma by a supported analysis? |
+| Grammatical | Is the POS and, for enclitics, host form and pronoun chain compatible? |
+| Dictionary | Is the head supported for the intended POS in the effective dictionary snapshot? |
+| Contextual | Does the surrounding sentence favor this analysis over verified alternatives? |
+
+Represent evidence as verified, contradicted, or unknown, as appropriate.
+Absence from a lexical or morphological resource is normally unknown, not proof
+of invalidity. Absence from a complete, current dictionary-head snapshot can
+establish that a head is unavailable in that snapshot, not that the lemma is
+linguistically invalid. A missing or stale snapshot yields unknown support.
+
+Audit what the TSV actually supplies before promising morphological validation.
+A surface-to-lemma mapping is useful evidence, but may not establish POS, mood
+or eligibility as an enclitic host. Identify a reliable source for these
+properties: structured inflection data, independently validated conjugation
+rules and reviewed irregular forms, or a combination. Record licensing,
+coverage and provenance of any new data. Do not infer a host's grammatical
+eligibility solely from its suffix or the engine's POS tag. Do not require
+unnecessary tense disambiguation for dictionary lookup.
+
+Conduct an early offline feasibility experiment: count eligible host forms,
+estimate legal pronoun-chain expansion, and measure representative generated
+rows, compression and installed database cost against the current table.
+Document uncertainty in any extrapolation. If full enumeration appears
+impractical, investigate alternatives before finalizing the resolver/export
+interface; do not silently reduce coverage.
+
+**Exit gate:** select the simplest measured discovery strategy within budget;
+confirm the morphological evidence needed for the acceptance cases, report
+remaining coverage gaps and the offline size estimate. Do not proceed with
+unsupported linguistic assumptions or an unmeasured storage optimization.
+
+### Stage 2 — Context-free Spanish resolver and attached pronouns
+
+Implement a pure, testable module (for example `spanish_resolver.py`) shared by
+the SPEC-139 correction hook and offline generator. It must not depend on Flask,
+request objects, client state or network services. Separate discovery, validation
+and ranking interfaces so the same candidate validation can later be applied to
+both spaCy and Stanza.
+
+#### Recover and validate candidates
+
+- Apply reviewed overrides and preserve existing SPEC-139 participle behavior.
+  Merge independently supported alternatives. Preserve an existing analysis
+  when evidence is insufficient or ambiguous, unless a reviewed correction
+  applies. Replace an unsupported prediction only with a unique verified
+  analysis for that surface and compatible morphology; a wrong engine POS
+  alone must not veto a verified conjugation. Update lemma and POS together.
+- Retain proper-name safeguards. Do not promote an unaudited name to a verb
+  based on a suffix guess; preserve reviewed exceptions such as *Concédeles*.
+- Recover *desayunar* for *desayunamos* without guessing present versus
+  preterite. A proven bad head such as *desayunamo* must not survive as an
+  alternative or trigger lookup/generation. Missing data alone is not enough
+  to discard a potentially legitimate regional or uncommon lemma.
+- Apply all context-independent corrections even to legacy cached rows with
+  no usable neighboring tokens. Missing context disables contextual ranking,
+  not morphological recovery.
+
+#### Analyze attached pronouns
+
+- Enumerate legal one- and two-pronoun analyses for infinitives, gerunds and
+  affirmative imperatives. Independently establish the host's identity and
+  eligibility, the permissible pronoun inventory and ordering, and applicable
+  stress, accentuation and irregular-form transformations. Reject suffix-only
+  guesses and attachment to ineligible finite forms.
+- Use a bidirectional engine: `decompose(surface)` returns zero or more
+  validated decompositions; `generate(host, form, chain)` reconstructs the
+  surface using the same rules. Check each accepted decomposition by
+  reattachment under the documented Unicode/case policy, with explicit
+  reviewed exceptions for normalization such as *CONCEDELES*. Retain original
+  surface text. Round-trip agreement is necessary but not proof of correctness:
+  independently verify host, chain and orthography against linguistic data and
+  positive/negative fixtures. Preserve multiple valid decompositions if present.
+- For compound engine output such as `hacer él`, the engine may suggest the
+  infinitive *hacer*. Recover it only after independently verifying the actual
+  surface decomposition, e.g. *hacer + lo* for *hacerlo*. The engine's pronoun
+  prediction is not proof of the pronoun identity. Never split arbitrary
+  multi-word lemmas.
+- Cover *hacerlo*, *unirte*, *suscribiéndote*, *dímelo* and *vámonos*, including
+  irregular imperative/stress behavior. Use *arte*, *parte*, *muerte* and
+  *clase* as false-split controls in appropriate nonverb contexts. Add
+  ineligible finite forms, illegal pronoun chains, orthographic near misses,
+  valid ambiguous forms and dialectal/irregular positives. Preserve the
+  reviewed *Concédeles* and *CONCEDELES* cases.
+- Keep pronouns as internal evidence, never as dictionary heads for the whole
+  token. A reflexive-looking suffix alone does not establish a pronominal sense.
+  Preserve the verified base verb even if a separate pronominal head is missing.
+  A visible grammar breakdown would require a separate client contract and
+  localization and is outside this spec.
+
+**Exit gate:** context-free fixtures pass, including without neighbors, with
+missing data and on repeated correction. No invalid head is emitted for the
+reported cases; original text, casing, offsets and one tap target are preserved.
+
+### Stage 3 — Dictionary support and conservative context ranking
+
+Build a small, versioned supported-head snapshot from the effective Spanish
+dictionary lookup data (including the `wiktionary` rows for `lang_code='spa'`
+where applicable). Include relevant base and pronominal verb heads with POS
+support. Account for nonstandard or exceptional head spellings rather than
+assuming a suffix filter proves coverage. The snapshot is used by the online
+resolver and by the offline exporter at build time; the device need not load a
+second head index. Record dictionary source revision/checksum and schema,
+provide a reproducible refresh procedure, and couple publication of compatible
+artifacts. Check staleness on initialization or data refresh, not by hashing
+the dictionary per token. A missing or incompatible snapshot fails open to
+unknown support and suppresses speculative primary promotion.
+
+Head support establishes that an exact lookup is possible in the corresponding
+snapshot; it does not establish sense relevance. Verify actual dictionary
+results and account for online/offline dictionary coverage differences.
+
+For attached-pronoun forms, select the supported pronominal head as primary
+when local context favors that sense. Keep the base verb available in all
+cases. Preserve the base as primary when context is genuinely neutral and
+no reviewed or stronger evidence selects a different ordering; a supported
+pronominal alternative remains available. Do not invent or promote a missing
+pronominal head into SPEC-132's primary fuzzy/LLM fallback. For generated
+pronominal candidates, omit a head known to be absent; if support is unknown,
+do not promote it and retain the base. Preserve existing reviewed analyses
+under their established contract. Test dictionary support and missing-head
+behavior explicitly.
+
+| Surface and evidence | Required ordering / behavior |
+|---|---|
+| *unirte a nuestra membresía*, supported *unirse*, pronominal context | *unirse* first, *unir* available |
+| *también puedes unirte a nuestra membresía*, same support | *unirse* first, *unir* available |
+| *unirte*, genuinely neutral context, supported *unirse* | *unir*, then *unirse*, unless stronger or reviewed evidence applies |
+| Attached form of *ir* with no supported *irse* head | *ir* available; no speculative *irse* primary |
+| Attached form of *venir* with no supported *venirse* head | *venir* available; no speculative *venirse* primary |
+
+Use controlled supported/missing/stale head snapshots in tests so the fallback
+cases do not depend on live dictionary contents.
+
+Rank verified alternatives using narrow, high-confidence local syntax rules.
+Morphological eligibility is a validation gate, not an unconditional bonus for
+verb candidates. Do not reward a candidate simply for being a verb or appearing
+in a lexicon. Use corroborating evidence from pronoun function, surrounding
+phrase structure and compatible verb forms. Weak, conflicting or unavailable
+context preserves the corrected model order; preserve reviewed primary
+precedence according to SPEC-139. Introduce a more elaborate scoring mechanism
+only if development evidence shows the simpler rules are insufficient.
+
+| Contrasting development context | Expected primary |
+|---|---|
+| ¿Dónde lo sacas? | *sacar* (verb) |
+| Las sacas de correo | *saca* (noun) |
+| ¿Cuándo las sacas? | *sacar* (verb) |
+| Las sacas están llenas. | *saca* (noun) |
+| Siempre las sacas afuera. | *sacar* (verb) |
+
+Retain both verified heads for these contrasts. Do not generalize a rule that
+always treats *las* as a determiner or always promotes finite verb candidates.
+Test the isolated and joined *unirte* cues; recovery must not depend on joining
+cues. Both supplied membership contexts must meet the learner acceptance cases.
+
+Emit ordered `lemmas[]`, deduplicated by lemma and POS. Keep the primary
+`lemma`, `pos` and `lemmas[0].part_of_speech` synchronized with the ordered
+contract; preserve original surface entries and SPEC-132 lookup of all analyses.
+Keep secondary exact-only behavior and primary fallback behavior unchanged.
+
+**Exit gate:** all acceptance and contrast fixtures pass, including supported,
+missing and stale dictionary-head cases. No unconditional verb promotion or
+new popup contract is introduced.
+
+### Stage 4 — Server integration and cache behavior
+
+Integrate at the existing Spanish SPEC-139 normalization hook in
+`lemmatize_unified.py` / `lemma_corrections.py`. Pass original cue text and full
+raw token context through `lemmatize()` and `normalize_by_lang()` to
+`_normalize()` / `_normalize_spacy()` as needed. Confirm actual call sites and
+signatures against the implementation revision. Rank before space recovery,
+empty-token filtering or other removal of neighboring evidence.
+
+Apply the same resolver to fresh single and batch requests and
+[cached video reads](061-video-lemmatization-supabase-cache.md), including
+`/lemmatize-normalized`, `/lemmatize-normalized/batch` and
+`/lemmatize-video-normalized`. Copy token data before correction. Never mutate
+raw cached objects or persist a contextual choice under a surface-only key.
+The raw `lemmatization` and `lemmatized_subs` caches remain engine output; no
+namespace bump or rebuild is needed for this read-path change. Verify these
+assumptions against the existing cache implementation.
+
+For old rows without adequate context, first apply reviewed and verified
+context-free corrections, then preserve surviving engine order and append
+verified alternatives in a documented stable source order. Do not retain a
+known invalid primary merely because context is missing. Audit downstream
+server-derived caches and client caches that may store normalized analyses;
+version any affected derived cache separately and document refresh/rollback.
+
+Collect aggregate correction counts, changed-primary rates, lookup fan-out,
+unknown/stale artifact counts and latency. Use sampled or opt-in debug
+logging for detailed evidence; avoid per-token production info logs and
+unnecessary subtitle content in logs. Test fail-open behavior with missing,
+corrupt or incompatible candidate data and dictionary snapshots. Do not apply
+unverified replacements on an artifact failure.
+
+**Exit gate:** fresh, batch and cached normalization agree on the acceptance
+cases for equivalent inputs; legacy rows remain usable; raw caches are unchanged;
+measured request and memory costs remain within the agreed budgets.
+
+### Stage 5 — Offline export and versioning
+
+Export the same context-free candidate evidence using the shared resolver,
+inflection data and `generate()` rules. Use `lemmatize_export.py` and the existing
+registry-derived export path, preserving reviewed and participle corrections.
+Enumerate legal attached forms for validated hosts, including the acceptance
+forms. Revalidate generated surfaces and merge collisions with existing TSV
+mappings instead of overwriting legitimate noun or other analyses. Ensure
+online decomposition and offline generation agree on accepted candidates over
+a shared test corpus, including ambiguity, irregular forms and missing heads.
+Sharing code alone is not proof of equivalent coverage.
+
+Use the versioned dictionary-head snapshot at export time, with the actual
+offline dictionary coverage when it differs from online. Record the candidate,
+morphology and dictionary-head snapshot versions in the export metadata.
+Offline ordering is context-free and deterministic: reviewed primaries retain
+precedence, supported candidates are ordered under the documented neutral
+policy, then stable source order resolves ties. Preserve verified alternatives
+and the base verb. Where dictionary availability or missing engine context
+causes a legitimate online/offline difference, document and test it; do not
+claim contextual parity. Verify that *unirte* and other acceptance forms can
+reach the relevant supported entries offline, without invented heads.
+
+Measure the full generated row count, raw and compressed download sizes,
+installed SQLite size and device installation time. Accept full enumeration if
+within Stage 0 budgets. If it exceeds budget, stop and evaluate a compact
+representation or lightweight offline resolver against the same coverage
+requirements. Any reduced coverage or new client contract requires an explicit
+SPEC-141 amendment; do not silently omit enclitic support.
+
+Publish a new Spanish offline table version after v5 (v6 if that remains the
+next available version), updating the client table gate such as
+`apps/mobile/lib/tokenizer-db.ts` while retaining a readable previous version
+and rollback path. Keep existing saved vocabulary unchanged. Verify saved
+vocabulary, frequency, inflection search and video scoring use the intended
+head according to their existing contracts. Alternative analyses are lookup
+candidates, not additional word occurrences; do not flatten them into multiple
+counts.
+
+**Exit gate:** measured offline costs meet budget or an explicit amendment is
+approved; context-free coverage and ordering tests pass, including previous
+version compatibility and rollback. No offline publication is authorized by
+this draft.
+
+### Stage 6 — Regression and end-to-end verification
+
+- [ ] Test all learner acceptance cases, contextual contrasts, isolated and
+  joined cues, valid and invalid clitic chains, false splits, uppercase and
+  mixed casing, Unicode normalization, punctuation, proper names, ambiguous
+  data, missing data, reviewed overrides, participles and repeated correction.
+- [ ] Assert unchanged original text, offsets, reconstruction and tap boundaries;
+  stable ordering, lemma/POS synchronization, deduplication and idempotence.
+  Exercise artifact refresh, stale support, concurrency and fail-open behavior.
+- [ ] Verify actual web, mobile and extension popups for primary and secondary
+  entries, surface entries, missing heads and relevant senses. Assert that
+  rejected invented heads never trigger dictionary or LLM lookup. Verify
+  lookup fan-out and preserve SPEC-132's primary versus exact-only secondary
+  behavior.
+- [ ] Verify fresh, batch, cached-video and legacy no-context paths; confirm raw
+  caches remain unchanged and any derived versions are refreshed appropriately.
+- [ ] Verify offline table installation, context-free candidate parity, documented
+  ordering differences, saved vocabulary, inflection search, frequency and
+  video scoring without duplicate occurrence counts.
+- [ ] Recheck cold/warm latency, p95 requests, throughput, memory and worker
+  recycling on deployment-equivalent hardware and configuration. Verify
+  rollback of code, compatible data artifacts and offline table; no raw-cache
+  rebuild or existing-save migration.
+
+Update SPEC-141 with measured decisions, evidence sources and remaining gaps.
+Update ARCH-016 and ARCH-034 with the Spanish resolver boundary and unchanged
+raw-cache contract when implementation lands. Document the artifact build and
+refresh commands and record reproducible test/benchmark outputs. No deployment
+or engine change at this stage.
+
+### Stage 7 — Held-out evaluation and engine decision
+
 - [ ] Compare the deployed baseline, improved spaCy and Stanza with equivalent
-  candidate validation. Pin model versions and checksums. Freeze video IDs,
-  timestamps, cue hashes, sampling code and expected analyses before inference.
-  Keep tuning videos separate from evaluation videos.
-- [ ] Independently review at least 1,000 held-out targets across dialects,
-  genres and caption quality. Include ambiguous nouns, adjectives, names,
-  irregular verbs and attached pronouns. Adjudicate disagreements. Report
-  natural-frequency results separately from deliberately enriched groups.
-- [ ] Measure correct first dictionary entry, correct entry anywhere, invented
-  heads, false verb promotions, pronoun decomposition and boundary errors.
-  Report paired differences with uncertainty by video. Measure cold and warm
-  latency, p95 request time, throughput, peak worker memory and lookup fan-out
-  on the same hardware. Include live, cached and offline checks.
-- [ ] Require the acceptance cases to pass and investigate regressions in
-  nonverb accuracy or latency before rollout. Set numeric cost budgets and
-  the minimum worthwhile accuracy gain before opening held-out results.
-- [ ] Retain spaCy if results are inconclusive. Propose a registry change
-  only if Stanza beats improved spaCy on first-entry accuracy beyond the
-  agreed margin, preserves alternative coverage and offsets, and meets the
-  budgets. Document licensing, migration and rollback before switching.
+  candidate validation on the frozen held-out dataset. Pin model versions and
+  checksums, normalization, dictionary snapshot, workloads and hardware. Verify
+  that Stanza multi-word expansions map back to the original surface and one
+  tap target; preserve offsets and record boundary errors.
+- [ ] Report actual correct first dictionary entry, correct entry anywhere,
+  invented heads, false verb promotions, pronoun decomposition and boundary
+  errors; also report correction-behavior metrics defined in Stage 0. Separate
+  naturally sampled and enriched groups. Report paired differences with
+  uncertainty grouped by video, including nonverb performance and previously
+  correct analyses that regress. Do not treat the three reported words as
+  held-out evidence.
+- [ ] Report cold/warm latency, p95 request time, throughput, index load/recycle
+  cost, peak per-worker and aggregate memory, lookup fan-out and offline table
+  costs against the frozen budgets. Include live, cached and offline checks.
+- [ ] Require learner acceptance cases to pass and investigate accuracy or
+  resource regressions before proposing rollout. Evaluate the correction layer
+  independently of the engine-switch decision. If held-out results drive new
+  rules, evaluate those changes on a new untouched holdout before claiming
+  generalization.
+- [ ] Retain spaCy if results are inconclusive. Propose a registry change only if
+  Stanza beats improved spaCy on first-entry accuracy beyond the agreed margin,
+  preserves alternative coverage and offsets, and meets all cost budgets.
+  Document licensing, migration and rollback before any switch under ADR-0029.
 
-Roll out Spanish corrections independently of the engine. Keep the previous
-index and offline table available for rollback. No changes to other languages.
+## Rollout and rollback
+
+Ship Spanish corrections independently of any engine replacement, subject to
+separate approval after verification and evaluation. Keep the previous resolver
+code and compatible candidate/head artifacts and offline table available for
+rollback. Activate version-compatible data atomically; do not overwrite an
+artifact while workers are using it. Revert the read-path correction version
+and any affected derived cache version if regressions exceed agreed limits.
+Preserve raw NLP caches and existing saves. No changes to other languages.
+
+The initial implementation scope is Stages 0 and 1: freeze the evaluation
+protocol, confirm the morphology and dictionary data, build the SQLite discovery
+prototype, benchmark actual workloads and estimate offline expansion. Later
+stages depend on the stated exit gates. Numeric budgets, the final evidence
+sources, any storage optimization and offline representation remain measured
+decisions to record, not pre-approved assumptions. This draft does not authorize
+deployment, cache rebuilds or an engine switch.
