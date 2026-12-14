@@ -66,6 +66,76 @@ export function setAvailableOffline(sha256: string, available: boolean): void {
   log('[LP Web] Shelf: availability', { sha256: sha256.slice(0, 12), available });
 }
 
+/**
+ * Upload-failure state — the *one* remaining local-only case (SPEC-130 § States).
+ *
+ * A book whose upload stopped is kept on this device and must say so: the card
+ * carries a warning icon and a retry, and the upload is retried on the next open
+ * and when the connection returns. Device state, like availability — never
+ * synced, and dropped as soon as the upload succeeds or the book is removed.
+ *
+ * It is persisted rather than derived from "not on the shelf", because "not on
+ * the shelf" is also true of a book imported while signed out and of a book the
+ * plan limit *refused* — and neither may present as a failure.
+ */
+const UPLOAD_FAILED_KEY = 'lp-book-upload-failed';
+
+export interface UploadFailure {
+  /** Translation key or server error code describing why the upload stopped. */
+  error: string;
+  /** Unix ms of the failed attempt. */
+  at: number;
+}
+
+function readUploadFailures(): Record<string, UploadFailure> {
+  if (typeof window === 'undefined') return {};
+  try {
+    return JSON.parse(window.localStorage.getItem(UPLOAD_FAILED_KEY) ?? '{}') as Record<
+      string,
+      UploadFailure
+    >;
+  } catch {
+    return {};
+  }
+}
+
+function writeUploadFailures(map: Record<string, UploadFailure>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(UPLOAD_FAILED_KEY, JSON.stringify(map));
+  } catch {
+    /* storage full or blocked — the badge just does not appear */
+  }
+}
+
+export function markUploadFailed(sha256: string, error: string): void {
+  const map = readUploadFailures();
+  map[sha256] = { error, at: Date.now() };
+  writeUploadFailures(map);
+  log('[LP Web] Shelf: upload failed, kept on this device', {
+    sha256: sha256.slice(0, 12),
+    error,
+  });
+}
+
+export function clearUploadFailed(sha256: string): void {
+  const map = readUploadFailures();
+  if (!(sha256 in map)) return;
+  delete map[sha256];
+  writeUploadFailures(map);
+}
+
+export function getUploadFailure(sha256: string): UploadFailure | null {
+  return readUploadFailures()[sha256] ?? null;
+}
+
+/** Every book on this device whose upload stopped, newest first. */
+export function listFailedUploads(): Array<{ sha256: string } & UploadFailure> {
+  return Object.entries(readUploadFailures())
+    .map(([sha256, failure]) => ({ sha256, ...failure }))
+    .sort((a, b) => b.at - a.at);
+}
+
 export class ShelfError extends Error {
   status: number;
   code: string | null;

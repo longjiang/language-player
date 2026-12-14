@@ -46,6 +46,7 @@ import { ReaderChromeProvider, useReaderChrome } from '@/providers/reader-chrome
 import {
   ArrowLeft, BookOpen, ChevronLeft, ChevronRight, CloudOff, Loader2, PanelTopOpen, Trash2, TriangleAlert, X } from 'lucide-react';
 import { epubLog, epubStorageErr } from '@/lib/epub-log';
+import { log } from '@/lib/logger';
 import { isReaderTapSuppressed, suppressReaderTap } from '@/lib/reader-tap-guard';
 
 /** Height of the app header (h-14 content + border-b) — the reader's top
@@ -468,8 +469,10 @@ export default function EpubPage() {
           mime: file.fileName.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'application/epub+zip',
         });
         if (!synced.ok) {
-          // Not a parse failure: the book opened fine, it is just not synced.
-          epubLog(`import "${file.fileName}": not synced (${synced.error ?? 'unknown'})`);
+          // Not a parse failure: the book opened fine, its upload stopped. The
+          // card now carries the "Upload failed" badge and a retry (SPEC-130
+          // § States); log it at info level so the reason is recoverable.
+          log(`[LP Web] import "${file.fileName}": upload failed (${synced.error ?? 'unknown'}) — book kept on this device`);
         }
       } catch (err) {
         epubStorageErr(`import of "${file.fileName}" failed: ${errMsg(err)}`);
@@ -1008,6 +1011,9 @@ export default function EpubPage() {
                 onMakeOnlineOnly={(item) => handleMakeOnlineOnly(item)}
                 downloadProgress={shelf.downloadProgress}
                 downloadingSha={shelf.downloadingSha}
+                uploadFailed={shelf.uploadFailed}
+                retryingUploads={shelf.retryingUploads}
+                onRetryUpload={(sha256) => { void shelf.retryUpload(sha256); }}
               />
               </>
             ) : openingId ? (

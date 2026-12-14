@@ -699,6 +699,7 @@ authoritative answers; the reasons are kept so future readers can see why.
 | Server: two kinds, container detection, dedupe, limits, downgrade, `/books/*`, `user_book` sync handler | **done, unit-tested** | `utils_user_book_files.py`, `routes/user_books.py`; 43 tests pass |
 | Shared: constants, `ShelfItem`, `/books` client | **done** | `packages/shared/src/constants.ts`, `packages/api-client/src/user-books.ts` |
 | Web: upload on import, remote shelf cards, availability + green check, limit message | **done, typechecked, unit-tested** | `apps/web/src/lib/shelf-sync.ts` (+ test), `hooks/use-shelf.ts`, `epub-bookshelf.tsx`, `epub-first-sync-prompt.tsx` |
+| Web: **Upload failed** state — a stopped ebook upload is badged on its card with the reason and a retry, retried automatically on open and on reconnect, and never removed | **done 2026-12-14** (device-local state in `shelf-sync.ts`: `markUploadFailed`/`clearUploadFailed`/`listFailedUploads`; retry in `use-shelf.ts`; badge + retry in `epub-bookshelf.tsx`) | `apps/web/src/lib/shelf-sync.ts` (+ test), `hooks/use-shelf.ts`, `components/reader/epub-bookshelf.tsx` (+ test) |
 | Web: image upload after OCR (downscaled copy + `ocr_markdown`) | **done** | `image-reader/page.tsx`, `use-shelf.ts` |
 | Web: image reader lists shelf images from other devices as cloud cards (download on tap; OCR text reused) | **done, unit-tested** | `image-reader/page.tsx`, `remoteImagesForLanguage` in `shelf-sync.ts` |
 | Web: advertised limits, 18 locales | **done** | `pricing-section.tsx`, go-pro benefit lists, `translations.csv` |
@@ -748,7 +749,12 @@ Known gaps recorded rather than hidden:
 
 - ~~**No upload-retry on open on mobile.**~~ **Closed 2026-12-09** for images: a failed upload is
   marked *Upload failed*, retried on open and when the connection returns, and the reader shows the
-  failure and a manual retry. Books still have no retry UI on either platform.
+  failure and a manual retry. **Books: closed on web 2026-12-14** — a stopped ebook upload is
+  badged on its shelf card (`msg.sync_failed`, warning icon), offers an inline *Retry* (and the
+  same entry in the card's action menu, showing `msg.syncing` while it runs), and is retried
+  automatically once per open and on `online`. The failure is device state
+  (`lp-book-upload-failed`), cleared when an upload succeeds; a plan-limit refusal is *not* a
+  failure and keeps its upgrade message instead. **Mobile books still have no retry UI.**
 - **No per-image availability toggle.** The image reader now lists shelf images this device does
   not hold as cloud cards (tap downloads, and the OCR text comes from the row, so no `/vision`
   call), but "make online only" for a single image has no control yet — the book shelf's action

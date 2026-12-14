@@ -6,7 +6,7 @@ import { useT } from '@/hooks/use-t';
 import { EpubUpload } from '@/components/reader/epub-upload';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
-import { BookOpen, Check, Cloud, CloudDownload, Loader2, MoreVertical, Search, Trash2, TriangleAlert, X } from 'lucide-react';
+import { BookOpen, Check, Cloud, CloudDownload, Loader2, MoreVertical, RotateCw, Search, Trash2, TriangleAlert, X } from 'lucide-react';
 import type { ShelfItem } from '@langplayer/shared';
 import type { EpubSummary } from '@/lib/epub-store';
 import type { EpubUploadResult } from '@/components/reader/epub-upload';
@@ -54,6 +54,13 @@ interface EpubBookshelfProps {
   downloadProgress?: Record<string, number>;
   /** The sha256 currently being materialised, if any. */
   downloadingSha?: string | null;
+  /** The book's last failed upload, if its upload stopped (SPEC-130 § States).
+   *  The card says so and offers a retry; the local copy keeps working. */
+  uploadFailed?: (sha256: string) => { error: string; at: number } | null;
+  /** Books with an upload retry in flight, for the card's "Syncing…" state. */
+  retryingUploads?: Set<string>;
+  /** Retry one book's upload now. */
+  onRetryUpload?: (sha256: string) => void;
 }
 
 /**
@@ -98,9 +105,12 @@ function asShelfItem(book: EpubSummary): ShelfItem {
  */
 function BookActionsMenu({
   onRemove,
+  onRetryUpload,
   availability,
 }: {
   onRemove: () => void;
+  /** Present only for a book whose upload stopped ("Upload failed"). */
+  onRetryUpload?: () => void;
   availability?: { availableOffline: boolean; onToggle: () => void };
 }) {
   const t = useT();
@@ -137,6 +147,16 @@ function BookActionsMenu({
         onKeyDown={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
       >
+        {onRetryUpload && (
+          <button
+            type="button"
+            onClick={choose(onRetryUpload)}
+            className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-xs text-foreground transition-colors hover:bg-muted"
+          >
+            <RotateCw className="h-3.5 w-3.5" />
+            {t('action.retry')}
+          </button>
+        )}
         {availability && (
           <button
             type="button"
@@ -194,6 +214,9 @@ export function EpubBookshelf({
   onRemoveRemote,
   downloadProgress,
   downloadingSha,
+  uploadFailed,
+  retryingUploads,
+  onRetryUpload,
 }: EpubBookshelfProps) {
   const t = useT();
   const locale = useLocale();
@@ -323,6 +346,11 @@ export function EpubBookshelf({
               const displayName = book.fileName
                 ? book.fileName.replace(/\.(epub|pdf)$/i, '')
                 : t('msg.epub_unreadable_book');
+              // SPEC-130 § States: a stopped upload is *not* a silent local
+              // copy. The card says "Upload failed" and offers a retry; the
+              // book itself keeps opening from this device.
+              const failed = unavailable ? null : uploadFailed?.(book.id) ?? null;
+              const retrying = retryingUploads?.has(book.id) ?? false;
               return (
                 <div
                   key={book.id}
@@ -377,6 +405,15 @@ export function EpubBookshelf({
                         <Check className="h-3 w-3" strokeWidth={3} />
                       </span>
                     )}
+                    {failed && (
+                      <span
+                        className="absolute left-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-background/90 text-destructive shadow-sm"
+                        title={t('msg.sync_failed')}
+                        aria-label={t('msg.sync_failed')}
+                      >
+                        <TriangleAlert className="h-3 w-3" />
+                      </span>
+                    )}
                   </div>
 
                   {/* Title + "..." action menu */}
@@ -386,6 +423,9 @@ export function EpubBookshelf({
                     </span>
                     <BookActionsMenu
                       onRemove={() => onRemoveBook(book.id)}
+                      onRetryUpload={
+                        failed && onRetryUpload ? () => onRetryUpload(book.id) : undefined
+                      }
                       availability={
                         // Only an item on the account's shelf can move between
                         // "offline copy" and "online only". A local-only book
@@ -416,6 +456,28 @@ export function EpubBookshelf({
                       <Trash2 className="h-3 w-3" />
                       {t('action.remove')}
                     </button>
+                  ) : failed ? (
+                    /* Upload failed: the local copy still works, so the card
+                       offers the retry instead of pretending it is synced. */
+                    <div className="flex w-full flex-wrap items-center gap-1">
+                      <span className="min-w-0 flex-1 text-xs text-destructive">
+                        {t('msg.sync_failed')}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={retrying}
+                        onClick={(e) => { e.stopPropagation(); onRetryUpload?.(book.id); }}
+                        aria-label={retrying ? t('msg.syncing') : `${t('msg.sync_failed')} ${t('action.retry')}`}
+                        className="flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-foreground transition-colors hover:bg-muted disabled:opacity-60"
+                      >
+                        {retrying ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <RotateCw className="h-3 w-3" />
+                        )}
+                        {retrying ? t('msg.syncing') : t('action.retry')}
+                      </button>
+                    </div>
                   ) : pct !== null && (
                     <span className="w-full">
                       <span className="mb-1 block text-xs text-muted-foreground">

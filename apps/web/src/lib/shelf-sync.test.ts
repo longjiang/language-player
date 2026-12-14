@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  clearUploadFailed,
+  getUploadFailure,
   isAvailableOffline,
+  listFailedUploads,
+  markUploadFailed,
   setAvailableOffline,
   sha256OfBlob,
   uploadShelfFile,
@@ -102,5 +106,31 @@ describe('uploadShelfFile', () => {
     expect((filePart as Blob).size).toBe(10);
     // The browser must add the multipart boundary itself.
     expect((init.headers as Record<string, string> | undefined)?.['Content-Type']).toBeUndefined();
+  });
+});
+
+describe('upload-failure state (SPEC-130 § States)', () => {
+  // "Upload failed" is the one remaining local-only case: the book is kept on
+  // this device, marked, and retried — it must never look synced, and it must
+  // never be removed for failing.
+  it('records, lists and clears a stopped upload', () => {
+    const sha = 'a'.repeat(64);
+    markUploadFailed(sha, 'msg.sync_failed');
+    expect(getUploadFailure(sha)?.error).toBe('msg.sync_failed');
+    expect(listFailedUploads().map((f) => f.sha256)).toEqual([sha]);
+
+    clearUploadFailed(sha);
+    expect(getUploadFailure(sha)).toBeNull();
+    expect(listFailedUploads()).toEqual([]);
+  });
+
+  it('is per book, and a corrupt store reads as "nothing failed"', () => {
+    window.localStorage.setItem('lp-book-upload-failed', 'not json');
+    expect(listFailedUploads()).toEqual([]);
+
+    markUploadFailed('b'.repeat(64), 'network');
+    markUploadFailed('c'.repeat(64), 'server');
+    expect(listFailedUploads().map((f) => f.error).sort()).toEqual(['network', 'server']);
+    expect(getUploadFailure('d'.repeat(64))).toBeNull();
   });
 });

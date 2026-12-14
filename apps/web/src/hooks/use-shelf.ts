@@ -19,17 +19,25 @@ import type { ShelfItem } from '@langplayer/shared';
 import { log, logerr } from '@/lib/logger';
 import { loadEpub, saveEpub } from '@/lib/epub-store';
 import {
+  clearUploadFailed,
   downloadShelfFile,
+  getUploadFailure,
   initShelfUpload,
   isAvailableOffline,
+  listFailedUploads,
   listShelf,
+  markUploadFailed,
   removeShelfItem,
   setAvailableOffline,
   sha256OfBlob,
   ShelfError,
   uploadShelfFile,
   updateShelfMetadata,
+  type UploadFailure,
 } from '@/lib/shelf-sync';
+
+/** Automatic upload retries are throttled to one pass a minute (images match). */
+const AUTO_RETRY_THROTTLE_MS = 60_000;
 
 export interface UseShelfResult {
   /** Items on the account's shelf, as the server reports them. */
@@ -88,6 +96,18 @@ export interface UseShelfResult {
   }) => Promise<{ ok: boolean; sha256?: string; error?: string }>;
   /** Download an online-only item onto this device (does not open it). */
   makeAvailableOffline: (item: ShelfItem) => Promise<boolean>;
+  /**
+   * The book's last failed upload, or null (SPEC-130 § States "Upload failed":
+   * the item is kept locally, marked, and retried — it is never removed, and it
+   * must never look synced).
+   */
+  uploadFailed: (sha256: string) => UploadFailure | null;
+  /** Books on this device whose upload stopped, newest first. */
+  failedUploads: Array<{ sha256: string } & UploadFailure>;
+  /** Books with a retry in flight, for the card's "Syncing…" state. */
+  retryingUploads: Set<string>;
+  /** Retry one book's upload now. Resolves true once it is on the shelf. */
+  retryUpload: (sha256: string) => Promise<boolean>;
   /** Drop this device's copy. The server copy and other devices are untouched. */
   makeOnlineOnly: (item: ShelfItem) => void;
   /** Remove from every device (server + bytes). */
@@ -119,7 +139,11 @@ export function useShelf(): UseShelfResult {
   const [limitHit, setLimitHit] = useState<{ kind: string; limit: number } | null>(null);
   /** Bumped whenever the local library changes, so availability re-renders. */
   const [localVersion, setLocalVersion] = useState(0);
+  /** Books whose upload is being retried right now (the card shows "Syncing…"). */
+  const [retryingUploads, setRetryingUploads] = useState<Set<string>>(new Set());
   const inFlight = useRef<Set<string>>(new Set());
+  /** The signed-in identity, for callbacks that must not upload while signed out. */
+  const shelfIdentityRef = useRef<string | null>(null);
 
   const refresh = useCallback(async (): Promise<boolean> => {
     setLoading(true);
@@ -158,6 +182,7 @@ export function useShelf(): UseShelfResult {
   const hasToken = Boolean(sessionUser?.accessToken);
   // `null` while the session is still resolving: any call now would 401.
   const shelfIdentity = sessionStatus === 'loading' ? null : (userId ?? 'anonymous');
+  shelfIdentityRef.current = shelfIdentity;
   const identityRef = useRef<string | null>(null);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -236,6 +261,7 @@ export function useShelf(): UseShelfResult {
           // The same book is already on the shelf: nothing to upload, and the
           // local copy makes it available offline on this device.
           setAvailableOffline(sha256, true);
+          clearUploadFailed(sha256);
           setLocalVersion((n) => n + 1);
           log('[LP Web] Shelf: import reconciled with an existing item', {
             sha256: sha256.slice(0, 12),
@@ -254,6 +280,7 @@ export function useShelf(): UseShelfResult {
           onProgress: (fraction) => onProgress?.(0.05 + fraction * 0.95),
         });
         setAvailableOffline(sha256, true);
+        clearUploadFailed(sha256);
         setLocalVersion((n) => n + 1);
         await refresh();
         return { ok: true };
@@ -265,13 +292,101 @@ export function useShelf(): UseShelfResult {
           err: String(err),
         });
         if (code === 'book_limit_reached') {
+          // A refusal, not a failure: the bar explains the plan limit, and the
+          // book is not badged as failed (SPEC-130 § States).
+          clearUploadFailed(sha256);
           setLimitHit({ kind: 'ebook', limit: serverLimit ?? 0 });
+        } else {
+          // "Upload failed": kept locally, badged, retried on next open/online.
+          markUploadFailed(sha256, code ?? 'msg.sync_failed');
         }
+        setLocalVersion((n) => n + 1);
         return { ok: false, error: code ?? 'msg.sync_failed' };
       }
     },
     [refresh],
   );
+
+  /**
+   * Retry one book's upload from the copy on this device (SPEC-130 § Import:
+   * "the item is kept locally, marked *Upload failed*, and retried automatically
+   * on next open and when the connection returns"). Never throws; the failure
+   * state is what the card reads.
+   */
+  const retryUpload = useCallback(
+    async (sha256: string): Promise<boolean> => {
+      if (inFlight.current.has(sha256)) return false;
+      inFlight.current.add(sha256);
+      setRetryingUploads((prev) => new Set(prev).add(sha256));
+      try {
+        const stored = await loadEpub(sha256).catch(() => null);
+        if (!stored) {
+          // The bytes are gone, so there is nothing to upload and nothing left
+          // to badge: the shelf's own listing reports a missing record.
+          clearUploadFailed(sha256);
+          return false;
+        }
+        const meta = stored.meta;
+        const result = await syncImportedBook({
+          sha256,
+          bytes: stored.data,
+          fileName: meta.fileName,
+          l2: meta.language ?? '',
+          mime: meta.format === 'pdf' ? 'application/pdf' : 'application/epub+zip',
+        });
+        return result.ok;
+      } finally {
+        inFlight.current.delete(sha256);
+        setRetryingUploads((prev) => {
+          const next = new Set(prev);
+          next.delete(sha256);
+          return next;
+        });
+        setLocalVersion((n) => n + 1);
+      }
+    },
+    [syncImportedBook],
+  );
+
+  /** The failed uploads this device holds, recomputed when the library changes. */
+  const failedUploads = useMemo(
+    () => listFailedUploads(),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [localVersion],
+  );
+  const uploadFailed = useCallback(
+    (sha256: string) => getUploadFailure(sha256),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [localVersion],
+  );
+
+  /** Retry every failed upload — once per session, throttled (images do the same). */
+  const lastAutoRetryRef = useRef(0);
+  const retryFailedUploads = useCallback(async () => {
+    const identity = shelfIdentityRef.current;
+    if (identity === null || identity === 'anonymous') return; // no token yet / signed out
+    if (Date.now() - lastAutoRetryRef.current < AUTO_RETRY_THROTTLE_MS) return;
+    lastAutoRetryRef.current = Date.now();
+    for (const failure of listFailedUploads()) {
+      // Sequential: a retry reads the whole book out of IndexedDB.
+      await retryUpload(failure.sha256);
+    }
+  }, [retryUpload]);
+
+  // Retry on open (once the shelf and the session are known) and on reconnect.
+  useEffect(() => {
+    if (!loaded) return;
+    void retryFailedUploads();
+  }, [loaded, shelfIdentity, retryFailedUploads]);
+
+  useEffect(() => {
+    const onOnline = () => {
+      lastAutoRetryRef.current = 0; // a real reconnect deserves a fresh attempt
+      void retryFailedUploads();
+    };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [retryFailedUploads]);
 
   const syncImage = useCallback(
     async (input: {
@@ -433,6 +548,10 @@ export function useShelf(): UseShelfResult {
     syncImportedBook,
     syncImage,
     makeAvailableOffline,
+    uploadFailed,
+    failedUploads,
+    retryingUploads,
+    retryUpload,
     makeOnlineOnly,
     removeItem,
   };

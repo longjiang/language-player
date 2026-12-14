@@ -163,3 +163,55 @@ describe('EpubBookshelf — kind separation', () => {
     expect(screen.getByText('msg.epub_library_empty')).toBeTruthy();
   });
 });
+
+describe('EpubBookshelf — upload failed (SPEC-130 § States)', () => {
+  const failing = () => ({ error: 'msg.sync_failed', at: Date.now() });
+
+  it('says the upload stopped and offers a retry, instead of looking synced', () => {
+    const book = localBook();
+    const onRetryUpload = vi.fn();
+    renderShelf({
+      books: [book],
+      uploadFailed: (sha) => (sha === book.id ? failing() : null),
+      onRetryUpload,
+    });
+
+    // The status line (not just the tooltip) names the state.
+    expect(screen.getAllByText('msg.sync_failed').length).toBeGreaterThan(0);
+
+    // Exact: the card itself is a role="button" whose accessible name includes
+    // the status line, so a substring match would also find the card.
+    fireEvent.click(screen.getByRole('button', { name: 'msg.sync_failed action.retry' }));
+    expect(onRetryUpload).toHaveBeenCalledWith(book.id);
+  });
+
+  it('shows "Syncing…" and disables the retry while the upload runs', () => {
+    const book = localBook();
+    renderShelf({
+      books: [book],
+      uploadFailed: (sha) => (sha === book.id ? failing() : null),
+      retryingUploads: new Set([book.id]),
+      onRetryUpload: () => {},
+    });
+
+    const button = screen.getByRole('button', { name: 'msg.syncing' });
+    expect(button.hasAttribute('disabled')).toBe(true);
+    expect(screen.getAllByText('msg.syncing').length).toBeGreaterThan(0);
+  });
+
+  it('does not badge a book whose upload is fine', () => {
+    renderShelf({ books: [localBook()], uploadFailed: () => null });
+    expect(screen.queryByText('msg.sync_failed')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'msg.sync_failed action.retry' })).toBeNull();
+  });
+
+  it('never badges a book whose record cannot be read (that is a different state)', () => {
+    const book = localBook({ unavailable: 'unreadable' });
+    renderShelf({
+      books: [book],
+      uploadFailed: () => failing(),
+      onRetryUpload: () => {},
+    });
+    expect(screen.queryByText('msg.sync_failed')).toBeNull();
+  });
+});
