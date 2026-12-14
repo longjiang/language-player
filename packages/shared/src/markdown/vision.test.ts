@@ -97,7 +97,7 @@ describe('image-reader OCR emphasis (prompt revision 4)', () => {
   // museum card whose first line is bold (and whose last word is bold-italic)
   // as flat text with zero emphasis markers, so the reader never showed italics
   // — the render side already handles bold/italic. The image-reader prompts now
-  // name the markers explicitly; the PDF prompt stays frozen.
+  // name the markers explicitly; the PDF prompt omits emphasis.
   const markers = ['**double asterisks**', '*single asterisks*', '***triple asterisks***'];
 
   it('names the emphasis markers in both image-reader prompts', () => {
@@ -108,7 +108,14 @@ describe('image-reader OCR emphasis (prompt revision 4)', () => {
     }
   });
 
-  it('keeps the frozen PDF prompt free of the emphasis rule', () => {
+  it('keeps the PDF prompt free of the emphasis rule', () => {
     expect(IMAGE_OCR_PROMPT).not.toContain('MARK the emphasis you see');
   });
+});
+
+it('requests the same alignment marker for PDF and gallery OCR', () => {
+  expect(IMAGE_READER_OCR_PROMPT_REVISION).toBeGreaterThanOrEqual(5);
+  for (const prompt of [IMAGE_OCR_PROMPT, IMAGE_READER_OCR_PROMPT, imageReaderOcrPrompt('Spanish')]) {
+    expect(prompt).toContain('[[right]] ');
+  }
 });

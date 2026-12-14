@@ -73,6 +73,7 @@ export interface AlignedTranslationProps {
    *  same indent the stacked translation renders. The probe measures WITH the
    *  indent so the first line wraps around it exactly like the rendered row
    *  (the indent costs the first line the space it occupies). */
+  textAlign?: 'right';
   firstLineIndent?: boolean;
   /** Tailwind color class for the translation text (e.g. text-muted-foreground). */
   className?: string;
@@ -102,6 +103,7 @@ function AlignedTranslationImpl({
   text,
   l2Lines,
   trFontSize,
+  textAlign,
   firstLineIndent = false,
   className = 'text-muted-foreground',
   highlight = null,
@@ -162,7 +164,7 @@ function AlignedTranslationImpl({
   );
 
   if (!text || lh2 <= 0) {
-    return <Text className={className} style={{ fontSize: trFontSize }}>{text}</Text>;
+    return <Text className={className} style={{ textAlign, fontSize: trFontSize }}>{text}</Text>;
   }
 
   // Probe (hidden, out of flow) — same font and line box as the rows, so it
@@ -219,7 +221,7 @@ function AlignedTranslationImpl({
       <View>
         {probeEl}
         {naturalProbeEl}
-        <Text className={className} style={{ fontSize: trFontSize, lineHeight: lh2 }}>{indentPrefix}{text}</Text>
+        <Text className={className} style={{ textAlign, fontSize: trFontSize, lineHeight: lh2 }}>{indentPrefix}{text}</Text>
       </View>
     );
   }
@@ -273,7 +275,7 @@ function AlignedTranslationImpl({
             <Text
               numberOfLines={1}
               className={className}
-              style={{ fontSize: trFontSize, marginTop: shift }}
+              style={{ textAlign, fontSize: trFontSize, marginTop: shift }}
             >
               {rowIndent}
               {hl ? (

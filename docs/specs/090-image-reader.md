@@ -96,8 +96,7 @@ paginated reader, with a thumbnail sidebar for multi-image navigation. It is
    `**bold**`, `*italic*` and `***both***` explicitly, and say emphasis is part of
    the transcription, not decoration. Verified against `/vision` on the same
    image: revision 3 returned no markers; revision 4 returns a bold heading line
-   and `(*Diodon hystrix*)` italic. The **PDF** prompt stays untouched and
-   frozen (§ *Cache*), so PDF pages keep whatever emphasis behaviour they had.
+   and `(*Diodon hystrix*)` italic. The **PDF** prompt stayed untouched in revision 4, so PDF pages keep whatever emphasis behaviour they had.
 4. The reader **always** pulls the leading `# <title>` heading out as the image
    title (web + mobile `extractTitle`; used for the title bar, the thumbnail
    label and the saved-word context). The **LLM generates it**: the visible
@@ -113,8 +112,7 @@ paginated reader, with a thumbnail sidebar for multi-image navigation. It is
    The **PDF page → markdown** path (web) keeps the title-less
    `IMAGE_OCR_PROMPT` — same body rules, no `# ` heading — because its output is
    concatenated into the book text, where an invented heading per page would
-   read as content. That prompt is byte-frozen so existing `/vision` cache
-   entries stay valid.
+   read as content. See § Cache for the alignment revision.
 5. OCR is **lazy per image**; the first pasted/dropped/picked image is opened
    by default and OCR'd immediately.
 
@@ -439,7 +437,7 @@ it with no warning, so the user could not tell a bad source from a bad OCR.
 The model now reports whether the image was legible at all, and the reader asks
 the user before showing text read from an image it judged unreadable.
 
-- **The verdict rides the OCR call.** The image-reader prompt (not the frozen PDF
+- **The verdict rides the OCR call.** The image-reader prompt (not the PDF
   one) asks for exactly one extra metadata line right after the title:
 
   ```
@@ -498,11 +496,17 @@ filename.
 
 ## Cache
 
+Revision 5 (2026-12-14) supersedes the PDF prompt freeze. Both prompts
+prefix a clearly right-aligned paragraph or attribution with `[[right]] `.
+The shared parser consumes this extension before computing format offsets.
+The reader aligns both columns and excludes the prefix from word lookups.
+Existing PDF pages miss the server cache once when next requested.
+
 Vision results are cached server-side by `/vision` (keyed by prompt + image
 bytes), so re-opening an image is instant and free. The image reader's prompt
 changed when the mandatory title line was added, so image-reader entries created
 with the older prompt miss once and are re-OCR'd; PDF page entries are
-unaffected because `IMAGE_OCR_PROMPT` is byte-frozen.
+unaffected by that earlier change.
 
 Because the prompt now names the L2, each language's images cache separately and
 re-read once more after this revision. The clients also treat a **stored result
@@ -957,4 +961,4 @@ that makes stored text re-read (§ *Cache*). Two limits are recorded rather than
 hidden: a bold-italic word **inside** an already-bold line can still come back as
 plain bold (the model does not attend to the slant in that case — an extra nested
 emphasis instruction was tested and did not change the output), and PDF pages keep
-the frozen `IMAGE_OCR_PROMPT`, so they do not get the emphasis rule.
+the PDF `IMAGE_OCR_PROMPT`, so they do not get the emphasis rule.

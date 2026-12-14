@@ -72,8 +72,24 @@ function convertTopLevel(
     case 'heading':
       return splitImages(node, 'heading', node.depth, undefined, opts, state);
 
-    case 'paragraph':
-      return splitImages(node, 'paragraph', undefined, undefined, opts, state);
+    case 'paragraph': {
+      // Vision sometimes separates credits with a soft break. Split only
+      // paragraph text, leaving code spans and fenced examples untouched.
+      const groups: PhrasingContent[][] = [[]];
+      for (const child of node.children) {
+        if (child.type !== 'text') {
+          groups[groups.length - 1]!.push(child);
+          continue;
+        }
+        const pieces = child.value.split(/\r?\n(?=\[\[right\]\] )/);
+        for (const [index, value] of pieces.entries()) {
+          if (index) groups.push([]);
+          if (value) groups[groups.length - 1]!.push({ ...child, value });
+        }
+      }
+      return groups.flatMap(children =>
+        splitImages({ children }, 'paragraph', undefined, undefined, opts, state));
+    }
 
     case 'blockquote':
       return splitImages(node, 'blockquote', undefined, undefined, opts, state);
@@ -287,7 +303,12 @@ function makeTextBlock(
   opts: MarkdownParseOptions,
   state: { pendingSrcId: string | null },
 ): TextBlock | null {
-  const { text, formats } = extractTextAndFormats(children);
+  // Consume the OCR prefix before computing inline format offsets.
+  const first = children[0];
+  const right = type === 'paragraph' && first?.type === 'text' && first.value.startsWith('[[right]] ');
+  const { text, formats } = extractTextAndFormats(right
+    ? [{ ...first, value: first.value.slice('[[right]] '.length) }, ...children.slice(1)]
+    : children);
   if (!text.trim()) return null;
 
   const block: TextBlock = {
@@ -295,6 +316,7 @@ function makeTextBlock(
     type,
     text,
     formats,
+    ...(right ? { align: 'right' as const } : {}),
     ...(depth !== undefined ? { depth } : {}),
   };
   if (listMeta) {

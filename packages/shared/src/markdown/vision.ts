@@ -16,8 +16,7 @@
  *  - `IMAGE_OCR_PROMPT` — the web PDF reader's page → markdown conversion. The
  *    same body style, title-less, because its result is concatenated into the
  *    book text and an invented heading on every page would show up as content.
- *    Frozen byte-for-byte so existing server-side `/vision` cache entries
- *    (keyed by prompt + image bytes) stay valid.
+ *    Changing this prompt invalidates the server cache for PDF pages.
  *
  * The body rules make the model:
  *  - emit ONLY the text literally present in the image (no intro, summary,
@@ -69,8 +68,7 @@ const REFLOW_RULES =
  * The reader has always been able to render both (shared `parseMarkdownBlocks`
  * → `formats` → `TokenizedText`), so the loss was entirely the prompt.
  *
- * Deliberately NOT part of `IMAGE_OCR_PROMPT`: the PDF page prompt is frozen
- * byte-for-byte so its server-side cache entries stay valid.
+ * This emphasis rule is specific to the image reader.
  */
 const IMAGE_READER_EMPHASIS_RULE =
   'MARK the emphasis you see in the image - it is part of the transcription, ' +
@@ -86,6 +84,10 @@ const IMAGE_READER_EMPHASIS_RULE =
 
 /** Markdown-preservation rule, shared by both prompts. */
 const STRUCTURE_RULE =
+  'For each clearly right-aligned paragraph or attribution (such as a quote author ' +
+  'or source), start a separate paragraph with the exact prefix "[[right]] " ' +
+  'followed by its text. Keep separate credit lines as separate paragraphs. ' +
+  'Do not mark ordinary body text, titles or text simply in a right column. ' +
   'Preserve meaningful Markdown structure (headings, lists, bold/italic ' +
   'emphasis, fenced code) only where the source clearly shows it. ';
 
@@ -186,9 +188,9 @@ export const IMAGE_READER_OCR_PROMPT =
  * result without it cannot say whether its image was legible; the explicit
  * emphasis markers (revision 4) are a third, because pre-4 text has no
  * bold/italic ranges and can only fix itself by being re-read. PDF page results
- * are not stamped: `IMAGE_OCR_PROMPT` is frozen.
+ * use the prompt itself as the cache key. Revision 5 adds alignment.
  */
-export const IMAGE_READER_OCR_PROMPT_REVISION = 4;
+export const IMAGE_READER_OCR_PROMPT_REVISION = 5;
 
 /** Scoped opener: states the L2 restriction before anything else, so the prompt
  *  never opens with "transcribe ALL text" and then narrows it. */
@@ -241,9 +243,8 @@ export function imageReaderOcrPrompt(l2Name: string): string {
 }
 
 /**
- * PDF page → markdown OCR prompt (web PDF reader only). Title-less, because
- * its output is concatenated into the book text. Frozen byte-for-byte so the
- * server-side `/vision` cache keyed by prompt + image does not change.
+ * PDF page → markdown OCR prompt (web and mobile). Title-less, because
+ * its output is read as book text on both platforms.
  */
 export const IMAGE_OCR_PROMPT =
   'Transcribe ALL text written in this image into clean Markdown, in the ' +

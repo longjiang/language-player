@@ -22,7 +22,7 @@ export function blockTag(tb: TextBlock): keyof JSX.IntrinsicElements {
 
 /** Typography classes for a markdown text block. */
 export function blockClass(tb: TextBlock): string {
-  const b = 'leading-relaxed';
+  const b = tb.align === 'right' ? 'leading-relaxed text-right indent-0' : 'leading-relaxed';
   switch (tb.type) {
     case 'heading': {
       const s: Record<number, string> = { 1: 'text-2xl font-bold', 2: 'text-xl font-semibold', 3: 'text-lg font-semibold' };
@@ -41,7 +41,7 @@ export function blockClass(tb: TextBlock): string {
  * these classes only carry non-size styling.
  */
 export function translationClass(tb: TextBlock): string {
-  const b = 'leading-relaxed';
+  const b = tb.align === 'right' ? 'leading-relaxed text-right indent-0' : 'leading-relaxed';
   switch (tb.type) {
     case 'heading': return `${b} font-semibold`;
     case 'blockquote': return `${b} border-l-4 border-muted/40 pl-4 italic`;

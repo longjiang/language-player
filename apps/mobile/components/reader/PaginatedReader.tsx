@@ -1441,7 +1441,7 @@ function renderBlock(
       : 1;
     const tokenEl = (
           <TokenizedText
-            text={isPlain && firstLineIndent && block.type === 'paragraph' ? `\u3000${block.text}` : block.text}
+            text={isPlain && firstLineIndent && !block.align && block.type === 'paragraph' ? `\u3000${block.text}` : block.text}
             l2Code={l2Code}
             tokens={isPlain ? undefined : cachedTokens}
             deferTokenization={deferTokenization}
@@ -1454,7 +1454,8 @@ function renderBlock(
             // wasted setLineGrids → full reader re-render, even though the
             // stacked render never reads it (perf + fewer settle flashes).
             onLineGrid={translationSideBySide ? getLineGridHandler?.(globalIdx) : undefined}
-            leadingIndent={firstLineIndent && block.type === 'paragraph'}
+            textAlign={block.align}
+            leadingIndent={firstLineIndent && !block.align && block.type === 'paragraph'}
             textScale={scale * headingFactor}
             debugFontFamily={debugFontFamily}
             debugRubyFontFamily={debugRubyFontFamily}
@@ -1501,13 +1502,13 @@ function renderBlock(
     const trLineHeight = translationSideBySide
       ? Math.round(trFontSize * translationLeading)
       : stackedTranslationHeight(l2Code, originalSize, translationFactor, translationLeading, phoneticsShow);
-    const indentPrefix = firstLineIndent && block.type === 'paragraph' ? '\u3000' : '';
+    const indentPrefix = firstLineIndent && !block.align && block.type === 'paragraph' ? '\u3000' : '';
     const transEl = isPlain && showTranslation ? (
       // During rapid flipping the translation is deferred, but the skeleton
       // stays visible immediately so the reader doesn't look broken; show the
       // real translation once it has arrived (pause window).
       translation ? (
-        <Text className="mt-2 text-sm text-muted-foreground" style={{ fontSize: trFontSize, lineHeight: trLineHeight }}>{indentPrefix}{translation}</Text>
+        <Text className="mt-2 text-sm text-muted-foreground" style={{ fontSize: trFontSize, lineHeight: trLineHeight, textAlign: block.align }}>{indentPrefix}{translation}</Text>
       ) : (
         <View className="mt-2">
           <TranslationSkeleton text={block.text} />
@@ -1520,11 +1521,12 @@ function renderBlock(
           l2Lines={l2Grid}
           trFontSize={trFontSize}
           firstLineIndent={!!indentPrefix}
+          textAlign={block.align}
           className="text-muted-foreground"
           highlight={trHighlightRange}
         />
       ) : (
-        <Text className="mt-2 text-sm text-muted-foreground" style={{ fontSize: trFontSize, lineHeight: trLineHeight }}>{indentPrefix}{highlightedTranslation}</Text>
+        <Text className="mt-2 text-sm text-muted-foreground" style={{ fontSize: trFontSize, lineHeight: trLineHeight, textAlign: block.align }}>{indentPrefix}{highlightedTranslation}</Text>
       )
     ) : showTranslation && isTranslating ? (
       <View className="mt-2">

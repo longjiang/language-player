@@ -8,7 +8,7 @@
  *
  * Vision behaviour deliberately mirrors the image reader (SPEC-090):
  *   - `IMAGE_OCR_PROMPT`, the shared PDF-page prompt (it lives in
- *     `packages/shared` and is frozen so the server cache key stays valid);
+ *     `packages/shared`);
  *   - a hard timeout, so the spinner can never hang forever;
  *   - the production payload budget — a body around 2.5 MiB or more fails
  *     behind the front end while localhost accepts it, so an oversized page is

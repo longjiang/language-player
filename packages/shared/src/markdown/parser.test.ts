@@ -215,3 +215,16 @@ it('keeps a reply made entirely of a backticked phrase after streaming', () => {
     { text: 'epigráfico', formats: [{ type: 'code', start: 0, end: 10 }] },
   ]);
 });
+
+it('keeps OCR credits right-aligned without shifting emphasis or the next paragraph', () => {
+  const [credit, body] = parseMarkdownBlocks('[[right]] **Pedro** Guerra,\n\nOrdinary text');
+  expect(credit).toMatchObject({
+    text: 'Pedro Guerra,', align: 'right', formats: [{ start: 0, end: 5 }],
+  });
+  expect(body).not.toHaveProperty('align');
+});
+
+it('recognizes a credit after a soft break from Vision', () => {
+  const blocks = parseMarkdownBlocks('«Quote»\n[[right]] Pedro Guerra, El elefante y la paloma');
+  expect(blocks).toMatchObject([{ text: '«Quote»' }, { text: 'Pedro Guerra, El elefante y la paloma', align: 'right' }]);
+});

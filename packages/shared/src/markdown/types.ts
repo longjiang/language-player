@@ -24,6 +24,7 @@ export interface FormatRange {
 export type TextBlockType = 'heading' | 'paragraph' | 'list-item' | 'blockquote';
 
 export interface TextBlock {
+  align?: 'right';
   kind: 'text';
   type: TextBlockType;
   /** Heading level (1–6) for `type: 'heading'`. */

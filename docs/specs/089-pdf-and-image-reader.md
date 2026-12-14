@@ -8,6 +8,9 @@
 - **ROADMAP Phase**: Phase 5 (Content Features) — Reading
 - **See also**: [SPEC-090 — Image Reader](090-image-reader.md), [EPUB Reader Architecture](../arch/013-epub-reader-architecture.md), [SPEC-087 — Paginated Reader](087-paginated-reader.md), [SPEC-085 — EBook Reader Interface](085-ebook-reader-interface.md)
 
+The PDF prompt uses the same right-alignment marker as the image reader
+(see SPEC-090 § Cache). A right-aligned credit keeps its own line.
+
 ## Source navigation (2026-12-14)
 
 On mobile and web, each PDF page occupies one vertically scrollable
