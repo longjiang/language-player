@@ -162,6 +162,7 @@ Every `POST /lemmatize-normalized` request flows through `lemmatize_unified.lemm
 3. NORMALIZATION
    ├── _normalize() dispatches to the correct per-lemmatizer normalizer
    ├── SPEC-139: _normalize_spacy() applies audited lemma corrections first
+   ├── SPEC-141: Spanish resolver ranks validated candidates with cue context
    ├── Converts raw format → unified schema:
    │   { "tokens": [{ "text": str, "lemmas": [{ "lemma": str, "part_of_speech": str }],
    │                  "pronunciation": str | null }] }
@@ -214,6 +215,38 @@ The layer:
 
 See [SPEC-139](../specs/139-lemma-validation-and-multi-analysis.md) for the
 failure classes, data contract and language coverage.
+
+### Spanish resolver (SPEC-141, implemented 2026-12-14)
+
+After the SPEC-139 corrections, `_normalize_spacy()` applies the Spanish
+resolver for `es`/`spa` only:
+
+- `lemmatize()` and `normalize_by_lang()` forward the original cue text to
+  `_normalize()` / `_normalize_spacy()` (`text=` keyword). Ranking runs before
+  `_recover_spaces()` and `_filter_empty()`, so neighboring tokens are still
+  available.
+- `spanish_read.apply(raw, reviewed, text)` wraps one batched read-only lookup
+  per line against the versioned SQLite candidate sidecar
+  (`data/spanish-candidates-es.sqlite`, built and verified by
+  `scripts/build_spanish_candidates.py`). There is no per-token file scan and
+  no network call on the read path.
+- `spanish_morphology.py` validates productive finite forms and
+  attached-pronoun decompositions: the host must be attested in the TSV, the
+  clitic chain legal, and `generate()` must reproduce the exact surface
+  (accents and the reviewed `CONCEDELES` spelling included).
+- `spanish_ranking.py` adds pronominal heads only when the versioned
+  dictionary-head snapshot (`data/spanish-verb-heads.bin`) supports them, and
+  applies two narrow contextual rules (the membership construction and the
+  `saca`/`sacar` contrasts). Conflicts, unknown context or a missing/stale
+  artifact keep model order or fall back to reviewed output.
+- The ordered contract is unchanged: `lemmas[]` is deduplicated by lemma and
+  POS, `lemma`/`pos`/`lemmas[0].part_of_speech` stay synchronized, and surface
+  text, casing and offsets are untouched. Cached rows without cue text receive
+  context-free corrections only. Raw caches are never rewritten.
+- Mobile offline uses a lightweight TypeScript port of the morphology
+  (`apps/mobile/lib/spanish-enclitics.ts`) against the existing v5 lemma table.
+
+See [SPEC-141](../specs/141-spanish-subtitle-lemmatization.md).
 
 ### The LEMMATIZER_REGISTRY
 
@@ -579,7 +612,8 @@ never served.
 ```
 
 SPEC-139 may add a `lemmas` list (and override `lemma`/`pos`) before
-normalization; `_normalize_spacy()` consumes `t["lemmas"]` when present.
+normalization; SPEC-141 then ranks and renders the Spanish `lemmas` list;
+`_normalize_spacy()` consumes `t["lemmas"]` when present.
 
 **How it works**:
 1. Lazy-load spaCy models (kept in memory after first use)

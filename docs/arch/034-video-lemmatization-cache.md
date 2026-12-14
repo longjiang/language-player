@@ -191,6 +191,7 @@ language in the local cache and deletes the local copies.
 | Version the namespace per language (`v2/`), not globally | Only `kor` and `lzh` changed output format; a global bump would discard every other language's cache for nothing. |
 | Decode HTML entities **before** hashing | The client hashes decoded text; the server must produce the same keys or every lookup misses (SPEC-091). |
 | Apply SPEC-139 corrections **during normalize**, not in the raw cache | Audited lemma fixes (`omitirán → omitir`, `estampado + estampar`) reach existing raw entries without a `spa` namespace bump; raw consumers keep the engine output, and normalized endpoints are corrected on every read. |
+| Apply the SPEC-141 Spanish resolver **during normalize** | Candidate validation/ranking uses the cue text and the versioned sidecar snapshot; the cached raw rows stay engine output, the `spa` namespace is unchanged, and legacy rows without text still get context-free corrections. |
 
 ---
 
@@ -216,6 +217,18 @@ cached before SPEC-139 still returns `omitir` for `omitirán` and the
 normalized response changes. A `v3` namespace bump is therefore **not** needed
 for the correction layer (it is still the mechanism for a genuine raw-format
 change).
+
+**SPEC-141 Spanish resolver is also read-path.** `normalize_by_lang()` passes
+the original cue text to `_normalize_spacy()`, which runs `spanish_read.apply`
+after the SPEC-139 corrections: one batched lookup against the Stage 1
+candidate sidecar, morphological validation, and context-free/contextual
+ranking against the versioned dictionary-head snapshot. Token dicts are copied
+before correction, contextual choices are never persisted under a surface-only
+key, and a missing/stale/incompatible artifact falls back to the SPEC-139
+output. The whole-video cache therefore still returns corrected Spanish
+tokens for videos cached before SPEC-141, with no `spa` namespace bump and no
+raw-cache rebuild. Client token caches are in-memory and refetch on reload;
+no derived server cache stores normalized analyses.
 
 ---
 

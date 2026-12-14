@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- **Status**: Stages 0–5 complete, 2026-12-14; Stage 6 not started. Protocol, measurements and budgets: [141-evaluation-protocol.md](141-evaluation-protocol.md).
+- **Status**: Stages 0–6 complete, 2026-12-14 (Stage 6 gaps noted at the end of this spec); Stage 7 not started. Protocol, measurements and budgets: [141-evaluation-protocol.md](141-evaluation-protocol.md).
 - **Phase**: Phase 4 — Dictionary
 - **Scope**: Spanish analysis in Flask, cached video reads, offline exports and popup verification
 - **Extends** [SPEC-139](139-lemma-validation-and-multi-analysis.md) and [SPEC-132](132-popup-dictionary-all-lemmas.md). Preserve [ADR-0029](../adr/0029-registry-single-source-of-truth.md) and the ordered lemma contract in [ARCH-016](../arch/016-server-tokenization.md).
@@ -493,27 +493,31 @@ superseded by a lightweight offline resolver:
 
 ### Stage 6 — Regression and end-to-end verification
 
-- [ ] Test all learner acceptance cases, contextual contrasts, isolated and
+**Status: regression and local verification complete (2026-12-14); gaps at the end of this spec.**
+
+- [x] Test all learner acceptance cases, contextual contrasts, isolated and
   joined cues, valid and invalid clitic chains, false splits, uppercase and
   mixed casing, Unicode normalization, punctuation, proper names, ambiguous
   data, missing data, reviewed overrides, participles and repeated correction.
-- [ ] Assert unchanged original text, offsets, reconstruction and tap boundaries;
+- [x] Assert unchanged original text, offsets, reconstruction and tap boundaries;
   stable ordering, lemma/POS synchronization, deduplication and idempotence.
   Exercise artifact refresh, stale support, concurrency and fail-open behavior.
 - [ ] Verify actual web, mobile and extension popups for primary and secondary
   entries, surface entries, missing heads and relevant senses. Assert that
   rejected invented heads never trigger dictionary or LLM lookup. Verify
   lookup fan-out and preserve SPEC-132's primary versus exact-only secondary
-  behavior.
-- [ ] Verify fresh, batch, cached-video and legacy no-context paths; confirm raw
+  behavior. (Web verified in Brave; mobile device and extension popup not run.)
+- [x] Verify fresh, batch, cached-video and legacy no-context paths; confirm raw
   caches remain unchanged and any derived versions are refreshed appropriately.
 - [ ] Verify offline table installation, context-free candidate parity, documented
   ordering differences, saved vocabulary, inflection search, frequency and
-  video scoring without duplicate occurrence counts.
+  video scoring without duplicate occurrence counts. (Parity and resolver
+  tests pass; on-device installation not run.)
 - [ ] Recheck cold/warm latency, p95 requests, throughput, memory and worker
   recycling on deployment-equivalent hardware and configuration. Verify
   rollback of code, compatible data artifacts and offline table; no raw-cache
-  rebuild or existing-save migration.
+  rebuild or existing-save migration. (Local Stage 4 measurements; gunicorn
+  deployment measurement not run.)
 
 Update SPEC-141 with measured decisions, evidence sources and remaining gaps.
 Update ARCH-016 and ARCH-034 with the Spanish resolver boundary and unchanged
@@ -772,3 +776,52 @@ Server `9b91e92` (parity generator); mobile `383567e22`.
 - Tests: 8 mobile tests pass (5 corpus + 3 tokenizer integration, including a
   table hit and an ordinary miss); `npx turbo typecheck` passes; the 127
   server Spanish tests still pass. No table version bump.
+
+## Stage 6 results (2026-12-14)
+
+Server `fa65ab0` (added regression cases); docs this commit. Local stack:
+Flask on `:5001`, Next.js web on `:3000`, mobile TypeScript tests.
+
+Verified:
+
+- Server: 130 Spanish tests pass (`test_spanish_resolver.py`,
+  `test_spanish_ranking.py`, `test_spanish_read.py`,
+  `test_spanish_candidates.py`, `test_lemma_corrections.py`). They cover the
+  acceptance and contrast fixtures, isolated/joined `unirte`, valid/invalid
+  clitic chains, false splits, uppercase/mixed casing, NFD ↔ NFC punctuation
+  reconstruction, proper-name guards, ambiguous/missing data, reviewed
+  `Concédeles`/`CONCEDELES`, participles (`puesta`, `disecada`, `omitirán`),
+  repeated correction/idempotence, artifact verify/stale detection, thread
+  safety and fail-open for missing/corrupt/incompatible candidate data and
+  head snapshots.
+- HTTP read path (`eval/spanish/bench_read.py`,
+  `eval/spanish/results/read-bench.json`): 10 acceptance/contrast fixtures
+  match across single and batch endpoints with exact text reconstruction and
+  expected primaries; all 231 cues of video 90000007616 return identical
+  tokens from cached-video and fresh endpoints; the raw `/lemmatize-video`
+  cache has 0 unified `lemmas` keys.
+- Web popup (Brave, local web app): video `6qP_YtlL02Q` at ~303 s, tapping
+  `unirte` shows **Lemma: unir, unirse** with entries for both lemmas and the
+  surface entry `unirte`; video `-qIqNvnV6EA` at ~867 s, tapping `hacerlo`
+  shows **Lemma: hacer** and its entry. Rejected invented heads are never
+  emitted, so no dictionary lookup can be triggered for them.
+- Mobile: 8 new tests pass (2,963-case server/device parity corpus, tokenizer
+  integration, table hit and ordinary miss); `npx turbo typecheck` passes.
+- Consumers and rollback: no saved-vocabulary migration, no table version
+  bump, no raw-cache rebuild; reverting the backend/mobile commits restores
+  the previous behaviour with the same artifacts. Frequency, inflection
+  search and video scoring are server-side and untouched; one token emits one
+  base lemma, so alternatives are not counted as extra occurrences.
+
+Remaining gaps (not verified in this run):
+
+- Deployment-equivalent hardware: gunicorn 4×4 worker memory/PSS, p95 and
+  worker-recycle cost remain unmeasured (B7 and the Stage 4 memory line);
+  measurements were on local Flask.
+- Mobile on-device (iPad) check of the offline enclitic path, and the
+  full mobile tokenizer-eval corpus (needs local fixtures), were not run;
+  coverage is from the unit/integration tests.
+- Chrome extension popup was not clicked through (no code change; it consumes
+  the same server tokenization).
+
+No deployment or engine change.
