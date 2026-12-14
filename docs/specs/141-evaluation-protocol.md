@@ -1,6 +1,6 @@
 # SPEC-141 frozen evaluation protocol — Spanish
 
-- **Status**: Stages 0–7 measured, 2026-12-14 (labels provisional; results opened at Stage 7)
+- **Status**: Stages 0–7 measured, 2026-12-14 (labels third-pass machine reviewed; results opened at Stage 7; no human Spanish-speaker review yet)
 - **Governs**: [SPEC-141](141-spanish-subtitle-lemmatization.md) Stages 0–1
 - **Related**: [SPEC-139](139-lemma-validation-and-multi-analysis.md),
   [SPEC-132](132-popup-dictionary-all-lemmas.md),
@@ -21,8 +21,9 @@ Everything below is reproducible from the committed harness in
 | Artifact | Path | Identity |
 |---|---|---|
 | Held-out manifest | `zerotohero-python-server/eval/spanish/holdout/manifest.json` | 52 videos, 1,059 targets, seed 141 |
-| Machine-readable labels | `zerotohero-python-server/eval/spanish/holdout/labels.json` | 1,059 labels (1,000 agreed, 59 adjudicated) |
+| Machine-readable labels | `zerotohero-python-server/eval/spanish/holdout/labels.json` | 1,059 labels (1,000 agreed, 59 adjudicated, 1,042 review-confirmed, 17 review-corrected) |
 | Label passes | `zerotohero-python-server/eval/spanish/holdout/labeling/pass-a*.jsonl`, `pass-b*.jsonl` | two independent passes |
+| Label review | `zerotohero-python-server/eval/spanish/holdout/labeling/review-0*.jsonl`, `review-corrections.json` | third independent pass (machine) |
 | Development fixtures | `zerotohero-python-server/eval/spanish/fixtures.json` | acceptance cases, contrasts, false splits |
 | Baseline workloads | `zerotohero-python-server/eval/spanish/workloads.json` | 3 videos, 300 cues |
 | Baseline results | `zerotohero-python-server/eval/spanish/results/baseline-20261214.json` | latency, memory |
@@ -44,8 +45,8 @@ are excluded by ID from the held-out sample and remain tuning material only.
 
 Harness revisions: `zerotohero-python-server` `c6eae52` (Stage 0),
 `3dce6fe` (Stage 1), `277a0d8` (Stage 2), `05926ea` (Stage 3),
-`11f3022` (Stage 4), `9b91e92` (Stage 5), `fa65ab0` (Stage 6) and
-`7a37ed2` (Stage 7); mobile `383567e22` (Stage 5).
+`11f3022` (Stage 4), `9b91e92` (Stage 5), `fa65ab0` (Stage 6),
+`7a37ed2` and `d9319dd` (Stage 7); mobile `383567e22` (Stage 5).
 
 ---
 
@@ -116,13 +117,20 @@ learner get when tapping this token in this cue?**
   (94.4%)**.
 - The 59 disagreements were adjudicated against the frozen dictionary snapshot;
   each adjudicated label records `label_status: "adjudicated"` and a note.
+- A third independent review pass then reviewed every current label with the
+  cue context and the label in view: **1,042 confirmed, 17 corrected, 2
+  reviewer suggestions rejected by the coordinator**. The 17 corrections fix
+  POS strings, dangling function-word POS, non-headword participle
+  alternatives, three kind/lemma calls and `darnos → darse`; `review-corrections.json`
+  records every change.
 - Every label carries `kind` (`verb`, `noun`, `adjective`, `name`, `adverb`,
   `other`), ordered `lemmas`, `alternatives`, `confidence` and a short note.
 
-**Caveat (recorded in the manifest):** the two passes are machine-assisted
-provisional labels, not independent human reviewers. Human review is required
-before Stage 7 results are treated as final. The agreement rate and the 59
-adjudications are the audit trail.
+**Caveat (recorded in the manifest):** all three passes and the adjudication
+are machine-assisted, not independent human Spanish speakers. No human
+Spanish-speaker review has happened; the labels are marked
+`machine-reviewed-labels`. Stage 7 results should still be confirmed by a human
+reviewer before being treated as final.
 
 ### Label definitions
 
@@ -353,9 +361,9 @@ offline publication is authorized by Stage 1.
 1. **Deployment measurement** — per-worker and aggregate memory, p95 and
    throughput under the 4×4 gthread gunicorn shape are unmeasured (B7 gap);
    measure before Stage 4 activation.
-2. **Label quality** — machine-assisted provisional labels (94.4% agreement),
-   not independent human review. Human adjudication is required before Stage 7
-   results are final.
+2. **Label quality** — third-pass machine-reviewed labels (94.4% two-pass
+   agreement, 1,042 confirmed / 17 corrected), still not human Spanish-speaker
+   review. Human adjudication is required before Stage 7 results are final.
 3. **Single machine** — all latency numbers are from one macOS host with the
    local Flask server; the production host is not replicated.
 4. **Cache behaviour** — the cold HTTP path measures Supabase cache round trips;
@@ -446,26 +454,27 @@ The corpus is regenerated with `python3.10 eval/spanish/enclitic_parity.py`
 ## 13. Stage 7 results (2026-12-14)
 
 Harness `eval/spanish/evaluate_heldout.py`; results
-`eval/spanish/results/holdout-eval.json`. **Provisional:** the 1,059 labels are
-machine-assisted (two passes + adjudication) and still need human review.
+`eval/spanish/results/holdout-eval.json`. **Not final:** the 1,059 labels are
+machine-reviewed (two passes + adjudication + third review pass) and still
+need human Spanish-speaker review.
 
 | Arm | First entry | Any entry | Invented targets | False verb | Boundary errors |
 |---|---:|---:|---:|---:|---:|
-| Baseline spaCy + SPEC-139 | 797/967 (82.4%) | 807 (83.5%) | 129 | 6 | 0 |
-| Improved spaCy + resolver | 862/967 (89.1%) | 894 (92.5%) | 31 | 7 | 0 |
-| Stanza 1.10.1 + resolver | 885/967 (91.5%) | 909 (94.0%) | 23 | 11 | 2 |
+| Baseline spaCy + SPEC-139 | 797/966 (82.5%) | 805 (83.3%) | 133 | 6 | 0 |
+| Improved spaCy + resolver | 862/966 (89.2%) | 892 (92.3%) | 35 | 7 | 0 |
+| Stanza 1.10.1 + resolver | 885/966 (91.6%) | 908 (94.0%) | 25 | 11 | 2 |
 
-- Applicable: expected primary lemma has a dictionary head (967 of 1,059).
+- Applicable: expected primary lemma has a dictionary head (966 of 1,059).
 - Baseline → improved: 108 changed primaries; 66 incorrect → correct, 1
   correct → incorrect, 41 still incorrect; benefit 61.1%, harm 0.9%. Paired
   by-video bootstrap first-entry difference +6.2 pp (95% CI 4.6–7.8 pp).
 - Improved → Stanza: 156 changed; 45 incorrect → correct, 20 correct →
   incorrect, 71 both correct; benefit 28.9%, harm 12.8%; first-entry
   difference +2.2 pp (95% CI 0.8–3.7 pp), below the 5.0 pp switch margin.
-- Enriched attached stratum (134 applicable): first 40 → 106 (improved),
-  121 (Stanza); any 40 → 127 → 132. Ordinary verbs 340/357 for all arms.
-- Cost (warm, 300-cue workload): spaCy batch 179 ms / single p50 0.86 ms;
-  Stanza batch 1,749 ms / single p50 25.7 ms (9.8× batch / 30× single).
+- Enriched attached stratum (133 applicable): first 40 → 106 (improved),
+  121 (Stanza); any 40 → 126 → 131. Ordinary verbs 340/357 for all arms.
+- Cost (warm, 300-cue workload, latest run): spaCy batch 123 ms / single p50
+  0.58 ms; Stanza batch 1,251 ms / single p50 18.1 ms (10.1× batch / 31× single).
 - Engine decision: **retain spaCy**. The Stanza gain is below B17, harm is
   higher, false promotions and boundary errors are worse, and cost is an order
   of magnitude higher. No registry change (ADR-0029).

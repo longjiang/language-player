@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- **Status**: Stages 0–7 complete, 2026-12-14 (provisional machine labels; deployment/device gaps listed at the end). Engine decision: retain spaCy. Protocol, measurements and budgets: [141-evaluation-protocol.md](141-evaluation-protocol.md).
+- **Status**: Stages 0–7 complete, 2026-12-14 (labels machine-reviewed by a third pass; no human Spanish-speaker review yet; deployment/device gaps listed at the end). Engine decision: retain spaCy. Protocol, measurements and budgets: [141-evaluation-protocol.md](141-evaluation-protocol.md).
 - **Phase**: Phase 4 — Dictionary
 - **Scope**: Spanish analysis in Flask, cached video reads, offline exports and popup verification
 - **Extends** [SPEC-139](139-lemma-validation-and-multi-analysis.md) and [SPEC-132](132-popup-dictionary-all-lemmas.md). Preserve [ADR-0029](../adr/0029-registry-single-source-of-truth.md) and the ordered lemma contract in [ARCH-016](../arch/016-server-tokenization.md).
@@ -587,9 +587,11 @@ Harness: `zerotohero-python-server` `c6eae52` (Stage 0) and `3dce6fe`
 - 52 videos / 1,059 targets, sampling frame and locale/stratum quotas fixed;
   the 17 pilot videos and the 3 workload videos are excluded.
 - Two independent cue-only label passes agreed on 1,000/1,059 targets (94.4%);
-  59 disagreements were adjudicated. Labels are **provisional and
-  machine-assisted** — human review is required before Stage 7 results are
-  final.
+  59 disagreements were adjudicated. A third independent review pass then
+  checked all 1,059 labels with the current label in view: 1,042 confirmed,
+  17 corrected, 2 reviewer suggestions rejected by the coordinator. Labels are
+  **machine-reviewed, not human-reviewed** — no Spanish-speaker review has
+  happened yet.
 - Baseline on the frozen 300-cue workload: in-process single cue p50
   0.87–1.14 ms and batch 0.24–0.27 ms/cue; HTTP single cue 232.7 ms cold
   (per-text cache miss) versus 1.28 ms warm, batch 300 lines 64.9–67.6 ms,
@@ -830,24 +832,26 @@ No deployment or engine change.
 
 ## Stage 7 results (2026-12-14)
 
-Server `7a37ed2`; harness `eval/spanish/evaluate_heldout.py`; results
-`eval/spanish/results/holdout-eval.json`. Labels are the provisional
-machine-assisted labels from Stage 0 (94.4% two-pass agreement, 59
-adjudicated); **these results remain provisional until human review**.
+Server `d9319dd` (third review pass + re-evaluation); harness
+`eval/spanish/evaluate_heldout.py`; results
+`eval/spanish/results/holdout-eval.json`. Labels are the machine-reviewed
+labels from Stage 0 (two passes at 94.4% agreement, 59 adjudicated, third
+review pass: 1,042 confirmed / 17 corrected / 2 suggestions rejected);
+**these results remain non-final until a human Spanish-speaker review**.
 
 Three arms on the 1,059 frozen targets (52 videos). Applicability: the expected
-primary lemma has a dictionary head in the frozen snapshot (967 targets; the
-other 92 are scored as "no applicable entry").
+primary lemma has a dictionary head in the frozen snapshot (966 targets; the
+other 93 are scored as "no applicable entry").
 
 | Arm | First entry | Any entry | Invented-head targets | False verb promotions | Boundary errors |
 |---|---:|---:|---:|---:|---:|
-| Baseline spaCy + SPEC-139 | 797/967 (82.4%) | 807 (83.5%) | 129 | 6 | 0 |
-| Improved spaCy + resolver | 862/967 (89.1%) | 894 (92.5%) | 31 | 7 | 0 |
-| Stanza 1.10.1 + resolver | 885/967 (91.5%) | 909 (94.0%) | 23 | 11 | 2 |
+| Baseline spaCy + SPEC-139 | 797/966 (82.5%) | 805 (83.3%) | 133 | 6 | 0 |
+| Improved spaCy + resolver | 862/966 (89.2%) | 892 (92.3%) | 35 | 7 | 0 |
+| Stanza 1.10.1 + resolver | 885/966 (91.6%) | 908 (94.0%) | 25 | 11 | 2 |
 
-Enriched attached stratum (179 targets, 134 applicable): first entry 40/134
-(29.8%) → 106/134 (79.1%) for improved spaCy, any entry 40 → 127 (94.8%);
-Stanza 121/134 (90.3%) first, 132 any. Ordinary verbs: 340/357 (95.2%) for all
+Enriched attached stratum (179 targets, 133 applicable): first entry 40/133
+(30.1%) → 106/133 (79.7%) for improved spaCy, any entry 40 → 126 (94.7%);
+Stanza 121/133 (91.0%) first, 131 any. Ordinary verbs: 340/357 (95.2%) for all
 three arms. One ambiguous-noun regression (185 → 184) and one extra false verb
 promotion (6 → 7) were recorded.
 
@@ -859,8 +863,9 @@ Stanza changed 156 primaries: 45 incorrect → correct, 20 correct → incorrect
 71 changed and both correct, 20 still incorrect; benefit 28.9%, harm 12.8%;
 Stanza vs improved first-entry +2.2 pp (95% CI 0.8–3.7 pp).
 
-Cost (warm, 300-cue workload, in-process): spaCy batch 179 ms / single p50
-0.86 ms; Stanza batch 1,749 ms / single p50 25.7 ms (9.8× batch, 30× single).
+Cost (warm, 300-cue workload, in-process, latest run): spaCy batch 123 ms /
+single p50 0.58 ms; Stanza batch 1,251 ms / single p50 18.1 ms (10.1× batch,
+31× single).
 
 **Engine decision: retain spaCy.** Stanza's +2.2 pp first-entry gain is below
 the agreed 5.0 pp minimum worthwhile gain (B17), with higher harm among
