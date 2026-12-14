@@ -910,15 +910,19 @@ export function AiExplanation({ word, contextForm, contextText, entryFound, auto
         if (m.index > last) children.push(raw.slice(last, m.index));
         const time = parseTimestampToken(m[0]);
         if (time != null) {
+          // Nested Text ignores layout margins. A real space separates
+          // adjacent citations and lets the line wrap between tap targets.
+          if (m.index > 0 && !/\s/.test(raw.charAt(m.index - 1))) children.push(' ');
+          const label = formatTimestamp(time);
           children.push(
             <Text
               key={key++}
               onPress={() => onTimestampPress(time)}
               accessibilityRole="button"
-              accessibilityLabel={t('action.seek_to_timestamp')}
-              className="mx-0.5 rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary"
+              accessibilityLabel={`${t('action.seek_to_timestamp')} ${label}`}
+              className="bg-primary/10 font-mono text-[13px] font-semibold text-primary"
             >
-              {formatTimestamp(time)}
+              {`[${label}]`}
             </Text>,
           );
         } else {
