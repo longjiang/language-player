@@ -596,6 +596,18 @@ export function useEpub(): UseEpubReturn {
     setPdfDoc(null);
     setOpenBook(b);
     setFileName(stored.meta.fileName);
+    // Warm the per-book index. It is not just search: `saveLocation` derives
+    // `readChars` (SPEC-065 / the shelf's progress bar) from it, so without it
+    // every page turn persisted readChars 0 — a book being read showed 0% on
+    // this shelf and on every other device. Loading the cached copy is cheap;
+    // a book that has none is indexed in the background by `setOpenBook`.
+    void loadBookIndex(id)
+      .then((cached) => {
+        if (cached && cached.length > 0 && currentBookIdRef.current === id) {
+          indexRef.current = cached;
+        }
+      })
+      .catch(() => undefined);
 
     const meta = stored.meta;
     let start: BookLocation | null = null;
