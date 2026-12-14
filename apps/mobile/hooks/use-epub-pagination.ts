@@ -13,6 +13,7 @@ const { log } = lemmatizeLogger;
 const { log: paginationLog, logwarn: paginationWarn } = readerLogger;
 
 interface UseEpubPaginationOptions {
+  singlePage?: boolean;
   text: string;
   l1Code: string;
   l2Code: string;
@@ -305,7 +306,7 @@ interface UseEpubPaginationReturn {
 export function useEpubPagination({
   text, l1Code, l2Code, showTranslation, translationSplit = 0.6, resetKey,
   preParsedBlocks, initialAnchor, initialBlockIndex,
-  onAnchorChange, onBlockChange, measureChunkSize, estimate = false, textScale = 1,
+  onAnchorChange, onBlockChange, measureChunkSize, estimate = false, singlePage = false, textScale = 1,
   viewportReserve,
 }: UseEpubPaginationOptions): UseEpubPaginationReturn {
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
@@ -952,6 +953,10 @@ export function useEpubPagination({
 
   // ── Compute page breaks when all blocks have been measured ──
   useEffect(() => {
+    if (singlePage) {
+      setHasMeasured(true);
+      return;
+    }
     if (estimate || !blocks || blocks.length === 0) return;
     const heights = blockHeightsRef.current;
     const mets = blockMetricsRef.current;
@@ -1004,7 +1009,7 @@ export function useEpubPagination({
     }
     setPage(Math.min(targetPage, breaks.length));
     setHasMeasured(true);
-  }, [blocks, availableHeight, measuredBlockCount, estimate, hardStarts]);
+  }, [blocks, availableHeight, measuredBlockCount, estimate, hardStarts, singlePage, measureNonce]);
 
   // ── Measurement stall watchdog (non-estimate readers) ──
   // Until every block has reported its layout, a non-estimate reader shows a

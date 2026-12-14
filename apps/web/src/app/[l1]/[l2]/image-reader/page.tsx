@@ -1349,6 +1349,9 @@ export default function ImageReaderPage() {
    * Two separate blocks — locals then cloud cards — made an image added last
    * week sit above one downloaded today.
    */
+  const revealThumbnail = useCallback((node: HTMLDivElement | null) => {
+    node?.scrollIntoView({ block: 'center' });
+  }, []);
   const sidebarRows = useMemo(() => {
     const shelfBySha = new Map(
       shelf.items.filter((it) => it.kind === 'image').map((it) => [it.sha256, it] as const),
@@ -1568,6 +1571,15 @@ export default function ImageReaderPage() {
                 </div>
               ) : (
                 <ReaderPanel
+                  source={{
+                    page: sidebarRows.findIndex(row => row.local?.id === currentId) + 1,
+                    totalPages: sidebarRows.length,
+                    select: page => {
+                      const row = sidebarRows[page - 1];
+                      if (row?.local) selectImage(row.local.id);
+                      else if (row?.remote) void openRemoteImage(row.remote);
+                    },
+                  }}
                   l2={l2}
                   l1={l1}
                   text={current.md}
@@ -1617,9 +1629,11 @@ export default function ImageReaderPage() {
                   return (
                     <div
                     key={im.id}
+                    ref={im.id === currentId ? revealThumbnail : undefined}
                     role="button"
                     tabIndex={0}
                     onClick={() => {
+                      setMobileSidebarOpen(false);
                       // Clicking the current image opens its full-size preview;
                       // clicking another image selects it.
                       if (im.id === currentId) {
@@ -1631,6 +1645,7 @@ export default function ImageReaderPage() {
                     onKeyDown={(e) => {
                       if (e.key !== 'Enter' && e.key !== ' ') return;
                       e.preventDefault();
+                      setMobileSidebarOpen(false);
                       if (im.id === currentId) setPreviewId(im.id);
                       else selectImage(im.id);
                     }}
@@ -1685,7 +1700,7 @@ export default function ImageReaderPage() {
                     role="button"
                     tabIndex={0}
                     title={item.title || item.sha256.slice(0, 8)}
-                    onClick={() => { void openRemoteImage(item); }}
+                    onClick={() => { setMobileSidebarOpen(false); void openRemoteImage(item); }}
                     onKeyDown={(e) => {
                       if (e.key !== 'Enter' && e.key !== ' ') return;
                       e.preventDefault();

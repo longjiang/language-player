@@ -1472,6 +1472,20 @@ export default function ImageReaderScreen() {
   // ── Pagination for the current image's OCR'd markdown ──
   // Stale text (an older prompt revision) is neither displayed nor paginated.
   const currentText = current && hasCurrentText(current) ? current.md : '';
+  const railScroll = useRef<ScrollView>(null);
+  const railPositions = useRef(new Map<string, number>());
+  const revealImage = useCallback(() => {
+    const y = currentId && railPositions.current.get(currentId);
+    if (typeof y === 'number') railScroll.current?.scrollTo({ y, animated: false });
+  }, [currentId]);
+  useEffect(revealImage, [revealImage, sidebarOpen, mobileOpen]);
+  const sourceIndex = railRows.findIndex(row => row.local?.id === currentId);
+  const selectSource = (index: number) => {
+    if (index < 0 || index >= railRows.length || index === sourceIndex) return;
+    const row = railRows[index];
+    if (row?.local) selectImage(row.local.id);
+    else if (row?.remote) void openRemoteImage(row.remote);
+  };
   const pagination = useEpubPagination({
     text: currentText,
     l1Code: l1Lang.code,
@@ -1479,7 +1493,7 @@ export default function ImageReaderScreen() {
     showTranslation,
     translationSplit: display.translationSplit,
     resetKey: current ? current.id : null,
-    estimate: true,
+    singlePage: true,
   });
 
   const handleOpenLink = useCallback((href: string) => {
@@ -1629,7 +1643,14 @@ export default function ImageReaderScreen() {
           return (
             <Pressable
               key={row.key}
-              onPress={() => (im.id === currentId ? openPreview(im) : selectImage(im.id))}
+              onLayout={event => {
+                railPositions.current.set(im.id, event.nativeEvent.layout.y);
+                if (im.id === currentId) revealImage();
+              }}
+              onPress={() => {
+                if (im.id === currentId) openPreview(im);
+                else { setMobileOpen(false); selectImage(im.id); }
+              }}
               className={`relative w-full overflow-hidden rounded-lg border-2 ${im.id === highlightedLocalId ? 'border-primary' : 'border-border'}`}
               accessibilityRole="button"
               accessibilityLabel={im.title || im.name}
@@ -1671,7 +1692,7 @@ export default function ImageReaderScreen() {
           return (
             <Pressable
               key={row.key}
-              onPress={() => void openRemoteImage(item)}
+              onPress={() => { setMobileOpen(false); void openRemoteImage(item); }}
               className={`relative w-full overflow-hidden rounded-lg border-2 border-dashed bg-muted/40 ${downloadingSha === item.sha256 ? 'border-primary' : 'border-border'}`}
               accessibilityRole="button"
               accessibilityLabel={item.title || t('msg.online_only')}
@@ -1870,16 +1891,16 @@ export default function ImageReaderScreen() {
             <PaginatedReader
               blocks={pagination.blocks}
               visibleBlocks={pagination.visibleBlocks}
-              page={pagination.page}
-              totalPages={pagination.totalPages}
+              page={sourceIndex}
+              totalPages={railRows.length}
               hasMeasured={pagination.hasMeasured}
               loadingTokens={pagination.loadingTokens}
               tokenCache={pagination.tokenCache}
               blockTranslations={pagination.blockTranslations}
               isTranslating={pagination.isTranslating || showTranslation !== savedTranslation}
-              prevPage={pagination.prevPage}
-              nextPage={pagination.nextPage}
-              goToPage={pagination.goToPage}
+              prevPage={() => selectSource(sourceIndex - 1)}
+              nextPage={() => selectSource(sourceIndex + 1)}
+              goToPage={selectSource}
               handleMeasureBlock={pagination.handleMeasureBlock}
               onVisibleBlocksChange={pagination.onVisibleBlocksChange}
               contentWidth={pagination.contentWidth}
@@ -1887,8 +1908,8 @@ export default function ImageReaderScreen() {
               measureEnd={pagination.measureEnd}
               measureNonce={pagination.measureNonce}
               onViewportLayout={pagination.handleViewportLayout}
-              hasPrev={pagination.hasPrev}
-              hasNext={pagination.hasNext}
+              hasPrev={sourceIndex > 0}
+              hasNext={sourceIndex < railRows.length - 1}
               flipping={pagination.flipping}
               measuring={pagination.measuring}
               l2Code={l2Lang.code}
@@ -1929,9 +1950,12 @@ export default function ImageReaderScreen() {
           sidebarOpen={sidebarOpen}
           title={t('label.images')}
           desktopClassName="w-60 ml-3"
+          scrollable={false}
           bodyClassName="p-4"
         >
-          {sidebarContent}
+          <ScrollView ref={railScroll} onLayout={revealImage}>
+            {sidebarContent}
+          </ScrollView>
         </Sidebar>
       </View>
 

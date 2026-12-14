@@ -67,6 +67,7 @@ function stripMarkdown(md: string): string {
  * only the hook's internals change.
  */
 export interface PaginatedReaderProps {
+  source?: { page: number; totalPages: number; select: (page: number) => void };
   /** Markdown stream (notes / web reader). Mutually exclusive with `book`. */
   blocks?: ReaderBlock[] | null;
   /** Whole-book stream (EPUB). Mutually exclusive with `blocks`. */
@@ -192,6 +193,7 @@ export function PaginatedReader({
   onOpenAskAi,
   onOpenFeedback,
   onPageTextChange,
+  source,
   onOpenThumbnails,
   topOverlay,
   pageInfoOverlay,
@@ -217,7 +219,8 @@ export function PaginatedReader({
   );
   const hPad = readerHorizontalPadding ?? defaultHorizontalPadding;
 
-  const pager = usePaginatedReader({
+  const internal = usePaginatedReader({
+    singlePage: !!source,
     blocks,
     book,
     location,
@@ -230,6 +233,19 @@ export function PaginatedReader({
     measureNonce,
     chromeHeight,
   });
+
+  const pager = source ? {
+    ...internal,
+    page: source.page,
+    totalPages: source.totalPages,
+    hasPrev: source.page > 1,
+    hasNext: source.page < source.totalPages,
+    goToPage: (n: number) => {
+      if (n !== source.page && n >= 1 && n <= source.totalPages) source.select(n);
+    },
+    prevPage: () => { if (source.page > 1) source.select(source.page - 1); },
+    nextPage: () => { if (source.page < source.totalPages) source.select(source.page + 1); },
+  } : internal;
 
   // ── Go-to-page dialog (mobile parity: click the page counter) ──
   const [jumpOpen, setJumpOpen] = useState(false);

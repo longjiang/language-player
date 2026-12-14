@@ -10,6 +10,13 @@
 - **ROADMAP Phase**: Phase 5 (Content Features) — Reading
 - **See also**: [SPEC-089 — PDF & Image Reader](089-pdf-and-image-reader.md), [SPEC-083 — Unified Markdown](083-mobile-unified-markdown.md), [ARCH-013 — EPUB Reader Architecture](../arch/013-epub-reader-architecture.md), [ADR-0012](../adr/0012-custom-epub-parser-mobile.md), [ADR-0022](../adr/0022-epub-web-book-model-on-epubjs.md)
 
+## Source navigation (2026-12-14)
+
+On mobile and web, each gallery image (in sidebar order, including online-only entries) occupies one vertically scrollable
+reader page. The counter, jump and previous/next controls follow the source.
+Reveal the selection when opening thumbnails. Dismiss a slide-in sheet on
+selection, including before presenting the current item's zoom preview.
+
 ## Overview
 
 The image reader is a standalone route reachable from the Reading menu. Users

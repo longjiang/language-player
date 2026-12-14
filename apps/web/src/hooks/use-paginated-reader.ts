@@ -160,6 +160,7 @@ export interface UsePaginatedReaderOptions {
    */
   measureNonce?: string | number;
   /** Chrome (nav bar, padding) subtracted from the viewport height. */
+  singlePage?: boolean;
   chromeHeight?: number;
 }
 
@@ -205,6 +206,7 @@ export function usePaginatedReader(opts: UsePaginatedReaderOptions): UsePaginate
     onPageTranslate,
     showTranslation,
     measureNonce = 0,
+    singlePage = false,
     chromeHeight = 0,
   } = opts;
   const mode: 'full' | 'windowed' = book ? 'windowed' : 'full';
@@ -283,7 +285,7 @@ export function usePaginatedReader(opts: UsePaginatedReaderOptions): UsePaginate
   // layout identity change, and resize.
   useEffect(() => {
     if (mode !== 'full') return;
-    if (!blocks || blocks.length === 0) {
+    if (singlePage || !blocks || blocks.length === 0) {
       setPageBreaks([]);
       setPageIndex(0);
       setHasMeasured(true);
@@ -345,7 +347,7 @@ export function usePaginatedReader(opts: UsePaginatedReaderOptions): UsePaginate
       });
     });
     return () => cancelAnimationFrame(raf);
-  }, [mode, blocks, measureNonce, chromeHeight, viewport, initialLocation]);
+  }, [mode, blocks, measureNonce, chromeHeight, viewport, initialLocation, singlePage]);
 
   const clampedPageIndex = Math.min(pageIndex, Math.max(0, pageBreaks.length));
   const fullPageBlocks = useMemo<ReaderPageItem[]>(() => {

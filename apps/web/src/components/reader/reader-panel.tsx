@@ -40,6 +40,7 @@ import {
 } from 'lucide-react';
 
 export interface ReaderPanelProps {
+  source?: React.ComponentProps<typeof PaginatedReader>['source'];
   l2: { code: string; name: string; direction?: string };
   l1: { code: string; name: string };
   text: string;
@@ -97,6 +98,7 @@ export function ReaderPanel({
   hasNotes = false,
   sidebarVisible = false,
   onNewNote,
+  source,
   onOpenSidebar,
   initialLocation,
   onLocationChange,
@@ -364,6 +366,7 @@ export function ReaderPanel({
       {/* Read mode — shared paginated reader */}
       {activeTab === 'read' && text && (
         <PaginatedReader
+          source={source}
           blocks={blocks}
           text={text}
           l1={l1} l2={l2}

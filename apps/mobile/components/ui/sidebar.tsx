@@ -110,6 +110,7 @@ export interface SidebarProps extends SidebarPanelProps {
   /** Narrow screens: whether the slide-in sheet is open. */
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onSheetDismiss?: () => void;
   /** Wide screens: whether the persistent right panel is expanded. */
   sidebarOpen: boolean;
   /** Classes applied to the persistent panel when expanded. */
@@ -129,11 +130,13 @@ export interface SidebarProps extends SidebarPanelProps {
 function SidebarSheet({
   open,
   onClose,
+  onSheetDismiss,
   drawerWidth,
   children,
 }: {
   open: boolean;
   onClose: () => void;
+  onSheetDismiss?: () => void;
   drawerWidth: number;
   children: React.ReactNode;
 }) {
@@ -164,6 +167,7 @@ function SidebarSheet({
     <Modal
       transparent
       visible={open}
+      onDismiss={onSheetDismiss}
       animationType="none"
       onRequestClose={onClose}
       supportedOrientations={['portrait', 'landscape']}
@@ -211,6 +215,7 @@ function SidebarSheet({
 export function Sidebar({
   open,
   onOpenChange,
+  onSheetDismiss,
   sidebarOpen,
   desktopClassName = 'w-64 ml-3',
   ...panel
@@ -232,6 +237,7 @@ export function Sidebar({
   return (
     <SidebarSheet
       open={open}
+      onSheetDismiss={onSheetDismiss}
       onClose={() => onOpenChange(false)}
       drawerWidth={sidebarSheetWidth(screenWidth)}
     >

@@ -8,6 +8,13 @@
 - **ROADMAP Phase**: Phase 5 (Content Features) — Reading
 - **See also**: [SPEC-090 — Image Reader](090-image-reader.md), [EPUB Reader Architecture](../arch/013-epub-reader-architecture.md), [SPEC-087 — Paginated Reader](087-paginated-reader.md), [SPEC-085 — EBook Reader Interface](085-ebook-reader-interface.md)
 
+## Source navigation (2026-12-14)
+
+On mobile and web, each PDF page occupies one vertically scrollable
+reader page. The counter, jump and previous/next controls follow the source.
+Reveal the selection when opening thumbnails. Dismiss a slide-in sheet on
+selection, including before presenting the current item's zoom preview.
+
 ## Overview
 
 The ebook reader (bookshelf + paginated reader) gains two content types:

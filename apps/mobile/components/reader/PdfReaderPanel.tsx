@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   FlatList,
+  Platform,
   Image,
   Modal,
   ScrollView,
@@ -81,6 +82,9 @@ export function PdfReaderPanel({
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
   const sidebar = useSidebar();
+  const pendingPreview = useRef<number | null>(null);
+  const rail = useRef<FlatList<number>>(null);
+  const [railWidth, setRailWidth] = useState(0);
 
   const showTranslation = getL2(l2Lang.code).display.translation;
 
@@ -97,6 +101,11 @@ export function PdfReaderPanel({
   const [previewPage, setPreviewPage] = useState<number | null>(null);
   const [previewUri, setPreviewUri] = useState<string | null>(null);
 
+  const sourceIndex = (currentPage ?? 1) - 1;
+  const selectSource = (index: number) => {
+    if (index < 0 || index >= pageCount || index === sourceIndex) return;
+    void openPage(index + 1);
+  };
   const pagination = useEpubPagination({
     text: md,
     l1Code: l1Lang.code,
@@ -104,7 +113,7 @@ export function PdfReaderPanel({
     showTranslation,
     translationSplit: display.translationSplit,
     resetKey: currentPage !== null ? `pdf-${currentPage}` : null,
-    estimate: true,
+    singlePage: true,
   });
 
   // ── Thumbnails ──
@@ -136,7 +145,9 @@ export function PdfReaderPanel({
   }, [pageCount, renderThumb]);
 
   // ── Page conversion ──
+  const conversion = useRef(0);
   const openPage = useCallback(async (page: number) => {
+    const request = ++conversion.current;
     setCurrentPage(page);
     setConverting(true);
     setMd('');
@@ -146,13 +157,13 @@ export function PdfReaderPanel({
     onPageChange?.(page);
     try {
       const markdown = await ocrPdfPage(uri, page);
-      setMd(markdown);
+      if (request === conversion.current) setMd(markdown);
     } catch (err) {
       const detail = (err as Error)?.message ?? String(err);
       log(`[pdf] page ${page} conversion failed: ${detail}`);
-      setOcrError({ page, detail });
+      if (request === conversion.current) setOcrError({ page, detail });
     } finally {
-      setConverting(false);
+      if (request === conversion.current) setConverting(false);
     }
   }, [uri, onPageChange]);
 
@@ -196,6 +207,19 @@ export function PdfReaderPanel({
     return out;
   }, [outline]);
 
+  const rowHeight = Math.max(1, railWidth - 32) * 4 / 3;
+  const revealPage = useCallback(() => {
+    if (railWidth && currentPage && currentPage <= pageCount) {
+      rail.current?.scrollToIndex({ index: currentPage - 1, viewPosition: 0.5, animated: false });
+    }
+  }, [railWidth, currentPage, pageCount]);
+  useEffect(() => {
+    if (!(sidebar.isWide ? sidebar.sidebarOpen : sidebar.mobileOpen)) return;
+    // The native modal resets the scroll offset during presentation.
+    const timer = setTimeout(revealPage, sidebar.isWide ? 0 : 300);
+    return () => clearTimeout(timer);
+  }, [revealPage, sidebar.isWide, sidebar.mobileOpen, sidebar.sidebarOpen]);
+
   const renderThumbItem = useCallback(({ item }: { item: number }) => {
     const isCurrent = item === currentPage;
     return (
@@ -203,8 +227,10 @@ export function PdfReaderPanel({
         onPress={() => {
           // Tapping the page already being read opens its full-size preview;
           // a different page is read (web parity).
-          if (isCurrent) setPreviewPage(item);
-          else void openPage(item);
+          if (!sidebar.isWide) sidebar.setMobileOpen(false);
+          if (!isCurrent) void openPage(item);
+          else if (!sidebar.isWide && Platform.OS === 'ios') pendingPreview.current = item;
+          else setPreviewPage(item);
         }}
         onLayout={() => void renderThumb(item)}
         className={`w-full overflow-hidden rounded-lg border-2 ${
@@ -223,7 +249,7 @@ export function PdfReaderPanel({
         )}
       </Pressable>
     );
-  }, [currentPage, openPage, renderThumb, t, thumbs]);
+  }, [currentPage, openPage, renderThumb, t, thumbs, sidebar]);
 
   const pages = useMemo(
     () => Array.from({ length: Math.max(1, pageCount) }, (_, index) => index + 1),
@@ -260,16 +286,16 @@ export function PdfReaderPanel({
       <PaginatedReader
         blocks={pagination.blocks}
         visibleBlocks={pagination.visibleBlocks}
-        page={pagination.page}
-        totalPages={pagination.totalPages}
+        page={sourceIndex}
+        totalPages={pageCount}
         hasMeasured={pagination.hasMeasured}
         loadingTokens={pagination.loadingTokens}
         tokenCache={pagination.tokenCache}
         blockTranslations={pagination.blockTranslations}
         isTranslating={pagination.isTranslating}
-        prevPage={pagination.prevPage}
-        nextPage={pagination.nextPage}
-        goToPage={pagination.goToPage}
+        prevPage={() => selectSource(sourceIndex - 1)}
+        nextPage={() => selectSource(sourceIndex + 1)}
+        goToPage={selectSource}
         handleMeasureBlock={pagination.handleMeasureBlock}
         onVisibleBlocksChange={pagination.onVisibleBlocksChange}
         contentWidth={pagination.contentWidth}
@@ -277,8 +303,8 @@ export function PdfReaderPanel({
         measureEnd={pagination.measureEnd}
         measureNonce={pagination.measureNonce}
         onViewportLayout={pagination.handleViewportLayout}
-        hasPrev={pagination.hasPrev}
-        hasNext={pagination.hasNext}
+        hasPrev={sourceIndex > 0}
+        hasNext={sourceIndex < pageCount - 1}
         flipping={pagination.flipping}
         measuring={pagination.measuring}
         l2Code={l2Lang.code}
@@ -338,22 +364,36 @@ export function PdfReaderPanel({
             sheet on phones — the shared Sidebar decides, like every other
             reader surface (SPEC-049 §1.6). */}
         <Sidebar
+          scrollable={false}
+          onSheetDismiss={() => {
+            if (pendingPreview.current !== null) setPreviewPage(pendingPreview.current);
+            pendingPreview.current = null;
+          }}
           open={sidebar.mobileOpen}
           onOpenChange={sidebar.setMobileOpen}
           sidebarOpen={sidebar.sidebarOpen}
           title={t('action.thumbnails')}
           desktopClassName={screenWidth >= 1024 ? 'w-60 ml-3' : 'w-52 ml-2'}
         >
-          <FlatList
-            data={pages}
-            keyExtractor={(page) => String(page)}
-            renderItem={renderThumbItem}
-            contentContainerStyle={{ padding: 16, gap: 12 }}
-            // The rail is exactly where the native renderer beats a JS PDF
-            // engine: thumbnails render on demand as pages scroll into view.
-            initialNumToRender={THUMB_EAGER_COUNT}
-            windowSize={5}
-          />
+          <View className="flex-1" onLayout={event => setRailWidth(event.nativeEvent.layout.width)}>
+            {railWidth > 0 && <FlatList
+              key={railWidth}
+              initialScrollIndex={Math.max(0, sourceIndex)}
+              ref={rail}
+              onContentSizeChange={revealPage}
+              getItemLayout={(_, index) => ({
+                index, length: rowHeight, offset: 16 + index * (rowHeight + 12),
+              })}
+              data={pages}
+              keyExtractor={(page) => String(page)}
+              renderItem={renderThumbItem}
+              contentContainerStyle={{ padding: 16, gap: 12 }}
+              // The rail is exactly where the native renderer beats a JS PDF
+              // engine: thumbnails render on demand as pages scroll into view.
+              initialNumToRender={THUMB_EAGER_COUNT}
+              windowSize={5}
+            />}
+          </View>
         </Sidebar>
       </View>
 

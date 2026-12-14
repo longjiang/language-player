@@ -150,10 +150,16 @@ export function PdfReaderPanel({
     }, { root: scrollRoot, rootMargin: '200px 0px' });
     Array.from(grid.children).forEach((child) => io.observe(child));
     return () => io.disconnect();
-  }, [renderThumb, pageCount]);
+  }, [renderThumb, pageCount, sidebarOpen, mobileSidebarOpen]);
+
+  useEffect(() => {
+    thumbGridRef.current?.querySelector(`[data-page="${currentPage}"]`)?.scrollIntoView({ block: 'center' });
+  }, [currentPage, sidebarOpen, mobileSidebarOpen]);
 
   /** Tap a thumbnail: convert the page to markdown via Vision, read it. */
+  const conversion = useRef(0);
   const openPage = useCallback(async (page: number) => {
+    const request = ++conversion.current;
     setCurrentPage(page);
     setConverting(true);
     setConverted(null);
@@ -164,12 +170,12 @@ export function PdfReaderPanel({
     try {
       const img = await renderPdfPage(data, page, 1.5);
       const md = await pdfPageToMarkdown(img);
-      setConverted({ md, blocks: md ? parseMarkdown(md) : [] });
+      if (request === conversion.current) setConverted({ md, blocks: md ? parseMarkdown(md) : [] });
     } catch (err) {
       log('[LP Web] pdf page conversion failed', { page, error: (err as Error)?.message ?? err });
-      setConverted({ md: '', blocks: [] });
+      if (request === conversion.current) setConverted({ md: '', blocks: [] });
     } finally {
-      setConverting(false);
+      if (request === conversion.current) setConverting(false);
     }
   }, [data]);
 
@@ -296,12 +302,14 @@ export function PdfReaderPanel({
       onClick={() => {
         // Clicking the current page opens its full-size preview; clicking a
         // different page reads it.
+        setMobileSidebarOpen(false);
         if (page === currentPage) setPreviewPage(page);
         else void openPage(page);
       }}
       onKeyDown={(e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
         e.preventDefault();
+        setMobileSidebarOpen(false);
         if (page === currentPage) setPreviewPage(page);
         else void openPage(page);
       }}
@@ -376,6 +384,7 @@ export function PdfReaderPanel({
             </div>
           ) : (
             <PaginatedReader
+              source={{ page: currentPage ?? 1, totalPages: pageCount, select: openPage }}
               blocks={converted?.blocks ?? []}
               text={converted?.md}
               l1={l1}
