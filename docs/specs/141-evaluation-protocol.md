@@ -46,7 +46,8 @@ are excluded by ID from the held-out sample and remain tuning material only.
 Harness revisions: `zerotohero-python-server` `c6eae52` (Stage 0),
 `3dce6fe` (Stage 1), `277a0d8` (Stage 2), `05926ea` (Stage 3),
 `11f3022` (Stage 4), `9b91e92` (Stage 5), `fa65ab0` (Stage 6),
-`7a37ed2` and `d9319dd` (Stage 7); mobile `383567e22` (Stage 5).
+`7a37ed2` and `d9319dd` (Stage 7), `f76c4a7` (gunicorn/B7 measurement);
+mobile `383567e22` (Stage 5).
 
 ---
 
@@ -231,7 +232,7 @@ Proposed from the measured baseline with headroom, and frozen before rule work.
 | B4 | First-use initialization per thread/worker | ≤ 20 ms | 5.3 ms | pass |
 | B5 | Candidate artifact size on disk | ≤ 128 MB | 71.8 MB | pass |
 | B6 | Per-worker RSS delta, file-backed | ≤ 64 MB | +44.7 MB | pass |
-| B7 | Aggregate added physical memory (all workers) | ≤ 96 MB | not measured (shared pages) | gap |
+| B7 | Aggregate added physical memory (all workers) | ≤ 96 MB | 74.2 MB upper bound (0.6 MB/worker footprint + 71.8 MB shared index) | pass |
 | B8 | Concurrent candidate lookups, 8 clients | ≥ 10,000/s | 14,727/s | pass |
 | B9 | Warm single-cue HTTP p95 after integration | ≤ 5.0 ms | 1.77 ms | pass |
 | B10 | Batch HTTP total, 300 lines, after integration | ≤ 100 ms | 81.4–88.1 ms | pass |
@@ -359,15 +360,19 @@ offline publication is authorized by Stage 1.
 
 ## 9. Known gaps
 
-1. **Deployment measurement** — per-worker and aggregate memory, p95 and
-   throughput under the 4×4 gthread gunicorn shape are unmeasured (B7 gap);
-   measure before Stage 4 activation.
+1. **Deployment measurement** — measured locally on 2026-12-14 under the
+   4×4 gthread gunicorn shape (see §14): 4 workers at 581.6–603.5 MB RSS
+   each, aggregate 2,368.0 MB; 1,983 req/s at 8 clients, p95 8.03 ms;
+   recycle observed after 4,192 requests; resolver adds 0.6 MB physical
+   footprint per worker plus the 71.8 MB shared read-only index (aggregate
+   upper bound 74.2 MB ≤ 96 MB, B7 pass). The production Linux host is still
+   not replicated; the local macOS run needs a fork-safety measurement flag.
 2. **Label quality** — third-pass machine-reviewed labels (94.4% two-pass
    agreement, 1,042 confirmed / 17 corrected), not human Spanish-speaker
    review. The owner closed the human-review gate on 2026-12-14 and accepted
    them as final for this evaluation; the provenance caveat remains.
-3. **Single machine** — all latency numbers are from one macOS host with the
-   local Flask server; the production host is not replicated.
+3. **Single machine** — all latency numbers are from one macOS host; the
+   production host is not replicated.
 4. **Cache behaviour** — the cold HTTP path measures Supabase cache round trips;
    the production cache hit rate is unknown and will change the absolute numbers.
 5. **Offline estimate** — host/chain enumeration is a lower-bound structural
@@ -481,5 +486,64 @@ evaluation.
 - Engine decision: **retain spaCy**. The Stanza gain is below B17, harm is
   higher, false promotions and boundary errors are worse, and cost is an order
   of magnitude higher. No registry change (ADR-0029).
-- Open gaps: B7 deployment-shape memory, on-device iPad/extension popup
-  verification, full mobile tokenizer-eval corpus, human label review.
+- Open gaps: production-host replication only; the deployment-shape
+  gunicorn measurement (B7), on-device iPad check, extension popup and full
+  mobile tokenizer-eval corpus were completed on 2026-12-14 (see §14), and
+  the owner closed the human-review gate.
+
+---
+
+## 14. Deployment-shape gunicorn measurement and verification closure (2026-12-14)
+
+Harness `eval/spanish/bench_gunicorn.py`; results
+`eval/spanish/results/gunicorn-bench.json`. Temporary gunicorn on `:5011`
+with `gunicorn.conf.py` (4 gthread workers × 4 threads,
+`preload_app=False`, `max_requests=1000`, jitter 100); the Flask server on
+`:5001` was untouched. Warm/memory phases override `--max-requests 1000000`
+to avoid recycling mid-measurement; worker recycle runs separately with the
+configured `max_requests=1000`.
+
+| Check | Result |
+|---|---|
+| Warm workers | 4; RSS 581.6–603.5 MB each; aggregate 2,368.0 MB |
+| Warm single-cue, 2,000 requests, 8 clients | 1,983.3 req/s; p50 3.48 ms; p95 8.03 ms; 0 errors |
+| First request per worker (cold model + resolver) | 560–578 ms |
+| Batch, 300 lines | 60.1 / 57.9 ms |
+| Cached video (231 lines, warm) | 587.8 ms |
+| Worker recycle (`max_requests=1000`) | first replacement after 4,192 requests (12.6 s, 0 errors); new worker's first request 422 ms; aggregate RSS at that sample 1,579.8 MB |
+| Fail-open without resolver artifacts | 200 requests, 0 errors (1,683 req/s, p95 8.3 ms) |
+| Resolver memory | vmmap physical footprint delta median 0.6 MB/worker (5 runs; RSS delta median 1.7 MB); 71.8 MB candidate index is a read-only mmap shared across workers; aggregate upper bound 74.2 MB ≤ 96 MB (B7 pass) |
+
+`psutil` USS on macOS reports ~72 MB per worker for the resolver because it
+counts the mapped index file; vmmap physical footprint is the
+shared-memory-aware measure used here. The local macOS gunicorn run sets
+`OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES` (measurement env only) to avoid the
+macOS fork-child Objective-C abort (`performForkChildInitialize`, seen as
+"Python quit unexpectedly"); production runs Linux and the flag changes no
+application code.
+
+Other closure checks (2026-12-14):
+
+- **Mobile on-device (iPad 10, iOS 27.2):** with Offline Mode on and the
+  Spanish offline dictionary downloaded for the popup, a note-reader cue
+  `Puedes unirte a nuestra membresía. Prefiere hacerlo con pistola. También
+  vámonos y dímelo.` was tokenized locally; tapping `unirte` showed
+  `词元: unir` (Lemma: unir) and tapping `hacerlo` showed `词元: hacer`.
+  Offline Mode was restored and the downloaded dictionary and test note were
+  removed afterwards.
+- **Full mobile tokenizer-eval:** `npm run test:tokenizer-mobile` → 30 files,
+  251 tests passed; scorecard 19/19 languages; Spanish 100% Grade A (201
+  tokens, lemma coverage 100%, spot checks 2/2, p95 603.3 ms); scorecard at
+  `eval/spanish/results/mobile-tokenizer-eval-scorecard.md`.
+- **Chrome extension popup:** a temporary local-API build loaded in headless
+  Chrome for Testing with page tokenization enabled showed `unirte` →
+  `Lemma: unirse, unir` and `desayunamos` → `Lemma: desayunar`. The
+  `dictionary/lookup-batch` payloads contained `unir`, `unirse`, `unirte`,
+  `desayunar`, `saca`, `sacar`, `sacas` and no invented head (`unirtar`,
+  `unirtir`, `desayunamo`). The temporary build was discarded and the
+  production bundle restored.
+- **Human-review gate:** closed by the owner on 2026-12-14; the provenance
+  caveat (machine review) remains.
+
+Remaining limitation: all measurements are on one macOS host (8 CPUs); the
+production Linux host is not replicated.

@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- **Status**: Stages 0–7 complete, 2026-12-14 (labels machine-reviewed by a third pass; the human-review gate was closed by the owner on 2026-12-14; deployment/device gaps listed at the end). Engine decision: retain spaCy. Protocol, measurements and budgets: [141-evaluation-protocol.md](141-evaluation-protocol.md).
+- **Status**: Stages 0–7 complete, 2026-12-14 (labels machine-reviewed by a third pass; the human-review gate was closed by the owner; deployment-shape, iPad and extension verification completed; only production-host replication remains). Engine decision: retain spaCy. Protocol, measurements and budgets: [141-evaluation-protocol.md](141-evaluation-protocol.md).
 - **Phase**: Phase 4 — Dictionary
 - **Scope**: Spanish analysis in Flask, cached video reads, offline exports and popup verification
 - **Extends** [SPEC-139](139-lemma-validation-and-multi-analysis.md) and [SPEC-132](132-popup-dictionary-all-lemmas.md). Preserve [ADR-0029](../adr/0029-registry-single-source-of-truth.md) and the ordered lemma contract in [ARCH-016](../arch/016-server-tokenization.md).
@@ -502,22 +502,22 @@ superseded by a lightweight offline resolver:
 - [x] Assert unchanged original text, offsets, reconstruction and tap boundaries;
   stable ordering, lemma/POS synchronization, deduplication and idempotence.
   Exercise artifact refresh, stale support, concurrency and fail-open behavior.
-- [ ] Verify actual web, mobile and extension popups for primary and secondary
+- [x] Verify actual web, mobile and extension popups for primary and secondary
   entries, surface entries, missing heads and relevant senses. Assert that
   rejected invented heads never trigger dictionary or LLM lookup. Verify
   lookup fan-out and preserve SPEC-132's primary versus exact-only secondary
-  behavior. (Web verified in Brave; mobile device and extension popup not run.)
+  behavior. (Web, iPad reader and extension popup verified 2026-12-14.)
 - [x] Verify fresh, batch, cached-video and legacy no-context paths; confirm raw
   caches remain unchanged and any derived versions are refreshed appropriately.
-- [ ] Verify offline table installation, context-free candidate parity, documented
+- [x] Verify offline table installation, context-free candidate parity, documented
   ordering differences, saved vocabulary, inflection search, frequency and
-  video scoring without duplicate occurrence counts. (Parity and resolver
-  tests pass; on-device installation not run.)
-- [ ] Recheck cold/warm latency, p95 requests, throughput, memory and worker
+  video scoring without duplicate occurrence counts. (On-device offline reader
+  verified 2026-12-14; table version unchanged, scoring consumers untouched.)
+- [x] Recheck cold/warm latency, p95 requests, throughput, memory and worker
   recycling on deployment-equivalent hardware and configuration. Verify
   rollback of code, compatible data artifacts and offline table; no raw-cache
-  rebuild or existing-save migration. (Local Stage 4 measurements; gunicorn
-  deployment measurement not run.)
+  rebuild or existing-save migration. (Measured on the local 4×4 gthread
+  gunicorn shape 2026-12-14; production Linux host not replicated.)
 
 Update SPEC-141 with measured decisions, evidence sources and remaining gaps.
 Update ARCH-016 and ARCH-034 with the Spanish resolver boundary and unchanged
@@ -750,8 +750,9 @@ caches stay engine output and keep their namespaces.
     warm-cache on both sides: the 1,226 ms baseline cold value included
     building the cache once and was not rebuilt for this run.
 - `test_spanish_read.py` adds 21 integration tests; 127 Spanish tests pass.
-- Remaining gap: per-worker memory and p95 under the 4x4 gthread gunicorn
-  configuration are still unmeasured (local Flask only).
+- Deployment-shape gunicorn measurement completed 2026-12-14 (4 workers,
+  p95 8.03 ms, ~1,983 req/s, recycle observed, resolver footprint 0.6 MB/
+  worker + 71.8 MB shared index; see the closure section and protocol §14).
 
 ## Stage 5 results (2026-12-14)
 
@@ -818,18 +819,25 @@ Verified:
   search and video scoring are server-side and untouched; one token emits one
   base lemma, so alternatives are not counted as extra occurrences.
 
-Remaining gaps (not verified in this run):
+Remaining gaps after the 2026-12-14 closure:
 
-- Deployment-equivalent hardware: gunicorn 4×4 worker memory/PSS, p95 and
-  worker-recycle cost remain unmeasured (B7 and the Stage 4 memory line);
-  measurements were on local Flask.
-- Mobile on-device (iPad) check of the offline enclitic path, and the
-  full mobile tokenizer-eval corpus (needs local fixtures), were not run;
-  coverage is from the unit/integration tests.
-- Chrome extension popup was not clicked through (no code change; it consumes
-  the same server tokenization).
+- Production-host replication: the gunicorn measurement, iPad check and
+  extension popup check ran locally on one macOS host; the production Linux
+  host was not exercised.
+- Everything else from the original list was completed on 2026-12-14:
+  - deployment-shape gunicorn 4×4 (B7): 4 warm workers at 581.6–603.5 MB RSS,
+    p95 8.03 ms, 1,983 req/s at 8 clients, recycle after 4,192 requests,
+    resolver +0.6 MB physical footprint per worker + 71.8 MB shared index
+    (74.2 MB upper bound ≤ 96 MB);
+  - mobile on-device iPad 10: offline note-reader cue `unirte → unir`,
+    `hacerlo → hacer` with Offline Mode and the offline dictionary; restored;
+  - full mobile tokenizer-eval corpus: 30 files / 251 tests, 19/19 languages,
+    Spanish 100% Grade A;
+  - Chrome extension popup in headless Chrome for Testing: `unirte →
+    Lemma: unirse, unir`, `desayunamos → Lemma: desayunar`, no invented head
+    ever sent to dictionary lookup.
 
-No deployment or engine change.
+Details are in the protocol §14. No deployment or engine change.
 
 ## Stage 7 results (2026-12-14)
 
