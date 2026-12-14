@@ -13,11 +13,9 @@ import { EpubBook, normalizeLanguageCode } from '@/lib/epub-book';
 import {
   deleteProgress,
   fetchProgress,
-  flushProgress,
   installProgressFlushHooks,
   portableFromRow,
   queueProgress,
-  toPortableLocation,
 } from '@/lib/epub-sync';
 import type { BookLocation, TocMarker, TocNode } from '@/lib/epub-book-types';
 import {
@@ -138,7 +136,7 @@ export interface UseEpubReturn {
   /** Add a file to the bookshelf without opening it. */
   addBook: (data: ArrayBuffer, fileName: string, importLanguage?: string | null) => Promise<{ id: string } | null>;
   /** Remove a stored book from the bookshelf (deletes its handle + index). */
-  removeBook: (id: string) => Promise<void>;
+  removeBook: (id: string, options?: { localOnly?: boolean }) => Promise<void>;
   /** Remove several books with ONE shelf reload (the "remove all unreadable"
    *  recovery; N single removals would re-list the shelf N times). */
   removeBooks: (ids: string[]) => Promise<void>;
@@ -222,7 +220,6 @@ export function useEpub(): UseEpubReturn {
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
   const [coverTapped, setCoverTapped] = useState(false);
   const [fileName, setFileName] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pageProgressionDir, setPageProgressionDir] = useState<'ltr' | 'rtl'>('ltr');
   const [books, setBooks] = useState<EpubSummary[]>([]);
@@ -883,7 +880,7 @@ export function useEpub(): UseEpubReturn {
   }, []);
 
   /** Remove several stored books, reloading the shelf once at the end. */
-  const removeBooks = useCallback(async (ids: string[]) => {
+  const removeBooks = useCallback(async (ids: string[], options?: { localOnly?: boolean }) => {
     if (ids.length === 0) return;
     for (const id of ids) {
       try {
@@ -896,7 +893,7 @@ export function useEpub(): UseEpubReturn {
       await deleteBookIndex(id).catch(() => {});
       // SPEC-065: tombstone the server row so the book leaves the other
       // devices' shelves. Best-effort — the local delete already happened.
-      await deleteProgress(id);
+      if (!options?.localOnly) await deleteProgress(id);
       clearUnreadable(id);
       if (currentBookIdRef.current === id) currentBookIdRef.current = null;
     }
@@ -909,8 +906,8 @@ export function useEpub(): UseEpubReturn {
   }, [refreshBooks, clearUnreadable]);
 
   /** Remove a stored book from the bookshelf. */
-  const removeBook = useCallback(async (id: string) => {
-    await removeBooks([id]);
+  const removeBook = useCallback(async (id: string, options?: { localOnly?: boolean }) => {
+    await removeBooks([id], options);
   }, [removeBooks]);
 
   return {
@@ -920,7 +917,7 @@ export function useEpub(): UseEpubReturn {
     coverUrl,
     coverTapped,
     fileName,
-    loading,
+    loading: false,
     error,
     pageProgressionDir,
     books,

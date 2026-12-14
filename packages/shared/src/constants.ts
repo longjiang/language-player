@@ -425,6 +425,8 @@ export function admitImage(input: {
 export const EBOOK_SYNC_MAX_BYTES = 32 * 1024 * 1024;
 
 export interface ShelfItem {
+  /** Private JPEG preview. Null means missing, undefined means unsupported. */
+  coverFileId?: string | null;
   kind: ShelfKind;
   /** SHA-256 of the bytes; the shelf key and the dedupe key. */
   sha256: string;

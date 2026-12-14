@@ -35,3 +35,5 @@ export * from './learning-path';
 export * from './learning-path-exams';
 export * from './nav';
 export * from './platforms';
+
+export * from './ebook-shelf';

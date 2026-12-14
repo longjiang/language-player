@@ -21,7 +21,6 @@ import {
   clearLegacyState,
   ensureLibraryDir,
   libraryFileUri,
-  LIBRARY_DIR,
   setReaderClosed,
   clearReaderClosed,
   isReaderClosed,
@@ -31,6 +30,7 @@ import {
   type EpubMeta,
   type EpubSummary,
 } from '@/lib/epub-store';
+import { persistBookCover } from '@/lib/book-cover';
 import { sha256FileHex } from '@/lib/book-hash';
 import {
   enqueueEpubBookDelete,
@@ -48,7 +48,6 @@ import {
   isPdfFile,
   isPdfFileName,
   openPdf,
-  renderPdfCover,
   type PdfOutlineNode,
 } from '@/lib/pdf-reader';
 import { useT } from '@/hooks/use-t';
@@ -281,7 +280,7 @@ export interface UseEpubReturn {
   /** Resolve a TOC/internal link href to a location in the open book. */
   resolveHref: (href: string, fromHref?: string) => Promise<BookLocation | null>;
   /** Remove a book from the shelf (deletes its stored handle + files). */
-  removeBook: (id: string) => Promise<void>;
+  removeBook: (id: string, options?: { localOnly?: boolean }) => Promise<void>;
   /** Remove several books with ONE shelf reload (the "remove all unreadable"
    *  recovery; N single removals would re-list the shelf N times). */
   removeBooks: (ids: string[]) => Promise<void>;
@@ -654,21 +653,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
           const isPdf = isPdfFileName(displayName);
           const m = isPdf ? null : await inspectEpubBook(dest, displayName);
           phaseOf(skeletonId, 0.6);
-          let coverUrl = m?.coverUrl ?? null;
-          if (isPdf) {
-            coverUrl = await renderPdfCover(dest, id);
-          } else if (coverUrl?.startsWith('file://')) {
-            // Persist the extracted cover next to the book (cacheDirectory
-            // temp files can be purged). Both sides are already file:// URIs —
-            // pass them through as-is (a second 'file://' prefix or a bare
-            // path after slice(7) breaks RN Image / copyAsync).
-            const ext = /\.([a-zA-Z0-9]+)$/.exec(coverUrl)?.[1] ?? 'jpg';
-            const coverDest = `${LIBRARY_DIR}${id.replace(/\.epub$/i, '')}_cover.${ext}`;
-            try {
-              await FileSystem.copyAsync({ from: coverUrl, to: coverDest });
-              coverUrl = coverDest;
-            } catch { /* keep temp cover */ }
-          }
+          const coverUrl = await persistBookCover(id, dest, isPdf, m?.coverUrl);
           const info = await FileSystem.getInfoAsync(dest);
           const fallbackLanguage = importLanguage
             ? importLanguage.trim().split(/[-_]/)[0]?.toLowerCase() || null
@@ -1089,7 +1074,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
     return modelRef.current?.resolveHref(href, fromHref) ?? null;
   }, []);
 
-  const removeBooks = useCallback(async (ids: string[]) => {
+  const removeBooks = useCallback(async (ids: string[], options?: { localOnly?: boolean }) => {
     if (ids.length === 0) return;
     for (const id of ids) {
       const meta = books.find((b) => b.id === id);
@@ -1102,7 +1087,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
       }
       // Tombstone the server row so the book does not come back on another
       // device (SPEC-065 § Write path § removeBook).
-      if (meta) void enqueueEpubBookDelete(meta);
+      if (meta && !options?.localOnly) void enqueueEpubBookDelete(meta);
       if (openBookIdRef.current === id) await close();
       clearUnavailable(id);
     }
@@ -1114,8 +1099,8 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
     await loadBooks();
   }, [books, close, loadBooks, clearUnavailable]);
 
-  const removeBook = useCallback(async (id: string) => {
-    await removeBooks([id]);
+  const removeBook = useCallback(async (id: string, options?: { localOnly?: boolean }) => {
+    await removeBooks([id], options);
   }, [removeBooks]);
 
   return {

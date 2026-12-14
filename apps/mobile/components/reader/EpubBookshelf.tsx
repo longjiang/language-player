@@ -12,6 +12,19 @@ import type { ShelfItem } from '@langplayer/shared';
 import { ICON_MUTED, ICON_DESTRUCTIVE, ICON_PRIMARY } from '@/lib/theme-colors';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import type { EpubSummary } from '@/lib/epub-store';
+import { bookCoverUrl } from '@/lib/shelf-sync';
+
+function CoverPreview({ fileId }: { fileId: string }) {
+  const [uri, setUri] = useState<string>();
+  useEffect(() => {
+    let active = true;
+    void bookCoverUrl(fileId).then(url => { if (active) setUri(url); }, () => {});
+    return () => { active = false; };
+  }, [fileId]);
+  return uri ? (
+    <Image source={{ uri }} className="absolute inset-0 h-full w-full" resizeMode="cover" onError={() => setUri(undefined)} />
+  ) : null;
+}
 
 /**
  * What one availability menu choice means. `localBookId` is the local handle of
@@ -28,7 +41,7 @@ export interface AvailabilityToggle {
 
 interface EpubBookshelfProps {
   /** Stored books (metadata only), sorted by last read. */
-  books: EpubSummary[];
+  books: (EpubSummary & { coverFileId?: string | null })[];
   /** Current target-language code — the shelf only shows books in it. */
   l2Code: string;
   /** Localized name of the target language (empty-state message). */
@@ -176,7 +189,7 @@ export function EpubBookshelf({
   const confirmRemove = (book: EpubSummary) => {
     Alert.alert(
       book.fileName,
-      t('msg.confirm_delete_book'),
+      t('msg.confirm_delete_book', { title: book.fileName }),
       [
         { text: t('action.cancel'), style: 'cancel' },
         { text: t('action.remove'), style: 'destructive', onPress: () => onRemoveBook(book.id) },
@@ -188,7 +201,7 @@ export function EpubBookshelf({
   const confirmRemoveRemote = (item: ShelfItem) => {
     Alert.alert(
       item.title || item.sha256.slice(0, 8),
-      t('msg.confirm_delete_book'),
+      t('msg.confirm_delete_book', { title: item.title || item.sha256.slice(0, 8) }),
       [
         { text: t('action.cancel'), style: 'cancel' },
         {
@@ -319,6 +332,9 @@ export function EpubBookshelf({
                         <View className="h-full w-full items-center justify-center">
                           <BookOpen size={32} color={ICON_MUTED} style={{ opacity: 0.5 }} />
                         </View>
+                      )}
+                      {!book.unavailable && (!book.coverUrl || coverFailedIds.has(book.id)) && book.coverFileId && (
+                        <CoverPreview key={book.coverFileId} fileId={book.coverFileId} />
                       )}
                       {openingId === book.id && (
                         <View className="absolute inset-0 items-center justify-center bg-background/60">
@@ -453,6 +469,7 @@ export function EpubBookshelf({
                       <View className="h-full w-full items-center justify-center">
                         <CloudDownload size={32} color={ICON_MUTED} style={{ opacity: 0.5 }} />
                       </View>
+                      {item.coverFileId && <CoverPreview key={item.coverFileId} fileId={item.coverFileId} />}
                       {busy && (
                         <View className="absolute inset-0 items-center justify-center bg-background/60">
                           <ActivityIndicator size="small" color={ICON_MUTED} />

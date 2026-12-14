@@ -99,8 +99,24 @@ its `epub_book` rows are keyed by the same SHA-256.
 
 ## Data Model
 
-Two new kinds in the SPEC-113 registry, and one shelf table for per-book metadata. No new
+Three kinds in the SPEC-113 registry, and one shelf table for per-book metadata. No new
 upload, download or delete path (SPEC-113 G8).
+
+### Online-only book covers
+
+Web and mobile match local copies to live shelf rows by SHA-256. Mobile uses the
+book's content hash (`bookId`), independently of its local file name. The visible
+mobile shelf refreshes when focused, on foreground and every 30 seconds while active.
+
+A device with a local cover can fill a missing preview for a live ebook, including
+earlier imports. A mobile download also extracts the cover for older books that lack a preview. The client downscales to JPEG and uploads a single multipart file
+through SPEC-113 `POST /files` with kind `ebook_cover`, owner type `book`, owner ID
+equal to the book SHA-256 and slot `cover`. The slot replaces its previous file,
+has a 128 KiB cap and is removed with the book. It consumes no image shelf slot.
+`GET /books` returns `coverFileId` on ebooks (null when missing). An omitted field
+means an older server, so clients skip uploads. Clients request a signed URL from
+`GET /files/<fileId>/url`. A preview never changes availability or reading progress.
+Show the cloud icon if the cover cannot load. A failed preview never fails a book import.
 
 ### Registry entries (Flask, `utils_user_files.py`)
 
@@ -334,7 +350,7 @@ shelf. It is a toggle, so the same row never appears twice:
 
 - **Make available offline** — for an *Online only* item; downloads it to this device.
 - **Make online only** — for an *Available offline* item; deletes the **local** copy on this
-  device only. The server copy and other devices are untouched. The green check goes away.
+  device only. The server copy, synced reading progress and other devices are untouched. The green check goes away.
 
 An *Upload failed* item shows **no** availability entry: it has no server copy, so "make online
 only" would delete the only copy there is. Both icons are clouds

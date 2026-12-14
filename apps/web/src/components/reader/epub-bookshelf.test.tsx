@@ -6,6 +6,7 @@ import { EpubBookshelf } from './epub-bookshelf';
 import type { EpubSummary } from '@/lib/epub-store';
 import type { ShelfItem } from '@langplayer/shared';
 
+vi.mock('@/lib/shelf-sync', () => ({ bookCoverUrl: async () => '/preview.jpg' }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
 vi.mock('next-intl', () => ({ useLocale: () => 'en' }));
 vi.mock('@/lib/language-data', () => ({
@@ -223,4 +224,14 @@ describe('EpubBookshelf — upload failed (SPEC-130 § States)', () => {
     });
     expect(screen.queryByText('msg.sync_failed')).toBeNull();
   });
+});
+
+it('shows the JPEG preview while keeping the book online-only', async () => {
+  renderShelf({ remoteBooks: [shelfItem({ coverFileId: 'private-cover' })] });
+  const preview = await screen.findByAltText('');
+  expect(preview.getAttribute('src')).toBe('/preview.jpg');
+  expect(screen.getByText('msg.online_only')).toBeTruthy();
+  fireEvent.error(preview);
+  expect(screen.queryByAltText('')).toBeNull();
+  expect(screen.getByText('msg.online_only')).toBeTruthy();
 });

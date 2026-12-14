@@ -18,7 +18,8 @@ import { EpubSearchPanel } from '@/components/reader/epub-search-panel';
 import { normalizeLanguageCode } from '@/lib/epub-book';
 import { useEpub, markerForLocation } from '@/hooks/use-epub';
 import { useShelf } from '@/hooks/use-shelf';
-import { ebookShelf } from '@/lib/ebook-shelf';
+import { ebookShelf } from '@langplayer/shared';
+import { useBookCovers } from '@/hooks/use-book-covers';
 import { setAvailableOffline, sha256OfBlob } from '@/lib/shelf-sync';
 import {
   FirstEnablePrompt,
@@ -653,10 +654,12 @@ export default function EpubPage() {
   );
 
   const { items, accountLoaded, isOffline, uploadFailed } = shelf;
-  const { local: localBooks, remote: remoteBooks } = useMemo(
+  const { local: localBooks, remote: remoteBooks, missingCovers } = useMemo(
     () => ebookShelf(epub.books, items, accountLoaded, (id) => isOffline(id) && !uploadFailed(id)),
     [epub.books, items, accountLoaded, isOffline, uploadFailed],
   );
+
+  useBookCovers(missingCovers);
 
   // Remember legacy local copies confirmed by the account so a later
   // removal cannot make them look like new imports.
@@ -689,10 +692,11 @@ export default function EpubPage() {
 
   /** Drop this device's copy. The account's shelf and other devices keep it. */
   const handleMakeOnlineOnly = useCallback((item: ShelfItem) => {
-    void epub.removeBook(item.sha256).catch((err) => {
+    void epub.removeBook(item.sha256, { localOnly: true }).then(() => {
+      shelf.makeOnlineOnly(item);
+    }).catch((err) => {
       epubStorageErr(`could not drop the local copy of ${item.sha256.slice(0, 12)}: ${errMsg(err)}`);
     });
-    shelf.makeOnlineOnly(item);
   }, [epub, shelf]);
 
   /** Remove from the shelf on every device, and free the bytes. */

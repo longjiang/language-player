@@ -407,3 +407,23 @@ export async function sha256OfBlob(blob: Blob): Promise<string> {
   // Non-secure context: the library's own id is the fallback (see epub-store).
   return `fn-${blob.size}`;
 }
+
+
+/** The file store returns an absolute, short-lived URL for the JPEG alone. */
+export async function bookCoverUrl(fileId: string): Promise<string> {
+  const { url } = await shelfJson<{ url: string }>(`/files/${encodeURIComponent(fileId)}/url`, {
+    cache: 'no-store',
+  });
+  return url;
+}
+
+export async function uploadBookCover(sha256: string, jpeg: Blob): Promise<void> {
+  const form = new FormData();
+  form.append('kind', 'ebook_cover');
+  form.append('fileId', `cover_${Date.now()}_${Math.random().toString(36).slice(2)}`);
+  form.append('ownerType', 'book');
+  form.append('ownerId', sha256);
+  form.append('slot', 'cover');
+  form.append('file', jpeg, 'cover.jpg');
+  await shelfJson('/files', { method: 'POST', body: form });
+}

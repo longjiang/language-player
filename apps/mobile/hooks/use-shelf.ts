@@ -49,6 +49,8 @@ import {
   ShelfError,
 } from '@/lib/shelf-sync';
 import { dataUrlMime, dataUrlToBytes } from '@/lib/shelf-plan';
+import { persistBookCover } from '@/lib/book-cover';
+import { inspectEpubBook } from '@/lib/epub-book';
 import { isPdfFile } from '@/lib/pdf-reader';
 
 /** The mime the ebook shelf stores/expects for each local book. */
@@ -76,6 +78,7 @@ export interface UseShelfResult {
   limit: number;
   isPro: boolean;
   loading: boolean;
+  accountLoaded: boolean;
   /** Set when an import was refused because the language is at its limit. */
   limitHit: { kind: string; limit: number } | null;
   clearLimitHit: () => void;
@@ -160,7 +163,10 @@ function fileNameForShelfItem(item: ShelfItem): string {
   return title ? `${title}.${ext}` : `${item.sha256.slice(0, 8)}.${ext}`;
 }
 
-export function useShelf(): UseShelfResult {
+export function useShelf(booksOnly = false): UseShelfResult {
+  const [accountLoaded, setAccountLoaded] = useState(false);
+  const revision = useRef(0);
+  const identityRef = useRef<string | null | undefined>(undefined);
   const [items, setItems] = useState<ShelfItem[]>([]);
   const [limit, setLimit] = useState(0);
   const [isPro, setIsPro] = useState(false);
@@ -186,9 +192,18 @@ export function useShelf(): UseShelfResult {
   }, []);
 
   const refresh = useCallback(async () => {
+    if (!identityRef.current) return;
+    const request = ++revision.current;
     setLoading(true);
     try {
-      const list = await listShelf();
+      const list = await listShelf(booksOnly ? 'ebook' : undefined);
+      if (request !== revision.current) return;
+      setAccountLoaded(true);
+      if (booksOnly) {
+        const supported = list.items.filter(row => row.coverFileId !== undefined).length;
+        const covers = list.items.filter(row => row.coverFileId).length;
+        log(`[LP Mobile] Shelf: ebook previews supported=${supported} covers=${covers}`);
+      }
       setItems(list.items);
       setLimit(list.limit);
       setIsPro(list.isPro);
@@ -196,9 +211,9 @@ export function useShelf(): UseShelfResult {
       // Signed out, offline, or the house said no: the local library still works.
       log(`[LP Mobile] Shelf: list failed (local library unaffected) ${String(err)}`);
     } finally {
-      setLoading(false);
+      if (request === revision.current) setLoading(false);
     }
-  }, []);
+  }, [booksOnly]);
 
   /**
    * Read the shelf once the session has resolved, and again whenever the
@@ -207,15 +222,17 @@ export function useShelf(): UseShelfResult {
    * list); mobile keeps the same shape so the two cannot drift.
    */
   const { user } = useAuth();
-  const identityRef = useRef<string | null | undefined>(undefined);
   useEffect(() => {
     const identity = user?.id ?? null;
     if (identityRef.current === identity) return;
     identityRef.current = identity;
-    log(`[LP Mobile] Shelf: listing for identity ${identity ?? 'anonymous'}`);
+    revision.current++;
+    setAccountLoaded(false);
+    setItems([]);
+    setLoading(false);
+    log('[LP Mobile] Shelf: listing after account change', Boolean(identity));
     if (!identity) {
       // Nothing to read: a signed-out request would only earn a 401.
-      setItems([]);
       setLimit(0);
       setIsPro(false);
       return;
@@ -442,6 +459,19 @@ export function useShelf(): UseShelfResult {
         // downloads with an ebook mime, and an extension/mime-only check sent
         // it through the EPUB parser ("Can't find end of central directory").
         const format: EpubMeta['format'] = await isPdfFile(target) ? 'pdf' : 'epub';
+        // A legacy row may have no preview. Extract it only once the user
+        // has requested the book itself. No progress or reader state changes.
+        let coverUrl: string | null = null;
+        try {
+          const info = format === 'pdf' ? null : await inspectEpubBook(target, localId);
+          try {
+            coverUrl = await persistBookCover(localId, target, format === 'pdf', info?.coverUrl);
+          } finally {
+            await info?.cleanup();
+          }
+        } catch {
+          log('[LP Mobile] Shelf: no local preview for download', item.sha256.slice(0, 12));
+        }
         const meta: EpubMeta = {
           // The downloaded book is a first-class library entry: same record
           // shape as an imported one, so it opens, resumes and re-renders
@@ -452,7 +482,7 @@ export function useShelf(): UseShelfResult {
           format,
           fileSize: item.byteSize,
           language: item.l2 || null,
-          coverUrl: null,
+          coverUrl,
           title: item.title,
           author: item.author,
           lastLocation: null,
@@ -504,6 +534,8 @@ export function useShelf(): UseShelfResult {
   const removeItem = useCallback(
     async (item: ShelfItem) => {
       await removeShelfItem(item.sha256, item.kind);
+      revision.current++;
+      setLoading(false);
       setItems((prev) => prev.filter((entry) => entry.sha256 !== item.sha256));
     },
     [],
@@ -517,6 +549,7 @@ export function useShelf(): UseShelfResult {
     limit,
     isPro,
     loading,
+    accountLoaded,
     limitHit,
     clearLimitHit,
     downloadProgress,

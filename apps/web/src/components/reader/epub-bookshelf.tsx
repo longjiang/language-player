@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { bookCoverUrl } from '@/lib/shelf-sync';
 import { useLocale } from 'next-intl';
 import { useT } from '@/hooks/use-t';
 import { EpubUpload } from '@/components/reader/epub-upload';
@@ -14,9 +15,21 @@ import type { EpubUnavailableKind } from '@/hooks/use-epub';
 import { normalizeLanguageCode } from '@/lib/epub-book';
 import { displayLanguageName } from '@/lib/language-data';
 
+function CoverPreview({ fileId }: { fileId: string }) {
+  const [src, setSrc] = useState<string>();
+  useEffect(() => {
+    let active = true;
+    void bookCoverUrl(fileId).then(url => { if (active) setSrc(url); }, () => {});
+    return () => { active = false; };
+  }, [fileId]);
+  if (!src) return null;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={src} alt="" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover" onError={() => setSrc(undefined)} />;
+}
+
 interface EpubBookshelfProps {
   /** Stored books (metadata only), sorted by last read. */
-  books: EpubSummary[];
+  books: (EpubSummary & { coverFileId?: string | null })[];
   /** Current target-language code — the shelf only shows books in it. */
   l2Code: string;
   /** Open a stored book at its saved chapter/page. */
@@ -387,6 +400,9 @@ export function EpubBookshelf({
                         )}
                       </div>
                     )}
+                    {!book.coverUrl && !unavailable && book.coverFileId && (
+                      <CoverPreview key={book.coverFileId} fileId={book.coverFileId} />
+                    )}
                     {openingId === book.id && (
                       <div className="absolute inset-0 flex items-center justify-center bg-background/60">
                         <Loader2 className="h-6 w-6 animate-spin text-primary" />
@@ -529,6 +545,7 @@ export function EpubBookshelf({
                     <div className="flex h-full w-full items-center justify-center">
                       <CloudDownload className="h-8 w-8 text-muted-foreground/50" />
                     </div>
+                    {item.coverFileId && <CoverPreview key={item.coverFileId} fileId={item.coverFileId} />}
                     {busy && (
                       <div className="absolute inset-0 flex items-center justify-center bg-background/60">
                         <Loader2 className="h-6 w-6 animate-spin text-primary" />

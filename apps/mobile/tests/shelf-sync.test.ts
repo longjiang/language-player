@@ -82,7 +82,7 @@ vi.mock('@/lib/authenticated-fetch', () => ({
   },
 }));
 
-import { downloadShelfFile, uploadShelfFile } from '../lib/shelf-sync';
+import { downloadShelfFile, uploadBookCover, uploadShelfFile } from '../lib/shelf-sync';
 
 const SHA = 'b'.repeat(64);
 const BYTES = new Uint8Array([0xff, 0xd8, 0xff, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]);
@@ -167,5 +167,15 @@ describe('downloadShelfFile — destination directory', () => {
         to: `${target}.part`,
       },
     ]);
+  });
+});
+
+it('posts a cover to the ebook slot using an Expo byte part', async () => {
+  const { filePart } = await import('../lib/form-data-part');
+  const part = filePart({ name: 'cover.jpg', type: 'image/jpeg', bytes: () => BYTES });
+  await uploadBookCover(SHA, part);
+  expect(captured.requests[0]?.url).toMatch(/\/files$/);
+  expect(Object.fromEntries(captured.forms[0]!)).toMatchObject({
+    ownerId: SHA, ownerType: 'book', slot: 'cover', kind: 'ebook_cover', file: part,
   });
 });

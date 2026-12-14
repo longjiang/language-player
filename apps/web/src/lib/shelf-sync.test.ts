@@ -9,6 +9,7 @@ import {
   markUploadFailed,
   setAvailableOffline,
   sha256OfBlob,
+  uploadBookCover,
   uploadShelfFile,
 } from './shelf-sync';
 
@@ -160,4 +161,17 @@ describe('bookUploadCandidates', () => {
     setAvailableOffline('synced', true);
     expect(bookUploadCandidates(['synced', 'never-synced'], [])).toEqual(['never-synced']);
   });
+});
+
+it('uses a private cover slot and sends a JPEG multipart file', async () => {
+  authenticatedFetchMock.mockResolvedValueOnce(Response.json({}));
+  await uploadBookCover('a'.repeat(64), new Blob(['jpeg'], { type: 'image/jpeg' }));
+  const [url, init] = authenticatedFetchMock.mock.calls.at(-1) as [string, RequestInit];
+  expect(url).toMatch(/\/files$/);
+  const form = init.body as FormData;
+  expect(form.get('kind')).toBe('ebook_cover');
+  expect(form.get('ownerId')).toBe('a'.repeat(64));
+  expect(form.get('slot')).toBe('cover');
+  expect((form.get('file') as File).type).toBe('image/jpeg');
+  expect(init.headers).toBeUndefined();
 });

@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import type { ShelfItem } from '@langplayer/shared';
-import { ebookShelf } from './ebook-shelf';
+import { ebookShelf, syncBookCovers } from '@langplayer/shared';
 import type { EpubSummary } from './epub-store';
 import { zipEpubFolder } from './epub-folder';
 
@@ -43,7 +43,7 @@ it('keeps unconfirmed and unsynced files and never lets a stale flag hide a live
   const synced = (id: string) => id !== 'pending';
   expect(ebookShelf(books, [], false, synced).local).toEqual(books);
   expect(ebookShelf(books, [row('missing')], true, synced)).toEqual({
-    local: [books[1]], remote: [row('missing')],
+    local: [books[1]], missingCovers: [], remote: [row('missing')],
   });
 });
 
@@ -64,4 +64,29 @@ it.skipIf(!existsSync(folder))('matches the four Spanish test assets by their co
     rows.push(row(createHash('sha256').update(bytes).digest('hex'), name));
   }
   compareDevices(rows);
+});
+
+it('joins mobile handles by content and only backfills a confirmed missing cover', () => {
+  const mobile = { ...copy('local-name'), bookId: 'a', coverUrl: 'file://cover.jpg' };
+  const merge = (item: ShelfItem) => ebookShelf([mobile], [item], true, () => false, b => b.bookId);
+  const result = merge({ ...row('a'), coverFileId: null });
+  expect(result.remote).toEqual([]);
+  expect(result.missingCovers).toEqual([{ sha256: 'a', uri: mobile.coverUrl }]);
+  expect(merge(row('a')).missingCovers).toEqual([]);
+  expect(merge({ ...row('a'), coverFileId: 'stored' }).missingCovers).toEqual([]);
+  expect(merge(row('b')).remote).toEqual([row('b')]);
+});
+
+it('bounds cover work and keeps going after a failed preview', async () => {
+  const covers = Array.from({ length: 7 }, (_, index) => ({ sha256: String(index), uri: 'file' }));
+  const attempted: string[] = [];
+  const attempts = new Map<string, number>();
+  const run = () => syncBookCovers(covers, attempts, async hash => {
+    attempted.push(hash);
+    if (hash === '0') throw new Error('missing image');
+  }, () => false);
+  await run();
+  expect(attempted).toHaveLength(5);
+  await run();
+  expect(attempted).toEqual(covers.map(item => item.sha256));
 });

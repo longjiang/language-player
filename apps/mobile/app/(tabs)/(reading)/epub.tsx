@@ -9,6 +9,9 @@ import { useResponsive } from '@/hooks/use-responsive';
 import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useEpub } from '@/hooks/use-epub';
+import { isOfflineModeEnabled } from '@/lib/offline-mode';
+import { getConnectivity, subscribeConnectivity } from '@/lib/connectivity';
+import { useBookCovers } from '@/hooks/use-book-covers';
 import { useShelf } from '@/hooks/use-shelf';
 import { useEpubPagination } from '@/hooks/use-epub-pagination';
 import { readerLeadingPx, READER_DEFAULT_LEADING, CONTENT_CONTAINER_WIDTH } from '@/lib/reader-layout';
@@ -26,6 +29,7 @@ import { ReaderChromeProvider, useReaderChrome } from '@/contexts/ReaderChromeCo
 import { PanelTopOpen, X, ChevronLeft, ChevronRight, ArrowLeft, Trash2, CloudOff } from 'lucide-react-native';
 import { baseCode } from '@langplayer/utils';
 import {
+  ebookShelf,
   EBOOK_SYNC_MAX_BYTES,
   FREE_SHELF_PER_LANGUAGE,
   PRO_SHELF_PER_LANGUAGE,
@@ -57,9 +61,38 @@ export default function EpubReaderScreen() {
   // The account's shelf (SPEC-130). Created before `useEpub` because the import
   // pipeline uploads through it: the book is on the server by the time the
   // import progress bar completes.
-  const shelf = useShelf();
+  const shelf = useShelf(true);
   const booksFirstEnable = useFirstEnable('books');
   const epub = useEpub(l2Lang.code, { uploadBook: shelf.syncImportedBook });
+  const { items, accountLoaded, isOffline, refresh } = shelf;
+  const { local, remote, missingCovers } = useMemo(
+    () => ebookShelf(epub.books, items, accountLoaded, isOffline, book => book.bookId),
+    [epub.books, items, accountLoaded, isOffline],
+  );
+  useBookCovers(missingCovers);
+
+  // The tab stays mounted while other readers or devices change the shelf.
+  const previouslyFocused = useRef(false);
+  useFocusEffect(useCallback(() => {
+    const check = () => {
+      if (AppState.currentState === 'active' && getConnectivity() !== 'offline' && !isOfflineModeEnabled()) {
+        void refresh();
+      }
+    };
+    if (previouslyFocused.current) check();
+    previouslyFocused.current = true;
+    const sub = AppState.addEventListener('change', check);
+    const unsubscribe = subscribeConnectivity(state => {
+      if (state === 'online') check();
+    });
+    const timer = setInterval(check, 30_000);
+    return () => {
+      sub.remove();
+      unsubscribe();
+      clearInterval(timer);
+    };
+  }, [refresh]));
+
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { setImmersed } = useReaderChrome();
@@ -450,8 +483,16 @@ export default function EpubReaderScreen() {
   }, [epub]);
 
   const handleRemoveBook = useCallback((id: string) => {
-    void epub.removeBook(id);
-  }, [epub]);
+    const book = epub.books.find(entry => entry.id === id);
+    const row = items.find(item => item.sha256 === book?.bookId);
+    if (row && book && !book.unavailable && epub.openFailureId !== id) {
+      void shelf.removeItem(row).then(() => epub.removeBook(id)).catch(error => {
+        log('[LP Mobile] Shelf: failed to remove book', String(error));
+      });
+    } else {
+      void epub.removeBook(id);
+    }
+  }, [epub, items, shelf]);
 
   // ── The reader shelf (SPEC-130) ──
 
@@ -526,8 +567,11 @@ export default function EpubReaderScreen() {
    */
   const handleToggleAvailability = useCallback((toggle: AvailabilityToggle) => {
     if (toggle.availableOffline) {
-      if (toggle.localBookId) void epub.removeBook(toggle.localBookId);
-      shelf.makeOnlineOnly(toggle.sha256);
+      if (toggle.localBookId) {
+        void epub.removeBook(toggle.localBookId, { localOnly: true }).then(() => {
+          shelf.makeOnlineOnly(toggle.sha256);
+        }).catch(error => log('[LP Mobile] Shelf: removing offline copy failed', String(error)));
+      }
       return;
     }
     const item = shelf.items.find((entry) => entry.sha256 === toggle.sha256);
@@ -698,7 +742,7 @@ export default function EpubReaderScreen() {
           </View>
         )}
         <EpubBookshelf
-          books={epub.books}
+          books={local}
           l2Code={l2Lang.code}
           l2Name={l2Lang.name}
           openingId={openingId}
@@ -708,8 +752,8 @@ export default function EpubReaderScreen() {
           onRemoveBook={handleRemoveBook}
           onRemoveBooks={handleRemoveBooks}
           onAddBook={handleAddBook}
-          remoteBooks={shelf.remote}
-          isOffline={shelf.isOffline}
+          remoteBooks={remote}
+          isOffline={shelf.isOnShelf}
           isOnShelf={shelf.isOnShelf}
           onToggleAvailability={handleToggleAvailability}
           onOpenRemote={(item) => { void handleOpenRemote(item); }}
