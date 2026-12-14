@@ -36,6 +36,12 @@ import {
   type StoredEpub,
 } from '@/lib/epub-store';
 import { pdfInfo, renderPdfPage, type PdfOutlineItem } from '@/lib/pdf-book';
+import {
+  isPdfRecord,
+  resolveRemoteLocation,
+  PROGRESS_RESOLVE_TIMEOUT_MS,
+  withTimeout,
+} from '@/lib/epub-progress-merge';
 import { convertAltBookFormat, buildMinimalEpub } from '@langplayer/utils';
 import { epubLog, epubWarn, epubErr, epubStorageErr } from '@/lib/epub-log';
 
@@ -71,12 +77,6 @@ export interface EpubSearchMatch {
   blockIndex: number;
   start: number;
   end: number;
-}
-
-/** True when the stored bytes are a PDF (`%PDF-`), whatever the file name. */
-function isPdfBytes(data: ArrayBuffer): boolean {
-  if (data.byteLength < 5) return false;
-  return new TextDecoder().decode(new Uint8Array(data.slice(0, 5))) === '%PDF-';
 }
 
 export interface UseEpubReturn {
@@ -308,16 +308,24 @@ export function useEpub(): UseEpubReturn {
       let nextLocation = book.lastLocation;
       if (portable) {
         try {
-          const stored = await loadEpub(book.id);
-          if (stored) {
-            const b = await EpubBook.open(stored.data);
-            nextLocation = await b.resolvePortableLocation(portable);
-            if (!nextLocation) {
-              epubLog(`progress sync: could not resolve ${book.id.slice(0, 12)} — keeping the local position`);
-            }
+          // Bounded and PDF-safe: see `lib/epub-progress-merge.ts`. The shelf
+          // renders only after this returns, so neither an unbounded parse nor
+          // bytes epubjs cannot open (a PDF never settles) may hold it.
+          const resolved = await withTimeout(
+            resolveRemoteLocation(book.id, portable),
+            PROGRESS_RESOLVE_TIMEOUT_MS,
+            `resolve ${book.id.slice(0, 12)}`,
+          );
+          if (resolved) {
+            nextLocation = resolved;
+          } else {
+            epubLog(`progress sync: could not resolve ${book.id.slice(0, 12)} — keeping the local position`);
           }
         } catch {
-          // An unreadable record is the shelf's problem (ADR-0049), not sync's.
+          // An unreadable record is the shelf's problem (ADR-0049), and a
+          // parse that exceeds the bound is this book's miss, not sync's: the
+          // local position stays and the next load tries again.
+          epubLog(`progress sync: could not resolve ${book.id.slice(0, 12)} — keeping the local position (threw or timed out)`);
         }
       }
       const readChars = Number.isFinite(row.readChars)
@@ -536,7 +544,7 @@ export function useEpub(): UseEpubReturn {
     // A PDF is identified by `format`, by extension, or — because a shelf
     // download can name a PDF `.epub` (its mime came from the uploader) — by
     // the file's own `%PDF-` header. Opening one as an EPUB fails in JSZip.
-    if (stored.meta.format === 'pdf' || isPdfBytes(stored.data) || /\.pdf$/i.test(stored.meta.fileName)) {
+    if (isPdfRecord(stored)) {
       if (stored.meta.format !== 'pdf') {
         // Repair the record once, so the shelf and the next open agree.
         void updateEpubMeta(id, { format: 'pdf' }).catch(() => undefined);

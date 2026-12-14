@@ -587,11 +587,15 @@ even express "this file is gone".
 - **No spinner may outlive a stalled dependency either.** `finally` only runs
   when every awaited call settles, so each thing the mount path waits on is
   bounded: the cross-device progress pull (`GET /epub-books`) aborts after
-  `PROGRESS_PULL_TIMEOUT_MS` (5 s, SPEC-065 § Web implementation) and the shelf
-  then renders from the local library. Before that bound, a request the server
-  accepted but never answered left `/[l1]/[l2]/epub` showing only the loading
-  spinner **forever** — nothing rejected, so nothing was logged, and a reload
-  was the only way out.
+  `PROGRESS_PULL_TIMEOUT_MS` (5 s) and each book's parse to resolve a remote
+  position is capped by `PROGRESS_RESOLVE_TIMEOUT_MS` (8 s); the shelf then
+  renders from the local library (SPEC-065 § Web implementation). Before those
+  bounds, a request the server accepted but never answered — and a **PDF** shelf
+  entry merged into the progress pull, which epubjs cannot parse and never
+  settles on — left `/[l1]/[l2]/epub` showing only the loading spinner
+  **forever**: nothing rejected, so nothing was logged, a book imported in that
+  state did not appear on the shelf until a reload, and a reload was the only
+  way out.
 - **A parse failure is not a read failure.** A book that opens but cannot be
   parsed keeps the existing `msg.epub_parse_error` path.
 
