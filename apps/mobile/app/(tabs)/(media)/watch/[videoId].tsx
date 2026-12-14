@@ -95,8 +95,7 @@ export default function WatchScreen() {
   /** Whether this screen is the one on screen. The watch screen STAYS MOUNTED
    *  when the user navigates away (it lives in a stack that stays in the tree),
    *  and a detached YouTube iframe keeps its audio playing — so the player is
-   *  only rendered while focused. Programmatic pause is a no-op for the YouTube
-   *  iframe on iOS (`YouTubePlayer`), so unmounting is what actually stops it. */
+   *  only rendered while focused. */
   const isFocused = useIsFocused();
 
   const playerRef = useRef<YouTubePlayerHandle>(null);
@@ -466,6 +465,7 @@ export default function WatchScreen() {
     playerRef.current?.seekTo(Math.min(duration, currentTime + 3));
   }, [currentTime, duration, subtitleStartTimes]);
 
+  const pauseForWord = useCallback(() => playerRef.current?.pause(), []);
   const handleSeekToLine = useCallback((t: number) => {
     playerRef.current?.seekTo(t);
   }, []);
@@ -582,6 +582,7 @@ export default function WatchScreen() {
           tokenCache={tokenCache}
           tokenCacheLoaded={tokenCacheLoaded}
           notes={video?.notes}
+          onWordPress={pauseForWord}
           onSeekToLine={handleSeekToLine}
           youtubeId={effectiveYoutubeId}
           videoTitle={video?.title}
@@ -694,6 +695,7 @@ export default function WatchScreen() {
                     tokenCache={tokenCache}
                     tokenCacheLoaded={tokenCacheLoaded}
                     notes={video?.notes}
+                    onWordPress={pauseForWord}
                     onSeekToLine={handleSeekToLine}
                     youtubeId={effectiveYoutubeId}
                     videoTitle={video?.title}
@@ -771,6 +773,7 @@ export default function WatchScreen() {
                   tokenCache={tokenCache}
                   tokenCacheLoaded={tokenCacheLoaded}
                   notes={video?.notes}
+                  onWordPress={pauseForWord}
                   onSeekToLine={handleSeekToLine}
                   youtubeId={effectiveYoutubeId}
                   videoTitle={video?.title}

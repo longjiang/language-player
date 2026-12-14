@@ -6,7 +6,7 @@ import { useSettingsContext } from '@/contexts/SettingsContext';
 import { useSubscription } from '@/contexts/SubscriptionContext';
 import { useSubtitleTranslation } from '@/hooks/use-subtitle-translation';
 import { useT } from '@/hooks/use-t';
-import { log } from '@/lib/logger';
+import { isReaderTapSuppressed } from '@/lib/reader-tap-guard';
 import { TokenizedText } from '../TokenizedText';
 import { ProBanner } from '@/components/pro-banner';
 import { TextActionMenu } from '@/components/TextActionMenu';
@@ -30,6 +30,7 @@ interface SubtitleDisplayProps {
   currentTime: number;
   tokenCache?: TokenCache;
   tokenCacheLoaded?: boolean;
+  onWordPress?: () => void;
   onSeekToLine?: (time: number) => void;
   /** Video annotations referenced by `[n]` markers in the subtitle lines
    *  (SPEC-093). TokenizedText uses these to render note badges. */
@@ -56,9 +57,28 @@ interface SubtitleDisplayProps {
   videoTitle?: string;
 }
 
-export const SubtitleDisplay = React.memo(function SubtitleDisplay({ lines, activeLineIndex, currentTime, tokenCache, tokenCacheLoaded, onSeekToLine, notes, highlightTerms, defaultLine, singleLine = false, singlelineTextScale = SINGLELINE_TEXT_SCALE, overlay = false, youtubeId, videoTitle }: SubtitleDisplayProps) {
+// Native paragraph taps can arrive just after the enclosing row press.
+function useSubtitleTap(onWordPress?: () => void, onSeek?: (time: number) => void) {
+  const pending = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const lastWord = React.useRef(0);
+  React.useEffect(() => () => clearTimeout(pending.current), []);
+  const word = React.useCallback(() => {
+    lastWord.current = Date.now();
+    clearTimeout(pending.current);
+    onWordPress?.();
+  }, [onWordPress]);
+  function seek(time: number) {
+    if (isReaderTapSuppressed() || Date.now() - lastWord.current < 180) return;
+    clearTimeout(pending.current);
+    pending.current = setTimeout(() => onSeek?.(time), 120);
+  }
+  return { word, seek };
+}
+
+export const SubtitleDisplay = React.memo(function SubtitleDisplay({ lines, activeLineIndex, currentTime, tokenCache, tokenCacheLoaded, onWordPress, onSeekToLine, notes, highlightTerms, defaultLine, singleLine = false, singlelineTextScale = SINGLELINE_TEXT_SCALE, overlay = false, youtubeId, videoTitle }: SubtitleDisplayProps) {
   const { l1Lang, l2Lang } = useLanguage();
   const t = useT();
+  const tap = useSubtitleTap(onWordPress, onSeekToLine);
   const { display, playback, tokenizedText, getL2 } = useSettingsContext();
   const zoomRem = ZOOM_TO_REM[tokenizedText.zoom] ?? 1;
   // SPEC-082 Task 1: the translation renders at `translationSize` × the L2
@@ -141,7 +161,7 @@ export const SubtitleDisplay = React.memo(function SubtitleDisplay({ lines, acti
         {/* Active line */}
         <Pressable
           className={`${overlay ? '' : 'flex-1'} flex-col justify-start ${overlay ? 'px-0 pt-2 pb-0' : 'px-4 pt-4 pb-2'} min-h-0`}
-          onPress={() => { if (shownLine) onSeekToLine?.(shownLine.starttime); }}
+          onPress={() => { if (shownLine) tap.seek(shownLine.starttime); }}
         >
           {shownLine ? (
             <TextActionMenu
@@ -155,6 +175,7 @@ export const SubtitleDisplay = React.memo(function SubtitleDisplay({ lines, acti
               <View className={overlay ? 'items-center' : 'w-full items-center'}>
                 <View className={overlay ? 'items-center' : 'w-full items-center'}>
                   <TokenizedText
+                    onTokenPress={tap.word}
                     text={shownLine.l2Line}
                     l2Code={l2Lang.code}
                     tokenCache={tokenCache}
@@ -241,7 +262,7 @@ export const SubtitleDisplay = React.memo(function SubtitleDisplay({ lines, acti
             <TranscriptRow
               item={item} index={index} lines={lines} isActive={isActive} isPro={isPro}
               l1Code={baseCode(l1Lang.code)} l2Code={l2Lang.code}
-              karaokeProgress={karaokeProgress} onSeekToLine={onSeekToLine}
+              onWordPress={onWordPress} karaokeProgress={karaokeProgress} onSeekToLine={onSeekToLine}
               tokenCache={tokenCache} tokenCacheLoaded={tokenCacheLoaded}
               notes={notes} highlightTerms={highlightTerms} youtubeId={youtubeId} videoTitle={videoTitle}
               translationFactor={translationFactor} translationHeight={translationHeight} zoomRem={zoomRem}
@@ -260,7 +281,7 @@ export const SubtitleDisplay = React.memo(function SubtitleDisplay({ lines, acti
 });
 
 type TranscriptRowProps = Pick<SubtitleDisplayProps,
-  'lines' | 'onSeekToLine' | 'tokenCache' | 'tokenCacheLoaded' | 'notes' |
+  'lines' | 'onWordPress' | 'onSeekToLine' | 'tokenCache' | 'tokenCacheLoaded' | 'notes' |
   'highlightTerms' | 'youtubeId' | 'videoTitle'
 > & {
   item: SubtitleSyncedLine;
@@ -279,15 +300,13 @@ type TranscriptRowProps = Pick<SubtitleDisplayProps,
 // active row receives changing karaoke progress on playback ticks.
 const TranscriptRow = React.memo(function TranscriptRow({
   item, index, lines, isActive, isPro, l1Code, l2Code, karaokeProgress,
-  onSeekToLine, tokenCache, tokenCacheLoaded, notes, highlightTerms,
+  onWordPress, onSeekToLine, tokenCache, tokenCacheLoaded, notes, highlightTerms,
   youtubeId, videoTitle, translationFactor, translationHeight, zoomRem,
 }: TranscriptRowProps) {
+  const tap = useSubtitleTap(onWordPress, onSeekToLine);
   return (
     <Pressable
-      onPress={() => {
-        log(`[LP Mobile] [subs-multiline] row press → seek ${item.starttime} text="${item.l2Line.slice(0, 40)}"`);
-        onSeekToLine?.(item.starttime);
-      }}
+      onPress={() => tap.seek(item.starttime)}
       className={`rounded-lg px-3 py-2 mb-1 ${isActive ? 'bg-primary/10 border border-primary/30' : ''}`}
     >
       <TextActionMenu
@@ -299,6 +318,7 @@ const TranscriptRow = React.memo(function TranscriptRow({
         <View className="w-full flex-col">
           <View className="w-full">
             <TokenizedText
+              onTokenPress={tap.word}
               alignWithActionMenu
               text={item.l2Line}
               l2Code={l2Code}

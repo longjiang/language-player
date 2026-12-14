@@ -426,10 +426,10 @@ playing after a rotation. Recorded rather than silently left to drift.
 The mobile watch screen **stays mounted** when the user navigates away (it lives
 in a stack that remains in the tree, e.g. tapping Media in the app header), and a
 YouTube iframe that is merely hidden keeps its audio playing — so the video
-carried on behind the Explore grid. `YouTubePlayer` cannot pause it
-programmatically on iOS (the play/pause postMessage never reaches the iframe;
-only `seekTo`, which injects JavaScript, works), so **unmounting is what stops
-it**: the player is rendered only while the screen is focused
+carried on behind the Explore grid. Word taps now cancel the pending row seek,
+pause at the current playhead and open the dictionary. The embedded page
+handles local pause messages directly. For navigation, keep unmounting the
+player on blur so playback cannot continue offscreen. Render only while focused
 (`useIsFocused()` in `apps/mobile/app/(tabs)/(media)/watch/[videoId].tsx`).
 
 Coming back remounts the player and is cued to the last polled playhead

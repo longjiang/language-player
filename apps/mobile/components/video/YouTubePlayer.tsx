@@ -31,17 +31,9 @@ const YOUTUBE_ERROR_KEYS: Record<string, string> = {
  * - Subtitles render, time polling works when onChangeState reports 'playing'
  * - Video metadata loads (getById API)
  *
- * ## What DOESN'T work (iOS)
- * Programmatic play/pause via the `play` prop is broken on iOS. The
- * library's sendPostMessage doesn't reach the YouTube iframe postMessage
- * handler. Tapping the YouTube iframe directly DOES start playback.
- *
- * ## Design decision
- * The `play` prop is set to `undefined` (no control). Users tap the
- * YouTube iframe directly to play/pause. The imperative `play()`/`pause()`
- * methods exposed via ref are no-ops for iOS, and are preserved only to
- * avoid breaking callers that call them via optional chaining.
- *
+ * The play prop carries explicit playback requests. The embedded page
+ * also handles local pause messages directly for iOS, where the library
+ * listener alone can leave playback running during dictionary lookup.
  * seekTo, setPlaybackRate, and getCurrentTime work on both platforms.
  */
 
@@ -78,6 +70,8 @@ export interface YouTubePlayerHandle {
 export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>(
   function YouTubePlayer({ youtubeId, autoplay = false, startTime, onTimeUpdate, onDuration, onStateChange, onError, containerWidth, aspectRatio, availableHeight }, ref) {
     const playerRef = useRef<YoutubeIframeRef>(null);
+    const [playRequest, setPlayRequest] = useState(autoplay);
+    useEffect(() => setPlayRequest(autoplay), [autoplay, youtubeId]);
     const [ready, setReady] = useState(false);
     const [errorKey, setErrorKey] = useState<string | null>(null);
     const [playerState, setPlayerState] = useState<string>('unstarted');
@@ -187,10 +181,8 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>
     }, [ready]);
 
     useImperativeHandle(ref, () => ({
-      // No-op on iOS — programmatic play/pause doesn't reach the YouTube
-      // iframe. Users tap the embedded player directly.
-      play: () => {},
-      pause: () => {},
+      play: () => setPlayRequest(true),
+      pause: () => setPlayRequest(false),
       seekTo: (seconds: number) => {
         playerRef.current?.seekTo(seconds, true);
       },
@@ -208,6 +200,7 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>
 
     const handleStateChange = useCallback((state: string) => {
       onStateChangeRef.current?.(state);
+      if (state === 'playing' || state === 'paused') setPlayRequest(state === 'playing');
       setPlayerState(state);
     }, []);
 
@@ -261,7 +254,7 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>
         )}
         <YoutubePlayer
           ref={playerRef}
-          play={autoplay}
+          play={playRequest}
           height={videoHeight}
           width={videoWidth}
           videoId={youtubeId}
@@ -280,7 +273,15 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>
             // container before the player initializes (when AR is known at load);
             // post-load re-asserts it once the async aspect_ratio arrives.
             injectedJavaScriptBeforeContentLoaded: containerAspectInject,
-            injectedJavaScript: containerAspectInject,
+            injectedJavaScript: `${containerAspectInject ?? ''}
+              window.addEventListener('message', function(event) {
+                if (event.origin || event.source || typeof event.data !== 'string') return;
+                try {
+                  const command = JSON.parse(event.data).eventName;
+                  if (command === 'pauseVideo') player.pauseVideo();
+                } catch {}
+              });
+              true;`,
           }}
           onChangeState={handleStateChange}
           onReady={() => setReady(true)}
