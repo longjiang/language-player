@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- **Status**: Stages 0–2 complete, 2026-12-14; Stage 3 in progress. Protocol, measurements and budgets: [141-evaluation-protocol.md](141-evaluation-protocol.md).
+- **Status**: Stages 0–3 complete, 2026-12-14. Protocol, measurements and budgets: [141-evaluation-protocol.md](141-evaluation-protocol.md).
 - **Phase**: Phase 4 — Dictionary
 - **Scope**: Spanish analysis in Flask, cached video reads, offline exports and popup verification
 - **Extends** [SPEC-139](139-lemma-validation-and-multi-analysis.md) and [SPEC-132](132-popup-dictionary-all-lemmas.md). Preserve [ADR-0029](../adr/0029-registry-single-source-of-truth.md) and the ordered lemma contract in [ARCH-016](../arch/016-server-tokenization.md).
@@ -30,7 +30,7 @@ saved vocabulary. No changes to other languages.
 | utilizas, dónde lo **sacas**... | Rank **sacar** first. Keep **saca** as a noun alternative. |
 | Las **sacas** de correo | Rank **saca** first. Keep **sacar** available. |
 | Por la mañana **desayunamos** y nos la pasamos increíble. | Return **desayunar** as a verb. Never query or generate a card for *desayunamo*. Avoid guessing present versus preterite. |
-| **unirte** a nuestra membresía. | Keep **unirte** clickable. Recover **unir** + **te** and expose **unirse** when supported by the dictionary. Reject *unirtar* and *unirtir*. |
+| **unirte** a nuestra membresía. | Prefer supported **unirse** and retain **unir**. Keep **unirte** clickable and recover **unir** + **te**. Reject *unirtar* and *unirtir*. |
 | también puedes **unirte** a nuestra membresía. | Prefer the pronominal sense “join” when available. Include the base verb even if the pronominal head has no entry. |
 
 The mailbag sentence is a constructed negative control. Test both the isolated
@@ -644,3 +644,30 @@ are separate. No endpoint or offline table uses this path yet.
 Run in the backend with
 `python3.10 -m pytest -q test_spanish_resolver.py test_spanish_candidates.py test_lemma_corrections.py`
 (92 passed). No held-out targets or labels were accessed.
+
+## Stage 3 results (2026-12-14)
+
+Backend `05926ea` adds `spanish_heads.py` and `spanish_ranking.py`.
+Development fixture acc-04 now agrees with the approved ranking table.
+Both membership cues prefer supported *unirse*. Bare *unirte* keeps *unir*
+first. The held-out manifest and labels remain sealed.
+
+From the backend run `python3.10 scripts/build_spanish_candidates.py --verify`
+then `python3.10 spanish_heads.py` against the target dictionary after each
+refresh. Build under the service account. Publish the matched files together
+and reload workers. Schema 1 binds the sorted Spanish verb-head SHA-256 to
+the Stage 1 content digest and dictionary size, modification time and active
+WAL revision. Missing, mismatched or corrupt snapshots yield unknown support.
+This is a verb-only online snapshot. Capped offline downloads need their own
+exact coverage check before Stage 5 export.
+
+The local 2.0 MiB snapshot has 160,412 distinct verb heads including phrases
+(SHA-256 `5cc3e446c945a68d4cc5fd441078f967f1fdc8150534a2e69a57ede90bba63d3`).
+The actual Wiktionary loader returned exact entries for *unir*, *unirse*,
+*sacar*, *saca*, *desayunar* and *ir*. It returned fuzzy matches for *irse*
+and *venirse*, which do not establish support. Context rules are limited to
+the reviewed noun/verb contrast and membership construction. Conflicts keep
+model order. No general accuracy claim follows from these fixtures.
+
+Run `python3.10 -m pytest -q test_spanish*.py test_lemma_corrections.py`
+(106 passed locally, including the model and both artifacts).
