@@ -7,7 +7,7 @@
 - **Type**: runbook / reference
 - **Status**: draft
 - **Created**: 2026-08-14
-- **Last Updated**: 2026-12-13
+- **Last Updated**: 2026-12-14
 - **ROADMAP Phase**: Cross-cutting (all phases)
 - **Scope**: Classic web (v2), Next.js web (v3), admin console (`apps/admin`), iOS App Store, Google Play, Chrome Web Store, Flask backend
 - **See also**:
@@ -394,7 +394,27 @@ modified.
 
 **Store record:** App Store Connect app ID `6520385296` · bundle ID
 `ca.zerotohero.go` · full build/QA/upload details in [SPEC-048 § 3](../specs/048-mobile-release-plan.md) ·
-**last upload:** 3.18.0 build 41 → App Store Connect / TestFlight (uploaded
+**last upload:** 3.19.0 build 42 → App Store Connect / TestFlight (uploaded
+2026-12-14 from `df09dd46c` — the mobile watch screen switching subtitles on
+their cue without repainting, queue playback kept on one watch route with a
+cancellable 15-second next-video countdown, word lookup pausing playback,
+parallel 3:2 transcript columns in wide panels, action-menu-aligned
+transcript/preview text, batched Ask AI replies with tappable inline video
+timestamps, the compact native header menu on phones, reader source/title
+grouping with dates and replay controls, the review-context dictionary save
+control, and ordered report reasons with the new "Subtitles out of sync"
+reason (also on web); web fixes for single-place session-token acquisition,
+folder-EPUB naming, and reader progress sync; the on-disk `ios/` project was
+still 3.14.0 (35) and lacked the `image-drop` pod, so `pod install` was run
+(it added only `ImageDrop` — Podfile.lock/Manifest.lock in sync, pod in
+`Pods.xcodeproj`, both prebuilt `Building from source:` lines `false`), then
+`Info.plist` and `android/app/build.gradle` were synced to 3.19.0 (42) — no
+`expo prebuild`) ·
+**b42 tester note:** en-CA and en-US `betaBuildLocalizations.whatsNew` set and
+read back through the App Store Connect API (2026-12-14, 1892 chars each,
+verified against the drafted files; includes the corrected Report video reason
+order and the iPad portrait/landscape transcript-columns behavior) ·
+**previous uploads:** 3.18.0 build 41 → App Store Connect / TestFlight (uploaded
 2026-12-13 from `46fd5f5ac` — the localized report-video dialog beside the
 watch-page bookmark, photo drops in the mobile Image Reader, stacked subtitle
 and transcript spacing that scales with the text size, measured UI-thread
@@ -408,7 +428,7 @@ the pod in `Pods.xcodeproj`) so the native projects were reused with
 prebuild or `pod install` was run) ·
 **b41 tester note:** set with `scripts/appstore-beta-note.mjs 3.18.0 41`
 (2026-12-13, 1421 chars, read back and verified) ·
-**previous uploads:** 3.17.0 build 40 → TestFlight (uploaded
+3.17.0 build 40 → TestFlight (uploaded
 2026-12-13 from `82c173fe2` — channel avatars with two lines of metadata on
 video grid cards, a channel title search combined with the category and locale
 filters, the mobile player's web watch-link share sheet with the stacked
@@ -478,19 +498,26 @@ demo account password was carried over from the live version — the script's
 built-in fallback password must never be used, so set `LP_ASC_DEMO_PASS` from
 the existing review detail when preparing · the App Review note was refreshed
 with the PDF reader, progress sync and the current free-tier explanation ·
-**public beta:** 3.18.0 build 41 was added to the external group *Language
-Player Public Testers* (public link enabled) on 2026-12-13, with an en-US
-build localization added alongside the existing en-CA note, and submitted to
-Beta App Review (`WAITING_FOR_REVIEW` at 13:56 PT that day); the same build is
-already available to internal testers, and external testers get it once Beta
-App Review approves ·
+**public beta:** 3.19.0 build 42 was added to the external group *Language
+Player Public Testers* (public link enabled, `https://testflight.apple.com/join/dtJ4Esza`)
+on 2026-12-14, with the same en-CA/en-US 1892-char build note, and submitted to
+Beta App Review (submission `b6f574bf`, `WAITING_FOR_REVIEW` since 08:54 PT that
+day; `externalBuildState = WAITING_FOR_BETA_REVIEW`); internal testers already have
+it (`internalBuildState = IN_BETA_TESTING`; the internal group
+*Zero to Hero Internal Testers* has `hasAccessToAllBuilds = true`, so it
+includes every build automatically and ASC rejects an explicit add with `422`),
+and external testers get b42 once Beta App Review approves. The previous
+build, 3.18.0 build 41, is approved for external testing (submission
+`817e59ca`, submitted 2026-12-13 13:56 PT, now
+`APPROVED` with `externalBuildState = IN_BETA_TESTING`), so the public link
+serves b41 until b42 is approved ·
 **live:** 3.7.3 build 28 is `READY_FOR_SALE` (checked 2026-11-08;
 `upload.mjs appstore status` lists it alongside 3.7.0). Its binary is the
 2026-10-05 upload, so everything merged after `c44aafd2` is *not* in it —
 3.8.0 (b29) through 3.16.2 (b39) reach the public only when 3.16.2 is approved
 and released; until then those versions are TestFlight-only, as are 3.17.0
-(b40) and 3.18.0 (b41), which will not go public until a later version is
-submitted.
+(b40), 3.18.0 (b41) and 3.19.0 (b42), which will not go public until a later
+version is submitted.
 3.7.0 build 25 was approved earlier (checked 2026-10-01; submitted 2026-09-25,
 review submission `6b81745f`, release type `AFTER_APPROVAL`). Note 3.5.0–3.6.2
 and 3.7.1 (b26), 3.7.2 (b27), 3.8.0 (b29), 3.9.0 (b30), 3.10.0 (b31) and
@@ -525,6 +552,16 @@ Build the Release archive with
 an **IPA** (Xcode Organizer → Distribute App, or `xcodebuild -exportArchive`),
 and verify the embedded bundle contains the production URL and no localhost
 (SPEC-048 § 3.2).
+
+> **What the bundle check actually means (verified on b42, 2026-12-14):** the
+> release gate from SPEC-048 § 3.2 is `https://pythonvps.zerotohero.ca` ≥ 1,
+> `localhost:5001` = 0 and `127.0.0.1:5001` = 0 (also no `10.0.2.2`). The
+> Hermes string table still contains three incidental `localhost` literals that
+> are not the backend API: `http://localhost:8081/` (expo-router's dev RSC
+> client), RN's `File URL host must be "localhost" or empty` error text, and
+> `http://localhost:3000` from `lib/mock-app-url.ts` (guarded by `__DEV__`;
+> release uses `https://languageplayer.io/mock-apps`). Do not fail a release
+> on those — check the API host and its dev fallbacks specifically.
 
 > **Signing — two things to know before you build (verified 2026-08-25):**
 >
@@ -599,6 +636,17 @@ and verify the embedded bundle contains the production URL and no localhost
 >    `scripts/verify-version.mjs` — it is what proves the sync. Done for
 >    3.17.0 (b40) with no native changes, and for 3.18.0 (b41) with the
 >    `image-drop` pod already installed.
+>
+>    **Do not assume the previous release's sync is still on disk — check it.**
+>    On 3.19.0 (b42), 2026-12-14, this checkout's `ios/` was still the
+>    3.14.0 (35) project: `Info.plist` read 3.14.0 (35) and `image-drop` was
+>    absent from `Podfile.lock`/`Pods.xcodeproj`, even though b41's record said
+>    it was installed. Running `pod install` fixed it: it added only `ImageDrop`
+>    (Podfile.lock/Manifest.lock in sync, pod in `Pods.xcodeproj`, both
+>    `Building from source:` lines `false`), after which `Info.plist` and
+>    `android/app/build.gradle` were synced to 3.19.0 (42) and the gate passed
+>    with no prebuild. Check `Info.plist`, `Podfile.lock` and the local
+>    `modules/*/ios/*.podspec` list before deciding to reuse the projects.
 
 Release artifacts are **never stored on the Desktop**. They go to the
 repo-local, gitignored temp folder `tmp/release/` (repo root) and are deleted
