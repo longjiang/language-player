@@ -152,4 +152,12 @@ describe('bookUploadCandidates', () => {
   it('is empty when everything is on the shelf', () => {
     expect(bookUploadCandidates(['a', 'b'], ['a', 'b'])).toEqual([]);
   });
+
+  // Removing a book removes its server copy for every device (SPEC-130 § Open
+  // questions 1: immediate, no grace window). A device that synced it before
+  // still holds the bytes — it must not silently re-upload them.
+  it('does not resurrect a book this device synced and another removed', () => {
+    setAvailableOffline('synced', true);
+    expect(bookUploadCandidates(['synced', 'never-synced'], [])).toEqual(['never-synced']);
+  });
 });

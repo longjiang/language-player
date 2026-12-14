@@ -219,6 +219,16 @@ An import that fails at upload leaves the item **Upload failed** and keeps the l
 retries on next open and when the app next has a connection. The bar shows the failed stage,
 and the item stays usable locally.
 
+**One upload per book, and a failure is confirmed before it is shown (added 2026-12-14).** The
+import path and the automatic retry pass can both want to upload the same book; a second upload
+must **join** the one already running rather than start another. Two concurrent uploads of one book
+race for the stored parts — measured on web as `init`+`init`, then `201`+`422` for the same sha —
+and the loser's failure would otherwise be reported for a book that had in fact landed. So a failed
+upload is reconciled against the shelf before it is badged: if the row is there, it is a success.
+Conversely, a book **this device already synced** is never re-uploaded when it is missing from the
+shelf: that means another device removed it, which is authoritative for every device (§ Open
+questions 1). Only a book this device never managed to upload is a retry candidate.
+
 **A 5xx is transient, never a refusal (revised 2026-12-09).** `502 file_store_unavailable`
 (SPEC-113 § Errors — "the shared host did not answer") means the write did not happen, not that the
 item was rejected. The client keeps the bytes, marks the item *Upload failed*, tells the user (the
@@ -240,6 +250,15 @@ nagging the user with a message on every pass.
 | **Available offline** | Server copy and a local copy on this device | **Small green check** |
 | **Upload failed** | Upload stopped; retried on next open or when online | Warning icon with retry; the local copy still works |
 | **Unreadable** | Local copy missing or corrupt, server copy present | Re-downloads on open; ADR-0049 path if the server copy also fails |
+
+**"Available offline" is decided by the device's own library, not only by the availability flag
+(web, 2026-12-14).** Two states can disagree: a book imported on this device *before* the flag
+existed (or after a failed upload that later succeeded) is in the library **and** on the shelf while
+the device never recorded availability. Keying the shelf off the flag alone then rendered that book
+**twice** — a local card plus an "Online only" cloud card for the same book, which reads to a user as
+"why do I have this here and also there?". The reader therefore treats a book in the device library
+as held by this device (the same derivation the image reader makes from its gallery), so it is one
+card with the green check, and a cloud card only exists for shelf items this device does not hold.
 
 **There is no generic "local only" state (revised 2026-12-09).** An item that should not sync is
 **not admitted**: it is refused before it enters the shelf, with the reason and, for the plan limit,

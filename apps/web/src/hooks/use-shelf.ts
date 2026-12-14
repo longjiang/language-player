@@ -152,6 +152,8 @@ export function useShelf(): UseShelfResult {
   /** Books whose upload is being retried right now (the card shows "Syncing…"). */
   const [retryingUploads, setRetryingUploads] = useState<Set<string>>(new Set());
   const inFlight = useRef<Set<string>>(new Set());
+  /** Uploads in flight per book, so a second caller joins instead of duplicating. */
+  const uploadsInFlight = useRef<Map<string, Promise<{ ok: boolean; error?: string }>>>(new Map());
   /** The signed-in identity, for callbacks that must not upload while signed out. */
   const shelfIdentityRef = useRef<string | null>(null);
 
@@ -245,7 +247,17 @@ export function useShelf(): UseShelfResult {
     [items, localVersion],
   );
 
-  const syncImportedBook = useCallback(
+  /** Does the account hold this book right now? (Used to reconcile a failure.) */
+  const landedOnShelf = useCallback(async (sha256: string): Promise<boolean> => {
+    try {
+      const shelfNow = await listShelf();
+      return shelfNow.items.some((item) => item.kind === 'ebook' && item.sha256 === sha256);
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const uploadImportedBook = useCallback(
     async (input: {
       sha256: string;
       bytes: ArrayBuffer;
@@ -306,15 +318,62 @@ export function useShelf(): UseShelfResult {
           // book is not badged as failed (SPEC-130 § States).
           clearUploadFailed(sha256);
           setLimitHit({ kind: 'ebook', limit: serverLimit ?? 0 });
-        } else {
-          // "Upload failed": kept locally, badged, retried on next open/online.
-          markUploadFailed(sha256, code ?? 'msg.sync_failed');
+          setLocalVersion((n) => n + 1);
+          return { ok: false, error: code };
         }
+        // The upload may have landed anyway — a second attempt for the same book
+        // loses the race for the parts and answers 422, and a retry can beat the
+        // original. Confirm against the shelf before telling the user it failed.
+        if (await landedOnShelf(sha256)) {
+          log('[LP Web] Shelf: upload reported a failure but the book is on the shelf', {
+            sha256: sha256.slice(0, 12),
+            code,
+          });
+          setAvailableOffline(sha256, true);
+          clearUploadFailed(sha256);
+          setLocalVersion((n) => n + 1);
+          await refresh();
+          return { ok: true };
+        }
+        // "Upload failed": kept locally, badged, retried on next open/online.
+        markUploadFailed(sha256, code ?? 'msg.sync_failed');
         setLocalVersion((n) => n + 1);
         return { ok: false, error: code ?? 'msg.sync_failed' };
       }
     },
-    [refresh],
+    [refresh, landedOnShelf],
+  );
+
+  const syncImportedBook = useCallback(
+    (input: {
+      sha256: string;
+      bytes: ArrayBuffer;
+      fileName: string;
+      l2: string;
+      mime: string;
+      title?: string;
+      onProgress?: (fraction: number) => void;
+    }): Promise<{ ok: boolean; error?: string }> => {
+      // Join the upload already running for this book instead of starting a
+      // second one. Two concurrent uploads race for the stored parts (measured:
+      // init+init, then 201+422 for one sha), and the loser's failure used to be
+      // reported for a book that had in fact landed.
+      const existing = uploadsInFlight.current.get(input.sha256);
+      if (existing) {
+        log('[LP Web] Shelf: joining the upload already running for this book', {
+          sha256: input.sha256.slice(0, 12),
+        });
+        return existing;
+      }
+      const run = uploadImportedBook(input);
+      uploadsInFlight.current.set(input.sha256, run);
+      void run.then(
+        () => uploadsInFlight.current.delete(input.sha256),
+        () => uploadsInFlight.current.delete(input.sha256),
+      );
+      return run;
+    },
+    [uploadImportedBook],
   );
 
   /**
@@ -419,7 +478,7 @@ export function useShelf(): UseShelfResult {
       const candidates = bookUploadCandidates(
         localIds,
         items.map((item) => item.sha256),
-        inFlight.current,
+        [...inFlight.current, ...uploadsInFlight.current.keys()],
       );
       if (candidates.length === 0) return;
       lastLocalOnlyPassRef.current = Date.now();

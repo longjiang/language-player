@@ -146,6 +146,12 @@ export function listFailedUploads(): Array<{ sha256: string } & UploadFailure> {
  * keeps its upgrade message, and anything else marks it *Upload failed* with the
  * retry affordance. A book already on the shelf never appears here, so the pass
  * costs one request per unsynced book at most (SPEC-130 § Import).
+ *
+ * A book this device **already synced** (`available offline`, which is only set
+ * by a successful upload or download) is never a candidate: its absence from the
+ * shelf means another device removed it, and SPEC-130's removal is "the server
+ * copy for every device, immediate and irreversible" — re-uploading it here would
+ * silently undo that. Only a book this device never managed to upload qualifies.
  */
 export function bookUploadCandidates(
   localIds: readonly string[],
@@ -157,6 +163,7 @@ export function bookUploadCandidates(
   const seen = new Set<string>();
   return localIds.filter((id) => {
     if (!id || onShelf.has(id) || busy.has(id) || seen.has(id)) return false;
+    if (isAvailableOffline(id)) return false; // synced here once → removed elsewhere
     seen.add(id);
     return true;
   });

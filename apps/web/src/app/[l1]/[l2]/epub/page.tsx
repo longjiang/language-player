@@ -652,6 +652,25 @@ export default function EpubPage() {
   );
 
   /**
+   * The books this device actually holds (SPEC-130 § States, "Available
+   * offline"). The device library is the truth, not the availability flag: a
+   * book imported here before the flag existed (or whose upload failed once) is
+   * on this device *and* on the shelf, and the shelf must not render it twice —
+   * once as a local card and again as an "online only" cloud card. The image
+   * reader derives the same thing from its gallery (`remoteShelfItems`).
+   */
+  const localBookIds = useMemo(() => new Set(epub.books.map((book) => book.id)), [epub.books]);
+  const isOfflineBook = useCallback(
+    (sha256: string) => shelf.isOffline(sha256) || localBookIds.has(sha256),
+    [shelf, localBookIds],
+  );
+  /** Cloud cards for the shelf items this device does NOT hold. */
+  const remoteBooks = useMemo(
+    () => shelf.remote.filter((item) => !localBookIds.has(item.sha256)),
+    [shelf.remote, localBookIds],
+  );
+
+  /**
    * Download an online-only book onto this device. The action-menu path stops
    * here (SPEC-130: "runs the same download with no reader open"); opening is
    * the card tap's job, in handleOpenRemote below.
@@ -1014,8 +1033,8 @@ export default function EpubPage() {
                 openingId={openingId}
                 unreadable={epub.unreadable}
                 error={failedOpenId ? null : epub.error ? t(epub.error) : null}
-                remoteBooks={shelf.remote}
-                isOffline={shelf.isOffline}
+                remoteBooks={remoteBooks}
+                isOffline={isOfflineBook}
                 onMakeOffline={(item) => { void handleMakeOffline(item); }}
                 onOpenRemote={(item) => { void handleOpenRemote(item); }}
                 onRemoveRemote={(item) => { void handleRemoveShelfItem(item); }}
