@@ -16,6 +16,11 @@
 
 ## Overview
 
+As of 2026-12-14, normalized word tokens exclude trailing superscript
+footnote digits and their punctuation. The suffix is emitted in place with
+an empty lemma list. This preserves source reconstruction for cached and
+fresh reads (SPEC-132).
+
 The Python backend provides tokenization (lemmatization + pronunciation) for **all supported L2 languages** via a unified pipeline. Text enters through one of four API endpoints, is dispatched to the appropriate language-specific tokenizer, normalized into a consistent schema, and returned with optional romanization for non-Latin scripts.
 
 This document covers the **server side only** — how the client consumes these endpoints is documented separately.
