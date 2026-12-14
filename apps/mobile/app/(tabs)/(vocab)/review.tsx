@@ -2627,6 +2627,7 @@ export default function ReviewScreen() {
                   showDefinitionTab
                   embedded
                   l2Code={l2Lang.code}
+                  saveContext={displayInstance?.context}
                   contextText={displayInstance?.context?.text}
                   contextForm={wordForm}
                 />

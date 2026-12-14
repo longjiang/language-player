@@ -43,7 +43,7 @@ export function SaveButton({ entry, context }: SaveButtonProps) {
       await saveWord(l2Lang.code, {
         id: entry.id,
         head: entry.head,
-        dictionaryId: entry.dictionary.id,
+        dictionaryId: entry.dictionary?.id ?? '',
         entryId: entry.id,
         ...(context ? { context: context as unknown as Record<string, unknown> } : {}),
         ...(context?.form ? { forms: [context.form] } : {}),

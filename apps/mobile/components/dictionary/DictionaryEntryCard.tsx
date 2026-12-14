@@ -12,6 +12,7 @@ import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { BookOpen, Bookmark, BookmarkCheck, ExternalLink, Play, Video } from 'lucide-react-native';
 import { SubsSearchPlaybackModal } from '@/components/video/SubsSearchPlaybackModal';
 import { ICON_MUTED } from '@/lib/theme-colors';
+import { SaveButton } from './SaveButton';
 import { SpeakButton } from '@/components/dictionary/SpeakButton';
 import { useSavedWords } from '@/hooks/use-saved-words';
 import { useSrs } from '@/hooks/use-srs';
@@ -227,6 +228,7 @@ export function DictionaryEntryCard({
     entry.id,
     entry.head,
     entry.dictionary?.id,
+    saveContext,
     saveWord,
     removeWord,
     user,
@@ -661,13 +663,7 @@ export function DictionaryEntryCard({
       {/* Source line + save button */}
       <View className="mt-4 flex-row items-center justify-between">
         {sourceLine}
-        <Pressable
-          onPress={toggleSave}
-          className={`flex-row items-center rounded-md border px-2 py-1 ${wordSaved ? 'border-amber-500 bg-amber-500' : 'border-amber-500/50'}`}
-        >
-          <Bookmark size={14} color={wordSaved ? '#fff' : '#f59e0b'} fill={wordSaved ? '#fff' : 'none'} style={{ marginRight: 4 }} />
-          <Text className={`text-sm ${wordSaved ? 'text-white' : 'text-amber-500/80'}`}>{wordSaved ? t('label.saved') : t('action.save_word')}</Text>
-        </Pressable>
+        <SaveButton entry={entry} context={saveContext} />
       </View>
 
       {/* Image Search Sheet */}
