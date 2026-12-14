@@ -196,3 +196,10 @@ no data to support it today.
 | Mobile popup + lemma plumbing | `apps/mobile/components/dictionary/DictionaryPopup.tsx`, `apps/mobile/components/TokenizedText.tsx` | `e8e609a3d` |
 | As-built note | `docs/arch/007-nextjs-dictionary-architecture.md` § Popup Entry Selection | `e8e609a3d` |
 | Chrome extension popup: every lemma, exact batch, rich primary only, log | `apps/chrome-extension/src/components/DictionaryCard.tsx` | `d1cb34943` (SPEC-135 EXT-1/EXT-2) |
+
+## Displayed token boundaries (2026-12-14)
+
+Mobile and web keep superscript footnote digits and trailing punctuation
+visible outside word lookups, including for cached OCR tokens. After saved
+phrase merging, the popup's analyses and sentence context use the displayed
+token. In “se parecía a él”, tapping “él” must never query “parecer”.

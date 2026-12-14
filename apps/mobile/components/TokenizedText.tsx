@@ -18,6 +18,7 @@ import {
   buildRuby,
   kanaFormsForEntries,
   mergePhraseTokens,
+  splitFootnotes,
   resolveByeonggi,
   rubyReading,
   type SubtitleContext,
@@ -277,7 +278,8 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
   const blankMarkers = inlineContext.blankMarkers;
   const text = inlineContext.cleanText;
   const [selectedNote, setSelectedNote] = useState<SubtitleNoteMarker | null>(null);
-  const [tokens, setTokens] = useState<LemmatizedToken[]>(preloadedTokens ?? []);
+  const [rawTokens, setTokens] = useState<LemmatizedToken[]>(preloadedTokens ?? []);
+  const tokens = useMemo(() => splitFootnotes(rawTokens), [rawTokens]);
   const [loading, setLoading] = useState(!preloadedTokens && !deferTokenization);
   const [selectedWord, setSelectedWord] = useState<string | null>(null);
   const [selectedLemma, setSelectedLemma] = useState<string | null>(null);
@@ -460,13 +462,6 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
   const [revealedTokens, setRevealedTokens] = useState<Set<number>>(new Set());
   // Plain-text branch: pressed-token index for immediate touch feedback.
   const [pressedTokenIndex, setPressedTokenIndex] = useState<number | null>(null);
-  // Sentence containing the tapped token — matches web's Intl.Segmenter
-  // context instead of passing the whole block to the dictionary popup.
-  const selectedTokenForContext = selectedTokenIndex != null ? tokens[selectedTokenIndex] : undefined;
-  const popupContext = selectedTokenForContext
-    ? sentenceForToken(text, tokens, selectedTokenForContext, baseCode(l2Code), subtitleContext)
-    : text;
-
   // Batch dictionary lookup layer (matches web's tokenized-text.tsx)
   const [cacheVersion, setCacheVersion] = useState(0);
   // L1-translated quick glosses keyed by lookup text (non-English UI only).
@@ -714,6 +709,13 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
     () => mergePhraseTokens(text, tokens, [...savedPhraseCandidates, ...highlightKanaForms]),
     [text, tokens, savedPhraseCandidates, highlightKanaForms],
   );
+
+  // Sentence containing the tapped token — matches web's Intl.Segmenter
+  // context instead of passing the whole block to the dictionary popup.
+  const selectedTokenForContext = selectedTokenIndex != null ? displayTokens[selectedTokenIndex] : undefined;
+  const popupContext = selectedTokenForContext
+    ? sentenceForToken(text, displayTokens, selectedTokenForContext, baseCode(l2Code), subtitleContext)
+    : text;
 
   // Interleave note badges into the render order by the char offset each
   // marker occupies in the clean text (which is exactly what displayTokens
@@ -1164,9 +1166,9 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
     // translation sentence.
     onTokenPress?.(tokenRanges?.[index] ?? null);
     // DEBUG (context segmentation): which path the popup context takes.
-    const token = tokens[index];
+    const token = displayTokens[index];
     const context = token
-      ? sentenceForToken(text, tokens, token, baseCode(l2Code), subtitleContext)
+      ? sentenceForToken(text, displayTokens, token, baseCode(l2Code), subtitleContext)
       : text;
     const sinceSelectionMs = lastSelectionAtRef.current === null
       ? null
@@ -1177,13 +1179,13 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
       `[TokenizedText] 🖱 POPUP-TRIGGER=tap word="${word}" index=${index} sinceSelectionMs=${sinceSelectionMs ?? 'none'} lastSelection=${lastSelectionRangeRef.current ? `${lastSelectionRangeRef.current.start}-${lastSelectionRangeRef.current.end}` : 'none'}`,
     );
     log(
-      `[TokenizedText] 📝 POPUP-OPEN word="${word}" index=${index} tokens=${tokens.length} textLen=${text.length} contextLen=${context.length} segmented=${context.length < text.length} context="${context.slice(0, 40)}"`,
+      `[TokenizedText] 📝 POPUP-OPEN word="${word}" index=${index} tokens=${displayTokens.length} textLen=${text.length} contextLen=${context.length} segmented=${context.length < text.length} context="${context.slice(0, 40)}"`,
     );
     setSelectedWord(word);
     setSelectedTokenIndex(index);
     setSelectedLemma(lemma);
     setSelectedLemmas(
-      tokens[index]?.lemmas.map((l) => l.lemma) ?? (lemma ? [lemma] : []),
+      displayTokens[index]?.lemmas.map((l) => l.lemma) ?? (lemma ? [lemma] : []),
     );
     setSelectedTokenPron(pron);
     setSelectedLinkUrl(linkUrl);
@@ -1191,7 +1193,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
     setTextSelection(null);
     setClearSelectionNonce((n) => n + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tokens, text, onTokenPress, tokenRanges, subtitleContext, l2Code]);
+  }, [displayTokens, text, onTokenPress, tokenRanges, subtitleContext, l2Code]);
 
   const handleReveal = useCallback((index: number) => {
     setRevealedTokens(prev => new Set(prev).add(index));

@@ -35,6 +35,7 @@ import {
   isPhoneticsEligible,
   kanaFormsForEntries,
   mergePhraseTokens,
+  splitFootnotes,
   type SubtitleContext,
   sentenceContaining,
   sentenceForToken,
@@ -351,7 +352,8 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
         ...(effectiveScale ? { fontSize: `${effectiveScale}rem` } : {}),
         lineHeight: String(effectiveLeading),
       };
-  const [tokens, setTokens] = useState<LemmatizedToken[]>(preloadedTokens ?? []);
+  const [rawTokens, setTokens] = useState<LemmatizedToken[]>(preloadedTokens ?? []);
+  const tokens = useMemo(() => splitFootnotes(rawTokens), [rawTokens]);
   const [loading, setLoading] = useState(!preloadedTokens);
   const [error, setError] = useState<string | null>(null);
   const [selectedToken, setSelectedToken] = useState<LemmatizedToken | null>(null);
