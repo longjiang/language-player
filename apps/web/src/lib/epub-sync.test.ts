@@ -107,10 +107,19 @@ describe('fetchProgress', () => {
   it('falls back to the local positions when the pull is aborted', async () => {
     const controller = new AbortController();
     vi.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal as AbortSignal);
+    // A real fetch rejects immediately when the signal is ALREADY aborted, which
+    // happens here because the request is issued after the abort (the token wait
+    // in `authenticatedFetch` costs a microtask).
+    const rejectOnAbort = () =>
+      new DOMException('The operation was aborted due to timeout', 'TimeoutError');
     vi.stubGlobal('fetch', vi.fn((_url: string, init?: RequestInit) => new Promise((_resolve, reject) => {
-      init?.signal?.addEventListener('abort', () => {
-        reject(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
-      });
+      const signal = init?.signal;
+      if (!signal) return;
+      if (signal.aborted) {
+        reject(rejectOnAbort());
+        return;
+      }
+      signal.addEventListener('abort', () => reject(rejectOnAbort()));
     })));
 
     const pull = fetchProgress('ja');

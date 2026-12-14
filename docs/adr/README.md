@@ -79,3 +79,4 @@ Every ADR carries a Metadata block with **Date** and **Status** (`accepted`, `su
 | 0060 | [The product navigation list lives in `packages/shared`](0060-shared-navigation-registry.md) | accepted | 2026-12-09 |
 | 0061 | [Mobile PDF pages are rendered by a local native module, not pdf.js in a WebView](0061-mobile-pdf-native-rendering-module.md) | accepted | 2026-12-10 |
 | 0062 | [A physical iOS device is operated through Appium + XCUITest (WebDriverAgent)](0062-driving-physical-ios-devices.md) | accepted | 2026-12-11 |
+| 0063 | [Every authenticated request acquires the session token through one primitive](0063-one-token-acquisition-primitive.md) | accepted | 2026-12-14 |

@@ -5,7 +5,7 @@ import { createApiClient, isRejectedAccessToken, isRejectedRefresh } from '@lang
 import { useSession, signOut } from 'next-auth/react';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log, logwarn, logerr } from '@/lib/logger';
-import { setAuthTokens } from '@/lib/auth-tokens';
+import { setAuthTokens, setSessionLoading } from '@/lib/auth-tokens';
 import { clearUserData } from '@/lib/user-data-wipe';
 
 /** Decode the JWT `exp` claim client-side (mirrors auth.ts's server-side helper). */
@@ -154,10 +154,17 @@ export function ApiClientProvider({ children }: { children: React.ReactNode }) {
       log('[API] session state', state);
     }
   }
+  const mirroredAccessToken = (sessionUser?.accessToken as string | undefined) ?? null;
   setAuthTokens(
-    (sessionUser?.accessToken as string | undefined) ?? null,
+    mirroredAccessToken,
     refreshAccessToken,
+    mirroredAccessToken ? tokenExpiry(mirroredAccessToken) : 0,
   );
+  // Publish whether NextAuth is still resolving the session (ADR-0063): a
+  // request that finds the token mirror empty waits for this to settle instead
+  // of going out unauthenticated ("401 Missing or invalid Authorization
+  // header"). Signed-out visitors are released immediately.
+  setSessionLoading(status === 'loading');
 
   // A JWT issued before the Supabase token claims were persisted (fe07cf02)
   // authenticates the user id but carries no access/refresh token: every

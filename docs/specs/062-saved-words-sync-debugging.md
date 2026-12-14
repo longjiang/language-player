@@ -94,6 +94,7 @@
 
 - **Classic logout wipe**: new `zerotohero-nuxt/lib/logout-wipe.js` clears account-scoped localStorage keys (`zthSavedWords`, `zthSavedPhrases`, `zthProgress`, `zthBookshelf`, `zthHistory`, `zthFullHistory`, `zthSettings`, etc.); called from `pages/logout.vue` and the stale-token guard (`plugins/auth-guard.js`).
 - **Web dead-session wipe**: `ApiClientProvider` now calls `clearUserData()` before `signOut()` when the refresh token is dead.
+- **Web token acquisition is centralized (ADR-0063)**: `authenticatedFetch()` waits for the session to resolve (bounded) and renews a token that is about to expire, instead of sending an `Authorization`-less or expired request. The mount 401 (`Missing or invalid Authorization header`) that this audit found on the saved-words hydration path — and later on the shelf and the EPUB progress pull — can no longer be reintroduced by a new callsite.
 - **Web auth-change reset**: `useSavedWords` drops in-memory state and `hydratedUserId` on any auth-user change, so logout → login as the **same user** rehydrates instead of showing stale state.
 - **Web per-user anonymous-merge key**: the merge-once flag is now `lpSavedWordsAnonMerged:<userId>`; `clearUserData()` removes all per-user variants. Prevents one account's words being merged into another account on a shared device.
 - **Web immutable save**: `saveWord` no longer mutates the existing record object in state.
