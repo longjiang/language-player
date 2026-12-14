@@ -43,8 +43,8 @@ The pilot's `tmp/lpes/` directory is not used by this protocol. Its ten videos
 are excluded by ID from the held-out sample and remain tuning material only.
 
 Harness revisions: `zerotohero-python-server` `c6eae52` (Stage 0),
-`3dce6fe` (Stage 1), `277a0d8` (Stage 2), `05926ea` (Stage 3) and
-`11f3022` (Stage 4).
+`3dce6fe` (Stage 1), `277a0d8` (Stage 2), `05926ea` (Stage 3),
+`11f3022` (Stage 4) and `9b91e92` (Stage 5); mobile `383567e22` (Stage 5).
 
 ---
 
@@ -228,8 +228,8 @@ Proposed from the measured baseline with headroom, and frozen before rule work.
 | B11 | Concurrent HTTP throughput after integration | ≥ 90% of baseline | 1,178.4 req/s median (100.2%) | pass |
 | B12 | Fresh (uncached) single-cue HTTP p95 after integration | ≤ baseline + 10 ms | +6.4 ms (254.04 vs 247.61) | pass |
 | B13 | Cold cached-video load after integration | ≤ baseline + 10% | +4.7–7.0% warm-to-warm | pass |
-| B14 | Offline download growth (`es`) | ≤ 25% | 1.63 MB gzip now; full enumeration +143…+239% | **fail** |
-| B15 | Offline installed growth (`es`) | ≤ 25% | 27.6 MB now; full enumeration +143…+239% | **fail** |
+| B14 | Offline download growth (`es`) | ≤ 25% | 1.63 MB gzip unchanged; lightweight resolver (Stage 5 amendment) | pass |
+| B15 | Offline installed growth (`es`) | ≤ 25% | 27.57 MB installed unchanged; lightweight resolver (Stage 5 amendment) | pass |
 | B16 | Non-verb regression (absolute) | ≤ 1.0 pp | — | Stage 7 |
 | B17 | Minimum worthwhile gain, first-entry accuracy on verb targets | ≥ 5.0 pp | — | Stage 7 |
 | B18 | Uncertainty | paired 95% bootstrap by video | — | Stage 7 |
@@ -416,3 +416,26 @@ The 1,226 ms baseline cold video value included building the whole-video cache
 once; that build was not repeated for this run (the cache already existed), so
 the comparable figure is warm-to-warm. B7 (aggregate memory under gunicorn)
 remains unmeasured.
+
+---
+
+## 12. Stage 5 measurements (2026-12-14)
+
+Stage 5 amendment (approved 2026-12-14): full clitic enumeration fails B14/B15,
+so no generated rows are exported. The device reuses the existing v5 Spanish
+table and decomposes attached forms with the verified Stage 2 rules ported to
+TypeScript (`apps/mobile/lib/spanish-enclitics.ts`).
+
+| Check | Result |
+|---|---|
+| Offline table rows / installed / gzip | 491,550 / 27,570,176 bytes / 1,626,744 bytes — unchanged |
+| Download growth | 0% (no new table version; v5 stays current) |
+| Parity corpus (server rules vs TypeScript port, real export table) | 2,963 surfaces, 104 probes, 0 mismatches |
+| Acceptance forms offline | unirte → unir; hacerlo → hacer; suscribiéndote → suscribir; dímelo → decir; vámonos → ir; concédeles/CONCEDELES → conceder |
+| False-split / ineligible-host controls | arte, parte, muerte, clase, bailabate → no analysis |
+| Documented online/offline difference | offline has no context and no dictionary-head snapshot: base verb only, no speculative pronominal head; table hits keep reviewed/participle order |
+| Mobile tests / workspace typecheck | 8 passed / `npx turbo typecheck` 7 tasks passed |
+
+The corpus is regenerated with `python3.10 eval/spanish/enclitic_parity.py`
+(after `scripts/build_spanish_candidates.py --verify`) and replayed by
+`apps/mobile/tests/spanish-enclitics.test.ts`.

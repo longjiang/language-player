@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- **Status**: Stages 0–4 complete, 2026-12-14; Stage 5 not started. Protocol, measurements and budgets: [141-evaluation-protocol.md](141-evaluation-protocol.md).
+- **Status**: Stages 0–5 complete, 2026-12-14; Stage 6 not started. Protocol, measurements and budgets: [141-evaluation-protocol.md](141-evaluation-protocol.md).
 - **Phase**: Phase 4 — Dictionary
 - **Scope**: Spanish analysis in Flask, cached video reads, offline exports and popup verification
 - **Extends** [SPEC-139](139-lemma-validation-and-multi-analysis.md) and [SPEC-132](132-popup-dictionary-all-lemmas.md). Preserve [ADR-0029](../adr/0029-registry-single-source-of-truth.md) and the ordered lemma contract in [ARCH-016](../arch/016-server-tokenization.md).
@@ -421,6 +421,8 @@ measured request and memory costs remain within the agreed budgets.
 
 ### Stage 5 — Offline export and versioning
 
+**Status: complete under amendment (2026-12-14).** Results at the end of this spec.
+
 Export the same context-free candidate evidence using the shared resolver,
 inflection data and `generate()` rules. Use `lemmatize_export.py` and the existing
 registry-derived export path, preserving reviewed and participle corrections.
@@ -462,6 +464,32 @@ counts.
 approved; context-free coverage and ordering tests pass, including previous
 version compatibility and rollback. No offline publication is authorized by
 this draft.
+
+**Amendment (2026-12-14, approved).** Stage 1 measured full clitic enumeration
+at 703,277–1,175,705 new surfaces (+143% to +239% of the installed offline
+table), which fails B14–B15. The full-enumeration export above is therefore
+superseded by a lightweight offline resolver:
+
+- The device keeps the existing Spanish table (v5: 491,550 rows, 27.6 MB
+  installed, 1.63 MB gzip) and decomposes attached forms itself with the
+  Stage 2 rules ported to `apps/mobile/lib/spanish-enclitics.ts` — host
+  attestation from the existing table (`unid`, `haced`, `suscribiendo`, …),
+  chain legality, stress/accent regeneration and round-trip verification. No
+  generated rows are exported and no new table version is published; v5 stays
+  current and readable, and rollback is reverting the app build (no data
+  rollback, no table gate change).
+- Online/offline parity is checked on a shared corpus generated from the
+  server rules against the real export table (2,963 surfaces; every case must
+  agree).
+- The device loads no dictionary-head snapshot, so a generated pronominal
+  head (`unirse`) is not promoted offline: support is unknown, the base verb is
+  returned (`unir`), and online keeps its supported-head ranking. Context is
+  likewise absent offline, so offline ordering is deterministic and
+  context-free. This is the documented online/offline difference.
+- Version record: morphology rules = Stage 2 `spanish_morphology.py` (server
+  `277a0d8`); table = the existing v5 export; candidate artifact = Stage 1
+  (`content` digest unchanged); no dictionary-head metadata is consumed on
+  device.
 
 ### Stage 6 — Regression and end-to-end verification
 
@@ -715,3 +743,32 @@ caches stay engine output and keep their namespaces.
 - `test_spanish_read.py` adds 21 integration tests; 127 Spanish tests pass.
 - Remaining gap: per-worker memory and p95 under the 4x4 gthread gunicorn
   configuration are still unmeasured (local Flask only).
+
+## Stage 5 results (2026-12-14)
+
+Server `9b91e92` (parity generator); mobile `383567e22`.
+
+- Offline table unchanged: 491,550 rows, 14.9 MB raw JSON, 1.63 MB gzip,
+  27.57 MB installed. No new download, so B14/B15 pass (≤25% growth).
+- `apps/mobile/lib/spanish-enclitics.ts` ports the Stage 2 morphology to
+  TypeScript; `tokenizer.ts` batches the host-attestation probes in the
+  existing lemma-table query and returns the verified base verb on a table
+  miss (`unirte → unir`, `hacerlo → hacer`, `suscribiéndote → suscribir`,
+  `dímelo → decir`, `vámonos → ir`, `concédeles → conceder`). False-split
+  controls (`arte`, `parte`, `muerte`, `clase`) produce no analysis;
+  ineligible finite hosts (`bailabate`) are rejected.
+- Parity corpus: 2,963 surfaces (20 verbs × three host forms × every legal
+  chain, plus fixtures and negative controls) computed by the server against
+  the real offline export table (104 probes); Python and TypeScript agree on
+  every case. Regenerate with `python3.10 eval/spanish/enclitic_parity.py`.
+- Documented online/offline difference: offline has no cue context and no
+  dictionary-head snapshot, so it returns the base verb only and never invents
+  a pronominal head; online may add or prefer `unirse` with context and
+  supported heads. Table hits keep the existing reviewed/participle order
+  (`sacas → saca, sacar`).
+- Consumers: existing saved vocabulary is unchanged; frequency, inflection
+  search and video scoring are server-side and untouched; a token emits one
+  base lemma, so alternatives are not flattened into extra occurrences.
+- Tests: 8 mobile tests pass (5 corpus + 3 tokenizer integration, including a
+  table hit and an ordinary miss); `npx turbo typecheck` passes; the 127
+  server Spanish tests still pass. No table version bump.
