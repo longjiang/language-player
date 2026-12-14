@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import axios from 'axios';
-import { reportVideo } from './video-report';
+import { reportVideo, videoReportReasons } from './video-report';
 
 vi.mock('axios', () => ({ default: { post: vi.fn() } }));
 
@@ -22,4 +22,8 @@ it('requires an acknowledgement and includes trimmed details', async () => {
   vi.mocked(axios.post).mockResolvedValueOnce({ data: {} });
   await expect(reportVideo('/api', 'video', 'es', 'option.other', ' detail ')).rejects.toThrow();
   expect(vi.mocked(axios.post).mock.lastCall?.[1]).toMatchObject({ body: expect.stringMatching(/\ndetail$/) });
+});
+
+it('uses the same ordered reasons on both platforms', () => {
+  expect(videoReportReasons).toEqual(['video.report_audio', 'video.report_subs', 'video.report_sync', 'option.other']);
 });

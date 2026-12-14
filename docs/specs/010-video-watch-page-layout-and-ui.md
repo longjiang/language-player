@@ -449,8 +449,8 @@ The mobile Info tab uses the same localized language and region name as video ca
 ### Report video
 
 On web and mobile, a flag beside the watch page bookmark opens a report
-dialog. Choose wrong audio language, incorrect subtitles, inappropriate
-content or Other. Only Other shows a required description (up to 2,000
+dialog. Choose wrong audio language, incorrect subtitles, subtitles out of
+sync or Other, in that order. Only Other shows a required description (up to 2,000
 characters). Disable Send until valid and during submission. Cancel or
 close discards the draft. Send the current YouTube ID, learning language,
 reason and applicable details to Flask /classic/feedback. Confirm success

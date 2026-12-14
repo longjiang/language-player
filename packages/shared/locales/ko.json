@@ -2231,6 +2231,7 @@
         "report_content": "부적절한 콘텐츠",
         "report_sent": "신고가 접수되었습니다",
         "report_subs": "잘못된 자막",
+        "report_sync": "자막 싱크가 맞지 않음",
         "views": "조회수"
     },
     "word": {

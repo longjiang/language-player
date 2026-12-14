@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-export const videoReportReasons = ['video.report_audio', 'video.report_subs', 'video.report_content', 'option.other'] as const;
+export const videoReportReasons = ['video.report_audio', 'video.report_subs', 'video.report_sync', 'option.other'] as const;
 export type VideoReportReason = typeof videoReportReasons[number];
 
 export async function reportVideo(apiUrl: string, id: string, language: string, reason: VideoReportReason, details: string) {
