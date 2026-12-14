@@ -41,6 +41,11 @@ interface YouTubePlayerProps {
   youtubeId: string;
   /** Start playback automatically once the player is ready (default: false). */
   autoplay?: boolean;
+  /** How often to read the playhead while the video plays, in milliseconds.
+   *  The watch transcript passes 125 so a subtitle line switches on its cue;
+   *  other callers keep the 500 ms default. Paused reads stay at 500 ms — a
+   *  paused seek is caught by the next poll either way. */
+  pollIntervalMs?: number;
   startTime?: number;
   onTimeUpdate?: (time: number) => void;
   onDuration?: (duration: number) => void;
@@ -68,7 +73,7 @@ export interface YouTubePlayerHandle {
 }
 
 export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>(
-  function YouTubePlayer({ youtubeId, autoplay = false, startTime, onTimeUpdate, onDuration, onStateChange, onError, containerWidth, aspectRatio, availableHeight }, ref) {
+  function YouTubePlayer({ youtubeId, autoplay = false, pollIntervalMs = 500, startTime, onTimeUpdate, onDuration, onStateChange, onError, containerWidth, aspectRatio, availableHeight }, ref) {
     const playerRef = useRef<YoutubeIframeRef>(null);
     const [playRequest, setPlayRequest] = useState(autoplay);
     useEffect(() => setPlayRequest(autoplay), [autoplay, youtubeId]);
@@ -158,6 +163,7 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>
       playerRef.current?.seekTo(startTime, true);
     }, [ready, startTime, youtubeId]);
 
+    const pollMs = playerState === 'playing' ? pollIntervalMs : 500;
     // Time polling while playing or paused (to catch seeks).
     // Only polls once the iframe is ready: react-native-youtube-iframe adds an
     // internal 'getCurrentTime' listener per call, and calls before the iframe
@@ -176,9 +182,9 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>
         finally {
           pollInFlightRef.current = false;
         }
-      }, 500);
+      }, pollMs);
       return () => { if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; } };
-    }, [ready]);
+    }, [ready, pollMs]);
 
     useImperativeHandle(ref, () => ({
       play: () => setPlayRequest(true),

@@ -338,9 +338,9 @@ export const RubyTextParagraph = memo(function RubyTextParagraph(props: RubyText
   // (anything anomalous here — 0/NaN fontSize or readingSize, a surprise
   // fontFamily, opacity — would explain readings not painting while base
   // text still draws).
-  {
+  if (__DEV__ && diagnosticMetrics) {
     const propKey = [fontSize, lineHeight, readingSize, isRtl, fontFamily ?? '', fontWeight ?? '', runs.length, runs[0]?.text].join('|');
-    if (__DEV__ && !loggedParagraphProps.has(propKey)) {
+    if (!loggedParagraphProps.has(propKey)) {
       loggedParagraphProps.add(propKey);
       const firstRuns = runs.slice(0, 3).map((r) => ({
         t: r.text,
@@ -368,11 +368,8 @@ export const RubyTextParagraph = memo(function RubyTextParagraph(props: RubyText
     fontWeight ?? '',
   ].join(':');
 
-  // Dev-only: after the native paragraph mounts, pull its internal state
-  // (runs parsed, attributed-string length, frames) so a blank render can be
-  // diagnosed from the Metro log. Probes EVERY mounted paragraph in dev:
-  // the old gate counted space-separated syllables, which is 1 for Japanese
-  // readings (no spaces) — it never fired for ja.
+  // Fetch native state only for an explicit metrics investigation. Probing
+  // every virtualized row synchronously stalls the player during list fill.
   const mountedKey =
     measured && measured.sizeKey === sizeKey
       ? `${measured.width.toFixed(1)}x${measured.height.toFixed(1)}`
@@ -397,10 +394,10 @@ export const RubyTextParagraph = memo(function RubyTextParagraph(props: RubyText
   }, []);
 
   useEffect(() => {
-    if (!mountedKey || !__DEV__) return;
+    if (!mountedKey || !__DEV__ || !diagnosticMetrics) return;
     const timer = setTimeout(() => probeDiagnostics('settled'), 250);
     return () => clearTimeout(timer);
-  }, [mountedKey, probeDiagnostics]);
+  }, [mountedKey, probeDiagnostics, diagnosticMetrics]);
 
   const onLayout = useCallback((event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;

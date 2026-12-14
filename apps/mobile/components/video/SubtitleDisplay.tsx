@@ -230,6 +230,11 @@ export const SubtitleDisplay = React.memo(function SubtitleDisplay({ lines, acti
       <FlatList
         {...scroll}
         data={rows}
+        // A row mounts native text, lookups and a menu. Fill one viewport
+        // either side in small batches so playback can run between batches.
+        windowSize={3}
+        maxToRenderPerBatch={2}
+        updateCellsBatchingPeriod={80}
         keyExtractor={(_, i) => String(i)}
         // Web-parity: the transcript container (`space-y-2`) has no horizontal
         // padding — the panel's p-4 plus each row's px-3 supply the inset. The

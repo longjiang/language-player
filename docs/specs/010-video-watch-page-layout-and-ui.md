@@ -455,3 +455,56 @@ characters). Disable Send until valid and during submission. Cancel or
 close discards the draft. Send the current YouTube ID, learning language,
 reason and applicable details to Flask /classic/feedback. Confirm success
 only on acknowledgement. Keep the draft available for retry on failure.
+
+## Revision (2026-12-13) — A subtitle line switches on its cue
+
+On the physical iPad 10 a new subtitle line could appear up to **1.48 s** after
+its cue, and the delay got worse as the session went on. Two costs produced it:
+
+- **The read interval.** `YouTubePlayer` read the playhead every 500 ms, so a
+  cue crossed just after a read waited for the next one.
+- **Work per read.** Every read published into React and re-rendered the whole
+  watch screen plus the transcript list. In a development build each mounted
+  ruby paragraph also ran a native diagnostics probe, so the JS thread spent the
+  interval inside the probe and the following read arrived late — which is why
+  the delay looked progressive rather than random.
+
+Now the read is fast, the publish is selective, and nothing else runs per frame:
+
+- `YouTubePlayer` takes `pollIntervalMs`. The watch page samples at **125 ms**
+  while playing, keeps 500 ms while paused, and every other caller keeps the
+  500 ms default.
+- The watch page publishes a sample only when the screen would look different:
+  paused, a rewind, the next cue reached, or when the shown value is already
+  `PLAYHEAD_PUBLISH_INTERVAL` (0.45 s) old — the progress bar, auto-pause and
+  watch history. Karaoke paints each word from `currentTime`, so it publishes at
+  `KARAOKE_PUBLISH_INTERVAL` (0.25 s). Both live in
+  `apps/mobile/lib/subtitle-clock.ts` (`shouldPublishPlayhead`).
+- Ruby paragraph metrics are opt-in through the existing `diagnosticMetrics`
+  prop instead of probing every mounted paragraph in development.
+- The transcript `FlatList` renders a window (`windowSize={3}`,
+  `maxToRenderPerBatch={2}`, 80 ms batches) instead of ten viewports either
+  side.
+
+A sample that is not published is not lost: the player keeps the latest read in
+its own ref, which `getCurrentTime()` returns for a resume, a rewind or a word
+lookup. Auto-pause still fires on the cue, because crossing the next cue always
+publishes.
+
+Measured on the iPad 10 over 25 consecutive video switches (two Spanish lessons,
+rotating resume positions, same harness before and after; milliseconds,
+median/p95/max):
+
+| Measurement | Before | After |
+|---|---:|---:|
+| Press → screen mounted | 327 / 519 / 531 | 288 / 313 / 365 |
+| Press → playback reported playing | 1,876 / 2,530 / 4,212 | 1,759 / 2,248 / 3,995 |
+| Cue → highlighted line on screen | **299 / 1,229 / 1,476** | **69 / 276 / 372** |
+| Gap between screen updates | 538 / 1,236 / 1,840 | 269 / 436 / 721 |
+
+The first-five-to-last-five drift also shrank (navigation 310 → 373 ms before,
+283 → 301 ms after; playback start 1,930 → 2,391 ms before, 1,771 → 2,121 ms
+after), but it is reduced, not gone. **Gap:** every number above comes from a
+development build connected to Metro; the release build the sluggishness was
+reported on was not measured, and the remaining drift is not explained by the
+playhead work.

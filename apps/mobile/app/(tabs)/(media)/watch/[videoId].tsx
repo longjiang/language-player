@@ -17,6 +17,11 @@ import { useUserLibraryContext } from '@/contexts/UserLibraryContext';
 import { useVideoTokenCache } from '@/hooks/use-video-token-cache';
 import { useWatchHistoryRecorder } from '@/hooks/use-watch-history-recorder';
 import { useActiveLineIndex } from '@/hooks/use-active-line-index';
+import {
+  KARAOKE_PUBLISH_INTERVAL,
+  PLAYHEAD_PUBLISH_INTERVAL,
+  shouldPublishPlayhead,
+} from '@/lib/subtitle-clock';
 import { YouTubePlayer, type YouTubePlayerHandle } from '@/components/video/YouTubePlayer';
 import { VideoControlBar } from '@/components/video/VideoControlBar';
 import { TranscriptQueuePanel, type TranscriptQueueTab } from '@/components/video/TranscriptQueuePanel';
@@ -387,10 +392,6 @@ export default function WatchScreen() {
    *  a layout-branch change unmounts the player (see the resume effect below)
    *  and the new instance needs the time the old one had reached. */
   const lastTimeRef = useRef(0);
-  const handleTimeUpdate = useCallback((time: number) => {
-    lastTimeRef.current = time;
-    setCurrentTime(time);
-  }, []);
   const handleDuration = useCallback((d: number) => setDuration(d), []);
   const [ended, setEnded] = useState(false);
   const cancelNext = useCallback(() => setEnded(false), []);
@@ -405,6 +406,27 @@ export default function WatchScreen() {
 
   // Reset paused-line tracker when the active line changes
   const activeLineIndex = useActiveLineIndex(subtitleStartTimes, currentTime);
+
+  // The player samples the playhead every 125 ms while playing so a line can
+  // switch on its cue, but publishing every sample re-renders this screen and
+  // the transcript list eight times a second. `shouldPublishPlayhead` keeps
+  // that private unless a cue is crossed, a rewind or pause happened, or the
+  // shown value is already stale (progress bar, auto-pause, history). Karaoke
+  // paints each word from `currentTime`, so it publishes more often.
+  const publishedTimeRef = useRef(0);
+  const handleTimeUpdate = useCallback((time: number) => {
+    lastTimeRef.current = time;
+    const publish = shouldPublishPlayhead(
+      publishedTimeRef.current,
+      time,
+      subtitleStartTimes[activeLineIndex + 1],
+      !paused,
+      playback.karaokeMode ? KARAOKE_PUBLISH_INTERVAL : PLAYHEAD_PUBLISH_INTERVAL,
+    );
+    if (!publish) return;
+    publishedTimeRef.current = time;
+    setCurrentTime(time);
+  }, [activeLineIndex, paused, playback.karaokeMode, subtitleStartTimes]);
 
   useEffect(() => {
     autoPausedLineRef.current = -1;
@@ -527,6 +549,7 @@ export default function WatchScreen() {
       ref={playerRef}
       youtubeId={effectiveYoutubeId}
       autoplay
+      pollIntervalMs={125}
       startTime={startTime}
       onTimeUpdate={handleTimeUpdate}
       onDuration={handleDuration}
