@@ -20,7 +20,7 @@ import {
   actionTriggerBoxPx,
   actionTriggerFontPx,
 } from '@langplayer/utils';
-import { PanelRight, PanelRightClose, X, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { log } from '@/lib/logger';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -49,7 +49,9 @@ export function PdfReaderPanel({
   ctx,
   onLemmatize,
   onPageTranslate,
-  onClose,
+  chromeVisible,
+  onToggleChrome,
+  immersiveReserve,
 }: {
   data: ArrayBuffer;
   pageCount: number;
@@ -64,7 +66,11 @@ export function PdfReaderPanel({
   ctx: Partial<SavedWordContext>;
   onLemmatize: (texts: string[]) => Promise<LemmatizedToken[][]>;
   onPageTranslate: (texts: string[]) => Promise<Record<string, string>>;
-  onClose: () => void;
+  /** Immersive chrome state owned by the enclosing EPUB page. */
+  chromeVisible: boolean;
+  onToggleChrome?: () => void;
+  /** Constant top/bottom strips reserved by the enclosing reader page. */
+  immersiveReserve: { top: number; bottom: number };
 }) {
   const t = useT();
   const { display, tokenizedText, updateDisplay, getL2 } = useSettingsContext();
@@ -342,38 +348,6 @@ export function PdfReaderPanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {/* Header: title + sidebar toggle + close */}
-      <div className="mb-3 flex items-center gap-3 flex-shrink-0">
-        <h2 className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
-          {fileName} — {t('msg.pdf_page', { page: String(currentPage ?? 1) })}
-        </h2>
-        {/* Sidebar toggle — mobile: opens the slide-in sheet */}
-        <button
-          onClick={() => setMobileSidebarOpen(true)}
-          className="lg:hidden flex-shrink-0 rounded p-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-          aria-label={t('action.show_sidebar')}
-        >
-          <PanelRight className="h-5 w-5" />
-        </button>
-        {/* Sidebar toggle — desktop: collapses the persistent panel */}
-        <button
-          onClick={() => setSidebarOpen((o) => !o)}
-          className="hidden lg:flex flex-shrink-0 rounded p-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-          title={sidebarOpen ? t('action.collapse_sidebar') : t('action.expand_sidebar')}
-        >
-          {sidebarOpen ? <PanelRightClose className="h-5 w-5" /> : <PanelRight className="h-5 w-5" />}
-        </button>
-        {/* Close — returns to the bookshelf */}
-        <button
-          onClick={onClose}
-          aria-label={t('action.close')}
-          title={t('action.close')}
-          className="flex h-6 w-6 items-center justify-center rounded-full border border-border bg-background/90 text-muted-foreground shadow-sm transition-colors hover:text-foreground"
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
-      </div>
-
       {/* Content row: main read view + right thumbnails sidebar */}
       <div className="flex min-h-0 flex-1 gap-4">
         <div className="flex min-h-0 flex-1 flex-col">
@@ -395,6 +369,18 @@ export function PdfReaderPanel({
               measureNonce={measureNonce}
               onOpenToc={flatOutline.length > 0 ? () => setTocOpen(true) : undefined}
               onOpenThumbnails={toggleSidebar}
+              immersive
+              immersiveReserve={immersiveReserve}
+              chromeVisible={chromeVisible}
+              onToggleChrome={onToggleChrome}
+              topOverlay={(
+                <span className="max-w-[85%] truncate text-xs text-muted-foreground">
+                  {fileName}
+                </span>
+              )}
+              pageInfoOverlay={(page, total) => (
+                <span className="text-xs text-muted-foreground">{page} / {total}</span>
+              )}
               contentClassName="[&_h1]:text-2xl [&_h1]:font-bold [&_h1]:mt-0 [&_h1]:mb-0
                 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:mt-0 [&_h2]:mb-0
                 [&_h3]:text-lg [&_h3]:font-semibold [&_h3]:mt-0 [&_h3]:mb-0

@@ -9,12 +9,16 @@ import {
   type SavedWordContext,
 } from '@langplayer/shared';
 import { useLanguage } from '@/providers/language-provider';
+import { useSettingsContext } from '@/providers/settings-provider';
 import { languageName } from '@/lib/language-data';
 import { useShelf } from '@/hooks/use-shelf';
 import { useT } from '@/hooks/use-t';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { translateTextsKeyed } from '@/lib/translate';
 import { ReaderPanel } from '@/components/reader/reader-panel';
+import { Header } from '@/components/layout/header';
+import { ReaderChromeProvider, useReaderChrome } from '@/providers/reader-chrome-provider';
+import { Button } from '@/components/ui/button';
 import { parseMarkdown, type ReaderBlock } from '@/lib/parse-markdown';
 import { Sidebar } from '@/components/ui/sidebar';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -36,9 +40,11 @@ import { IMAGE_SYNC_MAX_BYTES, FREE_SHELF_PER_LANGUAGE, PRO_SHELF_PER_LANGUAGE, 
 import type { ShelfItem } from '@langplayer/shared';
 import { downloadShelfFile, sha256OfBlob, touchShelfItem } from '@/lib/shelf-sync';
 import { log, logerr, logwarn } from '@/lib/logger';
+import { CONTENT_CONTAINER_WIDTH, READER_DEFAULT_LEADING, readerLeadingPx } from '@/lib/reader-layout';
+import { isReaderTapSuppressed } from '@/lib/reader-tap-guard';
 import {
   ImageIcon, Loader2, Clipboard, Upload, X, Plus, PanelRight, PanelRightClose, TriangleAlert, RefreshCw,
-  CloudDownload, CloudOff,
+  CloudDownload, CloudOff, PanelTopOpen,
 } from 'lucide-react';
 
 /**
@@ -54,6 +60,12 @@ const IMAGE_ACCEPT =
  *  dense page; a request that never settles would leave the spinner up with no
  *  way to retry. Mirrors the mobile image reader (SPEC-090 § Vision pipeline). */
 const OCR_TIMEOUT_MS = 90_000;
+
+/** Immersive chrome geometry (SPEC-085 §6.2), same as the EPUB page. */
+const HEADER_HEIGHT = 57;
+const TOP_CHROME_RESERVE = HEADER_HEIGHT + 32;
+const BOTTOM_CHROME_RESERVE = 41 + 32;
+const SIDEBAR_QUERY = '(min-width: 1024px)';
 
 /** One loaded image and its vision-OCR result (lazy, per selection). */
 interface ImageEntry {
@@ -212,6 +224,8 @@ function clipboardPayloadShape(data: DataTransfer | null): string {
 
 export default function ImageReaderPage() {
   const { l1, l2 } = useLanguage();
+  const { tokenizedText } = useSettingsContext();
+  const { setImmersed } = useReaderChrome();
   const shelf = useShelf();
   const imagesFirstEnable = useFirstEnable('images');
   const t = useT();
@@ -243,6 +257,9 @@ export default function ImageReaderPage() {
   // Standard right-side sidebar: persistent collapsible panel on desktop, sheet on mobile.
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  /** Immersive reader chrome: hidden by default, toggled by tapping blank space. */
+  const [chromeVisible, setChromeVisible] = useState(false);
+  const [windowWidth, setWindowWidth] = useState<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   /** True once the persisted gallery has been loaded. Persisting is a no-op until then. */
   const [initialized, setInitialized] = useState(false);
@@ -364,6 +381,48 @@ export default function ImageReaderPage() {
     () => images.find((im) => im.id === currentId) ?? null,
     [images, currentId],
   );
+  /** The image reader becomes the immersive reader while an image is open. */
+  const readerActive = !!current;
+  const currentTitle = current?.title || current?.name || t('title.image_reader');
+
+  // Hide the global app header while an image is open; the reader renders its
+  // own chrome as overlays, exactly like the EPUB/PDF reader.
+  useEffect(() => {
+    setImmersed(readerActive);
+    return () => setImmersed(false);
+  }, [readerActive, setImmersed]);
+
+  useEffect(() => {
+    if (!readerActive) setChromeVisible(false);
+  }, [readerActive]);
+
+  // The chromeless buttons' right edge follows the reader content column
+  // (SPEC-085 §17.2), so they line up with the per-block action trigger.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const update = () => setWindowWidth(window.innerWidth);
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
+
+  const closeRightMargin = useMemo(() => {
+    const leadingPx = readerLeadingPx(
+      tokenizedText.zoom,
+      tokenizedText.leading ?? READER_DEFAULT_LEADING,
+    );
+    return Math.max(leadingPx, ((windowWidth ?? 0) - CONTENT_CONTAINER_WIDTH) / 2);
+  }, [tokenizedText.zoom, tokenizedText.leading, windowWidth]);
+
+  const toggleChrome = useCallback(() => {
+    if (isReaderTapSuppressed()) return;
+    setChromeVisible(v => !v);
+  }, []);
+
+  const toggleSidebar = useCallback(() => {
+    if (window.matchMedia(SIDEBAR_QUERY).matches) setSidebarOpen(o => !o);
+    else setMobileSidebarOpen(true);
+  }, []);
 
   /** The image whose low-quality warning dialog is open. */
   const confirmEntry = useMemo(
@@ -1379,7 +1438,18 @@ export default function ImageReaderPage() {
   }, [images, remoteImages, shelf.items]);
 
   return (
-    <div className="flex h-[calc(100vh-57px)] flex-col">
+    <div
+      className={`relative flex flex-col overflow-hidden ${
+        readerActive ? 'h-screen w-full' : 'h-[calc(100vh-57px)]'
+      }`}
+      onClick={readerActive ? (event) => {
+        if (isReaderTapSuppressed()) return;
+        if (window.getSelection()?.toString()) return;
+        const target = event.target as HTMLElement | null;
+        if (target?.closest?.('a, button, input, textarea, select, [contenteditable="true"]')) return;
+        toggleChrome();
+      } : undefined}
+    >
       {imagesFirstEnable[0] && (
         <FirstEnablePrompt
           subject="images"
@@ -1395,10 +1465,11 @@ export default function ImageReaderPage() {
           onAnswered={imagesFirstEnable[1]}
         />
       )}
+      {!readerActive && (
       <div className="mx-auto mb-4 flex w-full max-w-7xl items-center gap-3 px-4 pt-6">
         {/* Title — human-readable LLM title, then file name. */}
         <h1 className="min-w-0 flex-1 truncate text-xl font-bold text-foreground">
-          {current?.title || current?.name || t('title.image_reader')}
+          {currentTitle}
         </h1>
         {loaded && (
           <div className="flex items-center gap-1">
@@ -1421,6 +1492,7 @@ export default function ImageReaderPage() {
           </div>
         )}
       </div>
+      )}
 
       {notice && (
         <div className="mx-auto mb-3 flex w-full max-w-7xl items-center gap-2 px-4">
@@ -1595,6 +1667,21 @@ export default function ImageReaderPage() {
                   onPageTranslate={handlePageTranslate}
                   onLemmatize={handleLemmatize}
                   hideModeTabs
+                  immersive
+                  immersiveReserve={{ top: TOP_CHROME_RESERVE, bottom: BOTTOM_CHROME_RESERVE }}
+                  chromeVisible={chromeVisible}
+                  topOverlay={(
+                    <span className="max-w-[85%] truncate text-xs text-muted-foreground">
+                      {current?.title || current?.name || t('title.image_reader')}
+                    </span>
+                  )}
+                  pageInfoOverlay={(page, total, isEstimate) => (
+                    <span className="text-xs text-muted-foreground">
+                      {page}
+                      {total > 0 ? ` / ${isEstimate ? '~' : ''}${total}` : ''}
+                    </span>
+                  )}
+                  onOpenThumbnails={toggleSidebar}
                   askAiStorageKey={currentId ? `lp-ask-ai:image:${currentId}` : undefined}
                 />
               )
@@ -1767,6 +1854,38 @@ export default function ImageReaderPage() {
             </div>
           </Sidebar>
         </div>
+      )}
+
+      {readerActive && (
+        <>
+          <div
+            className={`absolute inset-x-0 top-0 z-30 transition-transform duration-300 ${
+              chromeVisible ? 'translate-y-0' : '-translate-y-full'
+            }`}
+            style={{ pointerEvents: chromeVisible ? 'auto' : 'none' }}
+          >
+            <ReaderChromeProvider immersed={false}>
+              <Header />
+            </ReaderChromeProvider>
+          </div>
+          {!chromeVisible && (
+            <div
+              className="absolute z-40 flex items-center gap-2"
+              style={{ top: (HEADER_HEIGHT - 36) / 2, right: closeRightMargin }}
+            >
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={toggleChrome}
+                aria-label={t('action.show_toolbars')}
+                title={t('action.show_toolbars')}
+              >
+                <PanelTopOpen className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">{t('action.show_toolbars')}</span>
+              </Button>
+            </div>
+          )}
+        </>
       )}
 
       {/* Hidden multi-file picker */}

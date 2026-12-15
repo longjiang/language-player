@@ -705,13 +705,13 @@ sentence-highlighted translation and the draggable splitter (it previously
 used a compact renderer that dropped that wiring). The bottom bar carries a
 **TOC** button (the PDF outline/bookmarks) and a **Thumbnails** button that
 **toggles the sidebar**.
-The top-right reader close control is a `✕` close button; there is no
-top-left thumbnails icon (the header uses a standard sidebar toggle). Web
+The PDF reader uses the shared immersive chrome (SPEC-085; 2026-12-14):
+centered muted file name, muted page counter, Show toolbars + Close, and no
+static title bar; the thumbnails toggle remains in the bottom bar. Web
 rendering: `apps/web/src/lib/pdf-book.ts` + `components/reader/pdf-reader-panel.tsx`.
-Mobile has **no PDF reader**: the standalone PDF screen landed in `64745e95`
-and was rolled back by `a563180a` / `d53a6561`, so there is no
-`lib/pdf-viewer.tsx` and no `components/reader/PdfReaderPanel.tsx` in
-`apps/mobile`. See SPEC-089.
+Mobile implements the same PDF path through the local native PDF module
+(ADR-0061) and `apps/mobile/components/reader/PdfReaderPanel.tsx`; see
+SPEC-089.
 
 ### Image reader (web + mobile)
 The image reader is a **standalone route** (not an epub-bookshelf action),
@@ -725,10 +725,12 @@ clipboard.read`; mobile `expo-clipboard` `getImageAsync`), then shows the
 current image's OCR text in the paginated reader and a **thumbnail sidebar on
 the right** (current image highlighted) that is collapsible like the standard
 shared `Sidebar` (desktop persistent panel + mobile slide-in sheet) — a single
-centered column of large thumbnails with 16px inner padding. Below the last
+centered column of large thumbnails with 16px inner padding. It uses the
+shared immersive chrome (2026-12-14): centered muted title, page counter,
+Show toolbars (no Close), with the thumbnails toggle in the bottom bar. Below the last
 thumbnail the sidebar has a dashed **"add next image"** tile with
 "Select files" and "Paste" buttons; those actions were removed from the title
-bar, which also no longer has a back arrow. The first pasted/dropped/picked
+chrome, which also no longer has a back arrow. The first pasted/dropped/picked
 image is opened by default and OCR'd immediately. The vision prompt asks for
 clean markdown containing **only the text written in the image**, reflowed
 like normal reading: each logical element (paragraph, sentence,

@@ -18,6 +18,16 @@ reader page. The counter, jump and previous/next controls follow the source.
 Reveal the selection when opening thumbnails. Dismiss a slide-in sheet on
 selection, including before presenting the current item's zoom preview.
 
+**Reader chrome (2026-12-14).** The PDF reader on web and mobile now uses the
+EPUB reader's immersive chrome (SPEC-085): the global app header and the bottom
+bar start hidden, a centered muted file name stays in the top reserved strip,
+and a muted page counter stays at the bottom. Chromeless controls at the top
+right are **Show toolbars** and **Close**; tapping blank content toggles the
+chrome. The static title bar and its border are gone, so the thumbnails toggle
+and close live in the chrome (the thumbnails toggle is already in the bottom
+bar). The **image reader** gets the same chrome, except it has no Close button
+(SPEC-090); both readers share one implementation per platform.
+
 ## Overview
 
 The ebook reader (bookshelf + paginated reader) gains two content types:
@@ -245,7 +255,7 @@ Findings that change the plan:
 `Open image` (Reading menu → Image Reader) → paste/drop/pick one or more
 images → `POST /vision` (OCR prompt requesting block-level markdown) →
 `parseMarkdown` / `parseMarkdownBlocks` → shared paginated reader
-(non-immersive session), with a thumbnail rail for multi-image navigation.
+(immersive session), with a thumbnail sidebar for multi-image navigation.
 The first pasted/dropped/picked image is opened by default and OCR'd
 immediately.
 
@@ -313,6 +323,14 @@ Release black screen above). Files are imported through the in-app pickers.
 
 ## Revision
 
+- **Reader chrome matches the EPUB reader (2026-12-14).** The PDF reader no
+  longer renders its own static title bar. It uses the EPUB immersive chrome on
+  web and mobile: centered muted file name, muted page counter, no horizontal
+  border, Show toolbars + Close at the top right, and the bottom bar hidden
+  until the chrome is shown. The image reader follows the same pattern, keeping
+  its documented no-Close rule. A plain page or image is no longer surrounded
+  by permanently visible chrome. Governs § Source navigation; web and mobile
+  share the behavior through their `PaginatedReader`s.
 - **PDF reading position + honest format detection (2026-12-10).** A PDF now
   remembers its page (`EpubMeta.pdfPage`, saved on page open, resumed on open —
   web and mobile) instead of always opening page 1, and the shelf still shows no

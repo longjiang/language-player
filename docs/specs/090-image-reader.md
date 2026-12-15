@@ -166,10 +166,13 @@ paginated reader, with a thumbnail sidebar for multi-image navigation. It is
   full-width thumbnails (each at its own aspect ratio — a tall receipt stays
   tall, as on web), the retrieval indicator, the remove/upload markers and the
   dashed add-next tile. On a narrow screen the sheet **starts closed** and the
-  header's sidebar toggle opens it; from `SIDEBAR_BREAKPOINT` (`LG_BREAKPOINT`,
-  1024 px) up it is a persistent panel that can be collapsed with the same
-  toggle, exactly like the web reader at `lg`. The header shows the title and sidebar toggle. The empty
-  reader shows only the title. Neither state has a back arrow.
+  bottom bar's thumbnails toggle opens it; from `SIDEBAR_BREAKPOINT`
+  (`LG_BREAKPOINT`, 1024 px) up it is a persistent panel that can be collapsed
+  with the same toggle, exactly like the web reader at `lg`. When an image is
+  open the reader uses the EPUB-style immersive chrome (2026-12-14): a centered
+  muted title and page counter around the text, Show toolbars at the top right,
+  and the bottom bar (with the thumbnails toggle) starting hidden. The empty
+  reader keeps its regular title. Neither state has a back arrow.
   **Select images / Paste moved into the add-next tile**, their
   only home on web too. The empty reader still offers both in its placeholder,
   so a gallery with no images is never without a way to add one.
@@ -201,8 +204,10 @@ paginated reader, with a thumbnail sidebar for multi-image navigation. It is
   **current** thumbnail opens the preview.
 - Below the last thumbnail, a dashed **"add next image"** tile holding
   **Select images** and **Paste** buttons.
-- Title bar: title (LLM title → file name) + sidebar toggle. There is **no**
-  back arrow, no select/paste in the title bar (those live in the sidebar), and
+- Reader chrome: title (LLM title → file name) centered and muted, a muted page
+  counter, Show toolbars (no Close) and the bottom-bar thumbnails toggle. The
+  old static title bar and its border are gone (2026-12-14). There is **no**
+  back arrow, no select/paste in the chrome (those live in the sidebar), and
   **no close (×) button** (removed 2026-12-08): it cleared the whole local
   gallery, duplicating each thumbnail's own remove button, and it left shelf
   rows behind so the cleared images came back as online-only cards. Removing
@@ -712,6 +717,13 @@ on the error channel with its error name and message. See § Revision, 2026-12-0
 
 ## Revision
 
+- **Immersive chrome, no Close (2026-12-14).** The image reader adopts the EPUB
+  reader's chrome (SPEC-085) on web and mobile: the global app header and bottom
+  bar start hidden, the title is centered and muted, a muted page counter sits
+  at the bottom, and Show toolbars toggles the chrome. The bottom bar's
+  thumbnails button replaces the old title-bar toggle. The image reader keeps
+  its documented **no Close button** — the PDF reader alone adds Close; leaving
+  the image reader uses the normal back stack. This applies to both apps.
 - **Mobile gets a full-size, zoomable preview (2026-12-10)**: tapping the image
   being read opened nothing on mobile — the picture was only ever visible as a
   sidebar thumbnail, while the PDF reader had had a zoomable preview since
@@ -974,5 +986,6 @@ So the fix is a prompt change (§ *Vision pipeline* step 3) plus the revision bu
 that makes stored text re-read (§ *Cache*). Two limits are recorded rather than
 hidden: a bold-italic word **inside** an already-bold line can still come back as
 plain bold (the model does not attend to the slant in that case — an extra nested
-emphasis instruction was tested and did not change the output), and PDF pages keep
-the PDF `IMAGE_OCR_PROMPT`, so they do not get the emphasis rule.
+emphasis instruction was tested and did not change the output). The PDF prompt
+now gets the same explicit emphasis rule too (2026-12-14); see § Vision
+pipeline step 3 and § Cache.

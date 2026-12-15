@@ -11,7 +11,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PanelRight, RefreshCw, X } from 'lucide-react-native';
+import { RefreshCw, X } from 'lucide-react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { PaginatedReader } from '@/components/reader/PaginatedReader';
 import { Sidebar, useSidebar } from '@/components/ui/sidebar';
@@ -50,7 +50,11 @@ export interface PdfReaderPanelProps {
   initialPage?: number;
   /** Called after a page opens, so the shelf remembers it. */
   onPageChange?: (page: number) => void;
-  onClose: () => void;
+  /** Immersive chrome state owned by the enclosing EPUB reader screen. */
+  chromeVisible: boolean;
+  onToggleChrome: () => void;
+  /** Constant top/bottom strips reserved by the enclosing reader screen. */
+  immersiveReserve: { top: number; bottom: number };
 }
 
 interface FlatOutlineItem {
@@ -73,7 +77,9 @@ export function PdfReaderPanel({
   outline,
   initialPage = 1,
   onPageChange,
-  onClose,
+  chromeVisible,
+  onToggleChrome,
+  immersiveReserve,
 }: PdfReaderPanelProps) {
   const t = useT();
   const { l1Lang, l2Lang } = useLanguage();
@@ -322,6 +328,18 @@ export function PdfReaderPanel({
         firstLineIndent
         onOpenToc={flatOutline.length > 0 ? () => setTocOpen(true) : undefined}
         onOpenThumbnails={sidebar.toggle}
+        immersive
+        immersiveReserve={immersiveReserve}
+        chromeVisible={chromeVisible}
+        onToggleChrome={onToggleChrome}
+        topOverlay={(
+          <Text className="max-w-[85%] text-xs text-muted-foreground" numberOfLines={1}>
+            {fileName}
+          </Text>
+        )}
+        pageInfoOverlay={(page, total) => (
+          <Text className="text-xs text-muted-foreground">{page} / {total}</Text>
+        )}
         // Saved words carry the PDF name + page (web passes the file name as the
         // title; the page is what makes a PDF context useful later).
         ctx={{ readerKind: 'pdf', textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage ?? 1) })}` }}
@@ -332,31 +350,7 @@ export function PdfReaderPanel({
   })();
 
   return (
-    <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
-      {/* Header: title + page, thumbnails toggle, close. Web keeps the same three
-          controls (sidebar toggle + a ✕ that returns to the bookshelf). */}
-      <View className="flex-row items-center gap-2 border-b border-border px-4 py-2">
-        <Text className="min-w-0 flex-1 text-sm font-medium text-foreground" numberOfLines={1}>
-          {fileName} — {t('msg.pdf_page', { page: String(currentPage ?? 1) })}
-        </Text>
-        <Pressable
-          onPress={sidebar.toggle}
-          className="rounded p-1.5 active:bg-muted"
-          accessibilityRole="button"
-          accessibilityLabel={t('action.thumbnails')}
-        >
-          <PanelRight size={18} color={ICON_MUTED} />
-        </Pressable>
-        <Pressable
-          onPress={onClose}
-          className="rounded p-1.5 active:bg-muted"
-          accessibilityRole="button"
-          accessibilityLabel={t('action.close')}
-        >
-          <X size={18} color={ICON_MUTED} />
-        </Pressable>
-      </View>
-
+    <View className="flex-1">
       <View className="min-h-0 flex-1 flex-row">
         <View className="min-w-0 flex-1">{body}</View>
 

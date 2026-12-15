@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo, type JSX } from 'react';
+import { useState, useEffect, useCallback, useMemo, type JSX, type ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useRouter } from 'next/navigation';
@@ -81,6 +81,16 @@ export interface ReaderPanelProps {
    *  Only the notes reader opts in; the web reader shares this panel but not
    *  the student-writing use case. */
   enableCorrectiveFeedback?: boolean;
+  /** Immersive reader chrome (image reader): the bottom bar floats and slides
+   *  away, and the caller reserves constant top/bottom strips. */
+  immersive?: boolean;
+  immersiveReserve?: { top: number; bottom: number };
+  chromeVisible?: boolean;
+  onToggleChrome?: () => void;
+  topOverlay?: ReactNode;
+  pageInfoOverlay?: (page: number, total: number, isEstimate: boolean) => ReactNode;
+  /** Bottom-bar thumbnails toggle (image reader's gallery sidebar). */
+  onOpenThumbnails?: () => void;
 }
 
 export function ReaderPanel({
@@ -104,6 +114,13 @@ export function ReaderPanel({
   onLocationChange,
   askAiStorageKey,
   enableCorrectiveFeedback = false,
+  immersive = false,
+  immersiveReserve,
+  chromeVisible = true,
+  onToggleChrome,
+  topOverlay,
+  pageInfoOverlay,
+  onOpenThumbnails,
 }: ReaderPanelProps) {
   const t = useT();
   const router = useRouter();
@@ -382,6 +399,13 @@ export function ReaderPanel({
           onOpenSearch={openSearch}
           onOpenAskAi={openAskAi}
           onOpenFeedback={enableCorrectiveFeedback ? openFeedback : undefined}
+          onOpenThumbnails={onOpenThumbnails}
+          immersive={immersive}
+          immersiveReserve={immersiveReserve}
+          chromeVisible={chromeVisible}
+          onToggleChrome={onToggleChrome}
+          topOverlay={topOverlay}
+          pageInfoOverlay={pageInfoOverlay}
           onPageTextChange={setCurrentPageText}
           contentClassName="[&_h1]:text-2xl [&_h1]:font-bold [&_h1]:mt-0 [&_h1]:mb-0
             [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:mt-0 [&_h2]:mb-0

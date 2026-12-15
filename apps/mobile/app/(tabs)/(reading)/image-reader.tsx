@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View, Text, ScrollView, ActivityIndicator, Pressable, Image, Linking, AppState, Modal,
+  Animated, View, Text, ScrollView, ActivityIndicator, Pressable, Image, Linking, AppState,
+  Modal, useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFocusEffect } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import { ImageDropTarget, type ImageDrop } from '@/components/reader/ImageDropTarget';
 import * as ImagePicker from 'expo-image-picker';
@@ -15,6 +17,11 @@ import { useResponsive } from '@/hooks/use-responsive';
 import { useEpubPagination } from '@/hooks/use-epub-pagination';
 import { PaginatedReader } from '@/components/reader/PaginatedReader';
 import { ReaderAskAiSheet } from '@/components/reader/ReaderAskAiSheet';
+import { Header } from '@/components/layout/Header';
+import { ReaderChromeProvider, useReaderChrome } from '@/contexts/ReaderChromeContext';
+import { Button, buttonTextClass } from '@/components/ui/button';
+import { CONTENT_CONTAINER_WIDTH, READER_DEFAULT_LEADING, readerLeadingPx } from '@/lib/reader-layout';
+import { isReaderTapSuppressed } from '@/lib/reader-tap-guard';
 import { useReaderTocSearch, ReaderTocSearchOverlays } from '@/components/reader/reader-toc-search';
 import { ShelfFirstEnablePrompt, useFirstEnable } from '@/components/reader/ShelfFirstEnablePrompt';
 import { ContextMenu } from '@/components/ui/context-menu';
@@ -56,7 +63,7 @@ import { subscribeConnectivity } from '@/lib/connectivity';
 import { ICON_MUTED, ICON_ON_PRIMARY } from '@/lib/theme-colors';
 import {
   ImageIcon, Clipboard as ClipboardIcon, X, Camera, Images, FolderOpen, RefreshCw,
-  CloudDownload, CloudOff, TriangleAlert, PanelRight, PanelRightClose, Plus, Upload,
+  CloudDownload, CloudOff, TriangleAlert, PanelRight, PanelRightClose, Plus, Upload, PanelTopOpen,
 } from 'lucide-react-native';
 import { Sidebar, useSidebar } from '@/components/ui/sidebar';
 import { ZoomableImage } from '@/components/reader/ZoomableImage';
@@ -311,7 +318,7 @@ function ShelfImageThumb({
 
 export default function ImageReaderScreen() {
   const { l1Lang, l2Lang } = useLanguage();
-  const { display, updateDisplay, getL2, updateL2 } = useSettingsContext();
+  const { display, tokenizedText, updateDisplay, getL2, updateL2 } = useSettingsContext();
   const t = useT();
   // Translation lines are PER-L2 (`l2[code].display.translation`).
   // Render the new layout before the app-wide settings update finishes.
@@ -324,6 +331,8 @@ export default function ImageReaderScreen() {
   // the word list and My Channels, so the chrome matches the rest of the app.
   const { isWide, sidebarOpen, mobileOpen, setMobileOpen, toggle: toggleSidebar } = useSidebar();
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  const { setImmersed } = useReaderChrome();
   // The account's shelf (SPEC-130): images are uploaded as the downscaled OCR
   // copy, with the OCR markdown, so another device does not pay for /vision.
   const shelf = useShelf();
@@ -339,6 +348,16 @@ export default function ImageReaderScreen() {
    *  can be previewed (tapping another thumbnail selects it — web parity). */
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** Immersive reader chrome: hidden by default, toggled by tapping blank space. */
+  const [chromeVisible, setChromeVisible] = useState(false);
+  const topChromeTranslateY = useRef(new Animated.Value(-160)).current;
+  useEffect(() => {
+    Animated.timing(topChromeTranslateY, {
+      toValue: chromeVisible ? 0 : -160,
+      duration: 250,
+      useNativeDriver: true,
+    }).start();
+  }, [chromeVisible, topChromeTranslateY]);
   /** Untranslated reason the last shelf sync failed (`HTTP 413 — file_too_large
    *  · uploading the bytes`), rendered under `msg.sync_failed`. A Release build
    *  prints nothing else, so this line is what makes a report actionable
@@ -378,6 +397,35 @@ export default function ImageReaderScreen() {
     () => images.find((im) => im.id === currentId) ?? null,
     [images, currentId],
   );
+  /** The image reader becomes the immersive reader while an image is open. */
+  const readerActive = !!current;
+  const currentTitle = current?.title || current?.name || t('title.image_reader');
+
+  useFocusEffect(
+    useCallback(() => {
+      setImmersed(readerActive);
+      return () => setImmersed(false);
+    }, [readerActive, setImmersed]),
+  );
+
+  useEffect(() => {
+    if (!readerActive) setChromeVisible(false);
+  }, [readerActive]);
+
+  // The chromeless "show toolbars" button's right edge follows the reader
+  // content column (SPEC-085 §17.2), so it lines up with the action trigger.
+  const chromeRightMargin = useMemo(() => {
+    const leadingPx = readerLeadingPx(
+      tokenizedText.zoom,
+      tokenizedText.leading ?? READER_DEFAULT_LEADING,
+    );
+    return Math.max(leadingPx, (windowWidth - CONTENT_CONTAINER_WIDTH) / 2);
+  }, [tokenizedText.zoom, tokenizedText.leading, windowWidth]);
+
+  const toggleChrome = useCallback(() => {
+    if (isReaderTapSuppressed()) return;
+    setChromeVisible(v => !v);
+  }, []);
 
   /** Ids with an OCR request in flight. The `converting` flag lives in state
    *  (and in the `imagesRef` mirror, which lags a render behind), so a tap on a
@@ -1785,9 +1833,10 @@ export default function ImageReaderScreen() {
           </Pressable>
         </View>
       )}
+      {!readerActive && (
       <View className="flex-row items-center gap-2 border-b border-border px-4 py-3">
         <Text numberOfLines={1} className="flex-1 text-lg font-bold text-foreground">
-          {current?.title || current?.name || t('title.image_reader')}
+          {currentTitle}
         </Text>
         {/* Sidebar toggle (web parity § Sidebar): opens the slide-in sheet on a
             narrow screen, collapses the persistent panel on a wide one. Selecting
@@ -1808,6 +1857,7 @@ export default function ImageReaderScreen() {
             : <PanelRight size={20} color={ICON_MUTED} />}
         </Pressable>
       </View>
+      )}
 
       {notice && (
         <View className="px-4 py-2">
@@ -1931,7 +1981,20 @@ export default function ImageReaderScreen() {
               onOpenLink={handleOpenLink}
               onOpenSearch={tocSearch.openSearch}
               onOpenAskAi={() => setAskAiOpen(true)}
+              onOpenThumbnails={toggleSidebar}
               onPageTextChange={setCurrentPageText}
+              immersive
+              immersiveReserve={{ top: insets.top + 89, bottom: 59 + insets.bottom }}
+              chromeVisible={chromeVisible}
+              onToggleChrome={toggleChrome}
+              topOverlay={(
+                <Text className="max-w-[85%] text-xs text-muted-foreground" numberOfLines={1}>
+                  {current?.title || current?.name || t('title.image_reader')}
+                </Text>
+              )}
+              pageInfoOverlay={(page, total) => (
+                <Text className="text-xs text-muted-foreground">{page} / {total}</Text>
+              )}
               // Saved words carry the OCR `# title` (web parity: apps/web
               // image-reader passes `title || name || Image Reader`).
               ctx={{ readerKind: 'image', textTitle: current?.title || current?.name || t('title.image_reader') }}
@@ -2076,6 +2139,37 @@ export default function ImageReaderScreen() {
         searchQuery={tocSearch.searchQuery}
         searchNonce={tocSearch.searchNonce}
       />
+
+      {readerActive && (
+        <>
+          <Animated.View
+            pointerEvents={chromeVisible ? 'auto' : 'none'}
+            className="absolute inset-x-0 top-0 z-30"
+            style={{ transform: [{ translateY: topChromeTranslateY }] }}
+          >
+            <ReaderChromeProvider immersed={false}>
+              <Header />
+            </ReaderChromeProvider>
+          </Animated.View>
+          {!chromeVisible && (
+            <View
+              className="absolute z-40 flex-row items-center gap-2"
+              style={{ top: (insets.top + 57) / 2 - 18, right: chromeRightMargin }}
+            >
+              <Button
+                onPress={toggleChrome}
+                variant="outline"
+                size="sm"
+                accessibilityRole="button"
+                accessibilityLabel={t('action.show_toolbars')}
+              >
+                <PanelTopOpen size={14} color={ICON_MUTED} />
+                {isMd && <Text className={buttonTextClass('outline')}>{t('action.show_toolbars')}</Text>}
+              </Button>
+            </View>
+          )}
+        </>
+      )}
     </View>
   );
 }

@@ -649,3 +649,14 @@ profile and reloading `/[l1]/[l2]/epub`:
    overwriting a list it could not read, the library still intact afterwards) is
    pinned by unit tests against a mocked AsyncStorage; the UI paths are
    typechecked and reviewed but **not** verified on a device/simulator.
+
+## 19. Revision (2026-12-14) — PDF and image readers share the chrome
+
+The PDF reader (SPEC-089) and the image reader (SPEC-090) now use the same
+immersive chrome defined here, on web and mobile: the global header and bottom
+bar start hidden, a centered muted title and a muted page counter stay visible,
+tapping blank content toggles the chrome, and Show toolbars is the top-right
+chromeless control. The PDF reader adds Close; the image reader deliberately
+does not (SPEC-090 § Sidebar). Their old static title bars and the border line
+under them are removed, and the image reader's thumbnail toggle moves into the
+bottom bar.

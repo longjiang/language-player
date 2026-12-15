@@ -748,11 +748,12 @@ export default function EpubPage() {
   };
 
   // The book reader is active (book open, cover dismissed, content located).
-  const readerActive =
+  const bookReaderActive =
     epub.openBookId !== null && epub.coverTapped && !!epub.book && !!location;
-  // PDF reader active — a format: 'pdf' entry opened (thumbnails grid + AI
-  // page conversion). Keeps the regular app chrome (non-immersive).
+  // PDF reader active — a format: 'pdf' entry opened. It shares the EPUB
+  // reader's immersive chrome (centered muted title, Show toolbars + Close).
   const pdfActive = !!epub.pdfDoc;
+  const readerActive = bookReaderActive || pdfActive;
 
   // Immerse while the book reader is open — the global app header hides so the
   // book fills the screen; the reader renders its own chrome as overlays.
@@ -874,59 +875,57 @@ export default function EpubPage() {
               the muted chapter title / page count, so toggling the chrome
               never reflows the book. */}
           <div className="flex min-h-0 flex-1 flex-col">
-            <EpubReaderPanel
-              key={epub.openBookId}
-              book={epub.book!}
-              location={location!}
-              jumpNonce={jumpNonce}
-              l2={l2} l1={l1}
-              ctx={ctx}
-              highlight={highlight}
-              onHighlightDismiss={() => setHighlight(null)}
-              onLemmatize={handleLemmatize}
-              onPageTranslate={handlePageTranslate}
-              onLocationChange={handleLocationChange}
-              onOpenLink={handleOpenLink}
-              immersive
-              immersiveReserve={{ top: TOP_CHROME_RESERVE, bottom: BOTTOM_CHROME_RESERVE }}
-              chromeVisible={chromeVisible}
-              onOpenToc={epub.toc.length > 0 ? () => setTocOpen(true) : undefined}
-              onOpenSearch={() => setSearchOpen(true)}
-              onOpenAskAi={() => setAskAiOpen(true)}
-              onPageTextChange={setCurrentPageText}
-              topOverlay={
-                <span className="max-w-[85%] truncate text-xs text-muted-foreground">
-                  {chapterLabel || epub.fileName || t('title.epub_reader')}
-                </span>
-              }
-              pageInfoOverlay={(page, total, isEstimate) => (
-                <span className="text-xs text-muted-foreground">
-                  {page}
-                  {total > 0 ? ` / ${isEstimate ? '~' : ''}${total}` : ''}
-                </span>
-              )}
-              onPageChange={(page) => setCurrentPage(page)}
-            />
-          </div>
-        </>
-      ) : pdfActive ? (
-        /* ── PDF reader — thumbnails grid + AI page conversion ── */
-        <>
-          <div className="flex min-h-0 flex-1 flex-col">
-            <PdfReaderPanel
-              data={epub.pdfDoc!.data}
-              pageCount={epub.pdfDoc!.pageCount}
-              outline={epub.pdfDoc!.outline}
-              fileName={epub.fileName ?? 'book.pdf'}
-              initialPage={epub.pdfDoc!.page}
-              onPageChange={(page) => { void epub.savePdfPage(page); }}
-              l1={l1}
-              l2={l2}
-              ctx={ctx}
-              onLemmatize={handleLemmatize}
-              onPageTranslate={handlePageTranslate}
-              onClose={handleClose}
-            />
+            {pdfActive ? (
+              <PdfReaderPanel
+                data={epub.pdfDoc!.data}
+                pageCount={epub.pdfDoc!.pageCount}
+                outline={epub.pdfDoc!.outline}
+                fileName={epub.fileName ?? 'book.pdf'}
+                initialPage={epub.pdfDoc!.page}
+                onPageChange={(page) => { void epub.savePdfPage(page); }}
+                l1={l1}
+                l2={l2}
+                ctx={ctx}
+                onLemmatize={handleLemmatize}
+                onPageTranslate={handlePageTranslate}
+                chromeVisible={chromeVisible}
+                immersiveReserve={{ top: TOP_CHROME_RESERVE, bottom: BOTTOM_CHROME_RESERVE }}
+              />
+            ) : (
+              <EpubReaderPanel
+                key={epub.openBookId}
+                book={epub.book!}
+                location={location!}
+                jumpNonce={jumpNonce}
+                l2={l2} l1={l1}
+                ctx={ctx}
+                highlight={highlight}
+                onHighlightDismiss={() => setHighlight(null)}
+                onLemmatize={handleLemmatize}
+                onPageTranslate={handlePageTranslate}
+                onLocationChange={handleLocationChange}
+                onOpenLink={handleOpenLink}
+                immersive
+                immersiveReserve={{ top: TOP_CHROME_RESERVE, bottom: BOTTOM_CHROME_RESERVE }}
+                chromeVisible={chromeVisible}
+                onOpenToc={epub.toc.length > 0 ? () => setTocOpen(true) : undefined}
+                onOpenSearch={() => setSearchOpen(true)}
+                onOpenAskAi={() => setAskAiOpen(true)}
+                onPageTextChange={setCurrentPageText}
+                topOverlay={
+                  <span className="max-w-[85%] truncate text-xs text-muted-foreground">
+                    {chapterLabel || epub.fileName || t('title.epub_reader')}
+                  </span>
+                }
+                pageInfoOverlay={(page, total, isEstimate) => (
+                  <span className="text-xs text-muted-foreground">
+                    {page}
+                    {total > 0 ? ` / ${isEstimate ? '~' : ''}${total}` : ''}
+                  </span>
+                )}
+                onPageChange={(page) => setCurrentPage(page)}
+              />
+            )}
           </div>
         </>
       ) : (

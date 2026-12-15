@@ -826,29 +826,24 @@ export default function EpubReaderScreen() {
     );
   }
 
-  // ── PDF reader (SPEC-089 / ADR-0061) ──
-  // A format:'pdf' entry has no whole-book block stream: the panel converts one
-  // page at a time, so it replaces the EPUB paginated reader entirely (web does
-  // the same inside its EPUB page).
-  if (epub.pdfDoc) {
-    return (
-      <PdfReaderPanel
-        uri={epub.pdfDoc.uri}
-        fileName={epub.pdfDoc.fileName}
-        pageCount={epub.pdfDoc.pageCount}
-        outline={epub.pdfDoc.outline}
-        initialPage={epub.pdfDoc.initialPage}
-        onPageChange={(page) => { void epub.savePdfPage(page); }}
-        onClose={handleClose}
-      />
-    );
-  }
-
-  // ── Reader ──
+  // ── Reader (EPUB or PDF, sharing one immersive chrome) ──
   return (
     <View className="flex-1 bg-background">
       <View className="flex-1">
-        <PaginatedReader
+        {epub.pdfDoc ? (
+          <PdfReaderPanel
+            uri={epub.pdfDoc.uri}
+            fileName={epub.pdfDoc.fileName}
+            pageCount={epub.pdfDoc.pageCount}
+            outline={epub.pdfDoc.outline}
+            initialPage={epub.pdfDoc.initialPage}
+            onPageChange={(page) => { void epub.savePdfPage(page); }}
+            chromeVisible={chromeVisible}
+            onToggleChrome={toggleChrome}
+            immersiveReserve={{ top: TOP_CHROME_RESERVE, bottom: BOTTOM_CHROME_RESERVE }}
+          />
+        ) : (
+          <PaginatedReader
           blocks={pagination.blocks}
           visibleBlocks={pagination.visibleBlocks}
           page={pagination.page}
@@ -916,7 +911,8 @@ export default function EpubReaderScreen() {
           pageInfoOverlay={(page, total) => (
             <Text className="text-xs text-muted-foreground">{page} / {total}</Text>
           )}
-        />
+          />
+        )}
       </View>
 
       {/* Top chrome: the app header (logo, cloud, search…) — hidden by
