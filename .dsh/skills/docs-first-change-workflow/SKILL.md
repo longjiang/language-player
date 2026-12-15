@@ -43,6 +43,18 @@ Record the verdict per document: **consistent**, **contradicts**, or **silent**.
 Carry the exact file path (and section/line) into the next step and into your
 report to the user.
 
+### 1.1 Web/mobile parity is mandatory
+
+Every feature, fix, and user-visible behavior change applies to **both web and
+mobile**, even when the request or screenshot names only one platform. Treat a
+change that lands on only one app as incomplete. Check the equivalent route,
+component, hook, and shared package on the other platform, then implement the
+matching behavior — using shared code when the platforms share a module. The
+implementation may differ (DOM vs. React Native), but the observable behavior
+and acceptance criteria must match. A deliberate platform difference is allowed
+only when it is documented and approved in the governing spec/ADR, and it must
+be called out in the final report. Never silently defer the second platform.
+
 ## 2. Surface contradictions and gaps explicitly
 
 ### 2.1 If the requested change contradicts documentation — warn before implementing
@@ -203,6 +215,7 @@ fixes it, unless it is generally useful at `LOG_LEVEL=3`.
 - [ ] Contradictions surfaced, or the documentation gap proposed and approved
 - [ ] Clarifying questions answered (batched, with defaults)
 - [ ] Work split into task items — confirmed if the user did not list them
+- [ ] Web/mobile parity implemented and verified on both apps
 - [ ] Per item: implement → checks → platform tests → doc update → commit → report hash
 - [ ] Diagnostics: logging added → logs requested with exact repro → problem
       confirmed → fixed → same logs re-checked
@@ -212,6 +225,8 @@ fixes it, unless it is generally useful at `LOG_LEVEL=3`.
 - Documents consulted, with paths.
 - Consistency verdict: consistent / contradicted (resolved how) / undocumented
   (what was added).
+- Web/mobile parity: what changed on each platform, and any approved platform
+  difference.
 - Platform tests performed, target, observed results, and any gaps.
 - Commits: hash + subject, one per task item.
 - Open questions, deviations, and known gaps.
