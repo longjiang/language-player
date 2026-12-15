@@ -443,7 +443,30 @@ saved-word migration is involved.
 
 **Store record:** App Store Connect app ID `6520385296` · bundle ID
 `ca.zerotohero.go` · full build/QA/upload details in [SPEC-048 § 3](../specs/048-mobile-release-plan.md) ·
-**last upload:** 3.21.1 build 47 → App Store Connect / TestFlight, **internal
+**last upload:** 3.22.0 build 48 → App Store Connect / TestFlight, **internal
+testing only** (uploaded 2026-12-15 from `b7ae8decf` — code commit `712172d35`:
+the PDF reader's right-side thumbnails sidebar is replaced by a bottom page
+carousel toggled by Show pages, with the current page highlighted and centered
+and Show pages/Refresh labels shown only when space allows, and the image
+reader's home is now a masonry shelf of image tiles with a dashed drop/upload
+block last, opening a tile into the reader and Close returning to the shelf
+with no carousel or Show pages button; web and mobile parity plus docs and
+translations; minor bump from 3.21.1; native projects reused from b47 with
+`Info.plist` and `android/app/build.gradle` synced to 3.22.0 (48) — no prebuild
+or `pod install`; archive reported the known Xcode 27 `ExpoModulesJSI` false
+positive, archive verified complete and exported cleanly) ·
+**b48 tester note:** en-CA and en-US `betaBuildLocalizations.whatsNew` set and
+read back through the App Store Connect API (2026-12-15, 901 chars each, sha256
+`ddb0834b…`, byte-identical); release-note copy covering the PDF page carousel
+and image shelf home and what to test — the internal-only scope is recorded here
+and in the ledger, not in the tester-facing note ·
+**internal-only release:** b43, b44, b45, b46, b47 and b48 were **not** added to
+the external group *Language Player Public Testers* and have **no** Beta App
+Review submissions (all `externalBuildState = READY_FOR_BETA_SUBMISSION`);
+internal testers get them automatically through *Zero to Hero Internal Testers*
+(`internalBuildState = IN_BETA_TESTING`). Do not POST an external relationship
+or submit a beta review for an internal-only build ·
+**previous uploads:** 3.21.1 build 47 → App Store Connect / TestFlight, **internal
 testing only** (uploaded 2026-12-14 from `06c1289d2` — five mobile fixes since
 b46: single-line subtitles span the available width and height (portrait band
 grows below the player and the player column scrolls; card chrome removed; the
@@ -462,13 +485,7 @@ compact-tab, menu-dismissal and footnote fixes — at the requester's preference
 it contains **no** "internal-only"/"internal testing" wording (verified against
 both ASC readbacks; the internal-only scope is recorded here and in the ledger,
 not in the tester-facing note) ·
-**internal-only release:** b43, b44, b45, b46 and b47 were **not** added to the
-external group *Language Player Public Testers* and have **no** Beta App Review
-submissions (all `externalBuildState = READY_FOR_BETA_SUBMISSION`); internal
-testers get them automatically through *Zero to Hero Internal Testers*
-(`internalBuildState = IN_BETA_TESTING`). Do not POST an external relationship
-or submit a beta review for an internal-only build ·
-**previous uploads:** 3.21.0 build 46 → App Store Connect / TestFlight, **internal
+3.21.0 build 46 → App Store Connect / TestFlight, **internal
 testing only** (uploaded 2026-12-14 from `e3af6d2c8` — five mobile reader/
 dictionary changes since b45: PDF and image readers navigate by source page or
 gallery position with each page's OCR kept together and sheets dismissed before
@@ -643,18 +660,19 @@ was the public link's build until then. Internal testers also have b42
 (`internalBuildState = IN_BETA_TESTING`; the internal group *Zero to Hero
 Internal Testers* has `hasAccessToAllBuilds = true`, so it includes every build
 automatically and ASC rejects an explicit add with `422`). 3.19.1 build 43,
-3.19.2 build 44, 3.20.0 build 45, 3.21.0 build 46 and 3.21.1 build 47 are
-internal-only — not in the external group and not submitted to Beta App Review
-(checked 2026-12-14 19:43 PT) — so they do not affect the public link ·
+3.19.2 build 44, 3.20.0 build 45, 3.21.0 build 46, 3.21.1 build 47 and
+3.22.0 build 48 are internal-only — not in the external group and not submitted
+to Beta App Review (checked 2026-12-15) — so they do not affect the public
+link ·
 **live:** 3.7.3 build 28 is `READY_FOR_SALE` (checked 2026-11-08;
 `upload.mjs appstore status` lists it alongside 3.7.0). Its binary is the
 2026-10-05 upload, so everything merged after `c44aafd2` is *not* in it —
 3.8.0 (b29) through 3.16.2 (b39) reach the public only when 3.16.2 is approved
 and released; until then those versions are TestFlight-only, as are 3.17.0
 (b40), 3.18.0 (b41), 3.19.0 (b42), 3.19.1 (b43, internal-only), 3.19.2 (b44,
-internal-only rebuild), 3.20.0 (b45, internal-only), 3.21.0 (b46, internal-only)
-and 3.21.1 (b47, internal-only), which will not go public until a later version
-is submitted.
+internal-only rebuild), 3.20.0 (b45, internal-only), 3.21.0 (b46, internal-only),
+3.21.1 (b47, internal-only) and 3.22.0 (b48, internal-only), which will not go
+public until a later version is submitted.
 3.7.0 build 25 was approved earlier (checked 2026-10-01; submitted 2026-09-25,
 review submission `6b81745f`, release type `AFTER_APPROVAL`). Note 3.5.0–3.6.2
 and 3.7.1 (b26), 3.7.2 (b27), 3.8.0 (b29), 3.9.0 (b30), 3.10.0 (b31) and
@@ -1707,4 +1725,3 @@ curl -sS -o /dev/null -w "%{http_code}\n" https://language-player-admin.netlify.
 Then log in for real and confirm the browser console shows **no CORS error** on
 the first `/admin/users/search` call — that is the step § 11.4 can silently
 break.
-
