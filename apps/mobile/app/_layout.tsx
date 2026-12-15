@@ -87,6 +87,7 @@ import { SubscriptionProvider } from '@/contexts/SubscriptionContext';
 import { UserLibraryProvider } from '@/contexts/UserLibraryContext';
 import { SettingsDialogProvider } from '@/contexts/SettingsDialogContext';
 import { OfflineDictionaryPrompt } from '@/components/dictionary/OfflineDictionaryPrompt';
+import { MenuTapShield } from '@/components/MenuTapShield';
 import '../global.css';
 
 // Suppress all on-screen LogBox notifications. This is intentional for store
@@ -200,6 +201,7 @@ export default function RootLayout() {
                       <SubscriptionProvider>
                       <UserLibraryProvider>
                       <SettingsDialogProvider>
+                      <MenuTapShield>
                       <OfflineDictionaryPrompt />
                       <Stack screenOptions={{ headerShown: false }}>
                         <Stack.Screen name="index" />
@@ -211,10 +213,11 @@ export default function RootLayout() {
                         <Stack.Screen name="go-pro-error" />
                         <Stack.Screen name="go-pro-success" />
                       </Stack>
-                      </SettingsDialogProvider>
                       <PortalHost />
                       <Toast config={toastConfig} topOffset={insets.top + 8} />
                       <TokenizationWorkerHost />
+                      </MenuTapShield>
+                      </SettingsDialogProvider>
                       </UserLibraryProvider>
                       </SubscriptionProvider>
                     </VideoPlayerProvider>

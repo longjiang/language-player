@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, type PressableProps } from 'react-native';
+import type { PressableProps } from 'react-native';
+import { Pressable } from '@/components/ui/pressable';
 import { cn } from '@/lib/utils';
 
 /**

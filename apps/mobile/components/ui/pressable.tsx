@@ -1,5 +1,6 @@
 import React, { forwardRef } from 'react';
 import { Pressable as RNPressable, type PressableProps, type View } from 'react-native';
+import { isNativeMenuTapSuppressed } from '@/lib/menu-tap-guard';
 
 /**
  * App-wide Pressable with a default pressed state.
@@ -11,7 +12,7 @@ import { Pressable as RNPressable, type PressableProps, type View } from 'react-
  * own pressed feedback (`active:` class or a style function).
  */
 export const Pressable = forwardRef<View, PressableProps>(function Pressable(
-  { className, style, ...props },
+  { className, style, onPress, ...props },
   ref,
 ) {
   const hasOwnFeedback =
@@ -20,5 +21,13 @@ export const Pressable = forwardRef<View, PressableProps>(function Pressable(
   const mergedClassName = hasOwnFeedback
     ? className
     : `${className ?? ''} active:opacity-70`.trim();
-  return <RNPressable ref={ref} className={mergedClassName} style={style} {...props} />;
+  // Defense in depth for the native-menu dismissal tap (react-native#58983)
+  // alongside the root MenuTapShield.
+  const guardedOnPress = onPress
+    ? (event: Parameters<NonNullable<PressableProps['onPress']>>[0]) => {
+        if (isNativeMenuTapSuppressed()) return;
+        onPress(event);
+      }
+    : undefined;
+  return <RNPressable ref={ref} className={mergedClassName} style={style} {...props} onPress={guardedOnPress} />;
 });

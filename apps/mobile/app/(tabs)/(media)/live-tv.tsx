@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { View, Text, FlatList, ActivityIndicator, Image } from 'react-native';
-import { MenuView } from '@react-native-menu/menu';
+import { MenuView } from '@/components/ui/menu-view';
 import { Pressable } from '@/components/ui/pressable';
 import { Button } from '@/components/ui/button';
 import { SearchBar } from '@/components/ui/search-bar';

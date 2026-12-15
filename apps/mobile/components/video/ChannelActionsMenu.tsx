@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { Platform } from 'react-native';
-import { MenuView } from '@react-native-menu/menu';
+import { MenuView } from '@/components/ui/menu-view';
 import { MoreVertical } from 'lucide-react-native';
 import type { YouTubeVideo } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';

@@ -3,7 +3,7 @@ import React, { useState, useCallback } from 'react';
 import {
   View, Text, Modal, ActivityIndicator, Alert, Platform,
 } from 'react-native';
-import { MenuView } from '@react-native-menu/menu';
+import { MenuView } from '@/components/ui/menu-view';
 import { Pressable } from '@/components/ui/pressable';
 import { Button } from '@/components/ui/button';
 import * as Clipboard from 'expo-clipboard';

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text } from 'react-native';
-import { MenuView } from '@react-native-menu/menu';
+import { MenuView } from '@/components/ui/menu-view';
 import { Pressable } from '@/components/ui/pressable';
 import * as Speech from 'expo-speech';
 import { getInstalledVoices } from '@/lib/device-voices';

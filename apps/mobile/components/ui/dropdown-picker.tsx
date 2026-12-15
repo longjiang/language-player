@@ -1,6 +1,6 @@
 import React from 'react';
 import { Text } from 'react-native';
-import { MenuView } from '@react-native-menu/menu';
+import { MenuView } from '@/components/ui/menu-view';
 import { ChevronDown } from 'lucide-react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { ICON_MUTED } from '@/lib/theme-colors';

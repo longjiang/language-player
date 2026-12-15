@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { Text, Platform } from 'react-native';
-import { MenuView } from '@react-native-menu/menu';
+import { MenuView } from '@/components/ui/menu-view';
 import { Pressable } from '@/components/ui/pressable';
 import { router } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';

@@ -336,7 +336,7 @@ Each migrated component must handle:
 
 ### Mobile
 - [ ] **LanguageSwitcher**: Tap L2 button → picker opens as modal; swipe down / back button → dismisses; doesn't clip at screen edges
-- [ ] **UserMenu**: Tap avatar → menu opens; tap outside → closes; back button → closes
+- [ ] **UserMenu**: Tap avatar → menu opens; tap outside → closes; back button → closes; the dismissing tap must not activate the control underneath (2026-12-14)
 - [ ] **DictionaryPopup**: Tap word → popup opens; doesn't render offscreen; tap backdrop → closes
 - [ ] **SubsSearchResults modal**: Opens as page sheet; swipe down → dismisses; back button → dismisses
 - [ ] **TabbedPanel**: Swipe between tabs; tab labels don't overflow; active indicator animates
@@ -357,3 +357,22 @@ Each migrated component must handle:
 8. **Mobile Phase 2.3** — Switch (settings toggles)
 9. **Web Phase 1.4** — HoverCard/Popover (DictionaryPopup — evaluate which primitive fits)
 10. **Mobile Phase 2.5** — Drawer (HamburgerDrawer — evaluate approach)
+
+---
+
+## Revision (2026-12-14) — Native menu dismissal taps are swallowed
+
+On iOS 26/27 the tap that dismisses a native `UIMenu` is also delivered to the
+React Native view under the finger (react-native#58983): closing the user menu
+over the Explore grid could both close the menu and start the video card
+underneath.
+
+All mobile native menus now go through `components/ui/menu-view.tsx`, a thin
+wrapper over `@react-native-menu/menu`'s `MenuView` that reports
+open/close to `lib/menu-tap-guard.ts`. While a native menu is open — and for a
+400 ms window after it closes — `components/MenuTapShield.tsx` claims starter
+touches at the app root, and the shared `ui/pressable` ignores `onPress`.
+The native menu itself is above this tree, so its own items still work.
+
+This applies to every native menu surface (user menu, nav dropdowns, context
+menus, pickers), not just the one that was reported.
