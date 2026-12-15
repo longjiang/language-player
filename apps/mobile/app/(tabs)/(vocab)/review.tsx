@@ -69,6 +69,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Bookmark, Compass, CheckCircle2, BookOpen, RefreshCw, Brain, ListChecks, Keyboard, ChevronDown, Shuffle, Blocks, Copy, Check } from 'lucide-react-native';
 import { MenuView } from '@/components/ui/menu-view';
 import { SavedWordSource } from '@/components/dictionary/SavedWordSource';
+import { FootnoteRuns, FootnoteText } from '@/components/FootnoteText';
 import { DictionaryEntryTabs } from '@/components/dictionary/DictionaryEntryTabs';
 import { TokenizedText } from '@/components/TokenizedText';
 import { TextActionMenu } from '@/components/TextActionMenu';
@@ -237,10 +238,10 @@ function ReviewTranslationMarkdown({ text }: { text: string }) {
       {parts.map((part, i) =>
         part.startsWith('**') && part.endsWith('**') && part.length > 4 ? (
           <Text key={i} className="font-semibold text-primary">
-            {part.slice(2, -2)}
+            <FootnoteRuns text={part.slice(2, -2)} />
           </Text>
         ) : (
-          <Text key={i}>{part}</Text>
+          <FootnoteRuns key={i} text={part} />
         ),
       )}
     </Text>
@@ -2410,17 +2411,17 @@ export default function ReviewScreen() {
                     // target word (server ensures the word itself never
                     // appears). Plain text — do not markdown-render or bold.
                     <View className="mt-2 border-t border-border pt-2">
-                      <Text className="text-xs leading-relaxed text-muted-foreground">
+                      <FootnoteText className="text-xs leading-relaxed text-muted-foreground">
                         {contextTranslation}
-                      </Text>
+                      </FootnoteText>
                     </View>
                   ) : null
                 ) : (displayInstance.context.translation || contextTranslation) ? (
                   <View className="mt-2 border-t border-border pt-2">
                     {displayInstance.context.translation ? (
-                      <Text className="text-xs leading-relaxed text-muted-foreground">
+                      <FootnoteText className="text-xs leading-relaxed text-muted-foreground">
                         {displayInstance.context.translation}
-                      </Text>
+                      </FootnoteText>
                     ) : (
                       <ReviewTranslationMarkdown text={contextTranslation ?? ''} />
                     )}

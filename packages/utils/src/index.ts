@@ -145,7 +145,8 @@ export type {
   SearchFormGroups,
 } from './search-terms';
 export type { SentenceSegment, SubtitleContext } from './sentence';
-export { splitFootnotes, stripFootnoteSuffix } from './split-footnotes';
+export { splitFootnoteText, splitFootnotes, stripFootnoteSuffix } from './split-footnotes';
+export type { FootnoteTextRun } from './split-footnotes';
 export { mergePhraseTokens } from './merge-phrase-tokens';
 export { splitPhraseTokens, type SplitPhraseTokensResult } from './split-phrase-tokens';
 export {

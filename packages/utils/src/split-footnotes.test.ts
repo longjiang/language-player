@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { splitFootnotes, stripFootnoteSuffix } from './split-footnotes';
+import { splitFootnoteText, splitFootnotes, stripFootnoteSuffix } from './split-footnotes';
 import { mergePhraseTokens } from './merge-phrase-tokens';
 
 const word = (text: string, lemma = text) => ({ text, lemmas: [{ lemma }] });
@@ -27,4 +27,21 @@ it('gives the lookup the word without the attached reference', () => {
   expect(stripFootnoteSuffix('traviesos¹⁸.')).toBe('traviesos');
   expect(stripFootnoteSuffix('B1')).toBe('B1');
   expect(stripFootnoteSuffix('¹²')).toBe('¹²');
+});
+
+it('splits superscript footnote runs out of plain text', () => {
+  expect(splitFootnoteText('人²⁷。')).toEqual([
+    { text: '人', footnote: false },
+    { text: '²⁷', footnote: true },
+    { text: '。', footnote: false },
+  ]);
+  expect(splitFootnoteText('raptaban¹² y violaban¹³')).toEqual([
+    { text: 'raptaban', footnote: false },
+    { text: '¹²', footnote: true },
+    { text: ' y violaban', footnote: false },
+    { text: '¹³', footnote: true },
+  ]);
+  expect(splitFootnoteText('plain')).toEqual([{ text: 'plain', footnote: false }]);
+  expect(splitFootnoteText('¹²')).toEqual([{ text: '¹²', footnote: true }]);
+  expect(splitFootnoteText('')).toEqual([]);
 });

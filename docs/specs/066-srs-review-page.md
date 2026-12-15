@@ -771,6 +771,10 @@ previously required both fields and dropped the title, showing the date alone
 - On-the-fly translations render the server's `**bold**` marker in primary
   color inside the sentence; saved translations render as plain text (web
   parity). The manual prepend/echo-strip behavior was removed (2026-08-11).
+- Superscript footnote runs in the translation (for example `²⁷`) render as
+  one explicit system-font run on mobile, so iOS does not draw the digits
+  from different fallback fonts when the marker sits in CJK text. This
+  applies to saved, on-the-fly, and same-language rephrasing translations.
 
 **Same-language pairs (L1 == L2, 2026-09-xx).** When the learner's L1 and L2 are
 the same language — `baseCode(l1.code) === baseCode(l2.code)`, so `zh` /

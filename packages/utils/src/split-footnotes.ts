@@ -3,6 +3,31 @@ import type { LemmatizedToken } from '@langplayer/shared';
 // OCR and cached tokenizer output can attach a footnote and even the
 // following full stop to a word. Preserve every character and offset.
 const suffix = /([⁰¹²³⁴⁵⁶⁷⁸⁹]+\p{P}*)$/u;
+const superscriptRun = /[⁰¹²³⁴⁵⁶⁷⁸⁹]+/gu;
+
+export type FootnoteTextRun = {
+  text: string;
+  footnote: boolean;
+};
+
+/**
+ * Split plain text (for example a saved translation) at contiguous
+ * superscript footnote runs, preserving every character. Renderers use this
+ * to give the marker digits one explicit font instead of letting the platform
+ * choose a different fallback font for each Unicode superscript block.
+ */
+export function splitFootnoteText(text: string): FootnoteTextRun[] {
+  const runs: FootnoteTextRun[] = [];
+  let cursor = 0;
+  for (const match of text.matchAll(superscriptRun)) {
+    const index = match.index ?? 0;
+    if (index > cursor) runs.push({ text: text.slice(cursor, index), footnote: false });
+    runs.push({ text: match[0], footnote: true });
+    cursor = index + match[0].length;
+  }
+  if (cursor < text.length) runs.push({ text: text.slice(cursor), footnote: false });
+  return runs;
+}
 
 /**
  * The lookup form of a displayed token: drop an attached superscript
