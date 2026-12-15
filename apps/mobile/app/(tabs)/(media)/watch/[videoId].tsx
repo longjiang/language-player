@@ -665,13 +665,14 @@ export default function WatchScreen() {
         <ScrollView
           className={playerColumnScroll}
           // RN's ScrollView base style is flexGrow/flexShrink 1, i.e. it FILLS
-          // its parent unless told otherwise. That is what the wide layouts want,
-          // but the narrow ones replace a content-sized plain View (player, then
-          // the band or the transcript panel below) — there the ScrollView must
-          // stay content-sized or it would eat the panel's height.
-          style={isWide ? undefined : { flexGrow: 0, flexShrink: 0 }}
+          // its parent unless told otherwise. That is what the wide layouts and
+          // narrow subtitles want (subtitles grow with content and the column
+          // scrolls if it exceeds the viewport). Narrow transcript mode keeps
+          // it content-sized or it would eat the transcript panel's height.
+          style={isWide ? undefined : (isSubtitles ? { flex: 1 } : { flexGrow: 0, flexShrink: 0 })}
           contentContainerStyle={subtitlesOverlay ? { flexGrow: 1 } : undefined}
-          scrollEnabled={!isSubtitles && isWide}
+          scrollEnabled={(!isSubtitles && isWide) || (isSubtitles && !isWide)}
+          alwaysBounceVertical={false}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           onLayout={(e) => {

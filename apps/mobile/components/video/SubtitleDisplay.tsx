@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { View, Text, FlatList } from 'react-native';
+import { View, Text, FlatList, ScrollView } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useSettingsContext } from '@/contexts/SettingsContext';
@@ -47,6 +47,11 @@ interface SubtitleDisplayProps {
   singlelineTextScale?: number;
   /** When true (single-line mode), renders transparent/white for an on-video band. */
   overlay?: boolean;
+  /** When true (single-line mode), renders in a fixed-height vertically
+   *  scrollable area. Used by surfaces where growing the subtitle box would
+   *  move the video (the subs-search playback modal). Default false: the band
+   *  grows with its content, letting the watch page use the space below. */
+  singleLineScroll?: boolean;
   /** YouTube id of the video being watched — stored on a word's save context so
    *  the review card can replay the exact scene (web parity: apps/web's
    *  `SubtitleDisplay` passes the same value as `context.youtube_id`). */
@@ -75,7 +80,7 @@ function useSubtitleTap(onWordPress?: () => void, onSeek?: (time: number) => voi
   return { word, seek };
 }
 
-export const SubtitleDisplay = React.memo(function SubtitleDisplay({ lines, activeLineIndex, currentTime, tokenCache, tokenCacheLoaded, onWordPress, onSeekToLine, notes, highlightTerms, defaultLine, singleLine = false, singlelineTextScale = SINGLELINE_TEXT_SCALE, overlay = false, youtubeId, videoTitle }: SubtitleDisplayProps) {
+export const SubtitleDisplay = React.memo(function SubtitleDisplay({ lines, activeLineIndex, currentTime, tokenCache, tokenCacheLoaded, onWordPress, onSeekToLine, notes, highlightTerms, defaultLine, singleLine = false, singlelineTextScale = SINGLELINE_TEXT_SCALE, overlay = false, singleLineScroll = false, youtubeId, videoTitle }: SubtitleDisplayProps) {
   const { l1Lang, l2Lang } = useLanguage();
   const t = useT();
   const tap = useSubtitleTap(onWordPress, onSeekToLine);
@@ -132,6 +137,21 @@ export const SubtitleDisplay = React.memo(function SubtitleDisplay({ lines, acti
   const scroll = useTranscriptAutoScroll<(typeof rows)[number]>(
     singleLine ? -1 : activeLineIndex, rows.length, playback.smoothScroll, youtubeId,
   );
+  // When the caller opts into `singleLineScroll` (the playback modal), the
+  // subtitle scrolls inside a fixed-height area so a long line (or large text
+  // zoom) can never grow the box and move the video. Reset to the top whenever
+  // the shown line changes.
+  const singleLineScrollRef = React.useRef<ScrollView>(null);
+  const singleLineKey = singleLine
+    ? (activeLineIndex >= 0
+        ? lines[activeLineIndex]?.starttime
+        : (defaultLine?.starttime ?? lines[0]?.starttime))
+    : undefined;
+  React.useEffect(() => {
+    if (singleLine && singleLineScroll && !overlay) {
+      singleLineScrollRef.current?.scrollTo({ y: 0, animated: false });
+    }
+  }, [singleLine, singleLineScroll, overlay, singleLineKey]);
 
   // ── Single-line subtitle mode ──
   if (singleLine) {
@@ -157,13 +177,8 @@ export const SubtitleDisplay = React.memo(function SubtitleDisplay({ lines, acti
         : 0;
     }
 
-    return (
-      <View className={overlay ? 'min-h-0' : 'min-h-32 w-full flex-1'}>
-        {/* Active line */}
-        <Pressable
-          className={`${overlay ? '' : 'flex-1'} flex-col justify-start ${overlay ? 'px-0 pt-2 pb-0' : 'pt-4 pb-2'} min-h-0`}
-          onPress={() => { if (shownLine) tap.seek(shownLine.starttime); }}
-        >
+    const activeLineContent = (
+      <>
           {shownLine ? (
             <TextActionMenu
               className={overlay ? undefined : 'w-full'}
@@ -219,7 +234,41 @@ export const SubtitleDisplay = React.memo(function SubtitleDisplay({ lines, acti
           ) : (
             <Text className={`text-sm ${overlay ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>...</Text>
           )}
-        </Pressable>
+      </>
+    );
+
+    const scrollSingleLine = singleLineScroll && !overlay;
+    return (
+      <View className={overlay ? 'min-h-0' : scrollSingleLine ? 'h-32 w-full' : 'min-h-32 w-full'}>
+        {/* Active line */}
+        {overlay ? (
+          <Pressable
+            className="min-h-0 flex-col justify-start px-0 pt-2 pb-0"
+            onPress={() => { if (shownLine) tap.seek(shownLine.starttime); }}
+          >
+            {activeLineContent}
+          </Pressable>
+        ) : scrollSingleLine ? (
+          <ScrollView
+            ref={singleLineScrollRef}
+            className="flex-1 w-full"
+            showsVerticalScrollIndicator
+          >
+            <Pressable
+              className="flex-col justify-start pt-4 pb-2"
+              onPress={() => { if (shownLine) tap.seek(shownLine.starttime); }}
+            >
+              {activeLineContent}
+            </Pressable>
+          </ScrollView>
+        ) : (
+          <Pressable
+            className="flex-col justify-start pt-4 pb-2"
+            onPress={() => { if (shownLine) tap.seek(shownLine.starttime); }}
+          >
+            {activeLineContent}
+          </Pressable>
+        )}
       </View>
     );
   }

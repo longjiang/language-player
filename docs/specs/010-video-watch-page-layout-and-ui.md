@@ -384,7 +384,7 @@ For **local media** (`HTML5Player` on `/local-media`), we'll need to render over
 | Risk | Mitigation |
 |---|---|
 | Iframe blocks pointer events on overlay band (w:h > 1) | Band is narrow and positioned above YouTube controls area; most of the player remains clickable. When w:h ≤ 1, band is not overlaid at all. |
-| Subtitle lines with extreme length | `line-clamp-2` on L2 text; band has `min-h` not fixed `h` so it can grow to 2 lines. |
+| Subtitle lines with extreme length | `line-clamp-2` on L2 text; band has `min-h` not fixed `h` so it can grow to 2 lines. On mobile, the watch-page single-line band grows with its content and the player column scrolls if it exceeds the viewport; the playback modal keeps a fixed-height scrollable band (2026-12-14). |
 | Users don't discover how to switch to transcript mode | `◧` button uses the familiar `PanelRightOpen` icon suggesting "open side panel." Tooltip reads "Show transcript & queue." |
 | Queue navigation lost in subtitles mode | Users must exit to transcript mode to browse the queue. This is intentional — subtitles mode is for focused watching of a single video. |
 | LP-specific controls (line nav, queue nav) hard to find | All five buttons (`⏮ ← → ⏭ ◧`) are in the reduced control bar, always visible in both modes. Keyboard shortcuts work regardless. |
@@ -533,3 +533,20 @@ Mobile single-line subtitles (`apps/mobile/components/video/SubtitleDisplay.tsx`
 The landscape on-video overlay band is unchanged (its translucent
 `bg-black/70` surface is the band itself). Web's narrow band styling is
 unchanged.
+
+## Revision (2026-12-14) — Mobile single-line subtitles use the available space
+
+A long subtitle line plus its translation could overflow the single-line
+subtitle box (the box had a fixed minimum height inside a content-sized modal
+card). The two mobile surfaces differ:
+
+- **Portrait watch page:** the single-line band grows with its content, using
+  the empty space below the player. The player column is a full-height
+  scrollable view in this mode, so content taller than the viewport is still
+  reachable; the top of the player stays fixed at the top of the column.
+- **Subs-search playback modal:** the single-line area keeps a fixed height and
+  scrolls its content vertically, with the scroll position reset whenever the
+  shown line changes. Growing this box would move the video up and down as
+  lines change, so it stays scrollable instead.
+
+The landscape on-video overlay band still grows with its content.

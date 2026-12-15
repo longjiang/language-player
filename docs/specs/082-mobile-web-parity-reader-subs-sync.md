@@ -399,4 +399,8 @@ inset on top of the modal's padding. Now:
 - the single-line subtitle has no card background or top border
   (`SubtitleDisplay.tsx` single-line non-overlay mode); the modal's control row
   keeps its bottom border only in multiline mode;
+- the single-line subtitle area keeps a fixed height and scrolls vertically
+  when the line plus translation overflow, so the modal height and the video
+  position never change from subtitle to subtitle (the portrait watch page,
+  which has room below the player, grows its band with the content instead);
 - the modal keeps its bottom-sheet (narrow) / centered-dialog (md+) placement.

@@ -465,6 +465,7 @@ export function SubsSearchPlaybackModal({
             <View className="w-full">
               <SubtitleDisplay
                 singleLine
+                singleLineScroll
                 singlelineTextScale={1}
                 lines={subtitleInitialLines}
                 activeLineIndex={activeLineIndex}
