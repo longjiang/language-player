@@ -458,7 +458,7 @@ The server already has forward inflection endpoints — `inflect_pattern` (en/fr
 
 | Inflector | Languages | Shape | Covers the reported forms? |
 |---|---|---|---|
-| `pattern` | en, fr, de, es, it, nl | Hand-curated **verb** form sets per language; forward only | **No for Spanish**: the config requests only present + past imperfective (13 forms) — no future, no participle, so it would not generate `omitirán` or `disecada`. German produces `gemacht` but not `gemachte`. |
+| `pattern` | en, fr, de, es, it, nl | Hand-curated **verb** form sets per language; forward only | Spanish now covers present/past imperfect indicative, preterite, future, conditional, present/imperfect subjunctive, imperative and a masculine singular past participle, so `omitirán` is generated; it still does not produce the feminine `disecada`. German produces `gemacht` but not `gemachte`. |
 | `pymorphy2` | ru, uk | Full lexeme (all POS, all forms) | Yes for ru/uk. ru is not a spaCy language; uk’s lemmatization cache is spaCy-generated only |
 | Japanese / Korean | ja, ko | Table-driven verb/adjective conjugation | Not relevant: dedicated tokenizers, not spaCy |
 
@@ -466,7 +466,7 @@ What they are good for in this spec:
 
 - **Cross-check**: where the inflector covers the form, assert `surface ∈ inflect(proposed_lemma)` before a `primary`/`add` is committed. This catches bad table rows and wrong candidate lemmas.
 - **Candidate discovery** where the TSV has no row: build a reverse index from inflector output for the language's verb lexicon and intersect it with the lexicon.
-- **Quality signal, not authority**: pattern's Spanish coverage is deliberately partial and its output is generated, not attested; a mismatch should send the entry to manual review, never auto-reject a correct TSV row.
+- **Quality signal, not authority**: pattern's coverage is still partial (no compound tenses; participles are not gendered) and its output is generated, not attested; a mismatch should send the entry to manual review, never auto-reject a correct TSV row.
 
 What they cannot do:
 
@@ -474,7 +474,19 @@ What they cannot do:
 - They do not cover most of the affected languages: no inflector exists for `ca`, `da`, `el`, `fi`, `hr`, `lt`, `mk`, `no`, `pl`, `pt`, `ro`, `sv`.
 - They are not a runtime component: pattern/pymorphy are too slow and too fragile per token, and the correction file already carries the result.
 
-**How the Spanish grid would be extended (deferred).** `pattern_inflections['es']` is not a conjugation engine; it is a set of *slots* passed to `pattern.es.conjugate`. The current grid requests only PRESENT and PAST imperfective, which is why 13 rows come back. Adding a `FUTURE` block with `(person, number, mood, aspect)` keys would generate `omitirán` (`conjugate(..., tense=FUTURE, person=3, number=PLURAL)` → `omitirán`); the dict values are ignored. Participles are **not** a person/number slot: `conjugate(..., tense=PAST, aspect=PERFECTIVE)` returns the preterite (`disecó`), and `tense=PARTICIPLE` is not supported, so `-ado/-ido` needs a rule/table (including irregulars) or another engine. That is why v1 keeps the TSV as the source and leaves the config extension as a separate improvement for the forms filter.
+**Spanish grid extension (implemented 2026-12-14).** `pattern_inflections['es']`
+is not a conjugation engine; it is a set of *slots* passed to
+`pattern.es.conjugate`. The grid now adds PRETERITE, FUTURE, CONDITIONAL,
+PRESENT SUBJUNCTIVE, IMPERFECT SUBJUNCTIVE, 2sg/2pl IMPERATIVE and a PARTICIPLE
+block, for 46 rows instead of 13. A structured block can separate the table
+label from the pattern tense constant and fix a non-personal field name, which
+keeps the new groups from colliding with the legacy `PRESENT`/`PAST` labels.
+The dict values remain ignored documentation. `conjugate(..., tense=PAST,
+aspect=PERFECTIVE)` yields the preterite, while the past participle comes from
+`PAST` + `PROGRESSIVE`; `pattern.es` gives only the masculine singular
+participle and has no compound/perfect tenses, so `disecada` still comes from
+the TSV rather than the inflector. The inflection cache uses the per-language
+`pattern-v2` namespace for Spanish so existing 13-row entries are not served.
 
 ---
 
@@ -486,7 +498,7 @@ What they cannot do:
 |---|---|---|---|
 | **False replacement** of a valid but rare lemma missing from the lexicon (proper nouns, neologisms, regionalisms) | a surname absent from the TSV | Medium | Skip `PROPN`, `PUNCT`, spaces; only replace when the surface has a table mapping; keep a per-language allowlist; review the F1 report sample |
 | **Participle noise** — adding a verb that is not the intended reading of a lexicalized adjective | es `colorado → colorar`, `pesado → pesar` | Medium | Product decision: show both analyses, adjective first (SPEC-132 already renders groups); restrict `add` to audited entries, not every `-ado` form; measure popup cards per tap |
-| **Inflector mismatch** — treating generated forms as attestation | pattern.es missing future/participles; German missing feminine `gemachte` | Medium | Use inflectors only as an audit cross-check where they cover the form; never auto-reject a TSV row on a mismatch; never use them as the validity lexicon |
+| **Inflector mismatch** — treating generated forms as attestation | pattern.es has no compound tenses or gendered participles; German missing feminine `gemachte` | Medium | Use inflectors only as an audit cross-check where they cover the form; never auto-reject a TSV row on a mismatch; never use them as the validity lexicon |
 | **POS ambiguity regression** — "fixing" a correct POS choice | `como` (SCONJ) vs `comer` | Low if rule enforced | Never override a lemma that is in the lexicon; only F1 replacements are allowed |
 | **`-ido` ambiguity** — participle could be `-er` or `-ir` | `comido→comer`, `vivido→vivir` | Low | Use the table's exact surface mapping, never suffix heuristics |
 | **Model upgrade changes fixtures** | `omitir` added to `lemma_index` in a future model | Medium | Pin fixtures in CI; re-run the audit on upgrade; corrections remain harmless if the engine already produces the right lemma |

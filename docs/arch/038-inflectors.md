@@ -7,7 +7,7 @@
 - **Type**: as-built
 - **Status**: accepted
 - **Created**: 2026-12-11
-- **Last Updated**: 2026-12-11
+- **Last Updated**: 2026-12-14
 - **ROADMAP Phase**: Phase 9 — Backend Consolidation (cross-cutting NLP; dictionary-visible)
 - **Scope**: Flask backend (`zerotohero-python-server/`), Next.js Web (`apps/web/`), React Native Mobile (`apps/mobile/`). Classic (Nuxt) and the archived GO app are reference only.
 - **See also**:
@@ -200,9 +200,14 @@ How the grid is consumed ([`inflect_pattern.py:305`](../../zerotohero-python-ser
 
 1. Look up the language; an unknown code returns the `error` row.
 2. Import the language module (`pattern.en`, `pattern.de`, …).
-3. For every `(tense, key)` in the grid, unpack `(person, number, mood, aspect)`
+3. For every `(table, key)` in the grid, unpack `(person, number, mood, aspect)`
    and call `conjugate(lemma, tense=eval(tense.upper()), person=…,
-   number=eval(number.upper()), mood=eval(mood.upper()), aspect=…)`.
+   number=eval(number.upper()), mood=eval(mood.upper()), aspect=…)`. A
+   structured block (`{"tense": ..., "forms": ..., "field": ...}`) lets the
+   table label differ from the pattern tense constant (e.g.
+   `PRESENT SUBJUNCTIVE` → `tense=PRESENT`) and optionally fixes a row label
+   for a non-personal form (Spanish `PARTICIPLE` / `PAST`); legacy blocks use
+   their key for both table and tense.
 
 Two consequences fall out of that design:
 
@@ -230,18 +235,18 @@ Language coverage is deliberately partial — this is the fact
 | Language | Slots configured | Rows | Consequence |
 |---|---|---|---|
 | en | INFINITIVE 1 + PRESENT 5 + PAST 6 | 12 | no future; participles come from the two `PROGRESSIVE` slots (`going` / `gone`) |
-| es | INFINITIVE **empty** + PRESENT 7 + PAST 6, indicative only | 13 | no future and only a **present** participle (`siendo`), so neither `omitirán` (future) nor `disecada` (past participle) can be generated |
+| es | INFINITIVE **empty** + PRESENT 7 + PAST 6 + PRETERITE 6 + FUTURE 6 + CONDITIONAL 6 + PRESENT SUBJUNCTIVE 6 + IMPERFECT SUBJUNCTIVE 6 + IMPERATIVE 2 + PARTICIPLE 1 | 46 | present/past imperfect indicative, preterite, future, conditional, present and imperfect subjunctive, 2sg/2pl imperative, gerund (`siendo`) and masculine singular past participle (`sido`); no compound/perfect tenses and no gendered participle (`disecada`), so some participle forms still cannot be generated |
 | de | INFINITIVE 1 + PRESENT 16 + PAST 13, including imperative and subjunctive | 30 | participles yes (`machend` / `gemacht`), but no inflected or feminine forms (`gemachte`) |
 | fr | INFINITIVE 1 + PRESENT 22 + PAST 19 + FUTURE 6 (its conditional forms live in PRESENT as a `CONDITIONAL` mood) | 48 | future, conditional and participles |
 | it | INFINITIVE 1 + PRESENT 18 + PAST 19 + FUTURE 6 + CONDITIONAL 6 | 50 | the largest grid of the six |
 | nl | INFINITIVE 1 + PRESENT 7 + PAST 7, indicative only | 15 | present/past plus participles, no future |
 
 The row counts are not affected by the lemma: `inflect('', lang)` returns the same
-12/30/13/48/50/15 rows as a real verb. The two `PROGRESSIVE` rows are the
+12/30/46/48/50/15 rows as a real verb. The two `PROGRESSIVE` rows are the
 participle slots — `PRESENT/PROGRESSIVE` yields the present participle (`going`,
 `machend`) and `PAST/PROGRESSIVE` the past participle (`gone`, `gemacht`).
-Spanish configures only the present one, which is the structural reason it cannot
-produce `disecada`.
+Spanish configures both, but pattern returns only the masculine singular
+participle (`disecado`), not the feminine `disecada`.
 
 `lang` normalization tries the 639-1 dictionary first and falls back to a
 639-3 → 639-1 map, so `lang=deu` and `lang=de` both work; an unknown code falls
@@ -441,7 +446,7 @@ key = f'{inflector_name}/{lang}/{md5(lemma)}'
 
 | Inflector | `inflector_name` | `lang` in the key | Lemma component |
 |---|---|---|---|
-| pattern | `pattern` | normalized 639-1 (`en`) | `md5(lemma)` |
+| pattern | `pattern`; `pattern-v2` for es since 2026-12-14 | normalized 639-1 (`en`) | `md5(lemma)` |
 | pymorphy | `spacy` (legacy name) | whatever the caller sent (`rus`) | `md5(lemma)` |
 | japanese | `japanese` | `jpn` (fixed) | `md5(f"{lemma}|{verb_type or 'godan'}")` |
 | korean | `korean` | `kor` (fixed) | `md5(lemma)` |
@@ -450,9 +455,12 @@ Read path: local disk → shared host → miss (compute) → local write. Prunin
 ([`prune_cache.py`](../../zerotohero-python-server/prune_cache.py)) is
 size-capped and oldest-first, offloading cold entries to the shared host.
 
-**There is no engine version in the key.** A corrected paradigm keeps serving the
-old output until that entry is aged out or deleted by hand. If you fix a
-conjugation rule, plan to purge the affected `cache/inflection/<inflector>/<lang>/`
+**There is no general engine version in the key.** A corrected paradigm keeps
+serving the old output until that entry is aged out or deleted by hand. The
+pattern inflector keeps an explicit per-language `pattern_cache_versions`
+override; Spanish uses `pattern-v2` because its configured grid changed on
+2026-12-14. If you fix a conjugation rule, bump the affected language's version
+or plan to purge the affected `cache/inflection/<inflector>/<lang>/`
 entries — otherwise only new lemmas get the fix.
 
 The `pymorphy` bucket name `spacy` is a historical leftover (the call site passed
@@ -474,6 +482,7 @@ All entries below were reproduced on 2026-12-11 against the current checkout
 | 3 | Japanese い-adjectives (`高い`) get no conjugation | `inflect_adjective()` is implemented but no route calls it | Japanese adjectives |
 | 4 | Russian headers/rows render as raw tags (`VERB`, `ГЛ,несов,…`) | `InflectionTable` translates only `conjugation` | Cosmetic, ru/uk only |
 | 5 | No rate limiting on any `/inflect-*` route | No default `Flask-Limiter` limits, no per-route limit | Cheap lemmas are cache hits; a cold pymorphy request is ~45 ms of CPU |
+| 6 | Spanish has no compound/perfect tenses or gendered past participle | `pattern.es` exposes simple-tense conjugation only; the configured `PROGRESSIVE` past slot returns `-ado/-ido` masculine singular | Spanish Conjugations tab and search terms |
 
 ### Resolved (2026-12-11)
 
