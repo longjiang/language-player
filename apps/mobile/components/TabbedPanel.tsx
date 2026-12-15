@@ -184,7 +184,10 @@ export function TabbedPanel({
                 // container, clipping e.g. "让 DeepSeek 説"). Content-sized tabs
                 // never truncate their label; the chosen mode guarantees the
                 // bar fits.
-                className={`items-center px-2 py-2.5 active:bg-muted ${
+                // Centered vertically inside the stretched tab row: an
+                // icon-only tab is shorter than the active tab's label, so
+                // top-aligned content made the icons sit above the label.
+                className={`items-center justify-center px-2 py-2.5 active:bg-muted ${
                   activeTab === tab.key ? 'border-b-2 border-primary' : ''
                 }`}
               >

@@ -360,6 +360,13 @@ links and per-L2 gating (`requiresTextbook`, `requiresWordList`), and each surfa
 the shared `icon` to its own icon set (SF Symbols in `MenuView`, lucide in the drawer).
 A Study item can no longer exist on one surface and not the other.
 
+**Update 2026-12-14 — collapsed tabs center vertically.** When `TabbedPanel`
+switched from `full` to `compact`, the active tab kept its label while the other
+tabs collapsed to icons. The icon-only tabs were shorter than the labeled tab
+but were top-aligned inside the stretched row, so their icons sat above the
+active label. Tab triggers now vertically center their content
+(`justify-center`), aligning icon-only and labeled tabs on the same center line.
+
 ### Phase 4 — Sidebar and split-layout parity ✅ Implemented
 
 1. Change `SIDEBAR_BREAKPOINT` in `components/ui/sidebar.tsx` from 768 to `LG_BREAKPOINT` (1024).
