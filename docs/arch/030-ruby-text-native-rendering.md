@@ -264,6 +264,9 @@ Today (single source of truth, `apps/mobile/lib/ruby-layout.ts` →
 - `linePitch = baseLeading + readingBand` in ruby mode (`baseLeading`
   otherwise). One formula for every language → consistent ruby spacing
   everywhere.
+- Ruby mode itself requires a phonetics-eligible language
+  (`isPhoneticsEligible(l2Code)`); a suppressed language has no readings, so it
+  uses `baseLeading` and reserves no reading band.
 - The native paragraph pins `min = max = linePitch`; the JS measuring text,
   the plain/loading fallback, and the line grid all use the same `linePitch`
   (no pin/grid divergence — `gridLineHeight` == the pin).

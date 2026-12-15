@@ -16,6 +16,7 @@ import {
 import {
   baseCode,
   buildRuby,
+  isPhoneticsEligible,
   kanaFormsForEntries,
   mergePhraseTokens,
   splitFootnotes,
@@ -385,8 +386,18 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
   const highlightForegroundHex = overlayText ? rubyColors.primaryForeground : rubyColors.highlightForeground;
   const l2Settings = getL2(l2Code);
   const phonetics = l2Settings.tokenSpan.phonetics;
-  const showPhonetics = phoneticsOverride === false ? false : phonetics.show !== false;
-  const replaceWithPhonetics = phoneticsOverride === false ? false : phonetics.show === 'word';
+  // Spanish and every other suppressed language keep a stored phonetics mode
+  // (the default is "ruby") even though the settings UI is hidden for them.
+  // Gate the display mode, not just the reading itself: without this the
+  // layout still enters ruby mode and reserves its reading band above every
+  // line, leaving top-only spacing with no readings to show for it.
+  const phoneticsEligible = isPhoneticsEligible(l2Code);
+  const showPhonetics = phoneticsOverride === false
+    ? false
+    : phoneticsEligible && phonetics.show !== false;
+  const replaceWithPhonetics = phoneticsOverride === false
+    ? false
+    : phoneticsEligible && phonetics.show === 'word';
   const popupEnabled = disablePopup ? false : tokenSettings.enabled;
   const quizMode = modeOverride === undefined ? tokenSettings.mode === 'quiz' : modeOverride === 'quiz';
 

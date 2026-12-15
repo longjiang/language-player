@@ -7,6 +7,7 @@ import { useMemo } from 'react';
 import { Platform } from 'react-native';
 import { useColorScheme } from 'nativewind';
 import { colors, glyphScript } from '@langplayer/shared';
+import { isPhoneticsEligible } from '@langplayer/utils';
 import { semanticColorsForMobile, hslToHex } from '@langplayer/shared';
 import { isNativeRubyActive, isNativeRubyParagraphActive } from '@/components/RubyText';
 
@@ -151,7 +152,11 @@ export function computeRubyLayout(
   const baseLeading = input.lineHeight ?? tokenFontSize;
   const halfLeading = Math.round((baseLeading - tokenFontSize) / 2);
   const rubyPull = Math.max(0, halfLeading - RUBY_READING_GAP);
-  const isRubyMode = input.showPhonetics && input.phoneticsShow === 'ruby';
+  // Suppressed languages have no readings, so they must not enter ruby mode
+  // and reserve a reading band (that empty band is visible top spacing).
+  const isRubyMode = input.showPhonetics
+    && isPhoneticsEligible(l2Code)
+    && input.phoneticsShow === 'ruby';
   const readingBand = Math.round(readingSize * RUBY_READING_BODY_FACTOR) + RUBY_READING_GAP;
   return {
     isRtl,

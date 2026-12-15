@@ -6,13 +6,15 @@ import { computeRubyLayout } from '@/lib/ruby-layout';
 export function stackedTranslationHeight(
   l2Code: string, originalSize: number, factor: number, leading: number, phoneticsShow: string | false,
 ): number {
-  if (phoneticsShow !== 'ruby') return Math.round(originalSize * factor * leading);
+  const plainHeight = Math.round(originalSize * factor * leading);
+  if (phoneticsShow !== 'ruby') return plainHeight;
   const layout = computeRubyLayout(baseCode(l2Code), {
     fontSize: originalSize,
     lineHeight: Math.round(originalSize * leading),
     showPhonetics: true,
     phoneticsShow,
   });
+  if (!layout.isRubyMode) return plainHeight;
   const pitch = isNativeRubyParagraphActive()
     ? layout.linePitch
     : layout.baseLeading + layout.readingSize - layout.rubyPull;

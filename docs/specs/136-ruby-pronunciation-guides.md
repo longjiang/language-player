@@ -95,7 +95,13 @@ The two tables are not exact inverses: a language can be outside `PHONETICS_SUPP
 - **The gate**: `isPhoneticsEligible()` in [`packages/utils/src/language.ts`](../../packages/utils/src/language.ts) returns `false` for the suppressed set.
 - **Web**: `apps/web/src/components/tokenized-text.tsx` resolves the phonetics display to `false` for ineligible languages before any token renders, so no ruby can appear for them.
 - **Mobile reader**: `apps/mobile/components/reader/PaginatedReader.tsx` passes `showPhonetics: isPhoneticsEligible(l2Code)`.
-- **Mobile tokenized text**: `apps/mobile/components/TokenizedText.tsx` does **not** apply the gate today — drift, recorded below.
+- **Mobile tokenized text**: `apps/mobile/components/TokenizedText.tsx` resolves
+  the phonetics display *mode* to off for ineligible languages before layout
+  and rendering (in addition to the reading gate), and
+  `computeRubyLayout()` refuses ruby mode for them. Without the mode gate, a
+  suppressed language keeps the default `ruby` setting, enters ruby layout
+  with no readings, and reserves the reading band above every line as
+  top-only spacing.
 - **Extension**: `apps/chrome-extension/src/transcript-app.tsx` does **not** apply the gate today — same drift.
 - **Settings**: the Phonetics section (mode + "show for" scope) is **hidden**
   when `isPhoneticsEligible(l2Code)` is false — web
@@ -111,7 +117,7 @@ The two tables are not exact inverses: a language can be outside `PHONETICS_SUPP
 1. **Saved Latin-script words got ruby on mobile and in the extension.** *(Resolved 2026-12-09, item 2.)* The saved-entry reading override (ARCH-017) returned the entry's IPA for a language like French, so a saved word such as *portée* got an IPA reading above it on mobile and on both extension surfaces; web already gated. The reading now comes from the shared `rubyReading()` helper (SPEC-136 decision: gated like every other reading), which suppresses it for phonetics-suppressed languages and keeps the dictionary card's bracketed IPA row. [§ Decisions resolved](#decisions-resolved-2026-12-09) · ARCH-017 helper table.
 2. **Hindi was eligible on paper but showed no ruby.** *(Resolved 2026-12-09, items 3–4.)* `hi` is not in `PHONETICS_SUPPRESSED`, but neither the server nor the offline mobile pipeline produced a Devanagari reading, so the gate passed and no ruby rendered. The server now romanizes Hindi (`romanize_hi`, ISO 15919-style) and the offline mobile port ships in `apps/mobile/lib/romanize.ts`, so web, extension, mobile-online and mobile-offline all render the reading (verified live: `/lemmatize-normalized` returns `maiṁ hiṁdī sīkha rahā hūm̐` for the TC-23 sample).
 3. **Internal docs described Japanese ruby wrongly.** *(Resolved 2026-12-09.)* [SPEC-055](055-local-tokenizer-testing.md) said "ruby is katakana, not romaji"; [ARCH-030](../arch/030-ruby-text-native-rendering.md) said "word-level for ja". Shipped behavior is hiragana furigana per kanji (see [§ The canonical list](#the-canonical-list)); both docs were corrected.
-4. **Mobile was internally inconsistent.** *(Resolved 2026-12-09, item 2.)* The paginated reader gated phonetics by eligibility; the general `TokenizedText` did not. Both now compute the reading through `rubyReading()`, so the gate is shared.
+4. **Mobile was internally inconsistent.** *(Resolved 2026-12-09, item 2; layout mode gate completed 2026-12-14.)* The paginated reader gated phonetics by eligibility; the general `TokenizedText` did not. Both now compute the reading through `rubyReading()`, so the gate is shared. The mode/layout gate was still missing: a suppressed language such as Spanish kept the default `ruby` setting, entered ruby layout, and reserved an empty reading band above every line even though no reading rendered (visible as top-only spacing / thumbnail misalignment). `TokenizedText` and `computeRubyLayout()` now also gate the mode, so suppressed languages use the base leading and reserve no band.
 5. **Settings offered the Phonetics controls to every language.** *(Resolved 2026-12-11.)* Both apps' Display section showed "Show phonetics" (reading above the word / replace the word / off) and its "show for" scope for every L2, including Latin-script ones where the render gate suppresses every reading — a control that could not change anything. The section is now hidden unless `isPhoneticsEligible(l2Code)` (§ *How the clients enforce it*); the stored value is preserved for the next eligible language.
 
 ## Re-evaluation triggers
