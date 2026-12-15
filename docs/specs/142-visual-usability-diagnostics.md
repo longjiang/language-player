@@ -4,8 +4,9 @@
 
 - **Spec ID**: SPEC-142
 - **Feature**: A systematic diagnosis workflow for visual usability on web and mobile — color contrast and state legibility, typography line spacing, and cross-platform visual consistency — and the two instruments it depends on: an automated token/contrast audit and a dev-only Design Workbench.
-- **Status**: draft (2026-12-15)
+- **Status**: draft (2026-12-15 — open questions resolved; ready for implementation)
 - **Created**: 2026-12-15
+- **Last updated**: 2026-12-15 — decisions recorded (gating, AA thresholds, typography scope, level-badge migration, screenshot regression deferred)
 - **ROADMAP Phase**: Phase 10 — Brand & Design Polish
 - **Governing decisions**: [ADR-0011](../adr/0011-shared-design-tokens.md) (shared design tokens), [ADR-0003](../adr/0003-no-shared-ui.md) (no shared UI; tokens and logic are shared), [SPEC-046](046-brand-design-primary-color.md) §1.4 (the `highlight` token pair and the "exactly one highlight look" rule)
 - **Related specs**: SPEC-046, SPEC-055, SPEC-056, SPEC-058, SPEC-082
@@ -27,9 +28,9 @@ visual usability and consistency across web and mobile"), and they share a diagn
 method: measure what is actually rendered, against explicit criteria, on both
 platforms. This is a developer-facing diagnostic feature (a dev page and tests), not
 new user-facing behavior; it is a spec rather than an ADR because it does not change
-the token architecture or component boundary, and any decision to change those (for
-example, the "one highlight look" rule) is called out as an open question to be
-decided separately.
+the token architecture or component boundary. The "one highlight look" rule in
+SPEC-046 §1.4 stays as written — the diagnosis observes the current rendering and does
+not split that look (Decision 3).
 
 ### Starting evidence (to be confirmed and completed by the inventory)
 
@@ -65,8 +66,8 @@ truth for every state, pairing, and class name.
 ## Goals
 
 1. **Color**: every text/background pairing used by the named states passes a stated
-   WCAG threshold in **both** themes, and each state is visually distinguishable from
-   the others.
+   WCAG threshold in **both** themes, and each state the design distinguishes is
+   discernible from unhighlighted text.
 2. **Typography**: line spacing is measured from rendered styles (not assumed from
    tokens), is consistent per typography step across browsers, devices, and scripts,
    and is normalized where it drifts.
@@ -135,12 +136,13 @@ Rules:
   matching `AGENTS.md` rule 6. The audit flags `bg-amber-500`, `bg-yellow-200/25`,
   `#fff`, etc.
 - **Distinctness, not only contrast**: saved word, key term, and translation match must
-  remain distinguishable from each other and from unhighlighted text, including for
-  color-vision deficiency. A grayscale check and a "does the user know why this word
-  is marked?" question belong in the Workbench review. `SPEC-046 §1.4` currently
-  mandates **one** highlight look for term marks, search hits, and highlighted runs;
-  if the review shows the states are ambiguous, changing that rule requires amending
-  SPEC-046 (see Open Questions) — do not diverge silently.
+  remain distinguishable from unhighlighted text, including for color-vision
+  deficiency. A grayscale check and a "does the user know why this word is marked?"
+  question belong in the Workbench review. `SPEC-046 §1.4` deliberately keeps **one**
+  highlight look for term marks, search hits, and highlighted runs, and this spec
+  does not change that; the saved-word yellow is a separate, already-distinct state.
+  The review does not propose splitting the highlight family — if that ever becomes
+  necessary, it is a separate decision (new ADR or amended SPEC-046).
 
 ### 2. Typography
 
@@ -193,10 +195,10 @@ everything else is a finding.
 ### B. Design Workbench (dev-only, both platforms)
 
 - **Web**: inside the normal provider tree at a language-scoped route so language
-  context and theme providers work. Proposed `/[l1]/[l2]/design`; gating is Open
-  Question 1.
-- **Mobile**: a matching dev-only screen with the same section order and entry-point
-  decision (Open Question 1).
+  context and theme providers work. Route: `/[l1]/[l2]/design`, gated per Decision 1.
+- **Mobile**: a matching dev-only screen at `/(tabs)/(me)/design-workbench` with the
+  same section order, entered from the About dialog's Links card behind `__DEV__`
+  (the same place the tokenizer test link lives). Gated per Decision 1.
 - **Sections**: Color (token pair swatches with live ratio, theme switch), Text states
   (a paragraph showing saved word, key term, translation highlight, muted translation,
   selected token, note badge, and level badges in Latin/CJK/Arabic samples),
@@ -233,16 +235,18 @@ dependency and needs a decision.
 2. **Design Workbench — web** — the dev route, real components, computed metrics.
 3. **Design Workbench — mobile** — the mirrored dev screen.
 4. **Color findings** — fix the failing pairings uncovered in Task 1 (dark highlight,
-   muted-on-muted, level badges, saved-word tokenization) with tests.
+   muted-on-muted, level badges, saved-word tokenization) with tests, including
+   migrating the level-badge raw palette classes/hex to semantic tokens (Decision 5).
 5. **Typography normalization** — measure, then normalize the line-height declarations
-   with the documented values.
+   with the documented values, for UI chrome and reader text; reader line-height
+   scales with the user's font-size setting (Decision 4).
 6. **Optional visual regression** — only if the Workbench has proved useful.
 
 ## States
 
 The Workbench is a static dev page with no API: no loading or error states. Theme
 comes from the app's theme state; script/sample comes from specimen data. In
-production it must not be reachable or linked (see Open Question 1); the tokenizer
+production it must not be reachable or linked (per Decision 1); the tokenizer
 test pages are unaffected.
 
 ## Dependencies
@@ -254,26 +258,29 @@ test pages are unaffected.
   page (SPEC-055, SPEC-056, SPEC-058).
 - No new runtime dependency is required for Tasks 1–5.
 
-## Open questions
+## Decisions (2026-12-15)
 
-1. **How is the Workbench gated?** Recommend a dev-only route on web (behind
-   `NODE_ENV !== 'production'` or an explicit `NEXT_PUBLIC_*` flag) and a dev-only
-   screen/entry on mobile, so it cannot ship to users. Confirm the flag and the mobile
-   entry point.
-2. **Which threshold is the target?** Recommend WCAG AA (4.5:1 normal text, 3:1 large
-   text/non-text) as the pass/fail bar, not AAA, to avoid distorting the brand palette.
-3. **Does the "one highlight look" rule (SPEC-046 §1.4) stay?** If the Workbench shows
-   saved-word vs key-term vs translation highlights are indistinguishable, amending it
-   is a separate decision (new ADR or amended SPEC-046), not a silent change.
-4. **Scope of typography normalization**: UI chrome only, or user-content reader text
-   too? Recommend both, with reader line-height scaling with the user's font-size
-   setting.
-5. **Level-badge palette migration**: raw palette classes/hex should become semantic
-   tokens. Recommend doing it in Task 4 because the contrast failures are already
-   proven; confirm this is not tracked as a separate design-system initiative.
-6. **Is automated screenshot regression wanted now?** Recommend waiting until the
-   Workbench exists and the failures are fixed; it adds dependencies and device
-   assumptions.
+1. **Workbench gating.** Web: the route is gated on `NODE_ENV !== 'production'` and
+   returns the not-found response in production builds; its About-page link renders
+   only in development. No `NEXT_PUBLIC_*` flag is introduced. Mobile: the screen and
+   its About → Links entry are gated on `__DEV__` (React Native's dev flag), matching
+   how dev-only screens are already handled; the route is
+   `/(tabs)/(me)/design-workbench`. A new translation key for the link is added
+   through the normal `translations.csv` workflow (all 18 locales) in the Workbench
+   task.
+2. **Threshold.** WCAG 2.1 AA is the pass/fail bar: 4.5:1 for normal text, 3:1 for
+   large text (≥24px, or ≥18.66px bold) and for non-text UI. AAA is not a target.
+3. **One highlight look stays.** SPEC-046 §1.4 is not amended. The Workbench observes
+   the current rendering; it does not split the highlight family. Saved-word yellow
+   remains a separate existing state, and the one-look rule for term marks/search
+   hits/highlighted runs is intentional.
+4. **Typography scope.** Both UI chrome and user-content reader text are normalized.
+   Reader line-height scales with the user's font-size setting.
+5. **Level-badge palette migration.** Raw palette classes and hex values become
+   semantic tokens in Task 4 — it is not a separate design-system initiative.
+6. **Screenshot regression.** Deferred until the Workbench exists and the failures
+   are fixed, at which point it becomes the optional Task 6. Adding the tooling is
+   still a new dependency and needs its own decision.
 
 ## Acceptance criteria (overall)
 
@@ -282,6 +289,9 @@ test pages are unaffected.
 - The contrast test covers the declared matrix and runs with the normal test command.
 - The Design Workbench exists on web and mobile with the same section order, uses real
   components, and displays computed contrast and line-height.
+- In a production web build the Workbench route is unreachable (not-found) and its
+  About entry is absent; on mobile the screen and entry are absent when `__DEV__` is
+  false.
 - Fixes land on both platforms and re-run green; deliberate platform differences are
   stated in this spec.
 - The normalized typography values are documented and verified on a browser and a
