@@ -8,10 +8,10 @@ import {
   pairUsesRawColor,
   resolveVisualPair,
   rgbToCss,
+  VISUAL_STATE_LABEL_KEYS,
   type VisualStatePair,
   type VisualTheme,
 } from '@langplayer/shared';
-import { VISUAL_STATE_LABEL_KEYS } from './state-label-keys';
 
 function classHint(pair: VisualStatePair): string {
   return [pair.foreground.asClass, pair.background.asClass]

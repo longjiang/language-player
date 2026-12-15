@@ -98,3 +98,15 @@ export function rgbToCss(rgb: Rgb): string {
     Math.round(Math.min(255, Math.max(0, value)));
   return `rgb(${channel(rgb[0])} ${channel(rgb[1])} ${channel(rgb[2])})`;
 }
+
+/**
+ * Hex form of a resolved RGB triple. React Native's inline color parser is
+ * the safe consumer; the web Workbench can keep using `rgbToCss`.
+ */
+export function rgbToHex(rgb: Rgb): string {
+  const channel = (value: number) =>
+    Math.round(Math.min(255, Math.max(0, value)))
+      .toString(16)
+      .padStart(2, '0');
+  return `#${channel(rgb[0])}${channel(rgb[1])}${channel(rgb[2])}`;
+}

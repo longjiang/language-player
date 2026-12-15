@@ -10,6 +10,7 @@ import {
   relativeLuminance,
   requiredContrast,
   rgbToCss,
+  rgbToHex,
   type Rgb,
 } from './contrast';
 
@@ -71,5 +72,10 @@ describe('contrast helpers (SPEC-142)', () => {
   it('formats resolved colors for CSS swatches', () => {
     expect(rgbToCss([255, 255, 255])).toBe('rgb(255 255 255)');
     expect(rgbToCss([127.5, 0, 255])).toBe('rgb(128 0 255)');
+  });
+
+  it('formats resolved colors as hex for React Native inline styles', () => {
+    expect(rgbToHex([255, 255, 255])).toBe('#ffffff');
+    expect(rgbToHex([127.5, 0, 255])).toBe('#8000ff');
   });
 });

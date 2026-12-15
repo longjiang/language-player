@@ -4,9 +4,9 @@
 
 - **Spec ID**: SPEC-142
 - **Feature**: A systematic diagnosis workflow for visual usability on web and mobile — color contrast and state legibility, typography line spacing, and cross-platform visual consistency — and the two instruments it depends on: an automated token/contrast audit and a dev-only Design Workbench.
-- **Status**: in progress (2026-12-15 — Tasks 1–2 complete; Tasks 3–6 remain)
+- **Status**: in progress (2026-12-15 — Tasks 1–3 complete; Tasks 4–6 remain)
 - **Created**: 2026-12-15
-- **Last updated**: 2026-12-15 — decisions recorded (gating, AA thresholds, typography scope, level-badge migration, screenshot regression deferred); Tasks 1–2 implemented
+- **Last updated**: 2026-12-15 — decisions recorded (gating, AA thresholds, typography scope, level-badge migration, screenshot regression deferred); Tasks 1–3 implemented and Task 3 verified on the iPad 10
 - **ROADMAP Phase**: Phase 10 — Brand & Design Polish
 - **Governing decisions**: [ADR-0011](../adr/0011-shared-design-tokens.md) (shared design tokens), [ADR-0003](../adr/0003-no-shared-ui.md) (no shared UI; tokens and logic are shared), [SPEC-046](046-brand-design-primary-color.md) §1.4 (the `highlight` token pair and the "exactly one highlight look" rule)
 - **Related specs**: SPEC-046, SPEC-055, SPEC-056, SPEC-058, SPEC-082
@@ -327,6 +327,22 @@ page in Brave (light and dark). If this task changes global CSS or build tooling
 `npm run build:check -w apps/web` with explicit consent.
 
 ### Task 3 — Design Workbench (mobile)
+
+**Status**: complete (2026-12-15) — verified on the iPad 10 (iPad13,18, iPadOS
+27.2.1) with the tracked Appium CLI. The app was relaunched against the recorded
+Metro host to load the current JS; the About → 设计工作台 link opened the screen.
+All four sections rendered in the device's Chinese UI. Light and dark were checked
+with a single Settings theme switch each way, then the saved theme was restored to
+dark and the app returned to Explore. No app rebuild was needed for this JS-only
+screen. Typecheck and unit tests pass.
+
+**Implementation note**: the mobile screen uses `PlainTokenSpan` (the real token
+renderer), `NoteBadge`, the translation inline-markdown renderer,
+`levelBadgeStyle`, `Button`/`Input`/`Switch`, and `TabbedPanel`. The state-label
+mapping moved to `VISUAL_STATE_LABEL_KEYS` in shared, and the shared
+`typography.lineHeightForStep` map was added so the Typography section can show
+the applied px values (Task 5 will wire that map into the Tailwind configs). The
+screen follows `useColorScheme()` and never changes the saved theme.
 
 **Goal**: the same specimens on React Native, so the two platforms can be compared
 side by side.

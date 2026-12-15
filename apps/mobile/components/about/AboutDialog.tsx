@@ -23,10 +23,12 @@ import {
   Puzzle,
   Compass,
   Share2,
+  Palette,
 } from 'lucide-react-native';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { getAppsSrcUrl } from '@langplayer/shared';
 import { log } from '@/lib/logger';
+import { isDesignWorkbenchEnabled } from '@/lib/design-workbench-gate';
 
 const logoSource = (() => {
   try {
@@ -185,6 +187,13 @@ export function AboutDialog({
             label={t('title.tokenizer_test')}
             onPress={() => pushRoute('/(tabs)/(me)/tokenizer-test')}
           />
+          {isDesignWorkbenchEnabled() && (
+            <LinkRow
+              icon={Palette}
+              label={t('title.design_workbench')}
+              onPress={() => pushRoute('/(tabs)/(me)/design-workbench')}
+            />
+          )}
         </CardContent>
       </Card>
 

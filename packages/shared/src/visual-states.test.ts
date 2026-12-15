@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  VISUAL_STATE_LABEL_KEYS,
   VISUAL_STATE_PAIRS,
   VISUAL_STATES,
   pairUsesRawColor,
@@ -11,6 +12,12 @@ describe('visual state matrix (SPEC-142)', () => {
   it('has a unique id for every pair', () => {
     const ids = VISUAL_STATE_PAIRS.map((pair) => pair.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('has a translation key for every state', () => {
+    for (const state of VISUAL_STATES) {
+      expect(typeof VISUAL_STATE_LABEL_KEYS[state.id]).toBe('string');
+    }
   });
 
   it('references known states and has both platforms for every state', () => {

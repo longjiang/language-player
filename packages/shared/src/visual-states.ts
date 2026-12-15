@@ -94,6 +94,17 @@ export const VISUAL_STATES: readonly VisualStateDefinition[] = [
   },
 ];
 
+/** Translation key for each state heading in the Design Workbench (web + mobile). */
+export const VISUAL_STATE_LABEL_KEYS = {
+  'saved-word': 'label.saved_word_highlight',
+  'key-term': 'label.key_term_highlight',
+  'translation-highlight': 'label.translation_highlight',
+  'muted-translation': 'label.muted_translation',
+  'level-badge': 'label.level_badge',
+  'selected-token': 'label.selected_token',
+  'note-badge': 'label.note_badge',
+} as const satisfies Record<VisualStateId, string>;
+
 /** A semantic token (theme-resolved) or a raw color literal from the current classes. */
 export type VisualColorSpec =
   | { kind: 'token'; token: keyof SemanticColors }

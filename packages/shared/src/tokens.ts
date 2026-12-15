@@ -239,6 +239,19 @@ export const typography = {
     normal: '1.5',
     relaxed: '1.75',
   },
+  /**
+   * Line height (rem) applied by each Tailwind `text-*` size utility. These
+   * are the values both apps' Tailwind configs currently resolve to; SPEC-142
+   * Task 5 will make the configs consume this map. Until then the mobile
+   * Design Workbench reads it to show the applied px values (Task 3).
+   */
+  lineHeightForStep: {
+    xs: '1rem', // 16px
+    sm: '1.25rem', // 20px
+    base: '1.5rem', // 24px
+    lg: '1.75rem', // 28px
+    '2xl': '2rem', // 32px
+  },
 } as const;
 
 // ── Spacing (4px grid, rem units) ───────────
