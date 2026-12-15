@@ -3,6 +3,8 @@ export * from './explore-filter';
 export * from './constants';
 export * from './levels';
 export * from './tokens';
+export * from './contrast';
+export * from './visual-states';
 export * from './version';
 export * from './word-id-resolver';
 export * from './docs';

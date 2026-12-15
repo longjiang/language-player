@@ -49,8 +49,8 @@ the semantic tokens in `packages/shared/src/tokens.ts`:
   lightness would reach 4.46:1 and 72% 4.80:1. Highlighted words are normal-size
   reading text, so the 4.5:1 threshold applies.
 - **Muted foreground on muted surfaces is below AA.** `mutedForeground`
-  (`215 14% 46%` light / `215 14% 56%` dark) on `muted` measures ≈4.23:1 (light) and
-  ≈4.30:1 (dark) when composited over each theme's `muted`. This pairing appears in
+  (`215 14% 46%` light / `215 14% 56%` dark) on `muted` measures 4.22:1 (light) and
+  4.28:1 (dark) when composited over each theme's `muted`. This pairing appears in
   small text, e.g. the 11px grammar level badge in
   `apps/web/src/components/grammar/grammar-row.tsx:140-142` and muted chips.
 - **Level badges use raw palette classes and white text.** `levelBgClass` maps levels
@@ -60,8 +60,11 @@ the semantic tokens in `packages/shared/src/tokens.ts`:
   White on amber-500 is ≈2.15:1 and on emerald-500 ≈2.54:1, far below 4.5:1 for
   small bold text. Fallbacks are hardcoded hex (`#fff`, `#6b7280`) in the same file.
 
-**These are starting points, not the audit.** The inventory (Task 1) is the source of
-truth for every state, pairing, and class name.
+**These are starting points, not the audit.** The generated baseline is
+[docs/audits/2026-12-15-visual-usability.md](../audits/2026-12-15-visual-usability.md):
+55 pairs, 110 light/dark checks, 61 pass and 49 fail WCAG AA, and 37 of the 55 pairs
+use at least one raw color. The inventory (Task 1) is the source of truth for every
+state, pairing, and class name.
 
 ## Goals
 
@@ -243,6 +246,9 @@ optional. Dependencies:
 | 6 | Screenshot regression (optional) | 1–5 | no |
 
 ### Task 1 — Usage inventory and contrast baseline
+
+**Status**: complete (2026-12-15) — baseline report at
+[docs/audits/2026-12-15-visual-usability.md](../audits/2026-12-15-visual-usability.md).
 
 **Goal**: find every pairing that produces a required state and measure it, without
 changing any appearance yet.

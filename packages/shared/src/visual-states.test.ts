@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import {
+  VISUAL_STATE_PAIRS,
+  VISUAL_STATES,
+  pairUsesRawColor,
+  resolveVisualPair,
+  type VisualStatePair,
+} from './visual-states';
+
+describe('visual state matrix (SPEC-142)', () => {
+  it('has a unique id for every pair', () => {
+    const ids = VISUAL_STATE_PAIRS.map((pair) => pair.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('references known states and has both platforms for every state', () => {
+    const stateIds = new Set(VISUAL_STATES.map((state) => state.id));
+    for (const pair of VISUAL_STATE_PAIRS) {
+      expect(stateIds.has(pair.state)).toBe(true);
+    }
+    for (const state of VISUAL_STATES) {
+      const platforms = new Set(
+        VISUAL_STATE_PAIRS.filter((pair) => pair.state === state.id).map(
+          (pair) => pair.platform,
+        ),
+      );
+      expect(platforms.has('web')).toBe(true);
+      expect(platforms.has('mobile')).toBe(true);
+    }
+  });
+
+  it('resolves every pair in both themes to a finite ratio', () => {
+    for (const pair of VISUAL_STATE_PAIRS) {
+      for (const theme of ['light', 'dark'] as const) {
+        const resolved = resolveVisualPair(pair, theme);
+        expect(Number.isFinite(resolved.ratio)).toBe(true);
+        expect(resolved.ratio).toBeGreaterThanOrEqual(1);
+        expect(resolved.ratio).toBeLessThanOrEqual(21);
+        expect(resolved.required).toBeGreaterThan(0);
+        expect(resolved.passes).toBe(resolved.ratio >= resolved.required);
+      }
+    }
+  });
+
+  it('flags raw colors, and does not flag token-only pairs', () => {
+    const tokenOnly = VISUAL_STATE_PAIRS.find(
+      (pair) => pair.state === 'key-term' && pair.platform === 'web',
+    )!;
+    expect(pairUsesRawColor(tokenOnly)).toBe(false);
+
+    const rawPair: VisualStatePair = {
+      id: 'synthetic-raw',
+      state: 'saved-word',
+      label: 'synthetic',
+      platform: 'web',
+      textSize: 'normal',
+      foreground: { color: { kind: 'token', token: 'foreground' } },
+      background: { color: { kind: 'hex', hex: '#fef08a' }, alpha: 0.25 },
+      sources: [],
+    };
+    expect(pairUsesRawColor(rawPair)).toBe(true);
+  });
+
+  it('composites a translucent background over the theme surface', () => {
+    const pair: VisualStatePair = {
+      id: 'synthetic-alpha',
+      state: 'saved-word',
+      label: 'synthetic',
+      platform: 'web',
+      textSize: 'normal',
+      foreground: { color: { kind: 'hex', hex: '#000000' } },
+      background: { color: { kind: 'hex', hex: '#000000' }, alpha: 0.5 },
+      surface: { color: { kind: 'token', token: 'background' } },
+      sources: [],
+    };
+    const light = resolveVisualPair(pair, 'light');
+    // Black at 50% over the white light background.
+    expect(light.background).toEqual([127.5, 127.5, 127.5]);
+    // The dark surface produces a different effective background.
+    const dark = resolveVisualPair(pair, 'dark');
+    expect(dark.background).not.toEqual(light.background);
+  });
+});
