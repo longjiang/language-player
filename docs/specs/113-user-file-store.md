@@ -476,7 +476,12 @@ image-shelf chunks and recorded takes both. Rules:
 
 - `GET /files/<file_id>/url` → `{ url, expiresAt }`, TTL 300 s. The token is
   `HMAC-SHA256(file_id | user_id | exp, USER_FILES_TOKEN_SECRET)` in the query
-  string, so a media element can seek without an auth header.
+  string, so a media element can seek without an auth header. The URL is
+  absolute and must use the public scheme: the route honors
+  `X-Forwarded-Proto` from the TLS-terminating proxy. Without it the route
+  returns `http://` behind production, and iOS App Transport Security rejects
+  the URL in release builds (ebook previews stay blank); browsers may silently
+  upgrade it instead.
 - `GET /files/<file_id>?t=…&exp=…` streams the object **through Flask**
   (`load-user-file.php` with `Range` forwarded), relaying `206`, `Content-Range`,
   `Content-Length` and `Accept-Ranges: bytes`. Location is
