@@ -228,19 +228,179 @@ Cross-platform screenshots are compared structurally (sections, token choices), 
 pixel-for-pixel, since fonts and native rendering differ. Adding the tooling is a new
 dependency and needs a decision.
 
-## Implementation plan (task items)
+## Tasks
 
-1. **Inventory + contrast audit** — shared contrast math, state matrix, failing test,
-   and usage report (no UI).
-2. **Design Workbench — web** — the dev route, real components, computed metrics.
-3. **Design Workbench — mobile** — the mirrored dev screen.
-4. **Color findings** — fix the failing pairings uncovered in Task 1 (dark highlight,
-   muted-on-muted, level badges, saved-word tokenization) with tests, including
-   migrating the level-badge raw palette classes/hex to semantic tokens (Decision 5).
-5. **Typography normalization** — measure, then normalize the line-height declarations
-   with the documented values, for UI chrome and reader text; reader line-height
-   scales with the user's font-size setting (Decision 4).
-6. **Optional visual regression** — only if the Workbench has proved useful.
+Each task is one commit (docs-first workflow). Tasks 1–5 are required; Task 6 is
+optional. Dependencies:
+
+| # | Task | Depends on | Required |
+|---|---|---|---|
+| 1 | Usage inventory + contrast baseline | — | yes |
+| 2 | Design Workbench — web | 1 | yes |
+| 3 | Design Workbench — mobile | 1, 2 (shared specimen list) | yes |
+| 4 | Color fixes | 1 (2/3 for visual check) | yes |
+| 5 | Typography normalization | 1 (2/3 for review surface) | yes |
+| 6 | Screenshot regression (optional) | 1–5 | no |
+
+### Task 1 — Usage inventory and contrast baseline
+
+**Goal**: find every pairing that produces a required state and measure it, without
+changing any appearance yet.
+
+**Deliverables**
+
+- `packages/shared/src/contrast.ts` — pure WCAG helpers: relative luminance, alpha
+  compositing over a surface, contrast ratio. No React/RN imports. Unit tests
+  (e.g. `contrast.test.ts`) with known values.
+- A shared **state matrix** (e.g. `packages/shared/src/visual-states.ts`): for each
+  required state, the light and dark foreground/background (token name or raw class),
+  the surface it sits on, and its text-size category. This is the single list Tasks
+  2–5 read from.
+- A report script (e.g. `scripts/audit-visual-states.mjs`) that prints each state ×
+  theme × ratio × AA pass/fail and flags raw/hardcoded colors. Commit the baseline
+  report under `docs/audits/` (or as an appendix to this spec; pick one).
+
+**Done when**
+
+- Every state in "What is diagnosed → Color" has a light pair and a dark pair, alpha
+  compositing is applied, and each ratio is shown against the AA threshold.
+- Raw/hardcoded color sources are listed with file paths and line numbers.
+- The contrast-math unit tests pass (`npx vitest run` at the root).
+
+**Verification**: unit tests + run the report. No UI and no build. The report records
+failures without making the suite red; the enforcing test lands in Task 4.
+
+### Task 2 — Design Workbench (web)
+
+**Goal**: a dev-only page that renders the required states with the real web
+components, in both themes, with numbers next to them.
+
+**Deliverables**
+
+- Route `apps/web/src/app/[l1]/[l2]/design/page.tsx`, inside the normal layout so
+  language/theme providers work. `notFound()` when `NODE_ENV === 'production'`.
+- Sections, in this order: **Color**, **Text states**, **Typography**, **Controls**.
+  Same section order used by Task 3.
+- Specimen data (sample text per script, state list) read from the shared matrix;
+  section/state ordering comes from one shared list.
+- Color ratio computed with the Task 1 function; typography shows the computed
+  line-height/font-size from `getComputedStyle` for each style.
+- Real components only: token renderer/highlight styles, translation styles, level
+  badges, note badges, and existing control primitives. No copied class strings.
+- About-page link row in `apps/web/src/components/about/about-content.tsx`, rendered
+  only when `NODE_ENV !== 'production'`; label through a new `translations.csv` key
+  (all 18 locales, then `node scripts/sync-translations.mjs csv-to-json`).
+
+**Done when**
+
+- In development the route shows all four sections in both themes; every required
+  state is rendered by its real component.
+- Typography section prints computed values; Color section prints ratios.
+- Production gating is covered by a test of the gate helper and/or verified in a
+  production build (the build check needs explicit consent).
+- The About link appears only in development.
+
+**Verification**: `npx turbo typecheck`, ESLint on changed files, web tests, and the
+page in Brave (light and dark). If this task changes global CSS or build tooling,
+`npm run build:check -w apps/web` with explicit consent.
+
+### Task 3 — Design Workbench (mobile)
+
+**Goal**: the same specimens on React Native, so the two platforms can be compared
+side by side.
+
+**Deliverables**
+
+- Route `apps/mobile/app/(tabs)/(me)/design-workbench.tsx`, registered in the
+  `(tabs)/(me)/_layout.tsx` stack. Guard with `__DEV__`; in non-dev it must not
+  render or be linked.
+- Same four sections and the same specimen order as Task 2, from the shared list.
+- Real mobile components: `TokenizedText`/span rendering, translation styles, level
+  badges, note badges, existing `@rn-primitives`-based controls.
+- Color ratios from the Task 1 function; typography shows the applied line-height and
+  font-size (px) from the shared mapping, with the visual specimens.
+- About → Links entry behind `__DEV__` in
+  `apps/mobile/components/about/AboutDialog.tsx`; reuse the Task 2 translation key.
+
+**Done when**
+
+- Sections and order match the web Workbench; every state is a real component.
+- On a non-dev build the screen and entry are absent (`__DEV__` false).
+- Verified on the iPad 10 per ARCH-028.
+
+**Verification**: `npx turbo typecheck`, mobile tests relevant to touched files,
+ESLint, and the screen on the device (light and dark). No native build unless one is
+already available — a build needs explicit consent.
+
+### Task 4 — Color fixes
+
+**Goal**: every required state passes AA in both themes and uses only semantic
+tokens.
+
+**Deliverables**
+
+- Dark-mode highlight: raise the pair to at least 4.5:1 (the token note says 72%
+  foreground reaches 4.80:1); adjust light mode only if needed.
+- Muted-on-muted: fix the ≈4.2:1 pair in both themes (change the token or the surface
+  usage, whichever keeps the intended hierarchy).
+- Saved-word highlight: replace `bg-yellow-200/25` (web) and `bg-yellow-200/20`
+  (mobile) with semantic token(s) whose rendered color is identical on both
+  platforms and theme-aware (solid per theme, no opacity blend).
+- Level badges (solid, subtle, pill): replace the raw palette classes and hex
+  fallbacks with semantic tokens that pass AA for the actual small bold text sizes.
+  This is the Task 4 migration from Decision 5, not a separate initiative.
+- Update `packages/shared/src/tokens.ts`, the web CSS variables in
+  `apps/web/src/app/globals.css`, and regenerate the mobile files with
+  `npx tsx scripts/build-tokens.mts`.
+- Add the **enforcing test**: the state matrix must pass AA in both themes; a
+  regression fails the suite. Update the report and the Starting evidence numbers.
+
+**Done when**
+
+- The audit report shows all required pairs passing AA; the enforcing test is green.
+- No raw palette class or hex remains in the touched state paths.
+- The same states render the same colors on web and mobile in both themes.
+
+**Verification**: unit tests; web in Brave (light/dark); mobile on the iPad 10
+(light/dark); token regeneration script. Because global CSS changes,
+`npm run build:check -w apps/web` is required with explicit consent.
+
+### Task 5 — Typography normalization
+
+**Goal**: one declared line-height per typography step, verified from rendered
+values, including reader text.
+
+**Deliverables**
+
+- Add the per-step line-height mapping to `packages/shared/src/tokens.ts` (the
+  existing `lineHeight` scale alone does not bind it to `fontSize` steps) and consume
+  it in the web Tailwind config and the mobile Tailwind config via the token
+  generator.
+- Normalize conflicting `leading-*` overrides on the audited styles; keep intentional
+  overrides documented.
+- Reader/user-content text: line-height derived from the user's font-size setting so
+  it scales; UI chrome uses the step mapping.
+- Document the normalized values in this spec (or the token table in ADR-0011).
+
+**Done when**
+
+- Computed web line-height matches the declared mapping per step in at least two
+  browsers; mobile uses the same mapping on device.
+- Latin, `zh-Hans`, Japanese with ruby, Arabic (RTL), and Vietnamese samples show no
+  clipped diacritics or readings.
+- Reader text line-height scales with the font-size setting.
+
+**Verification**: Workbench in Brave (both browsers) and on the iPad 10; unit tests
+for the mapping/token invariants; `npm run build:check -w apps/web` with explicit
+consent if global CSS or Tailwind config changes.
+
+### Task 6 — Screenshot regression (optional, deferred)
+
+Only after Tasks 1–5. Capture the Workbench at a fixed viewport/theme on web (e.g.
+Playwright) and on a fixed simulator/device for mobile; compare same-platform images
+over time. Cross-platform comparison stays structural (sections, token choices), not
+pixel-for-pixel. This adds a dependency and device assumptions, so it starts only
+with an approved dependency decision (new ADR per the docs-first workflow).
 
 ## States
 
