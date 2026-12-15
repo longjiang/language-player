@@ -4,6 +4,11 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import { useSession } from 'next-auth/react';
 import { useUserDataColumns } from '@langplayer/api-client';
 import { log, logwarn } from '@/lib/logger';
+import {
+  SETTINGS_STORAGE_KEY as STORAGE_KEY,
+  isNewerSettings,
+  parseSettingsStorageValue,
+} from '@/lib/settings-storage';
 import { pushSettingsDiag, readSettingsDiag, getOrCreateDeviceId } from '@langplayer/utils';
 import type { KeyValueStorage } from '@langplayer/utils';
 import {
@@ -25,7 +30,6 @@ import type {
   LegacySettingsSeed,
 } from '@langplayer/shared';
 
-const STORAGE_KEY = 'lp_settings';
 const SYNC_DEBOUNCE_MS = 3000;
 
 /** localStorage adapter for the settings diagnostics ring buffer. */
@@ -234,6 +238,29 @@ export function useSettings() {
     }
     setLoaded(true);
   }, [status, loaded, migrateFromLegacy, persist]);
+
+  // ── Cross-tab settings (SPEC-143) ──
+  // Another tab writes the newer blob; this tab adopts it. The writing tab
+  // owns the cloud PUT, so this listener only applies local state. A stale
+  // event (equal/older ts) is ignored, which also prevents two tabs from
+  // bouncing the same blob back and forth.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== STORAGE_KEY || event.newValue == null) return;
+      const incoming = parseSettingsStorageValue(event.newValue);
+      if (!incoming) return;
+      hydratedFromSource.current = true;
+      log('[settings] cross-tab settings event received', {
+        ts: incoming.ts,
+        theme: incoming.display.theme,
+      });
+      setSettings((prev) =>
+        isNewerSettings(incoming, prev) ? incoming : prev,
+      );
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   // ── Boot: log the recent settings diagnostics history (survives reloads,
   //    so a reset that happened in a previous session is still explainable) ──

@@ -291,6 +291,8 @@ video/grammar surfaces (the Workbench uses their production `level*Class` helper
 mirrors that markup), and inputs have no shared primitive (the Workbench uses the
 reader search input's production class string, noted in `controls-section.tsx`).
 Extracting those primitives is a possible follow-up, not required for this diagnosis.
+The cross-tab theme ping-pong found while verifying this page was fixed
+separately in [SPEC-143](143-cross-tab-theme-sync.md).
 
 **Goal**: a dev-only page that renders the required states with the real web
 components, in both themes, with numbers next to them.

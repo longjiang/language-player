@@ -504,9 +504,19 @@ simply ignored for that utterance. Diagnostics via the `speech` log domain
   [Known Issue](#known-issue-settings_v2-resets-to-default-debug-in-progress-2026-08-24)
   section at the top for the debug protocol.
 
+**Cross-tab settings sync (2026-12-15, SPEC-143):** web `useSettings` listens
+for `storage` events on `lp_settings` and adopts a strictly newer `v: 2` blob
+from another tab (parse/validate via `lib/settings-storage.ts`), marks it as
+hydrated, and does not persist or cloud-sync from the receiving tab. `ThemeSync`
+now applies `display.theme` only when settings load or `display.theme` changes;
+it holds next-themes' theme and setter in refs so the unstable setter cannot
+re-trigger the effect and fight a theme change that arrived through
+next-themes' own cross-tab listener. This closes the theme ping-pong observed
+during SPEC-142 Task 2 verification. Mobile has one window and no cross-tab
+channel, so this remains web-only.
+
 **Not implemented (differences from the V2 design below):**
 - Per-section `ts` conflict resolution — still a single top-level `ts`.
-- Cross-tab `storage`-event propagation is not wired (single-tab per device).
 - `darkMode`/`theme` lives in `display.theme` on both apps; the V2 design
   sketched `global.theme` — the shipped `DisplaySettings.theme` is the
   canonical location.

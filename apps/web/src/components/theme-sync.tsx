@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useTheme } from 'next-themes';
 import { useSettingsContext } from '@/providers/settings-provider';
 import { log } from '@/lib/logger';
@@ -25,12 +25,27 @@ export function ThemeSync() {
   const { display, loaded } = useSettingsContext();
   const { setTheme, theme } = useTheme();
 
+  // next-themes creates a new setter whenever its own `theme` changes. That
+  // setter (and `theme`) cannot be effect dependencies here: another tab's
+  // theme arrives through next-themes' storage listener before this tab's
+  // settings do, and re-running the effect on that external change would
+  // write the stale display.theme back — the cross-tab ping-pong of
+  // SPEC-143. Refs let the effect run only when our settings say something
+  // changed.
+  const currentTheme = useRef(theme);
+  const setThemeRef = useRef(setTheme);
+
+  useEffect(() => {
+    currentTheme.current = theme;
+    setThemeRef.current = setTheme;
+  });
+
   useEffect(() => {
     if (!loaded) return;
-    if (theme === display.theme) return;
-    log(`[settings] theme sync → ${display.theme} (next-themes was ${theme ?? 'unset'})`);
-    setTheme(display.theme);
-  }, [loaded, display.theme, theme, setTheme]);
+    if (currentTheme.current === display.theme) return;
+    log(`[settings] theme sync → ${display.theme} (next-themes was ${currentTheme.current ?? 'unset'})`);
+    setThemeRef.current(display.theme);
+  }, [loaded, display.theme]);
 
   return null;
 }
