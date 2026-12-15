@@ -204,6 +204,15 @@ visible outside word lookups, including for cached OCR tokens. After saved
 phrase merging, the popup's analyses and sentence context use the displayed
 token. In “se parecía a él”, tapping “él” must never query “parecer”.
 
+The word itself is analyzed without the attached reference. The server strips
+superscript footnote runs before lemmatization and restores them from the
+source text afterwards; mobile's offline lemma-table, Spanish enclitic,
+Snowball and Arabic lookups use `stripFootnoteSuffix`. Thus `raptaban¹²`
+displays as `raptaban` (lemma `raptar`) plus `¹²`, not as a surface word
+`raptaban¹²` that has no lemma. Cached raw analyses written before this
+change keep their stored analysis; normalization still splits off the
+reference and preserves the source text.
+
 On mobile, a failed single-word request must preserve any available
 dictionary cards. Try the surface even if its lemma request fails. Report
 a request failure if the popup has no cards to show.

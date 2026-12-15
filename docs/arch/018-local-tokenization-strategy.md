@@ -491,6 +491,12 @@ function lemmatizeLocal(word: string): string[] {
 }
 ```
 
+Attached OCR footnote references are not part of the word. The local chain
+uses `stripFootnoteSuffix` (from `@langplayer/utils`) for the lemma-table,
+Spanish enclitic, Snowball and Arabic lookups, while the token keeps its full
+displayed text and `splitFootnotes` splits the reference for rendering
+(SPEC-132).
+
 **SPEC-139 correction layer.** `/lemmatization/export` now merges the
 LemmatizationList TSV with the audited correction file before serving a table:
 for each surface it emits `[export_primary/primary, ...adds, ...TSV lemmas]`.

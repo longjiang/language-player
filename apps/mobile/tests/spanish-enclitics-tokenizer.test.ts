@@ -17,6 +17,7 @@ vi.mock('@/lib/tokenizer-db', async () => {
     vamos: ['ir'],
     sacas: ['saca', 'sacar'],
     desayunamos: ['desayunar'],
+    raptaban: ['raptar'],
   }));
   return {
     hasLemmaTable: async (l2: string) => l2 === 'es',
@@ -59,5 +60,11 @@ describe('SPEC-141 offline tokenizer integration', () => {
     const tokens = await runLocalFallbackRaw('palabra inventada', 'es');
     const token = tokens.find((item) => item.text === 'palabra');
     expect(token?.lemmas.map((lemma) => lemma.lemma)).toEqual(['palabra']);
+  });
+
+  it('resolves the word without an attached OCR footnote marker', async () => {
+    const tokens = await runLocalFallbackRaw('raptaban¹² y violaban¹³', 'es');
+    const token = tokens.find((item) => item.text === 'raptaban¹²');
+    expect(token?.lemmas.map((lemma) => lemma.lemma)).toEqual(['raptar']);
   });
 });

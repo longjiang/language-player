@@ -64,7 +64,7 @@ import {
   resolveSpanishEnclitic,
   spanishDiscoveryKeys,
 } from '@/lib/spanish-enclitics';
-import { cleanPronunciation } from '@langplayer/utils';
+import { cleanPronunciation, stripFootnoteSuffix } from '@langplayer/utils';
 
 const { log, logwarn } = lemmatizeLogger;
 
@@ -481,6 +481,10 @@ async function lemmatizeLocal(
 
   // Check if lemma table is downloaded (non-blocking — if it's not ready
   // yet, we fall through to snowball/surface on this call).
+  // OCR can attach a superscript footnote reference to the word ("raptaban¹²").
+  // Keep the displayed token intact, but look up and stem the word without
+  // the reference so it resolves to its lemma instead of the surface form.
+  const lookups = words.map(stripFootnoteSuffix);
   let tableReady = false;
   if (config.hasLemmaTable) {
     try {
@@ -501,8 +505,8 @@ async function lemmatizeLocal(
       // `suscribiendo`…) in the same batch, so an attached form can be
       // decomposed offline against the existing table (SPEC-141 Stage 5).
       const surfaces = l2 === 'es'
-        ? Array.from(new Set([...words, ...spanishDiscoveryKeys(words)]))
-        : words;
+        ? Array.from(new Set([...lookups, ...spanishDiscoveryKeys(lookups)]))
+        : lookups;
       const results = await lookupLemmasBatch(l2, surfaces);
       if (results.size > 0) lemmaMap = results;
     } catch {
@@ -520,13 +524,14 @@ async function lemmatizeLocal(
   const preferSurfaceOnMiss = tableReady;
 
   // Process each word through the fallback chain
-  const result = words.map((word) => {
+  const result = words.map((word, index) => {
+    const lookup = lookups[index]!;
     // 1. Lemma table
-    if (lemmaMap?.has(word)) {
+    if (lemmaMap?.has(lookup)) {
       tableHits++;
       return {
         text: word,
-        lemmas: lemmaMap.get(word)!.map((l) => ({ lemma: l })),
+        lemmas: lemmaMap.get(lookup)!.map((l) => ({ lemma: l })),
         source: 'lemma-table' as const,
       };
     }
@@ -535,7 +540,7 @@ async function lemmatizeLocal(
     // an attached form against probes attested in the downloaded table and
     // return the verified base verb. No pronominal head is invented offline.
     if (l2 === 'es' && lemmaMap) {
-      const enclitic = resolveSpanishEnclitic(word, (surface) => lemmaMap?.get(surface));
+      const enclitic = resolveSpanishEnclitic(lookup, (surface) => lemmaMap?.get(surface));
       if (enclitic.length > 0) {
         return {
           text: word,
@@ -548,8 +553,8 @@ async function lemmatizeLocal(
     // 2. Snowball stemmer (only when no lemma table is installed)
     if (!preferSurfaceOnMiss && stemmer) {
       try {
-        const stem = stemmer(word);
-        if (stem && stem !== word) {
+        const stem = stemmer(lookup);
+        if (stem && stem !== lookup) {
           snowballHits++;
           return { text: word, lemmas: [{ lemma: stem }], source: 'snowball' as const };
         }
@@ -560,11 +565,11 @@ async function lemmatizeLocal(
 
     // 3. Arabic stemmer (Phase 1) — bundled arabic-stem, no download
     if (config.usesArabicStem) {
-      return lemmatizeArabic([word])[0]!;
+      return { ...lemmatizeArabic([lookup])[0]!, text: word };
     }
 
     // 4. Surface as lemma
-    return { text: word, lemmas: [{ lemma: word }], source: 'surface' as const };
+    return { text: word, lemmas: [{ lemma: lookup }], source: 'surface' as const };
   });
 
   // Attach romanization for the non-Latin scripts the server romanizes

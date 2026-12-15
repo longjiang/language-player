@@ -18,8 +18,11 @@
 
 As of 2026-12-14, normalized word tokens exclude trailing superscript
 footnote digits and their punctuation. The suffix is emitted in place with
-an empty lemma list. This preserves source reconstruction for cached and
-fresh reads (SPEC-132).
+an empty lemma list. Fresh analysis removes the attached reference before
+calling the lemmatizer, so the word keeps its ordinary lemma and part of
+speech (for example `raptaban¹²` is analyzed as `raptaban` → `raptar`);
+cached raw analyses are split at normalization without being mutated. This
+preserves source reconstruction for cached and fresh reads (SPEC-132).
 
 The Python backend provides tokenization (lemmatization + pronunciation) for **all supported L2 languages** via a unified pipeline. Text enters through one of four API endpoints, is dispatched to the appropriate language-specific tokenizer, normalized into a consistent schema, and returned with optional romanization for non-Latin scripts.
 

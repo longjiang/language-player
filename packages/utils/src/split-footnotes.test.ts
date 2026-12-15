@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { splitFootnotes } from './split-footnotes';
+import { splitFootnotes, stripFootnoteSuffix } from './split-footnotes';
 import { mergePhraseTokens } from './merge-phrase-tokens';
 
 const word = (text: string, lemma = text) => ({ text, lemmas: [{ lemma }] });
@@ -20,4 +20,11 @@ it('keeps the analysis after a saved phrase at the displayed index', () => {
   const tokens = [word('se'), gap, word('parecía', 'parecer'), gap, word('a'), gap, word('él')];
   const display = mergePhraseTokens('se parecía a él', tokens, ['se parecía a']);
   expect(display[2]).toEqual(word('él'));
+});
+
+it('gives the lookup the word without the attached reference', () => {
+  expect(stripFootnoteSuffix('raptaban¹²')).toBe('raptaban');
+  expect(stripFootnoteSuffix('traviesos¹⁸.')).toBe('traviesos');
+  expect(stripFootnoteSuffix('B1')).toBe('B1');
+  expect(stripFootnoteSuffix('¹²')).toBe('¹²');
 });

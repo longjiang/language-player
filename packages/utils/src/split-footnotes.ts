@@ -4,6 +4,19 @@ import type { LemmatizedToken } from '@langplayer/shared';
 // following full stop to a word. Preserve every character and offset.
 const suffix = /([⁰¹²³⁴⁵⁶⁷⁸⁹]+\p{P}*)$/u;
 
+/**
+ * The lookup form of a displayed token: drop an attached superscript
+ * footnote reference (and any punctuation it swallowed), so lemmatizers and
+ * dictionary lookups see the word the marker was attached to. Returns the
+ * input unchanged when there is no reference or no word remains.
+ */
+export function stripFootnoteSuffix(text: string): string {
+  const match = suffix.exec(text);
+  if (!match) return text;
+  const word = text.slice(0, match.index);
+  return word && /\p{L}\p{M}*$/u.test(word) ? word : text;
+}
+
 export function splitFootnotes(tokens: LemmatizedToken[]): LemmatizedToken[] {
   if (!tokens.some(t => t.lemmas.length && suffix.test(t.text))) return tokens;
   return tokens.flatMap(token => {
