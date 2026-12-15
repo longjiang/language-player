@@ -56,6 +56,9 @@ export interface PersistedImageEntry {
    *  strip survives a restart, and so a reload does not retry before the user has
    *  seen why. */
   syncError?: boolean;
+  /** Forced Re-recognize attempts used for this image on this device
+   *  (SPEC-090 § Re-recognize). Local-only; never synced. */
+  reRecognizeCount?: number;
   /** SHA-256 of the downscaled copy — the shelf's key for this image
    *  (SPEC-130). Absent on entries added before images synced, and backfilled
    *  in the background; without it the reader cannot tell whether a shelf item
@@ -91,6 +94,8 @@ export interface SaveImageEntry {
   sha256?: string;
   /** Preserved so a failed upload is still marked after a restart. */
   syncError?: boolean;
+  /** Preserved so the local Re-recognize budget survives a restart. */
+  reRecognizeCount?: number;
 }
 
 export interface SaveImageGallery {
@@ -301,6 +306,7 @@ export function saveImageGallery(
         // device already holds (it is matched by sha256).
         ...(entry.sha256 ? { sha256: entry.sha256 } : {}),
         ...(entry.syncError ? { syncError: true } : {}),
+        ...(entry.reRecognizeCount ? { reRecognizeCount: entry.reRecognizeCount } : {}),
         addedAt: entry.addedAt ?? Date.now(),
       });
     }

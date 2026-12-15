@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import type { LemmatizedToken, SavedWordContext } from '@langplayer/shared';
+import { OCR_RERECOGNIZE_LIMIT, type LemmatizedToken, type SavedWordContext } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
 import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { useSettingsContext } from '@/providers/settings-provider';
@@ -27,7 +27,7 @@ import type { EpubBook } from '@/lib/epub-book';
 import type { BookLocation } from '@/lib/epub-book-types';
 import { READER_DEFAULT_LEADING, readerHorizontalPadding as defaultReaderHorizontalPadding } from '@/lib/reader-layout';
 import { isReaderTapSuppressed } from '@/lib/reader-tap-guard';
-import { ArrowDown, ChevronLeft, ChevronRight, FilePenLine, LayoutGrid, List, Loader2, Search, Sparkles } from 'lucide-react';
+import { ArrowDown, ChevronLeft, ChevronRight, FilePenLine, LayoutGrid, List, Loader2, RefreshCw, Search, Sparkles } from 'lucide-react';
 
 export type { BlockRenderCtx, ReaderLoc, ReaderPageItem } from '@/hooks/use-paginated-reader';
 
@@ -141,6 +141,11 @@ export interface PaginatedReaderProps {
   /** Immersive: renders a "thumbnails" button in the bottom bar (PDF reader —
    *  returns to the page-thumbnails grid). */
   onOpenThumbnails?: () => void;
+  /** Renders the Re-recognize button in the bottom bar (PDF/image readers —
+   *  forces a fresh Vision call, bypassing the server cache). */
+  onReRecognize?: () => void;
+  /** The locally tracked per-image Re-recognize budget is exhausted. */
+  reRecognizeDisabled?: boolean;
   /** Immersive: overlay rendered in the top reserved strip (muted chapter title). */
   topOverlay?: ReactNode;
   /** Immersive: overlay rendered in the bottom reserved strip (muted page count). */
@@ -195,6 +200,8 @@ export function PaginatedReader({
   onPageTextChange,
   source,
   onOpenThumbnails,
+  onReRecognize,
+  reRecognizeDisabled = false,
   topOverlay,
   pageInfoOverlay,
   onPageChange,
@@ -746,6 +753,25 @@ export function PaginatedReader({
             title={t('action.thumbnails')}
           >
             <LayoutGrid className="h-4 w-4" />
+          </button>
+        )}
+        {onReRecognize && (
+          <button
+            onClick={onReRecognize}
+            disabled={reRecognizeDisabled}
+            aria-label={
+              reRecognizeDisabled
+                ? t('msg.re_recognize_limit', { limit: String(OCR_RERECOGNIZE_LIMIT) })
+                : t('action.re_recognize')
+            }
+            title={
+              reRecognizeDisabled
+                ? t('msg.re_recognize_limit', { limit: String(OCR_RERECOGNIZE_LIMIT) })
+                : t('action.re_recognize')
+            }
+            className="rounded p-1 hover:bg-muted disabled:opacity-30 disabled:hover:bg-transparent"
+          >
+            <RefreshCw className="h-4 w-4" />
           </button>
         )}
       </div>

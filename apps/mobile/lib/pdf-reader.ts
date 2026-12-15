@@ -91,7 +91,11 @@ export async function renderPdfPageDataUrl(
  * Throws on timeout, a non-OK response, or an empty body — the caller renders
  * an error state with a Retry button rather than web's silent blank page.
  */
-export async function ocrPdfPage(uri: string, page: number): Promise<string> {
+export async function ocrPdfPage(
+  uri: string,
+  page: number,
+  opts?: { fresh?: boolean },
+): Promise<string> {
   const started = Date.now();
 
   // PNG first: for a text page it is both sharper and smaller than JPEG (the
@@ -116,7 +120,13 @@ export async function ocrPdfPage(uri: string, page: number): Promise<string> {
     res = await fetch(`${PYTHON_API_URL}/vision`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ image: payload, prompt: IMAGE_OCR_PROMPT }),
+      body: JSON.stringify({
+        image: payload,
+        prompt: IMAGE_OCR_PROMPT,
+        // Re-recognize: ask again and replace the cached answer, so the
+        // corrected page stays corrected on the next open.
+        ...(opts?.fresh ? { refresh: true } : {}),
+      }),
       signal: controller.signal,
     });
   } catch (err) {

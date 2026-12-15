@@ -22,6 +22,11 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
 import { ocrPdfPage, renderPdfPage, type PdfOutlineNode } from '@/lib/pdf-reader';
+import {
+  consumePdfReRecognize,
+  getPdfReRecognizeCount,
+} from '@/lib/ocr-rerecognize-store';
+import { OCR_RERECOGNIZE_LIMIT } from '@langplayer/shared';
 import { log } from '@/lib/logger';
 import { ICON_MUTED } from '@/lib/theme-colors';
 
@@ -44,6 +49,8 @@ export interface PdfReaderPanelProps {
   /** `file://` URI of the stored PDF. */
   uri: string;
   fileName: string;
+  /** Stable book key for the local Re-recognize budget ("<bookId>:<page>"). */
+  sourceId: string;
   pageCount: number;
   outline: PdfOutlineNode[];
   /** Page to open (1-based) — the stored resume point (SPEC-089). */
@@ -73,6 +80,7 @@ const THUMB_EAGER_COUNT = 8;
 export function PdfReaderPanel({
   uri,
   fileName,
+  sourceId,
   pageCount,
   outline,
   initialPage = 1,
@@ -99,6 +107,9 @@ export function PdfReaderPanel({
   const [converting, setConverting] = useState(false);
   const [md, setMd] = useState('');
   const [ocrError, setOcrError] = useState<{ page: number; detail: string } | null>(null);
+  /** Forced Re-recognize attempts used for the current page on this device. */
+  const [reRecognizeUsed, setReRecognizeUsed] = useState<number | null>(null);
+  const reRecognizeInFlight = useRef(false);
   /** page → rendered thumbnail file URI. */
   const [thumbs, setThumbs] = useState<Record<number, string>>({});
   const thumbsRef = useRef<Record<number, string>>({});
@@ -152,7 +163,7 @@ export function PdfReaderPanel({
 
   // ── Page conversion ──
   const conversion = useRef(0);
-  const openPage = useCallback(async (page: number) => {
+  const openPage = useCallback(async (page: number, opts?: { fresh?: boolean }) => {
     const request = ++conversion.current;
     setCurrentPage(page);
     setConverting(true);
@@ -162,7 +173,7 @@ export function PdfReaderPanel({
     // a slow or failed conversion must still remember where the reader is.
     onPageChange?.(page);
     try {
-      const markdown = await ocrPdfPage(uri, page);
+      const markdown = await ocrPdfPage(uri, page, { fresh: opts?.fresh });
       if (request === conversion.current) setMd(markdown);
     } catch (err) {
       const detail = (err as Error)?.message ?? String(err);
@@ -172,6 +183,39 @@ export function PdfReaderPanel({
       if (request === conversion.current) setConverting(false);
     }
   }, [uri, onPageChange]);
+
+  // Load the local per-book/per-page Re-recognize budget when the page changes.
+  useEffect(() => {
+    if (!currentPage) {
+      setReRecognizeUsed(0);
+      return;
+    }
+    let cancelled = false;
+    setReRecognizeUsed(null);
+    void getPdfReRecognizeCount(sourceId, currentPage).then((used) => {
+      if (!cancelled) setReRecognizeUsed(used);
+    });
+    return () => { cancelled = true; };
+  }, [sourceId, currentPage]);
+
+  const reRecognizePage = useCallback(async () => {
+    if (!currentPage || converting || reRecognizeInFlight.current) return;
+    const used = reRecognizeUsed ?? 0;
+    if (used >= OCR_RERECOGNIZE_LIMIT) return;
+    reRecognizeInFlight.current = true;
+    try {
+      const res = await consumePdfReRecognize(sourceId, currentPage);
+      setReRecognizeUsed(res.used);
+      if (!res.allowed) {
+        log(`[pdf] re-recognize blocked page=${currentPage} used=${res.used}`);
+        return;
+      }
+      log(`[pdf] re-recognize page=${currentPage} used=${res.used}/${OCR_RERECOGNIZE_LIMIT}`);
+      await openPage(currentPage, { fresh: true });
+    } finally {
+      reRecognizeInFlight.current = false;
+    }
+  }, [currentPage, converting, reRecognizeUsed, sourceId, openPage]);
 
   // Auto-open the resume page once (web parity: the reader opens onto content,
   // not a grid; the page itself is the stored position).
@@ -328,6 +372,10 @@ export function PdfReaderPanel({
         firstLineIndent
         onOpenToc={flatOutline.length > 0 ? () => setTocOpen(true) : undefined}
         onOpenThumbnails={sidebar.toggle}
+        onReRecognize={() => void reRecognizePage()}
+        reRecognizeDisabled={
+          converting || reRecognizeUsed === null || reRecognizeUsed >= OCR_RERECOGNIZE_LIMIT
+        }
         immersive
         immersiveReserve={immersiveReserve}
         chromeVisible={chromeVisible}

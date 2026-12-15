@@ -91,6 +91,9 @@ export interface ReaderPanelProps {
   pageInfoOverlay?: (page: number, total: number, isEstimate: boolean) => ReactNode;
   /** Bottom-bar thumbnails toggle (image reader's gallery sidebar). */
   onOpenThumbnails?: () => void;
+  /** Bottom-bar Re-recognize action and its locally tracked limit state. */
+  onReRecognize?: () => void;
+  reRecognizeDisabled?: boolean;
 }
 
 export function ReaderPanel({
@@ -121,6 +124,8 @@ export function ReaderPanel({
   topOverlay,
   pageInfoOverlay,
   onOpenThumbnails,
+  onReRecognize,
+  reRecognizeDisabled,
 }: ReaderPanelProps) {
   const t = useT();
   const router = useRouter();
@@ -400,6 +405,8 @@ export function ReaderPanel({
           onOpenAskAi={openAskAi}
           onOpenFeedback={enableCorrectiveFeedback ? openFeedback : undefined}
           onOpenThumbnails={onOpenThumbnails}
+          onReRecognize={onReRecognize}
+          reRecognizeDisabled={reRecognizeDisabled}
           immersive={immersive}
           immersiveReserve={immersiveReserve}
           chromeVisible={chromeVisible}

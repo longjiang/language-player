@@ -390,6 +390,11 @@ export type ShelfKind = (typeof SHELF_KINDS)[number];
 /** An image syncs as the OCR-size copy, so its cap is the payload budget. */
 export const IMAGE_SYNC_MAX_BYTES = 2_000_000;
 
+/** How many forced Vision re-recognitions one image (or PDF page) gets on a
+ *  device before the Re-recognize button disables (SPEC-090 § Re-recognize).
+ *  The counter is local — never synced — so that cap is per device. */
+export const OCR_RERECOGNIZE_LIMIT = 3;
+
 /** Why a newly added image was refused before it entered the gallery. */
 export type ImageRefusal = 'too_large' | 'limit';
 

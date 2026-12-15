@@ -29,6 +29,7 @@ import { READER_ASK_AI_TEXT_PRESETS, baseCode, languageNameFromCode, type Reader
 import {
   FREE_SHELF_PER_LANGUAGE,
   IMAGE_READER_OCR_PROMPT_REVISION,
+  OCR_RERECOGNIZE_LIMIT,
   parseImageReaderOcr,
   stripReadabilityVerdict,
   IMAGE_SYNC_MAX_BYTES,
@@ -108,6 +109,8 @@ interface ImageEntry {
   /** The model judged this image hard to read: the text is held back until the
    *  user accepts it or cancels (SPEC-090 § Low-quality images). */
   unconfirmed?: boolean;
+  /** Forced Re-recognize attempts used for this image on this device. */
+  reRecognizeCount?: number;
 }
 
 /** True when the entry already holds a result the CURRENT prompt revision would
@@ -438,13 +441,13 @@ export default function ImageReaderScreen() {
    *  `imagesRef` only catches up with `setImages` after the next render, so a
    *  ref lookup from `append` no-ops and the image stays unread until the user
    *  taps its thumbnail. */
-  const runOcr = useCallback(async (id: string, known?: ImageEntry) => {
+  const runOcr = useCallback(async (id: string, known?: ImageEntry, opts?: { fresh?: boolean }) => {
     const entry = known ?? imagesRef.current.find((im) => im.id === id);
     // Text from an older prompt revision is not shown: the current rules would
     // not produce it (the pre-L2-only result holds every language in the
     // image), so it is re-read instead of displayed (SPEC-090 § Cache).
     if (!entry || entry.converting) return;
-    if (hasCurrentText(entry)) return;
+    if (!opts?.fresh && hasCurrentText(entry)) return;
     if (ocrInFlight.current.has(id)) return;
     ocrInFlight.current.add(id);
     // The language this image belongs to, captured before the request: an OCR
@@ -456,7 +459,18 @@ export default function ImageReaderScreen() {
     // key — does not change with the user's interface language.
     const ocrPrompt = imageReaderOcrPrompt(languageNameFromCode(baseCode(l2AtStart)));
     setImages((prev) => prev.map((im) => (
-      im.id === id ? { ...im, converting: true, error: false, detail: undefined } : im
+      im.id === id
+        ? {
+          ...im,
+          converting: true,
+          error: false,
+          detail: undefined,
+          // A forced refresh replaces the current text when the new result
+          // arrives; clear the old result first so a failure leaves the normal
+          // error + Retry state instead of trapping a stale "current" result.
+          ...(opts?.fresh ? { md: '', ocrRevision: undefined } : {}),
+        }
+        : im
     )));
     const url = `${PYTHON_API_URL}/vision`;
     log('[image-reader] OCR start', { name: entry.name, url, l2: l2AtStart, prompt: ocrPrompt });
@@ -483,7 +497,13 @@ export default function ImageReaderScreen() {
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ image: payload, prompt: ocrPrompt }),
+        body: JSON.stringify({
+          image: payload,
+          prompt: ocrPrompt,
+          // Re-recognize: ask again and replace the cached answer, so the
+          // corrected page/image stays corrected on the next open.
+          ...(opts?.fresh ? { refresh: true } : {}),
+        }),
         signal: controller.signal,
       });
       // Read the body once, as text. A failed request must be reported, never
@@ -634,6 +654,7 @@ export default function ImageReaderScreen() {
         ocrRevision: im.ocrRevision,
         addedAt: im.addedAt,
         unconfirmed: im.unconfirmed,
+        reRecognizeCount: im.reRecognizeCount,
         ...(im.sha256 ? { sha256: im.sha256 } : {}),
         ...(im.syncError ? { syncError: true } : {}),
       })),
@@ -728,6 +749,7 @@ export default function ImageReaderScreen() {
         // Still waiting for the user's answer: a restart must not reveal text
         // they were never shown (SPEC-090 § Low-quality images).
         unconfirmed: e.unconfirmed,
+        reRecognizeCount: e.reRecognizeCount,
       }));
       setImages(restored);
       const selected = gallery?.currentId ?? restored[0]?.id ?? null;
@@ -786,6 +808,21 @@ export default function ImageReaderScreen() {
   const retryOcr = useCallback((entry: ImageEntry) => {
     log('[image-reader] OCR retry', { name: entry.name, detail: entry.detail ?? '(none)' });
     void runOcr(entry.id, entry);
+  }, [runOcr]);
+
+  /** Force a fresh OCR for the image, bypassing the server cache. The budget is
+   *  counted per image entry, on this device only (SPEC-090 § Re-recognize). */
+  const reRecognizeOcr = useCallback((entry: ImageEntry) => {
+    const used = entry.reRecognizeCount ?? 0;
+    if (entry.converting || ocrInFlight.current.has(entry.id) || used >= OCR_RERECOGNIZE_LIMIT) {
+      log(`[image-reader] re-recognize blocked name=${entry.name} used=${used}`);
+      return;
+    }
+    log(`[image-reader] re-recognize name=${entry.name} used=${used + 1}/${OCR_RERECOGNIZE_LIMIT}`);
+    setImages((prev) => prev.map((im) => (
+      im.id === entry.id ? { ...im, reRecognizeCount: used + 1 } : im
+    )));
+    void runOcr(entry.id, entry, { fresh: true });
   }, [runOcr]);
 
   /**
@@ -1982,6 +2019,11 @@ export default function ImageReaderScreen() {
               onOpenSearch={tocSearch.openSearch}
               onOpenAskAi={() => setAskAiOpen(true)}
               onOpenThumbnails={toggleSidebar}
+              onReRecognize={() => reRecognizeOcr(current)}
+              reRecognizeDisabled={
+                current.converting
+                || (current.reRecognizeCount ?? 0) >= OCR_RERECOGNIZE_LIMIT
+              }
               onPageTextChange={setCurrentPageText}
               immersive
               immersiveReserve={{ top: insets.top + 89, bottom: 59 + insets.bottom }}

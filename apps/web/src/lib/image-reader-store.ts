@@ -68,6 +68,9 @@ export interface ImageReaderPersistedEntry {
    *  (SPEC-090 § Low-quality images). Persisted so a reload does not reveal
    *  text the user was never shown. */
   unconfirmed?: boolean;
+  /** Forced Re-recognize attempts used for this image on this device
+   *  (SPEC-090 § Re-recognize). Local-only; never synced. */
+  reRecognizeCount?: number;
   /** When the image was added (ms). The sidebar is one chronological list of
    *  local and online-only images, newest at the bottom (SPEC-090 § Sidebar);
    *  entries saved before this field existed sort as the oldest. */

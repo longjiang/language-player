@@ -881,6 +881,7 @@ export default function EpubPage() {
                 pageCount={epub.pdfDoc!.pageCount}
                 outline={epub.pdfDoc!.outline}
                 fileName={epub.fileName ?? 'book.pdf'}
+                sourceId={epub.pdfDoc!.id}
                 initialPage={epub.pdfDoc!.page}
                 onPageChange={(page) => { void epub.savePdfPage(page); }}
                 l1={l1}

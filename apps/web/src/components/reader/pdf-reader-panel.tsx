@@ -7,6 +7,10 @@ import { useSettingsContext } from '@/providers/settings-provider';
 import { PaginatedReader, type BlockRenderCtx, type ReaderPageItem } from '@/components/reader/paginated-reader';
 import { parseMarkdown, type ReaderBlock, type TextBlock } from '@/lib/parse-markdown';
 import { renderPdfPage, pdfPageToMarkdown, type PdfOutlineItem } from '@/lib/pdf-book';
+import {
+  consumePdfReRecognize,
+  getPdfReRecognizeCount,
+} from '@/lib/ocr-rerecognize-store';
 import { blockClass, blockTag, translationClass } from '@/components/reader/shared-reader-styles';
 import { ReaderTextBlock, ReaderMarkdownBlock } from '@/components/reader/reader-block';
 import { translationFontSizeRem } from '@/lib/reader-text-size';
@@ -14,7 +18,7 @@ import { READER_DEFAULT_LEADING, readerLeadingPx } from '@/lib/reader-layout';
 import { Sidebar } from '@/components/ui/sidebar';
 import { ZoomableImage } from '@/components/reader/zoomable-image';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import type { LemmatizedToken, SavedWordContext } from '@langplayer/shared';
+import { OCR_RERECOGNIZE_LIMIT, type LemmatizedToken, type SavedWordContext } from '@langplayer/shared';
 import {
   ACTION_TRIGGER_SIZE_PX,
   actionTriggerBoxPx,
@@ -42,6 +46,7 @@ export function PdfReaderPanel({
   pageCount,
   outline,
   fileName,
+  sourceId,
   initialPage = 1,
   onPageChange,
   l1,
@@ -57,6 +62,8 @@ export function PdfReaderPanel({
   pageCount: number;
   outline: PdfOutlineItem[];
   fileName: string;
+  /** Stable book key for the local Re-recognize budget ("<bookId>:<page>"). */
+  sourceId: string;
   /** Page to open (1-based) — the stored resume point (SPEC-089). */
   initialPage?: number;
   /** Called after a page opens, so the shelf can remember it. */
@@ -104,6 +111,9 @@ export function PdfReaderPanel({
   const thumbGridRef = useRef<HTMLDivElement>(null);
   /** Reading session: the page being read + its AI-converted markdown. */
   const [currentPage, setCurrentPage] = useState<number | null>(null);
+  /** Forced Re-recognize attempts used for the current page on this device. */
+  const [reRecognizeUsed, setReRecognizeUsed] = useState<number | null>(null);
+  const reRecognizeInFlight = useRef(false);
   const [converting, setConverting] = useState(false);
   const [converted, setConverted] = useState<{ md: string; blocks: ReaderBlock[] } | null>(null);
   const [tocOpen, setTocOpen] = useState(false);
@@ -164,7 +174,7 @@ export function PdfReaderPanel({
 
   /** Tap a thumbnail: convert the page to markdown via Vision, read it. */
   const conversion = useRef(0);
-  const openPage = useCallback(async (page: number) => {
+  const openPage = useCallback(async (page: number, opts?: { fresh?: boolean }) => {
     const request = ++conversion.current;
     setCurrentPage(page);
     setConverting(true);
@@ -175,7 +185,7 @@ export function PdfReaderPanel({
     log('[LP Web] pdf page → vision OCR', { page });
     try {
       const img = await renderPdfPage(data, page, 1.5);
-      const md = await pdfPageToMarkdown(img);
+      const md = await pdfPageToMarkdown(img, { fresh: opts?.fresh });
       if (request === conversion.current) setConverted({ md, blocks: md ? parseMarkdown(md) : [] });
     } catch (err) {
       log('[LP Web] pdf page conversion failed', { page, error: (err as Error)?.message ?? err });
@@ -184,6 +194,38 @@ export function PdfReaderPanel({
       if (request === conversion.current) setConverting(false);
     }
   }, [data]);
+
+  // Load the local per-book/per-page Re-recognize budget when the page changes.
+  useEffect(() => {
+    if (!currentPage) {
+      setReRecognizeUsed(0);
+      return;
+    }
+    setReRecognizeUsed(getPdfReRecognizeCount(sourceId, currentPage));
+  }, [sourceId, currentPage]);
+
+  const reRecognizePage = useCallback(async () => {
+    if (!currentPage || converting || reRecognizeInFlight.current) return;
+    const used = reRecognizeUsed ?? 0;
+    if (used >= OCR_RERECOGNIZE_LIMIT) return;
+    reRecognizeInFlight.current = true;
+    try {
+      const res = consumePdfReRecognize(sourceId, currentPage);
+      setReRecognizeUsed(res.used);
+      if (!res.allowed) {
+        log('[LP Web] pdf re-recognize blocked', { page: currentPage, used: res.used });
+        return;
+      }
+      log('[LP Web] pdf re-recognize', {
+        page: currentPage,
+        used: res.used,
+        limit: OCR_RERECOGNIZE_LIMIT,
+      });
+      await openPage(currentPage, { fresh: true });
+    } finally {
+      reRecognizeInFlight.current = false;
+    }
+  }, [currentPage, converting, reRecognizeUsed, sourceId, openPage]);
 
   // Auto-open page 1 when the reader mounts (replaces the old thumbnails grid).
   const didAutoOpenRef = useRef(false);
@@ -369,6 +411,10 @@ export function PdfReaderPanel({
               measureNonce={measureNonce}
               onOpenToc={flatOutline.length > 0 ? () => setTocOpen(true) : undefined}
               onOpenThumbnails={toggleSidebar}
+              onReRecognize={() => void reRecognizePage()}
+              reRecognizeDisabled={
+                converting || reRecognizeUsed === null || reRecognizeUsed >= OCR_RERECOGNIZE_LIMIT
+              }
               immersive
               immersiveReserve={immersiveReserve}
               chromeVisible={chromeVisible}

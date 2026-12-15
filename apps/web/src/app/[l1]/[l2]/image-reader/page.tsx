@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type
 import {
   imageReaderOcrPrompt,
   IMAGE_READER_OCR_PROMPT_REVISION,
+  OCR_RERECOGNIZE_LIMIT,
   parseImageReaderOcr,
   stripReadabilityVerdict,
   type SavedWordContext,
@@ -98,6 +99,8 @@ interface ImageEntry {
    *  images). Persisted: a reload must not quietly reveal text the user was
    *  never shown, and a pending image is not on the shelf yet. */
   unconfirmed?: boolean;
+  /** Forced Re-recognize attempts used for this image on this device. */
+  reRecognizeCount?: number;
   /** When the image was added here (ms): the sidebar's chronological key, so a
    *  downloaded image sits where it belongs among the local ones rather than in
    *  a block after them (SPEC-090 § Sidebar). */
@@ -484,6 +487,7 @@ export default function ImageReaderPage() {
             // Still waiting for the user's answer: a reload must not reveal
             // text they were never shown (SPEC-090 § Low-quality images).
             unconfirmed: e.unconfirmed,
+            reRecognizeCount: e.reRecognizeCount,
           }));
           setImages(entries);
           const curId = g.currentId && entries.some((e) => e.id === g.currentId) ? g.currentId : entries[0]!.id;
@@ -524,6 +528,7 @@ export default function ImageReaderPage() {
         ocrRevision: e.ocrRevision,
         addedAt: e.addedAt,
         unconfirmed: e.unconfirmed,
+        reRecognizeCount: e.reRecognizeCount,
         // The shelf key must survive a reload: without it the entry is
         // re-keyed by re-encoding its picture, which gives different bytes and
         // so a different sha256, and its own shelf row reappears as an
@@ -632,17 +637,28 @@ export default function ImageReaderPage() {
    *  OCR'd). Takes the entry directly so a fresh add/paste can OCR immediately
    *  without waiting for the images ref to catch up, and so the error state's
    *  Retry button can re-run the failed image without a re-selection. */
-  const runOcr = useCallback(async (entry: ImageEntry) => {
+  const runOcr = useCallback(async (entry: ImageEntry, opts?: { fresh?: boolean }) => {
     // Text from an older prompt revision is not shown: the current rules would
     // not produce it (the pre-L2-only result holds every language in the
     // image), so it is re-read rather than displayed (SPEC-090 § Cache).
     if (!entry || entry.converting) return;
-    if (hasCurrentText(entry)) return;
+    if (!opts?.fresh && hasCurrentText(entry)) return;
     const { id } = entry;
     if (ocrInFlight.current.has(id)) return;
     ocrInFlight.current.add(id);
     setImages((prev) => prev.map((im) => (
-      im.id === id ? { ...im, converting: true, error: false, detail: undefined } : im
+      im.id === id
+        ? {
+          ...im,
+          converting: true,
+          error: false,
+          detail: undefined,
+          // A forced refresh replaces the current text when the new result
+          // arrives; clear the old result first so a failure leaves the normal
+          // error + Retry state instead of trapping a stale "current" result.
+          ...(opts?.fresh ? { md: '', blocks: null, ocrRevision: undefined } : {}),
+        }
+        : im
     )));
     epubLog(`image reader OCR start file=${entry.name}`);
     /** Put the image into the failed state, keeping the reason for the UI. */
@@ -660,7 +676,13 @@ export default function ImageReaderPage() {
       const res = await fetch(`${PYTHON_API_URL}/vision`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ image: payload, prompt: ocrPrompt }),
+        body: JSON.stringify({
+          image: payload,
+          prompt: ocrPrompt,
+          // Re-recognize: ask again and replace the cached answer, so the
+          // corrected page/image stays corrected on the next open.
+          ...(opts?.fresh ? { refresh: true } : {}),
+        }),
         signal: controller.signal,
       });
       // Read the body once, as text. A failed request must be reported, never
@@ -864,6 +886,21 @@ export default function ImageReaderPage() {
   const retryOcr = useCallback((entry: ImageEntry) => {
     epubLog(`image reader OCR retry file=${entry.name} detail=${entry.detail ?? '(none)'}`);
     void runOcr(entry);
+  }, [runOcr]);
+
+  /** Force a fresh OCR for the image, bypassing the server cache. The budget is
+   *  counted per image entry, on this device only (SPEC-090 § Re-recognize). */
+  const reRecognizeOcr = useCallback((entry: ImageEntry) => {
+    const used = entry.reRecognizeCount ?? 0;
+    if (entry.converting || ocrInFlight.current.has(entry.id) || used >= OCR_RERECOGNIZE_LIMIT) {
+      log(`image reader re-recognize blocked file=${entry.name} used=${used}`);
+      return;
+    }
+    log(`image reader re-recognize file=${entry.name} used=${used + 1}/${OCR_RERECOGNIZE_LIMIT}`);
+    setImages((prev) => prev.map((im) => (
+      im.id === entry.id ? { ...im, reRecognizeCount: used + 1 } : im
+    )));
+    void runOcr(entry, { fresh: true });
   }, [runOcr]);
 
   // After restore, OCR the current image if it has no current result yet.
@@ -1682,6 +1719,11 @@ export default function ImageReaderPage() {
                     </span>
                   )}
                   onOpenThumbnails={toggleSidebar}
+                  onReRecognize={() => reRecognizeOcr(current)}
+                  reRecognizeDisabled={
+                    current.converting
+                    || (current.reRecognizeCount ?? 0) >= OCR_RERECOGNIZE_LIMIT
+                  }
                   askAiStorageKey={currentId ? `lp-ask-ai:image:${currentId}` : undefined}
                 />
               )

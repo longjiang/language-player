@@ -19,7 +19,7 @@ import { useSettingsContext } from '@/contexts/SettingsContext';
 import type { ContentBlock, TextBlock } from '@/lib/parse-markdown';
 import type { LemmatizedToken } from '@langplayer/shared';
 import type { GridLine } from '@/lib/aligned-translation';
-import { ChevronDown, ChevronLeft, ChevronRight, FilePenLine, LayoutGrid, List, Loader2, Search, Sparkles } from 'lucide-react-native';
+import { ChevronDown, ChevronLeft, ChevronRight, FilePenLine, LayoutGrid, List, Loader2, RefreshCw, Search, Sparkles } from 'lucide-react-native';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { ZOOM_TO_REM } from '@/lib/text-scale';
 import { readerLeadingPx, readerHorizontalPadding } from '@/lib/reader-layout';
@@ -29,7 +29,7 @@ import { readerLogger, translationLogger, log as appLog } from '@/lib/logger';
 import { HIGHLIGHT_CLASS } from '@/lib/highlight';
 import { stackedTranslationHeight } from '@/lib/stacked-translation';
 import { computeRubyLayout, typeFaceFontFamily } from '@/lib/ruby-layout';
-import { glyphLangTag, isHanLanguage } from '@langplayer/shared';
+import { glyphLangTag, isHanLanguage, OCR_RERECOGNIZE_LIMIT } from '@langplayer/shared';
 import {
   ACTION_TRIGGER_SIZE_PX,
   actionTriggerBoxPx,
@@ -74,7 +74,7 @@ interface PaginatedReaderProps {
   l2Code: string;
   /** Native language code for TextActionMenu translate target. */
   l1Code: string;
-  t: (key: string) => string;
+  t: (key: string, values?: Record<string, string | number>) => string;
 
   // ── Rendering options ──
   /** Wrap body blocks in TextActionMenu (copy/speak/explain/translate). Default false. */
@@ -181,6 +181,11 @@ interface PaginatedReaderProps {
   /** Renders the Thumbnails button in the bottom bar (PDF reader — toggles the
    *  page-thumbnail sidebar, web parity; SPEC-089). */
   onOpenThumbnails?: () => void;
+  /** Renders the Re-recognize button in the bottom bar (PDF/image readers —
+   *  forces a fresh Vision call, bypassing the server cache). */
+  onReRecognize?: () => void;
+  /** The locally tracked per-image Re-recognize budget is exhausted. */
+  reRecognizeDisabled?: boolean;
   /** Immersive: renders the Search button in the bottom bar. */
   onOpenSearch?: () => void;
   /** Immersive: renders the "Ask AI" button in the bottom bar (reader summary
@@ -236,6 +241,8 @@ export function PaginatedReader({
   onOpenSearch,
   onOpenAskAi,
   onOpenFeedback,
+  onReRecognize,
+  reRecognizeDisabled = false,
   onPageTextChange,
   topOverlay,
   pageInfoOverlay,
@@ -1026,6 +1033,21 @@ export function PaginatedReader({
               accessibilityLabel={t('action.thumbnails')}
             >
               <LayoutGrid size={18} color={ICON_MUTED} />
+            </Pressable>
+          )}
+          {onReRecognize && (
+            <Pressable
+              onPress={onReRecognize}
+              disabled={reRecognizeDisabled}
+              className={`rounded p-1 ${reRecognizeDisabled ? 'opacity-30' : 'active:bg-muted'}`}
+              accessibilityRole="button"
+              accessibilityLabel={
+                reRecognizeDisabled
+                  ? t('msg.re_recognize_limit', { limit: String(OCR_RERECOGNIZE_LIMIT) })
+                  : t('action.re_recognize')
+              }
+            >
+              <RefreshCw size={18} color={ICON_MUTED} />
             </Pressable>
           )}
           {onOpenSearch && (

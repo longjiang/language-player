@@ -504,6 +504,37 @@ model omitted the heading) is used as `SavedWordContext.textTitle` on web and in
 the mobile reader's `ctx`, so saved words carry proper context instead of a raw
 filename.
 
+## Re-recognize (2026-12-14)
+
+Both the image reader and the PDF reader have a **Re-recognize** button in the
+reader's bottom bar (the RefreshCw icon, to the right of Thumbnails; its label
+is the accessible name "Re-recognize"). It forces a fresh Vision call for the
+current image or PDF page and replaces the current text with the new result.
+
+- **Fresh call, durable result.** The clients send `refresh: true` to
+  `/vision`. The server skips the cache **read** but overwrites the cache entry
+  with the new answer (keyed by prompt + image). A PDF page has no persisted
+  client Markdown, so the overwritten server cache is what makes the correction
+  stick when the page is reopened; the image reader also replaces its stored
+  result and syncs it to the shelf. `cache=false` would force a fresh call
+  **without** replacing the cached answer, so it is not used here.
+- **Limit — 3 per device per image.** The counter is local, never synced:
+  the image reader stores `reRecognizeCount` on the gallery entry; PDF pages
+  store a `book key + page` counter in local storage (`localStorage` web,
+  `AsyncStorage` mobile). Each started attempt counts, including a failed one.
+  At the limit the button is disabled and its accessible label carries
+  `msg.re_recognize_limit` ("Re-recognize is limited to {limit} times per image
+  on this device"). Automatic re-OCR forced by a prompt-revision change does not
+  consume the budget.
+- **During a refresh** the old text is cleared (the reader shows its normal
+  recognizing state). On success the image reader re-parses title/readability
+  and syncs; on failure the normal error/Retry state remains. Retry is a
+  normal (cached-eligible) OCR and does not consume the budget. Web PDF keeps
+  its known silent blank-page failure gap; mobile PDF and both image readers
+  have Retry.
+- **Same behavior on both platforms** (shared `PaginatedReader` button; the
+  image and PDF panels call the same local budget rules).
+
 ## Cache
 
 Revision 5 (2026-12-14) supersedes the PDF prompt freeze. Both prompts
@@ -511,6 +542,11 @@ prefix a clearly right-aligned paragraph or attribution with `[[right]] `.
 The shared parser consumes this extension before computing format offsets.
 The reader aligns both columns and excludes the prefix from word lookups.
 Existing PDF pages miss the server cache once when next requested.
+
+`/vision` also accepts `refresh: true`, used by Re-recognize: skip the cache
+read, call the model, and write the new answer over the cached one. The normal
+`cache` default still reads first; `cache=false` bypasses both the cache read
+and the cache write.
 
 **The PDF prompt gained the explicit emphasis rule on 2026-12-14.** The image
 reader's prompt already named `**bold**`, `*italic*` and `***both***`; the PDF
@@ -572,7 +608,7 @@ Keys: `title.image_reader`, `msg.drop_images_here`, `msg.image_reader_supported`
 `msg.image_reader_empty`, `msg.image_reader_ocr_error`,
 `msg.no_image_in_clipboard`, `msg.paste_image_here`,
 `action.select_images`,
-`action.paste`. (All locales.)
+`action.paste`, `action.re_recognize`, `msg.re_recognize_limit`. (All locales.)
 
 The thumbnail sidebar (§ Sidebar) and its toggle reuse the standard reader keys
 rather than adding new ones: `label.images` (panel title), `action.show_sidebar`
@@ -713,10 +749,22 @@ on the error channel with its error name and message. See § Revision, 2026-12-0
   one).
 - Gallery persists across navigation/refresh on both apps (web IndexedDB,
   mobile AsyncStorage + files, § Persistence).
+- With an image open, the chrome uses the EPUB pattern: centered muted title,
+  muted page counter, Show toolbars, no Close; the bottom bar (and its
+  thumbnails toggle) starts hidden.
+- Re-recognize appears in the bottom bar, replaces the current text with the
+  fresh OCR result, and allows 3 attempts per image on that device before
+  disabling (accessible label `msg.re_recognize_limit`).
 - Typecheck both apps (`apps/web`, `apps/mobile`).
 
 ## Revision
 
+- **Re-recognize (2026-12-14).** Both readers gained a bottom-bar Re-recognize
+  button that forces a fresh `/vision` call (`refresh: true`, which replaces the
+  cached answer) and replaces the current image/page text. A local, per-device,
+  per-image budget allows 3 attempts before the button disables; the image
+  counter lives on the gallery entry, PDF counters live in local storage keyed
+  by book + page. Governs § Re-recognize and § Cache.
 - **Immersive chrome, no Close (2026-12-14).** The image reader adopts the EPUB
   reader's chrome (SPEC-085) on web and mobile: the global app header and bottom
   bar start hidden, the title is centered and muted, a muted page counter sits

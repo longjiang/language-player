@@ -28,6 +28,15 @@ and close live in the chrome (the thumbnails toggle is already in the bottom
 bar). The **image reader** gets the same chrome, except it has no Close button
 (SPEC-090); both readers share one implementation per platform.
 
+**Re-recognize (2026-12-14).** The bottom bar (right of Thumbnails) has a
+Re-recognize button for the current PDF page (and image, SPEC-090 §
+Re-recognize). It sends `refresh: true` to `/vision`, which skips the cache
+read and overwrites the cached answer, so a corrected page stays corrected
+when it is reopened. The limit is 3 attempts per **device** per book page,
+stored locally (localStorage / AsyncStorage); the button disables at the
+limit. Because the server cache is replaced, no client-side PDF page Markdown
+cache is needed.
+
 ## Overview
 
 The ebook reader (bookshelf + paginated reader) gains two content types:
@@ -323,6 +332,10 @@ Release black screen above). Files are imported through the in-app pickers.
 
 ## Revision
 
+- **Re-recognize (2026-12-14).** A forced fresh Vision OCR for the current PDF
+  page (and image), with the new result replacing the cached one and a local
+  3-attempts-per-device-per-page budget. The bottom bar button is shared with
+  the image reader; the cache write also fixes the page on its next open.
 - **Reader chrome matches the EPUB reader (2026-12-14).** The PDF reader no
   longer renders its own static title bar. It uses the EPUB immersive chrome on
   web and mobile: centered muted file name, muted page counter, no horizontal

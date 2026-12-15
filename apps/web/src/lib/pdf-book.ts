@@ -140,7 +140,10 @@ export async function renderPdfPage(
  * the PDF reader when a page thumbnail is tapped. Results are cached
  * server-side by the /vision endpoint.
  */
-export async function pdfPageToMarkdown(dataUrl: string): Promise<string> {
+export async function pdfPageToMarkdown(
+  dataUrl: string,
+  opts?: { fresh?: boolean },
+): Promise<string> {
   const { PYTHON_API_URL } = await import('@/lib/api-url');
   // Downscale the rendered page before /vision to cap token usage.
   const payload = await downscaleImage(dataUrl);
@@ -153,6 +156,9 @@ export async function pdfPageToMarkdown(dataUrl: string): Promise<string> {
       // Shared Vision-OCR prompt (also used by the image reader) so the PDF
       // page-to-markdown path never drifts from the image OCR prompt.
       prompt: IMAGE_OCR_PROMPT,
+      // Re-recognize: ask again and replace the cached answer, so the
+      // corrected page/image stays corrected on the next open.
+      ...(opts?.fresh ? { refresh: true } : {}),
     }),
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);

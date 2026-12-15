@@ -67,6 +67,9 @@ let bookIdMigrationStarted = false;
 export interface PdfBookSession {
   /** Local shelf handle (`EpubMeta.id`). */
   id: string;
+  /** Cross-device content key (`EpubMeta.bookId`) — the stable key for the
+   *  local Re-recognize budget; falls back to the local handle when absent. */
+  bookId?: string;
   /** `file://` URI of the stored PDF. */
   uri: string;
   fileName: string;
@@ -899,6 +902,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
           setModel(null);
           setPdfDoc({
             id,
+            bookId: meta.bookId,
             uri: fileUri,
             fileName: meta.fileName,
             pageCount: info.pageCount,

@@ -659,4 +659,6 @@ tapping blank content toggles the chrome, and Show toolbars is the top-right
 chromeless control. The PDF reader adds Close; the image reader deliberately
 does not (SPEC-090 § Sidebar). Their old static title bars and the border line
 under them are removed, and the image reader's thumbnail toggle moves into the
-bottom bar.
+bottom bar. The bottom bar also carries the PDF/image Re-recognize button,
+which forces a fresh Vision OCR of the current image/page (limited to 3 attempts
+per device per image; SPEC-090 § Re-recognize).
