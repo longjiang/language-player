@@ -1,0 +1,290 @@
+# SPEC-142 — Visual Usability Diagnostics: Color, Typography, and Web/Mobile Consistency
+
+## Metadata
+
+- **Spec ID**: SPEC-142
+- **Feature**: A systematic diagnosis workflow for visual usability on web and mobile — color contrast and state legibility, typography line spacing, and cross-platform visual consistency — and the two instruments it depends on: an automated token/contrast audit and a dev-only Design Workbench.
+- **Status**: draft (2026-12-15)
+- **Created**: 2026-12-15
+- **ROADMAP Phase**: Phase 10 — Brand & Design Polish
+- **Governing decisions**: [ADR-0011](../adr/0011-shared-design-tokens.md) (shared design tokens), [ADR-0003](../adr/0003-no-shared-ui.md) (no shared UI; tokens and logic are shared), [SPEC-046](046-brand-design-primary-color.md) §1.4 (the `highlight` token pair and the "exactly one highlight look" rule)
+- **Related specs**: SPEC-046, SPEC-055, SPEC-056, SPEC-058, SPEC-082
+- **Related arch**: — (no arch doc covers visual testing or design QA)
+
+## Why this spec exists
+
+Visual usability across the two apps (web and mobile) has no documented diagnostic
+workflow. The tokenizer test pages (`apps/web/src/app/[l1]/[l2]/tokenizer/`,
+`apps/mobile/app/(tabs)/(me)/tokenizer-test.tsx`) diagnose the **content pipeline** —
+whether each language splits and lemmatizes correctly. They do not diagnose
+**presentation**: whether the colors chosen for saved words, key terms, translations,
+and level badges are legible in both themes; whether line spacing is consistent across
+browsers, devices, and scripts; or whether the same control looks and behaves the same
+on web and mobile.
+
+The three areas this spec covers were requested together as one goal ("improve the
+visual usability and consistency across web and mobile"), and they share a diagnosis
+method: measure what is actually rendered, against explicit criteria, on both
+platforms. This is a developer-facing diagnostic feature (a dev page and tests), not
+new user-facing behavior; it is a spec rather than an ADR because it does not change
+the token architecture or component boundary, and any decision to change those (for
+example, the "one highlight look" rule) is called out as an open question to be
+decided separately.
+
+### Starting evidence (to be confirmed and completed by the inventory)
+
+These examples are why the diagnosis must use the real component classes and not just
+the semantic tokens in `packages/shared/src/tokens.ts`:
+
+- **Saved-word highlight is not a token and already differs between platforms.**
+  Web paints `bg-yellow-200/25` (`apps/web/src/components/token-span.tsx:462-463`);
+  mobile paints `bg-yellow-200/20` (`apps/mobile/components/tokenized-text-spans.tsx:173,199,325,577`).
+  Both are raw Tailwind colors, which `AGENTS.md` § Critical Architecture Rules 6
+  forbids in components. The background is also derived by alpha-blending, so the
+  effective color depends on the surface underneath and the theme.
+- **Dark-mode highlight text is below AA for normal text.** SPEC-046 §1.4 records
+  3.78:1 for `highlightForeground` on `highlight` in dark mode (light mode is 6.25:1).
+  The token comment in `packages/shared/src/tokens.ts:194-200` already says 70%
+  lightness would reach 4.46:1 and 72% 4.80:1. Highlighted words are normal-size
+  reading text, so the 4.5:1 threshold applies.
+- **Muted foreground on muted surfaces is below AA.** `mutedForeground`
+  (`215 14% 46%` light / `215 14% 56%` dark) on `muted` measures ≈4.23:1 (light) and
+  ≈4.30:1 (dark) when composited over each theme's `muted`. This pairing appears in
+  small text, e.g. the 11px grammar level badge in
+  `apps/web/src/components/grammar/grammar-row.tsx:140-142` and muted chips.
+- **Level badges use raw palette classes and white text.** `levelBgClass` maps levels
+  to `bg-amber-500`, `bg-emerald-500`, etc. with `text-primary-foreground` (white in
+  both themes) — `text-[10px]` on video cards and `text-xs` elsewhere
+  (`apps/web/src/lib/level-colors.ts`, `apps/web/src/components/video/video-card.tsx:202-208`).
+  White on amber-500 is ≈2.15:1 and on emerald-500 ≈2.54:1, far below 4.5:1 for
+  small bold text. Fallbacks are hardcoded hex (`#fff`, `#6b7280`) in the same file.
+
+**These are starting points, not the audit.** The inventory (Task 1) is the source of
+truth for every state, pairing, and class name.
+
+## Goals
+
+1. **Color**: every text/background pairing used by the named states passes a stated
+   WCAG threshold in **both** themes, and each state is visually distinguishable from
+   the others.
+2. **Typography**: line spacing is measured from rendered styles (not assumed from
+   tokens), is consistent per typography step across browsers, devices, and scripts,
+   and is normalized where it drifts.
+3. **Web/mobile consistency**: the same surfaces can be compared side by side with the
+   same specimens, and unintended differences are found and fixed.
+4. **Sustainable**: the checks are automated where possible, so a future token or
+   class change cannot silently reintroduce a failure.
+
+## Non-goals
+
+- A visual redesign or brand change. The palette and brand decisions stay with
+  SPEC-046 unless a separate decision amends them.
+- Sharing UI components between platforms (ADR-0003). Logic, specimen data, and
+  contrast math are shared; views are not.
+- A new token system or build pipeline (ADR-0011). This works with the existing
+  semantic tokens and generated CSS/Tailwind configs.
+- Extending or replacing the tokenizer test pages. They remain content diagnostics.
+- Backend, API, or product behavior changes.
+- Automated screenshot regression as a required deliverable. It is an optional last
+  step (Task 6) and would add a dependency, which needs its own decision.
+
+## Terminology
+
+- **Design Workbench** — the proposed dev-only page/screen that renders real UI
+  components in a fixed set of states for visual review. "Design board" was rejected
+  as ambiguous (whiteboard); "style guide" implies documentation only; "kitchen sink"
+  describes a single throwaway page. Storybook is the off-the-shelf equivalent, but it
+  covers web only here and cannot show web/mobile parity.
+- **Specimen** — one rendered example in the Workbench: a component, a state, a theme,
+  and a script/sample text. Platform-agnostic specimen descriptions and sample text
+  are shared; each platform renders them with its own components.
+- **Semantic state** — what the UI is communicating (saved word, key term, translation
+  match, muted translation, level badge), as opposed to a token name.
+- **Usage inventory** — the list of every class/token combination that produces a
+  given state in the current source tree, including hardcoded classes and inline
+  styles.
+- **Contrast audit** — computed WCAG contrast ratios for a declared set of
+  foreground/background pairs, per theme, with alpha compositing.
+- **Computed metrics** — values read from the rendered element (computed line-height,
+  font-size, font-family), not the token values intended to produce them.
+
+## What is diagnosed
+
+### 1. Color
+
+For every required state, record the actual foreground and background (after alpha
+compositing over the real surface), in light and dark:
+
+| Semantic state | Source today (to verify) |
+|---|---|
+| Saved-word highlight | web/mobile token and span components; currently the raw yellow classes above |
+| Key term / search highlight | `HIGHLIGHT_CLASS` from `apps/web/src/lib/highlight.ts` / `apps/mobile/lib/highlight.ts` (`bg-highlight` + `text-highlight-foreground`) |
+| Translation matched-term highlight | `meta`/mark rendering in translation surfaces, same highlight tokens |
+| Muted translation text | `text-muted-foreground` over background, card, and muted surfaces |
+| Level badges | solid, subtle, and pill variants (`level-colors.ts` on web, mobile equivalent); the grammar-row badge |
+| Selected token | `bg-primary/20 text-primary` and mobile counterpart (for completeness) |
+
+Rules:
+
+- **Thresholds (WCAG 2.1 AA)**: 4.5:1 for normal text; 3:1 for large text (≥24px, or
+  ≥18.66px bold) and for non-text UI boundaries/icons. A state used at both sizes must
+  meet the normal-text threshold.
+- **Composite transparent backgrounds** over the actual surface before computing; never
+  compare a `/25` class to a color token as if it were opaque.
+- **No raw colors** for any state after the fixes: only semantic tokens/classes,
+  matching `AGENTS.md` rule 6. The audit flags `bg-amber-500`, `bg-yellow-200/25`,
+  `#fff`, etc.
+- **Distinctness, not only contrast**: saved word, key term, and translation match must
+  remain distinguishable from each other and from unhighlighted text, including for
+  color-vision deficiency. A grayscale check and a "does the user know why this word
+  is marked?" question belong in the Workbench review. `SPEC-046 §1.4` currently
+  mandates **one** highlight look for term marks, search hits, and highlighted runs;
+  if the review shows the states are ambiguous, changing that rule requires amending
+  SPEC-046 (see Open Questions) — do not diverge silently.
+
+### 2. Typography
+
+Measure **computed** line-height (px), font-size (px), and font-family for each text
+style, because tokens alone do not reveal what the browser or React Native renders.
+Likely drift sources: Tailwind's `text-*` utilities carry their own line-heights;
+components mix explicit `leading-*`; web fonts/fallbacks change metrics; React
+Native's line-height handling differs from CSS; CJK/Arabic/Thai line boxes are taller
+than Latin. Check at least:
+
+- Body sizes 12, 14, 16px and one heading step, in both themes.
+- Scripts: Latin, `zh-Hans`, Japanese (with ruby/phonetics), Arabic (RTL, diacritics),
+  and a Latin-with-diacritics sample (Vietnamese).
+- Web in more than one browser and mobile on a device, because the question is
+  cross-browser/device consistency.
+- Reader text where the user controls font size — line-height must scale with the
+  chosen size.
+- Not clipped diacritics, ruby readings, or descenders.
+
+Target: one declared line-height per typography step, shared by web and mobile (with
+platform differences documented if unavoidable). The normalized values and their
+source of truth go in this spec or in ADR-0011's token table.
+
+### 3. UI consistency (web ↔ mobile)
+
+The Workbench uses the same section order and the same specimen list on both
+platforms, so the review can compare: control height and padding, touch target size
+(≥44px), border radius, spacing, icon size, text truncation, badge sizing, and
+empty/disabled/selected states. Deliberate platform differences are recorded here;
+everything else is a finding.
+
+## Proposed instruments
+
+### A. Usage inventory and contrast audit (automatic)
+
+- A **pure, shared contrast function** (WCAG relative luminance, alpha compositing)
+  and the **state → foreground/background matrix** live in `packages/shared`, next to
+  the tokens, so the test and the Workbench use the same math. No React/RN imports
+  (ADR-0003).
+- A **test** iterates the matrix for both themes, applies the thresholds by text size,
+  and fails on any below-threshold pair. The matrix includes the required states above
+  — not just generic token pairs.
+- An **inventory script** (or a checked-in report) extracts the color classes that
+  actually produce those states from the component sources and flags non-semantic
+  colors. This is how the raw yellow and level-palette findings above are made
+  durable: the audit covers what components use, not only what tokens exist.
+- Acceptance: the test runs under the normal test command; a regression (e.g. changing
+  `highlightForeground`) fails it; the report lists each required state and its source.
+
+### B. Design Workbench (dev-only, both platforms)
+
+- **Web**: inside the normal provider tree at a language-scoped route so language
+  context and theme providers work. Proposed `/[l1]/[l2]/design`; gating is Open
+  Question 1.
+- **Mobile**: a matching dev-only screen with the same section order and entry-point
+  decision (Open Question 1).
+- **Sections**: Color (token pair swatches with live ratio, theme switch), Text states
+  (a paragraph showing saved word, key term, translation highlight, muted translation,
+  selected token, note badge, and level badges in Latin/CJK/Arabic samples),
+  Typography (scale with computed line-height/font-size printed next to each style),
+  Controls (buttons, inputs, tabs, badges in every state).
+- **Must import the real components and classes** — never re-create their appearance
+  on the Workbench, or it will drift from the app and give false confidence. Only the
+  specimen data/sample text are shared.
+- The Workbench shows computed contrast and computed line-height so the reviewer reads
+  numbers, not impressions.
+- Acceptance: reachable on both platforms in development; renders every required state
+  in both themes; web and mobile show the same specimen order; a review pass does not
+  require editing component files to create a state.
+
+### C. Fixes found by the diagnosis
+
+Token values, raw-color replacements, and line-height declarations changed in the
+same task item as the finding (with web/mobile parity), or tracked as explicit
+follow-ups if they touch a decision (e.g. SPEC-046 §1.4). Each fix re-runs the audit
+test and the Workbench check.
+
+### D. Optional visual regression (future)
+
+Screenshot the Workbench at fixed viewport/theme on web (e.g. Playwright) and capture
+the mobile screen on a fixed simulator/device; compare same-platform images over time.
+Cross-platform screenshots are compared structurally (sections, token choices), not
+pixel-for-pixel, since fonts and native rendering differ. Adding the tooling is a new
+dependency and needs a decision.
+
+## Implementation plan (task items)
+
+1. **Inventory + contrast audit** — shared contrast math, state matrix, failing test,
+   and usage report (no UI).
+2. **Design Workbench — web** — the dev route, real components, computed metrics.
+3. **Design Workbench — mobile** — the mirrored dev screen.
+4. **Color findings** — fix the failing pairings uncovered in Task 1 (dark highlight,
+   muted-on-muted, level badges, saved-word tokenization) with tests.
+5. **Typography normalization** — measure, then normalize the line-height declarations
+   with the documented values.
+6. **Optional visual regression** — only if the Workbench has proved useful.
+
+## States
+
+The Workbench is a static dev page with no API: no loading or error states. Theme
+comes from the app's theme state; script/sample comes from specimen data. In
+production it must not be reachable or linked (see Open Question 1); the tokenizer
+test pages are unaffected.
+
+## Dependencies
+
+- `packages/shared/src/tokens.ts`, its generated web/mobile outputs (ADR-0011).
+- Existing highlight helpers (`apps/*/lib/highlight.ts`), `level-colors` modules, and
+  the components that render each required state.
+- The tokenizer test pages as a structural precedent for a language-pair diagnostic
+  page (SPEC-055, SPEC-056, SPEC-058).
+- No new runtime dependency is required for Tasks 1–5.
+
+## Open questions
+
+1. **How is the Workbench gated?** Recommend a dev-only route on web (behind
+   `NODE_ENV !== 'production'` or an explicit `NEXT_PUBLIC_*` flag) and a dev-only
+   screen/entry on mobile, so it cannot ship to users. Confirm the flag and the mobile
+   entry point.
+2. **Which threshold is the target?** Recommend WCAG AA (4.5:1 normal text, 3:1 large
+   text/non-text) as the pass/fail bar, not AAA, to avoid distorting the brand palette.
+3. **Does the "one highlight look" rule (SPEC-046 §1.4) stay?** If the Workbench shows
+   saved-word vs key-term vs translation highlights are indistinguishable, amending it
+   is a separate decision (new ADR or amended SPEC-046), not a silent change.
+4. **Scope of typography normalization**: UI chrome only, or user-content reader text
+   too? Recommend both, with reader line-height scaling with the user's font-size
+   setting.
+5. **Level-badge palette migration**: raw palette classes/hex should become semantic
+   tokens. Recommend doing it in Task 4 because the contrast failures are already
+   proven; confirm this is not tracked as a separate design-system initiative.
+6. **Is automated screenshot regression wanted now?** Recommend waiting until the
+   Workbench exists and the failures are fixed; it adds dependencies and device
+   assumptions.
+
+## Acceptance criteria (overall)
+
+- The usage inventory accounts for every required state in both themes, including
+  raw-color and alpha-composited cases.
+- The contrast test covers the declared matrix and runs with the normal test command.
+- The Design Workbench exists on web and mobile with the same section order, uses real
+  components, and displays computed contrast and line-height.
+- Fixes land on both platforms and re-run green; deliberate platform differences are
+  stated in this spec.
+- The normalized typography values are documented and verified on a browser and a
+  device.
+- No new hardcoded colors are introduced; `AGENTS.md` rule 6 is satisfied for the
+  touched states.

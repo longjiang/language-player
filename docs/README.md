@@ -158,6 +158,7 @@ docs/
 | 133 | [Cross-Platform Promotion (web ↔ mobile ↔ Chrome extension)](specs/133-cross-platform-promotion.md) | 5 | 🔄 In progress |
 | 136 | [Ruby Pronunciation Guides — Canonical Language List](specs/136-ruby-pronunciation-guides.md) | 4 | ✅ Complete |
 | 140 | [Explore & Channels Content Filters (Category + Locale)](specs/140-explore-and-channel-content-filters.md) | 3 | ✅ Complete |
+| 142 | [Visual Usability Diagnostics — Color, Typography, Web/Mobile Consistency & the Design Workbench](specs/142-visual-usability-diagnostics.md) | 10 | ⬜ Draft |
 
 ## ADRs
 
