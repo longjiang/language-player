@@ -686,12 +686,11 @@ tracked follow-up (ADR-0049, Neutral).
 PDFs live on the same bookshelf (an `EpubMeta.format: 'pdf'` entry; the first
 page is rendered at import as the shelf cover — pdf.js on web, a hidden
 WebView hosting pdf.js on mobile). Opening a PDF **auto-opens page 1** in the
-shared paginated reader and shows a **collapsible right-side thumbnails
-sidebar** (standard Sidebar: desktop persistent panel / mobile slide-in
-sheet). The sidebar lists every page in a **single centered column with 16px
-inner padding**; thumbnails load **lazily** (an IntersectionObserver on web,
-per-tile `onLayout` on mobile) so pages beyond the first pre-rendered ones
-still appear as the sidebar is scrolled. It **outlines the current page**,
+shared paginated reader and shows a **bottom page-thumbnails carousel** above
+the bottom bar. **Show pages** toggles the carousel; thumbnails load
+**lazily** (an IntersectionObserver on web, per-tile `onLayout` on mobile) so
+pages beyond the first pre-rendered ones still appear as the carousel is
+scrolled. The **current page is highlighted and horizontally centered**,
 tapping a different page opens it, and tapping the **current** page opens a
 **full-size zoomable preview modal** (shared `ZoomableImage`, same as the
 image reader). Tapping a page renders it and sends the page image to the
@@ -703,11 +702,11 @@ translation, text actions). On **web** the PDF reader injects the SAME shared
 and notes/web/image readers, so it gets the identical baseline-aligned,
 sentence-highlighted translation and the draggable splitter (it previously
 used a compact renderer that dropped that wiring). The bottom bar carries a
-**TOC** button (the PDF outline/bookmarks) and a **Thumbnails** button that
-**toggles the sidebar**.
+**TOC** button (the PDF outline/bookmarks), **Show pages** and **Refresh**;
+Show pages and Refresh show text labels only when space allows.
 The PDF reader uses the shared immersive chrome (SPEC-085; 2026-12-14):
 centered muted file name, muted page counter, Show toolbars + Close, and no
-static title bar; the thumbnails toggle remains in the bottom bar. Web
+static title bar; the page carousel is chrome and closes with the chrome. Web
 rendering: `apps/web/src/lib/pdf-book.ts` + `components/reader/pdf-reader-panel.tsx`.
 Mobile implements the same PDF path through the local native PDF module
 (ADR-0061) and `apps/mobile/components/reader/PdfReaderPanel.tsx`; see
@@ -721,17 +720,14 @@ mobile `(tabs)/(reading)/image-reader`
 (`apps/mobile/app/(tabs)/(reading)/image-reader.tsx`). It accepts **multiple**
 images via drag & drop or a multi-file picker, plus a **paste** button and
 global **Ctrl/Cmd+V** clipboard-image paste (web `paste` event / `async
-clipboard.read`; mobile `expo-clipboard` `getImageAsync`), then shows the
-current image's OCR text in the paginated reader and a **thumbnail sidebar on
-the right** (current image highlighted) that is collapsible like the standard
-shared `Sidebar` (desktop persistent panel + mobile slide-in sheet) — a single
-centered column of large thumbnails with 16px inner padding. It uses the
-shared immersive chrome (2026-12-14): centered muted title, page counter,
-Show toolbars (no Close), with the thumbnails toggle in the bottom bar. Below the last
-thumbnail the sidebar has a dashed **"add next image"** tile with
-"Select files" and "Paste" buttons; those actions were removed from the title
-chrome, which also no longer has a back arrow. The first pasted/dropped/picked
-image is opened by default and OCR'd immediately. The vision prompt asks for
+clipboard.read`; mobile `expo-clipboard` `getImageAsync`). Its **home is a
+masonry shelf** of image tiles (local and online-only), with the last item a
+dashed **drop/upload block** ("Select images" / "Paste"). Clicking a tile opens
+the image's OCR text in the paginated reader; **Close** returns to the shelf.
+There is **no in-reader thumbnail carousel and no Show pages button**. It uses
+the shared immersive chrome (2026-12-14): centered muted title, page counter,
+Show toolbars + Close, and the bottom-bar Refresh button. The first
+pasted/dropped/picked image is opened by default and OCR'd immediately. The vision prompt asks for
 clean markdown containing **only the text written in the image**, reflowed
 like normal reading: each logical element (paragraph, sentence,
 receipt/list/menu row, caption, speech bubble) is emitted as **one continuous

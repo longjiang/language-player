@@ -21,7 +21,6 @@ import { Header } from '@/components/layout/header';
 import { ReaderChromeProvider, useReaderChrome } from '@/providers/reader-chrome-provider';
 import { Button } from '@/components/ui/button';
 import { parseMarkdown, type ReaderBlock } from '@/lib/parse-markdown';
-import { Sidebar } from '@/components/ui/sidebar';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { ZoomableImage } from '@/components/reader/zoomable-image';
 import { ShelfImageThumb } from '@/components/reader/shelf-image-thumb';
@@ -37,14 +36,14 @@ import {
   type ShelfCandidate,
   type ShelfRemoval,
 } from '@/components/reader/shelf-first-enable-prompt';
-import { IMAGE_SYNC_MAX_BYTES, FREE_SHELF_PER_LANGUAGE, PRO_SHELF_PER_LANGUAGE, admitImage, isImageUnsynced, newestLastOpened, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from '@langplayer/shared';
+import { IMAGE_SYNC_MAX_BYTES, FREE_SHELF_PER_LANGUAGE, PRO_SHELF_PER_LANGUAGE, admitImage, isImageUnsynced, remoteShelfItems, sortByAddedAt } from '@langplayer/shared';
 import type { ShelfItem } from '@langplayer/shared';
 import { downloadShelfFile, sha256OfBlob, touchShelfItem } from '@/lib/shelf-sync';
 import { log, logerr, logwarn } from '@/lib/logger';
 import { CONTENT_CONTAINER_WIDTH, READER_DEFAULT_LEADING, readerLeadingPx } from '@/lib/reader-layout';
 import { isReaderTapSuppressed } from '@/lib/reader-tap-guard';
 import {
-  ImageIcon, Loader2, Clipboard, Upload, X, Plus, PanelRight, PanelRightClose, TriangleAlert, RefreshCw,
+  ImageIcon, Loader2, Clipboard, Upload, X, Plus, Maximize2, TriangleAlert, RefreshCw,
   CloudDownload, CloudOff, PanelTopOpen,
 } from 'lucide-react';
 
@@ -66,7 +65,6 @@ const OCR_TIMEOUT_MS = 90_000;
 const HEADER_HEIGHT = 57;
 const TOP_CHROME_RESERVE = HEADER_HEIGHT + 32;
 const BOTTOM_CHROME_RESERVE = 41 + 32;
-const SIDEBAR_QUERY = '(min-width: 1024px)';
 
 /** One loaded image and its vision-OCR result (lazy, per selection). */
 interface ImageEntry {
@@ -258,8 +256,6 @@ export default function ImageReaderPage() {
   const [pasteTargetEmpty, setPasteTargetEmpty] = useState(false);
   const pasteBoxRef = useRef<HTMLDivElement>(null);
   // Standard right-side sidebar: persistent collapsible panel on desktop, sheet on mobile.
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   /** Immersive reader chrome: hidden by default, toggled by tapping blank space. */
   const [chromeVisible, setChromeVisible] = useState(false);
   const [windowWidth, setWindowWidth] = useState<number | null>(null);
@@ -386,12 +382,6 @@ export default function ImageReaderPage() {
   );
   /** The image reader becomes the immersive reader while an image is open. */
   const readerActive = !!current;
-  const currentTitle = current?.title || current?.name || t('title.image_reader');
-  /** While an image is open the thumbnail sidebar is reader chrome: hidden
-   *  when the chrome is off. The empty/placeholder state keeps its normal
-   *  title-bar sidebar. */
-  const effectiveSidebarOpen = !readerActive || (chromeVisible && sidebarOpen);
-  const effectiveMobileSidebarOpen = !readerActive || (chromeVisible && mobileSidebarOpen);
 
   // Hide the global app header while an image is open; the reader renders its
   // own chrome as overlays, exactly like the EPUB/PDF reader.
@@ -427,9 +417,11 @@ export default function ImageReaderPage() {
     setChromeVisible(v => !v);
   }, []);
 
-  const toggleSidebar = useCallback(() => {
-    if (window.matchMedia(SIDEBAR_QUERY).matches) setSidebarOpen(o => !o);
-    else setMobileSidebarOpen(true);
+  /** Close the reader and return to the image shelf. */
+  const closeReader = useCallback(() => {
+    setChromeVisible(false);
+    setPreviewId(null);
+    setCurrentId(null);
   }, []);
 
   /** The image whose low-quality warning dialog is open. */
@@ -495,8 +487,9 @@ export default function ImageReaderPage() {
             reRecognizeCount: e.reRecognizeCount,
           }));
           setImages(entries);
-          const curId = g.currentId && entries.some((e) => e.id === g.currentId) ? g.currentId : entries[0]!.id;
-          setCurrentId(curId);
+          // The image reader's home is the shelf: always land there, not on
+          // the last image that was open.
+          setCurrentId(null);
         }
         setInitialized(true);
       } catch (err) {
@@ -780,12 +773,6 @@ export default function ImageReaderPage() {
    */
   const [remoteImages, setRemoteImages] = useState<ShelfItem[]>([]);
   const [downloadingSha, setDownloadingSha] = useState<string | null>(null);
-  /** Which gallery card is drawn as current. A cloud image being downloaded is
-   *  the one the reader is showing (the pane is its loading state), so the image
-   *  that still holds `currentId` must not look selected beside it — otherwise
-   *  two thumbnails carry the highlight and the spinner looks like it landed on
-   *  the wrong one (SPEC-090 § Empty state & selection). */
-  const highlightedLocalId = downloadingSha ? null : currentId;
   const backfilledRef = useRef(false);
 
   useEffect(() => {
@@ -1023,7 +1010,6 @@ export default function ImageReaderPage() {
   /** Switch the current image; lazily OCR it if it hasn't been read yet. */
   /** Set when the user chooses an image, so the account's last-opened image does
    *  not override a deliberate pick later in the same visit. */
-  const userPickedRef = useRef(false);
   const touchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   /**
@@ -1042,7 +1028,6 @@ export default function ImageReaderPage() {
   }, [shelf.items]);
 
   const selectImage = useCallback((id: string) => {
-    userPickedRef.current = true;
     setCurrentId(id);
     // A notice describes the last thing that happened, so it must not survive
     // the next choice: a leftover "Couldn't sync this item" read as if opening
@@ -1054,34 +1039,6 @@ export default function ImageReaderPage() {
       void runOcr(entry);
     }
   }, [runOcr, touchSelection]);
-
-  /**
-   * Open the image another device touched most recently, once the gallery and the
-   * shelf list are both in (SPEC-090 § Persistence). A deliberate pick in this
-   * visit wins for the rest of the session.
-   */
-  const adoptedLastOpenedRef = useRef(false);
-  useEffect(() => {
-    if (adoptedLastOpenedRef.current) return;
-    if (!initialized || shelf.loading || shelf.items.length === 0) return;
-    if (userPickedRef.current) {
-      adoptedLastOpenedRef.current = true;
-      return;
-    }
-    const newest = newestLastOpened(shelf.items, 'image', l2.code);
-    if (!newest) {
-      adoptedLastOpenedRef.current = true;
-      return;
-    }
-    adoptedLastOpenedRef.current = true;
-    const local = images.find((im) => im.sha256 === newest.sha256);
-    log('image reader: adopting last-opened image', {
-      sha256: newest.sha256.slice(0, 12),
-      local: local?.id ?? null,
-    });
-    if (local) selectImage(local.id);
-    else void openRemoteImage(newest);
-  }, [initialized, shelf.loading, shelf.items, l2.code, images, selectImage, openRemoteImage]);
 
   useEffect(() => () => {
     if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
@@ -1439,21 +1396,16 @@ export default function ImageReaderPage() {
   // The sidebar is also the images' *shelf* (SPEC-130), so it has to render when
   // this device holds nothing but the account does — otherwise the cloud cards
   // are unreachable on a fresh device, which is exactly when they matter.
-  const loaded = shelfSurfaceHasContent(images.length, remoteImages.length);
   // No image selected (and none being fetched): the main pane offers the same
   // drop / select / paste placeholder as an empty reader (SPEC-090 § Empty state).
   const showDropZone = !current && !downloadingSha;
 
   /**
-   * One chronological list for the sidebar: the local copies and the account's
-   * online-only images interleaved, newest at the bottom (SPEC-090 § Sidebar).
-   * Two separate blocks — locals then cloud cards — made an image added last
-   * week sit above one downloaded today.
+   * One chronological list for the image shelf: the local copies and the
+   * account's online-only images interleaved, newest at the bottom (SPEC-090
+   * § Shelf).
    */
-  const revealThumbnail = useCallback((node: HTMLDivElement | null) => {
-    node?.scrollIntoView({ block: 'center' });
-  }, []);
-  const sidebarRows = useMemo(() => {
+  const shelfRows = useMemo(() => {
     const shelfBySha = new Map(
       shelf.items.filter((it) => it.kind === 'image').map((it) => [it.sha256, it] as const),
     );
@@ -1478,6 +1430,138 @@ export default function ImageReaderPage() {
     ];
     return sortByAddedAt(rows, (row) => row.addedAt);
   }, [images, remoteImages, shelf.items]);
+  const shelfColumnCount = (windowWidth ?? 0) >= 1024 ? 4 : (windowWidth ?? 0) >= 768 ? 3 : 2;
+  const shelfColumns = Array.from({ length: shelfColumnCount }, () => [] as typeof shelfRows);
+  shelfRows.forEach((row, index) => shelfColumns[index % shelfColumnCount]!.push(row));
+
+  /** One masonry tile on the image shelf. */
+  const renderShelfTile = (row: {
+    key: string;
+    local?: ImageEntry;
+    remote?: ShelfItem;
+  }) => {
+    const im = row.local;
+    const item = row.remote;
+    if (im) {
+      return (
+        <div
+          key={row.key}
+          role="button"
+          tabIndex={0}
+          onClick={() => selectImage(im.id)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            selectImage(im.id);
+          }}
+          className="group relative block w-full cursor-pointer overflow-hidden rounded-lg border-2 border-border transition-colors hover:border-muted-foreground/50"
+        >
+          {/* Retain the image's original aspect ratio (no forced crop). */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={im.dataUrl} alt={im.title || im.name} className="block w-full h-auto" />
+          {im.converting && (
+            <div className="absolute inset-0 flex items-center justify-center bg-background/60">
+              <Loader2 className="h-5 w-5 animate-spin text-primary" />
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); removeImage(im.id); }}
+            aria-label={t('action.remove')}
+            title={t('action.remove')}
+            className="absolute right-1 top-1 rounded-full bg-background/80 p-0.5 text-muted-foreground opacity-100 transition-opacity hover:text-destructive lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100"
+          >
+            <X className="h-3 w-3" />
+          </button>
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); setPreviewId(im.id); }}
+            aria-label={t('label.tokenized_text_preview')}
+            title={t('label.tokenized_text_preview')}
+            className="absolute bottom-1 right-1 rounded-full bg-background/80 p-0.5 text-muted-foreground opacity-100 transition-opacity hover:text-foreground lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100"
+          >
+            <Maximize2 className="h-3 w-3" />
+          </button>
+          {!im.converting && !retryingIds.has(im.id) && im.md && isImageUnsynced(im.sha256, shelf.items) && (
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); void retryImageSync(im); }}
+              aria-label={retryingIds.has(im.id) ? t('msg.syncing') : `${t('msg.sync_failed')} ${t('action.retry')}`}
+              title={retryingIds.has(im.id) ? t('msg.syncing') : `${t('msg.sync_failed')} ${t('action.retry')}`}
+              className="absolute left-1 top-1 rounded-full bg-black/60 p-1 text-white transition-colors hover:bg-black/80"
+            >
+              {retryingIds.has(im.id)
+                ? <RefreshCw className="h-3 w-3 animate-spin" />
+                : <CloudOff className="h-3 w-3" />}
+            </button>
+          )}
+        </div>
+      );
+    }
+    if (item) {
+      return (
+        <div
+          key={row.key}
+          role="button"
+          tabIndex={0}
+          title={item.title || item.sha256.slice(0, 8)}
+          onClick={() => void openRemoteImage(item)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            void openRemoteImage(item);
+          }}
+          className={`group relative block w-full cursor-pointer overflow-hidden rounded-lg border-2 border-dashed bg-muted/40 transition-colors ${
+            downloadingSha === item.sha256 ? 'border-primary' : 'border-border hover:border-muted-foreground/50'
+          }`}
+        >
+          <ShelfImageThumb
+            sha256={item.sha256}
+            alt={item.title || item.sha256.slice(0, 8)}
+            overlay={(
+              <span
+                className="pointer-events-none absolute left-1 top-1 rounded-full bg-black/60 p-1 text-white"
+                aria-label={t('msg.online_only')}
+                role="img"
+                title={t('msg.online_only')}
+              >
+                <CloudDownload className="h-3 w-3" />
+              </span>
+            )}
+            fallback={(failed) => (
+              <div className="flex aspect-[3/2] w-full flex-col items-center justify-center gap-1 px-2 text-center">
+                <CloudDownload className="h-6 w-6 text-muted-foreground" />
+                {failed && (
+                  <>
+                    <span className="w-full truncate text-xs text-foreground">
+                      {item.title || item.sha256.slice(0, 8)}
+                    </span>
+                    <span className="text-[10px] text-muted-foreground">{t('msg.online_only')}</span>
+                  </>
+                )}
+              </div>
+            )}
+          />
+          {downloadingSha === item.sha256 && (
+            <div className="absolute inset-0 flex items-center justify-center bg-background/60">
+              <Loader2 className="h-6 w-6 animate-spin text-primary" />
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); removeRemoteImage(item); }}
+            onKeyDown={(e) => e.stopPropagation()}
+            aria-label={t('action.remove')}
+            title={t('action.remove')}
+            className="absolute right-1 top-1 rounded-full bg-background/80 p-0.5 text-muted-foreground opacity-100 transition-opacity hover:text-destructive lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </div>
+      );
+    }
+    return null;
+  };
 
   return (
     <div
@@ -1508,31 +1592,11 @@ export default function ImageReaderPage() {
         />
       )}
       {!readerActive && (
-      <div className="mx-auto mb-4 flex w-full max-w-7xl items-center gap-3 px-4 pt-6">
-        {/* Title — human-readable LLM title, then file name. */}
+      <div className="mx-auto flex w-full max-w-7xl items-center gap-3 px-4 pt-6 pb-4">
+        {/* Shelf title. */}
         <h1 className="min-w-0 flex-1 truncate text-xl font-bold text-foreground">
-          {currentTitle}
+          {t('title.image_reader')}
         </h1>
-        {loaded && (
-          <div className="flex items-center gap-1">
-            {/* Sidebar toggle — mobile: opens the slide-in sheet */}
-            <button
-              onClick={() => setMobileSidebarOpen(true)}
-              className="lg:hidden flex-shrink-0 rounded p-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-              aria-label={t('action.show_sidebar')}
-            >
-              <PanelRight className="h-5 w-5" />
-            </button>
-            {/* Sidebar toggle — desktop: collapses the persistent panel */}
-            <button
-              onClick={() => setSidebarOpen(o => !o)}
-              className="hidden lg:flex flex-shrink-0 rounded p-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-              title={sidebarOpen ? t('action.collapse_sidebar') : t('action.expand_sidebar')}
-            >
-              {sidebarOpen ? <PanelRightClose className="h-5 w-5" /> : <PanelRight className="h-5 w-5" />}
-            </button>
-          </div>
-        )}
       </div>
       )}
 
@@ -1614,14 +1678,33 @@ export default function ImageReaderPage() {
         </div>
       )}
 
-      {!loaded ? (
-        /* Clamp the empty drop zone to the content container (logo → avatar)
-           and leave a bottom margin so it doesn't hug the viewport edge. */
-        <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 pb-6">
-          {dropZone}
+      {!readerActive ? (
+        <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col px-4 pb-6">
+          {shelf.loading && shelfRows.length === 0 ? (
+            <div className="flex flex-1 items-center justify-center gap-2 text-xs text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              <span>{t('msg.loading')}</span>
+            </div>
+          ) : shelfRows.length === 0 ? (
+            dropZone
+          ) : (
+            <div
+              className="flex items-start gap-3"
+              onDrop={handleDrop}
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+            >
+              {shelfColumns.map((column, ci) => (
+                <div key={ci} className="flex min-w-0 flex-1 flex-col gap-3">
+                  {column.map(renderShelfTile)}
+                  {ci === shelfColumns.length - 1 && addTile}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       ) : (
-        <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 gap-4 px-4 pb-6">
+        <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col px-4 pb-6">
           {/* OCR result (tokenized text) */}
           <div className={`flex min-h-0 flex-1 flex-col overflow-hidden ${showDropZone ? '' : 'rounded-lg border border-border'}`}>
             {downloadingSha ? (
@@ -1686,10 +1769,10 @@ export default function ImageReaderPage() {
               ) : (
                 <ReaderPanel
                   source={{
-                    page: sidebarRows.findIndex(row => row.local?.id === currentId) + 1,
-                    totalPages: sidebarRows.length,
+                    page: shelfRows.findIndex(row => row.local?.id === currentId) + 1,
+                    totalPages: shelfRows.length,
                     select: page => {
-                      const row = sidebarRows[page - 1];
+                      const row = shelfRows[page - 1];
                       if (row?.local) selectImage(row.local.id);
                       else if (row?.remote) void openRemoteImage(row.remote);
                     },
@@ -1723,7 +1806,6 @@ export default function ImageReaderPage() {
                       {total > 0 ? ` / ${isEstimate ? '~' : ''}${total}` : ''}
                     </span>
                   )}
-                  onOpenThumbnails={toggleSidebar}
                   onReRecognize={() => reRecognizeOcr(current)}
                   reRecognizeDisabled={
                     current.converting
@@ -1735,171 +1817,6 @@ export default function ImageReaderPage() {
             ) : null}
           </div>
 
-          {/* Thumbnail sidebar — right, collapsible (standard Sidebar). */}
-          <Sidebar
-            open={effectiveMobileSidebarOpen}
-            onOpenChange={setMobileSidebarOpen}
-            sidebarOpen={effectiveSidebarOpen}
-            title={t('label.images')}
-            desktopClassName="w-60 ml-3"
-            bodyClassName="p-4"
-          >
-            <div className="flex flex-col items-center gap-3">
-              {/* Nothing in the sidebar yet and the shelf list is still being
-                  read: say so rather than sitting empty. A download is NOT
-                  shown here — its own card carries the spinner, so this used to
-                  put a second "loading" placeholder above a list that was not
-                  empty at all (SPEC-090 § Sidebar). */}
-              {shelf.loading && sidebarRows.length === 0 && (
-                <div className="flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>{t('msg.loading')}</span>
-                </div>
-              )}
-              {sidebarRows.map((row) => {
-                const im = row.local;
-                const item = row.remote;
-                if (im) {
-                  return (
-                    <div
-                    key={im.id}
-                    ref={im.id === currentId ? revealThumbnail : undefined}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => {
-                      setMobileSidebarOpen(false);
-                      // Clicking the current image opens its full-size preview;
-                      // clicking another image selects it.
-                      if (im.id === currentId) {
-                        setPreviewId(im.id);
-                      } else {
-                        selectImage(im.id);
-                      }
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key !== 'Enter' && e.key !== ' ') return;
-                      e.preventDefault();
-                      setMobileSidebarOpen(false);
-                      if (im.id === currentId) setPreviewId(im.id);
-                      else selectImage(im.id);
-                    }}
-                    className={`group relative w-full cursor-pointer overflow-hidden rounded-lg border-2 transition-colors ${
-                      im.id === highlightedLocalId ? 'border-primary' : 'border-border hover:border-muted-foreground/50'
-                    }`}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {/* Retain the image's original aspect ratio (no forced 3:2 crop). */}
-                    <img src={im.dataUrl} alt={im.title || im.name} className="block w-full h-auto" />
-                    {im.id === highlightedLocalId && (
-                      <div className="absolute inset-0 ring-2 ring-inset ring-primary" />
-                    )}
-                    {im.converting && (
-                      <div className="absolute inset-0 flex items-center justify-center bg-background/60">
-                        <Loader2 className="h-5 w-5 animate-spin text-primary" />
-                      </div>
-                    )}
-                    <button
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); removeImage(im.id); }}
-                      aria-label={t('action.remove')}
-                      title={t('action.remove')}
-                      className="absolute right-1 top-1 rounded-full bg-background/80 p-0.5 text-muted-foreground opacity-100 transition-opacity hover:text-destructive lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                    {/* A failed upload, marked exactly where an online-only
-                        card shows its cloud: same corner, same scrim, icon only,
-                        with the explanation in the tooltip. Click to retry
-                        (SPEC-090 § Upload failed). */}
-                    {!im.converting && !retryingIds.has(im.id) && im.md && isImageUnsynced(im.sha256, shelf.items) && (
-                      <button
-                        type="button"
-                        onClick={(e) => { e.stopPropagation(); void retryImageSync(im); }}
-                        aria-label={retryingIds.has(im.id) ? t('msg.syncing') : `${t('msg.sync_failed')} ${t('action.retry')}`}
-                        title={retryingIds.has(im.id) ? t('msg.syncing') : `${t('msg.sync_failed')} ${t('action.retry')}`}
-                        className="absolute left-1 top-1 rounded-full bg-black/60 p-1 text-white transition-colors hover:bg-black/80"
-                      >
-                        {retryingIds.has(im.id)
-                          ? <RefreshCw className="h-3 w-3 animate-spin" />
-                          : <CloudOff className="h-3 w-3" />}
-                      </button>
-                    )}
-                    </div>
-                  );
-                }
-                if (item) {
-                  return (
-                    <div
-                    key={item.sha256}
-                    role="button"
-                    tabIndex={0}
-                    title={item.title || item.sha256.slice(0, 8)}
-                    onClick={() => { setMobileSidebarOpen(false); void openRemoteImage(item); }}
-                    onKeyDown={(e) => {
-                      if (e.key !== 'Enter' && e.key !== ' ') return;
-                      e.preventDefault();
-                      void openRemoteImage(item);
-                    }}
-                    className={`group relative w-full cursor-pointer overflow-hidden rounded-lg border-2 border-dashed bg-muted/40 transition-colors ${
-                      downloadingSha === item.sha256 ? 'border-primary' : 'border-border hover:border-muted-foreground/50'
-                    }`}
-                  >
-                    {/* The picture itself, shown without downloading it into the
-                        gallery (SPEC-090 § Online-only images). */}
-                    <ShelfImageThumb
-                      sha256={item.sha256}
-                      alt={item.title || item.sha256.slice(0, 8)}
-                      // Online-only marker: the picture says what it is, so only a
-                      // small icon on a dark scrim (legible on any image).
-                      overlay={(
-                        <span
-                          className="pointer-events-none absolute left-1 top-1 rounded-full bg-black/60 p-1 text-white"
-                          aria-label={t('msg.online_only')}
-                          role="img"
-                          title={t('msg.online_only')}
-                        >
-                          <CloudDownload className="h-3 w-3" />
-                        </span>
-                      )}
-                      // No picture: a cloud while it loads; when it cannot be
-                      // loaded (offline) the card says what it is in words.
-                      fallback={(failed) => (
-                        <div className="flex aspect-[3/2] w-full flex-col items-center justify-center gap-1 px-2 text-center">
-                          <CloudDownload className="h-6 w-6 text-muted-foreground" />
-                          {failed && (
-                            <>
-                              <span className="w-full truncate text-xs text-foreground">
-                                {item.title || item.sha256.slice(0, 8)}
-                              </span>
-                              <span className="text-[10px] text-muted-foreground">{t('msg.online_only')}</span>
-                            </>
-                          )}
-                        </div>
-                      )}
-                    />
-                    {downloadingSha === item.sha256 && (
-                      <div className="absolute inset-0 flex items-center justify-center bg-background/60">
-                        <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                      </div>
-                    )}
-                    <button
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); removeRemoteImage(item); }}
-                      onKeyDown={(e) => e.stopPropagation()}
-                      aria-label={t('action.remove')}
-                      title={t('action.remove')}
-                      className="absolute right-1 top-1 rounded-full bg-background/80 p-0.5 text-muted-foreground opacity-100 transition-opacity hover:text-destructive lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                    </div>
-                  );
-                }
-                return null;
-              })}
-              {addTile}
-            </div>
-          </Sidebar>
         </div>
       )}
 
@@ -1929,6 +1846,16 @@ export default function ImageReaderPage() {
               >
                 <PanelTopOpen className="h-3.5 w-3.5" />
                 <span className="hidden md:inline">{t('action.show_toolbars')}</span>
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={closeReader}
+                aria-label={t('action.close')}
+                title={t('action.close')}
+              >
+                <X className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">{t('action.close')}</span>
               </Button>
             </div>
           )}

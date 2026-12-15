@@ -15,7 +15,6 @@ import { blockClass, blockTag, translationClass } from '@/components/reader/shar
 import { ReaderTextBlock, ReaderMarkdownBlock } from '@/components/reader/reader-block';
 import { translationFontSizeRem } from '@/lib/reader-text-size';
 import { READER_DEFAULT_LEADING, readerLeadingPx } from '@/lib/reader-layout';
-import { Sidebar } from '@/components/ui/sidebar';
 import { ZoomableImage } from '@/components/reader/zoomable-image';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { OCR_RERECOGNIZE_LIMIT, type LemmatizedToken, type SavedWordContext } from '@langplayer/shared';
@@ -39,7 +38,8 @@ import remarkGfm from 'remark-gfm';
  *    preview modal (zoomable, like the image reader);
  *  - the bottom bar's Thumbnails button toggles the sidebar.
  */
-const SIDEBAR_QUERY = '(min-width: 1024px)';
+/** Height of the page-thumbnails carousel above the bottom bar. */
+const CAROUSEL_HEIGHT = 112;
 
 export function PdfReaderPanel({
   data,
@@ -107,8 +107,8 @@ export function PdfReaderPanel({
   const [thumbs, setThumbs] = useState<Record<number, string>>({});
   const [rendering, setRendering] = useState<Set<number>>(new Set());
   const renderingRef = useRef<Set<number>>(new Set());
-  /** The sidebar thumbnail column — IntersectionObserver root children. */
-  const thumbGridRef = useRef<HTMLDivElement>(null);
+  /** The horizontal page-thumbnails carousel. */
+  const carouselRef = useRef<HTMLDivElement>(null);
   /** Reading session: the page being read + its AI-converted markdown. */
   const [currentPage, setCurrentPage] = useState<number | null>(null);
   /** Forced Re-recognize attempts used for the current page on this device. */
@@ -118,14 +118,12 @@ export function PdfReaderPanel({
   const [converted, setConverted] = useState<{ md: string; blocks: ReaderBlock[] } | null>(null);
   const [tocOpen, setTocOpen] = useState(false);
 
-  // Standard right-side sidebar: persistent collapsible panel on desktop,
-  // slide-in sheet on mobile (same behavior as the image reader / notes sidebar).
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  /** The sidebar is reader chrome: hidden while the chrome is off, restored
-   *  with the toolbar. */
-  const effectiveSidebarOpen = chromeVisible && sidebarOpen;
-  const effectiveMobileSidebarOpen = chromeVisible && mobileSidebarOpen;
+  /** Page-thumbnails carousel (`Show pages` toggles it). It is reader chrome:
+   *  hidden while the chrome is off and closed when the chrome goes away. */
+  const [pagesOpen, setPagesOpen] = useState(false);
+  useEffect(() => {
+    if (!chromeVisible) setPagesOpen(false);
+  }, [chromeVisible]);
   /** Page whose full-size preview modal is open (the current page). */
   const [previewPage, setPreviewPage] = useState<number | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -154,11 +152,11 @@ export function PdfReaderPanel({
     for (let i = 1; i <= Math.min(pageCount, 8); i++) void renderThumb(i);
   }, [renderThumb, pageCount]);
 
-  // Lazily render thumbnails as they scroll into the sidebar. The pre-render
+  // Lazily render thumbnails as they scroll into the carousel. The pre-render
   // above only covers the first few pages, so without this any page beyond
   // that never gets its thumbnail rendered (page numbers would show forever).
   useEffect(() => {
-    const grid = thumbGridRef.current;
+    const grid = carouselRef.current;
     if (!grid) return;
     const scrollRoot = grid.parentElement;
     const io = new IntersectionObserver((entries) => {
@@ -170,11 +168,14 @@ export function PdfReaderPanel({
     }, { root: scrollRoot, rootMargin: '200px 0px' });
     Array.from(grid.children).forEach((child) => io.observe(child));
     return () => io.disconnect();
-  }, [renderThumb, pageCount, effectiveSidebarOpen, effectiveMobileSidebarOpen]);
+  }, [renderThumb, pageCount, pagesOpen]);
 
   useEffect(() => {
-    thumbGridRef.current?.querySelector(`[data-page="${currentPage}"]`)?.scrollIntoView({ block: 'center' });
-  }, [currentPage, effectiveSidebarOpen, effectiveMobileSidebarOpen]);
+    if (!pagesOpen) return;
+    carouselRef.current
+      ?.querySelector(`[data-page="${currentPage}"]`)
+      ?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  }, [currentPage, pagesOpen]);
 
   /** Tap a thumbnail: convert the page to markdown via Vision, read it. */
   const conversion = useRef(0);
@@ -238,15 +239,6 @@ export function PdfReaderPanel({
     didAutoOpenRef.current = true;
     void openPage(initialPage);
   }, [openPage, initialPage]);
-
-  /** Toggle the sidebar: collapse the desktop panel / open the mobile sheet. */
-  const toggleSidebar = useCallback(() => {
-    if (window.matchMedia(SIDEBAR_QUERY).matches) {
-      setSidebarOpen((open) => !open);
-    } else {
-      setMobileSidebarOpen(true);
-    }
-  }, []);
 
   // Render the full-size page image for the preview modal on demand.
   useEffect(() => {
@@ -345,8 +337,9 @@ export function PdfReaderPanel({
     );
   }, [showTranslation, textZoom, readerLeading, tokenizedText.translationSize]);
 
-  /** A single page thumbnail tile in the sidebar (current page outlined). */
-  const renderSidebarPage = useCallback((page: number) => (
+  /** A single page thumbnail tile in the bottom carousel (current page
+   *  highlighted). */
+  const renderCarouselPage = useCallback((page: number) => (
     <div
       key={page}
       role="button"
@@ -354,21 +347,20 @@ export function PdfReaderPanel({
       onClick={() => {
         // Clicking the current page opens its full-size preview; clicking a
         // different page reads it.
-        setMobileSidebarOpen(false);
         if (page === currentPage) setPreviewPage(page);
         else void openPage(page);
       }}
       onKeyDown={(e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
         e.preventDefault();
-        setMobileSidebarOpen(false);
         if (page === currentPage) setPreviewPage(page);
         else void openPage(page);
       }}
-      className={`group relative aspect-[3/4] w-full cursor-pointer overflow-hidden rounded-lg border-2 transition-colors ${
+      className={`group relative h-24 w-[72px] shrink-0 cursor-pointer overflow-hidden rounded-lg border-2 transition-colors ${
         page === currentPage ? 'border-primary' : 'border-border hover:border-muted-foreground/50'
       }`}
       aria-label={t('msg.pdf_page', { page: String(page) })}
+      aria-current={page === currentPage ? 'page' : undefined}
       data-page={page}
     >
       {thumbs[page] ? (
@@ -392,18 +384,25 @@ export function PdfReaderPanel({
     </div>
   ), [currentPage, openPage, rendering, thumbs, t]);
 
+  const pageCarousel = (
+    <div
+      ref={carouselRef}
+      className="flex items-center gap-2 overflow-x-auto border-t border-border bg-background px-4 py-2"
+      style={{ height: CAROUSEL_HEIGHT }}
+    >
+      {Array.from({ length: pageCount }, (_, i) => i + 1).map(renderCarouselPage)}
+    </div>
+  );
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {/* Content row: main read view + right thumbnails sidebar */}
-      <div className="flex min-h-0 flex-1 gap-4">
-        <div className="flex min-h-0 flex-1 flex-col">
-          {converting ? (
-            <div className="flex min-h-[40vh] flex-1 items-center justify-center gap-2">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-              <span className="text-sm text-muted-foreground">{t('msg.recognizing_text')}</span>
-            </div>
-          ) : (
-            <PaginatedReader
+      {converting ? (
+        <div className="flex min-h-[40vh] flex-1 items-center justify-center gap-2">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+          <span className="text-sm text-muted-foreground">{t('msg.recognizing_text')}</span>
+        </div>
+      ) : (
+        <PaginatedReader
               source={{ page: currentPage ?? 1, totalPages: pageCount, select: openPage }}
               blocks={converted?.blocks ?? []}
               text={converted?.md}
@@ -414,13 +413,18 @@ export function PdfReaderPanel({
               onPageTranslate={onPageTranslate}
               measureNonce={measureNonce}
               onOpenToc={flatOutline.length > 0 ? () => setTocOpen(true) : undefined}
-              onOpenThumbnails={toggleSidebar}
+              onTogglePages={() => setPagesOpen((open) => !open)}
+              pagesOpen={pagesOpen}
+              bottomPanel={pagesOpen ? pageCarousel : null}
               onReRecognize={() => void reRecognizePage()}
               reRecognizeDisabled={
                 converting || reRecognizeUsed === null || reRecognizeUsed >= OCR_RERECOGNIZE_LIMIT
               }
               immersive
-              immersiveReserve={immersiveReserve}
+              immersiveReserve={{
+                ...immersiveReserve,
+                bottom: immersiveReserve.bottom + (pagesOpen ? CAROUSEL_HEIGHT : 0),
+              }}
               chromeVisible={chromeVisible}
               onToggleChrome={onToggleChrome}
               topOverlay={(
@@ -445,24 +449,8 @@ export function PdfReaderPanel({
                 [&_pre]:bg-muted [&_pre]:p-4 [&_pre]:rounded-lg [&_pre]:overflow-x-auto [&_pre]:mb-0"
               renderBlock={renderBlock}
               renderMeasureBlock={renderMeasureBlock}
-            />
-          )}
-        </div>
-
-        {/* Thumbnails sidebar — right, collapsible (standard Sidebar). */}
-        <Sidebar
-          open={effectiveMobileSidebarOpen}
-          onOpenChange={setMobileSidebarOpen}
-          sidebarOpen={effectiveSidebarOpen}
-          title={t('action.thumbnails')}
-          desktopClassName="w-60 ml-3"
-          bodyClassName="p-4"
-        >
-          <div ref={thumbGridRef} className="flex flex-col items-center gap-3">
-            {Array.from({ length: pageCount }, (_, i) => i + 1).map(renderSidebarPage)}
-          </div>
-        </Sidebar>
-      </div>
+        />
+      )}
 
       {/* TOC dialog — the PDF outline */}
       <Dialog open={tocOpen} onOpenChange={setTocOpen}>

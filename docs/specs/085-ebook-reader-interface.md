@@ -657,7 +657,7 @@ immersive chrome defined here, on web and mobile: the global header and bottom
 bar start hidden, a centered muted title and a muted page counter stay visible,
 tapping blank content toggles the chrome, and Show toolbars is the top-right
 chromeless control. The PDF reader adds Close; the image reader deliberately
-does not (SPEC-090 § Sidebar). Their old static title bars and the border line
+does not (SPEC-090 § Shelf). Their old static title bars and the border line
 under them are removed, and the image reader's thumbnail toggle moves into the
 bottom bar. The bottom bar also carries the PDF/image Re-recognize button,
 which forces a fresh Vision OCR of the current image/page (limited to 3 attempts
@@ -668,3 +668,18 @@ readers the thumbnail sidebar is hidden while the chrome is off and returns
 with **Show toolbars**; the bottom bar's Thumbnails button toggles it while
 the chrome is shown. The image reader's empty/placeholder state (no image open)
 keeps its normal title-bar sidebar, since it has no immersive chrome.
+
+## 20. Revision (2026-12-15) — PDF page carousel and image shelf
+
+The PDF reader's page thumbnails are now a **bottom carousel** above the bottom
+bar, not a right-side sidebar. **Show pages** in the bottom bar toggles it; the
+current page is highlighted and horizontally centered when it opens. The
+carousel is reader chrome: it closes when the chrome is hidden. **Show pages**
+and **Refresh** show text labels only when the screen has room (icon-only on
+narrow screens).
+
+The image reader has **no page carousel and no Show pages button**. Its home is
+a **shelf** (a masonry grid of image tiles, with the last item a dashed
+drop/upload block). Opening a tile shows the OCR reader; **Close** returns to
+the shelf. The reader keeps its page counter/prev-next controls over the shelf
+order and its Refresh button.

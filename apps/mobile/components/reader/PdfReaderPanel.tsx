@@ -2,19 +2,16 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   FlatList,
-  Platform,
   Image,
   Modal,
   ScrollView,
   Text,
   View,
-  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RefreshCw, X } from 'lucide-react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { PaginatedReader } from '@/components/reader/PaginatedReader';
-import { Sidebar, useSidebar } from '@/components/ui/sidebar';
 import { ZoomableImage } from '@/components/reader/ZoomableImage';
 import { useEpubPagination } from '@/hooks/use-epub-pagination';
 import { useSettingsContext } from '@/contexts/SettingsContext';
@@ -76,6 +73,11 @@ const THUMB_MAX_DIM = 320;
 const PREVIEW_MAX_DIM = 1600;
 /** How many thumbnails to render before the user scrolls the rail. */
 const THUMB_EAGER_COUNT = 8;
+/** Page-thumbnails carousel geometry (above the bottom bar). */
+const CAROUSEL_HEIGHT = 112;
+const CAROUSEL_THUMB_WIDTH = 72;
+const CAROUSEL_THUMB_HEIGHT = 96;
+const CAROUSEL_THUMB_GAP = 8;
 
 export function PdfReaderPanel({
   uri,
@@ -94,15 +96,12 @@ export function PdfReaderPanel({
   const { display, getL2, updateL2 } = useSettingsContext();
   const { isMd } = useResponsive();
   const insets = useSafeAreaInsets();
-  const { width: screenWidth } = useWindowDimensions();
-  const sidebar = useSidebar();
-  /** The sidebar is reader chrome: hidden while the chrome is off, restored
-   *  with the toolbar. */
-  const effectiveSidebarOpen = chromeVisible && sidebar.sidebarOpen;
-  const effectiveMobileOpen = chromeVisible && sidebar.mobileOpen;
-  const pendingPreview = useRef<number | null>(null);
   const rail = useRef<FlatList<number>>(null);
-  const [railWidth, setRailWidth] = useState(0);
+  /** Page-thumbnails carousel (`Show pages` toggles it). */
+  const [pagesOpen, setPagesOpen] = useState(false);
+  useEffect(() => {
+    if (!chromeVisible) setPagesOpen(false);
+  }, [chromeVisible]);
 
   const showTranslation = getL2(l2Lang.code).display.translation;
 
@@ -261,18 +260,14 @@ export function PdfReaderPanel({
     return out;
   }, [outline]);
 
-  const rowHeight = Math.max(1, railWidth - 32) * 4 / 3;
-  const revealPage = useCallback(() => {
-    if (railWidth && currentPage && currentPage <= pageCount) {
-      rail.current?.scrollToIndex({ index: currentPage - 1, viewPosition: 0.5, animated: false });
-    }
-  }, [railWidth, currentPage, pageCount]);
+  // Keep the current page centered in the carousel while it is open.
   useEffect(() => {
-    if (!(sidebar.isWide ? effectiveSidebarOpen : effectiveMobileOpen)) return;
-    // The native modal resets the scroll offset during presentation.
-    const timer = setTimeout(revealPage, sidebar.isWide ? 0 : 300);
+    if (!pagesOpen || !currentPage || currentPage > pageCount) return;
+    const timer = setTimeout(() => {
+      rail.current?.scrollToIndex({ index: currentPage - 1, viewPosition: 0.5, animated: false });
+    }, 0);
     return () => clearTimeout(timer);
-  }, [revealPage, sidebar.isWide, effectiveMobileOpen, effectiveSidebarOpen]);
+  }, [pagesOpen, currentPage, pageCount]);
 
   const renderThumbItem = useCallback(({ item }: { item: number }) => {
     const isCurrent = item === currentPage;
@@ -281,18 +276,17 @@ export function PdfReaderPanel({
         onPress={() => {
           // Tapping the page already being read opens its full-size preview;
           // a different page is read (web parity).
-          if (!sidebar.isWide) sidebar.setMobileOpen(false);
           if (!isCurrent) void openPage(item);
-          else if (!sidebar.isWide && Platform.OS === 'ios') pendingPreview.current = item;
           else setPreviewPage(item);
         }}
         onLayout={() => void renderThumb(item)}
-        className={`w-full overflow-hidden rounded-lg border-2 ${
+        className={`overflow-hidden rounded-lg border-2 ${
           isCurrent ? 'border-primary' : 'border-border'
         }`}
-        style={{ aspectRatio: 3 / 4 }}
+        style={{ width: CAROUSEL_THUMB_WIDTH, height: CAROUSEL_THUMB_HEIGHT }}
         accessibilityRole="button"
         accessibilityLabel={t('msg.pdf_page', { page: String(item) })}
+        accessibilityState={{ selected: isCurrent }}
       >
         {thumbs[item] ? (
           <Image source={{ uri: thumbs[item] }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
@@ -303,11 +297,36 @@ export function PdfReaderPanel({
         )}
       </Pressable>
     );
-  }, [currentPage, openPage, renderThumb, t, thumbs, sidebar]);
+  }, [currentPage, openPage, renderThumb, t, thumbs]);
 
   const pages = useMemo(
     () => Array.from({ length: Math.max(1, pageCount) }, (_, index) => index + 1),
     [pageCount],
+  );
+
+  const pageCarousel = (
+    <View className="border-t border-border bg-background" style={{ height: CAROUSEL_HEIGHT }}>
+      <FlatList
+        ref={rail}
+        horizontal
+        data={pages}
+        keyExtractor={(page) => String(page)}
+        renderItem={renderThumbItem}
+        getItemLayout={(_, index) => ({
+          index,
+          length: CAROUSEL_THUMB_WIDTH + CAROUSEL_THUMB_GAP,
+          offset: (CAROUSEL_THUMB_WIDTH + CAROUSEL_THUMB_GAP) * index,
+        })}
+        contentContainerStyle={{
+          paddingHorizontal: 16,
+          gap: CAROUSEL_THUMB_GAP,
+          alignItems: 'center',
+        }}
+        showsHorizontalScrollIndicator={false}
+        initialNumToRender={THUMB_EAGER_COUNT}
+        windowSize={5}
+      />
+    </View>
   );
 
   const body = (() => {
@@ -375,13 +394,18 @@ export function PdfReaderPanel({
         selectionDictionary
         firstLineIndent
         onOpenToc={flatOutline.length > 0 ? () => setTocOpen(true) : undefined}
-        onOpenThumbnails={sidebar.toggle}
+        onTogglePages={() => setPagesOpen((open) => !open)}
+        pagesOpen={pagesOpen}
+        bottomPanel={pagesOpen ? pageCarousel : null}
         onReRecognize={() => void reRecognizePage()}
         reRecognizeDisabled={
           converting || reRecognizeUsed === null || reRecognizeUsed >= OCR_RERECOGNIZE_LIMIT
         }
         immersive
-        immersiveReserve={immersiveReserve}
+        immersiveReserve={{
+          ...immersiveReserve,
+          bottom: immersiveReserve.bottom + (pagesOpen ? CAROUSEL_HEIGHT : 0),
+        }}
         chromeVisible={chromeVisible}
         onToggleChrome={onToggleChrome}
         topOverlay={(
@@ -403,45 +427,7 @@ export function PdfReaderPanel({
 
   return (
     <View className="flex-1">
-      <View className="min-h-0 flex-1 flex-row">
-        <View className="min-w-0 flex-1">{body}</View>
-
-        {/* Thumbnails sidebar: persistent panel on wide screens (iPad), slide-in
-            sheet on phones — the shared Sidebar decides, like every other
-            reader surface (SPEC-049 §1.6). */}
-        <Sidebar
-          scrollable={false}
-          onSheetDismiss={() => {
-            if (pendingPreview.current !== null) setPreviewPage(pendingPreview.current);
-            pendingPreview.current = null;
-          }}
-          open={effectiveMobileOpen}
-          onOpenChange={sidebar.setMobileOpen}
-          sidebarOpen={effectiveSidebarOpen}
-          title={t('action.thumbnails')}
-          desktopClassName={screenWidth >= 1024 ? 'w-60 ml-3' : 'w-52 ml-2'}
-        >
-          <View className="flex-1" onLayout={event => setRailWidth(event.nativeEvent.layout.width)}>
-            {railWidth > 0 && <FlatList
-              key={railWidth}
-              initialScrollIndex={Math.max(0, sourceIndex)}
-              ref={rail}
-              onContentSizeChange={revealPage}
-              getItemLayout={(_, index) => ({
-                index, length: rowHeight, offset: 16 + index * (rowHeight + 12),
-              })}
-              data={pages}
-              keyExtractor={(page) => String(page)}
-              renderItem={renderThumbItem}
-              contentContainerStyle={{ padding: 16, gap: 12 }}
-              // The rail is exactly where the native renderer beats a JS PDF
-              // engine: thumbnails render on demand as pages scroll into view.
-              initialNumToRender={THUMB_EAGER_COUNT}
-              windowSize={5}
-            />}
-          </View>
-        </Sidebar>
-      </View>
+      <View className="min-h-0 flex-1">{body}</View>
 
       {/* TOC — the PDF's own outline (PDFKit). Hidden entirely when the file has
           no bookmarks, which is web's behaviour too. */}

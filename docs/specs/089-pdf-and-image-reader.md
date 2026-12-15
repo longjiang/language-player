@@ -15,23 +15,23 @@ The PDF prompt uses the same right-alignment marker as the image reader
 
 On mobile and web, each PDF page occupies one vertically scrollable
 reader page. The counter, jump and previous/next controls follow the source.
-Reveal the selection when opening thumbnails. Dismiss a slide-in sheet on
-selection, including before presenting the current item's zoom preview.
+**Show pages** opens the bottom page-thumbnails carousel; the current page is
+highlighted and horizontally centered. Tapping a different page opens it;
+tapping the current page opens its zoom preview.
 
 **Reader chrome (2026-12-14).** The PDF reader on web and mobile now uses the
 EPUB reader's immersive chrome (SPEC-085): the global app header and the bottom
 bar start hidden, a centered muted file name stays in the top reserved strip,
 and a muted page counter stays at the bottom. Chromeless controls at the top
 right are **Show toolbars** and **Close**; tapping blank content toggles the
-chrome. The static title bar and its border are gone, so the thumbnails toggle
-and close live in the chrome (the thumbnails toggle is already in the bottom
-bar). The **image reader** gets the same chrome, except it has no Close button
-(SPEC-090); both readers share one implementation per platform.
-The thumbnails sidebar is part of that chrome: it is hidden while the chrome is
-off and returns when Show toolbars reveals the chrome.
+chrome. The static title bar and its border are gone, so Show pages and close
+live in the chrome. The **image reader** gets the same chrome, with **Close
+returning to its shelf** (SPEC-090); both readers share one implementation per
+platform. The PDF page carousel is part of that chrome: it closes while the
+chrome is off and returns when Show toolbars reveals the chrome.
 
-**Re-recognize (2026-12-14).** The bottom bar (right of Thumbnails) has a
-Re-recognize button for the current PDF page (and image, SPEC-090 §
+**Refresh / Re-recognize (2026-12-14).** The bottom bar has a Refresh button
+(the Re-recognize action) for the current PDF page (and image, SPEC-090 §
 Re-recognize). It sends `refresh: true` to `/vision`, which skips the cache
 read and overwrites the cached answer, so a corrected page stays corrected
 when it is reopened. The limit is 3 attempts per **device** per book page,
@@ -46,15 +46,15 @@ The ebook reader (bookshelf + paginated reader) gains two content types:
 1. **PDFs** sit on the bookshelf like EPUBs:
    - the **first page** is rendered at import as the shelf cover;
    - opening a PDF **auto-opens page 1** in the paginated reader (converted
-     via DeepSeek Vision) with a **collapsible right-side thumbnails sidebar**
-     (standard Sidebar — desktop persistent panel / mobile slide-in sheet);
-   - the sidebar lists every page in a **single centered column with 16px
-     inner padding**, thumbnails load **lazily** as the sidebar scrolls, and
-     it **outlines the current page**; tapping a different page opens it, and
-     tapping the **current** page opens a **full-size zoomable preview modal**
-     (same as the image reader);
-   - the reader's **bottom bar** has a **TOC button** (the PDF outline) and a
-     **Thumbnails button** (toggles the sidebar).
+     via DeepSeek Vision) with a **bottom page-thumbnails carousel** above the
+     bottom bar;
+   - **Show pages** in the bottom bar toggles the carousel; thumbnails load
+     **lazily**, the **current page is highlighted and horizontally centered**
+     when it opens, tapping a different page opens it, and tapping the
+     **current** page opens a **full-size zoomable preview modal**;
+   - the reader's **bottom bar** has a **TOC button** (the PDF outline),
+     **Show pages** and **Refresh**; Show pages and Refresh show text labels
+     only when the screen has room.
 2. **Images** open into the standalone image reader: OCR via DeepSeek Vision
    (`deepseek-v4-flash-vision-exp`, `POST /vision`, cached) → markdown →
    paginated reader.
@@ -67,18 +67,14 @@ action inside the epub reader:
 - **Web**: `/[l1]/[l2]/image-reader` (`apps/web/src/app/[l1]/[l2]/image-reader/`)
 - **Mobile**: `(tabs)/(reading)/image-reader` (`apps/mobile/app/(tabs)/(reading)/image-reader.tsx`)
 
-It provides a **multi-file** entry surface (drag & drop or a multi-file picker),
-a **paste** button, and global **Ctrl/Cmd+V** clipboard-image paste (web
-`paste` event; mobile `expo-clipboard` `getImageAsync`). Once files are
-loaded the vision-OCR result of the current image is shown as **tokenized
-text** in the paginated reader, with a **thumbnail sidebar on the right**
-(current image highlighted) that is **collapsible** like every other standard
-sidebar (desktop persistent panel + mobile slide-in sheet). Below the last
-thumbnail the sidebar shows a dashed **"add next image"** tile with
-"Select images" and "Paste" buttons. OCR is lazy per selection; results are
+Its **home is a shelf**: a masonry grid of image tiles (local and online-only
+images), with the last item a dashed **drop/upload block** ("Select images" /
+"Paste"). Clicking a tile opens the image in the reader; **Close** returns to
+the shelf. There is **no in-reader thumbnail carousel and no Show pages
+button** for the image reader. The reader shows the vision-OCR result as
+**tokenized text** in the paginated reader; OCR is lazy per selection and
 cached server-side. The first pasted/dropped/picked image is opened by
-default and OCR'd immediately. The title bar no longer carries a back arrow
-or the select/paste actions (they moved into the sidebar).
+default and OCR'd immediately.
 
 Clicking the **current** image thumbnail opens a **full-size preview dialog**;
 clicking the image toggles zoom (1× ↔ 2×), pinch (mobile) / Ctrl+wheel
@@ -291,10 +287,10 @@ bytes), so re-opening a PDF page or image is instant and free.
 **Web** (as-built):
 
 - Import a PDF → shelf tile shows page 1; open → page 1 is read with a
-  right-side thumbnails sidebar; switching pages, the current-page outline,
-  the full-page preview modal, and the TOC + Thumbnails-toggle buttons work.
-  With Show toolbars off no thumbnails sidebar is visible; Show toolbars
-  reveals it, and the Thumbnails button toggles it while the chrome is shown.
+  bottom page-thumbnails carousel; switching pages, the current-page outline,
+  the full-page preview modal, and the TOC + Show pages buttons work.
+  With Show toolbars off no carousel is visible; Show toolbars reveals the
+  chrome, and Show pages toggles the carousel while the chrome is shown.
 - Open an image → OCR text appears in the paginated reader.
 
 **Mobile** (planned — nothing below has shipped):
@@ -336,6 +332,13 @@ Release black screen above). Files are imported through the in-app pickers.
 
 ## Revision
 
+- **PDF page carousel and image shelf (2026-12-15).** The PDF reader's
+  right-side thumbnails sidebar is replaced by a bottom carousel toggled by
+  **Show pages**; the current page is highlighted and centered, and Show
+  pages/Refresh show labels only when space allows. The image reader's home is
+  now a masonry **shelf** of image tiles with a dashed drop/upload block last;
+  opening a tile shows the reader and **Close** returns to the shelf. The image
+  reader has no page carousel and no Show pages button.
 - **Thumbnails sidebar follows the chrome (2026-12-15).** A PDF page or open
   image no longer shows its thumbnail sidebar beside a chromeless reader. The
   sidebar is hidden while Show toolbars is off (on both web and mobile, wide

@@ -178,11 +178,14 @@ interface PaginatedReaderProps {
   onToggleChrome?: () => void;
   /** Immersive: renders the TOC button in the bottom bar. */
   onOpenToc?: () => void;
-  /** Renders the Thumbnails button in the bottom bar (PDF reader — toggles the
-   *  page-thumbnail sidebar, web parity; SPEC-089). */
-  onOpenThumbnails?: () => void;
-  /** Renders the Re-recognize button in the bottom bar (PDF/image readers —
-   *  forces a fresh Vision call, bypassing the server cache). */
+  /** Toggles the PDF page-thumbnails carousel from the bottom bar. */
+  onTogglePages?: () => void;
+  /** Whether the page carousel is open. */
+  pagesOpen?: boolean;
+  /** Optional panel rendered above the bottom bar (the PDF page carousel). */
+  bottomPanel?: React.ReactNode;
+  /** Renders the Refresh button in the bottom bar (PDF/image readers — forces
+   *  a fresh Vision call, bypassing the server cache). */
   onReRecognize?: () => void;
   /** The locally tracked per-image Re-recognize budget is exhausted. */
   reRecognizeDisabled?: boolean;
@@ -237,7 +240,9 @@ export function PaginatedReader({
   chromeVisible = true,
   onToggleChrome,
   onOpenToc,
-  onOpenThumbnails,
+  onTogglePages,
+  pagesOpen = false,
+  bottomPanel,
   onOpenSearch,
   onOpenAskAi,
   onOpenFeedback,
@@ -549,6 +554,8 @@ export function PaginatedReader({
   }, [scrollMode, blocks, hasMeasured, measureNonce, measureStart, measureEnd, measuredWindow]);
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
+  /** Bottom-bar action labels show only when there is room (SPEC-089). */
+  const showBarLabels = windowWidth >= 768;
   const { getL2, tokenizedText: tokenSettings, display, updateDisplay } = useSettingsContext();
   const l2Settings = getL2(l2Code);
   const phonetics = l2Settings.tokenSpan.phonetics;
@@ -981,15 +988,16 @@ export function PaginatedReader({
       {blocks && (
         <Animated.View
           pointerEvents={immersive ? (chromeVisible ? 'auto' : 'none') : 'auto'}
-          className={`flex-row items-center justify-center border-t border-border px-4 gap-3 ${
-            immersive ? 'absolute inset-x-0 bottom-0' : 'flex-shrink-0'
-          } ${!hasMeasured ? 'opacity-40' : ''}`}
-          style={{
-            paddingBottom: insets.bottom,
-            paddingTop: 8,
-            ...(immersive ? { transform: [{ translateY: barTranslateY }] } : undefined),
-          }}
+          className={`${immersive ? 'absolute inset-x-0 bottom-0 z-20' : 'flex-shrink-0'} ${
+            !hasMeasured ? 'opacity-40' : ''
+          }`}
+          style={immersive ? { transform: [{ translateY: barTranslateY }] } : undefined}
         >
+          {bottomPanel}
+          <View
+            className="flex-row items-center justify-center border-t border-border bg-background px-4 gap-3"
+            style={{ paddingBottom: insets.bottom, paddingTop: 8 }}
+          >
           {hasMeasured ? (
             <Pressable onPress={prevPage} disabled={!hasPrev || !prevPage} className={`rounded p-1 ${!hasPrev || !prevPage ? 'opacity-30' : 'active:bg-muted'}`}>
               <ChevronLeft size={18} color={ICON_MUTED} />
@@ -1026,28 +1034,36 @@ export function PaginatedReader({
               <List size={18} color={ICON_MUTED} />
             </Pressable>
           )}
-          {onOpenThumbnails && (
+          {onTogglePages && (
             <Pressable
-              onPress={onOpenThumbnails}
-              className="rounded p-1 active:bg-muted"
-              accessibilityLabel={t('action.thumbnails')}
+              onPress={onTogglePages}
+              className={`flex-row items-center gap-1 rounded p-1 ${pagesOpen ? 'bg-muted' : 'active:bg-muted'}`}
+              accessibilityRole="button"
+              accessibilityLabel={t('action.show_pages')}
+              accessibilityState={{ selected: pagesOpen }}
             >
               <LayoutGrid size={18} color={ICON_MUTED} />
+              {showBarLabels && (
+                <Text className="text-xs text-muted-foreground">{t('action.show_pages')}</Text>
+              )}
             </Pressable>
           )}
           {onReRecognize && (
             <Pressable
               onPress={onReRecognize}
               disabled={reRecognizeDisabled}
-              className={`rounded p-1 ${reRecognizeDisabled ? 'opacity-30' : 'active:bg-muted'}`}
+              className={`flex-row items-center gap-1 rounded p-1 ${reRecognizeDisabled ? 'opacity-30' : 'active:bg-muted'}`}
               accessibilityRole="button"
               accessibilityLabel={
                 reRecognizeDisabled
                   ? t('msg.re_recognize_limit', { limit: String(OCR_RERECOGNIZE_LIMIT) })
-                  : t('action.re_recognize')
+                  : t('action.refresh')
               }
             >
               <RefreshCw size={18} color={ICON_MUTED} />
+              {showBarLabels && (
+                <Text className="text-xs text-muted-foreground">{t('action.refresh')}</Text>
+              )}
             </Pressable>
           )}
           {onOpenSearch && (
@@ -1077,6 +1093,7 @@ export function PaginatedReader({
               <FilePenLine size={18} color={ICON_MUTED} />
             </Pressable>
           )}
+          </View>
         </Animated.View>
       )}
 

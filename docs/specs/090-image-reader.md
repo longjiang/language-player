@@ -23,8 +23,9 @@ The image reader is a standalone route reachable from the Reading menu. Users
 load one or more images (file picker, drag & drop, or clipboard paste; the OS
 file-open entry point is **unimplemented** — see below); each is OCR'd by
 DeepSeek Vision and shown as **tokenized, interactive text** in the shared
-paginated reader, with a thumbnail sidebar for multi-image navigation. It is
-**not** an action inside the epub reader.
+paginated reader. Its **home is a shelf** of image tiles; opening a tile shows
+the reader and **Close** returns to the shelf. It is **not** an action inside
+the epub reader.
 
 ## Routes & files
 
@@ -152,7 +153,16 @@ paginated reader, with a thumbnail sidebar for multi-image navigation. It is
   undefined`; no crash report; Debug unaffected). Users load images via the
   picker / paste / drop instead.
 
-## Sidebar
+## Shelf (formerly the sidebar)
+
+**2026-12-15 — the sidebar is now the shelf.** The image reader's home is a
+**masonry shelf** of image tiles (local and online-only images), with the last
+item a dashed **drop/upload block** ("Select images" / "Paste"). Clicking a
+tile opens the image in the reader; **Close** returns to the shelf. There is
+**no in-reader thumbnail carousel and no Show pages button** for the image
+reader. The reader keeps its page counter/prev-next controls over the shelf
+order and its Refresh button. The bullets below describe the shelf's contents
+and the historical sidebar behavior they replaced.
 
 - Right-side, **collapsible** standard `Sidebar` (web `components/ui/sidebar`;
   mobile `components/ui/sidebar` + `useSidebar`): a desktop persistent panel +
@@ -207,13 +217,11 @@ paginated reader, with a thumbnail sidebar for multi-image navigation. It is
 - Below the last thumbnail, a dashed **"add next image"** tile holding
   **Select images** and **Paste** buttons.
 - Reader chrome: title (LLM title → file name) centered and muted, a muted page
-  counter, Show toolbars (no Close) and the bottom-bar thumbnails toggle. The
-  old static title bar and its border are gone (2026-12-14). There is **no**
-  back arrow, no select/paste in the chrome (those live in the sidebar), and
-  **no close (×) button** (removed 2026-12-08): it cleared the whole local
-  gallery, duplicating each thumbnail's own remove button, and it left shelf
-  rows behind so the cleared images came back as online-only cards. Removing
-  an image is the thumbnail's × only.
+  counter, Show toolbars and **Close** (Close returns to the shelf), plus the
+  bottom-bar Refresh button. There is no Show pages button and no in-reader
+  thumbnail carousel. The old static title bar and its border are gone
+  (2026-12-14). There is **no** back arrow and no select/paste in the chrome
+  (those live on the shelf). Removing an image is the shelf tile's × only.
 
 ## Online-only images (revised 2026-12-08)
 
@@ -348,7 +356,7 @@ Clicking the current image thumbnail opens a **full-size preview**:
   sidebar thumbnail.
 - Both apps use the same rule for **which tap previews**: the thumbnail of the
   image being read opens the preview, a thumbnail of another image selects that
-  image instead (§ Sidebar). On a narrow screen the sidebar is itself an RN
+  image instead (§ Shelf). On a narrow screen the sidebar is itself an RN
   `Modal`, so tapping the current thumbnail closes the sheet first and the
   preview is presented ~350 ms later (`PREVIEW_PRESENT_DELAY_MS`): iOS drops a
   presentation that starts while another one is still in flight, which would
@@ -367,18 +375,17 @@ The gallery survives navigating away or a restart, on both platforms:
 Both save each image's bytes + OCR result + title and the current selection, and restore them on
 mount. Images without a stored result are re-OCR'd lazily.
 
-**The open image follows the account (revised 2026-12-09).** The selection is still stored
-per device, but it is no longer *only* per device:
+**The shelf is the home (revised 2026-12-15).** The image reader now always
+lands on its shelf; it no longer auto-opens the newest `last_opened_at` image
+on entry. Choosing an image still writes `last_opened_at` on its shelf row for
+other devices:
 
 - Choosing an image writes `last_opened_at` on **its shelf row** (the field SPEC-130 § API
   already defines for `PUT /books/<sha256>`). Only images that are on the shelf have a row, so a
   local-only image cannot move another device. The write is debounced (~700 ms) because stepping
   through the rail selects as it goes.
-- On open, once the local gallery and the shelf list have both loaded, the reader selects the row
-  with the newest `last_opened_at` for that L2 — downloading it first when this device does not
-  hold it. A deliberate pick during the visit wins for the rest of the session.
-- Nothing is realtime: a device already showing the reader adopts the other device's choice on its
-  next open, which is what "follows you" means here.
+- On open, the shelf lists the local and online-only images; clicking a tile
+  opens that image in the reader. Close returns to the shelf.
 
 **A lost index never deletes the images (revised 2026-12-09).** Pruning unreferenced files is
 what makes a removal free the space, but the same step deletes the whole gallery when the index
@@ -612,7 +619,7 @@ Keys: `title.image_reader`, `msg.drop_images_here`, `msg.image_reader_supported`
 `action.select_images`,
 `action.paste`, `action.re_recognize`, `msg.re_recognize_limit`. (All locales.)
 
-The thumbnail sidebar (§ Sidebar) and its toggle reuse the standard reader keys
+The thumbnail sidebar (§ Shelf) and its toggle reuse the standard reader keys
 rather than adding new ones: `label.images` (panel title), `action.show_sidebar`
 (narrow-screen toggle), `action.collapse_sidebar` / `action.expand_sidebar`
 (wide-screen toggle), and `msg.loading` for the retrieval indicator.
@@ -752,9 +759,11 @@ on the error channel with its error name and message. See § Revision, 2026-12-0
 - Gallery persists across navigation/refresh on both apps (web IndexedDB,
   mobile AsyncStorage + files, § Persistence).
 - With an image open, the chrome uses the EPUB pattern: centered muted title,
-  muted page counter, Show toolbars, no Close; the bottom bar (and its
-  thumbnails toggle) starts hidden, and the thumbnail sidebar stays hidden
-  while Show toolbars is off.
+  muted page counter, Show toolbars and Close; the bottom bar starts hidden.
+  Close returns to the image shelf.
+- The image reader's home is a masonry shelf of image tiles with the last item
+  a dashed drop/upload block; there is no in-reader thumbnail carousel and no
+  Show pages button.
 - Re-recognize appears in the bottom bar, replaces the current text with the
   fresh OCR result, and allows 3 attempts per image on that device before
   disabling (accessible label `msg.re_recognize_limit`).
@@ -762,6 +771,11 @@ on the error channel with its error name and message. See § Revision, 2026-12-0
 
 ## Revision
 
+- **Shelf home, no carousel (2026-12-15).** The image reader's home is now a
+  masonry shelf of image tiles with a dashed drop/upload block last; opening a
+  tile shows the reader and Close returns to the shelf. The in-reader thumbnail
+  sidebar/carousel and Show pages button are gone. The reader keeps its page
+  counter/prev-next controls over the shelf order and its Refresh button.
 - **The thumbnail sidebar follows the chrome (2026-12-15).** While an image is
   open, the sidebar is hidden whenever Show toolbars is off (web and mobile,
   wide and narrow), and returns when the chrome is shown; the bottom bar's
@@ -799,7 +813,7 @@ on the error channel with its error name and message. See § Revision, 2026-12-0
   retrieval indicator, the remove ×, the "not synced" retry marker and the
   dashed add-next tile. Select images / Paste moved out of the title bar into
   that tile — where the web reader has kept them since the sidebar revision —
-  and the empty reader keeps its own placeholder buttons. Governs § Sidebar and
+  and the empty reader keeps its own placeholder buttons. Governs § Shelf and
   § Verification.
 - **One spinner and one highlight while a cloud image downloads
   (2026-12-10)**: tapping an online-only image showed **two** spinners in the
@@ -810,7 +824,7 @@ on the error channel with its error name and message. See § Revision, 2026-12-0
   retrieval tile is now the empty-and-still-loading state only, and the tapped
   card takes the highlight the moment the download starts (both apps; the
   previous image is not drawn as current while a download is pending).
-  Governs § Sidebar and § Empty state & selection.
+  Governs § Shelf and § Empty state & selection.
 - **A shelf image no longer spins forever, and a failed upload says why
   (2026-12-10)**: the upload's root cause was found the same day on a device —
   Expo's `fetch` rejected the multipart part the mobile client built, so nothing

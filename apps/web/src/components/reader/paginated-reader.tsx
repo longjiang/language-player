@@ -138,10 +138,13 @@ export interface PaginatedReaderProps {
   /** Reports the current page's text (joined block text) — used by the reader's
    *  "Ask AI" summary to scope "summarize this page". */
   onPageTextChange?: (text: string) => void;
-  /** Immersive: renders a "thumbnails" button in the bottom bar (PDF reader —
-   *  returns to the page-thumbnails grid). */
-  onOpenThumbnails?: () => void;
-  /** Renders the Re-recognize button in the bottom bar (PDF/image readers —
+  /** Toggles the PDF page-thumbnails carousel from the bottom bar. */
+  onTogglePages?: () => void;
+  /** Whether the page carousel is open (drives aria-pressed). */
+  pagesOpen?: boolean;
+  /** Optional panel rendered above the bottom bar (the PDF page carousel). */
+  bottomPanel?: ReactNode;
+  /** Renders the Refresh button in the bottom bar (PDF/image readers —
    *  forces a fresh Vision call, bypassing the server cache). */
   onReRecognize?: () => void;
   /** The locally tracked per-image Re-recognize budget is exhausted. */
@@ -199,7 +202,9 @@ export function PaginatedReader({
   onOpenFeedback,
   onPageTextChange,
   source,
-  onOpenThumbnails,
+  onTogglePages,
+  pagesOpen = false,
+  bottomPanel,
   onReRecognize,
   reRecognizeDisabled = false,
   topOverlay,
@@ -661,13 +666,15 @@ export function PaginatedReader({
       </div>
 
       {/* Page navigation + translation — the immersive reader floats it over
-          the reserved bottom strip; non-immersive readers keep it in flow. */}
+          the reserved bottom strip; non-immersive readers keep it in flow.
+          The optional bottom panel (PDF page carousel) sits just above the bar
+          and slides away with the chrome. */}
       <div
-        className={`flex items-center justify-center gap-3 border-t border-border bg-background py-2 text-xs text-muted-foreground ${
+        className={
           immersive
-            ? 'absolute inset-x-0 bottom-0 transition-transform duration-300'
+            ? 'absolute inset-x-0 bottom-0 z-20 flex flex-col transition-transform duration-300'
             : 'flex-shrink-0'
-        }`}
+        }
         style={immersive
           ? {
               transform: chromeVisible ? 'translateY(0)' : 'translateY(100%)',
@@ -675,6 +682,8 @@ export function PaginatedReader({
             }
           : undefined}
       >
+        {bottomPanel}
+        <div className="flex items-center justify-center gap-3 border-t border-border bg-background py-2 text-xs text-muted-foreground">
         <button onClick={pager.prevPage} disabled={!pager.hasPrev || pager.measuring}
           className="rounded p-1 hover:bg-muted disabled:opacity-30">
           <ChevronLeft className="h-4 w-4" />
@@ -745,14 +754,18 @@ export function PaginatedReader({
             <FilePenLine className="h-4 w-4" />
           </button>
         )}
-        {onOpenThumbnails && (
+        {onTogglePages && (
           <button
-            onClick={onOpenThumbnails}
-            className="rounded p-1 hover:bg-muted"
-            aria-label={t('action.thumbnails')}
-            title={t('action.thumbnails')}
+            onClick={onTogglePages}
+            aria-label={t('action.show_pages')}
+            title={t('action.show_pages')}
+            aria-pressed={pagesOpen}
+            className={`inline-flex items-center gap-1 rounded p-1 hover:bg-muted ${
+              pagesOpen ? 'text-foreground' : ''
+            }`}
           >
             <LayoutGrid className="h-4 w-4" />
+            <span className="hidden md:inline text-xs">{t('action.show_pages')}</span>
           </button>
         )}
         {onReRecognize && (
@@ -762,18 +775,20 @@ export function PaginatedReader({
             aria-label={
               reRecognizeDisabled
                 ? t('msg.re_recognize_limit', { limit: String(OCR_RERECOGNIZE_LIMIT) })
-                : t('action.re_recognize')
+                : t('action.refresh')
             }
             title={
               reRecognizeDisabled
                 ? t('msg.re_recognize_limit', { limit: String(OCR_RERECOGNIZE_LIMIT) })
-                : t('action.re_recognize')
+                : t('action.refresh')
             }
-            className="rounded p-1 hover:bg-muted disabled:opacity-30 disabled:hover:bg-transparent"
+            className="inline-flex items-center gap-1 rounded p-1 hover:bg-muted disabled:opacity-30 disabled:hover:bg-transparent"
           >
             <RefreshCw className="h-4 w-4" />
+            <span className="hidden md:inline text-xs">{t('action.refresh')}</span>
           </button>
         )}
+        </div>
       </div>
 
       {/* Immersive metadata overlays — muted chapter title (top strip) and
