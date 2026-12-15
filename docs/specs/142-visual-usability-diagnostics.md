@@ -4,9 +4,9 @@
 
 - **Spec ID**: SPEC-142
 - **Feature**: A systematic diagnosis workflow for visual usability on web and mobile — color contrast and state legibility, typography line spacing, and cross-platform visual consistency — and the two instruments it depends on: an automated token/contrast audit and a dev-only Design Workbench.
-- **Status**: draft (2026-12-15 — open questions resolved; ready for implementation)
+- **Status**: in progress (2026-12-15 — Tasks 1–2 complete; Tasks 3–6 remain)
 - **Created**: 2026-12-15
-- **Last updated**: 2026-12-15 — decisions recorded (gating, AA thresholds, typography scope, level-badge migration, screenshot regression deferred)
+- **Last updated**: 2026-12-15 — decisions recorded (gating, AA thresholds, typography scope, level-badge migration, screenshot regression deferred); Tasks 1–2 implemented
 - **ROADMAP Phase**: Phase 10 — Brand & Design Polish
 - **Governing decisions**: [ADR-0011](../adr/0011-shared-design-tokens.md) (shared design tokens), [ADR-0003](../adr/0003-no-shared-ui.md) (no shared UI; tokens and logic are shared), [SPEC-046](046-brand-design-primary-color.md) §1.4 (the `highlight` token pair and the "exactly one highlight look" rule)
 - **Related specs**: SPEC-046, SPEC-055, SPEC-056, SPEC-058, SPEC-082
@@ -277,6 +277,20 @@ changing any appearance yet.
 failures without making the suite red; the enforcing test lands in Task 4.
 
 ### Task 2 — Design Workbench (web)
+
+**Status**: complete (2026-12-15). Implemented at
+`apps/web/src/app/[l1]/[l2]/design/page.tsx` with a shared section order
+(`DESIGN_WORKBENCH_SECTIONS`). Verified in Brave in dark and light mode; the About
+link was checked at `/en/ja/about`; production gating is covered by the
+`design-workbench-gate` unit tests.
+
+**Implementation note**: token states use the real `TokenSpan`, note badges use the
+real `NoteBadge`, and controls use the existing Button/Switch/Tabs primitives. Two
+areas have no extracted production component: level badges are inline markup in the
+video/grammar surfaces (the Workbench uses their production `level*Class` helpers and
+mirrors that markup), and inputs have no shared primitive (the Workbench uses the
+reader search input's production class string, noted in `controls-section.tsx`).
+Extracting those primitives is a possible follow-up, not required for this diagnosis.
 
 **Goal**: a dev-only page that renders the required states with the real web
 components, in both themes, with numbers next to them.

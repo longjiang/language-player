@@ -26,6 +26,20 @@ import { darkSemantic, lightSemantic, type SemanticColors } from './tokens';
 export type VisualTheme = 'light' | 'dark';
 export type VisualStatePlatform = 'web' | 'mobile';
 
+/**
+ * Section order for the Design Workbench on both platforms (SPEC-142
+ * Tasks 2/3). The section components differ per platform; the order does not.
+ */
+export const DESIGN_WORKBENCH_SECTIONS = [
+  'color',
+  'text-states',
+  'typography',
+  'controls',
+] as const;
+
+export type DesignWorkbenchSectionId =
+  (typeof DESIGN_WORKBENCH_SECTIONS)[number];
+
 export type VisualStateId =
   | 'saved-word'
   | 'key-term'

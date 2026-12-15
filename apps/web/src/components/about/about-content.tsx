@@ -13,6 +13,7 @@ import {
   ChevronRight,
   BookOpen,
   Wrench,
+  Palette,
   Apple,
   Smartphone,
   Chrome,
@@ -20,6 +21,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getAppsSrcPath } from '@langplayer/shared';
+import { isDesignWorkbenchEnabled } from '@/lib/design-workbench-gate';
 
 export interface BuildInfo {
   version: string;
@@ -165,6 +167,13 @@ export function AboutContent({
             label={t('title.tokenizer_test')}
             href={`/${l1.code}/${l2.code}/tokenizer`}
           />
+          {isDesignWorkbenchEnabled() && (
+            <LinkRow
+              icon={Palette}
+              label={t('title.design_workbench')}
+              href={`/${l1.code}/${l2.code}/design`}
+            />
+          )}
         </div>
 
         {/* Footer */}
