@@ -386,3 +386,17 @@ were run (AGENTS.md build consent rule); manual device QA still recommended.
 5. **Task 17 server change scope** — `zerotohero-python-server/` is an
    independent repo; the `utils_sync.py` fix + test were committed there
    (`f910002`) and the mobile payload hardening in the monorepo.
+
+---
+
+## Revision (2026-12-14) — Single-line modal subtitles span the video
+
+The shared `SubsSearchPlaybackModal`'s single-line band used to add its own
+inset on top of the modal's padding. Now:
+
+- the single-line subtitle has no horizontal padding, so it spans the same
+  width as the video above it (`SubsSearchPlaybackModal.tsx`);
+- the single-line subtitle has no card background or top border
+  (`SubtitleDisplay.tsx` single-line non-overlay mode); the modal's control row
+  keeps its bottom border only in multiline mode;
+- the modal keeps its bottom-sheet (narrow) / centered-dialog (md+) placement.

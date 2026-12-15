@@ -289,7 +289,9 @@ Two-row layout. The row order depends on the presentation:
 └──────────────────────────────────────────────────────────┘
 ```
 
-**Subtitle row** — `flex flex-col items-center px-4 py-2`:
+**Subtitle row** — `flex flex-col items-center px-4 py-2` (mobile
+single-line surfaces use no horizontal padding so the row spans the video
+width — see Revision 2026-12-14):
 
 | Element | Notes |
 |---|---|
@@ -325,7 +327,9 @@ Two-row layout. The row order depends on the presentation:
 
 **Styling:**
 - Wide (w:h > 1): `bg-black/70 backdrop-blur-sm rounded-t-xl`, `min-h-[6rem]`
-- Narrow (w:h ≤ 1): `bg-card border-t border-border`, `min-h-[6rem]`
+- Narrow (w:h ≤ 1): web keeps `bg-card border-t border-border`, `min-h-[6rem]`;
+  mobile single-line subtitles have no card background or dividing border and
+  span the full width of the video (see Revision 2026-12-14).
 
 ---
 
@@ -508,3 +512,24 @@ after), but it is reduced, not gone. **Gap:** every number above comes from a
 development build connected to Metro; the release build the sluggishness was
 reported on was not measured, and the remaining drift is not explained by the
 playhead work.
+
+## Revision (2026-12-14) — Mobile single-line subtitles have no card chrome
+
+On mobile, single-line subtitles rendered as a "box in a box": the portrait
+watch-page band and the subs-search playback modal wrapped the active line in a
+`bg-card` surface with a `border-t`, and the modal added another inset layer of
+horizontal padding around the same text. The line did not span the width of the
+video above it.
+
+Mobile single-line subtitles (`apps/mobile/components/video/SubtitleDisplay.tsx`,
+`apps/mobile/components/video/SubsSearchPlaybackModal.tsx`,
+`apps/mobile/app/(tabs)/(media)/watch/[videoId].tsx`) now:
+
+- have no card background and no dividing border;
+- use no horizontal padding, so the subtitle spans the same width as the video;
+- keep the separating border below the modal's control row only in multiline
+  mode.
+
+The landscape on-video overlay band is unchanged (its translucent
+`bg-black/70` surface is the band itself). Web's narrow band styling is
+unchanged.

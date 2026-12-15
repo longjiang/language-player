@@ -758,7 +758,7 @@ export default function WatchScreen() {
 
             {/* Portrait subtitles: active line + controls in one band below the player. */}
             {isSubtitles && !isWide && (
-              <View className="bg-card border-t border-border">
+              <View>
                 {/* Single-line mode: the reduced control bar sits ABOVE the
                     subtitle and is centered horizontally (SPEC-010). */}
                 <View className="flex-row justify-center px-2 py-1">

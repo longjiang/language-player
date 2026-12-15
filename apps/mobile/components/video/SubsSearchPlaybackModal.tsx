@@ -377,7 +377,7 @@ export function SubsSearchPlaybackModal({
 
           {/* Controls — centered; result count between prev/next line buttons;
               the panel toggle flips singleline ↔ multiline. */}
-          <View className="flex-row justify-center border-b border-border py-1">
+          <View className={`flex-row justify-center py-1${subtitleMode === 'multiline' ? ' border-b border-border' : ''}`}>
             <VideoControlBar
               reduced
               playerRef={playerRef}
@@ -459,10 +459,10 @@ export function SubsSearchPlaybackModal({
           }
         >
           {subtitleMode === 'singleline' ? (
-            // Padding around the single-line subtitle so the text never
-            // touches the modal's edge; text renders at 1× the user zoom
+            // No horizontal padding: the single-line subtitle spans the same
+            // width as the video above it. Text renders at 1× the user zoom
             // (singleline elsewhere keeps the 1.33× band scale).
-            <View className="min-h-32 w-full px-4 py-3">
+            <View className="w-full">
               <SubtitleDisplay
                 singleLine
                 singlelineTextScale={1}
