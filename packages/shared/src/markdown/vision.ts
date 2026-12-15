@@ -31,8 +31,10 @@
  *  - for comic/manga images, read the dialogue/captions in the natural reading
  *    direction (RTL vs LTR) and emit only their text, one line per
  *    bubble/caption, with no reading-order or panel annotations, and
- *  - preserve meaningful Markdown structure (headings, lists, bold/italic
- *    emphasis, fenced code) only where the source clearly shows it.
+ *  - preserve meaningful Markdown structure (headings, lists, fenced code)
+ *    only where the source clearly shows it, and mark visible bold/italic
+ *    text with the explicit emphasis markers (both readers, revision 4 +
+ *    2026-12-14 PDF update).
  *
  * NOTE ON REFLOW (SPEC-090): the previous prompt emitted soft line breaks
  * (`\n`) inside a block and relied on the reader to collapse them. The web
@@ -58,7 +60,7 @@ const REFLOW_RULES =
   '\n';
 
 /**
- * Emphasis rule — IMAGE READER ONLY.
+ * Emphasis rule — shared by the image reader and the PDF reader.
  *
  * The shared `STRUCTURE_RULE` only mentions emphasis in passing, and the vision
  * model reliably ignored it: a museum card whose first line is bold and whose
@@ -68,9 +70,12 @@ const REFLOW_RULES =
  * The reader has always been able to render both (shared `parseMarkdownBlocks`
  * → `formats` → `TokenizedText`), so the loss was entirely the prompt.
  *
- * This emphasis rule is specific to the image reader.
+ * The image reader gained this rule in prompt revision 4. The PDF reader used
+ * only the generic `STRUCTURE_RULE` until 2026-12-14; a PDF book page whose
+ * italic artwork titles came back flat showed that the generic line is just as
+ * easy to ignore there. Both readers now send the explicit markers.
  */
-const IMAGE_READER_EMPHASIS_RULE =
+const OCR_EMPHASIS_RULE =
   'MARK the emphasis you see in the image - it is part of the transcription, ' +
   'not decoration:\n' +
   '- Visibly BOLD, heavier text (e.g. a card or heading line) goes in ' +
@@ -174,7 +179,7 @@ export const IMAGE_READER_OCR_PROMPT =
   IMAGE_READER_READABILITY_RULE +
   IMAGE_READER_BODY_RULE +
   REFLOW_RULES +
-  IMAGE_READER_EMPHASIS_RULE +
+  OCR_EMPHASIS_RULE +
   STRUCTURE_RULE +
   COMIC_RULE +
   IMAGE_READER_CLOSER;
@@ -233,9 +238,10 @@ export function imageReaderOcrPrompt(l2Name: string): string {
     IMAGE_READER_READABILITY_RULE +
     IMAGE_READER_BODY_RULE +
     REFLOW_RULES +
-    // Same emphasis rule as the language-agnostic variant: this function is the
-    // one both apps actually send (the const is for callers with no L2 name).
-    IMAGE_READER_EMPHASIS_RULE +
+    // Same emphasis rule as the language-agnostic variant and the PDF prompt:
+    // this function is the one both apps actually send for images (the const
+    // is for callers with no L2 name).
+    OCR_EMPHASIS_RULE +
     STRUCTURE_RULE +
     COMIC_RULE +
     IMAGE_READER_CLOSER
@@ -255,6 +261,7 @@ export const IMAGE_OCR_PROMPT =
   'fence.\n' +
   '\n' +
   REFLOW_RULES +
+  OCR_EMPHASIS_RULE +
   STRUCTURE_RULE +
   'If the image has an obvious document title visible in the image, you may ' +
   'start with a single "# " line giving that title; if there is no title, ' +

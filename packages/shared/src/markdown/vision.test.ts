@@ -91,25 +91,23 @@ describe('stripReadabilityVerdict', () => {
   });
 });
 
-describe('image-reader OCR emphasis (prompt revision 4)', () => {
+describe('OCR emphasis (image reader prompt revision 4, PDF 2026-12-14)', () => {
   // The shared "preserve meaningful Markdown structure ... only where the
   // source clearly shows it" line was not enough: the vision model returned a
   // museum card whose first line is bold (and whose last word is bold-italic)
   // as flat text with zero emphasis markers, so the reader never showed italics
-  // — the render side already handles bold/italic. The image-reader prompts now
-  // name the markers explicitly; the PDF prompt omits emphasis.
+  // — the render side already handles bold/italic. The image-reader prompts
+  // named the markers explicitly first (revision 4); the same gap on a PDF book
+  // page (italic artwork titles returned flat) brought the explicit rule to
+  // the PDF prompt as well. Web and mobile send the same shared constants.
   const markers = ['**double asterisks**', '*single asterisks*', '***triple asterisks***'];
 
-  it('names the emphasis markers in both image-reader prompts', () => {
+  it('names the emphasis markers in the image-reader and PDF prompts', () => {
     expect(IMAGE_READER_OCR_PROMPT_REVISION).toBeGreaterThanOrEqual(4);
-    for (const prompt of [IMAGE_READER_OCR_PROMPT, imageReaderOcrPrompt('Spanish')]) {
+    for (const prompt of [IMAGE_READER_OCR_PROMPT, imageReaderOcrPrompt('Spanish'), IMAGE_OCR_PROMPT]) {
       for (const marker of markers) expect(prompt).toContain(marker);
       expect(prompt).toContain('MARK the emphasis you see in the image');
     }
-  });
-
-  it('keeps the PDF prompt free of the emphasis rule', () => {
-    expect(IMAGE_OCR_PROMPT).not.toContain('MARK the emphasis you see');
   });
 });
 

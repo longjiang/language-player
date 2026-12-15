@@ -96,7 +96,12 @@ paginated reader, with a thumbnail sidebar for multi-image navigation. It is
    `**bold**`, `*italic*` and `***both***` explicitly, and say emphasis is part of
    the transcription, not decoration. Verified against `/vision` on the same
    image: revision 3 returned no markers; revision 4 returns a bold heading line
-   and `(*Diodon hystrix*)` italic. The **PDF** prompt stayed untouched in revision 4, so PDF pages keep whatever emphasis behaviour they had.
+   and `(*Diodon hystrix*)` italic. The **PDF** prompt stayed untouched in
+   revision 4, so PDF pages kept whatever emphasis behaviour they had; a PDF
+   book page whose italic artwork titles came back flat showed the generic
+   structure line was ignored there too. Since 2026-12-14 `IMAGE_OCR_PROMPT`
+   sends the same explicit emphasis rule (bold, italic, bold-italic), on both
+   web and mobile, because both send this shared constant.
 4. The reader **always** pulls the leading `# <title>` heading out as the image
    title (web + mobile `extractTitle`; used for the title bar, the thumbnail
    label and the saved-word context). The **LLM generates it**: the visible
@@ -501,6 +506,15 @@ prefix a clearly right-aligned paragraph or attribution with `[[right]] `.
 The shared parser consumes this extension before computing format offsets.
 The reader aligns both columns and excludes the prefix from word lookups.
 Existing PDF pages miss the server cache once when next requested.
+
+**The PDF prompt gained the explicit emphasis rule on 2026-12-14.** The image
+reader's prompt already named `**bold**`, `*italic*` and `***both***`; the PDF
+prompt did not, and a PDF page whose italic artwork titles rendered flat showed
+it was missing. `IMAGE_OCR_PROMPT` now sends the same rule on both web and
+mobile (one shared constant). PDF page results are keyed by prompt + image, so
+every existing PDF page misses the server cache once and is re-OCR'd; there is
+no stored client-side PDF page Markdown to migrate. The image-reader prompt is
+unchanged, so `IMAGE_READER_OCR_PROMPT_REVISION` stays 5.
 
 Vision results are cached server-side by `/vision` (keyed by prompt + image
 bytes), so re-opening an image is instant and free. The image reader's prompt
