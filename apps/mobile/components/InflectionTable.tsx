@@ -4,7 +4,9 @@ import { useInflection } from '@langplayer/api-client';
 import type { InflectedForm } from '@langplayer/shared';
 import { impliesNoInflection } from '@langplayer/utils';
 import { useT } from '@/hooks/use-t';
+import { useResponsive } from '@/hooks/use-responsive';
 import { localizedError } from '@/lib/errors';
+import { splitInflectionColumns } from '@/lib/inflection-columns';
 import { ICON_MUTED } from '@/lib/theme-colors';
 
 /** ISO 639-1 → ISO 639-3 mappings for languages with inflection support. */
@@ -60,6 +62,7 @@ interface InflectionTableProps {
 export function InflectionTable({ head, l2Code, partOfSpeech, embedded = false }: InflectionTableProps) {
   const inflection = useInflection();
   const t = useT();
+  const { isSm } = useResponsive();
   const [forms, setForms] = useState<InflectedForm[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -183,6 +186,8 @@ export function InflectionTable({ head, l2Code, partOfSpeech, embedded = false }
           );
         }
 
+        const columns = splitInflectionColumns(group, isSm);
+
         return (
           <View key={table} className="mb-3 overflow-hidden rounded-lg border border-border bg-card">
             <View className="bg-muted/50 px-4 py-2">
@@ -190,14 +195,21 @@ export function InflectionTable({ head, l2Code, partOfSpeech, embedded = false }
                 {tableLabel(table)}
               </Text>
             </View>
-            <View className="divide-y divide-border">
-              {group.map((f, i) => (
+            <View className={columns.length > 1 ? 'flex-row gap-4' : ''}>
+              {columns.map((column, ci) => (
                 <View
-                  key={i}
-                  className="flex-row items-center justify-between px-4 py-2"
+                  key={ci}
+                  className={`divide-y divide-border ${columns.length > 1 ? 'min-w-0 flex-1' : ''}`}
                 >
-                  <Text className="text-sm text-muted-foreground">{f.field}</Text>
-                  <Text className="text-sm font-medium text-foreground">{f.form}</Text>
+                  {column.map((f, i) => (
+                    <View
+                      key={i}
+                      className="flex-row items-center justify-between px-4 py-2"
+                    >
+                      <Text className="text-sm text-muted-foreground">{f.field}</Text>
+                      <Text className="text-sm font-medium text-foreground">{f.form}</Text>
+                    </View>
+                  ))}
                 </View>
               ))}
             </View>
