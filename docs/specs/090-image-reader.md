@@ -171,7 +171,9 @@ paginated reader, with a thumbnail sidebar for multi-image navigation. It is
   with the same toggle, exactly like the web reader at `lg`. When an image is
   open the reader uses the EPUB-style immersive chrome (2026-12-14): a centered
   muted title and page counter around the text, Show toolbars at the top right,
-  and the bottom bar (with the thumbnails toggle) starting hidden. The empty
+  and the bottom bar (with the thumbnails toggle) starting hidden. The
+  thumbnail sidebar itself is chrome too: it stays hidden while Show toolbars
+  is off and returns with it. The empty
   reader keeps its regular title. Neither state has a back arrow.
   **Select images / Paste moved into the add-next tile**, their
   only home on web too. The empty reader still offers both in its placeholder,
@@ -751,7 +753,8 @@ on the error channel with its error name and message. See § Revision, 2026-12-0
   mobile AsyncStorage + files, § Persistence).
 - With an image open, the chrome uses the EPUB pattern: centered muted title,
   muted page counter, Show toolbars, no Close; the bottom bar (and its
-  thumbnails toggle) starts hidden.
+  thumbnails toggle) starts hidden, and the thumbnail sidebar stays hidden
+  while Show toolbars is off.
 - Re-recognize appears in the bottom bar, replaces the current text with the
   fresh OCR result, and allows 3 attempts per image on that device before
   disabling (accessible label `msg.re_recognize_limit`).
@@ -759,6 +762,12 @@ on the error channel with its error name and message. See § Revision, 2026-12-0
 
 ## Revision
 
+- **The thumbnail sidebar follows the chrome (2026-12-15).** While an image is
+  open, the sidebar is hidden whenever Show toolbars is off (web and mobile,
+  wide and narrow), and returns when the chrome is shown; the bottom bar's
+  Thumbnails button toggles it while visible. The empty/placeholder reader
+  (no image selected) keeps its title-bar sidebar because it has no immersive
+  chrome.
 - **Re-recognize (2026-12-14).** Both readers gained a bottom-bar Re-recognize
   button that forces a fresh `/vision` call (`refresh: true`, which replaces the
   cached answer) and replaces the current image/page text. A local, per-device,

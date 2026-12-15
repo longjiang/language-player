@@ -122,6 +122,10 @@ export function PdfReaderPanel({
   // slide-in sheet on mobile (same behavior as the image reader / notes sidebar).
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  /** The sidebar is reader chrome: hidden while the chrome is off, restored
+   *  with the toolbar. */
+  const effectiveSidebarOpen = chromeVisible && sidebarOpen;
+  const effectiveMobileSidebarOpen = chromeVisible && mobileSidebarOpen;
   /** Page whose full-size preview modal is open (the current page). */
   const [previewPage, setPreviewPage] = useState<number | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -166,11 +170,11 @@ export function PdfReaderPanel({
     }, { root: scrollRoot, rootMargin: '200px 0px' });
     Array.from(grid.children).forEach((child) => io.observe(child));
     return () => io.disconnect();
-  }, [renderThumb, pageCount, sidebarOpen, mobileSidebarOpen]);
+  }, [renderThumb, pageCount, effectiveSidebarOpen, effectiveMobileSidebarOpen]);
 
   useEffect(() => {
     thumbGridRef.current?.querySelector(`[data-page="${currentPage}"]`)?.scrollIntoView({ block: 'center' });
-  }, [currentPage, sidebarOpen, mobileSidebarOpen]);
+  }, [currentPage, effectiveSidebarOpen, effectiveMobileSidebarOpen]);
 
   /** Tap a thumbnail: convert the page to markdown via Vision, read it. */
   const conversion = useRef(0);
@@ -447,9 +451,9 @@ export function PdfReaderPanel({
 
         {/* Thumbnails sidebar — right, collapsible (standard Sidebar). */}
         <Sidebar
-          open={mobileSidebarOpen}
+          open={effectiveMobileSidebarOpen}
           onOpenChange={setMobileSidebarOpen}
-          sidebarOpen={sidebarOpen}
+          sidebarOpen={effectiveSidebarOpen}
           title={t('action.thumbnails')}
           desktopClassName="w-60 ml-3"
           bodyClassName="p-4"

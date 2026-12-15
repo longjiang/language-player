@@ -403,6 +403,11 @@ export default function ImageReaderScreen() {
   /** The image reader becomes the immersive reader while an image is open. */
   const readerActive = !!current;
   const currentTitle = current?.title || current?.name || t('title.image_reader');
+  /** While an image is open the thumbnail sidebar is reader chrome: hidden
+   *  when the chrome is off. The empty/placeholder state keeps its title-bar
+   *  sidebar. */
+  const effectiveSidebarOpen = !readerActive || (chromeVisible && sidebarOpen);
+  const effectiveMobileOpen = !readerActive || (chromeVisible && mobileOpen);
 
   useFocusEffect(
     useCallback(() => {
@@ -1563,7 +1568,7 @@ export default function ImageReaderScreen() {
     const y = currentId && railPositions.current.get(currentId);
     if (typeof y === 'number') railScroll.current?.scrollTo({ y, animated: false });
   }, [currentId]);
-  useEffect(revealImage, [revealImage, sidebarOpen, mobileOpen]);
+  useEffect(revealImage, [revealImage, effectiveSidebarOpen, effectiveMobileOpen]);
   const sourceIndex = railRows.findIndex(row => row.local?.id === currentId);
   const selectSource = (index: number) => {
     if (index < 0 || index >= railRows.length || index === sourceIndex) return;
@@ -2050,9 +2055,9 @@ export default function ImageReaderScreen() {
             persistent panel on a wide screen, a slide-in sheet that starts
             closed on a narrow one (opened by the header's toggle). */}
         <Sidebar
-          open={mobileOpen}
+          open={effectiveMobileOpen}
           onOpenChange={setMobileOpen}
-          sidebarOpen={sidebarOpen}
+          sidebarOpen={effectiveSidebarOpen}
           title={t('label.images')}
           desktopClassName="w-60 ml-3"
           scrollable={false}

@@ -96,6 +96,10 @@ export function PdfReaderPanel({
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
   const sidebar = useSidebar();
+  /** The sidebar is reader chrome: hidden while the chrome is off, restored
+   *  with the toolbar. */
+  const effectiveSidebarOpen = chromeVisible && sidebar.sidebarOpen;
+  const effectiveMobileOpen = chromeVisible && sidebar.mobileOpen;
   const pendingPreview = useRef<number | null>(null);
   const rail = useRef<FlatList<number>>(null);
   const [railWidth, setRailWidth] = useState(0);
@@ -264,11 +268,11 @@ export function PdfReaderPanel({
     }
   }, [railWidth, currentPage, pageCount]);
   useEffect(() => {
-    if (!(sidebar.isWide ? sidebar.sidebarOpen : sidebar.mobileOpen)) return;
+    if (!(sidebar.isWide ? effectiveSidebarOpen : effectiveMobileOpen)) return;
     // The native modal resets the scroll offset during presentation.
     const timer = setTimeout(revealPage, sidebar.isWide ? 0 : 300);
     return () => clearTimeout(timer);
-  }, [revealPage, sidebar.isWide, sidebar.mobileOpen, sidebar.sidebarOpen]);
+  }, [revealPage, sidebar.isWide, effectiveMobileOpen, effectiveSidebarOpen]);
 
   const renderThumbItem = useCallback(({ item }: { item: number }) => {
     const isCurrent = item === currentPage;
@@ -411,9 +415,9 @@ export function PdfReaderPanel({
             if (pendingPreview.current !== null) setPreviewPage(pendingPreview.current);
             pendingPreview.current = null;
           }}
-          open={sidebar.mobileOpen}
+          open={effectiveMobileOpen}
           onOpenChange={sidebar.setMobileOpen}
-          sidebarOpen={sidebar.sidebarOpen}
+          sidebarOpen={effectiveSidebarOpen}
           title={t('action.thumbnails')}
           desktopClassName={screenWidth >= 1024 ? 'w-60 ml-3' : 'w-52 ml-2'}
         >

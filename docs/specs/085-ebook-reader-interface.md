@@ -662,3 +662,9 @@ under them are removed, and the image reader's thumbnail toggle moves into the
 bottom bar. The bottom bar also carries the PDF/image Re-recognize button,
 which forces a fresh Vision OCR of the current image/page (limited to 3 attempts
 per device per image; SPEC-090 § Re-recognize).
+
+**2026-12-15 — the thumbnails sidebar is chrome.** In the PDF and image
+readers the thumbnail sidebar is hidden while the chrome is off and returns
+with **Show toolbars**; the bottom bar's Thumbnails button toggles it while
+the chrome is shown. The image reader's empty/placeholder state (no image open)
+keeps its normal title-bar sidebar, since it has no immersive chrome.

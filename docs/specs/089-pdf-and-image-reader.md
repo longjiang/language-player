@@ -27,6 +27,8 @@ chrome. The static title bar and its border are gone, so the thumbnails toggle
 and close live in the chrome (the thumbnails toggle is already in the bottom
 bar). The **image reader** gets the same chrome, except it has no Close button
 (SPEC-090); both readers share one implementation per platform.
+The thumbnails sidebar is part of that chrome: it is hidden while the chrome is
+off and returns when Show toolbars reveals the chrome.
 
 **Re-recognize (2026-12-14).** The bottom bar (right of Thumbnails) has a
 Re-recognize button for the current PDF page (and image, SPEC-090 §
@@ -291,6 +293,8 @@ bytes), so re-opening a PDF page or image is instant and free.
 - Import a PDF → shelf tile shows page 1; open → page 1 is read with a
   right-side thumbnails sidebar; switching pages, the current-page outline,
   the full-page preview modal, and the TOC + Thumbnails-toggle buttons work.
+  With Show toolbars off no thumbnails sidebar is visible; Show toolbars
+  reveals it, and the Thumbnails button toggles it while the chrome is shown.
 - Open an image → OCR text appears in the paginated reader.
 
 **Mobile** (planned — nothing below has shipped):
@@ -332,6 +336,12 @@ Release black screen above). Files are imported through the in-app pickers.
 
 ## Revision
 
+- **Thumbnails sidebar follows the chrome (2026-12-15).** A PDF page or open
+  image no longer shows its thumbnail sidebar beside a chromeless reader. The
+  sidebar is hidden while Show toolbars is off (on both web and mobile, wide
+  and narrow layouts) and comes back when the chrome is shown; the bottom
+  bar's Thumbnails button still toggles it. The image reader's empty state
+  keeps its title-bar sidebar because it is not in immersive chrome.
 - **Re-recognize (2026-12-14).** A forced fresh Vision OCR for the current PDF
   page (and image), with the new result replacing the cached one and a local
   3-attempts-per-device-per-page budget. The bottom bar button is shared with

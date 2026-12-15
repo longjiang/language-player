@@ -387,6 +387,11 @@ export default function ImageReaderPage() {
   /** The image reader becomes the immersive reader while an image is open. */
   const readerActive = !!current;
   const currentTitle = current?.title || current?.name || t('title.image_reader');
+  /** While an image is open the thumbnail sidebar is reader chrome: hidden
+   *  when the chrome is off. The empty/placeholder state keeps its normal
+   *  title-bar sidebar. */
+  const effectiveSidebarOpen = !readerActive || (chromeVisible && sidebarOpen);
+  const effectiveMobileSidebarOpen = !readerActive || (chromeVisible && mobileSidebarOpen);
 
   // Hide the global app header while an image is open; the reader renders its
   // own chrome as overlays, exactly like the EPUB/PDF reader.
@@ -1732,9 +1737,9 @@ export default function ImageReaderPage() {
 
           {/* Thumbnail sidebar — right, collapsible (standard Sidebar). */}
           <Sidebar
-            open={mobileSidebarOpen}
+            open={effectiveMobileSidebarOpen}
             onOpenChange={setMobileSidebarOpen}
-            sidebarOpen={sidebarOpen}
+            sidebarOpen={effectiveSidebarOpen}
             title={t('label.images')}
             desktopClassName="w-60 ml-3"
             bodyClassName="p-4"
