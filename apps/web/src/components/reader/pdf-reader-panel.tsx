@@ -22,7 +22,7 @@ import {
 } from '@/lib/tokenized-line-height';
 import { ZoomableImage } from '@/components/reader/zoomable-image';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { OCR_RERECOGNIZE_LIMIT, type LemmatizedToken, type SavedWordContext } from '@langplayer/shared';
+import { cachedPdfPage, OCR_RERECOGNIZE_LIMIT, type LemmatizedToken, type SavedWordContext } from '@langplayer/shared';
 import {
   ACTION_TRIGGER_SIZE_PX,
   actionTriggerBoxPx,
@@ -197,8 +197,18 @@ export function PdfReaderPanel({
     onPageChange?.(page);
     log('[LP Web] pdf page → vision OCR', { page });
     try {
-      const img = await renderPdfPage(data, page, 1.5);
-      const md = await pdfPageToMarkdown(img, { fresh: opts?.fresh });
+      const md = await cachedPdfPage(sourceId, page, !!opts?.fresh, {
+        async read(key) {
+          const hit = await (await caches.open('lp-pdf-ocr')).match('/' + key);
+          return hit ? hit.text() : null;
+        },
+        async write(key, value) {
+          await (await caches.open('lp-pdf-ocr')).put('/' + key, new Response(value));
+        },
+      }, async identity => {
+        const img = await renderPdfPage(data, page, 1.5);
+        return pdfPageToMarkdown(img, { fresh: opts?.fresh, identity });
+      });
       if (request === conversion.current) setConverted({ md, blocks: md ? parseMarkdown(md) : [] });
     } catch (err) {
       log('[LP Web] pdf page conversion failed', { page, error: (err as Error)?.message ?? err });
@@ -206,7 +216,7 @@ export function PdfReaderPanel({
     } finally {
       if (request === conversion.current) setConverting(false);
     }
-  }, [data]);
+  }, [data, sourceId]);
 
   // Load the local per-book/per-page Re-recognize budget when the page changes.
   useEffect(() => {

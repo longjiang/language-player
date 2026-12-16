@@ -176,7 +176,7 @@ export function PdfReaderPanel({
     // a slow or failed conversion must still remember where the reader is.
     onPageChange?.(page);
     try {
-      const markdown = await ocrPdfPage(uri, page, { fresh: opts?.fresh });
+      const markdown = await ocrPdfPage(uri, page, { digest: sourceId, fresh: opts?.fresh });
       if (request === conversion.current) setMd(markdown);
     } catch (err) {
       const detail = (err as Error)?.message ?? String(err);
@@ -185,7 +185,7 @@ export function PdfReaderPanel({
     } finally {
       if (request === conversion.current) setConverting(false);
     }
-  }, [uri, onPageChange]);
+  }, [uri, sourceId, onPageChange]);
 
   // Load the local per-book/per-page Re-recognize budget when the page changes.
   useEffect(() => {

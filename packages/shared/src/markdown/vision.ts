@@ -193,7 +193,7 @@ export const IMAGE_READER_OCR_PROMPT =
  * result without it cannot say whether its image was legible; the explicit
  * emphasis markers (revision 4) are a third, because pre-4 text has no
  * bold/italic ranges and can only fix itself by being re-read. PDF page results
- * use the prompt itself as the cache key. Revision 5 adds alignment.
+ * use the prompt itself on the server and a revision on device. Revision 5 adds alignment.
  */
 export const IMAGE_READER_OCR_PROMPT_REVISION = 5;
 
@@ -262,6 +262,10 @@ export const IMAGE_OCR_PROMPT =
   '\n' +
   REFLOW_RULES +
   OCR_EMPHASIS_RULE +
+  'Check each line for short italic spans inside upright prose, especially ' +
+  'artwork and book titles. Mark every visibly italic occurrence, including ' +
+  'repetitions across lines, e.g. *Mi vestido cuelga allá* (1933). Keep ' +
+  'upright dates and surrounding words outside the markers.\n' +
   STRUCTURE_RULE +
   'If the image has an obvious document title visible in the image, you may ' +
   'start with a single "# " line giving that title; if there is no title, ' +
@@ -355,4 +359,52 @@ export function stripReadabilityVerdict(markdown: string): string {
     }
   }
   return markdown;
+}
+
+export interface PdfOcrIdentity {
+  pdf_sha256: string;
+  pdf_page: number;
+}
+
+interface PdfPageStorage {
+  read(key: string): Promise<string | null>;
+  write(key: string, value: string): Promise<void>;
+}
+
+const pendingPages = new Map<string, Promise<string>>();
+
+/** Bump the local revision when IMAGE_OCR_PROMPT changes. Server hashes the full prompt. */
+export function cachedPdfPage(
+  digest: string, page: number, fresh: boolean, storage: PdfPageStorage,
+  recognize: (identity?: PdfOcrIdentity) => Promise<string>,
+): Promise<string> {
+  if (!/^[a-f0-9]{64}$/.test(digest) || !Number.isSafeInteger(page) || page < 1) {
+    return recognize();
+  }
+  const key = `pdf-ocr-v1-${digest}-${page}`;
+  const pending = pendingPages.get(key);
+  if (pending && !fresh) return pending;
+  const task = (async () => {
+    if (pending) await pending.catch(() => undefined);
+    if (!fresh) {
+      try {
+        const raw = await storage.read(key);
+        const cached = raw && JSON.parse(raw);
+        if (cached?.expires > Date.now() && typeof cached.md === 'string' && cached.md.trim()) {
+          return cached.md as string;
+        }
+      } catch { /* Missing file, private browsing or corrupt data. */ }
+    }
+    const md = await recognize({ pdf_sha256: digest, pdf_page: page });
+    if (md.trim()) {
+      try {
+        await storage.write(key, JSON.stringify({ md, expires: Date.now() + 3600000 }));
+      } catch { /* Storage pressure must not prevent reading. */ }
+    }
+    return md;
+  })().finally(() => {
+    if (pendingPages.get(key) === task) pendingPages.delete(key);
+  });
+  pendingPages.set(key, task);
+  return task;
 }

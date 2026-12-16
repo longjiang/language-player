@@ -693,7 +693,7 @@ pages beyond the first pre-rendered ones still appear as the carousel is
 scrolled. The **current page is highlighted and horizontally centered**,
 tapping a different page opens it, and tapping the **current** page opens a
 **full-size zoomable preview modal** (shared `ZoomableImage`, same as the
-image reader). Tapping a page renders it and sends the page image to the
+image reader). Tapping a page checks local Markdown by book SHA-256, page and prompt revision (SPEC-089 § Caching). A miss renders it and sends the page image to the
 DeepSeek Vision endpoint (`POST /vision`, `deepseek-v4-flash-vision-exp`,
 cached server-side) with a "page → markdown" prompt; the returned markdown is
 parsed into blocks and read in the shared paginated reader (tokenized words,

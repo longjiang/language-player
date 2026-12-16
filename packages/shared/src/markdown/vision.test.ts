@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  cachedPdfPage,
   IMAGE_OCR_PROMPT,
   IMAGE_READER_OCR_PROMPT,
   IMAGE_READER_OCR_PROMPT_REVISION,
@@ -116,4 +117,30 @@ it('requests the same alignment marker for PDF and gallery OCR', () => {
   for (const prompt of [IMAGE_OCR_PROMPT, IMAGE_READER_OCR_PROMPT, imageReaderOcrPrompt('Spanish')]) {
     expect(prompt).toContain('[[right]] ');
   }
+});
+
+describe('PDF OCR reuse', () => {
+  it('shares navigation misses, refreshes and preserves good Markdown on a blank response', async () => {
+    const values = new Map<string, string>();
+    const storage = {
+      read: async (key: string) => values.get(key) ?? null,
+      write: async (key: string, value: string) => { values.set(key, value); },
+    };
+    let calls = 0;
+    const load = (page: number, fresh = false, answer = '*Mi vestido cuelga allá*') =>
+      cachedPdfPage('a'.repeat(64), page, fresh, storage, async identity => {
+        expect(identity).toEqual({ pdf_sha256: 'a'.repeat(64), pdf_page: page });
+        calls++;
+        return answer;
+      });
+    await Promise.all([load(21), load(21)]);
+    await load(22);
+    expect(await load(21)).toBe('*Mi vestido cuelga allá*');
+    expect(calls).toBe(2);
+    await load(21, true, 'corrected');
+    await load(21, true, ' ');
+    expect(await load(21)).toBe('corrected');
+    expect(calls).toBe(4);
+    expect(IMAGE_OCR_PROMPT).toContain('every visibly italic occurrence');
+  });
 });

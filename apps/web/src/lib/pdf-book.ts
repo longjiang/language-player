@@ -8,7 +8,8 @@
  */
 
 import * as pdfjs from 'pdfjs-dist';
-import { IMAGE_OCR_PROMPT } from '@langplayer/shared';
+import { authenticatedFetch } from '@/lib/authenticated-fetch';
+import { IMAGE_OCR_PROMPT, type PdfOcrIdentity } from '@langplayer/shared';
 import { log, logwarn } from '@/lib/logger';
 import { downscaleImage } from '@/lib/downscale-image';
 
@@ -142,17 +143,18 @@ export async function renderPdfPage(
  */
 export async function pdfPageToMarkdown(
   dataUrl: string,
-  opts?: { fresh?: boolean },
+  opts?: { fresh?: boolean; identity?: PdfOcrIdentity },
 ): Promise<string> {
   const { PYTHON_API_URL } = await import('@/lib/api-url');
   // Downscale the rendered page before /vision to cap token usage.
   const payload = await downscaleImage(dataUrl);
   log('[LP Web] pdf page → markdown', { chars: dataUrl.length, downscaled: payload.length });
-  const res = await fetch(`${PYTHON_API_URL}/vision`, {
+  const res = await (opts?.identity ? authenticatedFetch : fetch)(`${PYTHON_API_URL}/vision`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       image: payload,
+      ...opts?.identity,
       // Shared Vision-OCR prompt (also used by the image reader) so the PDF
       // page-to-markdown path never drifts from the image OCR prompt.
       prompt: IMAGE_OCR_PROMPT,

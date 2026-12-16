@@ -36,8 +36,7 @@ Re-recognize). It sends `refresh: true` to `/vision`, which skips the cache
 read and overwrites the cached answer, so a corrected page stays corrected
 when it is reopened. The limit is 3 attempts per **device** per book page,
 stored locally (localStorage / AsyncStorage); the button disables at the
-limit. Because the server cache is replaced, no client-side PDF page Markdown
-cache is needed.
+limit. Refresh replaces both the local Markdown and the server result on success.
 
 ## Overview
 
@@ -268,19 +267,18 @@ immediately.
 
 ## Caching
 
-Vision results are cached server-side by `/vision` (keyed by prompt + image
-bytes), so re-opening a PDF page or image is instant and free.
+Web and mobile reuse PDF Markdown by the original file SHA-256, one-based
+page and OCR prompt revision. A local hit skips rendering and uploading.
+The browser Cache API and mobile cache directory retain results for reuse
+for one hour before the next open checks the server for corrections.
+Refresh bypasses both reads. Blank results never replace a good page.
+For inline artwork titles, preserve every visibly italic occurrence in
+single asterisks, leaving upright dates and surrounding prose outside.
 
-- **Web**: rendered page thumbnails and the current page's markdown live in
-  component state only — opening the panel again re-renders every thumbnail and
-  re-requests every page (cheap only because `/vision` is cached). The shelf cover
-  is persisted as a PNG data URL in `EpubMeta.coverUrl`.
-- **Mobile (planned, ADR-0061)**: the module caches rendered pages per
-  URI + page + options in the cache directory, so thumbnails survive a page
-  switch; the cover is persisted like web's. Page markdown is still not
-  client-cached (web parity) — only the server's `/vision` cache makes a re-open
-  cheap. Image-reader OCR results are separate: the mobile gallery persists them
-  per language (SPEC-090).
+Flask scopes signed-in PDF cache entries to the verified account and hashes
+the full prompt with the PDF identity. Guests, missing hashes and ordinary
+images retain the prompt + rendered image server key. Cache failures on
+device must never block reading. Image shelf persistence follows SPEC-090.
 
 ## Verification
 

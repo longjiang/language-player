@@ -15,7 +15,8 @@
  *     re-rendered smaller instead of being "blank in Release".
  */
 import * as FileSystem from 'expo-file-system/legacy';
-import { IMAGE_OCR_PROMPT } from '@langplayer/shared';
+import { authenticatedFetch } from '@/lib/authenticated-fetch';
+import { cachedPdfPage, IMAGE_OCR_PROMPT, type PdfOcrIdentity } from '@langplayer/shared';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { LIBRARY_DIR } from '@/lib/epub-store';
 import { log } from '@/lib/logger';
@@ -91,10 +92,18 @@ export async function renderPdfPageDataUrl(
  * Throws on timeout, a non-OK response, or an empty body — the caller renders
  * an error state with a Retry button rather than web's silent blank page.
  */
-export async function ocrPdfPage(
+export function ocrPdfPage(uri: string, page: number, opts?: { fresh?: boolean; digest?: string }) {
+  const dir = FileSystem.cacheDirectory;
+  return cachedPdfPage(opts?.digest ?? '', page, !!opts?.fresh, {
+    read: key => dir ? FileSystem.readAsStringAsync(dir + key) : Promise.resolve(null),
+    write: (key, value) => dir ? FileSystem.writeAsStringAsync(dir + key, value) : Promise.resolve(),
+  }, identity => recognizePdfPage(uri, page, { fresh: opts?.fresh, identity }));
+}
+
+async function recognizePdfPage(
   uri: string,
   page: number,
-  opts?: { fresh?: boolean },
+  opts?: { fresh?: boolean; identity?: PdfOcrIdentity },
 ): Promise<string> {
   const started = Date.now();
 
@@ -117,11 +126,12 @@ export async function ocrPdfPage(
   const timer = setTimeout(() => controller.abort(), PDF_OCR_TIMEOUT_MS);
   let res: Response;
   try {
-    res = await fetch(`${PYTHON_API_URL}/vision`, {
+    res = await (opts?.identity ? authenticatedFetch : fetch)(`${PYTHON_API_URL}/vision`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         image: payload,
+        ...opts?.identity,
         prompt: IMAGE_OCR_PROMPT,
         // Re-recognize: ask again and replace the cached answer, so the
         // corrected page stays corrected on the next open.
