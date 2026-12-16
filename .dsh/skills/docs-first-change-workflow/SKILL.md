@@ -1,13 +1,16 @@
 ---
 name: docs-first-change-workflow
-description: Use for every code change in the Language Player monorepo, including features, refactors, fixes, and debugging. Also use for physical iPad testing or control through Appium following ARCH-028. Review governing docs before the first edit, resolve conflicts and gaps with the user, diagnose with logs, and verify and commit each task item separately.
+description: Use for every code change in the Language Player monorepo, including features, refactors, fixes, and debugging. Also use for browser and physical-device verification, and read ARCH-028 for the local runbook and iPad/Appium setup. Review governing docs before the first edit, resolve conflicts and gaps with the user, diagnose with logs, and verify and commit each task item separately.
 ---
 
 # Docs-first change workflow
 
-For **any physical iPad task**, first read and follow
-[ARCH-028 § iPad 10 quick start](../../../docs/arch/028-local-development-runbook.md#ipad-10-quick-start).
-Use the tracked Appium helper even when standalone discovery fails over Wi-Fi.
+For **browser or device verification**, first read the relevant
+[ARCH-028](../../../docs/arch/028-local-development-runbook.md) section(s):
+local servers/ports and browser access, and for an iPad the
+[iPad 10 quick start](../../../docs/arch/028-local-development-runbook.md#ipad-10-quick-start).
+Use the tracked Appium helper even when standalone discovery fails over Wi-Fi,
+and follow the runbook's troubleshooting before declaring a target unavailable.
 For a test-only request, report the observed result and clean up the session.
 No edit or commit is needed.
 
@@ -147,14 +150,22 @@ Before each commit:
    consent. Honor consent already given.
 3. Test the changed flow on each affected platform, including both when
    shared code affects both. Verify the running version includes the change.
+   - **Before browser or device testing, re-read the relevant ARCH-028
+     sections** (local servers/ports, browser access, iPad 10 quick start,
+     Appium). Follow its troubleshooting before declaring a target unavailable.
    - **Mobile:** Test on **iPad 10** when available. Follow the ARCH-028
-     quick start above before declaring the device unavailable. Verify the
-     current UDID and app screen, exercise the change, then run the helper's
-     `quit` command. Reuse suitable builds and Metro. Build consent still applies.
+     quick start before declaring the device unavailable. Verify the current
+     UDID and app screen, exercise the change, then run the helper's `quit`
+     command. Reuse suitable builds and Metro. After a JS-only change, confirm
+     the new UI appears; if it does not, relaunch against the recorded Metro
+     host (ARCH-028) before debugging. Build consent still applies.
    - **Web:** Test in **Brave through the ChatGPT browser extension**.
      Discover the current connection by family `brave` and type `extension`.
      Use its browser tab API to inspect and exercise the local app. Never
      fall back to desktop Computer Use or another browser.
+   - **Do not flip themes rapidly while verifying.** Check light and dark one at
+     a time; make at most one deliberate switch per theme and restore the
+     original when you are done.
    - Check the visible result against the acceptance criteria. Restore any
      temporary settings and test data. If a target is unavailable, continue
      independent checks and report the blocker and unverified behavior.

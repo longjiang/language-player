@@ -1259,6 +1259,29 @@ the device — see step 4 below and terminate it.
    `xcrun devicectl list devices` must show it as `connected`, and the app must
    already be installed (an iOS dev build — never Expo Go).
 
+   **Trusted is not necessarily paired.** Accepting **Trust** on the device can
+   leave `devicectl` showing `available` while `device info details` still has
+   `tunnelState: disconnected` and `device info apps` fails with “The device must
+   be paired before it can be connected” (error 2). With the device unlocked,
+   finish the pairing from the Mac:
+
+   ```bash
+   xcrun devicectl manage pair --device <CoreDevice Identifier>
+   ```
+
+   In the 2026-12-15 iPad 10 run this completed without another device prompt,
+   printed `available (paired)`, and the tunnel connected. An unpaired or
+   disconnected device also makes an Appium session fail as
+   `Unknown device or simulator UDID`; fix the pairing/tunnel before suspecting
+   the UDID.
+
+   **`device info apps` can be empty for a working install.** On the same iPad
+   10 / iPadOS 27.2.1 run, `xcrun devicectl device info apps` printed
+   `Apps installed:` with no rows while `Language Player 3` was installed and
+   running (`device info processes` showed `LanguagePlayer3.app`). Do not
+   conclude the app is missing from an empty apps list; use the running process,
+   the app's screen, or a successful Appium session instead.
+
 2. **Install the tooling outside the workspace** — it is not a project
    dependency:
 
@@ -1390,6 +1413,13 @@ the device — see step 4 below and terminate it.
 
    That relaunches with the recorded Metro host, and `tree` then shows the real
    UI. It is the iOS counterpart of the `adb shell am start` step on Android.
+
+   **A launch without a redbox can still be stale JS.** Appium may open the
+   already-installed app with a bundle from before the change; the new screen or
+   link then simply does not appear. After a JS-only change, check for the new
+   element, and if it is missing run `relaunch` and wait for Metro to finish
+   bundling before debugging the code. On 2026-12-15 the new Design Workbench
+   About link was absent until this relaunch against the recorded Metro host.
 
 5. **Address elements by `testID`.** React Native forwards `testID` to
    `accessibilityIdentifier`, and XCUITest reports it as the element `name`, so
