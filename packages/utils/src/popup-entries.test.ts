@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DictionaryEntry } from '@langplayer/shared';
-import { mergePopupEntryGroups } from './popup-entries';
+import { mergePopupEntryGroups, popupLemmas } from './popup-entries';
 
 function entry(id: string | null, head: string, partOfSpeech = 'noun'): DictionaryEntry {
   return {
@@ -91,4 +91,13 @@ describe('mergePopupEntryGroups', () => {
     expect(first.map((e) => e.id)).toEqual(['a']);
     expect(second.map((e) => e.id)).toEqual(['b']);
   });
+});
+
+it('replaces only rejected proposals and preserves alternatives', () => {
+  expect(popupLemmas(['embisteír', 'otro'], { rejected: true, lemmas: ['embestir', 'otro'] }))
+    .toEqual(['embestir', 'otro']);
+  expect(popupLemmas([], { rejected: true, lemmas: ['deshecho', 'deshacer'] }))
+    .toEqual(['deshecho', 'deshacer']);
+  expect(popupLemmas(['猫'], { rejected: true, lemmas: [] })).toEqual(['猫']);
+  expect(popupLemmas(['猫'], { rejected: false, lemmas: ['猫'] })).toEqual(['猫']);
 });

@@ -487,3 +487,13 @@ tap "liasse"  → lemmas: ["lier"]
 - LLM hallucination for very rare words → mitigated by showing `source: "llm"` badge in UI
 - DeepSeek API downtime → mitigated by returning English definitions as fallback
 - CSV files changing format → mitigated by version pinning
+
+### Popup fallback amendment (SPEC-132, 2026-12-16)
+
+POST /dictionary/lookup accepts optional `surface` alongside `text`
+(primary proposal, or the surface itself). On successful recovery Flask
+returns `recovery: { lemmas: string[], rejected: boolean }` beside results.
+The versioned generation key includes both forms and retains the entry ID
+format for saved cards. Cache the generated answer and repeat only the
+exact batch on reuse so new dictionary entries can replace generated ones.
+Clients keep these results out of the shared text-only batch cache.

@@ -2,12 +2,11 @@
 
 import { useEffect, useState, useCallback, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import type { LemmatizedToken, DictionaryEntry, SavedWordContext, SavedLexicalItemRecord, SavedLexicalItemInstance } from '@langplayer/shared';
+import type { LemmatizedToken, DictionaryEntry, DictionaryLookupResponse, SavedWordContext } from '@langplayer/shared';
 import { normalizeInstances } from '@/hooks/use-saved-words';
 import { Loader2, X, AlertCircle, AlertTriangle, ExternalLink, Globe, ChevronDown, ChevronUp, Quote, Copy, Check } from 'lucide-react';
 import { DictionaryEntryCard } from './dictionary-entry-card';
 import { AiExplanation } from './ai-explanation';
-import { SaveButton } from './save-button';
 import { TokenizedText } from '@/components/tokenized-text';
 import { TextActionMenu } from '@/components/text-action-menu';
 import { translateText } from '@/lib/translate';
@@ -16,7 +15,7 @@ import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { useSavedWordsContext } from '@/providers/saved-words-provider';
 import { removeCardFromStorage } from '@/hooks/use-srs';
 import { baseCode } from '@/lib/language-data';
-import { formatPronunciation, DEFAULT_AI_FOLLOW_UPS, mergePopupEntryGroups, isLatinPhonetic } from '@langplayer/utils';
+import { formatPronunciation, DEFAULT_AI_FOLLOW_UPS, popupLemmas, mergePopupEntryGroups, isLatinPhonetic } from '@langplayer/utils';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log, logwarn } from '@/lib/logger';
 import { suppressReaderTap } from '@/lib/reader-tap-guard';
@@ -156,6 +155,8 @@ export function DictionaryPopup({
   const t = useT();
   // SPEC-080 Rule 10: glyph-safe tag for the phonetic readings rendered here.
   const glyphLang = useGlyphLang(l2Code);
+  const [recovered, setRecovered] = useState<string[] | null>(null);
+  const displayedLemmas = recovered ?? token.lemmas.map(l => l.lemma);
   const [entries, setEntries] = useState<DictionaryEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -219,19 +220,19 @@ export function DictionaryPopup({
     return base as CSSProperties;
   }, [position]);
 
-  const lookupWord = useCallback(async (text: string, signal: AbortSignal) => {
+  const lookupWord = useCallback(async (text: string, signal: AbortSignal, surface?: string) => {
     try {
       const res = await fetch(`${PYTHON_API_URL}/dictionary/lookup`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, l2: baseCode(l2Code), l1: l1Code }),
+        body: JSON.stringify({ text, surface, l2: baseCode(l2Code), l1: l1Code }),
         signal,
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      return (data.results ?? []) as DictionaryEntry[];
+      return data as DictionaryLookupResponse;
     } catch {
-      return [];
+      return undefined;
     }
   }, [l1Code, l2Code]);
 
@@ -277,7 +278,7 @@ export function DictionaryPopup({
             results.push(...cached);
             continue;
           }
-          const found = await lookupWord(phrase, controller.signal);
+          const found = (await lookupWord(phrase, controller.signal))?.results ?? [];
           if (cancelled) break;
           if (found.length > 0) {
             setCachedEntries(l2Code, phrase, found);
@@ -316,6 +317,7 @@ export function DictionaryPopup({
     const controller = new AbortController();
     setError(null);
 
+    setRecovered(null);
     const search = async () => {
       // Look up EVERY lemma analysis, then the clicked surface form (SPEC-132,
       // extending SPEC-125's surface lookup). A token's lemmas are different
@@ -386,13 +388,15 @@ export function DictionaryPopup({
       const primaryText = lemmaTexts[0] ?? token.text;
       if (!groups.has(primaryText)) {
         setLoading(true);
-        const results = await lookupWord(primaryText, controller.signal);
+        const response = await lookupWord(primaryText, controller.signal, token.text);
+        const results = response?.results ?? [];
         if (cancelled) return;
         if (results.length > 0) {
           for (const e of results) {
             if (!e.match_type) e.match_type = primaryText === token.text ? 'exact' : 'lemma';
           }
-          setCachedEntries(l2Code, primaryText, results);
+          if (response?.recovery) setRecovered(popupLemmas(lemmaTexts, response.recovery));
+          else setCachedEntries(l2Code, primaryText, results);
           // lookupWord always sends l1 — when non-English, the results are
           // already L1-translated; index them by id so the review back side
           // reuses the exact same translation.
@@ -463,7 +467,7 @@ export function DictionaryPopup({
       cancelled = true;
       controller.abort();
     };
-  }, [token, lookupWord, l2Code]);
+  }, [token, lookupWord, l2Code, l1Code]);
 
   // IDs loaded for this token: the standard lookup results plus any phrase
   // cards. A word saved from the /extract-phrases "Phrases" section carries the
@@ -596,9 +600,9 @@ export function DictionaryPopup({
                 [{phrasePronunciation}]
               </span>
             )}
-            {token.lemmas.length > 0 && token.lemmas[0]!.lemma !== token.text && (
+            {displayedLemmas.some(l => l !== token.text) && (
               <div className="text-xs text-muted-foreground">
-                {t('label.lemma')}: {token.lemmas.map((l) => l.lemma).join(', ')}
+                {t('label.lemma')}: {displayedLemmas.join(', ')}
               </div>
             )}
           </div>
@@ -639,9 +643,9 @@ export function DictionaryPopup({
           {!loading && !error && entries.length === 0 && visiblePhraseCards.length === 0 && (
             <div className="py-8 text-center text-sm text-muted-foreground">
               <p>{t('msg.no_dictionary_entry', { word: token.text })}</p>
-              {token.lemmas.length > 0 && (
+              {displayedLemmas.length > 0 && (
                 <p className="mt-1 text-xs">
-                  {t('msg.tried_lemmas')}: {token.lemmas.map((l) => l.lemma).join(', ')}
+                  {t('msg.tried_lemmas')}: {displayedLemmas.join(', ')}
                 </p>
               )}
             </div>

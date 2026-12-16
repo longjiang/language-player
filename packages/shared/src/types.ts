@@ -289,6 +289,7 @@ export interface Tokenizer {
 
 /** Matches the Python backend's dictionary/lookup response format. */
 export interface DictionaryLookupResponse {
+  recovery?: { lemmas: string[]; rejected: boolean };
   query: {
     text: string;
     l2: string;

@@ -17,8 +17,9 @@ export function useDictionary() {
      * byDefinition: also match English definitions (dictionary search only,
      * not the popup dictionary).
      */
-    lookup: (text: string, l2: string, l1: string = 'en', byDefinition = false) =>
+    lookup: (text: string, l2: string, l1: string = 'en', byDefinition = false, surface?: string) =>
       apiClient.post<DictionaryLookupResponse>('/dictionary/lookup', {
+        surface,
         text,
         l2,
         l1,

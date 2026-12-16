@@ -765,3 +765,10 @@ export includes the same reviewed forms.
 
 Correct imperfect *enfurecía* → *enfurecer* even when the model supplies
 *enfurecir*. Apply the same reviewed correction to new offline exports.
+
+### Popup recovery amendment (2026-12-16)
+
+The v1 UI and prompt exclusions above still apply to the deterministic
+normalizer. SPEC-132 now permits an additional online recovery step for
+every learning language. Model suggestions stay local to the popup and
+never update the tokenizer, reviewed tables or offline exports.

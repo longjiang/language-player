@@ -27,7 +27,7 @@ import { popupLogger } from '@/lib/logger';
 import { suppressReaderTap } from '@/lib/reader-tap-guard';
 import { ErrorNotice } from '@/components/ui/error-notice';
 import { TOKENIZER_CONFIG, type DictionaryEntry } from '@langplayer/shared';
-import { baseCode, DEFAULT_AI_FOLLOW_UPS, mergePopupEntryGroups } from '@langplayer/utils';
+import { baseCode, DEFAULT_AI_FOLLOW_UPS, popupLemmas, mergePopupEntryGroups } from '@langplayer/utils';
 import { useRouter } from 'expo-router';
 import { useDictionaryContext } from '@/contexts/DictionaryContext';
 import { useSyncStatus } from '@/contexts/SyncStatusContext';
@@ -296,6 +296,7 @@ export function DictionaryPopup({
   const { height: screenHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { isMd } = useResponsive();
+  const [recovered, setRecovered] = useState<string[] | null>(null);
   const [results, setResults] = useState<DictionaryEntry[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -377,6 +378,7 @@ export function DictionaryPopup({
     }
     setError(null);
     setResults(null);
+    setRecovered(null);
     // Every new lookup starts with the spinner off. A previous lookup that
     // was cancelled mid-flight (popup closed / word switched) may have left
     // `loading` stuck true; if this open hits the cache it would otherwise
@@ -405,14 +407,19 @@ export function DictionaryPopup({
     const alsoLookupSurface = primaryText !== word;
 
     // Check cache first — show instantly if all texts are cached
-    const allCached = textBatch.every((t) => getCachedEntries(l2, t) !== undefined);
+    const allCached = !!getCachedEntries(l2, primaryText)?.length
+      && textBatch.every((t) => getCachedEntries(l2, t) !== undefined);
 
     // Render English/batch results immediately, then upgrade to L1-translated
     // definitions in the background. Translation must never block the cards.
-    const translateInBackground = async (merged: DictionaryEntry[]) => {
+    const rich = new Set<number>();
+    let didRecover = false;
+    const translateInBackground = async (merged: DictionaryEntry[], sources: string[]) => {
       if (l1 === 'en' || merged.length === 0) return;
       try {
-        const translated = await applyL1Translations(merged, textBatch, l2, l1, dictRef.current.lookup);
+        // Rich responses already contain L1 definitions. Only translate
+        // actual batch hits, since a miss would start generation again.
+        const translated = await applyL1Translations(merged, sources, l2, l1, dictRef.current.lookup);
         if (!cancelled) setResults(translated);
       } catch {
         // Keep the English results.
@@ -439,7 +446,8 @@ export function DictionaryPopup({
         }
         setResults(merged);
       }
-      void translateInBackground(merged);
+      const sources = textBatch.filter((_, i) => groups[i]?.length && !rich.has(i));
+      void translateInBackground(merged, sources);
     };
 
     const run = async () => {
@@ -499,11 +507,18 @@ export function DictionaryPopup({
         // the learner did not ask about.
         const indices = alsoLookupSurface ? [0, textBatch.indexOf(word)] : [0];
         await fillPopupGroups(groups, indices, async index => {
+          if (didRecover) return [];
           const term = textBatch[index]!;
-          const response = await dictRef.current.lookup(term, l2, l1);
+          const response = await dictRef.current.lookup(term, l2, l1, false, index === 0 ? word : undefined);
+          if (cancelled) return [];
+          rich.add(index);
+          if (response.recovery) {
+            didRecover = true;
+            setRecovered(popupLemmas(lemmaTexts, response.recovery));
+          }
           const entries = response.results ?? [];
-          if (entries.length || index !== 0) setCachedEntries(l2, term, entries);
-          if (index === 0 && l1 !== 'en') {
+          if (!didRecover && (entries.length || index !== 0)) setCachedEntries(l2, term, entries);
+          if (l1 !== 'en') {
             for (const entry of entries) setL1CachedEntry(l2, l1, entry);
           }
           return entries;
@@ -614,7 +629,7 @@ export function DictionaryPopup({
   // them differs from the surface form (web parity: joined with ", "). Two
   // analyses (e.g. "fréquent, fréquenter" for "fréquente") are why the popup
   // looks them all up (SPEC-132).
-  const lemmaForms = (lemmas && lemmas.length > 0 ? lemmas : lemma ? [lemma] : [])
+  const lemmaForms = recovered ?? (lemmas && lemmas.length > 0 ? lemmas : lemma ? [lemma] : [])
     .filter((l, i, a) => !!l && a.indexOf(l) === i);
   const lemmaForm = lemmaForms.length > 0 && lemmaForms.some((l) => l !== word)
     ? lemmaForms.join(', ')

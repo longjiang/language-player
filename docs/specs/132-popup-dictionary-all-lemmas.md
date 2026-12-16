@@ -216,3 +216,21 @@ reference and preserves the source text.
 On mobile, a failed single-word request must preserve any available
 dictionary cards. Try the surface even if its lemma request fails. Report
 a request failure if the popup has no cards to show.
+
+## Online lemma recovery (2026-12-16)
+
+This amends the rich-chain non-goal for web and mobile across all L2s.
+When the primary lookup already needs generation, supply the tapped
+surface and have the same call check the proposed head against local
+dictionary conventions. Return up to three analyses and generate the
+card for the first. Prefer exact dictionary records for recovered heads.
+Keep the generated primary card if its head has no record. Never generate
+for recovered alternatives. Keep genuine surface entries. On mobile skip
+the SPEC-125 extra surface generation when recovery succeeds.
+
+Both popups keep the tapped title and existing alternatives. Remove a
+rejected primary only with an explicit negative verdict and a usable
+different head. Show each lemma once and deduplicate entries by ID.
+Test missing analyses (deshecha), an invented primary (embisteír),
+unchanged valid heads, non-Latin forms, malformed responses and cache hits.
+Exact primary hits, autocomplete and offline behavior remain unchanged.

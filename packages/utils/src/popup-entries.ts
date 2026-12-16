@@ -20,7 +20,7 @@
  * can add form-of, letter-name or second-sense cards below the leading one.
  */
 
-import type { DictionaryEntry } from '@langplayer/shared';
+import type { DictionaryEntry, DictionaryLookupResponse } from '@langplayer/shared';
 
 /**
  * Concatenate already-resolved entry groups in order, deduplicated by id.
@@ -46,4 +46,12 @@ export function mergePopupEntryGroups(
     }
   }
   return merged;
+}
+
+/** Keep recovery scoped to this tap. Never mutate the tokenizer's analyses. */
+export function popupLemmas(original: string[], recovery?: DictionaryLookupResponse['recovery']) {
+  const heads = recovery?.lemmas;
+  if (!heads?.[0]) return original;
+  const rejected = recovery?.rejected && heads[0] !== original[0];
+  return [...new Set([...heads, ...original].filter(h => !rejected || h !== original[0]))];
 }
