@@ -79,7 +79,8 @@ Run each change separately. Record the deployed revision, reporting timezone, co
 
 ### Phase 4 — Investigate residual bursts
 
-- [x] Reproduce and fix the legacy iOS reload loop when cookies fail or the CDN rewrite misses.
+- [x] Reproduce locally and fix the reload loop in **Language Player 2 for iOS** (the Capacitor 4 wrapper for Language Player Classic v2, built with Nuxt 2) when the WebView cannot save cookies or Netlify fails to serve Classic.
+- [ ] [Verify the deployed fix](#verify-language-player-2-on-ios) in a browser simulation and record the physical-device result separately.
 - [ ] Separate repeated redirects, client retries, internal jobs and crawler-like patterns. Fix any additional confirmed first-party loops at their source. Check that a suspected automated client can be distinguished from legitimate learners and search engines.
 - [ ] For confirmed excessive automation, assess a narrowly scoped upstream rule. Verify availability, cost and execution before the edge handler. Review expected matches in observation mode if available. Obtain approval before production enforcement. Preserve verified search crawlers and avoid broad agent or country blocks.
 - [ ] Monitor unexpected 403/429 responses, indexing and login failures. Disable the rule immediately on legitimate traffic impact. A rejection inside the proxy still invokes it.
@@ -139,6 +140,21 @@ Keep the in-function fallback for unmatched files. Leave redirects in place beca
 Keep current prefetch settings. [Explore](../../apps/web/src/app/[l1]/[l2]/explore/page.tsx) passes a nonempty queue through [VideoGrid](../../apps/web/src/components/video/video-grid.tsx) to [VideoCard](../../apps/web/src/components/video/video-card.tsx). That branch renders an ordinary anchor and invokes playVideo on click. This corrects the per-card prefetch assumption in the October SPEC-108 baseline.
 
 [ChannelCard](../../apps/web/src/components/video/channel-card.tsx) uses Next Link, but the isolated build lists its destination as dynamic and the route has no loading boundary. The installed Next 16.3 prefetching guide predicts automatic skipping for that combination. Standalone video cards outside a queue can use Link to a watch page with a loading boundary. Neither of the first two sampled events carried prefetch markers. Absence of markers in a tiny sample cannot rule out prefetch. Revisit specific links if Phase 1 demonstrates material volume. No variant or latency comparison was run.
+
+### Verify Language Player 2 on iOS
+
+This check applies only to **Language Player 2**, the legacy iPhone and iPad app. The current React Native/Expo app does not use this handoff. As described in [SPEC-071](071-classic-route-redirect-adapter.md), the Capacitor WebView opens `languageplayer.io`. The [Next.js handoff component](../../apps/web/src/components/layout/capacitor-redirect.tsx) sets `lp_legacy=1` and reloads once so Netlify can serve Classic from `v2.languageplayer.io` inside the WebView.
+
+Count automatic reloads after the initial page load. A successful handoff keeps the user inside the app without opening Safari.
+
+| Scenario | Expected result |
+| --- | --- |
+| Fresh launch without `lp_legacy` | The page saves and reads back the cookie, reloads once and displays Classic. |
+| Relaunch with `lp_legacy=1` | Netlify serves Classic immediately. No automatic reload. |
+| Cookie access fails or the rewrite misses | If the cookie cannot be saved or read, the page stays put. If Netlify returns Next.js after the first reload, the existing cookie prevents a second reload. Classic may be unavailable, but the page must stop reloading. |
+
+- [ ] **Browser simulation.** Use an isolated browser session against production. Simulate Capacitor iOS before page scripts run, control cookie access and count top-level navigations across reloads. Simulate a missed rewrite by sending the cookie-free request to the server while keeping the cookie visible to the page. Test both failure cases without changing Netlify settings. No native build is needed.
+- [ ] **Physical device.** On an iPhone or iPad with Language Player 2 installed, use Safari Web Inspector to inspect the WebView. Preserve the network log, check the cookie and count document loads on launch and relaunch. Record which scenarios were observed. If the legacy app is unavailable, leave this item open.
 
 ### Phase 4 findings — December 16
 
