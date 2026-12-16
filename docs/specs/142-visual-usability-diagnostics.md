@@ -4,9 +4,9 @@
 
 - **Spec ID**: SPEC-142
 - **Feature**: A systematic diagnosis workflow for visual usability on web and mobile — color contrast and state legibility, typography line spacing, and cross-platform visual consistency — and the two instruments it depends on: an automated token/contrast audit and a dev-only Design Workbench.
-- **Status**: in progress (2026-12-15 — Tasks 1–4 complete; Tasks 5–6 remain)
+- **Status**: in progress (2026-12-15 — Tasks 1–5 complete; Task 6 optional/deferred remains)
 - **Created**: 2026-12-15
-- **Last updated**: 2026-12-15 — decisions recorded (gating, AA thresholds, typography scope, level-badge migration, screenshot regression deferred); Tasks 1–4 implemented; Task 4 color fixes verified on web and the iPad 10
+- **Last updated**: 2026-12-15 — decisions recorded (gating, AA thresholds, typography scope, level-badge migration, screenshot regression deferred); Tasks 1–4 complete; Task 5 complete and verified in Brave, Safari 27.0.1, and on the iPad 10; Task 6 optional/deferred
 - **ROADMAP Phase**: Phase 10 — Brand & Design Polish
 - **Governing decisions**: [ADR-0011](../adr/0011-shared-design-tokens.md) (shared design tokens), [ADR-0003](../adr/0003-no-shared-ui.md) (no shared UI; tokens and logic are shared), [SPEC-046](046-brand-design-primary-color.md) §1.4 (the `highlight` token pair and the "exactly one highlight look" rule)
 - **Related specs**: SPEC-046, SPEC-055, SPEC-056, SPEC-058, SPEC-082
@@ -443,6 +443,64 @@ Brave and mobile on the iPad 10 (both themes); isolated web build check passed.
 **Goal**: one declared line-height per typography step, verified from rendered
 values, including reader text.
 
+**Status**: complete (2026-12-15) — one declared line height per step on web and
+mobile, the Workbench shows all nine steps plus multi-script and Japanese-ruby
+samples, and reader scaling is covered by tests. Verified in Brave, Safari
+27.0.1 (via Safari's built-in `safaridriver --mcp` server), and on the iPad 10.
+
+**Implementation notes (2026-12-15)**
+
+| Step | Font size | Line height | Ratio |
+|---|---|---|---:|
+| `xs` | 12px (0.75rem) | 16px (1rem) | 1.33 |
+| `sm` | 14px (0.875rem) | 20px (1.25rem) | 1.43 |
+| `base` | 16px (1rem) | 24px (1.5rem) | 1.50 |
+| `lg` | 18px (1.125rem) | 28px (1.75rem) | 1.56 |
+| `xl` | 20px (1.25rem) | 28px (1.75rem) | 1.40 |
+| `2xl` | 24px (1.5rem) | 32px (2rem) | 1.33 |
+| `3xl` | 30px (1.875rem) | 36px (2.25rem) | 1.20 |
+| `4xl` | 36px (2.25rem) | 40px (2.5rem) | 1.11 |
+| `5xl` | 48px (3rem) | 48px (3rem) | 1.00 |
+
+- **Mapping and wiring**: `typography.lineHeightForStep` in
+  `packages/shared/src/tokens.ts` covers every `typography.fontSize` step. Web
+  `tailwind.config.ts` imports the shared map and emits `[size, { lineHeight }]`
+  entries; the mobile generator (`scripts/build-tokens.mts`) emits the same
+  entries into `apps/mobile/tailwind.config.js` and throws if a step is missing.
+  `5xl` uses `3rem` (48px), equivalent to Tailwind's unitless `1` at the 3rem
+  font size.
+- **Workbench**: both platforms now show all nine `text-*` steps. A shared
+  `VISUAL_RUBY_SAMPLE` adds a Japanese ruby specimen using reader leading (web
+  `leading-relaxed`; mobile `RubyText` with `readerLeadingPx(0, 1.625)` = 26px).
+  Latin, `zh-Hans`, Japanese (with ruby), Arabic (RTL), and Vietnamese samples
+  render without clipped diacritics or readings.
+- **Intentional `leading-*` overrides** (kept and documented): reader/user
+  content uses `TokenizedText`'s unitless user leading (scales with zoom) and
+  reader HTML/EPUB `leading-relaxed` / ruby `leading-[2.25]` / `leading-[2]`;
+  compact chrome uses `leading-none`/`leading-snug` for single-line badges and
+  helper text; code/markdown blocks use `leading-relaxed` for readability. The
+  audited Workbench type rows carry no `leading-*` override, so their computed
+  line heights come from the step map.
+- **Reader scaling**: existing `readerLeadingPx(zoom, leading)` and unitless
+  `TokenizedText` leading already scale with the user font-size setting; added
+  `apps/web/src/lib/reader-layout.test.ts` (line pitch, padding, font-size zoom,
+  leading change) and `packages/shared/src/tokens.test.ts` (mapping coverage and
+  invariants). Mobile uses the same formula with `textScale`.
+- **Verification**: typecheck 7/7; shared and reader tests pass;
+  `npm run build:check -w apps/web` passed. Brave and Safari 27.0.1 LAN-origin
+  Workbench computed line heights — `xs` 12/16, `sm` 14/20, `base` 16/24,
+  `lg` 18/28, `xl` 20/28, `2xl` 24/32, `3xl` 30/36, `4xl` 36/40, `5xl` 48/48 —
+  match the table, and both compiled `.text-5xl` with `line-height: 3rem`,
+  proving the map is consumed. Latin, `zh-Hans`, Japanese with ruby, Arabic
+  (RTL), and Vietnamese samples render without clipping in both engines. Safari
+  was driven through its built-in `safaridriver --mcp` server after enabling
+  Safari Settings → Developer → Allow remote automation, under the user's
+  explicit permission; the Workbench tab was closed afterwards. The iPad 10
+  Workbench shows the same nine step values and the ruby specimen. The original
+  dark theme was left in place and the app returned to Explore; the Appium
+  session ended and server stopped. No native rebuild. Reader scaling is covered
+  by unit tests; it was not separately exercised on the device.
+
 **Deliverables**
 
 - Add the per-step line-height mapping to `packages/shared/src/tokens.ts` (the
@@ -463,9 +521,9 @@ values, including reader text.
   clipped diacritics or readings.
 - Reader text line-height scales with the font-size setting.
 
-**Verification**: Workbench in Brave (both browsers) and on the iPad 10; unit tests
-for the mapping/token invariants; `npm run build:check -w apps/web` with explicit
-consent if global CSS or Tailwind config changes.
+**Verification**: Workbench in Brave and Safari 27.0.1 and on the iPad 10; unit
+tests for the mapping/token invariants; `npm run build:check -w apps/web` with
+explicit consent if global CSS or Tailwind config changes.
 
 ### Task 6 — Screenshot regression (optional, deferred)
 

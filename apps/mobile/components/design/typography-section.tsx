@@ -2,17 +2,28 @@ import React from 'react';
 import { Text, View } from 'react-native';
 import { useT } from '@/hooks/use-t';
 import {
+  VISUAL_RUBY_SAMPLE,
   VISUAL_SAMPLE_SENTENCES,
   remToPx,
   typography,
 } from '@langplayer/shared';
+import { RubyText } from '@/components/RubyText';
+import { useMobileRubyColors } from '@/lib/ruby-layout';
+import {
+  READER_DEFAULT_LEADING,
+  readerLeadingPx,
+} from '@/lib/reader-layout';
 
 const TYPE_SCALE = [
   { id: 'xs', className: 'text-xs' },
   { id: 'sm', className: 'text-sm' },
   { id: 'base', className: 'text-base' },
   { id: 'lg', className: 'text-lg' },
+  { id: 'xl', className: 'text-xl' },
   { id: '2xl', className: 'text-2xl' },
+  { id: '3xl', className: 'text-3xl' },
+  { id: '4xl', className: 'text-4xl' },
+  { id: '5xl', className: 'text-5xl' },
 ] as const;
 
 function writingDirection(lang: string): 'rtl' | 'ltr' {
@@ -26,6 +37,10 @@ function writingDirection(lang: string): 'rtl' | 'ltr' {
  */
 export function TypographySection() {
   const t = useT();
+  const rubyColors = useMobileRubyColors();
+  const baseFontPx = remToPx(typography.fontSize.base);
+  const baseLeading = readerLeadingPx(0, READER_DEFAULT_LEADING);
+  const readingSize = Math.max(8, Math.round(baseFontPx * 0.55));
 
   return (
     <View>
@@ -74,6 +89,28 @@ export function TypographySection() {
               {sample.text}
             </Text>
           ))}
+          <View className="mt-3">
+            <View className="flex-row items-end">
+              <RubyText
+                segment={{
+                  text: VISUAL_RUBY_SAMPLE.text,
+                  reading: VISUAL_RUBY_SAMPLE.reading,
+                }}
+                reserveReadingSlot
+                readingSize={readingSize}
+                rubyPull={0.5}
+                baseLeading={baseLeading}
+                textStyle={{ fontSize: baseFontPx, lineHeight: baseLeading }}
+                colorHex={rubyColors.foreground}
+                readingColorHex={rubyColors.mutedForeground}
+                fallbackBaseClassName="text-foreground"
+                fallbackReadingClassName="text-muted-foreground"
+              />
+            </View>
+            <Text className="text-[10px] text-muted-foreground">
+              ja · ruby · reader leading {baseLeading}px
+            </Text>
+          </View>
         </View>
       </View>
     </View>

@@ -2,14 +2,21 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useT } from '@/hooks/use-t';
-import { VISUAL_SAMPLE_SENTENCES } from '@langplayer/shared';
+import {
+  VISUAL_RUBY_SAMPLE,
+  VISUAL_SAMPLE_SENTENCES,
+} from '@langplayer/shared';
 
 const TYPE_SCALE = [
   { id: 'xs', className: 'text-xs' },
   { id: 'sm', className: 'text-sm' },
   { id: 'base', className: 'text-base' },
   { id: 'lg', className: 'text-lg' },
+  { id: 'xl', className: 'text-xl' },
   { id: '2xl', className: 'text-2xl' },
+  { id: '3xl', className: 'text-3xl' },
+  { id: '4xl', className: 'text-4xl' },
+  { id: '5xl', className: 'text-5xl' },
 ] as const;
 
 interface ComputedMetrics {
@@ -112,6 +119,20 @@ export function TypographySection() {
               {sample.text}
             </p>
           ))}
+          <div>
+            <p
+              lang={VISUAL_RUBY_SAMPLE.lang}
+              className="text-base leading-relaxed"
+            >
+              <ruby>
+                {VISUAL_RUBY_SAMPLE.text}
+                <rt>{VISUAL_RUBY_SAMPLE.reading}</rt>
+              </ruby>
+            </p>
+            <code className="text-[10px] text-muted-foreground">
+              ja · ruby · reader leading
+            </code>
+          </div>
         </div>
       </div>
     </section>

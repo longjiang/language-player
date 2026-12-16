@@ -154,6 +154,13 @@ export const VISUAL_SAMPLE_SENTENCES = [
   { id: 'vietnamese', lang: 'vi', text: 'Tiếng Việt có nhiều dấu thanh.' },
 ] as const;
 
+/** Japanese ruby specimen for the Typography section (reader leading). */
+export const VISUAL_RUBY_SAMPLE = {
+  lang: 'ja',
+  text: '日本語',
+  reading: 'にほんご',
+} as const;
+
 /** Words used by the token-state specimens (saved / highlighted / selected). */
 export const VISUAL_TOKEN_SAMPLES = [
   { id: 'latin', l2Code: 'en', lang: 'en', word: 'saved' },

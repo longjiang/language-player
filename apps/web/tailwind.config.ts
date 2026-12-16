@@ -1,4 +1,25 @@
 import type { Config } from 'tailwindcss';
+import { typography } from '../../packages/shared/src/tokens';
+
+type FontSizeTheme = NonNullable<NonNullable<Config['theme']>['fontSize']>;
+
+// Bind each `text-*` size to its declared line height (SPEC-142 Task 5) so
+// UI chrome cannot drift from the shared type scale.
+const fontSize = Object.fromEntries(
+  Object.entries(typography.fontSize).map(([step, size]) => {
+    const lineHeight =
+      typography.lineHeightForStep[
+        step as keyof typeof typography.lineHeightForStep
+      ];
+    if (!lineHeight) {
+      throw new Error(`Missing typography.lineHeightForStep entry for "${step}"`);
+    }
+    return [step, [size, { lineHeight }]] as [
+      string,
+      [string, { lineHeight: string }],
+    ];
+  }),
+) as FontSizeTheme;
 
 const config: Config = {
   darkMode: ['class'],
@@ -120,6 +141,7 @@ const config: Config = {
         serif: ['ui-serif', 'Georgia', 'Cambria', 'Times New Roman', 'Times', 'serif'],
         mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
       },
+      fontSize,
     },
   },
   plugins: [require('tailwindcss-animate'), require('@tailwindcss/typography')],

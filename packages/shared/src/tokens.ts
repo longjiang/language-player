@@ -298,16 +298,22 @@ export const typography = {
   },
   /**
    * Line height (rem) applied by each Tailwind `text-*` size utility. These
-   * are the values both apps' Tailwind configs currently resolve to; SPEC-142
-   * Task 5 will make the configs consume this map. Until then the mobile
-   * Design Workbench reads it to show the applied px values (Task 3).
+   * are the values both apps' Tailwind configs consume (SPEC-142 Task 5):
+   * web via `apps/web/tailwind.config.ts`, mobile via the generated
+   * `apps/mobile/tailwind.config.js`. The type scale and line height are
+   * therefore bound one-to-one; `5xl` uses 3rem (48px), equivalent to
+   * Tailwind's unitless `1` at the 3rem font size.
    */
   lineHeightForStep: {
     xs: '1rem', // 16px
     sm: '1.25rem', // 20px
     base: '1.5rem', // 24px
     lg: '1.75rem', // 28px
+    xl: '1.75rem', // 28px
     '2xl': '2rem', // 32px
+    '3xl': '2.25rem', // 36px
+    '4xl': '2.5rem', // 40px
+    '5xl': '3rem', // 48px
   },
 } as const;
 
