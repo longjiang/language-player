@@ -4,7 +4,7 @@ import { Pressable } from '@/components/ui/pressable';
 import { formatNumericLevel, primaryScale, type ExplorePillSelection } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
 import { e2e } from '@/lib/e2e';
-import { levelBadgeStyle } from '@/lib/level-colors';
+import { levelBadgeClass } from '@/lib/level-colors';
 
 interface LevelFilterProps {
   /** Active content pill: `0` = All, `1`–`7` = level, `'kids'` = Kids.
@@ -49,11 +49,10 @@ export function LevelFilter({ selection, onChange, l2Code }: LevelFilterProps) {
           <Pressable
             key={l}
             onPress={() => onChange(l)}
-            className={`rounded-full px-3 py-1 ${active ? '' : 'bg-muted'}`}
-            style={active ? levelBadgeStyle(l) : undefined}
+            className={`rounded-full px-3 py-1 ${active ? levelBadgeClass(l) : 'bg-muted'}`}
             {...e2e(`level-filter-${l}`)}
           >
-            <Text className={`text-sm font-bold ${active ? 'text-white' : 'text-muted-foreground'}`}>
+            <Text className={`text-sm font-bold ${active ? 'text-primary-foreground' : 'text-muted-foreground'}`}>
               {labels[i]}
             </Text>
           </Pressable>
@@ -61,11 +60,10 @@ export function LevelFilter({ selection, onChange, l2Code }: LevelFilterProps) {
       })}
       <Pressable
         onPress={() => onChange('kids')}
-        className={`rounded-full px-3 py-1 ${selection === 'kids' ? '' : 'bg-muted'}`}
-        style={selection === 'kids' ? levelBadgeStyle(1) : undefined}
+        className={`rounded-full px-3 py-1 ${selection === 'kids' ? levelBadgeClass(1) : 'bg-muted'}`}
         {...e2e('level-filter-kids')}
       >
-        <Text className={`text-sm font-bold ${selection === 'kids' ? 'text-white' : 'text-muted-foreground'}`}>
+        <Text className={`text-sm font-bold ${selection === 'kids' ? 'text-primary-foreground' : 'text-muted-foreground'}`}>
           {t('filter.kids')}
         </Text>
       </Pressable>

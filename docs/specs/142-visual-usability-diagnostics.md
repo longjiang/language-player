@@ -4,9 +4,9 @@
 
 - **Spec ID**: SPEC-142
 - **Feature**: A systematic diagnosis workflow for visual usability on web and mobile — color contrast and state legibility, typography line spacing, and cross-platform visual consistency — and the two instruments it depends on: an automated token/contrast audit and a dev-only Design Workbench.
-- **Status**: in progress (2026-12-15 — Tasks 1–3 complete; Tasks 4–6 remain)
+- **Status**: in progress (2026-12-15 — Tasks 1–4 complete; Tasks 5–6 remain)
 - **Created**: 2026-12-15
-- **Last updated**: 2026-12-15 — decisions recorded (gating, AA thresholds, typography scope, level-badge migration, screenshot regression deferred); Tasks 1–3 implemented and Task 3 verified on the iPad 10
+- **Last updated**: 2026-12-15 — decisions recorded (gating, AA thresholds, typography scope, level-badge migration, screenshot regression deferred); Tasks 1–4 implemented; Task 4 color fixes verified on web and the iPad 10
 - **ROADMAP Phase**: Phase 10 — Brand & Design Polish
 - **Governing decisions**: [ADR-0011](../adr/0011-shared-design-tokens.md) (shared design tokens), [ADR-0003](../adr/0003-no-shared-ui.md) (no shared UI; tokens and logic are shared), [SPEC-046](046-brand-design-primary-color.md) §1.4 (the `highlight` token pair and the "exactly one highlight look" rule)
 - **Related specs**: SPEC-046, SPEC-055, SPEC-056, SPEC-058, SPEC-082
@@ -65,6 +65,11 @@ the semantic tokens in `packages/shared/src/tokens.ts`:
 55 pairs, 110 light/dark checks, 61 pass and 49 fail WCAG AA, and 37 of the 55 pairs
 use at least one raw color. The inventory (Task 1) is the source of truth for every
 state, pairing, and class name.
+
+**After the Task 4 fixes (2026-12-15):** the
+[post-fix report](../audits/2026-12-15-visual-usability-after.md) shows the same
+55 pairs / 110 checks with **110 pass, 0 fail**, and **0 raw-color pairs**. The
+baseline report above is kept as the historical starting evidence.
 
 ## Goals
 
@@ -374,6 +379,36 @@ already available — a build needs explicit consent.
 
 **Goal**: every required state passes AA in both themes and uses only semantic
 tokens.
+
+**Status**: complete (2026-12-15) — all 55 pairs / 110 theme checks pass AA and no
+required pair uses a raw color; see the
+[post-fix report](../audits/2026-12-15-visual-usability-after.md). Web verified in
+Brave and mobile on the iPad 10 (both themes); isolated web build check passed.
+
+**Implementation notes**
+
+- Tokens: dark `highlightForeground` raised to `274 60% 72%` (4.80:1);
+  `mutedForeground` set to `215 14% 43%` light / `215 14% 59%` dark (4.72:1 /
+  4.76:1 on `muted`); new solid `savedWord` tokens (`48 100% 94%` light /
+  `48 15% 25%` dark); new `level1`–`level7` fills and theme-aware
+  `level1Text`–`level7Text` subtle-text tokens. The selected-token foreground now
+  uses `highlightForeground` over `primary/20` (6.26:1 light / 6.42:1 dark).
+- Web `globals.css` and `tailwind.config.ts` expose the new variables/colors;
+  mobile `global.css`/`tailwind.config.js` were regenerated with
+  `npx tsx scripts/build-tokens.mts`.
+- Web and mobile `level-colors` helpers now return semantic classes; the video
+  card, level filter, video meta, Workbench, and token spans use them.
+  `bg-yellow-200/25` and `bg-yellow-200/20` are gone from the saved-word paths;
+  selected-token text uses `text-highlight-foreground`.
+- The subtle level-badge variant remains web-only (as scoped by the Task 1
+  matrix); mobile has solid/pill/grammar. The learning-path text palette
+  (`LEVEL_TEXT_HEX_COLORS`) is a separate, non-badge palette and is out of this
+  task's scope.
+- Added the enforcing AA test in `packages/shared/src/visual-states.test.ts`.
+  Shared tests and typecheck pass; the web build check passed.
+- Device note: the app loaded the current bundle via the tracked relaunch, the
+  Workbench Color section showed all rows passing in dark and light, and the
+  original dark theme was restored. No app rebuild.
 
 **Deliverables**
 

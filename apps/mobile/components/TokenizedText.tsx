@@ -36,7 +36,7 @@ import { enqueueLemmatize } from '@/lib/lemmatize-queue';
 import { lookupOfflineManyByL2 } from '@/lib/dictionary-db';
 import { isOfflineModeEnabled } from '@/lib/offline-mode';
 import { transcriptSpacing } from '@/lib/transcript-spacing';
-import { computeRubyLayout, MOBILE_RUBY_SAVED_BG, typeFaceFontFamily, useMobileRubyColors } from '@/lib/ruby-layout';
+import { computeRubyLayout, typeFaceFontFamily, useMobileRubyColors } from '@/lib/ruby-layout';
 import { getWordDifficulty, type WordDifficulty } from '@/lib/word-difficulty';
 import { PlainTokenSpan, RubyTextParagraphBlock, RubyTokenFlat, RubyTokenSpan, type ParagraphRun, type ParagraphTapAction, type PressWordHandler } from '@/components/tokenized-text-spans';
 import type { GridLine } from '@/lib/aligned-translation';
@@ -380,7 +380,6 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
   const overlayText = textColor === 'text-primary-foreground';
   const rubyForeground = overlayText ? rubyColors.primaryForeground : rubyColors.foreground;
   const rubyMutedForeground = overlayText ? rubyColors.primaryForeground : rubyColors.mutedForeground;
-  const rubyPrimary = overlayText ? rubyColors.primaryForeground : rubyColors.primary;
   // Highlighted text (SPEC-046 §1.4): the same two tokens the className paths
   // use, resolved to hex for the native paragraph runs.
   const highlightForegroundHex = overlayText ? rubyColors.primaryForeground : rubyColors.highlightForeground;
@@ -1760,21 +1759,23 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
                     ...(seg.reading ? { reading: seg.reading } : {}),
                     tappable: true,
                     color: isTokenSelected
-                      ? rubyPrimary
+                      ? highlightForegroundHex
                       : isHighlighted || isSearchHighlight
                         ? highlightForegroundHex
                         : rubyForeground,
                     readingColor: isTokenSelected
-                      ? rubyPrimary
+                      ? highlightForegroundHex
                       : rubyMutedForeground,
                     bold: (!isBlanked && (isHighlighted || isBoldFormat)) || textStyle.fontWeight === 'bold',
                     underline: !isBlanked && isLink,
                     italic: !isBlanked && isItalicFormat,
-                    ...(isHighlighted || isSearchHighlight
-                      ? { background: rubyColors.highlight, backgroundAlpha: 1 }
-                      : isSavedWord
-                        ? { background: MOBILE_RUBY_SAVED_BG, backgroundAlpha: 0.2 }
-                        : {}),
+                    ...(isTokenSelected
+                      ? { background: rubyColors.primary, backgroundAlpha: 0.2 }
+                      : isHighlighted || isSearchHighlight
+                        ? { background: rubyColors.highlight, backgroundAlpha: 1 }
+                        : isSavedWord
+                          ? { background: rubyColors.savedWord, backgroundAlpha: 1 }
+                          : {}),
                     opacity: isKaraokeDimmed ? karaokeDimOpacity : 1,
                   });
                 }

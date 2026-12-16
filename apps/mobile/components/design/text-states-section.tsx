@@ -5,7 +5,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { PlainTokenSpan } from '@/components/tokenized-text-spans';
 import { NoteBadge } from '@/components/note-popup';
 import { renderInlineMarkdown } from '@/lib/inline-markdown';
-import { levelBadgeStyle } from '@/lib/level-colors';
+import { levelBadgeClass } from '@/lib/level-colors';
 import {
   VISUAL_TOKEN_SAMPLES,
   VISUAL_TRANSLATION_SAMPLES,
@@ -192,13 +192,12 @@ function LevelBadgeRow({ label }: { label: string }) {
       <View className="mt-3 gap-3">
         <View className="flex-row flex-wrap items-center gap-2">
           <Text className="w-32 text-[10px] text-muted-foreground">
-            levelBadgeStyle
+            levelBadgeClass
           </Text>
           {LEVELS.map((level) => (
             <View
               key={level}
-              style={levelBadgeStyle(level)}
-              className="rounded px-1.5 py-0.5"
+              className={`rounded px-1.5 py-0.5 ${levelBadgeClass(level)}`}
             >
               <Text className="text-xs font-bold text-primary-foreground">
                 {level}
@@ -208,15 +207,14 @@ function LevelBadgeRow({ label }: { label: string }) {
         </View>
         <View className="flex-row flex-wrap items-center gap-2">
           <Text className="w-32 text-[10px] text-muted-foreground">
-            levelBadgeStyle (pill)
+            levelBadgeClass (pill)
           </Text>
           {LEVELS.map((level) => (
             <View
               key={level}
-              style={levelBadgeStyle(level)}
-              className="rounded-full px-3 py-1"
+              className={`rounded-full px-3 py-1 ${levelBadgeClass(level)}`}
             >
-              <Text className="text-sm font-bold text-white">{level}</Text>
+              <Text className="text-sm font-bold text-primary-foreground">{level}</Text>
             </View>
           ))}
         </View>

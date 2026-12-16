@@ -6,9 +6,9 @@
 import { useMemo } from 'react';
 import { Platform } from 'react-native';
 import { useColorScheme } from 'nativewind';
-import { colors, glyphScript } from '@langplayer/shared';
+import { glyphScript } from '@langplayer/shared';
 import { isPhoneticsEligible } from '@langplayer/utils';
-import { semanticColorsForMobile, hslToHex } from '@langplayer/shared';
+import { semanticColorsForMobile } from '@langplayer/shared';
 import { isNativeRubyActive, isNativeRubyParagraphActive } from '@/components/RubyText';
 
 /** Whether the native per-token RubyText view manager is linked in this build
@@ -83,10 +83,6 @@ export const RUBY_READING_GAP = 2;
  *  not just its nominal point size — reserving less is what made readings
  *  poke into the line above (see ARCH-030). */
 export const RUBY_READING_BODY_FACTOR = 1.2;
-
-/** `bg-yellow-200/20` from the View fallback (saved-word highlight), resolved
- *  to a hex base color; the native paragraph applies /20 alpha itself. */
-export const MOBILE_RUBY_SAVED_BG = hslToHex(colors.yellow[200]);
 
 /**
  * Resolved theme colors for the native ruby renderer. These mirror the

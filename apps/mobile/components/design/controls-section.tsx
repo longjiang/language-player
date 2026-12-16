@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import * as Switch from '@/components/ui/switch';
 import { TabbedPanel } from '@/components/TabbedPanel';
 import { NoteBadge } from '@/components/note-popup';
-import { levelBadgeStyle } from '@/lib/level-colors';
+import { levelBadgeClass } from '@/lib/level-colors';
 import { PLACEHOLDER_COLOR } from '@/lib/theme-colors';
 
 const BUTTON_VARIANTS: ButtonVariant[] = [
@@ -89,19 +89,13 @@ export function ControlsSection() {
           <View className="mt-2 flex-row flex-wrap items-center gap-3">
             <NoteBadge id={1} onPress={() => {}} />
             <NoteBadge id={2} onPress={() => {}} muted />
-            <View
-              style={levelBadgeStyle(4)}
-              className="rounded px-1.5 py-0.5"
-            >
+            <View className={`rounded px-1.5 py-0.5 ${levelBadgeClass(4)}`}>
               <Text className="text-xs font-bold text-primary-foreground">
                 4
               </Text>
             </View>
-            <View
-              style={levelBadgeStyle(4)}
-              className="rounded-full px-3 py-1"
-            >
-              <Text className="text-sm font-bold text-white">4</Text>
+            <View className={`rounded-full px-3 py-1 ${levelBadgeClass(4)}`}>
+              <Text className="text-sm font-bold text-primary-foreground">4</Text>
             </View>
           </View>
         </View>

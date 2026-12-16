@@ -450,7 +450,7 @@ export const TokenSpan: React.FC<TokenSpanProps> = ({
   const karaokeStyle = karaokeDimmed ? { opacity: karaokeDimOpacity } : undefined;
   const wrapperClass = `cursor-pointer rounded transition-opacity ${
     isSelected
-      ? 'bg-primary/20 text-primary'
+      ? 'bg-primary/20 text-highlight-foreground'
       : isHighlighted
         ? `${HIGHLIGHT_CLASS} font-semibold`
         : isQuizBlanking
@@ -460,7 +460,7 @@ export const TokenSpan: React.FC<TokenSpanProps> = ({
 
   // ── Saved-word background — only on the word itself, never on the gloss ──
   const wordBgClass = (!isSelected && !isHighlighted && isSaved && !blankWord)
-    ? 'bg-yellow-200/25 rounded'
+    ? 'bg-saved-word rounded'
     : '';
 
   // ── Handle click: in quiz mode, reveal blank first; otherwise open popup ──

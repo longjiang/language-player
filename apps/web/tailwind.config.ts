@@ -55,6 +55,24 @@ const config: Config = {
           DEFAULT: 'hsl(var(--highlight))',
           foreground: 'hsl(var(--highlight-foreground))',
         },
+        // Saved-word highlight (solid per theme; identical on web/mobile).
+        'saved-word': 'hsl(var(--saved-word))',
+        // Level badge fills (alpha-capable for the subtle /10 tint) and the
+        // theme-aware subtle-badge text colors (SPEC-142 Task 4).
+        level1: 'hsl(var(--level1) / <alpha-value>)',
+        level2: 'hsl(var(--level2) / <alpha-value>)',
+        level3: 'hsl(var(--level3) / <alpha-value>)',
+        level4: 'hsl(var(--level4) / <alpha-value>)',
+        level5: 'hsl(var(--level5) / <alpha-value>)',
+        level6: 'hsl(var(--level6) / <alpha-value>)',
+        level7: 'hsl(var(--level7) / <alpha-value>)',
+        'level1-text': 'hsl(var(--level1-text))',
+        'level2-text': 'hsl(var(--level2-text))',
+        'level3-text': 'hsl(var(--level3-text))',
+        'level4-text': 'hsl(var(--level4-text))',
+        'level5-text': 'hsl(var(--level5-text))',
+        'level6-text': 'hsl(var(--level6-text))',
+        'level7-text': 'hsl(var(--level7-text))',
         brand: {
           50: '#f6edfa',
           100: '#ecdbf5',

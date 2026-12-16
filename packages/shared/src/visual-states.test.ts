@@ -49,6 +49,21 @@ describe('visual state matrix (SPEC-142)', () => {
     }
   });
 
+  it('passes WCAG AA for every required pair in both themes', () => {
+    const failures: string[] = [];
+    for (const pair of VISUAL_STATE_PAIRS) {
+      for (const theme of ['light', 'dark'] as const) {
+        const resolved = resolveVisualPair(pair, theme);
+        if (!resolved.passes) {
+          failures.push(
+            `${pair.id} (${theme}): ${resolved.ratio.toFixed(2)}:1 < ${resolved.required}:1`,
+          );
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
   it('flags raw colors, and does not flag token-only pairs', () => {
     const tokenOnly = VISUAL_STATE_PAIRS.find(
       (pair) => pair.state === 'key-term' && pair.platform === 'web',

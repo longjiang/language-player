@@ -178,46 +178,33 @@ function token(name: keyof SemanticColors, asClass?: string): VisualColorLayer {
   };
 }
 
-function hex(value: string, asClass?: string, alpha?: number): VisualColorLayer {
-  return {
-    color: { kind: 'hex', hex: value },
-    ...(alpha != null ? { alpha } : {}),
-    ...(asClass ? { asClass } : {}),
-  };
+function tokenWithAlpha(
+  name: keyof SemanticColors,
+  alpha: number,
+  asClass?: string,
+): VisualColorLayer {
+  return { ...token(name, asClass), alpha };
 }
 
-// Raw Tailwind palette values currently used by the level helpers.
-const WEB_LEVEL_SOLID = [
-  { level: 1, color: '#f59e0b', className: 'bg-amber-500' },
-  { level: 2, color: '#0e7490', className: 'bg-cyan-700' },
-  { level: 3, color: '#ea580c', className: 'bg-orange-600' },
-  { level: 4, color: '#b91c1c', className: 'bg-red-700' },
-  { level: 5, color: '#1e3a8a', className: 'bg-blue-900' },
-  { level: 6, color: '#7e22ce', className: 'bg-purple-700' },
-  { level: 7, color: '#10b981', className: 'bg-emerald-500' },
-] as const;
-
-const WEB_LEVEL_SUBTLE = [
-  { level: 1, text: '#fbbf24', textClass: 'text-amber-400', bg: '#f59e0b', bgClass: 'bg-amber-500/10' },
-  { level: 2, text: '#22d3ee', textClass: 'text-cyan-400', bg: '#0e7490', bgClass: 'bg-cyan-700/10' },
-  { level: 3, text: '#fb923c', textClass: 'text-orange-400', bg: '#ea580c', bgClass: 'bg-orange-600/10' },
-  { level: 4, text: '#f87171', textClass: 'text-red-400', bg: '#b91c1c', bgClass: 'bg-red-700/10' },
-  { level: 5, text: '#60a5fa', textClass: 'text-blue-400', bg: '#1e3a8a', bgClass: 'bg-blue-900/10' },
-  { level: 6, text: '#c084fc', textClass: 'text-purple-400', bg: '#7e22ce', bgClass: 'bg-purple-700/10' },
-  { level: 7, text: '#34d399', textClass: 'text-emerald-400', bg: '#10b981', bgClass: 'bg-emerald-500/10' },
-] as const;
-
-// Mobile sends LEVEL_HEX_COLORS (packages/shared/src/levels.ts) inline;
-// these are NOT the same values as the web Tailwind classes above.
-const MOBILE_LEVEL_SOLID = [
-  { level: 1, color: '#f8b51e' },
-  { level: 2, color: '#267f94' },
-  { level: 3, color: '#fd4f1c' },
-  { level: 4, color: '#bb1718' },
-  { level: 5, color: '#1b3e76' },
-  { level: 6, color: '#6a3669' },
-  { level: 7, color: '#10b981' },
-] as const;
+const LEVELS = [1, 2, 3, 4, 5, 6, 7] as const;
+const LEVEL_TOKEN = {
+  1: 'level1',
+  2: 'level2',
+  3: 'level3',
+  4: 'level4',
+  5: 'level5',
+  6: 'level6',
+  7: 'level7',
+} as const satisfies Record<(typeof LEVELS)[number], keyof SemanticColors>;
+const LEVEL_TEXT_TOKEN = {
+  1: 'level1Text',
+  2: 'level2Text',
+  3: 'level3Text',
+  4: 'level4Text',
+  5: 'level5Text',
+  6: 'level6Text',
+  7: 'level7Text',
+} as const satisfies Record<(typeof LEVELS)[number], keyof SemanticColors>;
 
 const MUTED_SURFACES = ['background', 'card', 'muted'] as const;
 
@@ -254,18 +241,19 @@ const SELECTED_TOKEN_SOURCES: Record<VisualStatePlatform, string[]> = {
   web: ['apps/web/src/components/token-span.tsx:453'],
   mobile: [
     'apps/mobile/components/tokenized-text-spans.tsx:165',
-    'apps/mobile/components/tokenized-text-spans.tsx:197-201',
+    'apps/mobile/components/tokenized-text-spans.tsx:198,324,568',
+    'apps/mobile/components/TokenizedText.tsx:1762-1773',
   ],
 };
 
 const NOTE_BADGE_SOURCES: Record<VisualStatePlatform, string> = {
   web: 'apps/web/src/components/note-popup.tsx:31-36',
-  mobile: 'apps/mobile/components/TokenizedText.tsx:1933',
+  mobile: 'apps/mobile/components/TokenizedText.tsx:1934',
 };
 
 // ── Pairs ─────────────────────────────────────────────────────
 
-function savedWordPair(platform: VisualStatePlatform, alpha: number): VisualStatePair {
+function savedWordPair(platform: VisualStatePlatform): VisualStatePair {
   return {
     id: `saved-word-${platform}`,
     state: 'saved-word',
@@ -273,11 +261,7 @@ function savedWordPair(platform: VisualStatePlatform, alpha: number): VisualStat
     platform,
     textSize: 'normal',
     foreground: token('foreground', 'text-foreground'),
-    background: hex(
-      '#fef08a',
-      platform === 'web' ? 'bg-yellow-200/25' : 'bg-yellow-200/20',
-      alpha,
-    ),
+    background: token('savedWord', 'bg-saved-word'),
     surface: token('background'),
     sources: [SAVED_WORD_SOURCES[platform]],
     renderedFontSizePx: 16,
@@ -333,11 +317,8 @@ function selectedTokenPair(platform: VisualStatePlatform): VisualStatePair {
     label: `Selected token (${platform})`,
     platform,
     textSize: 'normal',
-    foreground: token('primary', 'text-primary'),
-    background: {
-      ...token('primary', 'bg-primary/20'),
-      alpha: 0.2,
-    },
+    foreground: token('highlightForeground', 'text-highlight-foreground'),
+    background: tokenWithAlpha('primary', 0.2, 'bg-primary/20'),
     surface: token('background'),
     sources: SELECTED_TOKEN_SOURCES[platform],
     renderedFontSizePx: 16,
@@ -368,69 +349,74 @@ function noteBadgePair(
 
 const WEB_LEVEL_SOURCES = {
   solid: [
-    'apps/web/src/lib/level-colors.ts:12-19',
-    'apps/web/src/components/video/video-card.tsx:202-208',
+    'apps/web/src/lib/level-colors.ts:14-22',
+    'apps/web/src/components/video/video-card.tsx:146,205',
   ],
   subtle: [
-    'apps/web/src/lib/level-colors.ts:22-30',
+    'apps/web/src/lib/level-colors.ts:25-34',
     'apps/web/src/components/video/video-meta.tsx:94',
   ],
   pill: [
-    'apps/web/src/lib/level-colors.ts:33-42',
+    'apps/web/src/lib/level-colors.ts:36-45',
     'apps/web/src/components/video/level-filter.tsx:59',
   ],
-  grammar: ['apps/web/src/components/grammar/grammar-row.tsx:140-142'],
+  grammar: ['apps/web/src/components/grammar/grammar-row.tsx:140-143'],
 };
 
 const MOBILE_LEVEL_SOURCES = {
   solid: [
-    'apps/mobile/lib/level-colors.ts:6-12',
-    'apps/mobile/components/video/VideoCard.tsx:157-163',
+    'apps/mobile/lib/level-colors.ts:8-16',
+    'apps/mobile/components/video/VideoCard.tsx:160,217',
   ],
   pill: [
-    'apps/mobile/lib/level-colors.ts:6-12',
-    'apps/mobile/components/video/LevelFilter.tsx:58-66',
+    'apps/mobile/lib/level-colors.ts:8-16',
+    'apps/mobile/components/video/LevelFilter.tsx:52,63',
   ],
-  grammar: ['apps/mobile/components/grammar/GrammarRow.tsx:90-94'],
+  grammar: ['apps/mobile/components/grammar/GrammarRow.tsx:88-91'],
 };
 
 function webLevelPairs(): VisualStatePair[] {
-  const solid = WEB_LEVEL_SOLID.map<VisualStatePair>(({ level, color, className }) => ({
+  const solid = LEVELS.map<VisualStatePair>((level) => ({
     id: `level-badge-solid-web-${level}`,
     state: 'level-badge',
     label: `Solid · level ${level} (web)`,
     platform: 'web',
     textSize: 'normal',
     foreground: token('primaryForeground', 'text-primary-foreground'),
-    background: hex(color, className),
+    background: token(LEVEL_TOKEN[level], `bg-level${level}`),
     surface: token('background'),
     sources: WEB_LEVEL_SOURCES.solid,
     renderedFontSizePx: 12,
   }));
 
-  const subtle = WEB_LEVEL_SUBTLE.map<VisualStatePair>(
-    ({ level, text, textClass, bg, bgClass }) => ({
-      id: `level-badge-subtle-web-${level}`,
-      state: 'level-badge',
-      label: `Subtle · level ${level} (web)`,
-      platform: 'web',
-      textSize: 'normal',
-      foreground: hex(text, textClass),
-      background: hex(bg, bgClass, 0.1),
-      surface: token('background'),
-      sources: WEB_LEVEL_SOURCES.subtle,
-      renderedFontSizePx: 12,
-    }),
-  );
+  const subtle = LEVELS.map<VisualStatePair>((level) => ({
+    id: `level-badge-subtle-web-${level}`,
+    state: 'level-badge',
+    label: `Subtle · level ${level} (web)`,
+    platform: 'web',
+    textSize: 'normal',
+    foreground: token(LEVEL_TEXT_TOKEN[level], `text-level${level}-text`),
+    background: tokenWithAlpha(
+      LEVEL_TOKEN[level],
+      0.1,
+      `bg-level${level}/10`,
+    ),
+    surface: token('background'),
+    sources: WEB_LEVEL_SOURCES.subtle,
+    renderedFontSizePx: 12,
+  }));
 
-  const pill = WEB_LEVEL_SOLID.map<VisualStatePair>(({ level, color, className }) => ({
+  const pill = LEVELS.map<VisualStatePair>((level) => ({
     id: `level-badge-pill-web-${level}`,
     state: 'level-badge',
     label: `Pill · level ${level} (web)`,
     platform: 'web',
     textSize: 'normal',
-    foreground: hex('#ffffff', 'data-[state=on]:text-white'),
-    background: hex(color, `data-[state=on]:${className}`),
+    foreground: token(
+      'primaryForeground',
+      'data-[state=on]:text-primary-foreground',
+    ),
+    background: token(LEVEL_TOKEN[level], `data-[state=on]:bg-level${level}`),
     surface: token('background'),
     sources: WEB_LEVEL_SOURCES.pill,
     renderedFontSizePx: 14,
@@ -453,27 +439,27 @@ function webLevelPairs(): VisualStatePair[] {
 }
 
 function mobileLevelPairs(): VisualStatePair[] {
-  const solid = MOBILE_LEVEL_SOLID.map<VisualStatePair>(({ level, color }) => ({
+  const solid = LEVELS.map<VisualStatePair>((level) => ({
     id: `level-badge-solid-mobile-${level}`,
     state: 'level-badge',
     label: `Solid · level ${level} (mobile)`,
     platform: 'mobile',
     textSize: 'normal',
     foreground: token('primaryForeground', 'text-primary-foreground'),
-    background: hex(color, `LEVEL_HEX_COLORS[${level}]`),
+    background: token(LEVEL_TOKEN[level], `bg-level${level}`),
     surface: token('background'),
     sources: MOBILE_LEVEL_SOURCES.solid,
     renderedFontSizePx: 12,
   }));
 
-  const pill = MOBILE_LEVEL_SOLID.map<VisualStatePair>(({ level, color }) => ({
+  const pill = LEVELS.map<VisualStatePair>((level) => ({
     id: `level-badge-pill-mobile-${level}`,
     state: 'level-badge',
     label: `Pill · level ${level} (mobile)`,
     platform: 'mobile',
     textSize: 'normal',
-    foreground: hex('#ffffff', 'text-white'),
-    background: hex(color, `LEVEL_HEX_COLORS[${level}]`),
+    foreground: token('primaryForeground', 'text-primary-foreground'),
+    background: token(LEVEL_TOKEN[level], `bg-level${level}`),
     surface: token('background'),
     sources: MOBILE_LEVEL_SOURCES.pill,
     renderedFontSizePx: 14,
@@ -496,8 +482,8 @@ function mobileLevelPairs(): VisualStatePair[] {
 }
 
 export const VISUAL_STATE_PAIRS: readonly VisualStatePair[] = [
-  savedWordPair('web', 0.25),
-  savedWordPair('mobile', 0.2),
+  savedWordPair('web'),
+  savedWordPair('mobile'),
   highlightPair('web', 'key-term'),
   highlightPair('mobile', 'key-term'),
   highlightPair('web', 'translation-highlight'),

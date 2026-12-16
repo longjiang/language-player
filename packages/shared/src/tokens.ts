@@ -123,6 +123,24 @@ export interface SemanticColors {
   highlight: string;
   /** Foreground of highlighted text — bright brand purple in dark mode. */
   highlightForeground: string;
+  /** Background of a saved-word highlight (solid per theme; identical on web/mobile). */
+  savedWord: string;
+  /** Solid fills for level badges 1–7 (white text passes AA on each). */
+  level1: string;
+  level2: string;
+  level3: string;
+  level4: string;
+  level5: string;
+  level6: string;
+  level7: string;
+  /** Theme-aware text colors for the subtle level-badge variant (1–7). */
+  level1Text: string;
+  level2Text: string;
+  level3Text: string;
+  level4Text: string;
+  level5Text: string;
+  level6Text: string;
+  level7Text: string;
   border: string;
   input: string;
   ring: string;
@@ -141,7 +159,8 @@ export const lightSemantic: SemanticColors = {
   secondary: colors.neutral[100],
   secondaryForeground: '222 47% 11%',
   muted: colors.neutral[100],
-  mutedForeground: colors.neutral[400],
+  // AA on the muted surface (4.72:1; was 4.22:1 at neutral[400]).
+  mutedForeground: '215 14% 43%',
   accent: colors.warm[500],
   accentForeground: '0 0% 100%',
   destructive: colors.red[500],
@@ -161,6 +180,26 @@ export const lightSemantic: SemanticColors = {
   // paint the identical color). Contrast 6.25:1.
   highlight: '274 45% 88%',
   highlightForeground: '274 60% 38%',
+  // Saved-word tint: the old web composite (yellow-200 at 25% over white),
+  // resolved to a solid value so web and mobile paint the same color.
+  savedWord: '48 100% 94%',
+  // Level badge fills: darker shades of the seven level hues so white text
+  // passes AA at the small badge sizes. Same fills in both themes.
+  level1: '40 90% 30%',
+  level2: '191 59% 32%',
+  level3: '20 85% 38%',
+  level4: '0 78% 41%',
+  level5: '217 63% 28%',
+  level6: '303 32% 31%',
+  level7: '160 84% 27%',
+  // Subtle level-badge text: dark shades in light mode (AA on the 10% tint).
+  level1Text: '40 90% 26%',
+  level2Text: '191 59% 32%',
+  level3Text: '20 85% 34%',
+  level4Text: '0 78% 41%',
+  level5Text: '217 63% 28%',
+  level6Text: '303 32% 31%',
+  level7Text: '160 84% 24%',
   border: colors.neutral[200],
   input: colors.neutral[200],
   ring: '274 60% 38%',
@@ -179,7 +218,8 @@ export const darkSemantic: SemanticColors = {
   secondary: '230 20% 18%',
   secondaryForeground: '0 0% 95%',
   muted: '230 20% 18%',
-  mutedForeground: '215 14% 56%',
+  // AA on the muted surface (4.76:1; was 4.30:1 at 56%).
+  mutedForeground: '215 14% 59%',
   accent: '24 100% 58%',
   accentForeground: '0 0% 100%',
   destructive: '0 72% 51%',
@@ -192,12 +232,29 @@ export const darkSemantic: SemanticColors = {
   pro: colors.yellow[500],
   proForeground: '30 70% 10%',
   // Highlighted text, dark mode: the tinted background stays purple, and the
-  // foreground is a bright version of the brand token (274 60% 66% → #af74dc,
-  // 3.78:1 on the tint). A dark primary foreground was illegible (≈1.6:1);
-  // 70% reaches 4.46:1 and 72% 4.80:1 if AA for normal text is required.
-  // See SPEC-046 §1.4.
+  // foreground is a bright version of the brand token. 72% reaches 4.78:1 on
+  // the tint (AA for normal text); the old 66% was 3.78:1. See SPEC-046 §1.4.
   highlight: '274 45% 26%',
-  highlightForeground: '274 60% 66%',
+  highlightForeground: '274 60% 72%',
+  // Saved-word tint: the old web composite (yellow-200 at 25% over the dark
+  // background), resolved to a solid value so web and mobile paint the same.
+  savedWord: '48 15% 25%',
+  // Same solid fills as light mode; white text passes AA on each.
+  level1: '40 90% 30%',
+  level2: '191 59% 32%',
+  level3: '20 85% 38%',
+  level4: '0 78% 41%',
+  level5: '217 63% 28%',
+  level6: '303 32% 31%',
+  level7: '160 84% 27%',
+  // Subtle level-badge text: light shades in dark mode (AA on the 10% tint).
+  level1Text: '40 90% 70%',
+  level2Text: '191 70% 70%',
+  level3Text: '20 90% 70%',
+  level4Text: '0 90% 72%',
+  level5Text: '217 80% 72%',
+  level6Text: '303 60% 72%',
+  level7Text: '160 70% 65%',
   border: '230 20% 22%',
   input: '230 20% 22%',
   ring: '274 60% 46%',
