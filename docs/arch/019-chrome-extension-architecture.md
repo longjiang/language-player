@@ -570,7 +570,9 @@ Key behaviors:
   match-type badge (when the match is not `exact`), classifier chips
   (measure word / gender / noun class, via the shared `Classifier[]` field),
   and color-coded proficiency level badges (per-level `hexColor` from
-  `formatProficiencyLevel`), matching apps/web's compact `DictionaryEntryCard`.
+  `formatProficiencyLevel`, i.e. the legacy `LEVEL_HEX_COLORS` palette — not the
+  semantic `level1`–`level7` badge tokens; see ADR-0011 § Level badge palette),
+  matching apps/web's compact `DictionaryEntryCard`.
 - **Page tokenization hard-stop on panel close**: every page tokenization
   entry point (IntersectionObserver callback, `flushPending`, `tokenizePage`,
   and the MutationObserver) also checks `panelOpen`, so once the side panel

@@ -1,9 +1,9 @@
 # ADR-0011: Shared Design Tokens — CSS Custom Properties (Web + Mobile)
 
-**Date**: 2026-07-22 (proposed), revised 2026-07-23
+**Date**: 2026-07-22 (proposed), revised 2026-07-23, 2026-12-15
 **Status**: accepted (revised)
 **Supersedes**: Original Option A proposal — see [Revision History](#revision-history)
-**See also**: [ADR-0003 (no shared UI)](./0003-no-shared-ui.md), [ADR-0010 (port web to mobile)](./0010-port-web-to-mobile-fresh-start.md)
+**See also**: [ADR-0003 (no shared UI)](./0003-no-shared-ui.md), [ADR-0010 (port web to mobile)](./0010-port-web-to-mobile-fresh-start.md), [SPEC-142](../specs/142-visual-usability-diagnostics.md) (level badge palette and visual-state audit)
 
 ## Context
 
@@ -88,7 +88,8 @@ Design Tokens (packages/shared/src/tokens.ts)
 ├── Colors
 │   ├── Raw scales (HSL)        e.g. blue[500] = '228 74% 59%'
 │   ├── Semantic light tokens   e.g. background = '0 0% 100%'
-│   └── Semantic dark tokens    e.g. background = '230 30% 8%'
+│   ├── Semantic dark tokens    e.g. background = '230 30% 8%'
+│   └── Level badge tokens      level1–level7 + level1Text–level7Text (see below)
 ├── Typography
 │   ├── Font families           e.g. sans = 'Inter'
 │   ├── Font sizes (rem)        e.g. sm = '0.875rem'
@@ -123,7 +124,7 @@ scripts/build-tokens.mts             ← generator
     --primary: 274 60% 38%;
     --highlight: 274 45% 88%;        /* highlighted-text background */
     --highlight-foreground: 274 60% 38%;
-    /* ... all 25 semantic colors */
+    /* ... all semantic colors */
   }
 
   .dark:root {                       /* .dark on web, .dark:root on mobile */
@@ -131,7 +132,7 @@ scripts/build-tokens.mts             ← generator
     --foreground: 0 0% 95%;
     --primary: 274 60% 46%;
     --highlight: 274 45% 26%;
-    --highlight-foreground: 274 60% 66%;   /* bright purple — see SPEC-046 §1.4 */
+    --highlight-foreground: 274 60% 72%;   /* bright purple — see SPEC-046 §1.4 */
     /* ... */
   }
 }
@@ -147,6 +148,44 @@ colors: {
 }
 ```
 
+### Level badge palette (SPEC-142)
+
+Level badges and active level-filter pills use semantic tokens rather than raw
+palette classes or the legacy `LEVEL_HEX_COLORS` hex map. The canonical values are
+in `packages/shared/src/tokens.ts`; web exposes them as CSS variables in
+`apps/web/src/app/globals.css`, and mobile uses the generated `global.css`.
+
+- **Solid badges and active filter pills:** `bg-levelN` + `primary-foreground`
+  (white). The pill is a shape/size variant of the same palette, not a separate
+  color (SPEC-142 Task 8).
+- **Subtle badges:** `bg-levelN/10` + `text-levelN-text`. Mobile applies the
+  background and text classes separately because React Native does not inherit
+  text color from a View.
+- **Level 1 and level 3** keep the legacy amber/orange hue and saturation at the
+  lightest lightness that clears 4.5:1 with white (SPEC-142 Task 9). **Level 6**
+  mirrors the theme primary: `274 60% 38%` light / `274 60% 46%` dark (Task 10).
+
+| Level | Solid fill (light / dark) | White contrast (light / dark) | Subtle text (light / dark) | Subtle contrast (light / dark) |
+|---|---|---|---|---|
+| 1 | `38 92% 33%` | 4.61:1 | `40 90% 26%` / `40 90% 70%` | 5.75:1 / 11.24:1 |
+| 2 | `191 59% 32%` | 5.67:1 | `191 59% 32%` / `191 70% 70%` | 4.94:1 / 10.44:1 |
+| 3 | `21 91% 41%` | 4.67:1 | `20 85% 34%` / `20 90% 70%` | 5.74:1 / 8.33:1 |
+| 4 | `0 78% 41%` | 6.52:1 | `0 78% 41%` / `0 90% 72%` | 5.49:1 / 6.85:1 |
+| 5 | `217 63% 28%` | 10.69:1 | `217 63% 28%` / `217 80% 72%` | 8.99:1 / 7.75:1 |
+| 6 | `274 60% 38%` / `274 60% 46%` | 8.88:1 / 6.92:1 | `303 32% 31%` / `303 60% 72%` | 7.68:1 / 7.77:1 |
+| 7 | `160 84% 27%` | 5.01:1 | `160 84% 24%` / `160 70% 65%` | 5.26:1 / 11.18:1 |
+
+Ratios are measured against the theme `background` at the badge sizes in the
+consolidated audit report
+([docs/audits/2026-12-15-visual-usability-consolidated.md](../audits/2026-12-15-visual-usability-consolidated.md)).
+
+**Legacy palettes.** `LEVEL_HEX_COLORS` and `LEVEL_TEXT_HEX_COLORS` in
+`packages/shared/src/levels.ts` are the Classic/rail hex palettes. They remain for
+the learning-path rail/dots and stop headings, dictionary entry cards
+(`formatProficiencyLevel().hexColor` on web and mobile), and Chrome extension
+dictionary cards. They are not the semantic badge tokens and are outside SPEC-142's
+badge audit; migrating those surfaces would be a separate task.
+
 ### Theme Toggle Mechanism
 
 | | Web | Mobile |
@@ -160,7 +199,7 @@ colors: {
 
 The generator reads `lightSemantic` and `darkSemantic` from `packages/shared/src/tokens.ts` and writes two files:
 
-1. **`apps/mobile/global.css`** — `@tailwind` directives + `@layer base { :root { ... } .dark:root { ... } }` with all 25 semantic colors as CSS custom properties. Raw HSL channels only (no `hsl()` wrapper — the wrapper lives in the Tailwind config).
+1. **`apps/mobile/global.css`** — `@tailwind` directives + `@layer base { :root { ... } .dark:root { ... } }` with all semantic colors as CSS custom properties. Raw HSL channels only (no `hsl()` wrapper — the wrapper lives in the Tailwind config).
 
 2. **`apps/mobile/tailwind.config.js`** — NativeWind preset + `darkMode: 'class'` + colors referencing `hsl(var(--xxx) / <alpha-value>)`. The `<alpha-value>` placeholder preserves Tailwind opacity modifier support (`bg-primary/20`).
 
@@ -217,10 +256,20 @@ Both platforms now use the same mechanism:
 - `hsl(var(--xxx))` references in Tailwind config
 - Runtime `var()` resolution for light ↔ dark switching
 
+### Revision 2 (2026-12-15) — level badge palette documented
+
+Recorded the semantic level badge tokens (`level1`–`level7` and
+`level1Text`–`level7Text`) introduced by SPEC-142: their values and AA ratios,
+the shared solid/filter-pill palette, the legacy gold/orange tuning of levels 1
+and 3, level 6's alias to the theme primary, and the separation from the legacy
+`LEVEL_HEX_COLORS` / `LEVEL_TEXT_HEX_COLORS` palettes still used by the learning
+path, dictionary cards, and Chrome extension. Updated the dark highlight example
+to the current `274 60% 72%` foreground.
+
 ## Consequences
 
 - **Single source of truth**: `packages/shared/src/tokens.ts` → all colors, typography, spacing, border radius
-- **Both platforms use CSS custom properties**: Light/dark mode works identically — toggle the `.dark` class (web) or call `setColorScheme()` (mobile), and all 25 semantic colors swap simultaneously
+- **Both platforms use CSS custom properties**: Light/dark mode works identically — toggle the `.dark` class (web) or call `setColorScheme()` (mobile), and all semantic colors swap simultaneously
 - **No per-component migration**: Unlike the original ADR-0011 plan (which called for `dark:` overrides on every component), the CSS variable approach swaps all colors globally
 - **`build-tokens.mts`**: Run after token changes to regenerate `global.css` and `tailwind.config.js` for mobile
 - **`hslToHex()` and `semanticColorsForMobile()`**: Retained in `packages/shared/src/tokens.ts` for potential non-NativeWind mobile usage (e.g., `theme-colors.ts` for lucide icon colors), but no longer the primary mobile theming mechanism

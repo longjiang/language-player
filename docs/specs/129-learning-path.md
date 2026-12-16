@@ -425,8 +425,11 @@ shipped, so the numbers match what learners have already seen.
 ### Level spine
 
 `packages/shared/src/levels.ts` is already the single source of truth for the 1–7
-scale, labels and colours (`SCALES`, `getLevelLabelWithFallback`,
-`LEVEL_HEX_COLORS`, `primaryScale`). No new level data.
+scale, labels and the legacy rail/text colours (`SCALES`, `getLevelLabelWithFallback`,
+`LEVEL_HEX_COLORS`, `LEVEL_TEXT_HEX_COLORS`, `primaryScale`). No new level data.
+Semantic level badges and filter pills use `level1`–`level7` /
+`level1Text`–`level7Text` in `tokens.ts` (SPEC-142; ADR-0011 § Level badge palette) and
+are separate from the learning-path rail palette.
 
 For the route's stop label, start from
 `getLevelLabelWithFallback(numeric, scaleId).label` → `"3"`, `"7-9"`, `"C2"`, `"B1"`,
@@ -562,13 +565,16 @@ stops and the pulse), `hsk-scale-pills.tsx` (the two pills).
 Rail design (ported from Classic):
 
 - the rail is a 8px (`0.5rem`) line on the inline-start side; each stop's segment is
-  `LEVEL_HEX_COLORS[numeric]`, dimmed for stops ahead of the learner;
+  the legacy `LEVEL_HEX_COLORS[numeric]` rail fill, dimmed for stops ahead of the
+  learner;
 - the stop dot is 32px (`2rem`), filled for passed/current stops, hollow otherwise;
 - milestone dots are 20px (`1.25rem`);
 - text and icons use semantic tokens (`text-foreground`, `text-muted-foreground`);
   the rail/dot use the shared level fills (`LEVEL_HEX_COLORS`), while the stop
   heading uses the brighter **text** palette (`LEVEL_TEXT_HEX_COLORS`, ported from
-  Classic's `[data-level]` colours, e.g. HSK 5 `#2c6acd` instead of the rail navy);
+  Classic's `[data-level]` colours, e.g. HSK 5 `#2c6acd` instead of the rail navy).
+  These legacy rail/text palettes are separate from the semantic `level1`–`level7`
+  badge tokens (SPEC-142; ADR-0011 § Level badge palette);
 - use logical CSS (`border-inline-start`, `inset-inline-start`) so RTL mirrors;
 - the page column is `max-w-3xl`; on mobile it fills the width.
 
@@ -651,8 +657,8 @@ guarantee.
 
 - same shared `learningPathStops()` output as web — no platform-specific hours or
   labels;
-- `View` rail (width 8) with `position: 'absolute'` dots, `LEVEL_HEX_COLORS` from
-  shared via `lib/level-colors.ts`;
+- `View` rail (width 8) with `position: 'absolute'` dots using `stop.hexColor` from
+  the shared `learningPathStops()` output (sourced from `LEVEL_HEX_COLORS`);
 - pulse: `Animated.loop` on opacity/scale, `useNativeDriver: true`, stopped and
   replaced by a static ring when `AccessibilityInfo.isReduceMotionEnabled()` is true;
   cleanup on unmount;

@@ -1,6 +1,12 @@
 import type { ProficiencyLevel, ScaleId } from './types';
 
-// ── Canonical 1–7 colors (HSK brand palette) ──
+// ── Legacy 1–7 rail palette (Classic HSK colours) ──
+//
+// These hex fills remain for the learning-path rail/dots, dictionary entry
+// cards (via formatProficiencyLevel), and the Chrome extension's dictionary
+// cards. Semantic level *badges* and filter pills use the theme-aware
+// `level1`–`level7` / `level1Text`–`level7Text` tokens in tokens.ts
+// (SPEC-142; see ADR-0011 § Level badge palette).
 
 export const LEVEL_HEX_COLORS: Record<number, string> = {
   1: '#f8b51e',  // HSK 1 — gold
@@ -15,9 +21,10 @@ export const LEVEL_HEX_COLORS: Record<number, string> = {
 /**
  * Text-friendly level colours (Classic's `.levelN` / `[data-level]` palette).
  *
- * The rail/badge colours above are tuned for fills; these brighter variants are
+ * The rail colours above are tuned for fills; these brighter variants are
  * tuned for coloured text on a dark background (HSK 5 is the clearest case: the
- * rail navy would be unreadable as heading text).
+ * rail navy would be unreadable as heading text). They are used for the
+ * learning-path stop headings, not for semantic level badges.
  */
 export const LEVEL_TEXT_HEX_COLORS: Record<number, string> = {
   1: '#eeb42d',  // gold

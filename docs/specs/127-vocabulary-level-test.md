@@ -717,9 +717,11 @@ No L2 content is a key: headwords and definitions are data. No hardcoded English
 - **Motion:** no confetti, no count-up; a bar that fills respects `prefers-reduced-motion`.
 - **Text scale:** the option list and the headword wrap; no fixed-height cards (mobile Dynamic
   Type up to 200 % must not clip a definition).
-- **Contrast:** level colors come from `LEVEL_HEX_COLORS`; the badge uses primary-foreground on
-  the level color, which is contrast-checked for the six HSK hues. Long definitions are the
-  stress case — verified against `bg-card`.
+- **Contrast:** the view/result UI uses semantic tokens (`bg-primary` for active bars and
+  progress, `bg-muted-foreground/40` for inactive bars, `text-foreground` /
+  `text-muted-foreground`, `border-border`, `bg-card`); it no longer uses
+  `LEVEL_HEX_COLORS`. Level badges elsewhere use the semantic `level1`–`level7` tokens
+  (SPEC-142; see ADR-0011 § Level badge palette).
 
 ## Performance & cost
 

@@ -420,9 +420,12 @@ Brave and mobile on the iPad 10 (both themes); isolated web build check passed.
   `bg-yellow-200/25` and `bg-yellow-200/20` are gone from the saved-word paths;
   selected-token text uses `text-highlight-foreground`.
 - Task 7 extends the subtle level-badge variant to mobile (the Task 1 matrix scoped
-  it web-only) and makes mobile `VideoMeta` use the same subtle tokens. The
-  learning-path text palette (`LEVEL_TEXT_HEX_COLORS`) is a separate, non-badge
-  palette and is out of this task's scope.
+  it web-only) and makes mobile `VideoMeta` use the same subtle tokens. The legacy
+  hex palettes (`LEVEL_HEX_COLORS` / `LEVEL_TEXT_HEX_COLORS` in `levels.ts`) remain
+  for the learning-path rail/headings, dictionary entry cards
+  (`formatProficiencyLevel().hexColor`), and Chrome extension dictionary cards;
+  those surfaces are outside this matrix. See ADR-0011 § Level badge palette for
+  the semantic-palette/legacy-palette split.
 - Added the enforcing AA test in `packages/shared/src/visual-states.test.ts`.
   Shared tests and typecheck pass; the web build check passed.
 - Device note: the app loaded the current bundle via the tracked relaunch, the
