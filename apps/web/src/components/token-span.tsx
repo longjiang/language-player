@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import type { LemmatizedToken, DictionaryEntry } from '@langplayer/shared';
-import { firstGloss } from '@langplayer/shared';
+import { firstGloss, readerGloss } from '@langplayer/shared';
 import { buildRuby, katakanaToHiragana, pickSavedEntry, resolveByeonggi, rubyReading } from '@langplayer/utils';
 import type { RubySegment } from '@langplayer/utils';
 import { getCachedEntries, getCachedEntryById, getL1CachedEntry } from '@/lib/dictionary-cache';
@@ -13,12 +13,12 @@ import { HIGHLIGHT_CLASS } from '@/lib/highlight';
 import { PYTHON_API_URL } from '@/lib/api-url';
 
 // ── Module-level L1 definition cache ──
-// Key: `${l2Code}:${text}:${l1Code}` → first definition in the user's L1.
+// Key: `${l2Code}:${text}:${l1Code}` → definitions in the user's L1.
 // Populated by per-word /dictionary/lookup calls when L1 ≠ English.
 // Avoids duplicate fetches when the same word appears multiple times on screen.
-const _l1DefCache = new Map<string, string>();
+const _l1DefCache = new Map<string, string[]>();
 /** In-flight per-word L1 lookup promises (dedup). */
-const _l1DefInflight = new Map<string, Promise<string | null>>();
+const _l1DefInflight = new Map<string, Promise<string[] | null>>();
 
 /** Word difficulty result from the local dictionary cache.
  *
@@ -71,6 +71,7 @@ export interface TokenSpanProps {
   phoneticsConditions: 'always' | 'hardWords';
   /** User's proficiency level (1–7). Used when conditions === 'hardWords'. */
   userLevel?: number;
+  glossTranslation?: string | null;
   quickGloss: boolean;
   /** Show the first dictionary definition below every word (interlinear gloss). */
   showDefinition: boolean;
@@ -155,6 +156,7 @@ export const TokenSpan: React.FC<TokenSpanProps> = ({
   phoneticsConditions,
   userLevel,
   quickGloss,
+  glossTranslation,
   showDefinition,
   isSelected,
   isSaved,
@@ -182,7 +184,8 @@ export const TokenSpan: React.FC<TokenSpanProps> = ({
   // ── L1-translated quick gloss (fetched per-word for non-English L1 users) ──
   // Batch lookup returns English-only definitions for speed. For saved words
   // with quick gloss enabled, fetch the L1-translated definition individually.
-  const [l1GlossDef, setL1GlossDef] = useState<string | null>(null);
+  const [l1Definitions, setL1Definitions] = useState<string[] | null>(null);
+  const l1GlossDef = useMemo(() => l1Definitions && readerGloss(l1Definitions, glossTranslation), [l1Definitions, glossTranslation]);
 
   useEffect(() => {
     // Only fetch when all conditions are met:
@@ -191,7 +194,7 @@ export const TokenSpan: React.FC<TokenSpanProps> = ({
     //   - Word is not highlighted, or highlighting is allowed to show the gloss
     //     (the review page hides the target word's gloss until the card is revealed)
     if (!isSaved || !quickGloss || (isHighlighted && !quickGlossOnHighlight) || l1Code === 'en') {
-      setL1GlossDef(null);
+      setL1Definitions(null);
       return;
     }
 
@@ -209,7 +212,7 @@ export const TokenSpan: React.FC<TokenSpanProps> = ({
         getL1CachedEntry(l2Code, l1Code, savedWordId) ??
         getL1CachedEntry(baseCode(l2Code), l1Code, savedWordId);
       if (savedL1Entry && savedL1Entry.definitions.length > 0) {
-        setL1GlossDef(firstGloss(savedL1Entry.definitions));
+        setL1Definitions(savedL1Entry.definitions);
         return;
       }
     }
@@ -217,7 +220,7 @@ export const TokenSpan: React.FC<TokenSpanProps> = ({
     // Already cached at module level?
     const cached = _l1DefCache.get(cacheKey);
     if (cached !== undefined) {
-      setL1GlossDef(cached);
+      setL1Definitions(cached);
       return;
     }
 
@@ -225,7 +228,7 @@ export const TokenSpan: React.FC<TokenSpanProps> = ({
     const inflight = _l1DefInflight.get(cacheKey);
     if (inflight) {
       let cancelled = false;
-      inflight.then((def) => { if (!cancelled) setL1GlossDef(def); });
+      inflight.then((def) => { if (!cancelled) setL1Definitions(def); });
       return () => { cancelled = true; };
     }
 
@@ -242,15 +245,15 @@ export const TokenSpan: React.FC<TokenSpanProps> = ({
         // Prefer the entry the user actually saved over the first match —
         // a lookup can return several entries for one surface form.
         const entry = pickSavedEntry(results, savedWordId, baseCode(l2Code)) ?? results[0];
-        const gloss = entry?.definitions ? firstGloss(entry.definitions) : null;
-        _l1DefCache.set(cacheKey, gloss ?? '');
-        return gloss;
+        const definitions = entry?.definitions ?? [];
+        _l1DefCache.set(cacheKey, definitions);
+        return definitions;
       })
       .catch(() => null)
       .finally(() => { _l1DefInflight.delete(cacheKey); });
 
     _l1DefInflight.set(cacheKey, promise);
-    promise.then((def) => { if (!cancelled) setL1GlossDef(def); });
+    promise.then((def) => { if (!cancelled) setL1Definitions(def); });
 
     return () => { cancelled = true; };
   }, [isSaved, quickGloss, isHighlighted, quickGlossOnHighlight, l1Code, l2Code, token.lemmas, token.text, savedWordId]);
@@ -645,12 +648,12 @@ export const TokenSpan: React.FC<TokenSpanProps> = ({
   );
 };
 
-/** Inline quick gloss — first definition shown after a saved word, wrapped in
- *  parentheses and typographic single quotes at the same size and color as normal text.
+/** Inline quick gloss — selected definition shown after a saved word, wrapped in
+ *  parentheses and typographic single quotes at normal size with the mobile reader’s muted color.
  *  A leading space separates it from the word; a trailing space separates it from the
  *  next word unless the next token is whitespace or punctuation. */
 const QuickGloss: React.FC<{ def: string; needsTrailingSpace: boolean; lang: string }> = ({ def, needsTrailingSpace, lang }) => (
-  <span lang={lang} className="font-normal select-none">
+  <span lang={lang} className="font-normal text-muted-foreground select-none">
     {' (‘'}
     {def}
     {'’)'}

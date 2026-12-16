@@ -68,3 +68,25 @@ export function firstGloss(definitions: string[]): string | null {
   }
   return null;
 }
+
+/** Prefer a unique short dictionary sense attested in the translated block.
+ * Keep the saved entry and its order when the translation is ambiguous. */
+export function readerGloss(definitions: string[], translation?: string | null): string | null {
+  const fallback = firstGloss(definitions);
+  if (!translation || !fallback) return fallback;
+  const target = translation.normalize().toLowerCase();
+  const hits = new Set<string>();
+  for (const def of definitions) {
+    for (const part of stripParenthetical(def).split(/[,;，；:：]/)) {
+      const sense = part.trim().normalize();
+      if (!sense || sense.length > 32) continue;
+      const term = sense.toLowerCase();
+      const cjk = /[\u3040-\u30ff\u3400-\u9fff]/.test(term);
+      if (term.length < (cjk ? 2 : 4) || !target.includes(term)) continue;
+      if (!cjk && !target.split(/[^\p{L}\p{M}]+/u).includes(term)) continue;
+      hits.add(sense);
+      if (hits.size > 1) return fallback;
+    }
+  }
+  return hits.values().next().value ?? fallback;
+}

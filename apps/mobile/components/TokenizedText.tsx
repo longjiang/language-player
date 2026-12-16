@@ -9,6 +9,7 @@ import {
   colors,
   decomposeWordId,
   firstGloss,
+  readerGloss,
   hslToHex,
   isSameEntryId,
   semanticColorsForMobile,
@@ -149,6 +150,7 @@ export interface TokenizedTextProps {
    *  Defaults to true — saved words highlight as usual. Used by AI explanations. */
   highlightSaved?: boolean;
   /** Overrides the user's quick-gloss setting when provided. */
+  glossTranslation?: string | null;
   quickGloss?: boolean;
   /** Overrides the user's interlinear-definition setting when provided. */
   showDefinition?: boolean;
@@ -246,7 +248,7 @@ export interface TokenizedTextProps {
  *
  * While loading, shows plain undivided text.
  */
-function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTerms, highlightEntryIds, tokens: preloadedTokens, tokenCache, tokenCacheLoaded, deferTokenization = false, blankVariant = 'slot', karaokeProgress, karaokeDimOpacity = 0.4, leading, testID, phoneticsOnHighlight = false, formats, onOpenLink, phonetics: phoneticsOverride, highlightSaved, quickGloss: quickGlossOverride, showDefinition: showDefinitionOverride, byeonggi: byeonggiOverride, mode: modeOverride, blankHighlighted = false, quickGlossOnBlank = false, bold, textScale, textAlign = 'left', inline = false, inlineFontSize, textColor = 'text-foreground', onTokenPress, alignWithActionMenu = false, selectionDictionary = false, leadingIndent = false, onLineGrid, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, disablePopup = false, ctx, notes }: TokenizedTextProps) {
+function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTerms, highlightEntryIds, tokens: preloadedTokens, tokenCache, tokenCacheLoaded, deferTokenization = false, blankVariant = 'slot', karaokeProgress, karaokeDimOpacity = 0.4, leading, testID, phoneticsOnHighlight = false, formats, onOpenLink, phonetics: phoneticsOverride, highlightSaved, glossTranslation, quickGloss: quickGlossOverride, showDefinition: showDefinitionOverride, byeonggi: byeonggiOverride, mode: modeOverride, blankHighlighted = false, quickGlossOnBlank = false, bold, textScale, textAlign = 'left', inline = false, inlineFontSize, textColor = 'text-foreground', onTokenPress, alignWithActionMenu = false, selectionDictionary = false, leadingIndent = false, onLineGrid, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, disablePopup = false, ctx, notes }: TokenizedTextProps) {
   const t = useT();
   // SPEC-093 / SPEC-095: strip inline markers from the text *before*
   // tokenization so the lemmatizer never sees marker junk, recording each
@@ -475,7 +477,10 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
   // Batch dictionary lookup layer (matches web's tokenized-text.tsx)
   const [cacheVersion, setCacheVersion] = useState(0);
   // L1-translated quick glosses keyed by lookup text (non-English UI only).
-  const [l1Glosses, setL1Glosses] = useState<Record<string, string>>({});
+  const [l1Definitions, setL1Glosses] = useState<Record<string, string[]>>({});
+  const l1Glosses = useMemo(() => Object.fromEntries(
+    Object.entries(l1Definitions).map(([key, defs]) => [key, readerGloss(defs, glossTranslation)]),
+  ), [l1Definitions, glossTranslation]);
 
   // ── Computed text styles from zoom + typeFace settings ──
   const textStyle = useMemo(() => {
@@ -2150,6 +2155,7 @@ function tokenizedTextPropsEqual(prev: TokenizedTextProps, next: TokenizedTextPr
   // toggle applies to mounted blocks without any prop change.
   return (
     prev.text === next.text &&
+    prev.glossTranslation === next.glossTranslation &&
     prev.l2Code === next.l2Code &&
     prev.tokens === next.tokens &&
     prev.notes === next.notes &&

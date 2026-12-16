@@ -1482,6 +1482,7 @@ function renderBlock(
           <TokenizedText
             text={block.text}
             l2Code={l2Code}
+            glossTranslation={showTranslation ? translation : undefined}
             tokens={isPlain ? undefined : cachedTokens}
             deferTokenization={deferTokenization}
             formats={effectiveFormats}

@@ -503,7 +503,7 @@ TokenizedText (single file, ~360 lines)
 | **In-flight lemmatize dedup** | `lemmatizeInflight` Map | `lemmatizeInflight` Map in `tokenizer.ts` | ✅ Done — same pattern, different file |
 | **Traditional Chinese** | OpenCC per-token in TokenSpan, bidirectional (ADR-0019) | Pre-converted at TokenizedText level via `getConverter()`/`getSimplifiedConverter()` | ✅ Done — batch conversion of unique texts, both directions |
 | **hardWords filter** | `getWordDifficulty()` in TokenSpan | `getWordDifficulty()` + `shouldShowPhonetics()` in TokenizedText | ✅ Done |
-| **quickGloss** | `QuickGloss` component for saved words | Inline `savedFormSet` + `firstDef` from dict cache | ✅ Done — rendered as small muted text after word; since 2026-08-22 also rendered in selection-enabled contexts (reader/transcript), with the selection map reproducing the gloss run so drag-select offsets stay correct |
+| **quickGloss** | `QuickGloss` component with muted foreground for saved words | Inline `savedFormSet` + `firstDef` from dict cache | ✅ Done — rendered as small muted text after word; since 2026-08-22 also rendered in selection-enabled contexts (reader/transcript), with the selection map reproducing the gloss run so drag-select offsets stay correct |
 | **byeonggi** | Per-token `useMemo` from cache | `getTokenEntryData()` per token | ✅ Done — both call the shared `resolveByeonggi()` (see "Byeonggi source") |
 | **Quiz mode** | TokenSpan per-word blanking | `revealedTokens` Set | ✅ Done |
 | **Interlinear gloss** | Via `definition.show` in TokenSpan | First lemma below/beside word | ✅ Done |
@@ -781,3 +781,11 @@ The only remaining structural gap between web and mobile is **lazy loading**. Re
 | `apps/mobile/lib/kuromoji-loader.ts` | Mobile | ~60 | Custom RN loader for kuromoji data pack from device filesystem |
 | `apps/mobile/lib/kuromoji-ko-loader.ts` | Mobile | ~60 | Custom RN loader for kuromoji-ko (Korean) data pack |
 | `apps/mobile/lib/tokenizer-db.ts` | Mobile | ~200 | SQLite-backed: lemma table storage/lookup, kuromoji data pack management |
+
+### Reader quick gloss sense (2026-12-16)
+
+Web and mobile retain all translated definitions for the selected entry.
+When a reader block already has a translation, a unique short matching
+sense can replace the first gloss. Missing and ambiguous matches keep
+the first gloss. Selection happens locally per block, outside the cache.
+This adds no model requests and cannot supply a missing dictionary sense.

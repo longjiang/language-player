@@ -211,6 +211,7 @@ export interface TokenizedTextProps {
    *  Defaults to true — saved words highlight as usual. Used by AI explanations. */
   highlightSaved?: boolean;
   /** Overrides the user's quick-gloss setting when provided. */
+  glossTranslation?: string | null;
   quickGloss?: boolean;
   /** Overrides the user's interlinear-definition setting when provided. */
   showDefinition?: boolean;
@@ -264,6 +265,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
   mode: modeOverride,
   highlightSaved,
   quickGloss,
+  glossTranslation,
   showDefinition,
   byeonggi,
   selectionDictionary = false,
@@ -1153,6 +1155,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
               phoneticsMode={phoneticsShow}
               phoneticsConditions={l2Settings.tokenSpan.phonetics.conditions}
               userLevel={typeof userLevel === 'number' ? userLevel : undefined}
+              glossTranslation={glossTranslation}
               quickGloss={quickGloss ?? settingsTokenizedText.quickGloss}
               showDefinition={effectiveShowDefinition}
               mode={modeOverride ?? settingsTokenizedText.mode}
