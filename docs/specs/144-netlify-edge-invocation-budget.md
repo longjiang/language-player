@@ -31,37 +31,56 @@ The four days above account for about 38% of the cycle's edge usage. [Web](https
 
 The leading candidate is the web [Next.js proxy](../../apps/web/src/proxy.ts). Its matcher already excludes API calls, Next static chunks and image optimization. Other public files reach an in-function [static file check](../../apps/web/src/lib/static-file-path.ts). [ADR-0051](../adr/0051-cacheable-app-shell.md) reduces page rendering through caching. A cached page can still pass through middleware. Prefetch, repeated redirects and automated requests remain hypotheses.
 
+## Production rollout — December 16, 2026
+
+Netlify confirmed [e1ff68f6b](https://app.netlify.com/projects/language-player/deploys/6b22e65e235f63405422e11f) published by 19:31 UTC. The previous deploy was [82593ab64](https://app.netlify.com/projects/language-player/deploys/6b22e128eb38273fd71e9176) for rollback. Treat 19:28–19:31 UTC as a transition interval. The release includes the asset matcher and legacy iOS guard. Prefetch settings and firewall rules were unchanged.
+
+| Production probe | Result |
+| --- | --- |
+| Six asset paths listed below, same French preference as baseline | All returned 200 with unchanged content types and `public,max-age=0,must-revalidate`. Locale cookies fell from six to zero. |
+| `/imgish/logo` and `/favicon-192.pngx` | Both returned 404. The latter still set NEXT_LOCALE. |
+| `/login` and anonymous `/en/ja/saved-words` | Login returned 200 and set NEXT_LOCALE. Saved words returned 307 to login with the original path encoded in callbackUrl. |
+
+The isolated web build, 201 targeted tests, typecheck, changed-file lint and docs checks passed before rollout. Cookie absence supports the matcher change but cannot independently prove zero billed invocations. The iOS guard was tested locally. A physical wrapper check and attribution of production bursts remain open.
+
+The first 18 minutes of pre-rollout sampling yielded eight events (four non-static passes, three redirects, one static pass). None carried a prefetch marker. This sample is too small to estimate savings or infer redirect loops. Continue the original sampling window through December 23 at 19:10 UTC.
+
 ## Phased action plan
 
 Run each change separately. Record the deployed revision, reporting timezone, complete dates, traffic mix and before/after counts here. Skip phases whose measured opportunity is negligible. Stop adding mitigations once the budget holds.
 
 ### Phase 1 — Attribute requests before changing behavior
 
-- [ ] Record seven complete days of team web, edge and serverless totals and project HTTP totals. Recheck late data after rollover. Mark deploys and bursts separately.
-- [ ] Before any proxy return, sample 1% of invocations uniformly. Emit one structured event through the gated `[LP Web]` info logger with a temporary opt-in switch and expiry. Classify route family, static asset group, request kind (document, RSC, other), prefetch marker, coarse agent class and response decision (pass, redirect, rewrite). Keep unknowns. A crawler label is self-reported.
-- [ ] Never record raw URLs, search terms, user agents, IPs, cookies, headers, identifiers or tokens. Verify synthetic requests appear in the deployed logs and confirm retention and truncation limits before extrapolating. Export only aggregate counts daily. Disable sampling after comparison.
+- [x] Record the December 9–15 team totals and rolling seven-day project HTTP baseline. Mark bursts and the production rollout separately.
+- [ ] Recheck late data after rollover and align project and team reporting windows.
+- [x] Before any proxy return, sample 1% of invocations uniformly. Emit one structured event through the gated `[LP Web]` info logger with a temporary opt-in switch and expiry. Classify route family, static asset group, request kind (document, RSC, other), prefetch marker, coarse agent class and response decision (pass, redirect, rewrite). Keep unknowns. A crawler label is self-reported.
+- [x] Limit sample payloads to fixed categories and confirm production delivery. Retain only anonymous aggregates.
+- [ ] Verify synthetic requests appear in the deployed logs and confirm retention and truncation limits before extrapolating. Export only aggregate counts daily. Disable sampling after comparison.
 - [ ] Compare ordinary and peak hours. Rank groups by estimated avoidable invocations, show sample sizes and avoid double-counting overlapping categories. If logs are incomplete or no burst recurs, report that limitation and leave the burst cause open.
 
 **Exit when** a reproducible request class has measurable volume and a safe intervention. If attribution fails, first check deployed matcher coverage and log delivery. Do not block traffic based on the chart alone.
 
 ### Phase 2 — Avoid unnecessary middleware execution
 
-- [ ] Test exact public paths and directory boundaries against the deployed matcher. Start with measured traffic under `/img/`, `/fonts/`, `/mock-apps/` and verified root assets. Exclude only paths proven to need no cookie, redirect, locale or access decision. Avoid a blanket extension rule for dotted words and slugs.
-- [ ] Preserve existing API/CDN bypasses. Review redirects separately. Move only unconditional, equivalent redirects to [Netlify configuration](../../netlify.toml) after proving rule order, status, query handling and edge bypass. Keep cookie-dependent Classic routing intact.
-- [ ] Test positive and negative matcher cases, then compare identical request sets on a deploy preview. Verify assets return the same status, content type and cache headers with no proxy execution using deterministic preview diagnostics.
+- [x] Test exact public paths and directory boundaries against the deployed matcher. Start with measured traffic under `/img/`, `/fonts/`, `/mock-apps/` and verified root assets. Exclude only paths proven to need no cookie, redirect, locale or access decision. Avoid a blanket extension rule for dotted words and slugs.
+- [x] Preserve existing API/CDN bypasses. Review redirects separately. Move only unconditional, equivalent redirects to [Netlify configuration](../../netlify.toml) after proving rule order, status, query handling and edge bypass. Keep cookie-dependent Classic routing intact.
+- [x] Test positive and negative matcher cases locally and repeat the six production asset probes after publication.
+- [ ] Compare identical request sets on a deploy preview. Verify assets return the same status, content type and cache headers with no proxy execution using deterministic preview diagnostics.
 
 **Exit when** verified bypasses disappear from middleware traffic and the routing checks below pass. Revert the matcher or redirect change if any protected route bypasses a decision.
 
 ### Phase 3 — Reduce speculative navigation where measured
 
+- [x] Trace Explore and channel card navigation and identify which cards use Next Link.
 - [ ] If prefetch is material, reproduce a fixed Explore or channel grid scroll without clicks in a production-mode preview. Identify the actual links issuing requests. Compare with `prefetch={false}` on those links only. Keep intentional header and primary navigation prefetch.
-- [ ] Repeat with fresh browser profiles, the same viewport, network, content and scroll distance. Count requests and measure click-to-visible-content p75 over at least 30 navigations per variant. Verify guest counters and login redirects on both scroll and click.
+- [ ] If a variant is warranted, repeat with fresh browser profiles, the same viewport, network, content and scroll distance. Count requests and measure click-to-visible-content p75 over at least 30 navigations per variant. Verify guest counters and login redirects on both scroll and click.
 
 **Exit when** speculative requests fall and p75 increases by no more than 100 ms (proposed tolerance). Restore link defaults if the benefit is negligible or navigation regresses.
 
 ### Phase 4 — Investigate residual bursts
 
-- [ ] Separate repeated redirects, client retries, internal jobs and crawler-like patterns. Fix confirmed first-party loops at their source. Check that a suspected automated client can be distinguished from legitimate learners and search engines.
+- [x] Reproduce and fix the legacy iOS reload loop when cookies fail or the CDN rewrite misses.
+- [ ] Separate repeated redirects, client retries, internal jobs and crawler-like patterns. Fix any additional confirmed first-party loops at their source. Check that a suspected automated client can be distinguished from legitimate learners and search engines.
 - [ ] For confirmed excessive automation, assess a narrowly scoped upstream rule. Verify availability, cost and execution before the edge handler. Review expected matches in observation mode if available. Obtain approval before production enforcement. Preserve verified search crawlers and avoid broad agent or country blocks.
 - [ ] Monitor unexpected 403/429 responses, indexing and login failures. Disable the rule immediately on legitimate traffic impact. A rejection inside the proxy still invokes it.
 
@@ -72,9 +91,10 @@ Run each change separately. Record the deployed revision, reporting timezone, co
 
 ## Regression checks for each rollout
 
-- [ ] Verify anonymous and signed-in visits, guest limits, protected routes, callback URLs, affiliate attribution, Classic cookies, valid and invalid language pairs, deep links, dotted dictionary terms, 404s, robots and sitemaps.
+- [x] Verify anonymous login locale handling, saved-words protection and its login callback in production.
+- [ ] Verify signed-in visits, guest limits, remaining protected routes and callbacks, affiliate attribution, Classic cookies, valid and invalid language pairs, deep links, dotted dictionary terms, 404s, robots and sitemaps.
 - [ ] Confirm cached language shells still serve the correct locale and no personalized data crosses sessions. Verify API, thumbnail and glyph-font requests retain their existing behavior.
-- [ ] Run relevant unit tests, workspace typecheck, changed-file lint and docs checks. Follow AGENTS.md build consent for routing changes. Use a matching existing preview when available. Record the previous deploy for rollback.
+- [x] Run relevant unit tests, workspace typecheck, changed-file lint and docs checks. Follow AGENTS.md build consent for routing changes. Use a matching existing preview when available. Record the previous deploy for rollback.
 
 This work affects Netlify web delivery only. Native mobile and Classic clients require no implementation changes. Preserve existing shared links and Flask contracts.
 
@@ -103,16 +123,16 @@ The fixed build setting `NEXT_PUBLIC_EDGE_SAMPLE_START` in [netlify.toml](../../
 
 Read production Edge Function logs for `[LP Web] [edge-sample]`. For each UTC hour tally the joint tuple (route, asset, kind, prefetch, agent, decision) once per event. Keep aggregates only. Check the earliest and latest entries and subdivide truncated windows before estimating volume. A missing event is not evidence of zero traffic. Compare the sample size against the expected order of magnitude (about 1 per 100 eligible proxy runs). Report missing windows, hostname exclusions, stripped request markers and self-reported agents as limitations. Phase 1 stays open until deployed delivery, coverage and a reproducible source are verified.
 
-### Phase 2 local verification — December 16
+### Phase 2 local and production verification — December 16
 
 At 19:19 UTC the production log contained two samples, one static and one Explore. This demonstrates eligibility but cannot estimate savings. On production revision `82593ab64`, anonymous HEAD requests with French language preference to the following six assets all returned 200 and set NEXT_LOCALE.
 
 - `/favicon-192.png`, `/avatars/ai-avatars.jpg`, `/img/logo.png`
 - `/fonts/nunito-extrabold.woff`, `/mock-apps/hello-world/index.html`, `/.well-known/apple-app-site-association`
 
-The [matcher](../../apps/web/src/proxy.ts) now skips reserved public directories and specific filenames. The [Next matcher tests](../../apps/web/src/lib/static-file-path.test.ts) cover all 33 shipped files with and without queries and check protected routes, near misses, dotted slugs and existing CDN bypasses. The six local responses were 200 without cookies. Login still set NEXT_LOCALE and anonymous saved words still redirected to login with its callback. Local dev and Netlify differ in cache directives and the font and association file MIME types. Compare like-for-like on a preview before rollout.
+The [matcher](../../apps/web/src/proxy.ts) now skips reserved public directories and specific filenames. The [Next matcher tests](../../apps/web/src/lib/static-file-path.test.ts) cover all 33 shipped files with and without queries and check protected routes, near misses, dotted slugs and existing CDN bypasses. The six local responses were 200 without cookies. Login still set NEXT_LOCALE and anonymous saved words still redirected to login with its callback. Local dev and Netlify differ in cache directives and the font and association file MIME types. Use the production comparison below for the live results.
 
-Keep the in-function fallback for unmatched files. Leave redirects in place because the Classic adapter depends on method, cookie precedence and query transformation. The conditional Classic CDN rule still runs after the API rules. The isolated build passed. No preview or production change was authorized for this phase. Confirm deployed matcher behavior and measure post-change volume before closing Phase 2.
+Keep the in-function fallback for unmatched files. Leave redirects in place because the Classic adapter depends on method, cookie precedence and query transformation. The conditional Classic CDN rule still runs after the API rules. The isolated build passed. The user subsequently published the changes. No separate preview comparison was run. Measure post-change volume before closing Phase 2.
 
 ### Phase 3 decision — December 16
 
