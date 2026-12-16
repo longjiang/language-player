@@ -117,6 +117,7 @@ uploads and dev (Debug) builds, one row per commit, chronological.
 | 98 | b7ae8dec | 2026-12-15 | 3.22.0 — iOS TestFlight internal-only (b48, consumed) | — |
 | 99 | c3ca733d | 2026-12-15 | 3.23.0 — iOS TestFlight internal-only (b49, consumed) | — |
 | 100 | 964159f1 | 2026-12-16 | 3.23.1 — iOS TestFlight internal-only (b50, consumed) | — |
+| 101 | 858508a6 | 2026-12-16 | 3.23.2 — iOS TestFlight internal-only (b51, consumed) | — |
 
 Android build 38 shipped through Play Console → Internal testing → Create new release after the API rejected the foreground-service declaration at commit (ARCH-029 §5.5). Play confirmed availability to internal testers.
 
