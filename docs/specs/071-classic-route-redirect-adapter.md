@@ -555,8 +555,10 @@ Safari, so `apps/web` cannot simply `location.replace` to
 `v2.languageplayer.io` from inside the app.
 
 `apps/web/src/components/layout/capacitor-redirect.tsx` detects the Capacitor
-iOS runtime and sets a `lp_legacy` cookie on `languageplayer.io`, then reloads
-the page. Netlify has a `[[redirects]]` rule (after the `/api/*` rules):
+iOS runtime and reloads once after setting and reading back a new
+`lp_legacy=1` cookie on `languageplayer.io`. If cookies are unavailable or the
+cookie already exists, it skips the reload to avoid a loop (SPEC-144).
+Netlify has a `[[redirects]]` rule (after the `/api/*` rules):
 
 ```toml
 [[redirects]]

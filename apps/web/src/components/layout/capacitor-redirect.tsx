@@ -40,9 +40,18 @@ function isIosCapacitor(): boolean {
 export function CapacitorRedirect() {
   useEffect(() => {
     if (!isIosCapacitor()) return;
-    log('Capacitor iOS detected; setting lp_legacy cookie and reloading through the Netlify proxy');
-    document.cookie =
-      'lp_legacy=1; path=/; max-age=31536000; samesite=lax; secure';
+    // SPEC-144: a blocked cookie or missed CDN rewrite must not reload forever.
+    const hasLegacyCookie = () => document.cookie.split(';').some(c => c.trim() === 'lp_legacy=1');
+    try {
+      if (hasLegacyCookie()) return;
+      document.cookie =
+        'lp_legacy=1; path=/; max-age=31536000; samesite=lax; secure';
+      if (!hasLegacyCookie()) return;
+    } catch {
+      // Some webviews deny cookie access entirely.
+      return;
+    }
+    log('Capacitor iOS detected; reloading once through the Netlify proxy');
     window.location.reload();
   }, []);
 
