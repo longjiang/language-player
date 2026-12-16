@@ -6,7 +6,7 @@ import {
   withPromoDismissed,
   type PromoScope,
 } from '@langplayer/shared';
-import { useSettings } from '@/hooks/use-settings';
+import { useSettingsContext } from '@/providers/settings-provider';
 import { log } from '@/lib/logger';
 
 /**
@@ -15,13 +15,13 @@ import { log } from '@/lib/logger';
  * the web app and the extension, so a dismissal here is honoured there too.
  */
 export function usePromoDismissal(promo: { id: string; scope: PromoScope }) {
-  const { promoDismissals, updatePromoDismissals, loaded } = useSettings();
+  const { promoDismissals, updatePromoDismissals, loaded } = useSettingsContext();
   const dismissed = isPromoDismissed(promoDismissals, promo);
 
   const dismiss = useCallback(() => {
     log('[LP Web] promo: dismiss', { promo: promo.id, scope: promo.scope });
     updatePromoDismissals(withPromoDismissed(promoDismissals, promo));
-  }, [promo.id, promo.scope, promoDismissals, updatePromoDismissals]);
+  }, [promo, promoDismissals, updatePromoDismissals]);
 
   return { dismissed, dismiss, ready: loaded };
 }

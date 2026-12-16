@@ -4,7 +4,7 @@ import React, { createContext, useContext, type ReactNode } from 'react';
 import { useSettings } from '@/hooks/use-settings';
 import type { SettingsV2, TokenizedTextSettings, DisplaySettings, PlaybackSettings, ReviewSettings, SearchSettings, L2Settings } from '@langplayer/shared';
 
-interface SettingsContextValue {
+interface SettingsContextValue extends Pick<ReturnType<typeof useSettings>, 'promoDismissals' | 'updatePromoDismissals'> {
   settings: SettingsV2;
   loaded: boolean;
   cloudHydrated: boolean;

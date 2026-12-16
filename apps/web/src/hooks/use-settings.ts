@@ -68,8 +68,6 @@ export function useSettings() {
   const [loaded, setLoaded] = useState(false);
   const [cloudHydrated, setCloudHydrated] = useState(false);
   const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const isSyncing = useRef(false);
-  const cloudLoadedUserId = useRef<string | null>(null);
   /**
    * True once the in-memory settings came from a real source (a saved local
    * blob, a legacy migration, or a successful cloud hydrate). While false the
@@ -114,8 +112,8 @@ export function useSettings() {
     if (!session) return;
     if (syncTimer.current) clearTimeout(syncTimer.current);
     syncTimer.current = setTimeout(async () => {
-      if (isSyncing.current) return;
-      isSyncing.current = true;
+      // The server orders writes by client timestamp. Never drop a newer
+      // edit just because the preceding request has not finished.
       try {
         const deviceId = await getOrCreateDeviceId(diagStorage);
         log('[settings] PUT /user-settings', { ts: s.ts, updatedAt: Date.parse(s.ts) || Date.now(), deviceId });
@@ -133,8 +131,6 @@ export function useSettings() {
       } catch (err) {
         logwarn('[settings] Cloud sync failed:', err);
         void pushSettingsDiag(diagStorage, 'PUT /user-settings FAILED', { error: String(err) });
-      } finally {
-        isSyncing.current = false;
       }
     }, SYNC_DEBOUNCE_MS);
   }, [session, putUserSettings]);
@@ -284,14 +280,12 @@ export function useSettings() {
   // ── Authenticated: hydrate from the row API (ts-based LWW) ──
   useEffect(() => {
     if (status !== 'authenticated') {
-      cloudLoadedUserId.current = null;
-      setCloudHydrated(true);
+      setCloudHydrated(status === 'unauthenticated');
       return;
     }
     if (!loaded) return;
     const userId = session?.user?.id;
-    if (!userId || cloudLoadedUserId.current === userId) return;
-    cloudLoadedUserId.current = userId;
+    if (!userId) return;
     setCloudHydrated(false);
     let cancelled = false;
     (async () => {
@@ -325,7 +319,7 @@ export function useSettings() {
             ...prev,
             ...cloud,
             v: 2 as const,
-            ts: new Date().toISOString(),
+            ts: cloud.ts,
           });
           log('[settings] hydrate APPLY cloud', {
             cloudTs: cloud.ts,
@@ -343,6 +337,7 @@ export function useSettings() {
         });
         setCloudHydrated(true);
       } catch (err) {
+        if (cancelled) return;
         logwarn('[settings] Could not load from server:', err);
         void pushSettingsDiag(diagStorage, 'GET /user-settings FAILED', { error: String(err) });
         setCloudHydrated(true);
@@ -488,7 +483,6 @@ export function useSettings() {
         languagePair: { l1, l2, updatedAt: new Date().toISOString() },
       };
       persist(next);
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch {}
       if (session && hydratedFromSource.current) {
         getOrCreateDeviceId(diagStorage).then((deviceId) =>
           putUserSettings({

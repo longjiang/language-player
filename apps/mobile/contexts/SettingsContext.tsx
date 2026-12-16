@@ -60,9 +60,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const l1Code = l1Lang?.code;
   const l2Code = l2Lang?.code;
   useEffect(() => {
-    if (!l1Code || !l2Code) return;
+    // A failed or pending GET must never turn defaults into a newer write.
+    if (!settings.canMirrorPair || !l1Code || !l2Code) return;
     settings.setLanguagePair(l1Code, l2Code);
-  }, [l1Code, l2Code, settings.cloudHydrated]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [l1Code, l2Code, settings.canMirrorPair]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const value: SettingsContextValue = {
     ...settings,

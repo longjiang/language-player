@@ -1,3 +1,4 @@
+import { canMirrorSettingsPair } from '@/lib/settings-pair';
 import { useState, useCallback, useEffect, useRef } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import { useAuth } from '@/contexts/AuthContext';
@@ -53,7 +54,8 @@ export function useSettings() {
   const [cloudHydrated, setCloudHydrated] = useState(false);
   const [offlineMode, setOfflineModeState] = useState<boolean>(() => isOfflineModeEnabled());
   const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const cloudLoadedUserId = useRef<string | null>(null);
+  const [restoredUserId, setRestoredUserId] = useState<string | null>(null);
+  const userId = user?.id;
   const prevUserIdRef = useRef<string | null | undefined>(undefined);
   /**
    * True once the in-memory settings came from a real source (a saved
@@ -121,9 +123,9 @@ export function useSettings() {
 
   // ── Authenticated: hydrate from the row API (ts-based LWW) ──
   useEffect(() => {
-    if (!loaded) return;
-    if (!user) {
-      cloudLoadedUserId.current = null;
+    if (!loaded || loading) return;
+    setRestoredUserId(null);
+    if (!userId) {
       setCloudHydrated(true);
       return;
     }
@@ -132,8 +134,6 @@ export function useSettings() {
       setCloudHydrated(true);
       return;
     }
-    if (cloudLoadedUserId.current === user.id) return;
-    cloudLoadedUserId.current = user.id;
     setCloudHydrated(false);
     let cancelled = false;
     (async () => {
@@ -143,8 +143,9 @@ export function useSettings() {
         // A definitive answer — even "no row yet" — means the current
         // defaults are a legitimate baseline (nothing saved to destroy).
         hydratedFromSource.current = true;
+        setRestoredUserId(userId);
         const cloud = res.settings_v2;
-        log('[settings] GET /user-settings ok — user:', user.id,
+        log('[settings] GET /user-settings ok — user:', userId,
           'cloud v:', cloud?.v, 'cloud ts:', cloud?.ts,
           'cloud review:', JSON.stringify(cloud?.review ?? null));
         if (!cloud || cloud.v !== 2) {
@@ -167,7 +168,7 @@ export function useSettings() {
             ...prev,
             ...cloud,
             v: 2 as const,
-            ts: new Date().toISOString(),
+            ts: cloud.ts,
           });
           log('[settings] hydrate APPLY cloud — dailyNewLimit:',
             merged.review.dailyNewLimit, 'dayStartHour:', merged.review.dayStartHour,
@@ -182,14 +183,14 @@ export function useSettings() {
         });
         setCloudHydrated(true);
       } catch (err) {
-        logwarn('[settings] GET /user-settings failed — user:', user.id, err);
+        if (cancelled) return;
+        logwarn('[settings] GET /user-settings failed — user:', userId, err);
         void pushSettingsDiag(diagStorage, 'GET /user-settings FAILED', { error: String(err) });
-        cloudLoadedUserId.current = null;
         setCloudHydrated(true);
       }
     })();
     return () => { cancelled = true; };
-  }, [user, loaded, getUserSettings, offlineMode]);
+  }, [userId, loading, loaded, getUserSettings, offlineMode]);
 
   // ── User change (logout/login): drop the previous user's in-memory state ──
   useEffect(() => {
@@ -199,7 +200,6 @@ export function useSettings() {
     prevUserIdRef.current = next;
     if (prev === undefined) return; // initial boot — keep locally loaded state
     if (prev !== next) {
-      cloudLoadedUserId.current = null;
       hydratedFromSource.current = false; // in-memory state is fresh defaults again
       setCloudHydrated(next === null || offlineMode);
       log('[settings] user changed — resetting local settings',
@@ -292,7 +292,7 @@ export function useSettings() {
               ...prev,
               ...cloud,
               v: 2 as const,
-              ts: new Date().toISOString(),
+              ts: cloud.ts,
             });
             hydratedFromSource.current = true;
             log('[settings] pull bridge APPLY cloud — dailyNewLimit:',
@@ -394,7 +394,9 @@ export function useSettings() {
    *  a fresh select-language screen. Last-write-wins by the stamped ts. */
   const setLanguagePair = useCallback(
     (l1: string, l2: string) =>
-      update((prev) => ({ languagePair: { l1, l2, updatedAt: new Date().toISOString() } })),
+      update((prev) => prev.languagePair?.l1 === l1 && prev.languagePair.l2 === l2
+        ? {}
+        : { languagePair: { l1, l2, updatedAt: new Date().toISOString() } }),
     [update],
   );
 
@@ -412,6 +414,7 @@ export function useSettings() {
     search: settings.search,
     updateSearch,
     cloudHydrated,
+    canMirrorPair: canMirrorSettingsPair(userId, restoredUserId, loaded && !loading && !offlineMode),
     offlineMode,
     setOfflineMode,
     getL2,

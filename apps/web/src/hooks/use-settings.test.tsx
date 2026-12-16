@@ -1,16 +1,19 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSettingsV2, type SettingsV2 } from '@langplayer/shared';
 
 const mockApi = vi.hoisted(() => ({
-  getUserSettings: vi.fn(async () => ({ settings_v2: null })),
+  signedIn: false,
+  getUserSettings: vi.fn(async () => ({ settings_v2: null as SettingsV2 | null })),
   putUserSettings: vi.fn(async () => ({})),
 }));
 
 vi.mock('next-auth/react', () => ({
-  useSession: () => ({ data: null, status: 'unauthenticated' }),
+  useSession: () => mockApi.signedIn
+    ? { data: { user: { id: 'tester' } }, status: 'authenticated' }
+    : { data: null, status: 'unauthenticated' },
 }));
 
 vi.mock('@langplayer/api-client', () => ({
@@ -65,6 +68,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  mockApi.signedIn = false;
+  vi.useRealTimers();
   vi.clearAllMocks();
 });
 
@@ -111,5 +116,39 @@ describe('useSettings cross-tab sync (SPEC-143)', () => {
     expect(screen.getByTestId('ts').textContent).toBe(base.ts);
     expect(screen.getByTestId('theme').textContent).toBe('dark');
     expect(mockApi.putUserSettings).not.toHaveBeenCalled();
+  });
+});
+
+describe('authenticated settings restore and save', () => {
+  it('keeps the cloud timestamp and review limit when restoring a new device', async () => {
+    mockApi.signedIn = true;
+    const cloud = makeSettings('2026-01-01T10:00:00.000Z');
+    cloud.review = { ...cloud.review, dailyNewLimit: 8 };
+    mockApi.getUserSettings.mockResolvedValueOnce({ settings_v2: cloud });
+    const { result } = renderHook(useSettings);
+    await waitFor(() => expect(result.current.cloudHydrated).toBe(true));
+    expect(result.current.settings.ts).toBe(cloud.ts);
+    expect(result.current.review.dailyNewLimit).toBe(8);
+    expect(mockApi.putUserSettings).not.toHaveBeenCalled();
+  });
+
+  it('sends the new review limit even during a slow previous save', async () => {
+    mockApi.signedIn = true;
+    const { result } = renderHook(useSettings);
+    await waitFor(() => expect(result.current.cloudHydrated).toBe(true));
+    vi.useFakeTimers();
+    let finish!: () => void;
+    mockApi.putUserSettings.mockImplementationOnce(() =>
+      new Promise(resolve => { finish = () => resolve({}); }),
+    );
+    act(() => result.current.updateDisplay({ theme: 'dark' }));
+    await vi.advanceTimersByTimeAsync(3000);
+    act(() => result.current.updateReview({ dailyNewLimit: 7 }));
+    await vi.advanceTimersByTimeAsync(3000);
+    finish();
+    expect(mockApi.putUserSettings).toHaveBeenCalledTimes(2);
+    expect(mockApi.putUserSettings).toHaveBeenLastCalledWith(expect.objectContaining({
+      settings_v2: expect.objectContaining({ review: expect.objectContaining({ dailyNewLimit: 7 }) }),
+    }));
   });
 });

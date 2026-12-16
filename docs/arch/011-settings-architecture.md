@@ -40,6 +40,16 @@ in-memory state is pristine defaults, Settings → Display gates `ensureL2` on
 `cloudHydrated`, and mobile's `update*` setters no longer build patches from
 stale render closures.
 
+**Additional reset paths fixed (2026-12-16).** Mobile used to mirror the
+language pair during startup before the cloud read. Even a skipped persist
+advanced the in-memory timestamp and could cause the cloud row to lose.
+Mirroring now waits for a successful read for the active account and skips
+unchanged pairs. Both apps retain the remote timestamp on restore, including
+mobile sync pulls. Web promo dismissals use the existing settings provider
+so a separate snapshot cannot overwrite newer edits in the same tab. Web
+sends each debounced edit even if a previous request is still pending.
+Whole-row last-write-wins still applies to concurrent edits across devices.
+
 **Diagnostics shipped (2026-08-24):**
 - `ab8efbb9` — durable `lp_settings_diag` ring buffer
   (`packages/utils/src/settings-diagnostics.ts`) recording every settings
