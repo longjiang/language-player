@@ -1480,7 +1480,7 @@ function renderBlock(
       : 1;
     const tokenEl = (
           <TokenizedText
-            text={isPlain && firstLineIndent && !block.align && block.type === 'paragraph' ? `\u3000${block.text}` : block.text}
+            text={block.text}
             l2Code={l2Code}
             tokens={isPlain ? undefined : cachedTokens}
             deferTokenization={deferTokenization}
@@ -1567,7 +1567,7 @@ function renderBlock(
       ) : (
         <Text className="mt-2 text-sm text-muted-foreground" style={{ fontSize: trFontSize, lineHeight: trLineHeight, textAlign: block.align }}>{indentPrefix}{highlightedTranslation}</Text>
       )
-    ) : showTranslation && isTranslating ? (
+    ) : showTranslation && (isTranslating || !cachedTokens) ? (
       <View className="mt-2">
         <TranslationSkeleton text={block.text} />
       </View>

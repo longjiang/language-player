@@ -1043,7 +1043,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
 
   if (loading) {
     return (
-      <span ref={containerRef} lang={glyphLang} dir={contentDir} className={`${textColor ?? 'text-muted-foreground'} animate-pulse ${fontClass} ${cjkWrapClass}`} style={textStyle}>
+      <span ref={containerRef} lang={glyphLang} dir={contentDir} className={`${textColor ?? (selectionDictionary ? '' : 'text-muted-foreground')} ${selectionDictionary ? '' : 'animate-pulse'} ${fontClass} ${cjkWrapClass}`} style={textStyle}>
         {highlightPlainText(text, formats)}
       </span>
     );

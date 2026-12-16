@@ -356,7 +356,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
   const pulseAnim = useRef(new Animated.Value(0.4)).current;
 
   useEffect(() => {
-    if (!loading) {
+    if (!loading || selectionDictionary) {
       pulseAnim.setValue(0.4);
       return;
     }
@@ -368,7 +368,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
     );
     loop.start();
     return () => loop.stop();
-  }, [loading, pulseAnim]);
+  }, [loading, pulseAnim, selectionDictionary]);
 
   const { l1Lang } = useLanguage();
 
@@ -2071,7 +2071,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
   }
 
   // ── Loading: pulsing undivided text while lemmatization is in flight ──
-  if (loading) {
+  if (loading && !selectionDictionary) {
     return (
       <Animated.Text
         testID={testID}
@@ -2093,10 +2093,11 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
   // when the tokenized path uses it (ruby mode or selection, definitions off,
   // non-inline), so the two states are identical (and no layout change
   // flashes). Everywhere else the RN <Text> fallback stands.
+  const plainText = leadingIndent ? `\u3000${text}` : text;
   if (NATIVE_PARAGRAPH_ACTIVE && !inline && !showDefinition && (plainRubyLayout.isRubyMode || selectionDictionary)) {
     const plainRuns: ParagraphRun[] = [{
       tokenId: 0,
-      text,
+      text: plainText,
       tappable: false,
       color: rubyForeground,
       readingColor: rubyForeground,
@@ -2132,7 +2133,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
     const spacing = alignWithActionMenu && transcriptSpacing(plainRubyLayout, plainRuns);
     return spacing ? <View style={spacing}>{paragraph}</View> : paragraph;
   }
-  return <Text lang={glyphLang} testID={testID} className={textColor} style={[textStyle, fallbackStyle]}>{text}</Text>;
+  return <Text lang={glyphLang} testID={testID} className={textColor} style={[textStyle, fallbackStyle]}>{plainText}</Text>;
 }
 
 // Memoized export: the reader re-renders its whole page on every scroll-window
