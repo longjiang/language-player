@@ -7,7 +7,6 @@ import { NoteBadge } from '@/components/note-popup';
 import { renderInlineMarkdown } from '@/lib/inline-markdown';
 import {
   levelBgClass,
-  levelPillClass,
   levelSubtleBgClass,
   levelSubtleTextClass,
 } from '@/lib/level-colors';
@@ -227,12 +226,12 @@ function LevelBadgeRow({ label }: { label: string }) {
         </View>
         <View className="flex-row flex-wrap items-center gap-2">
           <Text className="w-32 text-[10px] text-muted-foreground">
-            levelPillClass
+            levelBgClass · filter pill
           </Text>
           {LEVELS.map((level) => (
             <View
               key={level}
-              className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${levelPillClass(level)}`}
+              className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${levelBgClass(level)}`}
             >
               <Text className="text-sm font-medium text-primary-foreground">{level}</Text>
             </View>

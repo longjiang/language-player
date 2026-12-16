@@ -14,7 +14,6 @@ import {
 } from '@langplayer/shared';
 import {
   levelBgClass,
-  levelPillClass,
   levelSubtleClass,
 } from '@/lib/level-colors';
 
@@ -105,8 +104,7 @@ export function ControlsSection() {
               4
             </span>
             <span
-              data-state="on"
-              className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${levelPillClass(4)}`}
+              className={`rounded-full px-3.5 py-1.5 text-sm font-medium text-primary-foreground ${levelBgClass(4)}`}
             >
               4
             </span>

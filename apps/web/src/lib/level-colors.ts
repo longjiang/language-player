@@ -5,9 +5,10 @@ import { LEVEL_TEXT_HEX_COLORS } from '@langplayer/shared';
  *
  * Badge colors are semantic tokens (SPEC-142 Task 4): the solid fills are
  * `level1`–`level7`, the subtle variant uses the same fill at 10% plus the
- * theme-aware `levelNText` token, and the active pill uses the solid fill with
- * `primary-foreground`. The learning-path text palette (`levelTextStyle`) is
- * separate and still uses the Classic level text colors.
+ * theme-aware `levelNText` token, and the active filter pill shares the solid
+ * fill with `primary-foreground` (Task 8 — the pill's shape/size is a layout
+ * variant, not a separate color). The learning-path text palette
+ * (`levelTextStyle`) is separate and still uses the Classic level text colors.
  */
 
 /** Map 1–7 numeric level → semantic solid fill class. */
@@ -32,21 +33,8 @@ const SUBTLE_CLASSES: Record<number, string> = {
   7: 'bg-level7/10 text-level7-text',
 };
 
-/** Tailwind `data-[state=on]:` classes for toggle pill buttons. */
-const PILL_CLASSES: Record<number, string> = {
-  1: 'data-[state=on]:bg-level1 data-[state=on]:text-primary-foreground',
-  2: 'data-[state=on]:bg-level2 data-[state=on]:text-primary-foreground',
-  3: 'data-[state=on]:bg-level3 data-[state=on]:text-primary-foreground',
-  4: 'data-[state=on]:bg-level4 data-[state=on]:text-primary-foreground',
-  5: 'data-[state=on]:bg-level5 data-[state=on]:text-primary-foreground',
-  6: 'data-[state=on]:bg-level6 data-[state=on]:text-primary-foreground',
-  7: 'data-[state=on]:bg-level7 data-[state=on]:text-primary-foreground',
-};
-
 const FALLBACK_CLASS = 'bg-primary';
 const FALLBACK_SUBTLE = 'bg-muted text-muted-foreground';
-const FALLBACK_PILL =
-  'data-[state=on]:bg-primary data-[state=on]:text-primary-foreground';
 
 /** Solid background color class for a level badge. */
 export function levelBgClass(numeric: number): string {
@@ -56,11 +44,6 @@ export function levelBgClass(numeric: number): string {
 /** Subtle background + text classes for a level badge. */
 export function levelSubtleClass(numeric: number): string {
   return SUBTLE_CLASSES[numeric] ?? FALLBACK_SUBTLE;
-}
-
-/** Toggle-pill classes for level filter buttons. */
-export function levelPillClass(numeric: number): string {
-  return PILL_CLASSES[numeric] ?? FALLBACK_PILL;
 }
 
 /** Inline style for level-coloured text (Classic's brighter text palette). */

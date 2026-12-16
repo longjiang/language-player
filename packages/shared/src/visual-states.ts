@@ -230,6 +230,10 @@ const LEVEL_TEXT_TOKEN = {
   7: 'level7Text',
 } as const satisfies Record<(typeof LEVELS)[number], keyof SemanticColors>;
 
+// Solid badges and active level-filter pills share `levelN` +
+// `primary-foreground`; the pill shape is a layout variant, so the palette is
+// audited once under solid (SPEC-142 Task 8).
+
 const MUTED_SURFACES = ['background', 'card', 'muted'] as const;
 
 const SAVED_WORD_SOURCES: Record<VisualStatePlatform, string> = {
@@ -380,10 +384,6 @@ const WEB_LEVEL_SOURCES = {
     'apps/web/src/lib/level-colors.ts:25-34',
     'apps/web/src/components/video/video-meta.tsx:94',
   ],
-  pill: [
-    'apps/web/src/lib/level-colors.ts:36-45',
-    'apps/web/src/components/video/level-filter.tsx:59',
-  ],
   grammar: ['apps/web/src/components/grammar/grammar-row.tsx:140-143'],
 };
 
@@ -395,10 +395,6 @@ const MOBILE_LEVEL_SOURCES = {
   subtle: [
     'apps/mobile/lib/level-colors.ts:22-65',
     'apps/mobile/components/video/VideoMeta.tsx:130-135',
-  ],
-  pill: [
-    'apps/mobile/lib/level-colors.ts:67-69',
-    'apps/mobile/components/video/LevelFilter.tsx:52,63',
   ],
   grammar: ['apps/mobile/components/grammar/GrammarRow.tsx:88-91'],
 };
@@ -434,22 +430,6 @@ function webLevelPairs(): VisualStatePair[] {
     renderedFontSizePx: 12,
   }));
 
-  const pill = LEVELS.map<VisualStatePair>((level) => ({
-    id: `level-badge-pill-web-${level}`,
-    state: 'level-badge',
-    label: `Pill · level ${level} (web)`,
-    platform: 'web',
-    textSize: 'normal',
-    foreground: token(
-      'primaryForeground',
-      'data-[state=on]:text-primary-foreground',
-    ),
-    background: token(LEVEL_TOKEN[level], `data-[state=on]:bg-level${level}`),
-    surface: token('background'),
-    sources: WEB_LEVEL_SOURCES.pill,
-    renderedFontSizePx: 14,
-  }));
-
   const grammar: VisualStatePair = {
     id: 'level-badge-muted-web-grammar',
     state: 'level-badge',
@@ -463,7 +443,7 @@ function webLevelPairs(): VisualStatePair[] {
     renderedFontSizePx: 11,
   };
 
-  return [...solid, ...subtle, ...pill, grammar];
+  return [...solid, ...subtle, grammar];
 }
 
 function mobileLevelPairs(): VisualStatePair[] {
@@ -497,19 +477,6 @@ function mobileLevelPairs(): VisualStatePair[] {
     renderedFontSizePx: 12,
   }));
 
-  const pill = LEVELS.map<VisualStatePair>((level) => ({
-    id: `level-badge-pill-mobile-${level}`,
-    state: 'level-badge',
-    label: `Pill · level ${level} (mobile)`,
-    platform: 'mobile',
-    textSize: 'normal',
-    foreground: token('primaryForeground', 'text-primary-foreground'),
-    background: token(LEVEL_TOKEN[level], `bg-level${level}`),
-    surface: token('background'),
-    sources: MOBILE_LEVEL_SOURCES.pill,
-    renderedFontSizePx: 14,
-  }));
-
   const grammar: VisualStatePair = {
     id: 'level-badge-muted-mobile-grammar',
     state: 'level-badge',
@@ -523,7 +490,7 @@ function mobileLevelPairs(): VisualStatePair[] {
     renderedFontSizePx: 11,
   };
 
-  return [...solid, ...subtle, ...pill, grammar];
+  return [...solid, ...subtle, grammar];
 }
 
 export const VISUAL_STATE_PAIRS: readonly VisualStatePair[] = [

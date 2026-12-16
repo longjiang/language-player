@@ -4,7 +4,7 @@ import { Pressable } from '@/components/ui/pressable';
 import { formatNumericLevel, primaryScale, type ExplorePillSelection } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
 import { e2e } from '@/lib/e2e';
-import { levelPillClass } from '@/lib/level-colors';
+import { levelBgClass } from '@/lib/level-colors';
 
 interface LevelFilterProps {
   /** Active content pill: `0` = All, `1`–`7` = level, `'kids'` = Kids.
@@ -49,7 +49,7 @@ export function LevelFilter({ selection, onChange, l2Code }: LevelFilterProps) {
           <Pressable
             key={l}
             onPress={() => onChange(l)}
-            className={`rounded-full px-3.5 py-1.5 ${active ? levelPillClass(l) : 'bg-muted'}`}
+            className={`rounded-full px-3.5 py-1.5 ${active ? levelBgClass(l) : 'bg-muted'}`}
             {...e2e(`level-filter-${l}`)}
           >
             <Text className={`text-sm font-medium ${active ? 'text-primary-foreground' : 'text-muted-foreground'}`}>
@@ -60,7 +60,7 @@ export function LevelFilter({ selection, onChange, l2Code }: LevelFilterProps) {
       })}
       <Pressable
         onPress={() => onChange('kids')}
-        className={`rounded-full px-3.5 py-1.5 ${selection === 'kids' ? levelPillClass(1) : 'bg-muted'}`}
+        className={`rounded-full px-3.5 py-1.5 ${selection === 'kids' ? levelBgClass(1) : 'bg-muted'}`}
         {...e2e('level-filter-kids')}
       >
         <Text className={`text-sm font-medium ${selection === 'kids' ? 'text-primary-foreground' : 'text-muted-foreground'}`}>

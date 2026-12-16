@@ -6,7 +6,7 @@ import { TokenSpan } from '@/components/token-span';
 import { NoteBadge } from '@/components/note-popup';
 import { translationClass } from '@/components/reader/shared-reader-styles';
 import { renderInlineMarkdown } from '@/components/text-action-panels';
-import { levelBgClass, levelPillClass, levelSubtleClass } from '@/lib/level-colors';
+import { levelBgClass, levelSubtleClass } from '@/lib/level-colors';
 import {
   VISUAL_TOKEN_SAMPLES,
   VISUAL_TRANSLATION_SAMPLES,
@@ -207,13 +207,12 @@ function LevelBadgeRow({ label }: { label: string }) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <code className="w-32 shrink-0 text-[10px] text-muted-foreground">
-            levelPillClass
+            levelBgClass · filter pill
           </code>
           {LEVELS.map((level) => (
             <span
               key={level}
-              data-state="on"
-              className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${levelPillClass(level)}`}
+              className={`rounded-full px-3.5 py-1.5 text-sm font-medium text-primary-foreground ${levelBgClass(level)}`}
             >
               {level}
             </span>

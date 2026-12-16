@@ -7,7 +7,8 @@
  * - `levelSubtleBgClass` + `levelSubtleTextClass`: subtle tint + theme-aware
  *   text. React Native does not inherit text color from a parent View, so the
  *   two halves are applied to the View and Text respectively.
- * - `levelPillClass`: active level-filter pill fill.
+ * - Active filter pills share `levelBgClass` + `text-primary-foreground` with
+ *   solid badges; the pill shape/size is a layout variant (Task 8).
  */
 const BG_CLASSES: Record<number, string> = {
   1: 'bg-level1',
@@ -61,9 +62,4 @@ export function levelSubtleTextClass(numeric: number): string {
 /** Combined subtle class string, mirroring the web helper at a glance. */
 export function levelSubtleClass(numeric: number): string {
   return `${levelSubtleBgClass(numeric)} ${levelSubtleTextClass(numeric)}`;
-}
-
-/** Active level-filter pill fill. */
-export function levelPillClass(numeric: number): string {
-  return levelBgClass(numeric);
 }

@@ -13,7 +13,6 @@ import {
 } from '@langplayer/shared';
 import {
   levelBgClass,
-  levelPillClass,
   levelSubtleBgClass,
   levelSubtleTextClass,
 } from '@/lib/level-colors';
@@ -105,7 +104,7 @@ export function ControlsSection() {
                 4
               </Text>
             </View>
-            <View className={`rounded-full px-3.5 py-1.5 ${levelPillClass(4)}`}>
+            <View className={`rounded-full px-3.5 py-1.5 ${levelBgClass(4)}`}>
               <Text className="text-sm font-medium text-primary-foreground">
                 4
               </Text>

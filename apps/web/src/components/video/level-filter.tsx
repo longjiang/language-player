@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { useT } from '@/hooks/use-t';
 import { formatNumericLevel, primaryScale, type ExplorePillSelection } from '@langplayer/shared';
-import { levelPillClass } from '@/lib/level-colors';
+import { levelBgClass } from '@/lib/level-colors';
 
 interface LevelFilterProps {
   /** Active content pill: `0` = All, `1`–`7` = level, `'kids'` = Kids.
@@ -21,11 +21,15 @@ export function LevelFilter({ selection, onChange, l2Code }: LevelFilterProps) {
 
   const levels = useMemo(
     () => [
-      { value: 0 as const, label: t('filter.all'), colorClass: '' },
+      {
+        value: 0 as const,
+        label: t('filter.all'),
+        colorClass: 'bg-primary text-primary-foreground',
+      },
       ...([1, 2, 3, 4, 5, 6, 7] as const).map((value) => ({
         value,
         label: formatNumericLevel(value, scale).short,
-        colorClass: levelPillClass(value),
+        colorClass: `${levelBgClass(value)} text-primary-foreground`,
       })),
     ],
     [scale, t],
@@ -56,7 +60,7 @@ export function LevelFilter({ selection, onChange, l2Code }: LevelFilterProps) {
         data-state={selection === 'kids' ? 'on' : 'off'}
         className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-all ${
           selection === 'kids'
-            ? levelPillClass(1) + ' shadow-sm'
+            ? levelBgClass(1) + ' text-primary-foreground shadow-sm'
             : 'bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground'
         }`}
       >

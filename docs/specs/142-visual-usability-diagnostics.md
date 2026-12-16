@@ -4,9 +4,9 @@
 
 - **Spec ID**: SPEC-142
 - **Feature**: A systematic diagnosis workflow for visual usability on web and mobile — color contrast and state legibility, typography line spacing, and cross-platform visual consistency — and the two instruments it depends on: an automated token/contrast audit and a dev-only Design Workbench.
-- **Status**: in progress (2026-12-15 — Tasks 1–5 and 7 complete; Task 6 optional/deferred remains)
+- **Status**: in progress (2026-12-15 — Tasks 1–5, 7–8 complete; Task 6 optional/deferred remains)
 - **Created**: 2026-12-15
-- **Last updated**: 2026-12-15 — decisions recorded (gating, AA thresholds, typography scope, level-badge migration, screenshot regression deferred); Tasks 1–5 complete; Task 7 (Workbench parity + shared control consistency) complete and verified on web and iPad 10
+- **Last updated**: 2026-12-15 — decisions recorded (gating, AA thresholds, typography scope, level-badge migration, screenshot regression deferred); Tasks 1–5 and 7–8 complete; Task 8 verified in Brave and on the iPad 10
 - **ROADMAP Phase**: Phase 10 — Brand & Design Polish
 - **Governing decisions**: [ADR-0011](../adr/0011-shared-design-tokens.md) (shared design tokens), [ADR-0003](../adr/0003-no-shared-ui.md) (no shared UI; tokens and logic are shared), [SPEC-046](046-brand-design-primary-color.md) §1.4 (the `highlight` token pair and the "exactly one highlight look" rule)
 - **Related specs**: SPEC-046, SPEC-055, SPEC-056, SPEC-058, SPEC-082
@@ -76,6 +76,12 @@ baseline report above is kept as the historical starting evidence.
 mobile subtle level-badge pairs: **62 pairs / 124 checks, 124 pass, 0 fail**, and
 **0 raw-color pairs**.
 
+**After the Task 8 consolidation (2026-12-15):** the
+[consolidated report](../audits/2026-12-15-visual-usability-consolidated.md)
+audits the shared solid/filter-pill level palette once and keeps the mobile subtle
+pairs: **48 pairs / 96 checks, 96 pass, 0 fail**, and **0 raw-color pairs**. The
+pill shape remains in Text states/Controls as a layout specimen.
+
 ## Goals
 
 1. **Color**: every text/background pairing used by the named states passes a stated
@@ -135,7 +141,7 @@ compositing over the real surface), in light and dark:
 | Key term / search highlight | `HIGHLIGHT_CLASS` from `apps/web/src/lib/highlight.ts` / `apps/mobile/lib/highlight.ts` (`bg-highlight` + `text-highlight-foreground`) |
 | Translation matched-term highlight | `meta`/mark rendering in translation surfaces, same highlight tokens |
 | Muted translation text | `text-muted-foreground` over background, card, and muted surfaces |
-| Level badges | solid, subtle, and pill variants (`level-colors.ts` on web, mobile equivalent); the grammar-row badge |
+| Level badges | solid (the active filter-pill shape shares this palette), subtle, and the grammar-row badge (`level-colors.ts` on web, mobile equivalent) |
 | Selected token | `bg-primary/20 text-primary` and mobile counterpart (for completeness) |
 
 Rules:
@@ -423,7 +429,7 @@ Brave and mobile on the iPad 10 (both themes); isolated web build check passed.
 - Saved-word highlight: replace `bg-yellow-200/25` (web) and `bg-yellow-200/20`
   (mobile) with semantic token(s) whose rendered color is identical on both
   platforms and theme-aware (solid per theme, no opacity blend).
-- Level badges (solid, subtle, pill): replace the raw palette classes and hex
+- Level badges (solid/filter-pill palette, subtle): replace the raw palette classes and hex
   fallbacks with semantic tokens that pass AA for the actual small bold text sizes.
   This is the Task 4 migration from Decision 5, not a separate initiative.
 - Update `packages/shared/src/tokens.ts`, the web CSS variables in
@@ -595,7 +601,9 @@ constraint makes a difference unavoidable.
   subtle pairs: **62 pairs / 124 checks** all pass in
   [the parity report](../audits/2026-12-15-visual-usability-parity.md). Mobile
   level-filter pills and the Workbench pill use web's `px-3.5 py-1.5 text-sm
-  font-medium` sizing.
+  font-medium` sizing. Task 8 later removed the duplicate `levelPillClass` color
+  mapping; active pills now use `levelBgClass` + `text-primary-foreground` and
+  the shared palette is audited once under solid.
 - **Button**: mobile now matches web's base `rounded-lg`, `xs`/`sm`/`lg`/`icon`
   sizes, `lg` `px-8`, full destructive token in dark mode, `border-input` outline,
   and no dark-only ghost/outline overrides. `buttonTextClass(variant, size)` keeps
@@ -632,6 +640,68 @@ constraint makes a difference unavoidable.
   not shown in the Workbench; the destructive button's light-mode white-text
   contrast remains **3.78:1** (unchanged from web, outside the Task 1 matrix; mobile
   now matches it).
+
+### Task 8 — Consolidate solid and filter-pill level colors
+
+**Status**: complete (2026-12-15) — web verified in Brave and the iPad 10 visual
+pass completed on retry. Follow-up found while reviewing the Task 7 Workbench: the
+solid badge and active level-filter pill rendered the same fill and foreground, so
+the pill color was audited twice.
+
+**Goal**: define the level palette once. Solid video-card badges and active
+level-filter pills use the same `levelN` fill with `primary-foreground`; the
+filter pill's rounded shape, padding, and text size are layout/interaction
+variants, not a separate color variant.
+
+**Deliverables**
+
+- Remove the duplicate `levelPillClass` / `PILL_CLASSES` color mapping on web and
+  mobile; active filter pills use `levelBgClass` + `text-primary-foreground`.
+- Keep the pill shape in the Workbench Text states and Controls as a layout
+  specimen labeled `levelBgClass · filter pill`; merge the solid and pill color
+  audit into one solid pair per level.
+- Remove the web/mobile pill pairs from the contrast matrix and regenerate the
+  audit report; keep the historical reports intact.
+- While touching the filter pill classes, fix the web selected "All" pill to use
+  the same `bg-primary` / `text-primary-foreground` treatment as mobile.
+
+**Done when**
+
+- One palette/helper drives solid badges and active filter pills on both
+  platforms; no duplicate pill color rows remain in the Color section.
+- Pill shape/size remains visible in Text states and Controls on both platforms.
+- Typecheck, lint, tests, and the report are green; web and iPad 10 verified.
+
+**Implementation notes (2026-12-15)**
+
+- Removed the duplicate `levelPillClass` / `PILL_CLASSES` mapping from the web and
+  mobile `level-colors` helpers. Active level-filter pills now use `levelBgClass`
+  + `text-primary-foreground`, the same fill/foreground as solid video-card
+  badges. While touching the web filter, the selected "All" pill was aligned to
+  `bg-primary text-primary-foreground` (mobile's treatment).
+- The Workbench Text states and Controls keep the filter-pill shape/size as a
+  layout specimen labeled `levelBgClass · filter pill`; the Color section no
+  longer duplicates the palette as a separate pill row. Both badges use the same
+  computed fill/foreground (e.g. level 4: `rgb(186, 23, 23)` + white in dark).
+- Removed the web/mobile pill pairs from the shared matrix. The
+  [consolidated report](../audits/2026-12-15-visual-usability-consolidated.md)
+  shows **48 pairs / 96 checks, 96 pass, 0 fail, 0 raw colors**; the Task 4 and
+  Task 7 snapshots remain in `docs/audits/`.
+- **Verification**: forced typecheck 7/7, ESLint clean, 268 tests pass, docs check
+  clean. Brave Workbench (dark, localhost session): Color section lists Solid,
+  Subtle, and grammar level rows only; Text states pill row is labeled
+  `levelBgClass · filter pill` and its samples use `bg-levelN` + white; computed
+  fill matches solid; no error overlay. Explore's active level pill and selected
+  "All" pill use the shared policy classes.
+- **iPad 10 retry**: two WDA attempts initially failed with `Timed out while
+  enabling automation mode` (device connected and booted, Developer Mode enabled);
+  after the user unlocked the device, the tracked helper started a session. In
+  dark mode the Workbench Color section listed Solid/Subtle/grammar level rows
+  only, the Text states pill row was labeled `levelBgClass · filter pill`, and
+  Explore's active `CEFR B1` pill retained its level fill. The original theme and
+  Explore screen were left in place; the Appium session ended and the server was
+  stopped. Task 8's changes are theme-neutral; Task 7 covered both themes for the
+  same pill tokens/classes.
 
 ## States
 
@@ -678,6 +748,10 @@ test pages are unaffected.
    (hover/focus vs press), shadow/elevation rendering, and the mobile tab
    label-adaptation rule documented in Task 7. Both Workbenches show the same
    specimens and order; no design element is web-only unless recorded here.
+8. **Solid and filter-pill level colors share one palette (Task 8).** Solid badges
+   and active level-filter pills both use `levelN` + `primary-foreground`. The pill
+   is a shape/size/interaction variant, not a separate color variant; the contrast
+   matrix audits the shared palette once under solid.
 
 ## Acceptance criteria (overall)
 
