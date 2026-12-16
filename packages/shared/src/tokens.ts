@@ -185,13 +185,14 @@ export const lightSemantic: SemanticColors = {
   savedWord: '48 100% 94%',
   // Level badge fills: legacy gold (level 1) and orange (level 3) hues at the
   // lightest lightness that keeps white text above AA; the remaining levels are
-  // darker shades of their legacy hues. Same fills in both themes.
+  // darker shades of their legacy hues, except level 6 which mirrors the theme
+  // primary (Task 10).
   level1: '38 92% 33%',
   level2: '191 59% 32%',
   level3: '21 91% 41%',
   level4: '0 78% 41%',
   level5: '217 63% 28%',
-  level6: '303 32% 31%',
+  level6: '274 60% 38%',
   level7: '160 84% 27%',
   // Subtle level-badge text: dark shades in light mode (AA on the 10% tint).
   level1Text: '40 90% 26%',
@@ -240,13 +241,14 @@ export const darkSemantic: SemanticColors = {
   // Saved-word tint: the old web composite (yellow-200 at 25% over the dark
   // background), resolved to a solid value so web and mobile paint the same.
   savedWord: '48 15% 25%',
-  // Same solid fills as light mode; white text passes AA on each.
+  // Same solid fills as light mode, except level 6 which mirrors the dark
+  // primary; white text passes AA on each.
   level1: '38 92% 33%',
   level2: '191 59% 32%',
   level3: '21 91% 41%',
   level4: '0 78% 41%',
   level5: '217 63% 28%',
-  level6: '303 32% 31%',
+  level6: '274 60% 46%',
   level7: '160 84% 27%',
   // Subtle level-badge text: light shades in dark mode (AA on the 10% tint).
   level1Text: '40 90% 70%',

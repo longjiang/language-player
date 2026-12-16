@@ -4,9 +4,9 @@
 
 - **Spec ID**: SPEC-142
 - **Feature**: A systematic diagnosis workflow for visual usability on web and mobile — color contrast and state legibility, typography line spacing, and cross-platform visual consistency — and the two instruments it depends on: an automated token/contrast audit and a dev-only Design Workbench.
-- **Status**: in progress (2026-12-15 — Tasks 1–5, 7–9 complete; Task 6 optional/deferred remains)
+- **Status**: in progress (2026-12-15 — Tasks 1–5, 7–10 complete; Task 6 optional/deferred remains)
 - **Created**: 2026-12-15
-- **Last updated**: 2026-12-15 — decisions recorded (gating, AA thresholds, typography scope, level-badge migration, screenshot regression deferred); Tasks 1–5 and 7–9 complete; Task 9 gold/orange level fills verified in Brave and on the iPad 10
+- **Last updated**: 2026-12-15 — decisions recorded (gating, AA thresholds, typography scope, level-badge migration, screenshot regression deferred); Tasks 1–5 and 7–10 complete; Task 10 `bg-level6` = theme primary verified in Brave and on the iPad 10
 - **ROADMAP Phase**: Phase 10 — Brand & Design Polish
 - **Governing decisions**: [ADR-0011](../adr/0011-shared-design-tokens.md) (shared design tokens), [ADR-0003](../adr/0003-no-shared-ui.md) (no shared UI; tokens and logic are shared), [SPEC-046](046-brand-design-primary-color.md) §1.4 (the `highlight` token pair and the "exactly one highlight look" rule)
 - **Related specs**: SPEC-046, SPEC-055, SPEC-056, SPEC-058, SPEC-082
@@ -86,6 +86,10 @@ pill shape remains in Text states/Controls as a layout specimen.
 the gold/orange fills to the legacy hues at the lightest AA-passing lightness:
 level 1 is **4.61:1** and level 3 is **4.67:1** against white; all 48 pairs / 96
 checks still pass.
+
+**After the Task 10 level-6 alignment (2026-12-15):** `bg-level6` equals the theme
+primary (`274 60% 38%` light / `274 60% 46%` dark); level 6 is **8.88:1** against
+white in light and **6.92:1** in dark. All 48 pairs / 96 checks still pass.
 
 ## Goals
 
@@ -768,6 +772,61 @@ of level 3 from level 4.
 - **Checks**: 268 tests pass; typecheck 7/7; `npm run build:check -w apps/web`
   passed (global CSS change); `npm run check:docs` and `git diff --check` pass.
 
+### Task 10 — Align `bg-level6` with the theme primary
+
+**Status**: complete (2026-12-15) — keep the existing primary color and make the
+level-6 badge use the same color in each theme.
+
+**Goal**: `bg-level6` maps to the current primary token per theme rather than the
+older magenta fill, so level 6 reads as the brand purple on both platforms.
+
+**Values**
+
+- Light: `level6 = 274 60% 38%` (same as `primary`; white text **8.88:1**).
+- Dark: `level6 = 274 60% 46%` (same as `primary`; white text **6.92:1**).
+- `level6Text` is unchanged; its subtle pairs still pass in both themes.
+
+**Deliverables**
+
+- Set `level6` to the theme primary in `packages/shared/src/tokens.ts`; add an
+  invariant test that `level6 === primary` in both themes.
+- Update the web CSS variables and regenerate the mobile CSS via
+  `npx tsx scripts/build-tokens.mts`.
+- Regenerate the consolidated report; verify Workbench level-6 rows and rendered
+  badges on web and the iPad 10 in both themes; run the web build check.
+
+**Done when**
+
+- `bg-level6` renders identically to the theme primary on web and mobile, with AA
+  contrast and all 48 pairs / 96 checks passing.
+- Types, tests, report, and web/iPad light+dark verification are green.
+
+**Implementation notes (2026-12-15)**
+
+- `lightSemantic.level6` is now `274 60% 38%` (= `lightSemantic.primary`) and
+  `darkSemantic.level6` is `274 60% 46%` (= `darkSemantic.primary`). The primary
+  tokens themselves were not changed. `level6Text` stays as the subtle-badge text
+  token; its pairs pass at 7.68:1 (light) and 7.77:1 (dark).
+- Added a `tokens.test.ts` invariant asserting `level6 === primary` in both themes.
+- Updated web `globals.css` and regenerated mobile `global.css` via
+  `npx tsx scripts/build-tokens.mts`. The
+  [consolidated report](../audits/2026-12-15-visual-usability-consolidated.md)
+  shows level 6 solid at **8.88:1** (light) / **6.92:1** (dark); all 48 pairs / 96
+  checks pass.
+- **Web verification (Brave)**: `:root` and `.dark` rules expose the same values
+  for `--level6` and `--primary` (`274 60% 38%` / `274 60% 46%`); the Workbench
+  Color row shows 6.92:1 in the current dark theme; the rendered level-6 badge and
+  the primary NoteBadge compute to the same `rgb(127, 47, 188)`. No error overlay;
+  the localhost theme was not toggled during the check.
+- **iPad 10**: Relaunched to the current bundle. Workbench Color rows report 6.92:1
+  dark / 8.88:1 light (subtle 7.77:1 / 7.68:1), and the rendered `levelBgClass`,
+  `levelSubtleClass`, and filter-pill badges show level 6 as the brand purple
+  (`rgb(127, 47, 188)` dark / `rgb(105, 39, 155)` light) matching the primary
+  NoteBadge. Original dark theme restored and the app returned to Explore; Appium
+  session ended and server stopped.
+- **Checks**: 269 tests pass; typecheck 7/7; `npm run build:check -w apps/web`
+  passed; `npm run check:docs` and `git diff --check` pass.
+
 ## States
 
 The Workbench is a static dev page with no API: no loading or error states. Theme
@@ -822,6 +881,9 @@ test pages are unaffected.
    (`21 91% 41%`), each at the lightest lightness that still clears 4.5:1 with white
    text. This preserves user-recognizable colors and keeps level 3 distinct from
    level 4.
+10. **Level 6 uses the theme primary (Task 10).** `bg-level6` maps to the current
+    `primary` token in each theme (`274 60% 38%` light, `274 60% 46%` dark); the
+    primary color itself is unchanged.
 
 ## Acceptance criteria (overall)
 
