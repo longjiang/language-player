@@ -17,6 +17,8 @@ export const PORTABLE_LOCATION_FORMAT_VERSION = 1;
 
 export interface PortableEpubLocation {
   formatVersion: 1;
+  /** One-based PDF resume point. EPUBs omit this field. */
+  pdfPage?: number;
   /** Spine item index (web-native; mobile derives it from its block stream). */
   spineIndex: number;
   /** Block index within that spine item. */
@@ -29,6 +31,18 @@ export interface PortableEpubLocation {
   chapterLabel: string | null;
   /** Short non-cryptographic hash of the block text, for drift detection. */
   blockTextHash: string | null;
+}
+
+export function pdfLocation(page: number): PortableEpubLocation {
+  return {
+    formatVersion: 1, pdfPage: page, spineIndex: 0, blockIndex: 0, offset: 0,
+    chapterHref: null, chapterLabel: null, blockTextHash: null,
+  };
+}
+
+export function pdfResumePage(location: PortableEpubLocation | null): number | undefined {
+  const page = location?.pdfPage;
+  return typeof page === 'number' && Number.isSafeInteger(page) && page > 0 ? page : undefined;
 }
 
 /**

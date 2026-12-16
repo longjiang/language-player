@@ -34,7 +34,7 @@ import {
   progressFieldsFromPayload,
   type EpubBookSyncPayload,
 } from '@/lib/epub-sync-merge';
-import { baseCode, progressFraction } from '@langplayer/utils';
+import { baseCode, pdfLocation, pdfResumePage, progressFraction } from '@langplayer/utils';
 import { log, logwarn } from '@/lib/logger';
 
 /** Report an outbox failure without flooding the log: progress is queued on
@@ -85,7 +85,7 @@ export function epubBookPayload(meta: EpubMeta): EpubBookSyncPayload | null {
     author: meta.author,
     fileName: meta.fileName,
     fileSize: meta.fileSize ?? 0,
-    location: meta.syncLocation ?? EMPTY_PORTABLE_LOCATION,
+    location: meta.pdfPage ? pdfLocation(meta.pdfPage) : meta.syncLocation ?? EMPTY_PORTABLE_LOCATION,
     totalChars: meta.totalChars,
     readChars,
     progress: progressFraction(readChars, meta.totalChars),
@@ -116,7 +116,7 @@ export async function enqueueEpubBookUpsert(meta: EpubMeta): Promise<void> {
       payload: payload as unknown as Record<string, unknown>,
       updatedAt: meta.syncUpdatedAt ?? Date.now(),
     });
-    log(`[LP Mobile] 📚 queued progress for ${payload.bookId.slice(0, 12)}… progress=${payload.progress.toFixed(3)} loc=${payload.location.spineIndex}/${payload.location.blockIndex}`);
+    log(`[LP Mobile] 📚 queued progress for ${payload.bookId.slice(0, 12)}… progress=${payload.progress.toFixed(3)} page=${payload.location.pdfPage ?? "-"} loc=${payload.location.spineIndex}/${payload.location.blockIndex}`);
   } catch (err) {
     reportEnqueueFailure('EPUB progress', meta, err);
   }
@@ -166,9 +166,10 @@ export async function reconcileImportedBook(meta: EpubMeta): Promise<EpubMeta> {
       return meta;
     }
     const { readChars, location } = progressFieldsFromPayload(payload, meta.totalChars);
+    const pdfPage = pdfResumePage(location);
     const synced: EpubMeta = {
       ...meta,
-      ...(location ? { syncLocation: location } : {}),
+      ...(pdfPage ? { pdfPage } : location ? { syncLocation: location } : {}),
       syncUpdatedAt: row.updated_at,
       // totalChars is 0 until the book is opened, so a progress-derived count is
       // recomputed on open; the cached absolute value still beats a blank import.

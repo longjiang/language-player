@@ -726,7 +726,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
             readChars: 0,
             lastReadAt: Date.now(),
             addedAt: Date.now(),
-            syncUpdatedAt: Date.now(),
+            syncUpdatedAt: isPdf ? 0 : Date.now(),
           };
           // A book another device read already has a cached progress row: adopt
           // it before the first open (SPEC-065 § Import-time reconciliation).
@@ -734,7 +734,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
           await saveEpub(reconciled);
           // Publish the whole row so the reading position follows the book to
           // the user's other devices (durable outbox; offline-friendly).
-          void enqueueEpubBookUpsert(reconciled);
+          if (!isPdf || reconciled.pdfPage) void enqueueEpubBookUpsert(reconciled);
           // Web parity (SPEC-049 §7): publish each book to the shelf as soon
           // as it is imported, so a multi-file pick shows books appearing one
           // at a time instead of a single long spinner.
@@ -1097,8 +1097,8 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
     if (!id || !Number.isInteger(page) || page < 1) return;
     const at = Date.now();
     try {
-      await updateEpubMeta(id, { pdfPage: page, lastReadAt: at });
-      setBooks(prev => prev.map((b) => (b.id === id ? { ...b, pdfPage: page, lastReadAt: at } : b)));
+      await updateEpubMeta(id, { pdfPage: page, lastReadAt: at, syncUpdatedAt: at });
+      setBooks(prev => prev.map((b) => (b.id === id ? { ...b, pdfPage: page, lastReadAt: at, syncUpdatedAt: at } : b)));
     } catch (err) {
       log(`[pdf] could not save the page: ${(err as Error)?.message ?? err}`);
       return;

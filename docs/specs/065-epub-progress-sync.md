@@ -130,6 +130,14 @@ Use the **SHA-256 hex digest of the EPUB bytes** as the canonical book id:
 
 This means two devices only converge if they have the same EPUB bytes — acceptable for uploaded user files, and the same constraint web already has for its own IndexedDB key.
 
+### PDF resume point (SPEC-089)
+
+Web and mobile send the one-based page as optional `location.pdfPage` on the
+same version 1 row, with zero character counts. On a newer row, adopt a positive
+integer page directly without parsing EPUB blocks. A blank import or download
+must not outrank an existing position. Legacy rows without a page leave the
+local page intact.
+
 ### Portable location
 
 Web and mobile store different native location shapes, so the server payload uses a portable shape:

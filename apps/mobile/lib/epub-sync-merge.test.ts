@@ -11,7 +11,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('@/lib/logger', () => ({ log: () => {}, logwarn: () => {}, logerr: () => {} }));
 
-import { progressFraction } from '@langplayer/utils';
+import { pdfLocation, progressFraction } from '@langplayer/utils';
 import {
   EMPTY_PORTABLE_LOCATION,
   isPortableLocation,
@@ -40,6 +40,15 @@ function meta(overrides: Partial<EpubMeta> = {}): EpubMeta {
 }
 
 describe('epub_book payload/merge helpers', () => {
+  it('adopts page 43 without losing a local page to legacy or malformed rows', () => {
+    const book = meta({ format: 'pdf', pdfPage: 12 });
+    const merge = (location: unknown) => patchFromPayload(book, { location }, 2000);
+    expect(merge(pdfLocation(43))?.pdfPage).toBe(43);
+    for (const location of [EMPTY_PORTABLE_LOCATION, pdfLocation(-1), pdfLocation(1.5)]) {
+      expect(merge(location)?.pdfPage).toBeUndefined();
+    }
+  });
+
   it('computes progress from local char counts', () => {
     // The payload's `progress` comes from the shared helper (same maths as web).
     expect(progressFraction(500, 1000)).toBe(0.5);

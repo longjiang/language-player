@@ -32,6 +32,7 @@ import {
   saveEpub,
   type EpubMeta,
 } from '@/lib/epub-store';
+import { reconcileImportedBook } from '@/lib/epub-sync';
 import {
   loadAvailability,
   setAvailableOffline,
@@ -490,9 +491,9 @@ export function useShelf(booksOnly = false): UseShelfResult {
           readChars: 0,
           lastReadAt: Date.now(),
           addedAt: item.addedAt || Date.now(),
-          syncUpdatedAt: Date.now(),
+          syncUpdatedAt: format === 'pdf' ? 0 : Date.now(),
         };
-        await saveEpub(meta);
+        await saveEpub(format === 'pdf' ? await reconcileImportedBook(meta) : meta);
         markAvailable(item.sha256, true);
         log(
           `[LP Mobile] Shelf: downloaded to this device sha=${item.sha256.slice(0, 12)} `

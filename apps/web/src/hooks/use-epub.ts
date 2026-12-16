@@ -8,7 +8,7 @@
  */
 
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { findTextMatches } from '@langplayer/utils';
+import { findTextMatches, pdfLocation, pdfResumePage } from '@langplayer/utils';
 import { EpubBook, normalizeLanguageCode } from '@/lib/epub-book';
 import {
   deleteProgress,
@@ -262,9 +262,9 @@ export function useEpub(): UseEpubReturn {
   const [unreadable, setUnreadable] = useState<Record<string, EpubUnavailableKind>>({});
   const [openFailureId, setOpenFailureId] = useState<string | null>(null);
   const [openBookId, setOpenBookId] = useState<string | null>(null);
-  /** Id of the open PDF session, for close()/savePdfPage() (kept out of state
+  /** Metadata of the open PDF session, for close()/savePdfPage() (kept out of state
    *  so those callbacks keep a stable identity). */
-  const pdfDocIdRef = useRef<string | null>(null);
+  const pdfMetaRef = useRef<StoredEpub['meta'] | null>(null);
   const [pdfDoc, setPdfDoc] = useState<{
     id: string;
     data: ArrayBuffer;
@@ -273,9 +273,6 @@ export function useEpub(): UseEpubReturn {
     /** Page the reader should open (1-based, from the stored resume point). */
     page: number;
   } | null>(null);
-  useEffect(() => {
-    pdfDocIdRef.current = pdfDoc?.id ?? null;
-  }, [pdfDoc]);
 
   const bookRef = useRef<EpubBook | null>(null);
   const currentBookIdRef = useRef<string | null>(null);
@@ -333,6 +330,22 @@ export function useEpub(): UseEpubReturn {
         continue;
       }
       const portable = portableFromRow(row);
+      const pdfPage = pdfResumePage(portable);
+      if (pdfPage) {
+        const patch = { pdfPage, lastReadAt: row.lastReadAt };
+        try {
+          await updateEpubMeta(book.id, patch);
+          out.push({ ...book, ...patch });
+        } catch {
+          out.push(book);
+        }
+        continue;
+      }
+      if (book.format === 'pdf') {
+        // Older clients sent an empty EPUB position even after turning a PDF page.
+        out.push(book);
+        continue;
+      }
       let nextLocation = book.lastLocation;
       if (portable) {
         try {
@@ -580,6 +593,7 @@ export function useEpub(): UseEpubReturn {
         // Repair the record once, so the shelf and the next open agree.
         void updateEpubMeta(id, { format: 'pdf' }).catch(() => undefined);
       }
+      pdfMetaRef.current = stored.meta;
       setPdfDoc({
         id,
         data: stored.data,
@@ -600,6 +614,7 @@ export function useEpub(): UseEpubReturn {
         // The stored PDF could not be parsed — same recovery as an unreadable
         // record (Remove from the shelf, then import the file again).
         epubStorageErr(`openBook ${id}: stored PDF could not be parsed: ${errMessage(err)}`);
+        pdfMetaRef.current = null;
         setPdfDoc(null);
         setOpenBookId(null);
         failOpen('unreadable');
@@ -620,6 +635,7 @@ export function useEpub(): UseEpubReturn {
       return null;
     }
     const { b } = parsed;
+    pdfMetaRef.current = null;
     setPdfDoc(null);
     setOpenBook(b);
     setFileName(stored.meta.fileName);
@@ -730,7 +746,7 @@ export function useEpub(): UseEpubReturn {
           ? normalizeLanguageCode(importLanguage)
           : null,
         coverUrl,
-        lastReadAt: Date.now(),
+        lastReadAt: 0,
       });
       clearUnreadable(id);
       await refreshBooks();
@@ -863,10 +879,19 @@ export function useEpub(): UseEpubReturn {
    * deliberate action (thumbnail / TOC), so no debounce is needed.
    */
   const savePdfPage = useCallback(async (page: number) => {
-    const id = pdfDocIdRef.current;
-    if (!id || !Number.isInteger(page) || page < 1) return;
+    const meta = pdfMetaRef.current;
+    const id = meta?.id;
+    if (!meta || !id || !Number.isSafeInteger(page) || page < 1) return;
     try {
-      await updateEpubMeta(id, { pdfPage: page, lastReadAt: Date.now() });
+      const lastReadAt = Date.now();
+      await updateEpubMeta(id, { pdfPage: page, lastReadAt });
+      if (/^[a-f0-9]{64}$/.test(id)) {
+        queueProgress({
+          bookId: id, l2: meta.language ?? '', title: meta.fileName, author: '',
+          fileName: meta.fileName, fileSize: meta.fileSize, location: pdfLocation(page),
+          totalChars: 0, readChars: 0, lastReadAt, addedAt: meta.addedAt,
+        });
+      }
     } catch (err) {
       epubStorageErr(`savePdfPage ${id}: ${errMessage(err)}`);
     }
@@ -878,6 +903,7 @@ export function useEpub(): UseEpubReturn {
     markersRef.current = null;
     indexRef.current = null;
     setBook(null);
+    pdfMetaRef.current = null;
     setPdfDoc(null);
     setToc([]);
     setMarkers(null);

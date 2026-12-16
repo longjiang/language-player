@@ -632,6 +632,7 @@ export function useShelf(watchBooks = false): UseShelfResult {
           id: item.sha256,
           fileName: item.title || `${item.sha256.slice(0, 8)}.${item.mime === 'application/pdf' ? 'pdf' : 'epub'}`,
           format: item.mime === 'application/pdf' ? 'pdf' : 'epub',
+          ...(item.mime === 'application/pdf' ? { lastReadAt: 0 } : {}),
           language: item.l2 || null,
         });
         setAvailableOffline(item.sha256, true);

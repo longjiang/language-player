@@ -9,7 +9,7 @@
  * metadata, which is what makes it safe to call from the sync loop.
  */
 
-import type { PortableEpubLocation } from '@langplayer/utils';
+import { pdfResumePage, type PortableEpubLocation } from '@langplayer/utils';
 import type { EpubMeta } from '@/lib/epub-store';
 
 /** Sync entity id registered in `packages/utils/src/sync-entities.ts`. */
@@ -112,13 +112,14 @@ export function patchFromPayload(
   const lastReadAt = typeof payload.lastReadAt === 'number' && Number.isFinite(payload.lastReadAt)
     ? payload.lastReadAt
     : meta.lastReadAt;
+  const pdfPage = pdfResumePage(location);
   const patch: Partial<EpubMeta> = {
     syncUpdatedAt: updatedAt,
     // Keep the shelf honest: the newer row's title/author win (a rename on
     // another device), while file identity stays local.
     ...(typeof payload.title === 'string' && payload.title ? { title: payload.title } : {}),
     ...(typeof payload.author === 'string' && payload.author ? { author: payload.author } : {}),
-    ...(location ? { syncLocation: location } : {}),
+    ...(pdfPage ? { pdfPage } : location ? { syncLocation: location } : {}),
     ...(readChars > 0 || meta.readChars === 0 ? { readChars } : {}),
     ...(lastReadAt > meta.lastReadAt ? { lastReadAt } : {}),
   };

@@ -1,5 +1,7 @@
+import { pdfLocation, pdfResumePage } from '@langplayer/utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  portableFromRow,
   toPortableLocation,
   flushProgress,
   queueProgress,
@@ -66,6 +68,16 @@ describe('toPortableLocation', () => {
 });
 
 describe('queueProgress', () => {
+  it('round trips the last PDF page through the wire without a percentage', async () => {
+    for (const page of [41, 42, 43]) {
+      queueProgress(payload({ location: pdfLocation(page), totalChars: 0, readChars: 0 }));
+    }
+    await flushProgress();
+    expect(calls).toHaveLength(1);
+    const row = calls[0]!.body as Parameters<typeof portableFromRow>[0];
+    expect(pdfResumePage(portableFromRow(row))).toBe(43);
+  });
+
   it('coalesces rapid page turns into one request carrying the latest position', async () => {
     queueProgress(payload({ readChars: 100, lastReadAt: 1 }));
     queueProgress(payload({ readChars: 200, lastReadAt: 2 }));
