@@ -443,7 +443,32 @@ saved-word migration is involved.
 
 **Store record:** App Store Connect app ID `6520385296` · bundle ID
 `ca.zerotohero.go` · full build/QA/upload details in [SPEC-048 § 3](../specs/048-mobile-release-plan.md) ·
-**last upload:** 3.22.0 build 48 → App Store Connect / TestFlight, **internal
+**last upload:** 3.23.0 build 49 → App Store Connect / TestFlight, **internal
+testing only** (uploaded 2026-12-15 from `c3ca733d2` — SPEC-142 visual-usability
+work: semantic-token AA contrast across saved-word, key-term, selected-token,
+muted/translation, note-badge and level-badge states in both themes; saved
+words on a solid theme-aware tint; consolidated level colors/filter pills with
+level 6 = theme primary and level 1/3 tuned toward legacy gold/orange; one
+shared typography line-height map; normalized tokenized line pitch across web
+and mobile (ruby on/off, Korean byeonggi/Hanja, iOS paragraph pin
+compensation); aligned shared controls/inputs/tabs; plus SPEC-143 web
+settings/theme sync across tabs; shared contrast baseline, SPEC-142 docs and
+the dev-only Design Workbenches ride along; minor bump from 3.22.0; native
+projects reused from b48 with `Info.plist` and `android/app/build.gradle`
+synced to 3.23.0 (49) — no prebuild or `pod install`) ·
+**b49 tester note:** en-CA and en-US `betaBuildLocalizations.whatsNew` set and
+read back through the App Store Connect API (2026-12-15, 1876 chars each, sha256
+`6f6e053b…`, byte-identical); normal release-note copy covering contrast/colour
+states, level palette/filter pills, typography/controls, tokenized line pitch
+and web tab sync — no "internal-only" wording (verified against both ASC
+readbacks; the scope is recorded here and in the ledger) ·
+**internal-only release:** b43, b44, b45, b46, b47, b48 and b49 were **not**
+added to the external group *Language Player Public Testers* and have **no**
+Beta App Review submissions (all `externalBuildState = READY_FOR_BETA_SUBMISSION`);
+internal testers get them automatically through *Zero to Hero Internal Testers*
+(`internalBuildState = IN_BETA_TESTING`). Do not POST an external relationship
+or submit a beta review for an internal-only build ·
+**previous uploads:** 3.22.0 build 48 → App Store Connect / TestFlight, **internal
 testing only** (uploaded 2026-12-15 from `b7ae8decf` — code commit `712172d35`:
 the PDF reader's right-side thumbnails sidebar is replaced by a bottom page
 carousel toggled by Show pages, with the current page highlighted and centered
@@ -460,13 +485,7 @@ read back through the App Store Connect API (2026-12-15, 901 chars each, sha256
 `ddb0834b…`, byte-identical); release-note copy covering the PDF page carousel
 and image shelf home and what to test — the internal-only scope is recorded here
 and in the ledger, not in the tester-facing note ·
-**internal-only release:** b43, b44, b45, b46, b47 and b48 were **not** added to
-the external group *Language Player Public Testers* and have **no** Beta App
-Review submissions (all `externalBuildState = READY_FOR_BETA_SUBMISSION`);
-internal testers get them automatically through *Zero to Hero Internal Testers*
-(`internalBuildState = IN_BETA_TESTING`). Do not POST an external relationship
-or submit a beta review for an internal-only build ·
-**previous uploads:** 3.21.1 build 47 → App Store Connect / TestFlight, **internal
+3.21.1 build 47 → App Store Connect / TestFlight, **internal
 testing only** (uploaded 2026-12-14 from `06c1289d2` — five mobile fixes since
 b46: single-line subtitles span the available width and height (portrait band
 grows below the player and the player column scrolls; card chrome removed; the
@@ -636,9 +655,10 @@ ruby pronunciation guide plus offline Hindi romanization (SPEC-136); built after
 a full `expo prebuild` + `pod install` because this checkout's `ios/` was
 cleared by prebuild — see § 4.2 note 3 and § 10 for the Transporter retry) ·
 **in review:** 3.16.2 build 39 — submitted for App Store review 2026-12-12
-(review submission `d33f117f`, release type `AFTER_APPROVAL`, so it goes live by
-itself once approved; version `c9806a4b`; `upload.mjs appstore status` still
-reports `WAITING_FOR_REVIEW` on 2026-12-13). The version record was created with
+(review submission `d33f117f`, release type `AFTER_APPROVAL`; version
+`c9806a4b`) and **REJECTED** (seen in `upload.mjs appstore status` on
+2026-12-15; it never went live — check App Store Connect → Resolution Center
+for the rejection reason). The version record was created with
 `upload.mjs appstore prepare 3.16.2 --release-type after-approval`, which
 carried over the previous version's listing copy and all 22 screenshots
 (iPhone 6.7" ×10, iPad Pro 12.9" ×3, iPad Pro 12.9" 3rd gen ×9), then
@@ -660,19 +680,19 @@ was the public link's build until then. Internal testers also have b42
 (`internalBuildState = IN_BETA_TESTING`; the internal group *Zero to Hero
 Internal Testers* has `hasAccessToAllBuilds = true`, so it includes every build
 automatically and ASC rejects an explicit add with `422`). 3.19.1 build 43,
-3.19.2 build 44, 3.20.0 build 45, 3.21.0 build 46, 3.21.1 build 47 and
-3.22.0 build 48 are internal-only — not in the external group and not submitted
-to Beta App Review (checked 2026-12-15) — so they do not affect the public
-link ·
+3.19.2 build 44, 3.20.0 build 45, 3.21.0 build 46, 3.21.1 build 47, 3.22.0
+build 48 and 3.23.0 build 49 are internal-only — not in the external group and
+not submitted to Beta App Review (checked 2026-12-15 20:25 PT) — so they do not
+affect the public link ·
 **live:** 3.7.3 build 28 is `READY_FOR_SALE` (checked 2026-11-08;
 `upload.mjs appstore status` lists it alongside 3.7.0). Its binary is the
-2026-10-05 upload, so everything merged after `c44aafd2` is *not* in it —
-3.8.0 (b29) through 3.16.2 (b39) reach the public only when 3.16.2 is approved
-and released; until then those versions are TestFlight-only, as are 3.17.0
-(b40), 3.18.0 (b41), 3.19.0 (b42), 3.19.1 (b43, internal-only), 3.19.2 (b44,
-internal-only rebuild), 3.20.0 (b45, internal-only), 3.21.0 (b46, internal-only),
-3.21.1 (b47, internal-only) and 3.22.0 (b48, internal-only), which will not go
-public until a later version is submitted.
+2026-10-05 upload, so everything merged after `c44aafd2` is *not* in it. All
+later versions are TestFlight-only: 3.16.2 (b39) was submitted for App Store
+review and REJECTED (see above), and no later App Store version has been
+submitted — 3.8.0 (b29) through 3.16.2 (b39), 3.17.0 (b40), 3.18.0 (b41) and
+the external-beta 3.19.0 (b42), plus internal-only builds 3.19.1 (b43), 3.19.2
+(b44, rebuild), 3.20.0 (b45), 3.21.0 (b46), 3.21.1 (b47), 3.22.0 (b48) and
+3.23.0 (b49).
 3.7.0 build 25 was approved earlier (checked 2026-10-01; submitted 2026-09-25,
 review submission `6b81745f`, release type `AFTER_APPROVAL`). Note 3.5.0–3.6.2
 and 3.7.1 (b26), 3.7.2 (b27), 3.8.0 (b29), 3.9.0 (b30), 3.10.0 (b31) and
@@ -931,20 +951,20 @@ returned by the API, which is why it must run *after* processing), patches the
 back before reporting success. Override the locale with `--locale`.
 
 > **Internal-testing-only build (e.g. 3.19.1 b43, 3.19.2 b44, 3.20.0 b45,
-> 3.21.0 b46 and 3.21.1 b47, 2026-12-14):** for an internal-only release, set
-> the build's tester note and confirm the build appears automatically in *Zero
-> to Hero Internal Testers*
+> 3.21.0 b46, 3.21.1 b47, 3.22.0 b48 and 3.23.0 b49, 2026-12-14/15):** for an
+> internal-only release, set the build's tester note and confirm the build
+> appears automatically in *Zero to Hero Internal Testers*
 > (`hasAccessToAllBuilds = true`; ASC rejects an explicit add with `422`). Do
 > **not** add the build to *Language Player Public Testers*, do **not** submit
 > it to Beta App Review, and leave App Store version records untouched —
 > `externalBuildState` stays `READY_FOR_BETA_SUBMISSION`. Internal testers get
 > the build without a Beta App Review wait. ASC may auto-create an empty
 > `en-US` localization on upload; fill it with the same note if internal
-> testers use en-US, as was done for b43–b47 (en-CA and en-US: 1698, 1099,
-> 1487, 1688 and 1445 chars respectively). The tester note is release-note
-> copy, not a distribution record: for b47 the requester asked that it not
-> mention internal-only, so that scope lives in this runbook and the ledger
-> instead (the b43–b46 notes do say so).
+> testers use en-US, as was done for b43–b49 (en-CA and en-US: 1698, 1099,
+> 1487, 1688, 1445, 901 and 1876 chars respectively). The tester note is
+> release-note copy, not a distribution record: for b47–b49 the requester asked
+> that it not mention internal-only, so that scope lives in this runbook and
+> the ledger instead (the b43–b46 notes do say so).
 
 The manual equivalent, if the script is unavailable:
 
