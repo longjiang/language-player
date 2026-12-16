@@ -760,3 +760,8 @@ by part of speech and defaults to ADJ. When an audited replacement corrects
 a mistagged primary, use its corrected part of speech for that gate.
 Both clients consume these analyses through SPEC-132. The next offline
 export includes the same reviewed forms.
+
+### Reader follow-up (2026-12-16)
+
+Correct imperfect *enfurecía* → *enfurecer* even when the model supplies
+*enfurecir*. Apply the same reviewed correction to new offline exports.
