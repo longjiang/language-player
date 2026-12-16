@@ -2110,7 +2110,7 @@ export default function ImageReaderScreen() {
           {!chromeVisible && (
             <View
               className="absolute z-40 flex-row items-center gap-2"
-              style={{ top: (insets.top + 57) / 2 - 18, right: chromeRightMargin }}
+              style={{ top: insets.top + (57 - 36) / 2, right: chromeRightMargin }}
             >
               <Button
                 onPress={toggleChrome}

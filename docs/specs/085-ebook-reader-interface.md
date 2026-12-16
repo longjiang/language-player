@@ -443,12 +443,10 @@ Per product direction (paginated reader requirements), the affordance flipped:
 
 - **Chrome OFF (chromeless):** standard **shadcn buttons** (rectangular,
   rounded corners — not 24 px circles) sit top-right, **vertically centred on
-  the site top bar's middle** (revised 2026-09-01 — they previously aligned
-  with the chapter title). The bar spans `y ∈ [0, H]` (mobile:
-  `H = insets.top + 57`), so a 36 px `h-9` button gets
-  `top = (H − 36) / 2` — web: `top = (HEADER_HEIGHT − 36) / 2 = 10.5`
-  (center y 28.5); mobile: `top = (insets.top + 57) / 2 − 18` (the full bar,
-  safe-area inset included, matches the web math): **"show toolbars"**
+  the usable header below the status bar** (2026-12-16). The 57 px header
+  centres its 36 px controls at y = 28.5 relative to the safe area. Web uses
+  `top = (HEADER_HEIGHT − 36) / 2`. Mobile uses `top = insets.top + 10.5`
+  across EPUB, PDF and image readers. The controls are **"show toolbars"**
   (reveals the chrome) and **"close"** (leaves the reader). Text labels show
   on **portrait iPad and wider** (≥ 768 px, the same breakpoint as
   side-by-side translation); below that they collapse to icons. On wide
