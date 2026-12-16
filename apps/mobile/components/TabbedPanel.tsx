@@ -3,6 +3,7 @@ import { View, Text } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import * as Tabs from '@/components/ui/tabs';
 import { tabbedPanelLogger } from '@/lib/logger';
+import { cn } from '@/lib/utils';
 
 const { log } = tabbedPanelLogger;
 
@@ -63,7 +64,7 @@ function MeasureRow({
         return (
           <View
             key={tab.key}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 10 }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 6 }}
           >
             {tab.icon ? <>{tab.icon()}</> : null}
             {showLabel && <Text style={{ fontSize: 14, fontWeight: '500' }}>{tab.label}</Text>}
@@ -156,7 +157,10 @@ export function TabbedPanel({
       onValueChange={handleTabChange}
     >
       <View
-        className={className}
+        className={cn(
+          'relative flex flex-col rounded-xl border border-border bg-card',
+          className,
+        )}
         onLayout={(e) => {
           const { width, height } = e.nativeEvent.layout;
           log('[TabbedPanel] container layout', {
@@ -169,7 +173,10 @@ export function TabbedPanel({
           setContainerWidth(width);
         }}
       >
-        <Tabs.List style={hideTabDivider ? { borderBottomWidth: 0 } : undefined}>
+        <Tabs.List
+          className="h-9 w-full items-center justify-center rounded-lg bg-muted"
+          style={hideTabDivider ? { borderBottomWidth: 0 } : undefined}
+        >
           {tabs.map((tab) => {
             const showLabel = shouldShowLabel(tab, mode, activeTab);
             return (
@@ -187,18 +194,24 @@ export function TabbedPanel({
                 // Centered vertically inside the stretched tab row: an
                 // icon-only tab is shorter than the active tab's label, so
                 // top-aligned content made the icons sit above the label.
-                className={`items-center justify-center px-2 py-2.5 active:bg-muted ${
-                  activeTab === tab.key ? 'border-b-2 border-primary' : ''
-                }`}
+                className={cn(
+                  'relative flex-row items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1.5 active:bg-muted',
+                  activeTab === tab.key
+                    ? 'bg-background dark:border-input dark:bg-input/30'
+                    : '',
+                )}
               >
                 <View className="flex-row items-center gap-1.5">
                   {tab.icon ? <>{tab.icon()}</> : null}
                   {showLabel && (
                     <Text
                       numberOfLines={1}
-                      className={`text-sm font-medium ${
-                        activeTab === tab.key ? 'text-primary' : 'text-muted-foreground'
-                      }`}
+                      className={cn(
+                        'text-sm font-medium',
+                        activeTab === tab.key
+                          ? 'text-foreground'
+                          : 'text-foreground/60 dark:text-muted-foreground',
+                      )}
                     >
                       {tab.label}
                     </Text>

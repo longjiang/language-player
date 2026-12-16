@@ -194,7 +194,7 @@ export function DictionaryEntryTabs({
       tabs={tabs}
       activeTab={tab}
       onTabChange={handleTabChange}
-      className={embedded ? '' : 'rounded-xl border border-border bg-card'}
+      className={embedded ? 'rounded-none border-0 bg-transparent' : undefined}
       contentClassName=""
     >
       {children}

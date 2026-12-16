@@ -5,7 +5,12 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { PlainTokenSpan } from '@/components/tokenized-text-spans';
 import { NoteBadge } from '@/components/note-popup';
 import { renderInlineMarkdown } from '@/lib/inline-markdown';
-import { levelBadgeClass } from '@/lib/level-colors';
+import {
+  levelBgClass,
+  levelPillClass,
+  levelSubtleBgClass,
+  levelSubtleTextClass,
+} from '@/lib/level-colors';
 import {
   VISUAL_TOKEN_SAMPLES,
   VISUAL_TRANSLATION_SAMPLES,
@@ -192,12 +197,12 @@ function LevelBadgeRow({ label }: { label: string }) {
       <View className="mt-3 gap-3">
         <View className="flex-row flex-wrap items-center gap-2">
           <Text className="w-32 text-[10px] text-muted-foreground">
-            levelBadgeClass
+            levelBgClass
           </Text>
           {LEVELS.map((level) => (
             <View
               key={level}
-              className={`rounded px-1.5 py-0.5 ${levelBadgeClass(level)}`}
+              className={`rounded px-1.5 py-0.5 ${levelBgClass(level)}`}
             >
               <Text className="text-xs font-bold text-primary-foreground">
                 {level}
@@ -207,14 +212,29 @@ function LevelBadgeRow({ label }: { label: string }) {
         </View>
         <View className="flex-row flex-wrap items-center gap-2">
           <Text className="w-32 text-[10px] text-muted-foreground">
-            levelBadgeClass (pill)
+            levelSubtleClass
           </Text>
           {LEVELS.map((level) => (
             <View
               key={level}
-              className={`rounded-full px-3 py-1 ${levelBadgeClass(level)}`}
+              className={`rounded-full px-3 py-1 ${levelSubtleBgClass(level)}`}
             >
-              <Text className="text-sm font-bold text-primary-foreground">{level}</Text>
+              <Text className={`text-xs font-medium ${levelSubtleTextClass(level)}`}>
+                {level}
+              </Text>
+            </View>
+          ))}
+        </View>
+        <View className="flex-row flex-wrap items-center gap-2">
+          <Text className="w-32 text-[10px] text-muted-foreground">
+            levelPillClass
+          </Text>
+          {LEVELS.map((level) => (
+            <View
+              key={level}
+              className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${levelPillClass(level)}`}
+            >
+              <Text className="text-sm font-medium text-primary-foreground">{level}</Text>
             </View>
           ))}
         </View>

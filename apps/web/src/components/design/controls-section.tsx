@@ -1,32 +1,28 @@
 'use client';
 
 import { useState } from 'react';
+import { Plus } from 'lucide-react';
 import { useT } from '@/hooks/use-t';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '@/components/ui/tabs';
+import { TabbedPanel } from '@/components/tabbed-panel';
 import { NoteBadge } from '@/components/note-popup';
+import {
+  DESIGN_WORKBENCH_BUTTON_SIZES,
+  DESIGN_WORKBENCH_BUTTON_VARIANTS,
+} from '@langplayer/shared';
 import {
   levelBgClass,
   levelPillClass,
   levelSubtleClass,
 } from '@/lib/level-colors';
 
-// Same classes as the reader search input
-// (apps/web/src/components/reader/reader-search-panel.tsx:172) until an Input
-// primitive exists.
-const INPUT_CLASS =
-  'h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary';
-
 /** Controls section: the app's existing control primitives in their states. */
 export function ControlsSection() {
   const t = useT();
   const [checked, setChecked] = useState(true);
+  const [tab, setTab] = useState<'notes' | 'sample'>('notes');
   const sample = t('label.sample');
 
   return (
@@ -38,51 +34,59 @@ export function ControlsSection() {
         <div>
           <h3 className="text-sm font-semibold">{t('label.buttons')}</h3>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Button>{sample}</Button>
-            <Button variant="secondary">{sample}</Button>
-            <Button variant="outline">{sample}</Button>
-            <Button variant="ghost">{sample}</Button>
-            <Button variant="destructive">{sample}</Button>
-            <Button variant="link">{sample}</Button>
+            {DESIGN_WORKBENCH_BUTTON_VARIANTS.map((variant) => (
+              <Button key={variant} variant={variant}>
+                {sample}
+              </Button>
+            ))}
             <Button disabled>{sample}</Button>
-            <Button size="sm">{sample}</Button>
-            <Button size="lg">{sample}</Button>
+            {DESIGN_WORKBENCH_BUTTON_SIZES.map((size) =>
+              size === 'icon' ? (
+                <Button key={size} size="icon" aria-label={sample}>
+                  <Plus className="h-4 w-4" />
+                </Button>
+              ) : (
+                <Button key={size} size={size}>
+                  {sample}
+                </Button>
+              ),
+            )}
           </div>
         </div>
 
         <div>
           <h3 className="text-sm font-semibold">{t('label.inputs')}</h3>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <input
+            <Input
               type="text"
               placeholder={t('placeholder.search')}
               aria-label={t('placeholder.search')}
-              className={INPUT_CLASS}
+              className="min-w-0 flex-1"
             />
-            <input
+            <Input
               type="text"
               placeholder={t('placeholder.search')}
               aria-label={t('placeholder.search')}
               disabled
-              className={`${INPUT_CLASS} opacity-50`}
+              className="min-w-0 flex-1"
             />
           </div>
         </div>
 
         <div>
           <h3 className="text-sm font-semibold">{t('label.tabs')}</h3>
-          <Tabs defaultValue="notes" className="mt-2">
-            <TabsList>
-              <TabsTrigger value="notes">{t('label.notes')}</TabsTrigger>
-              <TabsTrigger value="sample">{sample}</TabsTrigger>
-            </TabsList>
-            <TabsContent value="notes" className="pt-2">
-              {sample}
-            </TabsContent>
-            <TabsContent value="sample" className="pt-2">
-              {sample}
-            </TabsContent>
-          </Tabs>
+          <TabbedPanel
+            tabs={[
+              { key: 'notes', label: t('label.notes') },
+              { key: 'sample', label: sample },
+            ]}
+            activeTab={tab}
+            onTabChange={setTab}
+            className="mt-2"
+            contentClassName="p-2"
+          >
+            <span className="text-sm text-foreground">{sample}</span>
+          </TabbedPanel>
         </div>
 
         <div>

@@ -36,6 +36,20 @@ describe('visual state matrix (SPEC-142)', () => {
     }
   });
 
+  it('shows the same state variants on web and mobile', () => {
+    const variantKey = (pair: VisualStatePair) =>
+      `${pair.state}:${pair.label.replace(/ \((web|mobile)\)$/, '')}`;
+    const web = VISUAL_STATE_PAIRS.filter((pair) => pair.platform === 'web')
+      .map(variantKey)
+      .sort();
+    const mobile = VISUAL_STATE_PAIRS.filter(
+      (pair) => pair.platform === 'mobile',
+    )
+      .map(variantKey)
+      .sort();
+    expect(mobile).toEqual(web);
+  });
+
   it('resolves every pair in both themes to a finite ratio', () => {
     for (const pair of VISUAL_STATE_PAIRS) {
       for (const theme of ['light', 'dark'] as const) {

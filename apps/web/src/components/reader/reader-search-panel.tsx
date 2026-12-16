@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useT } from '@/hooks/use-t';
+import { Input } from '@/components/ui/input';
 import { logwarn } from '@/lib/logger';
 import { HIGHLIGHT_CLASS } from '@/lib/highlight';
 import { findTextMatches } from '@langplayer/utils';
@@ -169,18 +170,18 @@ export function ReaderSearchPanel({ blocks, onNavigate, initialQuery, queryNonce
         className="flex shrink-0 gap-2"
         onSubmit={(e) => { e.preventDefault(); void runSearch(query); }}
       >
-        <input
+        <Input
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t('placeholder.search')}
-          className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+          className="min-w-0 flex-1"
         />
         <button
           type="submit"
           disabled={searching || !query.trim()}
           aria-label={t('action.search')}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
         >
           {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
         </button>

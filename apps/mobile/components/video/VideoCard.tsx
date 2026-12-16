@@ -17,7 +17,7 @@ import { useVideoPlayer } from '@/contexts/VideoPlayerContext';
 import { useDifficultyProfile } from '@/hooks/use-difficulty-profile';
 import { e2e } from '@/lib/e2e';
 import { ICON_MUTED } from '@/lib/theme-colors';
-import { levelBadgeClass } from '@/lib/level-colors';
+import { levelBgClass } from '@/lib/level-colors';
 import { videoCoverUrl } from '@/lib/video-thumbnail';
 import { ChannelActionsMenu } from './ChannelActionsMenu';
 import { baseCode, type QueueType } from '@langplayer/utils';
@@ -157,7 +157,7 @@ export function VideoCard({ video, layout = 'card', videos, onQueueSelect, queue
             />
           )}
           {levelLabel && level != null && (
-            <View className={`absolute left-1 top-1 rounded px-1 py-0 ${levelBadgeClass(level)}`}>
+            <View className={`absolute left-1 top-1 rounded px-1 py-0 ${levelBgClass(level)}`}>
               <Text className="text-[10px] font-bold text-primary-foreground">{levelLabel}</Text>
             </View>
           )}
@@ -214,7 +214,7 @@ export function VideoCard({ video, layout = 'card', videos, onQueueSelect, queue
           />
         )}
         {levelLabel && level != null && (
-          <View className={`absolute left-2 top-2 rounded px-1.5 py-0.5 ${levelBadgeClass(level)}`}>
+          <View className={`absolute left-2 top-2 rounded px-1.5 py-0.5 ${levelBgClass(level)}`}>
             <Text className="text-xs font-bold text-primary-foreground">{levelLabel}</Text>
           </View>
         )}

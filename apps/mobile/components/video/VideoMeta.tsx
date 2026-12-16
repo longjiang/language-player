@@ -18,6 +18,10 @@ import { useT } from '@/hooks/use-t';
 import { useDifficultyProfile } from '@/hooks/use-difficulty-profile';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { TVShowBadge } from '@/components/video/TVShowBadge';
+import {
+  levelSubtleBgClass,
+  levelSubtleTextClass,
+} from '@/lib/level-colors';
 
 interface VideoMetaProps {
   video: YouTubeVideo;
@@ -124,8 +128,8 @@ export function VideoMeta({ video }: VideoMetaProps) {
 
       <View className="mt-3 flex-row flex-wrap items-center gap-2">
         {level != null && (
-          <View className="rounded-full bg-primary/10 px-3 py-1">
-            <Text className="text-xs font-bold text-primary">
+          <View className={`rounded-full px-3 py-1 ${levelSubtleBgClass(level)}`}>
+            <Text className={`text-xs font-medium ${levelSubtleTextClass(level)}`}>
               {formatNumericLevel(level, primaryScale(l2Lang.code)).short}
             </Text>
           </View>

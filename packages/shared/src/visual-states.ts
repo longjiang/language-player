@@ -40,6 +40,23 @@ export const DESIGN_WORKBENCH_SECTIONS = [
 export type DesignWorkbenchSectionId =
   (typeof DESIGN_WORKBENCH_SECTIONS)[number];
 
+/** Button specimen order for the Workbench Controls section (SPEC-142 Task 7). */
+export const DESIGN_WORKBENCH_BUTTON_VARIANTS = [
+  'default',
+  'destructive',
+  'outline',
+  'secondary',
+  'ghost',
+  'link',
+] as const;
+
+export const DESIGN_WORKBENCH_BUTTON_SIZES = [
+  'xs',
+  'sm',
+  'lg',
+  'icon',
+] as const;
+
 export type VisualStateId =
   | 'saved-word'
   | 'key-term'
@@ -372,11 +389,15 @@ const WEB_LEVEL_SOURCES = {
 
 const MOBILE_LEVEL_SOURCES = {
   solid: [
-    'apps/mobile/lib/level-colors.ts:8-16',
+    'apps/mobile/lib/level-colors.ts:12-20',
     'apps/mobile/components/video/VideoCard.tsx:160,217',
   ],
+  subtle: [
+    'apps/mobile/lib/level-colors.ts:22-65',
+    'apps/mobile/components/video/VideoMeta.tsx:130-135',
+  ],
   pill: [
-    'apps/mobile/lib/level-colors.ts:8-16',
+    'apps/mobile/lib/level-colors.ts:67-69',
     'apps/mobile/components/video/LevelFilter.tsx:52,63',
   ],
   grammar: ['apps/mobile/components/grammar/GrammarRow.tsx:88-91'],
@@ -459,6 +480,23 @@ function mobileLevelPairs(): VisualStatePair[] {
     renderedFontSizePx: 12,
   }));
 
+  const subtle = LEVELS.map<VisualStatePair>((level) => ({
+    id: `level-badge-subtle-mobile-${level}`,
+    state: 'level-badge',
+    label: `Subtle · level ${level} (mobile)`,
+    platform: 'mobile',
+    textSize: 'normal',
+    foreground: token(LEVEL_TEXT_TOKEN[level], `text-level${level}-text`),
+    background: tokenWithAlpha(
+      LEVEL_TOKEN[level],
+      0.1,
+      `bg-level${level}/10`,
+    ),
+    surface: token('background'),
+    sources: MOBILE_LEVEL_SOURCES.subtle,
+    renderedFontSizePx: 12,
+  }));
+
   const pill = LEVELS.map<VisualStatePair>((level) => ({
     id: `level-badge-pill-mobile-${level}`,
     state: 'level-badge',
@@ -485,7 +523,7 @@ function mobileLevelPairs(): VisualStatePair[] {
     renderedFontSizePx: 11,
   };
 
-  return [...solid, ...pill, grammar];
+  return [...solid, ...subtle, ...pill, grammar];
 }
 
 export const VISUAL_STATE_PAIRS: readonly VisualStatePair[] = [

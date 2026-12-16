@@ -3,6 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useT } from '@/hooks/use-t';
 import {
+  READER_DEFAULT_LEADING,
+  readerLeadingPx,
+} from '@/lib/reader-layout';
+import {
   VISUAL_RUBY_SAMPLE,
   VISUAL_SAMPLE_SENTENCES,
 } from '@langplayer/shared';
@@ -33,6 +37,7 @@ export function TypographySection() {
   const t = useT();
   const rootRef = useRef<HTMLDivElement>(null);
   const [metrics, setMetrics] = useState<Record<string, ComputedMetrics>>({});
+  const rubyLeadingPx = readerLeadingPx(0, READER_DEFAULT_LEADING);
 
   const measure = useCallback(() => {
     const root = rootRef.current;
@@ -130,7 +135,7 @@ export function TypographySection() {
               </ruby>
             </p>
             <code className="text-[10px] text-muted-foreground">
-              ja · ruby · reader leading
+              ja · ruby · reader leading {rubyLeadingPx}px
             </code>
           </div>
         </div>

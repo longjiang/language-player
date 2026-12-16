@@ -4,9 +4,9 @@
 
 - **Spec ID**: SPEC-142
 - **Feature**: A systematic diagnosis workflow for visual usability on web and mobile — color contrast and state legibility, typography line spacing, and cross-platform visual consistency — and the two instruments it depends on: an automated token/contrast audit and a dev-only Design Workbench.
-- **Status**: in progress (2026-12-15 — Tasks 1–5 complete; Task 6 optional/deferred remains)
+- **Status**: in progress (2026-12-15 — Tasks 1–5 and 7 complete; Task 6 optional/deferred remains)
 - **Created**: 2026-12-15
-- **Last updated**: 2026-12-15 — decisions recorded (gating, AA thresholds, typography scope, level-badge migration, screenshot regression deferred); Tasks 1–4 complete; Task 5 complete and verified in Brave, Safari 27.0.1, and on the iPad 10; Task 6 optional/deferred
+- **Last updated**: 2026-12-15 — decisions recorded (gating, AA thresholds, typography scope, level-badge migration, screenshot regression deferred); Tasks 1–5 complete; Task 7 (Workbench parity + shared control consistency) complete and verified on web and iPad 10
 - **ROADMAP Phase**: Phase 10 — Brand & Design Polish
 - **Governing decisions**: [ADR-0011](../adr/0011-shared-design-tokens.md) (shared design tokens), [ADR-0003](../adr/0003-no-shared-ui.md) (no shared UI; tokens and logic are shared), [SPEC-046](046-brand-design-primary-color.md) §1.4 (the `highlight` token pair and the "exactly one highlight look" rule)
 - **Related specs**: SPEC-046, SPEC-055, SPEC-056, SPEC-058, SPEC-082
@@ -70,6 +70,11 @@ state, pairing, and class name.
 [post-fix report](../audits/2026-12-15-visual-usability-after.md) shows the same
 55 pairs / 110 checks with **110 pass, 0 fail**, and **0 raw-color pairs**. The
 baseline report above is kept as the historical starting evidence.
+
+**After the Task 7 parity expansion (2026-12-15):** the
+[parity report](../audits/2026-12-15-visual-usability-parity.md) adds the seven
+mobile subtle level-badge pairs: **62 pairs / 124 checks, 124 pass, 0 fail**, and
+**0 raw-color pairs**.
 
 ## Goals
 
@@ -290,12 +295,11 @@ link was checked at `/en/ja/about`; production gating is covered by the
 `design-workbench-gate` unit tests.
 
 **Implementation note**: token states use the real `TokenSpan`, note badges use the
-real `NoteBadge`, and controls use the existing Button/Switch/Tabs primitives. Two
-areas have no extracted production component: level badges are inline markup in the
-video/grammar surfaces (the Workbench uses their production `level*Class` helpers and
-mirrors that markup), and inputs have no shared primitive (the Workbench uses the
-reader search input's production class string, noted in `controls-section.tsx`).
-Extracting those primitives is a possible follow-up, not required for this diagnosis.
+real `NoteBadge`, and controls use the existing Button/Switch/Tabs primitives. Level
+badges are inline markup in the video/grammar surfaces (the Workbench uses their
+production `level*Class` helpers and mirrors that markup). Task 7 later extracted the
+web `Input` primitive (used by the reader search input and the Workbench) and
+switched the tabs specimen to the production `TabbedPanel`.
 The cross-tab theme ping-pong found while verifying this page was fixed
 separately in [SPEC-143](143-cross-tab-theme-sync.md).
 
@@ -343,11 +347,11 @@ screen. Typecheck and unit tests pass.
 
 **Implementation note**: the mobile screen uses `PlainTokenSpan` (the real token
 renderer), `NoteBadge`, the translation inline-markdown renderer,
-`levelBadgeStyle`, `Button`/`Input`/`Switch`, and `TabbedPanel`. The state-label
-mapping moved to `VISUAL_STATE_LABEL_KEYS` in shared, and the shared
-`typography.lineHeightForStep` map was added so the Typography section can show
-the applied px values (Task 5 will wire that map into the Tailwind configs). The
-screen follows `useColorScheme()` and never changes the saved theme.
+`levelBgClass`/`levelSubtle*`/`levelPillClass`, `Button`/`Input`/`Switch`, and
+`TabbedPanel`. The state-label mapping moved to `VISUAL_STATE_LABEL_KEYS` in shared;
+the shared `typography.lineHeightForStep` map and its web/mobile Tailwind wiring
+landed in Task 5. The screen follows `useColorScheme()` and never changes the saved
+theme.
 
 **Goal**: the same specimens on React Native, so the two platforms can be compared
 side by side.
@@ -400,10 +404,10 @@ Brave and mobile on the iPad 10 (both themes); isolated web build check passed.
   card, level filter, video meta, Workbench, and token spans use them.
   `bg-yellow-200/25` and `bg-yellow-200/20` are gone from the saved-word paths;
   selected-token text uses `text-highlight-foreground`.
-- The subtle level-badge variant remains web-only (as scoped by the Task 1
-  matrix); mobile has solid/pill/grammar. The learning-path text palette
-  (`LEVEL_TEXT_HEX_COLORS`) is a separate, non-badge palette and is out of this
-  task's scope.
+- Task 7 extends the subtle level-badge variant to mobile (the Task 1 matrix scoped
+  it web-only) and makes mobile `VideoMeta` use the same subtle tokens. The
+  learning-path text palette (`LEVEL_TEXT_HEX_COLORS`) is a separate, non-badge
+  palette and is out of this task's scope.
 - Added the enforcing AA test in `packages/shared/src/visual-states.test.ts`.
   Shared tests and typecheck pass; the web build check passed.
 - Device note: the app loaded the current bundle via the tracked relaunch, the
@@ -533,6 +537,102 @@ over time. Cross-platform comparison stays structural (sections, token choices),
 pixel-for-pixel. This adds a dependency and device assumptions, so it starts only
 with an approved dependency decision (new ADR per the docs-first workflow).
 
+### Task 7 — Workbench parity and shared control consistency
+
+**Status**: complete (2026-12-15) — the Workbench now shows the same design
+elements and order on both platforms; mobile shares the web control styling and
+the subtle level badge is a real mobile state. Verified in Brave and on the
+iPad 10 (both themes).
+
+**Goal**: both Design Workbenches show the same design elements in the same order,
+and the shared control primitives render consistently across platforms. The web
+controls are the visual reference; mobile aligns to them, except where a platform
+constraint makes a difference unavoidable.
+
+**Deliverables**
+
+- Mobile shows the web-only elements: subtle level badges in Color, Text states,
+  and Controls; Button `xs`/`sm`/`lg`/`icon` size specimens; the same Button variant
+  order; and the same tab component/container treatment.
+- Mobile production uses the subtle level tokens in `VideoMeta` (replacing the
+  primary tint), so the subtle level badge is a real state on both platforms, not
+  just a Workbench specimen. Add the mobile subtle pairs to the shared matrix and
+  audit report.
+- Align shared control styles to web: level-filter pill padding/typography; Button
+  radius, sizes, and destructive/outline/ghost token classes; a real web `Input`
+  primitive (extracted from the reader search input) with mobile `Input` matched to
+  it; mobile `TabbedPanel`/tabs matched to web's pill-tab bar; both Workbenches use
+  `TabbedPanel` for the tabs specimen.
+- Document deliberate platform differences in this spec: the web theme switch vs
+  mobile following the system scheme, hover/focus vs press interaction states,
+  shadow/elevation rendering, and the mobile tab label-adaptation rule.
+
+**Done when**
+
+- Both Workbenches show the same sections, specimens, and order in both themes;
+  the mobile Color audit includes the subtle level pairs.
+- No web-only design element remains in the Workbench unless it is documented here
+  as a deliberate platform difference.
+- The shared control primitives use the same tokens and visual classes on both
+  platforms; new web Input primitive is used by the reader search input and the
+  Workbench.
+- Typecheck, lint, tests, and the Workbench audit report are green; web verified in
+  Brave and mobile on the iPad 10 (light/dark), including key production surfaces
+  touched by the primitive changes.
+
+**Implementation notes (2026-12-15)**
+
+- **Workbench coverage**: mobile Color, Text states, and Controls now include the
+  subtle level badges; both Workbenches show the same Button variants in the shared
+  order (`DESIGN_WORKBENCH_BUTTON_VARIANTS`), the `xs`/`sm`/`lg`/`icon` sizes
+  (`DESIGN_WORKBENCH_BUTTON_SIZES`), the same Inputs, the production `TabbedPanel`
+  for tabs, and the same badges/switches. The ruby specimen label now shows the same
+  `26px` reader leading on both platforms.
+- **Level badges**: mobile `level-colors.ts` exports `levelBgClass`,
+  `levelSubtleBgClass`, `levelSubtleTextClass`, `levelSubtleClass`, and
+  `levelPillClass`; `VideoMeta` now renders the subtle variant with the level
+  tokens instead of the primary tint. The shared matrix gained the seven mobile
+  subtle pairs: **62 pairs / 124 checks** all pass in
+  [the parity report](../audits/2026-12-15-visual-usability-parity.md). Mobile
+  level-filter pills and the Workbench pill use web's `px-3.5 py-1.5 text-sm
+  font-medium` sizing.
+- **Button**: mobile now matches web's base `rounded-lg`, `xs`/`sm`/`lg`/`icon`
+  sizes, `lg` `px-8`, full destructive token in dark mode, `border-input` outline,
+  and no dark-only ghost/outline overrides. `buttonTextClass(variant, size)` keeps
+  existing callers working and gives `xs` a `text-xs` label.
+- **Input**: new `apps/web/src/components/ui/input.tsx` (`h-9 rounded-md border-input
+  bg-background text-sm shadow-sm` with the primary focus ring) is used by the
+  reader search input and the Workbench. Mobile `Input` matches the height, radius,
+  border, text size, weight, and token classes; its default placeholder color is
+  now theme-aware.
+- **Tabs**: mobile `TabbedPanel` now renders the web pill bar (`bg-muted` rounded
+  list, active `bg-background` trigger, inactive muted text, `bg-card`/`border`
+  container); `DictionaryEntryTabs` overrides the container when embedded, and
+  `TranscriptQueuePanel` uses the default divider. Both Workbenches use
+  `TabbedPanel`. Web triggers fill equal width; mobile keeps content-sized triggers
+  so its label-adaptation logic never truncates the active label (documented
+  platform difference).
+- **Deliberate platform differences**: the web Workbench header has a theme switch
+  while mobile follows the system/app color scheme; web uses hover/focus states
+  while mobile uses press (`active:`) states; shadows/elevation remain native
+  per-platform; mobile tab triggers are content-sized for label adaptation.
+- **Verification**: forced typecheck 7/7; ESLint clean on changed web files;
+  26 test files / 268 tests pass (`visual-states.test.ts` now asserts the web and
+  mobile state-variant sets match). Brave LAN-origin Workbench checked in dark and
+  light: Button sizes 32/36/40/44px with matching radii, Inputs 36px/6px with
+  matching light/dark surfaces, `TabbedPanel` container/pill bar, and the
+  solid/subtle/pill badges; no error overlay. iPad 10 checked in the Workbench
+  (both themes), Explore (level-filter pills and cards), and the watch screen's
+  **信息** tab (the subtle `CEFR B1` badge and the new `TabbedPanel` tabs). The
+  original dark theme was restored and the app returned to Explore; the Appium
+  session ended and the server was stopped. No native rebuild. This is a
+  component-only change, so no production build check was required.
+- **Known follow-ups**: the web `Input` primitive is not yet adopted by the other
+  bespoke web `<input>` call sites; mobile `Textarea` has no web counterpart and is
+  not shown in the Workbench; the destructive button's light-mode white-text
+  contrast remains **3.78:1** (unchanged from web, outside the Task 1 matrix; mobile
+  now matches it).
+
 ## States
 
 The Workbench is a static dev page with no API: no loading or error states. Theme
@@ -572,6 +672,12 @@ test pages are unaffected.
 6. **Screenshot regression.** Deferred until the Workbench exists and the failures
    are fixed, at which point it becomes the optional Task 6. Adding the tooling is
    still a new dependency and needs its own decision.
+7. **Control style source and Workbench parity (Task 7).** The web control primitives
+   are the visual reference; mobile aligns its shared controls to them (level pills,
+   Button, Input, TabbedPanel/tabs), except for platform-specific interaction states
+   (hover/focus vs press), shadow/elevation rendering, and the mobile tab
+   label-adaptation rule documented in Task 7. Both Workbenches show the same
+   specimens and order; no design element is web-only unless recorded here.
 
 ## Acceptance criteria (overall)
 
@@ -580,6 +686,9 @@ test pages are unaffected.
 - The contrast test covers the declared matrix and runs with the normal test command.
 - The Design Workbench exists on web and mobile with the same section order, uses real
   components, and displays computed contrast and line-height.
+- Both Workbenches show the same design elements and specimen order; shared
+  controls use the same tokens/classes on both platforms (deliberate platform
+  differences are documented).
 - In a production web build the Workbench route is unreachable (not-found) and its
   About entry is absent; on mobile the screen and entry are absent when `__DEV__` is
   false.

@@ -4,7 +4,7 @@ import { Pressable } from '@/components/ui/pressable';
 import { formatNumericLevel, primaryScale, type ExplorePillSelection } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
 import { e2e } from '@/lib/e2e';
-import { levelBadgeClass } from '@/lib/level-colors';
+import { levelPillClass } from '@/lib/level-colors';
 
 interface LevelFilterProps {
   /** Active content pill: `0` = All, `1`–`7` = level, `'kids'` = Kids.
@@ -36,10 +36,10 @@ export function LevelFilter({ selection, onChange, l2Code }: LevelFilterProps) {
     >
       <Pressable
         onPress={() => onChange(0)}
-        className={`rounded-full px-3 py-1 ${selection === 0 ? 'bg-primary' : 'bg-muted'}`}
+        className={`rounded-full px-3.5 py-1.5 ${selection === 0 ? 'bg-primary' : 'bg-muted'}`}
         {...e2e('level-filter-all')}
       >
-        <Text className={`text-sm font-bold ${selection === 0 ? 'text-primary-foreground' : 'text-muted-foreground'}`}>
+        <Text className={`text-sm font-medium ${selection === 0 ? 'text-primary-foreground' : 'text-muted-foreground'}`}>
           {t('filter.all')}
         </Text>
       </Pressable>
@@ -49,10 +49,10 @@ export function LevelFilter({ selection, onChange, l2Code }: LevelFilterProps) {
           <Pressable
             key={l}
             onPress={() => onChange(l)}
-            className={`rounded-full px-3 py-1 ${active ? levelBadgeClass(l) : 'bg-muted'}`}
+            className={`rounded-full px-3.5 py-1.5 ${active ? levelPillClass(l) : 'bg-muted'}`}
             {...e2e(`level-filter-${l}`)}
           >
-            <Text className={`text-sm font-bold ${active ? 'text-primary-foreground' : 'text-muted-foreground'}`}>
+            <Text className={`text-sm font-medium ${active ? 'text-primary-foreground' : 'text-muted-foreground'}`}>
               {labels[i]}
             </Text>
           </Pressable>
@@ -60,10 +60,10 @@ export function LevelFilter({ selection, onChange, l2Code }: LevelFilterProps) {
       })}
       <Pressable
         onPress={() => onChange('kids')}
-        className={`rounded-full px-3 py-1 ${selection === 'kids' ? levelBadgeClass(1) : 'bg-muted'}`}
+        className={`rounded-full px-3.5 py-1.5 ${selection === 'kids' ? levelPillClass(1) : 'bg-muted'}`}
         {...e2e('level-filter-kids')}
       >
-        <Text className={`text-sm font-bold ${selection === 'kids' ? 'text-primary-foreground' : 'text-muted-foreground'}`}>
+        <Text className={`text-sm font-medium ${selection === 'kids' ? 'text-primary-foreground' : 'text-muted-foreground'}`}>
           {t('filter.kids')}
         </Text>
       </Pressable>
