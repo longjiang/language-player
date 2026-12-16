@@ -443,7 +443,33 @@ saved-word migration is involved.
 
 **Store record:** App Store Connect app ID `6520385296` · bundle ID
 `ca.zerotohero.go` · full build/QA/upload details in [SPEC-048 § 3](../specs/048-mobile-release-plan.md) ·
-**last upload:** 3.23.0 build 49 → App Store Connect / TestFlight, **internal
+**last upload:** 3.23.1 build 50 → App Store Connect / TestFlight, **internal
+testing only** (uploaded 2026-12-16 from `964159f16` — ten fixes since b49:
+reader page translations recover across navigation and temporary failures,
+aligned translations use shared highlight colors, source text stays steady
+while tokens load with reserved mobile translation space, PDF transcriptions
+are cached with a stable device identity, emphasized reader text requests
+italic faces on iOS, mobile reader controls are centered below the status bar,
+dictionary level badges and save icons follow the subtle theme palette,
+saved-word glosses use translated context for a unique sense, review limits
+are not reset by startup or stale saves, and web settings/theme sync stays
+consistent across tabs; Spanish reader correction cases documented; ruby-text
+native source updated for italic faces; patch bump from 3.23.0; native projects
+reused from b49 with `Info.plist` and `android/app/build.gradle` synced to
+3.23.1 (50) — no prebuild or `pod install`) ·
+**b50 tester note:** en-CA and en-US `betaBuildLocalizations.whatsNew` set and
+read back through the App Store Connect API (2026-12-16, 1387 chars each, sha256
+`5a4129fa…`, byte-identical); normal release-note copy covering the reader,
+dictionary, settings and italic-text fixes and what to test — no "internal-only"
+wording (verified against both ASC readbacks; the scope is recorded here and in
+the ledger) ·
+**internal-only release:** b43, b44, b45, b46, b47, b48, b49 and b50 were **not**
+added to the external group *Language Player Public Testers* and have **no**
+Beta App Review submissions (all `externalBuildState = READY_FOR_BETA_SUBMISSION`);
+internal testers get them automatically through *Zero to Hero Internal Testers*
+(`internalBuildState = IN_BETA_TESTING`). Do not POST an external relationship
+or submit a beta review for an internal-only build ·
+**previous uploads:** 3.23.0 build 49 → App Store Connect / TestFlight, **internal
 testing only** (uploaded 2026-12-15 from `c3ca733d2` — SPEC-142 visual-usability
 work: semantic-token AA contrast across saved-word, key-term, selected-token,
 muted/translation, note-badge and level-badge states in both themes; saved
@@ -462,13 +488,7 @@ read back through the App Store Connect API (2026-12-15, 1876 chars each, sha256
 states, level palette/filter pills, typography/controls, tokenized line pitch
 and web tab sync — no "internal-only" wording (verified against both ASC
 readbacks; the scope is recorded here and in the ledger) ·
-**internal-only release:** b43, b44, b45, b46, b47, b48 and b49 were **not**
-added to the external group *Language Player Public Testers* and have **no**
-Beta App Review submissions (all `externalBuildState = READY_FOR_BETA_SUBMISSION`);
-internal testers get them automatically through *Zero to Hero Internal Testers*
-(`internalBuildState = IN_BETA_TESTING`). Do not POST an external relationship
-or submit a beta review for an internal-only build ·
-**previous uploads:** 3.22.0 build 48 → App Store Connect / TestFlight, **internal
+3.22.0 build 48 → App Store Connect / TestFlight, **internal
 testing only** (uploaded 2026-12-15 from `b7ae8decf` — code commit `712172d35`:
 the PDF reader's right-side thumbnails sidebar is replaced by a bottom page
 carousel toggled by Show pages, with the current page highlighted and centered
@@ -681,9 +701,9 @@ was the public link's build until then. Internal testers also have b42
 Internal Testers* has `hasAccessToAllBuilds = true`, so it includes every build
 automatically and ASC rejects an explicit add with `422`). 3.19.1 build 43,
 3.19.2 build 44, 3.20.0 build 45, 3.21.0 build 46, 3.21.1 build 47, 3.22.0
-build 48 and 3.23.0 build 49 are internal-only — not in the external group and
-not submitted to Beta App Review (checked 2026-12-15 20:25 PT) — so they do not
-affect the public link ·
+build 48, 3.23.0 build 49 and 3.23.1 build 50 are internal-only — not in the
+external group and not submitted to Beta App Review (checked 2026-12-16) — so
+they do not affect the public link ·
 **live:** 3.7.3 build 28 is `READY_FOR_SALE` (checked 2026-11-08;
 `upload.mjs appstore status` lists it alongside 3.7.0). Its binary is the
 2026-10-05 upload, so everything merged after `c44aafd2` is *not* in it. All
@@ -691,8 +711,8 @@ later versions are TestFlight-only: 3.16.2 (b39) was submitted for App Store
 review and REJECTED (see above), and no later App Store version has been
 submitted — 3.8.0 (b29) through 3.16.2 (b39), 3.17.0 (b40), 3.18.0 (b41) and
 the external-beta 3.19.0 (b42), plus internal-only builds 3.19.1 (b43), 3.19.2
-(b44, rebuild), 3.20.0 (b45), 3.21.0 (b46), 3.21.1 (b47), 3.22.0 (b48) and
-3.23.0 (b49).
+(b44, rebuild), 3.20.0 (b45), 3.21.0 (b46), 3.21.1 (b47), 3.22.0 (b48),
+3.23.0 (b49) and 3.23.1 (b50).
 3.7.0 build 25 was approved earlier (checked 2026-10-01; submitted 2026-09-25,
 review submission `6b81745f`, release type `AFTER_APPROVAL`). Note 3.5.0–3.6.2
 and 3.7.1 (b26), 3.7.2 (b27), 3.8.0 (b29), 3.9.0 (b30), 3.10.0 (b31) and
