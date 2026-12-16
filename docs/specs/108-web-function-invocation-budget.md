@@ -11,6 +11,7 @@
 - **Created**: 2026-10-27
 - **ROADMAP Phase**: Cross-cutting (deployment & infrastructure)
 - **See also**:
+  - [SPEC-144 — Netlify Edge Function invocation budget](144-netlify-edge-invocation-budget.md) — separate team middleware allowance and measurement plan
   - [ARCH-029 — Production Deployment Runbook](../arch/029-production-deployment-runbook.md) — the Netlify sites, `netlify.toml`, deploy and verify
   - [ADR-0046 — China-blocked third-party hosts](../adr/0046-china-blocked-third-party-hosts.md) — why thumbnails and audio are relayed same-origin (constrains Phase 1)
   - [SPEC-071 — Classic Route Redirect Adapter](071-classic-route-redirect-adapter.md) — the `lp_legacy` cookie proxy in `netlify.toml`
