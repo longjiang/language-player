@@ -30,6 +30,7 @@ import type { TokenCache } from '@langplayer/shared';
 import { enqueueLookupWords, getCachedEntries } from '@/lib/dictionary-cache';
 import { enqueueLemmatize, lemmatizeCache, lemmatizeInflight } from '@/lib/lemmatize-queue';
 import { isSeparatorToken, karaokeWordWeight } from '@/lib/tokenized-text-helpers';
+import { isRubyTokenizedMode, tokenizedLineHeightStyle } from '@/lib/tokenized-line-height';
 import { addExtraForm } from '@/hooks/use-inflected-search-terms';
 import {
   isPhoneticsEligible,
@@ -344,13 +345,25 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
   const zoomRem = ZOOM_TO_REM[settingsTokenizedText.zoom] ?? 1;
   const effectiveScale = inline || inheritSize ? 0 : (textScale ?? 1) * zoomRem;
   const effectiveLeading = leading ?? settingsTokenizedText.leading ?? 1.625;
-  // Unitless line-height so it scales with whatever font size applies
-  // (inline rem size, or the parent's size for inheritSize).
+  // SPEC-142 Task 11: ruby-mode blocks reserve the reading band on every line
+  // (uniform pitch across lines, scripts, browsers and devices). The block
+  // line height is derived from the shared formula; non-inherit blocks get an
+  // exact rounded px pitch matching mobile, while inheritSize headings use an
+  // em-based expression because the parent's font size is not known here.
+  const rubyTokenizedMode = isRubyTokenizedMode(
+    l2Code,
+    getL2(l2Code).tokenSpan.phonetics.show,
+    phonetics === false,
+  );
   const textStyle = inline
     ? undefined
     : {
         ...(effectiveScale ? { fontSize: `${effectiveScale}rem` } : {}),
-        lineHeight: String(effectiveLeading),
+        lineHeight: tokenizedLineHeightStyle(
+          effectiveScale > 0 ? 16 * effectiveScale : null,
+          effectiveLeading,
+          rubyTokenizedMode,
+        ),
       };
   const [rawTokens, setTokens] = useState<LemmatizedToken[]>(preloadedTokens ?? []);
   const tokens = useMemo(() => splitFootnotes(rawTokens), [rawTokens]);

@@ -6,10 +6,11 @@
 - **Type**: as-built + reference
 - **Status**: accepted
 - **Created**: 2026-08-16
-- **Last Updated**: 2026-09-04 (tap mapping — character hit-test, not boundary;
-  Android line-grid units; span-free plain runs; reading-less word-run color
-  parity + offset-based taps; serif exception; Android baseline pin — one
-  baseline per line)
+- **Last Updated**: 2026-12-15 (line-pitch normalization with web — SPEC-142
+  Task 11; iOS paragraph pin compensation; shared ruby-layout maths); 2026-09-04
+  (tap mapping — character hit-test, not boundary; Android line-grid units;
+  span-free plain runs; reading-less word-run color parity + offset-based taps;
+  serif exception; Android baseline pin — one baseline per line)
 - **ROADMAP Phase**: Cross-cutting (mobile rendering)
 - **Scope**: Mobile (`apps/mobile/modules/ruby-text`, `apps/mobile/components/RubyText.tsx`, `apps/mobile/components/TokenizedText.tsx`)
 - **See also**:
@@ -240,14 +241,20 @@ layout.
   position) matches web's per-kanji `<ruby>` closely but not identically;
   visual drift is expected.
 
-### Line box model (2026-08-23 audit — supersedes all earlier line-box notes)
+### Line box model (2026-08-23 audit; updated 2026-12-15 — supersedes all earlier line-box notes)
 
-**CSS parity: the ruby line box GROWS to include the annotation.** A ruby
-line is the base line box (`fontSize × leading`) PLUS the reading band
-(reading glyph body + gap) above it; browsers never keep a ruby line at
-`fontSize × leading` and let the reading overlap the previous line. The
-earlier tuning history chased a "floats in the leading" model that browsers
-do not implement:
+**Line pitch is explicit, not browser-dependent (updated 2026-12-15 —
+SPEC-142 Task 11).** A ruby line is the base line box (`fontSize × leading`)
+PLUS the reading band (reading glyph body + gap) above it. Browser-native ruby
+line-box growth is not a reliable way to get that band: at 16px × 1.625 Safari
+grew ruby lines by itself from 27.8px (ja) to 34.7px (zh/yue/hi) depending on
+script, while Chromium kept the root `line-height` at 26px and let readings
+crowd the line above. Web now writes the same explicit pitch the mobile
+renderer pins (ruby `linePitch = baseLeading + readingBand`; base leading
+otherwise), so Brave, Safari and the iPad render identical pitches (39px ruby /
+26px non-ruby at the default).
+
+The earlier tuning history chased other formulas:
 
 | Commit | Box pinned to | Result |
 |---|---|---|
@@ -256,8 +263,10 @@ do not implement:
 | `a7d1bbca` | `baseLeading − round(readingSize × 0.7)` | **the overlap bug**: box is ~0.5 × readingSize shorter than the reading's glyph body (≈1.2 × readingSize), so readings poke into the line above in every ruby language |
 | `519a1e0e` | grid/pin divergence | translation column drifted off the render |
 
-Today (single source of truth, `apps/mobile/lib/ruby-layout.ts` →
-`computeRubyLayout()`):
+Today (single source of truth: the shared maths live in
+`packages/utils/src/ruby-layout.ts`; mobile `apps/mobile/lib/ruby-layout.ts` →
+`computeRubyLayout()` and web `apps/web/src/lib/tokenized-line-height.ts` consume
+them):
 
 - `readingBand = round(readingSize × 1.2) + RUBY_READING_GAP` — the reading's
   full glyph height (ascender + descender ≈ 1.2 em) + the target gap.
@@ -267,9 +276,31 @@ Today (single source of truth, `apps/mobile/lib/ruby-layout.ts` →
 - Ruby mode itself requires a phonetics-eligible language
   (`isPhoneticsEligible(l2Code)`); a suppressed language has no readings, so it
   uses `baseLeading` and reserves no reading band.
-- The native paragraph pins `min = max = linePitch`; the JS measuring text,
-  the plain/loading fallback, and the line grid all use the same `linePitch`
-  (no pin/grid divergence — `gridLineHeight` == the pin).
+- The native paragraph pins `min = max = nativePin`. On **iOS**,
+  `nativePin = linePitch + 2` (`nativeRubyLinePin()` in
+  `apps/mobile/lib/native-ruby-line-pin.ts`): TextKit lays ruby paragraph lines
+  out `rubyBaseTextOffset` (2px) shorter than the requested pin, so a pin of 39
+  rendered a line-grid pitch of 37 and a pin of 41 rendered 39 (pin 26 → 24 on
+  the same iPad 10 console capture, 2026-12-15). Android's `LineHeightSpan` pin
+  already lands on the requested height and receives the raw `linePitch`. The
+  JS measuring text, the plain/loading fallback, and the line grid all use
+  `linePitch`; with the iOS compensation the native line grid reports
+  `linePitch` too (`gridLineHeight` == the rendered pitch: e.g. 39px at
+  16px × 1.625, 57px at 24px, 48px at 20px).
+- **Web** emits the same `linePitch` as an explicit `line-height` on
+  block-level `TokenizedText`: exact rounded px for normal blocks, an
+  equivalent em+px `calc` for `inheritSize` headings (subject to sub-pixel
+  difference from the rounded px pitch), and the rounded base leading when ruby
+  is off or the language is phonetics-suppressed. Ruby mode is gated on
+  `isPhoneticsEligible(l2Code)` + `phonetics.show === 'ruby'`, so `word`/off
+  reserve nothing. The pitch is applied to loading/plain states too. Korean
+  byeonggi/Hanja annotation spans use `leading-none`; their inherited 39px
+  line-height on an 8.8px inline box otherwise inflated Korean lines to 41px.
+  Each web pagination mirror (notes/web reader, EPUB, PDF, tokenizer cards)
+  receives the same ruby pitch via `measureRubyLineHeightRatio`; the old EPUB
+  `measure-ruby-all` (`leading-[2.25]`) / `measure-ruby-hard` (`leading-[2]`)
+  estimates were removed, and each reader's `measureNonce` includes ruby mode
+  and leading.
 - The line grid is measured on the **TextKit 2 replica** — the live engine
   (confirmed `textKit="2"` 2026-08-23). Earlier tuning used a TextKit 2
   in-memory measurement while the code was being switched to a TextKit 1
@@ -419,6 +450,12 @@ whose family change reflows lines through the same measuring pipeline.
 - Diagnostics dict: `line0` (same numbers via
   `getParagraphDiagnosticsForTag`).
 - Android native: `line-grid-android` (its own live layout).
+- **Line-pitch audit (2026-12-15, SPEC-142 Task 11):** long-sample tokenizer
+  cards in Brave, Safari and on the iPad 10. Native `line-grid-tk2` showed
+  37px at pin 39 / 39px at pin 41 (leading to the iOS +2 compensation); after
+  the fix ruby body grids are 39px and ruby heading grids 57px (24px) / 48px
+  (20px). Web cards compute and render 39px (ruby) / 26px (non-ruby) in both
+  browsers; Safari ruby-off measures 26px with no `<rt>`.
 - **Furigana↔base gap (tuned 2026-08-23):** the readings rendered ~2px too high
   (gap too wide) on zh/yue/ru/ar. `rubyBaseTextOffset` is now `+2`, which
   raises the base toward the Core Text ruby annotation and closes the gap

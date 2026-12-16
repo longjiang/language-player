@@ -80,6 +80,12 @@ Source of truth: `POPULAR_L2S` in `packages/shared/src/language-data.ts`
 > card with a 240px minimum and the normal card height as the maximum; long
 > samples retain the normal card height.
 >
+> **Line-spacing verification (2026-12-15, SPEC-142 Task 11):** the long-sample
+> tokenizer cards are also the cross-browser/device fixture for long tokenized
+> text line pitch (ruby-on vs ruby-off). That task normalizes the production
+> `TokenizedText`/reader measurement and uses this page's existing long-sample
+> toggle; it adds no new controls or test page.
+>
 > **Sample-content travel image (2026-08-31):** every POPULAR_L2S sample
 > (`short` and `long`) now begins its first paragraph with an inline
 > `![travel](/travel.png)` markdown image. The asset is added to both apps:

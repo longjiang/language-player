@@ -31,6 +31,11 @@ import {
 } from '@/components/reader/shared-reader-styles';
 import { translationFontSizeRem } from '@/lib/reader-text-size';
 import { READER_DEFAULT_LEADING, readerLeadingPx } from '@/lib/reader-layout';
+import {
+  isRubyTokenizedMode,
+  measureBlockBaseFontPx,
+  measureRubyLineHeightRatio,
+} from '@/lib/tokenized-line-height';
 import { type ReaderBlock, type TextBlock, parseMarkdown } from '@/lib/parse-markdown';
 import { log, logwarn } from '@/lib/logger';
 import { Loader2 } from 'lucide-react';
@@ -139,11 +144,10 @@ export function TokenizerLanguageCard({
     setLiveSplit((prev) => (Math.abs(prev - persistedSplit) < 0.001 ? prev : persistedSplit));
   }, [persistedSplit]);
 
-  const readerLeading = readerLeadingPx(
-    tokenizedText.zoom,
-    tokenizedText.leading ?? READER_DEFAULT_LEADING,
-  );
-  const measureNonce = `${textZoom}:${tokenizedText.leading ?? 1.625}:${showTranslation ? 1 : 0}:${appliedSplit}:${tokenizedText.translationSize}`;
+  const measureLeading = tokenizedText.leading ?? READER_DEFAULT_LEADING;
+  const readerLeading = readerLeadingPx(tokenizedText.zoom, measureLeading);
+  const rubyTokenizedMode = isRubyTokenizedMode(code, getL2(code).tokenSpan.phonetics.show);
+  const measureNonce = `${textZoom}:${measureLeading}:${showTranslation ? 1 : 0}:${appliedSplit}:${tokenizedText.translationSize}:${rubyTokenizedMode ? 1 : 0}`;
 
   const l2 = { code };
   const ctx: Partial<SavedWordContext> = { textTitle: t('title.tokenizer_test') };
@@ -208,13 +212,17 @@ export function TokenizerLanguageCard({
               sideBySideGapPx={readerLeading}
               loading={showTranslation && !rctx.translation}
             >
-              <Tag className={blockClass(tb)}>
+              <Tag
+                className={blockClass(tb)}
+                style={tb.type === 'heading' ? { zoom: textZoom } : undefined}
+              >
                 <TokenizedText
                   text={tb.text}
                   l2Code={code}
                   context={ctx}
                   tokens={rctx.tokens}
                   formats={tb.formats}
+                  inheritSize={tb.type === 'heading'}
                   deferTokenization
                   selectionDictionary
                   onTokenHover={onTokenHover}
@@ -241,6 +249,14 @@ export function TokenizerLanguageCard({
       const tb = item.block as TextBlock;
       const Tag = blockTag(tb);
       const lines = Math.max(1, Math.ceil(tb.text.length / 50));
+      // Mirror the visible block's ruby line pitch (SPEC-142 Task 11): the
+      // hidden mirror is plain text, so it must be told the pitch explicitly.
+      const measureRubyRatio = measureRubyLineHeightRatio(
+        measureBlockBaseFontPx(tb),
+        textZoom,
+        measureLeading,
+        rubyTokenizedMode,
+      );
       return (
         <div key={item.key} className="mb-4 flex items-start gap-3">
           <div
@@ -248,7 +264,13 @@ export function TokenizerLanguageCard({
             style={{ '--reader-side-gap': `${readerLeading}px` } as React.CSSProperties}
           >
             <div className="flex-[3] min-w-0">
-              <Tag className={blockClass(tb)} style={{ zoom: textZoom }}>
+              <Tag
+                className={blockClass(tb)}
+                style={{
+                  zoom: textZoom,
+                  ...(measureRubyRatio != null ? { lineHeight: measureRubyRatio } : undefined),
+                }}
+              >
                 {tb.text}
               </Tag>
             </div>
@@ -274,7 +296,7 @@ export function TokenizerLanguageCard({
         </div>
       );
     },
-    [showTranslation, textZoom, tokenizedText.translationSize, readerLeading],
+    [showTranslation, textZoom, tokenizedText.translationSize, tokenizedText.leading, readerLeading, measureLeading, rubyTokenizedMode],
   );
 
   return (

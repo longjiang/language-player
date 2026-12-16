@@ -15,6 +15,11 @@ import { blockClass, blockTag, translationClass } from '@/components/reader/shar
 import { ReaderTextBlock, ReaderMarkdownBlock } from '@/components/reader/reader-block';
 import { translationFontSizeRem } from '@/lib/reader-text-size';
 import { READER_DEFAULT_LEADING, readerLeadingPx } from '@/lib/reader-layout';
+import {
+  isRubyTokenizedMode,
+  measureBlockBaseFontPx,
+  measureRubyLineHeightRatio,
+} from '@/lib/tokenized-line-height';
 import { ZoomableImage } from '@/components/reader/zoomable-image';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { OCR_RERECOGNIZE_LIMIT, type LemmatizedToken, type SavedWordContext } from '@langplayer/shared';
@@ -82,9 +87,12 @@ export function PdfReaderPanel({
   const t = useT();
   const { display, tokenizedText, updateDisplay, getL2 } = useSettingsContext();
   // Translation lines are PER-L2 (`l2[code].display.translation`).
-  const showTranslation = getL2(l2.code).display.translation;
+  const l2Settings = getL2(l2.code);
+  const showTranslation = l2Settings.display.translation;
   const textZoom = useTextScale();
-  const readerLeading = readerLeadingPx(tokenizedText.zoom, tokenizedText.leading ?? READER_DEFAULT_LEADING);
+  const measureLeading = tokenizedText.leading ?? READER_DEFAULT_LEADING;
+  const readerLeading = readerLeadingPx(tokenizedText.zoom, measureLeading);
+  const rubyTokenizedMode = isRubyTokenizedMode(l2.code, l2Settings.tokenSpan.phonetics.show);
 
   // Translation splitter — same live-split/persist pattern as the other
   // readers (epub-reader-panel, reader-panel). The PDF reader now shares the
@@ -101,7 +109,7 @@ export function PdfReaderPanel({
     setLiveSplit((prev) => (Math.abs(prev - persistedSplit) < 0.001 ? prev : persistedSplit));
   }, [persistedSplit]);
 
-  const measureNonce = `${textZoom}:${showTranslation ? 1 : 0}:${persistedSplit}:${tokenizedText.translationSize}`;
+  const measureNonce = `${textZoom}:${measureLeading}:${showTranslation ? 1 : 0}:${persistedSplit}:${tokenizedText.translationSize}:${rubyTokenizedMode ? 1 : 0}`;
 
   /** page number (1-based) → rendered thumbnail data URL. */
   const [thumbs, setThumbs] = useState<Record<number, string>>({});
@@ -310,6 +318,14 @@ export function PdfReaderPanel({
     const Tag = blockTag(tb);
     const lines = Math.max(1, Math.ceil(tb.text.length / 50));
     const trFontSize = translationFontSizeRem(tb, textZoom, tokenizedText.translationSize);
+    // Mirror the visible block's ruby line pitch (SPEC-142 Task 11): the
+    // hidden mirror is plain text, so it must be told the pitch explicitly.
+    const measureRubyRatio = measureRubyLineHeightRatio(
+      measureBlockBaseFontPx(tb),
+      textZoom,
+      measureLeading,
+      rubyTokenizedMode,
+    );
     return (
       <div key={`m-${index}`} className="mb-4 flex items-start gap-3">
         <div
@@ -317,7 +333,15 @@ export function PdfReaderPanel({
           style={{ '--reader-side-gap': `${readerLeading}px` } as CSSProperties}
         >
           <div className="flex-[3] min-w-0">
-            <Tag className={blockClass(tb)} style={{ zoom: textZoom }}>{tb.text}</Tag>
+            <Tag
+              className={blockClass(tb)}
+              style={{
+                zoom: textZoom,
+                ...(measureRubyRatio != null ? { lineHeight: measureRubyRatio } : undefined),
+              }}
+            >
+              {tb.text}
+            </Tag>
           </div>
           {showTranslation && (
             <div className={`flex-[2] min-w-0 pt-1 md:pt-0 ${translationClass(tb)}`} style={{ fontSize: `${trFontSize}rem` }}>
@@ -335,7 +359,7 @@ export function PdfReaderPanel({
         />
       </div>
     );
-  }, [showTranslation, textZoom, readerLeading, tokenizedText.translationSize]);
+  }, [showTranslation, textZoom, readerLeading, tokenizedText.translationSize, tokenizedText.leading, measureLeading, rubyTokenizedMode]);
 
   /** A single page thumbnail tile in the bottom carousel (current page
    *  highlighted). */

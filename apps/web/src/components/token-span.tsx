@@ -405,7 +405,7 @@ export const TokenSpan: React.FC<TokenSpanProps> = ({
 
   // ── Byeonggi node: small muted text, same size as furigana <rt>, no brackets ──
   const byeonggiNode = (byeonggiText && !blankWord) ? (
-    <span className="text-[0.55em] text-muted-foreground/70 font-normal select-none">
+    <span className="text-[0.55em] text-muted-foreground/70 font-normal select-none leading-none">
       {byeonggiText}
     </span>
   ) : null;

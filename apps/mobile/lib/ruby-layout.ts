@@ -7,7 +7,11 @@ import { useMemo } from 'react';
 import { Platform } from 'react-native';
 import { useColorScheme } from 'nativewind';
 import { glyphScript } from '@langplayer/shared';
-import { isPhoneticsEligible } from '@langplayer/utils';
+import {
+  RUBY_READING_GAP,
+  computeRubyLineMetrics,
+  isPhoneticsEligible,
+} from '@langplayer/utils';
 import { semanticColorsForMobile } from '@langplayer/shared';
 import { isNativeRubyActive, isNativeRubyParagraphActive } from '@/components/RubyText';
 
@@ -75,15 +79,6 @@ export const RTL_L2S = new Set(['ar', 'fa', 'he', 'ur', 'sd', 'ps', 'dv']);
  *    gap lands back at ~2px.
  *  - Android per-token canvas anchors the reading baseline 2dp above the base
  *    glyphs' top edge in RubyTextView.kt. */
-export const RUBY_READING_GAP = 2;
-
-/** Reading glyph body in em — ascender + descender of a typical reading font
- *  (~0.97em ascent + ~0.24em descent for SF/Roboto Latin; kana/CJK fonts are
- *  smaller). Used to reserve the reading's FULL glyph height in the line box,
- *  not just its nominal point size — reserving less is what made readings
- *  poke into the line above (see ARCH-030). */
-export const RUBY_READING_BODY_FACTOR = 1.2;
-
 /**
  * Resolved theme colors for the native ruby renderer. These mirror the
  * NativeWind classes used by the View fallback (text-foreground,
@@ -122,12 +117,11 @@ export interface RubyLayout {
    *  the space CSS `rt` occupies inside a ruby line box. */
   readingBand: number;
   /** Uniform line pitch of the rendered paragraph in ruby mode:
-   *  `baseLeading + readingBand` (CSS parity — a ruby line box is the base
-   *  line box plus the annotation above it; the browser GROWS the line box to
-   *  fit the reading rather than keeping `fontSize × leading` and letting the
-   *  annotation overlap the previous line). `baseLeading` otherwise. Every
-   *  line — ruby or not — uses this pitch so the grid stays uniform, which is
-   *  what the reader's translation column baseline-aligns to. */
+   *  `baseLeading + readingBand` (the reading band is reserved above the
+   *  base line; shared with web via `computeRubyLineMetrics` in
+   *  @langplayer/utils). `baseLeading` otherwise. Every line — ruby or not —
+   *  uses this pitch so the grid stays uniform, which is what the reader's
+   *  translation column baseline-aligns to. */
   linePitch: number;
 }
 
@@ -144,7 +138,6 @@ export function computeRubyLayout(
 ): RubyLayout {
   const isRtl = RTL_L2S.has(l2Code);
   const tokenFontSize = input.fontSize;
-  const readingSize = Math.max(8, Math.round(tokenFontSize * 0.55));
   const baseLeading = input.lineHeight ?? tokenFontSize;
   const halfLeading = Math.round((baseLeading - tokenFontSize) / 2);
   const rubyPull = Math.max(0, halfLeading - RUBY_READING_GAP);
@@ -153,16 +146,16 @@ export function computeRubyLayout(
   const isRubyMode = input.showPhonetics
     && isPhoneticsEligible(l2Code)
     && input.phoneticsShow === 'ruby';
-  const readingBand = Math.round(readingSize * RUBY_READING_BODY_FACTOR) + RUBY_READING_GAP;
+  const metrics = computeRubyLineMetrics(tokenFontSize, baseLeading);
   return {
     isRtl,
     tokenFontSize,
-    readingSize,
+    readingSize: metrics.readingSize,
     baseLeading,
     halfLeading,
     rubyPull,
     isRubyMode,
-    readingBand,
-    linePitch: isRubyMode ? baseLeading + readingBand : baseLeading,
+    readingBand: metrics.readingBand,
+    linePitch: isRubyMode ? metrics.rubyPitch : baseLeading,
   };
 }

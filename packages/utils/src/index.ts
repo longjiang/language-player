@@ -30,6 +30,18 @@ export {
 } from './settings-diagnostics';
 export type { KeyValueStorage, SettingsDiagEvent } from './settings-diagnostics';
 export { languageNameFromCode, baseCode, isRTL, getLanguageDirection, isPhoneticsEligible } from './language';
+export {
+  RUBY_READING_GAP,
+  RUBY_READING_BODY_FACTOR,
+  RUBY_READING_SIZE_FACTOR,
+  RUBY_MIN_READING_SIZE,
+  computeRubyLineMetrics,
+  rubyBaseLeading,
+  rubyReadingSize,
+  rubyReadingBand,
+  rubyLinePitch,
+} from './ruby-layout';
+export type { RubyLineMetrics } from './ruby-layout';
 export { levelFromHours, hoursFromLevel } from './difficulty';
 export { cn } from './cn';
 export { glyphEms, isWideGlyph } from './glyph-width';

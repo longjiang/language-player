@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import type { LemmatizedToken, SavedWordContext } from '@langplayer/shared';
-import { isPhoneticsEligible } from '@langplayer/utils';
 import {
   ACTION_TRIGGER_SIZE_PX,
   actionTriggerBoxPx,
@@ -15,6 +14,11 @@ import { useSettingsContext } from '@/providers/settings-provider';
 import { ReaderTextBlock, ReaderMarkdownBlock } from '@/components/reader/reader-block';
 import { translationFontSizeRem } from '@/lib/reader-text-size';
 import { READER_DEFAULT_LEADING, readerHorizontalPadding, readerLeadingPx } from '@/lib/reader-layout';
+import {
+  isRubyTokenizedMode,
+  measureBlockBaseFontPx,
+  measureRubyLineHeightRatio,
+} from '@/lib/tokenized-line-height';
 import {
   blockTag,
   blockClass,
@@ -128,26 +132,19 @@ export function EpubReaderPanel({
 }: EpubReaderPanelProps) {
   const { display, getL2, tokenizedText, updateDisplay } = useSettingsContext();
   // Translation lines are PER-L2 (`l2[code].display.translation`).
-  const showTranslation = getL2(l2.code).display.translation;
+  const l2Settings = getL2(l2.code);
+  const showTranslation = l2Settings.display.translation;
   // User's text-size setting (Settings → Display → Text Size) as a CSS zoom
   // factor. Applied to blocks so headings keep their relative sizes.
   const textZoom = useTextScale();
-  const readerLeading = readerLeadingPx(
-    tokenizedText.zoom,
-    tokenizedText.leading ?? READER_DEFAULT_LEADING,
-  );
-  const readerPadding = readerHorizontalPadding(
-    tokenizedText.zoom,
-    tokenizedText.leading ?? READER_DEFAULT_LEADING,
-  );
-  // Ruby/furigana/pinyin estimate for pagination: when phonetics are shown
-  // above words, every annotated line is taller than the raw text line.
-  const phonetics = getL2(l2.code).tokenSpan.phonetics;
-  const phoneticsEstimate = isPhoneticsEligible(l2.code) && phonetics.show === 'ruby'
-    ? (phonetics.conditions === 'always' ? 'measure-ruby-all' : 'measure-ruby-hard')
-    : '';
+  const measureLeading = tokenizedText.leading ?? READER_DEFAULT_LEADING;
+  const readerLeading = readerLeadingPx(tokenizedText.zoom, measureLeading);
+  const readerPadding = readerHorizontalPadding(tokenizedText.zoom, measureLeading);
+  // Ruby/furigana/pinyin lines reserve the shared reading band (SPEC-142
+  // Task 11); the hidden plain-text mirror gets the same pitch explicitly.
+  const rubyTokenizedMode = isRubyTokenizedMode(l2.code, l2Settings.tokenSpan.phonetics.show);
   // Re-measure page breaks whenever a display setting that changes rendered
-  // block heights changes (text scale, translation column, ruby estimate).
+  // block heights changes (text scale, translation column, ruby pitch).
   const persistedSplit = display.translationSplit;
   // Splitter live state — the row re-splits immediately while dragging (no
   // persistence, no re-pagination); the final ratio is committed on release.
@@ -162,7 +159,7 @@ export function EpubReaderPanel({
     setLiveSplit((prev) => (Math.abs(prev - persistedSplit) < 0.001 ? prev : persistedSplit));
   }, [persistedSplit]);
 
-  const measureNonce = `${textZoom}:${showTranslation ? 1 : 0}:${phoneticsEstimate}:${persistedSplit}:${tokenizedText.translationSize}:${tokenizedText.leading ?? READER_DEFAULT_LEADING}`;
+  const measureNonce = `${textZoom}:${showTranslation ? 1 : 0}:${rubyTokenizedMode ? 1 : 0}:${persistedSplit}:${tokenizedText.translationSize}:${measureLeading}`;
 
   // Paging away from the highlighted search result dismisses the highlight.
   // The shared reader reports every visible-page start change through
@@ -265,6 +262,14 @@ export function EpubReaderPanel({
     const tb = item.block;
     const Tag = blockTag(tb);
     const lines = Math.max(1, Math.ceil(tb.text.length / 50));
+    // The hidden mirror is plain text; give it the visible ruby pitch
+    // explicitly (SPEC-142 Task 11).
+    const measureRubyRatio = measureRubyLineHeightRatio(
+      measureBlockBaseFontPx(tb),
+      textZoom,
+      measureLeading,
+      rubyTokenizedMode,
+    );
     return (
       <div key={item.key} className="mb-4 flex items-start gap-3">
         <div
@@ -273,8 +278,11 @@ export function EpubReaderPanel({
         >
           <div className="flex-[3] min-w-0">
             <Tag
-              className={`${blockClass(tb)}${phoneticsEstimate ? ` ${phoneticsEstimate}` : ''}`}
-              style={{ zoom: textZoom }}
+              className={blockClass(tb)}
+              style={{
+                zoom: textZoom,
+                ...(measureRubyRatio != null ? { lineHeight: measureRubyRatio } : undefined),
+              }}
             >
               {tb.text}
             </Tag>
@@ -300,7 +308,7 @@ export function EpubReaderPanel({
         />
       </div>
     );
-  }, [phoneticsEstimate, showTranslation, textZoom, markdownComponents, tokenizedText.translationSize, readerLeading]);
+  }, [showTranslation, textZoom, markdownComponents, tokenizedText.translationSize, tokenizedText.leading, readerLeading, measureLeading, rubyTokenizedMode]);
 
   return (
     <PaginatedReader
@@ -358,8 +366,7 @@ export function EpubReaderPanel({
         [&_td]:border [&_td]:border-border [&_td]:px-3 [&_td]:py-1
         [&_code]:bg-muted [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded [&_code]:text-sm [&_code]:font-mono
         [&_pre]:bg-muted [&_pre]:p-4 [&_pre]:rounded-lg [&_pre]:overflow-x-auto [&_pre]:mb-0
-        [&_hr]:border-border [&_hr]:my-6
-        [&_.measure-ruby-all]:leading-[2.25] [&_.measure-ruby-hard]:leading-[2]"
+        [&_hr]:border-border [&_hr]:my-6"
       renderBlock={renderBlock}
       renderMeasureBlock={renderMeasureBlock}
     />

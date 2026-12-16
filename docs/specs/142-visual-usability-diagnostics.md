@@ -4,9 +4,9 @@
 
 - **Spec ID**: SPEC-142
 - **Feature**: A systematic diagnosis workflow for visual usability on web and mobile — color contrast and state legibility, typography line spacing, and cross-platform visual consistency — and the two instruments it depends on: an automated token/contrast audit and a dev-only Design Workbench.
-- **Status**: in progress (2026-12-15 — Tasks 1–5, 7–10 complete; Task 6 optional/deferred remains)
+- **Status**: in progress (2026-12-15 — Tasks 1–5, 7–11 complete; Task 6 optional/deferred remains)
 - **Created**: 2026-12-15
-- **Last updated**: 2026-12-15 — decisions recorded (gating, AA thresholds, typography scope, level-badge migration, screenshot regression deferred); Tasks 1–5 and 7–10 complete; Task 10 `bg-level6` = theme primary verified in Brave and on the iPad 10
+- **Last updated**: 2026-12-15 — decisions recorded (gating, AA thresholds, typography scope, level-badge migration, screenshot regression deferred); Tasks 1–5 and 7–11 complete; Task 10 `bg-level6` = theme primary verified in Brave and on the iPad 10; Task 11 normalized tokenized line pitch across Brave, Safari, and the iPad 10
 - **ROADMAP Phase**: Phase 10 — Brand & Design Polish
 - **Governing decisions**: [ADR-0011](../adr/0011-shared-design-tokens.md) (shared design tokens), [ADR-0003](../adr/0003-no-shared-ui.md) (no shared UI; tokens and logic are shared), [SPEC-046](046-brand-design-primary-color.md) §1.4 (the `highlight` token pair and the "exactly one highlight look" rule)
 - **Related specs**: SPEC-046, SPEC-055, SPEC-056, SPEC-058, SPEC-082
@@ -90,6 +90,12 @@ checks still pass.
 **After the Task 10 level-6 alignment (2026-12-15):** `bg-level6` equals the theme
 primary (`274 60% 38%` light / `274 60% 46%` dark); level 6 is **8.88:1** against
 white in light and **6.92:1** in dark. All 48 pairs / 96 checks still pass.
+
+**After the Task 11 line-pitch normalization (2026-12-15):** long tokenized
+text uses one explicit pitch per mode on web (Brave and Safari) and the iPad 10:
+**39px** for ruby-on lines at the 16px × 1.625 default (26px base + 9px reading
+/ 13px band), **26px** for ruby-off/non-ruby lines. The long-sample tokenizer
+test pages were the test instrument; no new page was built.
 
 ## Goals
 
@@ -497,17 +503,22 @@ samples, and reader scaling is covered by tests. Verified in Brave, Safari
   Latin, `zh-Hans`, Japanese (with ruby), Arabic (RTL), and Vietnamese samples
   render without clipped diacritics or readings.
 - **Intentional `leading-*` overrides** (kept and documented): reader/user
-  content uses `TokenizedText`'s unitless user leading (scales with zoom) and
-  reader HTML/EPUB `leading-relaxed` / ruby `leading-[2.25]` / `leading-[2]`;
-  compact chrome uses `leading-none`/`leading-snug` for single-line badges and
-  helper text; code/markdown blocks use `leading-relaxed` for readability. The
-  audited Workbench type rows carry no `leading-*` override, so their computed
-  line heights come from the step map.
-- **Reader scaling**: existing `readerLeadingPx(zoom, leading)` and unitless
+  content uses `TokenizedText`'s user leading and reader HTML/EPUB
+  `leading-relaxed`; compact chrome uses `leading-none`/`leading-snug` for
+  single-line badges and helper text; code/markdown blocks use
+  `leading-relaxed` for readability. The audited Workbench type rows carry no
+  `leading-*` override, so their computed line heights come from the step map.
+  *(Amended by Task 11: block-level `TokenizedText` now emits explicit rounded
+  px leading from the zoomed font size, and ruby mode adds the shared reading
+  band; the EPUB `leading-[2.25]`/`leading-[2]` ruby estimates were replaced by
+  the computed ruby pitch.)*
+- **Reader scaling**: existing `readerLeadingPx(zoom, leading)` and
   `TokenizedText` leading already scale with the user font-size setting; added
   `apps/web/src/lib/reader-layout.test.ts` (line pitch, padding, font-size zoom,
   leading change) and `packages/shared/src/tokens.test.ts` (mapping coverage and
-  invariants). Mobile uses the same formula with `textScale`.
+  invariants). Mobile uses the same formula with `textScale`. *(Amended by
+  Task 11: `TokenizedText` block leading is explicit px computed from the zoomed
+  font size and matches mobile's rounding.)*
 - **Verification**: typecheck 7/7; shared and reader tests pass;
   `npm run build:check -w apps/web` passed. Brave and Safari 27.0.1 LAN-origin
   Workbench computed line heights — `xs` 12/16, `sm` 14/20, `base` 16/24,
@@ -830,6 +841,128 @@ older magenta fill, so level 6 reads as the brand purple on both platforms.
 - **Checks**: 269 tests pass; typecheck 7/7; `npm run build:check -w apps/web`
   passed; `npm run check:docs` and `git diff --check` pass.
 
+### Task 11 — Cross-browser/device line spacing for long tokenized text
+
+**Status**: complete (2026-12-15) — ruby-on lines reserve the reading band
+uniformly across browsers and devices; ruby-off lines keep the base leading.
+
+**Goal**: long tokenized text renders one line pitch for every ruby language and
+one (shorter) pitch for every ruby-off language, identically in Brave, Safari,
+and on the iPad 10.
+
+**Instrument**: the existing About → *Tokenizer Test* long samples on web and
+mobile, at the default 16px text size / 1.625 line spacing. No new test page and
+no new tokenizer-page feature: the page already renders the production
+`PaginatedReader` + `TokenizedText` + native ruby, so a second harness would
+duplicate that path and drift. (The web tokenizer card's headings were aligned
+to the reader's `inheritSize` scaling so the test surface measures the same
+heading geometry as the readers and mobile; nothing was added to the page's
+controls.)
+
+**Expected values** (shared formula: `readingSize = max(8, round(fontPx × 0.55))`,
+`band = round(readingSize × 1.2) + 2`, `base = round(fontPx × leading)`):
+
+- 16px × 1.625: base **26px**, reading **9px**, band **13px** → ruby pitch
+  **39px**; ruby-off/non-ruby **26px**.
+- 24px heading × 1.625: base **39px**, reading **13px**, band **18px** → ruby
+  pitch **57px**; 20px heading: base **33px**, band **15px** → **48px**. Ruby-off
+  headings keep the base leading.
+
+**Measured drift before the fix** (long samples, 16px × 1.625):
+
+- **Brave (Chromium)**: every ruby-on language stayed at **26px** (the reading
+  band was not reserved; readings crowded the previous line). Non-ruby **26px**.
+- **Safari**: browser-native ruby growth made each ruby language different —
+  ja 27.8, ko 29.7, ru 30, ar 30.4, th 32.5, zh/yue/hi 34.7px; non-ruby **26px**.
+  Neither browser matched the other, nor the mobile formula.
+- **iPad 10**: a ruby paragraph pinned to 39px produced a native line-grid pitch
+  of **37px** (pin 41 → 39px; pin 26 → 24px) because iOS TextKit lays ruby
+  paragraph lines out `rubyBaseTextOffset` (2px) shorter than the pin. Non-ruby
+  text rendered at **26px**.
+- **Ruby off (Safari, Japanese phonetics turned Off and restored)**: **26px**
+  with no `<rt>`; restoring ruby returned 39px.
+
+**Implementation**:
+
+- Added shared [`packages/utils/src/ruby-layout.ts`](../../packages/utils/src/ruby-layout.ts)
+  (reading size/band/pitch maths, tests in `ruby-layout.test.ts`). Mobile
+  `apps/mobile/lib/ruby-layout.ts` uses it; web
+  `apps/web/src/lib/tokenized-line-height.ts` uses it.
+- **Web `TokenizedText`** emits an explicit `line-height`: rounded px for normal
+  blocks (matching mobile) and an equivalent em+px expression for `inheritSize`
+  headings (within ~0.2px of the rounded px pitch). Ruby mode is gated on
+  `isPhoneticsEligible(l2Code)` + `phonetics.show === 'ruby'` + the component's
+  `phonetics !== false` override; `word`/off reserve nothing. The same style
+  applies to loading/plain states, so a paragraph does not jump when readings
+  arrive.
+- **Web pagination mirrors** (notes/web reader, EPUB, PDF, tokenizer cards) get
+  the same ruby pitch via `measureRubyLineHeightRatio`; the old EPUB
+  `measure-ruby-all` (`leading-[2.25]`) / `measure-ruby-hard` (`leading-[2]`)
+  estimate classes were removed. Each reader's `measureNonce` now includes ruby
+  mode and leading so a phonetics change re-paginates.
+- **Web Korean byeonggi/Hanja annotations** (`text-[0.55em]`) get `leading-none`;
+  their inherited 39px line-height on an 8.8px inline box had inflated Korean
+  line boxes by 2px (41px). This is independent of ruby and also fixes other
+  small inline annotations.
+- **iOS native paragraph pin** (`apps/mobile/lib/native-ruby-line-pin.ts`, used
+  by `RubyText.tsx`): the native paragraph view receives `linePitch + 2` on iOS
+  only, so the rendered line pitch equals the JS `linePitch` (`readingSlotLineHeight=41`
+  → `line-grid-tk2` 39px). Android's `LineHeightSpan` pin already lands on the
+  requested height and is unchanged. JS-only change — no native rebuild.
+- **Web tokenizer headings** now use `inheritSize` for heading blocks and the
+  same heading zoom as the reader, so the test page's heading pitch matches the
+  reader and mobile's heading scale.
+
+**Verification (2026-12-15)**:
+
+- **Brave** (localhost, dark, long samples ON): all nine ruby cards (zh, ja,
+  ko, ru, ar, yue, hi, th, he) compute `line-height: 39px`, and measured row +
+  reading pitch is **39px** (zh/ru 7 lines, ja/th 6, ko/ar/yue/he 5, hi 4; block
+  height = lines × 39). All ten non-ruby cards (en, fr, de, es, vi, tr, it, id,
+  nl, pt) compute and render **26px**. Minimum reading-to-previous-base gaps for
+  ruby cards with readings were **8.5–14.5px** (no overlap); Hebrew has no
+  `<rt>` in the sample, and ruby mode still reserves 39px.
+- **Safari** (Mary test account, fresh `safaridriver --mcp` session): the same
+  twenty cards measured — ruby `line-height: 39px` / pitch 39px, non-ruby
+  **26px**; the explicit pitch overrides Safari's browser-native ruby growth.
+  Ruby-off: Settings → Display → Show Phonetics → Off for Japanese made the
+  card **26px** with 0 `<rt>`; restoring **On top of word** returned **39px**
+  with readings.
+- **iPad 10** (long samples ON, dark, 16px × 1.63): after the iOS pin
+  compensation, `line-grid-tk2` reports **39px** for every ruby body paragraph
+  (native `readingSlotLineHeight=41`) and **57px / 48px** for the 24px / 20px
+  ruby headings. Pixel measurement: Chinese reading/base rows are 78px (39pt)
+  apart in both short and long samples; the long-sample Chinese card's reading
+  tops repeat at 78px. Non-ruby cards render through RN `Text` at **26pt**:
+  Spanish and Turkish body frames are 338pt for 13 lines, Italian 260pt for 10
+  lines; the Turkish long-sample base-row pitch measures ~52px (26pt). The
+  long-sample toggle was restored to off; the app was relaunched to Explore;
+  Appium and the device console capture were stopped.
+- **Checks**: targeted tests (ruby-layout, native pin, tokenized line-height,
+  mobile ruby-layout) all pass; full vitest 2359/2360 with one unrelated
+  fixture failure (`apps/web/src/lib/ebook-shelf.test.ts` expects a missing
+  `tmp/testing-assets/epub/es/2012…` file); `tsc` typecheck 7/7;
+  `npm run build:check -w apps/web` passed; ESLint on the changed web files: 0
+  errors (14 pre-existing warnings); `npm run check:docs` and `git diff --check`
+  pass.
+
+**Known gaps / not covered**:
+
+- Android was not device-tested; its pin code is unchanged (the shared JS
+  formula already matches its `LineHeightSpan` semantics).
+- Ruby-off for a ruby-eligible language on the iPad was not toggled because
+  Settings is per active L2 (Spanish); non-ruby cards were verified at 26pt and
+  the web ruby-off path was verified in Safari. iOS serif (`typeFace: serif`) was
+  not re-tested (system font verified).
+- The ruby↔base gap itself remains font-metric dependent; this task normalizes
+  line pitch only. Web `inheritSize` headings use an em calc (56.84px at 24px)
+  versus mobile's rounded 57px — a sub-pixel difference; body text is exact px.
+- Task 6 (optional screenshot regression) remains deferred.
+
+**Done when**: ruby-on and ruby-off long tokenized line pitch is uniform across
+languages in Brave, Safari, and on the iPad 10; both platforms compute it from
+one shared formula; tests/typecheck/build pass; verification is recorded.
+
 ## States
 
 The Workbench is a static dev page with no API: no loading or error states. Theme
@@ -887,6 +1020,13 @@ test pages are unaffected.
 10. **Level 6 uses the theme primary (Task 10).** `bg-level6` maps to the current
     `primary` token in each theme (`274 60% 38%` light, `274 60% 46%` dark); the
     primary color itself is unchanged.
+11. **Tokenized line pitch is explicit and shared (Task 11).** Ruby-mode blocks
+    reserve the shared reading band on every line and ruby-off blocks use the
+    base leading, so line spacing no longer depends on browser-native ruby
+    growth. Web `TokenizedText` + pagination mirrors and the mobile native
+    paragraph (iOS pin compensated +2, Android unchanged) all derive the pitch
+    from `packages/utils/src/ruby-layout.ts`. The tokenizer test pages are the
+    verification instrument; no new test page is added.
 
 ## Acceptance criteria (overall)
 
@@ -905,5 +1045,9 @@ test pages are unaffected.
   stated in this spec.
 - The normalized typography values are documented and verified on a browser and a
   device.
+- Tokenized long-text line pitch is uniform across ruby languages (39px at the
+  16px × 1.625 default) and ruby-off languages (26px) in Brave, Safari, and on the
+  iPad 10; the reading band is reserved on every ruby line and readings do not
+  overlap the line above.
 - No new hardcoded colors are introduced; `AGENTS.md` rule 6 is satisfied for the
   touched states.

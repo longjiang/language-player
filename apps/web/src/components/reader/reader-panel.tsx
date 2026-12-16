@@ -10,6 +10,12 @@ import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { useTextScale } from '@/hooks/use-text-scale';
 import { useSettingsContext } from '@/providers/settings-provider';
 import { translationFontSizeRem } from '@/lib/reader-text-size';
+import { READER_DEFAULT_LEADING } from '@/lib/reader-layout';
+import {
+  isRubyTokenizedMode,
+  measureBlockBaseFontPx,
+  measureRubyLineHeightRatio,
+} from '@/lib/tokenized-line-height';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -156,7 +162,9 @@ export function ReaderPanel({
   // Layout identity: any change re-measures page breaks (SPEC-077 §9 policy,
   // measurement-based). Only the COMMITTED split participates, so a live drag
   // does not re-paginate on every pixel; re-measure happens on release.
-  const measureNonce = `${textZoom}:${showTranslation ? 1 : 0}:${persistedSplit}:${tokenizedText.translationSize}`;
+  const measureLeading = tokenizedText.leading ?? READER_DEFAULT_LEADING;
+  const rubyTokenizedMode = isRubyTokenizedMode(l2.code, l2Settings.tokenSpan.phonetics.show);
+  const measureNonce = `${textZoom}:${measureLeading}:${showTranslation ? 1 : 0}:${persistedSplit}:${tokenizedText.translationSize}:${rubyTokenizedMode ? 1 : 0}`;
 
   // ── Table of contents + search (notes/web reader; SPEC-087 §8) ──
   // TOC is heading-derived and shown only when the text has headings (h1–h6);
@@ -304,6 +312,14 @@ export function ReaderPanel({
     const tb = item.block as TextBlock;
     const Tag = blockTag(tb);
     const lines = Math.max(1, Math.ceil(tb.text.length / 50));
+    // Mirror the visible block's ruby line pitch (SPEC-142 Task 11): the
+    // hidden mirror is plain text, so it must be told the pitch explicitly.
+    const measureRubyRatio = measureRubyLineHeightRatio(
+      measureBlockBaseFontPx(tb),
+      textZoom,
+      measureLeading,
+      rubyTokenizedMode,
+    );
     return (
       <div key={item.key} className="mb-4">
         {/* Mirrors TextActionMenu's dual-column layout: stacked below md,
@@ -312,7 +328,13 @@ export function ReaderPanel({
             visible row and pages break early. */}
         <div className="flex flex-col gap-y-2 md:flex-row md:gap-2 md:items-start">
           <div className="flex-[3] min-w-0">
-            <Tag className={blockClass(tb)} style={{ zoom: textZoom }}>
+            <Tag
+              className={blockClass(tb)}
+              style={{
+                zoom: textZoom,
+                ...(measureRubyRatio != null ? { lineHeight: measureRubyRatio } : undefined),
+              }}
+            >
               {tb.text}
             </Tag>
           </div>
@@ -331,7 +353,7 @@ export function ReaderPanel({
         </div>
       </div>
     );
-  }, [showTranslation, textZoom, markdownComponents, tokenizedText.translationSize]);
+  }, [showTranslation, textZoom, markdownComponents, tokenizedText.translationSize, measureLeading, rubyTokenizedMode]);
 
   const [loadingSample, setLoadingSample] = useState(false);
 

@@ -9,6 +9,7 @@ import type {
 } from '../modules/ruby-text/src';
 import type { GridLine, TextLayoutLine } from '@/lib/aligned-translation';
 import { log, logwarn } from '@/lib/logger';
+import { nativeRubyLinePin } from '@/lib/native-ruby-line-pin';
 
 /**
  * Kill switch: if the native renderer misbehaves in a build, flip this to
@@ -249,10 +250,9 @@ export interface RubyTextParagraphProps {
   /** Flat list of text runs spanning the whole block (one attributed string). */
   runs: NativeRubyTextParagraphRun[];
   fontSize: number;
-  /** Line box handed to the native paragraph view. May be the COMPENSATED
-   *  value (baseLeading − ruby slab) so the native Core Text / Android renderer
-   *  (which inflates every line by the reading slab) lands on the intended
-   *  `baseLeading` pitch. */
+  /** Intended line pitch of the paragraph (base leading + reading band in
+   *  ruby mode). The native view receives an iOS-only +2 compensation so the
+   *  RENDERED pitch equals this value (see native-ruby-line-pin.ts). */
   lineHeight: number;
   /** Line height of the JS measuring text, which drives the measured box AND
    *  the `onLineGrid` used to baseline-align the translation column. Must
@@ -326,6 +326,11 @@ export const RubyTextParagraph = memo(function RubyTextParagraph(props: RubyText
     onLineGrid,
     testID,
   } = props;
+
+  // iOS TextKit lays ruby paragraph lines out `baselineOffset` (2px) shorter
+  // than the paragraph-style pin; pass the compensated pin so the RENDERED
+  // line pitch equals the JS `linePitch` (see native-ruby-line-pin.ts).
+  const nativeLinePin = nativeRubyLinePin(Platform.OS, lineHeight);
 
   const [measured, setMeasured] = useState<{
     width: number;
@@ -503,7 +508,7 @@ export const RubyTextParagraph = memo(function RubyTextParagraph(props: RubyText
               ref={nativeRef}
               runs={runs}
               fontSize={fontSize}
-              lineHeight={lineHeight}
+              lineHeight={nativeLinePin}
               readingSize={readingSize}
               isRtl={isRtl}
               textAlign={textAlign}
