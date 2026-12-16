@@ -3,7 +3,7 @@ import { readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { NextRequest } from 'next/server';
 import { isStaticFileRequest } from './static-file-path';
-import proxy from '@/proxy';
+import proxy, { config } from '@/proxy';
 
 const PUBLIC_DIR = join(__dirname, '..', '..', 'public');
 
@@ -72,5 +72,33 @@ describe('proxy static file handling', () => {
   it('still lets a valid language pair through', () => {
     const res = proxyResponse('/en/zh/tasks');
     expect(res.headers.get('x-middleware-rewrite')).toBeNull();
+  });
+});
+
+describe('SPEC-144 proxy matcher', () => {
+  async function matcher() {
+    // Next's matcher test helper expects its Node runtime to be initialized.
+    await import('next/dist/server/node-environment');
+    const { unstable_doesMiddlewareMatch } = await import('next/experimental/testing/server');
+    return (url: string) => unstable_doesMiddlewareMatch({ config, url });
+  }
+
+  it('skips every shipped public file, including versioned URLs', async () => {
+    const matches = await matcher();
+    expect(publicFilePaths().filter(path => matches(path) || matches(path + '?v=2'))).toEqual([]);
+  });
+
+  it('preserves existing CDN bypasses and matches near misses and protected routes', async () => {
+    const matches = await matcher();
+    for (const url of ['/api/asset-proxy/a', '/api/glyph-font', '/api/python/videos',
+      '/og/card', '/_next/static/app.js', '/_next/image?url=test']) {
+      expect(matches(url), url).toBe(false);
+    }
+    for (const url of ['/', '/login', '/auth/confirm', '/en/zh/saved-words', '/en/ja/explore',
+      '/en/zh/dictionary/a.b', '/en/zh/watch/travel.png', '/imgish/logo', '/fonts-old/a',
+      '/mock-appsish/task', '/xwell-known/test', '/avatars/private', '/travel.png/more',
+      '/faviconXico', '/favicon-192.pngx', '/robots.txt', '/sitemap.xml', '/invalid/pair']) {
+      expect(matches(url), url).toBe(true);
+    }
   });
 });

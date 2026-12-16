@@ -102,3 +102,14 @@ The installed Next matcher accepted 32 of 33 files under `apps/web/public` (all 
 The fixed build setting `NEXT_PUBLIC_EDGE_SAMPLE_START` in [netlify.toml](../../netlify.toml) opts in the apex host from 2026-12-16 19:10 UTC until 2026-12-23 19:10 UTC, exclusive. A late publication shortens coverage. Redeploys cannot reset the clock. Unset it and redeploy for early shutdown. The global logger at zero also suppresses sampling. The [sampler](../../apps/web/src/lib/edge-sample.ts) enables only the edge-sample category and leaves responses untouched.
 
 Read production Edge Function logs for `[LP Web] [edge-sample]`. For each UTC hour tally the joint tuple (route, asset, kind, prefetch, agent, decision) once per event. Keep aggregates only. Check the earliest and latest entries and subdivide truncated windows before estimating volume. A missing event is not evidence of zero traffic. Compare the sample size against the expected order of magnitude (about 1 per 100 eligible proxy runs). Report missing windows, hostname exclusions, stripped request markers and self-reported agents as limitations. Phase 1 stays open until deployed delivery, coverage and a reproducible source are verified.
+
+### Phase 2 local verification — December 16
+
+At 19:19 UTC the production log contained two samples, one static and one Explore. This demonstrates eligibility but cannot estimate savings. On production revision `82593ab64`, anonymous HEAD requests with French language preference to the following six assets all returned 200 and set NEXT_LOCALE.
+
+- `/favicon-192.png`, `/avatars/ai-avatars.jpg`, `/img/logo.png`
+- `/fonts/nunito-extrabold.woff`, `/mock-apps/hello-world/index.html`, `/.well-known/apple-app-site-association`
+
+The [matcher](../../apps/web/src/proxy.ts) now skips reserved public directories and specific filenames. The [Next matcher tests](../../apps/web/src/lib/static-file-path.test.ts) cover all 33 shipped files with and without queries and check protected routes, near misses, dotted slugs and existing CDN bypasses. The six local responses were 200 without cookies. Login still set NEXT_LOCALE and anonymous saved words still redirected to login with its callback. Local dev and Netlify differ in cache directives and the font and association file MIME types. Compare like-for-like on a preview before rollout.
+
+Keep the in-function fallback for unmatched files. Leave redirects in place because the Classic adapter depends on method, cookie precedence and query transformation. The conditional Classic CDN rule still runs after the API rules. The isolated build passed. No preview or production change was authorized for this phase. Confirm deployed matcher behavior and measure post-change volume before closing Phase 2.

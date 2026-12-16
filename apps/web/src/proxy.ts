@@ -284,5 +284,10 @@ export const config = {
   // reads). Leaving them in the matcher bought one edge invocation per API call
   // for no behaviour (SPEC-108 Phase 1). `/api/asset-proxy` and `/api/glyph-font`
   // no longer reach Next at all — they are CDN rewrites in netlify.toml.
-  matcher: ['/((?!api/|og/|_next/static|_next/image|favicon.ico).*)'],
+  // SPEC-144: public assets never need locale cookies. Match only reserved
+  // directory boundaries and known filenames, leaving dotted page slugs alone.
+  // Next requires a literal here. static-file-path.test.ts checks public/ for drift.
+  matcher: [
+    '/((?!api/|og/|_next/static|_next/image|(?:img|fonts|mock-apps|[.]well-known)/|(?:favicon[.]ico|favicon-(?:16|32|48|96|128|152|180|192|512)[.]png|apple-touch-icon[.]png|travel[.]png|avatars/ai-avatars[.]jpg)$).*)',
+  ],
 };
