@@ -4,7 +4,7 @@
 
 - **Spec ID**: SPEC-144
 - **Feature**: Attribute and reduce Next.js middleware requests on languageplayer.io
-- **Status**: draft
+- **Status**: in-progress
 - **Created**: 2026-12-16
 - **ROADMAP Phase**: Cross-cutting (web deployment and operating costs)
 
@@ -77,3 +77,28 @@ Run each change separately. Record the deployed revision, reporting timezone, co
 - [ ] Run relevant unit tests, workspace typecheck, changed-file lint and docs checks. Follow AGENTS.md build consent for routing changes. Use a matching existing preview when available. Record the previous deploy for rollback.
 
 This work affects Netlify web delivery only. Native mobile and Classic clients require no implementation changes. Preserve existing shared links and Flask contracts.
+
+### Phase 1 field notes — December 16, 2026
+
+The published revision at baseline was `0fcde7b`. The billing chart labels days without a timezone. Preserve those labels separately from the rolling project chart (browser displayed noon on December 16 at approximately 19:01 UTC). Recheck late counts, especially December 15. Build counts include all team projects and do not prove a production deploy.
+
+| December day | Team HTTP | Team edge | Team serverless | Team builds |
+| --- | ---: | ---: | ---: | ---: |
+| 9 | 111K | 51K | 33K | 26 |
+| 10 | 134K | 60K | 35K | 40 |
+| 11 | 161K | 60K | 31K | 10 |
+| 12 | 152K | 59K | 33K | 9 |
+| 13 | 142K | 161K | 36K | 30 |
+| 14 | 297K | 94K | 36K | 10 |
+| 15 | 305K | 203K | 14K | 6 |
+| Total (rounded inputs) | 1,302K | 688K | 218K | 131 |
+
+The rolling web chart (Dec 9 noon through Dec 16 noon, 169 hourly points including partial hours) totaled 1,110,129 HTTP requests. Its median was 3,244. The three largest hours were Dec 9 at 15:00 (132,988), Dec 15 at 00:00 (105,339) and Dec 16 at 06:00 (133,092), together 33.5% of traffic. Hourly counts reconstructed from the chart sum to the displayed total. The last 24 hours peaked at 2,216 serverless invocations per hour. These are distinct meters. Do not divide rolling project counts into team daily totals or infer crawler identity from request volume.
+
+The installed Next matcher accepted 32 of 33 files under `apps/web/public` (all except favicon.ico). This confirms eligibility only. Netlify may serve assets before the proxy. Compare sampled static traffic against prefetch, redirects, rewrites and unknowns before proposing any change.
+
+#### Collection protocol
+
+The fixed build setting `NEXT_PUBLIC_EDGE_SAMPLE_START` in [netlify.toml](../../netlify.toml) opts in the apex host from 2026-12-16 19:10 UTC until 2026-12-23 19:10 UTC, exclusive. A late publication shortens coverage. Redeploys cannot reset the clock. Unset it and redeploy for early shutdown. The global logger at zero also suppresses sampling. The [sampler](../../apps/web/src/lib/edge-sample.ts) enables only the edge-sample category and leaves responses untouched.
+
+Read production Edge Function logs for `[LP Web] [edge-sample]`. For each UTC hour tally the joint tuple (route, asset, kind, prefetch, agent, decision) once per event. Keep aggregates only. Check the earliest and latest entries and subdivide truncated windows before estimating volume. A missing event is not evidence of zero traffic. Compare the sample size against the expected order of magnitude (about 1 per 100 eligible proxy runs). Report missing windows, hostname exclusions, stripped request markers and self-reported agents as limitations. Phase 1 stays open until deployed delivery, coverage and a reproducible source are verified.

@@ -7,6 +7,7 @@ import {
   type LanguagePair,
 } from '@/lib/classic-route-redirect';
 import { isStaticFileRequest } from '@/lib/static-file-path';
+import { sampleEdgeRequest } from '@/lib/edge-sample';
 
 const AUTH_PATHS = ['/login', '/register', '/forgot-password', '/password-reset'];
 const GUEST_NAV_LIMIT = 3;
@@ -47,6 +48,12 @@ function detectLocale(request: NextRequest): string | null {
 }
 
 export default function proxy(req: NextRequest) {
+  const response = routeRequest(req);
+  sampleEdgeRequest(req, response);
+  return response;
+}
+
+function routeRequest(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
   // Legacy iOS Capacitor wrapper: Netlify proxies every request carrying

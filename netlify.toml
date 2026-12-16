@@ -5,6 +5,8 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  # SPEC-144: one fixed seven-day window. Redeploys never extend it.
+  NEXT_PUBLIC_EDGE_SAMPLE_START = "2026-12-16T19:10:00Z"
 
 [[redirects]]
   from = "/api/python/*"
