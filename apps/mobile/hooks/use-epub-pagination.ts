@@ -653,6 +653,14 @@ export function useEpubPagination({
     lemmatizeAbortRef.current = null;
     translateAbortRef.current?.abort();
     translateAbortRef.current = null;
+    // A PDF page is a fresh block stream starting at zero. Dropping the
+    // displayed translations must invalidate their completion state too.
+    pageTextKeyRef.current = '';
+    translateInFlightRef.current = false;
+    if (translateRetryTimerRef.current) clearTimeout(translateRetryTimerRef.current);
+    translateRetryTimerRef.current = null;
+    setIsTranslating(false);
+    setLoadingTokens(false);
     // Bump the generation counters too (not just abort): the aborted batch's
     // .catch fallback checks `tokenLoadGenRef.current !== gen` before writing,
     // and without a bump the OLD book's tokens could land in the NEW book's
@@ -1262,7 +1270,7 @@ export function useEpubPagination({
   useEffect(() => {
     if (!interactionSettled) return;
     if (!showTranslation || !hasMeasured || !blocks || !visibleBlocks) return;
-    if (loadingTokens) return;
+    // Translation consumes raw text and can proceed independently of tokenization.
     const textBlocks = visibleBlocks.filter(
       (b): b is TextBlock => b.kind === 'text' && (b.type === 'paragraph' || b.type === 'blockquote' || b.type === 'list-item' || b.type === 'heading'),
     );
@@ -1270,9 +1278,9 @@ export function useEpubPagination({
 
     // Local indices repeat on every page, so reset per-page progress whenever
     // the page's text-block set changes (navigation, seek, chapter change).
-    const pageKey = textBlocks.map((b) => blocks.indexOf(b)).join(',');
+    const pageKey = JSON.stringify([l1Code, l2Code, textBlocks.map(b => [blocks.indexOf(b), b.text])]);
     if (pageTextKeyRef.current !== pageKey) {
-      translationLogger.log(`page=${pageKey} textBlocks=${textBlocks.length} — decision: reset per-page translation state`);
+      translationLogger.log(`textBlocks=${textBlocks.length} — decision: reset per-page translation state`);
       pageTextKeyRef.current = pageKey;
       translateGenRef.current++;
       translateInFlightRef.current = false;
@@ -1306,6 +1314,7 @@ export function useEpubPagination({
 
     const controller = new AbortController();
     translateAbortRef.current = controller;
+    const timeout = setTimeout(() => controller.abort(), 45_000);
     fetch(`${PYTHON_API_URL}/translate_array`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1378,6 +1387,7 @@ export function useEpubPagination({
         translationLogger.logwarn(`request failed fetch=${Date.now() - fetchStart}ms total=${Date.now() - queuedAt}ms local=[${chunk.map(p => p.localIdx).join(',')}] global=[${chunk.map(p => p.globalIdx).join(',')}]:`, e?.message ?? e);
       })
       .finally(() => {
+        clearTimeout(timeout);
         if (translateGenRef.current !== gen) return;
         translateInFlightRef.current = false;
         // Keep going until every visible paragraph has a non-empty translation.
@@ -1404,7 +1414,7 @@ export function useEpubPagination({
           translationLogger.log(`complete — all ${textBlocks.length} visible paragraphs translated`);
         }
       });
-  }, [interactionSettled, visibleBlocks, hasMeasured, showTranslation, loadingTokens, blocks, l1Code, l2Code, translateRetry]);
+  }, [interactionSettled, visibleBlocks, hasMeasured, showTranslation, blocks, l1Code, l2Code, translateRetry]);
 
   // Clear the retry timer if the hook unmounts.
   useEffect(() => {

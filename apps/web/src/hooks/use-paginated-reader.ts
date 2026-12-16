@@ -888,23 +888,26 @@ export function usePaginatedReader(opts: UsePaginatedReaderOptions): UsePaginate
   }, [pageItems, tokenCache, onLemmatize]);
 
   useEffect(() => {
-    if (!showTranslation) return;
+    if (!showTranslation) { setIsTranslating(false); return; }
     const textItems = pageItems.filter(
       (i): i is ReaderPageItem & { kind: 'text' } => i.kind === 'text',
     );
     if (textItems.length === 0) return;
     const missing = textItems.filter(i => !blockTranslations[i.key]);
-    if (missing.length === 0) return;
+    if (missing.length === 0) { setIsTranslating(false); return; }
     const gen = ++translateGenRef.current;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let retries = 0;
     setIsTranslating(true);
-    onPageTranslate(missing.map(i => i.text)).then(byKey => {
+    const request = () => onPageTranslate(missing.map(i => i.text)).then(byKey => {
+      if (!missing.some(m => byKey[md5(m.text)]?.trim())) throw new Error('Empty translation');
       if (gen !== translateGenRef.current) return;
       setBlockTranslations(prev => {
         const next = { ...prev };
         let changed = false;
         for (const m of missing) {
           const tr = byKey[md5(m.text)];
-          if (tr && next[m.key] !== tr) {
+          if (tr?.trim() && next[m.key] !== tr) {
             next[m.key] = tr;
             changed = true;
           }
@@ -912,11 +915,19 @@ export function usePaginatedReader(opts: UsePaginatedReaderOptions): UsePaginate
         return changed ? next : prev;
       });
     }).catch(() => {
-      // Translation failed — leave the block untranslated; the next page
-      // change re-attempts it.
+      if (gen !== translateGenRef.current || retries >= 3) return;
+      timer = setTimeout(() => {
+        timer = undefined;
+        void request();
+      }, 1000 * 2 ** retries++);
     }).finally(() => {
-      if (gen === translateGenRef.current) setIsTranslating(false);
+      if (gen === translateGenRef.current && !timer) setIsTranslating(false);
     });
+    void request();
+    return () => {
+      translateGenRef.current++;
+      clearTimeout(timer);
+    };
   }, [showTranslation, pageItems, blockTranslations, onPageTranslate]);
 
   // ═══════════════════════════════════════════════════════════════════════
