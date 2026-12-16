@@ -8,7 +8,8 @@ import { useSavedWords } from '@/hooks/use-saved-words';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useT } from '@/hooks/use-t';
-import { ICON_FOREGROUND, ICON_ON_SECONDARY } from '@/lib/theme-colors';
+import { useColorScheme } from 'nativewind';
+import { semanticColorsForMobile } from '@langplayer/shared';
 
 interface SaveButtonProps {
   entry: DictionaryEntry;
@@ -26,7 +27,9 @@ export function SaveButton({ entry, context }: SaveButtonProps) {
   const disabled = pending || authLoading || !loaded;
   const variant = saved ? 'secondary' : 'outline';
   const Icon = saved ? BookmarkCheck : Bookmark;
-  const color = saved ? ICON_ON_SECONDARY : ICON_FOREGROUND;
+  const { colorScheme } = useColorScheme();
+  const colors = semanticColorsForMobile(colorScheme === 'dark' ? 'dark' : 'light');
+  const color = saved ? colors.secondaryForeground : colors.foreground;
 
   function handlePress() {
     if (disabled) return;

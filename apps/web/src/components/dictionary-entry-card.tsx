@@ -5,6 +5,7 @@ import type { DictionaryEntry, SavedWordContext } from '@langplayer/shared';
 import { buildImageSearchUrls, buildPlaybackVideoFromContext, formatProficiencyLevel, primaryScale, shouldShowLevel } from '@langplayer/shared';
 import { BookmarkCheck, BookOpen, Circle, ExternalLink, Play, Video } from 'lucide-react';
 import { SubsSearchPlaybackModal } from '@/components/video/subs-search-playback-modal';
+import { levelSubtleClass } from '@/lib/level-colors';
 import { SaveButton } from './save-button';
 import { SpeakButton } from './speak-button';
 import { baseCode, formatPronunciation, getSrsReviewStatus, isLatinPhonetic } from '@langplayer/utils';
@@ -304,13 +305,12 @@ export function DictionaryEntryCard({
   const badges = (
     <>
       {levelBadges.map((level, i) => (
-      <span
+        <span
           key={i}
-          className={isFull
-            ? "rounded-md px-2.5 py-1 text-sm font-medium"
-            : "shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium"
-          }
-          style={{ backgroundColor: `${level.hexColor}1A`, color: level.hexColor }}
+          className={`${levelSubtleClass(level.numeric ?? 0)} ${isFull
+            ? 'rounded-md px-2.5 py-1 text-sm font-medium'
+            : 'shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium'
+          }`}
         >
           {level.short}
         </span>

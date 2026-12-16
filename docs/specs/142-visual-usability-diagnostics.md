@@ -428,9 +428,10 @@ Brave and mobile on the iPad 10 (both themes); isolated web build check passed.
 - Task 7 extends the subtle level-badge variant to mobile (the Task 1 matrix scoped
   it web-only) and makes mobile `VideoMeta` use the same subtle tokens. The legacy
   hex palettes (`LEVEL_HEX_COLORS` / `LEVEL_TEXT_HEX_COLORS` in `levels.ts`) remain
-  for the learning-path rail/headings, dictionary entry cards
-  (`formatProficiencyLevel().hexColor`), and Chrome extension dictionary cards;
-  those surfaces are outside this matrix. See ADR-0011 § Level badge palette for
+  for the learning-path rail/headings and Chrome extension dictionary cards.
+  Web and mobile dictionary cards now use the subtle badge variant. The mobile
+  save button uses the active theme's foreground for its icon and spinner,
+  matching its label in both themes. See ADR-0011 § Level badge palette for
   the semantic-palette/legacy-palette split.
 - Added the enforcing AA test in `packages/shared/src/visual-states.test.ts`.
   Shared tests and typecheck pass; the web build check passed.

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, type StyleProp, type ViewStyle } from 'react-native';
+import { levelSubtleBgClass, levelSubtleTextClass } from '@/lib/level-colors';
 import { Pressable } from '@/components/ui/pressable';
 import { Button } from '@/components/ui/button';
 import { router } from 'expo-router';
@@ -301,8 +302,8 @@ export function DictionaryEntryCard({
   const badges = (
     <View className="flex-row flex-wrap gap-1">
       {formattedLevels.map((level, i) => (
-        <View key={i} className="rounded px-1.5 py-0.5" style={{ backgroundColor: level.hexColor + '1A' }}>
-          <Text className="text-[10px] font-bold" style={{ color: level.hexColor }}>{level.short}</Text>
+        <View key={i} className={`rounded px-1.5 py-0.5 ${levelSubtleBgClass(level.numeric ?? 0)}`}>
+          <Text className={`text-[10px] font-bold ${levelSubtleTextClass(level.numeric ?? 0)}`}>{level.short}</Text>
         </View>
       ))}
 

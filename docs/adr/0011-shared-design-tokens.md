@@ -181,10 +181,9 @@ consolidated audit report
 
 **Legacy palettes.** `LEVEL_HEX_COLORS` and `LEVEL_TEXT_HEX_COLORS` in
 `packages/shared/src/levels.ts` are the Classic/rail hex palettes. They remain for
-the learning-path rail/dots and stop headings, dictionary entry cards
-(`formatProficiencyLevel().hexColor` on web and mobile), and Chrome extension
-dictionary cards. They are not the semantic badge tokens and are outside SPEC-142's
-badge audit; migrating those surfaces would be a separate task.
+the learning-path rail/dots and stop headings and Chrome extension dictionary
+cards. Web and mobile dictionary cards use the Workbench subtle badge background
+and theme-specific level text to keep small labels readable (SPEC-142, 2026-12-16).
 
 ### Theme Toggle Mechanism
 
