@@ -4,9 +4,9 @@
 
 - **Spec ID**: SPEC-142
 - **Feature**: A systematic diagnosis workflow for visual usability on web and mobile — color contrast and state legibility, typography line spacing, and cross-platform visual consistency — and the two instruments it depends on: an automated token/contrast audit and a dev-only Design Workbench.
-- **Status**: in progress (2026-12-15 — Tasks 1–5, 7–8 complete; Task 6 optional/deferred remains)
+- **Status**: in progress (2026-12-15 — Tasks 1–5, 7–9 complete; Task 6 optional/deferred remains)
 - **Created**: 2026-12-15
-- **Last updated**: 2026-12-15 — decisions recorded (gating, AA thresholds, typography scope, level-badge migration, screenshot regression deferred); Tasks 1–5 and 7–8 complete; Task 8 verified in Brave and on the iPad 10
+- **Last updated**: 2026-12-15 — decisions recorded (gating, AA thresholds, typography scope, level-badge migration, screenshot regression deferred); Tasks 1–5 and 7–9 complete; Task 9 gold/orange level fills verified in Brave and on the iPad 10
 - **ROADMAP Phase**: Phase 10 — Brand & Design Polish
 - **Governing decisions**: [ADR-0011](../adr/0011-shared-design-tokens.md) (shared design tokens), [ADR-0003](../adr/0003-no-shared-ui.md) (no shared UI; tokens and logic are shared), [SPEC-046](046-brand-design-primary-color.md) §1.4 (the `highlight` token pair and the "exactly one highlight look" rule)
 - **Related specs**: SPEC-046, SPEC-055, SPEC-056, SPEC-058, SPEC-082
@@ -81,6 +81,11 @@ mobile subtle level-badge pairs: **62 pairs / 124 checks, 124 pass, 0 fail**, an
 audits the shared solid/filter-pill level palette once and keeps the mobile subtle
 pairs: **48 pairs / 96 checks, 96 pass, 0 fail**, and **0 raw-color pairs**. The
 pill shape remains in Text states/Controls as a layout specimen.
+
+**After the Task 9 level tuning (2026-12-15):** the same consolidated report updates
+the gold/orange fills to the legacy hues at the lightest AA-passing lightness:
+level 1 is **4.61:1** and level 3 is **4.67:1** against white; all 48 pairs / 96
+checks still pass.
 
 ## Goals
 
@@ -703,6 +708,66 @@ variants, not a separate color variant.
   stopped. Task 8's changes are theme-neutral; Task 7 covered both themes for the
   same pill tokens/classes.
 
+### Task 9 — Tune level-1 and level-3 solid fills toward legacy gold/orange
+
+**Status**: complete (2026-12-15) — requested because levels 1 and 3 should look
+like the familiar gold/orange badges while still clearing 4.5:1 with white text.
+
+**Goal**: move `bg-level1` and `bg-level3` closer to the legacy gold (`amber-500`
+hue/saturation) and orange (`orange-600` hue/saturation), using the lightest
+lightness that keeps white text at or above 4.5:1, and improve the visual separation
+of level 3 from level 4.
+
+**Values**
+
+- `level1`: `38 92% 33%` (was `40 90% 30%`; ≈ `#a26907`). Legacy amber hue/saturation
+  retained; white contrast **4.61:1**.
+- `level3`: `21 91% 41%` (was `20 85% 38%`; ≈ `#c84c09`). Legacy orange hue/saturation
+  retained; white contrast **4.67:1**. It is brighter and more saturated than level 4
+  (`0 78% 41%`), improving their separation.
+- Both values apply in light and dark themes; `level1Text` / `level3Text` stay
+  unchanged and the subtle pairs remain above AA.
+
+**Deliverables**
+
+- Update `packages/shared/src/tokens.ts`, `apps/web/src/app/globals.css`, and
+  regenerate `apps/mobile/global.css` via `npx tsx scripts/build-tokens.mts`.
+- Regenerate the consolidated audit report; verify all pairs still pass.
+- Verify Workbench/level badges on web and the iPad 10 in both themes; run the
+  required web build check because global CSS changes.
+
+**Done when**
+
+- Levels 1 and 3 use the tuned gold/orange values in both themes on both platforms;
+  the contrast report and enforcing test are green.
+- Web and iPad 10 verified in light and dark, including the Workbench level rows.
+
+**Implementation notes (2026-12-15)**
+
+- Updated `level1` and `level3` in both light and dark semantic maps in
+  `packages/shared/src/tokens.ts`, the web CSS variables in
+  `apps/web/src/app/globals.css`, and the generated mobile `global.css` via
+  `npx tsx scripts/build-tokens.mts`. `level1Text` / `level3Text` were unchanged;
+  the subtle pairs still pass (level 1: 5.75:1 light / 11.24:1 dark; level 3:
+  5.74:1 light / 8.33:1 dark).
+- The regenerated
+  [consolidated report](../audits/2026-12-15-visual-usability-consolidated.md)
+  shows level 1 at **4.61:1** and level 3 at **4.67:1** against white in both
+  themes; all 48 pairs / 96 checks pass with 0 raw colors.
+- **Web verification (Brave)**: both `:root` and `.dark` expose `--level1: 38 92%
+  33%` and `--level3: 21 91% 41%`; the Workbench Color rows show 4.61:1 / 4.67:1;
+  rendered solid badges compute to `rgb(162, 105, 7)` and `rgb(200, 76, 9)` with
+  white text; no error overlay. The localhost theme was not toggled during this
+  check.
+- **iPad 10**: relaunched to the current bundle; Workbench Color rows show the same
+  ratios, and the rendered `levelBgClass`, `levelSubtleClass`, and filter-pill
+  badges show the tuned gold/orange in both dark and light themes (level 3 is
+  clearly more orange and lighter/more saturated than the level 4 red). Original
+  dark theme restored and the app returned to Explore; Appium session ended and
+  server stopped.
+- **Checks**: 268 tests pass; typecheck 7/7; `npm run build:check -w apps/web`
+  passed (global CSS change); `npm run check:docs` and `git diff --check` pass.
+
 ## States
 
 The Workbench is a static dev page with no API: no loading or error states. Theme
@@ -752,6 +817,11 @@ test pages are unaffected.
    and active level-filter pills both use `levelN` + `primary-foreground`. The pill
    is a shape/size/interaction variant, not a separate color variant; the contrast
    matrix audits the shared palette once under solid.
+9. **Legacy gold/orange at the AA ceiling (Task 9).** Level 1 keeps the legacy amber
+   hue/saturation (`38 92% 33%`) and level 3 the legacy orange hue/saturation
+   (`21 91% 41%`), each at the lightest lightness that still clears 4.5:1 with white
+   text. This preserves user-recognizable colors and keeps level 3 distinct from
+   level 4.
 
 ## Acceptance criteria (overall)
 
