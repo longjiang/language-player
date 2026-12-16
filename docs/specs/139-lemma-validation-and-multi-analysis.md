@@ -750,3 +750,13 @@ Diagnostics: the server logs a debug line per replacement (`surface → old/new`
 - Manual F3 covers `Concédeles buenos caminos` and the inscription spelling
   `CONCEDELES` → conceder. Avoid unrestricted pronoun stripping.
   Spanish offline tables advance to v5 for the added forms.
+
+## Spanish reader regression cases (2026-12-16)
+
+The reviewed corrections cover *embistió* → *embestir*, feminine *deshecha*
+and *deshechas* → *deshecho* + *deshacer*, and noun *sirvienta* or *sirvientas*
+→ *sirvienta* + *sirviente*. The optional `add_pos` field gates alternatives
+by part of speech and defaults to ADJ. When an audited replacement corrects
+a mistagged primary, use its corrected part of speech for that gate.
+Both clients consume these analyses through SPEC-132. The next offline
+export includes the same reviewed forms.
