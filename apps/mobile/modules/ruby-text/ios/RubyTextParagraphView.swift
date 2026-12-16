@@ -620,7 +620,7 @@ internal final class RubyTextParagraphView: ExpoView {
         attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue
       }
       if run.italic {
-        attributes[.obliqueness] = 0.25
+        applyRubyItalic(baseFont, to: &attributes)
       }
       if let background = run.background {
         attributes[.backgroundColor] = background.withAlphaComponent(CGFloat(run.backgroundAlpha))

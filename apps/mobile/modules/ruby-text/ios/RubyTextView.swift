@@ -2,6 +2,17 @@ import CoreText
 import ExpoModulesCore
 import UIKit
 
+// Preserve the selected family, size and weight, including bold-italic spans.
+func applyRubyItalic(_ font: UIFont, to attributes: inout [NSAttributedString.Key: Any]) {
+  let descriptor = font.fontDescriptor
+  if let italic = descriptor.withSymbolicTraits(descriptor.symbolicTraits.union(.traitItalic)) {
+    attributes[.font] = UIFont(descriptor: italic, size: font.pointSize)
+  } else {
+    // Some script-specific families have no italic face.
+    attributes[.obliqueness] = 0.25
+  }
+}
+
 /**
  * Renders ruby-annotated text (furigana, pinyin, jyutping) with the platform
  * text engine instead of View columns.
@@ -112,7 +123,7 @@ internal final class RubyTextView: ExpoView {
       baseAttributes[.underlineStyle] = NSUnderlineStyle.single.rawValue
     }
     if italic {
-      baseAttributes[.obliqueness] = 0.25
+      applyRubyItalic(baseFont, to: &baseAttributes)
     }
 
     let result = NSMutableAttributedString()

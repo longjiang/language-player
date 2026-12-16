@@ -517,3 +517,12 @@ correlate any remaining flash with a content remount.
 - Incident record: `docs/versioning/build-ledger.md` → "Incident log"
 - Preserved known-good Debug binary (iPad 10):
   `.dev-builds/ipad10-backup/LanguagePlayer3-ipad10-working-debug-3.1.0-b3.app.zip`
+
+## Inline italics (2026-12-16)
+
+For SPEC-087 inline emphasis, both iOS ruby views request the italic font
+trait alongside existing traits so bold and italic can coexist. They use
+synthetic obliqueness only when the family lacks an italic face. On the iPad
+10 the OCR Markdown contained the correct title ranges, but obliqueness
+alone left the titles visually upright. Android already selects italic
+typefaces and web wraps italic tokens in emphasis elements.
