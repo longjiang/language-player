@@ -220,7 +220,7 @@ Dedupe is **per user and per kind.** An ebook and an image with the same bytes a
 
 **Books (web and mobile, revised 2026-12-16).** Publish one dimmed card
 per selection before reading bytes. Show Preparing with the filename until the
-local copy, hash, title and available cover are ready. Prepare subsequent books
+local copy, hash, title and available cover are ready. Reject books over 32 MiB before saving or sending an upload request. Check known sizes first and measure extracted or packaged bytes for ZIPs and folders. Allow exactly 32 MiB. Prepare subsequent books
 while earlier ones upload. Show Upload pending with an empty bar until a
 book's turn. While uploading, show the percentage of bytes acknowledged in
 2 MiB multipart chunks, reserving 100% for completion. Use the reading-progress

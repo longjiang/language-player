@@ -463,10 +463,23 @@ export default function EpubPage() {
       const card = cards[index]!;
       const { fileName, fileSize } = source;
       try {
+        const rejectSize = (size: number) => {
+          failed.push({ fileName, fileSize: size, reasonKey: 'msg.sync_shelf_reason_size',
+            reasonValues: { size: String(EBOOK_SYNC_MAX_BYTES / (1024 * 1024)) } });
+          card.finish();
+        };
+        if (!/\.zip$/i.test(fileName) && fileSize > EBOOK_SYNC_MAX_BYTES) {
+          rejectSize(fileSize);
+          continue;
+        }
         const file = await source.read();
         if (!file) {
           failed.push({ fileName, fileSize, reasonKey: 'msg.epub_not_supported' });
           card.finish();
+          continue;
+        }
+        if (file.data.byteLength > EBOOK_SYNC_MAX_BYTES) {
+          rejectSize(file.data.byteLength);
           continue;
         }
         const sha256 = await sha256OfBlob(new Blob([file.data]));

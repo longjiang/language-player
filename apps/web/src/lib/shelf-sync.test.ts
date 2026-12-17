@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   bookUploadCandidates,
+  initShelfUpload,
   clearUploadFailed,
   getUploadFailure,
   isAvailableOffline,
@@ -188,4 +189,12 @@ it('uses a private cover slot and sends a JPEG multipart file', async () => {
   expect(form.get('slot')).toBe('cover');
   expect((form.get('file') as File).type).toBe('image/jpeg');
   expect(init.headers).toBeUndefined();
+});
+
+it('rejects oversized books before contacting the shelf API', async () => {
+  authenticatedFetchMock.mockClear();
+  await expect(initShelfUpload({
+    kind: 'ebook', l2: 'es', sha256: 'a'.repeat(64), byteSize: 32 * 1024 * 1024 + 1,
+  })).rejects.toMatchObject({ status: 413, code: 'file_too_large' });
+  expect(authenticatedFetchMock).not.toHaveBeenCalled();
 });

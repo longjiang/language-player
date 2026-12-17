@@ -1,4 +1,5 @@
-import { createBookImports, type BookImport } from '@langplayer/shared';
+import { Alert } from 'react-native';
+import { EBOOK_SYNC_MAX_BYTES, createBookImports, type BookImport } from '@langplayer/shared';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -593,6 +594,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
     setError(null);
     setErrorFormat(null);
 
+    const oversized: string[] = [];
     let failedCount = 0;
     // Content digests already seen in this batch, so two identical files picked
     // together only import once (same as re-importing a shelf book).
@@ -626,6 +628,11 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
           for (let n = 2; reserved.has(id); n++) id = bookHandleFor(`${n}-${displayName}`);
           const dest = libraryFileUri(id);
           const assetInfo = await FileSystem.getInfoAsync(asset.uri);
+          if (!isZipName && assetInfo.exists && !assetInfo.isDirectory && assetInfo.size > EBOOK_SYNC_MAX_BYTES) {
+            oversized.push(asset.name);
+            card.finish();
+            continue;
+          }
           const existing = await FileSystem.getInfoAsync(dest);
           // Copy into a staging path first: the destination may already hold
           // this book's file (a re-import targets the same name-derived id), and
@@ -662,6 +669,13 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
           // stored on pre-migration books, and still the dedupe key there). On a
           // duplicate the just-written file is removed and we move on — no
           // re-parse, no new shelf entry.
+          const staged = await FileSystem.getInfoAsync(staging);
+          if (staged.exists && staged.size > EBOOK_SYNC_MAX_BYTES) {
+            oversized.push(displayName);
+            card.finish();
+            await FileSystem.deleteAsync(staging, { idempotent: true });
+            continue;
+          }
           const { digest: contentDigest, sha256: bookId } = await hashBookContent(staging);
           const duplicate = books.some(
             (b) => (contentDigest && (b.contentDigest === contentDigest || b.bookId === contentDigest))
@@ -764,6 +778,9 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
 
       // Importing only adds to the bookshelf (web parity) — it never opens the
       // book. The user taps a card (or the mount auto-open) to open it.
+      if (oversized.length) {
+        Alert.alert(t('msg.sync_shelf_reason_size', { size: EBOOK_SYNC_MAX_BYTES / (1024 * 1024) }), oversized.join('\n'));
+      }
       if (failedCount > 0) {
         // `error` holds a translation KEY (the screen renders `t(epub.error)`);
         // the raw failure is logged above per asset.
@@ -774,7 +791,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
       log('[LP Mobile] Library preparation failed', String(error));
       setError('msg.epub_file_unreadable');
     }
-  }, [books, importing, imports, enqueueUpload]);
+  }, [books, importing, imports, enqueueUpload, t]);
 
   /** Open a stored book; returns the location to resume at. */
   const openBook = useCallback(async (id: string, opts?: { skipCover?: boolean; quiet?: boolean }): Promise<BookLocation | null> => {

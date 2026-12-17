@@ -18,6 +18,7 @@
  * upload leaves the local copy usable and retries on the next open.
  */
 
+import { EBOOK_SYNC_MAX_BYTES } from '@langplayer/shared';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { log } from '@/lib/logger';
@@ -229,6 +230,9 @@ export async function initShelfUpload(input: {
   author?: string;
   addedAt?: number;
 }): Promise<ShelfInit> {
+  if (input.kind === 'ebook' && input.byteSize > EBOOK_SYNC_MAX_BYTES) {
+    throw new ShelfError('Book exceeds size limit', 413, 'file_too_large');
+  }
   const body = await shelfJson<ShelfInit>('/books/init', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

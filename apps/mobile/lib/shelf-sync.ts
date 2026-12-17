@@ -27,6 +27,7 @@
  * Native's FormData takes a file descriptor rather than in-memory bytes.
  */
 
+import { EBOOK_SYNC_MAX_BYTES } from '@langplayer/shared';
 import { File } from 'expo-file-system';
 import * as FileSystem from 'expo-file-system/legacy';
 import type { ShelfItem, ShelfKind } from '@langplayer/shared';
@@ -121,6 +122,9 @@ export async function initShelfUpload(input: {
   author?: string;
   addedAt?: number;
 }): Promise<ShelfInit> {
+  if (input.kind === 'ebook' && input.byteSize > EBOOK_SYNC_MAX_BYTES) {
+    throw new ShelfError('Book exceeds size limit', 413, 'file_too_large');
+  }
   const body = await shelfJson<ShelfInit>('/books/init', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
