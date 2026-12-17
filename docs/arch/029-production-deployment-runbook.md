@@ -472,7 +472,30 @@ saved-word migration is involved.
 
 **Store record:** App Store Connect app ID `6520385296` · bundle ID
 `ca.zerotohero.go` · full build/QA/upload details in [SPEC-048 § 3](../specs/048-mobile-release-plan.md) ·
-**last upload:** 3.23.2 build 51 → App Store Connect / TestFlight, **internal
+**last upload:** 3.23.3 build 52 → App Store Connect / TestFlight, **internal
+testing only** (uploaded 2026-12-16 from `8abed844e` — code commits
+`df3a21cd7` and `427981b0c` plus docs: PDF reader looks up cached
+transcriptions before rendering and, after reading settles, preloads up to
+three pages either side sequentially, stopping on navigation or failure;
+saved vocabulary indexes are shared across paragraphs on web and mobile to
+avoid repeated scans and sorts after saves and page changes while keeping
+gloss selection local to each block; production PDF OCR reuse verification
+documented; patch bump from 3.23.2; no native or dependency changes since b51;
+native projects reused with `Info.plist` and `android/app/build.gradle` synced
+to 3.23.3 (52) — no prebuild or `pod install`) ·
+**b52 tester note:** en-CA and en-US `betaBuildLocalizations.whatsNew` set and
+read back through the App Store Connect API (2026-12-16, 967 chars each, sha256
+`e3dd7f73…`, byte-identical); normal release-note copy covering cached PDF
+text, nearby-page preloading and shared saved-vocabulary indexes — no
+"internal-only" wording (verified against both ASC readbacks; the scope is
+recorded here and in the ledger) ·
+**internal-only release:** b43, b44, b45, b46, b47, b48, b49, b50, b51 and b52 were **not**
+added to the external group *Language Player Public Testers* and have **no**
+Beta App Review submissions (all `externalBuildState = READY_FOR_BETA_SUBMISSION`);
+internal testers get them automatically through *Zero to Hero Internal Testers*
+(`internalBuildState = IN_BETA_TESTING`). Do not POST an external relationship
+or submit a beta review for an internal-only build ·
+**previous uploads:** 3.23.2 build 51 → App Store Connect / TestFlight, **internal
 testing only** (uploaded 2026-12-16 from `858508a6e` — code commits
 `4c7ee61c4` and `81d58971f` plus docs and web-only SPEC-144 commits: PDF reader
 resume pages sync across mobile and web through the portable location,
@@ -489,13 +512,7 @@ read back through the App Store Connect API (2026-12-16, 1016 chars each, sha256
 recovered dictionary lemmas and the Spanish imperfect correction — no
 "internal-only" wording (verified against both ASC readbacks; the scope is
 recorded here and in the ledger) ·
-**internal-only release:** b43, b44, b45, b46, b47, b48, b49, b50 and b51 were **not**
-added to the external group *Language Player Public Testers* and have **no**
-Beta App Review submissions (all `externalBuildState = READY_FOR_BETA_SUBMISSION`);
-internal testers get them automatically through *Zero to Hero Internal Testers*
-(`internalBuildState = IN_BETA_TESTING`). Do not POST an external relationship
-or submit a beta review for an internal-only build ·
-**previous uploads:** 3.23.1 build 50 → App Store Connect / TestFlight, **internal
+3.23.1 build 50 → App Store Connect / TestFlight, **internal
 testing only** (uploaded 2026-12-16 from `964159f16` — ten fixes since b49:
 reader page translations recover across navigation and temporary failures,
 aligned translations use shared highlight colors, source text stays steady
@@ -747,7 +764,7 @@ was the public link's build until then. Internal testers also have b42
 Internal Testers* has `hasAccessToAllBuilds = true`, so it includes every build
 automatically and ASC rejects an explicit add with `422`). 3.19.1 build 43,
 3.19.2 build 44, 3.20.0 build 45, 3.21.0 build 46, 3.21.1 build 47, 3.22.0
-build 48, 3.23.0 build 49, 3.23.1 build 50 and 3.23.2 build 51 are internal-only — not in the
+build 48, 3.23.0 build 49, 3.23.1 build 50, 3.23.2 build 51 and 3.23.3 build 52 are internal-only — not in the
 external group and not submitted to Beta App Review (checked 2026-12-16) — so
 they do not affect the public link ·
 **live:** 3.7.3 build 28 is `READY_FOR_SALE` (checked 2026-11-08;
@@ -758,7 +775,7 @@ review and REJECTED (see above), and no later App Store version has been
 submitted — 3.8.0 (b29) through 3.16.2 (b39), 3.17.0 (b40), 3.18.0 (b41) and
 the external-beta 3.19.0 (b42), plus internal-only builds 3.19.1 (b43), 3.19.2
 (b44, rebuild), 3.20.0 (b45), 3.21.0 (b46), 3.21.1 (b47), 3.22.0 (b48),
-3.23.0 (b49), 3.23.1 (b50) and 3.23.2 (b51).
+3.23.0 (b49), 3.23.1 (b50), 3.23.2 (b51) and 3.23.3 (b52).
 3.7.0 build 25 was approved earlier (checked 2026-10-01; submitted 2026-09-25,
 review submission `6b81745f`, release type `AFTER_APPROVAL`). Note 3.5.0–3.6.2
 and 3.7.1 (b26), 3.7.2 (b27), 3.8.0 (b29), 3.9.0 (b30), 3.10.0 (b31) and
