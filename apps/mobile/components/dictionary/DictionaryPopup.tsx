@@ -880,7 +880,7 @@ export function DictionaryPopup({
                   <ErrorNotice message={error} className="mb-3" />
                 )}
 
-                {results && results.length === 0 && !loading && (
+                {results && results.length === 0 && !loading && !phraseLoading && visiblePhraseCards.length === 0 && (
                   <View className="items-center py-12">
                     <Text className="text-muted-foreground">
                       {t('msg.no_results')}
@@ -933,7 +933,9 @@ export function DictionaryPopup({
                   </View>
                 )}
                 {extractPhrases && phraseLoading && (
-                  <DictionaryEntryCardSkeleton />
+                  <View className="mb-2">
+                    <DictionaryEntryCardSkeleton />
+                  </View>
                 )}
 
                 {/* Entry cards are loading — show a stable card skeleton

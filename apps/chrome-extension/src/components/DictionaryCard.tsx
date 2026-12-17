@@ -1524,7 +1524,7 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
           </>
         )}
 
-        {!loading && !error && entries.length === 0 && (
+        {!loading && !phraseLoading && !error && entries.length === 0 && phraseCards.length === 0 && (
           <div className="lpv-dict-empty">
             <span>{t('noDictionaryEntry', [token.text])}</span>
             {token.lemmas.length > 0 && (

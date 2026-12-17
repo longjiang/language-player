@@ -640,7 +640,7 @@ export function DictionaryPopup({
             </div>
           )}
 
-          {!loading && !error && entries.length === 0 && visiblePhraseCards.length === 0 && (
+          {!loading && !error && !phraseLoading && entries.length === 0 && visiblePhraseCards.length === 0 && (
             <div className="py-8 text-center text-sm text-muted-foreground">
               <p>{t('msg.no_dictionary_entry', { word: token.text })}</p>
               {displayedLemmas.length > 0 && (

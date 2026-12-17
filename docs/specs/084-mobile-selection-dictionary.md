@@ -4,7 +4,7 @@
 
 - **Spec ID**: SPEC-084
 - **Feature**: Port SPEC-033 (native text selection → dictionary popup) to `apps/mobile/`, matching `apps/web`
-- **Status**: implemented (all 6 tasks, commits `12cedf42`…`e827735a`; **revised 2026-09-07** — the native selection context menu is now the tooltip, per the SPEC-033 tooltip revision; **revised 2026-09-11** — a release that ends a selection gesture no longer also opens the token popup; **revised 2026-12-10** — a tap on the live selection or its handles no longer opens a token popup, so grabbing a handle can't destroy the selection; **device verification completed 2026-12-10** — see § Implementation Status)
+- **Status**: implemented (all 6 tasks, commits `12cedf42`…`e827735a`; **revised 2026-09-07** — the native selection context menu is now the tooltip, per the SPEC-033 tooltip revision; **revised 2026-09-11** — a release that ends a selection gesture no longer also opens the token popup; **revised 2026-12-10** — a tap on the live selection or its handles no longer opens a token popup, so grabbing a handle can't destroy the selection; **device verification completed 2026-12-10** — see § Implementation Status; **revised 2026-12-16** — phrase loading skeletons keep the same spacing as loaded cards, and the empty state is suppressed while phrase cards load or exist)
 - **Created**: 2026-08-18
 - **ROADMAP Phase**: Mobile parity — Reading / Media / Vocab
 - **Web ref**: SPEC-033 (`docs/specs/033-selection-actions.md`), web sources `apps/web/src/hooks/use-selection-popup.ts`, `apps/web/src/components/tokenized-text.tsx`, `apps/web/src/components/dictionary-popup.tsx`, `apps/web/src/components/selection-tooltip.tsx`, shared `packages/utils/src/sentence.ts` (`sentenceContaining`), `packages/utils` `mergePhraseTokens` (already consumed by mobile)
@@ -198,7 +198,7 @@ Key findings:
 - **Plan**:
   1. Add `extractPhrases?: boolean` prop. When set and `word` is non-empty, run the web-parity effect: POST `/extract-phrases` (`{ text: word, lang: baseCode(l2Code) }`), read `phrases[]` (filter empty), optional `pronunciation` (shown next to the header, `[pronunciation]` like `tokenPron`).
   2. Look up each phrase through the existing pipeline order (cache → offline → `bulkLookupWords` → single lookup), dedupe by entry id, and dedupe against the standard lookup results.
-  3. Render a "Phrases" section (`t('label.phrases')`) of `DictionaryEntryCard`s (with `SaveButton`, same `context` shape as the standard cards) above/below the standard results, with its own loading spinner (`phraseLoading`).
+  3. Render a "Phrases" section (`t('label.phrases')`) of `DictionaryEntryCard`s (with `SaveButton`, same `context` shape as the standard cards) above/below the standard results, with its own card-skeleton loading state (`phraseLoading`) spaced like the loaded cards. Show `msg.no_results` only after both the standard and phrase lookups finish with no entries and no phrase cards.
   4. Mobile has no "unrecognized saved word" UI (web-only), so the phrase-card id union (web 304–311) is **not** needed — note this divergence in a comment.
 - **Edge cases**: `/extract-phrases` down (silently skip the section, keep standard results — web parity); empty phrase list; selection that's a single word (section still renders if the endpoint returns the word's phrases).
 - **Test**: manual with a multi-word selection; mock/offline check that failure never blocks the standard cards.
