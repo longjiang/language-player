@@ -2234,6 +2234,8 @@
         "report_sent": "举报已发送",
         "report_subs": "字幕错误",
         "report_sync": "字幕不同步",
+        "suggest": "建议将此视频加入我们的媒体库吗？",
+        "suggestion_received": "我们已收到您将此视频加入媒体库的建议。",
         "views": "观看次数"
     },
     "word": {

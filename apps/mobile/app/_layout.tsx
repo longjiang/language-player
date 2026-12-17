@@ -11,7 +11,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PortalHost } from '@rn-primitives/portal';
-import Toast, { InfoToast, type ToastConfigParams } from 'react-native-toast-message';
+import Toast, { InfoToast, SuccessToast, type ToastConfigParams } from 'react-native-toast-message';
 import { logerr } from '@/lib/logger';
 import { useAppFonts } from '@/lib/fonts';
 import { initOfflineMode } from '@/lib/offline-mode';
@@ -36,6 +36,9 @@ const TOAST_BORDER_COLORS: Record<string, string> = {
 };
 
 const toastConfig = {
+  videoSuggestion: ({ text1 }: ToastConfigParams<unknown>) => (
+    <SuccessToast text1={text1} text1NumberOfLines={3} />
+  ),
   /*
     Info toast with Undo button for rating feedback.
     Consumes custom props: { quality, label: { label, hint }, nextReviewLabel, handleUndo, undoLabel }

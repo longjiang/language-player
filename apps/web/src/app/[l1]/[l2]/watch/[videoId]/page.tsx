@@ -418,6 +418,16 @@ export default function WatchPage() {
   // playback continues uninterrupted through window resize / orientation
   // changes. Loading/error states surface below the player, never replacing it.
   const v = dataLoaded && !dataError && video ? video : null;
+  const feedbackVideo = v?.youtube_id === videoId ? v : null;
+  const feedbackControls = {
+    suggestionButton: feedbackVideo && !feedbackVideo.id ? (
+      <ReportVideo key={effectiveYoutubeId} id={effectiveYoutubeId} language={l2Code}
+        suggestion={{ title: feedbackVideo.title ?? effectiveYoutubeId, channel_id: feedbackVideo.channel_id ?? undefined }} />
+    ) : null,
+    reportButton: feedbackVideo?.id ? (
+      <ReportVideo key={effectiveYoutubeId} id={effectiveYoutubeId} language={l2Code} />
+    ) : null,
+  };
 
   const outerClass =
     isSubtitles && isWide
@@ -481,7 +491,6 @@ export default function WatchPage() {
           {v && !isSubtitles && (
             <div className={`flex justify-end${isWide ? '' : ' pb-2'}`}>
               <VideoControlBar
-                reportButton={effectiveYoutubeId ? <ReportVideo key={effectiveYoutubeId} id={effectiveYoutubeId} language={l2Code} /> : null}
                 reduced
                 playerRef={playerRef}
                 currentTime={currentTime}
@@ -499,6 +508,7 @@ export default function WatchPage() {
                 hasNextVideo={hasNext}
                 translatingText={translatingText}
                 liked={!!video && isLiked(l2Code, video)}
+                {...feedbackControls}
                 onToggleLike={handleToggleLike}
                 likeDisabled={!isSignedIn || !video?.id}
                 onSaveToPlaylist={() => setPlaylistDialogOpen(true)}
@@ -526,6 +536,7 @@ export default function WatchPage() {
               videoTitle={v.title}
               notes={v.notes}
               liked={isLiked(l2Code, v)}
+              {...feedbackControls}
               onToggleLike={handleToggleLike}
               likeDisabled={!isSignedIn || !v.id}
               onSaveToPlaylist={() => setPlaylistDialogOpen(true)}
@@ -564,6 +575,7 @@ export default function WatchPage() {
             videoTitle={v.title}
             notes={v.notes}
             liked={isLiked(l2Code, v)}
+            {...feedbackControls}
             onToggleLike={handleToggleLike}
             likeDisabled={!isSignedIn || !v.id}
             onSaveToPlaylist={() => setPlaylistDialogOpen(true)}

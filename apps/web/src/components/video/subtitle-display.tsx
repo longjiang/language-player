@@ -109,6 +109,8 @@ interface SubtitleDisplayProps {
   onSwitchToTranscriptMode?: () => void;
   /** Band: like + save-to-playlist actions. */
   liked?: boolean;
+  reportButton?: React.ReactNode;
+  suggestionButton?: React.ReactNode;
   onToggleLike?: () => void;
   likeDisabled?: boolean;
   onSaveToPlaylist?: () => void;
@@ -126,7 +128,7 @@ function firstMatchingForm(line: string, terms: string[] | undefined): string | 
     .find((f) => lower.includes(f.toLowerCase()));
 }
 
-export function SubtitleDisplay({ youtubeId, currentTime, videoTitle, notes, tokenCache, tokenCacheLoaded, onLinesLoaded, onSeekToLine, scrollContainerRef, initialLines, isGenerated, normalizedOverlay, mode = 'multiline', contextLines = 1, highlightTerms, defaultLine, singlelineTextScale = SINGLELINE_TEXT_SCALE, onPauseLine, onTranslationProgress, band = false, overlay = true, hasPrevVideo, hasNextVideo, onPrevVideo, onNextVideo, onSwitchToTranscriptMode, liked = false, onToggleLike, likeDisabled = false, onSaveToPlaylist, playlistDisabled = false }: SubtitleDisplayProps) {
+export function SubtitleDisplay({ youtubeId, currentTime, videoTitle, notes, tokenCache, tokenCacheLoaded, onLinesLoaded, onSeekToLine, scrollContainerRef, initialLines, isGenerated, normalizedOverlay, mode = 'multiline', contextLines = 1, highlightTerms, defaultLine, singlelineTextScale = SINGLELINE_TEXT_SCALE, onPauseLine, onTranslationProgress, band = false, overlay = true, hasPrevVideo, hasNextVideo, onPrevVideo, onNextVideo, onSwitchToTranscriptMode, liked = false, suggestionButton, reportButton, onToggleLike, likeDisabled = false, onSaveToPlaylist, playlistDisabled = false }: SubtitleDisplayProps) {
   const { l1, l2 } = useLanguage();
   const { display, playback, getL2 } = useSettingsContext();
   const { isPro } = useSubscriptionContext();
@@ -480,7 +482,8 @@ export function SubtitleDisplay({ youtubeId, currentTime, videoTitle, notes, tok
           >
             <SkipForward className="h-4 w-4" />
           </Button>
-          {onToggleLike && (
+          {suggestionButton}
+          {!suggestionButton && onToggleLike && (
             <Button
               variant="ghost"
               size="icon"
@@ -509,6 +512,7 @@ export function SubtitleDisplay({ youtubeId, currentTime, videoTitle, notes, tok
               <Bookmark className="h-4 w-4" />
             </Button>
           )}
+          {reportButton}
           <Button
             variant="ghost" size="icon"
             className={cn('h-8 w-8', btnColorClass)}

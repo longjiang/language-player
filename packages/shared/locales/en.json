@@ -2306,6 +2306,8 @@
         "report_sent": "Report sent",
         "report_subs": "Incorrect subtitles",
         "report_sync": "Subtitles out of sync",
+        "suggest": "Suggest adding this video to our library?",
+        "suggestion_received": "We’ve received your suggestion to add this video to our library.",
         "views": "Views"
     },
     "word": {

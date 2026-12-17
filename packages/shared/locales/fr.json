@@ -2257,6 +2257,8 @@
         "report_sent": "Signalement envoyé",
         "report_subs": "Sous-titres incorrects",
         "report_sync": "Sous-titres décalés",
+        "suggest": "Proposer d’ajouter cette vidéo à notre bibliothèque ?",
+        "suggestion_received": "Nous avons reçu votre proposition d’ajout à la bibliothèque.",
         "views": "Vues"
     },
     "word": {

@@ -2257,6 +2257,8 @@
         "report_sent": "報告を送信しました",
         "report_subs": "字幕が間違っている",
         "report_sync": "字幕のタイミングがずれている",
+        "suggest": "この動画のライブラリへの追加を提案しますか？",
+        "suggestion_received": "この動画のライブラリへの追加提案を受け付けました。",
         "views": "ビュー"
     },
     "word": {

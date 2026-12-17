@@ -2257,6 +2257,8 @@
         "report_sent": "Bildirim gönderildi",
         "report_subs": "Altyazılar yanlış",
         "report_sync": "Altyazılar senkronize değil",
+        "suggest": "Bu videonun kütüphanemize eklenmesini önermek ister misiniz?",
+        "suggestion_received": "Videonun kütüphaneye eklenmesi için önerinizi aldık.",
         "views": "Görüntüleme"
     },
     "word": {

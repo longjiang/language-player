@@ -452,7 +452,14 @@ The mobile Info tab uses the same localized language and region name as video ca
 
 ### Report video
 
-On web and mobile, a flag beside the watch page bookmark opens a report
+For a loaded watch result without a catalog ID in the learning language,
+replace Like with Plus and omit Report in both subtitle and transcript modes.
+Ask before submitting a suggestion. Send only the YouTube ID, language, title
+and channel ID through the feedback endpoint. Show a receipt toast only on
+acknowledgement. Cancellation sends nothing, failure allows retry. Suggestions
+never write to the catalog or upload private captions. Admin review is in SPEC-099.
+
+For catalog videos on web and mobile, a flag beside the watch page bookmark opens a report
 dialog. Choose wrong audio language, incorrect subtitles, subtitles out of
 sync or Other, in that order. Only Other shows a required description (up to 2,000
 characters). Disable Send until valid and during submission. Cancel or

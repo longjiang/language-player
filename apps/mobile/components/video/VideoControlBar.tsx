@@ -34,6 +34,7 @@ interface VideoControlBarProps {
   hasNextVideo?: boolean;
   /** Like state + handler. When omitted, the heart button is hidden. */
   liked?: boolean;
+  suggestionButton?: React.ReactNode;
   onToggleLike?: () => void;
   likeDisabled?: boolean;
   /** Add-to-playlist handler. When omitted, the bookmark button is hidden. */
@@ -77,6 +78,7 @@ export function VideoControlBar({
   hasPreviousVideo = false,
   hasNextVideo = false,
   liked = false,
+  suggestionButton,
   onToggleLike,
   likeDisabled = false,
   onShare,
@@ -143,7 +145,8 @@ export function VideoControlBar({
         >
           <SkipForward size={16} color={reducedIconColor} />
         </Pressable>
-        {onToggleLike && (
+        {suggestionButton}
+        {!suggestionButton && onToggleLike && (
           <Pressable
             onPress={onToggleLike}
             disabled={likeDisabled}

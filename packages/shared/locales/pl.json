@@ -2257,6 +2257,8 @@
         "report_sent": "Zgłoszenie wysłane",
         "report_subs": "Nieprawidłowe napisy",
         "report_sync": "Napisy nie są zsynchronizowane",
+        "suggest": "Zaproponować dodanie tego filmu do naszej biblioteki?",
+        "suggestion_received": "Otrzymaliśmy propozycję dodania filmu do biblioteki.",
         "views": "Wyświetlenia"
     },
     "word": {

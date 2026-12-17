@@ -539,6 +539,16 @@ export default function WatchScreen() {
   // id, so keying on the URL id first avoids a player destroy+recreate when
   // the API response arrives.
   const effectiveYoutubeId = video?.youtube_id ?? (typeof videoId === 'string' ? videoId : '');
+  const feedbackVideo = !loading && !error && video?.youtube_id === videoId ? video : null;
+  const feedbackControls = {
+    suggestionButton: feedbackVideo && !feedbackVideo.id ? (
+      <ReportVideo key={effectiveYoutubeId} id={effectiveYoutubeId} language={l2Code}
+        suggestion={{ title: feedbackVideo.title ?? effectiveYoutubeId, channel_id: feedbackVideo.channel_id ?? undefined }} />
+    ) : null,
+    reportButton: feedbackVideo?.id ? (
+      <ReportVideo key={effectiveYoutubeId} id={effectiveYoutubeId} language={l2Code} />
+    ) : null,
+  };
 
   const nextVideo = queueState.currentVideo?.youtube_id === effectiveYoutubeId
     ? queueState.queue[queueState.currentIndex + 1]
@@ -744,10 +754,10 @@ export default function WatchScreen() {
                       hasNextVideo={hasNext}
                       panelOpen={!isSubtitles}
                       liked={liked}
+                      {...feedbackControls}
                       onToggleLike={handleToggleLike}
                       likeDisabled={likeDisabled}
                       onShare={shareVideo}
-                      reportButton={effectiveYoutubeId ? <ReportVideo key={effectiveYoutubeId} id={effectiveYoutubeId} language={l2Code} /> : null}
                       onSaveToPlaylist={openPlaylistDialog}
                       playlistDisabled={playlistDisabled}
                     />
@@ -781,10 +791,10 @@ export default function WatchScreen() {
                     hasNextVideo={hasNext}
                     panelOpen={!isSubtitles}
                     liked={liked}
+                    {...feedbackControls}
                     onToggleLike={handleToggleLike}
                     likeDisabled={likeDisabled}
                     onShare={shareVideo}
-                    reportButton={effectiveYoutubeId ? <ReportVideo key={effectiveYoutubeId} id={effectiveYoutubeId} language={l2Code} /> : null}
                     onSaveToPlaylist={openPlaylistDialog}
                     playlistDisabled={playlistDisabled}
                   />
@@ -827,10 +837,10 @@ export default function WatchScreen() {
                   hasNextVideo={hasNext}
                   panelOpen={!isSubtitles}
                   liked={liked}
+                  {...feedbackControls}
                   onToggleLike={handleToggleLike}
                   likeDisabled={likeDisabled}
                   onShare={shareVideo}
-                  reportButton={effectiveYoutubeId ? <ReportVideo key={effectiveYoutubeId} id={effectiveYoutubeId} language={l2Code} /> : null}
                   onSaveToPlaylist={openPlaylistDialog}
                   playlistDisabled={playlistDisabled}
                 />

@@ -17,3 +17,13 @@ export async function reportVideo(apiUrl: string, id: string, language: string, 
   }, { timeout: 15000 });
   if (response.data?.ok !== true) throw new Error('Video report not accepted');
 }
+
+/** A suggestion is feedback only. Only the admin importer writes catalog rows. */
+export async function suggestVideo(apiUrl: string, id: string, language: string, title: string, channelId?: string) {
+  if (!/^[\w-]{11}$/.test(id) || !/^[\w-]{1,32}$/.test(language)) throw new Error('Invalid video suggestion');
+  const response = await axios.post(`${apiUrl}/classic/feedback`, {
+    subject: `Video suggestion: ${id}`,
+    body: `Video: ${id}\nLearning language: ${language}\n${JSON.stringify({ title: title.slice(0, 500), channel_id: channelId })}`,
+  }, { timeout: 15000 });
+  if (response.data?.ok !== true) throw new Error('Video suggestion not accepted');
+}

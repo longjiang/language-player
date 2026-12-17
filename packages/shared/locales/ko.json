@@ -2257,6 +2257,8 @@
         "report_sent": "신고가 접수되었습니다",
         "report_subs": "잘못된 자막",
         "report_sync": "자막 싱크가 맞지 않음",
+        "suggest": "이 동영상을 라이브러리에 추가하도록 제안할까요?",
+        "suggestion_received": "라이브러리에 이 동영상을 추가하자는 제안을 받았습니다.",
         "views": "조회수"
     },
     "word": {

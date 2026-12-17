@@ -58,6 +58,7 @@ interface VideoControlBarProps {
   translatingText?: string | null;
   /** Like state + handler. When omitted, the heart button is hidden. */
   liked?: boolean;
+  suggestionButton?: React.ReactNode;
   onToggleLike?: () => void;
   likeDisabled?: boolean;
   /** Opens the "save to playlist" dialog. When omitted, the bookmark is hidden. */
@@ -90,6 +91,7 @@ export function VideoControlBar({
   panelAtEnd = false,
   translatingText,
   liked = false,
+  suggestionButton,
   onToggleLike,
   likeDisabled = false,
   reportButton,
@@ -189,7 +191,8 @@ export function VideoControlBar({
               : <PanelRightClose className="h-3.5 w-3.5" />}
           </Button>
         )}
-        {onToggleLike && (
+        {suggestionButton}
+        {!suggestionButton && onToggleLike && (
           <Button
             variant="ghost"
             size="icon"
@@ -359,7 +362,8 @@ export function VideoControlBar({
         </Button>
 
         {/* Like */}
-        {onToggleLike && (
+        {suggestionButton}
+        {!suggestionButton && onToggleLike && (
           <Button
             variant="ghost"
             size="icon"
