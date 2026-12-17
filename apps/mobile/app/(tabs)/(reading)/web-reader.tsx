@@ -12,6 +12,8 @@ import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
 import { isOfflineModeError } from '@/lib/offline-mode';
 import { useEpubPagination } from '@/hooks/use-epub-pagination';
+import { authenticatedFetch } from '@/lib/authenticated-fetch';
+import { readerInput, searchReader, type ReaderResult } from '@langplayer/shared';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { extractTitle } from '@/lib/html-to-markdown';
 import { fetchReaderPage, readerPageMarkdown, readerErrorKey, getAppsSrcUrl } from '@langplayer/shared';
@@ -29,7 +31,6 @@ import { log as appLog, logerr } from '@/lib/logger';import {
   renameVisitedSite,
   type VisitedSite,
 } from '@/lib/reader-history';
-import { getReadingSuggestions, READING_CATEGORIES } from '@langplayer/shared';
 import { Globe, Home, PanelRightOpen, PanelRightClose } from 'lucide-react-native';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { OfflineFeatureNotice } from '@/components/OfflineFeatureNotice';
@@ -112,9 +113,26 @@ export default function WebReaderScreen() {
     currentBlockIndex,
   });
 
+  const requestSeq = useRef(0);
+  const [results, setResults] = useState<ReaderResult[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const input = readerInput(url);
+
+  const previousLanguage = useRef(l2Lang.code);
+  useEffect(() => {
+    if (previousLanguage.current === l2Lang.code) return;
+    previousLanguage.current = l2Lang.code;
+    setResults(null);
+    setSearching(false);
+    requestSeq.current++;
+    setLoading(false);
+  }, [l2Lang.code]);
+
   const handleLoad = useCallback(async (loadUrl?: string) => {
     const targetUrl = loadUrl || url;
     if (!targetUrl.trim()) return;
+    setSearching(false);
+    const seq = ++requestSeq.current;
 
     // Per-phase timing so a slow load can be attributed: proxy fetch →
     // HTML→markdown → parse → first page (the reader logs its own phases).
@@ -128,6 +146,7 @@ export default function WebReaderScreen() {
       // fallback; an unreadable page throws instead of showing a blank reader
       // (ADR-0052).
       const page = await fetchReaderPage(targetUrl, PYTHON_API_URL);
+      if (seq !== requestSeq.current) return;
       const tFetch = Date.now();
       log(`[WebReader] ⏱️ fetch ${tFetch - t0}ms bytes=${page.text.length} format=${page.format} url=${targetUrl}`);
       const md = readerPageMarkdown(page, targetUrl);
@@ -145,10 +164,12 @@ export default function WebReaderScreen() {
       log(`[WebReader] ⏱️ state set ${Date.now() - tConvert}ms — total ${Date.now() - t0}ms (pagination + first render follow)`);
       // Load saved anchor for this URL
       const savedAnchor = await getUrlAnchor(targetUrl);
+      if (seq !== requestSeq.current) return;
       setInitialAnchor(savedAnchor);
       // Track the visit (SPEC-049 §10.3)
       recordVisit(targetUrl, extractedTitle).then(setVisitedSites);
     } catch (e: any) {
+      if (seq !== requestSeq.current) return;
       logerr(`WebReader: load failed after ${Date.now() - t0}ms`, {
         url: targetUrl,
         reason: e?.reason,
@@ -161,7 +182,7 @@ export default function WebReaderScreen() {
           : t(readerErrorKey(e)),
       );
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
   }, [url, t]);
 
@@ -175,6 +196,11 @@ export default function WebReaderScreen() {
 
   /** Back to the reader home (clear the loaded article) — SPEC-049 §10.4. */
   const handleHome = useCallback(() => {
+    requestSeq.current++;
+    setResults(null);
+    setUrl('');
+    setLoading(false);
+    setSearching(false);
     setText('');
     setTitle('');
     setError(null);
@@ -205,6 +231,36 @@ export default function WebReaderScreen() {
     void handleLoad(resolved);
   }, [handleLoad, url]);
 
+  function editInput(value: string) {
+    setUrl(value);
+    if (searching) {
+      requestSeq.current++;
+      setSearching(false);
+    }
+    setError(null);
+  }
+
+  async function submit() {
+    if (loading || searching || input.kind === 'empty') return;
+    if (input.kind === 'url') return handleLoad(input.url);
+    if (input.kind === 'invalid') {
+      setError(t('msg.failed_to_load_url'));
+      return;
+    }
+    const seq = ++requestSeq.current;
+    setSearching(true);
+    setError(null);
+    setResults(null);
+    setText('');
+    setTitle('');
+    setInitialAnchor(null);
+    const response = await searchReader(authenticatedFetch, PYTHON_API_URL, input.query, l2Lang.code);
+    if (seq !== requestSeq.current) return;
+    setSearching(false);
+    if ('error' in response) setError(t(response.error));
+    else setResults(response.results);
+  }
+
   return (
     <PageContainer maxWidth="7xl">
       <OfflineFeatureNotice />
@@ -226,7 +282,7 @@ export default function WebReaderScreen() {
                 {title || t('title.web_reader')}
               </Text>
             </View>
-            {!!title && (
+            {(!!title || results !== null) && (
               <Button
                 onPress={handleHome}
                 variant="ghost"
@@ -257,25 +313,25 @@ export default function WebReaderScreen() {
               <Input
                 className="flex-1"
                 value={url}
-                onChangeText={setUrl}
+                onChangeText={editInput}
                 placeholder={t('placeholder.paste_url', { l2: t(`lang.${l2Lang.code}`) })}
                 placeholderTextColor={ICON_MUTED}
                 autoCapitalize="none"
                 autoCorrect={false}
-                keyboardType="url"
-                returnKeyType="go"
-                onSubmitEditing={() => handleLoad()}
+                keyboardType="default"
+                returnKeyType={input.kind === 'url' ? 'go' : 'search'}
+                onSubmitEditing={() => void submit()}
               />
               <Button
-                onPress={() => handleLoad()}
-                disabled={!url.trim() || loading}
+                onPress={() => void submit()}
+                disabled={!url.trim() || loading || searching}
                 variant="default"
               >
-                {loading ? (
+                {loading || searching ? (
                   <ActivityIndicator size="small" color={ICON_MUTED} />
                 ) : (
                   <Text className={buttonTextClass('default')}>
-                    {t('action.load')}
+                    {t(input.kind === 'url' ? 'action.load' : 'action.search')}
                   </Text>
                 )}
               </Button>
@@ -360,37 +416,36 @@ export default function WebReaderScreen() {
             </View>
           )}
 
-          {/* ── Empty state: suggestions only (web parity — no hero block;
-              the curated reading cards fill the space). Visited sites live
-              in the sidebar. Only this branch scrolls (the reader manages
-              its own page scroll), so the suggestion cards keep overflowing
-              into a scrollable area instead of a page-level scroll. ── */}
           {!text && !loading && (
             <ScrollView className="flex-1" keyboardShouldPersistTaps="handled">
-              <View className="px-4 py-6">
-                {/* SPEC-133 B5 — the honest extension pitch, shown at the
-                    moment the learner is about to paste a URL. (There is no
-                    article footer to use: the reader is paginated, so a
-                    footer would only appear on the last page.) */}
-                <View className="mb-4 rounded-xl border border-border bg-card p-4">
-                  <Text className="text-sm text-muted-foreground">
-                    {t('promo.webreader_extension_computer')}
-                  </Text>
-                  <Pressable
-                    className="mt-2"
-                    onPress={() => void Linking.openURL(getAppsSrcUrl('mobile-about', 'extension'))}
-                    accessibilityRole="link"
-                    accessibilityLabel={t('platform.chrome_title')}
-                  >
-                    <Text className="text-sm font-medium text-primary underline">
-                      {t('platform.chrome_title')} →
+              <View className="px-4 pb-6">
+                {searching ? (
+                  <ActivityIndicator className="my-8" color={ICON_MUTED} />
+                ) : results === null ? (
+                  <View className="rounded-xl border border-border bg-card p-4">
+                    <Text className="text-sm leading-6 text-muted-foreground">
+                      {t('promo.webreader_extension_cta').split(/<\/?ext>/).map((part, index) => index === 1 ? (
+                        <Text key={index} accessibilityRole="link" className="font-medium text-primary underline"
+                          onPress={() => void Linking.openURL(getAppsSrcUrl('mobile-about', 'extension'))}>{part}</Text>
+                      ) : part)}
                     </Text>
+                  </View>
+                ) : !results.length ? (
+                  <Text className="py-8 text-center text-muted-foreground">{t('msg.no_results')}</Text>
+                ) : results.map(item => (
+                  <Pressable key={item.url} accessibilityRole="button" onPress={() => void handleLoad(item.url)}
+                    className="mb-3 flex-row items-center gap-3 rounded-xl border border-border bg-card p-4 active:bg-muted">
+                    <View className="flex-1">
+                      <View className="flex-row items-center gap-2">
+                        <ResultImage uri={item.icon || faviconUrl(item.url)} />
+                        <Text className="flex-1 text-xs text-muted-foreground" numberOfLines={1}>{item.site}</Text>
+                      </View>
+                      <Text className="mt-1.5 text-lg font-semibold text-primary" numberOfLines={2}>{item.title}</Text>
+                      {!!item.snippet && <Text className="mt-1 text-sm leading-5 text-muted-foreground" numberOfLines={3}>{item.snippet}</Text>}
+                    </View>
+                    {!!item.thumbnail && <ResultImage uri={item.thumbnail} thumbnail />}
                   </Pressable>
-                </View>
-                <ReadingSuggestionsList
-                  l2Code={l2Lang.code}
-                  onLoad={handleLoad}
-                />
+                ))}
               </View>
             </ScrollView>
           )}
@@ -448,58 +503,9 @@ export default function WebReaderScreen() {
   );
 }
 
-/**
- * Curated reading suggestions for the current L2 (SPEC-049 §10.1), grouped by
- * category, rendered as tappable button cards (web parity). Uses the shared
- * getReadingSuggestions() + READING_CATEGORIES so category order and titles
- * (`title.{category}`) match the web reader exactly.
- */
-function ReadingSuggestionsList({ l2Code, onLoad }: { l2Code: string; onLoad: (url: string) => void }) {
-  const t = useT();
-  const suggestions = getReadingSuggestions(l2Code.split('-')[0]);
-  if (!suggestions) return null;
-
-  return (
-    <View>
-      <Text className="mb-3 text-sm font-semibold text-muted-foreground">
-        {t('title.suggested_reading')}
-      </Text>
-      {READING_CATEGORIES.map((category) => {
-        const items = suggestions[category];
-        if (!items || items.length === 0) return null;
-        return (
-          <View key={category} className="mb-5">
-            <Text className="mb-2 text-sm font-semibold text-foreground">
-              {t(`title.${category}` as any)}
-            </Text>
-            {/* Wrap grid of bordered button cards — mirrors the web reader's
-                `grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4` card grid. */}
-            <View className="flex-row flex-wrap gap-2">
-              {items.map((item) => {
-                const favicon = faviconUrl(item.url);
-                return (
-                  <Pressable
-                    key={item.url}
-                    onPress={() => onLoad(item.url)}
-                    style={{ flexBasis: '48%', flexGrow: 1 }}
-                    className="min-w-0 flex-row items-center gap-2 rounded-lg border border-border bg-card px-2.5 py-2 active:bg-muted"
-                  >
-                    {favicon ? (
-                      <Image
-                        source={{ uri: favicon }}
-                        style={{ width: 16, height: 16, borderRadius: 2 }}
-                      />
-                    ) : null}
-                    <Text className="flex-1 text-sm text-foreground" numberOfLines={1}>
-                      {item.title}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-        );
-      })}
-    </View>
-  );
+function ResultImage({ uri, thumbnail }: { uri: string; thumbnail?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  if (failed || !uri) return null;
+  return <Image source={{ uri }} onError={() => setFailed(true)}
+    style={thumbnail ? { width: 84, height: 84, borderRadius: 8 } : { width: 16, height: 16, borderRadius: 3 }} />;
 }

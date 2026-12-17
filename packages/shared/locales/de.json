@@ -1771,7 +1771,7 @@
         "password_min": "Mind. 8 Zeichen",
         "paste_l1_translation": "Fügen Sie hier die {l1}-Übersetzung ein...",
         "paste_l2_text": "Fügen Sie hier den {l2}-Text ein... (Markdown unterstützt)",
-        "paste_url": "Fügen Sie eine URL ein, um eine Webseite, einen Artikel oder eine Geschichte in {l2} zu lesen.",
+        "paste_url": "Auf {l2} suchen oder URL eingeben",
         "playlist_id_or_url": "PL… oder eine YouTube-URL mit list=",
         "please_specify": "Bitte angeben",
         "search": "Suchen...",
@@ -1890,7 +1890,7 @@
         "syncs_everywhere": "Gespeicherte Wörter und Wiederholungen werden mit der <webapp>Web-App</webapp> und der <ext>Chrome-Erweiterung</ext> synchronisiert.",
         "take_on_phone": "Nimm sie mit aufs Handy",
         "webreader_extension_computer": "Am Computer erledigt das die Browser-Erweiterung direkt vor Ort — ohne Einfügen, auf jeder Seite.",
-        "webreader_extension_cta": "Lade unsere <ext>Chrome-Browser-Erweiterung</ext> herunter und nutze unser Popup-Wörterbuch direkt in jedem Browser-Tab.",
+        "webreader_extension_cta": "Mit unserer <ext>Chrome-Erweiterung</ext> kannst du auf jeder Website Wörter im Pop-up-Wörterbuch nachschlagen. Gespeicherte Wörter werden automatisch synchronisiert.",
         "where_to_study": "Wo du lernst",
         "youtube_own_page": "Diese Untertitel direkt auf youtube.com — inklusive Kommentaren"
     },

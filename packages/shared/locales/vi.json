@@ -1771,7 +1771,7 @@
         "password_min": "Tối thiểu 8 ký tự",
         "paste_l1_translation": "Dán bản dịch {l1} vào đây...",
         "paste_l2_text": "Dán văn bản {l2} vào đây... (Hỗ trợ Markdown)",
-        "paste_url": "Dán URL để đọc một trang web, bài báo hoặc câu chuyện bằng {l2}.",
+        "paste_url": "Tìm bằng {l2} hoặc nhập URL",
         "playlist_id_or_url": "PL… hoặc URL YouTube có list=",
         "please_specify": "Vui lòng nêu rõ",
         "search": "Tìm kiếm...",
@@ -1890,7 +1890,7 @@
         "syncs_everywhere": "Từ đã lưu và ôn tập đồng bộ với <webapp>ứng dụng web</webapp> và <ext>tiện ích Chrome</ext>.",
         "take_on_phone": "Mang theo trên điện thoại",
         "webreader_extension_computer": "Trên máy tính, tiện ích làm ngay tại chỗ — không cần dán, mọi trang.",
-        "webreader_extension_cta": "Tải <ext>tiện ích trình duyệt Chrome</ext> của chúng tôi và dùng từ điển bật lên trực tiếp trên mọi tab trình duyệt.",
+        "webreader_extension_cta": "Dùng <ext>tiện ích Chrome</ext> của chúng tôi để tra từ trong từ điển bật lên trên mọi trang web. Các từ đã lưu tự động đồng bộ.",
         "where_to_study": "Học ở đâu",
         "youtube_own_page": "Nhận phụ đề này ngay trên youtube.com — kèm bình luận"
     },

@@ -1,0 +1,37 @@
+# SPEC-145 — Search the web in the Web Reader
+
+## Metadata
+- **Spec ID**: SPEC-145
+- **Feature**: Web Reader search on web and mobile
+- **Status**: complete
+- **Created**: 2026-12-17
+- **ROADMAP Phase**: Phase 4 (Reading)
+- **Decision**: [ADR-0065](../adr/0065-web-reader-search.md)
+
+## Overview
+
+A learner can search for Spanish articles about a topic without knowing a URL.
+Replace the curated suggestions in the empty reader with a single search or URL
+field. Keep visited sites, direct links and the extension notice. Explain that the
+Chrome extension provides a popup dictionary on websites and syncs saved words.
+
+## Flow and acceptance criteria
+
+1. Enter or the adjacent button submits. Whitespace alone does nothing. Open
+   HTTP(S) URLs and bare domains directly, including links from history and
+   deep links. Reject other URI schemes. Typing alone never runs a search.
+2. For a topic, request up to ten results in the current learning language.
+   Require sign-in for search on every plan. Keep URL loading unchanged.
+3. Display a loading indicator, then a scrollable list of cards with source,
+   title, snippet, favicon and optional thumbnail. Missing images must leave
+   readable cards. Treat returned text as plain text. Show distinct empty,
+   sign-in and retryable error states. Ignore replies to superseded searches.
+4. Activating any part of a result opens its URL through the existing reader
+   pipeline (ADR-0052, SPEC-083). Only opened pages enter visited sites.
+   A failed page load leaves results available for another choice.
+5. Web and mobile use authenticated POST /reader/search with JSON fields
+   `query` (1–300 characters) and `l2`. Return `results` containing
+   `url`, `title`, `snippet`, `site`, optional `icon` and `thumbnail`.
+   Cache successful results for 24 hours by language and whitespace-normalized
+   query, including empty lists. Never cache failures. Test expiry, auth before
+   cache lookup, language isolation and direct URL detection.

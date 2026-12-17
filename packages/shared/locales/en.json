@@ -1819,7 +1819,7 @@
         "password_min": "Min. 8 characters",
         "paste_l1_translation": "Paste {l1} translation here...",
         "paste_l2_text": "Paste {l2} text here... (Markdown supported)",
-        "paste_url": "Paste a URL to read a web page, article, or story in {l2}.",
+        "paste_url": "Search in {l2} or enter a URL",
         "playlist_id_or_url": "PL… or a YouTube URL containing list=",
         "please_specify": "Please specify",
         "search": "Search...",
@@ -1938,7 +1938,7 @@
         "syncs_everywhere": "Saved words and reviews sync to the <webapp>web app</webapp> and the <ext>Chrome browser extension</ext>.",
         "take_on_phone": "Take these on your phone",
         "webreader_extension_computer": "On a computer, the browser extension does this in place — no pasting, any site.",
-        "webreader_extension_cta": "Download our <ext>Chrome browser extension</ext> and use our popup dictionary directly on any browser tab.",
+        "webreader_extension_cta": "Use our <ext>Chrome extension</ext> to look up words in the popup dictionary on any website. Your saved words sync automatically.",
         "where_to_study": "Where to study",
         "youtube_own_page": "Get these subtitles on youtube.com itself — comments and all"
     },

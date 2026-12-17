@@ -1771,7 +1771,7 @@
         "password_min": "الحد الأدنى 8 أحرف",
         "paste_l1_translation": "الصق ترجمة {l1} هنا...",
         "paste_l2_text": "الصق نص {l2} هنا... (Markdown مدعوم)",
-        "paste_url": "ألصق رابطًا لقراءة صفحة ويب أو مقالة أو قصة في {l2}.",
+        "paste_url": "ابحث باللغة {l2} أو أدخل رابطًا",
         "playlist_id_or_url": "PL… أو رابط يوتيوب يحتوي list=",
         "please_specify": "يرجى التحديد",
         "search": "بحث...",
@@ -1890,7 +1890,7 @@
         "syncs_everywhere": "تتزامن الكلمات المحفوظة والمراجعات مع <webapp>تطبيق الويب</webapp> و<ext>إضافة Chrome</ext>.",
         "take_on_phone": "تابعها على هاتفك",
         "webreader_extension_computer": "على الحاسوب، تفعل الإضافة ذلك في مكانه — دون لصق، على أي موقع.",
-        "webreader_extension_cta": "نزّل <ext>إضافة متصفح Chrome</ext> واستخدم قاموسنا المنبثق مباشرةً في أي تبويب متصفح.",
+        "webreader_extension_cta": "استخدم <ext>إضافة Chrome</ext> للبحث عن الكلمات في القاموس المنبثق على أي موقع. تتم مزامنة كلماتك المحفوظة تلقائيًا.",
         "where_to_study": "أين تتعلم",
         "youtube_own_page": "احصل على هذه الترجمات على youtube.com نفسه — مع التعليقات"
     },

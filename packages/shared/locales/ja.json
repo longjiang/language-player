@@ -1771,7 +1771,7 @@
         "password_min": "最低8文字",
         "paste_l1_translation": "{l1}の翻訳をここに貼り付け…",
         "paste_l2_text": "{l2}のテキストをここに貼り付け…（Markdown対応）",
-        "paste_url": "{l2}のウェブページ、記事、またはストーリーを読むためのURLを貼り付けてください。",
+        "paste_url": "{l2}で検索またはURLを入力",
         "playlist_id_or_url": "PL… または list= を含む YouTube URL",
         "please_specify": "ご指定ください",
         "search": "検索...",
@@ -1890,7 +1890,7 @@
         "syncs_everywhere": "保存した単語と復習は<webapp>ウェブアプリ</webapp>と<ext>Chrome拡張機能</ext>に同期されます。",
         "take_on_phone": "スマートフォンでも続ける",
         "webreader_extension_computer": "パソコンでは拡張機能がその場で処理します——貼り付け不要、どのサイトでも。",
-        "webreader_extension_cta": "<ext>Chrome ブラウザ拡張機能</ext>をダウンロードすると、どのブラウザタブでもポップアップ辞書を直接使えます。",
+        "webreader_extension_cta": "<ext>Chrome 拡張機能</ext>を使えば、どのサイトでもポップアップ辞書で単語を調べられます。保存した単語は自動で同期されます。",
         "where_to_study": "どこで学ぶか",
         "youtube_own_page": "YouTube 本体でこの字幕を——コメントもそのまま"
     },

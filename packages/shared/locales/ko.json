@@ -1771,7 +1771,7 @@
         "password_min": "최소 8자",
         "paste_l1_translation": "{l1} 번역을 여기에 붙여넣으세요...",
         "paste_l2_text": "{l2} 텍스트를 여기에 붙여넣으세요... (마크다운 지원)",
-        "paste_url": "{l2}의 웹 페이지, 기사 또는 이야기를 읽을 URL을 붙여넣으세요.",
+        "paste_url": "{l2}로 검색하거나 URL 입력",
         "playlist_id_or_url": "PL… 또는 list=가 포함된 YouTube URL",
         "please_specify": "구체적으로 명시해 주세요",
         "search": "검색...",
@@ -1890,7 +1890,7 @@
         "syncs_everywhere": "저장한 단어와 복습은 <webapp>웹 앱</webapp>과 <ext>Chrome 확장 프로그램</ext>에 동기화됩니다.",
         "take_on_phone": "휴대폰에서 이어서 하기",
         "webreader_extension_computer": "컴퓨터에서는 확장 프로그램이 바로 처리합니다 — 붙여넣기 없이 모든 사이트에서.",
-        "webreader_extension_cta": "<ext>Chrome 브라우저 확장 프로그램</ext>을 다운로드하면 모든 브라우저 탭에서 팝업 사전을 바로 사용할 수 있습니다.",
+        "webreader_extension_cta": "<ext>Chrome 확장 프로그램</ext>으로 어느 사이트에서나 팝업 사전으로 단어를 찾아보세요. 저장한 단어는 자동으로 동기화됩니다.",
         "where_to_study": "어디서 공부할까요",
         "youtube_own_page": "youtube.com 자체에서 이 자막을 — 댓글까지"
     },

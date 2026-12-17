@@ -1771,7 +1771,7 @@
         "password_min": "Mín. 8 caracteres",
         "paste_l1_translation": "Cole a tradução de {l1} aqui...",
         "paste_l2_text": "Cole o texto de {l2} aqui... (Markdown suportado)",
-        "paste_url": "Cole uma URL para ler uma página web, artigo ou história em {l2}.",
+        "paste_url": "Pesquisar em {l2} ou inserir um URL",
         "playlist_id_or_url": "PL… ou um URL do YouTube com list=",
         "please_specify": "Por favor, especifique",
         "search": "Buscar...",
@@ -1890,7 +1890,7 @@
         "syncs_everywhere": "As palavras salvas e a revisão sincronizam com o <webapp>app web</webapp> e a <ext>extensão do Chrome</ext>.",
         "take_on_phone": "Leve para o telemóvel",
         "webreader_extension_computer": "No computador, a extensão faz isso na própria página — sem colar, em qualquer site.",
-        "webreader_extension_cta": "Baixe a nossa <ext>extensão de navegador Chrome</ext> e use nosso dicionário pop-up diretamente em qualquer aba.",
+        "webreader_extension_cta": "Use nossa <ext>extensão do Chrome</ext> para consultar o dicionário pop-up em qualquer site. Suas palavras salvas são sincronizadas automaticamente.",
         "where_to_study": "Onde estudar",
         "youtube_own_page": "Estas legendas no próprio youtube.com — com comentários"
     },

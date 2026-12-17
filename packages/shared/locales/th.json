@@ -1771,7 +1771,7 @@
         "password_min": "ขั้นต่ำ 8 ตัวอักษร",
         "paste_l1_translation": "วางคำแปล {l1} ที่นี่...",
         "paste_l2_text": "วางข้อความ {l2} ที่นี่... (รองรับ Markdown)",
-        "paste_url": "วาง URL เพื่ออ่านเว็บเพจ บทความ หรือเรื่องราวใน {l2}",
+        "paste_url": "ค้นหาเป็นภาษา{l2}หรือป้อน URL",
         "playlist_id_or_url": "PL… หรือ URL YouTube ที่มี list=",
         "please_specify": "โปรดระบุ",
         "search": "ค้นหา...",
@@ -1890,7 +1890,7 @@
         "syncs_everywhere": "คำที่บันทึกและการทบทวนซิงก์กับ<webapp>เว็บแอป</webapp>และ<ext>ส่วนขยาย Chrome</ext>",
         "take_on_phone": "ทำต่อบนมือถือ",
         "webreader_extension_computer": "บนคอมพิวเตอร์ ส่วนขยายทำได้ทันที — ไม่ต้องวาง URL ใช้ได้ทุกเว็บไซต์",
-        "webreader_extension_cta": "ดาวน์โหลด<ext>ส่วนขยายเบราว์เซอร์ Chrome</ext>ของเรา แล้วใช้พจนานุกรมป๊อปอัปได้โดยตรงบนแท็บเบราว์เซอร์ใดก็ได้",
+        "webreader_extension_cta": "ใช้<ext>ส่วนขยาย Chrome</ext> ของเราเพื่อค้นหาคำในพจนานุกรมป๊อปอัปบนทุกเว็บไซต์ คำที่บันทึกไว้จะซิงค์โดยอัตโนมัติ",
         "where_to_study": "เรียนที่ไหน",
         "youtube_own_page": "รับคำบรรยายนี้บน youtube.com พร้อมคอมเมนต์"
     },

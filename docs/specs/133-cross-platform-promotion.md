@@ -363,18 +363,9 @@ Keep it out of the coupon banner slot (ADR-0054) and out of the grid itself.
 Effort: M. Dismissible.
 
 **A7 — Web Reader: the popup-dictionary banner.**
-The Web Reader asks for a URL and returns a tokenized article. Shipped (owner
-request, 2026-12-08) as the **same banner design as Explore without the brand
-tiles**: the sentence "Download our <ext>Chrome browser extension</ext> and use
-our popup dictionary directly on any browser tab." with the linked phrase as the
-only call to action, and a dismiss ×. Both surface banners are the one
-`ExtensionBanner` component; Explore passes the tile cluster, the Reader passes
-nothing.
-
-Placed in the reader's **empty state**, above the reading suggestions — not
-under the article. The reader is paginated, so an article footer would only
-appear on the last page, and the empty state is exactly the moment a URL is
-about to be pasted, which is what the extension removes. Dismissal is
+In the empty state use the shared banner without brand tiles. Link the Chrome
+extension and explain the popup dictionary and automatic saved-word sync.
+Hide it during search and reading (SPEC-145). Dismissal is
 `webReaderExtension` (`browser` scope). Effort: S.
 
 **A8 — Review page footer: "You can continue reviewing these cards from the
@@ -439,17 +430,9 @@ shown* — one muted line, where "web" links to the website's review page for th
 current language pair (`https://languageplayer.io/{l1}/{l2}/review`). Mirrors A8.
 Effort: S.
 
-**B5 — Web Reader: "The extension does this in place."**
-The mobile Web Reader also takes a URL and returns a tokenized article. One
-line: "On a computer, the browser extension does this in place — no pasting, any
-site." Link: `/get-apps#extension` (mobile cannot install an extension, so do not
-link the store listing directly). Mirrors A7. Effort: S.
-
-> Shipped placement (2026-12-08): the **empty state**, above the reading
-> suggestions, not the end of the article. The reader is paginated, so an
-> article footer would only appear on the last page; the empty state is exactly
-> the moment the learner is about to paste a URL, which is what the extension
-> removes.
+**B5 — Web Reader: Chrome extension.**
+Mirror A7 in the empty state with the extension link pointing to
+`/get-apps#extension` on mobile. See SPEC-145.
 
 ## 8. Proposal C — extension users discover the web and mobile
 
@@ -859,8 +842,7 @@ get no anchor param.
 | `promo.read_continue_mobile` | "Continue reading your book in the <app>mobile app</app>, right where you left off." | A4 |
 | `promo.youtube_own_page` | "Get these subtitles on youtube.com itself — comments and all" | A5 |
 | `promo.streaming_shows` | "Learn from the shows you already watch — the extension adds clickable subtitles on Netflix, Prime Video, Disney+, Hulu and Max" | A6 (in-product only; never store metadata) |
-| `promo.webreader_extension_cta` | "Download our <ext>Chrome browser extension</ext> and use our popup dictionary directly on any browser tab." | A7 |
-| `promo.webreader_extension_computer` | "On a computer, the browser extension does this in place — no pasting, any site." | B5 |
+| `promo.webreader_extension_cta` | Popup dictionary and saved-word sync (SPEC-145) | A7, B5 |
 | `promo.review_continue_web` | "You can continue reviewing these cards on the web." | B4 (`web` is the link) |
 | `promo.review_continue_mobile` | "You can continue reviewing these cards from the mobile app." | A8 (`mobile app` is the link) |
 | `promo.save_review_anywhere` | "You can review your saved words on the web or from our mobile app." | C2 banner (`web` and `mobile app` are links) |

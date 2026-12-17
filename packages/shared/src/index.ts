@@ -41,3 +41,4 @@ export * from './platforms';
 
 export * from './ebook-shelf';
 export * from './reader-swipe';
+export * from './reader-search';

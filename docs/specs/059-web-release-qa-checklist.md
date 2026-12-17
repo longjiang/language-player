@@ -174,7 +174,7 @@ comments go in brackets.
 - ⬜ EPUB — chapter sidebar, prev/next chapter, in-book search with snippets,
   back history after TOC/search/link jumps
 - ⬜ EPUB — internal links work; page-number estimates + progress shown
-- ⬜ Web reader — suggested reading cards, load URL, title sniffing
+- ⬜ Web reader — search by topic, open a result card, load a direct URL, title sniffing
   (`<title>` / og:title / first h1)
 - ⬜ Web reader — article chrome stripped to markdown, links open in-app,
   visited sites tracked (title/date), rename/delete visited, back-to-home

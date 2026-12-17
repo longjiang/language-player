@@ -5,16 +5,18 @@ import Link from 'next/link';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { useLanguage } from '@/providers/language-provider';
 import { useT } from '@/hooks/use-t';
-import { READING_CATEGORIES, getReadingSuggestions, fetchReaderPage, readerPageMarkdown, readerErrorKey, extractTitle, PROMO_IDS, PLATFORM_LINKS } from '@langplayer/shared';
+import { fetchReaderPage, readerPageMarkdown, readerErrorKey, extractTitle, PROMO_IDS, PLATFORM_LINKS } from '@langplayer/shared';
 import { ReaderPanel } from '@/components/reader/reader-panel';
 import type { ReaderLoc } from '@/components/reader/paginated-reader';
 import { Button } from '@/components/ui/button';
 import { Sidebar } from '@/components/ui/sidebar';
 import { getUrlPosition, saveUrlPosition } from '@/lib/reader-position';
 import { Globe, Loader2, MoreHorizontal, PanelRightClose, PanelRight, Pencil, Trash2, ChevronLeft } from 'lucide-react';
+import { authenticatedFetch } from '@/lib/authenticated-fetch';
+import { readerInput, searchReader, type ReaderResult } from '@langplayer/shared';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { translateTextsKeyed } from '@/lib/translate';
-import { parseMarkdown, type ReaderBlock, type TextBlock } from '@/lib/parse-markdown';
+import { parseMarkdown, type ReaderBlock } from '@/lib/parse-markdown';
 import { PromoBanner } from '@/components/promo/promo-banner';
 import { log, logwarn, logerr } from '@/lib/logger';
 
@@ -84,7 +86,6 @@ export default function WebReaderPage() {
   const pathname = usePathname();
   const { l1, l2 } = useLanguage();
   const t = useT();
-  const suggestions = getReadingSuggestions(l2.code);
 
   const [url, setUrl] = useState('');
   const [text, setText] = useState('');
@@ -113,11 +114,11 @@ export default function WebReaderPage() {
   // just loaded, and reload the previous page (e.g. after "back to site home").
   const tRef = useRef(t);
   tRef.current = t;
-  const showHomeButton = !!url.trim() && !isSiteRoot(url);
+  const showHomeButton = /^https?:\/\//i.test(url) && !isSiteRoot(url);
 
   // Debug: report when the back-to-home button appears or disappears.
   useEffect(() => {
-    log('WebReader: back-to-home visibility', { show: showHomeButton, url });
+    log('[LP Web] WebReader: back-to-home visibility', { show: showHomeButton });
   }, [showHomeButton]);
   // Incremented on every load/reset so stale fetch responses can't repopulate
   // the reader after the user navigated back to the home page.
@@ -127,11 +128,26 @@ export default function WebReaderPage() {
     setVisitedSites(loadVisitedSites());
   }, []);
 
+  const [results, setResults] = useState<ReaderResult[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const input = readerInput(url);
+
+  const previousLanguage = useRef(l2.code);
+  useEffect(() => {
+    if (previousLanguage.current === l2.code) return;
+    previousLanguage.current = l2.code;
+    setResults(null);
+    setSearching(false);
+    loadSeqRef.current++;
+    setLoading(false);
+  }, [l2.code]);
+
   const handleLoad = useCallback(async (loadUrl?: string) => {
     const targetUrl = loadUrl || url;
     if (!targetUrl.trim()) return;
+    setSearching(false);
     loadedUrlRef.current = targetUrl;
-    // Reflect the loaded URL in the input (e.g. when a suggestion card or
+    // Reflect the loaded URL in the input (e.g. when a result card or
     // visited-site link was clicked with an empty address bar).
     setUrl(targetUrl);
     const seq = ++loadSeqRef.current;
@@ -207,7 +223,7 @@ export default function WebReaderPage() {
     } finally {
       if (seq === loadSeqRef.current) setLoading(false);
     }
-  }, [url, t]);
+  }, [url, t, pathname, router]);
 
   const handleLoadRef = useRef(handleLoad);
   handleLoadRef.current = handleLoad;
@@ -317,6 +333,39 @@ export default function WebReaderPage() {
     }
   }, [l1.code]);
 
+  function editInput(value: string) {
+    setUrl(value);
+    if (searching) {
+      loadSeqRef.current++;
+      setSearching(false);
+    }
+    setError(null);
+  }
+
+  async function submit() {
+    if (loading || searching || input.kind === 'empty') return;
+    if (input.kind === 'url') return handleLoad(input.url);
+    if (input.kind === 'invalid') {
+      setError(t('msg.failed_to_load_url'));
+      return;
+    }
+    const seq = ++loadSeqRef.current;
+    setSearching(true);
+    setError(null);
+    setResults(null);
+    setText('');
+    setTitle('');
+    setBlocks(null);
+    document.title = t('title.web_reader');
+    loadedUrlRef.current = null;
+    if (urlParam) router.replace(pathname, { scroll: false });
+    const response = await searchReader(authenticatedFetch, PYTHON_API_URL, input.query, l2.code);
+    if (seq !== loadSeqRef.current) return;
+    setSearching(false);
+    if ('error' in response) setError(t(response.error));
+    else setResults(response.results);
+  }
+
   const ctx = { textTitle: title || 'Web Reader' };
 
   return (
@@ -326,6 +375,14 @@ export default function WebReaderPage() {
         {/* Clicking the globe returns to the reader home (clears any ?url= param). */}
         <Link
           href={pathname}
+          onClick={() => {
+            loadSeqRef.current++;
+            setSearching(false);
+            setResults(null);
+            setUrl('');
+            setError(null);
+            setLoading(false);
+          }}
           aria-label={t('title.web_reader')}
           title={t('title.web_reader')}
           className="flex-shrink-0 text-primary transition-opacity hover:opacity-80"
@@ -356,12 +413,12 @@ export default function WebReaderPage() {
 
       {/* ── URL input ── */}
       <form
-        onSubmit={(e) => { e.preventDefault(); handleLoad(); }}
+        onSubmit={(e) => { e.preventDefault(); void submit(); }}
         className="mb-6 flex gap-2 flex-shrink-0"
       >
         {/* Site favicon — click to return to the site's home page; hidden when
          * already on the site root (or on the reader home). */}
-        {url.trim() && !isSiteRoot(url) && (
+        {showHomeButton && (
           <button
             type="button"
             onClick={() => {
@@ -380,6 +437,7 @@ export default function WebReaderPage() {
           >
             <ChevronLeft className="h-3.5 w-3.5 text-muted-foreground" />
             {faviconUrl(url) && (
+              // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={faviconUrl(url)}
                 alt=""
@@ -396,15 +454,16 @@ export default function WebReaderPage() {
         )}
         <div className="relative flex-1">
           <input
-            type="url"
+            type="search"
+            aria-label={t('title.web_reader')}
             value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            placeholder={t('placeholder.paste_url', { l2: l2.name })}
+            onChange={(e) => editInput(e.target.value)}
+            placeholder={t('placeholder.paste_url', { l2: t(`lang.${l2.code}`) })}
             className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary"
           />
         </div>
-        <Button type="submit" size="sm" disabled={!url.trim() || loading}>
-          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : t('action.load')}
+        <Button type="submit" size="sm" disabled={!url.trim() || loading || searching}>
+          {loading || searching ? <Loader2 className="h-4 w-4 animate-spin" /> : t(input.kind === 'url' ? 'action.load' : 'action.search')}
         </Button>
       </form>
 
@@ -439,60 +498,38 @@ export default function WebReaderPage() {
         />
       )}
 
-          {/* ── Empty state: suggested reading fills the space ── */}
           {!text && !loading && (
-            <div className="flex w-full min-h-0 flex-1 flex-col">
-              {/* SPEC-133 A7 — the extension banner, same design as Explore's
-                  but without the brand tiles. This is the moment a URL would be
-                  pasted, which is what the extension removes. */}
-              <PromoBanner
-                promo={PROMO_IDS.webReaderExtension}
-                messageKey="promo.webreader_extension_cta"
-                linkHref={PLATFORM_LINKS.chrome}
-              />
-              {suggestions && (
-                <div className="min-h-0 w-full flex-1 overflow-y-auto pb-2 pr-1">
-                  <p className="text-sm font-semibold text-muted-foreground">{t('title.suggested_reading')}</p>
-                  <div className="mt-4 space-y-6">
-                    {READING_CATEGORIES.map((category) => {
-                      const items = suggestions[category];
-                      if (!items?.length) return null;
-                      return (
-                        <section key={category}>
-                          <h3 className="text-sm font-semibold text-foreground">
-                            {t(`title.${category}` as any)}
-                          </h3>
-                          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-                            {items.map((item) => {
-                              const favicon = faviconUrl(item.url);
-                              return (
-                                <button
-                                  key={item.url}
-                                  type="button"
-                                  onClick={() => handleLoad(item.url)}
-                                  title={item.url}
-                                  className="flex w-full items-center gap-2 rounded-lg border border-border bg-card p-2.5 text-left text-sm text-foreground transition-colors hover:border-primary hover:text-primary"
-                                >
-                                  {favicon && (
-                                    <img
-                                      src={favicon}
-                                      alt=""
-                                      loading="lazy"
-                                      referrerPolicy="no-referrer"
-                                      className="h-4 w-4 flex-shrink-0 rounded-sm"
-                                      onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                                    />
-                                  )}
-                                  <span className="truncate">{item.title}</span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </section>
-                      );
-                    })}
-                  </div>
-                </div>
+            <div className="min-h-0 flex-1 overflow-y-auto pb-4" aria-live="polite">
+              {searching ? (
+                <Loader2 className="mx-auto my-8 size-6 animate-spin text-muted-foreground" aria-label={t('msg.loading')} />
+              ) : results === null ? (
+                <PromoBanner promo={PROMO_IDS.webReaderExtension} messageKey="promo.webreader_extension_cta" linkHref={PLATFORM_LINKS.chrome} />
+              ) : !results.length ? (
+                <p className="py-8 text-center text-muted-foreground">{t('msg.no_results')}</p>
+              ) : (
+                <ul className="space-y-3">
+                  {results.map(item => (
+                    <li key={item.url}>
+                      <button type="button" onClick={() => void handleLoad(item.url)}
+                        className="flex w-full items-center gap-4 rounded-xl border border-border bg-card p-4 text-start transition-colors hover:border-primary/50 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-primary">
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img alt="" loading="lazy" referrerPolicy="no-referrer" className="size-4 rounded-sm" src={item.icon || faviconUrl(item.url)} onError={e => { e.currentTarget.hidden = true; }} />
+                            <span className="truncate">{item.site}</span>
+                          </span>
+                          <span dir="auto" className="mt-1.5 line-clamp-2 text-lg font-semibold leading-snug text-primary">{item.title}</span>
+                          {item.snippet && <span dir="auto" className="mt-1 line-clamp-3 text-sm leading-relaxed text-muted-foreground">{item.snippet}</span>}
+                        </span>
+                        {item.thumbnail && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img alt="" loading="lazy" referrerPolicy="no-referrer" src={item.thumbnail} onError={e => { e.currentTarget.hidden = true; }}
+                            className="size-20 shrink-0 rounded-lg object-cover sm:h-24 sm:w-32" />
+                        )}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
           )}
@@ -524,6 +561,7 @@ export default function WebReaderPage() {
                     <div className="relative mt-0.5 h-4 w-4 flex-shrink-0">
                       <Globe className="h-4 w-4 text-muted-foreground/60" />
                       {faviconUrl(site.url) && (
+                        // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={faviconUrl(site.url)}
                           alt=""

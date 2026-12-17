@@ -1,0 +1,30 @@
+import { expect, it, vi } from 'vitest';
+import { readerInput, searchReader } from './reader-search';
+
+it('distinguishes topics, domains, URLs and unsupported schemes', () => {
+  expect(readerInput('  el sol  ')).toEqual({ kind: 'query', query: 'el sol' });
+  expect(readerInput('site:example.org el sol').kind).toBe('query');
+  expect(readerInput('example.org/a?q=b')).toEqual({ kind: 'url', url: 'https://example.org/a?q=b' });
+  expect(readerInput('http://example.org').kind).toBe('url');
+  expect(readerInput('  ').kind).toBe('empty');
+  for (const value of ['javascript:alert(1)', 'file:///x', 'https://', 'https://user@site.org']) {
+    expect(readerInput(value).kind).toBe('invalid');
+  }
+});
+
+it('sends the selected language and keeps only direct web links', async () => {
+  const result = { title: 'El sol', url: 'https://example.org' };
+  const send = vi.fn(async () => ({ status: 200, ok: true,
+    json: async () => ({ results: [result, { url: 'javascript:alert(1)' }] }) }));
+  expect(await searchReader(send, '/api/', 'sol', 'es')).toEqual({ results: [result] });
+  expect(send).toHaveBeenCalledWith('/api/reader/search', expect.objectContaining({
+    method: 'POST', body: JSON.stringify({ query: 'sol', l2: 'es' }),
+  }));
+});
+
+it('distinguishes authentication, empty results and connection errors', async () => {
+  const send = async (status: number) => ({ status, ok: status === 200, json: async () => ({ results: [] }) });
+  expect(await searchReader(() => send(401), '', 'sol', 'es')).toEqual({ error: 'msg.log_in_to_continue' });
+  expect(await searchReader(() => send(200), '', 'sol', 'es')).toEqual({ results: [] });
+  expect(await searchReader(() => Promise.reject(), '', 'sol', 'es')).toEqual({ error: 'error.something_went_wrong' });
+});

@@ -1,0 +1,25 @@
+# ADR-0065 — Run Web Reader searches through Flask
+
+**Date**: 2026-12-17
+**Status**: accepted
+**Related**: [SPEC-145](../specs/145-web-reader-search.md), ADR-0052, ADR-0063
+
+## Decision
+
+Use the [DeepSeek Search API](https://api-docs.deepseek.com/guides/search/)
+from Flask with the existing DEEPSEEK_API_KEY. A direct search returns ranked
+links and snippets without a generated answer. Append the learning language
+filter. Send no user ID, location or credentials from the learner to DeepSeek.
+Both clients use authenticatedFetch. All signed-in accounts can search.
+
+Share a 24-hour SQLite cache across workers on the same host under the backend
+cache directory. Hash language and query for the key. Store display fields only.
+Limit uncached requests to 15 per account per minute. Cache hits still require
+authentication. Expired rows are pruned on writes. Separate hosts have separate
+caches and limits.
+
+## Consequences
+
+Direct client calls would expose the provider secret. Fetching every result to
+extract images adds latency and visits pages the learner did not select. Use
+provider images when available and retain the existing reader proxy on tap.

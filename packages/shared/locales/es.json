@@ -1771,7 +1771,7 @@
         "password_min": "Mín. 8 caracteres",
         "paste_l1_translation": "Pegue la traducción de {l1} aquí...",
         "paste_l2_text": "Pegue el texto de {l2} aquí... (Markdown compatible)",
-        "paste_url": "Pegue una URL para leer una página web, artículo o historia en {l2}.",
+        "paste_url": "Buscar en {l2} o introducir una URL",
         "playlist_id_or_url": "PL… o una URL de YouTube con list=",
         "please_specify": "Por favor, especifica",
         "search": "Buscar...",
@@ -1890,7 +1890,7 @@
         "syncs_everywhere": "Las palabras guardadas y el repaso se sincronizan con la <webapp>app web</webapp> y la <ext>extensión de Chrome</ext>.",
         "take_on_phone": "Llévatelas al móvil",
         "webreader_extension_computer": "En un ordenador, la extensión lo hace en la propia página: sin pegar nada, en cualquier sitio.",
-        "webreader_extension_cta": "Descarga nuestra <ext>extensión de navegador Chrome</ext> y usa nuestro diccionario emergente directamente en cualquier pestaña.",
+        "webreader_extension_cta": "Usa nuestra <ext>extensión de Chrome</ext> para consultar el diccionario emergente en cualquier sitio web. Tus palabras guardadas se sincronizan automáticamente.",
         "where_to_study": "Dónde estudiar",
         "youtube_own_page": "Estos subtítulos en youtube.com — con comentarios incluidos"
     },

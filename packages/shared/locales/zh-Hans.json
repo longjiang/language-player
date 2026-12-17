@@ -1749,7 +1749,7 @@
         "password_min": "最少 8 个字符",
         "paste_l1_translation": "在此粘贴{l1}翻译...",
         "paste_l2_text": "在此粘贴{l2}文本...（支持 Markdown）",
-        "paste_url": "粘贴 URL 以阅读{l2}网页、文章或故事。",
+        "paste_url": "用{l2}搜索或输入网址",
         "playlist_id_or_url": "PL… 或含 list= 的 YouTube 网址",
         "please_specify": "请说明",
         "search": "搜索...",
@@ -1868,7 +1868,7 @@
         "syncs_everywhere": "收藏的单词和复习进度会同步到<webapp>网页应用</webapp>和<ext>Chrome 扩展程序</ext>。",
         "take_on_phone": "在手机上继续",
         "webreader_extension_computer": "在电脑上，浏览器扩展可以直接就地处理——无需粘贴，支持任何网站。",
-        "webreader_extension_cta": "下载我们的<ext>Chrome 浏览器扩展</ext>，即可在任意浏览器标签页中使用弹出词典。",
+        "webreader_extension_cta": "使用我们的<ext>Chrome 扩展程序</ext>，在任何网站上用弹窗词典查词。收藏的单词会自动同步。",
         "where_to_study": "在哪里学习",
         "youtube_own_page": "在 youtube.com 上获得同样的字幕——评论等功能都在"
     },

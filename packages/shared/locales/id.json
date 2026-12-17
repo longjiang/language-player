@@ -1771,7 +1771,7 @@
         "password_min": "Min. 8 karakter",
         "paste_l1_translation": "Tempelkan terjemahan {l1} di sini...",
         "paste_l2_text": "Tempelkan teks {l2} di sini... (Markdown didukung)",
-        "paste_url": "Tempelkan URL untuk membaca halaman web, artikel, atau cerita dalam {l2}.",
+        "paste_url": "Cari dalam bahasa {l2} atau masukkan URL",
         "playlist_id_or_url": "PL… atau URL YouTube berisi list=",
         "please_specify": "Silakan sebutkan",
         "search": "Cari...",
@@ -1890,7 +1890,7 @@
         "syncs_everywhere": "Kata tersimpan dan ulangan tersinkron ke <webapp>aplikasi web</webapp> dan <ext>ekstensi Chrome</ext>.",
         "take_on_phone": "Lanjutkan di ponsel",
         "webreader_extension_computer": "Di komputer, ekstensi melakukannya langsung di tempat — tanpa menempel URL, di situs mana pun.",
-        "webreader_extension_cta": "Unduh <ext>ekstensi browser Chrome</ext> kami dan gunakan kamus popup kami langsung di tab browser mana pun.",
+        "webreader_extension_cta": "Gunakan <ext>ekstensi Chrome</ext> kami untuk mencari kata di kamus pop-up di situs mana pun. Kata yang disimpan disinkronkan otomatis.",
         "where_to_study": "Di mana belajar",
         "youtube_own_page": "Dapatkan subtitle ini di youtube.com — lengkap dengan komentar"
     },

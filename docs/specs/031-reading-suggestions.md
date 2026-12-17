@@ -3,12 +3,12 @@
 ## Metadata
 - **Spec ID**: SPEC-031
 - **Feature**: Curated + derived reading suggestions for the Web Reader
-- **Status**: in-progress
+- **Status**: superseded by [SPEC-145](145-web-reader-search.md)
 - **Created**: 2026-08-02
 - **ROADMAP Phase**: Phase 4 (Reading)
 - **See also**: [SPEC-009 Reader Layout](./009-reader-layout.md)
 
-## Overview
+## Historical overview
 
 The Web Reader's empty state suggests online content in the user's L2 so they
 don't have to find a URL themselves. Suggestions are a two-layer model:
@@ -64,11 +64,7 @@ type ReadingSuggestions = Partial<Record<ReadingCategory, ReadingSuggestionItem[
 
 ## UI Placement
 
-The suggestions render inside the Web Reader's empty state
-(`apps/web/src/app/[l1]/[l2]/web-reader/page.tsx`): a "Suggested reading" heading
-with one card per category, and each link calling the existing `handleLoad(url)`
-pipeline (proxy → markdown → tokenized reader). Category labels come from
-translation keys; link labels stay in the target language.
+[SPEC-145](145-web-reader-search.md) replaces the suggestions on both platforms with web search. The data below remains available for other uses.
 
 ## Maintenance Workflow
 

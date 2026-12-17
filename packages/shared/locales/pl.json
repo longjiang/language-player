@@ -1771,7 +1771,7 @@
         "password_min": "Min. 8 znaków",
         "paste_l1_translation": "Wklej tutaj tłumaczenie {l1}...",
         "paste_l2_text": "Wklej tutaj tekst {l2}... (Obsługiwany Markdown)",
-        "paste_url": "Wklej adres URL, aby przeczytać stronę internetową, artykuł lub opowiadanie w {l2}.",
+        "paste_url": "Szukaj w języku {l2} lub wpisz adres URL",
         "playlist_id_or_url": "PL… lub URL YouTube z list=",
         "please_specify": "Proszę określić",
         "search": "Szukaj...",
@@ -1890,7 +1890,7 @@
         "syncs_everywhere": "Zapisane słowa i powtórki synchronizują się z <webapp>aplikacją webową</webapp> i <ext>rozszerzeniem Chrome</ext>.",
         "take_on_phone": "Zabierz je na telefon",
         "webreader_extension_computer": "Na komputerze rozszerzenie robi to na miejscu — bez wklejania, na dowolnej stronie.",
-        "webreader_extension_cta": "Pobierz nasze <ext>rozszerzenie do przeglądarki Chrome</ext> i korzystaj z naszego słownika podręcznego bezpośrednio w dowolnej karcie.",
+        "webreader_extension_cta": "Dzięki naszemu <ext>rozszerzeniu do Chrome</ext> możesz sprawdzać słowa w podręcznym słowniku na każdej stronie. Zapisane słowa synchronizują się automatycznie.",
         "where_to_study": "Gdzie się uczyć",
         "youtube_own_page": "Te napisy na samym youtube.com — wraz z komentarzami"
     },

@@ -59,7 +59,7 @@ docs/
 | 028 | [Chrome Extension Translation Pipeline - MANUAL Key Audit](specs/028-chrome-ext-translation-pipeline.md) | 18 | ✅ Complete |
 | 029 | [Caption Normalization (LLM cleanup of auto-generated captions)](specs/029-caption-normalization.md) | — | ✅ Complete |
 | 030 | [Radix UI Migration — Web Primitives & Sidebar Consistency](specs/030-radix-ui-migration.md) | 4 | ✅ Complete |
-| 031 | [Web Reader Reading Suggestions](specs/031-reading-suggestions.md) | 4 | 🔄 In progress |
+| 031 | [Web Reader Reading Suggestions](specs/031-reading-suggestions.md) | 4 | Superseded by SPEC-145 |
 | 032 | [EPUB Reader Re-Engineering — Whole-Book Model](specs/032-epub-reader-re-engineering.md) | 4 | ✅ Complete |
 | 033 | [Native Text Selection Dictionary (Web)](specs/033-selection-actions.md) | 4 | ✅ Complete |
 | 034 | [Saved Words — Supabase Row-Level Migration (Complete)](specs/034-saved-words-supabase-migration.md) | 9 | ✅ Complete |
@@ -160,6 +160,7 @@ docs/
 | 140 | [Explore & Channels Content Filters (Category + Locale)](specs/140-explore-and-channel-content-filters.md) | 3 | ✅ Complete |
 | 142 | [Visual Usability Diagnostics — Color, Typography, Web/Mobile Consistency & the Design Workbench](specs/142-visual-usability-diagnostics.md) | 10 | 🔄 In progress |
 | 143 | [Cross-tab settings/theme sync (web)](specs/143-cross-tab-theme-sync.md) | 7 | ✅ Complete |
+| 145 | [Web Reader search](specs/145-web-reader-search.md) | 4 | ✅ Complete |
 
 ## ADRs
 

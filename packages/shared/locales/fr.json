@@ -1771,7 +1771,7 @@
         "password_min": "Min. 8 caractères",
         "paste_l1_translation": "Coller la traduction {l1} ici...",
         "paste_l2_text": "Coller le texte {l2} ici... (Markdown pris en charge)",
-        "paste_url": "Coller une URL pour lire une page web, un article ou une histoire en {l2}.",
+        "paste_url": "Rechercher en {l2} ou saisir une URL",
         "playlist_id_or_url": "PL… ou une URL YouTube contenant list=",
         "please_specify": "Veuillez spécifier",
         "search": "Rechercher...",
@@ -1890,7 +1890,7 @@
         "syncs_everywhere": "Les mots enregistrés et les révisions se synchronisent avec l'<webapp>application web</webapp> et l'<ext>extension Chrome</ext>.",
         "take_on_phone": "Emportez-les sur votre téléphone",
         "webreader_extension_computer": "Sur ordinateur, l'extension le fait sur place — sans coller d'URL, sur n'importe quel site.",
-        "webreader_extension_cta": "Téléchargez notre <ext>extension de navigateur Chrome</ext> et utilisez notre dictionnaire contextuel directement dans n'importe quel onglet.",
+        "webreader_extension_cta": "Utilisez notre <ext>extension Chrome</ext> pour consulter le dictionnaire contextuel sur tous les sites. Vos mots enregistrés se synchronisent automatiquement.",
         "where_to_study": "Où étudier",
         "youtube_own_page": "Ces sous-titres sur youtube.com même — commentaires compris"
     },

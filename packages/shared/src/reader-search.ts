@@ -1,0 +1,52 @@
+/** SPEC-145. Keep direct addresses out of the paid search endpoint. */
+export function readerInput(value: string) {
+  const input = value.trim();
+  if (!input) return { kind: 'empty' } as const;
+  const bare = /^(?:[\p{L}\p{N}-]+\.)+[\p{L}\p{N}-]{2,}(?::\d+)?(?:[/?#]\S*)?$/u.test(input);
+  if (!bare && !/^https?:\/\//i.test(input)) {
+    if (/^[a-z][\w+.-]*:/i.test(input) && !/^(?:site|before|after|intitle|filetype):/i.test(input)) {
+      return { kind: 'invalid' } as const;
+    }
+    return { kind: 'query', query: input } as const;
+  }
+  try {
+    const url = new URL(bare ? 'https://' + input : input);
+    if (!url.username && !url.password && url.hostname) return { kind: 'url', url: url.href } as const;
+  } catch { /* malformed address */ }
+  return { kind: 'invalid' } as const;
+}
+
+export interface ReaderResult {
+  url: string;
+  title: string;
+  site: string;
+  snippet: string;
+  icon?: string | null;
+  thumbnail?: string | null;
+}
+
+type SearchFetch = (url: string, init: {
+  method: string;
+  headers: Record<string, string>;
+  body: string;
+}) => Promise<{ status: number; ok: boolean; json(): Promise<unknown> }>;
+
+export async function searchReader(
+  send: SearchFetch, api: string, query: string, l2: string,
+): Promise<{ results: ReaderResult[] } | { error: string }> {
+  try {
+    const response = await send(api.replace(/\/$/, '') + '/reader/search', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query, l2 }),
+    });
+    if (response.status === 401) return { error: 'msg.log_in_to_continue' };
+    if (response.ok) {
+      const data = await response.json() as { results?: ReaderResult[] };
+      if (Array.isArray(data.results)) {
+        return { results: data.results.filter(row => row && typeof row.url === 'string'
+          && /^https?:\/\//i.test(row.url) && readerInput(row.url).kind === 'url') };
+      }
+    }
+  } catch { /* Network unavailable. Preserve the query for retry. */ }
+  return { error: 'error.something_went_wrong' };
+}
