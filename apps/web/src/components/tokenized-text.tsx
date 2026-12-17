@@ -30,6 +30,7 @@ import type { TokenCache } from '@langplayer/shared';
 import { enqueueLookupWords, getCachedEntries } from '@/lib/dictionary-cache';
 import { enqueueLemmatize, lemmatizeCache, lemmatizeInflight } from '@/lib/lemmatize-queue';
 import { isSeparatorToken, karaokeWordWeight } from '@/lib/tokenized-text-helpers';
+import { canBreakBetweenHan } from '@/lib/cjk-line-break';
 import { isRubyTokenizedMode, tokenizedLineHeightStyle } from '@/lib/tokenized-line-height';
 import { addExtraForm } from '@/hooks/use-inflected-search-terms';
 import {
@@ -318,17 +319,15 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
   const glyphLang = useGlyphLang(l2Code);
   const contentDir = isRTL(l2Code) ? 'rtl' : 'ltr';
   // Each Chinese token is rendered as a sequence of inline ruby bases so its
-  // pinyin stays attached to the matching character. We let the browser's text
-  // composer own CJK line-breaking: `word-break: normal` (the browser default)
-  // applies its native kinsoku shori — no closing punctuation (。，) at the
-  // start of a line, no opening quote/paren (“「( at the end of a line —
-  // exactly like native text composers. `overflow-wrap: break-word` keeps a
-  // long non-CJK "word" (e.g. an English loanword) from clipping, again
-  // matching native. The old `word-break: break-all` disabled those rules and,
-  // together with the per-character <wbr/> inserted below, is what let
-  // punctuation start a line. We now use the composer alone and drop those
-  // <wbr/> overrides, so the engine applies its own type-breaking rules.
-  const cjkWrapClass = ['zh', 'yue'].includes(baseCode(l2Code)) ? 'break-normal break-words' : '';
+  // pinyin stays attached to the matching character. Keep `word-break: normal`
+  // so the browser's native kinsoku rules still own punctuation boundaries (no
+  // closing punctuation at line start, no opening quote/paren at line end),
+  // and `overflow-wrap: break-word` for a long non-CJK loanword. Adjacent
+  // rubies are unbreakable in Chromium (ADR-0039), so TokenizedText and
+  // TokenSpan restore explicit <wbr/> opportunities only between two Han
+  // characters; punctuation boundaries remain the composer's job.
+  const cjkWrap = ['zh', 'yue'].includes(baseCode(l2Code));
+  const cjkWrapClass = cjkWrap ? 'break-normal break-words' : '';
   const { getL2, tokenizedText: settingsTokenizedText } = useSettingsContext();
   const userLevel = useProgressLevel(l2Code);
 
@@ -1138,10 +1137,16 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
             />
           );
           // Keyed wrapper (key = token index) for the flat/boxed token render.
-          // No <wbr/> is inserted here: the browser's composer (word-break:
-          // normal) owns CJK line-breaking and applies its kinsoku rules.
+          // Adjacent Han word tokens need an explicit break opportunity because
+          // Chromium will not break a ruby run by itself; never put a <wbr/>
+          // next to punctuation, so the browser's kinsoku rules still apply.
+          const cjkBreakBefore = cjkWrap && i > 0
+            && canBreakBetweenHan(displayTokens[i - 1]?.text, token.text);
           const withCjkBreak = (node: React.ReactNode) => (
-            <React.Fragment key={i}>{node}</React.Fragment>
+            <React.Fragment key={i}>
+              {cjkBreakBefore ? <wbr /> : null}
+              {node}
+            </React.Fragment>
           );
           // Inline image: an `image` format range replaces its alt text with
           // the image, drawn inline in the line flow (SPEC-087 §2). Render it

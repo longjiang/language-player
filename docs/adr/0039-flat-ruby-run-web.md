@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Created**: 2026-08-16
-- **Last updated**: 2026-09-12 (correct the line-breaking claim: an adjacent-ruby run is unbreakable)
+- **Last updated**: 2026-12-17 (restore explicit Han–Han break opportunities; kinsoku preserved)
 - **Scope**: Web (`apps/web`)
 
 ## Context
@@ -131,25 +131,28 @@ ruby {
 
 ### Line-breaking / kinsoku
 
-CJK (Chinese-family: `zh`, `yue`) tokenized text relies on the browser's text
-composer to own line-breaking. The container uses `word-break: normal` (the
-browser default) plus `overflow-wrap: break-word`, and **no `<wbr/>` is
-inserted** between characters or tokens — `withCjkBreak` and the in-token
-helpers are plain keyed wrappers. Letting the composer decide means its native
-kinsoku rules apply: no closing punctuation (`。，`) at the start of a line and
-no opening quote/paren (`“「(` at the end of a line, matching native text
-composers.
+CJK (Chinese-family: `zh`, `yue`) tokenized text keeps the browser's native
+kinsoku rules: the container uses `word-break: normal` (the browser default)
+plus `overflow-wrap: break-word`, so no closing punctuation (`。，`) starts a
+line, no opening quote/paren (`“「(` ends one, and a long non-CJK loanword can
+still wrap instead of clipping.
 
-This replaced the earlier approach (added 2026-08-20 in the "wrap Chinese ruby
-text at character boundaries" fix) of `word-break: break-all` plus an explicit
-`<wbr/>` between every character. `break-all` disables those rules and the
-`<wbr/>` adds break opportunities at punctuation boundaries, so together they
-let punctuation start a line and opening quotes end a line. Modern Chromium
-already exposes Han line-break opportunities at ruby boundaries without
-`<wbr/>` — a single ruby word still wraps at character boundaries — so the
-explicit break opportunities were both unnecessary and harmful.
-`overflow-wrap: break-word` is kept so a long non-CJK "word" (e.g. an English
-loanword inside a Chinese paragraph) can still wrap instead of clipping.
+Chromium does not break a run of adjacent `<ruby>` elements, and Chinese prose
+also contains bare punctuation text nodes between those runs, so without help
+real prose breaks only at punctuation (see Correction below). The renderers now
+insert `<wbr/>` explicitly, but only where a break is legal — between two Han
+characters (`canBreakBetweenHan` in `apps/web/src/lib/cjk-line-break.ts`):
+
+- `TokenSpan` inserts it between adjacent ruby segments of a word (both flat
+  and boxed renderers), so a long Han word can still wrap at character
+  boundaries.
+- `TokenizedText` inserts it between adjacent Han word tokens, so breaks are
+  available across token boundaries too.
+
+No `<wbr/>` is placed next to punctuation, and no `word-break: break-all` /
+`line-break: anywhere` is used: those override kinsoku and let closing
+punctuation start a line. Punctuation tokens stay bare text nodes and the
+browser's composer keeps their boundaries.
 
 ### Correction (2026-09-12): a ruby run is not breakable between adjacent rubies
 
@@ -184,6 +187,16 @@ item, `min-w-0` likewise).** `min-w-0` was appended to the instructions item in
 **not** used: both relax the kinsoku rules this ADR deliberately preserves, and
 they paper over a layout bug instead of naming it.
 
+**Resolution (2026-12-17): explicit break opportunities at Han–Han only.**
+The unbreakable ruby run was also visible in readers: when pinyin was shown,
+every Chinese line ended at its last punctuation mark instead of filling the
+column. `TokenizedText` and `TokenSpan` now insert `<wbr/>` only between two
+Han characters (`canBreakBetweenHan`), never next to punctuation. This restores
+normal character-boundary wrapping and a single-character min-content width
+while keeping `word-break: normal` and the browser's kinsoku rules for
+punctuation. `min-w-0` rules on flex/grid items stay as general layout safety
+for inline images, long loanwords, and other overflow sources.
+
 ## Alternatives considered
 
 1. **One `<ruby>` container per line with `<rb>/<rt>` pairs** — the strongest
@@ -207,9 +220,11 @@ they paper over a layout bug instead of naming it.
   (Chrome < 151, Firefox), output is byte-identical to today.
 - **Group distribution** across *separate* `<ruby>` elements is not
   guaranteed by engines; full jukugo distribution needs Alternative 1.
-- **A run of adjacent rubies is unbreakable in Chromium**, so the min-content
-  width of Chinese tokenized text is a whole run and not a character — every
-  flex/grid item holding it needs `min-w-0` (see Line-breaking / kinsoku).
+- **A run of adjacent rubies is unbreakable in Chromium**; the renderers add an
+  explicit `<wbr/>` between two Han characters (never next to punctuation) so
+  prose reflows at character boundaries while the composer keeps kinsoku.
+  `min-w-0` stays on flex/grid items holding tokenized text for inline images,
+  long loanwords, and other overflow sources.
 - **Interlinear definition mode** keeps the boxed renderer (see above).
 
 ## Consequences

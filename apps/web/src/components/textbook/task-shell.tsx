@@ -206,14 +206,11 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
         >
           {task.number}
         </span>
-        {/* `min-w-0` is load-bearing, not decoration. A flex item's automatic minimum
-            size is its min-content width, and for this text that is huge: a run of
-            adjacent `<ruby>` elements offers the engine no line-break opportunity
-            (verified in Chromium — with no punctuation between them, a whole line of
-            ruby renders as one unbreakable box), so min-content is a full run and not
-            one character. Without `min-w-0` the item refuses to shrink to the column
-            and the passage paints past the article — measured at 774px inside a 760px
-            container, overflowing the pane by 54px. */}
+        {/* `min-w-0` lets this flex item shrink below the intrinsic min-content width
+            of its inline content (inline images, long loanwords, and other overflow
+            sources). Chinese tokenized text now carries explicit Han–Han `<wbr/>`
+            break opportunities (ADR-0039), but the flex item must still be allowed
+            to take its column instead of sizing to its content. */}
         <div className="min-w-0 flex-1">
           {/* Instructions are L2 text rendered through TokenizedText, so they
               carry ruby and are tappable like any other L2 text. */}

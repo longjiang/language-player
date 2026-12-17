@@ -11,6 +11,7 @@ import { RareGlyphText } from '@/components/rare-glyph-text';
 import { baseCode } from '@/lib/language-data';
 import { HIGHLIGHT_CLASS } from '@/lib/highlight';
 import { PYTHON_API_URL } from '@/lib/api-url';
+import { canBreakBetweenHan } from '@/lib/cjk-line-break';
 
 // ── Module-level L1 definition cache ──
 // Key: `${l2Code}:${text}:${l1Code}` → definitions in the user's L1.
@@ -272,6 +273,7 @@ export const TokenSpan: React.FC<TokenSpanProps> = ({
   const l2Settings = getL2(l2Code);
   const l2Base = baseCode(l2Code);
   const isChinese = l2Base === 'zh';
+  const cjkFamily = l2Base === 'zh' || l2Base === 'yue';
   const useTraditional = isChinese && l2Settings.display.traditional;
 
   // Per-token OpenCC conversion (lazy-loaded once at module level).
@@ -560,6 +562,9 @@ export const TokenSpan: React.FC<TokenSpanProps> = ({
         <>
           {rubySegments.map((seg, j) =>
             <React.Fragment key={j}>
+              {cjkFamily && j > 0 && canBreakBetweenHan(rubySegments[j - 1]?.text, seg.text)
+                ? <wbr />
+                : null}
               {seg.reading ? (
                 <ruby className={flatSegmentClasses} style={karaokeStyle} onClick={segmentClick}>
                   <RareGlyphText text={seg.text} />
@@ -582,19 +587,18 @@ export const TokenSpan: React.FC<TokenSpanProps> = ({
       wordContent = (
         <span className={wordBgClass}>
           {rubySegments
-            ? rubySegments.map((seg, j) =>
-                seg.reading
-                  ? (
-                    <React.Fragment key={j}>
-                      <ruby><RareGlyphText text={seg.text} /><rt className="select-none" dir="ltr">{seg.reading}</rt></ruby>
-                    </React.Fragment>
-                  )
-                  : (
-                    <React.Fragment key={j}>
-                      <RareGlyphText text={seg.text} />
-                    </React.Fragment>
-                  )
-              )
+            ? rubySegments.map((seg, j) => (
+                <React.Fragment key={j}>
+                  {cjkFamily && j > 0 && canBreakBetweenHan(rubySegments[j - 1]?.text, seg.text)
+                    ? <wbr />
+                    : null}
+                  {seg.reading ? (
+                    <ruby><RareGlyphText text={seg.text} /><rt className="select-none" dir="ltr">{seg.reading}</rt></ruby>
+                  ) : (
+                    <RareGlyphText text={seg.text} />
+                  )}
+                </React.Fragment>
+              ))
             : <RareGlyphText text={displayText} />}
         </span>
       );
