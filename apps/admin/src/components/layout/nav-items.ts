@@ -3,6 +3,7 @@ import {
   Clapperboard,
   Compass,
   Film,
+  Inbox,
   Receipt,
   TicketPercent,
   UsersRound,
@@ -52,6 +53,7 @@ export const NAV_GROUPS: NavGroup[] = [
     labelKey: 'title.content_management',
     items: [
       { href: '/content/videos', labelKey: 'label.videos', icon: Film },
+      { href: '/content/video-feedback', labelKey: 'title.video_feedback', icon: Inbox },
       { href: '/content/import', labelKey: 'action.import', icon: Upload },
       { href: '/content/discover', labelKey: 'title.discover', icon: Compass },
       { href: '/content/shows', labelKey: 'title.shows_and_talks', icon: Clapperboard },

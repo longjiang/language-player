@@ -970,3 +970,21 @@ so the deployed admin origin cannot be dropped without a failing test
 - Should `/admin/videos/screen` list captions with a bounded worker pool
   (2–4) instead of serially? Faster on large channels, but needs a measured
   rate-limit trial before changing it.
+
+## Video feedback
+
+The admin-only Content → Video feedback page groups open SPEC-010 submissions
+by kind, YouTube ID and learning language. Flask reads the existing feedback
+store, including legacy video reports. Show the reasons, details and count.
+Link the thumbnail and title to the production watch page, and the channel
+to its language-specific admin page. Prefer catalog and YouTube metadata over
+untrusted submission text.
+
+- Add uses SPEC-096 ingestion. Edit and add lets the admin override title
+  and channel ID on successful import. Existing rows use the full video editor.
+- Delete requires confirmation and rechecks the catalog identity. Mark as
+  complete closes feedback without modifying the catalog.
+- Add all targets missing suggestions. Delete all targets stored reports
+  after confirmation. Process each video separately, show progress and keep
+  failures or skipped imports open. Archive completed submissions in the
+  same transaction as the catalog action. No automatic publication or deletion.

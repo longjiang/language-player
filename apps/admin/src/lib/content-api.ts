@@ -638,3 +638,33 @@ export async function reindexNgram(limit = 100): Promise<NgramRunResult> {
 export async function clearSearchCache(): Promise<{ ok: boolean }> {
   return request<{ ok: boolean }>('/admin/cache/bust', { method: 'POST' });
 }
+
+export interface VideoFeedback {
+  kind: 'suggestion' | 'report';
+  youtube_id: string;
+  l2: string;
+  video_id: number | null;
+  title: string;
+  channel_id: string | null;
+  channel_title: string | null;
+  count: number;
+  reports: { reason: string; details: string }[];
+}
+
+export function listVideoFeedback() {
+  return request<VideoFeedback[]>('/admin/video-feedback');
+}
+
+export function getAdminVideo(id: number) {
+  return request<AdminVideo>(`/admin/videos/${id}`);
+}
+
+export function reviewVideoFeedback(
+  { kind, youtube_id, l2, video_id }: VideoFeedback,
+  action: 'add' | 'delete' | 'complete',
+  edits?: { title?: string; channel_id?: string },
+) {
+  return request<void>('/admin/video-feedback', jsonInit('POST', {
+    kind, youtube_id, l2, video_id, action, ...edits,
+  }));
+}
