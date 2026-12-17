@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { getSampleSentence } from '@langplayer/shared';
 import { speechSynthesisOrNull, useSpeech } from '@/hooks/use-speech';
 import { useLanguage } from '@/providers/language-provider';
 import { useSettingsContext } from '@/providers/settings-provider';
@@ -118,7 +119,7 @@ export function VoicePicker({ className = '' }: VoicePickerProps) {
           </button>
         ) : (
           <button
-            onClick={() => { if (l2) speak(l2.name ?? l2.code, l2.code, rate); }}
+            onClick={() => { if (l2) speak(getSampleSentence(l2.code), l2.code, rate); }}
             disabled={!l2}
             className="flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
           >
