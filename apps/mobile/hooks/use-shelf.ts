@@ -318,9 +318,18 @@ export function useShelf(booksOnly = false): UseShelfResult {
       } catch (err) {
         const code = err instanceof ShelfError ? err.code : null;
         log(
-          `[LP Mobile] Shelf: import upload failed (book stays local-only) `
+          `[LP Mobile] Shelf: book upload failed `
           + `sha=${(sha256 ?? '').slice(0, 12)} code=${code ?? '-'} err=${String(err)}`,
         );
+        // A lost completion response can hide a successful upload.
+        if (sha256 && code !== 'book_limit_reached' && code !== 'file_too_large') {
+          const list = await listShelf('ebook').catch(() => null);
+          if (list?.items.some(row => row.sha256 === sha256)) {
+            markAvailable(sha256, true);
+            await refresh();
+            return { ok: true, sha256 };
+          }
+        }
         if (code === 'book_limit_reached') {
           setLimitHit({ kind: 'ebook', limit: serverLimit ?? 0 });
         }

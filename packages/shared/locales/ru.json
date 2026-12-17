@@ -1167,6 +1167,7 @@
         "available_offline": "Доступно офлайн на этом устройстве",
         "book_limit_reached": "Достигнут предел: {limit} {kind} на язык. В Pro можно хранить до {proLimit}.",
         "book_preparing": "Подготовка…",
+        "book_upload_failed": "Не удалось загрузить книгу. Импортируйте её ещё раз.",
         "book_uploading": "Загрузка {pct}%",
         "bulk_deleted": "Удалено видео: {count}",
         "bulk_updated": "Обновлено видео: {count}",

@@ -186,3 +186,21 @@ it('replaces dimmed covers in shelf order regardless of upload completion order'
     expect(rows.filter(row => 'item' in row)).toHaveLength(active.length);
   }
 });
+
+it('rolls back only the failed new book before exposing the next upload', async () => {
+  let cards: BookImport[] = [];
+  const imports = createBookImports(rows => { cards = rows; });
+  const [a, b] = imports.begin(['a.epub', 'b.pdf']);
+  const events: string[] = [];
+  const failed = a!.upload(async () => { throw new Error('offline'); }, async () => {
+    expect(cards.map(row => row.fileName)).toEqual(['a.epub', 'b.pdf']);
+    events.push('rollback a');
+  });
+  const success = b!.upload(async () => {
+    expect(cards.map(row => row.fileName)).toEqual(['b.pdf']);
+    events.push('upload b');
+  }, async () => { events.push('rollback b'); });
+  await Promise.all([failed, success]);
+  expect(events).toEqual(['rollback a', 'upload b']);
+  expect(cards).toEqual([]);
+});

@@ -1167,6 +1167,7 @@
         "available_offline": "Bu cihazda çevrimdışı kullanılabilir",
         "book_limit_reached": "Dil başına {limit} {kind} sınırına ulaştınız. Pro'ya geçerek {proLimit} taneye kadar saklayın.",
         "book_preparing": "Hazırlanıyor…",
+        "book_upload_failed": "Kitap yüklenemedi. Lütfen tekrar içe aktarın.",
         "book_uploading": "Yükleniyor %{pct}",
         "bulk_deleted": "{count} video silindi",
         "bulk_updated": "{count} video güncellendi",

@@ -230,16 +230,18 @@ card with its offline check and reading progress. Skip duplicate placeholders
 and remove unreadable inputs without blocking the rest of the batch. Keep
 existing plan-limit handling. Images retain their existing import stages.
 
-An import that fails at upload leaves the item **Upload failed** and keeps the local copy. It
-retries on next open and when the app next has a connection. The card offers Retry in the progress slot,
-and the item stays usable locally.
+**New book imports (web and mobile, revised 2026-12-17).** After reconciliation, a failed
+upload immediately removes the new library copy and provisional card. Show an import error
+dialog naming the file and continue the batch. Never delete the selected source, a pre-existing
+book, or remote progress. New failures do not enter automatic retry. Existing library copies
+(including first sync and legacy retries) and images retain the retry behavior below.
 
 **One upload per book, and a failure is confirmed before it is shown (added 2026-12-14).** The
 import path and the automatic retry pass can both want to upload the same book; a second upload
 must **join** the one already running rather than start another. Two concurrent uploads of one book
 race for the stored parts — measured on web as `init`+`init`, then `201`+`422` for the same sha —
 and the loser's failure would otherwise be reported for a book that had in fact landed. So a failed
-upload is reconciled against the shelf before it is badged: if the row is there, it is a success.
+upload is reconciled against the shelf before rollback or retry: if the row is there, it is a success.
 Conversely, a book **this device already synced** is never re-uploaded when it is missing from the
 shelf: that means another device removed it, which is authoritative for every device (§ Open
 questions 1). Only a book this device never managed to upload is a retry candidate.
@@ -249,13 +251,13 @@ visibility return, reconnect and every 30 seconds while visible. Only a successf
 for the current account establishes membership. Match local records by SHA-256 and use the
 account title and language. A stale offline flag cannot hide an online-only row. Omit
 previously synced copies missing from the live list without erasing cached files. Keep
-never-synced and failed imports available. A refresh must not trigger another upload pass.
+pre-existing local copies available. A refresh must not trigger another upload pass.
 
 **A 5xx is transient, never a refusal (revised 2026-12-09).** `502 file_store_unavailable`
 (SPEC-113 § Errors — "the shared host did not answer") means the write did not happen, not that the
-item was rejected. The client keeps the bytes, marks the item *Upload failed*, tells the user (the
+item was rejected. New books follow the rollback rule above. For images and existing books, the client keeps the bytes, marks the item *Upload failed*, tells the user (the
 `msg.sync_failed` line plus the retry affordance), and retries on open and on reconnect. It must
-never be treated like the add-time refusals above: those store nothing, while a 5xx keeps the only
+never be treated like the add-time refusals above: those store nothing, while a 5xx on an existing item keeps the only
 copy the user may have.
 
 **Automatic retries are bounded.** Three automatic attempts per item per session, at most one pass
@@ -272,7 +274,7 @@ Web and mobile show up to two lines of the book title on downloaded and online-o
 | **Importing** | In the import progress bar | The single progress bar on the card |
 | **Online only** | On the server; no local copy on this device | Cloud icon; tap downloads then opens |
 | **Available offline** | Server copy and a local copy on this device | **Small green check** |
-| **Upload failed** | Upload stopped; retried on next open or when online | Warning icon with retry; the local copy still works |
+| **Upload failed** | Existing book or image upload stopped; retried on next open or when online | Warning icon with retry; the local copy still works |
 | **Unreadable** | Local copy missing or corrupt, server copy present | Re-downloads on open; ADR-0049 path if the server copy also fails |
 
 **"Available offline" is decided by the device's own library, not only by the availability flag
@@ -295,7 +297,7 @@ the upgrade explanation. The states that used to be described as local-only are 
 - **Pending an answer** (an image the model judged unreadable) — the image is only kept once the
   user accepts the transcription; closing or cancelling removes it (SPEC-090 § Low-quality images).
 
-The one remaining local-only case is a **failed upload**: the item is kept locally, marked *Upload
+For an existing book or image with a **failed upload**: the item is kept locally, marked *Upload
 failed*, and retried automatically on next open and when the connection returns. It is never
 removed because an upload failed (§ Import).
 
@@ -630,8 +632,7 @@ Do not log book titles, file names or content. Hashes and file ids are fine.
   to a second device without a `/vision` call.
 - **Offline state**: "make online only" deletes only the local copy; the server row and other devices
   are unchanged; the green check follows the local copy.
-- **Import progress**: one bar; stages in order; a failed upload leaves the item usable locally with
-  **Upload failed**; a duplicate skips the upload stage.
+- **Import progress**: one bar; stages in order; a failed new book disappears with a dialog, existing books and images retain retry; a duplicate skips the upload stage.
 - **First enable**: books and images open separate dialogs, once per account; the dialog cannot be
   dismissed by Escape, a close button or an outside click; the upload and removal lists name every
   item with its size, and every removal states its reason; the lists match the server limit and the
@@ -742,7 +743,7 @@ authoritative answers; the reasons are kept so future readers can see why.
 | Server: two kinds, container detection, dedupe, limits, downgrade, `/books/*`, `user_book` sync handler | **done, unit-tested** | `utils_user_book_files.py`, `routes/user_books.py`; 43 tests pass |
 | Shared: constants, `ShelfItem`, `/books` client | **done** | `packages/shared/src/constants.ts`, `packages/api-client/src/user-books.ts` |
 | Web: upload on import, remote shelf cards, availability + green check, limit message | **done, typechecked, unit-tested** | `apps/web/src/lib/shelf-sync.ts` (+ test), `hooks/use-shelf.ts`, `epub-bookshelf.tsx`, `epub-first-sync-prompt.tsx` |
-| Web: **Upload failed** state — a stopped ebook upload is badged on its card with the reason and a retry, retried automatically on open and on reconnect, and never removed | **done 2026-12-14** (device-local state in `shelf-sync.ts`: `markUploadFailed`/`clearUploadFailed`/`listFailedUploads`; retry in `use-shelf.ts`; badge + retry in `epub-bookshelf.tsx`) | `apps/web/src/lib/shelf-sync.ts` (+ test), `hooks/use-shelf.ts`, `components/reader/epub-bookshelf.tsx` (+ test) |
+| Web: **Upload failed** state — a stopped upload of an existing library book is badged on its card with the reason and a retry, retried automatically on open and on reconnect, and never removed | **done 2026-12-14** (device-local state in `shelf-sync.ts`: `markUploadFailed`/`clearUploadFailed`/`listFailedUploads`; retry in `use-shelf.ts`; badge + retry in `epub-bookshelf.tsx`) | `apps/web/src/lib/shelf-sync.ts` (+ test), `hooks/use-shelf.ts`, `components/reader/epub-bookshelf.tsx` (+ test) |
 | Web: image upload after OCR (downscaled copy + `ocr_markdown`) | **done** | `image-reader/page.tsx`, `use-shelf.ts` |
 | Web: image reader lists shelf images from other devices as cloud cards (download on tap; OCR text reused) | **done, unit-tested** | `image-reader/page.tsx`, `remoteImagesForLanguage` in `shelf-sync.ts` |
 | Web: advertised limits, 18 locales | **done** | `pricing-section.tsx`, go-pro benefit lists, `translations.csv` |
@@ -792,7 +793,7 @@ Known gaps recorded rather than hidden:
 
 - ~~**No upload-retry on open on mobile.**~~ **Closed 2026-12-09** for images: a failed upload is
   marked *Upload failed*, retried on open and when the connection returns, and the reader shows the
-  failure and a manual retry. **Books: closed on web 2026-12-14** — a stopped ebook upload is
+  failure and a manual retry. **Books: closed on web 2026-12-14** — a stopped upload of a pre-existing ebook is
   badged on its shelf card (`msg.sync_failed`, warning icon), offers an inline *Retry* (and the
   same entry in the card's action menu, showing `msg.syncing` while it runs), and is retried
   automatically once per open and on `online`. The failure is device state
@@ -801,7 +802,7 @@ Known gaps recorded rather than hidden:
   existed is still recoverable: on open, any local book that is absent from the account's shelf is
   re-attempted (throttled, at most 5 per pass), so nothing stays silently unsynced — and the
   client's answer decides what it becomes (shelf copy, refusal, or a flagged failure).
-  **Mobile books still have no retry UI.**
+  New imports on both platforms follow the rollback rule in § Import.
 - **No per-image availability toggle.** The image reader now lists shelf images this device does
   not hold as cloud cards (tap downloads, and the OCR text comes from the row, so no `/vision`
   call), but "make online only" for a single image has no control yet — the book shelf's action

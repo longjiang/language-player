@@ -1167,6 +1167,7 @@
         "available_offline": "متاح دون اتصال على هذا الجهاز",
         "book_limit_reached": "لقد بلغت الحد الأقصى {limit} لعدد {kind} لكل لغة. قم بالترقية للاحتفاظ بما يصل إلى {proLimit}.",
         "book_preparing": "جارٍ التحضير…",
+        "book_upload_failed": "تعذّر رفع الكتاب. يُرجى استيراده مجددًا.",
         "book_uploading": "جارٍ الرفع {pct}٪",
         "bulk_deleted": "تم حذف {count} فيديو",
         "bulk_updated": "تم تحديث {count} فيديو",

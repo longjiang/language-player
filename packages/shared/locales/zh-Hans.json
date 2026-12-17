@@ -1153,6 +1153,7 @@
         "available_offline": "此设备可离线使用",
         "book_limit_reached": "您已达到每种语言 {limit} 本{kind}的上限。升级后最多可保留 {proLimit} 本。",
         "book_preparing": "准备中…",
+        "book_upload_failed": "图书上传失败，请重新导入。",
         "book_uploading": "正在上传 {pct}%",
         "bulk_deleted": "已删除 {count} 个视频",
         "bulk_updated": "已更新 {count} 个视频",

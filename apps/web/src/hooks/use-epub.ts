@@ -134,7 +134,7 @@ export interface UseEpubReturn {
   /** Search the open book's whole text, returning located snippets. */
   searchBook: (query: string) => Promise<EpubSearchResult[]>;
   /** Add a file to the bookshelf without opening it. */
-  addBook: (data: ArrayBuffer, fileName: string, importLanguage?: string | null) => Promise<{ id: string; title?: string } | null>;
+  addBook: (data: ArrayBuffer, fileName: string, importLanguage?: string | null) => Promise<{ id: string; title?: string; existing: boolean } | null>;
   /** Remove a stored book from the bookshelf (deletes its handle + index). */
   removeBook: (id: string, options?: { localOnly?: boolean }) => Promise<void>;
   /** Remove several books with ONE shelf reload (the "remove all unreadable"
@@ -703,7 +703,7 @@ export function useEpub(): UseEpubReturn {
     data: ArrayBuffer,
     fName: string,
     importLanguage?: string | null,
-  ): Promise<{ id: string; title?: string } | null> => {
+  ): Promise<{ id: string; title?: string; existing: boolean } | null> => {
     if (/\.pdf$/i.test(fName)) {
       // PDF: first page rendered at import becomes the shelf cover; the
       // reader opens the thumbnails grid and converts pages on demand.
@@ -726,7 +726,7 @@ export function useEpub(): UseEpubReturn {
       if (existing) {
         epubLog(`import "${fName}" — PDF already in library, skipped (${id})`);
         await refreshBooks();
-        return { id };
+        return { id, existing: true };
       }
       let coverUrl: string | null = null;
         try {
@@ -750,7 +750,7 @@ export function useEpub(): UseEpubReturn {
       });
       clearUnreadable(id);
       await refreshBooks();
-      return { id };
+      return { id, existing: false };
     }
     // Epub-like formats (.fb2/.mobi/.azw3) → convert to a minimal EPUB and
     // store the result; the shelf keeps the original file name.
@@ -761,12 +761,12 @@ export function useEpub(): UseEpubReturn {
       const parsed = await parseAndStore(epubData, fName, importLanguage, { skipExisting: true });
       if (!parsed) return null;
       await refreshBooks();
-      return { id: parsed.id, title: parsed.b?.title };
+      return { id: parsed.id, title: parsed.b?.title, existing: parsed.existing };
     }
     const parsed = await parseAndStore(data, fName, importLanguage, { skipExisting: true });
     if (!parsed) return null;
     await refreshBooks();
-    return { id: parsed.id, title: parsed.b?.title };
+    return { id: parsed.id, title: parsed.b?.title, existing: parsed.existing };
   }, [parseAndStore, refreshBooks, clearUnreadable]);
 
   /** Search the whole book; results navigate by location. */

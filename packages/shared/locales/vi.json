@@ -1167,6 +1167,7 @@
         "available_offline": "Dùng được ngoại tuyến trên thiết bị này",
         "book_limit_reached": "Bạn đã đạt giới hạn {limit} {kind} mỗi ngôn ngữ. Nâng cấp để lưu tới {proLimit}.",
         "book_preparing": "Đang chuẩn bị…",
+        "book_upload_failed": "Không thể tải sách lên. Vui lòng nhập lại.",
         "book_uploading": "Đang tải lên {pct}%",
         "bulk_deleted": "Đã xóa {count} video",
         "bulk_updated": "Đã cập nhật {count} video",

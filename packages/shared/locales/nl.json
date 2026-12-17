@@ -1167,6 +1167,7 @@
         "available_offline": "Offline beschikbaar op dit apparaat",
         "book_limit_reached": "Je hebt de limiet van {limit} {kind} per taal bereikt. Upgrade om er tot {proLimit} te bewaren.",
         "book_preparing": "Voorbereiden…",
+        "book_upload_failed": "Het uploaden van het boek is mislukt. Importeer het opnieuw.",
         "book_uploading": "Uploaden {pct}%",
         "bulk_deleted": "{count} video's verwijderd",
         "bulk_updated": "{count} video's bijgewerkt",

@@ -1167,6 +1167,7 @@
         "available_offline": "Dostępne offline na tym urządzeniu",
         "book_limit_reached": "Osiągnięto limit {limit} {kind} na język. Ulepsz plan, aby zachować do {proLimit}.",
         "book_preparing": "Przygotowywanie…",
+        "book_upload_failed": "Nie udało się przesłać książki. Zaimportuj ją ponownie.",
         "book_uploading": "Przesyłanie {pct}%",
         "bulk_deleted": "Usunięto {count} filmów",
         "bulk_updated": "Zaktualizowano {count} filmów",

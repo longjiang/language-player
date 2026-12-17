@@ -1202,6 +1202,7 @@
         "available_offline": "Available offline on this device",
         "book_limit_reached": "You've reached the limit of {limit} {kind} per language. Upgrade to keep up to {proLimit}.",
         "book_preparing": "Preparing…",
+        "book_upload_failed": "Book upload failed. Please import it again.",
         "book_uploading": "Uploading {pct}%",
         "bulk_deleted": "Deleted {count} videos",
         "bulk_updated": "Updated {count} videos",

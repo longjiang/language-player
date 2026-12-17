@@ -1167,6 +1167,7 @@
         "available_offline": "ใช้ได้แบบออฟไลน์บนอุปกรณ์นี้",
         "book_limit_reached": "ถึงขีดจำกัด {limit} {kind} ต่อภาษาแล้ว อัปเกรดเพื่อเก็บได้ถึง {proLimit}",
         "book_preparing": "กำลังเตรียม…",
+        "book_upload_failed": "อัปโหลดหนังสือไม่สำเร็จ โปรดนำเข้าอีกครั้ง",
         "book_uploading": "กำลังอัปโหลด {pct}%",
         "bulk_deleted": "ลบวิดีโอ {count} รายการแล้ว",
         "bulk_updated": "อัปเดตวิดีโอ {count} รายการแล้ว",

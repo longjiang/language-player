@@ -1167,6 +1167,7 @@
         "available_offline": "이 기기에서 오프라인 사용 가능",
         "book_limit_reached": "언어당 {kind} {limit}개 한도에 도달했습니다. 업그레이드하면 최대 {proLimit}개까지 보관할 수 있습니다.",
         "book_preparing": "준비 중…",
+        "book_upload_failed": "책을 업로드하지 못했습니다. 다시 가져오세요.",
         "book_uploading": "업로드 중 {pct}%",
         "bulk_deleted": "동영상 {count}개를 삭제했습니다",
         "bulk_updated": "동영상 {count}개를 업데이트했습니다",

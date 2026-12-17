@@ -20,7 +20,7 @@ import { useEpub, markerForLocation } from '@/hooks/use-epub';
 import { useShelf } from '@/hooks/use-shelf';
 import { ebookShelf, createBookImports, type BookImport } from '@langplayer/shared';
 import { useBookCovers } from '@/hooks/use-book-covers';
-import { setAvailableOffline, sha256OfBlob } from '@/lib/shelf-sync';
+import { clearUploadFailed, setAvailableOffline, sha256OfBlob } from '@/lib/shelf-sync';
 import {
   FirstEnablePrompt,
   useFirstEnable,
@@ -498,6 +498,10 @@ export default function EpubPage() {
           continue;
         }
         seen.add(sha256);
+        if (added.existing) {
+          card.finish();
+          continue;
+        }
         pickedHere.current.add(added.id);
         const name = file.fileName;
         card.update({ localId: added.id, title: added.title });
@@ -507,13 +511,18 @@ export default function EpubPage() {
         void card.upload(async onProgress => {
           const bytes = original ?? (await loadEpub(added.id))?.data;
           if (!bytes) throw new Error('Missing local book');
-          await shelf.syncImportedBook({
-            sha256, bytes, fileName: name, l2: l2.code, onProgress,
+          const result = await shelf.syncImportedBook({
+            newImport: true, sha256, bytes, fileName: name, l2: l2.code, onProgress,
             mime: /\.pdf$/i.test(name) ? 'application/pdf' : 'application/epub+zip',
           });
-        }).catch(error => {
-          epubStorageErr(`queued book unavailable: ${errMsg(error)}`);
-          setImportFailures(prev => [...prev, { fileName, fileSize, reasonKey: 'msg.epub_file_unreadable' }]);
+          if (!result.ok) throw new Error(result.error);
+        }, async error => {
+          epubLog(`rolling back new book upload: ${errMsg(error)}`);
+          clearUploadFailed(sha256);
+          await epub.removeBook(added.id, { localOnly: true }).catch(err => {
+            epubStorageErr(`book rollback failed: ${errMsg(err)}`);
+          });
+          setImportFailures(prev => [...prev, { fileName, fileSize, reasonKey: 'msg.book_upload_failed' }]);
         });
       } catch (err) {
         card.finish();

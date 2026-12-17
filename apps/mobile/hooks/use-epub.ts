@@ -119,8 +119,7 @@ export type ImportedBookUploader = (
 ) => Promise<ImportedBookUploadResult>;
 
 export interface UseEpubOptions {
-  /** Upload a book that has just been stored locally. A failure must never
-   *  throw and must never lose the book — it stays local-only (SPEC-130). */
+  /** New imports roll back on upload failure. Existing copies retain retry (SPEC-130). */
   uploadBook?: ImportedBookUploader;
 }
 
@@ -538,37 +537,54 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
 
   const [imports] = useState(() => createBookImports(setImporting));
   const [failedUploads, setFailedUploads] = useState<Set<string>>(new Set());
-  const enqueueUpload = useCallback((card: ReturnType<typeof imports.begin>[number], book: EpubMeta) => {
+  // AsyncStorage uses a read-modify-write list. Serialize import saves and
+  // rollbacks so a failed transfer cannot undo the next book's save.
+  const libraryWrite = useRef(Promise.resolve());
+  const writeImport = useCallback((task: () => Promise<void>) => {
+    const run = libraryWrite.current.then(task);
+    libraryWrite.current = run.catch(() => {});
+    return run;
+  }, []);
+
+  const enqueueUpload = useCallback((card: ReturnType<typeof imports.begin>[number], book: EpubMeta, retry = false) => {
     const upload = uploadBookRef.current;
-    if (!upload) { card.finish(); return; }
+    const publishProgress = () => {
+      if (book.format !== 'pdf' || book.pdfPage) void enqueueEpubBookUpsert(book);
+    };
+    if (!upload) { publishProgress(); card.finish(); return; }
     const { id, fileName, bookId, title, language } = book;
     const l2 = language ?? l2Ref.current;
     card.update({ localId: id, fileName, sha256: bookId, title, coverUrl: book.coverUrl });
     void card.upload(async onProgress => {
-      let failed = true;
-      try {
-        const result = await upload({
-          sha256: bookId ?? null, fileUri: libraryFileUri(id), fileName, l2,
-          mime: book.format === 'pdf' ? 'application/pdf' : undefined,
-          title: title || fileName.replace(/\.[^.]+$/, ''), onProgress,
-        });
-        failed = !result.ok && result.error !== 'book_limit_reached';
-      } catch (error) {
-        log('[LP Mobile] Book upload failed', String(error));
-      }
+      const result = await upload({
+        sha256: bookId ?? null, fileUri: libraryFileUri(id), fileName, l2,
+        mime: book.format === 'pdf' ? 'application/pdf' : undefined,
+        title: title || fileName.replace(/\.[^.]+$/, ''), onProgress,
+      });
+      if (!result.ok) throw new Error(result.error);
+      if (!retry) publishProgress();
       setFailedUploads(prev => {
         const next = new Set(prev);
-        if (failed) next.add(id);
-        else next.delete(id);
+        next.delete(id);
         return next;
       });
+    }, async error => {
+      log('[LP Mobile] Book upload failed', String(error));
+      if (retry) {
+        setFailedUploads(prev => new Set(prev).add(id));
+        return;
+      }
+      await writeImport(() => deleteEpub(book))
+        .catch(err => log('[LP Mobile] Book rollback failed', String(err)));
+      setBooks(prev => prev.filter(entry => entry.id !== id));
+      Alert.alert(t('msg.book_upload_failed'), fileName);
     });
-  }, []);
+  }, [t, writeImport]);
 
   const retryUpload = useCallback((id: string) => {
     const book = books.find(entry => entry.id === id);
     if (!book || importing.some(item => item.localId === id)) return;
-    enqueueUpload(imports.begin([book.fileName])[0]!, book);
+    enqueueUpload(imports.begin([book.fileName])[0]!, book, true);
   }, [books, importing, imports, enqueueUpload]);
 
   const pickFile = useCallback(async (importLanguage?: string) => {
@@ -619,13 +635,13 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
           let displayName = isZipName
             ? `${asset.name.replace(/\.epub\.zip$/i, '').replace(/\.zip$/i, '')}.epub`
             : asset.name;
-          // Reuse an existing shelf entry's id when the same file name is
-          // re-uploaded, so pre-hash imports (stored under a non-hashed id)
-          // update their handle in place instead of duplicating the entry.
-          const existingEntry = books.find((b) => b.fileName === displayName);
-          let id = existingEntry ? existingEntry.id : bookHandleFor(displayName);
-          // Never replace a queued book's bytes with a same-named selection.
-          for (let n = 2; reserved.has(id); n++) id = bookHandleFor(`${n}-${displayName}`);
+          // Reserve a fresh path even for same-named books. Dedupe by
+          // content below, without overwriting a pre-existing library copy.
+          let id = bookHandleFor(displayName);
+          for (let n = 2; reserved.has(id) || books.some(book => book.id === id)
+            || (await FileSystem.getInfoAsync(libraryFileUri(id))).exists; n++) {
+            id = bookHandleFor(`${n}-${displayName}`);
+          }
           const dest = libraryFileUri(id);
           const assetInfo = await FileSystem.getInfoAsync(asset.uri);
           if (!isZipName && assetInfo.exists && !assetInfo.isDirectory && assetInfo.size > EBOOK_SYNC_MAX_BYTES) {
@@ -633,11 +649,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
             card.finish();
             continue;
           }
-          const existing = await FileSystem.getInfoAsync(dest);
-          // Copy into a staging path first: the destination may already hold
-          // this book's file (a re-import targets the same name-derived id), and
-          // deleting it before the new copy succeeds destroyed a working copy
-          // when the picked file had vanished or the disk was full.
+          // Verify staged bytes before making the new library copy visible.
           const staging = `${dest}.importing`;
           stagingPath = staging;
           await FileSystem.deleteAsync(staging, { idempotent: true }).catch(() => {});
@@ -693,9 +705,6 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
 
           // Promote the staged copy over the destination (now that the bytes are
           // verified and the file is known not to be a duplicate).
-          if (existing.exists) {
-            await FileSystem.deleteAsync(dest, { idempotent: true }).catch(() => {});
-          }
           await FileSystem.moveAsync({ from: staging, to: dest });
           stagingPath = null;
           if (contentDigest) importedBookIds.add(contentDigest);
@@ -751,14 +760,10 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
           // it before the first open (SPEC-065 § Import-time reconciliation).
           const reconciled = await reconcileImportedBook(meta);
           card.update({ localId: id, sha256: bookId ?? undefined, title: meta.title, coverUrl });
-          await saveEpub(reconciled);
-          // Publish the whole row so the reading position follows the book to
-          // the user's other devices (durable outbox; offline-friendly).
-          if (!isPdf || reconciled.pdfPage) void enqueueEpubBookUpsert(reconciled);
-          // Web parity (SPEC-049 §7): publish each book to the shelf as soon
-          // as it is imported, so a multi-file pick shows books appearing one
-          // at a time instead of a single long spinner.
-          await loadBooks();
+          await writeImport(async () => {
+            await saveEpub(reconciled);
+            await loadBooks();
+          });
           // The parser's temp files are no longer needed — free them before the
           // upload so a large book is not held twice while it uploads.
           await m?.cleanup();
@@ -791,7 +796,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
       log('[LP Mobile] Library preparation failed', String(error));
       setError('msg.epub_file_unreadable');
     }
-  }, [books, importing, imports, enqueueUpload, t]);
+  }, [books, importing, imports, enqueueUpload, t, writeImport]);
 
   /** Open a stored book; returns the location to resume at. */
   const openBook = useCallback(async (id: string, opts?: { skipCover?: boolean; quiet?: boolean }): Promise<BookLocation | null> => {

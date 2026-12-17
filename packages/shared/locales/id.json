@@ -1167,6 +1167,7 @@
         "available_offline": "Tersedia offline di perangkat ini",
         "book_limit_reached": "Anda mencapai batas {limit} {kind} per bahasa. Tingkatkan paket untuk menyimpan hingga {proLimit}.",
         "book_preparing": "Menyiapkan…",
+        "book_upload_failed": "Buku gagal diunggah. Silakan impor lagi.",
         "book_uploading": "Mengunggah {pct}%",
         "bulk_deleted": "{count} video dihapus",
         "bulk_updated": "{count} video diperbarui",

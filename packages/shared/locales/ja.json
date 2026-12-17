@@ -1167,6 +1167,7 @@
         "available_offline": "このデバイスでオフライン利用可能",
         "book_limit_reached": "言語ごとに {kind} は {limit} 件までです。Pro にアップグレードすると最大 {proLimit} 件まで保存できます。",
         "book_preparing": "準備中…",
+        "book_upload_failed": "本のアップロードに失敗しました。もう一度インポートしてください。",
         "book_uploading": "アップロード中 {pct}%",
         "bulk_deleted": "{count} 件の動画を削除しました",
         "bulk_updated": "{count} 件の動画を更新しました",

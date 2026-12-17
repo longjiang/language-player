@@ -102,11 +102,20 @@ export function createBookImports(publish: (items: BookImport[]) => void) {
         return {
           update,
           finish,
-          upload(task: (progress: (fraction: number) => void) => Promise<void>) {
+          upload(
+            task: (progress: (fraction: number) => void) => Promise<void>,
+            rollback?: (error: unknown) => Promise<void>,
+          ) {
             const run = tail.then(async () => {
               const progress = (fraction: number) => update({ progress: Math.floor(fraction * 100) });
               progress(0);
-              await task(progress);
+              try {
+                await task(progress);
+              } catch (error) {
+                if (!rollback) throw error;
+                // Keep the provisional overlay until the local row is gone.
+                await rollback(error);
+              }
             }).finally(finish);
             // A failed transfer belongs to its caller and cannot stall the queue.
             tail = run.catch(() => {});

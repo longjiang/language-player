@@ -1167,6 +1167,7 @@
         "available_offline": "Disponibile offline su questo dispositivo",
         "book_limit_reached": "Hai raggiunto il limite di {limit} {kind} per lingua. Passa a Pro per conservarne fino a {proLimit}.",
         "book_preparing": "Preparazione…",
+        "book_upload_failed": "Caricamento del libro non riuscito. Importalo di nuovo.",
         "book_uploading": "Caricamento {pct}%",
         "bulk_deleted": "Eliminati {count} video",
         "bulk_updated": "Aggiornati {count} video",

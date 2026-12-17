@@ -67,10 +67,10 @@ export interface UseShelfResult {
   isOffline: (sha256: string) => boolean;
   /**
    * Upload one imported book. Called from the import path, inside the import
-   * progress bar. Never throws: a failure leaves the book local-only with an
-   * `error`, because a failed sync must not lose the book.
+   * progress bar. Return the reconciled outcome so new imports can roll back.
    */
   syncImportedBook: (input: {
+    newImport?: boolean;
     sha256: string;
     bytes: ArrayBuffer;
     fileName: string;
@@ -298,6 +298,7 @@ export function useShelf(watchBooks = false): UseShelfResult {
 
   const uploadImportedBook = useCallback(
     async (input: {
+      newImport?: boolean;
       sha256: string;
       bytes: ArrayBuffer;
       fileName: string;
@@ -347,7 +348,7 @@ export function useShelf(watchBooks = false): UseShelfResult {
         return { ok: true };
       } catch (err) {
         const code = err instanceof ShelfError ? err.code : null;
-        log('[LP Web] Shelf: import upload failed (book stays local-only)', {
+        log('[LP Web] Shelf: book upload failed', {
           sha256: sha256.slice(0, 12),
           code,
           err: String(err),
@@ -374,7 +375,9 @@ export function useShelf(watchBooks = false): UseShelfResult {
           await refresh();
           return { ok: true };
         }
-        // "Upload failed": kept locally, badged, retried on next open/online.
+        // A provisional book is rolled back by the importer. Never put it
+        // in the retry list, even briefly during a reconnect.
+        if (input.newImport) return { ok: false, error: code ?? 'msg.book_upload_failed' };
         markUploadFailed(sha256, code ?? 'msg.sync_failed');
         setLocalVersion((n) => n + 1);
         return { ok: false, error: code ?? 'msg.sync_failed' };
@@ -385,6 +388,7 @@ export function useShelf(watchBooks = false): UseShelfResult {
 
   const syncImportedBook = useCallback(
     (input: {
+      newImport?: boolean;
       sha256: string;
       bytes: ArrayBuffer;
       fileName: string;
