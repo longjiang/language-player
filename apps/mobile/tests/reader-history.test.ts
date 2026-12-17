@@ -1,7 +1,8 @@
 import { expect, it, vi } from 'vitest';
 import {
-  clearAllVisitedSites, clearVisitedSites, languagesWithVisitedSites,
-  loadVisitedSites, recordVisit, removeVisitedSite, renameVisitedSite,
+  clearAllVisitedSites, clearRecentReaderSearches, clearVisitedSites, languagesWithVisitedSites,
+  loadRecentReaderSearches, loadVisitedSites, recordVisit, rememberReaderSearch,
+  removeVisitedSite, renameVisitedSite,
 } from '../lib/reader-history';
 
 const storage = vi.hoisted(() => new Map<string, string>());
@@ -46,4 +47,17 @@ it('counts and clears language-scoped histories without touching the legacy pool
   expect(await languagesWithVisitedSites()).toEqual([]);
   expect(storage.get('lp:web-reader:visited-sites:v1')).toBeTruthy();
   expect(storage.get('unrelated')).toBe('keep');
+});
+
+it('keeps the latest 10 distinct recent reader searches per language', async () => {
+  storage.clear();
+  for (const query of ['a', 'b', 'a']) await rememberReaderSearch('zh', query);
+  expect(await loadRecentReaderSearches('zh')).toEqual(['a', 'b']);
+  expect(await loadRecentReaderSearches('es')).toEqual([]);
+  for (let i = 0; i < 12; i++) await rememberReaderSearch('zh', `q${i}`);
+  const recent = await loadRecentReaderSearches('zh');
+  expect(recent).toHaveLength(10);
+  expect(recent[0]).toBe('q11');
+  await clearRecentReaderSearches('zh');
+  expect(await loadRecentReaderSearches('zh')).toEqual([]);
 });

@@ -1,40 +1,38 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import Link from 'next/link';
-import { useRouter, usePathname, useSearchParams } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { useLanguage } from '@/providers/language-provider';
+import { useSettingsContext } from '@/providers/settings-provider';
+import { ReaderChromeProvider, useReaderChrome } from '@/providers/reader-chrome-provider';
 import { useT } from '@/hooks/use-t';
 import { fetchReaderPage, readerPageMarkdown, readerErrorKey, extractTitle, PROMO_IDS, PLATFORM_LINKS, type ReaderNavigationItem } from '@langplayer/shared';
 import { ReaderPanel } from '@/components/reader/reader-panel';
 import { VisitedSitesDialog, type VisitedSite } from '@/components/reader/visited-sites-dialog';
 import type { ReaderLoc } from '@/components/reader/paginated-reader';
 import { Button } from '@/components/ui/button';
+import { Header } from '@/components/layout/header';
 import { getUrlPosition, saveUrlPosition } from '@/lib/reader-position';
-import { Globe, Loader2, ChevronLeft } from 'lucide-react';
+import { CONTENT_CONTAINER_WIDTH, READER_DEFAULT_LEADING, readerLeadingPx } from '@/lib/reader-layout';
+import { Globe, Loader2, PanelTopOpen, X } from 'lucide-react';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { readerInput, searchReader, visitedSitesKey, visitedSitesLanguageFromKey, type ReaderResult } from '@langplayer/shared';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { translateTextsKeyed } from '@/lib/translate';
 import { parseMarkdown, type ReaderBlock } from '@/lib/parse-markdown';
 import { PromoBanner } from '@/components/promo/promo-banner';
-import { log, logwarn, logerr } from '@/lib/logger';
+import { log, logerr } from '@/lib/logger';
 
 const MAX_HISTORY = 50;
+const MAX_RECENT_SEARCHES = 10;
+const RECENT_SEARCHES_KEY_PREFIX = 'lp:web-reader:recent-searches:v1:';
+const HEADER_HEIGHT = 57;
+const TOP_CHROME_RESERVE = HEADER_HEIGHT + 32;
+const BOTTOM_CHROME_RESERVE = 41 + 32;
 const EMPTY_HISTORY: VisitedSite[] = [];
 
 function hostnameOf(url: string): string {
   try { return new URL(url).hostname; } catch { return ''; }
-}
-
-/** True when the URL points at a site's root (pathname empty or "/"). */
-function isSiteRoot(url: string): boolean {
-  try {
-    const u = new URL(url);
-    return u.pathname === '' || u.pathname === '/';
-  } catch {
-    return false;
-  }
 }
 
 /**
@@ -85,17 +83,62 @@ function historyLanguageCount(): number {
   }
 }
 
+function recentSearchesKey(l2: string): string {
+  return `${RECENT_SEARCHES_KEY_PREFIX}${l2.toLowerCase()}`;
+}
+
+function loadRecentSearches(key: string): string[] {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((value: unknown): value is string => typeof value === 'string' && value.trim().length > 0)
+      .slice(0, MAX_RECENT_SEARCHES);
+  } catch {
+    return [];
+  }
+}
+
+function saveRecentSearches(key: string, searches: string[]): void {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(searches.slice(0, MAX_RECENT_SEARCHES)));
+  } catch { /* storage unavailable */ }
+}
+
+function rememberRecentSearch(key: string, query: string): string[] {
+  const clean = query.trim();
+  if (!clean) return loadRecentSearches(key);
+  const next = [clean, ...loadRecentSearches(key).filter(value => value !== clean)]
+    .slice(0, MAX_RECENT_SEARCHES);
+  saveRecentSearches(key, next);
+  return next;
+}
+
+function formatVisitDate(ts: number, locale: string): string {
+  try {
+    return new Date(ts).toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' });
+  } catch {
+    return new Date(ts).toLocaleDateString();
+  }
+}
+
 // HTML→Markdown conversion and the reader fetch live in @langplayer/shared
 // (readerPageMarkdown, readerErrorKey, extractTitle, fetchReaderPage) so web
 // and mobile share one pipeline (SPEC-083 / SPEC-087 §2, ADR-0052).
 
 export default function WebReaderPage() {
-  const searchParams = useSearchParams();
-  const router = useRouter();
   const pathname = usePathname();
   const { l1, l2 } = useLanguage();
+  const { tokenizedText } = useSettingsContext();
+  const { setImmersed, registerCloseReader } = useReaderChrome();
   const t = useT();
 
+  // `queryText` is the home search/URL field; `url` is the article currently
+  // open in the immersive reader. Keeping them separate preserves the search
+  // (query + results) when the reader returns home.
+  const [queryText, setQueryText] = useState('');
   const [url, setUrl] = useState('');
   const [text, setText] = useState('');
   const [title, setTitle] = useState('');
@@ -109,34 +152,50 @@ export default function WebReaderPage() {
   const historyKey = visitedSitesKey(l2.code);
   const [history, setHistory] = useState<{ key: string; sites: VisitedSite[] } | null>(null);
   const visitedSites = history?.key === historyKey ? history.sites : EMPTY_HISTORY;
+  const recentKey = recentSearchesKey(l2.code);
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  const [chromeVisible, setChromeVisible] = useState(false);
+  const [windowWidth, setWindowWidth] = useState<number | null>(null);
+  const readerActive = Boolean(text);
   // Saved reading position (block index) restored per loaded URL, so a refresh
-  // / navigation returns to the same spot in the text instead of page 1.
+  // or a history navigation returns to the same spot in the text.
   const [initialLocation, setInitialLocation] = useState<ReaderLoc | null>(null);
-  // Last URL that was loaded (or synced from the query string). Compared against
-  // `?url=` instead of the live input value, so editing the address bar never
-  // trips the param-sync effect and snaps the input back.
   const loadedUrlRef = useRef<string | null>(null);
-  // Stable refs so the param-sync effect only re-fires when the ?url= param
-  // actually changes. handleLoad's identity changes whenever the URL input
-  // changes (useCallback dep), and re-running this effect on that churn would
-  // race searchParams: it can still see the OLD param, differ from the URL we
-  // just loaded, and reload the previous page (e.g. after "back to site home").
-  const tRef = useRef(t);
-  tRef.current = t;
-  const showHomeButton = /^https?:\/\//i.test(url) && !isSiteRoot(url);
-
-  // Debug: report when the back-to-home button appears or disappears.
-  useEffect(() => {
-    log('[LP Web] WebReader: back-to-home visibility', { show: showHomeButton });
-  }, [showHomeButton]);
-  // Incremented on every load/reset so stale fetch responses can't repopulate
-  // the reader after the user navigated back to the home page.
+  const readerActiveRef = useRef(readerActive);
+  readerActiveRef.current = readerActive;
   const loadSeqRef = useRef(0);
+  const pageCacheRef = useRef(new Map<string, {
+    text: string;
+    title: string;
+    blocks: ReaderBlock[] | null;
+    navigation: ReaderNavigationItem[];
+  }>());
 
   useEffect(() => {
     setHistory({ key: historyKey, sites: loadVisitedSites(historyKey) });
     setHistoryLanguageTotal(historyLanguageCount());
   }, [historyKey]);
+
+  useEffect(() => {
+    setRecentSearches(loadRecentSearches(recentKey));
+  }, [recentKey]);
+
+  useEffect(() => {
+    setImmersed(readerActive);
+    return () => setImmersed(false);
+  }, [readerActive, setImmersed]);
+
+  useEffect(() => {
+    if (!readerActive) setChromeVisible(false);
+  }, [readerActive]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const update = () => setWindowWidth(window.innerWidth);
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
 
   const updateHistory = useCallback((edit: (sites: VisitedSite[]) => VisitedSite[]) => {
     const sites = edit(loadVisitedSites(historyKey));
@@ -147,32 +206,75 @@ export default function WebReaderPage() {
 
   const [results, setResults] = useState<ReaderResult[] | null>(null);
   const [searching, setSearching] = useState(false);
-  const input = readerInput(url);
+  const input = readerInput(queryText);
 
-  const previousLanguage = useRef(l2.code);
-  useEffect(() => {
-    if (previousLanguage.current === l2.code) return;
-    previousLanguage.current = l2.code;
-    setResults(null);
-    setSearching(false);
+  const showHome = useCallback(() => {
     loadSeqRef.current++;
+    loadedUrlRef.current = null;
+    setChromeVisible(false);
+    setText('');
+    setTitle('');
+    setBlocks(null);
+    setNavigation([]);
+    setError(null);
     setLoading(false);
-  }, [l2.code]);
+    setUrl('');
+    setInitialLocation(null);
+    document.title = t('title.web_reader');
+    // Do not touch queryText/results: returning from an article must preserve
+    // the search state the user left behind.
+  }, [t]);
 
-  const handleLoad = useCallback(async (loadUrl?: string) => {
-    const targetUrl = loadUrl || url;
+  const showHomeRef = useRef(showHome);
+  showHomeRef.current = showHome;
+
+  const loadPage = useCallback(async (
+    targetUrl: string,
+    pushHistory: boolean,
+    fromHome?: boolean,
+  ) => {
     if (!targetUrl.trim()) return;
-    setSearching(false);
-    loadedUrlRef.current = targetUrl;
-    // Reflect the loaded URL in the input (e.g. when a result card or
-    // visited-site link was clicked with an empty address bar).
-    setUrl(targetUrl);
+    if (pushHistory) {
+      const state = {
+        ...(window.history.state || {}),
+        lpWebReader: {
+          url: targetUrl,
+          fromHome: fromHome ?? !readerActiveRef.current,
+        },
+      };
+      window.history.pushState(state, '', `${pathname}?url=${encodeURIComponent(targetUrl)}`);
+    }
     const seq = ++loadSeqRef.current;
-    // Keep the browser URL in sync so the loaded page can be shared or
-    // reopened from an external link.
-    router.replace(`${pathname}?url=${encodeURIComponent(targetUrl)}`, { scroll: false });
+    loadedUrlRef.current = targetUrl;
+    setUrl(targetUrl);
+    setSearching(false);
+    setChromeVisible(false);
     setLoading(true);
     setError(null);
+
+    const cached = pageCacheRef.current.get(targetUrl);
+    if (cached) {
+      setText(cached.text);
+      setTitle(cached.title);
+      setBlocks(cached.blocks);
+      setNavigation(cached.navigation);
+      setLoading(false);
+      document.title = cached.title;
+      const saved = getUrlPosition(targetUrl);
+      setInitialLocation(saved != null ? { blockIndex: saved } : null);
+      return;
+    }
+
+    if (!pushHistory) {
+      // Back/forward to a different uncached page: don't leave the previous
+      // page's text visible while the new entry loads (or if it fails).
+      setText('');
+      setTitle('');
+      setBlocks(null);
+      setNavigation([]);
+      setInitialLocation(null);
+    }
+
     try {
       // Fetch + convert through the shared reader pipeline (same as mobile).
       // The backend returns cleaned markdown (Trafilatura, or a hosted reader
@@ -193,34 +295,31 @@ export default function WebReaderPage() {
         imageCount: (md.match(/!\[/g) || []).length,
       });
       log('WebReader: markdown output', md);
-      // Fall back to the first h1, then the raw URL. A markdown fallback body
-      // has no HTML <title>, so its title comes from the injected H1.
       const titleMatch = md.match(/^#\s+(.+)$/m);
       const pageTitle = (page.format === 'html' ? extractTitle(page.text) : null)
         || titleMatch?.[1]?.trim()
         || targetUrl;
+      let parsed: ReaderBlock[] | null = null;
+      try {
+        parsed = parseMarkdown(md);
+        log('WebReader: parsed blocks', { blockCount: parsed.length });
+      } catch {
+        parsed = null;
+      }
+      if (seq !== loadSeqRef.current) return;
+      pageCacheRef.current.set(targetUrl, {
+        text: md,
+        title: pageTitle,
+        blocks: parsed,
+        navigation: page.navigation ?? [],
+      });
       setTitle(pageTitle);
       document.title = pageTitle;
       setText(md);
-      setBlocks(null);
-      // Divide the markdown into blocks right away (same behavior as the notes
-      // reader) so each block renders as its own TextActionMenu + TokenizedText
-      // instead of falling into the single-menu fallback path. Image paragraphs
-      // become raw-markdown blocks and keep their image tags.
-      try {
-        const parsed = parseMarkdown(md);
-        setBlocks(parsed);
-        // DIAGNOSTIC: how many blocks the parser produced (images become either
-        // inline `image` format ranges on text blocks or raw-markdown blocks).
-        log('WebReader: parsed blocks', { blockCount: parsed.length });
-      } catch {
-        setBlocks(null);
-      }
-      if (seq !== loadSeqRef.current) return;
-      // Restore the saved reading position for this URL (block index).
+      setBlocks(parsed);
+      setNavigation(page.navigation ?? []);
       const saved = getUrlPosition(targetUrl);
       setInitialLocation(saved != null ? { blockIndex: saved } : null);
-      // Remember the visit (most recent first, capped) in localStorage.
       updateHistory(prev => {
         const next = [
           { url: targetUrl, title: pageTitle, visitedAt: Date.now() },
@@ -240,10 +339,88 @@ export default function WebReaderPage() {
     } finally {
       if (seq === loadSeqRef.current) setLoading(false);
     }
-  }, [url, t, pathname, router, updateHistory]);
+  }, [pathname, t, updateHistory]);
+
+  const loadPageRef = useRef(loadPage);
+  loadPageRef.current = loadPage;
+
+  const handleLoad = useCallback((loadUrl?: string) => {
+    const targetUrl = loadUrl || queryText;
+    if (!targetUrl.trim()) return;
+    return loadPage(targetUrl, true);
+  }, [loadPage, queryText]);
 
   const handleLoadRef = useRef(handleLoad);
   handleLoadRef.current = handleLoad;
+
+  // Browser back/forward are SPA state changes: no page reload, and the home
+  // entry remains the same mounted component so search state survives.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const initialParam = new URLSearchParams(window.location.search).get('url');
+    if (initialParam) {
+      window.history.replaceState({
+        ...(window.history.state || {}),
+        lpWebReader: { url: initialParam, fromHome: false },
+      }, '', window.location.href);
+      void loadPageRef.current(initialParam, false, false);
+    } else {
+      window.history.replaceState({
+        ...(window.history.state || {}),
+        lpWebReader: { url: null, fromHome: true },
+      }, '', window.location.href);
+    }
+    const onPopState = () => {
+      const state = window.history.state?.lpWebReader;
+      const param = new URLSearchParams(window.location.search).get('url');
+      const target = typeof state?.url === 'string' ? state.url : param;
+      if (target) void loadPageRef.current(target, false, false);
+      else showHomeRef.current();
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const closeReaderRef = useRef<() => void>(() => {});
+  const handleCloseReader = useCallback(() => {
+    const state = window.history.state?.lpWebReader;
+    if (state?.fromHome) {
+      window.history.back();
+      return;
+    }
+    window.history.pushState({
+      ...(window.history.state || {}),
+      lpWebReader: { url: null, fromHome: true },
+    }, '', pathname);
+    showHome();
+  }, [pathname, showHome]);
+  closeReaderRef.current = handleCloseReader;
+  useEffect(() => {
+    registerCloseReader(() => closeReaderRef.current());
+    return () => registerCloseReader(null);
+  }, [registerCloseReader]);
+
+  const toggleChrome = useCallback(() => setChromeVisible(v => !v), []);
+  const closeRightMargin = Math.max(
+    readerLeadingPx(tokenizedText.zoom, tokenizedText.leading ?? READER_DEFAULT_LEADING),
+    ((windowWidth ?? (typeof window !== 'undefined' ? window.innerWidth : 0)) - CONTENT_CONTAINER_WIDTH) / 2,
+  );
+
+  const previousLanguage = useRef(l2.code);
+  useEffect(() => {
+    if (previousLanguage.current === l2.code) return;
+    previousLanguage.current = l2.code;
+    setResults(null);
+    setQueryText('');
+    setSearching(false);
+    loadSeqRef.current++;
+    setLoading(false);
+  }, [l2.code]);
+
+  const handleClearRecentSearches = useCallback(() => {
+    saveRecentSearches(recentKey, []);
+    setRecentSearches([]);
+  }, [recentKey]);
 
   const handleTokenize = useCallback(() => {
     if (!text.trim()) return;
@@ -283,38 +460,6 @@ export default function WebReaderPage() {
     }
   }, []);
 
-  // Load from URL param — on mount and whenever it changes (e.g. a chevron
-  // link inside a block navigates to another article while already here).
-  const urlParam = searchParams.get('url');
-  useEffect(() => {
-    // Navigating to the web reader home (no ?url= param) must show the home
-    // page, not the last opened article — clear any loaded content and
-    // invalidate in-flight loads so a stale response can't repopulate it.
-    if (!urlParam) {
-      if (loadedUrlRef.current) {
-        loadedUrlRef.current = null;
-        loadSeqRef.current++;
-        setText('');
-        setTitle('');
-        setBlocks(null);
-        setNavigation([]);
-        setError(null);
-        setUrl('');
-        setLoading(false);
-        setInitialLocation(null);
-        document.title = tRef.current('title.web_reader');
-      }
-      return;
-    }
-    // Only react to a param that differs from the URL we already loaded. The
-    // manual submit path updates the ref itself, so it can't double-load here.
-    if (urlParam === loadedUrlRef.current) return;
-    loadedUrlRef.current = urlParam;
-    // searchParams.get already URL-decodes the value once — don't decode again.
-    setUrl(urlParam);
-    handleLoadRef.current(urlParam);
-  }, [urlParam]);
-
   const handleRename = useCallback((siteUrl: string, nextTitle: string) => {
     updateHistory(prev => prev.map(s => s.url === siteUrl
       ? { ...s, title: nextTitle.trim() || s.url }
@@ -345,18 +490,21 @@ export default function WebReaderPage() {
   }, [historyKey]);
 
   function editInput(value: string) {
-    setUrl(value);
+    setQueryText(value);
     if (searching) {
       loadSeqRef.current++;
       setSearching(false);
     }
+    if (!value.trim()) setResults(null);
     setError(null);
   }
 
-  async function submit() {
-    if (loading || searching || input.kind === 'empty') return;
-    if (input.kind === 'url') return handleLoad(input.url);
-    if (input.kind === 'invalid') {
+  async function submit(rawValue?: string) {
+    const value = rawValue ?? queryText;
+    const parsed = readerInput(value);
+    if (loading || searching || parsed.kind === 'empty') return;
+    if (parsed.kind === 'url') return handleLoad(parsed.url);
+    if (parsed.kind === 'invalid') {
       setError(t('msg.failed_to_load_url'));
       return;
     }
@@ -370,167 +518,300 @@ export default function WebReaderPage() {
     setNavigation([]);
     document.title = t('title.web_reader');
     loadedUrlRef.current = null;
-    if (urlParam) router.replace(pathname, { scroll: false });
-    const response = await searchReader(authenticatedFetch, PYTHON_API_URL, input.query, l2.code);
+    if (window.location.search) {
+      window.history.replaceState({
+        ...(window.history.state || {}),
+        lpWebReader: { url: null, fromHome: true },
+      }, '', pathname);
+    }
+    const response = await searchReader(authenticatedFetch, PYTHON_API_URL, parsed.query, l2.code);
     if (seq !== loadSeqRef.current) return;
     setSearching(false);
-    if ('error' in response) setError(t(response.error));
-    else setResults(response.results);
+    if ('error' in response) {
+      setError(t(response.error));
+    } else {
+      setResults(response.results);
+      setRecentSearches(rememberRecentSearch(recentKey, parsed.query));
+    }
   }
 
   const ctx = { textTitle: title || 'Web Reader' };
+  const hasRecentSearches = recentSearches.length > 0;
+  const hasVisitedSites = visitedSites.length > 0;
+
+  if (readerActive) {
+    return (
+      <>
+        <div className="relative flex h-screen w-full flex-col overflow-hidden">
+          <div
+            className={`absolute inset-x-0 top-0 z-30 transition-transform duration-300 ${
+              chromeVisible ? 'translate-y-0' : '-translate-y-full'
+            }`}
+            style={{ pointerEvents: chromeVisible ? 'auto' : 'none' }}
+          >
+            <ReaderChromeProvider immersed={false}>
+              <Header />
+            </ReaderChromeProvider>
+          </div>
+
+          {!chromeVisible && (
+            <div
+              className="absolute z-40 flex items-center gap-2"
+              style={{ top: (HEADER_HEIGHT - 36) / 2, right: closeRightMargin }}
+            >
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={toggleChrome}
+                aria-label={t('action.show_toolbars')}
+                title={t('action.show_toolbars')}
+              >
+                <PanelTopOpen className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">{t('action.show_toolbars')}</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleCloseReader}
+                aria-label={t('action.close')}
+                title={t('action.close')}
+              >
+                <X className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">{t('action.close')}</span>
+              </Button>
+            </div>
+          )}
+
+          {error && (
+            <div className="absolute inset-x-0 top-16 z-40 mx-auto max-w-lg rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-950">
+              {error}
+            </div>
+          )}
+
+          <div className="flex min-h-0 flex-1 flex-col">
+            <ReaderPanel
+              l2={l2} l1={l1}
+              text={text}
+              loading={loading}
+              activeTab="read"
+              translating={false}
+              blocks={blocks}
+              ctx={ctx}
+              hideModeTabs
+              onTextChange={() => {}}
+              onTabChange={() => {}}
+              onTokenize={handleTokenize}
+              onFillSample={() => {}}
+              initialLocation={initialLocation}
+              onLocationChange={handleReaderLocationChange}
+              askAiStorageKey={url ? `lp-ask-ai:web:${url}` : undefined}
+              onLemmatize={handleLemmatize}
+              onPageTranslate={handlePageTranslate}
+              navigation={navigation}
+              onOpenHistory={() => setHistoryOpen(true)}
+              immersive
+              immersiveReserve={{ top: TOP_CHROME_RESERVE, bottom: BOTTOM_CHROME_RESERVE }}
+              chromeVisible={chromeVisible}
+              onToggleChrome={toggleChrome}
+              topOverlay={(
+                <span className="max-w-[85%] truncate text-xs text-muted-foreground">
+                  {title || t('title.web_reader')}
+                </span>
+              )}
+              pageInfoOverlay={(page, total, isEstimate) => (
+                <span className="text-xs text-muted-foreground">
+                  {page}
+                  {total > 0 ? ` / ${isEstimate ? '~' : ''}${total}` : ''}
+                </span>
+              )}
+            />
+          </div>
+        </div>
+
+        <VisitedSitesDialog
+          open={historyOpen}
+          onOpenChange={setHistoryOpen}
+          sites={visitedSites}
+          languageLabel={t(`lang.${l2.code}`)}
+          dateLocale={l1.code}
+          totalHistoryLanguages={historyLanguageTotal}
+          onLoad={(siteUrl) => { void handleLoad(siteUrl); }}
+          onRename={handleRename}
+          onDelete={handleDelete}
+          onClearLanguage={handleClearLanguageHistory}
+          onClearAll={handleClearAllHistory}
+        />
+      </>
+    );
+  }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 h-[calc(100vh-57px)] flex flex-col overflow-hidden">
-      {/* ── Header ── */}
-      <div className="mb-4 flex items-center gap-3 flex-shrink-0">
-        {/* Clicking the globe returns to the reader home (clears any ?url= param). */}
-        <Link
-          href={pathname}
-          onClick={() => {
-            loadSeqRef.current++;
-            setSearching(false);
-            setResults(null);
-            setUrl('');
-            setError(null);
-            setLoading(false);
-          }}
-          aria-label={t('title.web_reader')}
-          title={t('title.web_reader')}
-          className="flex-shrink-0 text-primary transition-opacity hover:opacity-80"
+    <>
+      <div className="mx-auto flex min-h-[calc(100vh-57px)] w-full max-w-7xl flex-col px-4 py-6">
+        <h1 className="mb-6 text-center text-2xl font-bold text-foreground">{t('title.web_reader')}</h1>
+
+        <form
+          onSubmit={(e) => { e.preventDefault(); void submit(); }}
+          className="mx-auto mb-6 flex w-full max-w-2xl flex-shrink-0 gap-2"
         >
-          <Globe className="h-6 w-6" />
-        </Link>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-bold truncate">{title || t('title.web_reader')}</h1>
-        </div>
-      </div>
-
-      {/* ── URL input ── */}
-      <form
-        onSubmit={(e) => { e.preventDefault(); void submit(); }}
-        className="mb-6 flex gap-2 flex-shrink-0"
-      >
-        {/* Site favicon — click to return to the site's home page; hidden when
-         * already on the site root (or on the reader home). */}
-        {showHomeButton && (
-          <button
-            type="button"
-            onClick={() => {
-              try {
-                // Domain root only — strips every path, query, and hash.
-                const rootUrl = new URL(url).origin + '/';
-                log('WebReader: back-to-home clicked', { fromUrl: url, rootUrl });
-                handleLoad(rootUrl);
-              } catch (e) {
-                logwarn('WebReader: back-to-home could not parse URL', { url, error: e });
-              }
-            }}
-            aria-label={t('action.back_to_home_page')}
-            title={t('action.back_to_home_page')}
-            className="flex h-9 flex-shrink-0 items-center gap-1 rounded-lg border border-border bg-card px-2 transition-colors hover:border-primary hover:bg-muted"
-          >
-            <ChevronLeft className="h-3.5 w-3.5 text-muted-foreground" />
-            {faviconUrl(url) && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={faviconUrl(url)}
-                alt=""
-                loading="lazy"
-                referrerPolicy="no-referrer"
-                className="h-4 w-4 rounded-sm"
-                onError={(e) => { e.currentTarget.style.display = 'none'; }}
-              />
+          <div className="relative flex-1">
+            <input
+              type="search"
+              aria-label={t('title.web_reader')}
+              value={queryText}
+              onChange={(e) => editInput(e.target.value)}
+              placeholder={t('placeholder.paste_url', { l2: t(`lang.${l2.code}`) })}
+              className="w-full rounded-lg border border-border bg-background py-2 pl-3 pr-10 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+            />
+            {queryText && (
+              <button
+                type="button"
+                onClick={() => editInput('')}
+                aria-label={t('action.clear')}
+                title={t('action.clear')}
+                className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
             )}
-            <span className="hidden text-xs font-medium text-muted-foreground sm:inline">
-              {t('action.back_to_home_page')}
-            </span>
-          </button>
+          </div>
+          <Button type="submit" disabled={!queryText.trim() || loading || searching}>
+            {loading || searching ? <Loader2 className="h-4 w-4 animate-spin" /> : t(input.kind === 'url' ? 'action.load' : 'action.search')}
+          </Button>
+        </form>
+
+        {error && (
+          <div className="mx-auto mb-4 w-full max-w-2xl rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-950">
+            {error}
+          </div>
         )}
-        <div className="relative flex-1">
-          <input
-            type="search"
-            aria-label={t('title.web_reader')}
-            value={url}
-            onChange={(e) => editInput(e.target.value)}
-            placeholder={t('placeholder.paste_url', { l2: t(`lang.${l2.code}`) })}
-            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-          />
+
+        <div className="mx-auto mb-6 w-full max-w-4xl">
+          <PromoBanner promo={PROMO_IDS.webReaderExtension} messageKey="promo.webreader_extension_cta" linkHref={PLATFORM_LINKS.chrome} />
         </div>
-        <Button type="submit" size="sm" disabled={!url.trim() || loading || searching}>
-          {loading || searching ? <Loader2 className="h-4 w-4 animate-spin" /> : t(input.kind === 'url' ? 'action.load' : 'action.search')}
-        </Button>
-      </form>
 
-      {error && (
-        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-950">
-          {error}
-        </div>
-      )}
-
-      {/* ── Content row ── */}
-      <div className="flex gap-4 flex-1 min-h-0">
-        <div className="min-w-0 flex-1 flex flex-col min-h-0">
-          {text && (
-            <ReaderPanel
-          l2={l2} l1={l1}
-          text={text}
-          loading={loading}
-          activeTab="read"
-          translating={false}
-          blocks={blocks}
-          ctx={ctx}
-          hideModeTabs
-          onTextChange={() => {}}
-          onTabChange={() => {}}
-          onTokenize={handleTokenize}
-          onFillSample={() => {}}
-          initialLocation={initialLocation}
-          onLocationChange={handleReaderLocationChange}
-          askAiStorageKey={url ? `lp-ask-ai:web:${url}` : undefined}
-          onLemmatize={handleLemmatize}
-          onPageTranslate={handlePageTranslate}
-          navigation={navigation}
-          onOpenHistory={() => setHistoryOpen(true)}
-        />
-      )}
-
-          {!text && !loading && (
-            <div className="min-h-0 flex-1 overflow-y-auto pb-4" aria-live="polite">
-              {searching ? (
-                <Loader2 className="mx-auto my-8 size-6 animate-spin text-muted-foreground" aria-label={t('msg.loading')} />
-              ) : results === null ? (
-                <PromoBanner promo={PROMO_IDS.webReaderExtension} messageKey="promo.webreader_extension_cta" linkHref={PLATFORM_LINKS.chrome} />
-              ) : !results.length ? (
-                <p className="py-8 text-center text-muted-foreground">{t('msg.no_results')}</p>
-              ) : (
-                <ul className="space-y-3">
-                  {results.map(item => (
-                    <li key={item.url}>
-                      <button type="button" onClick={() => void handleLoad(item.url)}
-                        className="flex w-full items-center gap-4 rounded-xl border border-border bg-card p-4 text-start transition-colors hover:border-primary/50 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-primary">
-                        <span className="min-w-0 flex-1">
-                          <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img alt="" loading="lazy" referrerPolicy="no-referrer" className="size-4 rounded-sm" src={item.icon || faviconUrl(item.url)} onError={e => { e.currentTarget.hidden = true; }} />
-                            <span className="truncate">{item.site}</span>
-                          </span>
-                          <span dir="auto" className="mt-1.5 line-clamp-2 text-lg font-semibold leading-snug text-primary">{item.title}</span>
-                          {item.snippet && <span dir="auto" className="mt-1 line-clamp-3 text-sm leading-relaxed text-muted-foreground">{item.snippet}</span>}
+        {loading || searching ? (
+          <div className="flex flex-1 items-center justify-center py-10">
+            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-label={t('msg.loading')} />
+          </div>
+        ) : results !== null ? (
+          <div className="mx-auto w-full max-w-4xl flex-1" aria-live="polite">
+            {!results.length ? (
+              <p className="py-8 text-center text-muted-foreground">{t('msg.no_results')}</p>
+            ) : (
+              <ul className="space-y-3">
+                {results.map(item => (
+                  <li key={item.url}>
+                    <button
+                      type="button"
+                      onClick={() => void handleLoad(item.url)}
+                      className="flex w-full items-center gap-4 rounded-xl border border-border bg-card p-4 text-start transition-colors hover:border-primary/50 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img alt="" loading="lazy" referrerPolicy="no-referrer" className="size-4 rounded-sm" src={item.icon || faviconUrl(item.url)} onError={e => { e.currentTarget.hidden = true; }} />
+                          <span className="truncate">{item.site}</span>
                         </span>
-                        {item.thumbnail && (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img alt="" loading="lazy" referrerPolicy="no-referrer" src={item.thumbnail} onError={e => { e.currentTarget.hidden = true; }}
-                            className="size-20 shrink-0 rounded-lg object-cover sm:h-24 sm:w-32" />
-                        )}
+                        <span dir="auto" className="mt-1.5 line-clamp-2 text-lg font-semibold leading-snug text-primary">{item.title}</span>
+                        {item.snippet && <span dir="auto" className="mt-1 line-clamp-3 text-sm leading-relaxed text-muted-foreground">{item.snippet}</span>}
+                      </span>
+                      {item.thumbnail && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img alt="" loading="lazy" referrerPolicy="no-referrer" src={item.thumbnail} onError={e => { e.currentTarget.hidden = true; }}
+                          className="size-20 shrink-0 rounded-lg object-cover sm:h-24 sm:w-32" />
+                      )}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ) : (hasRecentSearches || hasVisitedSites) ? (
+          <div className={hasRecentSearches && hasVisitedSites
+            ? 'mx-auto grid w-full max-w-4xl grid-cols-1 items-start gap-6 md:grid-cols-2'
+            : 'mx-auto flex w-full max-w-2xl flex-col gap-6'}
+          >
+            {hasRecentSearches && (
+              <section className="rounded-xl border border-border bg-card p-4">
+                <h2 className="mb-2 text-sm font-semibold text-foreground">{t('title.recent_searches')}</h2>
+                <ul className="flex flex-col gap-0.5">
+                  {recentSearches.map(query => (
+                    <li key={query}>
+                      <button
+                        type="button"
+                        title={query}
+                        onClick={() => { setQueryText(query); void submit(query); }}
+                        className="block w-full truncate rounded-md px-2 py-1.5 text-left text-sm text-foreground hover:bg-muted"
+                      >
+                        {query}
                       </button>
                     </li>
                   ))}
                 </ul>
-              )}
-            </div>
-          )}
-        </div>
+                <div className="mt-3 flex justify-end border-t border-border pt-2">
+                  <button
+                    type="button"
+                    onClick={handleClearRecentSearches}
+                    className="text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    {t('action.clear_recent_searches')}
+                  </button>
+                </div>
+              </section>
+            )}
+            {hasVisitedSites && (
+              <section className="rounded-xl border border-border bg-card p-4">
+                <h2 className="mb-2 text-sm font-semibold text-foreground">{t('title.visited_sites')}</h2>
+                <ul className="flex max-h-96 flex-col gap-0.5 overflow-y-auto">
+                  {visitedSites.map(site => (
+                    <li key={site.url}>
+                      <button
+                        type="button"
+                        title={site.url}
+                        onClick={() => void handleLoad(site.url)}
+                        className="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-muted"
+                      >
+                        <span className="relative mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center">
+                          <Globe className="h-4 w-4 text-muted-foreground/60" />
+                          {faviconUrl(site.url) && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={faviconUrl(site.url)}
+                              alt=""
+                              referrerPolicy="no-referrer"
+                              className="absolute inset-0 h-4 w-4 rounded-sm"
+                              onError={e => { e.currentTarget.style.display = 'none'; }}
+                            />
+                          )}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm text-foreground">{site.title}</span>
+                          {site.visitedAt > 0 && (
+                            <span className="block truncate text-xs text-muted-foreground">
+                              {formatVisitDate(site.visitedAt, l1.code)}
+                            </span>
+                          )}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-3 flex justify-end border-t border-border pt-2">
+                  <button
+                    type="button"
+                    onClick={handleClearLanguageHistory}
+                    className="text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    {t('action.clear')}
+                  </button>
+                </div>
+              </section>
+            )}
+          </div>
+        ) : null}
       </div>
 
       <VisitedSitesDialog
@@ -546,6 +827,6 @@ export default function WebReaderPage() {
         onClearLanguage={handleClearLanguageHistory}
         onClearAll={handleClearAllHistory}
       />
-    </div>
+    </>
   );
 }

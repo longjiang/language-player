@@ -54,3 +54,28 @@ opening a site in the reader. Its header **Clear** action asks whether to clear
 this language only or every language with history, showing that language count.
 Clearing this language removes only its list; clearing all removes every
 language-scoped v2 list and leaves the legacy v1 pool untouched.
+
+## Web reader home and reading view
+
+The web home page centers the **Web Reader** title, then the search/URL field
+(with a floating clear `[x]` inside the field), the Chrome-extension notice,
+and—when there is no active search—the recent searches (latest 10, stored per
+language under `lp:web-reader:recent-searches:v1:<l2>`, with a clear button) and
+visited sites (with a clear button). They sit in two columns from the `md`
+breakpoint (portrait iPad and up) and one column below it. If either list is
+empty, the remaining list takes a single full-width column. After a search the
+columns are replaced by the ranked results; clearing the field returns to the
+columns.
+
+Opening a page switches to the immersive reading view used by the ebook/image
+readers: the app header and bottom bar are hidden by default, with a dimmed
+page title centered in the top strip and **Show toolbars** / **Close** buttons
+at the top right. The address bar, Load button and back-to-home button are not
+shown while reading. **Close** returns to the reader home.
+
+The search field and results stay mounted while reading and survive returning
+home. Page navigation uses browser history states (`pushState`/`popstate`) for
+home, search-result pages and pages opened from site links, so browser Back and
+Forward move between them without a full page refresh; visited pages are
+restored from an in-memory cache when available. Closing a page opened from
+home uses history Back; a directly opened page gets a new home history entry.

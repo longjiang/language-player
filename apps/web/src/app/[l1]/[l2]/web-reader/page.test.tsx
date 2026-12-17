@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import WebReaderPage from './page';
 
@@ -15,6 +15,14 @@ vi.mock('@/providers/language-provider', () => ({ useLanguage: () => ({ l1: { co
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
 vi.mock('@/components/promo/promo-banner', () => ({ PromoBanner: () => null }));
 vi.mock('@/components/ui/sidebar', () => ({ Sidebar: ({ children }: { children: React.ReactNode }) => children }));
+vi.mock('@/providers/settings-provider', () => ({
+  useSettingsContext: () => ({ tokenizedText: { zoom: 100, leading: 1.625 } }),
+}));
+vi.mock('@/providers/reader-chrome-provider', () => ({
+  ReaderChromeProvider: ({ children }: { children: React.ReactNode }) => children,
+  useReaderChrome: () => ({ setImmersed: vi.fn(), registerCloseReader: vi.fn() }),
+}));
+vi.mock('@/components/layout/header', () => ({ Header: () => <div data-testid="app-header" /> }));
 vi.mock('@/components/reader/reader-panel', () => ({
   ReaderPanel: ({ text, onOpenHistory }: { text: string; onOpenHistory?: () => void }) => (
     <article>
@@ -31,10 +39,12 @@ afterEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   readerParams.value = '';
+  window.history.replaceState({}, '', '/');
 });
 
 async function renderSeededReader() {
   readerParams.value = 'url=' + encodeURIComponent('https://example.org/article');
+  window.history.replaceState({}, '', '/en/es/web-reader?url=' + encodeURIComponent('https://example.org/article'));
   vi.stubGlobal('fetch', vi.fn(async () => new Response('# Seed article\n\nBody', {
     status: 200,
     headers: { 'Content-Type': 'text/markdown; charset=utf-8' },
@@ -65,7 +75,7 @@ it('shows ranked cards and opens a selected URL in the reader', async () => {
   expect(fetchPage).not.toHaveBeenCalled();
   fireEvent.click(card);
   expect(await screen.findByText('Texto del artículo')).toBeTruthy();
-  expect(replace).toHaveBeenCalledWith('/en/es/web-reader?url=' + encodeURIComponent(url), { scroll: false });
+  expect(window.location.search).toBe('?url=' + encodeURIComponent(url));
   expect(send).toHaveBeenCalledTimes(1);
 });
 
@@ -122,4 +132,57 @@ it('asks whether to clear history for this language or all languages with histor
   expect(localStorage.getItem('lp:web-reader:visited-sites:v2:es')).toBeNull();
   expect(localStorage.getItem('lp:web-reader:visited-sites:v2:ja')).toBeNull();
   expect(localStorage.getItem('lp:web-reader:visited-sites:v1')).not.toBeNull();
+});
+
+it('preserves the search across browser back and forward between home and a result', async () => {
+  const resultUrl = 'https://example.org/olympics';
+  send.mockResolvedValue({
+    ok: true, status: 200,
+    json: async () => ({ results: [{ url: resultUrl, site: 'example.org', title: 'Olympics article' }] }),
+  });
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('# Olympics article\n\nBody', {
+    status: 200,
+    headers: { 'Content-Type': 'text/markdown; charset=utf-8' },
+  })));
+  render(<WebReaderPage />);
+  const input = screen.getByRole('searchbox');
+  fireEvent.change(input, { target: { value: 'olympics' } });
+  fireEvent.click(screen.getByText('action.search'));
+  const card = await screen.findByRole('button', { name: /example.org Olympics article/ });
+  fireEvent.click(card);
+  await screen.findAllByText(/Olympics article/);
+  expect(window.location.search).toContain(encodeURIComponent(resultUrl));
+
+  window.history.back();
+  await waitFor(() => expect(window.location.search).toBe(''));
+  await waitFor(() => expect(screen.getByRole('searchbox')).toHaveProperty('value', 'olympics'));
+  expect(screen.getByText('Olympics article')).toBeTruthy();
+  expect(screen.queryByText('title.recent_searches')).toBeNull();
+  expect(screen.queryByText('title.visited_sites')).toBeNull();
+
+  window.history.forward();
+  await waitFor(() => expect(window.location.search).toContain(encodeURIComponent(resultUrl)));
+  expect((await screen.findAllByText(/Body/)).length).toBeGreaterThan(0);
+});
+
+it('has a clear control inside the search field and clears the searched state', async () => {
+  send.mockResolvedValue({ ok: true, status: 200, json: async () => ({ results: [] }) });
+  render(<WebReaderPage />);
+  const input = screen.getByRole('searchbox');
+  fireEvent.change(input, { target: { value: 'sol' } });
+  const clear = screen.getByRole('button', { name: 'action.clear' });
+  expect(input.parentElement?.contains(clear)).toBe(true);
+  fireEvent.click(clear);
+  expect(input).toHaveProperty('value', '');
+});
+
+it('shows recent searches and clears only that list', async () => {
+  localStorage.setItem('lp:web-reader:recent-searches:v1:es', JSON.stringify(['sol', 'luna']));
+  render(<WebReaderPage />);
+  expect(await screen.findByText('title.recent_searches')).toBeTruthy();
+  expect(screen.getByText('sol')).toBeTruthy();
+  expect(screen.getByText('luna')).toBeTruthy();
+  fireEvent.click(screen.getByText('action.clear_recent_searches'));
+  expect(localStorage.getItem('lp:web-reader:recent-searches:v1:es')).toBe('[]');
+  expect(screen.queryByText('title.recent_searches')).toBeNull();
 });

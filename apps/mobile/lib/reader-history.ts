@@ -92,3 +92,41 @@ export async function clearAllVisitedSites(): Promise<void> {
     if (visitedSitesLanguageFromKey(key)) await AsyncStorage.removeItem(key);
   }
 }
+
+const RECENT_SEARCHES_PREFIX = 'lp:web-reader:recent-searches:v1:';
+const MAX_RECENT_SEARCHES = 10;
+
+function recentSearchesKey(l2: string): string {
+  return `${RECENT_SEARCHES_PREFIX}${l2.toLowerCase()}`;
+}
+
+export async function loadRecentReaderSearches(l2: string): Promise<string[]> {
+  try {
+    const raw = await AsyncStorage.getItem(recentSearchesKey(l2));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
+      .slice(0, MAX_RECENT_SEARCHES);
+  } catch {
+    return [];
+  }
+}
+
+export async function rememberReaderSearch(l2: string, query: string): Promise<string[]> {
+  const clean = query.trim();
+  if (!clean) return loadRecentReaderSearches(l2);
+  const next = [clean, ...(await loadRecentReaderSearches(l2)).filter(value => value !== clean)]
+    .slice(0, MAX_RECENT_SEARCHES);
+  try {
+    await AsyncStorage.setItem(recentSearchesKey(l2), JSON.stringify(next));
+  } catch { /* storage unavailable */ }
+  return next;
+}
+
+export async function clearRecentReaderSearches(l2: string): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(recentSearchesKey(l2));
+  } catch { /* storage unavailable */ }
+}
