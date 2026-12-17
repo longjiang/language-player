@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import * as Speech from 'expo-speech';
+import { playSpeech, stopSpeech } from '@/lib/speech-playback';
+import type * as Speech from 'expo-speech';
 import { useSettingsContext } from '@/contexts/SettingsContext';
 import { getInstalledVoices } from '@/lib/device-voices';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { log, logwarn, speechLogger } from '@/lib/logger';
+import { logwarn, speechLogger } from '@/lib/logger';
 import {
   SPEECH_DEFAULTS,
   LANG_TO_SPEECH_TAG,
@@ -54,23 +55,29 @@ export function useSpeech() {
 
   /** Speak text in the given language, using the saved voice + rate. */
   const speak = useCallback((text: string, langCode: string, fallbackRate?: number) => {
-    Speech.stop();
+    stopSpeech();
     const options: Speech.SpeechOptions = {
       // Prefer the L2's canonical BCP 47 tag as the base locale (e.g. yue →
       // zh-HK); a picked voice below overrides it on both platforms.
       language: LANG_TO_SPEECH_TAG[langCode.toLowerCase()] ?? normalizeLangTag(langCode),
       rate: rate || fallbackRate || 1.0,
-      onStart: () => setIsSpeaking(true),
+      onStart: () => {
+        speechLogger.log('started l2=%s', langCode);
+        setIsSpeaking(true);
+      },
       onDone: () => setIsSpeaking(false),
       onStopped: () => setIsSpeaking(false),
-      onError: () => setIsSpeaking(false),
+      onError: (error) => {
+        speechLogger.log('playback failed l2=%s', langCode, error);
+        setIsSpeaking(false);
+      },
     };
 
     const candidates = voicesRef.current;
     if (candidates.length === 0) {
       // Enumeration hasn't completed (or failed) — let the OS pick by language.
       speechLogger.log('voice list unavailable — OS default for l2=%s', langCode);
-      Speech.speak(text, options);
+      void playSpeech(text, options);
       return;
     }
 
@@ -91,11 +98,11 @@ export function useSpeech() {
       langCode, best.name, best.lang, best.quality ?? 'n/a', candidates.length,
     );
 
-    Speech.speak(text, options);
+    void playSpeech(text, options);
   }, [voiceURI, rate]);
 
   const stop = useCallback(() => {
-    Speech.stop();
+    stopSpeech();
     setIsSpeaking(false);
   }, []);
 

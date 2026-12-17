@@ -232,7 +232,7 @@ Each detail screen is self-contained (~50–150 lines). It receives settings via
 
 **`speech.tsx`** — VoicePicker (Select-based per SPEC-016), rate slider.
 
-On web and mobile, Test Voice reads the shared `getSampleSentence` preview for the learning language at the selected rate and voice. For Spanish, play the Spanish sentence even when the interface is English.
+On web and mobile, Test Voice reads the shared `getSampleSentence` preview for the learning language at the selected rate and voice. For Spanish, play the Spanish sentence even when the interface is English. On iOS, user-initiated speech in the reader and Test Voice plays even in Silent Mode and respects media volume.
 
 **`review.tsx`** — New cards per day stepper (1–200).
 

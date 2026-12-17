@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text } from 'react-native';
 import { MenuView } from '@/components/ui/menu-view';
 import { Pressable } from '@/components/ui/pressable';
-import * as Speech from 'expo-speech';
+import { useSpeech } from '@/hooks/use-speech';
 import { getInstalledVoices } from '@/lib/device-voices';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useSettingsContext } from '@/contexts/SettingsContext';
@@ -13,15 +13,11 @@ import { ICON_MUTED, ICON_DESTRUCTIVE } from '@/lib/theme-colors';
 
 const RATES = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
 
-/** VoicePicker for mobile — simplified Web Speech API to expo-speech port.
- *  expo-speech doesn't expose voice enumeration, so we fall back to
- *  language-based selection + rate.
- *  Speech settings are persisted via l2.speech (V2 unified store). */
 export function VoicePicker() {
   const { l2Lang } = useLanguage();
   const t = useT();
   const { getL2, updateL2, loaded } = useSettingsContext();
-  const [isSpeaking, setIsSpeaking] = useState(false);
+  const { speak, stop, isSpeaking } = useSpeech();
   const [voiceList, setVoiceList] = useState<{ identifier: string; name: string; language: string }[]>([]);
 
   const l2Settings = loaded ? getL2(l2Lang.code) : null;
@@ -44,25 +40,10 @@ export function VoicePicker() {
 
   const l2Voices = voiceList.filter((v) => v.language.startsWith(l2Lang.code + '-') || v.language === l2Lang.code);
 
-  // Test speak — uses locale-aware language name (matching web VoicePicker)
   const handleTest = useCallback(() => {
-    if (isSpeaking) {
-      Speech.stop();
-      setIsSpeaking(false);
-      return;
-    }
-    const options: Speech.SpeechOptions = {
-      language: l2Lang.code,
-      rate,
-    };
-    if (selectedVoice) (options as any).voice = selectedVoice;
-    // Speak a real sentence in the target language — the language name
-    // ("Japanese") is read incorrectly by many TTS voices.
-    Speech.speak(getSampleSentence(l2Lang.code), options);
-    setIsSpeaking(true);
-    // expo-speech doesn't have onDone callback in v14+, so use a timer
-    setTimeout(() => setIsSpeaking(false), 3000);
-  }, [isSpeaking, l2Lang, rate, selectedVoice]);
+    if (isSpeaking) stop();
+    else speak(getSampleSentence(l2Lang.code), l2Lang.code, rate);
+  }, [isSpeaking, l2Lang.code, rate, speak, stop]);
 
   return (
     <View className="mb-5">
