@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSettingsContext } from '@/providers/settings-provider';
 import { useLanguage } from '@/providers/language-provider';
 import { assetProxyUrl } from '@/lib/asset-proxy';
-import { log, logwarn } from '@/lib/logger';
+import { log } from '@/lib/logger';
 import { speechLogger } from '@/lib/logger';
 import { SPEECH_DEFAULTS, LANG_TO_SPEECH_TAG, pickBestVoice, type VoiceCandidate } from '@langplayer/shared';
 
@@ -19,10 +19,23 @@ import { SPEECH_DEFAULTS, LANG_TO_SPEECH_TAG, pickBestVoice, type VoiceCandidate
  * 500, which is exactly what happened to `/[l1]/[l2]/tasks/[bookId]/[unitId]/[lessonId]/[taskId]`
  * on a hard load.
  */
-function speechSynthesisOrNull(): SpeechSynthesis | null {
-  return typeof window !== 'undefined' && typeof window.speechSynthesis !== 'undefined'
-    ? window.speechSynthesis
-    : null;
+export function speechSynthesisOrNull(): SpeechSynthesis | null {
+  try {
+    return typeof window === 'undefined' ? null : window.speechSynthesis ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// Privacy wrappers can throw inside getVoices() before returning any list.
+// Don't cache a failure. A voiceschanged event or later tap may succeed.
+function availableVoices(synth = speechSynthesisOrNull()): SpeechSynthesisVoice[] {
+  try {
+    return synth?.getVoices().filter(voice => voice && typeof voice.lang === 'string'
+      && typeof voice.name === 'string' && typeof voice.voiceURI === 'string') ?? [];
+  } catch {
+    return [];
+  }
 }
 
 /** Map a Web Speech API voice to the shared platform-agnostic candidate shape. */
@@ -59,13 +72,11 @@ export function useSpeech() {
   // Re-render when voices arrive (first pickBestVoice call may see an empty list).
   // Server render: no speech API, so start from "not ready" and let the effect
   // fill it in on the client.
-  const [voicesReady, setVoicesReady] = useState(
-    () => (speechSynthesisOrNull()?.getVoices().length ?? 0) > 0,
-  );
+  const [voicesReady, setVoicesReady] = useState(false);
   useEffect(() => {
     const synth = speechSynthesisOrNull();
     if (!synth) return;
-    if (synth.getVoices().length > 0) {
+    if (availableVoices(synth).length > 0) {
       setVoicesReady(true);
       return;
     }
@@ -84,11 +95,11 @@ export function useSpeech() {
     const synth = speechSynthesisOrNull();
     if (!synth) return;
     synth.cancel();
-    const allVoices = synth.getVoices();
+    const allVoices = availableVoices(synth);
     const candidates = allVoices.map(toCandidate);
     const best = pickBestVoice(candidates, l2Code, voiceURI ?? undefined);
     if (!best) {
-      logwarn('[LP Web] no TTS voice matches L2 "' + l2Code + '" — not speaking (' + allVoices.length + ' voices installed)');
+      log('[LP Web] no TTS voice matches L2 "' + l2Code + '" — not speaking (' + allVoices.length + ' voices installed)');
       speechLogger.log('no match for l2=%s — available langs: %o', l2Code, allVoices.map(v => v.lang));
       return;
     }
@@ -139,12 +150,12 @@ export function useSpeech() {
   /** Get available voices for a language. */
   const getVoicesForLang = useCallback((langCode: string): SpeechSynthesisVoice[] => {
     const prefix = `${langCode}-`;
-    return speechSynthesisOrNull()?.getVoices().filter(v => v.lang.startsWith(prefix)) ?? [];
+    return availableVoices().filter(v => v.lang.startsWith(prefix));
   }, []);
 
   /** Get all available voices. */
   const getAllVoices = useCallback((): SpeechSynthesisVoice[] => {
-    return speechSynthesisOrNull()?.getVoices() ?? [];
+    return availableVoices();
   }, []);
 
   /**

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useSpeech } from '@/hooks/use-speech';
+import { speechSynthesisOrNull, useSpeech } from '@/hooks/use-speech';
 import { useLanguage } from '@/providers/language-provider';
 import { useSettingsContext } from '@/providers/settings-provider';
 import { useT } from '@/hooks/use-t';
@@ -32,8 +32,9 @@ export function VoicePicker({ className = '' }: VoicePickerProps) {
       setVoices(getAllVoices());
     };
     loadVoices();
-    speechSynthesis.addEventListener('voiceschanged', loadVoices);
-    return () => speechSynthesis.removeEventListener('voiceschanged', loadVoices);
+    const synth = speechSynthesisOrNull();
+    synth?.addEventListener('voiceschanged', loadVoices);
+    return () => synth?.removeEventListener('voiceschanged', loadVoices);
   }, [getAllVoices]);
 
   // Only voices for the current L2 are offered — unrelated voices don't apply

@@ -16,6 +16,12 @@
 
 ## Overview
 
+Web enumerates voices after mount. If a browser blocks voice enumeration or
+returns missing entries, the page stays usable. The picker and speech actions
+retry enumeration on later requests. Mobile already handles enumeration
+failures in `getInstalledVoices()`.
+
+
 Every TTS call in the app resolves a concrete voice: the user's saved
 per-L2 `voiceURI` when set, otherwise a quality-ranked auto-pick. Before
 ARCH-031 the web auto-pick was a first-match heuristic (exact BCP 47 tag →
