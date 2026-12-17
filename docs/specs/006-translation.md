@@ -34,6 +34,11 @@ Translates an array of text strings. Used for subtitles and reader. The backend 
 
 **Line breaks are structure, not prose — the backend preserves them.** A reader block can hold a hard line break in its text (a book's verse/address/specimen block, an OCR'd caption block); the readers render those as real line breaks, so the translation must come back with the **same line structure**: element *k* of the response contains the same number of `\n`-separated lines as element *k* of the request, in the same order (line endings normalized to `\n`). Blank lines are kept but never sent to the model. The batch path numbers one line per element, so it satisfies this by translating each *physical* line as its own numbered item and rejoining with `\n` — never by flattening an element's breaks into spaces, which would silently turn a multi-line block into one line and break the line-by-line hover highlight (SPEC-087 §3).
 
+When the backend splits a long line for translation, it restores word spacing
+between translated pieces for languages such as English. It preserves existing
+spaces and keeps pieces together for languages such as Chinese, Japanese and
+Thai. This applies to both single batches and pieces spanning multiple batches.
+
 ### `POST /translate` — Single Translation
 
 Translates a single text string. Used by the text action menu. The backend calls an LLM internally.
