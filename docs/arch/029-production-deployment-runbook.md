@@ -472,7 +472,42 @@ saved-word migration is involved.
 
 **Store record:** App Store Connect app ID `6520385296` · bundle ID
 `ca.zerotohero.go` · full build/QA/upload details in [SPEC-048 § 3](../specs/048-mobile-release-plan.md) ·
-**last upload:** 3.24.1 build 54 → App Store Connect / TestFlight, **internal
+**last upload:** 3.25.0 build 55 → App Store Connect / TestFlight, **internal
+testing only** (uploaded 2026-12-17 from `773949f6b` — 29 app commits since b54:
+dictionary popups share Review's deck through a root `SrsProvider`, so
+save/unsave updates its Review dot; speech plays in iOS Silent Mode and voice
+menus show regional locales; book imports keep uploading cards in sorted order,
+refuse books over 32 MiB before upload, remove failed new imports with a file
+error and continue the batch; reader topic search offers up to 10
+language-scoped result cards on web and mobile while URLs still load;
+per-language visited-sites history moves into a History dialog (latest 50,
+rename/delete/open, clear this language or all with count); reader TOC adds
+Site navigation with anchors, hidden dead entries, title-only headings omitted
+and empty TOC disabled; page conversion keeps pretty-printed links valid and
+linked figures/headings out of labels, and Chinese line wrapping is restored
+inside ruby runs; web reader gets an immersive reading view, recent-search/
+visited-sites home columns, History API Back/Forward, dimmed visited results,
+lazily translated page titles, image actions (follow link, image reader),
+no-referrer images, TOC jump scroll, a borderless image reader and a shared
+learning-language Test Voice sentence; minor bump from 3.24.0 (b54 was 3.24.1);
+no native config or dependency changes since b54, and the on-disk native
+project was synced from 3.24.0 (53) to 3.25.0 (55) — no prebuild or `pod
+install`) ·
+**b55 tester note:** en-CA and en-US `betaBuildLocalizations.whatsNew` set and
+read back through the App Store Connect API (2026-12-17, 1992 chars each, sha256
+`9d23fc28…`, byte-identical); normal release-note copy covering the
+popup/shared Review deck, Silent Mode speech and voice locales, book-import
+limits/rollback/order, reader topic search and history dialog, TOC/site
+navigation and the web reader changes — no "internal-only" wording (verified
+against both ASC readbacks; the scope is recorded here and in the ledger) ·
+**internal-only release:** b43, b44, b45, b46, b47, b48, b49, b50, b51, b52,
+b53, b54 and b55 were **not** added to the external group *Language Player
+Public Testers* and have **no** Beta App Review submissions (all
+`externalBuildState = READY_FOR_BETA_SUBMISSION`); internal testers get them
+automatically through *Zero to Hero Internal Testers*
+(`internalBuildState = IN_BETA_TESTING`). Do not POST an external relationship
+or submit a beta review for an internal-only build ·
+**previous uploads:** 3.24.1 build 54 → App Store Connect / TestFlight, **internal
 testing only** (uploaded 2026-12-16 from code tip `f32e2152` — ten commits past
 the b53 cut: dictionary popup phrase-skeleton spacing/empty state; admin video
 feedback queues and confirmed catalog actions; reader scroll arrow separated
@@ -491,14 +526,7 @@ release-note copy covering the Review header button/dots, PDF Contents and
 recognition, original/interactive switching and fitted zoom/swipes, bookshelf
 import progress, transcript selection/columns, dictionary popup loading, watch
 suggestions and AI examples — no "internal-only" wording ·
-**internal-only release:** b43, b44, b45, b46, b47, b48, b49, b50, b51, b52,
-b53 and b54 were **not** added to the external group *Language Player Public
-Testers* and have **no** Beta App Review submissions (all
-`externalBuildState = READY_FOR_BETA_SUBMISSION`); internal testers get them
-automatically through *Zero to Hero Internal Testers*
-(`internalBuildState = IN_BETA_TESTING`). Do not POST an external relationship
-or submit a beta review for an internal-only build ·
-**previous uploads:** 3.24.0 build 53 → App Store Connect / TestFlight, **internal
+3.24.0 build 53 → App Store Connect / TestFlight, **internal
 testing only** (uploaded 2026-12-16 from `446d7f72c` — code commits `2d95cb0dc`,
 `efaa66fec`, `ff3203925`, `068fbc17d`, `0d24d1b56` and `917c65c0e` plus docs:
 uncatalogued videos swap Like for a Plus suggestion button, hide Report and
@@ -809,10 +837,10 @@ was the public link's build until then. Internal testers also have b42
 Internal Testers* has `hasAccessToAllBuilds = true`, so it includes every build
 automatically and ASC rejects an explicit add with `422`). 3.19.1 build 43,
 3.19.2 build 44, 3.20.0 build 45, 3.21.0 build 46, 3.21.1 build 47, 3.22.0
-build 48, 3.23.0 build 49, 3.23.1 build 50, 3.23.2 build 51, 3.23.3 build 52
-and 3.24.0 build 53 are internal-only — not in the external group and not
-submitted to Beta App Review (checked 2026-12-16 18:48 PT) — so they do not
-affect the public link ·
+build 48, 3.23.0 build 49, 3.23.1 build 50, 3.23.2 build 51, 3.23.3 build 52,
+3.24.0 build 53, 3.24.1 build 54 and 3.25.0 build 55 are internal-only — not in
+the external group and not submitted to Beta App Review (checked 2026-12-17
+13:07 PT) — so they do not affect the public link ·
 **live:** 3.7.3 build 28 is `READY_FOR_SALE` (checked 2026-11-08;
 `upload.mjs appstore status` lists it alongside 3.7.0). Its binary is the
 2026-10-05 upload, so everything merged after `c44aafd2` is *not* in it. All
@@ -821,8 +849,8 @@ review and REJECTED (see above), and no later App Store version has been
 submitted — 3.8.0 (b29) through 3.16.2 (b39), 3.17.0 (b40), 3.18.0 (b41) and
 the external-beta 3.19.0 (b42), plus internal-only builds 3.19.1 (b43), 3.19.2
 (b44, rebuild), 3.20.0 (b45), 3.21.0 (b46), 3.21.1 (b47), 3.22.0 (b48),
-3.23.0 (b49), 3.23.1 (b50), 3.23.2 (b51), 3.23.3 (b52) and 3.24.0 (b53,
-internal-only).
+3.23.0 (b49), 3.23.1 (b50), 3.23.2 (b51), 3.23.3 (b52), 3.24.0 (b53,
+internal-only), 3.24.1 (b54, internal-only) and 3.25.0 (b55, internal-only).
 3.7.0 build 25 was approved earlier (checked 2026-10-01; submitted 2026-09-25,
 review submission `6b81745f`, release type `AFTER_APPROVAL`). Note 3.5.0–3.6.2
 and 3.7.1 (b26), 3.7.2 (b27), 3.8.0 (b29), 3.9.0 (b30), 3.10.0 (b31) and
@@ -1080,7 +1108,7 @@ returned by the API, which is why it must run *after* processing), patches the
 `en-CA` localization — creating it if the build has none — and reads the note
 back before reporting success. Override the locale with `--locale`.
 
-> **Internal-testing-only build (e.g. b43–b53, 2026-12-14 to 2026-12-16):** for
+> **Internal-testing-only build (e.g. b43–b55, 2026-12-14 to 2026-12-17):** for
 > an internal-only release, set the build's tester note and confirm the build
 > appears automatically in *Zero to Hero Internal Testers*
 > (`hasAccessToAllBuilds = true`; ASC rejects an explicit add with `422`). Do
@@ -1089,11 +1117,13 @@ back before reporting success. Override the locale with `--locale`.
 > `externalBuildState` stays `READY_FOR_BETA_SUBMISSION`. Internal testers get
 > the build without a Beta App Review wait. ASC may auto-create an empty
 > `en-US` localization on upload; fill it with the same note if internal
-> testers use en-US, as was done for b43–b53 (en-CA and en-US: 1698, 1099,
-> 1487, 1688, 1445, 901, 1876, 1387, 1016, 967 and 1895 chars respectively).
-> The tester note is release-note copy, not a distribution record: from b47 on
-> the requester asked that it not mention internal-only, so that scope lives in
-> this runbook and the ledger instead (the b43–b46 notes do say so).
+> testers use en-US, as was done for b43–b55 (en-CA and en-US: 1698, 1099,
+> 1487, 1688, 1445, 901, 1876, 1387, 1016, 967, 1895, 1542 and 1992 chars
+> respectively). The tester note is release-note copy, not a distribution
+> record: from b47 on the requester asked that it not mention internal-only, so
+> that scope lives in this runbook and the ledger instead (the b43–b46 notes do
+> say so). For b54 nothing was recorded in git at upload time; its row/tags
+> were backfilled from ASC on 2026-12-17.
 
 The manual equivalent, if the script is unavailable:
 
