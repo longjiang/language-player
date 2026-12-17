@@ -1,5 +1,6 @@
 'use client';
 
+import styles from './transcript.module.css';
 import { useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { useLanguage } from '@/providers/language-provider';
@@ -690,7 +691,7 @@ export function SubtitleDisplay({ youtubeId, currentTime, videoTitle, notes, tok
           </button>
         </div>
       )}
-      <div className="space-y-2" ref={listRef}>
+      <div className={`space-y-2 ${styles.panel}`} ref={listRef}>
         {(!isPro ? syncedLines.slice(0, FREE_TRANSCRIPT_LINES) : syncedLines).map((line, i) => {
           const isActive = i === activeIndex;
 
@@ -741,6 +742,7 @@ export function SubtitleDisplay({ youtubeId, currentTime, videoTitle, notes, tok
                   ) : undefined
                 }
                 translationBelow
+                contentLayoutClass={showTranslation ? styles.columns : undefined}
                 scaleSubtitleLeading
                 translationFactor={textZoomFactor}
                 translationClass={`text-xs leading-relaxed ${isActive ? 'text-muted-foreground' : 'text-muted-foreground/60'}`}

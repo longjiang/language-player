@@ -63,6 +63,8 @@ interface TextActionMenuProps {
   translationClass?: string;
   /** Always render the translation below the content, even on xl screens. */
   translationBelow?: boolean;
+  /** Optional layout scoped to the text and translation, excluding the menu. */
+  contentLayoutClass?: string;
   /** Include the rendered pronunciation band in stacked subtitle spacing. */
   scaleSubtitleLeading?: boolean;
   /** Remove the default bottom margin (`mb-4`). Used in dense lists (e.g.
@@ -122,6 +124,7 @@ export function TextActionMenu({
   translation,
   translationClass = '',
   translationBelow = false,
+  contentLayoutClass,
   scaleSubtitleLeading = false,
   noMargin = false,
   hideSpeak = false,
@@ -267,7 +270,7 @@ export function TextActionMenu({
         ref={wrapperRef}
         className={centered
           ? 'col-start-2 min-w-0 max-w-full flex flex-col items-center gap-y-1'
-          : `flex-1 min-w-0 flex flex-col gap-y-2 ${translationBelow ? '' : `${sideBySideBreakpoint}:flex-row ${sideBySideGapClass}`} ${aligned && !translationBelow ? `${sideBySideBreakpoint}:items-start` : translationBelow ? '' : `${sideBySideBreakpoint}:items-center`}`}
+          : contentLayoutClass ?? `flex-1 min-w-0 flex flex-col gap-y-2 ${translationBelow ? '' : `${sideBySideBreakpoint}:flex-row ${sideBySideGapClass}`} ${aligned && !translationBelow ? `${sideBySideBreakpoint}:items-start` : translationBelow ? '' : `${sideBySideBreakpoint}:items-center`}`}
         style={sideBySideGapStyle}
       >
         <div

@@ -1,0 +1,19 @@
+.panel {
+  container-type: inline-size;
+}
+
+.columns {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem 1.25rem;
+  align-items: start;
+}
+
+/* Match mobile using the transcript pane, even in a wide desktop window. */
+@container (min-width: 640px) {
+  .columns {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}

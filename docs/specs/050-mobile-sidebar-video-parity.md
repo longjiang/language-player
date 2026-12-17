@@ -115,7 +115,9 @@ Update `apps/mobile/app/(tabs)/(media)/watch/[videoId].tsx`:
   Cancel, leaving the screen or backgrounding dismisses the countdown.
   At expiry advance once. At the end of the queue show no countdown.
 - At 640 points of usable transcript width, present original and translation
-  in 3:2 columns. Stack below that width and keep single-line mode unchanged.
+  in 3:2 columns on mobile and web. Stack below that width and keep single-line mode unchanged.
+  The list inherits the panel background. Reserve the same column positions
+  for active, inactive and pending rows regardless of sentence length.
 - Playback ticks update karaoke on the active line without rebuilding unchanged
   transcript rows, the queue list or the Ask AI transcript context.
 - In both modes, Share between the bookmark and panel toggle opens the native

@@ -275,7 +275,7 @@ export const SubtitleDisplay = React.memo(function SubtitleDisplay({ lines, acti
 
   // ── Full transcript list mode ──
   return (
-    <View className="flex-1 bg-background" onLayout={event => setPanelWidth(event.nativeEvent.layout.width)}>
+    <View className="flex-1" onLayout={event => setPanelWidth(event.nativeEvent.layout.width)}>
       <FlatList
         {...scroll}
         data={rows}
@@ -364,7 +364,7 @@ const TranscriptRow = React.memo(function TranscriptRow({
   return (
     <Pressable
       onPress={() => tap.seek(item.starttime)}
-      className={`rounded-lg px-3 py-2 mb-1 ${isActive ? 'bg-primary/10 border border-primary/30' : ''}`}
+      className={`rounded-lg border px-3 py-2 mb-1 ${isActive ? 'bg-primary/10 border-primary/30' : 'border-transparent'}`}
     >
       <TextActionMenu
         className="w-full"
@@ -373,7 +373,8 @@ const TranscriptRow = React.memo(function TranscriptRow({
         l1Code={l1Code}
       >
         <View className={columns ? 'w-full flex-row items-start gap-5' : 'w-full flex-col'}>
-          <View className={columns ? 'min-w-0 flex-[3]' : 'w-full'}>
+          {/* Size both wrappers from the same zero basis, independent of text measurement. */}
+          <View style={columns ? { flexBasis: 0, flexGrow: 3, minWidth: 0 } : undefined}>
             <TokenizedText
               onTokenPress={tap.word}
               alignWithActionMenu
@@ -406,19 +407,17 @@ const TranscriptRow = React.memo(function TranscriptRow({
             />
           </View>
           {columns || item.l1Line ? (
-            <Text
-              className="text-left text-sm text-muted-foreground"
-              style={{
-                fontSize: translationFactor * 16 * zoomRem,
-                lineHeight: translationHeight,
-                // Web transcript rows use a small gap (gap-y-2 = 8px);
-                // the old value was a full L2 line pitch (16 × zoom ×
-                // leading ≈ 26px). Match web, scaled by zoom.
-                ...(columns ? { flex: 2 } : { marginTop: Math.ceil(8 * zoomRem) }),
-              }}
+            <View style={columns
+              ? { flexBasis: 0, flexGrow: 2, minWidth: 0 }
+              : { marginTop: Math.ceil(8 * zoomRem) }}
             >
-              {item.l1Line && renderInlineMarkdown(item.l1Line, { markBold: true })}
-            </Text>
+              <Text
+                className="text-left text-sm text-muted-foreground"
+                style={{ fontSize: translationFactor * 16 * zoomRem, lineHeight: translationHeight }}
+              >
+                {item.l1Line && renderInlineMarkdown(item.l1Line, { markBold: true })}
+              </Text>
+            </View>
           ) : null}
         </View>
       </TextActionMenu>
