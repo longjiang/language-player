@@ -688,7 +688,7 @@ export default function WebReaderPage() {
           </div>
         )}
 
-        <div className="mx-auto mb-6 w-full max-w-2xl">
+        <div className="mx-auto w-full max-w-2xl">
           <PromoBanner promo={PROMO_IDS.webReaderExtension} messageKey="promo.webreader_extension_cta" linkHref={PLATFORM_LINKS.chrome} />
         </div>
 
