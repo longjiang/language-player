@@ -735,7 +735,7 @@ export default function WebReaderPage() {
             : 'mx-auto flex w-full max-w-2xl flex-col gap-6'}
           >
             {hasRecentSearches && (
-              <section className="rounded-xl border border-border bg-card p-4">
+              <section className="min-w-0">
                 <h2 className="mb-2 text-sm font-semibold text-foreground">{t('title.recent_searches')}</h2>
                 <ul className="flex flex-col gap-0.5">
                   {recentSearches.map(query => (
@@ -751,19 +751,20 @@ export default function WebReaderPage() {
                     </li>
                   ))}
                 </ul>
-                <div className="mt-3 flex justify-end border-t border-border pt-2">
+                <div className="mt-3 flex justify-start border-t border-border pt-2">
                   <button
                     type="button"
                     onClick={handleClearRecentSearches}
-                    className="text-xs text-muted-foreground hover:text-foreground"
+                    className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
                   >
+                    <X className="h-3.5 w-3.5" />
                     {t('action.clear_recent_searches')}
                   </button>
                 </div>
               </section>
             )}
             {hasVisitedSites && (
-              <section className="rounded-xl border border-border bg-card p-4">
+              <section className="min-w-0">
                 <h2 className="mb-2 text-sm font-semibold text-foreground">{t('title.visited_sites')}</h2>
                 <ul className="flex max-h-96 flex-col gap-0.5 overflow-y-auto">
                   {visitedSites.map(site => (
@@ -799,12 +800,13 @@ export default function WebReaderPage() {
                     </li>
                   ))}
                 </ul>
-                <div className="mt-3 flex justify-end border-t border-border pt-2">
+                <div className="mt-3 flex justify-start border-t border-border pt-2">
                   <button
                     type="button"
                     onClick={handleClearLanguageHistory}
-                    className="text-xs text-muted-foreground hover:text-foreground"
+                    className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
                   >
+                    <X className="h-3.5 w-3.5" />
                     {t('action.clear')}
                   </button>
                 </div>
