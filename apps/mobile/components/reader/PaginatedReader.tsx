@@ -948,11 +948,11 @@ export function PaginatedReader({
               {topOverlay}
             </View>
           )}
-          {pageInfoOverlay && (
+          {pageInfoOverlay && (!onReRecognize || !chromeVisible) && (
             <View
               pointerEvents="none"
               className="absolute inset-x-0 bottom-0 z-10 items-center px-4"
-              style={{ paddingBottom: immersiveReserve ? immersiveReserve.bottom - 24 : 10 }}
+              style={{ paddingBottom: onReRecognize ? insets.bottom + 5 : immersiveReserve ? immersiveReserve.bottom - 24 : 10 }}
             >
               {pageInfoOverlay(page + 1, Math.max(1, totalPages))}
             </View>
@@ -968,7 +968,7 @@ export function PaginatedReader({
         <View
           pointerEvents="box-none"
           className="absolute inset-x-0 z-10 items-center"
-          style={{ bottom: immersive ? (immersiveReserve?.bottom ?? 0) - 32 : 56 }}
+          style={{ bottom: immersive ? (immersiveReserve?.bottom ?? 0) - (onReRecognize ? 12 : 32) : 56 }}
         >
           <Pressable
             onPress={() => scrollRef.current?.scrollToEnd({ animated: true })}

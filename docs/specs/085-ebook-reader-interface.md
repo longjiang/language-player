@@ -681,3 +681,9 @@ a **shelf** (a masonry grid of image tiles, with the last item a dashed
 drop/upload block). Opening a tile shows the OCR reader; **Close** returns to
 the shelf. The reader keeps its page counter/prev-next controls over the shelf
 order and its Refresh button.
+
+### PDF and image counter exception (2026-12-16)
+
+On web and mobile, hide the duplicate counter when the toolbar is visible.
+With chrome hidden, center the counter at the toolbar number's vertical position.
+Keep the scroll arrow above that row. EPUB retains its fixed counter strip.

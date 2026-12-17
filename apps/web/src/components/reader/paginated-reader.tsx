@@ -808,10 +808,10 @@ export function PaginatedReader({
               {topOverlay}
             </div>
           )}
-          {pageInfoOverlay && (
+          {pageInfoOverlay && (!onReRecognize || !chromeVisible) && (
             <div
               className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-4"
-              style={{ paddingBottom: immersiveReserve ? immersiveReserve.bottom - 24 : 10 }}
+              style={{ paddingBottom: onReRecognize ? 12 : immersiveReserve ? immersiveReserve.bottom - 24 : 10 }}
             >
               {pageInfoOverlay(pager.page, pager.totalPages, pager.totalPagesIsEstimate)}
             </div>
@@ -826,7 +826,7 @@ export function PaginatedReader({
       {canScrollDown && !atPageBottom && (
         <div
           className="pointer-events-none absolute inset-x-0 z-10 flex justify-center"
-          style={{ bottom: immersive ? (immersiveReserve?.bottom ?? 0) - 32 : 56 }}
+          style={{ bottom: immersive ? (immersiveReserve?.bottom ?? 0) - (onReRecognize ? 12 : 32) : 56 }}
         >
           <button
             onClick={scrollPageToBottom}
