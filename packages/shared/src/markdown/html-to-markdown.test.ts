@@ -42,6 +42,15 @@ describe('htmlToMarkdown — basic conversion', () => {
     expect(md).toContain('keep');
   });
 
+  it('drops closing anchor tags that have no href or preserved id anchor', () => {
+    const md = htmlToMarkdown(
+      '<div class="nav"><a class="logout">安全退出</a></div><p>After</p>',
+      'https://example.com',
+    );
+    expect(md).toContain('安全退出');
+    expect(md).not.toContain('</a>');
+  });
+
   it('strips head/doctype/comments (EPUB chapters)', () => {
     const md = htmlToMarkdown(
       '<!DOCTYPE html><html><head><title>Book</title><meta name="x" content="y"></head><body><p>Body text</p></body></html>',
@@ -219,5 +228,47 @@ describe('linked article cards (SPEC-083)', () => {
     expect(text[3]).toMatchObject({
       type: 'heading', formats: [{ type: 'link', url: 'https://example.org/two' }],
     });
+  });
+
+  it('collapses whitespace in pretty-printed anchor labels and drops empty emphasis icons', () => {
+    const md = htmlToMarkdown(
+      '<article><ul><li>\n' +
+      '  <a href="https://example.org/hongcai">\n' +
+      '    <span>\n      <em>网易红彩</em>\n    </span>\n' +
+      '  </a>\n</li></ul>' +
+      '<h3><a href="/video"><i class="video-badge"></i>加拿大新闻</a></h3></article>',
+      'https://example.org',
+    );
+    const blocks = parseMarkdownBlocks(md);
+    expect(blocks).toEqual([
+      {
+        kind: 'text',
+        type: 'list-item',
+        text: '网易红彩',
+        formats: [
+          { start: 0, end: 4, type: 'italic' },
+          { start: 0, end: 4, type: 'link', url: 'https://example.org/hongcai' },
+        ],
+        listDepth: 0,
+        ordered: false,
+        start: 1,
+      },
+      {
+        kind: 'text',
+        type: 'heading',
+        text: '加拿大新闻',
+        formats: [{ start: 0, end: 5, type: 'link', url: 'https://example.org/video' }],
+        depth: 3,
+      },
+    ]);
+    expect(blocks.some(block => block.kind === 'text' && block.text.includes('**'))).toBe(false);
+  });
+
+  it('keeps meaningful spaces between inline elements in a link label', () => {
+    const md = htmlToMarkdown(
+      '<p><a href="/words"><strong>Hello</strong> <em>world</em></a></p>',
+      'https://example.org',
+    );
+    expect(md).toBe('[**Hello** *world*](https://example.org/words)');
   });
 });

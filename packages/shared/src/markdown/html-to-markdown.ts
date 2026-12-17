@@ -395,7 +395,7 @@ export function htmlToMarkdown(
       const title = attrs.match(/\btitle="([^"]*)"/i)?.[1];
       const destination = title ? `${href} "${title.replace(/"/g, '\\"')}"` : href;
       const link = (label: string) => `[${label}](${destination})`;
-      if (!/<(?:h[1-6]|p|figure)\b/i.test(body)) return link(body);
+      if (!/<(?:h[1-6]|p|figure)\b/i.test(body)) return link(collapseLinkLabel(body));
 
       return body.split(/(<\/?(?:h[1-6]|p|figure)\b[^>]*>)/i).map(part => {
         if (/^<\/?figure\b/i.test(part)) return '\n\n';
@@ -404,10 +404,17 @@ export function htmlToMarkdown(
         return part.split(/(<img\b[^>]*>)/i).map(piece => {
           if (/^<img\b/i.test(piece)) return `\n\n${piece}\n\n`;
           if (!stripHtmlTags(piece).trim()) return piece;
-          return link(piece.trim().replace(/\s*\n\s*/g, ' '));
+          return link(collapseLinkLabel(piece));
         }).join('');
       }).join('');
     });
+
+  // Empty emphasis elements are decorative site icons (video badges, menu
+  // arrows). Drop them before the bold/italic passes so they do not leave
+  // stray `**` markers inside link labels or as standalone text.
+  md = md
+    .replace(/<(strong|b)\b[^>]*>\s*<\/\1\s*>/gi, '')
+    .replace(/<(em|i)\b[^>]*>\s*<\/\1\s*>/gi, '');
 
   // Images: <img ... src="..." alt="..." /> → ![alt](src)
   md = md.replace(/<img[^>]*src="([^"]*)"[^>]*alt="([^"]*)"[^>]*\/?>/gi, (_m, src: string, alt: string) => `![${alt}](${resolveImgSrc(src)})`);
@@ -484,12 +491,66 @@ export function htmlToMarkdown(
   return md;
 }
 
+/**
+ * Collapse whitespace in an anchor's inline HTML before it becomes a Markdown
+ * link label. Pretty-printed anchors put each inline tag on its own line;
+ * after tag stripping those lines leave blank lines inside `[…]`, which
+ * CommonMark refuses to parse as a link, exposing the raw `](url)` to readers
+ * (SPEC-083). Whitespace inside tags (attributes) is left untouched.
+ */
+function collapseLinkLabel(html: string): string {
+  let out = '';
+  let pendingSpace = false;
+  let i = 0;
+  while (i < html.length) {
+    if (html[i] === '<') {
+      if (pendingSpace) {
+        out += ' ';
+        pendingSpace = false;
+      }
+      let j = i + 1;
+      let quote: string | null = null;
+      while (j < html.length) {
+        const ch = html[j];
+        if (quote) {
+          if (ch === quote) quote = null;
+        } else if (ch === '"' || ch === "'") {
+          quote = ch;
+        } else if (ch === '>') {
+          j++;
+          break;
+        }
+        j++;
+      }
+      out += html.slice(i, j);
+      i = j;
+    } else if (/\s/.test(html[i]!)) {
+      pendingSpace = true;
+      i++;
+    } else {
+      if (pendingSpace) {
+        out += ' ';
+        pendingSpace = false;
+      }
+      out += html[i];
+      i++;
+    }
+  }
+  // Drop whitespace that only formatted the outer tag boundaries, e.g.
+  // `<span>\n<em>Text</em>\n</span>` → `<span><em>Text</em></span>`.
+  return out
+    .trim()
+    .replace(/^((?:<[^>]+>)*)\s+/, '$1')
+    .replace(/\s+((?:<\/[^>]+>)*)$/, '$1');
+}
+
 /** Remove HTML tags while respecting quoted attribute values, which can
  *  contain `>` and newlines (e.g. MediaWiki's `data-mw` JSON attributes).
  *  Preserves `<a id="…"></a>` anchors emitted by injectIdAnchors. */
 function stripHtmlTags(html: string): string {
   let out = '';
   let i = 0;
+  let openPreservedAnchors = 0;
   while (i < html.length) {
     if (html[i] === '<') {
       let j = i + 1;
@@ -509,8 +570,14 @@ function stripHtmlTags(html: string): string {
       }
       if (closed) {
         const tag = html.slice(i, j + 1);
-        // Keep `<a id="…">` / `</a>` anchor markers (EPUB fragments).
-        if (/^<a\s+id=["'][^"']+["']\s*>/i.test(tag) || /^<\/a\s*>/i.test(tag)) {
+        // Keep `<a id="…">…</a>` anchor markers (EPUB fragments). Closing
+        // tags without a preserved opening marker are site markup (e.g.
+        // href-less nav buttons) and must not leak into the reader text.
+        if (/^<a\s+id=["'][^"']+["']\s*>/i.test(tag)) {
+          openPreservedAnchors++;
+          out += tag;
+        } else if (/^<\/a\s*>/i.test(tag) && openPreservedAnchors > 0) {
+          openPreservedAnchors--;
           out += tag;
         }
         i = j + 1;

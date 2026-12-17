@@ -284,6 +284,11 @@ for text blocks so L2 tokenization, translations, and formats keep working):
 - **Linked article cards (2026-12-17).** Keep heading and paragraph breaks
   outside Markdown links. Render linked figure images as standalone images
   with linked captions and titles. SVG paths must not create paragraphs.
+  Collapse whitespace inside anchor labels before they become Markdown so
+  line-broken inline markup cannot introduce blank lines into `[…]` and
+  expose `](url)` as reader text; drop empty decorative
+  `<em>/<i>/<strong>/<b>` elements instead of emitting stray `**`, and drop
+  closing `</a>` tags whose opening anchor had no href and no preserved id.
   Raw link destinations must stay out of translation and tokenization.
 - **Web turndown → shared `htmlToMarkdown`** — **Resolved (2026-08-31).**
   The web reader (and the notes `reader` page) now use the shared
