@@ -877,6 +877,7 @@ export default function EpubPage() {
           <div className="flex min-h-0 flex-1 flex-col">
             {pdfActive ? (
               <PdfReaderPanel
+                onToggleChrome={toggleChrome}
                 data={epub.pdfDoc!.data}
                 pageCount={epub.pdfDoc!.pageCount}
                 outline={epub.pdfDoc!.outline}

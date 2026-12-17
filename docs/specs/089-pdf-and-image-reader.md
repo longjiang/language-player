@@ -427,3 +427,10 @@ On both platforms, PDF and image text views move Refresh into More as
 **Recognize text again**, retaining the existing limits. PDF **Contents**
 opens the outline, falling back to a numbered page list including on Android.
 This supersedes the earlier separate Refresh button and omitted empty TOC.
+
+### Original view (2026-12-16)
+
+With toolbars hidden, Show page (PDF) or Show image (photo) opens the
+original in place. Show text returns to the same source in the interactive
+reader. The current PDF thumbnail also enters this view, replacing its modal.
+Keep the existing image shelf preview independent.

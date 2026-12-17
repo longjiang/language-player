@@ -22,6 +22,7 @@ import { ReaderChromeProvider, useReaderChrome } from '@/providers/reader-chrome
 import { Button } from '@/components/ui/button';
 import { parseMarkdown, type ReaderBlock } from '@/lib/parse-markdown';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { OriginalView, ViewSwitch } from '@/components/reader/original-view';
 import { ZoomableImage } from '@/components/reader/zoomable-image';
 import { ShelfImageThumb } from '@/components/reader/shelf-image-thumb';
 import { epubLog } from '@/lib/epub-log';
@@ -257,6 +258,7 @@ export default function ImageReaderPage() {
   const pasteBoxRef = useRef<HTMLDivElement>(null);
   // Standard right-side sidebar: persistent collapsible panel on desktop, sheet on mobile.
   /** Immersive reader chrome: hidden by default, toggled by tapping blank space. */
+  const [original, setOriginal] = useState(false);
   const [chromeVisible, setChromeVisible] = useState(false);
   const [windowWidth, setWindowWidth] = useState<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -391,7 +393,7 @@ export default function ImageReaderPage() {
   }, [readerActive, setImmersed]);
 
   useEffect(() => {
-    if (!readerActive) setChromeVisible(false);
+    if (!readerActive) { setChromeVisible(false); setOriginal(false); }
   }, [readerActive]);
 
   // The chromeless buttons' right edge follows the reader content column
@@ -1744,7 +1746,9 @@ export default function ImageReaderPage() {
                 </div>
               </div>
             ) : current ? (
-              current.converting || (!current.error && !hasCurrentText(current)) ? (
+              original ? (
+              <OriginalView src={current.dataUrl} alt={current.title || current.name} />
+            ) : current.converting || (!current.error && !hasCurrentText(current)) ? (
                 <div className="flex min-h-[40vh] flex-1 items-center justify-center gap-2">
                   <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                   <span className="text-sm text-muted-foreground">{t('msg.recognizing_text')}</span>
@@ -1832,6 +1836,7 @@ export default function ImageReaderPage() {
               <Header />
             </ReaderChromeProvider>
           </div>
+          {!chromeVisible && <ViewSwitch original={original} toggle={() => setOriginal(v => !v)} />}
           {!chromeVisible && (
             <div
               className="absolute z-40 flex items-center gap-2"

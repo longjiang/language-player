@@ -9,11 +9,11 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RefreshCw, X } from 'lucide-react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { PaginatedReader } from '@/components/reader/PaginatedReader';
-import { ZoomableImage } from '@/components/reader/ZoomableImage';
+import { OriginalView, ViewSwitch } from '@/components/reader/OriginalView';
+
 import { useEpubPagination } from '@/hooks/use-epub-pagination';
 import { useSettingsContext } from '@/contexts/SettingsContext';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -98,7 +98,6 @@ export function PdfReaderPanel({
   const { l1Lang, l2Lang } = useLanguage();
   const { display, getL2, updateL2 } = useSettingsContext();
   const { isMd } = useResponsive();
-  const insets = useSafeAreaInsets();
   const rail = useRef<FlatList<number>>(null);
   /** Page-thumbnails carousel (`Show pages` toggles it). */
   const [pagesOpen, setPagesOpen] = useState(false);
@@ -121,7 +120,9 @@ export function PdfReaderPanel({
   const thumbsRef = useRef<Record<number, string>>({});
   const renderingRef = useRef<Set<number>>(new Set());
   const [tocOpen, setTocOpen] = useState(false);
-  const [previewPage, setPreviewPage] = useState<number | null>(null);
+  const [original, setOriginal] = useState(false);
+  const previewPage = original ? currentPage : null;
+  const [previewFailed, setPreviewFailed] = useState(false);
   const [previewUri, setPreviewUri] = useState<string | null>(null);
 
   const sourceIndex = (currentPage ?? 1) - 1;
@@ -243,6 +244,7 @@ export function PdfReaderPanel({
 
   // ── Full-size preview (tap the CURRENT page in the rail) ──
   useEffect(() => {
+    setPreviewFailed(false);
     if (previewPage === null) {
       setPreviewUri(null);
       return;
@@ -253,7 +255,8 @@ export function PdfReaderPanel({
         if (!cancelled) setPreviewUri(rendered.uri);
       })
       .catch((err) => {
-        log(`[pdf] preview failed page=${previewPage}: ${(err as Error)?.message ?? err}`);
+        if (!cancelled) setPreviewFailed(true);
+        log(`[LP Mobile] [pdf] preview failed page=${previewPage}: ${(err as Error)?.message ?? err}`);
       });
     return () => {
       cancelled = true;
@@ -291,7 +294,7 @@ export function PdfReaderPanel({
           // Tapping the page already being read opens its full-size preview;
           // a different page is read (web parity).
           if (!isCurrent) void openPage(item);
-          else setPreviewPage(item);
+          else { setOriginal(true); onToggleChrome(); }
         }}
         onLayout={() => void renderThumb(item)}
         className={`overflow-hidden rounded-lg border-2 ${
@@ -311,7 +314,7 @@ export function PdfReaderPanel({
         )}
       </Pressable>
     );
-  }, [currentPage, openPage, renderThumb, t, thumbs]);
+  }, [currentPage, onToggleChrome, openPage, renderThumb, t, thumbs]);
 
   const pages = useMemo(
     () => Array.from({ length: Math.max(1, pageCount) }, (_, index) => index + 1),
@@ -344,6 +347,12 @@ export function PdfReaderPanel({
   );
 
   const body = (() => {
+    if (original) {
+      if (previewFailed) return <Text className="m-auto text-destructive">{t('error.something_went_wrong')}</Text>;
+      return previewUri
+        ? <OriginalView src={previewUri} alt={t('msg.pdf_page', { page: String(previewPage) })} />
+        : <ActivityIndicator className="m-auto" color={ICON_MUTED} />;
+    }
     if (converting) {
       return (
         <View className="flex-1 items-center justify-center">
@@ -442,6 +451,7 @@ export function PdfReaderPanel({
   return (
     <View className="flex-1">
       <View className="min-h-0 flex-1">{body}</View>
+      {!chromeVisible && <ViewSwitch pdf original={original} toggle={() => setOriginal(v => !v)} />}
 
       <Modal
         visible={tocOpen}
@@ -481,38 +491,6 @@ export function PdfReaderPanel({
                 </Pressable>
               ))}
             </ScrollView>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Full-size preview of the current page — pinch to zoom, tap to toggle. */}
-      <Modal
-        visible={previewPage !== null}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setPreviewPage(null)}
-      >
-        <View className="flex-1 bg-black/80" style={{ paddingTop: insets.top + 40 }}>
-          <View className="flex-row items-center justify-end px-4">
-            <Pressable
-              onPress={() => setPreviewPage(null)}
-              className="rounded-full bg-background/90 p-2"
-              accessibilityRole="button"
-              accessibilityLabel={t('action.close')}
-            >
-              <X size={18} color={ICON_MUTED} />
-            </Pressable>
-          </View>
-          <View className="flex-1 items-center justify-center p-4">
-            {previewUri ? (
-              <ZoomableImage
-                uri={previewUri}
-                accessibilityLabel={t('msg.pdf_page', { page: String(previewPage ?? 1) })}
-                style={{ width: '100%', height: '100%' }}
-              />
-            ) : (
-              <ActivityIndicator size="large" color={ICON_MUTED} />
-            )}
           </View>
         </View>
       </Modal>

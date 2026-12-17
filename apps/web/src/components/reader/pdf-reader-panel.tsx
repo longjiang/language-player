@@ -21,7 +21,8 @@ import {
   measureBlockBaseFontPx,
   measureRubyLineHeightRatio,
 } from '@/lib/tokenized-line-height';
-import { ZoomableImage } from '@/components/reader/zoomable-image';
+import { OriginalView, ViewSwitch } from '@/components/reader/original-view';
+
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { schedulePdfNeighbors, cachedPdfPage, OCR_RERECOGNIZE_LIMIT, type LemmatizedToken, type SavedWordContext } from '@langplayer/shared';
 import {
@@ -41,7 +42,7 @@ import remarkGfm from 'remark-gfm';
  *    with a collapsible right **thumbnails sidebar** (standard Sidebar);
  *  - the sidebar lists every page, outlines the current page, tapping a
  *    different page opens it, tapping the current page opens a full-size
- *    preview modal (zoomable, like the image reader);
+ *    original view (zoomable, like the image reader);
  *  - the bottom bar's Thumbnails button toggles the sidebar.
  */
 /** Height of the page-thumbnails carousel above the bottom bar. */
@@ -133,8 +134,10 @@ export function PdfReaderPanel({
   useEffect(() => {
     if (!chromeVisible) setPagesOpen(false);
   }, [chromeVisible]);
-  /** Page whose full-size preview modal is open (the current page). */
-  const [previewPage, setPreviewPage] = useState<number | null>(null);
+  /** Page whose full-size original view is open (the current page). */
+  const [original, setOriginal] = useState(false);
+  const previewPage = original ? currentPage : null;
+  const [previewFailed, setPreviewFailed] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   const renderThumb = useCallback(async (page: number) => {
@@ -269,8 +272,9 @@ export function PdfReaderPanel({
     void openPage(initialPage);
   }, [openPage, initialPage]);
 
-  // Render the full-size page image for the preview modal on demand.
+  // Render the full-size page image for the original view on demand.
   useEffect(() => {
+    setPreviewFailed(false);
     if (previewPage === null) {
       setPreviewUrl(null);
       return;
@@ -278,6 +282,8 @@ export function PdfReaderPanel({
     let cancelled = false;
     void renderPdfPage(data, previewPage, 1.5).then((url) => {
       if (!cancelled) setPreviewUrl(url);
+    }).catch(() => {
+      if (!cancelled) setPreviewFailed(true);
     });
     return () => { cancelled = true; };
   }, [previewPage, data]);
@@ -391,16 +397,17 @@ export function PdfReaderPanel({
       key={page}
       role="button"
       tabIndex={0}
-      onClick={() => {
+      onClick={(event) => {
+        event.stopPropagation();
         // Clicking the current page opens its full-size preview; clicking a
         // different page reads it.
-        if (page === currentPage) setPreviewPage(page);
+        if (page === currentPage) { setOriginal(true); onToggleChrome?.(); }
         else void openPage(page);
       }}
       onKeyDown={(e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
         e.preventDefault();
-        if (page === currentPage) setPreviewPage(page);
+        if (page === currentPage) { setOriginal(true); onToggleChrome?.(); }
         else void openPage(page);
       }}
       className={`group relative h-24 w-[72px] shrink-0 cursor-pointer overflow-hidden rounded-lg border-2 transition-colors ${
@@ -429,7 +436,7 @@ export function PdfReaderPanel({
         </div>
       )}
     </div>
-  ), [currentPage, openPage, rendering, thumbs, t]);
+  ), [currentPage, onToggleChrome, openPage, rendering, thumbs, t]);
 
   const pageCarousel = (
     <div
@@ -443,7 +450,12 @@ export function PdfReaderPanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {converting ? (
+      {!chromeVisible && <ViewSwitch pdf original={original} toggle={() => setOriginal(v => !v)} />}
+      {original ? (
+        previewFailed ? <p className="m-auto text-destructive">{t('error.something_went_wrong')}</p>
+          : previewUrl ? <OriginalView src={previewUrl} alt={t('msg.pdf_page', { page: String(previewPage) })} />
+            : <Loader2 className="m-auto animate-spin" />
+      ) : converting ? (
         <div className="flex min-h-[40vh] flex-1 items-center justify-center gap-2">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
           <span className="text-sm text-muted-foreground">{t('msg.recognizing_text')}</span>
@@ -473,7 +485,6 @@ export function PdfReaderPanel({
                 bottom: immersiveReserve.bottom + (pagesOpen ? CAROUSEL_HEIGHT : 0),
               }}
               chromeVisible={chromeVisible}
-              onToggleChrome={onToggleChrome}
               topOverlay={(
                 <span className="max-w-[85%] truncate text-xs text-muted-foreground">
                   {fileName}
@@ -523,23 +534,6 @@ export function PdfReaderPanel({
               ))}
             </ul>
           </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Full-size page preview — click to zoom in/out, Ctrl+wheel/pinch to zoom. */}
-      <Dialog
-        open={previewPage !== null}
-        onOpenChange={(o) => { if (!o) setPreviewPage(null); }}
-      >
-        <DialogContent className="p-0 sm:max-w-4xl" overlayClassName="z-[70]">
-          <div className="h-[75vh] w-full">
-            {previewUrl && (
-              <ZoomableImage src={previewUrl} alt={t('msg.pdf_page', { page: String(previewPage) })} />
-            )}
-          </div>
-          <DialogTitle className="sr-only">
-            {t('msg.pdf_page', { page: String(previewPage) })}
-          </DialogTitle>
         </DialogContent>
       </Dialog>
     </div>

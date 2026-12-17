@@ -66,6 +66,7 @@ import {
   ImageIcon, Clipboard as ClipboardIcon, X, Camera, Images, FolderOpen, RefreshCw,
   CloudDownload, CloudOff, TriangleAlert, Plus, Upload, PanelTopOpen, Maximize2,
 } from 'lucide-react-native';
+import { OriginalView, ViewSwitch } from '@/components/reader/OriginalView';
 import { ZoomableImage } from '@/components/reader/ZoomableImage';
 import * as Dialog from '@/components/ui/dialog';
 
@@ -345,6 +346,7 @@ export default function ImageReaderScreen() {
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   /** Immersive reader chrome: hidden by default, toggled by tapping blank space. */
+  const [original, setOriginal] = useState(false);
   const [chromeVisible, setChromeVisible] = useState(false);
   const topChromeTranslateY = useRef(new Animated.Value(-160)).current;
   useEffect(() => {
@@ -404,7 +406,7 @@ export default function ImageReaderScreen() {
   );
 
   useEffect(() => {
-    if (!readerActive) setChromeVisible(false);
+    if (!readerActive) { setChromeVisible(false); setOriginal(false); }
   }, [readerActive]);
 
   // The chromeless "show toolbars" button's right edge follows the reader
@@ -1883,7 +1885,9 @@ export default function ImageReaderScreen() {
                 </Pressable>
               </View>
             </View>
-          ) : current ? (current.converting || (!current.error && !hasCurrentText(current)) ? (
+          ) : current ? (original ? (
+              <OriginalView src={current.uri} alt={current.title || current.name} />
+            ) : current.converting || (!current.error && !hasCurrentText(current)) ? (
             <View className="flex-1 items-center justify-center">
               <ActivityIndicator size="large" color={ICON_MUTED} />
               <Text className="mt-3 text-sm text-muted-foreground">{t('msg.recognizing_text')}</Text>
@@ -2107,6 +2111,7 @@ export default function ImageReaderScreen() {
               <Header />
             </ReaderChromeProvider>
           </Animated.View>
+          {!chromeVisible && <ViewSwitch original={original} toggle={() => setOriginal(v => !v)} />}
           {!chromeVisible && (
             <View
               className="absolute z-40 flex-row items-center gap-2"
