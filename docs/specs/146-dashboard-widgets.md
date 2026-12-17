@@ -34,6 +34,9 @@ In scope:
   return to `/index` when the logo is activated again from the dashboard.
 - The 14 widgets in the catalogue below, their fixed sizes, content sources,
   carousels and empty states.
+- The language home: `/{l1}/{l2}` and the post-language-selection destination
+  go to the dashboard instead of Explore.
+- The dashboard page header and its Settings link.
 - An automatic, responsive layout with explicit top priority for Continue
   Watching and Explore Media.
 - A Dashboard page in Settings with one on/off switch per widget.
@@ -44,9 +47,6 @@ Not in scope:
   dashboard presets.
 - New content types, new backend records, or a new content API. Widgets read
   the same data as their full pages through the existing clients and stores.
-- Making the bare language route (`/{l1}/{l2}`) redirect to the dashboard. It
-  keeps its existing Explore redirect; Dashboard remains an explicit
-  destination.
 - Redesigning the destination pages, or changing how their data is collected,
   ordered or synced. In particular, Web Reader history and recent searches stay
   device-local as specified by SPEC-145.
@@ -55,22 +55,25 @@ Not in scope:
 
 ## Existing documentation
 
-| Source                                                                                                   | Verdict            | What this spec uses or changes                                                                                                                                          |
-| -------------------------------------------------------------------------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [ADR-0060](../adr/0060-shared-navigation-registry.md)                                                    | Consistent; extend | The Media > Dashboard link belongs in the shared navigation registry, with one route id and per-platform paths. Existing destination entries and L2 gating stay shared. |
-| [ARCH-011](../arch/011-settings-architecture.md)                                                         | Consistent; extend | Widget visibility is another synced SettingsV2 preference, using the existing local/cloud settings load and save path. No new settings transport.                       |
-| [SPEC-004](004-phase3-explore-video.md), [SPEC-140](140-explore-and-channel-content-filters.md)          | Consistent         | Explore Media uses the current Explore recommendation feed and its saved filters.                                                                                       |
-| [SPEC-052](052-mobile-large-screen-ipad-layout-parity-with-web.md)                                       | Consistent         | Responsive breakpoints and web/mobile parity follow the existing large-screen layout rules.                                                                             |
-| [SPEC-066](066-srs-review-page.md)                                                                       | Consistent         | Review uses the existing due-today counts and the same new/learning/review meanings as the header Review button.                                                        |
-| [SPEC-071](071-classic-route-redirect-adapter.md)                                                        | Consistent         | The existing top-level `/dashboard` redirect is untouched. The new dashboard is language-scoped: `/{l1}/{l2}/dashboard`.                                                |
-| [SPEC-115](115-ai-chat-roleplay.md)                                                                      | Consistent         | The AI Chat widget uses the existing conversation list, plan gate and sign-in state.                                                                                    |
-| [SPEC-126](126-word-list.md), [SPEC-127](127-vocabulary-level-test.md), [SPEC-129](129-learning-path.md) | Consistent         | The Study Tools shortcuts use these existing destinations and their gating.                                                                                             |
-| [SPEC-130](130-ebook-and-image-cloud-sync.md)                                                            | Consistent         | Books and Image Reader read the existing per-language shelves. Empty-state uploads use the existing upload and shelf pipeline, not a second one.                        |
-| [SPEC-145](145-web-reader-search.md)                                                                     | Consistent         | Web Reader shows the current L2's visited sites and recent searches. Their existing device-local scope does not change.                                                 |
+| Source                                                                                                   | Verdict            | What this spec uses or changes                                                                                                                                                                          |
+| -------------------------------------------------------------------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [ADR-0060](../adr/0060-shared-navigation-registry.md)                                                    | Consistent; extend | The Media > Dashboard link belongs in the shared navigation registry, with one route id and per-platform paths. Existing destination entries and L2 gating stay shared.                                 |
+| [ARCH-011](../arch/011-settings-architecture.md)                                                         | Consistent; extend | Widget visibility is another synced SettingsV2 preference, using the existing local/cloud settings load and save path. No new settings transport.                                                       |
+| [SPEC-004](004-phase3-explore-video.md), [SPEC-140](140-explore-and-channel-content-filters.md)          | Consistent         | Explore Media uses the current Explore recommendation feed and its saved filters.                                                                                                                       |
+| [SPEC-052](052-mobile-large-screen-ipad-layout-parity-with-web.md)                                       | Consistent         | Responsive breakpoints and web/mobile parity follow the existing large-screen layout rules.                                                                                                             |
+| [SPEC-003](003-phase2-auth-navigation.md), [SPEC-011](011-language-switcher-ui.md)                       | Superseded in part | The older landing and redirect notes sent the language root or a fresh language selection to Explore. This spec makes Dashboard that destination; their other redirect and language-switch rules stand. |
+| [SPEC-066](066-srs-review-page.md)                                                                       | Consistent         | Review uses the existing due-today counts and the same new/learning/review meanings as the header Review button.                                                                                        |
+| [SPEC-071](071-classic-route-redirect-adapter.md)                                                        | Consistent         | The existing top-level `/dashboard` redirect is untouched. The new dashboard is language-scoped: `/{l1}/{l2}/dashboard`.                                                                                |
+| [SPEC-115](115-ai-chat-roleplay.md)                                                                      | Consistent         | The AI Chat widget uses the existing conversation list, plan gate and sign-in state.                                                                                                                    |
+| [SPEC-126](126-word-list.md), [SPEC-127](127-vocabulary-level-test.md), [SPEC-129](129-learning-path.md) | Consistent         | The Study Tools shortcuts use these existing destinations and their gating.                                                                                                                             |
+| [SPEC-130](130-ebook-and-image-cloud-sync.md)                                                            | Consistent         | Books and Image Reader read the existing per-language shelves. Empty-state uploads use the existing upload and shelf pipeline, not a second one.                                                        |
+| [SPEC-145](145-web-reader-search.md)                                                                     | Consistent         | Web Reader shows the current L2's visited sites and recent searches. Their existing device-local scope does not change.                                                                                 |
 
 No existing spec or ADR defines a widget dashboard. Classic and the legacy GO
-app have no equivalent to reuse. This is a new user-visible surface; no
-governing behavior is contradicted.
+app have no equivalent to reuse. This is a new user-visible surface. The only
+conflict is the older Explore landing default recorded in SPEC-003 and
+SPEC-011; this spec explicitly supersedes that default while leaving their
+other redirect rules intact.
 
 ## Entry points and navigation
 
@@ -81,20 +84,34 @@ governing behavior is contradicted.
 2. **Web route.** `/{l1}/{l2}/dashboard` is directly addressable. It is not the
    legacy top-level `/dashboard` route and must not inherit that route's
    redirect.
-3. **Logo, web.** Inside a language-pair page, activating the logo goes to the
+3. **Language home.** On both platforms, choosing a language pair or opening
+   the bare language route (`/{l1}/{l2}` on web) lands on the dashboard. The
+   bare route redirects to `/{l1}/{l2}/dashboard` instead of Explore. Changing
+   language while on the dashboard stays on the dashboard for the new pair.
+4. **Logo, web.** Inside a language-pair page, activating the logo goes to the
    current pair's dashboard. If the dashboard is already the active page when
    the logo is activated again, that activation goes to `/index`. This is a
    second activation, not a double-click gesture and not a timed tap count.
    `/index` must resolve to the existing public landing experience; today that
    content is served at `/`, so `/index` may be an alias or redirect to it.
-4. **Logo, mobile.** Inside a language-pair page, activating the logo goes to
+5. **Logo, mobile.** Inside a language-pair page, activating the logo goes to
    the dashboard. If the dashboard is already showing, it scrolls that page to
    the top. There is no mobile equivalent of the web landing page.
-5. **Language.** The dashboard is a current-pair page: its content and links
+6. **Page header.** The page begins with an H1 in the form
+   `{localized language name} Dashboard` — for example, `Spanish Dashboard` in
+   an English interface. Use the learning language's display name localized
+   for the current interface locale, and make the whole title a parameterized
+   translation string rather than concatenating translated words. Directly
+   below it, in muted text, show: `Widgets can be turned off and on from the
+Settings.` The word `Settings` is a link to Settings > Dashboard. Keep the
+   subtitle's link inline without changing the surrounding text's muted style;
+   give the link its normal interactive and focus styling. The heading and
+   subtitle stay visible in every dashboard state, including no widgets on.
+7. **Language.** The dashboard is a current-pair page: its content and links
    use the active L2. Changing L1 or L2 while on the dashboard keeps the learner
    on the dashboard and replaces all content with the new pair's content. A
    stale response from the previous pair must never appear.
-6. **Return visits.** Back from a destination returns to the dashboard. On
+8. **Return visits.** Back from a destination returns to the dashboard. On
    return, refresh widgets whose actions may have changed their data (for
    example a saved word, a new book, or a finished video) without reloading the
    whole app. Do not show an empty state before that refresh has settled.
@@ -184,22 +201,22 @@ All titles and accessible labels are localized. Tapping an item opens that
 specific item; tapping the header chevron opens the section page. Side arrows
 only page the carousel.
 
-| Widget                | Size | Shows and opens                                                                                                                                                                                                                                                                           | Empty state                                                                                                                                         |
-| --------------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Continue Watching** | 2×1  | A thumbnail strip of unfinished videos for the current L2, newest watched first. Layout follows TV Shows: thumbnails rather than a title-and-lines list. Each tile has a thin resume-progress bar and resumes the video at its saved position.                                            | **Start watching** → Explore.                                                                                                                       |
-| **Explore Media**     | 2×2  | Four recommendation thumbnails per page from the same feed and saved filter selection as Explore. Tapping a thumbnail opens that video. Show the current level label as an optional badge beside the title.                                                                               | **Open Explore** → the Explore page, where filters can be changed.                                                                                  |
-| **Playlists**         | 1×1  | One playlist tile per page, in the Playlists page's order. Tap opens that playlist.                                                                                                                                                                                                       | **Create a playlist** → Playlists (or sign in when signed out).                                                                                     |
-| **Liked Videos**      | 1×1  | One liked-video thumbnail per page, in the Liked Videos page's order. Tap opens that video.                                                                                                                                                                                               | **Find videos to like** → Explore (or sign in when signed out).                                                                                     |
-| **Review**            | 1×1  | The current pair's due-today counts for new, learning and review; the total due; and the same colored-dot language as the header Review button. Tapping opens Review.                                                                                                                     | At zero due, show the zero counts with **You're caught up** and an **Add saved words** action. No blank panel.                                      |
-| **Image Reader**      | 1×1  | The most recently opened image fills the tile. Tap reopens it in Image Reader. The side arrows step through the current L2's recent images, most recent first. The tile has no persistent title bar; its accessible name identifies it.                                                   | A drop/upload placeholder. Web accepts drop and file selection; mobile opens the image picker.                                                      |
-| **Books**             | 2×1  | Up to three book covers per page, most recently opened first, each with its reading-progress indicator. Tap resumes the book.                                                                                                                                                             | A full-widget drop zone with an **Upload** button, visually and behaviorally like the bookshelf's upload area. Use the existing shelf upload flow.  |
-| **Web Reader**        | 2×1  | The latest visited page for this L2, with favicon and title, plus up to two recent-search chips. Page tap opens that page; a chip runs that search in Web Reader. The side arrows page through older visited pages for the same L2; the recent-search chips stay fixed.                   | **Enter a URL or search** → Web Reader with its input ready, when both the visited-site and recent-search lists are empty.                          |
-| **TV Shows**          | 2×1  | A thumbnail-only strip in TV Shows directory order. Tap opens the show. Titles are available to assistive technology and on focus, not permanently printed under the thumbnails.                                                                                                          | **Browse TV shows** → the TV Shows directory (or the normal no-content/error action when that directory is unavailable).                            |
-| **Channels**          | 2×1  | Channel tiles with name and avatar. Subscribed channels come first and carry a checkmark badge; other channels follow in directory order. Tap opens the channel.                                                                                                                          | **Find channels** → the Channels directory.                                                                                                         |
-| **Notes**             | 2×1  | Recent note previews for the current L2, showing title and a one-line excerpt. Tap opens that note.                                                                                                                                                                                       | **Start a note** → the Notes reader in its new-note flow.                                                                                           |
-| **AI Chat**           | 2×1  | Recent conversations, most recently updated first, with title and a short subtitle. Tap opens the conversation.                                                                                                                                                                           | **Start a chat** when allowed. Signed-out learners get sign-in; learners without Pro get the existing upgrade path instead of a new-chat promise.   |
-| **Saved Words**       | 2×1  | Up to six saved words per page, with their level badges where a level is known. Show the saved count in the title. Tap a word to open its dictionary entry.                                                                                                                               | **Save words from Explore** → Explore.                                                                                                              |
-| **Study Tools**       | 2×1  | Four direct shortcuts: **Dictionary**, **Word List** (the sketch's "Vocab List"), **Learning Path**, and **Level Test**, each with its recognizable icon and localized label. Show the current level label as an optional badge in the title. There is no header chevron and no carousel. | None; these are actions rather than content. Omit a shortcut when its existing shared-navigation gate says that feature is unavailable for this L2. |
+| Widget                | Size | Shows and opens                                                                                                                                                                                                                                                                                               | Empty state                                                                                                                                         |
+| --------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Continue Watching** | 2×1  | A thumbnail strip of unfinished videos for the current L2, newest watched first. Layout follows TV Shows: thumbnails rather than a title-and-lines list. Each tile has a thin resume-progress bar and resumes the video at its saved position.                                                                | **Start watching** → Explore.                                                                                                                       |
+| **Explore Media**     | 2×2  | Four recommendation thumbnails per page from the same feed and saved filter selection as Explore. Tapping a thumbnail opens that video. Show the current level label as an optional badge beside the title.                                                                                                   | **Open Explore** → the Explore page, where filters can be changed.                                                                                  |
+| **Playlists**         | 1×1  | One playlist tile per page, in the Playlists page's order. Tap opens that playlist.                                                                                                                                                                                                                           | **Create a playlist** → Playlists (or sign in when signed out).                                                                                     |
+| **Liked Videos**      | 1×1  | One liked-video thumbnail per page, in the Liked Videos page's order. Tap opens that video.                                                                                                                                                                                                                   | **Find videos to like** → Explore (or sign in when signed out).                                                                                     |
+| **Review**            | 1×1  | The current pair's due-today counts for new, learning and review; the total due; and the same colored-dot language as the header Review button. Tapping opens Review.                                                                                                                                         | At zero due, show the zero counts with **You're caught up** and an **Add saved words** action. No blank panel.                                      |
+| **Image Reader**      | 1×1  | The most recently opened image fills the tile. Tap reopens it in Image Reader. The side arrows step through the current L2's recent images, most recent first. The tile has no persistent title bar; its accessible name identifies it.                                                                       | A drop/upload placeholder. Web accepts drop and file selection; mobile opens the image picker.                                                      |
+| **Books**             | 2×1  | Up to three book covers per page, most recently opened first, each with its reading-progress indicator. Tap resumes the book.                                                                                                                                                                                 | A full-widget drop zone with an **Upload** button, visually and behaviorally like the bookshelf's upload area. Use the existing shelf upload flow.  |
+| **Web Reader**        | 2×1  | The latest visited page for this L2, with favicon and title, plus up to two recent-search chips. Page tap opens that page; a chip runs that search in Web Reader. The side arrows page through older visited pages for the same L2; the recent-search chips stay fixed.                                       | **Enter a URL or search** → Web Reader with its input ready, when both the visited-site and recent-search lists are empty.                          |
+| **TV Shows**          | 2×1  | A thumbnail-only strip in TV Shows directory order. Tap opens the show. Titles are available to assistive technology and on focus, not permanently printed under the thumbnails.                                                                                                                              | **Browse TV shows** → the TV Shows directory (or the normal no-content/error action when that directory is unavailable).                            |
+| **Channels**          | 2×1  | Channel tiles with name and avatar. Subscribed channels come first and carry a checkmark badge; other channels follow in directory order. Tap opens the channel.                                                                                                                                              | **Find channels** → the Channels directory.                                                                                                         |
+| **Notes**             | 2×1  | Recent note previews for the current L2, showing title and a one-line excerpt. Tap opens that note.                                                                                                                                                                                                           | **Start a note** → the Notes reader in its new-note flow.                                                                                           |
+| **AI Chat**           | 2×1  | Recent conversations, most recently updated first, with title and a short subtitle. Tap opens the conversation.                                                                                                                                                                                               | **Start a chat** when allowed. Signed-out learners get sign-in; learners without Pro get the existing upgrade path instead of a new-chat promise.   |
+| **Saved Words**       | 2×1  | Up to six saved words per page, with their level badges where a level is known. Show the saved count in the title. Tap a word to open its dictionary entry.                                                                                                                                                   | **Save words from Explore** → Explore.                                                                                                              |
+| **Study Tools**       | 2×1  | Four direct shortcuts: **Dictionary**, **Word List** (Study > Word List; "Vocab List" in the sketch), **Learning Path**, and **Level Test**, each with its recognizable icon and localized label. Show the current level label as an optional badge in the title. There is no header chevron and no carousel. | None; these are actions rather than content. Omit a shortcut when its existing shared-navigation gate says that feature is unavailable for this L2. |
 
 Rules shared by the catalogue:
 
@@ -346,7 +363,8 @@ turning it back on immediately places it again. Its content is never deleted.
 1. Media > Dashboard appears first in the Media menu on web and mobile, opens
    the current pair's dashboard, and is the only navigation change. Direct
    navigation to `/{l1}/{l2}/dashboard` works. The legacy top-level `/dashboard`
-   redirect and the bare language route's Explore redirect still work.
+   redirect still works. Choosing a language pair or opening `/{l1}/{l2}` lands
+   on the dashboard instead of Explore.
 2. From another language-pair page, the logo opens the dashboard on both
    platforms. On web, activating the logo while already on the dashboard goes
    to `/index`; on mobile it scrolls to the top. Both behaviors use the current
@@ -381,12 +399,12 @@ turning it back on immediately places it again. Its content is never deleted.
    from an item refreshes affected data. Changing L2 replaces all content and
    ignores late results from the previous pair.
 9. Settings has a searchable Dashboard category on both platforms with one
-   switch per widget. Every available widget is on by default. A switch change applies
-   immediately, syncs through the existing SettingsV2 path, and survives reload
-   on web and mobile. Older blobs without a dashboard section load all widgets
-   on. Turning a widget off does not delete content or stop the menu/section
-   page from working, and an unavailable widget stays out of the layout without
-   losing its preference.
+   switch per widget. Every available widget is on by default. A switch change
+   applies immediately, syncs through the existing SettingsV2 path, and
+   survives reload on web and mobile. Older blobs without a dashboard section
+   load all widgets on. Turning a widget off does not delete content or stop the
+   menu/section page from working, and an unavailable widget stays out of the
+   layout without losing its preference.
 10. With no widgets on, the dashboard shows its one empty-state card and a
     Settings action. Turning widgets on and off repacks correctly; focus returns
     to the switch after the repack.
@@ -403,6 +421,11 @@ turning it back on immediately places it again. Its content is never deleted.
     alone never conveys a value.
 13. Web and mobile pass the same content, interaction, empty, settings and
     layout checks apart from the deliberate platform affordances listed above.
+14. The dashboard shows the localized `{localized language name} Dashboard` H1
+    and the muted subtitle `Widgets can be turned off and on from the Settings.`
+    with `Settings` linked to Settings > Dashboard. Both stay visible for a
+    fresh account, after all widgets are hidden and after a language switch;
+    the heading's language name follows the new pair.
 
 ## Verification
 
@@ -421,7 +444,9 @@ The implementation's tests must include:
 - The Books drop/upload acceptance path through the existing shelf flow and an
   upload refusal/failure. Cover Image Reader's picker path too.
 - The navigation paths in acceptance criterion 1–2, `/index` resolution, a
-  language switch while the dashboard is open, and back/refresh behavior.
+  language switch while the dashboard is open, the language-root and
+  post-selection landing, the page heading and its Settings link, and
+  back/refresh behavior.
 - Browser verification in Brave on a phone-width and wide viewport, and mobile
   verification on phone and iPad, checking light and dark themes without rapid
   switching. Include a right-to-left interface locale.
@@ -435,4 +460,4 @@ No blocking questions are left by this spec. The following are deliberately
 deferred to a later spec: manual ordering/resizing, per-language dashboard
 visibility, multiple dashboards or shareable layouts, new data sources for
 widgets, cross-device sync of Web Reader history and recent searches, and
-making the dashboard the default landing after language selection.
+changes to the other language-switch redirect rules.
