@@ -170,7 +170,16 @@ export function PdfReaderPanel({
 
   // ── Page conversion ──
   const conversion = useRef(0);
-  const openPage = useCallback(async (page: number, opts?: { fresh?: boolean }) => {
+  const textPage = useRef<number | null>(null);
+  const openPage = useCallback(async (page: number, opts?: { fresh?: boolean; text?: boolean }) => {
+    if (original && !opts?.text) {
+      if (currentPage === page) return;
+      setPreviewUri(null);
+      setCurrentPage(page);
+      onPageChange?.(page);
+      return;
+    }
+    textPage.current = page;
     const request = ++conversion.current;
     setCurrentPage(page);
     setConverting(true);
@@ -189,16 +198,16 @@ export function PdfReaderPanel({
     } finally {
       if (request === conversion.current) setConverting(false);
     }
-  }, [uri, sourceId, onPageChange]);
+  }, [uri, sourceId, onPageChange, original, currentPage]);
 
   const { user } = useAuth();
   const focused = useIsFocused();
   useEffect(() => {
-    if (!focused || !user || !currentPage || converting || !md.trim()) return;
+    if (original || !focused || !user || !currentPage || converting || !md.trim()) return;
     return schedulePdfNeighbors(sourceId, currentPage, pageCount,
       () => AppState.currentState === 'active',
       (page, background) => ocrPdfPage(uri, page, { digest: sourceId, background }));
-  }, [focused, user, currentPage, converting, md, sourceId, pageCount, uri]);
+  }, [original, focused, user, currentPage, converting, md, sourceId, pageCount, uri]);
 
   // Load the local per-book/per-page Re-recognize budget when the page changes.
   useEffect(() => {
@@ -233,8 +242,15 @@ export function PdfReaderPanel({
     }
   }, [currentPage, converting, reRecognizeUsed, sourceId, openPage]);
 
-  // Auto-open the resume page once (web parity: the reader opens onto content,
-  // not a grid; the page itself is the stored position).
+  // Keep the previous OCR result while browsing scans. Only convert a
+  // different source when returning to text.
+  const toggleOriginal = () => {
+    if (original && currentPage && currentPage !== textPage.current) {
+      void openPage(currentPage, { text: true });
+    }
+    setOriginal(!original);
+  };
+
   const didAutoOpenRef = useRef(false);
   useEffect(() => {
     if (didAutoOpenRef.current) return;
@@ -277,14 +293,16 @@ export function PdfReaderPanel({
     }));
   }, [outline, pageCount, t]);
 
-  // Keep the current page centered in the carousel while it is open.
-  useEffect(() => {
-    if (!pagesOpen || !currentPage || currentPage > pageCount) return;
-    const timer = setTimeout(() => {
-      rail.current?.scrollToIndex({ index: currentPage - 1, viewPosition: 0.5, animated: false });
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [pagesOpen, currentPage, pageCount]);
+  // The first effect can run before FlatList measures the viewport.
+  // Center on layout as well as on selection and rotation.
+  const centerPage = useCallback((width: number) => {
+    if (!currentPage || !width || !pagesOpen) return;
+    const stride = CAROUSEL_THUMB_WIDTH + CAROUSEL_THUMB_GAP;
+    const middle = 16 + (currentPage - 1) * stride + CAROUSEL_THUMB_WIDTH / 2;
+    rail.current?.scrollToOffset({ offset: Math.max(0, middle - width / 2), animated: false });
+  }, [currentPage, pagesOpen]);
+  const railWidth = useRef(0);
+  useEffect(() => { centerPage(railWidth.current); }, [centerPage]);
 
   const renderThumbItem = useCallback(({ item }: { item: number }) => {
     const isCurrent = item === currentPage;
@@ -294,13 +312,13 @@ export function PdfReaderPanel({
           // Tapping the page already being read opens its full-size preview;
           // a different page is read (web parity).
           if (!isCurrent) void openPage(item);
-          else { setOriginal(true); onToggleChrome(); }
+          else if (!original) { setOriginal(true); onToggleChrome(); }
         }}
         onLayout={() => void renderThumb(item)}
         className={`overflow-hidden rounded-lg border-2 ${
           isCurrent ? 'border-primary' : 'border-border'
         }`}
-        style={{ width: CAROUSEL_THUMB_WIDTH, height: CAROUSEL_THUMB_HEIGHT }}
+        style={{ width: CAROUSEL_THUMB_WIDTH, height: CAROUSEL_THUMB_HEIGHT, marginRight: CAROUSEL_THUMB_GAP }}
         accessibilityRole="button"
         accessibilityLabel={t('msg.pdf_page', { page: String(item) })}
         accessibilityState={{ selected: isCurrent }}
@@ -314,7 +332,7 @@ export function PdfReaderPanel({
         )}
       </Pressable>
     );
-  }, [currentPage, onToggleChrome, openPage, renderThumb, t, thumbs]);
+  }, [original, currentPage, onToggleChrome, openPage, renderThumb, t, thumbs]);
 
   const pages = useMemo(
     () => Array.from({ length: Math.max(1, pageCount) }, (_, index) => index + 1),
@@ -325,6 +343,10 @@ export function PdfReaderPanel({
     <View className="border-t border-border bg-background" style={{ height: CAROUSEL_HEIGHT }}>
       <FlatList
         ref={rail}
+        onLayout={e => {
+          railWidth.current = e.nativeEvent.layout.width;
+          centerPage(railWidth.current);
+        }}
         horizontal
         data={pages}
         keyExtractor={(page) => String(page)}
@@ -336,7 +358,6 @@ export function PdfReaderPanel({
         })}
         contentContainerStyle={{
           paddingHorizontal: 16,
-          gap: CAROUSEL_THUMB_GAP,
           alignItems: 'center',
         }}
         showsHorizontalScrollIndicator={false}
@@ -348,10 +369,22 @@ export function PdfReaderPanel({
 
   const body = (() => {
     if (original) {
-      if (previewFailed) return <Text className="m-auto text-destructive">{t('error.something_went_wrong')}</Text>;
-      return previewUri
-        ? <OriginalView src={previewUri} alt={t('msg.pdf_page', { page: String(previewPage) })} />
-        : <ActivityIndicator className="m-auto" color={ICON_MUTED} />;
+      return (
+        <OriginalView
+          src={previewUri}
+          alt={t('msg.pdf_page', { page: String(currentPage) })}
+          failed={previewFailed}
+          page={currentPage ?? 1}
+          total={pageCount}
+          select={openPage}
+          chrome={chromeVisible}
+          toggleChrome={onToggleChrome}
+          showText={toggleOriginal}
+          carousel={pagesOpen ? pageCarousel : null}
+          togglePages={() => setPagesOpen(v => !v)}
+          contents={() => setTocOpen(true)}
+        />
+      );
     }
     if (converting) {
       return (
@@ -451,7 +484,7 @@ export function PdfReaderPanel({
   return (
     <View className="flex-1">
       <View className="min-h-0 flex-1">{body}</View>
-      {!chromeVisible && <ViewSwitch pdf original={original} toggle={() => setOriginal(v => !v)} />}
+      {!chromeVisible && <ViewSwitch pdf original={original} toggle={toggleOriginal} />}
 
       <Modal
         visible={tocOpen}
@@ -462,7 +495,7 @@ export function PdfReaderPanel({
         <View className="flex-1 items-center justify-center bg-black/40 px-6">
           <View className="max-h-[80%] w-full max-w-md overflow-hidden rounded-xl border border-border bg-card shadow-lg">
             <View className="flex-row items-center justify-between border-b border-border px-4 py-3">
-              <Text className="flex-1 text-base font-semibold text-foreground">{t('title.chapters')}</Text>
+              <Text className="flex-1 text-base font-semibold text-foreground">{t('action.contents')}</Text>
               <Pressable
                 onPress={() => setTocOpen(false)}
                 className="rounded p-1 active:bg-muted"
@@ -487,7 +520,7 @@ export function PdfReaderPanel({
                   <Text className="min-w-0 flex-1 text-sm text-foreground" numberOfLines={1}>
                     {item.title}
                   </Text>
-                  <Text className="text-xs text-muted-foreground">{item.page}</Text>
+                  {outline.length > 0 && <Text className="text-xs text-muted-foreground">{item.page}</Text>}
                 </Pressable>
               ))}
             </ScrollView>

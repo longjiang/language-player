@@ -69,8 +69,8 @@ JavaScript**.
   **`PdfRenderer`** for page count and rasters. **Document outline is a follow-up
   task item** using `com.tom-roush:pdfbox-android` (2.0.27.0, Maven Central; its
   `PDDocumentOutline` is the only practical way to read bookmarks on Android).
-  Until that lands, `open()` returns an empty outline on Android and the TOC button
-  is simply absent — the same behaviour web already has for a PDF with no outline.
+  Until that lands, `open()` returns an empty outline on Android. Per the
+  2026-12-16 SPEC-089 revision, Contents lists pages for any empty outline.
 - **No standalone screen.** PDFs are `format: 'pdf'` bookshelf entries that open
   **inside the EPUB reader**, exactly like web (`cf9d8e272` reverted the standalone
   screen for this reason). No new route, no navigation entry, no new i18n keys.

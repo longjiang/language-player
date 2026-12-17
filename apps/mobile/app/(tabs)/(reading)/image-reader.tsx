@@ -793,8 +793,8 @@ export default function ImageReaderScreen() {
     setSyncDetail(null);
     const entry = imagesRef.current.find((im) => im.id === id);
     if (entry) touchSelection(entry);
-    if (entry && !hasCurrentText(entry) && !entry.converting) void runOcr(id);
-  }, [runOcr, touchSelection]);
+    if (!original && entry && !hasCurrentText(entry) && !entry.converting) void runOcr(id);
+  }, [original, runOcr, touchSelection]);
 
   /** Retry a failed OCR for this image, without the user having to pick the
    *  photo again (or reselect its thumbnail). The failed entry is handed over
@@ -832,9 +832,9 @@ export default function ImageReaderScreen() {
    */
   useEffect(() => {
     const entry = current;
-    if (!entry || entry.converting || entry.error || hasCurrentText(entry)) return;
+    if (original || !entry || entry.converting || entry.error || hasCurrentText(entry)) return;
     void runOcr(entry.id, entry);
-  }, [current, runOcr]);
+  }, [original, current, runOcr]);
 
   /** Append entries, select the first new one, and OCR it immediately.
    *  `failedCount` counts the picked files that could not be read, so the reader
@@ -1337,7 +1337,7 @@ export default function ImageReaderScreen() {
       // screen: it says the download failed, and it no longer has.
       setNotice(null);
       setSyncDetail(null);
-      if (!md) void runOcr(id, entry);
+      if (!original && !md) void runOcr(id, entry);
       log(`[image-reader] downloaded shelf image ${item.sha256.slice(0, 12)} (ocr=${md ? 'synced' : 'missing'})`);
     } catch (err) {
       log(`[image-reader] shelf image download failed: ${(err as Error)?.message ?? err}`);
@@ -1351,7 +1351,7 @@ export default function ImageReaderScreen() {
     } finally {
       setDownloadingSha(null);
     }
-  }, [downloadingSha, galleryL2, runOcr, t]);
+  }, [original, downloadingSha, galleryL2, runOcr, t]);
 
   // ── Automatic retry for a failed upload (SPEC-130 § Import) ──
   /**
@@ -1886,7 +1886,11 @@ export default function ImageReaderScreen() {
               </View>
             </View>
           ) : current ? (original ? (
-              <OriginalView src={current.uri} alt={current.title || current.name} />
+              <OriginalView src={current.uri} alt={current.title || current.name}
+                chrome={chromeVisible} showText={() => setOriginal(false)}
+                page={sourceIndex + 1} total={railRows.length}
+                toggleChrome={toggleChrome} select={page => selectSource(page - 1)}
+              />
             ) : current.converting || (!current.error && !hasCurrentText(current)) ? (
             <View className="flex-1 items-center justify-center">
               <ActivityIndicator size="large" color={ICON_MUTED} />

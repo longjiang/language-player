@@ -1,3 +1,4 @@
+import { suppressReaderTap } from '@/lib/reader-tap-guard';
 import { MenuView } from '@/components/ui/menu-view';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -1051,19 +1052,26 @@ export function PaginatedReader({
             </Pressable>
           )}
           {onReRecognize && (
-            <MenuView
-              actions={[{
-                id: 'ocr',
-                title: t('action.re_recognize'),
-                subtitle: reRecognizeDisabled ? t('msg.re_recognize_limit', { limit: String(OCR_RERECOGNIZE_LIMIT) }) : undefined,
-                attributes: { disabled: reRecognizeDisabled },
-              }]}
-              onPressAction={() => { if (!reRecognizeDisabled) onReRecognize(); }}
-            >
-              <View accessible accessibilityRole="button" accessibilityLabel={t('action.more')} className="p-1">
-                <Ellipsis size={20} color={ICON_MUTED} />
-              </View>
-            </MenuView>
+            <View onTouchStart={() => suppressReaderTap()}>
+              <MenuView
+                actions={[{
+                  id: 'ocr',
+                  title: t('action.re_recognize'),
+                  subtitle: reRecognizeDisabled ? t('msg.re_recognize_limit', { limit: String(OCR_RERECOGNIZE_LIMIT) }) : undefined,
+                  attributes: { disabled: reRecognizeDisabled },
+                }]}
+                onPressAction={() => { if (!reRecognizeDisabled) onReRecognize(); }}
+              >
+                <View
+                  accessible
+                  accessibilityRole="button"
+                  accessibilityLabel={t('action.more')}
+                  className="p-1"
+                >
+                  <Ellipsis size={20} color={ICON_MUTED} />
+                </View>
+              </MenuView>
+            </View>
           )}
           {onOpenSearch && (
             <Pressable

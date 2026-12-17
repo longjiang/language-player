@@ -846,12 +846,11 @@ into a whole-book block stream. `app/(tabs)/(reading)/epub.tsx` renders
   then converts the rendered page with `POST /vision` (`IMAGE_OCR_PROMPT`,
   shared with the image reader) and hands the markdown to the same
   `PaginatedReader` / `useEpubPagination` the EPUB reader uses;
-- keeps a collapsible right-side thumbnail rail (the shared `Sidebar`, so it is
-  a persistent panel on iPad and a sheet on a phone) and a TOC sheet built from
-  the PDF outline — PDFKit on iOS; **Android has no outline until PdfBox lands**,
-  so it shows no TOC button there;
-- opens the current page's full-size render in `ZoomableImage` (pinch 1-4x,
-  tap 1x/2x, clamped pan) — the app's only pinch-zoom surface today;
+- shows a bottom thumbnail carousel and a Contents dialog with the PDF
+  outline or a numbered page list when unavailable (including Android);
+- uses `OriginalView` and `ZoomableImage` for fit, pinch, double-tap zoom,
+  clamped pan and horizontal paging. It saves page changes in either mode
+  and defers recognition of newly browsed pages until Show text;
 - shows an error state with Retry when a conversion fails, rather than web's
   known silent blank page.
 

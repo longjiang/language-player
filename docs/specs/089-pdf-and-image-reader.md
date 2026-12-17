@@ -3,7 +3,7 @@
 ## Metadata
 - **Spec ID**: SPEC-089
 - **Feature**: PDF bookshelf entries (cover, thumbnails, AI page→markdown, TOC/thumbnails buttons) and the image reader (vision OCR) — **implemented on web and iOS mobile; Android PDF runs without a TOC**
-- **Status**: in-progress — mobile PDF is implemented on iOS through the local native module in [ADR-0061](../adr/0061-mobile-pdf-native-rendering-module.md) (`apps/mobile/modules/pdf-render`, PDFKit / `PdfRenderer`), not pdf.js in a WebView. `EpubMeta.format`, the import path, the embedded `PdfReaderPanel`, the thumbnails sidebar, the TOC sheet and a zoomable preview all exist (commits `97342f3c`, `ee25094a`, `6967958`). **Open: the Android half has never run** (no device or emulator was available), and its outline needs PdfBox — until then an Android PDF reads but shows no TOC button. Two earlier attempts were removed, both recorded under [Revision](#revision): pdf.js in a hidden WebView (`9914eccd`) and a third-party native renderer (`56803bd0d` → `ea19aae33`).
+- **Status**: in-progress — mobile PDF is implemented on iOS through the local native module in [ADR-0061](../adr/0061-mobile-pdf-native-rendering-module.md) (`apps/mobile/modules/pdf-render`, PDFKit / `PdfRenderer`), not pdf.js in a WebView. `EpubMeta.format`, the import path, the embedded `PdfReaderPanel`, the thumbnails sidebar, the TOC sheet and a zoomable preview all exist (commits `97342f3c`, `ee25094a`, `6967958`). **Open: the Android half has never run** (no device or emulator was available), and its outline needs PdfBox — until then Android Contents lists pages. Two earlier attempts were removed, both recorded under [Revision](#revision): pdf.js in a hidden WebView (`9914eccd`) and a third-party native renderer (`56803bd0d` → `ea19aae33`).
 - **Revision note (2026-12-10)**: an earlier revision of this metadata cited commits `64745e95`, `a563180a`, `79da12e0` and `d53a6561`. Those hashes do not exist in this repository's history (they came from a rewritten branch); the trail below uses the commits that do.
 - **ROADMAP Phase**: Phase 5 (Content Features) — Reading
 - **See also**: [SPEC-090 — Image Reader](090-image-reader.md), [EPUB Reader Architecture](../arch/013-epub-reader-architecture.md), [SPEC-087 — Paginated Reader](087-paginated-reader.md), [SPEC-085 — EBook Reader Interface](085-ebook-reader-interface.md)
@@ -17,7 +17,7 @@ On mobile and web, each PDF page occupies one vertically scrollable
 reader page. The counter, jump and previous/next controls follow the source.
 **Show pages** opens the bottom page-thumbnails carousel; the current page is
 highlighted and horizontally centered. Tapping a different page opens it;
-tapping the current page opens its zoom preview.
+tapping the current page opens the original view.
 
 **Reader chrome (2026-12-14).** The PDF reader on web and mobile now uses the
 EPUB reader's immersive chrome (SPEC-085): the global app header and the bottom
@@ -30,7 +30,7 @@ returning to its shelf** (SPEC-090); both readers share one implementation per
 platform. The PDF page carousel is part of that chrome: it closes while the
 chrome is off and returns when Show toolbars reveals the chrome.
 
-**Refresh / Re-recognize (2026-12-14).** The bottom bar has a Refresh button
+**Refresh / Re-recognize (2026-12-14).** The bottom bar originally had a Refresh button
 (the Re-recognize action) for the current PDF page (and image, SPEC-090 §
 Re-recognize). It sends `refresh: true` to `/vision`, which skips the cache
 read and overwrites the cached answer, so a corrected page stays corrected
@@ -121,7 +121,7 @@ book it is opened from.
 | PDF rendering | `pdfjs-dist` 4.10.38 in the browser; each page rasterised on a `<canvas>` and returned as a PNG data URL (`apps/web/src/lib/pdf-book.ts`) | local Expo module `apps/mobile/modules/pdf-render`: **PDFKit** (iOS) / framework **`PdfRenderer`** (Android); `render()` writes a JPEG/PNG **file** to the cache directory and returns its URI. No pdf.js, no WebView, no `mjs` Metro change |
 | Shelf meta | `EpubMeta.format: 'epub' \| 'pdf'` (IndexedDB) | **To add**: the same field on mobile's `EpubMeta` (`apps/mobile/lib/epub-store.ts`, AsyncStorage) — absent today |
 | AI page→markdown | `pdfPageToMarkdown()` → `POST /vision` with `IMAGE_OCR_PROMPT` | same endpoint and prompt; the page image comes from `render(uri, page, { maxDimension: 1600 })`. **Not implementable on mobile without a native build** (see § Mobile implementation) |
-| TOC | pdf.js outline (`dest` → page) | PDFKit `outlineRoot` on iOS; **PdfBox-Android** `PDDocumentOutline` on Android (follow-up item — the OS has no document-outline API, so until it lands the outline is empty and the TOC button is absent, which is web's behaviour for an outline-less PDF) |
+| TOC | pdf.js outline (`dest` → page) | PDFKit `outlineRoot` on iOS; **PdfBox-Android** `PDDocumentOutline` on Android (follow-up item — the OS has no document-outline API, so until it lands the outline is empty and Contents lists pages on both platforms) |
 | Reader panel | `components/reader/pdf-reader-panel.tsx` | `components/reader/PdfReaderPanel.tsx`, embedded in `app/(tabs)/(reading)/epub.tsx` — **no standalone screen and no navigation entry** (web parity) |
 | Bottom bar | `PaginatedReader.onOpenToc` + `onOpenThumbnails` | the same two props (`components/reader/PaginatedReader.tsx`) |
 | Reading position | `EpubMeta.pdfPage` (1-based), saved when a page opens, resumed on open | the same field on mobile's `EpubMeta` (AsyncStorage) |
@@ -206,7 +206,7 @@ a PDF uploaded from web arrived named `.epub` and took the EPUB path (JSZip:
 | # | Item | Notes |
 |---|---|---|
 | 1 | ✅ **Spike** (2026-12-10): `modules/pdf-render` + the harness that opens a fixture PDF, renders pages, returns the outline, and logs timings | Passed on an iPad Air M4; results in § Spike results. Fixed a real `maxDimension` unit bug (`f24d00b3`) |
-| 2 | ⬜ Android outline via PdfBox-Android (Gradle AAR), cached on the shelf entry | Still open: needs an Android build + device, and it is the OS's only outline source. Until it lands, an Android PDF has no TOC button |
+| 2 | ⬜ Android outline via PdfBox-Android (Gradle AAR), cached on the shelf entry | Still open: needs an Android build + device, and it is the OS's only outline source. Until it lands, Contents lists pages on Android |
 | 3 | ✅ `EpubMeta.format`, PDF import (extension branch, content-hash id, first-page cover, `application/pdf` shelf upload) | `ee25094a`; handle ids keep `.pdf` (`sanitizeEpubId` appends `.epub`) |
 | 4 | ✅ `PdfReaderPanel` embedded in the EPUB reader: auto-open page 1, per-page OCR with the image reader's 90 s timeout + retry, TOC sheet, thumbnails sidebar, `onOpenThumbnails` on `PaginatedReader` | `6967958`; web's silent blank page is **not** ported |
 | 5 | ✅ Zoomable full-size preview | `6967958`; the image reader's missing preview (SPEC-090) can reuse it |
@@ -434,3 +434,12 @@ With toolbars hidden, Show page (PDF) or Show image (photo) opens the
 original in place. Show text returns to the same source in the interactive
 reader. The current PDF thumbnail also enters this view, replacing its modal.
 Keep the existing image shelf preview independent.
+
+### Original navigation (2026-12-16)
+
+Fit the source inside the available viewport. Pinch to zoom and pan while
+zoomed. At fit scale, swipe horizontally to move one source at a time.
+A tap toggles toolbars. Show the source number, previous/next and jump
+controls. PDFs retain Show pages and Contents. Omit translation and the OCR
+menu. Browsing originals saves the selected source and defers new recognition
+until Show text. Use the existing renderers (ADR-0061).

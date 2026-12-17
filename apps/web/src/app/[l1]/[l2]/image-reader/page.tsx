@@ -861,7 +861,7 @@ export default function ImageReaderPage() {
       // A retry that worked must not leave the previous failure's message on
       // screen: it says the download failed, and it no longer has.
       setNotice(null);
-      if (!md) void runOcr(entry);
+      if (!original && !md) void runOcr(entry);
       epubLog(`image reader: downloaded shelf image ${item.sha256.slice(0, 12)} (${bytes.byteLength} bytes, ocr=${md ? 'synced' : 'missing'})`);
     } catch (err) {
       epubLog(`image reader: shelf image download failed: ${errMsg(err)}`);
@@ -872,7 +872,7 @@ export default function ImageReaderPage() {
     } finally {
       setDownloadingSha(null);
     }
-  }, [downloadingSha, runOcr, t]);
+  }, [original, downloadingSha, runOcr, t]);
 
   /** Retry a failed OCR for the given image, without the user having to pick
    *  the file again (or reselect the thumbnail). The failed entry comes from the
@@ -901,8 +901,8 @@ export default function ImageReaderPage() {
   useEffect(() => {
     if (!initialized) return;
     const cur = images.find((im) => im.id === currentId);
-    if (cur && !hasCurrentText(cur) && !cur.converting && !cur.error) void runOcr(cur);
-  }, [initialized, currentId, images, runOcr]);
+    if (!original && cur && !hasCurrentText(cur) && !cur.converting && !cur.error) void runOcr(cur);
+  }, [original, initialized, currentId, images, runOcr]);
 
   // Keep a ref to `images` so selectImage can read the latest entry without the
   // callback identity changing on every render.
@@ -1037,10 +1037,10 @@ export default function ImageReaderPage() {
     setNotice(null);
     const entry = imagesRef.current.find((im) => im.id === id);
     if (entry) touchSelection(entry);
-    if (entry && !hasCurrentText(entry) && !entry.converting) {
+    if (!original && entry && !hasCurrentText(entry) && !entry.converting) {
       void runOcr(entry);
     }
-  }, [runOcr, touchSelection]);
+  }, [original, runOcr, touchSelection]);
 
   useEffect(() => () => {
     if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
@@ -1747,7 +1747,16 @@ export default function ImageReaderPage() {
               </div>
             ) : current ? (
               original ? (
-              <OriginalView src={current.dataUrl} alt={current.title || current.name} />
+              <OriginalView src={current.dataUrl} alt={current.title || current.name}
+                chrome={chromeVisible} showText={() => setOriginal(false)}
+                page={shelfRows.findIndex(row => row.local?.id === currentId) + 1}
+                total={shelfRows.length}
+                select={page => {
+                  const row = shelfRows[page - 1];
+                  if (row?.local) selectImage(row.local.id);
+                  else if (row?.remote) void openRemoteImage(row.remote);
+                }}
+              />
             ) : current.converting || (!current.error && !hasCurrentText(current)) ? (
                 <div className="flex min-h-[40vh] flex-1 items-center justify-center gap-2">
                   <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />

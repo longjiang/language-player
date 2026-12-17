@@ -39,3 +39,4 @@ export * from './nav';
 export * from './platforms';
 
 export * from './ebook-shelf';
+export * from './reader-swipe';

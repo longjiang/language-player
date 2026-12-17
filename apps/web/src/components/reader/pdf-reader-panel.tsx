@@ -206,13 +206,22 @@ export function PdfReaderPanel({
       }, { lookup: lookupPage, background }), [data, sourceId]);
 
   useEffect(() => {
-    if (!currentPage || !converted?.md.trim() || converting) return;
+    if (original || !currentPage || !converted?.md.trim() || converting) return;
     return schedulePdfNeighbors(sourceId, currentPage, pageCount,
       () => document.visibilityState === 'visible' && !!getAuthTokens().accessToken,
       (page, active) => loadPage(page, false, active));
-  }, [sourceId, currentPage, converted, converting, pageCount, loadPage]);
+  }, [original, sourceId, currentPage, converted, converting, pageCount, loadPage]);
 
-  const openPage = useCallback(async (page: number, opts?: { fresh?: boolean }) => {
+  const textPage = useRef<number | null>(null);
+  const openPage = useCallback(async (page: number, opts?: { fresh?: boolean; text?: boolean }) => {
+    if (original && !opts?.text) {
+      if (currentPage === page) return;
+      setPreviewUrl(null);
+      setCurrentPage(page);
+      onPageChange?.(page);
+      return;
+    }
+    textPage.current = page;
     const request = ++conversion.current;
     setCurrentPage(page);
     setConverting(true);
@@ -230,7 +239,7 @@ export function PdfReaderPanel({
     } finally {
       if (request === conversion.current) setConverting(false);
     }
-  }, [loadPage, onPageChange]);
+  }, [loadPage, onPageChange, original, currentPage]);
 
   // Load the local per-book/per-page Re-recognize budget when the page changes.
   useEffect(() => {
@@ -264,7 +273,15 @@ export function PdfReaderPanel({
     }
   }, [currentPage, converting, reRecognizeUsed, sourceId, openPage]);
 
-  // Auto-open page 1 when the reader mounts (replaces the old thumbnails grid).
+  // Keep the previous OCR result while browsing scans. Only convert a
+  // different source when returning to text.
+  const toggleOriginal = () => {
+    if (original && currentPage && currentPage !== textPage.current) {
+      void openPage(currentPage, { text: true });
+    }
+    setOriginal(!original);
+  };
+
   const didAutoOpenRef = useRef(false);
   useEffect(() => {
     if (didAutoOpenRef.current) return;
@@ -393,22 +410,15 @@ export function PdfReaderPanel({
   /** A single page thumbnail tile in the bottom carousel (current page
    *  highlighted). */
   const renderCarouselPage = useCallback((page: number) => (
-    <div
+    <button
       key={page}
-      role="button"
-      tabIndex={0}
-      onClick={(event) => {
-        event.stopPropagation();
-        // Clicking the current page opens its full-size preview; clicking a
-        // different page reads it.
-        if (page === currentPage) { setOriginal(true); onToggleChrome?.(); }
-        else void openPage(page);
-      }}
-      onKeyDown={(e) => {
-        if (e.key !== 'Enter' && e.key !== ' ') return;
-        e.preventDefault();
-        if (page === currentPage) { setOriginal(true); onToggleChrome?.(); }
-        else void openPage(page);
+      type="button"
+      onClick={() => {
+        if (page !== currentPage) void openPage(page);
+        else if (!original) {
+          setOriginal(true);
+          onToggleChrome?.();
+        }
       }}
       className={`group relative h-24 w-[72px] shrink-0 cursor-pointer overflow-hidden rounded-lg border-2 transition-colors ${
         page === currentPage ? 'border-primary' : 'border-border hover:border-muted-foreground/50'
@@ -435,8 +445,8 @@ export function PdfReaderPanel({
           <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
         </div>
       )}
-    </div>
-  ), [currentPage, onToggleChrome, openPage, rendering, thumbs, t]);
+    </button>
+  ), [original, currentPage, onToggleChrome, openPage, rendering, thumbs, t]);
 
   const pageCarousel = (
     <div
@@ -450,11 +460,21 @@ export function PdfReaderPanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {!chromeVisible && <ViewSwitch pdf original={original} toggle={() => setOriginal(v => !v)} />}
+      {!chromeVisible && <ViewSwitch pdf original={original} toggle={toggleOriginal} />}
       {original ? (
-        previewFailed ? <p className="m-auto text-destructive">{t('error.something_went_wrong')}</p>
-          : previewUrl ? <OriginalView src={previewUrl} alt={t('msg.pdf_page', { page: String(previewPage) })} />
-            : <Loader2 className="m-auto animate-spin" />
+        <OriginalView
+          src={previewUrl}
+          alt={t('msg.pdf_page', { page: String(currentPage) })}
+          failed={previewFailed}
+          page={currentPage ?? 1}
+          total={pageCount}
+          select={openPage}
+          chrome={chromeVisible}
+          showText={toggleOriginal}
+          carousel={pagesOpen ? pageCarousel : null}
+          togglePages={() => setPagesOpen(v => !v)}
+          contents={() => setTocOpen(true)}
+        />
       ) : converting ? (
         <div className="flex min-h-[40vh] flex-1 items-center justify-center gap-2">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -514,7 +534,7 @@ export function PdfReaderPanel({
       <Dialog open={tocOpen} onOpenChange={setTocOpen}>
         <DialogContent className="flex max-h-[80vh] flex-col sm:max-w-md z-[70]" overlayClassName="z-[70]">
           <DialogHeader>
-            <DialogTitle>{t('title.chapters')}</DialogTitle>
+            <DialogTitle>{t('action.contents')}</DialogTitle>
           </DialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto">
             <ul className="space-y-0.5">
@@ -528,7 +548,7 @@ export function PdfReaderPanel({
                     className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm text-foreground transition-colors hover:bg-muted"
                   >
                     <span className="min-w-0 flex-1 truncate">{item.title}</span>
-                    <span className="text-xs text-muted-foreground">{item.page}</span>
+                    {outline.length > 0 && <span className="text-xs text-muted-foreground">{item.page}</span>}
                   </button>
                 </li>
               ))}

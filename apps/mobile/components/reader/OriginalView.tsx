@@ -1,5 +1,7 @@
-import { View, Text } from 'react-native';
-import { AlignLeft, File, ImageIcon } from 'lucide-react-native';
+import { useState } from 'react';
+import { Pressable } from '@/components/ui/pressable';
+import { View, Text, TextInput, ActivityIndicator } from 'react-native';
+import { AlignLeft, ChevronLeft, ChevronRight, File, ImageIcon, LayoutGrid, List } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { useResponsive } from '@/hooks/use-responsive';
@@ -25,11 +27,82 @@ export function ViewSwitch({ original, pdf, toggle }: {
   );
 }
 
-export function OriginalView({ src, alt }: { src: string; alt: string }) {
+interface OriginalProps {
+  src: string | null;
+  alt: string;
+  page: number;
+  total: number;
+  select: (page: number) => void;
+  chrome: boolean;
+  showText: () => void;
+  failed?: boolean;
+  carousel?: React.ReactNode;
+  togglePages?: () => void;
+  contents?: () => void;
+  toggleChrome: () => void;
+}
+
+export function OriginalView({
+  src, alt, page, total, select, chrome, showText, failed, carousel, togglePages, contents,
+  toggleChrome,
+}: OriginalProps) {
+  const t = useT();
+  const go = (next: number) => {
+    if (Number.isInteger(next) && next >= 1 && next <= total && next !== page) select(next);
+  };
+  const swipe = (step: number) => go(page + step);
   const insets = useSafeAreaInsets();
+  const { isMd } = useResponsive();
+  const action = (label: string, Icon: typeof AlignLeft, press: () => void, arrow = false, disabled = false) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={press}
+      className="flex-row items-center gap-1 rounded p-1 active:bg-muted" style={{ opacity: disabled ? 0.3 : 1 }}>
+      <Icon size={18} color={ICON_MUTED} />
+      {isMd && !arrow && <Text className="text-xs text-muted-foreground">{label}</Text>}
+    </Pressable>
+  );
   return (
-    <View className="flex-1" style={{ paddingTop: insets.top + 57, paddingBottom: insets.bottom + 40 }}>
-      <ZoomableImage uri={src} accessibilityLabel={alt} style={{ width: '100%', height: '100%' }} />
+    <View className="flex-1" style={{ paddingTop: insets.top + 57, paddingBottom: insets.bottom }}>
+      <View className="min-h-0 flex-1">
+        {failed ? <Text className="m-auto text-destructive">{t('error.something_went_wrong')}</Text>
+          : src ? <ZoomableImage key={src} uri={src} accessibilityLabel={alt} onSwipe={swipe} onTap={toggleChrome} />
+            : <ActivityIndicator className="m-auto" color={ICON_MUTED} />}
+      </View>
+      {chrome ? (
+        <>
+          {carousel}
+          <View className="flex-row items-center justify-center gap-2 border-t border-border pt-2">
+            {action(t('action.previous'), ChevronLeft, () => go(page - 1), true, page <= 1)}
+            <View className="flex-row items-center">
+              <PageField key={page} page={page} go={go} />
+              <Text className="text-xs text-muted-foreground"> / {total}</Text>
+            </View>
+            {action(t('action.next'), ChevronRight, () => go(page + 1), true, page >= total)}
+            {togglePages && action(t('action.show_pages'), LayoutGrid, togglePages)}
+            {contents && action(t('action.contents'), List, contents)}
+            {action(t('action.show_text'), AlignLeft, showText)}
+          </View>
+        </>
+      ) : <Text className="pb-1 pt-3 text-center text-xs text-muted-foreground">{page} / {total}</Text>}
     </View>
+  );
+}
+
+function PageField({ page, go }: { page: number; go: (page: number) => void }) {
+  const [value, setValue] = useState(String(page));
+  const t = useT();
+  return (
+    <TextInput
+      inputMode="numeric"
+      returnKeyType="done"
+      selectTextOnFocus
+      className="w-10 p-0 text-right text-xs text-muted-foreground"
+      accessibilityLabel={t('action.go_to_page')}
+      value={value}
+      onChangeText={setValue}
+      onEndEditing={({ nativeEvent }) => {
+        setValue(String(page));
+        go(Number(nativeEvent.text));
+      }}
+    />
   );
 }

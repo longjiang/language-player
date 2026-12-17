@@ -17,6 +17,7 @@
  * directly from the gesture callbacks, so no gesture frame re-renders React —
  * the only re-render is the `zoomed` flip that enables/disables panning.
  */
+import { readerSwipe } from '@langplayer/shared';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
@@ -55,9 +56,11 @@ export interface ZoomableImageProps {
   accessibilityLabel?: string;
   /** Extra sizing/layout for the clipping box (usually `flex: 1`). */
   style?: ViewStyle;
+  onSwipe?: (direction: number) => void;
+  onTap?: () => void;
 }
 
-export function ZoomableImage({ uri, accessibilityLabel, style }: ZoomableImageProps) {
+export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap }: ZoomableImageProps) {
   // Transform driven by Animated values, never React state: a pinch or drag
   // writes straight to the native view without a re-render per frame.
   const scale = useRef(new Animated.Value(MIN_SCALE)).current;
@@ -325,13 +328,21 @@ export function ZoomableImage({ uri, accessibilityLabel, style }: ZoomableImageP
     [handleTap],
   );
 
-  // The pinch/pan group has priority; the tap only recognises when neither
-  // activated (i.e. the finger lifted without panning), so a pan never fires
-  // the tap. Single tap only — no double-tap recogniser to wait for.
-  const gesture = useMemo(
-    () => Gesture.Exclusive(Gesture.Simultaneous(pinch, pan), tap),
-    [pan, pinch, tap],
-  );
+  const gesture = useMemo(() => {
+    const gestures = Gesture.Simultaneous(pinch, pan);
+    if (!onSwipe || !onTap) return Gesture.Exclusive(gestures, tap);
+    const swipe = Gesture.Pan().enabled(!zoomed).maxPointers(1).minDistance(12)
+      .runOnJS(true).onEnd((event, success) => {
+        if (!success || pinchStartRef.current) return;
+        const step = readerSwipe(event.translationX, event.translationY, scaleRef.current);
+        if (step) onSwipe(step);
+      });
+    const doubleTap = Gesture.Tap().numberOfTaps(2).runOnJS(true)
+      .onEnd((_, ok) => { if (ok) handleTap(); });
+    const singleTap = Gesture.Tap().maxDistance(TAP_MAX_DISTANCE).runOnJS(true)
+      .onEnd((_, ok) => { if (ok) onTap(); });
+    return Gesture.Exclusive(Gesture.Simultaneous(pinch, pan, swipe), doubleTap, singleTap);
+  }, [pan, pinch, tap, zoomed, handleTap, onSwipe, onTap]);
 
   const transform = useMemo(
     () => ({

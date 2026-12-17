@@ -1,6 +1,6 @@
 'use client';
 
-import { AlignLeft, File, ImageIcon } from 'lucide-react';
+import { AlignLeft, ChevronLeft, ChevronRight, File, ImageIcon, LayoutGrid, List } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/hooks/use-t';
 import { ZoomableImage } from './zoomable-image';
@@ -20,10 +20,69 @@ export function ViewSwitch({ original, pdf, toggle }: {
   );
 }
 
-export function OriginalView({ src, alt }: { src: string; alt: string }) {
+interface OriginalProps {
+  src: string | null;
+  alt: string;
+  page: number;
+  total: number;
+  select: (page: number) => void;
+  chrome: boolean;
+  showText: () => void;
+  failed?: boolean;
+  carousel?: React.ReactNode;
+  togglePages?: () => void;
+  contents?: () => void;
+}
+
+export function OriginalView({
+  src, alt, page, total, select, chrome, showText, failed, carousel, togglePages, contents,
+}: OriginalProps) {
+  const t = useT();
+  const go = (next: number) => {
+    if (Number.isInteger(next) && next >= 1 && next <= total && next !== page) select(next);
+  };
+  const swipe = (step: number) => go(page + step);
   return (
-    <div className="min-h-0 flex-1 py-14">
-      <ZoomableImage key={src} src={src} alt={alt} />
+    <div className="flex min-h-0 flex-1 flex-col pt-[57px]">
+      <div className="min-h-0 flex-1">
+        {failed ? <p className="text-center text-destructive">{t('error.something_went_wrong')}</p>
+          : src ? <ZoomableImage key={src} src={src} alt={alt} onSwipe={swipe} />
+            : <p className="text-center">{t('msg.loading')}</p>}
+      </div>
+      {chrome ? (
+        <div className="shrink-0">
+          {carousel}
+          <div className="flex items-center justify-center gap-2 border-t border-border py-2 text-xs text-muted-foreground md:gap-4">
+            <button className="p-1 disabled:opacity-30" aria-label={t('action.previous')} disabled={page <= 1} onClick={() => go(page - 1)}>
+              <ChevronLeft size={16} />
+            </button>
+            <form key={page} onSubmit={event => {
+              event.preventDefault();
+              const field = event.currentTarget.elements.namedItem('page') as HTMLInputElement;
+              go(Number(field.value));
+              field.value = String(page);
+              field.blur();
+            }}>
+              <input name="page" inputMode="numeric" aria-label={t('action.go_to_page')}
+                className="w-10 bg-transparent text-right" defaultValue={page}
+                onFocus={event => event.target.select()} onBlur={event => { event.target.value = String(page); }} />
+              {' / '}{total}
+            </form>
+            <button className="p-1 disabled:opacity-30" aria-label={t('action.next')} disabled={page >= total} onClick={() => go(page + 1)}>
+              <ChevronRight size={16} />
+            </button>
+            {togglePages && <button className="flex items-center gap-1 p-1" aria-label={t('action.show_pages')} aria-expanded={!!carousel} onClick={togglePages}>
+              <LayoutGrid size={16} /><span className="hidden md:inline">{t('action.show_pages')}</span>
+            </button>}
+            {contents && <button className="flex items-center gap-1 p-1" aria-label={t('action.contents')} onClick={contents}>
+              <List size={16} /><span className="hidden md:inline">{t('action.contents')}</span>
+            </button>}
+            <button className="flex items-center gap-1 p-1" aria-label={t('action.show_text')} onClick={showText}>
+              <AlignLeft size={16} /><span className="hidden md:inline">{t('action.show_text')}</span>
+            </button>
+          </div>
+        </div>
+      ) : <div className="py-3 text-center text-xs text-muted-foreground">{page} / {total}</div>}
     </div>
   );
 }
