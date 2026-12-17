@@ -1910,6 +1910,9 @@
         "this_month": "本月",
         "this_year": "今年"
     },
+    "reader": {
+        "site_navigation": "站点导航"
+    },
     "review": {
         "again": "重来",
         "again_hint": "完全忘记",

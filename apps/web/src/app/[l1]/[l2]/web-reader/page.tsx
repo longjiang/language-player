@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { useLanguage } from '@/providers/language-provider';
 import { useT } from '@/hooks/use-t';
-import { fetchReaderPage, readerPageMarkdown, readerErrorKey, extractTitle, PROMO_IDS, PLATFORM_LINKS } from '@langplayer/shared';
+import { fetchReaderPage, readerPageMarkdown, readerErrorKey, extractTitle, PROMO_IDS, PLATFORM_LINKS, type ReaderNavigationItem } from '@langplayer/shared';
 import { ReaderPanel } from '@/components/reader/reader-panel';
 import type { ReaderLoc } from '@/components/reader/paginated-reader';
 import { Button } from '@/components/ui/button';
@@ -94,6 +94,7 @@ export default function WebReaderPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [blocks, setBlocks] = useState<ReaderBlock[] | null>(null);
+  const [navigation, setNavigation] = useState<ReaderNavigationItem[]>([]);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const historyKey = visitedSitesKey(l2.code);
@@ -168,13 +169,14 @@ export default function WebReaderPage() {
     setError(null);
     try {
       // Fetch + convert through the shared reader pipeline (same as mobile).
-      // A markdown response means the backend already converted the page via
-      // its reader-service fallback; an unreadable page throws here instead of
-      // rendering a blank reader (ADR-0052).
+      // The backend returns cleaned markdown (Trafilatura, or a hosted reader
+      // fallback); an unreadable page throws instead of rendering a blank
+      // reader (ADR-0052, ADR-0066).
       const page = await fetchReaderPage(targetUrl, PYTHON_API_URL);
       if (seq !== loadSeqRef.current) return;
       const md = readerPageMarkdown(page, targetUrl);
       if (seq !== loadSeqRef.current) return;
+      setNavigation(page.navigation ?? []);
       // DIAGNOSTIC (images not loading): log the fetched→markdown output so the
       // conversion result can be inspected. Verbose level — run setLogLevel(3)
       // in the devtools console (or NEXT_PUBLIC_LOG_LEVEL=3) to see it.
@@ -289,6 +291,7 @@ export default function WebReaderPage() {
         setText('');
         setTitle('');
         setBlocks(null);
+        setNavigation([]);
         setError(null);
         setUrl('');
         setLoading(false);
@@ -363,6 +366,7 @@ export default function WebReaderPage() {
     setText('');
     setTitle('');
     setBlocks(null);
+    setNavigation([]);
     document.title = t('title.web_reader');
     loadedUrlRef.current = null;
     if (urlParam) router.replace(pathname, { scroll: false });
@@ -502,6 +506,7 @@ export default function WebReaderPage() {
           askAiStorageKey={url ? `lp-ask-ai:web:${url}` : undefined}
           onLemmatize={handleLemmatize}
           onPageTranslate={handlePageTranslate}
+          navigation={navigation}
         />
       )}
 

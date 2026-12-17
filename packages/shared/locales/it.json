@@ -1932,6 +1932,9 @@
         "this_month": "Questo mese",
         "this_year": "Quest’anno"
     },
+    "reader": {
+        "site_navigation": "Navigazione del sito"
+    },
     "review": {
         "again": "Di nuovo",
         "again_hint": "Dimenticato del tutto",

@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReaderBlock } from '@/lib/parse-markdown';
+import type { ReaderNavigationItem } from '@langplayer/shared';
 
 /** One heading entry in the reader TOC — a heading text block's stream index. */
 export interface ReaderHeading {
@@ -78,6 +79,54 @@ export function ReaderHeadingToc({ headings, activeIndex, onSelect }: ReaderHead
           >
             {h.text}
           </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Site navigation extracted from raw HTML before content cleaning (ADR-0066).
+ * Kept visually separate from the article headings; entries open their link
+ * in a new tab because they are not blocks in the cleaned reading content.
+ */
+export function ReaderSiteNavigation({
+  items,
+  label,
+}: {
+  items: ReaderNavigationItem[];
+  label: string;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <div className="mt-2 border-t border-border p-2">
+      <div className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        {label}
+      </div>
+      {items.map((item, i) => {
+        const style = { paddingLeft: `${12 + Math.max(0, Math.min(5, item.level - 1)) * 16}px` };
+        if (item.href) {
+          return (
+            <a
+              key={`${item.text}-${i}`}
+              href={item.href}
+              target="_blank"
+              rel="noreferrer"
+              className="block w-full rounded px-3 py-1.5 text-left text-sm text-primary underline-offset-2 hover:bg-muted hover:underline"
+              style={style}
+            >
+              {item.text}
+            </a>
+          );
+        }
+        return (
+          <div
+            key={`${item.text}-${i}`}
+            className="block w-full rounded px-3 py-1.5 text-sm text-foreground"
+            style={style}
+          >
+            {item.text}
+          </div>
         );
       })}
     </div>

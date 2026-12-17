@@ -1932,6 +1932,9 @@
         "this_month": "Deze maand",
         "this_year": "Dit jaar"
     },
+    "reader": {
+        "site_navigation": "Sitenavigatie"
+    },
     "review": {
         "again": "Opnieuw",
         "again_hint": "Volledig vergeten",

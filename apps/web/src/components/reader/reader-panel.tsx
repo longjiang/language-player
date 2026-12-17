@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useMemo, type JSX, type ReactNode } f
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useRouter } from 'next/navigation';
-import { loadSampleContent, type LemmatizedToken, type SavedWordContext } from '@langplayer/shared';
+import { loadSampleContent, type LemmatizedToken, type ReaderNavigationItem, type SavedWordContext } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
 import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { useTextScale } from '@/hooks/use-text-scale';
@@ -31,7 +31,7 @@ import {
 } from '@/components/reader/paginated-reader';
 import { ReaderTextBlock, ReaderMarkdownBlock } from '@/components/reader/reader-block';
 import { blockTag, blockClass, translationClass } from '@/components/reader/shared-reader-styles';
-import { ReaderHeadingToc, extractHeadings, type ReaderHeading } from '@/components/reader/reader-heading-toc';
+import { ReaderHeadingToc, ReaderSiteNavigation, extractHeadings, type ReaderHeading } from '@/components/reader/reader-heading-toc';
 import { ReaderSearchPanel, type ReaderSearchResult } from '@/components/reader/reader-search-panel';
 import { AiExplanation } from '@/components/ai-explanation';
 import { CorrectiveFeedbackDialog } from '@/components/reader/corrective-feedback-dialog';
@@ -63,6 +63,8 @@ export interface ReaderPanelProps {
   onPageTranslate: (texts: string[]) => Promise<Record<string, string>>;
   /** Called by the reader to lemmatize text blocks for the current page. */
   onLemmatize: (texts: string[]) => Promise<LemmatizedToken[][]>;
+  /** Site-navigation headings removed from the cleaned article content. */
+  navigation?: ReaderNavigationItem[];
   /** Custom handler for the dictionary popup's link action (e.g. EPUB chapter
    *  navigation). When set, links of any scheme are offered. */
   onOpenLink?: (href: string) => void;
@@ -110,6 +112,7 @@ export function ReaderPanel({
   onTabChange,
   onTokenize, onFillSample, onPageTranslate,
   onLemmatize,
+  navigation,
   onOpenLink,
   hideModeTabs = false,
   hasNotes = false,
@@ -515,19 +518,24 @@ export function ReaderPanel({
         {innerContent}
       </div>
 
-      {/* ── Table of contents modal (heading-derived, nested) ── */}
-      {headings.length > 0 && (
+      {/* ── Table of contents modal (article headings + removed site nav) ── */}
+      {(headings.length > 0 || (navigation?.length ?? 0) > 0) && (
         <Dialog open={tocOpen} onOpenChange={setTocOpen}>
           <DialogContent className="flex max-h-[80vh] flex-col sm:max-w-lg">
             <DialogHeader>
               <DialogTitle>{t('action.table_of_contents')}</DialogTitle>
             </DialogHeader>
             <div className="min-h-0 flex-1 overflow-y-auto">
-              <ReaderHeadingToc
-                headings={headings}
-                activeIndex={currentBlockIndex ?? (initialLocation && 'blockIndex' in initialLocation ? initialLocation.blockIndex : null)}
-                onSelect={handleTocSelect}
-              />
+              {headings.length > 0 && (
+                <ReaderHeadingToc
+                  headings={headings}
+                  activeIndex={currentBlockIndex ?? (initialLocation && 'blockIndex' in initialLocation ? initialLocation.blockIndex : null)}
+                  onSelect={handleTocSelect}
+                />
+              )}
+              {navigation && navigation.length > 0 && (
+                <ReaderSiteNavigation items={navigation} label={t('reader.site_navigation')} />
+              )}
             </div>
           </DialogContent>
         </Dialog>

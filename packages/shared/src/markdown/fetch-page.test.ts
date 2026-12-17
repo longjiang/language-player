@@ -38,6 +38,36 @@ describe('fetchReaderPage', () => {
     expect(page.text).toBe('# 陈情令\n\n正文');
   });
 
+  it('reads clean markdown and site navigation from the metadata envelope', async () => {
+    const fetchFn = stubFetch(new Response(JSON.stringify({
+      content: '# 标题\n\n正文',
+      format: 'markdown',
+      navigation: [{ level: 2, text: '个人办事', href: 'https://example.com/personal' }],
+    }), {
+      status: 200,
+      headers: { 'content-type': 'application/json; charset=utf-8' },
+    }));
+    const page = await fetchReaderPage('https://example.com/a', 'http://localhost:5001');
+    expect(fetchFn).toHaveBeenCalledWith(
+      'http://localhost:5001/proxy?url=https%3A%2F%2Fexample.com%2Fa&meta=1',
+    );
+    expect(page).toEqual({
+      text: '# 标题\n\n正文',
+      format: 'markdown',
+      navigation: [{ level: 2, text: '个人办事', href: 'https://example.com/personal' }],
+    });
+  });
+
+  it('rejects a malformed metadata envelope', async () => {
+    stubFetch(new Response(JSON.stringify({ format: 'markdown' }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    }));
+    await expect(
+      fetchReaderPage('https://example.com/a', 'http://localhost:5001'),
+    ).rejects.toMatchObject({ name: 'ReaderFetchError', reason: 'invalid_response' });
+  });
+
   it('carries the backend reason and upstream status on failure', async () => {
     stubFetch(new Response(JSON.stringify({ reason: 'blocked', status: 403 }), {
       status: 422,

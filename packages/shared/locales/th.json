@@ -1932,6 +1932,9 @@
         "this_month": "เดือนนี้",
         "this_year": "ปีนี้"
     },
+    "reader": {
+        "site_navigation": "การนำทางไซต์"
+    },
     "review": {
         "again": "อีกครั้ง",
         "again_hint": "ลืมไปหมดแล้ว",

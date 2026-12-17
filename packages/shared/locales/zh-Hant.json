@@ -1904,6 +1904,9 @@
         "this_month": "本月",
         "this_year": "今年"
     },
+    "reader": {
+        "site_navigation": "站點導航"
+    },
     "review": {
         "again": "重來",
         "answer_correct": "正確",

@@ -1932,6 +1932,9 @@
         "this_month": "Этот месяц",
         "this_year": "Этот год"
     },
+    "reader": {
+        "site_navigation": "Навигация по сайту"
+    },
     "review": {
         "again": "Снова",
         "again_hint": "Полностью забыл",

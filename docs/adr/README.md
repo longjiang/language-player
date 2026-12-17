@@ -82,3 +82,4 @@ Every ADR carries a Metadata block with **Date** and **Status** (`accepted`, `su
 | 0063 | [Every authenticated request acquires the session token through one primitive](0063-one-token-acquisition-primitive.md) | accepted | 2026-12-14 |
 | 0064 | [One shared SRS store per app shell, consumed by the header and pages](0064-shared-srs-store-at-app-shell.md) | accepted | 2026-12-16 |
 | 0065 | [Run Web Reader searches through Flask](0065-web-reader-search.md) | accepted | 2026-12-17 |
+| 0066 | [Clean fetched pages server-side with Trafilatura and a DeepSeek Fetch fallback](0066-reader-main-content-cleaning.md) | accepted | 2026-12-17 |

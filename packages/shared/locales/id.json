@@ -1932,6 +1932,9 @@
         "this_month": "Bulan ini",
         "this_year": "Tahun ini"
     },
+    "reader": {
+        "site_navigation": "Navigasi situs"
+    },
     "review": {
         "again": "Lagi",
         "again_hint": "Sepenuhnya lupa",

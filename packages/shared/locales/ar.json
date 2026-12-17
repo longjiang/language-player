@@ -1932,6 +1932,9 @@
         "this_month": "هذا الشهر",
         "this_year": "هذا العام"
     },
+    "reader": {
+        "site_navigation": "تنقل الموقع"
+    },
     "review": {
         "again": "مجددًا",
         "again_hint": "نسيت تمامًا",

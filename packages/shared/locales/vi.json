@@ -1932,6 +1932,9 @@
         "this_month": "Tháng này",
         "this_year": "Năm nay"
     },
+    "reader": {
+        "site_navigation": "Điều hướng trang web"
+    },
     "review": {
         "again": "Lại nữa",
         "again_hint": "Quên hoàn toàn",

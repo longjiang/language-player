@@ -16,7 +16,7 @@ import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { readerInput, searchReader, type ReaderResult } from '@langplayer/shared';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { extractTitle } from '@/lib/html-to-markdown';
-import { fetchReaderPage, readerPageMarkdown, readerErrorKey, getAppsSrcUrl } from '@langplayer/shared';
+import { fetchReaderPage, readerPageMarkdown, readerErrorKey, getAppsSrcUrl, type ReaderNavigationItem } from '@langplayer/shared';
 import { PaginatedReader } from '@/components/reader/PaginatedReader';
 import { ReaderAskAiSheet } from '@/components/reader/ReaderAskAiSheet';
 import { READER_ASK_AI_TEXT_PRESETS, type ReaderAiContent } from '@langplayer/utils';
@@ -70,6 +70,7 @@ export default function WebReaderScreen() {
   );
   const [text, setText] = useState('');
   const [title, setTitle] = useState('');
+  const [navigation, setNavigation] = useState<ReaderNavigationItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [initialAnchor, setInitialAnchor] = useState<string | null>(null);
@@ -117,6 +118,7 @@ export default function WebReaderScreen() {
 
   const tocSearch = useReaderTocSearch({
     blocks: pagination.blocks,
+    navigation,
     goToBlock: pagination.goToBlock,
     currentBlockIndex,
   });
@@ -132,6 +134,7 @@ export default function WebReaderScreen() {
     previousLanguage.current = l2Lang.code;
     setResults(null);
     setSearching(false);
+    setNavigation([]);
     requestSeq.current++;
     setLoading(false);
   }, [l2Lang.code]);
@@ -150,11 +153,12 @@ export default function WebReaderScreen() {
 
     try {
       // Fetch + convert through the shared reader pipeline (same as web).
-      // A markdown response is already converted by the backend's reader-service
-      // fallback; an unreadable page throws instead of showing a blank reader
-      // (ADR-0052).
+      // The backend returns cleaned markdown (Trafilatura or a hosted reader
+      // fallback); an unreadable page throws instead of showing a blank reader
+      // (ADR-0052, ADR-0066).
       const page = await fetchReaderPage(targetUrl, PYTHON_API_URL);
       if (seq !== requestSeq.current) return;
+      setNavigation(page.navigation ?? []);
       const tFetch = Date.now();
       log(`[WebReader] ⏱️ fetch ${tFetch - t0}ms bytes=${page.text.length} format=${page.format} url=${targetUrl}`);
       const md = readerPageMarkdown(page, targetUrl);
@@ -477,6 +481,7 @@ export default function WebReaderScreen() {
       {/* ── Heading TOC + Search modals (web reader; SPEC-087 §8) ── */}
       <ReaderTocSearchOverlays
         headings={tocSearch.headings}
+        siteNavigation={tocSearch.navigation}
         tocOpen={tocSearch.tocOpen}
         onTocClose={() => tocSearch.setTocOpen(false)}
         onTocSelect={tocSearch.handleTocSelect}

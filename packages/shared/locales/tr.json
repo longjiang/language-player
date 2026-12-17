@@ -1932,6 +1932,9 @@
         "this_month": "Bu ay",
         "this_year": "Bu yıl"
     },
+    "reader": {
+        "site_navigation": "Site gezinme"
+    },
     "review": {
         "again": "Tekrar",
         "again_hint": "Tamamen unuttum",

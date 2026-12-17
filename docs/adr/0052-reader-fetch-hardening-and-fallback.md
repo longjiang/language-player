@@ -1,6 +1,6 @@
 # ADR-0052 — The reader fetches pages through a hardened `/proxy` with a reader-service fallback
 
-**Status:** Accepted (2026-11-16)
+**Status:** Accepted (2026-11-16); amended by [ADR-0066](0066-reader-main-content-cleaning.md) (2026-12-17)
 **See also:**
 - [SPEC-087: Paginated Reader](../specs/087-paginated-reader.md) — §2 defines the shared fetch → markdown pipeline this ADR hardens
 - [SPEC-031: Web Reader Reading Suggestions](../specs/031-reading-suggestions.md) — the curated-link verification rule that named the old `LanguagePlayer/1.0` UA
@@ -69,16 +69,20 @@ rendering reader service.**
    signal only counts when the response is an error or the page has almost no
    visible text, so an article *about* captchas still reads). A blocked page is
    never returned as a 200 body.
-4. **Retry blocked pages through Jina Reader** (`https://r.jina.ai/<url>`,
-   configurable with `READER_FALLBACK_URL`, disabled with
-   `READER_FALLBACK=0`). The service renders the page from its own network and
-   returns markdown. Because the service can itself be blocked, its result is
-   checked for a challenge title too; if it is blocked or empty, the reader
-   gets the original `blocked` error rather than a challenge image.
+4. **Retry blocked or unextractable pages through hosted readers**
+   (ADR-0066): DeepSeek Fetch first, then Jina Reader
+   (`https://r.jina.ai/<url>`, configurable with `READER_FALLBACK_URL`). Both
+   services render/fetch from their own network and return markdown; their
+   results are checked for challenge titles and empty/short output. If all
+   providers fail for a blocked page, the reader gets the original `blocked`
+   error rather than a challenge image. Direct HTML is cleaned server-side
+   with Trafilatura before this step.
 5. **Markdown is signalled by the response content type.**
-   `/proxy` returns `text/html` (direct) or `text/markdown; charset=utf-8`
-   (fallback). `Content-Type` is CORS-safelisted, so no custom header needs
-   exposing. `fetchReaderPage()` returns `{ text, format }`; both clients pass
+   `/proxy` returns `text/html` (raw direct fallback) or
+   `text/markdown; charset=utf-8` (Trafilatura-cleaned direct pages or hosted
+   fallback). `Content-Type` is CORS-safelisted, so no custom header needs
+   exposing. `fetchReaderPage()` returns `{ text, format, navigation? }` via
+   the optional `meta=1` JSON envelope; both clients pass
    the result through the shared `readerPageMarkdown()`, which passes markdown
    through and runs the HTML converter otherwise.
 6. **An unreadable page is an error, never a blank reader.** Empty markdown

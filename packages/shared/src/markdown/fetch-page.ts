@@ -19,10 +19,21 @@ import { htmlToMarkdown } from './html-to-markdown';
 
 export type ReaderPageFormat = 'html' | 'markdown';
 
+/** One site-navigation heading extracted from the raw HTML before cleanup. */
+export interface ReaderNavigationItem {
+  /** Original heading level (1–6); used for nesting/indent. */
+  level: number;
+  text: string;
+  /** Absolute link target when the heading (or its wrapper) is a link. */
+  href?: string;
+}
+
 export interface ReaderPage {
   /** Raw response text — HTML, or markdown when `format === 'markdown'`. */
   text: string;
   format: ReaderPageFormat;
+  /** Removed site-navigation headings, kept separately from article content. */
+  navigation?: ReaderNavigationItem[];
 }
 
 /**
@@ -46,7 +57,7 @@ export class ReaderFetchError extends Error {
 /** Fetch a remote web page through the Flask `/proxy` endpoint.
  *  `apiBase` is the app's `PYTHON_API_URL`. */
 export async function fetchReaderPage(url: string, apiBase: string): Promise<ReaderPage> {
-  const res = await fetch(`${apiBase}/proxy?url=${encodeURIComponent(url)}`);
+  const res = await fetch(`${apiBase}/proxy?url=${encodeURIComponent(url)}&meta=1`);
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as
       | { reason?: unknown; status?: unknown }
@@ -56,6 +67,32 @@ export async function fetchReaderPage(url: string, apiBase: string): Promise<Rea
     throw new ReaderFetchError(`HTTP ${res.status}`, upstream, reason);
   }
   const contentType = (res.headers.get('content-type') || '').toLowerCase();
+  if (contentType.includes('application/json')) {
+    const data = (await res.json()) as {
+      content?: unknown;
+      format?: unknown;
+      navigation?: unknown;
+    };
+    if (
+      typeof data?.content !== 'string'
+      || (data.format !== 'html' && data.format !== 'markdown')
+    ) {
+      throw new ReaderFetchError('Invalid reader response', res.status, 'invalid_response');
+    }
+    const navigation = Array.isArray(data.navigation)
+      ? data.navigation.filter((item): item is ReaderNavigationItem => (
+          Boolean(item)
+          && typeof item === 'object'
+          && typeof (item as ReaderNavigationItem).level === 'number'
+          && typeof (item as ReaderNavigationItem).text === 'string'
+        )).map((item) => ({
+          level: item.level,
+          text: item.text,
+          ...(typeof item.href === 'string' ? { href: item.href } : {}),
+        }))
+      : [];
+    return { text: data.content, format: data.format, navigation };
+  }
   return {
     text: await res.text(),
     format: contentType.includes('markdown') ? 'markdown' : 'html',
@@ -65,10 +102,10 @@ export async function fetchReaderPage(url: string, apiBase: string): Promise<Rea
 /**
  * Turn a fetched page into the markdown the reader parses.
  *
- * HTML goes through the shared converter; a markdown response is passed
- * through untouched (converting it as HTML would destroy it). A page with no
- * readable text throws instead of rendering an empty reader (the silent
- * failure this replaced — ADR-0052).
+ * HTML goes through the shared converter; a markdown response (server-side
+ * Trafilatura cleaning or a hosted fallback) is passed through untouched
+ * (converting it as HTML would destroy it). A page with no readable text
+ * throws instead of rendering an empty reader (ADR-0052, ADR-0066).
  */
 export function readerPageMarkdown(page: ReaderPage, url: string): string {
   const md = page.format === 'markdown' ? page.text : htmlToMarkdown(page.text, url);

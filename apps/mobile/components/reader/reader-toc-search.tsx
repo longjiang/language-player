@@ -7,6 +7,7 @@ import { X } from 'lucide-react-native';
 import { ReaderHeadingToc, extractHeadings, type ReaderHeading } from '@/components/reader/ReaderHeadingToc';
 import { EpubSearchPanel } from '@/components/reader/EpubSearchPanel';
 import type { ContentBlock } from '@/lib/parse-markdown';
+import type { ReaderNavigationItem } from '@langplayer/shared';
 
 /** Active search-match highlight (block + char range). */
 export interface ReaderHighlight {
@@ -18,6 +19,8 @@ export interface ReaderHighlight {
 interface UseReaderTocSearchArgs {
   /** The reader's block stream. */
   blocks: ContentBlock[] | null;
+  /** Site-navigation headings removed from the cleaned article content. */
+  navigation?: ReaderNavigationItem[];
   /** Jump the reader straight to a global block index. */
   goToBlock: (blockIndex: number) => void;
   /** Current global block index (first text block on the visible page). */
@@ -25,7 +28,7 @@ interface UseReaderTocSearchArgs {
 }
 
 /** Heading TOC + search state and handlers, shared by the notes and web readers. */
-export function useReaderTocSearch({ blocks, goToBlock, currentBlockIndex }: UseReaderTocSearchArgs) {
+export function useReaderTocSearch({ blocks, navigation, goToBlock, currentBlockIndex }: UseReaderTocSearchArgs) {
   const headings = useMemo(() => extractHeadings(blocks), [blocks]);
   const [tocOpen, setTocOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -57,6 +60,7 @@ export function useReaderTocSearch({ blocks, goToBlock, currentBlockIndex }: Use
 
   return {
     headings,
+    navigation,
     tocOpen,
     setTocOpen,
     searchOpen,
@@ -75,6 +79,7 @@ export function useReaderTocSearch({ blocks, goToBlock, currentBlockIndex }: Use
 
 interface ReaderTocSearchOverlaysProps {
   headings: ReaderHeading[];
+  siteNavigation?: ReaderNavigationItem[];
   tocOpen: boolean;
   onTocClose: () => void;
   onTocSelect: (heading: ReaderHeading) => void;
@@ -93,6 +98,7 @@ interface ReaderTocSearchOverlaysProps {
 /** Renders the TOC + Search modals for the notes/web readers (native parity). */
 export function ReaderTocSearchOverlays({
   headings,
+  siteNavigation,
   tocOpen,
   onTocClose,
   onTocSelect,
@@ -108,7 +114,7 @@ export function ReaderTocSearchOverlays({
   return (
     <>
       {/* ── TOC modal (heading-derived, nested) ── */}
-      {headings.length > 0 && (
+      {(headings.length > 0 || (siteNavigation?.length ?? 0) > 0) && (
         <Modal
           visible={tocOpen}
           transparent
@@ -129,7 +135,13 @@ export function ReaderTocSearchOverlays({
                   <X size={18} color={ICON_MUTED} />
                 </Pressable>
               </View>
-              <ReaderHeadingToc headings={headings} activeIndex={activeIndex} onSelect={onTocSelect} />
+              <ReaderHeadingToc
+                headings={headings}
+                activeIndex={activeIndex}
+                onSelect={onTocSelect}
+                siteNavigation={siteNavigation}
+                navigationLabel={t('reader.site_navigation')}
+              />
             </View>
           </View>
         </Modal>

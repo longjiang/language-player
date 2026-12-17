@@ -1932,6 +1932,9 @@
         "this_month": "이번 달",
         "this_year": "올해"
     },
+    "reader": {
+        "site_navigation": "사이트 내비게이션"
+    },
     "review": {
         "again": "다시",
         "again_hint": "완전히 잊어버림",

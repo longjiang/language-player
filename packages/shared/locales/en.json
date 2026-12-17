@@ -1980,6 +1980,9 @@
         "this_month": "This month",
         "this_year": "This year"
     },
+    "reader": {
+        "site_navigation": "Site navigation"
+    },
     "review": {
         "again": "Again",
         "again_hint": "Forgot entirely",

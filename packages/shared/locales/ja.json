@@ -1932,6 +1932,9 @@
         "this_month": "今月",
         "this_year": "今年"
     },
+    "reader": {
+        "site_navigation": "サイトナビゲーション"
+    },
     "review": {
         "again": "もう一度",
         "again_hint": "完全に忘れた",

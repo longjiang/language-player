@@ -1,6 +1,7 @@
 import React from 'react';
-import { View, Text, Pressable, ScrollView } from 'react-native';
+import { View, Text, Pressable, ScrollView, Linking } from 'react-native';
 import type { ContentBlock } from '@/lib/parse-markdown';
+import type { ReaderNavigationItem } from '@langplayer/shared';
 
 /** One heading entry in the reader TOC — a heading text block's stream index. */
 export interface ReaderHeading {
@@ -30,6 +31,10 @@ interface ReaderHeadingTocProps {
   activeIndex?: number | null;
   /** Navigate to a heading's block. */
   onSelect: (heading: ReaderHeading) => void;
+  /** Site-navigation headings removed from the cleaned article content. */
+  siteNavigation?: ReaderNavigationItem[];
+  /** Localized label for the site-navigation section. */
+  navigationLabel?: string;
 }
 
 /**
@@ -39,7 +44,13 @@ interface ReaderHeadingTocProps {
  * highlighted, together with its ancestor headings, mirroring the EPUB chapter
  * tree's active-entry behaviour.
  */
-export function ReaderHeadingToc({ headings, activeIndex, onSelect }: ReaderHeadingTocProps) {
+export function ReaderHeadingToc({
+  headings,
+  activeIndex,
+  onSelect,
+  siteNavigation,
+  navigationLabel,
+}: ReaderHeadingTocProps) {
   // Active section: the last heading at or before the reader's block.
   let current = -1;
   for (let i = 0; i < headings.length; i++) {
@@ -86,6 +97,30 @@ export function ReaderHeadingToc({ headings, activeIndex, onSelect }: ReaderHead
           </Pressable>
         );
       })}
+      {siteNavigation && siteNavigation.length > 0 && (
+        <View className="mt-2 border-t border-border pt-2">
+          <Text className="px-3 pb-1 pt-2 text-xs font-semibold uppercase text-muted-foreground">
+            {navigationLabel}
+          </Text>
+          {siteNavigation.map((item, i) => (
+            <Pressable
+              key={`${item.text}-${i}`}
+              onPress={item.href ? () => { void Linking.openURL(item.href!); } : undefined}
+              disabled={!item.href}
+              className="px-3 py-1.5 active:bg-muted"
+              style={{ paddingLeft: 12 + Math.max(0, Math.min(5, item.level - 1)) * 16 }}
+              accessibilityRole={item.href ? 'link' : 'text'}
+            >
+              <Text
+                numberOfLines={2}
+                className={item.href ? 'text-sm text-primary' : 'text-sm text-foreground'}
+              >
+                {item.text}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
     </ScrollView>
   );
 }
