@@ -66,7 +66,8 @@ beside the section title). They sit in two columns from the `md`
 breakpoint (portrait iPad and up) and one column below it. If either list is
 empty, the remaining list takes a single full-width column. After a search the
 columns are replaced by the ranked results; clearing the field returns to the
-columns.
+columns. Search results whose URL is already in the active language's visited
+sites are dimmed.
 
 Opening a page switches to the immersive reading view used by the ebook/image
 readers: the app header and bottom bar are hidden by default, with a dimmed

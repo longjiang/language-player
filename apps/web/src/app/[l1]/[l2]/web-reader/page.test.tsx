@@ -186,3 +186,25 @@ it('shows recent searches and clears only that list', async () => {
   expect(localStorage.getItem('lp:web-reader:recent-searches:v1:es')).toBe('[]');
   expect(screen.queryByText('title.recent_searches')).toBeNull();
 });
+
+it('dims search results whose URLs are already in visited sites', async () => {
+  const visitedUrl = 'https://example.org/visited';
+  const freshUrl = 'https://example.org/fresh';
+  localStorage.setItem('lp:web-reader:visited-sites:v2:es', JSON.stringify([
+    { url: visitedUrl, title: 'Visited', visitedAt: 1 },
+  ]));
+  send.mockResolvedValue({
+    ok: true, status: 200,
+    json: async () => ({ results: [
+      { url: visitedUrl, site: 'example.org', title: 'Visited article' },
+      { url: freshUrl, site: 'example.org', title: 'Fresh article' },
+    ] }),
+  });
+  render(<WebReaderPage />);
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'news' } });
+  fireEvent.click(screen.getByText('action.search'));
+  const visited = await screen.findByRole('button', { name: /example.org Visited article/ });
+  const fresh = await screen.findByRole('button', { name: /example.org Fresh article/ });
+  expect(visited.className).toContain('opacity-60');
+  expect(fresh.className).not.toContain('opacity-60');
+});

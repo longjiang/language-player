@@ -702,13 +702,17 @@ export default function WebReaderPage() {
               <p className="py-8 text-center text-muted-foreground">{t('msg.no_results')}</p>
             ) : (
               <ul className="space-y-3">
-                {results.map(item => (
-                  <li key={item.url}>
-                    <button
-                      type="button"
-                      onClick={() => void handleLoad(item.url)}
-                      className="flex w-full items-center gap-4 rounded-xl border border-border bg-card p-4 text-start transition-colors hover:border-primary/50 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-primary"
-                    >
+                {results.map(item => {
+                  const alreadyVisited = visitedSites.some(site => site.url === item.url);
+                  return (
+                    <li key={item.url}>
+                      <button
+                        type="button"
+                        onClick={() => void handleLoad(item.url)}
+                        className={`flex w-full items-center gap-4 rounded-xl border border-border bg-card p-4 text-start transition-colors hover:border-primary/50 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-primary ${
+                          alreadyVisited ? 'opacity-60' : ''
+                        }`}
+                      >
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-2 text-xs text-muted-foreground">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -723,9 +727,10 @@ export default function WebReaderPage() {
                         <img alt="" loading="lazy" referrerPolicy="no-referrer" src={item.thumbnail} onError={e => { e.currentTarget.hidden = true; }}
                           className="size-20 shrink-0 rounded-lg object-cover sm:h-24 sm:w-32" />
                       )}
-                    </button>
-                  </li>
-                ))}
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
