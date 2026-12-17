@@ -23,7 +23,10 @@ export function LanguageSwitcher() {
   const [open, setOpen] = useState(false);
 
   function handleConfirm(newL1: string, newL2: string) {
-    const target = pickRedirectTarget(pathname) ?? 'explore';
+    // Content pages fall back to the dashboard; a universal page (Explore,
+    // Saved Words, …) keeps the learner on that page for the new pair
+    // (SPEC-146 § Entry points 3 and 7).
+    const target = pickRedirectTarget(pathname) ?? 'dashboard';
     // An L2 with no level gets asked once, on the way in: the level drives the
     // video filter, hard-word highlighting and review ordering, so switching
     // into a language without one would silently fall back to defaults.

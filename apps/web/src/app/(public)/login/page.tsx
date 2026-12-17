@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { useT } from '@/hooks/use-t';
 import { Button } from '@/components/ui/button';
 import { AlertCircle, Loader2 } from 'lucide-react';
-import { getExploreUrl } from '@/lib/last-language-pair';
+import { getDashboardUrl } from '@/lib/last-language-pair';
 import { getUserSettings } from '@langplayer/api-client';
 
 export function LoginForm() {
@@ -63,10 +63,10 @@ export function LoginForm() {
             const res = token ? await getUserSettings(token) : null;
             const pair = res?.settings_v2?.languagePair;
             target = pair?.l1 && pair?.l2
-              ? `/${pair.l1}/${pair.l2}/explore`
-              : getExploreUrl();
+              ? `/${pair.l1}/${pair.l2}/dashboard`
+              : getDashboardUrl();
           } catch {
-            target = getExploreUrl();
+            target = getDashboardUrl();
           }
         }
         router.push(target);

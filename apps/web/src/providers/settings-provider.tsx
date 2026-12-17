@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, type ReactNode } from 'react';
 import { useSettings } from '@/hooks/use-settings';
-import type { SettingsV2, TokenizedTextSettings, DisplaySettings, PlaybackSettings, ReviewSettings, SearchSettings, L2Settings } from '@langplayer/shared';
+import type { SettingsV2, TokenizedTextSettings, DisplaySettings, PlaybackSettings, ReviewSettings, SearchSettings, L2Settings, DashboardSettings } from '@langplayer/shared';
 
 interface SettingsContextValue extends Pick<ReturnType<typeof useSettings>, 'promoDismissals' | 'updatePromoDismissals'> {
   settings: SettingsV2;
@@ -19,6 +19,9 @@ interface SettingsContextValue extends Pick<ReturnType<typeof useSettings>, 'pro
   updateReview: (patch: Partial<ReviewSettings>) => void;
   search: SearchSettings;
   updateSearch: (patch: Partial<SearchSettings>) => void;
+
+  dashboard: DashboardSettings;
+  updateDashboardWidget: (widgetId: string, enabled: boolean) => void;
 
   getL2: (code: string) => L2Settings;
   updateL2: (code: string, patch: Partial<L2Settings>) => void;

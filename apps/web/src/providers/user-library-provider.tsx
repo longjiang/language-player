@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -26,6 +27,11 @@ interface UserLibraryContextValue {
   /** True once the current L2's likes/playlists have been fetched (or failed). */
   loaded: boolean;
   isSignedIn: boolean;
+  /** Per-section read errors. A failed read is never presented as an empty list. */
+  likesError: string | null;
+  playlistsError: string | null;
+  /** Re-read likes and playlists for the current L2 (SPEC-146 refresh). */
+  refresh: () => void;
   getLikedVideos: (l2Code: string) => LikedVideo[];
   isLiked: (l2Code: string, video: LikeTarget) => boolean;
   likeVideo: (video: LikeTarget) => Promise<boolean>;
@@ -78,6 +84,15 @@ export function UserLibraryProvider({ children }: { children: ReactNode }) {
   const [likesByL2, setLikesByL2] = useState<Record<string, LikedVideo[]>>({});
   const [playlistsByL2, setPlaylistsByL2] = useState<Record<string, Playlist[]>>({});
   const [loaded, setLoaded] = useState(false);
+  const [likesError, setLikesError] = useState<string | null>(null);
+  const [playlistsError, setPlaylistsError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const loadedL2Ref = useRef<string | null>(null);
+  const loadedUserRef = useRef<string | null>(null);
+
+  const refresh = useCallback(() => {
+    setReloadKey((key) => key + 1);
+  }, []);
 
   // Hydrate on auth/L2 change.
   useEffect(() => {
@@ -85,40 +100,65 @@ export function UserLibraryProvider({ children }: { children: ReactNode }) {
     if (!userId) {
       setLikesByL2({});
       setPlaylistsByL2({});
+      setLikesError(null);
+      setPlaylistsError(null);
+      loadedL2Ref.current = null;
+      loadedUserRef.current = null;
       setLoaded(true);
       return;
     }
 
     let cancelled = false;
-    setLoaded(false);
+    if (loadedUserRef.current !== userId) {
+      // A different account must never inherit the previous account's likes or
+      // playlists while this request is in flight.
+      setLikesByL2({});
+      setPlaylistsByL2({});
+      loadedL2Ref.current = null;
+      setLoaded(false);
+      loadedUserRef.current = userId;
+    }
+    // A refresh of the same L2 keeps the previous content visible instead of
+    // flashing a skeleton; a new L2/user starts unloaded until its answer lands.
+    if (loadedL2Ref.current !== l2Code) setLoaded(false);
 
     (async () => {
-      try {
-        const [likesRes, playlistsRes] = await Promise.all([
-          api.getLikes(),
-          api.getPlaylists(l2Code),
-        ]);
-        if (cancelled) return;
+      const [likesResult, playlistsResult] = await Promise.allSettled([
+        api.getLikes(),
+        api.getPlaylists(l2Code),
+      ]);
+      if (cancelled) return;
 
+      if (likesResult.status === 'fulfilled') {
         setLikesByL2((prev) => ({
           ...prev,
-          [l2Code]: (likesRes.likes ?? []).filter(
+          [l2Code]: (likesResult.value.likes ?? []).filter(
             (like) => like.l2Code === l2Code || like.l2 === l2Code,
           ),
         }));
+        setLikesError(null);
+      } else {
+        logwarn('[LP Web] Failed to load liked videos:', likesResult.reason);
+        setLikesError(likesResult.reason instanceof Error ? likesResult.reason.message : 'Failed to load liked videos');
+      }
+
+      if (playlistsResult.status === 'fulfilled') {
         setPlaylistsByL2((prev) => ({
           ...prev,
-          [l2Code]: (playlistsRes.playlists ?? []).map(normalizePlaylist),
+          [l2Code]: (playlistsResult.value.playlists ?? []).map(normalizePlaylist),
         }));
-      } catch (err) {
-        logwarn('[LP Web] Failed to load likes/playlists:', err);
-      } finally {
-        if (!cancelled) setLoaded(true);
+        setPlaylistsError(null);
+      } else {
+        logwarn('[LP Web] Failed to load playlists:', playlistsResult.reason);
+        setPlaylistsError(playlistsResult.reason instanceof Error ? playlistsResult.reason.message : 'Failed to load playlists');
       }
+
+      loadedL2Ref.current = l2Code;
+      setLoaded(true);
     })();
 
     return () => { cancelled = true; };
-  }, [api, l2Code, status, userId]);
+  }, [api, l2Code, reloadKey, status, userId]);
 
   const getLikedVideos = useCallback((code: string): LikedVideo[] => {
     return [...(likesByL2[code] ?? [])].sort((a, b) =>
@@ -305,6 +345,9 @@ export function UserLibraryProvider({ children }: { children: ReactNode }) {
   const value = useMemo<UserLibraryContextValue>(() => ({
     loaded,
     isSignedIn,
+    likesError,
+    playlistsError,
+    refresh,
     getLikedVideos,
     isLiked,
     likeVideo,
@@ -321,6 +364,9 @@ export function UserLibraryProvider({ children }: { children: ReactNode }) {
   }), [
     loaded,
     isSignedIn,
+    likesError,
+    playlistsError,
+    refresh,
     getLikedVideos,
     isLiked,
     likeVideo,

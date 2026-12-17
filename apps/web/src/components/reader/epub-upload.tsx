@@ -60,6 +60,10 @@ interface EpubUploadProps {
   compact?: boolean;
   /** Book-card-sized dashed tile rendered inline in the bookshelf grid. */
   slot?: boolean;
+  /** Override the picker button label (the dashboard says "Upload"). */
+  buttonLabelKey?: string;
+  /** Short horizontal drop zone for a fixed-footprint dashboard widget. */
+  dense?: boolean;
 }
 
 export function EpubUpload({
@@ -67,6 +71,8 @@ export function EpubUpload({
   error,
   compact = false,
   slot = false,
+  buttonLabelKey = 'action.browse',
+  dense = false,
 }: EpubUploadProps) {
   const t = useT();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -163,6 +169,54 @@ export function EpubUpload({
     />
   );
 
+  if (dense) {
+    return (
+      <div className="flex min-h-0 w-full flex-1 flex-col items-center justify-center gap-1">
+        <div
+          role="button"
+          tabIndex={0}
+          aria-label={t('msg.drop_epub_here')}
+          onDrop={handleDrop}
+          onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+          onDragLeave={() => setDragOver(false)}
+          onClick={() => fileInputRef.current?.click()}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              fileInputRef.current?.click();
+            }
+          }}
+          className={`
+            flex h-full min-h-11 w-full flex-1 cursor-pointer flex-wrap items-center justify-center gap-2 rounded-lg border-2 border-dashed px-2.5 py-1.5 text-center transition-all
+            focus:outline-none focus-visible:ring-2 focus-visible:ring-primary
+            ${dragOver ? 'border-primary bg-primary/5' : 'border-muted-foreground/30'}
+          `}
+        >
+          <Upload aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground/60" />
+          <p className="line-clamp-2 min-w-0 flex-1 text-start text-[11px] leading-snug text-muted-foreground">
+            {t('msg.drop_epub_here')}
+          </p>
+          <Button
+            variant="outline"
+            size="xs"
+            className="min-h-8 shrink-0"
+            onClick={(e) => {
+              e.stopPropagation();
+              fileInputRef.current?.click();
+            }}
+          >
+            <FileText className="h-3.5 w-3.5" />
+            {t(buttonLabelKey)}
+          </Button>
+          {input}
+        </div>
+        {error && (
+          <p className="line-clamp-2 w-full text-start text-[10px] leading-snug text-destructive">{error}</p>
+        )}
+      </div>
+    );
+  }
+
   if (slot) {
     return (
       <div className="flex h-full flex-col items-start gap-2 p-2">
@@ -199,7 +253,7 @@ export function EpubUpload({
             }}
           >
             <FileText className="mr-1.5 h-4 w-4" />
-            {t('action.browse')}
+            {t(buttonLabelKey)}
           </Button>
           {input}
           {error && (
@@ -235,7 +289,7 @@ export function EpubUpload({
           onClick={() => fileInputRef.current?.click()}
         >
           <FileText className="mr-1.5 h-4 w-4" />
-          {t('action.browse')}
+          {t(buttonLabelKey)}
         </Button>
         {input}
         {error && (

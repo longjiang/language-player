@@ -7,7 +7,7 @@ import { useSubscriptionContext } from '@/providers/subscription-provider';
 import { useT } from '@/hooks/use-t';
 import { SETTINGS_SEARCH_KEYS } from '@langplayer/shared';
 import { SearchBar } from '@/components/settings/SearchBar';
-import { Palette, Play, Mic, Repeat, Search, ChevronRight } from 'lucide-react';
+import { LayoutDashboard, Palette, Play, Mic, Repeat, Search, ChevronRight } from 'lucide-react';
 import type { SettingsCategory } from '@/components/settings/settings-categories';
 
 interface SettingsRow {
@@ -68,6 +68,12 @@ export function SettingsList({
     {
       title: t('setting.appearance'),
       rows: [
+        {
+          key: 'dashboard',
+          icon: LayoutDashboard,
+          title: t('title.dashboard'),
+          subtitle: t('dashboard.settings_subtitle'),
+        },
         { key: 'display', icon: Palette, title: t('title.display'), subtitle: t(`setting.${display.theme}`) },
         {
           key: 'playback',

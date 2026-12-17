@@ -5,6 +5,7 @@
  * i18n title key.
  */
 export const SETTINGS_CATEGORIES = [
+  'dashboard',
   'display',
   'playback',
   'speech',
@@ -20,6 +21,7 @@ export function isSettingsCategory(value: string | null | undefined): value is S
 
 /** i18n key for a category's title (also the detail pane's heading). */
 export const SETTINGS_TITLE_KEYS: Record<SettingsCategory, string> = {
+  dashboard: 'title.dashboard',
   display: 'title.display',
   playback: 'title.playback',
   speech: 'title.speech',

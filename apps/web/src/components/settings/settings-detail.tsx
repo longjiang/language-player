@@ -5,6 +5,7 @@ import { PlaybackSettings } from '@/components/settings/playback-settings';
 import { SpeechSettings } from '@/components/settings/speech-settings';
 import { ReviewSettings } from '@/components/settings/review-settings';
 import { SearchSettings } from '@/components/settings/search-settings';
+import { DashboardSettings } from '@/components/settings/dashboard-settings';
 import type { SettingsCategory } from '@/components/settings/settings-categories';
 
 /**
@@ -13,6 +14,8 @@ import type { SettingsCategory } from '@/components/settings/settings-categories
  */
 export function SettingsDetail({ category }: { category: SettingsCategory | null }) {
   switch (category) {
+    case 'dashboard':
+      return <DashboardSettings />;
     case 'display':
       return <DisplaySettings />;
     case 'playback':

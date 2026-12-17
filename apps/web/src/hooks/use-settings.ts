@@ -16,6 +16,8 @@ import {
   normalizeSettingsV2,
   applyLegacySeed,
   hasLegacySeedValues,
+  mergeDashboardSettings,
+  setDashboardWidgetPreference,
   L2_DEFAULTS,
 } from '@langplayer/shared';
 import type {
@@ -134,6 +136,10 @@ export function useSettings() {
       }
     }, SYNC_DEBOUNCE_MS);
   }, [session, putUserSettings]);
+  // Hydrate must not re-run merely because auth/session identity changed the
+  // persist callback; the latest callback is kept here for the merge push.
+  const persistRef = useRef(persist);
+  persistRef.current = persist;
 
   // ── Migrate from legacy keys ──
   // Returns null when no legacy keys exist: an empty local store must NOT be
@@ -251,7 +257,15 @@ export function useSettings() {
         theme: incoming.display.theme,
       });
       setSettings((prev) =>
-        isNewerSettings(incoming, prev) ? incoming : prev,
+        isNewerSettings(incoming, prev)
+          ? {
+              ...incoming,
+              // A tab writing with a newer top-level ts may still hold a stale
+              // dashboard map. Merge per widget so an unrelated change cannot
+              // undo a switch made here.
+              dashboard: mergeDashboardSettings(prev.dashboard, incoming.dashboard),
+            }
+          : prev,
       );
     };
     window.addEventListener('storage', onStorage);
@@ -320,6 +334,13 @@ export function useSettings() {
             ...cloud,
             v: 2 as const,
             ts: cloud.ts,
+            // Per-widget merge: a newer blob from another device must not wipe
+            // a newly switched widget merely because its overall timestamp is
+            // newer for an unrelated setting.
+            dashboard: mergeDashboardSettings(
+              prev.dashboard,
+              normalizeSettingsV2(cloud).dashboard,
+            ),
           });
           log('[settings] hydrate APPLY cloud', {
             cloudTs: cloud.ts,
@@ -333,6 +354,15 @@ export function useSettings() {
             review: merged.review,
           });
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(merged)); } catch {}
+          // If this device holds a dashboard switch newer than the cloud map,
+          // push the merged blob back so the other device receives it too.
+          if (
+            JSON.stringify(merged.dashboard) !==
+            JSON.stringify(normalizeSettingsV2(cloud).dashboard)
+          ) {
+            log('[settings] dashboard merge kept a newer local switch — syncing merged blob');
+            persistRef.current(merged);
+          }
           return merged;
         });
         setCloudHydrated(true);
@@ -415,6 +445,21 @@ export function useSettings() {
         ...prev,
         ts: new Date().toISOString(),
         search: { ...prev.search, ...patch },
+      };
+      persist(next);
+      return next;
+    });
+  }, [persist]);
+
+  /** SPEC-146 — switch one dashboard widget. The map is global; its timestamp
+   *  is per widget so a stale cross-device blob cannot erase a newer choice. */
+  const updateDashboardWidget = useCallback((widgetId: string, enabled: boolean) => {
+    setSettings((prev) => {
+      const now = new Date().toISOString();
+      const next: SettingsV2 = {
+        ...prev,
+        ts: now,
+        dashboard: setDashboardWidgetPreference(prev.dashboard, widgetId, enabled, now),
       };
       persist(next);
       return next;
@@ -511,6 +556,9 @@ export function useSettings() {
     search: settings.search,
     updateSearch,
     cloudHydrated,
+
+    dashboard: settings.dashboard,
+    updateDashboardWidget,
 
     promoDismissals: settings.promoDismissals ?? {},
     updatePromoDismissals,

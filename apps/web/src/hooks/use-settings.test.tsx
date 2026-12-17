@@ -152,3 +152,85 @@ describe('authenticated settings restore and save', () => {
     }));
   });
 });
+
+describe('dashboard widget visibility (SPEC-146)', () => {
+  it('loads every widget on from an older blob with no dashboard section', async () => {
+    const legacy = makeSettings('2026-12-17T00:00:00.000Z');
+    delete (legacy as Partial<SettingsV2>).dashboard;
+    localStorage.setItem('lp_settings', JSON.stringify(legacy));
+    const { result } = renderHook(useSettings);
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    expect(result.current.dashboard).toEqual({ widgets: {}, updatedAt: {} });
+    expect(result.current.settings.dashboard.widgets.review).toBeUndefined();
+  });
+
+  it('persists a switched-off widget locally and sends it through SettingsV2 sync', async () => {
+    mockApi.signedIn = true;
+    const { result } = renderHook(useSettings);
+    await waitFor(() => expect(result.current.cloudHydrated).toBe(true));
+    vi.useFakeTimers();
+
+    act(() => result.current.updateDashboardWidget('review', false));
+
+    expect(result.current.dashboard.widgets.review).toBe(false);
+    expect(result.current.dashboard.updatedAt.review).toBeTruthy();
+    const stored = JSON.parse(localStorage.getItem('lp_settings') ?? '{}');
+    expect(stored.dashboard.widgets.review).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(mockApi.putUserSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        settings_v2: expect.objectContaining({
+          dashboard: expect.objectContaining({
+            widgets: expect.objectContaining({ review: false }),
+          }),
+        }),
+      }),
+    );
+  });
+
+  it('keeps a newer local dashboard switch when a newer cloud blob omits it', async () => {
+    mockApi.signedIn = true;
+    const local = makeSettings('2026-12-17T00:00:00.000Z');
+    local.dashboard = {
+      widgets: { review: false },
+      updatedAt: { review: '2026-12-17T02:00:00.000Z' },
+    };
+    localStorage.setItem('lp_settings', JSON.stringify(local));
+
+    // A newer write from another device changed a theme but has an old/empty
+    // dashboard map. Applying it must not erase the switch made here.
+    const cloud = makeSettings('2026-12-17T03:00:00.000Z', 'light');
+    cloud.dashboard = { widgets: {}, updatedAt: {} };
+    mockApi.getUserSettings.mockResolvedValueOnce({ settings_v2: cloud });
+
+    const { result } = renderHook(useSettings);
+    await waitFor(() => expect(result.current.cloudHydrated).toBe(true));
+    expect(result.current.display.theme).toBe('light');
+    expect(result.current.dashboard.widgets.review).toBe(false);
+    expect(JSON.parse(localStorage.getItem('lp_settings') ?? '{}').dashboard.widgets.review).toBe(false);
+  });
+
+  it('adopts a newer remote dashboard switch and keeps unrelated unknown ids', async () => {
+    mockApi.signedIn = true;
+    const local = makeSettings('2026-12-17T00:00:00.000Z');
+    local.dashboard = {
+      widgets: { review: false, 'future-widget': true },
+      updatedAt: { review: '2026-12-17T01:00:00.000Z' },
+    };
+    localStorage.setItem('lp_settings', JSON.stringify(local));
+    const cloud = makeSettings('2026-12-17T03:00:00.000Z');
+    cloud.dashboard = {
+      widgets: { review: true },
+      updatedAt: { review: '2026-12-17T02:00:00.000Z' },
+    };
+    mockApi.getUserSettings.mockResolvedValueOnce({ settings_v2: cloud });
+
+    const { result } = renderHook(useSettings);
+    await waitFor(() => expect(result.current.cloudHydrated).toBe(true));
+    expect(result.current.dashboard.widgets).toEqual({
+      review: true,
+      'future-widget': true,
+    });
+  });
+});

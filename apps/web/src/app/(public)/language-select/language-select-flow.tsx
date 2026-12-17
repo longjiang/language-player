@@ -22,7 +22,7 @@ export function LanguageSelectFlow() {
 
   function handleConfirm(l1: string, l2: string) {
     if (readStoredLevel(l2) !== undefined) {
-      router.push(`/${l1}/${l2}/explore`);
+      router.push(`/${l1}/${l2}/dashboard`);
       return;
     }
     setPair({ l1, l2 });
@@ -33,7 +33,7 @@ export function LanguageSelectFlow() {
       <LevelSetup
         l1={pair.l1}
         l2={pair.l2}
-        onDone={() => router.push(`/${pair.l1}/${pair.l2}/explore`)}
+        onDone={() => router.push(`/${pair.l1}/${pair.l2}/dashboard`)}
       />
     );
   }

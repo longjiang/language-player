@@ -4,12 +4,20 @@
 
 - **Spec ID**: SPEC-146
 - **Feature**: A configurable, auto-packed dashboard for the current language pair
-- **Status**: draft
+- **Status**: in-progress — web delivered 2026-12-17; mobile parity deferred by request
 - **Created**: 2026-12-17
 - **ROADMAP Phase**: Not scheduled
 - **Source**: the hand-drawn widget sketch supplied with the request, plus the
   corrections in that request. The request wins where the two differ — most
   importantly, **Continue Watching is 2×1, not 2×2**.
+- **Delivery note (2026-12-17)**: the web half shipped first at the request's
+  direction ("web only for now"). The shared widget catalogue, packer and
+  SettingsV2 section are in place, and web has all 14 widgets plus the entry
+  points and Settings category. The mobile entry point, grid, widgets and
+  Settings category remain the open parity work for this spec; the shared
+  navigation registry currently declares Dashboard as a web-only link so
+  mobile does not point at a screen that does not exist yet. All other
+  acceptance criteria are scoped to the web delivery.
 
 ## Overview
 

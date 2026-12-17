@@ -26,6 +26,7 @@ import { baseLanguageCode, supportsWordList } from './word-list';
  * iOS native menu).
  */
 export type NavRouteId =
+  | 'dashboard'
   | 'explore'
   | 'live-tv'
   | 'tv-shows'
@@ -84,6 +85,10 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   {
     label: 'Media',
     links: [
+      // SPEC-146 — the language dashboard is the Media landing page on web.
+      // Mobile parity is deferred by the request that shipped this web-only;
+      // declaring the gap here keeps the shared registry honest (ADR-0060).
+      { key: 'title.dashboard', route: 'dashboard', platforms: ['web'] },
       { key: 'title.explore', route: 'explore' },
       { key: 'title.live_tv', route: 'live-tv' },
       { key: 'title.tv_shows', route: 'tv-shows' },
@@ -131,6 +136,7 @@ export type NavRoutes = Partial<Record<NavRouteId, string>>;
  */
 export const NAV_ROUTES: Record<NavPlatform, NavRoutes> = {
   web: {
+    dashboard: 'dashboard',
     explore: 'explore',
     'live-tv': 'live-tv',
     'tv-shows': 'tv-shows',

@@ -20,7 +20,9 @@ export function SettingsRoute({ category = null }: { category?: SettingsCategory
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
     if (!next) {
-      router.replace(`/${l1.code}/${l2.code}/explore`);
+      // Settings is usually opened from the language home. Closing a deep link
+      // returns there (SPEC-146) instead of dumping the learner onto Explore.
+      router.replace(`/${l1.code}/${l2.code}/dashboard`);
     }
   };
 

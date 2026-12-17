@@ -33,7 +33,7 @@ vi.mock('next/link', () => ({
 }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
 vi.mock('@/lib/last-language-pair', () => ({
-  getExploreUrl: () => '/explore-url',
+  getDashboardUrl: () => '/dashboard-url',
 }));
 vi.mock('@langplayer/api-client', () => ({
   getUserSettings: (...args: unknown[]) => api.getUserSettings(...args),
@@ -69,7 +69,7 @@ describe('login settings read', () => {
     render(<LoginForm />);
     submit();
 
-    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/ja/zh/explore'));
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/ja/zh/dashboard'));
     expect(api.getUserSettings).toHaveBeenCalledWith('fresh-token');
   });
 
@@ -79,18 +79,18 @@ describe('login settings read', () => {
     render(<LoginForm />);
     submit();
 
-    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/explore-url'));
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/dashboard-url'));
     expect(api.getUserSettings).not.toHaveBeenCalled();
   });
 
-  it('falls back to the explore URL when the settings request fails', async () => {
+  it('falls back to the dashboard URL when the settings request fails', async () => {
     auth.getSession.mockResolvedValue({ user: { accessToken: 'fresh-token' } });
     api.getUserSettings.mockRejectedValue({ message: 'not_found' });
 
     render(<LoginForm />);
     submit();
 
-    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/explore-url'));
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/dashboard-url'));
   });
 
   it('honours an explicit callbackUrl without reading settings', async () => {

@@ -18,6 +18,58 @@ const DB_VERSION = 1;
 const STORE_NAME = 'gallery';
 /** The pre-revision single record — adopted once, by the language that reads first. */
 const LEGACY_STATE_KEY = 'state';
+const STAGED_KEY_PREFIX = 'staged:';
+
+/** A picker/drop handoff from the dashboard into the full Image Reader flow. */
+export interface StagedImageFile {
+  name: string;
+  type: string;
+  dataUrl: string;
+  lastModified?: number;
+}
+
+/**
+ * Keep files selected in the dashboard's empty Image Reader widget until the
+ * reader mounts. The full screen then feeds them through its normal addFiles
+ * pipeline (validation, downscale, shelf admission, OCR), so the widget does
+ * not grow a second import path. IndexedDB handles large data URLs that would
+ * overflow localStorage.
+ */
+export async function stageImageFiles(l2: string, files: StagedImageFile[]): Promise<void> {
+  if (files.length === 0) return;
+  const db = await openDB();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).put(files, `${STAGED_KEY_PREFIX}${l2}`);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+/** Take and clear the staged handoff for one language. */
+export async function takeStagedImageFiles(l2: string): Promise<StagedImageFile[]> {
+  const db = await openDB();
+  try {
+    const key = `${STAGED_KEY_PREFIX}${l2}`;
+    const staged = await read<StagedImageFile[]>(db, key);
+    if (!staged || staged.length === 0) return [];
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).delete(key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+    return staged;
+  } finally {
+    db.close();
+  }
+}
 
 /** One record per language, so each language keeps its own gallery. */
 function galleryKey(l2: string): string {

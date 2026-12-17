@@ -32,7 +32,7 @@
 - ✅ L1/L2 language selector (onboarding dual-picker + search)
 - ✅ Header/navbar with language switcher + swap button
 - ✅ URL-based language routing (`/[l1]/[l2]/...`)
-- ✅ Dashboard stub with feature links
+- ✅ Dashboard — the language-pair home with 14 configurable, auto-packed widgets, Media > Dashboard entry, logo/home redirects, and Settings > Dashboard visibility switches (SPEC-146). **Web delivered 2026-12-17; mobile parity is deferred by the request that authorized this web-first change.**
 - ✅ Login, Register, Forgot Password, Language Select pages
 - ✅ Onboarding level step and the level prompt on switching to a language with no level, on web and mobile (SPEC-128)
 

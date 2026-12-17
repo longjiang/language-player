@@ -26,7 +26,7 @@ import { OriginalView, ViewSwitch } from '@/components/reader/original-view';
 import { ZoomableImage } from '@/components/reader/zoomable-image';
 import { ShelfImageThumb } from '@/components/reader/shelf-image-thumb';
 import { epubLog } from '@/lib/epub-log';
-import { loadImageGallery, saveImageGallery } from '@/lib/image-reader-store';
+import { loadImageGallery, saveImageGallery, takeStagedImageFiles } from '@/lib/image-reader-store';
 import { isUnreadableRecordError } from '@/lib/epub-store';
 import { epubStorageErr } from '@/lib/epub-log';
 import { downscaleImage } from '@/lib/downscale-image';
@@ -1051,6 +1051,38 @@ export default function ImageReaderPage() {
       }
     })();
   }, [initialized, addFiles, t]);
+
+  // Dashboard handoff (SPEC-146): files picked/dropped from the empty widget
+  // wait in IndexedDB until this screen mounts, then enter the same addFiles
+  // pipeline as the page's own picker/drop (validation, shelf admission, OCR).
+  const stagedHandledRef = useRef(false);
+  useEffect(() => {
+    if (!initialized || stagedHandledRef.current) return;
+    stagedHandledRef.current = true;
+    void takeStagedImageFiles(l2.code)
+      .then((staged) => {
+        if (staged.length === 0) return;
+        const files: File[] = [];
+        for (const item of staged) {
+          try {
+            const [, base64 = ''] = item.dataUrl.split(',');
+            const binary = atob(base64);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+            files.push(new File([bytes], item.name || 'image', {
+              type: item.type || 'image/jpeg',
+              lastModified: item.lastModified,
+            }));
+          } catch {
+            /* skip an unreadable handoff and keep the rest */
+          }
+        }
+        if (files.length > 0) addFiles(files);
+      })
+      .catch((err) => {
+        logwarn('image reader: dashboard image handoff could not be read', { err: errMsg(err) });
+      });
+  }, [addFiles, initialized, l2.code]);
 
   /** Switch the current image; lazily OCR it if it hasn't been read yet. */
   /** Set when the user chooses an image, so the account's last-opened image does

@@ -1,5 +1,10 @@
 import type { PromoDismissals } from './platforms';
 import { EXPLORE_FILTER_DEFAULTS, normalizeExploreFilter, type ExploreFilterSettings } from './explore-filter';
+import {
+  DASHBOARD_SETTINGS_DEFAULTS,
+  normalizeDashboardSettings,
+  type DashboardSettings,
+} from './dashboard-settings';
 // ──────────────────────────────────────────────
 // Domain Types — shared across web, mobile, and API
 // ──────────────────────────────────────────────
@@ -887,6 +892,11 @@ export interface SettingsV2 {
    *  Optional and additive — a blob without it simply has nothing dismissed.
    *  Never base an entitlement or a purchase decision on this field. */
   promoDismissals?: PromoDismissals;
+
+  /** Dashboard widget visibility (SPEC-146): one global id→boolean map, shared
+   *  by every L2. Missing ids mean the default (on); unknown ids are preserved.
+   *  Optional and additive — an older blob without it loads every widget on. */
+  dashboard: DashboardSettings;
 }
 
 /** The learner's last-used L1/L2 pair, reconstructed with its timestamp so a
@@ -1155,6 +1165,10 @@ export function createSettingsV2(l2Code?: string): SettingsV2 {
     review: { ...REVIEW_DEFAULTS },
     search: { ...SEARCH_DEFAULTS },
     l2,
+    dashboard: {
+      widgets: { ...DASHBOARD_SETTINGS_DEFAULTS.widgets },
+      updatedAt: { ...DASHBOARD_SETTINGS_DEFAULTS.updatedAt },
+    },
     promoDismissals: {},
   };
 }
@@ -1196,6 +1210,7 @@ export function normalizeSettingsV2(
     review: { ...base.review, ...(raw.review ?? {}) },
     search: { ...base.search, ...(raw.search ?? {}) },
     l2,
+    dashboard: normalizeDashboardSettings(raw.dashboard),
     languagePair: raw.languagePair ?? base.languagePair,
     promoDismissals: raw.promoDismissals ?? base.promoDismissals,
   };

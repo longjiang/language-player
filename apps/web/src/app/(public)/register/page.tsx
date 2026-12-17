@@ -11,7 +11,7 @@ import { ACQUISITION_SOURCES } from '@langplayer/shared';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { logwarn } from '@/lib/logger';
-import { getExploreUrl } from '@/lib/last-language-pair';
+import { getDashboardUrl } from '@/lib/last-language-pair';
 
 type Step = 'form' | 'verify' | 'complete';
 
@@ -167,7 +167,7 @@ function RegisterForm() {
       }
 
       setStep('complete');
-      router.push(verifyEmail ? getExploreUrl() : '/language-select');
+      router.push(verifyEmail ? getDashboardUrl() : '/language-select');
       router.refresh();
     } catch (err: any) {
       setError(err.message || t('error.verification_failed'));

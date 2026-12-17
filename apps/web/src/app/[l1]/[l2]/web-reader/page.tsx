@@ -168,6 +168,9 @@ export default function WebReaderPage() {
   const [titleTranslations, setTitleTranslations] = useState<Record<string, string>>({});
   const requestedTitleTranslationsRef = useRef(new Set<string>());
   const mountedRef = useRef(true);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const initialQueryHandledRef = useRef(false);
+  const submitRef = useRef<(rawValue?: string) => Promise<void>>(async () => {});
   // Saved reading position (block index) restored per loaded URL, so a refresh
   // or a history navigation returns to the same spot in the text.
   const [initialLocation, setInitialLocation] = useState<ReaderLoc | null>(null);
@@ -408,7 +411,10 @@ export default function WebReaderPage() {
   // entry remains the same mounted component so search state survives.
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const initialParam = new URLSearchParams(window.location.search).get('url');
+    const params = new URLSearchParams(window.location.search);
+    const initialParam = params.get('url');
+    const initialQuery = params.get('q');
+    const shouldFocus = params.get('focus') === '1';
     if (initialParam) {
       window.history.replaceState({
         ...(window.history.state || {}),
@@ -420,6 +426,17 @@ export default function WebReaderPage() {
         ...(window.history.state || {}),
         lpWebReader: { url: null, fromHome: true },
       }, '', window.location.href);
+      if (shouldFocus) {
+        // The dashboard's "Enter a URL or search" empty action opens the home
+        // screen with the field ready (SPEC-146).
+        searchInputRef.current?.focus();
+      }
+      if (initialQuery && initialQuery.trim() && !initialQueryHandledRef.current) {
+        // A dashboard recent-search chip runs its saved search on arrival.
+        initialQueryHandledRef.current = true;
+        setQueryText(initialQuery);
+        void submitRef.current(initialQuery);
+      }
     }
     const onPopState = () => {
       const state = window.history.state?.lpWebReader;
@@ -585,6 +602,7 @@ export default function WebReaderPage() {
       setRecentSearches(rememberRecentSearch(recentKey, parsed.query));
     }
   }
+  submitRef.current = submit;
 
   const ctx = { textTitle: title || 'Web Reader' };
   const hasRecentSearches = recentSearches.length > 0;
@@ -771,6 +789,7 @@ export default function WebReaderPage() {
         >
           <div className="relative flex-1">
             <input
+              ref={searchInputRef}
               type="search"
               aria-label={t('title.web_reader')}
               value={queryText}

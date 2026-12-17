@@ -201,9 +201,10 @@ export function getLanguageGroups(): { label: string; codes: readonly string[] }
  * Universal pages (lists, settings, profile) return the page slug
  * so the user stays on the same page with the new L1/L2.
  * Content pages (video, dict entry, reader) return null,
- * which means redirect to /explore.
+ * which means redirect to /dashboard.
  */
 const UNIVERSAL_PAGE_PATTERNS = [
+  /^\/[^/]+\/[^/]+\/dashboard$/,
   /^\/[^/]+\/[^/]+\/explore$/,
   /^\/[^/]+\/[^/]+\/live-tv$/,
   /^\/[^/]+\/[^/]+\/tv-shows$/,
@@ -220,7 +221,7 @@ const UNIVERSAL_PAGE_PATTERNS = [
 /**
  * Given the current pathname like `/en/zh/explore`, returns the page slug
  * (`explore`) if it's a universal page, or `null` if it's a content page
- * (meaning the caller should redirect to /explore).
+ * (meaning the caller should redirect to /dashboard).
  */
 export function pickRedirectTarget(pathname: string): string | null {
   const isUniversal = UNIVERSAL_PAGE_PATTERNS.some((p) => p.test(pathname));

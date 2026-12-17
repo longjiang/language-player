@@ -1,0 +1,186 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+
+const state = vi.hoisted(() => ({
+  localBooks: [] as Array<{
+    id: string; fileName: string; language: string | null; coverUrl: string | null;
+    lastReadAt: number; addedAt: number; readChars: number; totalChars: number;
+  }>,
+  addBook: vi.fn(),
+  removeBook: vi.fn(),
+  refreshBooks: vi.fn(),
+  syncImportedBook: vi.fn(),
+  refreshShelf: vi.fn(),
+  shelfItems: [] as Array<Record<string, unknown>>,
+}));
+
+vi.mock('next-auth/react', () => ({
+  useSession: () => ({ data: { user: { id: 'u1' } }, status: 'authenticated' }),
+}));
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/en/es/dashboard',
+  useRouter: () => ({ push: vi.fn() }),
+}));
+vi.mock('next/link', () => ({
+  default: ({
+    href,
+    children,
+    ...rest
+  }: { href: string; children?: React.ReactNode } & Record<string, unknown>) => (
+    <a href={href} {...rest}>{children}</a>
+  ),
+}));
+vi.mock('@/providers/language-provider', () => ({
+  useLanguage: () => ({
+    l1: { code: 'en', name: 'English', direction: 'ltr' },
+    l2: { code: 'es', name: 'Spanish' },
+  }),
+}));
+vi.mock('@/hooks/use-t', () => ({
+  useT: () => (key: string, values?: Record<string, unknown>) =>
+    values ? `${key}:${JSON.stringify(values)}` : key,
+}));
+vi.mock('@/hooks/use-epub', () => ({
+  useEpub: () => ({
+    books: state.localBooks,
+    refreshBooks: state.refreshBooks,
+    addBook: state.addBook,
+    removeBook: state.removeBook,
+  }),
+}));
+vi.mock('@/hooks/use-shelf', () => ({
+  useShelf: () => ({
+    items: state.shelfItems,
+    accountLoaded: true,
+    loading: false,
+    refresh: state.refreshShelf,
+    syncImportedBook: state.syncImportedBook,
+  }),
+}));
+vi.mock('@/lib/shelf-sync', () => ({
+  bookCoverUrl: async () => 'blob:cover',
+  clearUploadFailed: vi.fn(),
+  sha256OfBlob: async (blob: Blob) => `hash-${blob.size}`,
+}));
+vi.mock('@/lib/logger', () => ({ logwarn: vi.fn() }));
+
+import { BooksWidget } from './books-widget';
+
+const EPUB_FILE = new File([new Uint8Array([1, 2, 3, 4])], 'new-book.epub', {
+  type: 'application/epub+zip',
+});
+// jsdom's File lacks arrayBuffer() in this environment; tests only need the
+// bytes path through EpubUpload/the import handler.
+Object.defineProperty(EPUB_FILE, 'arrayBuffer', {
+  value: async () => new Uint8Array([1, 2, 3, 4]).buffer,
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  state.localBooks = [];
+  state.shelfItems = [];
+  state.refreshBooks.mockResolvedValue([]);
+  state.addBook.mockImplementation(async () => {
+    const added = {
+      id: 'hash-4',
+      fileName: 'new-book.epub',
+      language: 'es',
+      coverUrl: null,
+      lastReadAt: 0,
+      addedAt: Date.now(),
+      readChars: 0,
+      totalChars: 100,
+    };
+    state.localBooks = [...state.localBooks, added];
+    return { id: added.id, title: 'new-book', existing: false };
+  });
+  state.removeBook.mockImplementation(async (id: string) => {
+    state.localBooks = state.localBooks.filter((book) => book.id !== id);
+  });
+  state.syncImportedBook.mockResolvedValue({ ok: true });
+  state.refreshShelf.mockResolvedValue(true);
+});
+
+afterEach(cleanup);
+
+describe('BooksWidget (SPEC-146)', () => {
+  it('accepts a dropped EPUB through the existing upload flow and shows the new cover', async () => {
+    render(<BooksWidget />);
+    const dropzone = await screen.findByRole('button', { name: 'msg.drop_epub_here' });
+    expect(screen.getByRole('button', { name: 'action.upload' })).toBeTruthy();
+
+    fireEvent.drop(dropzone, {
+      dataTransfer: { files: [EPUB_FILE], items: [] },
+    });
+
+    await waitFor(() => expect(state.syncImportedBook).toHaveBeenCalledTimes(1));
+    expect(state.addBook).toHaveBeenCalledWith(
+      expect.any(ArrayBuffer),
+      'new-book.epub',
+      'es',
+    );
+    expect(state.syncImportedBook).toHaveBeenCalledWith(expect.objectContaining({
+      newImport: true,
+      sha256: 'hash-4',
+      fileName: 'new-book.epub',
+      l2: 'es',
+      mime: 'application/epub+zip',
+    }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('link', { name: 'new-book' }).getAttribute('href')).toBe('/en/es/epub'),
+    );
+  });
+
+  it('reports an upload refusal in the widget, rolls the provisional book back, and stays empty', async () => {
+    state.syncImportedBook.mockResolvedValueOnce({ ok: false, error: 'book_limit_reached' });
+    render(<BooksWidget />);
+    const dropzone = await screen.findByRole('button', { name: 'msg.drop_epub_here' });
+
+    fireEvent.drop(dropzone, {
+      dataTransfer: { files: [EPUB_FILE], items: [] },
+    });
+
+    await waitFor(() =>
+      expect(screen.getByText('msg.sync_shelf_reason_limit')).toBeTruthy(),
+    );
+    expect(state.removeBook).toHaveBeenCalledWith('hash-4', { localOnly: true });
+    expect(screen.queryByRole('link', { name: 'new-book' })).toBeNull();
+    // The error is in the widget and the dropzone is still available.
+    expect(screen.getByRole('button', { name: 'msg.drop_epub_here' })).toBeTruthy();
+  });
+
+  it('reports a failed upload (not swallowed as empty) with the failure message', async () => {
+    state.syncImportedBook.mockResolvedValueOnce({ ok: false, error: 'http_500' });
+    render(<BooksWidget />);
+    const dropzone = await screen.findByRole('button', { name: 'msg.drop_epub_here' });
+    fireEvent.drop(dropzone, {
+      dataTransfer: { files: [EPUB_FILE], items: [] },
+    });
+    expect(await screen.findByText('msg.book_upload_failed')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'new-book' })).toBeNull();
+  });
+
+  it('lists local books newest-first with a reading-progress bar', async () => {
+    state.localBooks = [
+      {
+        id: 'older', fileName: 'Older.epub', language: 'es', coverUrl: null,
+        lastReadAt: 1000, addedAt: 1000, readChars: 20, totalChars: 100,
+      },
+      {
+        id: 'newer', fileName: 'Newer.epub', language: 'es', coverUrl: null,
+        lastReadAt: 2000, addedAt: 2000, readChars: 60, totalChars: 100,
+      },
+    ];
+    render(<BooksWidget />);
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Newer' })).toBeTruthy());
+    const newer = screen.getByRole('link', { name: 'Newer' });
+    expect(newer.getAttribute('href')).toBe('/en/es/epub');
+    expect(newer.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('60');
+    // The sorted order puts the most recently opened book first.
+    const bookLinks = screen.getAllByRole('link').filter((link) => link.getAttribute('aria-label')?.match(/Newer|Older/));
+    expect(bookLinks.map((link) => link.getAttribute('aria-label'))).toEqual(['Newer', 'Older']);
+  });
+});

@@ -11,7 +11,7 @@ export function LevelSetupView({ l1, l2 }: { l1: string; l2: string }) {
         l1={l1}
         l2={l2}
         primaryLabelKey="action.save"
-        onDone={() => router.replace(`/${l1}/${l2}/explore`)}
+        onDone={() => router.replace(`/${l1}/${l2}/dashboard`)}
       />
     </div>
   );

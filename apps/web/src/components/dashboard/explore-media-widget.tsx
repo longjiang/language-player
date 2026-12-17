@@ -1,0 +1,117 @@
+'use client';
+
+import { useEffect, useRef } from 'react';
+import Link from 'next/link';
+import { Compass, Play } from 'lucide-react';
+import { exploreFeedFilters, resolveExploreSelection } from '@langplayer/shared';
+import { useLanguage } from '@/providers/language-provider';
+import { useSettingsContext } from '@/providers/settings-provider';
+import { useT } from '@/hooks/use-t';
+import { useVideos } from '@/hooks/use-videos';
+import { baseCode } from '@/lib/language-data';
+import { youtubeThumbnail } from '@/lib/video-service';
+import { DashboardWidgetShell } from './widget-shell';
+import { WidgetCarousel } from './widget-carousel';
+import { WidgetErrorState, WidgetMessage, WidgetSkeleton } from './widget-state';
+import { DashboardLevelBadge } from './level-badge';
+
+/**
+ * Explore Media — four recommendation thumbnails per page from the exact same
+ * feed and saved filters as Explore (SPEC-146). The current profile level is
+ * shown as an optional title badge.
+ */
+export function ExploreMediaWidget({
+  refreshToken = 0,
+  profileLevel,
+}: {
+  refreshToken?: number;
+  profileLevel?: number;
+}) {
+  const { l1, l2 } = useLanguage();
+  const t = useT();
+  const { getL2, loaded: settingsLoaded } = useSettingsContext();
+  const l2Code = baseCode(l2.code);
+  const explore = getL2(l2Code).content.explore;
+  const { level, kids } = resolveExploreSelection(explore.selection, profileLevel);
+  const feedFilters = exploreFeedFilters(explore);
+
+  const { videos, loading, error, retry } = useVideos({
+    l2: l2Code,
+    level,
+    pageSize: 12,
+    defer: !settingsLoaded,
+    madeForKids: kids,
+    excludeMusic: feedFilters.excludeMusic,
+    category: feedFilters.category,
+    locale: feedFilters.locale,
+  });
+
+  const refreshRef = useRef(refreshToken);
+  useEffect(() => {
+    if (refreshRef.current === refreshToken) return;
+    refreshRef.current = refreshToken;
+    if (settingsLoaded) retry();
+  }, [refreshToken, retry, settingsLoaded]);
+
+  const exploreHref = `/${l1.code}/${l2.code}/explore`;
+
+  return (
+    <DashboardWidgetShell
+      id="explore-media"
+      title={t('title.explore_media')}
+      titleHref={exploreHref}
+      icon={Compass}
+      badge={<DashboardLevelBadge level={profileLevel} l2Code={l2Code} />}
+      bodyClassName="px-1.5 pb-1.5"
+    >
+      {(!settingsLoaded || (loading && videos.length === 0)) && !error ? (
+        <WidgetSkeleton variant="grid" />
+      ) : error ? (
+        <WidgetErrorState onRetry={retry} />
+      ) : videos.length === 0 ? (
+        <WidgetMessage
+          icon={Compass}
+          message={t('msg.no_videos_found')}
+          action={{ label: t('action.open_explore'), href: exploreHref }}
+        />
+      ) : (
+        <WidgetCarousel
+          items={videos}
+          stateKey={`explore-media:${l2Code}`}
+          ariaLabel={t('title.explore_media')}
+          itemsPerPage={4}
+          renderPage={(pageItems) => (
+            <div className="grid h-full min-h-0 grid-cols-2 grid-rows-2 gap-2 p-1.5">
+              {pageItems.map((video) => {
+                const title = video.title ?? t('label.untitled_video');
+                return (
+                  <Link
+                    key={video.youtube_id}
+                    href={`/${l1.code}/${l2.code}/watch/${video.youtube_id}`}
+                    aria-label={title}
+                    title={title}
+                    className="group/tile relative min-h-0 min-w-0 overflow-hidden rounded-lg bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={youtubeThumbnail(video.youtube_id)}
+                      alt=""
+                      loading="lazy"
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover/tile:scale-105"
+                    />
+                    <span className="absolute inset-0 flex items-center justify-center bg-foreground/0 transition-colors group-hover/tile:bg-foreground/20 group-focus-visible/tile:bg-foreground/20">
+                      <Play
+                        aria-hidden="true"
+                        className="h-7 w-7 fill-background text-background opacity-0 transition-opacity group-hover/tile:opacity-100 group-focus-visible/tile:opacity-100"
+                      />
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        />
+      )}
+    </DashboardWidgetShell>
+  );
+}

@@ -1,20 +1,11 @@
 'use client';
 
-import { useMemo } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { countDeckStates, effectiveDailyNewLimit } from '@langplayer/utils';
-import {
-  getReviewIndicatorState,
-  NAV_ROUTES,
-  type ReviewIndicatorDot,
-} from '@langplayer/shared';
+import { NAV_ROUTES, type ReviewIndicatorDot } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
 import { useLanguage } from '@/providers/language-provider';
-import { useSavedWordsContext } from '@/providers/saved-words-provider';
-import { useSettingsContext } from '@/providers/settings-provider';
-import { useSubscriptionContext } from '@/providers/subscription-provider';
-import { useSrs } from '@/providers/srs-provider';
+import { useReviewCounts } from '@/hooks/use-review-counts';
 
 const DOT_CLASS: Record<ReviewIndicatorDot, string> = {
   new: 'fill-blue-500',
@@ -93,23 +84,7 @@ export function ReviewButton() {
   const t = useT();
   const pathname = usePathname();
   const { l1, l2 } = useLanguage();
-  const { savedWords } = useSavedWordsContext();
-  const { review } = useSettingsContext();
-  const { isPro } = useSubscriptionContext();
-  const { store } = useSrs();
-
-  const l2SavedWords = useMemo(() => savedWords[l2.code] ?? [], [savedWords, l2.code]);
-  const l2Cards = useMemo(() => store.cards[l2.code] ?? {}, [store, l2.code]);
-  const newCardLimit = effectiveDailyNewLimit(review.dailyNewLimit, isPro);
-  const counts = useMemo(
-    () => countDeckStates(l2SavedWords, l2Cards, {
-      dailyNewLimit: newCardLimit,
-      dayStartHour: review.dayStartHour,
-      includePendingNew: true,
-    }),
-    [l2SavedWords, l2Cards, newCardLimit, review.dayStartHour],
-  );
-  const indicator = getReviewIndicatorState(counts);
+  const { indicator } = useReviewCounts();
 
   const reviewHref = `/${l1.code}/${l2.code}/${NAV_ROUTES.web.review}`;
   const active = pathname === reviewHref || pathname === `${reviewHref}/`;

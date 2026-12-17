@@ -21,8 +21,8 @@ export function getLastLanguagePair(): { l1: string; l2: string } | null {
   return null;
 }
 
-/** Explore URL for the last pair, or the language-selection page if none exists. */
-export function getExploreUrl(): string {
+/** Dashboard URL for the last pair, or the language-selection page if none exists. */
+export function getDashboardUrl(): string {
   const pair = getLastLanguagePair();
-  return pair ? `/${pair.l1}/${pair.l2}/explore` : '/language-select';
+  return pair ? `/${pair.l1}/${pair.l2}/dashboard` : '/language-select';
 }

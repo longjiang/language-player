@@ -1,0 +1,72 @@
+'use client';
+
+import Link from 'next/link';
+import { BookMarked, BookText, Gauge, Route, type LucideIcon } from 'lucide-react';
+import { hasTextbookForL2 } from '@langplayer/textbooks';
+import { navGroupsFor, type NavRouteId } from '@langplayer/shared';
+import { useLanguage } from '@/providers/language-provider';
+import { useT } from '@/hooks/use-t';
+import { baseCode } from '@/lib/language-data';
+import { DashboardWidgetShell } from './widget-shell';
+import { DashboardLevelBadge } from './level-badge';
+
+const SHORTCUT_ORDER: NavRouteId[] = ['dictionary', 'word-list', 'learning-path', 'level-test'];
+const SHORTCUT_ICONS: Partial<Record<NavRouteId, LucideIcon>> = {
+  dictionary: BookMarked,
+  'word-list': BookText,
+  'learning-path': Route,
+  'level-test': Gauge,
+};
+
+/**
+ * Study Tools — four direct shortcuts, gated by the shared navigation registry
+ * (SPEC-146). It is an action widget, not a content widget: no header chevron,
+ * no carousel and no empty/loading state.
+ */
+export function StudyToolsWidget({
+  profileLevel,
+}: {
+  refreshToken?: number;
+  profileLevel?: number;
+}) {
+  const { l1, l2 } = useLanguage();
+  const t = useT();
+  const l2Code = baseCode(l2.code);
+  const study = navGroupsFor({
+    l2: l2Code,
+    platform: 'web',
+    hasTextbook: hasTextbookForL2(l2Code),
+  }).find((group) => group.label === 'Study');
+
+  const shortcuts = SHORTCUT_ORDER.flatMap((route) => {
+    const link = study?.links.find((item) => item.route === route);
+    if (!link) return [];
+    return [{ ...link, icon: SHORTCUT_ICONS[route] ?? BookMarked }];
+  });
+
+  return (
+    <DashboardWidgetShell
+      id="study-tools"
+      title={t('title.study_tools')}
+      showChevron={false}
+      badge={<DashboardLevelBadge level={profileLevel} l2Code={l2Code} />}
+      bodyClassName="px-1.5 pb-1.5"
+    >
+      <div className="grid min-h-0 flex-1 grid-cols-4 gap-1">
+        {shortcuts.map((shortcut) => {
+          const Icon = shortcut.icon;
+          return (
+            <Link
+              key={shortcut.route}
+              href={`/${l1.code}/${l2.code}/${shortcut.href}`}
+              className="flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1 text-center text-[11px] font-medium leading-tight text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-primary" />
+              <span className="line-clamp-2 w-full break-words">{t(shortcut.key)}</span>
+            </Link>
+          );
+        })}
+      </div>
+    </DashboardWidgetShell>
+  );
+}

@@ -3,7 +3,14 @@
  * Used by both web and mobile to enable locale-agnostic settings search.
  * Every key must exist in translations.csv.
  */
+import { DASHBOARD_WIDGETS } from './dashboard';
+
 export const SETTINGS_SEARCH_KEYS: Record<string, string[]> = {
+  dashboard: [
+    'title.dashboard',
+    'dashboard.settings_subtitle',
+    ...DASHBOARD_WIDGETS.map((widget) => widget.titleKey),
+  ],
   display: [
     'title.display', 'setting.theme', 'setting.light', 'setting.dark', 'setting.system',
     'label.font', 'setting.font_default', 'setting.font_serif', 'setting.font_sans_serif',

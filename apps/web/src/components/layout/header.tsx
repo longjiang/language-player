@@ -12,11 +12,12 @@ import { UserMenu } from './user-menu';
 import { Logo } from '@/components/ui/logo';
 import { hasTextbookForL2 } from '@langplayer/textbooks';
 import { navGroupsFor, type NavGroupResolved, type NavRouteId } from '@langplayer/shared';
-import { BookMarked, BookOpen, BookText, ChevronDown, Gauge, Clapperboard, ClipboardCheck, Compass, FileText, Globe, ImageIcon, Languages, Menu, Route, MessageCircle, RotateCcw, Search, Tv, Upload, X, Youtube } from 'lucide-react';
+import { BookMarked, BookOpen, BookText, ChevronDown, Gauge, Clapperboard, ClipboardCheck, Compass, FileText, Globe, ImageIcon, Languages, LayoutDashboard, Menu, Route, MessageCircle, RotateCcw, Search, Tv, Upload, X, Youtube } from 'lucide-react';
 
 // The nav list, its per-L2 gating and the web paths live in
 // `@langplayer/shared` (ADR-0060); only the icons and rendering are web-specific.
 const NAV_ICONS: Record<NavRouteId, React.ReactNode> = {
+  dashboard: <LayoutDashboard className="h-4 w-4" />,
   explore: <Compass className="h-4 w-4" />,
   'live-tv': <Tv className="h-4 w-4" />,
   'tv-shows': <Clapperboard className="h-4 w-4" />,
@@ -118,11 +119,14 @@ export function Header() {
     platform: 'web',
     hasTextbook: hasTextbookForL2(l2.code),
   });
-  const exploreHref = `/${l1.code}/${l2.code}/explore`;
+  // SPEC-146: the logo enters the language dashboard; activating it again
+  // while already there goes to the public landing page (`/index` redirects
+  // there without the authenticated `/` redirect stealing the navigation).
+  const dashboardHref = `/${l1.code}/${l2.code}/dashboard`;
   const logoHref =
-    pathname === exploreHref || pathname === `${exploreHref}/`
-      ? '/?landing=1'
-      : exploreHref;
+    pathname === dashboardHref || pathname === `${dashboardHref}/`
+      ? '/index'
+      : dashboardHref;
 
   // When the nav menu's "Epub Reader" item is tapped while already on the epub
   // reader, close the open book (an alternative to the reader's close button)

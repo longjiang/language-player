@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { glyphLangTag } from './language-data';
+import { glyphLangTag, pickRedirectTarget } from './language-data';
 
 describe('glyphLangTag', () => {
   it('keeps unambiguous codes fixed', () => {
@@ -30,5 +30,18 @@ describe('glyphLangTag', () => {
     expect(glyphLangTag('en', false)).toBe('en');
     expect(glyphLangTag('ar', false)).toBe('ar');
     expect(glyphLangTag('ru', true)).toBe('ru');
+  });
+});
+
+describe('pickRedirectTarget (SPEC-146)', () => {
+  it('keeps the dashboard when switching language from the dashboard', () => {
+    expect(pickRedirectTarget('/en/es/dashboard')).toBe('dashboard');
+    expect(pickRedirectTarget('/en/es/explore')).toBe('explore');
+    expect(pickRedirectTarget('/en/es/saved-words')).toBe('saved-words');
+  });
+
+  it('returns null for content pages so the switcher falls back to the dashboard', () => {
+    expect(pickRedirectTarget('/en/es/watch/abc')).toBeNull();
+    expect(pickRedirectTarget('/en/es/dictionary/entry/edict/123')).toBeNull();
   });
 });
