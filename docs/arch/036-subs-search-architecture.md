@@ -417,7 +417,7 @@ the tokens land, exactly like every other tokenized surface (ADR-0019).
 
 ### YouTube Player Integration
 
-The mini-player is embedded with `startTime={matchLine.starttime}`, which is applied in the YouTube IFrame API's `onReady` callback (guaranteed to work — unlike `seekTo()` calls before the API initializes). A backup `seekTo` via `setTimeout(600ms)` is also in place for navigation between videos.
+Web and mobile key the mini-player by result index and YouTube ID. Each switch mounts a fresh player with the matched timestamp and applies the cue on readiness. The mobile iframe library omits the timestamp when switching IDs in place. Late time reports from another result are ignored.
 
 ### Failed-Embed Auto-Skip
 
@@ -477,7 +477,7 @@ The server's `reduce_video_subs_to_context()` preserves database row order, whic
 
 ### 3. YouTube IFrame API Timing
 
-The YouTube IFrame API's `seekTo()` and `playVideo()` methods silently fail if called before `onReady` fires. The component passes `startTime` to `YouTubePlayer`, which applies it during `onReady`. The 600ms `setTimeout` seek is a backup for video-to-video navigation.
+Explicit match cues include fractional positions and matches in the final 30 seconds. Watch-history resume thresholds do not apply.
 
 ### 4. No Translation in Singleline Mode
 

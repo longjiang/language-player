@@ -9,6 +9,8 @@ interface YouTubePlayerProps {
   autoplay?: boolean;
   /** Resume playback from this time (seconds). Applied after player is ready. */
   startTime?: number;
+  /** Explicit subtitle matches bypass watch-history resume thresholds. */
+  cueMatch?: boolean;
   onTimeUpdate?: (time: number) => void;
   onDuration?: (duration: number) => void;
   onStateChange?: (state: number) => void;
@@ -143,7 +145,7 @@ interface YouTubePlayerInstance {
 
 export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>(
   function YouTubePlayer(
-    { youtubeId, autoplay = false, startTime, onTimeUpdate, onDuration, onStateChange, onError, aspectRatio, availableHeight },
+    { youtubeId, autoplay = false, startTime, cueMatch = false, onTimeUpdate, onDuration, onStateChange, onError, aspectRatio, availableHeight },
     ref,
   ) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -260,16 +262,16 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>
           modestbranding: 1,
           rel: 0,
           fs: 1,
-          ...(startTime && startTime > 1 ? { start: Math.round(startTime) } : {}),
+          ...(startTime && startTime > (cueMatch ? 0 : 1) ? { start: Math.round(startTime) } : {}),
         },
         events: {
           onReady: () => {
             // Resume from saved position (only once per mount)
-            if (startTime && startTime > 1 && !startAppliedRef.current) {
+            if (startTime && startTime > (cueMatch ? 0 : 1) && !startAppliedRef.current) {
               startAppliedRef.current = true;
               const d = player.getDuration();
               // Only resume if not near the end (> 30s remaining)
-              if (d <= 0 || startTime < d - 30) {
+              if (cueMatch || d <= 0 || startTime < d - 30) {
                 if (autoplay) {
                   player.seekTo(startTime, true);
                 } else {

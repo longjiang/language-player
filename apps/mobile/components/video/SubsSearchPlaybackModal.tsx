@@ -127,8 +127,8 @@ export function SubsSearchPlaybackModal({
   const [subtitleMode, setSubtitleMode] = useState<'singleline' | 'multiline'>('singleline');
 
   const handleTimeUpdate = useCallback((time: number) => {
-    setPlayhead((p) => ({ ...p, time, reported: true }));
-  }, []);
+    setPlayhead((p) => p.key === playheadKey ? { ...p, time, reported: true } : p);
+  }, [playheadKey]);
   const handleDuration = useCallback((d: number) => setDuration(d), []);
   const handleStateChange = useCallback((state: string) => {
     setPaused(state !== 'playing');
@@ -363,6 +363,7 @@ export function SubsSearchPlaybackModal({
             onLayout={(e: LayoutChangeEvent) => setContainerWidth(e.nativeEvent.layout.width)}
           >
             <YouTubePlayer
+              key={playheadKey}
               ref={playerRef}
               youtubeId={currentVideo.youtube_id}
               onTimeUpdate={handleTimeUpdate}

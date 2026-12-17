@@ -171,8 +171,8 @@ export function SubsSearchPlaybackModal({
   }, [persistModeKey]);
 
   const handleTimeUpdate = useCallback((time: number) => {
-    setPlayhead((p) => ({ ...p, time, reported: true }));
-  }, []);
+    setPlayhead((p) => p.key === playheadKey ? { ...p, time, reported: true } : p);
+  }, [playheadKey]);
   const handleDuration = useCallback((d: number) => setDuration(d), []);
   const handleStateChange = useCallback((state: number) => {
     setPaused(state === PLAYER_STATES.PAUSED || state === PLAYER_STATES.ENDED);
@@ -398,10 +398,12 @@ export function SubsSearchPlaybackModal({
               {/* Mini player */}
               <div className="aspect-video w-full bg-black">
                 <YouTubePlayer
+                  key={playheadKey}
                   ref={playerRef}
                   youtubeId={currentVideo.youtube_id}
                   autoplay={autoplay}
                   startTime={currentMatchLine?.starttime}
+                  cueMatch
                   onTimeUpdate={handleTimeUpdate}
                   onDuration={handleDuration}
                   onStateChange={handleStateChange}

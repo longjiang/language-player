@@ -16,11 +16,14 @@ import type { SubsSearchVideo } from '@langplayer/shared';
  */
 
 const player = vi.hoisted(() => ({
+  mounts: [] as Array<number | undefined>,
   onTimeUpdate: undefined as ((time: number) => void) | undefined,
 }));
 
 vi.mock('@/components/video/youtube-player', () => ({
-  YouTubePlayer: ({ onTimeUpdate }: { onTimeUpdate?: (time: number) => void }) => {
+  YouTubePlayer: ({ onTimeUpdate, startTime }: { startTime?: number; onTimeUpdate?: (time: number) => void }) => {
+    const initial = React.useRef(startTime);
+    React.useEffect(() => { player.mounts.push(initial.current); }, []);
     player.onTimeUpdate = onTimeUpdate;
     return null;
   },
@@ -91,4 +94,21 @@ describe('SubsSearchPlaybackModal out-of-range notice', () => {
     reportTime(60); // beyond the last line's end (45s)
     expect(view.queryByText(NOTICE)).not.toBeNull();
   });
+});
+
+it('mounts at each result cue on next and previous, ignoring stale time reports', () => {
+  player.mounts.length = 0;
+  const videos = [VIDEO, { ...VIDEO, id: 2, youtube_id: 'second', matchLineIndex: 2 }];
+  const modal = (index: number) => (
+    <SubsSearchPlaybackModal videos={videos} index={index} onIndexChange={() => {}}
+      highlightTerms={[]} onLoadFullSubtitles={() => {}} />
+  );
+  const view = render(modal(0));
+  const stale = player.onTimeUpdate!;
+  view.rerender(modal(1));
+  reportTime(40);
+  act(() => stale(90));
+  expect(view.queryByText(NOTICE)).toBeNull();
+  view.rerender(modal(0));
+  expect(player.mounts).toEqual([35, 40, 35]);
 });
