@@ -119,3 +119,23 @@ export function createBookImports(publish: (items: BookImport[]) => void) {
     },
   };
 }
+
+/** Only selections without a shelf row need a separate placeholder. */
+export function bookShelfRows<T extends { id: string }>(books: T[], imports: BookImport[]) {
+  const pending = new Map<string, BookImport>();
+  for (const item of imports) {
+    const id = item.localId ?? item.sha256;
+    if (id) pending.set(id, item);
+  }
+  const sorted = books.map<{ book: T } | { item: BookImport }>(book => {
+    const item = pending.get(book.id);
+    if (!item) return { book };
+    pending.delete(book.id);
+    return { item };
+  });
+  const preparing = imports.filter(item => {
+    const id = item.localId ?? item.sha256;
+    return !id || pending.get(id) === item;
+  });
+  return [...preparing.map(item => ({ item })), ...sorted];
+}

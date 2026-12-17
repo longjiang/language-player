@@ -8,7 +8,7 @@ import { EpubUpload } from '@/components/reader/epub-upload';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
 import { BookOpen, Check, Cloud, CloudDownload, Loader2, MoreVertical, RotateCw, Search, Trash2, TriangleAlert, X } from 'lucide-react';
-import { importStatus, type BookImport, type ShelfItem } from '@langplayer/shared';
+import { bookShelfRows, importStatus, type BookImport, type ShelfItem } from '@langplayer/shared';
 import type { EpubSummary } from '@/lib/epub-store';
 import type { EpubUploadResult } from '@/components/reader/epub-upload';
 import type { EpubUnavailableKind } from '@/hooks/use-epub';
@@ -251,9 +251,8 @@ export function EpubBookshelf({
     if (scroll.current) scroll.current.scrollTop = 0;
   }, [latestSelection]);
 
-  const activeIds = new Set(importing.map(item => item.localId ?? item.sha256));
   const activeHashes = new Set(importing.map(item => item.sha256));
-  const visibleBooks = books.filter(book => !activeIds.has(book.id)).filter(
+  const visibleBooks = books.filter(
     b => !b.language || normalizeLanguageCode(b.language) === l2Primary,
   );
   // Name filter: case-insensitive match against the file name with the
@@ -358,30 +357,32 @@ export function EpubBookshelf({
             <p className="py-8 text-center text-sm text-muted-foreground">{t('msg.no_results')}</p>
           ) : (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
-            {importing.map(item => {
-              const cover = books.find(book => book.id === (item.localId ?? item.sha256))?.coverUrl;
-              const title = item.title || item.fileName.replace(/\.(epub|pdf)$/i, '');
-              const pct = item.progress ?? 0;
-              return (
-                <div key={`import-${item.id}`} className="flex min-w-0 flex-col gap-2 rounded-lg p-2" aria-busy="true">
-                  <div className="flex aspect-[2/3] w-full items-center justify-center overflow-hidden rounded-md border border-border bg-muted opacity-50">
-                    {cover ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={cover} alt="" className="h-full w-full object-cover" />
-                    ) : <BookOpen className="size-8 animate-pulse text-muted-foreground" />}
-                  </div>
-                  <span className="line-clamp-2 break-words text-sm font-medium text-muted-foreground">{title}</span>
-                  <div className="text-xs text-muted-foreground">
-                    {t(importStatus(item), { pct })}
-                    <div role="progressbar" aria-label={title} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}
-                      className="mt-1 h-1 w-full overflow-hidden rounded-full bg-muted">
-                      <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+            {bookShelfRows(filteredBooks, importing).map(row => {
+              if ('item' in row) {
+                const { item } = row;
+                const cover = books.find(book => book.id === (item.localId ?? item.sha256))?.coverUrl;
+                const title = item.title || item.fileName.replace(/\.(epub|pdf)$/i, '');
+                const pct = item.progress ?? 0;
+                return (
+                  <div key={`import-${item.id}`} className="flex min-w-0 flex-col gap-2 rounded-lg p-2" aria-busy="true">
+                    <div className="flex aspect-[2/3] w-full items-center justify-center overflow-hidden rounded-md border border-border bg-muted opacity-50">
+                      {cover ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={cover} alt="" className="h-full w-full object-cover" />
+                      ) : <BookOpen className="size-8 animate-pulse text-muted-foreground" />}
+                    </div>
+                    <span className="line-clamp-2 break-words text-sm font-medium text-muted-foreground">{title}</span>
+                    <div className="text-xs text-muted-foreground">
+                      {t(importStatus(item), { pct })}
+                      <div role="progressbar" aria-label={title} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}
+                        className="mt-1 h-1 w-full overflow-hidden rounded-full bg-muted">
+                        <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+                      </div>
                     </div>
                   </div>
-                </div>
-              );
-            })}
-            {filteredBooks.map(book => {
+                );
+              }
+              const { book } = row;
               const pct = book.totalChars > 0
                 ? Math.min(100, Math.round((book.readChars / book.totalChars) * 100))
                 : null;

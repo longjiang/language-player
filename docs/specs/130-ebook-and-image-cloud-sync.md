@@ -225,7 +225,7 @@ while earlier ones upload. Show Upload pending with an empty bar until a
 book's turn. While uploading, show the percentage of bytes acknowledged in
 2 MiB multipart chunks, reserving 100% for completion. Use the reading-progress
 slot without changing the saved reading position. Suppress duplicate local and
-remote tiles during import. On success or reconciliation, restore the normal
+remote tiles during import. Once a local row exists, render its dimmed cover in the normal shelf sort order. Upload progress and completion change the card in place. On success or reconciliation, restore the normal
 card with its offline check and reading progress. Skip duplicate placeholders
 and remove unreadable inputs without blocking the rest of the batch. Keep
 existing plan-limit handling. Images retain their existing import stages.

@@ -8,7 +8,7 @@ import {
 import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
 import { baseCode } from '@langplayer/utils';
-import { importStatus, type BookImport, type ShelfItem } from '@langplayer/shared';
+import { bookShelfRows, importStatus, type BookImport, type ShelfItem } from '@langplayer/shared';
 import { ICON_MUTED, ICON_DESTRUCTIVE, ICON_PRIMARY } from '@/lib/theme-colors';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import type { EpubSummary } from '@/lib/epub-store';
@@ -145,9 +145,8 @@ export function EpubBookshelf({
     scroll.current?.scrollTo({ y: 0, animated: false });
   }, [latestSelection]);
 
-  const activeIds = new Set(importing.map(item => item.localId ?? item.sha256));
   const activeHashes = new Set(importing.map(item => item.sha256));
-  const visibleBooks = books.filter(book => !activeIds.has(book.id)).filter(
+  const visibleBooks = books.filter(
     (b) => !b.language || baseCode(b.language) === baseCode(l2Code),
   );
 
@@ -304,10 +303,12 @@ export function EpubBookshelf({
             <Text className="py-8 text-center text-sm text-muted-foreground">{t('msg.no_results')}</Text>
           ) : (
           <View className="flex-row flex-wrap" style={{ gap }}>
-            {importing.map(item => (
-              <ImportingBookCard key={item.id} width={cardWidth} item={item} />
-            ))}
-            {filteredBooks.map((book) => {
+            {bookShelfRows(filteredBooks, importing).map(row => {
+              if ('item' in row) {
+                const { item } = row;
+                return <ImportingBookCard key={`import-${item.id}`} width={cardWidth} item={item} />;
+              }
+              const { book } = row;
               const pct = book.totalChars > 0
                 ? Math.min(100, Math.round((book.readChars / book.totalChars) * 100))
                 : null;

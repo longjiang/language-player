@@ -1,4 +1,4 @@
-import { createBookImports, importStatus, type BookImport } from './ebook-shelf';
+import { bookShelfRows, createBookImports, importStatus, type BookImport } from './ebook-shelf';
 import { describe, expect, it } from 'vitest';
 import { admitImage, isImageUnsynced, newestLastOpened, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from './constants';
 
@@ -175,4 +175,14 @@ describe('book import queue', () => {
     await next;
     expect(cards).toEqual([]);
   });
+});
+
+it('replaces dimmed covers in shelf order regardless of upload completion order', () => {
+  const books = ['existing', 'b', 'a'].map(id => ({ id }));
+  const imports = ['a', 'b'].map((localId, id) => ({ id, localId, fileName: localId }));
+  for (const active of [imports, imports.slice(1), imports.slice(0, 1), []]) {
+    const rows = bookShelfRows(books, active);
+    expect(rows.map(row => 'item' in row ? row.item.localId : row.book.id)).toEqual(['existing', 'b', 'a']);
+    expect(rows.filter(row => 'item' in row)).toHaveLength(active.length);
+  }
 });
