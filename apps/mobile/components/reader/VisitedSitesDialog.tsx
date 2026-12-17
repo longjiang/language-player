@@ -12,6 +12,8 @@ interface VisitedSitesDialogProps {
   onClose: () => void;
   sites: VisitedSite[];
   languageLabel: string;
+  showTranslation?: boolean;
+  titleTranslations?: Record<string, string>;
   totalHistoryLanguages: number;
   onLoad: (url: string) => void;
   onRename: (url: string, title: string) => Promise<void> | void;
@@ -26,6 +28,8 @@ export function VisitedSitesDialog({
   onClose,
   sites,
   languageLabel,
+  showTranslation = false,
+  titleTranslations,
   totalHistoryLanguages,
   onLoad,
   onRename,
@@ -163,6 +167,14 @@ export function VisitedSitesDialog({
                             <Text className="text-sm text-foreground" numberOfLines={1}>
                               {site.title}
                             </Text>
+                            {!isEditing && showTranslation && titleTranslations?.[site.title] && (
+                              <Text
+                                className="text-xs text-primary/80 dark:text-highlight-foreground dark:opacity-80"
+                                numberOfLines={1}
+                              >
+                                {titleTranslations[site.title]}
+                              </Text>
+                            )}
                             <Text className="text-[10px] text-muted-foreground/70" numberOfLines={1}>
                               {site.url}
                             </Text>

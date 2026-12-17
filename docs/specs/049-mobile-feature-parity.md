@@ -266,6 +266,16 @@ The web reader is a separate feature from the EPUB reader. Mobile has a
 | 10.6 | Cap text-source titles in the save bar | `7908cd37` | **Ported** — `capSourceTitle` (5 words / 15 chars) added in Section 2 applies to text-source titles |
 | 10.7 | Clickable chevron links | `5f94d5a2` | N/A on native — links open via result/visited rows instead |
 
+**2026-12-17 parity update.** The mobile Web Reader now matches the web home
+(centered title, in-field clear X, recent searches and visited-sites columns,
+clear controls beside section titles, lazy title translations, dimmed visited
+results, search state preserved across reading and Close), the immersive
+reading chrome (Show toolbars / Close, dimmed page title, immediate loading
+with cancellable spinner), and the title translations in the History dialog.
+The mobile TOC modal is height-bounded so its heading list renders. Native
+navigation uses the native screen/back stack rather than browser history
+states.
+
 ## 11. Quick Gloss & Translation Styling
 
 | # | Feature | Web commits | Status |

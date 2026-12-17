@@ -4,7 +4,7 @@ import {
   Modal, useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import { ImageDropTarget, type ImageDrop } from '@/components/reader/ImageDropTarget';
 import * as ImagePicker from 'expo-image-picker';
@@ -904,6 +904,46 @@ export default function ImageReaderScreen() {
     // Hand over the entry itself — see `runOcr`'s `known` argument.
     void runOcr(first.id, first);
   }, [galleryL2, runOcr, t]);
+
+  // Incoming image from the Web Reader image-action dialog:
+  // `/image-reader?url=<encoded image url>`. Download through Flask `/proxy`
+  // after the gallery restores, then add it with the normal admission + OCR
+  // pipeline (mirrors the web reader's URL handoff).
+  const { url: incomingImageUrl } = useLocalSearchParams<{ url?: string }>();
+  const incomingImageRef = useRef(false);
+  useEffect(() => {
+    if (!galleryReady || incomingImageRef.current || typeof incomingImageUrl !== 'string' || !incomingImageUrl) return;
+    incomingImageRef.current = true;
+    void (async () => {
+      try {
+        let name = 'image';
+        try { name = decodeURIComponent(new URL(incomingImageUrl).pathname.split('/').pop() || 'image') || 'image'; } catch { /* keep name */ }
+        const dest = `${FileSystem.cacheDirectory ?? ''}lp-incoming-${Date.now()}`;
+        if (!FileSystem.cacheDirectory) throw new Error('no cache directory');
+        const proxyUrl = `${PYTHON_API_URL}/proxy?url=${encodeURIComponent(incomingImageUrl)}`;
+        const downloaded = await FileSystem.downloadAsync(proxyUrl, dest);
+        if (downloaded.status < 200 || downloaded.status >= 300) throw new Error(`HTTP ${downloaded.status}`);
+        const base64 = await FileSystem.readAsStringAsync(downloaded.uri, { encoding: FileSystem.EncodingType.Base64 });
+        await FileSystem.deleteAsync(downloaded.uri, { idempotent: true }).catch(() => {});
+        const headerMime = String(downloaded.headers?.['content-type'] ?? downloaded.headers?.['Content-Type'] ?? '').split(';')[0];
+        const mime = headerMime.startsWith('image/') ? headerMime : mimeFor(name);
+        const dataUrl = `data:${mime};base64,${base64}`;
+        await append([{
+          id: nextId(),
+          name,
+          dataUrl,
+          uri: dataUrl,
+          md: '',
+          title: null,
+          converting: false,
+          addedAt: Date.now(),
+        }]);
+      } catch (err) {
+        setNotice(t('msg.failed_to_load_images'));
+        logwarn('[image-reader] incoming image URL import failed:', (err as Error)?.message ?? err);
+      }
+    })();
+  }, [galleryReady, incomingImageUrl, append, t]);
 
   /** Open image files with a document picker. */
   const addFromPicker = useCallback(async () => {

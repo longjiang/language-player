@@ -1,11 +1,12 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
-  View, Text, ScrollView, ActivityIndicator, Image, Linking,
+  View, Text, ScrollView, ActivityIndicator, Image, Linking, Animated, Modal, useWindowDimensions,
 } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useSettingsContext } from '@/contexts/SettingsContext';
 import { useT } from '@/hooks/use-t';
@@ -19,7 +20,7 @@ import { extractTitle } from '@/lib/html-to-markdown';
 import { fetchReaderPage, readerPageMarkdown, readerErrorKey, getAppsSrcUrl, type ReaderNavigationItem } from '@langplayer/shared';
 import { PaginatedReader } from '@/components/reader/PaginatedReader';
 import { ReaderAskAiSheet } from '@/components/reader/ReaderAskAiSheet';
-import { READER_ASK_AI_TEXT_PRESETS, type ReaderAiContent } from '@langplayer/utils';
+import { READER_ASK_AI_TEXT_PRESETS, translateTexts, type ReaderAiContent } from '@langplayer/utils';
 import { useReaderTocSearch, ReaderTocSearchOverlays } from '@/components/reader/reader-toc-search';
 import { VisitedSitesDialog } from '@/components/reader/VisitedSitesDialog';
 import { saveUrlAnchor, getUrlAnchor } from '@/lib/reader-storage';
@@ -28,15 +29,23 @@ import { log as appLog, logerr } from '@/lib/logger';import {
   clearVisitedSites,
   languagesWithVisitedSites,
   loadVisitedSites,
+  loadRecentReaderSearches,
   recordVisit,
+  rememberReaderSearch,
   removeVisitedSite,
   renameVisitedSite,
+  clearRecentReaderSearches,
   type VisitedSite,
 } from '@/lib/reader-history';
-import { Globe, Home } from 'lucide-react-native';
+import { Globe, PanelTopOpen, Search, X } from 'lucide-react-native';
 import { PageContainer } from '@/components/layout/PageContainer';
+import { Header } from '@/components/layout/Header';
+import { ReaderChromeProvider, useReaderChrome } from '@/contexts/ReaderChromeContext';
 import { OfflineFeatureNotice } from '@/components/OfflineFeatureNotice';
 import { ICON_MUTED } from '@/lib/theme-colors';
+import { CONTENT_CONTAINER_WIDTH, READER_DEFAULT_LEADING, readerLeadingPx } from '@/lib/reader-layout';
+import { isReaderTapSuppressed } from '@/lib/reader-tap-guard';
+import { ReaderImageActionContext, type ReaderImageTarget } from '@/contexts/ReaderImageActionContext';
 
 const log = appLog;
 
@@ -57,7 +66,7 @@ function faviconUrl(url: string): string {
 
 export default function WebReaderScreen() {
   const { l1Lang, l2Lang } = useLanguage();
-  const { display, updateDisplay, getL2, updateL2 } = useSettingsContext();
+  const { display, updateDisplay, tokenizedText, getL2, updateL2 } = useSettingsContext();
   const t = useT();
   // Translation lines are PER-L2 (`l2[code].display.translation`).
   const showTranslation = getL2(l2Lang.code).display.translation;
@@ -65,8 +74,17 @@ export default function WebReaderScreen() {
   // Reader translation goes side-by-side from md (>=768px) — portrait iPads —
   // while the outer sidebar layout still switches at the wider breakpoint.
   const { isMd } = useResponsive();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  const { setImmersed } = useReaderChrome();
 
   const [url, setUrl] = useState(
+    typeof urlParam === 'string' ? urlParam : '',
+  );
+  // Separate search/URL field text from the loaded article URL so returning
+  // home after reading preserves the query and results (web parity).
+  const [queryText, setQueryText] = useState(
     typeof urlParam === 'string' ? urlParam : '',
   );
   const [text, setText] = useState('');
@@ -75,6 +93,11 @@ export default function WebReaderScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [initialAnchor, setInitialAnchor] = useState<string | null>(null);
+  const [chromeVisible, setChromeVisible] = useState(false);
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  const [titleTranslations, setTitleTranslations] = useState<Record<string, string>>({});
+  const [imageAction, setImageAction] = useState<ReaderImageTarget | null>(null);
+  const requestedTitleTranslationsRef = useRef(new Set<string>());
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyLanguageTotal, setHistoryLanguageTotal] = useState(0);
   /** Reader's current global block (for the TOC active-entry highlight). */
@@ -139,13 +162,88 @@ export default function WebReaderScreen() {
   const requestSeq = useRef(0);
   const [results, setResults] = useState<ReaderResult[] | null>(null);
   const [searching, setSearching] = useState(false);
-  const input = readerInput(url);
+  const input = readerInput(queryText);
+  const readerActive = Boolean(text) || loading;
+  const titleTexts = useMemo(() => {
+    const titles = new Set<string>();
+    for (const site of visitedSites) if (site.title) titles.add(site.title);
+    for (const item of results ?? []) if (item.title) titles.add(item.title);
+    return Array.from(titles);
+  }, [visitedSites, results]);
+
+  // Immersive reader chrome (same pattern as the mobile EPUB/image readers).
+  useFocusEffect(useCallback(() => {
+    setImmersed(readerActive);
+    return () => setImmersed(false);
+  }, [readerActive, setImmersed]));
+  useEffect(() => {
+    if (!readerActive) setChromeVisible(false);
+  }, [readerActive]);
+  const topChromeTranslateY = useRef(new Animated.Value(-160)).current;
+  useEffect(() => {
+    Animated.timing(topChromeTranslateY, {
+      toValue: chromeVisible ? 0 : -160,
+      duration: 250,
+      useNativeDriver: true,
+    }).start();
+  }, [chromeVisible, topChromeTranslateY]);
+  const toggleChrome = useCallback(() => {
+    if (isReaderTapSuppressed()) return;
+    setChromeVisible(v => !v);
+  }, []);
+  const closeRightMargin = useMemo(() => Math.max(
+    readerLeadingPx(tokenizedText.zoom, tokenizedText.leading ?? READER_DEFAULT_LEADING),
+    (windowWidth - CONTENT_CONTAINER_WIDTH) / 2,
+  ), [tokenizedText.zoom, tokenizedText.leading, windowWidth]);
+
+  // Recent searches are per L2 and kept in the same storage shape as web.
+  useEffect(() => {
+    let alive = true;
+    void loadRecentReaderSearches(language).then(list => { if (alive) setRecentSearches(list); });
+    return () => { alive = false; };
+  }, [language]);
+
+  // Lazy L1 translations for result / visited titles when translation is on.
+  useEffect(() => {
+    setTitleTranslations({});
+    requestedTitleTranslationsRef.current.clear();
+  }, [l1Lang.code, l2Lang.code]);
+  useEffect(() => {
+    if (!showTranslation || l1Lang.code === l2Lang.code) return;
+    const missing = titleTexts.filter(text => (
+      text.trim().length > 0 && !requestedTitleTranslationsRef.current.has(text)
+    ));
+    if (missing.length === 0) return;
+    missing.forEach(text => requestedTitleTranslationsRef.current.add(text));
+    void translateTexts({
+      texts: missing,
+      l1: l1Lang.code,
+      l2: l2Lang.code,
+      apiBaseUrl: PYTHON_API_URL,
+    }).then(translations => {
+      if (!translations) {
+        missing.forEach(text => requestedTitleTranslationsRef.current.delete(text));
+        return;
+      }
+      setTitleTranslations(prev => {
+        const next = { ...prev };
+        missing.forEach((text, i) => {
+          const translated = translations[i]?.trim();
+          if (translated && translated !== text) next[text] = translated;
+        });
+        return next;
+      });
+    }).catch(() => {
+      missing.forEach(text => requestedTitleTranslationsRef.current.delete(text));
+    });
+  }, [showTranslation, l1Lang.code, l2Lang.code, titleTexts]);
 
   const previousLanguage = useRef(l2Lang.code);
   useEffect(() => {
     if (previousLanguage.current === l2Lang.code) return;
     previousLanguage.current = l2Lang.code;
     setResults(null);
+    setQueryText('');
     setSearching(false);
     setNavigation([]);
     requestSeq.current++;
@@ -153,7 +251,7 @@ export default function WebReaderScreen() {
   }, [l2Lang.code]);
 
   const handleLoad = useCallback(async (loadUrl?: string) => {
-    const targetUrl = loadUrl || url;
+    const targetUrl = loadUrl || url || queryText;
     if (!targetUrl.trim()) return;
     setSearching(false);
     const seq = ++requestSeq.current;
@@ -161,6 +259,8 @@ export default function WebReaderScreen() {
     // Per-phase timing so a slow load can be attributed: proxy fetch →
     // HTML→markdown → parse → first page (the reader logs its own phases).
     const t0 = Date.now();
+    setUrl(targetUrl);
+    setChromeVisible(false);
     setLoading(true);
     setError(null);
 
@@ -222,13 +322,15 @@ export default function WebReaderScreen() {
   /** Back to the reader home (clear the loaded article) — SPEC-049 §10.4. */
   const handleHome = useCallback(() => {
     requestSeq.current++;
-    setResults(null);
     setUrl('');
     setLoading(false);
     setSearching(false);
     setText('');
     setTitle('');
+    setInitialAnchor(null);
     setError(null);
+    setChromeVisible(false);
+    setImageAction(null);
   }, []);
 
   /** Open a visited site from the history dialog. */
@@ -267,18 +369,21 @@ export default function WebReaderScreen() {
   }, [handleLoad, url]);
 
   function editInput(value: string) {
-    setUrl(value);
+    setQueryText(value);
     if (searching) {
       requestSeq.current++;
       setSearching(false);
     }
+    if (!value.trim()) setResults(null);
     setError(null);
   }
 
-  async function submit() {
-    if (loading || searching || input.kind === 'empty') return;
-    if (input.kind === 'url') return handleLoad(input.url);
-    if (input.kind === 'invalid') {
+  async function submit(rawValue?: string) {
+    const value = rawValue ?? queryText;
+    const parsed = readerInput(value);
+    if (loading || searching || parsed.kind === 'empty') return;
+    if (parsed.kind === 'url') return handleLoad(parsed.url);
+    if (parsed.kind === 'invalid') {
       setError(t('msg.failed_to_load_url'));
       return;
     }
@@ -289,51 +394,269 @@ export default function WebReaderScreen() {
     setText('');
     setTitle('');
     setInitialAnchor(null);
-    const response = await searchReader(authenticatedFetch, PYTHON_API_URL, input.query, l2Lang.code);
+    const response = await searchReader(authenticatedFetch, PYTHON_API_URL, parsed.query, l2Lang.code);
     if (seq !== requestSeq.current) return;
     setSearching(false);
-    if ('error' in response) setError(t(response.error));
-    else setResults(response.results);
+    if ('error' in response) {
+      setError(t(response.error));
+    } else {
+      setResults(response.results);
+      void rememberReaderSearch(language, parsed.query).then(setRecentSearches);
+    }
+  }
+
+  const handleClearRecentSearches = useCallback(async () => {
+    await clearRecentReaderSearches(language);
+    setRecentSearches([]);
+  }, [language]);
+
+  const visitedDialog = (
+    <VisitedSitesDialog
+      open={historyOpen}
+      onClose={() => setHistoryOpen(false)}
+      sites={visitedSites}
+      languageLabel={t(`lang.${language}`)}
+      totalHistoryLanguages={historyLanguageTotal}
+      showTranslation={showTranslation}
+      titleTranslations={titleTranslations}
+      onLoad={handleLoadSite}
+      onRename={handleRenameSite}
+      onDelete={handleDeleteSite}
+      onClearLanguage={handleClearLanguageHistory}
+      onClearAll={handleClearAllHistory}
+    />
+  );
+  const tocOverlays = (
+    <ReaderTocSearchOverlays
+      headings={tocSearch.headings}
+      siteNavigation={tocSearch.navigation}
+      onOpenExternal={handleOpenLinkInReader}
+      tocOpen={tocSearch.tocOpen}
+      onTocClose={() => tocSearch.setTocOpen(false)}
+      onTocSelect={tocSearch.handleTocSelect}
+      searchOpen={tocSearch.searchOpen}
+      onSearchClose={() => tocSearch.setSearchOpen(false)}
+      onSearchSelect={tocSearch.handleSearchSelect}
+      blocks={pagination.blocks}
+      activeIndex={currentBlockIndex}
+      searchQuery={tocSearch.searchQuery}
+      searchNonce={tocSearch.searchNonce}
+    />
+  );
+  const askAiSheet = (
+    <ReaderAskAiSheet
+      open={askAiOpen}
+      onClose={() => setAskAiOpen(false)}
+      title={title || t('title.web_reader')}
+      presets={READER_ASK_AI_TEXT_PRESETS}
+      storageKey={url ? `lp-ask-ai:web:${url}` : undefined}
+      content={{
+        text,
+        page: currentPageText,
+        chapter: null,
+        bookUpToChapter: null,
+      } satisfies ReaderAiContent}
+      onQuotePress={tocSearch.openSearchFor}
+    />
+  );
+  const hasRecentSearches = recentSearches.length > 0;
+  const hasVisitedSites = visitedSites.length > 0;
+  const translationClass = 'text-primary/80 dark:text-highlight-foreground dark:opacity-80';
+
+  if (readerActive) {
+    return (
+      <View className="flex-1 bg-background">
+        <View className="flex-1">
+          {text && pagination.blocks ? (
+            <ReaderImageActionContext.Provider value={setImageAction}>
+              <PaginatedReader
+              blocks={pagination.blocks}
+              visibleBlocks={pagination.visibleBlocks}
+              page={pagination.page}
+              totalPages={pagination.totalPages}
+              hasMeasured={pagination.hasMeasured}
+              loadingTokens={pagination.loadingTokens}
+              tokenCache={pagination.tokenCache}
+              blockTranslations={pagination.blockTranslations}
+              isTranslating={pagination.isTranslating}
+              prevPage={pagination.prevPage}
+              nextPage={pagination.nextPage}
+              goToPage={pagination.goToPage}
+              handleMeasureBlock={pagination.handleMeasureBlock}
+              onVisibleBlocksChange={pagination.onVisibleBlocksChange}
+              contentWidth={pagination.contentWidth}
+              onViewportLayout={pagination.handleViewportLayout}
+              measuredWindow={pagination.measuredWindow}
+              measureStart={pagination.measureStart}
+              measureEnd={pagination.measureEnd}
+              measureNonce={pagination.measureNonce}
+              flipping={pagination.flipping}
+              measuring={pagination.measuring}
+              l2Code={l2Lang.code}
+              l1Code={l1Lang.code}
+              showTranslation={showTranslation}
+              onToggleTranslation={() => updateL2(l2Lang.code, {
+                display: { ...getL2(l2Lang.code).display, translation: !showTranslation },
+              })}
+              showTextActions
+              translationSideBySide={isMd}
+              selectionDictionary
+              onOpenLink={handleOpenLinkInReader}
+              onOpenToc={tocSearch.openToc}
+              tocDisabled={!tocSearch.hasToc}
+              onOpenSearch={tocSearch.openSearch}
+              onOpenHistory={() => setHistoryOpen(true)}
+              onOpenAskAi={() => setAskAiOpen(true)}
+              onPageTextChange={setCurrentPageText}
+              highlight={tocSearch.highlight}
+              ctx={{ readerKind: 'web', textTitle: title || t('title.web_reader') }}
+              t={t}
+              immersive
+              immersiveReserve={{ top: insets.top + 89, bottom: 59 + insets.bottom }}
+              chromeVisible={chromeVisible}
+              onToggleChrome={toggleChrome}
+              topOverlay={(
+                <Text className="max-w-[85%] text-xs text-muted-foreground" numberOfLines={1}>
+                  {title || t('title.web_reader')}
+                </Text>
+              )}
+              pageInfoOverlay={(page, total) => (
+                <Text className="text-xs text-muted-foreground">
+                  {page}{total > 0 ? ` / ${total}` : ''}
+                </Text>
+              )}
+              />
+            </ReaderImageActionContext.Provider>
+          ) : (
+            <View className="flex-1 items-center justify-center">
+              <ActivityIndicator size="large" color={ICON_MUTED} />
+            </View>
+          )}
+        </View>
+
+        <Animated.View
+          pointerEvents={chromeVisible ? 'auto' : 'none'}
+          className="absolute inset-x-0 top-0 z-30"
+          style={{ transform: [{ translateY: topChromeTranslateY }] }}
+        >
+          <ReaderChromeProvider immersed={false}>
+            <Header />
+          </ReaderChromeProvider>
+        </Animated.View>
+
+        {!chromeVisible && (
+          <View
+            className="absolute z-40 flex-row items-center gap-2"
+            style={{ top: insets.top + (57 - 36) / 2, right: closeRightMargin }}
+          >
+            <Button
+              onPress={toggleChrome}
+              variant="outline"
+              size="sm"
+              accessibilityRole="button"
+              accessibilityLabel={t('action.show_toolbars')}
+            >
+              <PanelTopOpen size={14} color={ICON_MUTED} />
+              {isMd && <Text className={buttonTextClass('outline')}>{t('action.show_toolbars')}</Text>}
+            </Button>
+            <Button
+              onPress={handleHome}
+              variant="outline"
+              size="sm"
+              accessibilityRole="button"
+              accessibilityLabel={t('action.close')}
+            >
+              <X size={14} color={ICON_MUTED} />
+              {isMd && <Text className={buttonTextClass('outline')}>{t('action.close')}</Text>}
+            </Button>
+          </View>
+        )}
+
+        {imageAction && (
+          <Modal
+            visible
+            transparent
+            animationType="fade"
+            onRequestClose={() => setImageAction(null)}
+          >
+            <View className="flex-1 items-center justify-center bg-black/40 px-6">
+              <View className="w-full max-w-md overflow-hidden rounded-xl border border-border bg-card p-4 shadow-lg">
+                <View className="mb-3 flex-row items-center justify-between gap-2">
+                  <Text className="text-base font-semibold text-foreground">{t('title.images')}</Text>
+                  <Pressable
+                    onPress={() => setImageAction(null)}
+                    className="rounded p-1 active:bg-muted"
+                    accessibilityRole="button"
+                    accessibilityLabel={t('action.close')}
+                  >
+                    <X size={18} color={ICON_MUTED} />
+                  </Pressable>
+                </View>
+                <View className="max-h-[45vh] items-center overflow-hidden rounded-lg border border-border bg-muted/30">
+                  <Image
+                    source={{ uri: imageAction.uri }}
+                    style={{ width: '100%', height: 260 }}
+                    resizeMode="contain"
+                  />
+                </View>
+                <View className="mt-4 flex-row flex-wrap gap-2">
+                  {imageAction.link && (
+                    <Button
+                      onPress={() => {
+                        const link = imageAction.link;
+                        setImageAction(null);
+                        if (!link) return;
+                        let target = link;
+                        try { target = new URL(link, url).href; } catch { /* keep raw */ }
+                        if (/^https?:\/\//i.test(target)) void handleLoad(target);
+                      }}
+                      variant="default"
+                      size="sm"
+                    >
+                      <Text className={buttonTextClass('default')}>{t('action.follow_link')}</Text>
+                    </Button>
+                  )}
+                  <Button
+                    onPress={() => {
+                      const imageUrl = imageAction.uri;
+                      setImageAction(null);
+                      router.push(`/image-reader?url=${encodeURIComponent(imageUrl)}` as any);
+                    }}
+                    variant={imageAction.link ? 'outline' : 'default'}
+                    size="sm"
+                  >
+                    <Text className={imageAction.link ? buttonTextClass('outline') : buttonTextClass('default')}>
+                      {t('action.open_in_image_reader')}
+                    </Text>
+                  </Button>
+                </View>
+              </View>
+            </View>
+          </Modal>
+        )}
+        {visitedDialog}
+        {tocOverlays}
+        {askAiSheet}
+      </View>
+    );
   }
 
   return (
     <PageContainer maxWidth="7xl">
       <OfflineFeatureNotice />
       <View className="flex-1 pt-2">
-        {/* Left column: the fixed header + URL bar sit at the top and the
-            reader owns the rest of the height. The reader panel must be a flex
-            child of a BOUNDED container: while it sat inside a page-level
-            ScrollView its `flex-1` had nothing to fill, so a short article
-            collapsed the panel to its own content height and left a dead strip
-            below the page bar (web parity: apps/web's web-reader is a
-            full-height flex column whose reader panel is `flex-1 min-h-0`). */}
-        <View className="flex-1 flex-col">
-          {/* ── Header ── */}
-          <View className="px-4 pt-5 pb-3 flex-row items-center gap-3">
-            <Globe size={24} color={ICON_MUTED} />
-            <View className="flex-1 min-w-0">
-              <Text className="text-xl font-bold text-foreground" numberOfLines={1}>
-                {title || t('title.web_reader')}
-              </Text>
-            </View>
-            {(!!title || results !== null) && (
-              <Button
-                onPress={handleHome}
-                variant="ghost"
-                size="icon"
-                accessibilityLabel={t('title.web_reader')}
-              >
-                <Home size={18} color={ICON_MUTED} />
-              </Button>
-            )}
-          </View>
+        <View className="px-4 pb-3 pt-5">
+          <Text className="text-center text-2xl font-bold text-foreground">
+            {t('title.web_reader')}
+          </Text>
+        </View>
 
-          {/* ── URL input ── */}
-          <View className="px-4 mb-4">
-            <View className="flex-row gap-2">
+        <View className="mb-4 px-4">
+          <View className="flex-row gap-2">
+            <View className="relative flex-1">
               <Input
-                className="flex-1"
-                value={url}
+                className="pr-9"
+                value={queryText}
                 onChangeText={editInput}
                 placeholder={t('placeholder.paste_url', { l2: t(`lang.${l2Lang.code}`) })}
                 placeholderTextColor={ICON_MUTED}
@@ -343,186 +666,171 @@ export default function WebReaderScreen() {
                 returnKeyType={input.kind === 'url' ? 'go' : 'search'}
                 onSubmitEditing={() => void submit()}
               />
-              <Button
-                onPress={() => void submit()}
-                disabled={!url.trim() || loading || searching}
-                variant="default"
-              >
-                {loading || searching ? (
-                  <ActivityIndicator size="small" color={ICON_MUTED} />
-                ) : (
-                  <Text className={buttonTextClass('default')}>
-                    {t(input.kind === 'url' ? 'action.load' : 'action.search')}
-                  </Text>
-                )}
-              </Button>
+              {queryText.length > 0 && (
+                <Pressable
+                  className="absolute bottom-0 right-2 top-0 justify-center px-1"
+                  onPress={() => editInput('')}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('action.clear')}
+                >
+                  <X size={16} color={ICON_MUTED} />
+                </Pressable>
+              )}
             </View>
+            <Button
+              onPress={() => void submit()}
+              disabled={!queryText.trim() || loading || searching}
+              variant="default"
+            >
+              {loading || searching ? (
+                <ActivityIndicator size="small" color={ICON_MUTED} />
+              ) : (
+                <Text className={buttonTextClass('default')}>
+                  {t(input.kind === 'url' ? 'action.load' : 'action.search')}
+                </Text>
+              )}
+            </Button>
           </View>
-
-          {/* ── Error ── */}
-          {error && (
-            <View className="mx-4 mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 dark:border-red-800 dark:bg-red-950">
-              <Text className="text-sm text-red-700">{error}</Text>
-            </View>
-          )}
-
-          {/* ── Content: PaginatedReader — fills every remaining pixel of the
-              column (page area + page bar), so short pages leave the bar at
-              the bottom of the screen instead of floating under the text. ── */}
-          {text && pagination.blocks && (
-            <View className="flex-1">
-              <PaginatedReader
-                blocks={pagination.blocks}
-                visibleBlocks={pagination.visibleBlocks}
-                page={pagination.page}
-                totalPages={pagination.totalPages}
-                hasMeasured={pagination.hasMeasured}
-                loadingTokens={pagination.loadingTokens}
-                tokenCache={pagination.tokenCache}
-                blockTranslations={pagination.blockTranslations}
-                isTranslating={pagination.isTranslating}
-                prevPage={pagination.prevPage}
-                nextPage={pagination.nextPage}
-                goToPage={pagination.goToPage}
-                handleMeasureBlock={pagination.handleMeasureBlock}
-                onVisibleBlocksChange={pagination.onVisibleBlocksChange}
-                contentWidth={pagination.contentWidth}
-                // Report the reader's real page-display area (as the epub /
-                // image readers do). The hook paginates to that height — the
-                // `windowHeight - 260` fallback can't know how much of the
-                // screen the header + URL bar actually take, so the page
-                // would be laid out taller than the space it now fills.
-                onViewportLayout={pagination.handleViewportLayout}
-                // Measuring-window state (as the epub/image readers and the
-                // tokenizer card pass it): this reader paginates from an
-                // estimate, and the hidden window is what refines those
-                // boundaries to an exact page count. Without the window
-                // bounds PaginatedReader's defaults (-1/-1) never satisfy its
-                // mount condition, so the refine silently never ran.
-                measuredWindow={pagination.measuredWindow}
-                measureStart={pagination.measureStart}
-                measureEnd={pagination.measureEnd}
-                measureNonce={pagination.measureNonce}
-                flipping={pagination.flipping}
-                measuring={pagination.measuring}
-                l2Code={l2Lang.code}
-                l1Code={l1Lang.code}
-                showTranslation={showTranslation}
-                onToggleTranslation={() => updateL2(l2Lang.code, {
-                  display: { ...getL2(l2Lang.code).display, translation: !showTranslation },
-                })}
-                showTextActions
-                translationSideBySide={isMd}
-                selectionDictionary
-                onOpenLink={handleOpenLinkInReader}
-                onOpenToc={tocSearch.openToc}
-                tocDisabled={!tocSearch.hasToc}
-                onOpenSearch={tocSearch.openSearch}
-                onOpenHistory={() => setHistoryOpen(true)}
-                onOpenAskAi={() => setAskAiOpen(true)}
-                onPageTextChange={setCurrentPageText}
-                highlight={tocSearch.highlight}
-                // Saved words carry the page <title> (web parity:
-                // apps/web web-reader passes `title || 'Web Reader'`).
-                ctx={{ readerKind: 'web', textTitle: title || t('title.web_reader') }}
-                t={t}
-              />
-            </View>
-          )}
-
-          {/* ── Loading state: spinner only until the first content is
-              ready (with lazy pagination the estimated first page renders
-              as soon as a small block window is measured) ── */}
-          {loading && !text && (
-            <View className="flex-1 items-center justify-center py-16">
-              <ActivityIndicator size="large" color={ICON_MUTED} />
-            </View>
-          )}
-
-          {!text && !loading && (
-            <ScrollView className="flex-1" keyboardShouldPersistTaps="handled">
-              <View className="px-4 pb-6">
-                {searching ? (
-                  <ActivityIndicator className="my-8" color={ICON_MUTED} />
-                ) : results === null ? (
-                  <View className="rounded-xl border border-border bg-card p-4">
-                    <Text className="text-sm leading-6 text-muted-foreground">
-                      {t('promo.webreader_extension_cta').split(/<\/?ext>/).map((part, index) => index === 1 ? (
-                        <Text key={index} accessibilityRole="link" className="font-medium text-primary underline"
-                          onPress={() => void Linking.openURL(getAppsSrcUrl('mobile-about', 'extension'))}>{part}</Text>
-                      ) : part)}
-                    </Text>
-                  </View>
-                ) : !results.length ? (
-                  <Text className="py-8 text-center text-muted-foreground">{t('msg.no_results')}</Text>
-                ) : results.map(item => (
-                  <Pressable key={item.url} accessibilityRole="button" onPress={() => void handleLoad(item.url)}
-                    className="mb-3 flex-row items-center gap-3 rounded-xl border border-border bg-card p-4 active:bg-muted">
-                    <View className="flex-1">
-                      <View className="flex-row items-center gap-2">
-                        <ResultImage uri={item.icon || faviconUrl(item.url)} />
-                        <Text className="flex-1 text-xs text-muted-foreground" numberOfLines={1}>{item.site}</Text>
-                      </View>
-                      <Text className="mt-1.5 text-lg font-semibold text-primary" numberOfLines={2}>{item.title}</Text>
-                      {!!item.snippet && <Text className="mt-1 text-sm leading-5 text-muted-foreground" numberOfLines={3}>{item.snippet}</Text>}
-                    </View>
-                    {!!item.thumbnail && <ResultImage uri={item.thumbnail} thumbnail />}
-                  </Pressable>
-                ))}
-              </View>
-            </ScrollView>
-          )}
         </View>
 
+        {error && (
+          <View className="mx-4 mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 dark:border-red-800 dark:bg-red-950">
+            <Text className="text-sm text-red-700">{error}</Text>
+          </View>
+        )}
+
+        <ScrollView className="flex-1" keyboardShouldPersistTaps="handled">
+          <View className="px-4 pb-6">
+            <View className="rounded-xl border border-border bg-card p-4">
+              <Text className="text-sm leading-6 text-muted-foreground">
+                {t('promo.webreader_extension_cta').split(/<\/?ext>/).map((part, index) => index === 1 ? (
+                  <Text
+                    key={index}
+                    accessibilityRole="link"
+                    className="font-medium text-primary underline"
+                    onPress={() => void Linking.openURL(getAppsSrcUrl('mobile-about', 'extension'))}
+                  >
+                    {part}
+                  </Text>
+                ) : part)}
+              </Text>
+            </View>
+
+            {searching ? (
+              <ActivityIndicator className="my-8" color={ICON_MUTED} />
+            ) : results !== null ? (
+              <View className="mt-4">
+                {!results.length ? (
+                  <Text className="py-8 text-center text-muted-foreground">{t('msg.no_results')}</Text>
+                ) : results.map(item => {
+                  const alreadyVisited = visitedSites.some(site => site.url === item.url);
+                  return (
+                    <Pressable
+                      key={item.url}
+                      accessibilityRole="button"
+                      onPress={() => void handleLoad(item.url)}
+                      className={`mb-3 flex-row items-center gap-3 rounded-xl border border-border bg-card p-4 active:bg-muted ${alreadyVisited ? 'opacity-60' : ''}`}
+                    >
+                      <View className="flex-1">
+                        <View className="flex-row items-center gap-2">
+                          <ResultImage uri={item.icon || faviconUrl(item.url)} />
+                          <Text className="flex-1 text-xs text-muted-foreground" numberOfLines={1}>{item.site}</Text>
+                        </View>
+                        <Text className="mt-1.5 text-lg font-semibold text-primary" numberOfLines={2}>{item.title}</Text>
+                        {showTranslation && titleTranslations[item.title] && (
+                          <Text className={`mt-0.5 text-sm leading-snug ${translationClass}`} numberOfLines={2}>
+                            {titleTranslations[item.title]}
+                          </Text>
+                        )}
+                        {!!item.snippet && <Text className="mt-1 text-sm leading-5 text-muted-foreground" numberOfLines={3}>{item.snippet}</Text>}
+                      </View>
+                      {!!item.thumbnail && <ResultImage uri={item.thumbnail} thumbnail />}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : (hasRecentSearches || hasVisitedSites) ? (
+              <View className={hasRecentSearches && hasVisitedSites && isMd
+                ? 'mt-6 flex-row items-start gap-4'
+                : 'mt-6 flex-col gap-4'}
+              >
+                {hasRecentSearches && (
+                  <View className={hasRecentSearches && hasVisitedSites && isMd ? 'min-w-0 flex-1' : 'min-w-0'}>
+                    <View className="mb-2 flex-row items-center justify-between gap-2">
+                      <Text className="text-sm font-semibold text-foreground">{t('title.recent_searches')}</Text>
+                      <Pressable
+                        onPress={() => void handleClearRecentSearches()}
+                        className="flex-row items-center gap-1 px-1 py-0.5 active:bg-muted"
+                        accessibilityRole="button"
+                        accessibilityLabel={t('action.clear_recent_searches')}
+                      >
+                        <X size={14} color={ICON_MUTED} />
+                        <Text className="text-xs text-muted-foreground">{t('action.clear_recent_searches')}</Text>
+                      </Pressable>
+                    </View>
+                    {recentSearches.map(query => (
+                      <Pressable
+                        key={query}
+                        onPress={() => { setQueryText(query); void submit(query); }}
+                        className="flex-row items-center gap-2 rounded-md px-2 py-1.5 active:bg-muted"
+                        accessibilityRole="button"
+                      >
+                        <Search size={16} color={ICON_MUTED} />
+                        <Text className="flex-1 text-sm text-foreground" numberOfLines={1}>{query}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                )}
+                {hasVisitedSites && (
+                  <View className={hasRecentSearches && hasVisitedSites && isMd ? 'min-w-0 flex-1' : 'min-w-0'}>
+                    <View className="mb-2 flex-row items-center justify-between gap-2">
+                      <Text className="text-sm font-semibold text-foreground">{t('title.visited_sites')}</Text>
+                      <Pressable
+                        onPress={() => void handleClearLanguageHistory()}
+                        className="flex-row items-center gap-1 px-1 py-0.5 active:bg-muted"
+                        accessibilityRole="button"
+                        accessibilityLabel={t('action.clear')}
+                      >
+                        <X size={14} color={ICON_MUTED} />
+                        <Text className="text-xs text-muted-foreground">{t('action.clear')}</Text>
+                      </Pressable>
+                    </View>
+                    {visitedSites.map(site => (
+                      <Pressable
+                        key={site.url}
+                        onPress={() => void handleLoad(site.url)}
+                        className="flex-row items-start gap-2 rounded-md px-2 py-1.5 active:bg-muted"
+                        accessibilityRole="button"
+                      >
+                        <View className="mt-0.5">
+                          <ResultImage uri={faviconUrl(site.url)} />
+                        </View>
+                        <View className="min-w-0 flex-1">
+                          <Text className="text-sm text-foreground" numberOfLines={1}>{site.title}</Text>
+                          {showTranslation && titleTranslations[site.title] && (
+                            <Text className={`text-xs ${translationClass}`} numberOfLines={1}>
+                              {titleTranslations[site.title]}
+                            </Text>
+                          )}
+                          {site.visitedAt > 0 && (
+                            <Text className="text-xs text-muted-foreground" numberOfLines={1}>
+                              {new Date(site.visitedAt).toLocaleDateString(l1Lang.code, { year: 'numeric', month: 'short', day: 'numeric' })}
+                            </Text>
+                          )}
+                        </View>
+                      </Pressable>
+                    ))}
+                  </View>
+                )}
+              </View>
+            ) : null}
+          </View>
+        </ScrollView>
       </View>
 
-      <VisitedSitesDialog
-        open={historyOpen}
-        onClose={() => setHistoryOpen(false)}
-        sites={visitedSites}
-        languageLabel={t(`lang.${language}`)}
-        totalHistoryLanguages={historyLanguageTotal}
-        onLoad={handleLoadSite}
-        onRename={handleRenameSite}
-        onDelete={handleDeleteSite}
-        onClearLanguage={handleClearLanguageHistory}
-        onClearAll={handleClearAllHistory}
-      />
-
-      {/* ── Heading TOC + Search modals (web reader; SPEC-087 §8) ── */}
-      <ReaderTocSearchOverlays
-        headings={tocSearch.headings}
-        siteNavigation={tocSearch.navigation}
-        onOpenExternal={handleOpenLinkInReader}
-        tocOpen={tocSearch.tocOpen}
-        onTocClose={() => tocSearch.setTocOpen(false)}
-        onTocSelect={tocSearch.handleTocSelect}
-        searchOpen={tocSearch.searchOpen}
-        onSearchClose={() => tocSearch.setSearchOpen(false)}
-        onSearchSelect={tocSearch.handleSearchSelect}
-        blocks={pagination.blocks}
-        activeIndex={currentBlockIndex}
-        searchQuery={tocSearch.searchQuery}
-        searchNonce={tocSearch.searchNonce}
-      />
-
-      {/* ── "Ask AI" summary chat (auto-summarize current page + text presets) ── */}
-      <ReaderAskAiSheet
-        open={askAiOpen}
-        onClose={() => setAskAiOpen(false)}
-        title={title || t('title.web_reader')}
-        presets={READER_ASK_AI_TEXT_PRESETS}
-        storageKey={url ? `lp-ask-ai:web:${url}` : undefined}
-        content={
-          {
-            text,
-            page: currentPageText,
-            chapter: null,
-            bookUpToChapter: null,
-          } satisfies ReaderAiContent
-        }
-        onQuotePress={tocSearch.openSearchFor}
-      />
+      {visitedDialog}
+      {tocOverlays}
+      {askAiSheet}
     </PageContainer>
   );
 }

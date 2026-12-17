@@ -67,6 +67,8 @@ export interface ImageBlock {
   kind: 'image';
   uri: string;
   alt?: string;
+  /** Enclosing link href, when the image came from a link (mobile image actions). */
+  link?: string;
   /** EPUB: first block of a spine item — a hard page start. */
   startsNewSpine?: boolean;
 }

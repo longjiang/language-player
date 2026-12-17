@@ -151,7 +151,7 @@ export function ReaderTocSearchOverlays({
           onRequestClose={onTocClose}
         >
           <View className="flex-1 items-center justify-center bg-black/40 px-6">
-            <View className="max-h-[85%] w-full max-w-md overflow-hidden rounded-xl border border-border bg-card shadow-lg">
+            <View className="h-[70%] w-full max-w-md overflow-hidden rounded-xl border border-border bg-card shadow-lg">
               <View className="flex-row items-center gap-2 border-b border-border px-4 py-3">
                 <Text className="flex-1 text-base font-semibold text-foreground" numberOfLines={1}>
                   {t('action.table_of_contents')}

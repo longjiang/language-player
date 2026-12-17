@@ -86,7 +86,15 @@ function splitTextBlockImages(
       const seg = segment(cursor, img.start, cursor === 0);
       if (seg) out.push(seg);
     }
-    out.push({ kind: 'image', uri: img.url ?? '', alt: img.alt ?? '' });
+    const linkFmt = block.formats.find(f => (
+      f.type === 'link' && f.url && f.start <= img.start && f.end >= img.end
+    ));
+    out.push({
+      kind: 'image',
+      uri: img.url ?? '',
+      alt: img.alt ?? '',
+      ...(linkFmt?.url ? { link: linkFmt.url } : {}),
+    });
     cursor = img.end;
   }
   if (cursor < block.text.length) {

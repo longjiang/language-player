@@ -97,3 +97,30 @@ home, search-result pages and pages opened from site links, so browser Back and
 Forward move between them without a full page refresh; visited pages are
 restored from an in-memory cache when available. Closing a page opened from
 home uses history Back; a directly opened page gets a new home history entry.
+
+## Mobile parity
+
+The mobile Web Reader implements the same home, search-state and immersive
+reading behavior with native components: centered **Web Reader** title,
+in-field clear X, Chrome-extension notice, recent searches (latest 10 per L2,
+search glyph and clear beside the section title), visited sites (clear beside
+the section title), two columns at the `md`/portrait-iPad breakpoint when both
+lists exist, single column otherwise, results replacing the columns, dimmed
+visited results, lazy L1 title translations in the accessible dimmed-primary
+style, and active-L2 scoping throughout. Search text and results stay mounted
+while reading and return with the query after Close.
+
+Opening a page enters the native immersive reader immediately with a centered
+spinner, hidden app chrome, dimmed page title, **Show toolbars**, and **Close**;
+Close during loading invalidates the request and returns home. Show toolbars
+reveals the app header and bottom bar. The visited-sites History dialog shows
+the same title translations and clear flow. Native navigation has no browser
+history-state equivalent; the mobile screen owns home/article state and uses
+the native back stack.
+
+Tapping a standalone mobile reader image opens the same image-action dialog
+(preview, **Follow link** when the source carried a link, **Open in Image
+Reader**). Open in Image Reader passes the image URL to the mobile image
+reader, which downloads it through Flask `/proxy` after restoring the gallery
+and feeds it through the normal admission and OCR pipeline. The mobile TOC
+modal is height-bounded so its heading list actually renders.

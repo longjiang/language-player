@@ -7,6 +7,8 @@ import {
   type StyleProp, type ViewStyle,
 } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
+import { useReaderImageAction, type ReaderImageTarget } from '@/contexts/ReaderImageActionContext';
+import { useT } from '@/hooks/use-t';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { baseCode, isPhoneticsEligible, translationSizeFactor, buildSentenceMap, sentenceIndexAt } from '@langplayer/utils';
@@ -1244,6 +1246,7 @@ const loggedBundledImages = new Set<string>();
 function ReaderImage({
   uri,
   alt,
+  link,
   maxWidth,
   maxHeight,
   onContainerLayout,
@@ -1251,10 +1254,13 @@ function ReaderImage({
   uri: string;
   /** Markdown alt text — the fallback shown when the image can't load. */
   alt?: string;
+  link?: string;
   maxWidth: number;
   maxHeight: number;
   onContainerLayout?: (h: number) => void;
 }) {
+  const t = useT();
+  const onImageClick = useReaderImageAction();
   const source = useMemo(() => resolveReaderImageSource(uri), [uri]);
   const [natural, setNatural] = useState<{ width: number; height: number } | null>(
     source.width && source.height ? { width: source.width, height: source.height } : null,
@@ -1328,17 +1334,35 @@ function ReaderImage({
       style={{ width: display.width, height: display.height }}
       onLayout={onContainerLayout ? (e) => onContainerLayout(e.nativeEvent.layout.height) : undefined}
     >
-      {sized ? (
-        <Image
-          source={{ uri: source.uri }}
-          style={{ width: display.width, height: display.height }}
-          resizeMode="contain"
-          onError={(e) => {
-            appLog(`[Reader] 🖼 image load failed uri=${source.uri} err=${e.nativeEvent?.error ?? 'unknown'}`);
-            setFailed(true);
-          }}
-        />
-      ) : (
+      {sized ? (() => {
+        const picture = (
+          <Image
+            source={{ uri: source.uri }}
+            style={{ width: display.width, height: display.height }}
+            resizeMode="contain"
+            onError={(e) => {
+              appLog(`[Reader] 🖼 image load failed uri=${source.uri} err=${e.nativeEvent?.error ?? 'unknown'}`);
+              setFailed(true);
+            }}
+          />
+        );
+        if (!onImageClick) return picture;
+        const target: ReaderImageTarget = {
+          uri: source.uri,
+          ...(alt ? { alt } : {}),
+          ...(link ? { link } : {}),
+        };
+        return (
+          <Pressable
+            onPress={() => onImageClick(target)}
+            accessibilityRole="button"
+            accessibilityLabel={t('action.open_image')}
+            style={{ width: display.width, height: display.height }}
+          >
+            {picture}
+          </Pressable>
+        );
+      })() : (
         <ActivityIndicator size="small" color={ICON_MUTED} style={{ flex: 1 }} />
       )}
     </View>
@@ -1397,6 +1421,7 @@ function renderBlock(
         <ReaderImage
           uri={block.uri}
           alt={block.alt}
+          link={block.link}
           maxWidth={contentWidth}
           maxHeight={maxImageHeight > 0 ? maxImageHeight : contentWidth * 2}
         />
@@ -1766,6 +1791,7 @@ function renderMeasuringBlock(
         <ReaderImage
           uri={block.uri}
           alt={block.alt}
+          link={block.link}
           maxWidth={contentWidth}
           maxHeight={maxImageHeight > 0 ? maxImageHeight : contentWidth * 2}
         />
