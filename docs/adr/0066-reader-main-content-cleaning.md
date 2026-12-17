@@ -57,16 +57,20 @@ removes navigation headings that used to appear there.
 4. **Keep site navigation separate from article content.** For directly fetched
    and cleaned HTML, extract the raw heading outline removed from the cleaned
    content with lxml (`level`, `text`, optional absolute `href`), excluding
-   hidden headings and headings still present in the cleaned markdown. This is
-   returned as `navigation` on the JSON metadata response
+   hidden headings and headings still present in the cleaned markdown. A
+   same-page fragment link is kept only when the raw target's text is present
+   in the cleaned page and carries `anchorText` so the client can resolve the
+   matching block; unresolvable in-page anchors are dropped. This is returned
+   as `navigation` on the JSON metadata response
    (`GET /proxy?url=…&meta=1`). The plain `/proxy` response remains unchanged
    for compatibility.
 5. **Both clients use the same contract.** `fetchReaderPage()` requests the
    metadata envelope and returns `{text, format, navigation?}`. Web and mobile
    web readers show removed site headings in a separate **Site navigation**
-   section of the TOC dialog; entries with an `href` open externally. Article
-   headings remain the article TOC. Hosted fallbacks have no raw HTML, so their
-   navigation list is empty.
+   section of the TOC dialog. External entries open inside the reader (not a
+   new browser tab); same-page anchor entries scroll to the resolved cleaned
+   block. Article headings remain the article TOC. Hosted fallbacks have no raw
+   HTML, so their navigation list is empty.
 
 ## Consequences
 

@@ -42,7 +42,10 @@ describe('fetchReaderPage', () => {
     const fetchFn = stubFetch(new Response(JSON.stringify({
       content: '# 标题\n\n正文',
       format: 'markdown',
-      navigation: [{ level: 2, text: '个人办事', href: 'https://example.com/personal' }],
+      navigation: [
+        { level: 2, text: '个人办事', href: 'https://example.com/personal' },
+        { level: 2, text: '跳到第一节', href: '#sec-1', anchorText: '第一节' },
+      ],
     }), {
       status: 200,
       headers: { 'content-type': 'application/json; charset=utf-8' },
@@ -54,7 +57,10 @@ describe('fetchReaderPage', () => {
     expect(page).toEqual({
       text: '# 标题\n\n正文',
       format: 'markdown',
-      navigation: [{ level: 2, text: '个人办事', href: 'https://example.com/personal' }],
+      navigation: [
+        { level: 2, text: '个人办事', href: 'https://example.com/personal' },
+        { level: 2, text: '跳到第一节', href: '#sec-1', anchorText: '第一节' },
+      ],
     });
   });
 

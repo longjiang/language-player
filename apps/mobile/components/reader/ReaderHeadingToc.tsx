@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, Pressable, ScrollView, Linking } from 'react-native';
+import { View, Text, Pressable, ScrollView } from 'react-native';
 import type { ContentBlock } from '@/lib/parse-markdown';
 import type { ReaderNavigationItem } from '@langplayer/shared';
 
@@ -32,9 +32,11 @@ interface ReaderHeadingTocProps {
   /** Navigate to a heading's block. */
   onSelect: (heading: ReaderHeading) => void;
   /** Site-navigation headings removed from the cleaned article content. */
-  siteNavigation?: ReaderNavigationItem[];
+  siteNavigation?: (ReaderNavigationItem & { blockIndex?: number | null })[];
   /** Localized label for the site-navigation section. */
   navigationLabel?: string;
+  /** Handle a site-navigation item (external links open in the reader). */
+  onSelectNavigation?: (item: ReaderNavigationItem & { blockIndex?: number | null }) => void;
 }
 
 /**
@@ -50,6 +52,7 @@ export function ReaderHeadingToc({
   onSelect,
   siteNavigation,
   navigationLabel,
+  onSelectNavigation,
 }: ReaderHeadingTocProps) {
   // Active section: the last heading at or before the reader's block.
   let current = -1;
@@ -105,8 +108,8 @@ export function ReaderHeadingToc({
           {siteNavigation.map((item, i) => (
             <Pressable
               key={`${item.text}-${i}`}
-              onPress={item.href ? () => { void Linking.openURL(item.href!); } : undefined}
-              disabled={!item.href}
+              onPress={item.href && onSelectNavigation ? () => onSelectNavigation(item) : undefined}
+              disabled={!item.href || !onSelectNavigation}
               className="px-3 py-1.5 active:bg-muted"
               style={{ paddingLeft: 12 + Math.max(0, Math.min(5, item.level - 1)) * 16 }}
               accessibilityRole={item.href ? 'link' : 'text'}

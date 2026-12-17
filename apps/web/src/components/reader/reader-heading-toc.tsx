@@ -93,9 +93,11 @@ export function ReaderHeadingToc({ headings, activeIndex, onSelect }: ReaderHead
 export function ReaderSiteNavigation({
   items,
   label,
+  onSelect,
 }: {
   items: ReaderNavigationItem[];
   label: string;
+  onSelect: (item: ReaderNavigationItem) => void;
 }) {
   if (items.length === 0) return null;
   return (
@@ -107,16 +109,15 @@ export function ReaderSiteNavigation({
         const style = { paddingLeft: `${12 + Math.max(0, Math.min(5, item.level - 1)) * 16}px` };
         if (item.href) {
           return (
-            <a
+            <button
               key={`${item.text}-${i}`}
-              href={item.href}
-              target="_blank"
-              rel="noreferrer"
+              type="button"
+              onClick={() => onSelect(item)}
               className="block w-full rounded px-3 py-1.5 text-left text-sm text-primary underline-offset-2 hover:bg-muted hover:underline"
               style={style}
             >
               {item.text}
-            </a>
+            </button>
           );
         }
         return (

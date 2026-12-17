@@ -482,6 +482,7 @@ export default function WebReaderScreen() {
       <ReaderTocSearchOverlays
         headings={tocSearch.headings}
         siteNavigation={tocSearch.navigation}
+        onOpenExternal={handleOpenLinkInReader}
         tocOpen={tocSearch.tocOpen}
         onTocClose={() => tocSearch.setTocOpen(false)}
         onTocSelect={tocSearch.handleTocSelect}

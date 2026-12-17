@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { View, Text, Modal, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, Modal, KeyboardAvoidingView, Platform, Linking } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { useT } from '@/hooks/use-t';
 import { ICON_MUTED } from '@/lib/theme-colors';
@@ -7,7 +7,7 @@ import { X } from 'lucide-react-native';
 import { ReaderHeadingToc, extractHeadings, type ReaderHeading } from '@/components/reader/ReaderHeadingToc';
 import { EpubSearchPanel } from '@/components/reader/EpubSearchPanel';
 import type { ContentBlock } from '@/lib/parse-markdown';
-import type { ReaderNavigationItem } from '@langplayer/shared';
+import { findNavigationAnchorBlock, type ReaderNavigationItem } from '@langplayer/shared';
 
 /** Active search-match highlight (block + char range). */
 export interface ReaderHighlight {
@@ -30,6 +30,9 @@ interface UseReaderTocSearchArgs {
 /** Heading TOC + search state and handlers, shared by the notes and web readers. */
 export function useReaderTocSearch({ blocks, navigation, goToBlock, currentBlockIndex }: UseReaderTocSearchArgs) {
   const headings = useMemo(() => extractHeadings(blocks), [blocks]);
+  const visibleNavigation = useMemo(() => (navigation ?? []).filter(item => (
+    !item.href?.startsWith('#') || findNavigationAnchorBlock(blocks, item) !== null
+  )), [navigation, blocks]);
   const [tocOpen, setTocOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   /** Pre-fill the search (quote chips) — `searchNonce` re-applies the query. */
@@ -60,7 +63,7 @@ export function useReaderTocSearch({ blocks, navigation, goToBlock, currentBlock
 
   return {
     headings,
-    navigation,
+    navigation: visibleNavigation,
     tocOpen,
     setTocOpen,
     searchOpen,
@@ -80,6 +83,8 @@ export function useReaderTocSearch({ blocks, navigation, goToBlock, currentBlock
 interface ReaderTocSearchOverlaysProps {
   headings: ReaderHeading[];
   siteNavigation?: ReaderNavigationItem[];
+  /** Open an external site-navigation link inside the reader. */
+  onOpenExternal?: (href: string) => void;
   tocOpen: boolean;
   onTocClose: () => void;
   onTocSelect: (heading: ReaderHeading) => void;
@@ -99,6 +104,7 @@ interface ReaderTocSearchOverlaysProps {
 export function ReaderTocSearchOverlays({
   headings,
   siteNavigation,
+  onOpenExternal,
   tocOpen,
   onTocClose,
   onTocSelect,
@@ -111,10 +117,30 @@ export function ReaderTocSearchOverlays({
   searchNonce,
 }: ReaderTocSearchOverlaysProps) {
   const t = useT();
+  const navigationItems = useMemo(() => (siteNavigation ?? []).flatMap(item => {
+    if (!item.href) return [];
+    if (item.href.startsWith('#')) {
+      const blockIndex = findNavigationAnchorBlock(blocks, item);
+      return blockIndex == null ? [] : [{ ...item, blockIndex }];
+    }
+    return [item];
+  }), [siteNavigation, blocks]);
+  const handleNavigationSelect = (item: ReaderNavigationItem & { blockIndex?: number | null }) => {
+    if (!item.href) return;
+    if (item.href.startsWith('#')) {
+      if (item.blockIndex != null) {
+        onTocSelect({ blockIndex: item.blockIndex, text: item.text, depth: item.level });
+      }
+      return;
+    }
+    onTocClose();
+    if (onOpenExternal) onOpenExternal(item.href);
+    else void Linking.openURL(item.href);
+  };
   return (
     <>
       {/* ── TOC modal (heading-derived, nested) ── */}
-      {(headings.length > 0 || (siteNavigation?.length ?? 0) > 0) && (
+      {(headings.length > 0 || navigationItems.length > 0) && (
         <Modal
           visible={tocOpen}
           transparent
@@ -139,8 +165,9 @@ export function ReaderTocSearchOverlays({
                 headings={headings}
                 activeIndex={activeIndex}
                 onSelect={onTocSelect}
-                siteNavigation={siteNavigation}
+                siteNavigation={navigationItems}
                 navigationLabel={t('reader.site_navigation')}
+                onSelectNavigation={handleNavigationSelect}
               />
             </View>
           </View>

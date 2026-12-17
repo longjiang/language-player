@@ -24,8 +24,10 @@ export interface ReaderNavigationItem {
   /** Original heading level (1–6); used for nesting/indent. */
   level: number;
   text: string;
-  /** Absolute link target when the heading (or its wrapper) is a link. */
+  /** Absolute external URL, or `#fragment` for an in-page anchor. */
   href?: string;
+  /** Visible text of the raw-HTML anchor target; used to find its cleaned block. */
+  anchorText?: string;
 }
 
 export interface ReaderPage {
@@ -89,6 +91,7 @@ export async function fetchReaderPage(url: string, apiBase: string): Promise<Rea
           level: item.level,
           text: item.text,
           ...(typeof item.href === 'string' ? { href: item.href } : {}),
+          ...(typeof item.anchorText === 'string' ? { anchorText: item.anchorText } : {}),
         }))
       : [];
     return { text: data.content, format: data.format, navigation };

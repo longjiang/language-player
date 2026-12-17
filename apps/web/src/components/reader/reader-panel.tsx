@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useMemo, type JSX, type ReactNode } f
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useRouter } from 'next/navigation';
-import { loadSampleContent, type LemmatizedToken, type ReaderNavigationItem, type SavedWordContext } from '@langplayer/shared';
+import { findNavigationAnchorBlock, loadSampleContent, type LemmatizedToken, type ReaderNavigationItem, type SavedWordContext } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
 import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { useTextScale } from '@/hooks/use-text-scale';
@@ -192,6 +192,9 @@ export function ReaderPanel({
   const [currentBlockIndex, setCurrentBlockIndex] = useState<number | null>(null);
 
   const headings = useMemo(() => extractHeadings(blocks), [blocks]);
+  const visibleNavigation = useMemo(() => (navigation ?? []).filter(item => (
+    !item.href?.startsWith('#') || findNavigationAnchorBlock(blocks, item) !== null
+  )), [navigation, blocks]);
 
   const handleReaderLocationChange = useCallback((loc: ReaderLoc) => {
     if ('blockIndex' in loc) setCurrentBlockIndex(loc.blockIndex);
@@ -229,6 +232,20 @@ export function ReaderPanel({
   const openLinkInReader = useCallback((href: string) => {
     router.push(`/${l1.code}/${l2.code}/web-reader?url=${encodeURIComponent(href)}`);
   }, [router, l1.code, l2.code]);
+
+  const handleNavigationSelect = useCallback((item: ReaderNavigationItem) => {
+    if (!item.href) return;
+    setTocOpen(false);
+    if (item.href.startsWith('#')) {
+      const blockIndex = findNavigationAnchorBlock(blocks, item);
+      if (blockIndex == null) return;
+      setHighlight(null);
+      setJumpLoc({ blockIndex });
+      setJumpNonce(n => n + 1);
+      return;
+    }
+    openLinkInReader(item.href);
+  }, [blocks, openLinkInReader]);
 
   const markdownComponents = useMemo(() => ({
     a: ({ href, children, ...props }: any) => {
@@ -519,7 +536,7 @@ export function ReaderPanel({
       </div>
 
       {/* ── Table of contents modal (article headings + removed site nav) ── */}
-      {(headings.length > 0 || (navigation?.length ?? 0) > 0) && (
+      {(headings.length > 0 || visibleNavigation.length > 0) && (
         <Dialog open={tocOpen} onOpenChange={setTocOpen}>
           <DialogContent className="flex max-h-[80vh] flex-col sm:max-w-lg">
             <DialogHeader>
@@ -533,8 +550,12 @@ export function ReaderPanel({
                   onSelect={handleTocSelect}
                 />
               )}
-              {navigation && navigation.length > 0 && (
-                <ReaderSiteNavigation items={navigation} label={t('reader.site_navigation')} />
+              {visibleNavigation.length > 0 && (
+                <ReaderSiteNavigation
+                  items={visibleNavigation}
+                  label={t('reader.site_navigation')}
+                  onSelect={handleNavigationSelect}
+                />
               )}
             </div>
           </DialogContent>
