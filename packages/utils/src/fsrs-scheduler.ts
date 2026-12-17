@@ -384,6 +384,19 @@ export interface DeckCountOptions {
   dailyNewLimit?: number;
   /** "Now" used for due checks (defaults to `Date.now()`). */
   now?: number;
+  /**
+   * Local day-start hour used by `includePendingNew` (defaults to 4).
+   * The header passes Settings → Review → dayStartHour.
+   */
+  dayStartHour?: number;
+  /**
+   * Count unrated saved words that have no card yet as new cards the review
+   * page could mint today, within the remaining daily budget. Used by the
+   * header so saving a word shows the blue dot immediately, before the review
+   * page's auto-init creates its card (SPEC-066). Defaults to false; the
+   * review page counts only persisted cards.
+   */
+  includePendingNew?: boolean;
 }
 
 /**
@@ -402,13 +415,30 @@ export function countDeckStates(
   cards: Record<string, FsrsCard>,
   options: DeckCountOptions = {},
 ): { newCount: number; againCount: number; reviewCount: number } {
-  const { dailyNewLimit, now = Date.now() } = options;
+  const {
+    dailyNewLimit,
+    now = Date.now(),
+    dayStartHour = 4,
+    includePendingNew = false,
+  } = options;
+  const limit = typeof dailyNewLimit === 'number' && dailyNewLimit >= 0
+    ? Math.floor(dailyNewLimit)
+    : null;
+  const dayStart = includePendingNew
+    ? localDayStartMs(now, clampDayStartHour(dayStartHour))
+    : 0;
   let newCount = 0;
   let againCount = 0;
   let reviewCount = 0;
+  let pendingNew = 0;
+  let introducedToday = 0;
+  let olderUnrated = 0;
   for (const sw of savedWords) {
     const card = cards[sw.id];
-    if (!card) continue;
+    if (!card) {
+      if (includePendingNew) pendingNew++;
+      continue;
+    }
     const state = getCardState(card);
     if (state === 'new') {
       newCount++;
@@ -417,9 +447,17 @@ export function countDeckStates(
     } else if (isDue(card, now)) {
       reviewCount++;
     }
+    if (includePendingNew) {
+      if (card.createdAt >= dayStart) introducedToday++;
+      else if (isNewCard(card) || card.lastReview >= dayStart) olderUnrated++;
+    }
   }
-  if (typeof dailyNewLimit === 'number' && dailyNewLimit >= 0) {
-    newCount = Math.min(newCount, Math.floor(dailyNewLimit));
+  if (includePendingNew && pendingNew > 0) {
+    const remaining = Math.max(0, (limit ?? Infinity) - introducedToday - olderUnrated);
+    newCount += Math.min(pendingNew, remaining);
+  }
+  if (limit !== null) {
+    newCount = Math.min(newCount, limit);
   }
   return { newCount, againCount, reviewCount };
 }

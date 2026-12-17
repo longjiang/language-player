@@ -500,6 +500,18 @@ accessibility state). The mobile dot row uses smaller dots with a tighter gap
 so all three dots fit inside the front card's inner bounds. The accessible
 name is `title.review` ("Review").
 
+**A save updates the blue dot immediately (2026-12-16).** Saving a word only
+adds it to the saved-words store — the review page's auto-init mints its SRS
+card later. So the header's blue count includes an unrated saved word that has
+no card yet as a pending new card, capped by today's remaining new-card budget
+(`countDeckStates(..., { includePendingNew: true, dayStartHour })`). That is
+the word the review page's auto-init would create when it opens. Un-saving
+already updates the dots immediately because the removed card is no longer
+counted. The pending check is folded into the same O(saved-words) pass as the
+normal count: the header does not mint cards, resolve dictionary levels, sort
+the deck, or fetch anything. A word saved after today's budget is exhausted
+does not add a blue dot until the next local day.
+
 **Live data.** The header consumes the same app-wide SRS store, saved words,
 review settings and subscription state as the Review page — not a separate
 deck fetch. Rating the last due card dims and disables the control immediately.

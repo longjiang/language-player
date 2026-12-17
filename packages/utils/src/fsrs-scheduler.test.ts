@@ -525,6 +525,53 @@ describe('fsrs-scheduler: deck counts & due labels', () => {
     ).toEqual({ newCount: 2, againCount: 0, reviewCount: 0 });
   });
 
+  it('optionally counts cardless saved words as pending new cards (header)', () => {
+    const savedWords = [{ id: 'fresh' }];
+    const cards = {};
+
+    expect(countDeckStates(savedWords, cards, { dailyNewLimit: 20, now: NOW })).toEqual({
+      newCount: 0,
+      againCount: 0,
+      reviewCount: 0,
+    });
+    expect(
+      countDeckStates(savedWords, cards, {
+        dailyNewLimit: 20,
+        now: NOW,
+        includePendingNew: true,
+      }),
+    ).toEqual({ newCount: 1, againCount: 0, reviewCount: 0 });
+  });
+
+  it("caps pending new cards by what remains of today's budget", () => {
+    const cardless = [{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }];
+    expect(
+      countDeckStates(cardless, {}, {
+        dailyNewLimit: 2,
+        now: NOW,
+        includePendingNew: true,
+      }).newCount,
+    ).toBe(2);
+
+    // A card introduced today (even after rating) consumes today's budget.
+    const introducedToday = { p0: rate(newCard(NOW), 'good', NOW) };
+    const savedWords = [{ id: 'p0' }, { id: 'p1' }, { id: 'p2' }];
+    expect(
+      countDeckStates(savedWords, introducedToday, {
+        dailyNewLimit: 1,
+        now: NOW,
+        includePendingNew: true,
+      }).newCount,
+    ).toBe(0);
+    expect(
+      countDeckStates(savedWords, introducedToday, {
+        dailyNewLimit: 2,
+        now: NOW,
+        includePendingNew: true,
+      }).newCount,
+    ).toBe(1);
+  });
+
   it('formats due labels for minutes, hours, and days', () => {
     expect(srsDueLabel({ ...newCard(NOW), due: NOW - 1000 }, NOW)).toBe('0m');
     expect(srsDueLabel({ ...newCard(NOW), due: NOW + 60_000 }, NOW)).toBe('1m');

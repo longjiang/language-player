@@ -112,8 +112,12 @@ export function ReviewButton() {
   const l2Cards = useMemo(() => store.cards[l2Lang.code] ?? {}, [store, l2Lang.code]);
   const newCardLimit = effectiveDailyNewLimit(review.dailyNewLimit, isPro);
   const counts = useMemo(
-    () => countDeckStates(l2SavedWords, l2Cards, { dailyNewLimit: newCardLimit }),
-    [l2SavedWords, l2Cards, newCardLimit],
+    () => countDeckStates(l2SavedWords, l2Cards, {
+      dailyNewLimit: newCardLimit,
+      dayStartHour: review.dayStartHour,
+      includePendingNew: true,
+    }),
+    [l2SavedWords, l2Cards, newCardLimit, review.dayStartHour],
   );
   const indicator = getReviewIndicatorState(counts);
   const href = NAV_ROUTES.mobile.review;

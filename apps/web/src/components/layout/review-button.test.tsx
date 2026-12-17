@@ -73,4 +73,18 @@ describe('ReviewButton (SPEC-066)', () => {
     expect(control.querySelector('circle')?.getAttribute('class')).toContain('fill-blue-500');
     expect(screen.queryAllByRole('button')).toHaveLength(0);
   });
+
+  it('shows the new dot immediately after a word is saved, before its card exists', () => {
+    const { rerender } = render(<ReviewButton />);
+    expect(screen.getByTestId('header-review-button').tagName).toBe('BUTTON');
+
+    state.savedWords = [{ id: 'freshly-saved' }];
+    rerender(<ReviewButton />);
+
+    const control = screen.getByTestId('header-review-button');
+    expect(control.tagName).toBe('A');
+    expect(control.getAttribute('href')).toBe('/en/es/review');
+    expect(control.querySelectorAll('circle')).toHaveLength(1);
+    expect(control.querySelector('circle')?.getAttribute('class')).toContain('fill-blue-500');
+  });
 });
