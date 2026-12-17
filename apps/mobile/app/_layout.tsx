@@ -84,6 +84,7 @@ import { RareGlyphProvider } from '@/contexts/RareGlyphContext';
 import { SyncStatusProvider } from '@/contexts/SyncStatusContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import { DictionaryProvider } from '@/contexts/DictionaryContext';
+import { SrsProvider } from '@/contexts/SrsContext';
 import { SavedWordsProvider } from '@/contexts/SavedWordsContext';
 import { VideoPlayerProvider } from '@/contexts/VideoPlayerContext';
 import { SubscriptionProvider } from '@/contexts/SubscriptionContext';
@@ -204,6 +205,8 @@ export default function RootLayout() {
                       <SubscriptionProvider>
                       <UserLibraryProvider>
                       <SettingsDialogProvider>
+                      {/* The dictionary portal and navigator share one deck (ADR-0064). */}
+                      <SrsProvider>
                       <MenuTapShield>
                       <OfflineDictionaryPrompt />
                       <Stack screenOptions={{ headerShown: false }}>
@@ -220,6 +223,7 @@ export default function RootLayout() {
                       <Toast config={toastConfig} topOffset={insets.top + 8} />
                       <TokenizationWorkerHost />
                       </MenuTapShield>
+                      </SrsProvider>
                       </SettingsDialogProvider>
                       </UserLibraryProvider>
                       </SubscriptionProvider>

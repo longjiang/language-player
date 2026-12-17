@@ -30,8 +30,10 @@ second store implementation on each platform.
 
 1. **One provider owns the existing SRS state per app shell.** On web,
    `SrsProvider` is mounted in the `[l1]/[l2]` layout; on mobile, in the
-   `(tabs)` layout. It wraps the header and the screens, so every consumer in
-   that shell shares one store. The provider keeps the existing
+   root layout above both the navigator and `PortalHost` (revised 2026-12-17).
+   The mobile dictionary popup renders saved-word status dots at the portal
+   host, outside the tabs tree. This shares one deck with the header and
+   screens and starts hydration even on non-tab routes. The provider keeps the existing
    `useSrsStore()` implementation (local storage, `GET /srs` hydration,
    pending ops/sync, reconciliation, undo, cap handling) unchanged.
 2. **`useSrs()` becomes the provider's context consumer.** The review page,

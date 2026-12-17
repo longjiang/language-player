@@ -516,8 +516,10 @@ does not add a blue dot until the next local day.
 review settings and subscription state as the Review page — not a separate
 deck fetch. Rating the last due card dims and disables the control immediately.
 The shared store is owned by one SrsProvider in the per-language shell on web
-and the tabs shell on mobile (ADR-0064), preserving ADR-0040's one-time
-`GET /srs` hydration rule.
+and the root layout on mobile, above the navigator and portal host (ADR-0064).
+Tapping a saved word in tokenized text opens its dictionary card with the
+same review status as the saved-words page. Opening the popup does not
+trigger another `GET /srs` (ADR-0040).
 
 ### Storage & sync
 
