@@ -134,7 +134,7 @@ export interface UseEpubReturn {
   /** Search the open book's whole text, returning located snippets. */
   searchBook: (query: string) => Promise<EpubSearchResult[]>;
   /** Add a file to the bookshelf without opening it. */
-  addBook: (data: ArrayBuffer, fileName: string, importLanguage?: string | null) => Promise<{ id: string } | null>;
+  addBook: (data: ArrayBuffer, fileName: string, importLanguage?: string | null) => Promise<{ id: string; title?: string } | null>;
   /** Remove a stored book from the bookshelf (deletes its handle + index). */
   removeBook: (id: string, options?: { localOnly?: boolean }) => Promise<void>;
   /** Remove several books with ONE shelf reload (the "remove all unreadable"
@@ -703,7 +703,7 @@ export function useEpub(): UseEpubReturn {
     data: ArrayBuffer,
     fName: string,
     importLanguage?: string | null,
-  ): Promise<{ id: string } | null> => {
+  ): Promise<{ id: string; title?: string } | null> => {
     if (/\.pdf$/i.test(fName)) {
       // PDF: first page rendered at import becomes the shelf cover; the
       // reader opens the thumbnails grid and converts pages on demand.
@@ -761,12 +761,12 @@ export function useEpub(): UseEpubReturn {
       const parsed = await parseAndStore(epubData, fName, importLanguage, { skipExisting: true });
       if (!parsed) return null;
       await refreshBooks();
-      return { id: parsed.id };
+      return { id: parsed.id, title: parsed.b?.title };
     }
     const parsed = await parseAndStore(data, fName, importLanguage, { skipExisting: true });
     if (!parsed) return null;
     await refreshBooks();
-    return { id: parsed.id };
+    return { id: parsed.id, title: parsed.b?.title };
   }, [parseAndStore, refreshBooks, clearUnreadable]);
 
   /** Search the whole book; results navigate by location. */

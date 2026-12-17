@@ -18,7 +18,7 @@ import { EpubSearchPanel } from '@/components/reader/epub-search-panel';
 import { normalizeLanguageCode } from '@/lib/epub-book';
 import { useEpub, markerForLocation } from '@/hooks/use-epub';
 import { useShelf } from '@/hooks/use-shelf';
-import { ebookShelf } from '@langplayer/shared';
+import { ebookShelf, createBookImports, type BookImport } from '@langplayer/shared';
 import { useBookCovers } from '@/hooks/use-book-covers';
 import { setAvailableOffline, sha256OfBlob } from '@/lib/shelf-sync';
 import {
@@ -48,7 +48,6 @@ import { ReaderChromeProvider, useReaderChrome } from '@/providers/reader-chrome
 import {
   ArrowLeft, BookOpen, ChevronLeft, ChevronRight, CloudOff, Loader2, PanelTopOpen, Trash2, TriangleAlert, X } from 'lucide-react';
 import { epubLog, epubStorageErr } from '@/lib/epub-log';
-import { log } from '@/lib/logger';
 import { isReaderTapSuppressed, suppressReaderTap } from '@/lib/reader-tap-guard';
 
 /** Height of the app header (h-14 content + border-b) — the reader's top
@@ -116,6 +115,9 @@ export default function EpubPage() {
   const router = useRouter();
   const epub = useEpub();
   const shelf = useShelf(true);
+  const [importing, setImporting] = useState<BookImport[]>([]);
+  const [imports] = useState(() => createBookImports(setImporting));
+  const pickedHere = useRef(new Set<string>());
   /** Stable callback, destructured so the retry-pass effect can depend on it. */
   const syncLocalOnlyBooks = shelf.syncLocalOnlyBooks;
   const booksFirstEnable = useFirstEnable('books');
@@ -317,9 +319,12 @@ export default function EpubPage() {
   // decides the state (shelf copy, refusal message, or a flagged failure with a
   // retry on the card).
   useEffect(() => {
-    if (epub.books.length === 0) return;
-    void syncLocalOnlyBooks(epub.books.map((book) => book.id));
-  }, [epub.books, syncLocalOnlyBooks]);
+    // An import publishes local metadata before its queued transfer. Don't
+    // let the recovery pass race the queue or bypass its progress callback.
+    if (epub.books.length === 0 || importing.length) return;
+    // Failed transfers already have a retry button and a reconnect handler.
+    void syncLocalOnlyBooks(epub.books.map(book => book.id).filter(id => !pickedHere.current.has(id)));
+  }, [epub.books, importing.length, syncLocalOnlyBooks]);
 
   // Chapter label for the header: nearest preceding TOC entry.
   const chapterLabel = useMemo(() => {
@@ -450,52 +455,62 @@ export default function EpubPage() {
     void epub.resolveHref(href, currentSpineHref).then(gotoLocation);
   }, [router, l1.code, l2.code, epub, currentSpineHref, gotoLocation, pushHistory, location]);
 
-  // File upload(s) — add to the shelf without opening. Each file is isolated:
-  // a file that cannot be read or stored (e.g. a moved/deleted drag source, or
-  // a storage write failure) is reported in the import dialog instead of
-  // silently aborting the whole batch.
   const handleFilesProcessed = useCallback(async ({ files, failures }: EpubUploadResult) => {
-    const failed: EpubFileError[] = [...failures];
-    for (const file of files) {
+    const cards = imports.begin(files.map(file => file.fileName));
+    const failed = [...failures];
+    const seen = new Set<string>();
+    for (const [index, source] of files.entries()) {
+      const card = cards[index]!;
+      const { fileName, fileSize } = source;
       try {
-        // Import is one operation (SPEC-130 / ADR-0058 decision 4): store the
-        // book locally, hash it, upload it to the shelf, then parse it. The
-        // book is on the server by the time it appears on the shelf, and a
-        // failed upload leaves the local copy usable (local-only).
-        const sha256 = await sha256OfBlob(new Blob([file.data]));
-        const added = await epub.addBook(file.data, file.fileName, l2.code);
-        if (!added) {
-          // Name the format that actually failed to open ("Could not open this
-          // PDF file.") — a PDF import that fails used to be reported as EPUB.
-          failed.push({
-            fileName: file.fileName,
-            fileSize: file.fileSize,
-            reasonKey: 'msg.file_open_failed',
-            reasonValues: { format: /\.pdf$/i.test(file.fileName) ? 'PDF' : 'EPUB' },
-          });
+        const file = await source.read();
+        if (!file) {
+          failed.push({ fileName, fileSize, reasonKey: 'msg.epub_not_supported' });
+          card.finish();
           continue;
         }
-        const synced = await shelf.syncImportedBook({
-          sha256,
-          bytes: file.data,
-          fileName: file.fileName,
-          l2: l2.code,
-          mime: file.fileName.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'application/epub+zip',
-        });
-        if (!synced.ok) {
-          // Not a parse failure: the book opened fine, its upload stopped. The
-          // card now carries the "Upload failed" badge and a retry (SPEC-130
-          // § States); log it at info level so the reason is recoverable.
-          log(`[LP Web] import "${file.fileName}": upload failed (${synced.error ?? 'unknown'}) — book kept on this device`);
+        const sha256 = await sha256OfBlob(new Blob([file.data]));
+        if (seen.has(sha256)) {
+          card.finish();
+          continue;
         }
+        card.update({ sha256, fileName: file.fileName });
+        const added = await epub.addBook(file.data, file.fileName, l2.code);
+        if (!added) {
+          failed.push({
+            fileName, fileSize, reasonKey: 'msg.file_open_failed',
+            reasonValues: { format: /\.pdf$/i.test(file.fileName) ? 'PDF' : 'EPUB' },
+          });
+          card.finish();
+          continue;
+        }
+        seen.add(sha256);
+        pickedHere.current.add(added.id);
+        const name = file.fileName;
+        card.update({ localId: added.id, title: added.title });
+        // Read from storage at the head of the queue so a large selection
+        // doesn't retain every ArrayBuffer while the network catches up.
+        const original = added.id !== sha256 ? file.data : undefined;
+        void card.upload(async onProgress => {
+          const bytes = original ?? (await loadEpub(added.id))?.data;
+          if (!bytes) throw new Error('Missing local book');
+          await shelf.syncImportedBook({
+            sha256, bytes, fileName: name, l2: l2.code, onProgress,
+            mime: /\.pdf$/i.test(name) ? 'application/pdf' : 'application/epub+zip',
+          });
+        }).catch(error => {
+          epubStorageErr(`queued book unavailable: ${errMsg(error)}`);
+          setImportFailures(prev => [...prev, { fileName, fileSize, reasonKey: 'msg.epub_file_unreadable' }]);
+        });
       } catch (err) {
-        epubStorageErr(`import of "${file.fileName}" failed: ${errMsg(err)}`);
-        failed.push({ fileName: file.fileName, fileSize: file.fileSize, reasonKey: 'msg.epub_file_unreadable' });
+        card.finish();
+        epubStorageErr(`book import failed: ${errMsg(err)}`);
+        failed.push({ fileName, fileSize, reasonKey: 'msg.epub_file_unreadable' });
       }
     }
     epub.clearError();
-    setImportFailures(failed);
-  }, [epub, l2.code, shelf]);
+    if (failed.length) setImportFailures(prev => [...prev, ...failed]);
+  }, [epub, imports, l2.code, shelf]);
 
   // Close the book and return to the bookshelf (the handle is kept).
   const handleClose = useCallback(async () => {
@@ -1031,6 +1046,7 @@ export default function EpubPage() {
               />
               <EpubBookshelf
                 books={localBooks}
+                importing={importing}
                 l2Code={l2.code}
                 onOpenBook={handleOpenBook}
                 onRemoveBook={handleRemoveBook}

@@ -72,6 +72,14 @@ export default function EpubReaderScreen() {
   useBookCovers(missingCovers);
 
   // The tab stays mounted while other readers or devices change the shelf.
+  const retryFailed = useRef(() => {});
+  retryFailed.current = () => {
+    if (!accountLoaded || isOfflineModeEnabled() || getConnectivity() === 'offline') return;
+    for (const id of epub.failedUploads) {
+      const book = local.find(entry => entry.id === id);
+      if (book && !book.unavailable && !shelf.isOnShelf(book.bookId ?? '')) epub.retryUpload(id);
+    }
+  };
   const previouslyFocused = useRef(false);
   useFocusEffect(useCallback(() => {
     const check = () => {
@@ -79,11 +87,17 @@ export default function EpubReaderScreen() {
         void refresh();
       }
     };
-    if (previouslyFocused.current) check();
+    if (previouslyFocused.current) {
+      check();
+      retryFailed.current();
+    }
     previouslyFocused.current = true;
     const sub = AppState.addEventListener('change', check);
     const unsubscribe = subscribeConnectivity(state => {
-      if (state === 'online') check();
+      if (state === 'online') {
+        check();
+        retryFailed.current();
+      }
     });
     const timer = setInterval(check, 30_000);
     return () => {
@@ -747,6 +761,8 @@ export default function EpubReaderScreen() {
           l2Name={l2Lang.name}
           openingId={openingId}
           importing={epub.importing}
+          failedUploads={epub.failedUploads}
+          onRetryUpload={epub.retryUpload}
           error={errorText}
           onOpenBook={handleOpenBook}
           onRemoveBook={handleRemoveBook}

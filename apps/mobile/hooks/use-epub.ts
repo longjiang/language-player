@@ -1,3 +1,4 @@
+import { createBookImports, type BookImport } from '@langplayer/shared';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -91,23 +92,6 @@ function bookHandleFor(displayName: string): string {
   return /\.pdf$/i.test(displayName) ? handle.replace(/\.epub$/i, '.pdf') : handle;
 }
 
-/** The id a skeleton card is keyed by: a zip shows its unwrapped `.epub` name. */
-function skeletonIdFor(fileName: string): string {
-  const isZip = /\.(epub\.)?zip$/i.test(fileName);
-  return bookHandleFor(
-    isZip ? `${fileName.replace(/\.epub\.zip$/i, '').replace(/\.zip$/i, '')}.epub` : fileName,
-  );
-}
-
-/**
- * The shelf upload stage of an import (SPEC-130 § Import progress, ADR-0058
- * decision 4).
- *
- * The import pipeline is one operation with one progress bar: copy, hash,
- * upload, then process. The upload is handed in from the screen so this hook
- * stays free of shelf state, and it is called *inside* the same `importing`
- * phase — a second progress bar would be a second thing to watch.
- */
 export interface ImportedBookUpload {
   /** SHA-256 of the stored bytes (`meta.bookId`); null when it could not be
    *  computed (the book then stays local-only). */
@@ -222,9 +206,10 @@ export interface UseEpubReturn {
    *  paginated reader — PDFs have no whole-book block stream. */
   pdfDoc: PdfBookSession | null;
   loading: boolean;
-  /** Books currently being imported — the shelf renders a pulsating
-   *  skeleton card per entry (title from the file name) until it lands. */
-  importing: Array<{ id: string; fileName: string; phase: number }>;
+  /** Provisional cards, from picker selection through server confirmation. */
+  importing: BookImport[];
+  failedUploads: ReadonlySet<string>;
+  retryUpload: (id: string) => void;
   /** Error message (a translation key, or null). */
   error: string | null;
   /** Value for the `{format}` placeholder of `msg.file_open_failed`, if any. */
@@ -339,11 +324,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
   /** Open PDF session (SPEC-089). Mutually exclusive with `model`. */
   const [pdfDoc, setPdfDoc] = useState<PdfBookSession | null>(null);
   const [loading, setLoading] = useState(false);
-  /** In-flight imports (one skeleton card per picked file). Phase is the
-   *  overall 0–1 progress over the import pipeline (copy → parse → cover → save
-   *  → upload); the parser itself is a single inspect pass with no incremental
-   *  callback, so finer granularity isn't available. */
-  const [importing, setImporting] = useState<Array<{ id: string; fileName: string; phase: number }>>([]);
+  const [importing, setImporting] = useState<BookImport[]>([]);
   const [error, setError] = useState<string | null>(null);
   /** Format named by `msg.file_open_failed` ("Could not open this PDF file."),
    *  or null for messages that take no placeholder. */
@@ -554,8 +535,41 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
     });
   }, [loadBooks]);
 
-  /** Import one or more EPUBs from the document picker. A single selection
-   *  opens immediately; multiple selections are added to the bookshelf. */
+  const [imports] = useState(() => createBookImports(setImporting));
+  const [failedUploads, setFailedUploads] = useState<Set<string>>(new Set());
+  const enqueueUpload = useCallback((card: ReturnType<typeof imports.begin>[number], book: EpubMeta) => {
+    const upload = uploadBookRef.current;
+    if (!upload) { card.finish(); return; }
+    const { id, fileName, bookId, title, language } = book;
+    const l2 = language ?? l2Ref.current;
+    card.update({ localId: id, fileName, sha256: bookId, title, coverUrl: book.coverUrl });
+    void card.upload(async onProgress => {
+      let failed = true;
+      try {
+        const result = await upload({
+          sha256: bookId ?? null, fileUri: libraryFileUri(id), fileName, l2,
+          mime: book.format === 'pdf' ? 'application/pdf' : undefined,
+          title: title || fileName.replace(/\.[^.]+$/, ''), onProgress,
+        });
+        failed = !result.ok && result.error !== 'book_limit_reached';
+      } catch (error) {
+        log('[LP Mobile] Book upload failed', String(error));
+      }
+      setFailedUploads(prev => {
+        const next = new Set(prev);
+        if (failed) next.add(id);
+        else next.delete(id);
+        return next;
+      });
+    });
+  }, []);
+
+  const retryUpload = useCallback((id: string) => {
+    const book = books.find(entry => entry.id === id);
+    if (!book || importing.some(item => item.localId === id)) return;
+    enqueueUpload(imports.begin([book.fileName])[0]!, book);
+  }, [books, importing, imports, enqueueUpload]);
+
   const pickFile = useCallback(async (importLanguage?: string) => {
     let result: DocumentPicker.DocumentPickerResult;
     try {
@@ -577,9 +591,9 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
     if (result.canceled || !result.assets?.length) return;
     const assets = result.assets;
     setError(null);
-      setErrorFormat(null);
+    setErrorFormat(null);
 
-    let importedCount = 0;
+    let failedCount = 0;
     // Content digests already seen in this batch, so two identical files picked
     // together only import once (same as re-importing a shelf book).
     const importedBookIds = new Set<string>();
@@ -587,25 +601,17 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
     // Skeleton cards for every picked file, in pick order. The display name
     // matches what the import will store (zip files are unwrapped later — the
     // skeleton shows the picked name until then, which is immediate).
-    const phaseOf = (id: string, phase: number) =>
-      setImporting((prev) => prev.map((it) => (it.id === id ? { ...it, phase } : it)));
-    setImporting(assets.map((a) => ({
-      id: skeletonIdFor(a.name),
-      fileName: a.name,
-      phase: 0,
-    })));
-
+    const cards = imports.begin(assets.map(asset => asset.name));
+    const reserved = new Set(importing.map(item => item.localId));
     try {
       await ensureLibraryDir();
-      for (const asset of assets) {
+      for (const [index, asset] of assets.entries()) {
+        const card = cards[index]!;
         const assetStart = Date.now();
         log(`[LP Mobile] 📚 import start "${asset.name}" t=${assetStart}`);
         /** Staged copy for this asset, removed if the import fails (the
          *  destination file is only touched once the copy is verified). */
         let stagingPath: string | null = null;
-        // Skeleton id is derived from the picked name (before any zip
-        // unwrap) — hoisted so the catch block can drop the card on failure.
-        const skeletonId = skeletonIdFor(asset.name);
         try {
           const isZipName = /\.(epub\.)?zip$/i.test(asset.name);
           let displayName = isZipName
@@ -615,11 +621,10 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
           // re-uploaded, so pre-hash imports (stored under a non-hashed id)
           // update their handle in place instead of duplicating the entry.
           const existingEntry = books.find((b) => b.fileName === displayName);
-          const id = existingEntry ? existingEntry.id : bookHandleFor(displayName);
-          const dropSkeleton = () =>
-            setImporting((prev) => prev.filter((it) => it.id !== skeletonId && it.id !== id));
+          let id = existingEntry ? existingEntry.id : bookHandleFor(displayName);
+          // Never replace a queued book's bytes with a same-named selection.
+          for (let n = 2; reserved.has(id); n++) id = bookHandleFor(`${n}-${displayName}`);
           const dest = libraryFileUri(id);
-          phaseOf(skeletonId, 0.15);
           const assetInfo = await FileSystem.getInfoAsync(asset.uri);
           const existing = await FileSystem.getInfoAsync(dest);
           // Copy into a staging path first: the destination may already hold
@@ -668,7 +673,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
             // (the same path when this is the same book), and deleting it left
             // the shelf entry without its file.
             await FileSystem.deleteAsync(staging, { idempotent: true }).catch(() => {});
-            dropSkeleton();
+            card.finish();
             continue;
           }
 
@@ -691,9 +696,9 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
           // This is why web import feels instant.
           // PDFs have no package to inspect: the title is the file name and the
           // cover is page 1 rendered by the native module (SPEC-089/ADR-0061).
+          reserved.add(id);
           const isPdf = isPdfFileName(displayName);
           const m = isPdf ? null : await inspectEpubBook(dest, displayName);
-          phaseOf(skeletonId, 0.6);
           const coverUrl = await persistBookCover(id, dest, isPdf, m?.coverUrl);
           const info = await FileSystem.getInfoAsync(dest);
           const fallbackLanguage = importLanguage
@@ -731,6 +736,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
           // A book another device read already has a cached progress row: adopt
           // it before the first open (SPEC-065 § Import-time reconciliation).
           const reconciled = await reconcileImportedBook(meta);
+          card.update({ localId: id, sha256: bookId ?? undefined, title: meta.title, coverUrl });
           await saveEpub(reconciled);
           // Publish the whole row so the reading position follows the book to
           // the user's other devices (durable outbox; offline-friendly).
@@ -742,41 +748,9 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
           // The parser's temp files are no longer needed — free them before the
           // upload so a large book is not held twice while it uploads.
           await m?.cleanup();
-          // ── Upload stage (SPEC-130 / ADR-0058 decision 4) ──
-          // The book is on the server by the time the bar completes. A failed
-          // upload is not an import failure: the book stays usable locally and
-          // the item is simply local-only until the next import of the same
-          // bytes (the store is keyed by the sha256, so a retry overwrites).
-          phaseOf(skeletonId, 0.65);
-          const upload = uploadBookRef.current;
-          if (upload) {
-            try {
-              const result = await upload({
-                sha256: bookId,
-                fileUri: dest,
-                fileName: displayName,
-                mime: isPdf ? 'application/pdf' : undefined,
-                l2: fallbackLanguage ?? l2Ref.current,
-                title: reconciled.title || displayName.replace(/\.[^.]+$/, ''),
-                onProgress: (fraction) => phaseOf(skeletonId, 0.65 + fraction * 0.35),
-              });
-              if (!result.ok) {
-                log(
-                  `[LP Mobile] 📚 import "${asset.name}": upload skipped/failed `
-                  + `(${result.error ?? 'unknown'}) — book stays local-only`,
-                );
-              }
-            } catch (err) {
-              // The uploader is supposed to swallow its own failures; if it
-              // still throws, the import must not lose the book over it.
-              log(`[LP Mobile] 📚 import "${asset.name}": uploader threw (${(err as Error)?.message ?? err}) — book stays local-only`);
-            }
-            phaseOf(skeletonId, 1);
-          }
-          dropSkeleton();
-          importedCount++;
-          log(`[LP Mobile] 📚 import done "${asset.name}" total=${Date.now() - assetStart}ms (copy+unwrap+inspect+cover+save+upload)`);
+          enqueueUpload(card, reconciled);
         } catch (e: any) {
+          failedCount++;
           // Log the real reason; the user-facing string is a translation key.
           log(`[LP Mobile] 📚 import FAILED "${asset.name}" elapsed=${Date.now() - assetStart}ms err=${e?.message ?? e}`);
           // Never leave a half-copied staging file behind (the destination file,
@@ -784,22 +758,23 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
           if (stagingPath) {
             await FileSystem.deleteAsync(stagingPath, { idempotent: true }).catch(() => {});
           }
-          setImporting((prev) => prev.filter((it) => it.fileName !== asset.name && it.id !== skeletonId));
+          card.finish();
         }
       }
 
       // Importing only adds to the bookshelf (web parity) — it never opens the
       // book. The user taps a card (or the mount auto-open) to open it.
-      if (importedCount === 0) {
+      if (failedCount > 0) {
         // `error` holds a translation KEY (the screen renders `t(epub.error)`);
         // the raw failure is logged above per asset.
         setError('msg.epub_file_unreadable');
       }
-    } finally {
-      setImporting([]);
-      setLoading(false);
+    } catch (error) {
+      cards.forEach(card => card.finish());
+      log('[LP Mobile] Library preparation failed', String(error));
+      setError('msg.epub_file_unreadable');
     }
-  }, [books]);
+  }, [books, importing, imports, enqueueUpload]);
 
   /** Open a stored book; returns the location to resume at. */
   const openBook = useCallback(async (id: string, opts?: { skipCover?: boolean; quiet?: boolean }): Promise<BookLocation | null> => {
@@ -1159,6 +1134,8 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
     /** Whether that record has been read yet (the auto-open waits for it). */
     lastOpenBookLoaded,
     importing,
+    failedUploads,
+    retryUpload,
     toc: model?.toc ?? [],
     markers: model?.markers ?? [],
     blocks: model?.blocks ?? null,

@@ -1,3 +1,4 @@
+import { createBookImports, importStatus, type BookImport } from './ebook-shelf';
 import { describe, expect, it } from 'vitest';
 import { admitImage, isImageUnsynced, newestLastOpened, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from './constants';
 
@@ -140,5 +141,38 @@ describe('sortByAddedAt', () => {
       expect(admitImage({ ...base, bytes: 9_000_000, countedForLanguage: 9 }))
         .toEqual({ ok: false, reason: 'too_large' });
     });
+  });
+});
+
+describe('book import queue', () => {
+  it('publishes all names immediately and advances independently of preparation and errors', async () => {
+    let cards: BookImport[] = [];
+    const queue = createBookImports(items => { cards = items; });
+    const [first, second, duplicate] = queue.begin(['a.pdf', 'b.epub', 'a.pdf']);
+    expect(cards.map(importStatus)).toEqual(Array(3).fill('msg.book_preparing'));
+    duplicate!.finish();
+    expect(cards).toHaveLength(2);
+    first!.update({ localId: 'a' });
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const upload = first!.upload(async progress => {
+      progress(0.42);
+      await gate;
+      throw new Error('offline');
+    });
+    second!.update({ localId: 'b', title: 'Book B', coverUrl: 'local.jpg' });
+    const next = second!.upload(async progress => {
+      expect(cards.map(item => item.localId)).toEqual(['b']);
+      progress(0.99);
+      expect(cards[0]?.progress).toBe(99);
+    });
+    await Promise.resolve();
+    expect(cards.map(importStatus)).toEqual(['msg.book_uploading', 'msg.upload_pending']);
+    expect(cards[0]?.progress).toBe(42);
+    expect(cards[1]?.coverUrl).toBe('local.jpg');
+    release();
+    await expect(upload).rejects.toThrow('offline');
+    await next;
+    expect(cards).toEqual([]);
   });
 });

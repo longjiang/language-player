@@ -56,10 +56,11 @@ kinds, and the shelf is bounded per language as a plan feature.**
    itself. `image` is `inline` only because its allow-list is raster-only, and `nosniff` is
    always set.
 
-4. **Upload happens at import, not at open.** Importing is one operation with one progress bar
-   covering copy → hash → upload → process, so a book is on the server when it appears on the
-   shelf. This replaces both "upload when the user opens it" and any background sweep: the user
-   sees exactly one action and one progress bar.
+4. **Upload happens at import, not at open (amended 2026-12-16).** Every selected
+   book immediately gets a provisional card. Prepare local metadata and covers
+   before transfer. Each card has one progress bar, in the reading-progress
+   slot. Only a confirmed account copy earns a sync checkmark. See SPEC-130
+   for the queue, failures and duplicate handling.
 
 5. **A shelf limit is a new kind of Pro gate: a per-language item count.** Free keeps 3 books and
    3 images per language; Pro (and trial, which is a Pro subscription) keeps 50 of each. Ebook and

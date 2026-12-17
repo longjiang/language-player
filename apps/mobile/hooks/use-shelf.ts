@@ -279,7 +279,7 @@ export function useShelf(booksOnly = false): UseShelfResult {
       let serverLimit: number | undefined;
       let sha256: string | null = input.sha256 ?? null;
       try {
-        onProgress?.(0.02);
+        onProgress?.(0);
         // The book's SHA-256 is its shelf key. The import path already computed
         // it (it is `meta.bookId`), so it is passed in; it is only hashed here
         // when a caller does not have it (a book stored before the SHA-256
@@ -310,7 +310,7 @@ export function useShelf(booksOnly = false): UseShelfResult {
           bytes,
           l2: bookL2,
           title: title ?? fileName.replace(/\.[^.]+$/, ''),
-          onProgress: (fraction) => onProgress?.(0.05 + fraction * 0.95),
+          onProgress,
         });
         markAvailable(sha256, true);
         await refresh();

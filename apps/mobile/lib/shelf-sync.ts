@@ -195,7 +195,9 @@ export async function uploadShelfFile(input: {
         code,
       );
     }
-    onProgress?.(((index + 1) / total) * 0.8);
+    onProgress?.(kind === 'ebook'
+      ? Math.min(0.99, end / bytes.byteLength)
+      : ((index + 1) / total) * 0.8);
   }
 
   const completed = await shelfJson<{ item: ShelfItem }>(`/books/${sha256}/complete`, {

@@ -1,0 +1,26 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { expect, it, vi } from 'vitest';
+import { fireEvent, render } from '@testing-library/react';
+import { EpubUpload, type EpubUploadResult } from './epub-upload';
+
+vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
+
+it('reports the entire selection before reading any file and isolates a failed read', async () => {
+  const selected = vi.fn<(result: EpubUploadResult) => void>();
+  const { container } = render(<EpubUpload slot onFilesProcessed={selected} />);
+  const unreadable = vi.fn().mockRejectedValue(new Error('unreadable'));
+  const readable = vi.fn().mockResolvedValue(new ArrayBuffer(10));
+  fireEvent.change(container.querySelector('input')!, { target: { files: [
+    { name: 'a.epub', size: 20, arrayBuffer: unreadable },
+    { name: 'b.pdf', size: 10, arrayBuffer: readable },
+    { name: 'c.txt', size: 1 },
+  ] } });
+  const { files, failures } = selected.mock.calls[0]![0];
+  expect(files.map(file => file.fileName)).toEqual(['a.epub', 'b.pdf']);
+  expect(failures[0]?.fileName).toBe('c.txt');
+  expect(unreadable).not.toHaveBeenCalled();
+  expect(readable).not.toHaveBeenCalled();
+  await expect(files[0]!.read()).rejects.toThrow('unreadable');
+  await expect(files[1]!.read()).resolves.toMatchObject({ fileName: 'b.pdf', fileSize: 10 });
+});

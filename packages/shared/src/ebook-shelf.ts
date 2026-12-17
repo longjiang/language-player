@@ -63,3 +63,59 @@ export async function syncBookCovers(
     }
   }
 }
+
+/** Provisional cards never write to the book's reading progress. */
+export interface BookImport {
+  id: number;
+  fileName: string;
+  localId?: string;
+  sha256?: string;
+  title?: string;
+  coverUrl?: string | null;
+  progress?: number;
+}
+
+export function importStatus(item: BookImport) {
+  if (item.progress === undefined) return item.localId ? 'msg.upload_pending' : 'msg.book_preparing';
+  return 'msg.book_uploading';
+}
+
+/** Preparation can continue while one transfer runs. Keys belong to selections,
+ * since different files (and ZIP members) can have identical names. */
+export function createBookImports(publish: (items: BookImport[]) => void) {
+  let nextId = 0;
+  const cards = new Map<number, BookImport>();
+  let tail = Promise.resolve();
+  const emit = () => publish([...cards.values()]);
+  return {
+    begin(fileNames: string[]) {
+      const handles = fileNames.map(fileName => {
+        const id = ++nextId;
+        cards.set(id, { id, fileName });
+        const update = (patch: Partial<BookImport>) => {
+          const item = cards.get(id);
+          if (!item) return;
+          cards.set(id, { ...item, ...patch });
+          emit();
+        };
+        const finish = () => { if (cards.delete(id)) emit(); };
+        return {
+          update,
+          finish,
+          upload(task: (progress: (fraction: number) => void) => Promise<void>) {
+            const run = tail.then(async () => {
+              const progress = (fraction: number) => update({ progress: Math.floor(fraction * 100) });
+              progress(0);
+              await task(progress);
+            }).finally(finish);
+            // A failed transfer belongs to its caller and cannot stall the queue.
+            tail = run.catch(() => {});
+            return run;
+          },
+        };
+      });
+      emit();
+      return handles;
+    },
+  };
+}

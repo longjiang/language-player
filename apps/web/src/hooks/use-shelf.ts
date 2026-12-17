@@ -309,7 +309,7 @@ export function useShelf(watchBooks = false): UseShelfResult {
       const { sha256, bytes, fileName, l2: bookL2, mime, title, onProgress } = input;
       let serverLimit: number | undefined;
       try {
-        onProgress?.(0.05);
+        onProgress?.(0);
         const init = await initShelfUpload({
           kind: 'ebook',
           sha256,
@@ -338,7 +338,7 @@ export function useShelf(watchBooks = false): UseShelfResult {
           bytes: new Blob([bytes], { type: mime }),
           l2: bookL2,
           title: title ?? fileName.replace(/\.[^.]+$/, ''),
-          onProgress: (fraction) => onProgress?.(0.05 + fraction * 0.95),
+          onProgress,
         });
         setAvailableOffline(sha256, true);
         clearUploadFailed(sha256);

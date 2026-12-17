@@ -50,9 +50,8 @@ Today a user's ebooks and images live only on the device they were added on. A b
 on a laptop is not on the phone, and clearing browser storage loses it. This spec makes the
 user's shelf follow them:
 
-- **Importing** a book or image is one operation with one progress bar: copy, hash, upload,
-  then process (parse, cover or thumbnail, title). The book is on the server when the bar
-  completes.
+- **Importing** uses one progress bar per item. Books show a provisional cover and
+  title before upload. Completion means the server confirmed the book.
 - Other devices show the item as **online only**: listed, not downloaded. Tapping it downloads
   it (streamed through Flask) and opens it. The user can also choose **make available offline**
   from the action menu, which keeps a local copy on that device. A small green check marks items
@@ -219,22 +218,20 @@ Dedupe is **per user and per kind.** An ebook and an image with the same bytes a
 
 ### Import progress (one bar)
 
-Importing is one operation with one progress bar. Stages, in order:
-
-1. **Copy** the picked file into the app's library (mobile: `epub_library/`; web: read into memory).
-2. **Hash** — SHA-256 of the bytes.
-3. **Upload** — init, then chunked upload (2 MiB parts). Skipped on a duplicate hit (reconciled).
-4. **Process** — parse, cover or thumbnail, title, and for images the OCR (see § Image Sync).
-
-The bar shows one overall value 0–1 and the current stage label. Mobile already has an
-`importing` state with a 0–1 phase over copy → parse → cover → save (`apps/mobile/hooks/use-epub.ts`);
-hash and upload are added as stages in that same value, and no second bar is introduced. Web's
-import indicator is aligned to the same stages.
-
-The reading-progress bar (SPEC-065 `progress`) is unchanged. It is not part of this bar.
+**Books (web and mobile, revised 2026-12-16).** Publish one dimmed card
+per selection before reading bytes. Show Preparing with the filename until the
+local copy, hash, title and available cover are ready. Prepare subsequent books
+while earlier ones upload. Show Upload pending with an empty bar until a
+book's turn. While uploading, show the percentage of bytes acknowledged in
+2 MiB multipart chunks, reserving 100% for completion. Use the reading-progress
+slot without changing the saved reading position. Suppress duplicate local and
+remote tiles during import. On success or reconciliation, restore the normal
+card with its offline check and reading progress. Skip duplicate placeholders
+and remove unreadable inputs without blocking the rest of the batch. Keep
+existing plan-limit handling. Images retain their existing import stages.
 
 An import that fails at upload leaves the item **Upload failed** and keeps the local copy. It
-retries on next open and when the app next has a connection. The bar shows the failed stage,
+retries on next open and when the app next has a connection. The card offers Retry in the progress slot,
 and the item stays usable locally.
 
 **One upload per book, and a failure is confirmed before it is shown (added 2026-12-14).** The

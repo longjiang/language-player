@@ -85,6 +85,20 @@ describe('uploadShelfFile', () => {
     authenticatedFetchMock.mockReset();
   });
 
+  it('measures accepted book bytes and waits for completion before reporting 100%', async () => {
+    const progress: number[] = [];
+    const sha256 = 'a'.repeat(64);
+    authenticatedFetchMock.mockImplementation(async (url: string) => {
+      if (url.includes('/chunk?')) return { ok: true };
+      expect(progress).toEqual([0.8, 0.99]);
+      return { ok: true, json: async () => ({ item: { sha256, kind: 'ebook' } }) };
+    });
+    const bytes = new Blob([new Uint8Array(2.5 * 1024 * 1024)]);
+    await uploadShelfFile({ kind: 'ebook', sha256, mime: 'application/pdf', bytes, l2: 'fr',
+      onProgress: value => progress.push(value) });
+    expect(progress).toEqual([0.8, 0.99, 1]);
+  });
+
   it('sends every chunk as a multipart `file` part, never a raw body', async () => {
     authenticatedFetchMock.mockImplementation(async (url: string) => {
       if (String(url).includes('/chunk?')) return { ok: true } as Response;

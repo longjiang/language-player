@@ -235,3 +235,28 @@ it('shows the JPEG preview while keeping the book online-only', async () => {
   expect(screen.queryByAltText('')).toBeNull();
   expect(screen.getByText('msg.online_only')).toBeTruthy();
 });
+
+describe('provisional book cards', () => {
+  it('shows selections on an empty shelf before any bytes have been read', () => {
+    renderShelf({ importing: [{ id: 1, fileName: 'First.pdf' }, { id: 2, fileName: 'Second.epub' }] });
+    expect(screen.getAllByRole('progressbar')).toHaveLength(2);
+    expect(screen.getAllByText('msg.book_preparing')).toHaveLength(2);
+    expect(screen.queryByText('msg.epub_library_empty')).toBeNull();
+  });
+
+  it('uses the saved cover but suppresses the normal card and its reading progress until completion', () => {
+    const book = localBook({ totalChars: 100, readChars: 35, coverUrl: 'cover.jpg' });
+    const card = { id: 1, fileName: book.fileName, localId: book.id, title: 'Book A' };
+    const view = renderShelf({ books: [book], importing: [card] });
+    expect(screen.getByText('msg.upload_pending')).toBeTruthy();
+    expect(view.container.querySelectorAll('img[src="cover.jpg"]')).toHaveLength(1);
+    expect(screen.queryByText('msg.epub_progress')).toBeNull();
+    view.unmount();
+    const uploading = renderShelf({ books: [book], importing: [{ ...card, progress: 48 }] });
+    expect(screen.getByRole('progressbar', { name: 'Book A' }).getAttribute('aria-valuenow')).toBe('48');
+    uploading.unmount();
+    renderShelf({ books: [book], isOffline: () => true });
+    expect(screen.getByText('msg.epub_progress')).toBeTruthy();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+  });
+});

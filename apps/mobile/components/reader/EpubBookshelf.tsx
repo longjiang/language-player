@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Image, ScrollView, Alert, ActivityIndicator, Animated, Platform, TextInput } from 'react-native';
+import { View, Text, Image, ScrollView, Alert, ActivityIndicator, Platform, TextInput } from 'react-native';
 import { MenuView } from '@/components/ui/menu-view';
 import { Pressable } from '@/components/ui/pressable';
 import {
@@ -8,7 +8,7 @@ import {
 import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
 import { baseCode } from '@langplayer/utils';
-import type { ShelfItem } from '@langplayer/shared';
+import { importStatus, type BookImport, type ShelfItem } from '@langplayer/shared';
 import { ICON_MUTED, ICON_DESTRUCTIVE, ICON_PRIMARY } from '@/lib/theme-colors';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import type { EpubSummary } from '@/lib/epub-store';
@@ -50,8 +50,10 @@ interface EpubBookshelfProps {
   openingId: string | null;
   /** Remove several books at once (the bulk unreadable recovery). */
   onRemoveBooks: (ids: string[]) => void;
-  /** Books currently being imported — one pulsating skeleton card each. */
-  importing?: Array<{ id: string; fileName: string; phase: number }>;
+  /** Books currently being imported — one provisional card each. */
+  importing?: BookImport[];
+  failedUploads?: ReadonlySet<string>;
+  onRetryUpload?: (id: string) => void;
   /** Localized import/parse error to display. */
   error?: string | null;
   /** Open a stored book at its saved location (straight to content). */
@@ -99,6 +101,8 @@ export function EpubBookshelf({
   l2Name,
   openingId,
   importing = [],
+  failedUploads,
+  onRetryUpload,
   error,
   onOpenBook,
   onRemoveBook,
@@ -132,7 +136,18 @@ export function EpubBookshelf({
   const gap = 16;
   const cardWidth = Math.floor((windowWidth - 32 - gap * (columns - 1)) / columns);
 
-  const visibleBooks = books.filter(
+  const scroll = useRef<ScrollView>(null);
+  const latestSelection = importing.at(-1)?.id;
+  const lastSelection = useRef(0);
+  useEffect(() => {
+    if (!latestSelection || latestSelection <= lastSelection.current) return;
+    lastSelection.current = latestSelection;
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }, [latestSelection]);
+
+  const activeIds = new Set(importing.map(item => item.localId ?? item.sha256));
+  const activeHashes = new Set(importing.map(item => item.sha256));
+  const visibleBooks = books.filter(book => !activeIds.has(book.id)).filter(
     (b) => !b.language || baseCode(b.language) === baseCode(l2Code),
   );
 
@@ -146,7 +161,7 @@ export function EpubBookshelf({
     // Books only: the screen passes the account's whole shelf, and images are
     // the image reader's shelf (SPEC-130) — they must not appear as book cards.
     (item) =>
-      item.kind === 'ebook' &&
+      !activeHashes.has(item.sha256) && item.kind === 'ebook' &&
       (!item.l2 || baseCode(item.l2) === baseCode(l2Code)),
   );
 
@@ -214,7 +229,7 @@ export function EpubBookshelf({
   };
 
   return (
-    <ScrollView className="flex-1 bg-background" contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 20 }}>
+    <ScrollView ref={scroll} className="flex-1 bg-background" contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 20 }}>
       {error ? (
         <View className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3">
           <Text className="text-sm text-destructive">{error}</Text>
@@ -285,10 +300,13 @@ export function EpubBookshelf({
             </View>
           )}
 
-          {q && filteredBooks.length === 0 && filteredRemote.length === 0 ? (
+          {!importing.length && q && filteredBooks.length === 0 && filteredRemote.length === 0 ? (
             <Text className="py-8 text-center text-sm text-muted-foreground">{t('msg.no_results')}</Text>
           ) : (
           <View className="flex-row flex-wrap" style={{ gap }}>
+            {importing.map(item => (
+              <ImportingBookCard key={item.id} width={cardWidth} item={item} />
+            ))}
             {filteredBooks.map((book) => {
               const pct = book.totalChars > 0
                 ? Math.min(100, Math.round((book.readChars / book.totalChars) * 100))
@@ -296,6 +314,7 @@ export function EpubBookshelf({
               // Availability is keyed by the SHA-256 (the shelf key), which a
               // local book carries as `bookId` — not by its local handle.
               const sha256 = book.bookId ?? '';
+              const failed = failedUploads?.has(book.id) && !isOnShelf?.(sha256);
               const availableOffline = sha256 ? isOffline?.(sha256) ?? false : false;
               const onShelf = sha256 ? isOnShelf?.(sha256) ?? false : false;
               return (
@@ -370,7 +389,7 @@ export function EpubBookshelf({
                       <Text className="mt-1 text-xs text-destructive" numberOfLines={2}>
                         {t('msg.epub_file_unreadable')}
                       </Text>
-                    ) : pct !== null && (
+                    ) : !failed && pct !== null && (
                       <View className="mt-2 w-full">
                         <Text className="mb-1 text-xs text-muted-foreground">
                           {t('msg.epub_progress', { pct })}
@@ -382,6 +401,12 @@ export function EpubBookshelf({
                     )}
                   </Pressable>
 
+                  {failed && !book.unavailable && (
+                    <Pressable onPress={() => onRetryUpload?.(book.id)} accessibilityRole="button" className="px-2 pb-2">
+                      <Text className="text-xs text-destructive">{t('msg.sync_failed')}</Text>
+                      <Text className="text-xs text-primary">{t('action.retry')}</Text>
+                    </Pressable>
+                  )}
                   {/* "…" action menu — native UIMenu (iOS) / PopupMenu
                       (Android) via MenuView (same pattern as ChannelActionsMenu).
                       Rendered OUTSIDE the opening Pressable, as an absolutely
@@ -549,13 +574,6 @@ export function EpubBookshelf({
               );
             })}
 
-            {/* In-flight imports — one pulsating placeholder card each, with
-                the title from the file name (known immediately). Phase is the
-                overall 0–1 import pipeline (copy → parse → save → upload). */}
-            {importing.map((item) => (
-              <ImportingBookCard key={`importing-${item.id}`} width={cardWidth} item={item} />
-            ))}
-
             {/* Add-a-book slot — dashed tile after the last book */}
             <AddBookTile width={cardWidth} onPress={onAddBook} t={t} />
           </View>
@@ -591,60 +609,22 @@ function AddBookTile({
   );
 }
 
-/**
- * Pulsating placeholder card for a book being imported: the cover area is a
- * muted placeholder that pulses (opacity animation), the title comes from
- * the file name (known immediately), and a progress bar tracks the overall
- * import pipeline (copy → parse → save → upload) inside the cover.
- */
-function ImportingBookCard({
-  width,
-  item,
-}: {
-  width: number;
-  item: { id: string; fileName: string; phase: number };
-}) {
-  const pulse = useRef(new Animated.Value(0.45)).current;
-
-  useEffect(() => {
-    // Looping opacity pulse; stops when the card unmounts (import finished).
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 0.45, duration: 700, useNativeDriver: true }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [pulse]);
-
-  const pct = Math.round(Math.min(1, Math.max(0, item.phase)) * 100);
-
+function ImportingBookCard({ width, item }: { width: number; item: BookImport }) {
+  const t = useT();
+  const pct = item.progress ?? 0;
+  const title = item.title || item.fileName.replace(/\.(epub|pdf)$/i, '');
   return (
-    <View style={{ width }} accessibilityLabel={item.fileName}>
-      <View className="rounded-lg p-2">
-        <View className="relative w-full items-center justify-center overflow-hidden rounded-md border border-border bg-muted" style={{ aspectRatio: 2 / 3 }}>
-          <Animated.View
-            className="absolute inset-0 bg-muted-foreground/15"
-            style={{ opacity: pulse }}
-          />
-          <BookOpen size={32} color={ICON_MUTED} style={{ opacity: 0.5 }} />
-          {/* Import progress bar inside the book cover */}
-          <View className="absolute bottom-2 left-2 right-2 h-1 overflow-hidden rounded-full bg-background/70">
-            <View
-              className="h-full rounded-full bg-primary"
-              style={{ width: `${pct}%` }}
-            />
-          </View>
-        </View>
-        <View className="mt-2 flex-row items-center">
-          <Text
-            className="min-w-0 flex-1 pr-7 text-sm font-medium text-muted-foreground"
-            numberOfLines={2}
-          >
-            {item.fileName.replace(/\.epub$/i, '')}
-          </Text>
-        </View>
+    <View style={{ width }} className="rounded-lg p-2">
+      <View className="w-full items-center justify-center overflow-hidden rounded-md border border-border bg-muted opacity-50" style={{ aspectRatio: 2 / 3 }}>
+        {item.coverUrl ? (
+          <Image source={{ uri: item.coverUrl }} className="h-full w-full" resizeMode="cover" />
+        ) : <BookOpen size={32} color={ICON_MUTED} />}
+      </View>
+      <Text className="mt-2 text-sm font-medium text-muted-foreground" numberOfLines={2}>{title}</Text>
+      <Text className="mb-1 mt-2 text-xs text-muted-foreground">{t(importStatus(item), { pct })}</Text>
+      <View accessibilityRole="progressbar" accessibilityLabel={title}
+        accessibilityValue={{ min: 0, max: 100, now: pct }} className="h-1 w-full overflow-hidden rounded-full bg-muted">
+        <View className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
       </View>
     </View>
   );

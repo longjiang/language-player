@@ -47,12 +47,12 @@ export interface EpubFileError {
 }
 
 export interface EpubUploadResult {
-  files: EpubFileInput[];
+  files: Array<{ fileName: string; fileSize: number; read: () => Promise<EpubFileInput | null> }>;
   failures: EpubFileError[];
 }
 
 interface EpubUploadProps {
-  /** Called with readable .epub files plus any files that failed up front. */
+  /** Defer byte reads until all the provisional cards have been published. */
   onFilesProcessed: (result: EpubUploadResult) => void;
   /** Global error message to display (e.g. parse failure from parent). */
   error?: string | null;
@@ -75,58 +75,26 @@ export function EpubUpload({
   const handleFiles = useCallback(async (files: FileList | File[]) => {
     const list = Array.from(files);
     const failures: EpubFileError[] = [];
-    const loaded: EpubFileInput[] = [];
-    for (const f of list) {
-      if (f.name.toLowerCase().endsWith('.epub')) {
-        try {
-          const data = await f.arrayBuffer();
-          loaded.push({ data, fileName: f.name, fileSize: f.size });
-        } catch {
-          failures.push({ fileName: f.name, fileSize: f.size, reasonKey: 'msg.epub_file_unreadable' });
-        }
+    const selected: EpubUploadResult['files'] = [];
+    for (const file of list) {
+      const fileName = file.name;
+      const fileSize = file.size;
+      if (!/\.(epub|pdf|fb2|mobi|azw3|zip)$/i.test(fileName)) {
+        failures.push({ fileName, fileSize, reasonKey: 'msg.epub_not_supported' });
         continue;
       }
-      // PDFs live on the same shelf — the first page becomes the cover.
-      if (f.name.toLowerCase().endsWith('.pdf')) {
-        try {
-          const data = await f.arrayBuffer();
-          loaded.push({ data, fileName: f.name, fileSize: f.size });
-        } catch {
-          failures.push({ fileName: f.name, fileSize: f.size, reasonKey: 'msg.epub_file_unreadable' });
-        }
-        continue;
-      }
-      // Epub-like formats (.fb2/.mobi/.azw3) — converted to a minimal EPUB
-      // by the book model before storage.
-      if (/\.(fb2|mobi|azw3)$/i.test(f.name)) {
-        try {
-          const data = await f.arrayBuffer();
-          loaded.push({ data, fileName: f.name, fileSize: f.size });
-        } catch {
-          failures.push({ fileName: f.name, fileSize: f.size, reasonKey: 'msg.epub_file_unreadable' });
-        }
-        continue;
-      }
-      // .epub.zip / .zip — an EPUB (or extracted EPUB folder) wrapped in a
-      // ZIP container; unwrap it before importing.
-      if (/\.(epub\.)?zip$/i.test(f.name)) {
-        try {
-          const unwrapped = await unwrapEpubZip(f);
-          if (unwrapped) {
-            loaded.push({
-              data: unwrapped.data,
-              fileName: unwrapped.fileName,
-              fileSize: unwrapped.data.byteLength,
-            });
-            continue;
+      selected.push({
+        fileName, fileSize,
+        async read() {
+          if (/\.zip$/i.test(fileName)) {
+            const book = await unwrapEpubZip(file);
+            return book ? { ...book, fileSize: book.data.byteLength } : null;
           }
-        } catch {
-          // Fall through to the not-supported error below.
-        }
-      }
-      failures.push({ fileName: f.name, fileSize: f.size, reasonKey: 'msg.epub_not_supported' });
+          return { data: await file.arrayBuffer(), fileName, fileSize };
+        },
+      });
     }
-    onFilesProcessed({ files: loaded, failures });
+    onFilesProcessed({ files: selected, failures });
   }, [onFilesProcessed]);
 
   const importFolderFiles = useCallback(async (dropped: EpubFolderDrop) => {
@@ -141,21 +109,17 @@ export function EpubUpload({
       });
       return;
     }
-    try {
-      const data = await zipEpubFolder(folderFiles);
-      const fileName = folderName.toLowerCase().endsWith('.epub')
-        ? folderName
-        : `${folderName}.epub`;
-      onFilesProcessed({
-        files: [{ data, fileName, fileSize: data.byteLength }],
-        failures: [],
-      });
-    } catch {
-      onFilesProcessed({
-        files: [],
-        failures: [{ fileName: folderName, fileSize: 0, reasonKey: 'msg.epub_file_unreadable' }],
-      });
-    }
+    const fileName = /\.epub$/i.test(folderName) ? folderName : folderName + '.epub';
+    onFilesProcessed({
+      files: [{
+        fileName, fileSize: 0,
+        async read() {
+          const data = await zipEpubFolder(folderFiles);
+          return { data, fileName, fileSize: data.byteLength };
+        },
+      }],
+      failures: [],
+    });
   }, [onFilesProcessed]);
 
   const handleDrop = useCallback(async (e: React.DragEvent) => {
@@ -183,7 +147,7 @@ export function EpubUpload({
       return;
     }
     if (e.dataTransfer.files.length > 0) handleFiles(e.dataTransfer.files);
-  }, [handleFiles, importFolderFiles]);
+  }, [handleFiles, importFolderFiles, onFilesProcessed]);
 
   const input = (
     <input
