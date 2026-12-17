@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useLanguage } from '@/providers/language-provider';
 import { useSettingsContext } from '@/providers/settings-provider';
 import { ReaderChromeProvider, useReaderChrome } from '@/providers/reader-chrome-provider';
@@ -10,8 +10,10 @@ import { md5 } from '@langplayer/utils';
 import { fetchReaderPage, readerPageMarkdown, readerErrorKey, extractTitle, PROMO_IDS, PLATFORM_LINKS, type ReaderNavigationItem } from '@langplayer/shared';
 import { ReaderPanel } from '@/components/reader/reader-panel';
 import { VisitedSitesDialog, type VisitedSite } from '@/components/reader/visited-sites-dialog';
+import type { ReaderImageTarget } from '@/components/reader/reader-markdown-image';
 import type { ReaderLoc } from '@/components/reader/paginated-reader';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Header } from '@/components/layout/header';
 import { getUrlPosition, saveUrlPosition } from '@/lib/reader-position';
 import { CONTENT_CONTAINER_WIDTH, READER_DEFAULT_LEADING, readerLeadingPx } from '@/lib/reader-layout';
@@ -131,6 +133,7 @@ function formatVisitDate(ts: number, locale: string): string {
 
 export default function WebReaderPage() {
   const pathname = usePathname();
+  const router = useRouter();
   const { l1, l2 } = useLanguage();
   const { tokenizedText, getL2 } = useSettingsContext();
   const { setImmersed, registerCloseReader } = useReaderChrome();
@@ -157,6 +160,7 @@ export default function WebReaderPage() {
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [chromeVisible, setChromeVisible] = useState(false);
   const [windowWidth, setWindowWidth] = useState<number | null>(null);
+  const [imageAction, setImageAction] = useState<ReaderImageTarget | null>(null);
   const readerActive = Boolean(text);
   const showTranslation = getL2(l2.code).display.translation;
   const [titleTranslations, setTitleTranslations] = useState<Record<string, string>>({});
@@ -583,6 +587,57 @@ export default function WebReaderPage() {
   const ctx = { textTitle: title || 'Web Reader' };
   const hasRecentSearches = recentSearches.length > 0;
   const hasVisitedSites = visitedSites.length > 0;
+  const imageDialog = (
+    <Dialog open={!!imageAction} onOpenChange={(open) => { if (!open) setImageAction(null); }}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{t('title.images')}</DialogTitle>
+        </DialogHeader>
+        {imageAction && (
+          <div className="space-y-4">
+            <div className="flex max-h-[50vh] items-center justify-center overflow-hidden rounded-lg border border-border bg-muted/30">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={imageAction.url}
+                alt={imageAction.alt ?? ''}
+                className="max-h-[50vh] w-full object-contain"
+              />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {imageAction.link && (
+                <Button
+                  type="button"
+                  onClick={() => {
+                    const link = imageAction.link;
+                    setImageAction(null);
+                    if (!link) return;
+                    let target = link;
+                    try {
+                      target = new URL(link, url).href;
+                    } catch { /* keep raw link */ }
+                    if (/^https?:\/\//i.test(target)) void handleLoad(target);
+                  }}
+                >
+                  {t('action.follow_link')}
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant={imageAction.link ? 'outline' : 'default'}
+                onClick={() => {
+                  const imageUrl = imageAction.url;
+                  setImageAction(null);
+                  router.push(`/${l1.code}/${l2.code}/image-reader?url=${encodeURIComponent(imageUrl)}`);
+                }}
+              >
+                {t('action.open_in_image_reader')}
+              </Button>
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
 
   if (readerActive) {
     return (
@@ -656,6 +711,7 @@ export default function WebReaderPage() {
               onPageTranslate={handlePageTranslate}
               navigation={navigation}
               onOpenHistory={() => setHistoryOpen(true)}
+              onImageClick={setImageAction}
               immersive
               immersiveReserve={{ top: TOP_CHROME_RESERVE, bottom: BOTTOM_CHROME_RESERVE }}
               chromeVisible={chromeVisible}
@@ -675,6 +731,7 @@ export default function WebReaderPage() {
           </div>
         </div>
 
+        {imageDialog}
         <VisitedSitesDialog
           open={historyOpen}
           onOpenChange={setHistoryOpen}
@@ -881,6 +938,7 @@ export default function WebReaderPage() {
         ) : null}
       </div>
 
+      {imageDialog}
       <VisitedSitesDialog
         open={historyOpen}
         onOpenChange={setHistoryOpen}

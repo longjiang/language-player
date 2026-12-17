@@ -52,6 +52,8 @@ export interface ReaderTextBlockProps {
   href?: string;
   /** Resolve a tapped link (in-book navigation for EPUB, in-reader for others). */
   onOpenLink?: (href: string) => void;
+  /** Called when an inline image is tapped. */
+  onImageClick?: (image: { url: string; alt?: string; link?: string }) => void;
   /** Wait for server tokens instead of tokenizing synchronously (notes reader). */
   deferTokenization?: boolean;
   /** Layout identity — re-measure/re-align when it changes. */
@@ -82,6 +84,7 @@ export function ReaderTextBlock({
   extraFormats,
   href,
   onOpenLink,
+  onImageClick,
   deferTokenization,
   measureNonce,
   translationSplit,
@@ -138,6 +141,7 @@ export function ReaderTextBlock({
               formats={formats}
               href={href}
               onOpenLink={onOpenLink}
+              onImageClick={onImageClick}
               selectionDictionary
               deferTokenization={deferTokenization}
               onTokenHover={onTokenHover}
@@ -173,5 +177,4 @@ export function ReaderMarkdownBlock({
     </div>
   );
 }
-
 

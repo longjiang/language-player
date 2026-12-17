@@ -1009,6 +1009,49 @@ export default function ImageReaderPage() {
     });
   }, [runOcr, t, shelf.items, shelf.limit, l2.code]);
 
+  // Incoming image from the web reader's image action dialog:
+  // `/image-reader?url=<encoded image url>`. Wait for the gallery restore so
+  // addFiles cannot be overwritten by the initial load. The proxy supplies
+  // remote image bytes without CORS, with a direct fetch fallback.
+  const incomingImageRef = useRef(false);
+  useEffect(() => {
+    if (!initialized || incomingImageRef.current) return;
+    const imageUrl = new URLSearchParams(window.location.search).get('url');
+    if (!imageUrl) return;
+    incomingImageRef.current = true;
+    try {
+      window.history.replaceState(window.history.state, '', window.location.pathname);
+    } catch { /* keep URL if history cannot be rewritten */ }
+    void (async () => {
+      try {
+        let blob: Blob | null = null;
+        if (/^https?:\/\//i.test(imageUrl)) {
+          try {
+            const proxy = await fetch(`${PYTHON_API_URL}/proxy?url=${encodeURIComponent(imageUrl)}`);
+            if (proxy.ok) blob = await proxy.blob();
+          } catch { /* try the direct image URL next */ }
+        }
+        if (!blob) {
+          const direct = await fetch(imageUrl);
+          if (!direct.ok) throw new Error(`HTTP ${direct.status}`);
+          blob = await direct.blob();
+        }
+        if (!blob.type.startsWith('image/')) {
+          throw new Error(`not an image: ${blob.type || 'unknown'}`);
+        }
+        let name = 'image';
+        try {
+          const u = new URL(imageUrl, window.location.href);
+          name = decodeURIComponent(u.pathname.split('/').pop() || 'image') || 'image';
+        } catch { /* keep generic name */ }
+        addFiles([new File([blob], name, { type: blob.type })]);
+      } catch (err) {
+        setNotice(t('msg.failed_to_load_images'));
+        logwarn('image reader: could not import incoming image URL', { err: errMsg(err) });
+      }
+    })();
+  }, [initialized, addFiles, t]);
+
   /** Switch the current image; lazily OCR it if it hasn't been read yet. */
   /** Set when the user chooses an image, so the account's last-opened image does
    *  not override a deliberate pick later in the same visit. */

@@ -6,12 +6,12 @@ import WebReaderPage from './page';
 
 const language = vi.hoisted(() => ({ code: "es" }));
 const settings = vi.hoisted(() => ({ translation: false }));
-const { send, replace, translateTextsKeyed } = vi.hoisted(() => ({
-  send: vi.fn(), replace: vi.fn(), translateTextsKeyed: vi.fn(),
+const { send, replace, push, translateTextsKeyed } = vi.hoisted(() => ({
+  send: vi.fn(), replace: vi.fn(), push: vi.fn(), translateTextsKeyed: vi.fn(),
 }));
 const readerParams = vi.hoisted(() => ({ value: '' }));
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace }), usePathname: () => '/en/es/web-reader',
+  useRouter: () => ({ replace, push }), usePathname: () => '/en/es/web-reader',
   useSearchParams: () => new URLSearchParams(readerParams.value),
 }));
 vi.mock('@/lib/authenticated-fetch', () => ({ authenticatedFetch: send }));
@@ -31,10 +31,25 @@ vi.mock('@/providers/reader-chrome-provider', () => ({
 }));
 vi.mock('@/components/layout/header', () => ({ Header: () => <div data-testid="app-header" /> }));
 vi.mock('@/components/reader/reader-panel', () => ({
-  ReaderPanel: ({ text, onOpenHistory }: { text: string; onOpenHistory?: () => void }) => (
+  ReaderPanel: ({ text, onOpenHistory, onImageClick }: {
+    text: string;
+    onOpenHistory?: () => void;
+    onImageClick?: (image: { url: string; alt?: string; link?: string }) => void;
+  }) => (
     <article>
       {text}
       <button type="button" aria-label="Open history" onClick={onOpenHistory}>History</button>
+      <button
+        type="button"
+        aria-label="Tap image"
+        onClick={() => onImageClick?.({
+          url: 'https://example.org/pic.jpg',
+          alt: 'Pic',
+          link: 'https://example.org/linked-page',
+        })}
+      >
+        Image
+      </button>
     </article>
   ),
 }));
@@ -229,4 +244,21 @@ it('lazily translates visited-site titles underneath when translation is enabled
   render(<WebReaderPage />);
   expect(await screen.findByText('TR:Hola mundo')).toBeTruthy();
   expect(translateTextsKeyed).toHaveBeenCalledWith(['Hola mundo'], 'en', 'es');
+});
+
+it('offers follow-link and image-reader actions when an image is tapped', async () => {
+  await renderSeededReader();
+  fireEvent.click(await screen.findByRole('button', { name: 'Tap image' }));
+  const follow = await screen.findByRole('button', { name: 'action.follow_link' });
+  const openImage = screen.getByRole('button', { name: 'action.open_in_image_reader' });
+  expect(follow).toBeTruthy();
+  expect(openImage).toBeTruthy();
+  fireEvent.click(openImage);
+  expect(push).toHaveBeenCalledWith(
+    '/en/es/image-reader?url=' + encodeURIComponent('https://example.org/pic.jpg'),
+  );
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Tap image' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'action.follow_link' }));
+  await waitFor(() => expect(window.location.search).toContain(encodeURIComponent('https://example.org/linked-page')));
 });

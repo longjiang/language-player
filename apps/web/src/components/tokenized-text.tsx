@@ -165,6 +165,8 @@ export interface TokenizedTextProps {
   /** Custom handler for the popup's link action. When set, `href` may be any
    *  scheme (e.g. an internal EPUB chapter/anchor link). */
   onOpenLink?: (href: string) => void;
+  /** Called when an inline image is tapped; includes enclosing link if any. */
+  onImageClick?: (image: { url: string; alt?: string; link?: string }) => void;
   /** A specific word form to highlight (e.g. the inflected form that was saved in this context). */
   highlightForm?: string;
   /** Multiple word forms to highlight (e.g. search terms in subs-search). Any token
@@ -252,6 +254,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
   formats,
   href,
   onOpenLink,
+  onImageClick,
   highlightForm,
   highlightForms,
   highlightEntryIds,
@@ -564,14 +567,23 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
     const total = displayTokens.reduce((sum, t) => sum + t.text.length, 0);
     if (total !== text.length) return null;
     let pos = 0;
-    const map: Record<number, string> = {};
+    const map: Record<number, { url: string; alt?: string; link?: string }> = {};
     for (let i = 0; i < displayTokens.length; i++) {
       const token = displayTokens[i];
       if (!token) continue;
       const start = pos;
       const end = pos + token.text.length;
       const imgFmt = formats.find((f) => f.type === 'image' && f.start < end && f.end > start);
-      if (imgFmt?.url) map[i] = imgFmt.url;
+      if (imgFmt?.url) {
+        const linkFmt = formats.find((f) => (
+          f.type === 'link' && f.url && f.start <= imgFmt.start && f.end >= imgFmt.end
+        ));
+        map[i] = {
+          url: imgFmt.url,
+          ...(imgFmt.alt ? { alt: imgFmt.alt } : {}),
+          ...(linkFmt?.url ? { link: linkFmt.url } : {}),
+        };
+      }
       pos = end;
     }
     return map;
@@ -1154,15 +1166,30 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
           // tokens of that run render nothing so the image takes their place.
           if (fmt === 'image') {
             if (tokenFormatStyles?.[i - 1] === 'image') return null;
-            const url = imageTokenMap?.[i];
-            if (!url) return null;
+            const image = imageTokenMap?.[i];
+            if (!image) return null;
             return (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 key={i}
-                src={url}
-                alt=""
-                className="mx-0.5 inline-block max-h-[1.2em] max-w-[12em] w-auto h-auto object-contain align-middle"
+                src={image.url}
+                alt={image.alt ?? ''}
+                className={`mx-0.5 inline-block max-h-[1.2em] max-w-[12em] w-auto h-auto object-contain align-middle ${onImageClick ? 'cursor-pointer' : ''}`}
+                role={onImageClick ? 'button' : undefined}
+                tabIndex={onImageClick ? 0 : undefined}
+                aria-label={onImageClick ? t('action.open_image') : undefined}
+                title={onImageClick ? t('action.open_image') : undefined}
+                onClick={onImageClick ? (event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  onImageClick(image);
+                } : undefined}
+                onKeyDown={onImageClick ? (event) => {
+                  if (event.key !== 'Enter' && event.key !== ' ') return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  onImageClick(image);
+                } : undefined}
               />
             );
           }

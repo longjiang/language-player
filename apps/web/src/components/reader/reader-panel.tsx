@@ -30,6 +30,11 @@ import {
   type ReaderPageItem,
 } from '@/components/reader/paginated-reader';
 import { ReaderTextBlock, ReaderMarkdownBlock } from '@/components/reader/reader-block';
+import {
+  ReaderImageLinkContext,
+  ReaderMarkdownImage,
+  type ReaderImageTarget,
+} from '@/components/reader/reader-markdown-image';
 import { blockTag, blockClass, translationClass } from '@/components/reader/shared-reader-styles';
 import { ReaderHeadingToc, ReaderSiteNavigation, extractHeadings, type ReaderHeading } from '@/components/reader/reader-heading-toc';
 import { ReaderSearchPanel, type ReaderSearchResult } from '@/components/reader/reader-search-panel';
@@ -67,6 +72,8 @@ export interface ReaderPanelProps {
   navigation?: ReaderNavigationItem[];
   /** Open the visited-sites history dialog (web reader). */
   onOpenHistory?: () => void;
+  /** Tapped image: open the reader's image action dialog. */
+  onImageClick?: (image: ReaderImageTarget) => void;
   /** Custom handler for the dictionary popup's link action (e.g. EPUB chapter
    *  navigation). When set, links of any scheme are offered. */
   onOpenLink?: (href: string) => void;
@@ -116,6 +123,7 @@ export function ReaderPanel({
   onLemmatize,
   navigation,
   onOpenHistory,
+  onImageClick,
   onOpenLink,
   hideModeTabs = false,
   hasNotes = false,
@@ -254,8 +262,7 @@ export function ReaderPanel({
 
   const markdownComponents = useMemo(() => ({
     a: ({ href, children, ...props }: any) => {
-      if (href && /^https?:\/\//i.test(href)) {
-        return (
+      const anchor = href && /^https?:\/\//i.test(href) ? (
           <a
             href={href}
             onClick={(e) => {
@@ -266,11 +273,17 @@ export function ReaderPanel({
           >
             {children}
           </a>
-        );
-      }
-      return <a href={href} {...props}>{children}</a>;
+      ) : (
+        <a href={href} {...props}>{children}</a>
+      );
+      return (
+        <ReaderImageLinkContext.Provider value={href}>
+          {anchor}
+        </ReaderImageLinkContext.Provider>
+      );
     },
-  }), [openLinkInReader]);
+    img: (props: any) => <ReaderMarkdownImage {...props} onImageClick={onImageClick} />,
+  }), [openLinkInReader, onImageClick]);
 
   /** Visible blocks — text blocks use TextActionMenu + TokenizedText;
    *  markdown-kind blocks (images, tables, raw fallbacks) render via
@@ -305,6 +318,7 @@ export function ReaderPanel({
         extraFormats={extraFormats}
         href={blockHref}
         onOpenLink={onOpenLink}
+        onImageClick={onImageClick}
         deferTokenization={!!onLemmatize}
         measureNonce={measureNonce}
         translationSplit={appliedSplit}
@@ -315,7 +329,7 @@ export function ReaderPanel({
         l1Code={l1.code}
       />
     );
-  }, [ctx, onOpenLink, markdownComponents, onLemmatize, measureNonce, appliedSplit, onTranslationSplitChange, onTranslationSplitCommit, highlight, l2.code, l1.code]);
+  }, [ctx, onOpenLink, onImageClick, markdownComponents, onLemmatize, measureNonce, appliedSplit, onTranslationSplitChange, onTranslationSplitCommit, highlight, l2.code, l1.code]);
 
   /** Mirror of the visible rendering for the measuring container — one root
    *  element per block, matching spacing, the translation skeleton, and the
