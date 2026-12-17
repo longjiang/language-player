@@ -420,3 +420,10 @@ Release black screen above). Files are imported through the in-app pickers.
   model is asked to read in natural reading order and join wrapped lines into
   flowing prose (no fixed-width line breaks), rather than an explicit
   block-splitting instruction list.
+
+### Toolbar revision (2026-12-16)
+
+On both platforms, PDF and image text views move Refresh into More as
+**Recognize text again**, retaining the existing limits. PDF **Contents**
+opens the outline, falling back to a numbered page list including on Android.
+This supersedes the earlier separate Refresh button and omitted empty TOC.

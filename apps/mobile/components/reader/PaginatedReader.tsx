@@ -1,3 +1,4 @@
+import { MenuView } from '@/components/ui/menu-view';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated, View, Text, Image, ActivityIndicator, ScrollView, Alert, Platform, useWindowDimensions,
@@ -19,7 +20,7 @@ import { useSettingsContext } from '@/contexts/SettingsContext';
 import type { ContentBlock, TextBlock } from '@/lib/parse-markdown';
 import type { LemmatizedToken } from '@langplayer/shared';
 import type { GridLine } from '@/lib/aligned-translation';
-import { ChevronDown, ChevronLeft, ChevronRight, FilePenLine, LayoutGrid, List, Loader2, RefreshCw, Search, Sparkles } from 'lucide-react-native';
+import { ChevronDown, ChevronLeft, ChevronRight, FilePenLine, LayoutGrid, List, Loader2, Ellipsis, Search, Sparkles } from 'lucide-react-native';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { ZOOM_TO_REM } from '@/lib/text-scale';
 import { readerLeadingPx, readerHorizontalPadding } from '@/lib/reader-layout';
@@ -855,7 +856,7 @@ export function PaginatedReader({
         </View>
         {onToggleTranslation && (
           <View className="flex-row items-center justify-end gap-2 border-t border-border px-4" style={{ paddingBottom: insets.bottom, paddingTop: 8 }}>
-            <Text className="text-xs text-muted-foreground">{t('action.translation')}</Text>
+            {(!onReRecognize || showBarLabels) && <Text className="text-xs text-muted-foreground">{t('action.translation')}</Text>}
             <Switch checked={showTranslation} onCheckedChange={onToggleTranslation} />
           </View>
         )}
@@ -1021,17 +1022,18 @@ export function PaginatedReader({
           )}
           {onToggleTranslation && (
             <View className="flex-row items-center gap-1.5 ml-3 pl-3 border-l border-border">
-              <Text className="text-xs text-muted-foreground">{t('action.translation')}</Text>
+              {(!onReRecognize || showBarLabels) && <Text className="text-xs text-muted-foreground">{t('action.translation')}</Text>}
               <Switch checked={showTranslation} onCheckedChange={onToggleTranslation} />
             </View>
           )}
           {onOpenToc && (
             <Pressable
               onPress={onOpenToc}
-              className="rounded p-1 active:bg-muted ml-1"
-              accessibilityLabel={t('action.table_of_contents')}
+              className="flex-row items-center gap-1 rounded p-1 active:bg-muted ml-1"
+              accessibilityLabel={t(onReRecognize ? 'action.contents' : 'action.table_of_contents')}
             >
               <List size={18} color={ICON_MUTED} />
+              {onReRecognize && showBarLabels && <Text className="text-xs text-muted-foreground">{t('action.contents')}</Text>}
             </Pressable>
           )}
           {onTogglePages && (
@@ -1049,22 +1051,19 @@ export function PaginatedReader({
             </Pressable>
           )}
           {onReRecognize && (
-            <Pressable
-              onPress={onReRecognize}
-              disabled={reRecognizeDisabled}
-              className={`flex-row items-center gap-1 rounded p-1 ${reRecognizeDisabled ? 'opacity-30' : 'active:bg-muted'}`}
-              accessibilityRole="button"
-              accessibilityLabel={
-                reRecognizeDisabled
-                  ? t('msg.re_recognize_limit', { limit: String(OCR_RERECOGNIZE_LIMIT) })
-                  : t('action.refresh')
-              }
+            <MenuView
+              actions={[{
+                id: 'ocr',
+                title: t('action.re_recognize'),
+                subtitle: reRecognizeDisabled ? t('msg.re_recognize_limit', { limit: String(OCR_RERECOGNIZE_LIMIT) }) : undefined,
+                attributes: { disabled: reRecognizeDisabled },
+              }]}
+              onPressAction={() => { if (!reRecognizeDisabled) onReRecognize(); }}
             >
-              <RefreshCw size={18} color={ICON_MUTED} />
-              {showBarLabels && (
-                <Text className="text-xs text-muted-foreground">{t('action.refresh')}</Text>
-              )}
-            </Pressable>
+              <View accessible accessibilityRole="button" accessibilityLabel={t('action.more')} className="p-1">
+                <Ellipsis size={20} color={ICON_MUTED} />
+              </View>
+            </MenuView>
           )}
           {onOpenSearch && (
             <Pressable

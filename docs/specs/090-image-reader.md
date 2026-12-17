@@ -1060,3 +1060,10 @@ plain bold (the model does not attend to the slant in that case — an extra nes
 emphasis instruction was tested and did not change the output). The PDF prompt
 now gets the same explicit emphasis rule too (2026-12-14); see § Vision
 pipeline step 3 and § Cache.
+
+### Toolbar revision (2026-12-16)
+
+On both platforms, PDF and image text views move Refresh into More as
+**Recognize text again**, retaining the existing limits. PDF **Contents**
+opens the outline, falling back to a numbered page list including on Android.
+This supersedes the earlier separate Refresh button and omitted empty TOC.

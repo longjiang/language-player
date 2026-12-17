@@ -269,8 +269,10 @@ export function PdfReaderPanel({
       }
     };
     walk(outline, 0);
-    return out;
-  }, [outline]);
+    return out.length ? out : Array.from({ length: pageCount }, (_, i) => ({
+      title: t('msg.pdf_page', { page: String(i + 1) }), page: i + 1, depth: 0,
+    }));
+  }, [outline, pageCount, t]);
 
   // Keep the current page centered in the carousel while it is open.
   useEffect(() => {
@@ -405,7 +407,7 @@ export function PdfReaderPanel({
         translationSideBySide={isMd}
         selectionDictionary
         firstLineIndent
-        onOpenToc={flatOutline.length > 0 ? () => setTocOpen(true) : undefined}
+        onOpenToc={() => setTocOpen(true)}
         onTogglePages={() => setPagesOpen((open) => !open)}
         pagesOpen={pagesOpen}
         bottomPanel={pagesOpen ? pageCarousel : null}
@@ -441,8 +443,6 @@ export function PdfReaderPanel({
     <View className="flex-1">
       <View className="min-h-0 flex-1">{body}</View>
 
-      {/* TOC — the PDF's own outline (PDFKit). Hidden entirely when the file has
-          no bookmarks, which is web's behaviour too. */}
       <Modal
         visible={tocOpen}
         transparent

@@ -687,3 +687,10 @@ order and its Refresh button.
 On web and mobile, hide the duplicate counter when the toolbar is visible.
 With chrome hidden, center the counter at the toolbar number's vertical position.
 Keep the scroll arrow above that row. EPUB retains its fixed counter strip.
+
+### Toolbar revision (2026-12-16)
+
+On both platforms, PDF and image text views move Refresh into More as
+**Recognize text again**, retaining the existing limits. PDF **Contents**
+opens the outline, falling back to a numbered page list including on Android.
+This supersedes the earlier separate Refresh button and omitted empty TOC.

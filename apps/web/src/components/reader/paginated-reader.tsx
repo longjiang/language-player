@@ -27,7 +27,8 @@ import type { EpubBook } from '@/lib/epub-book';
 import type { BookLocation } from '@/lib/epub-book-types';
 import { READER_DEFAULT_LEADING, readerHorizontalPadding as defaultReaderHorizontalPadding } from '@/lib/reader-layout';
 import { isReaderTapSuppressed } from '@/lib/reader-tap-guard';
-import { ArrowDown, ChevronLeft, ChevronRight, FilePenLine, LayoutGrid, List, Loader2, RefreshCw, Search, Sparkles } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { ArrowDown, Ellipsis, ChevronLeft, ChevronRight, FilePenLine, LayoutGrid, List, Loader2, RefreshCw, Search, Sparkles } from 'lucide-react';
 
 export type { BlockRenderCtx, ReaderLoc, ReaderPageItem } from '@/hooks/use-paginated-reader';
 
@@ -260,6 +261,7 @@ export function PaginatedReader({
   } : internal;
 
   // ── Go-to-page dialog (mobile parity: click the page counter) ──
+  const [moreOpen, setMoreOpen] = useState(false);
   const [jumpOpen, setJumpOpen] = useState(false);
   const [jumpValue, setJumpValue] = useState('');
   const openJump = useCallback(() => {
@@ -705,7 +707,7 @@ export function PaginatedReader({
         </button>
         <span className="mx-2 text-muted-foreground/30">|</span>
         <label className="flex items-center gap-2 cursor-pointer select-none">
-          <span className="text-xs">{t('action.translation')}</span>
+          <span className={onReRecognize ? 'hidden md:inline' : 'text-xs'}>{t('action.translation')}</span>
           <Switch
             checked={showTranslation}
             onCheckedChange={(checked) => updateL2(l2.code, {
@@ -717,11 +719,12 @@ export function PaginatedReader({
         {onOpenToc && (
           <button
             onClick={onOpenToc}
-            className="rounded p-1 hover:bg-muted"
-            aria-label={t('action.table_of_contents')}
+            className="flex items-center gap-1 rounded p-1 hover:bg-muted"
+            aria-label={t(onReRecognize ? 'action.contents' : 'action.table_of_contents')}
             title={t('action.table_of_contents')}
           >
             <List className="h-4 w-4" />
+            {onReRecognize && <span className="hidden md:inline">{t('action.contents')}</span>}
           </button>
         )}
         {onOpenSearch && (
@@ -769,24 +772,24 @@ export function PaginatedReader({
           </button>
         )}
         {onReRecognize && (
-          <button
-            onClick={onReRecognize}
-            disabled={reRecognizeDisabled}
-            aria-label={
-              reRecognizeDisabled
-                ? t('msg.re_recognize_limit', { limit: String(OCR_RERECOGNIZE_LIMIT) })
-                : t('action.refresh')
-            }
-            title={
-              reRecognizeDisabled
-                ? t('msg.re_recognize_limit', { limit: String(OCR_RERECOGNIZE_LIMIT) })
-                : t('action.refresh')
-            }
-            className="inline-flex items-center gap-1 rounded p-1 hover:bg-muted disabled:opacity-30 disabled:hover:bg-transparent"
-          >
-            <RefreshCw className="h-4 w-4" />
-            <span className="hidden md:inline text-xs">{t('action.refresh')}</span>
-          </button>
+          <Popover open={moreOpen} onOpenChange={setMoreOpen}>
+            <PopoverTrigger asChild>
+              <button aria-label={t('action.more')} className="rounded p-1 hover:bg-muted">
+                <Ellipsis className="h-4 w-4" />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent side="top" align="end" className="w-auto">
+              <button
+                disabled={reRecognizeDisabled}
+                onClick={() => { setMoreOpen(false); onReRecognize(); }}
+                className="flex items-center gap-2 rounded p-2 hover:bg-muted disabled:opacity-50"
+              >
+                <RefreshCw className="h-4 w-4" />
+                {t('action.re_recognize')}
+              </button>
+              {reRecognizeDisabled && <p className="text-xs">{t('msg.re_recognize_limit', { limit: String(OCR_RERECOGNIZE_LIMIT) })}</p>}
+            </PopoverContent>
+          </Popover>
         )}
         </div>
       </div>

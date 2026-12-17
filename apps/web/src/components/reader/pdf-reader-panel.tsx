@@ -292,8 +292,10 @@ export function PdfReaderPanel({
       }
     };
     walk(outline, 0);
-    return out;
-  }, [outline]);
+    return out.length ? out : Array.from({ length: pageCount }, (_, i) => ({
+      title: t('msg.pdf_page', { page: String(i + 1) }), page: i + 1, depth: 0,
+    }));
+  }, [outline, pageCount, t]);
 
   /** Block rendering for converted PDF page markdown — the SAME aligned,
    *  sentence-highlighted renderer as the EPUB reader (baseline-aligned
@@ -457,7 +459,7 @@ export function PdfReaderPanel({
               onLemmatize={onLemmatize}
               onPageTranslate={onPageTranslate}
               measureNonce={measureNonce}
-              onOpenToc={flatOutline.length > 0 ? () => setTocOpen(true) : undefined}
+              onOpenToc={() => setTocOpen(true)}
               onTogglePages={() => setPagesOpen((open) => !open)}
               pagesOpen={pagesOpen}
               bottomPanel={pagesOpen ? pageCarousel : null}
