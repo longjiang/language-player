@@ -84,6 +84,13 @@ page title centered in the top strip and **Show toolbars** / **Close** buttons
 at the top right. The address bar, Load button and back-to-home button are not
 shown while reading. **Close** returns to the reader home.
 
+Starting a page load (from a search result, visited site, URL submit or a
+link inside the reader) enters that reading view immediately, before the
+article fetch resolves, and shows a centered spinner while it loads. The
+**Close** control stays available during the load; closing aborts the
+in-flight fetch (its late response is ignored) and returns to the prior home
+search state.
+
 The search field and results stay mounted while reading and survive returning
 home. Page navigation uses browser history states (`pushState`/`popstate`) for
 home, search-result pages and pages opened from site links, so browser Back and

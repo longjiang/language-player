@@ -161,7 +161,9 @@ export default function WebReaderPage() {
   const [chromeVisible, setChromeVisible] = useState(false);
   const [windowWidth, setWindowWidth] = useState<number | null>(null);
   const [imageAction, setImageAction] = useState<ReaderImageTarget | null>(null);
-  const readerActive = Boolean(text);
+  // Enter the reading interface as soon as a page load starts (not only when
+  // text has arrived), so its Close button can cancel a slow fetch.
+  const readerActive = Boolean(text) || loading;
   const showTranslation = getL2(l2.code).display.translation;
   const [titleTranslations, setTitleTranslations] = useState<Record<string, string>>({});
   const requestedTitleTranslationsRef = useRef(new Set<string>());
@@ -681,6 +683,12 @@ export default function WebReaderPage() {
                 <X className="h-3.5 w-3.5" />
                 <span className="hidden md:inline">{t('action.close')}</span>
               </Button>
+            </div>
+          )}
+
+          {loading && !text && (
+            <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-label={t('msg.loading')} />
             </div>
           )}
 

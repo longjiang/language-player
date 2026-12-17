@@ -262,3 +262,29 @@ it('offers follow-link and image-reader actions when an image is tapped', async 
   fireEvent.click(await screen.findByRole('button', { name: 'action.follow_link' }));
   await waitFor(() => expect(window.location.search).toContain(encodeURIComponent('https://example.org/linked-page')));
 });
+
+it('opens the reading interface with a cancellable spinner before a page load finishes', async () => {
+  const url = 'https://example.org/slow';
+  send.mockResolvedValue({
+    ok: true, status: 200,
+    json: async () => ({ results: [{ url, site: 'example.org', title: 'Slow article' }] }),
+  });
+  let resolveFetch!: (response: Response) => void;
+  vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(resolve => { resolveFetch = resolve; })));
+  render(<WebReaderPage />);
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'slow' } });
+  fireEvent.click(screen.getByText('action.search'));
+  fireEvent.click(await screen.findByRole('button', { name: /example.org Slow article/ }));
+
+  expect(await screen.findByRole('button', { name: 'action.close' })).toBeTruthy();
+  expect(screen.getByLabelText('msg.loading')).toBeTruthy();
+  expect(screen.queryByRole('searchbox')).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'action.close' }));
+  await waitFor(() => expect(window.location.search).toBe(''));
+  expect(await screen.findByRole('searchbox')).toBeTruthy();
+
+  resolveFetch(new Response('Late article body', { headers: { 'Content-Type': 'text/markdown' } }));
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(screen.queryByText(/Late article body/)).toBeNull();
+});
