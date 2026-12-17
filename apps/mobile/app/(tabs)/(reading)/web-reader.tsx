@@ -404,7 +404,8 @@ export default function WebReaderScreen() {
                 translationSideBySide={isMd}
                 selectionDictionary
                 onOpenLink={handleOpenLinkInReader}
-                onOpenToc={tocSearch.headings.length > 0 ? tocSearch.openToc : undefined}
+                onOpenToc={tocSearch.openToc}
+                tocDisabled={!tocSearch.hasToc}
                 onOpenSearch={tocSearch.openSearch}
                 onOpenAskAi={() => setAskAiOpen(true)}
                 onPageTextChange={setCurrentPageText}

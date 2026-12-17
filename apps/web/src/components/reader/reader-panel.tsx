@@ -196,6 +196,7 @@ export function ReaderPanel({
     Boolean(item.href)
     && (!item.href!.startsWith('#') || findNavigationAnchorBlock(blocks, item) !== null)
   )), [navigation, blocks]);
+  const tocAvailable = headings.length > 0 || visibleNavigation.length > 0;
 
   const handleReaderLocationChange = useCallback((loc: ReaderLoc) => {
     if ('blockIndex' in loc) setCurrentBlockIndex(loc.blockIndex);
@@ -440,7 +441,8 @@ export function ReaderPanel({
           onPageTranslate={onPageTranslate}
           location={jumpLoc}
           jumpNonce={jumpNonce}
-          onOpenToc={headings.length > 0 ? openToc : undefined}
+          onOpenToc={openToc}
+          tocDisabled={!tocAvailable}
           onOpenSearch={openSearch}
           onOpenAskAi={openAskAi}
           onOpenFeedback={enableCorrectiveFeedback ? openFeedback : undefined}

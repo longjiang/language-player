@@ -71,8 +71,11 @@ removes navigation headings that used to appear there.
    web readers show removed site headings in a separate **Site navigation**
    section of the TOC dialog. External entries open inside the reader (not a
    new browser tab); same-page anchor entries scroll to the resolved cleaned
-   block. Article headings remain the article TOC. Hosted fallbacks have no raw
-   HTML, so their navigation list is empty.
+   block. Article headings remain the article TOC; the leading H1 document
+   title is omitted from it (selecting it would only jump to the current top).
+   When no article headings or site-navigation entries remain, the TOC button
+   stays visible but disabled. Hosted fallbacks have no raw HTML, so their
+   navigation list is empty.
 
 ## Consequences
 

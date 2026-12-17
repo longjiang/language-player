@@ -128,6 +128,8 @@ export interface PaginatedReaderProps {
   onToggleChrome?: () => void;
   /** Immersive: renders the TOC button in the bottom bar. */
   onOpenToc?: () => void;
+  /** Show the TOC button in its disabled state when there is nothing to list. */
+  tocDisabled?: boolean;
   /** Immersive: renders the Search button in the bottom bar. */
   onOpenSearch?: () => void;
   /** Immersive: renders the "Ask AI" button in the bottom bar (reader summary
@@ -198,6 +200,7 @@ export function PaginatedReader({
   chromeVisible = true,
   onToggleChrome,
   onOpenToc,
+  tocDisabled = false,
   onOpenSearch,
   onOpenAskAi,
   onOpenFeedback,
@@ -716,10 +719,11 @@ export function PaginatedReader({
             className="shrink-0"
           />
         </label>
-        {onOpenToc && (
+        {(onOpenToc || tocDisabled) && (
           <button
             onClick={onOpenToc}
-            className="flex items-center gap-1 rounded p-1 hover:bg-muted"
+            disabled={tocDisabled || !onOpenToc}
+            className="flex items-center gap-1 rounded p-1 hover:bg-muted disabled:opacity-30 disabled:hover:bg-transparent"
             aria-label={t(onReRecognize ? 'action.contents' : 'action.table_of_contents')}
             title={t('action.table_of_contents')}
           >

@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, Pressable, ScrollView } from 'react-native';
 import type { ContentBlock } from '@/lib/parse-markdown';
-import type { ReaderNavigationItem } from '@langplayer/shared';
+import { extractReaderHeadings, type ReaderNavigationItem } from '@langplayer/shared';
 
 /** One heading entry in the reader TOC — a heading text block's stream index. */
 export interface ReaderHeading {
@@ -14,15 +14,7 @@ export interface ReaderHeading {
 
 /** Extract headings from a markdown block stream (h1–h6) for the TOC button. */
 export function extractHeadings(blocks: ContentBlock[] | null): ReaderHeading[] {
-  if (!blocks) return [];
-  const out: ReaderHeading[] = [];
-  for (let i = 0; i < blocks.length; i++) {
-    const b = blocks[i]!;
-    if (b.kind === 'text' && b.type === 'heading') {
-      out.push({ blockIndex: i, text: b.text, depth: b.depth ?? 1 });
-    }
-  }
-  return out;
+  return extractReaderHeadings(blocks);
 }
 
 interface ReaderHeadingTocProps {

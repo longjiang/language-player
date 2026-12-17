@@ -180,6 +180,8 @@ interface PaginatedReaderProps {
   onToggleChrome?: () => void;
   /** Immersive: renders the TOC button in the bottom bar. */
   onOpenToc?: () => void;
+  /** Show the TOC button in its disabled state when there is nothing to list. */
+  tocDisabled?: boolean;
   /** Toggles the PDF page-thumbnails carousel from the bottom bar. */
   onTogglePages?: () => void;
   /** Whether the page carousel is open. */
@@ -242,6 +244,7 @@ export function PaginatedReader({
   chromeVisible = true,
   onToggleChrome,
   onOpenToc,
+  tocDisabled = false,
   onTogglePages,
   pagesOpen = false,
   bottomPanel,
@@ -1027,11 +1030,13 @@ export function PaginatedReader({
               <Switch checked={showTranslation} onCheckedChange={onToggleTranslation} />
             </View>
           )}
-          {onOpenToc && (
+          {(onOpenToc || tocDisabled) && (
             <Pressable
               onPress={onOpenToc}
-              className="flex-row items-center gap-1 rounded p-1 active:bg-muted ml-1"
+              disabled={tocDisabled || !onOpenToc}
+              className={`flex-row items-center gap-1 rounded p-1 ml-1 ${tocDisabled || !onOpenToc ? 'opacity-30' : 'active:bg-muted'}`}
               accessibilityLabel={t(onReRecognize ? 'action.contents' : 'action.table_of_contents')}
+              accessibilityState={{ disabled: tocDisabled || !onOpenToc }}
             >
               <List size={18} color={ICON_MUTED} />
               {onReRecognize && showBarLabels && <Text className="text-xs text-muted-foreground">{t('action.contents')}</Text>}

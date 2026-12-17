@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findNavigationAnchorBlock } from './navigation';
+import { extractReaderHeadings, findNavigationAnchorBlock } from './navigation';
 import type { ReaderNavigationItem } from './fetch-page';
 
 const blocks = [
@@ -34,5 +34,34 @@ describe('findNavigationAnchorBlock', () => {
     expect(findNavigationAnchorBlock(null, {
       level: 2, text: 'Section One', href: '#sec-1',
     })).toBeNull();
+  });
+});
+
+describe('extractReaderHeadings', () => {
+  it('omits the leading H1 document title but keeps section headings', () => {
+    const headings = extractReaderHeadings([
+      { kind: 'text', type: 'heading', text: 'Article title', depth: 1 },
+      { kind: 'text', type: 'paragraph', text: 'Intro' },
+      { kind: 'text', type: 'heading', text: 'Section One', depth: 2 },
+      { kind: 'text', type: 'heading', text: 'Subsection', depth: 3 },
+    ]);
+    expect(headings).toEqual([
+      { blockIndex: 2, text: 'Section One', depth: 2 },
+      { blockIndex: 3, text: 'Subsection', depth: 3 },
+    ]);
+  });
+
+  it('returns empty when the only heading is the document title', () => {
+    expect(extractReaderHeadings([
+      { kind: 'text', type: 'heading', text: 'Only title', depth: 1 },
+      { kind: 'text', type: 'paragraph', text: 'Body' },
+    ])).toEqual([]);
+  });
+
+  it('keeps a later H1 when it is not the first text block', () => {
+    expect(extractReaderHeadings([
+      { kind: 'text', type: 'paragraph', text: 'Preface' },
+      { kind: 'text', type: 'heading', text: 'Part One', depth: 1 },
+    ])).toEqual([{ blockIndex: 1, text: 'Part One', depth: 1 }]);
   });
 });

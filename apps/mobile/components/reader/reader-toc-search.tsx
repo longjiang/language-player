@@ -34,6 +34,7 @@ export function useReaderTocSearch({ blocks, navigation, goToBlock, currentBlock
     Boolean(item.href)
     && (!item.href!.startsWith('#') || findNavigationAnchorBlock(blocks, item) !== null)
   )), [navigation, blocks]);
+  const hasToc = headings.length > 0 || visibleNavigation.length > 0;
   const [tocOpen, setTocOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   /** Pre-fill the search (quote chips) — `searchNonce` re-applies the query. */
@@ -65,6 +66,7 @@ export function useReaderTocSearch({ blocks, navigation, goToBlock, currentBlock
   return {
     headings,
     navigation: visibleNavigation,
+    hasToc,
     tocOpen,
     setTocOpen,
     searchOpen,
