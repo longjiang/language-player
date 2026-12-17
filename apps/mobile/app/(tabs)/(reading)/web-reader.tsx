@@ -76,15 +76,23 @@ export default function WebReaderScreen() {
   /** Reader's current global block (for the TOC active-entry highlight). */
   const [currentBlockIndex, setCurrentBlockIndex] = useState<number | null>(null);
   /** Visited-sites history (SPEC-049 §10.3) — shown in the sidebar (web parity). */
-  const [visitedSites, setVisitedSites] = useState<VisitedSite[]>([]);
+  const language = l2Lang.code;
+  const [history, setHistory] = useState<{ language: string; sites: VisitedSite[] } | null>(null);
+  const visitedSites = history?.language === language ? history.sites : [];
+  const historyRequest = useRef(0);
+  const showHistory = useCallback(async (request: Promise<VisitedSite[]>) => {
+    const version = ++historyRequest.current;
+    const sites = await request;
+    if (version === historyRequest.current) setHistory({ language, sites });
+  }, [language]);
   /** Reader "Ask AI" summary chat. */
   const [askAiOpen, setAskAiOpen] = useState(false);
   const [currentPageText, setCurrentPageText] = useState('');
 
   // Load visited-sites history on mount and when L2 changes.
   useEffect(() => {
-    loadVisitedSites().then(setVisitedSites);
-  }, [l2Lang.code]);
+    void showHistory(loadVisitedSites(language));
+  }, [language, showHistory]);
 
   const handleAnchorChange = useCallback((anchor: string) => {
     saveUrlAnchor(url || title, anchor);
@@ -167,7 +175,7 @@ export default function WebReaderScreen() {
       if (seq !== requestSeq.current) return;
       setInitialAnchor(savedAnchor);
       // Track the visit (SPEC-049 §10.3)
-      recordVisit(targetUrl, extractedTitle).then(setVisitedSites);
+      void showHistory(recordVisit(language, targetUrl, extractedTitle));
     } catch (e: any) {
       if (seq !== requestSeq.current) return;
       logerr(`WebReader: load failed after ${Date.now() - t0}ms`, {
@@ -184,7 +192,7 @@ export default function WebReaderScreen() {
     } finally {
       if (seq === requestSeq.current) setLoading(false);
     }
-  }, [url, t]);
+  }, [url, t, language, showHistory]);
 
   // Deep links can pass ?url=... (SPEC-069) — load it on mount.
   useEffect(() => {
@@ -213,14 +221,12 @@ export default function WebReaderScreen() {
   }, [handleLoad, setMobileOpen]);
 
   const handleRenameSite = useCallback(async (siteUrl: string, newTitle: string) => {
-    const next = await renameVisitedSite(siteUrl, newTitle);
-    setVisitedSites(next);
-  }, []);
+    await showHistory(renameVisitedSite(language, siteUrl, newTitle));
+  }, [language, showHistory]);
 
   const handleDeleteSite = useCallback(async (siteUrl: string) => {
-    const next = await removeVisitedSite(siteUrl);
-    setVisitedSites(next);
-  }, []);
+    await showHistory(removeVisitedSite(language, siteUrl));
+  }, [language, showHistory]);
 
   /** Open a link (possibly relative) inside the web reader itself. */
   const handleOpenLinkInReader = useCallback((href: string) => {
@@ -459,6 +465,7 @@ export default function WebReaderScreen() {
           title={t('title.visited_sites')}
         >
           <VisitedSitesSidebar
+            key={language}
             sites={visitedSites}
             onLoad={handleLoadSite}
             onRename={handleRenameSite}

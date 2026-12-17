@@ -13,7 +13,7 @@ import { Sidebar } from '@/components/ui/sidebar';
 import { getUrlPosition, saveUrlPosition } from '@/lib/reader-position';
 import { Globe, Loader2, MoreHorizontal, PanelRightClose, PanelRight, Pencil, Trash2, ChevronLeft } from 'lucide-react';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
-import { readerInput, searchReader, type ReaderResult } from '@langplayer/shared';
+import { readerInput, searchReader, visitedSitesKey, type ReaderResult } from '@langplayer/shared';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { translateTextsKeyed } from '@/lib/translate';
 import { parseMarkdown, type ReaderBlock } from '@/lib/parse-markdown';
@@ -26,8 +26,8 @@ interface VisitedSite {
   visitedAt: number;
 }
 
-const HISTORY_KEY = 'lp:web-reader:visited-sites:v1';
 const MAX_HISTORY = 50;
+const EMPTY_HISTORY: VisitedSite[] = [];
 
 function hostnameOf(url: string): string {
   try { return new URL(url).hostname; } catch { return ''; }
@@ -54,9 +54,9 @@ function faviconUrl(url: string): string {
   return host ? `https://${host}/favicon.ico` : '';
 }
 
-function loadVisitedSites(): VisitedSite[] {
+function loadVisitedSites(key: string): VisitedSite[] {
   try {
-    const raw = window.localStorage.getItem(HISTORY_KEY);
+    const raw = window.localStorage.getItem(key);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -72,8 +72,8 @@ function loadVisitedSites(): VisitedSite[] {
   }
 }
 
-function saveVisitedSites(sites: VisitedSite[]) {
-  try { window.localStorage.setItem(HISTORY_KEY, JSON.stringify(sites)); } catch {}
+function saveVisitedSites(key: string, sites: VisitedSite[]) {
+  try { window.localStorage.setItem(key, JSON.stringify(sites)); } catch {}
 }
 
 // HTML→Markdown conversion and the reader fetch live in @langplayer/shared
@@ -96,7 +96,9 @@ export default function WebReaderPage() {
   const [blocks, setBlocks] = useState<ReaderBlock[] | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const [visitedSites, setVisitedSites] = useState<VisitedSite[]>([]);
+  const historyKey = visitedSitesKey(l2.code);
+  const [history, setHistory] = useState<{ key: string; sites: VisitedSite[] } | null>(null);
+  const visitedSites = history?.key === historyKey ? history.sites : EMPTY_HISTORY;
   const [menuUrl, setMenuUrl] = useState<string | null>(null);
   const [editingUrl, setEditingUrl] = useState<string | null>(null);
   const [editValue, setEditValue] = useState('');
@@ -125,8 +127,16 @@ export default function WebReaderPage() {
   const loadSeqRef = useRef(0);
 
   useEffect(() => {
-    setVisitedSites(loadVisitedSites());
-  }, []);
+    setHistory({ key: historyKey, sites: loadVisitedSites(historyKey) });
+    setEditingUrl(null);
+    setMenuUrl(null);
+  }, [historyKey]);
+
+  const updateHistory = useCallback((edit: (sites: VisitedSite[]) => VisitedSite[]) => {
+    const sites = edit(loadVisitedSites(historyKey));
+    saveVisitedSites(historyKey, sites);
+    setHistory({ key: historyKey, sites });
+  }, [historyKey]);
 
   const [results, setResults] = useState<ReaderResult[] | null>(null);
   const [searching, setSearching] = useState(false);
@@ -203,12 +213,11 @@ export default function WebReaderPage() {
       const saved = getUrlPosition(targetUrl);
       setInitialLocation(saved != null ? { blockIndex: saved } : null);
       // Remember the visit (most recent first, capped) in localStorage.
-      setVisitedSites(prev => {
+      updateHistory(prev => {
         const next = [
           { url: targetUrl, title: pageTitle, visitedAt: Date.now() },
           ...prev.filter(s => s.url !== targetUrl),
         ].slice(0, MAX_HISTORY);
-        saveVisitedSites(next);
         return next;
       });
     } catch (e: any) {
@@ -223,7 +232,7 @@ export default function WebReaderPage() {
     } finally {
       if (seq === loadSeqRef.current) setLoading(false);
     }
-  }, [url, t, pathname, router]);
+  }, [url, t, pathname, router, updateHistory]);
 
   const handleLoadRef = useRef(handleLoad);
   handleLoadRef.current = handleLoad;
@@ -305,25 +314,23 @@ export default function WebReaderPage() {
   }, [visitedSites]);
 
   const commitRename = useCallback((siteUrl: string) => {
-    setVisitedSites(prev => {
+    updateHistory(prev => {
       const next = prev.map(s => s.url === siteUrl
         ? { ...s, title: editValue.trim() || s.url }
         : s);
-      saveVisitedSites(next);
       return next;
     });
     setEditingUrl(null);
-  }, [editValue]);
+  }, [editValue, updateHistory]);
 
   const handleDelete = useCallback((siteUrl: string) => {
-    setVisitedSites(prev => {
+    updateHistory(prev => {
       const next = prev.filter(s => s.url !== siteUrl);
-      saveVisitedSites(next);
       return next;
     });
     setMenuUrl(null);
     setEditingUrl(cur => cur === siteUrl ? null : cur);
-  }, []);
+  }, [updateHistory]);
 
   const formatVisitedDate = useCallback((ts: number): string => {
     try {
@@ -548,7 +555,7 @@ export default function WebReaderPage() {
             </p>
           }
         >
-          <ul className="flex flex-col gap-0.5">
+          {visitedSites.length > 0 && <ul className="flex flex-col gap-0.5">
             {visitedSites.map(site => {
               const isEditing = editingUrl === site.url;
               const isMenuOpen = menuUrl === site.url;
@@ -631,7 +638,7 @@ export default function WebReaderPage() {
                 </li>
               );
             })}
-          </ul>
+          </ul>}
         </Sidebar>
       </div>
     </div>

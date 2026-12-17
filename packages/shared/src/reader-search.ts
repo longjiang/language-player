@@ -50,3 +50,8 @@ export async function searchReader(
   } catch { /* Network unavailable. Preserve the query for retry. */ }
   return { error: 'error.something_went_wrong' };
 }
+
+/** SPEC-145. The unscoped v1 list has no reliable learning language. */
+export function visitedSitesKey(l2: string): string {
+  return `lp:web-reader:visited-sites:v2:${l2.toLowerCase()}`;
+}

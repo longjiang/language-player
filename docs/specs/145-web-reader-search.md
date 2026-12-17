@@ -35,3 +35,14 @@ Chrome extension provides a popup dictionary on websites and syncs saved words.
    Cache successful results for 24 hours by language and whitespace-normalized
    query, including empty lists. Never cache failures. Test expiry, auth before
    cache lookup, language isolation and direct URL detection.
+
+## Visited sites
+
+Web and mobile keep the latest 50 distinct URLs per learning language on
+each device. Use the active L2 when opening the page, regardless of the
+interface language or the site's domain. The same URL can have independent
+titles and visit dates in different languages. Switching languages immediately
+hides the previous list. Rename and delete affect only the current language.
+
+The legacy list has no language tags. Leave it untouched and hidden. Start
+each language with an empty list until a page is opened in that language.

@@ -3,15 +3,16 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import WebReaderPage from './page';
 
+const language = vi.hoisted(() => ({ code: "es" }));
 const { send, replace } = vi.hoisted(() => ({ send: vi.fn(), replace: vi.fn() }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace }), usePathname: () => '/en/es/web-reader', useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock('@/lib/authenticated-fetch', () => ({ authenticatedFetch: send }));
-vi.mock('@/providers/language-provider', () => ({ useLanguage: () => ({ l1: { code: 'en' }, l2: { code: 'es' } }) }));
+vi.mock('@/providers/language-provider', () => ({ useLanguage: () => ({ l1: { code: 'en' }, l2: { code: language.code } }) }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
 vi.mock('@/components/promo/promo-banner', () => ({ PromoBanner: () => null }));
-vi.mock('@/components/ui/sidebar', () => ({ Sidebar: () => null }));
+vi.mock('@/components/ui/sidebar', () => ({ Sidebar: ({ children }: { children: React.ReactNode }) => children }));
 vi.mock('@/components/reader/reader-panel', () => ({ ReaderPanel: ({ text }: { text: string }) => <article>{text}</article> }));
 vi.mock('@/lib/translate', () => ({}));
 vi.mock('@/lib/parse-markdown', () => ({ parseMarkdown: () => [] }));
@@ -57,4 +58,21 @@ it('keeps a newer search visible when an older query finishes last', async () =>
   await new Promise(resolve => setTimeout(resolve, 0));
   expect(screen.queryByText('Old')).toBeNull();
   expect(screen.getByText('msg.no_results')).toBeTruthy();
+});
+
+it('switches visited lists without showing the old untagged pool', () => {
+  const seed = (key: string, title: string) => localStorage.setItem(key, JSON.stringify([
+    { url: 'https://example.org/', title, visitedAt: 1 },
+  ]));
+  seed('lp:web-reader:visited-sites:v1', 'Legacy');
+  seed('lp:web-reader:visited-sites:v2:es', 'Español');
+  seed('lp:web-reader:visited-sites:v2:ja', '日本語');
+  const view = render(<WebReaderPage />);
+  expect(screen.getByText('Español')).toBeTruthy();
+  expect(screen.queryByText('Legacy')).toBeNull();
+  language.code = 'ja';
+  view.rerender(<WebReaderPage />);
+  expect(screen.queryByText('Español')).toBeNull();
+  expect(screen.getByText('日本語')).toBeTruthy();
+  language.code = 'es';
 });
