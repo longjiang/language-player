@@ -826,7 +826,7 @@ export default function WebReaderPage() {
                         <span dir="auto" className="mt-1.5 block text-lg font-semibold leading-snug text-primary">
                           <span className="line-clamp-2">{item.title}</span>
                           {showTranslation && titleTranslations[item.title] && (
-                            <span className="mt-0.5 line-clamp-2 text-sm font-normal leading-snug text-muted-foreground">
+                            <span className="mt-0.5 line-clamp-2 text-sm font-normal leading-snug text-primary/80 dark:text-highlight-foreground dark:opacity-80">
                               {titleTranslations[item.title]}
                             </span>
                           )}
@@ -918,7 +918,7 @@ export default function WebReaderPage() {
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm text-foreground">{site.title}</span>
                           {showTranslation && titleTranslations[site.title] && (
-                            <span className="block truncate text-xs text-muted-foreground">
+                            <span className="block truncate text-xs text-primary/80 dark:text-highlight-foreground dark:opacity-80">
                               {titleTranslations[site.title]}
                             </span>
                           )}

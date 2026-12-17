@@ -216,7 +216,7 @@ export function VisitedSitesDialog({
                           </button>
                         )}
                         {!isEditing && showTranslation && titleTranslations?.[site.title] && (
-                          <span className="block truncate text-xs text-muted-foreground">
+                          <span className="block truncate text-xs text-primary/80 dark:text-highlight-foreground dark:opacity-80">
                             {titleTranslations[site.title]}
                           </span>
                         )}
