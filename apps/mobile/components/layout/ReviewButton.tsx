@@ -81,14 +81,14 @@ export function ReviewDeckIcon({
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: 2,
+          gap: 1.2,
         }}
       >
         {dots.map((dot) => (
           <View
             key={dot}
             className={DOT_CLASS[dot]}
-            style={{ width: 2.7, height: 2.7, borderRadius: 999 }}
+            style={{ width: 2.1, height: 2.1, borderRadius: 999 }}
           />
         ))}
       </View>
@@ -123,8 +123,11 @@ export function ReviewButton() {
       onPress={() => router.push(href as any)}
       variant="ghost"
       size="icon"
+      disabled={indicator.dimmed}
+      className={indicator.dimmed ? 'opacity-100' : undefined}
       accessibilityLabel={t('title.review')}
       accessibilityRole="button"
+      accessibilityState={{ disabled: indicator.dimmed }}
       {...e2e('header-review-button')}
     >
       <ReviewDeckIcon dots={indicator.dots} dimmed={indicator.dimmed} />

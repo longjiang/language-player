@@ -476,8 +476,9 @@ today" message.
 
 Both platforms add a Review quick-access control to the app header, positioned
 between the primary navigation and the search control (on mobile it is the
-control immediately left of the sync-status icon). It links to the current
-pair's Review page and is available at every width.
+control immediately left of the sync-status icon). It is available at every
+width and, while at least one due count is non-zero, links to the current
+pair's Review page.
 
 The button icon is a deck of two cards. Up to three dots sit inside the front
 card, centered as a group horizontally and vertically. Each dot is shown only
@@ -493,15 +494,18 @@ own blue/red/green semantics and the same computation (`countDeckStates` with
 
 Only present dots are rendered, in blue → red → green order; the group is
 centered in the front card. When all three counts are zero the deck icon is
-dimmed. The button remains an active link to Review, where the all-done state
-gives the next review time. Its accessible name is `title.review` ("Review").
+dimmed and the button is disabled: it does not navigate (web renders a
+disabled button; mobile disables the button and exposes its disabled
+accessibility state). The mobile dot row uses smaller dots with a tighter gap
+so all three dots fit inside the front card's inner bounds. The accessible
+name is `title.review` ("Review").
 
 **Live data.** The header consumes the same app-wide SRS store, saved words,
 review settings and subscription state as the Review page — not a separate
-deck fetch. Rating the last due card dims the icon immediately. The shared
-store is owned by one SrsProvider in the per-language shell on web and the
-tabs shell on mobile (ADR-0064), preserving ADR-0040's one-time `GET /srs`
-hydration rule.
+deck fetch. Rating the last due card dims and disables the control immediately.
+The shared store is owned by one SrsProvider in the per-language shell on web
+and the tabs shell on mobile (ADR-0064), preserving ADR-0040's one-time
+`GET /srs` hydration rule.
 
 ### Storage & sync
 

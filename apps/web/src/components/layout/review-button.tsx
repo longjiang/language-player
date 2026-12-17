@@ -109,6 +109,24 @@ export function ReviewButton() {
 
   const reviewHref = `/${l1.code}/${l2.code}/${NAV_ROUTES.web.review}`;
   const active = pathname === reviewHref || pathname === `${reviewHref}/`;
+  const icon = <ReviewDeckIcon dots={indicator.dots} dimmed={indicator.dimmed} />;
+  const baseClass =
+    'flex items-center justify-center rounded-lg p-2 text-muted-foreground transition-colors';
+
+  if (indicator.dimmed) {
+    return (
+      <button
+        type="button"
+        disabled
+        aria-label={t('title.review')}
+        title={t('title.review')}
+        data-testid="header-review-button"
+        className={`${baseClass} cursor-default`}
+      >
+        {icon}
+      </button>
+    );
+  }
 
   return (
     <Link
@@ -117,9 +135,9 @@ export function ReviewButton() {
       title={t('title.review')}
       aria-current={active ? 'page' : undefined}
       data-testid="header-review-button"
-      className="flex items-center justify-center rounded-lg p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+      className={`${baseClass} hover:bg-muted hover:text-foreground`}
     >
-      <ReviewDeckIcon dots={indicator.dots} dimmed={indicator.dimmed} />
+      {icon}
     </Link>
   );
 }
