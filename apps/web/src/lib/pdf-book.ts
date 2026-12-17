@@ -7,9 +7,11 @@
  * from a rendered page image (see POST /vision).
  */
 
+import { PYTHON_API_URL } from '@/lib/api-url';
 import * as pdfjs from 'pdfjs-dist';
+import { getAuthTokens } from '@/lib/auth-tokens';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
-import { IMAGE_OCR_PROMPT, type PdfOcrIdentity } from '@langplayer/shared';
+import { IMAGE_OCR_PROMPT, lookupPdfPage, type PdfOcrIdentity } from '@langplayer/shared';
 import { log, logwarn } from '@/lib/logger';
 import { downscaleImage } from '@/lib/downscale-image';
 
@@ -143,13 +145,13 @@ export async function renderPdfPage(
  */
 export async function pdfPageToMarkdown(
   dataUrl: string,
-  opts?: { fresh?: boolean; identity?: PdfOcrIdentity },
+  opts?: { fresh?: boolean; identity?: PdfOcrIdentity; background?: () => boolean },
 ): Promise<string> {
-  const { PYTHON_API_URL } = await import('@/lib/api-url');
   // Downscale the rendered page before /vision to cap token usage.
   const payload = await downscaleImage(dataUrl);
+  if (opts?.background && !opts.background()) return '';
   log('[LP Web] pdf page → markdown', { chars: dataUrl.length, downscaled: payload.length });
-  const res = await (opts?.identity ? authenticatedFetch : fetch)(`${PYTHON_API_URL}/vision`, {
+  const res = await (opts?.identity ? authenticatedFetch : fetch)(`${PYTHON_API_URL}/vision${opts?.background ? "/pdf" : ""}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -167,4 +169,25 @@ export async function pdfPageToMarkdown(
   const data = (await res.json()) as { response?: string };
   log('[LP Web] pdf page → markdown', { chars: data.response?.length ?? 0 });
   return data.response ?? '';
+}
+
+
+export async function lookupPage(identity: PdfOcrIdentity) {
+  if (!getAuthTokens().accessToken) throw new Error('PDF lookup needs a session');
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    const md = await lookupPdfPage(identity, async body => {
+      const res = await authenticatedFetch(`${PYTHON_API_URL}/vision/pdf`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body,
+        signal: controller.signal,
+      });
+      if (!res.ok) throw new Error('PDF lookup HTTP ' + res.status);
+      return res.json();
+    });
+    log('[LP Web] PDF server cache', { page: identity.pdf_page, hit: md !== null });
+    return md;
+  } finally {
+    clearTimeout(timeout);
+  }
 }

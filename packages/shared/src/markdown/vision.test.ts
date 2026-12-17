@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   cachedPdfPage,
+  lookupPdfPage,
+  schedulePdfNeighbors,
   IMAGE_OCR_PROMPT,
   IMAGE_READER_OCR_PROMPT,
   IMAGE_READER_OCR_PROMPT_REVISION,
@@ -142,5 +144,72 @@ describe('PDF OCR reuse', () => {
     expect(await load(21)).toBe('corrected');
     expect(calls).toBe(4);
     expect(IMAGE_OCR_PROMPT).toContain('every visibly italic occurrence');
+  });
+});
+
+describe('automatic PDF OCR', () => {
+  const digest = 'b'.repeat(64);
+  const storage = { read: async () => null, write: async () => {} };
+
+  it('uses an image-free hit and uploads only for an explicit miss', async () => {
+    const render = vi.fn(async () => 'new');
+    const read = (result: unknown, active = true) =>
+      cachedPdfPage(digest, 43, false, storage, render, {
+        background: () => active,
+        lookup: identity => lookupPdfPage(identity, async body => {
+          expect(JSON.parse(body)).toEqual({ pdf_sha256: digest, pdf_page: 43, prompt: IMAGE_OCR_PROMPT });
+          return result;
+        }),
+      });
+    expect(await read({ pdf_cache: 1, response: 'cached' })).toBe('cached');
+    await expect(read({ response: null })).rejects.toThrow();
+    await expect(read({ pdf_cache: 1, response: '' })).rejects.toThrow();
+    expect(await read({ pdf_cache: 1, response: null }, false)).toBe('');
+    expect(render).not.toHaveBeenCalled();
+    expect(await read({ pdf_cache: 1, response: null })).toBe('new');
+    expect(render).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the foreground usable on old servers and never refreshes automatically', async () => {
+    const lookup = vi.fn(async () => { throw new Error('404'); });
+    const render = vi.fn(async () => 'foreground');
+    const bg = { lookup, background: () => true };
+    await expect(cachedPdfPage(digest, 43, false, storage, render, bg)).rejects.toThrow('404');
+    expect(await cachedPdfPage('legacy', 43, false, storage, render, bg)).toBe('');
+    expect(render).not.toHaveBeenCalled();
+    expect(await cachedPdfPage(digest, 43, false, storage, render, { lookup })).toBe('foreground');
+    expect(await cachedPdfPage(digest, 43, true, storage, render, { lookup })).toBe('foreground');
+    expect(lookup).toHaveBeenCalledTimes(2);
+    expect(render).toHaveBeenCalledTimes(2);
+  });
+
+  it('bounds the window, skips invalid books and stops when leaving the page', async () => {
+    vi.useFakeTimers();
+    try {
+      const pages: number[] = [];
+      const load = async (page: number) => { pages.push(page); return 'ok'; };
+      schedulePdfNeighbors(digest, 43, 85, () => true, load);
+      await vi.advanceTimersByTimeAsync(1499);
+      expect(pages).toEqual([]);
+      await vi.runAllTimersAsync();
+      expect(pages.splice(0)).toEqual([44, 42, 45, 41, 46, 40]);
+      schedulePdfNeighbors(digest, 1, 3, () => true, load);
+      schedulePdfNeighbors('missing', 1, 85, () => true, load);
+      schedulePdfNeighbors(digest, 43, 85, () => false, load);
+      schedulePdfNeighbors(digest, 43, 85, () => true, load)();
+      await vi.runAllTimersAsync();
+      expect(pages.splice(0)).toEqual([2, 3]);
+      schedulePdfNeighbors(digest, 85, 85, () => true, load);
+      await vi.runAllTimersAsync();
+      expect(pages.splice(0)).toEqual([84, 83, 82]);
+      const cancel = schedulePdfNeighbors(digest, 43, 85, () => true, async page => {
+        cancel();
+        return load(page);
+      });
+      await vi.runAllTimersAsync();
+      expect(pages).toEqual([44]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

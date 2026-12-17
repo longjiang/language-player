@@ -16,7 +16,7 @@
  */
 import * as FileSystem from 'expo-file-system/legacy';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
-import { cachedPdfPage, IMAGE_OCR_PROMPT, type PdfOcrIdentity } from '@langplayer/shared';
+import { cachedPdfPage, IMAGE_OCR_PROMPT, lookupPdfPage, type PdfOcrIdentity } from '@langplayer/shared';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { LIBRARY_DIR } from '@/lib/epub-store';
 import { log } from '@/lib/logger';
@@ -87,23 +87,25 @@ export async function renderPdfPageDataUrl(
 
 /**
  * Convert one PDF page to markdown via DeepSeek Vision (`POST /vision`,
- * cached server-side by prompt + image bytes).
+ * cached by account, file hash, page and prompt when signed in).
  *
  * Throws on timeout, a non-OK response, or an empty body — the caller renders
  * an error state with a Retry button rather than web's silent blank page.
  */
-export function ocrPdfPage(uri: string, page: number, opts?: { fresh?: boolean; digest?: string }) {
+export function ocrPdfPage(uri: string, page: number, opts?: { fresh?: boolean; digest?: string; background?: () => boolean }) {
   const dir = FileSystem.cacheDirectory;
   return cachedPdfPage(opts?.digest ?? '', page, !!opts?.fresh, {
     read: key => dir ? FileSystem.readAsStringAsync(dir + key) : Promise.resolve(null),
     write: (key, value) => dir ? FileSystem.writeAsStringAsync(dir + key, value) : Promise.resolve(),
-  }, identity => recognizePdfPage(uri, page, { fresh: opts?.fresh, identity }));
+  }, identity => recognizePdfPage(uri, page, { ...opts, identity }), {
+    lookup: lookupPage, background: opts?.background,
+  });
 }
 
 async function recognizePdfPage(
   uri: string,
   page: number,
-  opts?: { fresh?: boolean; identity?: PdfOcrIdentity },
+  opts?: { fresh?: boolean; identity?: PdfOcrIdentity; background?: () => boolean },
 ): Promise<string> {
   const started = Date.now();
 
@@ -122,11 +124,12 @@ async function recognizePdfPage(
     }
   }
 
+  if (opts?.background && !opts.background()) return '';
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), PDF_OCR_TIMEOUT_MS);
   let res: Response;
   try {
-    res = await (opts?.identity ? authenticatedFetch : fetch)(`${PYTHON_API_URL}/vision`, {
+    res = await (opts?.identity ? authenticatedFetch : fetch)(`${PYTHON_API_URL}/vision${opts?.background ? "/pdf" : ""}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -176,5 +179,25 @@ export async function renderPdfCover(uri: string, id: string): Promise<string | 
   } catch (err) {
     log(`[pdf] cover render failed for ${id}: ${(err as Error)?.message ?? err}`);
     return null;
+  }
+}
+
+
+async function lookupPage(identity: PdfOcrIdentity) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    const md = await lookupPdfPage(identity, async body => {
+      const res = await authenticatedFetch(`${PYTHON_API_URL}/vision/pdf`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body,
+        signal: controller.signal,
+      });
+      if (!res.ok) throw new Error('PDF lookup HTTP ' + res.status);
+      return res.json();
+    });
+    log('[LP Mobile] PDF server cache', { page: identity.pdf_page, hit: md !== null });
+    return md;
+  } finally {
+    clearTimeout(timeout);
   }
 }

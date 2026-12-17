@@ -6,7 +6,8 @@ import { useTextScale } from '@/hooks/use-text-scale';
 import { useSettingsContext } from '@/providers/settings-provider';
 import { PaginatedReader, type BlockRenderCtx, type ReaderPageItem } from '@/components/reader/paginated-reader';
 import { parseMarkdown, type ReaderBlock, type TextBlock } from '@/lib/parse-markdown';
-import { renderPdfPage, pdfPageToMarkdown, type PdfOutlineItem } from '@/lib/pdf-book';
+import { getAuthTokens } from '@/lib/auth-tokens';
+import { lookupPage, renderPdfPage, pdfPageToMarkdown, type PdfOutlineItem } from '@/lib/pdf-book';
 import {
   consumePdfReRecognize,
   getPdfReRecognizeCount,
@@ -22,7 +23,7 @@ import {
 } from '@/lib/tokenized-line-height';
 import { ZoomableImage } from '@/components/reader/zoomable-image';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { cachedPdfPage, OCR_RERECOGNIZE_LIMIT, type LemmatizedToken, type SavedWordContext } from '@langplayer/shared';
+import { schedulePdfNeighbors, cachedPdfPage, OCR_RERECOGNIZE_LIMIT, type LemmatizedToken, type SavedWordContext } from '@langplayer/shared';
 import {
   ACTION_TRIGGER_SIZE_PX,
   actionTriggerBoxPx,
@@ -187,6 +188,27 @@ export function PdfReaderPanel({
 
   /** Tap a thumbnail: convert the page to markdown via Vision, read it. */
   const conversion = useRef(0);
+  const loadPage = useCallback((page: number, fresh = false, background?: () => boolean) =>
+      cachedPdfPage(sourceId, page, fresh, {
+        async read(key) {
+          const hit = await (await caches.open('lp-pdf-ocr')).match('/' + key);
+          return hit ? hit.text() : null;
+        },
+        async write(key, value) {
+          await (await caches.open('lp-pdf-ocr')).put('/' + key, new Response(value));
+        },
+      }, async identity => {
+        const img = await renderPdfPage(data, page, 1.5);
+        return pdfPageToMarkdown(img, { fresh, identity, background });
+      }, { lookup: lookupPage, background }), [data, sourceId]);
+
+  useEffect(() => {
+    if (!currentPage || !converted?.md.trim() || converting) return;
+    return schedulePdfNeighbors(sourceId, currentPage, pageCount,
+      () => document.visibilityState === 'visible' && !!getAuthTokens().accessToken,
+      (page, active) => loadPage(page, false, active));
+  }, [sourceId, currentPage, converted, converting, pageCount, loadPage]);
+
   const openPage = useCallback(async (page: number, opts?: { fresh?: boolean }) => {
     const request = ++conversion.current;
     setCurrentPage(page);
@@ -197,18 +219,7 @@ export function PdfReaderPanel({
     onPageChange?.(page);
     log('[LP Web] pdf page → vision OCR', { page });
     try {
-      const md = await cachedPdfPage(sourceId, page, !!opts?.fresh, {
-        async read(key) {
-          const hit = await (await caches.open('lp-pdf-ocr')).match('/' + key);
-          return hit ? hit.text() : null;
-        },
-        async write(key, value) {
-          await (await caches.open('lp-pdf-ocr')).put('/' + key, new Response(value));
-        },
-      }, async identity => {
-        const img = await renderPdfPage(data, page, 1.5);
-        return pdfPageToMarkdown(img, { fresh: opts?.fresh, identity });
-      });
+      const md = await loadPage(page, opts?.fresh);
       if (request === conversion.current) setConverted({ md, blocks: md ? parseMarkdown(md) : [] });
     } catch (err) {
       log('[LP Web] pdf page conversion failed', { page, error: (err as Error)?.message ?? err });
@@ -216,7 +227,7 @@ export function PdfReaderPanel({
     } finally {
       if (request === conversion.current) setConverting(false);
     }
-  }, [data, sourceId]);
+  }, [loadPage, onPageChange]);
 
   // Load the local per-book/per-page Re-recognize budget when the page changes.
   useEffect(() => {

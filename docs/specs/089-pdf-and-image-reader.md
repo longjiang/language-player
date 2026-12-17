@@ -280,6 +280,24 @@ the full prompt with the PDF identity. Guests, missing hashes and ordinary
 images retain the prompt + rendered image server key. Cache failures on
 device must never block reading. Image shelf persistence follows SPEC-090.
 
+### Automatic nearby pages
+
+After 1.5 seconds on a successfully opened PDF page, signed-in web and mobile
+readers prepare up to three pages in each direction, nearest first, one at a
+time. Stop on navigation, inactivity, or an error. Only the selected page
+updates progress. A cold window can cost six additional model calls.
+
+After a local miss, POST the hash, page and prompt without an image to
+`/vision/pdf`. A hit skips rasterization and upload. Only an explicit miss
+from this authenticated endpoint permits a background image upload to it.
+Legacy servers, invalid hashes and uncertain cache reads disable speculative
+work. Normal foreground reading retains the original `/vision` fallback.
+
+Flask serializes fills by cache key across workers sharing the cache directory.
+An exclusive attempt file prevents automatic retries even after a failed
+background call. Retain the locks and attempts with the cache. An already
+submitted call can finish after navigation. Manual Re-recognize remains explicit.
+
 ## Verification
 
 **Web** (as-built):

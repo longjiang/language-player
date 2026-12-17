@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   FlatList,
   Image,
   Modal,
@@ -23,7 +24,9 @@ import {
   consumePdfReRecognize,
   getPdfReRecognizeCount,
 } from '@/lib/ocr-rerecognize-store';
-import { OCR_RERECOGNIZE_LIMIT } from '@langplayer/shared';
+import { useIsFocused } from 'expo-router';
+import { useAuth } from '@/contexts/AuthContext';
+import { schedulePdfNeighbors, OCR_RERECOGNIZE_LIMIT } from '@langplayer/shared';
 import { log } from '@/lib/logger';
 import { ICON_MUTED } from '@/lib/theme-colors';
 
@@ -186,6 +189,15 @@ export function PdfReaderPanel({
       if (request === conversion.current) setConverting(false);
     }
   }, [uri, sourceId, onPageChange]);
+
+  const { user } = useAuth();
+  const focused = useIsFocused();
+  useEffect(() => {
+    if (!focused || !user || !currentPage || converting || !md.trim()) return;
+    return schedulePdfNeighbors(sourceId, currentPage, pageCount,
+      () => AppState.currentState === 'active',
+      (page, background) => ocrPdfPage(uri, page, { digest: sourceId, background }));
+  }, [focused, user, currentPage, converting, md, sourceId, pageCount, uri]);
 
   // Load the local per-book/per-page Re-recognize budget when the page changes.
   useEffect(() => {

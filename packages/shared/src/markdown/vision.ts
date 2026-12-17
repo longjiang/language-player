@@ -377,15 +377,27 @@ const pendingPages = new Map<string, Promise<string>>();
 export function cachedPdfPage(
   digest: string, page: number, fresh: boolean, storage: PdfPageStorage,
   recognize: (identity?: PdfOcrIdentity) => Promise<string>,
+  options?: {
+    lookup: (identity: PdfOcrIdentity) => Promise<string | null>;
+    background?: () => boolean;
+  },
 ): Promise<string> {
   if (!/^[a-f0-9]{64}$/.test(digest) || !Number.isSafeInteger(page) || page < 1) {
+    if (options?.background) return Promise.resolve('');
     return recognize();
   }
   const key = `pdf-ocr-v1-${digest}-${page}`;
-  const pending = pendingPages.get(key);
+  // A cancelled prefetch must never blank a foreground open. The server
+  // serializes overlapping fills, including those from another device.
+  const pendingKey = options?.background ? key + '-background' : key;
+  const foreground = pendingPages.get(key);
+  if (options?.background && foreground) return foreground;
+  const pending = pendingPages.get(pendingKey);
   if (pending && !fresh) return pending;
   const task = (async () => {
     if (pending) await pending.catch(() => undefined);
+    // Let an explicit correction win over a speculative result already in flight.
+    if (fresh) await pendingPages.get(key + '-background')?.catch(() => undefined);
     if (!fresh) {
       try {
         const raw = await storage.read(key);
@@ -395,7 +407,20 @@ export function cachedPdfPage(
         }
       } catch { /* Missing file, private browsing or corrupt data. */ }
     }
-    const md = await recognize({ pdf_sha256: digest, pdf_page: page });
+    const identity = { pdf_sha256: digest, pdf_page: page };
+    let md: string | null = null;
+    if (options && !fresh) {
+      try {
+        md = await options.lookup(identity);
+      } catch (error) {
+        // Old servers still handle foreground requests at /vision.
+        if (options.background) throw error;
+      }
+    }
+    if (md === null) {
+      if (options?.background && !options.background()) return '';
+      md = await recognize(identity);
+    }
     if (md.trim()) {
       try {
         await storage.write(key, JSON.stringify({ md, expires: Date.now() + 3600000 }));
@@ -403,8 +428,46 @@ export function cachedPdfPage(
     }
     return md;
   })().finally(() => {
-    if (pendingPages.get(key) === task) pendingPages.delete(key);
+    if (pendingPages.get(pendingKey) === task) pendingPages.delete(pendingKey);
   });
-  pendingPages.set(key, task);
+  pendingPages.set(pendingKey, task);
   return task;
+}
+
+/** A lookup contains no image. Only an explicit miss permits a speculative upload. */
+export async function lookupPdfPage(
+  identity: PdfOcrIdentity,
+  post: (body: string) => Promise<unknown>,
+): Promise<string | null> {
+  const result = await post(JSON.stringify({ ...identity, prompt: IMAGE_OCR_PROMPT })) as
+    { pdf_cache?: number; response?: unknown } | null;
+  if (result?.pdf_cache === 1) {
+    if (result.response === null) return null;
+    if (typeof result.response === 'string' && result.response.trim()) return result.response;
+  }
+  throw new Error('PDF cache unavailable');
+}
+
+/** Delay until the reader settles. Navigation cancels the remaining queue. */
+export function schedulePdfNeighbors(
+  digest: string, page: number, count: number,
+  active: () => boolean,
+  load: (page: number, stillActive: () => boolean) => Promise<string>,
+): () => void {
+  if (!/^[a-f0-9]{64}$/.test(digest) || page < 1 || page > count) return () => {};
+  let cancelled = false;
+  const stillActive = () => !cancelled && active();
+  const timer = setTimeout(async () => {
+    for (const offset of [1, -1, 2, -2, 3, -3]) {
+      const target = page + offset;
+      if (target < 1 || target > count) continue;
+      try {
+        if (!stillActive() || !(await load(target, stillActive)).trim()) break;
+      } catch {
+        // Offline, older server, signed out, or throttled. Never retry in a loop.
+        break;
+      }
+    }
+  }, 1500);
+  return () => { cancelled = true; clearTimeout(timer); };
 }
