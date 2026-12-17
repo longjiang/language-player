@@ -789,3 +789,8 @@ When a reader block already has a translation, a unique short matching
 sense can replace the first gloss. Missing and ambiguous matches keep
 the first gloss. Selection happens locally per block, outside the cache.
 This adds no model requests and cannot supply a missing dictionary sense.
+
+Web and mobile share the saved form set, phrase candidates and most recent
+record per form across text blocks. Each app keys a weak cache by the saved
+word array for one language. Replace that array on edits so the next lookup
+sees the change. Translation-based sense selection remains local to each block.

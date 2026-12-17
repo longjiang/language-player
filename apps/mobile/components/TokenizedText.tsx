@@ -68,7 +68,7 @@ import {
   getCachedEntryById,
   setCachedEntries,
 } from '@/lib/dictionary-cache';
-import { useEffectiveHighlightTerms, useHighlightKanaForms, useSavedPhraseCandidates } from '@/hooks/use-highlight-forms';
+import { useEffectiveHighlightTerms, useHighlightKanaForms, getSavedFormIndex } from '@/hooks/use-highlight-forms';
 import { fetchL1Gloss, getL1Gloss } from '@/lib/l1-gloss';
 import { getConverter, getSimplifiedConverter, detectChineseScript } from '@/lib/chinese-script';
 import { collectRareCodePoints, glyphLangTag, isHanLanguage } from '@langplayer/shared';
@@ -415,6 +415,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
   const phoneticsConditions = phonetics.conditions;
   const userLevel = useProgressLevel(l2Code);
   const { savedWords } = useSavedWords();
+  const { savedFormSet, savedRecordByForm, savedPhraseCandidates } = getSavedFormIndex(savedWords[l2Code]);
 
   // ── Chinese script conversion (Phase 3: SPEC-019) ──
   const isChinese = baseCode(l2Code) === 'zh';
@@ -543,45 +544,6 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
     : undefined;
   const fallbackStyle = fallbackLineHeight ? { lineHeight: fallbackLineHeight } : undefined;
 
-  // ── Quick lookup set for saved word forms (quickGloss) ──
-  const savedFormSet = useMemo(() => {
-    const words = savedWords[l2Code] ?? [];
-    const forms = new Set<string>();
-    for (const w of words) {
-      if (w.head) forms.add(w.head.toLowerCase());
-      if (w.forms) for (const f of w.forms) forms.add(f.toLowerCase());
-      if (w.context?.form) forms.add((w.context.form as string).toLowerCase());
-      for (const inst of w.instances ?? []) {
-        if (inst.form) forms.add(inst.form.toLowerCase());
-      }
-    }
-    return forms;
-  }, [savedWords, l2Code]);
-
-  // ── Saved word records by form (quick-gloss entry resolution) ──
-  // A surface form can match several dictionary entries; the record the user
-  // saved carries the exact entry id. Map each form to the most recently
-  // saved record so the quick gloss shows the entry the user chose.
-  const savedRecordByForm = useMemo(() => {
-    const words = [...(savedWords[l2Code] ?? [])].sort((a, b) => {
-      const ta = typeof a.date === 'number' ? a.date : a.savedAt ? Date.parse(a.savedAt) : 0;
-      const tb = typeof b.date === 'number' ? b.date : b.savedAt ? Date.parse(b.savedAt) : 0;
-      return (tb || 0) - (ta || 0);
-    });
-    const map = new Map<string, SavedWordMeta>();
-    const add = (form: string | undefined, w: SavedWordMeta) => {
-      if (!form || !form.trim()) return;
-      const key = form.toLowerCase();
-      if (!map.has(key)) map.set(key, w);
-    };
-    for (const w of words) {
-      if (w.head) add(w.head, w);
-      for (const f of w.forms ?? []) add(f, w);
-      if (w.context?.form) add(w.context.form as string, w);
-      for (const inst of w.instances ?? []) if (inst.form) add(inst.form, w);
-    }
-    return map;
-  }, [savedWords, l2Code]);
 
   // Saved record for a token — surface form first, then lemma forms
   // (mirrors tokenMatchesAnyForm used for the saved highlight).
@@ -708,7 +670,6 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
   // collapses exact token-boundary matches into one atomic token so
   // multi-token phrases (e.g. "got even with me" saved under "to get even
   // with someone") highlight as saved in the review context.
-  const savedPhraseCandidates = useSavedPhraseCandidates(savedWords, l2Code);
   const highlightKanaForms = useHighlightKanaForms(highlightTerms, l2Code, cacheVersion);
   const effectiveHighlightTerms = useEffectiveHighlightTerms(highlightTerms, highlightKanaForms);
 

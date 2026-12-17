@@ -24,7 +24,7 @@ import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log } from '@/lib/logger';
 import { useSettingsContext } from '@/providers/settings-provider';
-import { useSavedPhraseCandidates, useHighlightKanaForms } from '@/hooks/use-highlight-forms';
+import { getSavedFormIndex, useHighlightKanaForms } from '@/hooks/use-highlight-forms';
 import { useProgressLevel } from '@/hooks/use-progress';
 import type { TokenCache } from '@langplayer/shared';
 import { enqueueLookupWords, getCachedEntries } from '@/lib/dictionary-cache';
@@ -312,6 +312,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
   // selection, format mapping) operates on the clean text.
   const text = inlineContext.cleanText;
   const { savedWords } = useSavedWordsContext();
+  const { savedFormSet, savedRecordByForm, savedPhraseCandidates } = getSavedFormIndex(savedWords[l2Code]);
   // SPEC-080: tag L2 content with a glyph-safe `lang` and its matching `dir`
   // so CJK renders with the correct regional glyph variants.
   const glyphLang = useGlyphLang(l2Code);
@@ -452,7 +453,6 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
   // Saved phrase candidates — every saved form (head + inflections) that could
   // span multiple tokens. The merge below collapses exact token-boundary
   // matches into one atomic token so multi-token phrases highlight as saved.
-  const savedPhraseCandidates = useSavedPhraseCandidates(savedWords, l2Code);
   const highlightKanaForms = useHighlightKanaForms(highlightForm, highlightForms, l2Code, cacheVersion);
 
   // Tokens with saved multi-token phrases merged into single atomic tokens
@@ -902,59 +902,15 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
     return text;
   }, [textSelection, text, l2Code, subtitleContext]);
 
-  // Build a set of saved word forms for quick lookup
-  const savedFormSet = useMemo(() => {
-    const words = savedWords[l2Code] ?? [];
-    const forms = new Set<string>();
-    for (const w of words) {
-      for (const f of w.forms) {
-        forms.add(f.toLowerCase());
-      }
-      // Also include the inflected surface form the user actually encountered
-      if (w.context?.form) {
-        forms.add(w.context.form.toLowerCase());
-      }
-      // Multi-instance records keep their real surface forms per occurrence
-      // (e.g. a selected phrase like "got even with me" saved under the
-      // canonical "to get even with someone").
-      for (const inst of w.instances ?? []) {
-        if (inst.form) forms.add(inst.form.toLowerCase());
-      }
-    }
-    return forms;
-  }, [savedWords, l2Code]);
-
-  // Map each saved word form to the entry id the user actually saved. A form
-  // can match several saved entries (homographs, multiple senses) — when that
-  // happens the most recently saved entry wins, so the quick gloss reflects
-  // the user's latest intent. TokenSpan uses this to show the saved entry's
-  // definition instead of the first dictionary match.
-  const savedWordIdByForm = useMemo(() => {
-    const words = [...(savedWords[l2Code] ?? [])].sort(
-      (a, b) => (b.date ?? 0) - (a.date ?? 0),
-    );
-    const map = new Map<string, string>();
-    const add = (form: string, id: string) => {
-      const key = form.toLowerCase();
-      if (!form.trim() || map.has(key)) return;
-      map.set(key, id);
-    };
-    for (const w of words) {
-      for (const f of w.forms) add(f, w.id);
-      if (w.context?.form) add(w.context.form, w.id);
-      for (const inst of w.instances ?? []) if (inst.form) add(inst.form, w.id);
-    }
-    return map;
-  }, [savedWords, l2Code]);
 
   // Entry id of the saved word this token belongs to (undefined when the
   // token isn't saved, or the saved record can't be matched). Mirrors
   // tokenMatchesAnyForm: surface form first, then lemma forms.
   const savedWordIdForToken = (token: LemmatizedToken): string | undefined => {
-    const surfaceId = savedWordIdByForm.get(token.text.toLowerCase());
+    const surfaceId = savedRecordByForm.get(token.text.toLowerCase())?.id;
     if (surfaceId) return surfaceId;
     for (const l of token.lemmas) {
-      const id = savedWordIdByForm.get(l.lemma.toLowerCase());
+      const id = savedRecordByForm.get(l.lemma.toLowerCase())?.id;
       if (id) return id;
     }
     return undefined;

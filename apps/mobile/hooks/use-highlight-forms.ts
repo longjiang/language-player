@@ -7,40 +7,13 @@
 
 import { useMemo } from 'react';
 import type { SavedWordMeta } from '@/contexts/SavedWordsContext';
-import { kanaFormsForEntries, baseCode } from '@langplayer/utils';
+import { createSavedFormIndex, kanaFormsForEntries, baseCode } from '@langplayer/utils';
 import { getCachedEntries } from '@/lib/dictionary-cache';
 
-/**
- * Every saved form (head + inflections + per-instance surface) that could
- * span multiple tokens. The merge in TokenizedText collapses exact
- * token-boundary matches into one atomic token so multi-token phrases (e.g.
- * "got even with me" saved under "to get even with someone") highlight as
- * saved in the review context.
- */
-export function useSavedPhraseCandidates(
-  savedWords: Record<string, SavedWordMeta[]>,
-  l2Code: string,
-): string[] {
-  return useMemo(() => {
-    const words = savedWords[l2Code] ?? [];
-    const out: string[] = [];
-    const seen = new Set<string>();
-    const add = (form: unknown) => {
-      if (typeof form !== 'string' || !form.trim()) return;
-      const key = form.toLowerCase();
-      if (seen.has(key)) return;
-      seen.add(key);
-      out.push(form);
-    };
-    for (const w of words) {
-      if (w.head) add(w.head);
-      if (w.forms) for (const f of w.forms) add(f);
-      if (w.context?.form) add(w.context.form);
-      for (const inst of w.instances ?? []) if (inst.form) add(inst.form);
-    }
-    return out;
-  }, [savedWords, l2Code]);
-}
+export const getSavedFormIndex = createSavedFormIndex<SavedWordMeta>(
+  (word) => word.date ?? (word.savedAt ? Date.parse(word.savedAt) : 0),
+  (word) => word.head,
+);
 
 /**
  * Kana/alternate surfaces of the highlight terms' dictionary entries (e.g.
