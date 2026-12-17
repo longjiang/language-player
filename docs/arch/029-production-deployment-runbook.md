@@ -472,7 +472,33 @@ saved-word migration is involved.
 
 **Store record:** App Store Connect app ID `6520385296` · bundle ID
 `ca.zerotohero.go` · full build/QA/upload details in [SPEC-048 § 3](../specs/048-mobile-release-plan.md) ·
-**last upload:** 3.24.0 build 53 → App Store Connect / TestFlight, **internal
+**last upload:** 3.24.1 build 54 → App Store Connect / TestFlight, **internal
+testing only** (uploaded 2026-12-16 from code tip `f32e2152` — ten commits past
+the b53 cut: dictionary popup phrase-skeleton spacing/empty state; admin video
+feedback queues and confirmed catalog actions; reader scroll arrow separated
+from PDF/image counters; PDF Contents and text recognition moved into More;
+switch between originals and interactive text in place; fitted-original zoom,
+swipes and source controls; per-book bookshelf import progress; Review
+quick-access header button with due-card dots on web and mobile (dimmed and
+disabled when nothing is due, immediate dot updates on save/unsave, pending new
+dot); minor bump from 3.24.0; **no committed release cut or tag existed** —
+recorded retroactively from ASC build 54 and its 1542-char tester note, and
+`v3.24.1` / `v3.24.1-b54` placed at `f32e2152`, the last code commit it
+shipped) ·
+**b54 tester note:** en-CA and en-US `betaBuildLocalizations.whatsNew` set and
+read back when the build was uploaded (2026-12-16, 1542 chars each); normal
+release-note copy covering the Review header button/dots, PDF Contents and
+recognition, original/interactive switching and fitted zoom/swipes, bookshelf
+import progress, transcript selection/columns, dictionary popup loading, watch
+suggestions and AI examples — no "internal-only" wording ·
+**internal-only release:** b43, b44, b45, b46, b47, b48, b49, b50, b51, b52,
+b53 and b54 were **not** added to the external group *Language Player Public
+Testers* and have **no** Beta App Review submissions (all
+`externalBuildState = READY_FOR_BETA_SUBMISSION`); internal testers get them
+automatically through *Zero to Hero Internal Testers*
+(`internalBuildState = IN_BETA_TESTING`). Do not POST an external relationship
+or submit a beta review for an internal-only build ·
+**previous uploads:** 3.24.0 build 53 → App Store Connect / TestFlight, **internal
 testing only** (uploaded 2026-12-16 from `446d7f72c` — code commits `2d95cb0dc`,
 `efaa66fec`, `ff3203925`, `068fbc17d`, `0d24d1b56` and `917c65c0e` plus docs:
 uncatalogued videos swap Like for a Plus suggestion button, hide Report and
@@ -497,14 +523,7 @@ suggestions, multiline phrase selection, transcript columns, subtitle-search
 player, AI examples fallback and web voice fallback — no "internal-only"
 wording (verified against both ASC readbacks; the scope is recorded here and in
 the ledger) ·
-**internal-only release:** b43, b44, b45, b46, b47, b48, b49, b50, b51, b52 and
-b53 were **not** added to the external group *Language Player Public Testers*
-and have **no** Beta App Review submissions (all
-`externalBuildState = READY_FOR_BETA_SUBMISSION`); internal testers get them
-automatically through *Zero to Hero Internal Testers*
-(`internalBuildState = IN_BETA_TESTING`). Do not POST an external relationship
-or submit a beta review for an internal-only build ·
-**previous uploads:** 3.23.3 build 52 → App Store Connect / TestFlight, **internal
+3.23.3 build 52 → App Store Connect / TestFlight, **internal
 testing only** (uploaded 2026-12-16 from `8abed844e` — code commits
 `df3a21cd7` and `427981b0c` plus docs: PDF reader looks up cached
 transcriptions before rendering and, after reading settles, preloads up to
