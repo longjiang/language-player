@@ -257,8 +257,10 @@ representative usage when the lookup has no context (dictionary entry page).
   L2 syntax pattern beneath) followed by the example chips, each chip keeping
   its own per-result explanation of the word's usage in that video.
 - Parsing (`parseAiExamplesResponse`) tolerates markdown fences, trailing
-  garbage, and duplicate ids; a malformed reply (missing heading, no usable
-  examples) shows the existing `msg.ai_examples_failed` error.
+  garbage, and duplicate ids. If ranking fails, returns malformed output or
+  selects no known IDs, show up to three distinct matching videos in search
+  order without a usage heading or AI commentary. Only an empty match list
+  shows `msg.ai_examples_failed`. A failed search request shows `msg.ai_chat_reply_failed`.
 
 ### Sample prompt task block (English, appended after the CSV payload)
 

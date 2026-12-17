@@ -1,4 +1,4 @@
-import type { SubsSearchVideo } from '@langplayer/shared';
+import { isContinua, type SubsSearchVideo } from '@langplayer/shared';
 import { extractJsonObject, sanitizeJson, csvQuote } from './subs-ai-grouping';
 
 /**
@@ -135,7 +135,7 @@ function toId(value: unknown): number | undefined {
  * Parse the LLM's reply into an {@link AiUsagePatternResult}. Tolerates
  * markdown code fences, surrounding prose, and trailing garbage after the JSON
  * object; validates the shape; returns `null` on malformed output (caller
- * shows an error state). Duplicate video ids are dropped, and the example list
+ * can fall back to raw matches). Duplicate video ids are dropped, and the example list
  * is capped at AI_EXAMPLES_MAX entries.
  */
 export function parseAiExamplesResponse(text: string): AiUsagePatternResult | null {
@@ -177,4 +177,25 @@ export function parseAiExamplesResponse(text: string): AiUsagePatternResult | nu
 
   if (examples.length === 0) return null;
   return { heading, pattern, examples };
+}
+
+/** Keep verified subtitle hits when the optional usage analysis fails. */
+export function subtitleExampleFallback(videos: SubsSearchVideo[], terms: string, language: string) {
+  const forms = terms.split(',').map(t => t.trim()).filter(Boolean);
+  if (!forms.length) return [];
+  const alternatives = forms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  const boundary = isContinua(language) ? '' : String.raw`[^\p{L}\p{M}\p{N}]`;
+  const match = new RegExp(`(?:^|${boundary})(?:${alternatives})(?:$|${boundary})`, 'iu');
+  const seen = new Set<string>();
+  const examples = [];
+  for (const video of videos) {
+    if (!video.youtube_id || seen.has(video.youtube_id)) continue;
+    // The initial substring hit may be "casino" before a later "sino".
+    const matchLineIndex = video.subs_l2.findIndex(line => match.test(line.line));
+    if (matchLineIndex < 0) continue;
+    seen.add(video.youtube_id);
+    examples.push({ video: { ...video, matchLineIndex }, explanation: '' });
+    if (examples.length === AI_EXAMPLES_MAX) break;
+  }
+  return examples;
 }

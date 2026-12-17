@@ -31,7 +31,7 @@ import {
   findMatchLine,
   parseNotes,
   durationToSeconds,
-  AI_EXAMPLES_LIMIT,
+  AI_EXAMPLES_LIMIT, subtitleExampleFallback,
   buildAiExamplesPayload,
   buildAiExamplesPrompt,
   parseAiExamplesResponse,
@@ -678,7 +678,7 @@ export function AiExplanation({ word, contextText, contextForm, entryFound, auto
       );
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data: any[] = await res.json();
-      if (!Array.isArray(data)) return [];
+      if (!Array.isArray(data)) throw new Error('invalid subtitle response');
       return data
         .map((v: any) => {
           const lines = parseSubsL2(v.subs_l2 ?? '');
@@ -704,7 +704,11 @@ export function AiExplanation({ word, contextText, contextForm, entryFound, auto
   const handleExamplesFollowUp = useCallback(async (presetKeyValue: string) => {
     appendMessage({ role: 'user', text: '', label: t('title.examples_from_videos'), presetKey: presetKeyValue });
     const aiId = appendMessage({ role: 'assistant', text: '', loading: true });
-    log('AI examples follow-up start', { word });
+    const terms =
+      searchTerms && searchTerms.length > 0
+        ? searchTerms.join(',')
+        : (contextForm && contextForm !== word ? `${word},${contextForm}` : word);
+    let results: SubsSearchVideo[] | undefined;
     try {
       // Search every known form of the word (head + script variants +
       // inflections) — the same term set the dictionary tabs' subs search
@@ -712,11 +716,7 @@ export function AiExplanation({ word, contextText, contextForm, entryFound, auto
       // results. Falls back to head + inflected surface form when no form
       // list is supplied (dictionary popup). All results (up to
       // AI_EXAMPLES_LIMIT) are passed to the LLM below.
-      const terms =
-        searchTerms && searchTerms.length > 0
-          ? searchTerms.join(',')
-          : (contextForm && contextForm !== word ? `${word},${contextForm}` : word);
-      const results = await fetchSubsSearch(terms);
+      results = await fetchSubsSearch(terms);
       if (results.length === 0) throw new Error('no subs-search results');
 
       const l1Name = languageName(l1.code, l1.code);
@@ -780,10 +780,17 @@ export function AiExplanation({ word, contextText, contextForm, entryFound, auto
         n: examples.length,
       });
     } catch (err) {
-      logwarn('AI examples follow-up failed', {
+      const examples = subtitleExampleFallback(results ?? [], terms, baseCode(l2.code));
+      log('AI examples follow-up fallback', {
+        matches: results?.length, displayed: examples.length,
         message: err instanceof Error ? err.message : String(err),
       });
-      updateMessage(aiId, { text: t('msg.ai_examples_failed'), loading: false });
+      updateMessage(aiId, {
+        text: examples.length ? t('title.examples_from_videos')
+          : results ? t('msg.ai_examples_failed') : t('msg.ai_chat_reply_failed'),
+        examples: examples.length ? examples : undefined,
+        loading: false,
+      });
     }
   }, [word, contextForm, contextText, searchTerms, l1.code, l2.code, t, appendMessage, updateMessage, fetchSubsSearch]);
 
@@ -1158,9 +1165,11 @@ export function AiExplanation({ word, contextText, contextForm, entryFound, auto
                               translating={exampleTranslating}
                               firstLineIndex={0}
                             />
-                            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                              {ex.explanation}
-                            </p>
+                            {ex.explanation ? (
+                              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                                {ex.explanation}
+                              </p>
+                            ) : null}
                           </div>
                         ))}
                       </div>

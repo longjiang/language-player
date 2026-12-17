@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   AI_EXAMPLES_MAX,
+  subtitleExampleFallback,
   buildAiExamplesPayload,
   buildAiExamplesPrompt,
   parseAiExamplesResponse,
@@ -121,5 +122,24 @@ describe('parseAiExamplesResponse', () => {
     expect(parseAiExamplesResponse('{"examples": [{"video_id": "x", "explanation": ""}]}')).toBeNull();
     expect(parseAiExamplesResponse('{"heading": "", "pattern": "P", "examples": [{"video_id": 1, "explanation": "X"}]}')).toBeNull();
     expect(parseAiExamplesResponse('{"heading": "H", "pattern": "P", "examples": []}')).toBeNull();
+  });
+});
+
+describe('subtitleExampleFallback', () => {
+  it('keeps three distinct playable hits without commentary and corrects substring cues', () => {
+    const video = makeVideo(1, ['casino', 'No esto, SINO aquello.'], 0);
+    const examples = subtitleExampleFallback([
+      makeVideo(0, ['asesino'], 0), video, video,
+      ...[2, 3, 4].map(id => makeVideo(id, ['sino'], 0)),
+    ], 'sino', 'es');
+    expect(examples.map(e => e.video.id)).toEqual([1, 2, 3]);
+    expect(examples[0]?.video.matchLineIndex).toBe(1);
+    expect(examples.every(e => !e.explanation)).toBe(true);
+  });
+
+  it('supports continuous scripts and literal variants', () => {
+    expect(subtitleExampleFallback([makeVideo(1, ['我喜欢你'], 0)], '喜欢', 'zh')).toHaveLength(1);
+    expect(subtitleExampleFallback([makeVideo(2, ['A+B'], 0)], 'abc,a+b', 'en')).toHaveLength(1);
+    expect(subtitleExampleFallback([], 'sino', 'es')).toEqual([]);
   });
 });
