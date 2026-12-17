@@ -17,7 +17,7 @@ import { RareGlyphText } from '@/components/rare-glyph-text';
 import { TokenizedText } from '@/components/tokenized-text';
 import { useLanguage } from '@/providers/language-provider';
 import { useSavedWordsContext } from '@/providers/saved-words-provider';
-import { useSrs } from '@/hooks/use-srs';
+import { useSrs } from '@/providers/srs-provider';
 import { normalizeInstances } from '@/hooks/use-saved-words';
 import { log } from '@/lib/logger';
 
@@ -62,10 +62,9 @@ interface DictionaryEntryCardProps {
   /**
    * SRS review status supplied by a list container that already owns the SRS
    * store (e.g. the saved-words page). When present the card renders the dot
-   * from this value and does NOT call `useSrs()` — each hook instance hydrates
-   * with its own full `GET /srs`, so a per-card hook turned an 80-word list
-   * into 80 deck fetches (ADR-0040 § "one-time GET /srs hydration per page
-   * load"). `null` means "looked up, no card".
+   * from this value and does NOT subscribe to the shared SRS store context,
+   * so an 80-word list re-renders only the row whose status changes.
+   * `null` means "looked up, no card".
    */
   srsStatus?: SrsReviewStatus;
 }
@@ -123,10 +122,9 @@ const SRS_STATUS_LABEL_KEY: Record<'new' | 'learning' | 'review', string> = {
  * The SRS review-status dot beside an entry's level badges.
  *
  * A card that receives `srsStatus` from its container renders it directly. A
- * card without one falls back to the SRS hook — kept in a child component so
- * that fallback mounts only for cards that actually need it: `useSrs()` is not
- * free, every instance hydrates the whole deck with its own `GET /srs`
- * (ADR-0040), so a list of N cards must supply the status once at the top.
+ * card without one falls back to the shared SRS store — kept in a child
+ * component so only cards that need a status subscribe to the store context
+ * (ADR-0064).
  */
 function SrsStatusDot({
   l2Code,

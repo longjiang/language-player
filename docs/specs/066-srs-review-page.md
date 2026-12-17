@@ -18,7 +18,10 @@
   selected and served **most-frequent-first** by dictionary difficulty level
   instead of newest-saved-first (2026-11-08); the next-review label is localized
   on every runtime and its sentence is composed inside the message so zh/ja
-  punctuation and spacing stay correct (2026-12-10)
+  punctuation and spacing stay correct (2026-12-10); the app header gains a
+  global Review button whose deck icon shows a dot for
+  each due-card color present and dims when all due counts are zero
+  (2026-12-16)
 - **Created**: 2026-08-11
 - **ROADMAP Phase**: Phase 6: User Features
 
@@ -468,6 +471,37 @@ card until the next local day, even after a rated card leaves the blue deck.
 app.~~ The local-day budget helpers (`remainingNewCardsToday()`,
 `countNewCardsToday()`) drive the blue count and the "no more new cards
 today" message.
+
+### App-header review button (2026-12-16)
+
+Both platforms add a Review quick-access control to the app header, positioned
+between the primary navigation and the search control (on mobile it is the
+control immediately left of the sync-status icon). It links to the current
+pair's Review page and is available at every width.
+
+The button icon is a deck of two cards. Up to three dots sit inside the front
+card, centered as a group horizontally and vertically. Each dot is shown only
+when the corresponding due-today count is non-zero, using the review page's
+own blue/red/green semantics and the same computation (`countDeckStates` with
+`effectiveDailyNewLimit`):
+
+| Dot | Shown when | Meaning |
+|---|---|---|
+| blue | `newCount > 0` | unrated cards in today's new-card budget |
+| red | `againCount > 0` | learning/relearning cards due now |
+| green | `reviewCount > 0` | review cards due now (including overdue) |
+
+Only present dots are rendered, in blue → red → green order; the group is
+centered in the front card. When all three counts are zero the deck icon is
+dimmed. The button remains an active link to Review, where the all-done state
+gives the next review time. Its accessible name is `title.review` ("Review").
+
+**Live data.** The header consumes the same app-wide SRS store, saved words,
+review settings and subscription state as the Review page — not a separate
+deck fetch. Rating the last due card dims the icon immediately. The shared
+store is owned by one SrsProvider in the per-language shell on web and the
+tabs shell on mobile (ADR-0064), preserving ADR-0040's one-time `GET /srs`
+hydration rule.
 
 ### Storage & sync
 

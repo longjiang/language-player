@@ -17,15 +17,18 @@ const { log, logwarn } = syncLogger;
 const STORAGE_KEY = 'zthSrsProgress';
 
 /**
- * SRS hook (SPEC-039 5.2 row API).
+ * SRS store hook (SPEC-039 5.2 row API).
  *
  * - SecureStore first (offline-capable)
  * - Authenticated: hydrate from GET /srs (newer lastReview wins per card)
  * - updateCard → PUT /srs/cards; removeCard → DELETE /srs/cards;
  *   dailyNewLimit lives in settings_v2 (SettingsContext); GET /srs returns
  *   cards only.
+ *
+ * One provider owns this state per app shell (ADR-0064); consumers use the
+ * context hook exported by contexts/SrsContext.
  */
-export function useSrs() {
+export function useSrsStore() {
   const { user, loading } = useAuth();
   const { getSrs } = useUserDataColumns();
   const [store, setStore] = useState<SrsProgressStore>(createSrsStore());

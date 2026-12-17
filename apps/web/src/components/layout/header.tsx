@@ -7,6 +7,7 @@ import { useT } from '@/hooks/use-t';
 import { useLanguage } from '@/providers/language-provider';
 import { useReaderChrome } from '@/providers/reader-chrome-provider';
 import { LanguageSwitcher } from './language-switcher';
+import { ReviewButton } from './review-button';
 import { UserMenu } from './user-menu';
 import { Logo } from '@/components/ui/logo';
 import { hasTextbookForL2 } from '@langplayer/textbooks';
@@ -164,6 +165,9 @@ export function Header() {
         </nav>
 
         <div className="flex-1" />
+
+        {/* Review quick access — dots mirror the current pair's due counts (SPEC-066) */}
+        <ReviewButton />
 
         {/* Search icon — use Link for automatic prefetch */}
         <Link

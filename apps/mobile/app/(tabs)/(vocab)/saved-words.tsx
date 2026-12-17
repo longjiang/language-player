@@ -19,7 +19,7 @@ import { PageContainer } from '@/components/layout/PageContainer';
 import { OfflineFeatureNotice } from '@/components/OfflineFeatureNotice';
 import { SavedWordEntryCard } from '@/components/dictionary/SavedWordEntryCard';
 import { WordGridRow, chunkWordGridRows, wordGridRowKey } from '@/components/word-list/WordGrid';
-import { useSrs } from '@/hooks/use-srs';
+import { useSrs } from '@/contexts/SrsContext';
 import { getSrsReviewStatus, type SrsReviewStatus } from '@langplayer/utils';
 
 /** Lazy enrichment: only fetch dictionary entries for rows visible on screen. */
@@ -32,9 +32,9 @@ export default function SavedWordsScreen() {
   const router = useRouter();
   const t = useT();
   const { width: screenWidth } = useResponsive();
-  // One SRS store for the whole page: every `useSrs()` instance hydrates the
-  // deck with its own `GET /srs`, so the cards must not call the hook
-  // themselves (ADR-0040 § one-time hydration; mirrors the web saved-words page).
+  // The shared shell SRS store (ADR-0064) supplies every card's status: this
+  // page resolves the dots once and passes them down rather than subscribing
+  // each row to the SRS context (mirrors the web saved-words page).
   const { getCard } = useSrs();
 
   // Responsive tiling like the explore/media grid (item 2.4).

@@ -15,7 +15,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useSettingsContext } from '@/contexts/SettingsContext';
 import { useSubscription } from '@/contexts/SubscriptionContext';
 import { useSavedWords } from '@/hooks/use-saved-words';
-import { useSrs } from '@/hooks/use-srs';
+import { useSrs } from '@/contexts/SrsContext';
 import {
   fsrs,
   baseCode,

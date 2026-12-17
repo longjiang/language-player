@@ -66,15 +66,18 @@ export function removeCardFromStorage(l2Code: string, wordId: string): void {
 }
 
 /**
- * SRS hook (SPEC-039 5.2 row API).
+ * SRS store hook (SPEC-039 5.2 row API).
  *
  * - localStorage first (offline-capable)
  * - Authenticated: hydrate from GET /srs (newer lastReview wins per card)
  * - updateCard → PUT /srs/cards; removeCard/pruneOrphans → DELETE /srs/cards;
  *   dailyNewLimit lives in settings_v2 (SettingsContext); GET /srs returns
  *   cards only.
+ *
+ * One provider owns this state per app shell (ADR-0064); consumers use the
+ * context hook exported by providers/srs-provider.
  */
-export function useSrs() {
+export function useSrsStore() {
   const instanceId = useRef(++srsInstanceCount).current;
   const { data: session, status } = useSession();
   const { getSrs, putSrsCard } = useUserDataColumns();

@@ -11,6 +11,7 @@ import { useResponsive } from '@/hooks/use-responsive';
 import { useReaderChrome } from '@/contexts/ReaderChromeContext';
 import { e2e } from '@/lib/e2e';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { ReviewButton } from './ReviewButton';
 import { UserMenu } from './UserMenu';
 import { NavBar } from './NavBar';
 import { SyncStatusIcon } from '@/components/sync/SyncStatusIcon';
@@ -52,6 +53,9 @@ export function Header() {
 
           {/* Spacer */}
           <View className="flex-1" />
+
+          {/* Review quick access — dots mirror the current pair's due counts (SPEC-066) */}
+          <ReviewButton />
 
           {/* Sync status — immediately left of Search (SPEC-053 Phase 2) */}
           <SyncStatusIcon />

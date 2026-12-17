@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { useLanguage } from '@/providers/language-provider';
 import { useSavedWordsContext } from '@/providers/saved-words-provider';
-import { useSrs } from '@/hooks/use-srs';
+import { useSrs } from '@/providers/srs-provider';
 import {
   fsrs,
   baseCode,

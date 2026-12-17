@@ -23,7 +23,7 @@ vi.mock('@/providers/saved-words-provider', () => ({
   }),
 }));
 const useSrsMock = vi.fn(() => ({ getCard: () => null }));
-vi.mock('@/hooks/use-srs', () => ({ useSrs: () => useSrsMock() }));
+vi.mock('@/providers/srs-provider', () => ({ useSrs: () => useSrsMock() }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
 vi.mock('@/hooks/use-script-preference', () => ({
   useScriptPreference: () => ({
@@ -92,8 +92,8 @@ describe('DictionaryEntryCard phonetic row', () => {
   });
 
   it('does not mount the SRS hook when the container supplies the status', () => {
-    // Every useSrs() instance hydrates the whole deck with its own GET /srs
-    // (ADR-0040), so a list page resolves the dot once and passes it down.
+    // A list page can resolve the status once from the shared SRS store
+    // (ADR-0064) and pass it down instead of subscribing each card.
     savedWordIds = [FROISSEMENT.id];
     useSrsMock.mockClear();
     const { rerender } = render(

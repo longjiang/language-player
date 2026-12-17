@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
-import { useSrs, removeCardFromStorage } from '@/hooks/use-srs';
+import { useSrsStore, removeCardFromStorage } from '@/hooks/use-srs';
 import { fsrs, rate } from '@langplayer/utils';
 
 const mocks = vi.hoisted(() => ({
@@ -32,7 +32,7 @@ vi.mock('@/lib/logger', () => ({ log: vi.fn(), logwarn: vi.fn() }));
 const STORAGE_KEY = 'zthSrsProgress';
 const NOW = Date.parse('2026-08-11T12:00:00Z');
 
-describe('useSrs (SPEC-066)', () => {
+describe('useSrsStore (SPEC-066)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
@@ -64,7 +64,7 @@ describe('useSrs (SPEC-066)', () => {
       },
     }));
 
-    const { result } = renderHook(() => useSrs());
+    const { result } = renderHook(() => useSrsStore());
     await waitFor(() => expect(result.current.loaded).toBe(true));
 
     expect(result.current.store.v).toBe(2);
@@ -110,7 +110,7 @@ describe('useSrs (SPEC-066)', () => {
       putSrsCard: vi.fn(async () => ({ success: true })),
     });
 
-    const { result } = renderHook(() => useSrs());
+    const { result } = renderHook(() => useSrsStore());
     await waitFor(() => expect(result.current.store.cards.ja?.['w2']).toBeDefined());
 
     const w1 = result.current.store.cards.ja!['w1']!;
@@ -130,7 +130,7 @@ describe('useSrs (SPEC-066)', () => {
       putSrsCard,
     });
 
-    const { result } = renderHook(() => useSrs());
+    const { result } = renderHook(() => useSrsStore());
     await waitFor(() => expect(result.current.loaded).toBe(true));
 
     const updated = rate(fsrs.newCard(NOW), 'again', NOW);
@@ -153,7 +153,7 @@ describe('useSrs (SPEC-066)', () => {
       cards: { ja: { w1: fsrs.newCard(NOW) } },
     }));
 
-    const { result } = renderHook(() => useSrs());
+    const { result } = renderHook(() => useSrsStore());
     await waitFor(() => expect(result.current.loaded).toBe(true));
     expect(result.current.store.cards.ja!['w1']).toBeDefined();
 
@@ -176,7 +176,7 @@ describe('useSrs (SPEC-066)', () => {
       success: true, deleted: 1, dropped: 0, skipped: 0, deletedWordIds: ['w1'],
     });
 
-    const { result } = renderHook(() => useSrs());
+    const { result } = renderHook(() => useSrsStore());
     await waitFor(() => expect(result.current.loaded).toBe(true));
 
     await act(async () => {
@@ -196,7 +196,7 @@ describe('useSrs (SPEC-066)', () => {
       cards: { ja: { w1: fsrs.newCard(NOW), w2: fsrs.newCard(NOW) } },
     }));
 
-    const { result } = renderHook(() => useSrs());
+    const { result } = renderHook(() => useSrsStore());
     await waitFor(() => expect(result.current.loaded).toBe(true));
 
     act(() => {

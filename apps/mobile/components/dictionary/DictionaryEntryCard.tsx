@@ -17,7 +17,7 @@ import { ICON_MUTED, ICON_PRIMARY } from '@/lib/theme-colors';
 import { SaveButton } from './SaveButton';
 import { SpeakButton } from '@/components/dictionary/SpeakButton';
 import { useSavedWords } from '@/hooks/use-saved-words';
-import { useSrs } from '@/hooks/use-srs';
+import { useSrs } from '@/contexts/SrsContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { dictionaryEntryLogger } from '@/lib/logger';
@@ -71,10 +71,9 @@ interface DictionaryEntryCardProps {
   /**
    * SRS review status supplied by a list container that already owns the SRS
    * store (e.g. the saved-words page). When present the card renders the dot
-   * from this value and does NOT mount its own `useSrs()` — each hook instance
-   * hydrates the whole deck with its own `GET /srs`, so a per-card hook turns a
-   * long word list into one deck fetch per card (ADR-0040 § one-time `GET
-   * /srs` hydration per page load). `null` means "looked up, no card".
+   * from this value and does NOT subscribe to the shared SRS store context,
+   * so a long word list re-renders only the row whose status changes.
+   * `null` means "looked up, no card".
    */
   srsStatus?: SrsReviewStatus;
 }
@@ -107,10 +106,9 @@ const SRS_STATUS_LABEL_KEY: Record<'new' | 'learning' | 'review', string> = {
  * The SRS review-status dot.
  *
  * A card that receives `srsStatus` from its container renders it directly. A
- * card without one falls back to the SRS hook — kept in a child component so
- * that fallback mounts only for cards that actually need it: `useSrs()` is not
- * free, every instance hydrates the whole deck with its own `GET /srs`
- * (ADR-0040), so a grid of N cards must pass the status down from one store.
+ * card without one falls back to the shared SRS store — kept in a child
+ * component so only cards that need a status subscribe to the store context
+ * (ADR-0064).
  */
 function SrsStatusDotView({ status }: { status: SrsReviewStatus }) {
   const t = useT();

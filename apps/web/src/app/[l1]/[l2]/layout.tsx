@@ -13,6 +13,7 @@ import { SUPPORTED_L1S, SUPPORTED_L2S } from '@langplayer/shared';
 import { Header } from '@/components/layout/header';
 import { SaleBanner } from '@/components/sale-banner';
 import { ReaderChromeProvider } from '@/providers/reader-chrome-provider';
+import { SrsProvider } from '@/providers/srs-provider';
 import { CookieConsent } from '@/components/consent/cookie-consent';
 import { LanguagePairCookies } from '@/components/layout/language-pair-cookies';
 
@@ -92,26 +93,28 @@ export default async function LanguageLayout(
               <ExploreCacheProvider>
                 <VideoPlayerProvider>
                   <ReaderChromeProvider>
-                    <div className="flex min-h-screen flex-col">
-                      {/* Client-only, fetches after hydration: adds no
-                          request-time API to this static shell (ADR-0051). */}
-                      <SaleBanner />
-                      <Header />
-                      {/*
-                        A boundary above the page is required for every client
-                        page that calls `useSearchParams()` (web-reader, search,
-                        live-tv, dictionary…): without one, prerendering bails
-                        out with "useSearchParams() should be wrapped in a
-                        suspense boundary" and the route can never be static.
-                        Routes with their own `loading.tsx` keep that closer
-                        boundary — this one only catches the rest.
-                      */}
-                      <main className="flex-1">
-                        <Suspense fallback={<div className="min-h-[60vh]" />}>
-                          {children}
-                        </Suspense>
-                      </main>
-                    </div>
+                    <SrsProvider>
+                      <div className="flex min-h-screen flex-col">
+                        {/* Client-only, fetches after hydration: adds no
+                            request-time API to this static shell (ADR-0051). */}
+                        <SaleBanner />
+                        <Header />
+                        {/*
+                          A boundary above the page is required for every client
+                          page that calls `useSearchParams()` (web-reader, search,
+                          live-tv, dictionary…): without one, prerendering bails
+                          out with "useSearchParams() should be wrapped in a
+                          suspense boundary" and the route can never be static.
+                          Routes with their own `loading.tsx` keep that closer
+                          boundary — this one only catches the rest.
+                        */}
+                        <main className="flex-1">
+                          <Suspense fallback={<div className="min-h-[60vh]" />}>
+                            {children}
+                          </Suspense>
+                        </main>
+                      </div>
+                    </SrsProvider>
                   </ReaderChromeProvider>
                 </VideoPlayerProvider>
               </ExploreCacheProvider>

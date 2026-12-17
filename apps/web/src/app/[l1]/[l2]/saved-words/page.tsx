@@ -25,7 +25,7 @@ import { setWordListNav, savedWordToNavItem, buildEntryRouteWithList } from '@/l
 import { decomposeWordId } from '@langplayer/shared';
 import type { SavedLexicalItemRecord } from '@langplayer/shared';
 import { normalizeInstances } from '@/hooks/use-saved-words';
-import { useSrs } from '@/hooks/use-srs';
+import { useSrs } from '@/providers/srs-provider';
 import { getSrsReviewStatus } from '@langplayer/utils';
 import type { SrsReviewStatus } from '@langplayer/utils';
 import { log } from '@/lib/logger';
@@ -49,9 +49,9 @@ export default function SavedWordsPage() {
   const { savedWords, getSavedWords, clearSavedWords, loaded } = useSavedWordsContext();
   const router = useRouter();
   const t = useT();
-  // One SRS store for the whole page: each useSrs() instance hydrates the deck
-  // with its own GET /srs, so the cards must not call the hook themselves
-  // (a word-per-card hook turned this page into one deck fetch per word).
+  // The shared shell SRS store (ADR-0064) supplies every card's status: this
+  // page resolves the dots once and passes them down rather than subscribing
+  // each row to the SRS context.
   const { getCard } = useSrs();
 
   const [filterText, setFilterText] = useState('');
