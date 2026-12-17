@@ -1020,7 +1020,7 @@ export default function ImageReaderPage() {
     if (!imageUrl) return;
     incomingImageRef.current = true;
     try {
-      window.history.replaceState(window.history.state, '', window.location.pathname);
+      window.history.replaceState(null, '', window.location.pathname);
     } catch { /* keep URL if history cannot be rewritten */ }
     void (async () => {
       try {
@@ -1751,7 +1751,7 @@ export default function ImageReaderPage() {
       ) : (
         <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col px-4 pb-6">
           {/* OCR result (tokenized text) */}
-          <div className={`flex min-h-0 flex-1 flex-col overflow-hidden ${showDropZone ? '' : 'rounded-lg border border-border'}`}>
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {downloadingSha ? (
               /* An online-only image was selected: it is downloaded
                  automatically and opens as soon as it has arrived. */

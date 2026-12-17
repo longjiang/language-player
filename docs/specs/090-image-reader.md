@@ -220,7 +220,9 @@ and the historical sidebar behavior they replaced.
   counter, Show toolbars and **Close** (Close returns to the shelf), plus the
   bottom-bar Refresh button. There is no Show pages button and no in-reader
   thumbnail carousel. The old static title bar and its border are gone
-  (2026-12-14). There is **no** back arrow and no select/paste in the chrome
+  (2026-12-14). The reading viewport itself is borderless on web too — no
+  rounded outer frame around the OCR pane, matching mobile; the shelf cards
+  keep their own borders. There is **no** back arrow and no select/paste in the chrome
   (those live on the shelf). Removing an image is the shelf tile's × only.
 
 ## Online-only images (revised 2026-12-08)
