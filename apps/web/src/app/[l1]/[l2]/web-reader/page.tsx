@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Header } from '@/components/layout/header';
 import { getUrlPosition, saveUrlPosition } from '@/lib/reader-position';
 import { CONTENT_CONTAINER_WIDTH, READER_DEFAULT_LEADING, readerLeadingPx } from '@/lib/reader-layout';
-import { Globe, Loader2, PanelTopOpen, X } from 'lucide-react';
+import { Globe, Loader2, PanelTopOpen, Search, X } from 'lucide-react';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { readerInput, searchReader, visitedSitesKey, visitedSitesLanguageFromKey, type ReaderResult } from '@langplayer/shared';
 import { PYTHON_API_URL } from '@/lib/api-url';
@@ -736,22 +736,8 @@ export default function WebReaderPage() {
           >
             {hasRecentSearches && (
               <section className="min-w-0">
-                <h2 className="mb-2 text-sm font-semibold text-foreground">{t('title.recent_searches')}</h2>
-                <ul className="flex flex-col gap-0.5">
-                  {recentSearches.map(query => (
-                    <li key={query}>
-                      <button
-                        type="button"
-                        title={query}
-                        onClick={() => { setQueryText(query); void submit(query); }}
-                        className="block w-full truncate rounded-md px-2 py-1.5 text-left text-sm text-foreground hover:bg-muted"
-                      >
-                        {query}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                <div className="mt-3 flex justify-start border-t border-border pt-2">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <h2 className="text-sm font-semibold text-foreground">{t('title.recent_searches')}</h2>
                   <button
                     type="button"
                     onClick={handleClearRecentSearches}
@@ -761,11 +747,36 @@ export default function WebReaderPage() {
                     {t('action.clear_recent_searches')}
                   </button>
                 </div>
+                <ul className="flex flex-col gap-0.5">
+                  {recentSearches.map(query => (
+                    <li key={query}>
+                      <button
+                        type="button"
+                        title={query}
+                        onClick={() => { setQueryText(query); void submit(query); }}
+                        className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-foreground hover:bg-muted"
+                      >
+                        <Search className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
+                        <span className="truncate">{query}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               </section>
             )}
             {hasVisitedSites && (
               <section className="min-w-0">
-                <h2 className="mb-2 text-sm font-semibold text-foreground">{t('title.visited_sites')}</h2>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <h2 className="text-sm font-semibold text-foreground">{t('title.visited_sites')}</h2>
+                  <button
+                    type="button"
+                    onClick={handleClearLanguageHistory}
+                    className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    {t('action.clear')}
+                  </button>
+                </div>
                 <ul className="flex max-h-96 flex-col gap-0.5 overflow-y-auto">
                   {visitedSites.map(site => (
                     <li key={site.url}>
@@ -800,16 +811,6 @@ export default function WebReaderPage() {
                     </li>
                   ))}
                 </ul>
-                <div className="mt-3 flex justify-start border-t border-border pt-2">
-                  <button
-                    type="button"
-                    onClick={handleClearLanguageHistory}
-                    className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                    {t('action.clear')}
-                  </button>
-                </div>
               </section>
             )}
           </div>

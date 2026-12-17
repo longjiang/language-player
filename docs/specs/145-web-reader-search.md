@@ -60,8 +60,9 @@ language-scoped v2 list and leaves the legacy v1 pool untouched.
 The web home page centers the **Web Reader** title, then the search/URL field
 (with a floating clear `[x]` inside the field), the Chrome-extension notice,
 and—when there is no active search—the recent searches (latest 10, stored per
-language under `lp:web-reader:recent-searches:v1:<l2>`, with a clear button) and
-visited sites (with a clear button). They sit in two columns from the `md`
+language under `lp:web-reader:recent-searches:v1:<l2>`, each with a search icon,
+with a clear button beside the section title) and visited sites (clear button
+beside the section title). They sit in two columns from the `md`
 breakpoint (portrait iPad and up) and one column below it. If either list is
 empty, the remaining list takes a single full-width column. After a search the
 columns are replaced by the ranked results; clearing the field returns to the

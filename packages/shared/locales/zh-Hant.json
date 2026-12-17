@@ -47,6 +47,7 @@
         "check_answers": "檢查答案",
         "check_transcripts": "檢查字幕稿（{count}）",
         "choose_files": "選擇檔案",
+        "clear": "清除",
         "clear_all": "全部清除",
         "clear_all_languages": "全部 {count} 種語言",
         "clear_assignment": "清除指派",
