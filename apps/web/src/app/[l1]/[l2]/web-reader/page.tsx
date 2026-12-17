@@ -7,24 +7,18 @@ import { useLanguage } from '@/providers/language-provider';
 import { useT } from '@/hooks/use-t';
 import { fetchReaderPage, readerPageMarkdown, readerErrorKey, extractTitle, PROMO_IDS, PLATFORM_LINKS, type ReaderNavigationItem } from '@langplayer/shared';
 import { ReaderPanel } from '@/components/reader/reader-panel';
+import { VisitedSitesDialog, type VisitedSite } from '@/components/reader/visited-sites-dialog';
 import type { ReaderLoc } from '@/components/reader/paginated-reader';
 import { Button } from '@/components/ui/button';
-import { Sidebar } from '@/components/ui/sidebar';
 import { getUrlPosition, saveUrlPosition } from '@/lib/reader-position';
-import { Globe, Loader2, MoreHorizontal, PanelRightClose, PanelRight, Pencil, Trash2, ChevronLeft } from 'lucide-react';
+import { Globe, Loader2, ChevronLeft } from 'lucide-react';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
-import { readerInput, searchReader, visitedSitesKey, type ReaderResult } from '@langplayer/shared';
+import { readerInput, searchReader, visitedSitesKey, visitedSitesLanguageFromKey, type ReaderResult } from '@langplayer/shared';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { translateTextsKeyed } from '@/lib/translate';
 import { parseMarkdown, type ReaderBlock } from '@/lib/parse-markdown';
 import { PromoBanner } from '@/components/promo/promo-banner';
 import { log, logwarn, logerr } from '@/lib/logger';
-
-interface VisitedSite {
-  url: string;
-  title: string;
-  visitedAt: number;
-}
 
 const MAX_HISTORY = 50;
 const EMPTY_HISTORY: VisitedSite[] = [];
@@ -76,6 +70,21 @@ function saveVisitedSites(key: string, sites: VisitedSite[]) {
   try { window.localStorage.setItem(key, JSON.stringify(sites)); } catch {}
 }
 
+function historyLanguageCount(): number {
+  try {
+    const languages = new Set<string>();
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i);
+      if (!key) continue;
+      const language = visitedSitesLanguageFromKey(key);
+      if (language && loadVisitedSites(key).length > 0) languages.add(language);
+    }
+    return languages.size;
+  } catch {
+    return 0;
+  }
+}
+
 // HTML→Markdown conversion and the reader fetch live in @langplayer/shared
 // (readerPageMarkdown, readerErrorKey, extractTitle, fetchReaderPage) so web
 // and mobile share one pipeline (SPEC-083 / SPEC-087 §2, ADR-0052).
@@ -95,14 +104,11 @@ export default function WebReaderPage() {
 
   const [blocks, setBlocks] = useState<ReaderBlock[] | null>(null);
   const [navigation, setNavigation] = useState<ReaderNavigationItem[]>([]);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyLanguageTotal, setHistoryLanguageTotal] = useState(0);
   const historyKey = visitedSitesKey(l2.code);
   const [history, setHistory] = useState<{ key: string; sites: VisitedSite[] } | null>(null);
   const visitedSites = history?.key === historyKey ? history.sites : EMPTY_HISTORY;
-  const [menuUrl, setMenuUrl] = useState<string | null>(null);
-  const [editingUrl, setEditingUrl] = useState<string | null>(null);
-  const [editValue, setEditValue] = useState('');
   // Saved reading position (block index) restored per loaded URL, so a refresh
   // / navigation returns to the same spot in the text instead of page 1.
   const [initialLocation, setInitialLocation] = useState<ReaderLoc | null>(null);
@@ -129,14 +135,14 @@ export default function WebReaderPage() {
 
   useEffect(() => {
     setHistory({ key: historyKey, sites: loadVisitedSites(historyKey) });
-    setEditingUrl(null);
-    setMenuUrl(null);
+    setHistoryLanguageTotal(historyLanguageCount());
   }, [historyKey]);
 
   const updateHistory = useCallback((edit: (sites: VisitedSite[]) => VisitedSite[]) => {
     const sites = edit(loadVisitedSites(historyKey));
     saveVisitedSites(historyKey, sites);
     setHistory({ key: historyKey, sites });
+    setHistoryLanguageTotal(historyLanguageCount());
   }, [historyKey]);
 
   const [results, setResults] = useState<ReaderResult[] | null>(null);
@@ -309,39 +315,34 @@ export default function WebReaderPage() {
     handleLoadRef.current(urlParam);
   }, [urlParam]);
 
-  const handleRename = useCallback((siteUrl: string) => {
-    setEditingUrl(siteUrl);
-    const site = visitedSites.find(s => s.url === siteUrl);
-    setEditValue(site?.title || siteUrl);
-    setMenuUrl(null);
-  }, [visitedSites]);
-
-  const commitRename = useCallback((siteUrl: string) => {
-    updateHistory(prev => {
-      const next = prev.map(s => s.url === siteUrl
-        ? { ...s, title: editValue.trim() || s.url }
-        : s);
-      return next;
-    });
-    setEditingUrl(null);
-  }, [editValue, updateHistory]);
-
-  const handleDelete = useCallback((siteUrl: string) => {
-    updateHistory(prev => {
-      const next = prev.filter(s => s.url !== siteUrl);
-      return next;
-    });
-    setMenuUrl(null);
-    setEditingUrl(cur => cur === siteUrl ? null : cur);
+  const handleRename = useCallback((siteUrl: string, nextTitle: string) => {
+    updateHistory(prev => prev.map(s => s.url === siteUrl
+      ? { ...s, title: nextTitle.trim() || s.url }
+      : s));
   }, [updateHistory]);
 
-  const formatVisitedDate = useCallback((ts: number): string => {
+  const handleDelete = useCallback((siteUrl: string) => {
+    updateHistory(prev => prev.filter(s => s.url !== siteUrl));
+  }, [updateHistory]);
+
+  const handleClearLanguageHistory = useCallback(() => {
+    saveVisitedSites(historyKey, []);
+    setHistory({ key: historyKey, sites: [] });
+    setHistoryLanguageTotal(historyLanguageCount());
+  }, [historyKey]);
+
+  const handleClearAllHistory = useCallback(() => {
     try {
-      return new Date(ts).toLocaleDateString(l1.code, { year: 'numeric', month: 'short', day: 'numeric' });
-    } catch {
-      return new Date(ts).toLocaleDateString();
-    }
-  }, [l1.code]);
+      const keys: string[] = [];
+      for (let i = 0; i < window.localStorage.length; i++) {
+        const key = window.localStorage.key(i);
+        if (key && visitedSitesLanguageFromKey(key)) keys.push(key);
+      }
+      keys.forEach(key => window.localStorage.removeItem(key));
+    } catch { /* storage unavailable */ }
+    setHistory({ key: historyKey, sites: [] });
+    setHistoryLanguageTotal(0);
+  }, [historyKey]);
 
   function editInput(value: string) {
     setUrl(value);
@@ -403,23 +404,6 @@ export default function WebReaderPage() {
         <div className="min-w-0 flex-1">
           <h1 className="text-xl font-bold truncate">{title || t('title.web_reader')}</h1>
         </div>
-        {/* Sidebar toggle — mobile: opens the slide-in sheet */}
-        <button
-          onClick={() => setMobileSidebarOpen(true)}
-          className="lg:hidden flex-shrink-0 rounded p-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-          aria-label={t('action.show_sidebar')}
-        >
-          <PanelRight className="h-5 w-5" />
-        </button>
-
-        {/* Sidebar toggle — desktop: collapses the persistent panel */}
-        <button
-          onClick={() => setSidebarOpen(o => !o)}
-          className="hidden lg:flex flex-shrink-0 rounded p-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-          title={sidebarOpen ? t('action.collapse_sidebar') : t('action.expand_sidebar')}
-        >
-          {sidebarOpen ? <PanelRightClose className="h-5 w-5" /> : <PanelRight className="h-5 w-5" />}
-        </button>
       </div>
 
       {/* ── URL input ── */}
@@ -507,6 +491,7 @@ export default function WebReaderPage() {
           onLemmatize={handleLemmatize}
           onPageTranslate={handlePageTranslate}
           navigation={navigation}
+          onOpenHistory={() => setHistoryOpen(true)}
         />
       )}
 
@@ -546,106 +531,21 @@ export default function WebReaderPage() {
             </div>
           )}
         </div>
-
-        {/* Sidebar — visited sites, shared desktop panel + mobile sheet */}
-        <Sidebar
-          open={mobileSidebarOpen}
-          onOpenChange={setMobileSidebarOpen}
-          sidebarOpen={sidebarOpen}
-          title={t('title.visited_sites')}
-          desktopClassName="w-64 ml-3"
-          emptyState={
-            <p className="px-2 py-1.5 text-sm text-muted-foreground">
-              {t('msg.no_visited_sites')}
-            </p>
-          }
-        >
-          {visitedSites.length > 0 && <ul className="flex flex-col gap-0.5">
-            {visitedSites.map(site => {
-              const isEditing = editingUrl === site.url;
-              const isMenuOpen = menuUrl === site.url;
-              return (
-                <li key={site.url} className="relative">
-                  {isMenuOpen && (
-                    <div className="fixed inset-0 z-10" onClick={() => setMenuUrl(null)} />
-                  )}
-                  <div className="relative z-20 flex items-start gap-2 rounded-md px-2 py-1.5 hover:bg-muted transition-colors">
-                    <div className="relative mt-0.5 h-4 w-4 flex-shrink-0">
-                      <Globe className="h-4 w-4 text-muted-foreground/60" />
-                      {faviconUrl(site.url) && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={faviconUrl(site.url)}
-                          alt=""
-                          referrerPolicy="no-referrer"
-                          className="absolute inset-0 h-4 w-4 rounded-sm"
-                          onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                        />
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      {isEditing ? (
-                        <input
-                          autoFocus
-                          value={editValue}
-                          onChange={(e) => setEditValue(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') commitRename(site.url);
-                            if (e.key === 'Escape') setEditingUrl(null);
-                          }}
-                          onBlur={() => commitRename(site.url)}
-                          placeholder={t('placeholder.enter_title')}
-                          className="w-full rounded border border-primary bg-background px-1.5 py-0.5 text-sm outline-none"
-                        />
-                      ) : (
-                        <button
-                          onClick={() => { setMenuUrl(null); setMobileSidebarOpen(false); handleLoad(site.url); }}
-                          title={site.url}
-                          className="block w-full truncate text-left text-sm text-foreground"
-                        >
-                          {site.title}
-                        </button>
-                      )}
-                      {!isEditing && site.visitedAt > 0 && (
-                        <span className="block truncate text-xs text-muted-foreground">
-                          {formatVisitedDate(site.visitedAt)}
-                        </span>
-                      )}
-                    </div>
-                    {!isEditing && (
-                      <button
-                        onClick={() => setMenuUrl(isMenuOpen ? null : site.url)}
-                        aria-label={t('action.more')}
-                        className="flex-shrink-0 rounded p-1 text-muted-foreground/70 hover:text-foreground hover:bg-muted transition-colors"
-                      >
-                        <MoreHorizontal className="h-4 w-4" />
-                      </button>
-                    )}
-                    {isMenuOpen && !isEditing && (
-                      <div className="absolute right-2 top-8 z-30 w-36 overflow-hidden rounded-lg border border-border bg-card shadow-lg">
-                        <button
-                          onClick={() => handleRename(site.url)}
-                          className="flex w-full items-center gap-2 px-3 py-2 text-sm hover:bg-muted"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                          {t('action.rename')}
-                        </button>
-                        <button
-                          onClick={() => handleDelete(site.url)}
-                          className="flex w-full items-center gap-2 px-3 py-2 text-sm text-destructive hover:bg-muted"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          {t('action.delete')}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>}
-        </Sidebar>
       </div>
+
+      <VisitedSitesDialog
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        sites={visitedSites}
+        languageLabel={t(`lang.${l2.code}`)}
+        dateLocale={l1.code}
+        totalHistoryLanguages={historyLanguageTotal}
+        onLoad={(siteUrl) => { void handleLoad(siteUrl); }}
+        onRename={handleRename}
+        onDelete={handleDelete}
+        onClearLanguage={handleClearLanguageHistory}
+        onClearAll={handleClearAllHistory}
+      />
     </div>
   );
 }

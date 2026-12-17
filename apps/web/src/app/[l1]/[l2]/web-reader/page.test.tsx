@@ -5,15 +5,24 @@ import WebReaderPage from './page';
 
 const language = vi.hoisted(() => ({ code: "es" }));
 const { send, replace } = vi.hoisted(() => ({ send: vi.fn(), replace: vi.fn() }));
+const readerParams = vi.hoisted(() => ({ value: '' }));
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace }), usePathname: () => '/en/es/web-reader', useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ replace }), usePathname: () => '/en/es/web-reader',
+  useSearchParams: () => new URLSearchParams(readerParams.value),
 }));
 vi.mock('@/lib/authenticated-fetch', () => ({ authenticatedFetch: send }));
 vi.mock('@/providers/language-provider', () => ({ useLanguage: () => ({ l1: { code: 'en' }, l2: { code: language.code } }) }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
 vi.mock('@/components/promo/promo-banner', () => ({ PromoBanner: () => null }));
 vi.mock('@/components/ui/sidebar', () => ({ Sidebar: ({ children }: { children: React.ReactNode }) => children }));
-vi.mock('@/components/reader/reader-panel', () => ({ ReaderPanel: ({ text }: { text: string }) => <article>{text}</article> }));
+vi.mock('@/components/reader/reader-panel', () => ({
+  ReaderPanel: ({ text, onOpenHistory }: { text: string; onOpenHistory?: () => void }) => (
+    <article>
+      {text}
+      <button type="button" aria-label="Open history" onClick={onOpenHistory}>History</button>
+    </article>
+  ),
+}));
 vi.mock('@/lib/translate', () => ({}));
 vi.mock('@/lib/parse-markdown', () => ({ parseMarkdown: () => [] }));
 
@@ -21,7 +30,24 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
   localStorage.clear();
+  readerParams.value = '';
 });
+
+async function renderSeededReader() {
+  readerParams.value = 'url=' + encodeURIComponent('https://example.org/article');
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('# Seed article\n\nBody', {
+    status: 200,
+    headers: { 'Content-Type': 'text/markdown; charset=utf-8' },
+  })));
+  const view = render(<WebReaderPage />);
+  await screen.findAllByText(/Seed article/);
+  return view;
+}
+
+async function openSeededHistory() {
+  await renderSeededReader();
+  fireEvent.click(screen.getByRole('button', { name: 'Open history' }));
+}
 
 it('shows ranked cards and opens a selected URL in the reader', async () => {
   const url = 'https://example.org/sol';
@@ -60,14 +86,15 @@ it('keeps a newer search visible when an older query finishes last', async () =>
   expect(screen.getByText('msg.no_results')).toBeTruthy();
 });
 
-it('switches visited lists without showing the old untagged pool', () => {
+it('switches visited lists without showing the old untagged pool', async () => {
   const seed = (key: string, title: string) => localStorage.setItem(key, JSON.stringify([
     { url: 'https://example.org/', title, visitedAt: 1 },
   ]));
   seed('lp:web-reader:visited-sites:v1', 'Legacy');
   seed('lp:web-reader:visited-sites:v2:es', 'Español');
   seed('lp:web-reader:visited-sites:v2:ja', '日本語');
-  const view = render(<WebReaderPage />);
+  const view = await renderSeededReader();
+  fireEvent.click(screen.getByRole('button', { name: 'Open history' }));
   expect(screen.getByText('Español')).toBeTruthy();
   expect(screen.queryByText('Legacy')).toBeNull();
   language.code = 'ja';
@@ -75,4 +102,24 @@ it('switches visited lists without showing the old untagged pool', () => {
   expect(screen.queryByText('Español')).toBeNull();
   expect(screen.getByText('日本語')).toBeTruthy();
   language.code = 'es';
+});
+
+it('asks whether to clear history for this language or all languages with history', async () => {
+  const seed = (key: string, title: string) => localStorage.setItem(key, JSON.stringify([
+    { url: 'https://example.org/' + title, title, visitedAt: 1 },
+  ]));
+  seed('lp:web-reader:visited-sites:v1', 'Legacy');
+  seed('lp:web-reader:visited-sites:v2:es', 'Español');
+  seed('lp:web-reader:visited-sites:v2:ja', '日本語');
+  await openSeededHistory();
+  fireEvent.click(screen.getByRole('button', { name: 'action.clear' }));
+  expect(screen.getByText('msg.clear_history_prompt')).toBeTruthy();
+  fireEvent.click(screen.getByText('action.clear_this_language'));
+  expect(JSON.parse(localStorage.getItem('lp:web-reader:visited-sites:v2:es') ?? '[]')).toEqual([]);
+  expect(JSON.parse(localStorage.getItem('lp:web-reader:visited-sites:v2:ja') ?? '[]')).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: 'action.clear' }));
+  fireEvent.click(screen.getByText('action.clear_all_languages'));
+  expect(localStorage.getItem('lp:web-reader:visited-sites:v2:es')).toBeNull();
+  expect(localStorage.getItem('lp:web-reader:visited-sites:v2:ja')).toBeNull();
+  expect(localStorage.getItem('lp:web-reader:visited-sites:v1')).not.toBeNull();
 });

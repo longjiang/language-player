@@ -21,7 +21,7 @@ import { useSettingsContext } from '@/contexts/SettingsContext';
 import type { ContentBlock, TextBlock } from '@/lib/parse-markdown';
 import type { LemmatizedToken } from '@langplayer/shared';
 import type { GridLine } from '@/lib/aligned-translation';
-import { ChevronDown, ChevronLeft, ChevronRight, FilePenLine, LayoutGrid, List, Loader2, Ellipsis, Search, Sparkles } from 'lucide-react-native';
+import { ChevronDown, ChevronLeft, ChevronRight, FilePenLine, History, LayoutGrid, List, Loader2, Ellipsis, Search, Sparkles } from 'lucide-react-native';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { ZOOM_TO_REM } from '@/lib/text-scale';
 import { readerLeadingPx, readerHorizontalPadding } from '@/lib/reader-layout';
@@ -195,6 +195,8 @@ interface PaginatedReaderProps {
   reRecognizeDisabled?: boolean;
   /** Immersive: renders the Search button in the bottom bar. */
   onOpenSearch?: () => void;
+  /** Web reader: renders the visited-sites History button in the bottom bar. */
+  onOpenHistory?: () => void;
   /** Immersive: renders the "Ask AI" button in the bottom bar (reader summary
    *  chat with preloaded follow-up presets). */
   onOpenAskAi?: () => void;
@@ -249,6 +251,7 @@ export function PaginatedReader({
   pagesOpen = false,
   bottomPanel,
   onOpenSearch,
+  onOpenHistory,
   onOpenAskAi,
   onOpenFeedback,
   onReRecognize,
@@ -1085,6 +1088,15 @@ export function PaginatedReader({
               accessibilityLabel={t('action.search')}
             >
               <Search size={18} color={ICON_MUTED} />
+            </Pressable>
+          )}
+          {onOpenHistory && (
+            <Pressable
+              onPress={onOpenHistory}
+              className="rounded p-1 active:bg-muted"
+              accessibilityLabel={t('label.history')}
+            >
+              <History size={18} color={ICON_MUTED} />
             </Pressable>
           )}
           {onOpenAskAi && (

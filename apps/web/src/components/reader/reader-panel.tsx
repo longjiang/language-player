@@ -65,6 +65,8 @@ export interface ReaderPanelProps {
   onLemmatize: (texts: string[]) => Promise<LemmatizedToken[][]>;
   /** Site-navigation headings removed from the cleaned article content. */
   navigation?: ReaderNavigationItem[];
+  /** Open the visited-sites history dialog (web reader). */
+  onOpenHistory?: () => void;
   /** Custom handler for the dictionary popup's link action (e.g. EPUB chapter
    *  navigation). When set, links of any scheme are offered. */
   onOpenLink?: (href: string) => void;
@@ -113,6 +115,7 @@ export function ReaderPanel({
   onTokenize, onFillSample, onPageTranslate,
   onLemmatize,
   navigation,
+  onOpenHistory,
   onOpenLink,
   hideModeTabs = false,
   hasNotes = false,
@@ -444,6 +447,7 @@ export function ReaderPanel({
           onOpenToc={openToc}
           tocDisabled={!tocAvailable}
           onOpenSearch={openSearch}
+          onOpenHistory={onOpenHistory}
           onOpenAskAi={openAskAi}
           onOpenFeedback={enableCorrectiveFeedback ? openFeedback : undefined}
           onReRecognize={onReRecognize}

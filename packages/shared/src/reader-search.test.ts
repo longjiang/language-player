@@ -1,5 +1,7 @@
 import { expect, it, vi } from 'vitest';
-import { readerInput, searchReader } from './reader-search';
+import {
+  readerInput, searchReader, visitedSitesKey, visitedSitesLanguageFromKey,
+} from './reader-search';
 
 it('distinguishes topics, domains, URLs and unsupported schemes', () => {
   expect(readerInput('  el sol  ')).toEqual({ kind: 'query', query: 'el sol' });
@@ -27,4 +29,12 @@ it('distinguishes authentication, empty results and connection errors', async ()
   expect(await searchReader(() => send(401), '', 'sol', 'es')).toEqual({ error: 'msg.log_in_to_continue' });
   expect(await searchReader(() => send(200), '', 'sol', 'es')).toEqual({ results: [] });
   expect(await searchReader(() => Promise.reject(), '', 'sol', 'es')).toEqual({ error: 'error.something_went_wrong' });
+});
+
+it('recognizes only language-scoped v2 visited-sites keys', () => {
+  expect(visitedSitesKey('zh-Hans')).toBe('lp:web-reader:visited-sites:v2:zh-hans');
+  expect(visitedSitesLanguageFromKey(visitedSitesKey('ja'))).toBe('ja');
+  expect(visitedSitesLanguageFromKey('lp:web-reader:visited-sites:v1')).toBeNull();
+  expect(visitedSitesLanguageFromKey('other:key')).toBeNull();
+  expect(visitedSitesLanguageFromKey('lp:web-reader:visited-sites:v2:')).toBeNull();
 });

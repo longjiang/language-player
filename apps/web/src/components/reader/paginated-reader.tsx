@@ -28,7 +28,7 @@ import type { BookLocation } from '@/lib/epub-book-types';
 import { READER_DEFAULT_LEADING, readerHorizontalPadding as defaultReaderHorizontalPadding } from '@/lib/reader-layout';
 import { isReaderTapSuppressed } from '@/lib/reader-tap-guard';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { ArrowDown, Ellipsis, ChevronLeft, ChevronRight, FilePenLine, LayoutGrid, List, Loader2, RefreshCw, Search, Sparkles } from 'lucide-react';
+import { ArrowDown, Ellipsis, ChevronLeft, ChevronRight, FilePenLine, History, LayoutGrid, List, Loader2, RefreshCw, Search, Sparkles } from 'lucide-react';
 
 export type { BlockRenderCtx, ReaderLoc, ReaderPageItem } from '@/hooks/use-paginated-reader';
 
@@ -132,6 +132,8 @@ export interface PaginatedReaderProps {
   tocDisabled?: boolean;
   /** Immersive: renders the Search button in the bottom bar. */
   onOpenSearch?: () => void;
+  /** Web reader: renders the visited-sites History button in the bottom bar. */
+  onOpenHistory?: () => void;
   /** Immersive: renders the "Ask AI" button in the bottom bar (reader summary
    *  chat with preloaded follow-up presets). */
   onOpenAskAi?: () => void;
@@ -202,6 +204,7 @@ export function PaginatedReader({
   onOpenToc,
   tocDisabled = false,
   onOpenSearch,
+  onOpenHistory,
   onOpenAskAi,
   onOpenFeedback,
   onPageTextChange,
@@ -739,6 +742,17 @@ export function PaginatedReader({
             title={t('action.search')}
           >
             <Search className="h-4 w-4" />
+          </button>
+        )}
+        {onOpenHistory && (
+          <button
+            type="button"
+            onClick={onOpenHistory}
+            className="rounded p-1 hover:bg-muted"
+            aria-label={t('label.history')}
+            title={t('label.history')}
+          >
+            <History className="h-4 w-4" />
           </button>
         )}
         {onOpenAskAi && (

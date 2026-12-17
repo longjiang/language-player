@@ -52,6 +52,15 @@ export async function searchReader(
 }
 
 /** SPEC-145. The unscoped v1 list has no reliable learning language. */
+export const VISITED_SITES_KEY_PREFIX = 'lp:web-reader:visited-sites:v2:';
+
 export function visitedSitesKey(l2: string): string {
-  return `lp:web-reader:visited-sites:v2:${l2.toLowerCase()}`;
+  return `${VISITED_SITES_KEY_PREFIX}${l2.toLowerCase()}`;
+}
+
+/** Learning-language code from a language-scoped visited-sites storage key. */
+export function visitedSitesLanguageFromKey(key: string): string | null {
+  if (!key.startsWith(VISITED_SITES_KEY_PREFIX)) return null;
+  const language = key.slice(VISITED_SITES_KEY_PREFIX.length);
+  return language && !language.includes(':') ? language : null;
 }

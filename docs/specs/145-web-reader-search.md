@@ -46,3 +46,11 @@ hides the previous list. Rename and delete affect only the current language.
 
 The legacy list has no language tags. Leave it untouched and hidden. Start
 each language with an empty list until a page is opened in that language.
+
+Visited sites live in a **History** dialog opened from the history icon between
+Search and Ask AI in the reader's bottom bar, not in a persistent sidebar.
+The dialog lists the active language's sites and supports rename/delete and
+opening a site in the reader. Its header **Clear** action asks whether to clear
+this language only or every language with history, showing that language count.
+Clearing this language removes only its list; clearing all removes every
+language-scoped v2 list and leaves the legacy v1 pool untouched.

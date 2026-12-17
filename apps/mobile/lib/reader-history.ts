@@ -6,7 +6,7 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { visitedSitesKey } from '@langplayer/shared';
+import { visitedSitesKey, visitedSitesLanguageFromKey } from '@langplayer/shared';
 
 export interface VisitedSite {
   url: string;
@@ -67,4 +67,28 @@ export async function renameVisitedSite(l2: string, url: string, title: string):
   );
   await saveVisitedSites(l2, next);
   return next;
+}
+
+/** Language codes that currently have at least one visited site stored. */
+export async function languagesWithVisitedSites(): Promise<string[]> {
+  const keys = await AsyncStorage.getAllKeys();
+  const languages = new Set<string>();
+  for (const key of keys) {
+    const language = visitedSitesLanguageFromKey(key);
+    if (language && (await loadVisitedSites(language)).length > 0) languages.add(language);
+  }
+  return Array.from(languages).sort();
+}
+
+/** Remove the language-scoped visited-sites list for one learning language. */
+export async function clearVisitedSites(l2: string): Promise<void> {
+  await AsyncStorage.removeItem(visitedSitesKey(l2));
+}
+
+/** Remove every language-scoped visited-sites list; legacy v1 keys stay untouched. */
+export async function clearAllVisitedSites(): Promise<void> {
+  const keys = await AsyncStorage.getAllKeys();
+  for (const key of keys) {
+    if (visitedSitesLanguageFromKey(key)) await AsyncStorage.removeItem(key);
+  }
 }

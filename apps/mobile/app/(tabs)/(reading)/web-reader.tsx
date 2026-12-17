@@ -21,17 +21,19 @@ import { PaginatedReader } from '@/components/reader/PaginatedReader';
 import { ReaderAskAiSheet } from '@/components/reader/ReaderAskAiSheet';
 import { READER_ASK_AI_TEXT_PRESETS, type ReaderAiContent } from '@langplayer/utils';
 import { useReaderTocSearch, ReaderTocSearchOverlays } from '@/components/reader/reader-toc-search';
-import { VisitedSitesSidebar } from '@/components/reader/VisitedSitesSidebar';
-import { Sidebar, useSidebar } from '@/components/ui/sidebar';
+import { VisitedSitesDialog } from '@/components/reader/VisitedSitesDialog';
 import { saveUrlAnchor, getUrlAnchor } from '@/lib/reader-storage';
 import { log as appLog, logerr } from '@/lib/logger';import {
+  clearAllVisitedSites,
+  clearVisitedSites,
+  languagesWithVisitedSites,
   loadVisitedSites,
   recordVisit,
   removeVisitedSite,
   renameVisitedSite,
   type VisitedSite,
 } from '@/lib/reader-history';
-import { Globe, Home, PanelRightOpen, PanelRightClose } from 'lucide-react-native';
+import { Globe, Home } from 'lucide-react-native';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { OfflineFeatureNotice } from '@/components/OfflineFeatureNotice';
 import { ICON_MUTED } from '@/lib/theme-colors';
@@ -60,7 +62,6 @@ export default function WebReaderScreen() {
   // Translation lines are PER-L2 (`l2[code].display.translation`).
   const showTranslation = getL2(l2Lang.code).display.translation;
   const { url: urlParam } = useLocalSearchParams<{ url?: string }>();
-  const { isWide, sidebarOpen, mobileOpen, setMobileOpen, toggle } = useSidebar();
   // Reader translation goes side-by-side from md (>=768px) — portrait iPads —
   // while the outer sidebar layout still switches at the wider breakpoint.
   const { isMd } = useResponsive();
@@ -74,6 +75,8 @@ export default function WebReaderScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [initialAnchor, setInitialAnchor] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyLanguageTotal, setHistoryLanguageTotal] = useState(0);
   /** Reader's current global block (for the TOC active-entry highlight). */
   const [currentBlockIndex, setCurrentBlockIndex] = useState<number | null>(null);
   /** Visited-sites history (SPEC-049 §10.3) — shown in the sidebar (web parity). */
@@ -81,11 +84,21 @@ export default function WebReaderScreen() {
   const [history, setHistory] = useState<{ language: string; sites: VisitedSite[] } | null>(null);
   const visitedSites = history?.language === language ? history.sites : [];
   const historyRequest = useRef(0);
+  const refreshHistoryLanguageTotal = useCallback(async () => {
+    try {
+      setHistoryLanguageTotal((await languagesWithVisitedSites()).length);
+    } catch {
+      setHistoryLanguageTotal(0);
+    }
+  }, []);
   const showHistory = useCallback(async (request: Promise<VisitedSite[]>) => {
     const version = ++historyRequest.current;
     const sites = await request;
-    if (version === historyRequest.current) setHistory({ language, sites });
-  }, [language]);
+    if (version === historyRequest.current) {
+      setHistory({ language, sites });
+      void refreshHistoryLanguageTotal();
+    }
+  }, [language, refreshHistoryLanguageTotal]);
   /** Reader "Ask AI" summary chat. */
   const [askAiOpen, setAskAiOpen] = useState(false);
   const [currentPageText, setCurrentPageText] = useState('');
@@ -218,11 +231,11 @@ export default function WebReaderScreen() {
     setError(null);
   }, []);
 
-  /** Open a visited site from the sidebar — closes the mobile sheet (web parity). */
+  /** Open a visited site from the history dialog. */
   const handleLoadSite = useCallback((siteUrl: string) => {
-    setMobileOpen(false);
+    setHistoryOpen(false);
     void handleLoad(siteUrl);
-  }, [handleLoad, setMobileOpen]);
+  }, [handleLoad]);
 
   const handleRenameSite = useCallback(async (siteUrl: string, newTitle: string) => {
     await showHistory(renameVisitedSite(language, siteUrl, newTitle));
@@ -231,6 +244,18 @@ export default function WebReaderScreen() {
   const handleDeleteSite = useCallback(async (siteUrl: string) => {
     await showHistory(removeVisitedSite(language, siteUrl));
   }, [language, showHistory]);
+
+  const handleClearLanguageHistory = useCallback(async () => {
+    await clearVisitedSites(language);
+    setHistory({ language, sites: [] });
+    void refreshHistoryLanguageTotal();
+  }, [language, refreshHistoryLanguageTotal]);
+
+  const handleClearAllHistory = useCallback(async () => {
+    await clearAllVisitedSites();
+    setHistory({ language, sites: [] });
+    setHistoryLanguageTotal(0);
+  }, [language]);
 
   /** Open a link (possibly relative) inside the web reader itself. */
   const handleOpenLinkInReader = useCallback((href: string) => {
@@ -274,8 +299,7 @@ export default function WebReaderScreen() {
   return (
     <PageContainer maxWidth="7xl">
       <OfflineFeatureNotice />
-      {/* Main content — persistent panel on wide screens, sheet on narrow */}
-      <View className="flex-1 pt-2" style={{ flexDirection: isWide ? 'row' : 'column' }}>
+      <View className="flex-1 pt-2">
         {/* Left column: the fixed header + URL bar sit at the top and the
             reader owns the rest of the height. The reader panel must be a flex
             child of a BOUNDED container: while it sat inside a page-level
@@ -302,19 +326,6 @@ export default function WebReaderScreen() {
                 <Home size={18} color={ICON_MUTED} />
               </Button>
             )}
-            <Button
-              onPress={toggle}
-              variant="ghost"
-              size="icon"
-              accessibilityLabel={t(isWide && sidebarOpen ? 'action.hide_sidebar' : 'action.show_sidebar')}
-              accessibilityRole="button"
-            >
-              {isWide && sidebarOpen ? (
-                <PanelRightClose size={18} color={ICON_MUTED} />
-              ) : (
-                <PanelRightOpen size={18} color={ICON_MUTED} />
-              )}
-            </Button>
           </View>
 
           {/* ── URL input ── */}
@@ -407,6 +418,7 @@ export default function WebReaderScreen() {
                 onOpenToc={tocSearch.openToc}
                 tocDisabled={!tocSearch.hasToc}
                 onOpenSearch={tocSearch.openSearch}
+                onOpenHistory={() => setHistoryOpen(true)}
                 onOpenAskAi={() => setAskAiOpen(true)}
                 onPageTextChange={setCurrentPageText}
                 highlight={tocSearch.highlight}
@@ -462,22 +474,20 @@ export default function WebReaderScreen() {
           )}
         </View>
 
-        {/* Visited-sites sidebar — shared panel + sheet (web parity) */}
-        <Sidebar
-          open={mobileOpen}
-          onOpenChange={setMobileOpen}
-          sidebarOpen={sidebarOpen}
-          title={t('title.visited_sites')}
-        >
-          <VisitedSitesSidebar
-            key={language}
-            sites={visitedSites}
-            onLoad={handleLoadSite}
-            onRename={handleRenameSite}
-            onDelete={handleDeleteSite}
-          />
-        </Sidebar>
       </View>
+
+      <VisitedSitesDialog
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        sites={visitedSites}
+        languageLabel={t(`lang.${language}`)}
+        totalHistoryLanguages={historyLanguageTotal}
+        onLoad={handleLoadSite}
+        onRename={handleRenameSite}
+        onDelete={handleDeleteSite}
+        onClearLanguage={handleClearLanguageHistory}
+        onClearAll={handleClearAllHistory}
+      />
 
       {/* ── Heading TOC + Search modals (web reader; SPEC-087 §8) ── */}
       <ReaderTocSearchOverlays

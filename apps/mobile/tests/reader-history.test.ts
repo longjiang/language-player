@@ -1,9 +1,17 @@
 import { expect, it, vi } from 'vitest';
-import { loadVisitedSites, recordVisit, removeVisitedSite, renameVisitedSite } from '../lib/reader-history';
+import {
+  clearAllVisitedSites, clearVisitedSites, languagesWithVisitedSites,
+  loadVisitedSites, recordVisit, removeVisitedSite, renameVisitedSite,
+} from '../lib/reader-history';
 
 const storage = vi.hoisted(() => new Map<string, string>());
 vi.mock('@react-native-async-storage/async-storage', () => ({
-  default: { getItem: (key: string) => storage.get(key), setItem: (key: string, value: string) => storage.set(key, value) },
+  default: {
+    getItem: (key: string) => storage.get(key),
+    setItem: (key: string, value: string) => storage.set(key, value),
+    removeItem: (key: string) => storage.delete(key),
+    getAllKeys: () => Array.from(storage.keys()),
+  },
 }));
 
 it('isolates visits, renames, deletes and the 50-site limit by learning language', async () => {
@@ -21,4 +29,21 @@ it('isolates visits, renames, deletes and the 50-site limit by learning language
   expect(await loadVisitedSites('es')).toHaveLength(50);
   expect((await loadVisitedSites('ja'))[0]?.title).toBe('日本語');
   expect(storage.get(legacy)).toBe(JSON.stringify([{ url }]));
+});
+
+it('counts and clears language-scoped histories without touching the legacy pool', async () => {
+  storage.clear();
+  storage.set('lp:web-reader:visited-sites:v1', JSON.stringify([{ url: 'https://legacy.test' }]));
+  storage.set('unrelated', 'keep');
+  await recordVisit('es', 'https://example.org/es', 'Español');
+  await recordVisit('ja', 'https://example.org/ja', '日本語');
+  expect(await languagesWithVisitedSites()).toEqual(['es', 'ja']);
+  await clearVisitedSites('es');
+  expect(await loadVisitedSites('es')).toEqual([]);
+  expect(await languagesWithVisitedSites()).toEqual(['ja']);
+  await clearAllVisitedSites();
+  expect(await loadVisitedSites('ja')).toEqual([]);
+  expect(await languagesWithVisitedSites()).toEqual([]);
+  expect(storage.get('lp:web-reader:visited-sites:v1')).toBeTruthy();
+  expect(storage.get('unrelated')).toBe('keep');
 });
