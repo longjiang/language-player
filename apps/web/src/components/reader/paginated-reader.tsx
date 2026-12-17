@@ -28,7 +28,7 @@ import type { BookLocation } from '@/lib/epub-book-types';
 import { READER_DEFAULT_LEADING, readerHorizontalPadding as defaultReaderHorizontalPadding } from '@/lib/reader-layout';
 import { isReaderTapSuppressed } from '@/lib/reader-tap-guard';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { ArrowDown, Ellipsis, ChevronLeft, ChevronRight, FilePenLine, History, LayoutGrid, List, Loader2, RefreshCw, Search, Sparkles } from 'lucide-react';
+import { ArrowDown, Copy, Ellipsis, ChevronLeft, ChevronRight, ExternalLink, FilePenLine, History, Languages, LayoutGrid, List, Loader2, RefreshCw, Search, Sparkles } from 'lucide-react';
 
 export type { BlockRenderCtx, ReaderLoc, ReaderPageItem } from '@/hooks/use-paginated-reader';
 
@@ -134,6 +134,8 @@ export interface PaginatedReaderProps {
   onOpenSearch?: () => void;
   /** Web reader: renders the visited-sites History button in the bottom bar. */
   onOpenHistory?: () => void;
+  /** Web reader URL: enables the bottom-bar ... menu (History, Copy URL, Open in Browser). */
+  readerUrl?: string;
   /** Immersive: renders the "Ask AI" button in the bottom bar (reader summary
    *  chat with preloaded follow-up presets). */
   onOpenAskAi?: () => void;
@@ -205,6 +207,7 @@ export function PaginatedReader({
   tocDisabled = false,
   onOpenSearch,
   onOpenHistory,
+  readerUrl,
   onOpenAskAi,
   onOpenFeedback,
   onPageTextChange,
@@ -268,6 +271,7 @@ export function PaginatedReader({
 
   // ── Go-to-page dialog (mobile parity: click the page counter) ──
   const [moreOpen, setMoreOpen] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(false);
   const [jumpOpen, setJumpOpen] = useState(false);
   const [jumpValue, setJumpValue] = useState('');
   const openJump = useCallback(() => {
@@ -736,8 +740,12 @@ export function PaginatedReader({
           <ChevronRight className="h-4 w-4" />
         </button>
         <span className="mx-2 text-muted-foreground/30">|</span>
-        <label className="flex items-center gap-2 cursor-pointer select-none">
-          <span className={onReRecognize ? 'hidden md:inline' : 'text-xs'}>{t('action.translation')}</span>
+        <label
+          className="flex items-center gap-2 cursor-pointer select-none"
+          aria-label={t('action.translation')}
+          title={t('action.translation')}
+        >
+          <Languages className="h-4 w-4" aria-hidden="true" />
           <Switch
             checked={showTranslation}
             onCheckedChange={(checked) => updateL2(l2.code, {
@@ -766,17 +774,6 @@ export function PaginatedReader({
             title={t('action.search')}
           >
             <Search className="h-4 w-4" />
-          </button>
-        )}
-        {onOpenHistory && (
-          <button
-            type="button"
-            onClick={onOpenHistory}
-            className="rounded p-1 hover:bg-muted"
-            aria-label={t('label.history')}
-            title={t('label.history')}
-          >
-            <History className="h-4 w-4" />
           </button>
         )}
         {onOpenAskAi && (
@@ -812,6 +809,60 @@ export function PaginatedReader({
             <LayoutGrid className="h-4 w-4" />
             <span className="hidden md:inline text-xs">{t('action.show_pages')}</span>
           </button>
+        )}
+        {(readerUrl || onOpenHistory) && (
+          <Popover open={actionsOpen} onOpenChange={setActionsOpen}>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                aria-label={t('action.more')}
+                title={t('action.more')}
+                className="rounded p-1 hover:bg-muted"
+              >
+                <Ellipsis className="h-4 w-4" />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent side="top" align="end" className="w-auto">
+              <div className="flex flex-col">
+                {onOpenHistory && (
+                  <button
+                    type="button"
+                    onClick={() => { setActionsOpen(false); onOpenHistory(); }}
+                    className="flex items-center gap-2 rounded p-2 text-left hover:bg-muted"
+                  >
+                    <History className="h-4 w-4" />
+                    {t('label.history')}
+                  </button>
+                )}
+                {readerUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActionsOpen(false);
+                      void navigator.clipboard?.writeText(readerUrl).catch(() => {});
+                    }}
+                    className="flex items-center gap-2 rounded p-2 text-left hover:bg-muted"
+                  >
+                    <Copy className="h-4 w-4" />
+                    {t('action.copy_url')}
+                  </button>
+                )}
+                {readerUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActionsOpen(false);
+                      window.open(readerUrl, '_blank', 'noopener,noreferrer');
+                    }}
+                    className="flex items-center gap-2 rounded p-2 text-left hover:bg-muted"
+                  >
+                    <ExternalLink className="h-4 w-4" />
+                    {t('action.open_in_browser')}
+                  </button>
+                )}
+              </div>
+            </PopoverContent>
+          </Popover>
         )}
         {onReRecognize && (
           <Popover open={moreOpen} onOpenChange={setMoreOpen}>

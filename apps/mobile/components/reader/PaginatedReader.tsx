@@ -2,10 +2,11 @@ import { suppressReaderTap } from '@/lib/reader-tap-guard';
 import { MenuView } from '@/components/ui/menu-view';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  Animated, View, Text, Image, ActivityIndicator, ScrollView, Alert, Platform, useWindowDimensions,
+  Animated, View, Text, Image, ActivityIndicator, ScrollView, Alert, Platform, Linking, useWindowDimensions,
   type DimensionValue, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent,
   type StyleProp, type ViewStyle,
 } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { Pressable } from '@/components/ui/pressable';
 import { useReaderImageAction, type ReaderImageTarget } from '@/contexts/ReaderImageActionContext';
 import { useT } from '@/hooks/use-t';
@@ -23,7 +24,7 @@ import { useSettingsContext } from '@/contexts/SettingsContext';
 import type { ContentBlock, TextBlock } from '@/lib/parse-markdown';
 import type { LemmatizedToken } from '@langplayer/shared';
 import type { GridLine } from '@/lib/aligned-translation';
-import { ChevronDown, ChevronLeft, ChevronRight, FilePenLine, History, LayoutGrid, List, Loader2, Ellipsis, Search, Sparkles } from 'lucide-react-native';
+import { ChevronDown, ChevronLeft, ChevronRight, Copy, ExternalLink, FilePenLine, History, Languages, LayoutGrid, List, Loader2, Ellipsis, Search, Sparkles } from 'lucide-react-native';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { ZOOM_TO_REM } from '@/lib/text-scale';
 import { readerLeadingPx, readerHorizontalPadding } from '@/lib/reader-layout';
@@ -199,6 +200,8 @@ interface PaginatedReaderProps {
   onOpenSearch?: () => void;
   /** Web reader: renders the visited-sites History button in the bottom bar. */
   onOpenHistory?: () => void;
+  /** Web reader URL: enables the bottom-bar ... menu (History, Copy URL, Open in Browser). */
+  readerUrl?: string;
   /** Immersive: renders the "Ask AI" button in the bottom bar (reader summary
    *  chat with preloaded follow-up presets). */
   onOpenAskAi?: () => void;
@@ -254,6 +257,7 @@ export function PaginatedReader({
   bottomPanel,
   onOpenSearch,
   onOpenHistory,
+  readerUrl,
   onOpenAskAi,
   onOpenFeedback,
   onReRecognize,
@@ -865,7 +869,9 @@ export function PaginatedReader({
         </View>
         {onToggleTranslation && (
           <View className="flex-row items-center justify-end gap-2 border-t border-border px-4" style={{ paddingBottom: insets.bottom, paddingTop: 8 }}>
-            {(!onReRecognize || showBarLabels) && <Text className="text-xs text-muted-foreground">{t('action.translation')}</Text>}
+            <View accessible accessibilityLabel={t('action.translation')}>
+              <Languages size={18} color={ICON_MUTED} />
+            </View>
             <Switch checked={showTranslation} onCheckedChange={onToggleTranslation} />
           </View>
         )}
@@ -1031,7 +1037,9 @@ export function PaginatedReader({
           )}
           {onToggleTranslation && (
             <View className="flex-row items-center gap-1.5 ml-3 pl-3 border-l border-border">
-              {(!onReRecognize || showBarLabels) && <Text className="text-xs text-muted-foreground">{t('action.translation')}</Text>}
+              <View accessible accessibilityLabel={t('action.translation')}>
+                <Languages size={18} color={ICON_MUTED} />
+              </View>
               <Switch checked={showTranslation} onCheckedChange={onToggleTranslation} />
             </View>
           )}
@@ -1092,15 +1100,6 @@ export function PaginatedReader({
               <Search size={18} color={ICON_MUTED} />
             </Pressable>
           )}
-          {onOpenHistory && (
-            <Pressable
-              onPress={onOpenHistory}
-              className="rounded p-1 active:bg-muted"
-              accessibilityLabel={t('label.history')}
-            >
-              <History size={18} color={ICON_MUTED} />
-            </Pressable>
-          )}
           {onOpenAskAi && (
             <Pressable
               onPress={onOpenAskAi}
@@ -1118,6 +1117,34 @@ export function PaginatedReader({
             >
               <FilePenLine size={18} color={ICON_MUTED} />
             </Pressable>
+          )}
+          {(readerUrl || onOpenHistory) && (
+            <View onTouchStart={() => suppressReaderTap()}>
+              <MenuView
+                actions={[
+                  ...(onOpenHistory ? [{ id: 'history', title: t('label.history') }] : []),
+                  ...(readerUrl ? [
+                    { id: 'copy-url', title: t('action.copy_url') },
+                    { id: 'open-browser', title: t('action.open_in_browser') },
+                  ] : []),
+                ]}
+                onPressAction={({ nativeEvent }) => {
+                  const action = nativeEvent.event;
+                  if (action === 'history') onOpenHistory?.();
+                  else if (action === 'copy-url' && readerUrl) void Clipboard.setStringAsync(readerUrl);
+                  else if (action === 'open-browser' && readerUrl) void Linking.openURL(readerUrl);
+                }}
+              >
+                <View
+                  accessible
+                  accessibilityRole="button"
+                  accessibilityLabel={t('action.more')}
+                  className="p-1"
+                >
+                  <Ellipsis size={20} color={ICON_MUTED} />
+                </View>
+              </MenuView>
+            </View>
           )}
           </View>
         </Animated.View>

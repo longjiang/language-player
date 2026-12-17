@@ -72,6 +72,8 @@ export interface ReaderPanelProps {
   navigation?: ReaderNavigationItem[];
   /** Open the visited-sites history dialog (web reader). */
   onOpenHistory?: () => void;
+  /** Current web-reader URL for the bottom-bar ... menu actions. */
+  readerUrl?: string;
   /** Tapped image: open the reader's image action dialog. */
   onImageClick?: (image: ReaderImageTarget) => void;
   /** Custom handler for the dictionary popup's link action (e.g. EPUB chapter
@@ -123,6 +125,7 @@ export function ReaderPanel({
   onLemmatize,
   navigation,
   onOpenHistory,
+  readerUrl,
   onImageClick,
   onOpenLink,
   hideModeTabs = false,
@@ -462,6 +465,7 @@ export function ReaderPanel({
           tocDisabled={!tocAvailable}
           onOpenSearch={openSearch}
           onOpenHistory={onOpenHistory}
+          readerUrl={readerUrl}
           onOpenAskAi={openAskAi}
           onOpenFeedback={enableCorrectiveFeedback ? openFeedback : undefined}
           onReRecognize={onReRecognize}

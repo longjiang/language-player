@@ -260,7 +260,7 @@ The web reader is a separate feature from the EPUB reader. Mobile has a
 |---|---|---|---|
 | 10.1 | Web search + markdown formatting | `c2c21453` | **Ported** — search results replace suggestions (SPEC-145) |
 | 10.2 | Sync reader URL to the browser address bar | `6dffd845` | N/A on native |
-| 10.3 | Sniff page title / tracked visited sites + visit date | `4dc92ca8`, `1db5bc86`, `1e708204` | **Ported** — new `reader-history` (AsyncStorage) tracks up to 50 visited sites per L2 with title and visit date. Rename and delete are scoped to that language (SPEC-145). Shown in a History dialog from the bottom-bar history icon (between Search and Ask AI), with Clear asking this language only vs all languages with history. Title sniffing already present via `extractTitle` |
+| 10.3 | Sniff page title / tracked visited sites + visit date | `4dc92ca8`, `1db5bc86`, `1e708204` | **Ported** — new `reader-history` (AsyncStorage) tracks up to 50 visited sites per L2 with title and visit date. Rename and delete are scoped to that language (SPEC-145). Shown in a History dialog from the bottom-bar **…** action menu (with Copy URL and Open in Browser), with Clear asking this language only vs all languages with history. Title sniffing already present via `extractTitle` |
 | 10.4 | Open reader links in-app + back-to-home button | `47a42ef5`, `ff3e8e62`, `cda9d465` | **Ported** — search results load in-app; header gains a Home button to return to the reader home |
 | 10.5 | Hide edit/read mode tabs | `c25280a5` | Web-only filter |
 | 10.6 | Cap text-source titles in the save bar | `7908cd37` | **Ported** — `capSourceTitle` (5 words / 15 chars) added in Section 2 applies to text-source titles |

@@ -506,6 +506,7 @@ export default function WebReaderScreen() {
               tocDisabled={!tocSearch.hasToc}
               onOpenSearch={tocSearch.openSearch}
               onOpenHistory={() => setHistoryOpen(true)}
+              readerUrl={url}
               onOpenAskAi={() => setAskAiOpen(true)}
               onPageTextChange={setCurrentPageText}
               highlight={tocSearch.highlight}

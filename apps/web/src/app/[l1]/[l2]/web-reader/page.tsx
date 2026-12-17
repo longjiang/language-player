@@ -719,6 +719,7 @@ export default function WebReaderPage() {
               onPageTranslate={handlePageTranslate}
               navigation={navigation}
               onOpenHistory={() => setHistoryOpen(true)}
+              readerUrl={url}
               onImageClick={setImageAction}
               immersive
               immersiveReserve={{ top: TOP_CHROME_RESERVE, bottom: BOTTOM_CHROME_RESERVE }}
