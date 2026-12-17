@@ -298,6 +298,35 @@ image/ebook shelf, import one image in the image reader and confirm it appears
 as an online-only card in a second browser profile (SPEC-130); a failed upload
 there is the upload-path regression above, not a reader bug.
 
+#### Verify PDF OCR reuse after a rollout (SPEC-089)
+
+Deploy Flask before web. Check `POST /vision/pdf` with a JSON prompt and
+no image or credentials. Expect 403. A 404 means the new route is missing.
+Never send a real image for this probe. The clients require a versioned reply
+before sending speculative work.
+
+1. Use the same signed-in account and identical PDF bytes on both devices.
+   Record the app build, web commit and PDF page number shown by the controls.
+   Printed page numbers can differ. Leave Re-recognize alone.
+2. In the VPS checkout, watch `tail -n 0 -F logs/application.log | grep --line-buffered 'PDF OCR '`.
+   Compare the opaque key and page across clients. Log only timestamps, page
+   numbers and event counts in reports. Never copy tokens, images or text.
+3. Open a page on one device, wait for text, then open the same page on the
+   other. A cold page should show one `model call`, one `stored`, then a
+   `hit` for that key. A warm page should have zero calls. A hit with
+   `lookup=True` avoided image upload. Older apps can upload and still get
+   a hit with `lookup=False`. A device-local hit generates no request, so it
+   alone cannot prove cross-device reuse. Check nearby pages by key separately.
+4. After sync, reopen the book on the other client. Only the selected page
+   should appear in the progress row (SPEC-065). Restore the original page.
+
+A server call count measures application requests, not provider invoices or
+SDK retries. Locks and attempt markers rely on a shared cache filesystem.
+Keep `pdf-locks` outside eviction jobs. Independent hosts with separate disks
+cannot rely on this lock. A prompt, model, account or file change creates a
+different key. If lookups fail, check the shared cache credentials and status
+before enabling more speculative work. Never clear the cache to test reuse.
+
 ### 3.3 Rollback
 
 ```bash
