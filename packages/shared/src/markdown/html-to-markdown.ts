@@ -387,17 +387,32 @@ export function htmlToMarkdown(
     }
   };
 
+  // A Markdown link label cannot span blocks. News cards often wrap an
+  // entire heading or a figure with a duration badge in an anchor. Keep
+  // block boundaries outside the link so the URL never becomes reader text.
+  md = md.replace(/<a\s([^>]*?\bhref="([^"]*)"[^>]*)>([\s\S]*?)<\/a>/gi,
+    (_match, attrs: string, href: string, body: string) => {
+      const title = attrs.match(/\btitle="([^"]*)"/i)?.[1];
+      const destination = title ? `${href} "${title.replace(/"/g, '\\"')}"` : href;
+      const link = (label: string) => `[${label}](${destination})`;
+      if (!/<(?:h[1-6]|p|figure)\b/i.test(body)) return link(body);
+
+      return body.split(/(<\/?(?:h[1-6]|p|figure)\b[^>]*>)/i).map(part => {
+        if (/^<\/?figure\b/i.test(part)) return '\n\n';
+        if (/^<\/?(?:h[1-6]|p)\b/i.test(part)) return part;
+        // Leave images as their own blocks and keep the caption tappable.
+        return part.split(/(<img\b[^>]*>)/i).map(piece => {
+          if (/^<img\b/i.test(piece)) return `\n\n${piece}\n\n`;
+          if (!stripHtmlTags(piece).trim()) return piece;
+          return link(piece.trim().replace(/\s*\n\s*/g, ' '));
+        }).join('');
+      }).join('');
+    });
+
   // Images: <img ... src="..." alt="..." /> → ![alt](src)
   md = md.replace(/<img[^>]*src="([^"]*)"[^>]*alt="([^"]*)"[^>]*\/?>/gi, (_m, src: string, alt: string) => `![${alt}](${resolveImgSrc(src)})`);
   md = md.replace(/<img[^>]*alt="([^"]*)"[^>]*src="([^"]*)"[^>]*\/?>/gi, (_m, alt: string, src: string) => `![${alt}](${resolveImgSrc(src)})`);
   md = md.replace(/<img[^>]*src="([^"]*)"[^>]*\/?>/gi, (_m, src: string) => `![](${resolveImgSrc(src)})`);
-
-  // Links: <a ... href="...">text</a> (with optional title) → [text](href)
-  md = md.replace(/<a\s[^>]*?href="([^"]*)"[^>]*?title="([^"]*)"[^>]*?>([\s\S]*?)<\/a>/gi, (_m, href: string, title: string, text: string) => {
-    const escapedTitle = String(title).replace(/"/g, '\\"');
-    return `[${text}](${href} "${escapedTitle}")`;
-  });
-  md = md.replace(/<a[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, '[$2]($1)');
 
   // Bold + Italic (must be before single bold/italic)
   md = md.replace(/<(strong|b)\b[^>]*>[\s]*<(em|i)\b[^>]*>([\s\S]*?)<\/(em|i)>[\s]*<\/(strong|b)>/gi, '***$3***');
@@ -453,7 +468,7 @@ export function htmlToMarkdown(
   md = md.replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, '\n- $1');
 
   // Paragraphs
-  md = md.replace(/<p[^>]*>([\s\S]*?)<\/p>/gi, '\n\n$1\n\n');
+  md = md.replace(/<p\b[^>]*>([\s\S]*?)<\/p>/gi, '\n\n$1\n\n');
 
   // Remove any remaining HTML tags (quote-aware so `data-mw` JSON never
   // leaks), preserving `<a id="…">` anchors.

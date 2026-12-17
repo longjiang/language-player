@@ -281,6 +281,10 @@ for text blocks so L2 tokenization, translations, and formats keep working):
   rendering (via shared `reconstructRaw`) after the parser swap; rendering the
   typed blocks with dedicated DOM components is a follow-up (rendering stays
   per-platform; parsing is now identical).
+- **Linked article cards (2026-12-17).** Keep heading and paragraph breaks
+  outside Markdown links. Render linked figure images as standalone images
+  with linked captions and titles. SVG paths must not create paragraphs.
+  Raw link destinations must stay out of translation and tokenization.
 - **Web turndown → shared `htmlToMarkdown`** — **Resolved (2026-08-31).**
   The web reader (and the notes `reader` page) now use the shared
   `@langplayer/shared` `htmlToMarkdown` + `fetchReaderPage`; web's inline

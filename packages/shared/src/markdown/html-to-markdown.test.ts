@@ -200,3 +200,24 @@ describe('extractTitle', () => {
     expect(extractTitle('<p>plain</p>')).toBeNull();
   });
 });
+
+describe('linked article cards (SPEC-083)', () => {
+  it('keeps figure images, duration badges and linked headings out of neighboring link labels', () => {
+    const md = htmlToMarkdown(
+      '<article><a href="/one"><h2>One</h2></a><a href="/category">News</a>' +
+      '<a href="/two"><figure><img alt="Two" src="/_next/image?url=photo.jpg&amp;w=640">' +
+      '<div><svg><path></path></svg><span>2 mins</span></div></figure></a>' +
+      '<a href="/two"><h2><span>Two</span></h2></a><p>End</p></article>',
+      'https://example.org',
+    );
+    const blocks = parseMarkdownBlocks(md);
+    expect(blocks).toContainEqual({
+      kind: 'image', uri: 'https://example.org/_next/image?url=photo.jpg&w=640', alt: 'Two',
+    });
+    const text = blocks.filter(block => block.kind === 'text');
+    expect(text.map(block => block.text)).toEqual(['One', 'News', '2 mins', 'Two', 'End']);
+    expect(text[3]).toMatchObject({
+      type: 'heading', formats: [{ type: 'link', url: 'https://example.org/two' }],
+    });
+  });
+});
