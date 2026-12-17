@@ -193,7 +193,8 @@ export function ReaderPanel({
 
   const headings = useMemo(() => extractHeadings(blocks), [blocks]);
   const visibleNavigation = useMemo(() => (navigation ?? []).filter(item => (
-    !item.href?.startsWith('#') || findNavigationAnchorBlock(blocks, item) !== null
+    Boolean(item.href)
+    && (!item.href!.startsWith('#') || findNavigationAnchorBlock(blocks, item) !== null)
   )), [navigation, blocks]);
 
   const handleReaderLocationChange = useCallback((loc: ReaderLoc) => {

@@ -60,7 +60,9 @@ removes navigation headings that used to appear there.
    hidden headings and headings still present in the cleaned markdown. A
    same-page fragment link is kept only when the raw target's text is present
    in the cleaned page and carries `anchorText` so the client can resolve the
-   matching block; unresolvable in-page anchors are dropped. This is returned
+   matching block; unresolvable in-page anchors, plain headings with no link,
+   and non-http(s) link schemes are dropped so every Site navigation row has a
+   tap target. This is returned
    as `navigation` on the JSON metadata response
    (`GET /proxy?url=…&meta=1`). The plain `/proxy` response remains unchanged
    for compatibility.
