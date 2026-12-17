@@ -629,6 +629,30 @@ export function PaginatedReader({
   // frame before blocks arrive).
   const showFallback = !blocks && !!text && !book;
 
+  // After a TOC / search / anchor jump, bring the target block into view inside
+  // the page. Switching to the page that contains it is not enough when the
+  // page overflows its viewport and the target sits below the fold.
+  const lastScrolledJumpRef = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (!location || !('blockIndex' in location) || jumpNonce == null) return;
+    if (lastScrolledJumpRef.current === jumpNonce) return;
+    const targetBlock = location.blockIndex;
+    const idx = pager.pageBlocks.findIndex(
+      item => (item.loc as { blockIndex?: number }).blockIndex === targetBlock,
+    );
+    if (idx < 0) return;
+    const container = dragRef.current;
+    if (!container) return;
+    const raf = requestAnimationFrame(() => {
+      const offset = pager.pageBlocks.length > 0 && header ? 1 : 0;
+      const element = container.children[offset + idx] as HTMLElement | undefined;
+      if (!element) return;
+      lastScrolledJumpRef.current = jumpNonce;
+      element.scrollIntoView({ block: 'start', behavior: 'auto' });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [jumpNonce, location, pager.pageBlocks, header]);
+
   const dir = l2.direction === 'rtl' ? 'rtl' : 'ltr';
 
   return (

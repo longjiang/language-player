@@ -1174,6 +1174,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
                 key={i}
                 src={image.url}
                 alt={image.alt ?? ''}
+                referrerPolicy="no-referrer"
                 className={`mx-0.5 inline-block max-h-[1.2em] max-w-[12em] w-auto h-auto object-contain align-middle ${onImageClick ? 'cursor-pointer' : ''}`}
                 role={onImageClick ? 'button' : undefined}
                 tabIndex={onImageClick ? 0 : undefined}

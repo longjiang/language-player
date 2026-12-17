@@ -26,6 +26,7 @@ export function ReaderMarkdownImage({
   onClick,
   onKeyDown,
   onImageClick,
+  referrerPolicy = 'no-referrer',
   ...props
 }: ReaderMarkdownImageProps) {
   void node;
@@ -44,6 +45,7 @@ export function ReaderMarkdownImage({
       {...props}
       src={String(src)}
       alt={alt ?? ''}
+      referrerPolicy={referrerPolicy}
       className={`${className ?? ''} ${clickable ? 'cursor-pointer' : ''}`.trim()}
       role={clickable ? 'button' : undefined}
       tabIndex={clickable ? 0 : undefined}
