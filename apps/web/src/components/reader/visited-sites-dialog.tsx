@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Globe, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { Globe, MoreHorizontal, Pencil, Trash2, X } from 'lucide-react';
 import { useT } from '@/hooks/use-t';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogHeader,
   DialogTitle,
@@ -32,6 +33,8 @@ interface VisitedSitesDialogProps {
   sites: VisitedSite[];
   languageLabel: string;
   dateLocale: string;
+  showTranslation?: boolean;
+  titleTranslations?: Record<string, string>;
   totalHistoryLanguages: number;
   onLoad: (url: string) => void;
   onRename: (url: string, title: string) => void;
@@ -47,6 +50,8 @@ export function VisitedSitesDialog({
   sites,
   languageLabel,
   dateLocale,
+  showTranslation = false,
+  titleTranslations,
   totalHistoryLanguages,
   onLoad,
   onRename,
@@ -83,18 +88,32 @@ export function VisitedSitesDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[80vh] flex-col sm:max-w-lg">
-        <DialogHeader className="flex-row items-center justify-between gap-2 pr-8">
+      <DialogContent className="flex max-h-[80vh] flex-col sm:max-w-lg" showCloseButton={false}>
+        <DialogHeader className="flex-row items-center justify-between gap-2">
           <DialogTitle>{t('title.visited_sites')}</DialogTitle>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={totalHistoryLanguages === 0 || confirmingClear}
-            onClick={() => setConfirmingClear(true)}
-          >
-            {t('action.clear')}
-          </Button>
+          <div className="flex items-center gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={totalHistoryLanguages === 0 || confirmingClear}
+              onClick={() => setConfirmingClear(true)}
+            >
+              {t('action.clear')}
+            </Button>
+            <DialogClose asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                aria-label={t('action.close')}
+                title={t('action.close')}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </DialogClose>
+          </div>
         </DialogHeader>
 
         {confirmingClear ? (
@@ -195,6 +214,11 @@ export function VisitedSitesDialog({
                           >
                             {site.title}
                           </button>
+                        )}
+                        {!isEditing && showTranslation && titleTranslations?.[site.title] && (
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {titleTranslations[site.title]}
+                          </span>
                         )}
                         {!isEditing && site.visitedAt > 0 && (
                           <span className="block truncate text-xs text-muted-foreground">

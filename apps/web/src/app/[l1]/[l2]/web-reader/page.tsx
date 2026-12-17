@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { usePathname } from 'next/navigation';
 import { useLanguage } from '@/providers/language-provider';
 import { useSettingsContext } from '@/providers/settings-provider';
 import { ReaderChromeProvider, useReaderChrome } from '@/providers/reader-chrome-provider';
 import { useT } from '@/hooks/use-t';
+import { md5 } from '@langplayer/utils';
 import { fetchReaderPage, readerPageMarkdown, readerErrorKey, extractTitle, PROMO_IDS, PLATFORM_LINKS, type ReaderNavigationItem } from '@langplayer/shared';
 import { ReaderPanel } from '@/components/reader/reader-panel';
 import { VisitedSitesDialog, type VisitedSite } from '@/components/reader/visited-sites-dialog';
@@ -131,7 +132,7 @@ function formatVisitDate(ts: number, locale: string): string {
 export default function WebReaderPage() {
   const pathname = usePathname();
   const { l1, l2 } = useLanguage();
-  const { tokenizedText } = useSettingsContext();
+  const { tokenizedText, getL2 } = useSettingsContext();
   const { setImmersed, registerCloseReader } = useReaderChrome();
   const t = useT();
 
@@ -157,6 +158,10 @@ export default function WebReaderPage() {
   const [chromeVisible, setChromeVisible] = useState(false);
   const [windowWidth, setWindowWidth] = useState<number | null>(null);
   const readerActive = Boolean(text);
+  const showTranslation = getL2(l2.code).display.translation;
+  const [titleTranslations, setTitleTranslations] = useState<Record<string, string>>({});
+  const requestedTitleTranslationsRef = useRef(new Set<string>());
+  const mountedRef = useRef(true);
   // Saved reading position (block index) restored per loaded URL, so a refresh
   // or a history navigation returns to the same spot in the text.
   const [initialLocation, setInitialLocation] = useState<ReaderLoc | null>(null);
@@ -190,6 +195,16 @@ export default function WebReaderPage() {
   }, [readerActive]);
 
   useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+
+  useEffect(() => {
+    setTitleTranslations({});
+    requestedTitleTranslationsRef.current.clear();
+  }, [l1.code, l2.code]);
+
+  useEffect(() => {
     if (typeof window === 'undefined') return;
     const update = () => setWindowWidth(window.innerWidth);
     update();
@@ -207,6 +222,36 @@ export default function WebReaderPage() {
   const [results, setResults] = useState<ReaderResult[] | null>(null);
   const [searching, setSearching] = useState(false);
   const input = readerInput(queryText);
+  const titleTexts = useMemo(() => {
+    const titles = new Set<string>();
+    for (const site of visitedSites) if (site.title) titles.add(site.title);
+    for (const item of results ?? []) if (item.title) titles.add(item.title);
+    return Array.from(titles);
+  }, [visitedSites, results]);
+
+  useEffect(() => {
+    if (!showTranslation || l1.code === l2.code) return;
+    const missing = titleTexts.filter(text => (
+      text.trim().length > 0 && !requestedTitleTranslationsRef.current.has(text)
+    ));
+    if (missing.length === 0) return;
+    missing.forEach(text => requestedTitleTranslationsRef.current.add(text));
+    void translateTextsKeyed(missing, l1.code, l2.code)
+      .then(({ byKey }) => {
+        if (!mountedRef.current) return;
+        setTitleTranslations(prev => {
+          const next = { ...prev };
+          for (const text of missing) {
+            const translated = byKey[md5(text)]?.trim();
+            if (translated && translated !== text) next[text] = translated;
+          }
+          return next;
+        });
+      })
+      .catch(() => {
+        missing.forEach(text => requestedTitleTranslationsRef.current.delete(text));
+      });
+  }, [showTranslation, l1.code, l2.code, titleTexts]);
 
   const showHome = useCallback(() => {
     loadSeqRef.current++;
@@ -636,6 +681,8 @@ export default function WebReaderPage() {
           sites={visitedSites}
           languageLabel={t(`lang.${l2.code}`)}
           dateLocale={l1.code}
+          showTranslation={showTranslation}
+          titleTranslations={titleTranslations}
           totalHistoryLanguages={historyLanguageTotal}
           onLoad={(siteUrl) => { void handleLoad(siteUrl); }}
           onRename={handleRename}
@@ -719,7 +766,14 @@ export default function WebReaderPage() {
                           <img alt="" loading="lazy" referrerPolicy="no-referrer" className="size-4 rounded-sm" src={item.icon || faviconUrl(item.url)} onError={e => { e.currentTarget.hidden = true; }} />
                           <span className="truncate">{item.site}</span>
                         </span>
-                        <span dir="auto" className="mt-1.5 line-clamp-2 text-lg font-semibold leading-snug text-primary">{item.title}</span>
+                        <span dir="auto" className="mt-1.5 block text-lg font-semibold leading-snug text-primary">
+                          <span className="line-clamp-2">{item.title}</span>
+                          {showTranslation && titleTranslations[item.title] && (
+                            <span className="mt-0.5 line-clamp-2 text-sm font-normal leading-snug text-muted-foreground">
+                              {titleTranslations[item.title]}
+                            </span>
+                          )}
+                        </span>
                         {item.snippet && <span dir="auto" className="mt-1 line-clamp-3 text-sm leading-relaxed text-muted-foreground">{item.snippet}</span>}
                       </span>
                       {item.thumbnail && (
@@ -806,6 +860,11 @@ export default function WebReaderPage() {
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm text-foreground">{site.title}</span>
+                          {showTranslation && titleTranslations[site.title] && (
+                            <span className="block truncate text-xs text-muted-foreground">
+                              {titleTranslations[site.title]}
+                            </span>
+                          )}
                           {site.visitedAt > 0 && (
                             <span className="block truncate text-xs text-muted-foreground">
                               {formatVisitDate(site.visitedAt, l1.code)}
@@ -828,6 +887,8 @@ export default function WebReaderPage() {
         sites={visitedSites}
         languageLabel={t(`lang.${l2.code}`)}
         dateLocale={l1.code}
+        showTranslation={showTranslation}
+        titleTranslations={titleTranslations}
         totalHistoryLanguages={historyLanguageTotal}
         onLoad={(siteUrl) => { void handleLoad(siteUrl); }}
         onRename={handleRename}

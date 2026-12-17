@@ -69,6 +69,12 @@ columns are replaced by the ranked results; clearing the field returns to the
 columns. Search results whose URL is already in the active language's visited
 sites are dimmed.
 
+When the active L2 has translation display enabled, search-result titles and
+visited-site titles request a muted L1 translation in one lazy batch and show
+it underneath the title when it arrives. The visited-sites list shown in the home column and the History
+dialog is always the active L2's list; dimming and clearing use that same
+language-scoped list.
+
 Opening a page switches to the immersive reading view used by the ebook/image
 readers: the app header and bottom bar are hidden by default, with a dimmed
 page title centered in the top strip and **Show toolbars** / **Close** buttons

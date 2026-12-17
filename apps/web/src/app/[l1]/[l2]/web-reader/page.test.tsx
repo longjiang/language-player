@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { md5 } from '@langplayer/utils';
 import WebReaderPage from './page';
 
 const language = vi.hoisted(() => ({ code: "es" }));
-const { send, replace } = vi.hoisted(() => ({ send: vi.fn(), replace: vi.fn() }));
+const settings = vi.hoisted(() => ({ translation: false }));
+const { send, replace, translateTextsKeyed } = vi.hoisted(() => ({
+  send: vi.fn(), replace: vi.fn(), translateTextsKeyed: vi.fn(),
+}));
 const readerParams = vi.hoisted(() => ({ value: '' }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace }), usePathname: () => '/en/es/web-reader',
@@ -16,7 +20,10 @@ vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
 vi.mock('@/components/promo/promo-banner', () => ({ PromoBanner: () => null }));
 vi.mock('@/components/ui/sidebar', () => ({ Sidebar: ({ children }: { children: React.ReactNode }) => children }));
 vi.mock('@/providers/settings-provider', () => ({
-  useSettingsContext: () => ({ tokenizedText: { zoom: 100, leading: 1.625 } }),
+  useSettingsContext: () => ({
+    tokenizedText: { zoom: 100, leading: 1.625 },
+    getL2: () => ({ display: { translation: settings.translation } }),
+  }),
 }));
 vi.mock('@/providers/reader-chrome-provider', () => ({
   ReaderChromeProvider: ({ children }: { children: React.ReactNode }) => children,
@@ -31,7 +38,7 @@ vi.mock('@/components/reader/reader-panel', () => ({
     </article>
   ),
 }));
-vi.mock('@/lib/translate', () => ({}));
+vi.mock('@/lib/translate', () => ({ translateTextsKeyed }));
 vi.mock('@/lib/parse-markdown', () => ({ parseMarkdown: () => [] }));
 
 afterEach(() => {
@@ -39,6 +46,7 @@ afterEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   readerParams.value = '';
+  settings.translation = false;
   window.history.replaceState({}, '', '/');
 });
 
@@ -207,4 +215,18 @@ it('dims search results whose URLs are already in visited sites', async () => {
   const fresh = await screen.findByRole('button', { name: /example.org Fresh article/ });
   expect(visited.className).toContain('opacity-60');
   expect(fresh.className).not.toContain('opacity-60');
+});
+
+it('lazily translates visited-site titles underneath when translation is enabled', async () => {
+  localStorage.setItem('lp:web-reader:visited-sites:v2:es', JSON.stringify([
+    { url: 'https://example.org/hola', title: 'Hola mundo', visitedAt: 1 },
+  ]));
+  settings.translation = true;
+  translateTextsKeyed.mockImplementation(async (texts: string[]) => ({
+    keys: texts.map(md5),
+    byKey: Object.fromEntries(texts.map(text => [md5(text), `TR:${text}`])),
+  }));
+  render(<WebReaderPage />);
+  expect(await screen.findByText('TR:Hola mundo')).toBeTruthy();
+  expect(translateTextsKeyed).toHaveBeenCalledWith(['Hola mundo'], 'en', 'es');
 });
