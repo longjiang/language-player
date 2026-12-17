@@ -201,6 +201,8 @@ export interface TokenizedTextProps {
    *  render paths suppress byeonggi/quick-gloss so selection offsets map
    *  exactly to the source text. */
   selectionDictionary?: boolean;
+  /** Notify the transcript while a native phrase selection is being adjusted. */
+  onSelectionActivity?: () => void;
   /** Align native text with the transcript or preview action menu. */
   alignWithActionMenu?: boolean;
   /** When true, indents the first line by one em (U+3000 ideographic space
@@ -248,7 +250,7 @@ export interface TokenizedTextProps {
  *
  * While loading, shows plain undivided text.
  */
-function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTerms, highlightEntryIds, tokens: preloadedTokens, tokenCache, tokenCacheLoaded, deferTokenization = false, blankVariant = 'slot', karaokeProgress, karaokeDimOpacity = 0.4, leading, testID, phoneticsOnHighlight = false, formats, onOpenLink, phonetics: phoneticsOverride, highlightSaved, glossTranslation, quickGloss: quickGlossOverride, showDefinition: showDefinitionOverride, byeonggi: byeonggiOverride, mode: modeOverride, blankHighlighted = false, quickGlossOnBlank = false, bold, textScale, textAlign = 'left', inline = false, inlineFontSize, textColor = 'text-foreground', onTokenPress, alignWithActionMenu = false, selectionDictionary = false, leadingIndent = false, onLineGrid, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, disablePopup = false, ctx, notes }: TokenizedTextProps) {
+function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTerms, highlightEntryIds, tokens: preloadedTokens, tokenCache, tokenCacheLoaded, deferTokenization = false, blankVariant = 'slot', karaokeProgress, karaokeDimOpacity = 0.4, leading, testID, phoneticsOnHighlight = false, formats, onOpenLink, phonetics: phoneticsOverride, highlightSaved, glossTranslation, quickGloss: quickGlossOverride, showDefinition: showDefinitionOverride, byeonggi: byeonggiOverride, mode: modeOverride, blankHighlighted = false, quickGlossOnBlank = false, bold, textScale, textAlign = 'left', inline = false, inlineFontSize, textColor = 'text-foreground', onTokenPress, alignWithActionMenu = false, selectionDictionary = false, onSelectionActivity, leadingIndent = false, onLineGrid, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, disablePopup = false, ctx, notes }: TokenizedTextProps) {
   const t = useT();
   // SPEC-093 / SPEC-095: strip inline markers from the text *before*
   // tokenization so the lemmatizer never sees marker junk, recording each
@@ -1183,6 +1185,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
   // active. The popup opens only when the user taps "Look up".
   const handleNativeSelection = useCallback((range: { start: number; end: number }) => {
     if (!selectionDictionary) return;
+    if (range.start !== range.end) onSelectionActivity?.();
     pendingSelectionRef.current = range;
     lastSelectionAtRef.current = Date.now();
     lastSelectionRangeRef.current = range;
@@ -1199,7 +1202,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
       setSelectedTokenPron(null);
       setSelectedLinkUrl(null);
     }
-  }, [selectionDictionary]);
+  }, [selectionDictionary, onSelectionActivity]);
 
   // Native context-menu action (SPEC-033 revision): "Look up" opens the popup;
   // "Read aloud" speaks the selected text. Copy is handled natively.
@@ -2137,6 +2140,7 @@ function tokenizedTextPropsEqual(prev: TokenizedTextProps, next: TokenizedTextPr
     prev.textColor === next.textColor &&
     prev.onTokenPress === next.onTokenPress &&
     prev.selectionDictionary === next.selectionDictionary &&
+    prev.onSelectionActivity === next.onSelectionActivity &&
     prev.leadingIndent === next.leadingIndent &&
     prev.highlightTerms === next.highlightTerms &&
     prev.tokenCacheLoaded === next.tokenCacheLoaded &&

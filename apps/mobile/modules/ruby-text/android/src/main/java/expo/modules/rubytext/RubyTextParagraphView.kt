@@ -419,6 +419,13 @@ class RubyTextParagraphView(context: Context, appContext: AppContext) : AppCompa
         } else if (withinSlop) {
           val layout = layout
           if (layout != null) {
+            // getOffsetForHorizontal clamps blank space to a glyph. Leave
+            // those taps to the transcript row instead of opening a word.
+            val line = layout.getLineForVertical(event.y.toInt())
+            if (event.x < layout.getLineLeft(line) || event.x >= layout.getLineRight(line) ||
+                event.y < 0 || event.y >= layout.height) {
+              return super.onTouchEvent(event)
+            }
             val offset = characterOffsetAt(layout, event.x, event.y)
             // A tap on the selection itself or on/near one of its handles is a
             // selection interaction, not a word lookup: opening a popup here

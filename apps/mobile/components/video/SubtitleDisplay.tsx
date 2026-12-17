@@ -6,7 +6,7 @@ import { useSettingsContext } from '@/contexts/SettingsContext';
 import { useSubscription } from '@/contexts/SubscriptionContext';
 import { useSubtitleTranslation } from '@/hooks/use-subtitle-translation';
 import { useT } from '@/hooks/use-t';
-import { isReaderTapSuppressed } from '@/lib/reader-tap-guard';
+import { useSubtitleTap } from '@/lib/use-subtitle-tap';
 import { TokenizedText } from '../TokenizedText';
 import { ProBanner } from '@/components/pro-banner';
 import { TextActionMenu } from '@/components/TextActionMenu';
@@ -60,24 +60,6 @@ interface SubtitleDisplayProps {
    *  saved-word source line reads "🎬 Show Title · Jul 18" instead of the date
    *  alone (SPEC-066 §Card front). */
   videoTitle?: string;
-}
-
-// Native paragraph taps can arrive just after the enclosing row press.
-function useSubtitleTap(onWordPress?: () => void, onSeek?: (time: number) => void) {
-  const pending = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const lastWord = React.useRef(0);
-  React.useEffect(() => () => clearTimeout(pending.current), []);
-  const word = React.useCallback(() => {
-    lastWord.current = Date.now();
-    clearTimeout(pending.current);
-    onWordPress?.();
-  }, [onWordPress]);
-  function seek(time: number) {
-    if (isReaderTapSuppressed() || Date.now() - lastWord.current < 180) return;
-    clearTimeout(pending.current);
-    pending.current = setTimeout(() => onSeek?.(time), 120);
-  }
-  return { word, seek };
 }
 
 export const SubtitleDisplay = React.memo(function SubtitleDisplay({ lines, activeLineIndex, currentTime, tokenCache, tokenCacheLoaded, onWordPress, onSeekToLine, notes, highlightTerms, defaultLine, singleLine = false, singlelineTextScale = SINGLELINE_TEXT_SCALE, overlay = false, singleLineScroll = false, youtubeId, videoTitle }: SubtitleDisplayProps) {
@@ -363,6 +345,8 @@ const TranscriptRow = React.memo(function TranscriptRow({
   const tap = useSubtitleTap(onWordPress, onSeekToLine);
   return (
     <Pressable
+      // RN suppresses the release press when a long press was handled.
+      onLongPress={tap.cancel}
       onPress={() => tap.seek(item.starttime)}
       className={`rounded-lg border px-3 py-2 mb-1 ${isActive ? 'bg-primary/10 border-primary/30' : 'border-transparent'}`}
     >
@@ -394,16 +378,8 @@ const TranscriptRow = React.memo(function TranscriptRow({
               // Per-line attribution for a saved word — see the
               // single-line call above (SPEC-066 §Card front).
               ctx={{ starttime: item.starttime, youtube_id: youtubeId, videoTitle }}
-              // NOTE: selectionDictionary is intentionally OFF here.
-              // It routes the text through the native paragraph
-              // (RubyTextParagraphView), whose tap handler maps an
-              // empty-space tap (past the last glyph) to the LAST
-              // token, opening the last word's popup instead of
-              // seeking the line. With per-token pressables the
-              // empty-space tap bubbles to the row's seek Pressable,
-              // while word taps still open the dictionary. So native
-              // drag-select lives only on the single-line subtitles,
-              // not the multiline transcript.
+              selectionDictionary
+              onSelectionActivity={tap.selection}
             />
           </View>
           {columns || item.l1Line ? (

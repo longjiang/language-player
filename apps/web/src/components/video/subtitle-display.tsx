@@ -14,6 +14,7 @@ import { ProBanner } from '@/components/pro-banner';
 import { TextActionMenu } from '@/components/text-action-menu';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { canSeekTranscriptRow } from './transcript-seek';
 import { isReaderTapSuppressed } from '@/lib/reader-tap-guard';
 import { log } from '@/lib/logger';
 import { HIGHLIGHT_CLASS } from '@/lib/highlight';
@@ -640,10 +641,10 @@ export function SubtitleDisplay({ youtubeId, currentTime, videoTitle, notes, tok
           >
             <div
               className="text-center text-xl font-medium leading-relaxed cursor-pointer"
-              onClick={() => {
+              onClick={(event) => {
                 // A dismissing dictionary popup must not replay the line via
                 // this click-to-seek surface either (see handleBandRowClick).
-                if (!isReaderTapSuppressed()) onSeekToLine?.(shownLine.starttime);
+                if (canSeekTranscriptRow(event.currentTarget)) onSeekToLine?.(shownLine.starttime);
               }}
             >
               <TokenizedText
@@ -709,10 +710,10 @@ export function SubtitleDisplay({ youtubeId, currentTime, videoTitle, notes, tok
             <div
               key={i}
               data-subtitle-index={i}
-              onClick={() => {
+              onClick={(event) => {
                 // A dismissing dictionary popup must not replay this line via
                 // the click-to-seek row either (see handleBandRowClick).
-                if (!isReaderTapSuppressed()) onSeekToLine?.(line.starttime);
+                if (canSeekTranscriptRow(event.currentTarget)) onSeekToLine?.(line.starttime);
               }}
               className={`cursor-pointer rounded-lg px-3 py-2 transition-colors ${
                 isActive ? 'bg-primary/10 ring-1 ring-primary/20' : 'hover:bg-muted/50'

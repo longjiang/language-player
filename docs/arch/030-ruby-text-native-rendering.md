@@ -389,6 +389,8 @@ A tap on the **right half** of a glyph therefore resolved to the boundary
 that exposed it: tapping the last character of a token (人) that ends a
 wrapped reader line opened the next line's first token (也).
 
+Android first excludes taps outside the laid-out line from token lookup so empty space remains available for transcript seeking (SPEC-084).
+
 Both views now disambiguate the boundary from caret geometry
 (`characterOffset(at:)` on iOS, `characterOffsetAt` in
 `RubyTextParagraphView.kt` — same two rules):
