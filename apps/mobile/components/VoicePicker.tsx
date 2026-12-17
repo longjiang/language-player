@@ -31,7 +31,7 @@ export function VoicePicker() {
     let cancelled = false;
     getInstalledVoices().then((voices) => {
       if (cancelled) return;
-      setVoiceList(voices.map((v) => ({ identifier: v.identifier, name: v.name, language: v.lang })));
+      setVoiceList(voices.map((v) => ({ identifier: v.identifier, name: `${v.name} (${v.lang})`, language: v.lang })));
     });
     return () => {
       cancelled = true;
