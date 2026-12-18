@@ -42,7 +42,6 @@ import {
   sentenceContaining,
   sentenceForToken,
   splitPhraseTokens,
-  tokenMatchesAnyForm,
   tokenMatchesAnyTerm,
   extractInlineMarkers,
 } from '@langplayer/utils';
@@ -316,7 +315,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
   // selection, format mapping) operates on the clean text.
   const text = inlineContext.cleanText;
   const { savedWords } = useSavedWordsContext();
-  const { savedFormSet, savedRecordByForm, savedPhraseCandidates } = getSavedFormIndex(savedWords[l2Code]);
+  const { matchToken, savedPhraseCandidates } = getSavedFormIndex(savedWords[l2Code]);
   // SPEC-080: tag L2 content with a glyph-safe `lang` and its matching `dir`
   // so CJK renders with the correct regional glyph variants.
   const glyphLang = useGlyphLang(l2Code);
@@ -914,18 +913,10 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
   }, [textSelection, text, l2Code, subtitleContext]);
 
 
-  // Entry id of the saved word this token belongs to (undefined when the
-  // token isn't saved, or the saved record can't be matched). Mirrors
-  // tokenMatchesAnyForm: surface form first, then lemma forms.
-  const savedWordIdForToken = (token: LemmatizedToken): string | undefined => {
-    const surfaceId = savedRecordByForm.get(token.text.toLowerCase())?.id;
-    if (surfaceId) return surfaceId;
-    for (const l of token.lemmas) {
-      const id = savedRecordByForm.get(l.lemma.toLowerCase())?.id;
-      if (id) return id;
-    }
-    return undefined;
-  };
+  const baseLanguage = baseCode(l2Code);
+  const savedLookup = baseLanguage === 'es'
+    ? (text: string) => getCachedEntries(baseLanguage, text)
+    : undefined;
 
   // Entry-id matching: once the batch dictionary lookup populates the cache,
   // highlight any token whose lemma resolves to one of the requested entries
@@ -1113,6 +1104,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
           // every word, which the flat run cannot express.
           const effectiveShowDefinition = showDefinition ?? l2Settings.tokenSpan.definition.show;
           const flat = !effectiveShowDefinition;
+          const savedRecord = matchToken(token, savedLookup);
           const tokenSpan = (
             <TokenSpan
               key={i}
@@ -1128,8 +1120,8 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
               mode={modeOverride ?? settingsTokenizedText.mode}
               byeonggi={byeonggi ?? l2Settings.display.byeonggi}
               isSelected={selectedToken === token}
-              isSaved={highlightSaved === false ? false : tokenMatchesAnyForm(token, savedFormSet)}
-              savedWordId={savedWordIdForToken(token)}
+              isSaved={highlightSaved !== false && !!savedRecord}
+              savedWordId={savedRecord?.id}
               isHighlighted={tokenMatchesHighlight(token)}
               blankHighlighted={blankHighlighted}
               quickGlossOnBlank={quickGlossOnBlank}

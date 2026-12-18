@@ -56,6 +56,7 @@ interface SaveButtonProps {
   wordId: string;
   /** Canonical head form */
   head: string;
+  partOfSpeech?: string | null;
   /** Context: where/how the word is being saved */
   context: SavedWordContext;
   /** Additional alternate forms. When omitted, auto-fetches inflected forms. */
@@ -71,7 +72,7 @@ interface SaveButtonProps {
  * On save, automatically fetches all inflected/conjugated forms from the
  * Python backend so that every form of the word highlights as saved.
  */
-export function SaveButton({ wordId, head, context, forms, size = 'icon' }: SaveButtonProps) {
+export function SaveButton({ wordId, head, partOfSpeech, context, forms, size = 'icon' }: SaveButtonProps) {
   const { data: session, status } = useSession();
   const router = useRouter();
   const { hasSavedWord, saveWord, removeSavedWord } = useSavedWordsContext();
@@ -98,7 +99,9 @@ export function SaveButton({ wordId, head, context, forms, size = 'icon' }: Save
     }
 
     setSaving(true);
-    const allForms = forms ?? (await fetchInflectedForms(head, l2Code));
+    // Pattern invents conjugations for Spanish nouns (plazo → plaza).
+    const skipConjugation = l2Code.split('-')[0] === 'es' && partOfSpeech && !/\bverb\b/i.test(partOfSpeech);
+    const allForms = forms ?? (skipConjugation ? [head] : await fetchInflectedForms(head, l2Code));
     // The instance form must be the SURFACE the user actually saved
     // (context.form — e.g. kana しかるべき), not the kanji head. Review
     // highlighting matches instance forms against the context sentence

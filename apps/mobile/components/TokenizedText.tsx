@@ -26,7 +26,6 @@ import {
   type SubtitleContext,
   sentenceContaining,
   sentenceForToken,
-  tokenMatchesAnyForm,
   tokenMatchesAnyTerm,
   extractInlineMarkers,
 } from '@langplayer/utils';
@@ -417,7 +416,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
   const phoneticsConditions = phonetics.conditions;
   const userLevel = useProgressLevel(l2Code);
   const { savedWords } = useSavedWords();
-  const { savedFormSet, savedRecordByForm, savedPhraseCandidates } = getSavedFormIndex(savedWords[l2Code]);
+  const { matchToken, savedPhraseCandidates } = getSavedFormIndex(savedWords[l2Code]);
 
   // ── Chinese script conversion (Phase 3: SPEC-019) ──
   const isChinese = baseCode(l2Code) === 'zh';
@@ -547,17 +546,10 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
   const fallbackStyle = fallbackLineHeight ? { lineHeight: fallbackLineHeight } : undefined;
 
 
-  // Saved record for a token — surface form first, then lemma forms
-  // (mirrors tokenMatchesAnyForm used for the saved highlight).
   const savedRecordForToken = useCallback((token: LemmatizedToken): SavedWordMeta | undefined => {
-    const surface = savedRecordByForm.get(token.text.toLowerCase());
-    if (surface) return surface;
-    for (const l of token.lemmas) {
-      const hit = savedRecordByForm.get(l.lemma.toLowerCase());
-      if (hit) return hit;
-    }
-    return undefined;
-  }, [savedRecordByForm]);
+    const base = baseCode(l2Code);
+    return matchToken(token, base === 'es' ? text => getCachedEntries(base, text) : undefined);
+  }, [matchToken, l2Code, cacheVersion]);
 
   // Resolve the exact dictionary entry behind a saved word record, from the
   // shared cache (the popup, review page, and offline hydration all index
@@ -882,7 +874,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
     if (terms.length === 0 && (highlightEntryIds?.length ?? 0) === 0) return;
     loggedHighlightDiagTexts.current.add(key);
     const verdicts = displayTokens.map((token) => {
-      const isSaved = highlightSaved !== false && tokenMatchesAnyForm(token, savedFormSet);
+      const isSaved = highlightSaved !== false && !!savedRecordForToken(token);
       const isHighlighted = tokenMatchesOrContainsTerm(token) || tokenHasTargetEntry(token);
       return {
         text: token.text,
@@ -896,7 +888,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
       `[TokenizedText] 🎯 HIGHLIGHT-VERDICT l2=${l2Code} text="${text.slice(0, 100)}"`,
       { highlightSaved, verdicts },
     );
-  }, [displayTokens, savedFormSet, highlightTerms, highlightEntryIds, highlightSaved, tokenMatchesOrContainsTerm, tokenHasTargetEntry, l2Code, text]);
+  }, [displayTokens, savedRecordForToken, highlightTerms, highlightEntryIds, highlightSaved, tokenMatchesOrContainsTerm, tokenHasTargetEntry, l2Code, text]);
 
   // ── Phonetics filter: per-token hardWords check ──
   const shouldShowPhonetics = useCallback((token: LemmatizedToken): boolean => {
@@ -941,7 +933,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
         // paragraph now renders the gloss inline as a run, so `rendered` must
         // reproduce ` (‘def’) ` byte-for-byte to keep selection offsets correct.
         // Mirrors the paragraph path's showQuickGloss + gloss-run text exactly.
-        const isSavedToken = highlightSaved !== false && tokenMatchesAnyForm(token, savedFormSet);
+        const isSavedToken = highlightSaved !== false && !!savedRecordForToken(token);
         if (isSavedToken && quickGlossEnabled && !isHighlightedToken) {
           const firstLemma = token.lemmas[0]?.lemma;
           const firstDef = tokenFirstDef;
@@ -964,7 +956,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
     selectionDictionary, displayTokens, convertedTexts, quizMode, blankHighlighted, revealedTokens,
     replaceWithPhonetics, shouldShowPhonetics, phoneticsOnHighlight,
     tokenMatchesOrContainsTerm, tokenHasTargetEntry, leadingIndent,
-    highlightSaved, savedFormSet, quickGlossEnabled, l1Glosses, getTokenEntryData,
+    highlightSaved, savedRecordForToken, quickGlossEnabled, l1Glosses, getTokenEntryData,
   ]);
 
   // Lookup term for the selection popup — the selected text as displayed
@@ -1349,7 +1341,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
     const seen = new Set<string>();
     for (const token of tokens) {
       const lower = token.text.toLowerCase();
-      if (!savedFormSet.has(lower)) continue;
+      if (!savedRecordForToken(token)) continue;
       const { firstDef, savedWordId } = getTokenEntryData(token);
       if (!firstDef) continue;
       const lookupText = token.lemmas[0]?.lemma || token.text;
@@ -1378,7 +1370,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
     }
 
     return () => { cancelled = true; };
-  }, [tokens, cacheVersion, l1Lang.code, quickGlossEnabled, savedFormSet, getTokenEntryData]);
+  }, [tokens, cacheVersion, l1Lang.code, quickGlossEnabled, savedRecordForToken, getTokenEntryData]);
 
   // ── Popup open render timing (phase 1) ──
   // Log the moment this block's render actually begins after a token press,
@@ -1634,7 +1626,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
               const quickGlossDef = l1GlossDef ?? firstDef;
               const showByeonggi = byeonggiEnabled && !!byeonggiText && !suppressSelectionDecorations;
               const showTokenPhonetics = shouldShowPhonetics(token);
-              const isSaved = highlightSaved !== false && tokenMatchesAnyForm(token, savedFormSet);
+              const isSaved = highlightSaved !== false && !!savedRecordForToken(token);
 
               // Trim the interlinear definition to the word's length + 2 chars
               // (one extra character on each side), scaled up because definition
@@ -1936,7 +1928,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
               const l1GlossDef = l1Glosses[`${firstLemma ?? word}:${savedWordId ?? ''}`] ?? l1Glosses[firstLemma ?? word] ?? l1Glosses[word] ?? null;
               const quickGlossDef = l1GlossDef ?? firstDef;
               const showByeonggi = byeonggiEnabled && !!byeonggiText && !suppressSelectionDecorations;
-              const isSaved = highlightSaved !== false && tokenMatchesAnyForm(token, savedFormSet);
+              const isSaved = highlightSaved !== false && !!savedRecordForToken(token);
               const showQuickGloss = isSaved && quickGlossEnabled && !!quickGlossDef && (!isHighlighted || quickGlossOnBlank);
               const isSavedWord = isSaved && !isHighlighted && !isBlanked;
               const tokenFormat = tokenFormatMap[i] ?? null;

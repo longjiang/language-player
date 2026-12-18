@@ -20,3 +20,26 @@ it('shares one scan across paragraphs and refreshes on a new vocabulary snapshot
   expect(page.savedRecordByForm.get('fui')).toBe(first);
   expect(index([]).savedFormSet.size).toBe(0);
 });
+
+it('matches synced Spanish records by all candidate IDs and ignores generated false positives', () => {
+  const reloj = { id: 'w2790346931', forms: ['relojes'] };
+  const sorprender = { id: 'w1916324771', forms: ['sorprendió'] };
+  const plazo = { id: 'w170538381', forms: ['plazo', 'plaza'] };
+  const index = createSavedFormIndex<typeof reloj>(() => 1);
+  const { matchToken } = index([reloj, sorprender, plazo]);
+  const entries = new Map([
+    ['reloj', [reloj]], ['plaza', [{ id: 'w3827567914' }]],
+    ['sorprenderlas', [{ id: 'w3860451806' }]],
+    ['sorprenderla', [{ id: 'w649451326' }]],
+    ['sorprender', [{ id: 'w123' }, sorprender]],
+  ]);
+  const lookup = (key: string) => entries.get(key);
+  expect(matchToken({ text: 'Reloj', lemmas: [] }, lookup)).toBe(reloj);
+  expect(matchToken({ text: 'sorprenderlas', lemmas: [
+    { lemma: 'sorprenderla' }, { lemma: 'sorprender' },
+  ] }, lookup)).toBe(sorprender);
+  const plaza = { text: 'plaza', lemmas: [{ lemma: 'plaza' }] };
+  expect(matchToken(plaza, lookup)).toBeUndefined();
+  expect(matchToken(plaza)).toBe(plazo);
+  expect(matchToken({ text: 'relojes', lemmas: [] }, lookup)).toBe(reloj);
+});

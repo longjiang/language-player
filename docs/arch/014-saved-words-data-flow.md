@@ -226,6 +226,15 @@ saveWord(l2Code, {
 });
 ```
 
+#### Reader matching after sync
+
+Mobile keeps the dictionary head first in forms and retains the tapped spelling for context.
+For Spanish, web skips verb conjugation for known non-verbs. Both readers match saved
+dictionary IDs across the surface and all lemma candidates from the visible text batch.
+This covers older surface-only saves. A conflicting generated form such as plaza for
+plazo cannot override a resolved Spanish entry. Keep text fallback for unavailable
+lookups and legacy records. Repeated lines sharing a pending lookup all refresh on completion.
+
 #### Inflected Form Fetching
 
 Before saving, `SaveButton` calls `fetchInflectedForms(head, l2Code)` to request all inflected/conjugated forms from language-specific Python endpoints:

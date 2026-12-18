@@ -273,14 +273,19 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
 
   const saveWord = useCallback((l2Code: string, meta: SavedWordMeta) => {
     const savedAt = new Date().toISOString();
+    // Preserve both the dictionary head and the tapped spelling across hydration.
+    const saved = {
+      ...meta, savedAt,
+      forms: [...new Set([meta.head, ...(meta.forms ?? [])].filter((form): form is string => !!form))],
+    };
     setSavedWords((prev) => {
       const langWords = prev[l2Code] ?? [];
       if (langWords.some((w) => w.id === meta.id)) return prev;
-      const next = { ...prev, [l2Code]: [...langWords, { ...meta, savedAt }] };
+      const next = { ...prev, [l2Code]: [...langWords, saved] };
       SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(next));
       return next;
     });
-    return queueRowOp({ type: 'put', l2: l2Code, wordId: meta.id, word: toServerRecord({ ...meta, savedAt }), updatedAt: Date.now() });
+    return queueRowOp({ type: 'put', l2: l2Code, wordId: meta.id, word: toServerRecord(saved), updatedAt: Date.now() });
   }, [queueRowOp]);
 
   const removeWord = useCallback((l2Code: string, wordId: string) => {

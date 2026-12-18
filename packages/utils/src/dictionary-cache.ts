@@ -281,7 +281,7 @@ interface LookupQueueItem {
 }
 
 const lookupQueue: LookupQueueItem[] = [];
-const lookupSeen = new Set<string>();
+const lookupPending = new Map<string, Promise<void>>();
 let lookupTimer: ReturnType<typeof setTimeout> | null = null;
 let lookupApiUrl = '';
 /** Injectable fetch for environments without direct CORS access (the extension
@@ -295,10 +295,7 @@ const LOOKUP_BATCH_DELAY_MS = 80;
  * Words already in the cache are skipped. Identical words queued by multiple
  * lines are looked up once.
  *
- * Resolves with `true` when at least one word was actually queued for lookup,
- * `false` when everything was already cached or already queued — callers can
- * use this to gate cache-version bumps and avoid render loops (TokenizedText
- * recomputes merge/highlight memos on cacheVersion).
+ * Returns true for every caller waiting on a lookup, false for cache hits.
  */
 export function enqueueLookupWords(
   words: { text: string; l2Code: string }[],
@@ -311,39 +308,20 @@ export function enqueueLookupWords(
   });
   if (uncached.length === 0) return Promise.resolve(false);
 
-  let remaining = 0;
-  let queuedAny = false;
-  let resolveAll!: (queued: boolean) => void;
-  let rejectAll!: (err: unknown) => void;
-  const done = new Promise<boolean>((resolve, reject) => {
-    resolveAll = resolve;
-    rejectAll = reject;
+  const waits = uncached.map(({ text, l2Code }) => {
+    const key = `${l2Code}:${text}`;
+    const pending = lookupPending.get(key);
+    if (pending) return pending;
+    const request = new Promise<void>((resolve, reject) => {
+      lookupQueue.push({ key, text, l2Code, resolve, reject });
+    }).finally(() => lookupPending.delete(key));
+    lookupPending.set(key, request);
+    lookupApiUrl = apiUrl;
+    lookupFetchImpl = fetchImpl ?? fetch;
+    scheduleLookupFlush();
+    return request;
   });
-
-  for (const w of uncached) {
-    const key = `${w.l2Code}:${w.text}`;
-    if (lookupSeen.has(key)) continue;
-    lookupSeen.add(key);
-    queuedAny = true;
-    remaining++;
-    lookupQueue.push({
-      key,
-      text: w.text,
-      l2Code: w.l2Code,
-      resolve: () => {
-        remaining--;
-        if (remaining === 0) resolveAll(queuedAny);
-      },
-      reject: rejectAll,
-    });
-  }
-
-  if (remaining === 0) return Promise.resolve(queuedAny);
-
-  lookupApiUrl = apiUrl;
-  lookupFetchImpl = fetchImpl ?? fetch;
-  scheduleLookupFlush();
-  return done;
+  return Promise.all(waits).then(() => true);
 }
 
 function scheduleLookupFlush() {
@@ -360,10 +338,6 @@ async function flushLookupQueue() {
   while (lookupQueue.length > 0) {
     const items = lookupQueue.splice(0, LOOKUP_BATCH_MAX);
     if (items.length === 0) break;
-
-    // Only release the seen-markers for words actually flushed; anything left
-    // in the queue stays deduplicated until its own flush.
-    for (const item of items) lookupSeen.delete(item.key);
 
     try {
       await bulkLookupWords(

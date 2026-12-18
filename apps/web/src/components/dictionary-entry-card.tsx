@@ -384,6 +384,7 @@ export function DictionaryEntryCard({
       <SaveButton
         wordId={entry.id}
         head={entry.head}
+        partOfSpeech={entry.part_of_speech}
         context={saveContext}
         size={size}
       />

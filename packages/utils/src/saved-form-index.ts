@@ -1,4 +1,7 @@
+import type { HighlightToken } from './highlight-match';
+
 interface SavedForms {
+  id?: string;
   forms?: string[];
   context?: { form?: unknown };
   instances?: { form?: string }[];
@@ -14,8 +17,10 @@ export function createSavedFormIndex<T extends SavedForms>(
     const savedFormSet = new Set<string>();
     const savedPhraseCandidates: string[] = [];
     const savedRecordByForm = new Map<string, T>();
+    const byId = new Map<string, T>();
     const dates = new Map<string, number>();
     for (const word of words) {
+      if (word.id) byId.set(word.id, word);
       const date = timestamp(word) || 0;
       function add(form: unknown) {
         if (typeof form !== 'string' || !form.trim()) return;
@@ -35,7 +40,36 @@ export function createSavedFormIndex<T extends SavedForms>(
       add(word.context?.form);
       for (const instance of word.instances ?? []) add(instance.form);
     }
-    return { savedFormSet, savedPhraseCandidates, savedRecordByForm };
+    function matchToken(
+      token: HighlightToken,
+      lookup?: (text: string) => readonly { id?: string }[] | undefined,
+    ): T | undefined {
+      if (!savedFormSet.size && !byId.size) return;
+      let fallback: T | undefined;
+      let resolved = false;
+      for (const { lemma } of [{ lemma: token.text }, ...token.lemmas]) {
+        const lower = lemma.toLowerCase();
+        fallback ??= savedRecordByForm.get(lower);
+        if (!lookup) {
+          if (fallback) return fallback;
+          continue;
+        }
+        // A surface can be a dictionary entry itself AND have a saved
+        // lemma later in the list. Never collapse candidates by POS.
+        for (const key of lower === lemma ? [lemma] : [lemma, lower]) {
+          for (const entry of lookup(key) ?? []) {
+            if (!entry.id) continue;
+            const saved = byId.get(entry.id);
+            if (saved) return saved;
+            if (/^w\d+$/.test(entry.id)) resolved = true;
+          }
+        }
+      }
+      // Old Spanish Pattern output includes unrelated words. Only reject
+      // a spelling match when both sides have comparable Wiktionary IDs.
+      return resolved && /^w\d+$/.test(fallback?.id ?? '') ? undefined : fallback;
+    }
+    return { savedFormSet, savedPhraseCandidates, savedRecordByForm, matchToken };
   }
 
   const empty = build([]);

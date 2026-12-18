@@ -183,6 +183,15 @@ describe('bulkLookupWords', () => {
 });
 
 describe('enqueueLookupWords', () => {
+  it('refreshes every paragraph waiting on the same lookup', async () => {
+    const fetchMock = vi.fn(async () => Response.json({ results: { reloj: [{ id: 'w2790346931', head: 'reloj' }] } }));
+    vi.stubGlobal('fetch', fetchMock);
+    const words = [{ text: 'reloj', l2Code: 'es' }];
+    const lines = [enqueueLookupWords(words, API), enqueueLookupWords(words, API)];
+    expect(await Promise.all(lines)).toEqual([true, true]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('does not requeue successful empty results after a cache-driven rerender', async () => {
     const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
       const words = bodyWords(init);
