@@ -252,7 +252,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
   const watchHref = currentChannel
     ? `/(tabs)/(media)/live-tv?tvgID=${currentChannel.id}`
     : '/(tabs)/(media)/live-tv';
-  const headerButtonClass = 'h-11 w-11 shrink-0 items-center justify-center rounded-full';
+  const headerButtonClass = 'h-8 w-8 shrink-0 items-center justify-center rounded-full';
 
   return (
     <DashboardWidgetShell
@@ -267,6 +267,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
             accessibilityRole="button"
             accessibilityLabel={mutedLabel}
             accessibilityState={{ selected: muted }}
+            hitSlop={6}
             className={headerButtonClass}
             testID="dashboard-live-tv-mute"
           >
@@ -280,6 +281,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
             onPress={() => router.push(watchHref as any)}
             accessibilityRole="link"
             accessibilityLabel={t('action.full_screen')}
+            hitSlop={6}
             className={headerButtonClass}
             testID="dashboard-live-tv-fullscreen"
           >

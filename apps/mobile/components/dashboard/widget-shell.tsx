@@ -62,7 +62,7 @@ export function DashboardWidgetShell({
       numberOfLines={1}
       className={[
         'font-semibold text-foreground',
-        badgeInline ? 'shrink' : 'flex-1',
+        onTitlePress || badgeInline ? 'shrink' : 'flex-1',
         compact ? 'text-[11px]' : 'text-sm',
         rtl ? 'text-right' : 'text-left',
       ].join(' ')}
@@ -113,7 +113,7 @@ export function DashboardWidgetShell({
                   onPress={onTitlePress}
                   accessibilityRole="link"
                   accessibilityLabel={title}
-                  className="min-w-0 flex-1"
+                  className="min-w-0 flex-1 justify-center"
                 >
                   {heading}
                 </Pressable>
@@ -129,7 +129,8 @@ export function DashboardWidgetShell({
               onPress={onTitlePress}
               accessibilityRole="link"
               accessibilityLabel={t('dashboard.open_section', { title })}
-              className="h-11 w-11 shrink-0 items-center justify-center active:opacity-70"
+              hitSlop={6}
+              className="h-8 w-8 shrink-0 items-center justify-center active:opacity-70"
               testID={`dashboard-open-${id}`}
             >
               <View className="h-7 w-7 items-center justify-center rounded-full">
