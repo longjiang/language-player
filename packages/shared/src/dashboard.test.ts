@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   DASHBOARD_PRIORITY_WIDGETS,
+  DASHBOARD_AUTO_SIZE_PRIORITY,
   DASHBOARD_WIDGETS,
   DASHBOARD_WIDGET_IDS,
   dashboardColumnsForWidth,
   enabledDashboardWidgets,
   packDashboard,
+  packDashboardAuto,
   type DashboardPlacement,
   type DashboardWidgetId,
 } from './dashboard';
@@ -22,12 +24,21 @@ const sizeOf = (id: DashboardWidgetId) => {
   return { cols: meta.cols, rows: meta.rows };
 };
 
-function assertValidLayout(placements: DashboardPlacement[], columns: number) {
+function assertValidLayout(
+  placements: DashboardPlacement[],
+  columns: number,
+  allowCatalogSizes = false,
+) {
   const occupied = new Set<string>();
   for (const placement of placements) {
     const size = sizeOf(placement.id);
-    expect(placement.cols).toBe(size.cols);
-    expect(placement.rows).toBe(size.rows);
+    if (allowCatalogSizes) {
+      const meta = DASHBOARD_WIDGETS.find((widget) => widget.id === placement.id)!;
+      expect(meta.sizes).toContainEqual({ cols: placement.cols, rows: placement.rows });
+    } else {
+      expect(placement.cols).toBe(size.cols);
+      expect(placement.rows).toBe(size.rows);
+    }
     expect(placement.col).toBeGreaterThanOrEqual(0);
     expect(placement.row).toBeGreaterThanOrEqual(0);
     expect(placement.col + placement.cols).toBeLessThanOrEqual(columns);
@@ -60,10 +71,12 @@ describe('dashboardColumnsForWidth (SPEC-146)', () => {
 
 describe('packDashboard footprints and catalogue', () => {
   it('uses the exact fixed sizes and priority list from the catalogue', () => {
-    expect(DASHBOARD_WIDGET_IDS).toHaveLength(14);
+    expect(DASHBOARD_WIDGET_IDS).toHaveLength(15);
     expect(DASHBOARD_PRIORITY_WIDGETS).toEqual(['continue-watching', 'explore-media']);
+    expect(DASHBOARD_AUTO_SIZE_PRIORITY.slice(0, 2)).toEqual(['explore-media', 'books']);
     expect(sizeOf('continue-watching')).toEqual({ cols: 2, rows: 1 });
     expect(sizeOf('explore-media')).toEqual({ cols: 2, rows: 2 });
+    expect(sizeOf('live-tv')).toEqual({ cols: 2, rows: 2 });
     expect(sizeOf('review')).toEqual({ cols: 1, rows: 1 });
     expect(sizeOf('playlists')).toEqual({ cols: 1, rows: 1 });
     expect(sizeOf('liked-videos')).toEqual({ cols: 1, rows: 1 });
@@ -229,7 +242,116 @@ describe('packDashboard footprints and catalogue', () => {
     expect(phone.every((p) => p.col + p.cols <= 2)).toBe(true);
     expect(phone.find((p) => p.id === 'explore-media')!.row).toBe(1);
   });
+
+  it('offers all follow-up footprint options, including a 4×2 Explore', () => {
+    for (const [id, sizes] of [
+      ['explore-media', [{ cols: 2, rows: 2 }, { cols: 4, rows: 2 }]],
+      ['books', [{ cols: 2, rows: 1 }, { cols: 2, rows: 2 }]],
+      ['playlists', [{ cols: 1, rows: 1 }, { cols: 2, rows: 1 }]],
+      ['liked-videos', [{ cols: 1, rows: 1 }, { cols: 2, rows: 1 }]],
+      ['image-reader', [{ cols: 1, rows: 1 }, { cols: 2, rows: 1 }]],
+      ['review', [{ cols: 1, rows: 1 }, { cols: 2, rows: 1 }]],
+      ['channels', [{ cols: 2, rows: 1 }, { cols: 2, rows: 2 }]],
+      ['notes', [{ cols: 2, rows: 1 }, { cols: 2, rows: 2 }]],
+      ['ai-chat', [{ cols: 2, rows: 1 }, { cols: 2, rows: 2 }]],
+      ['saved-words', [{ cols: 2, rows: 1 }, { cols: 2, rows: 2 }]],
+    ] as const) {
+      expect(DASHBOARD_WIDGETS.find((widget) => widget.id === id)!.sizes).toEqual(sizes);
+    }
+    // Continue Watching, Web Reader, TV Shows, Live TV and Study Tools stay fixed.
+    for (const id of ['continue-watching', 'web-reader', 'tv-shows', 'live-tv', 'study-tools'] as const) {
+      expect(DASHBOARD_WIDGETS.find((widget) => widget.id === id)!.sizes).toHaveLength(1);
+    }
+  });
+
+  it('auto-fill grows Explore then Books and fills every last-row cell without adding rows', () => {
+    // Without the new Live TV widget, 8 columns have room for both headline
+    // upgrades — the exact Explore-then-Books priority order.
+    const withoutLive = DASHBOARD_WIDGET_IDS.filter((id) => id !== 'live-tv');
+    for (const columns of [4, 6, 8]) {
+      const base = packDashboard({ columns, enabled: withoutLive });
+      const auto = packDashboardAuto({ columns, enabled: withoutLive });
+      assertValidLayout(auto, columns, true);
+      expect(auto).toHaveLength(withoutLive.length);
+      const baseStats = layoutStats(base, columns);
+      const autoStats = layoutStats(auto, columns);
+      expect(autoStats.rows).toBeLessThanOrEqual(baseStats.rows);
+      expect(autoStats.free).toBeLessThanOrEqual(baseStats.free);
+      expect(autoStats.free).toBe(0);
+      if (columns === 8 || columns === 6) {
+        expect(auto.find((p) => p.id === 'explore-media')!.cols).toBe(4);
+        expect(auto.find((p) => p.id === 'explore-media')!.rows).toBe(2);
+      }
+      if (columns === 8) {
+        expect(auto.find((p) => p.id === 'books')).toMatchObject({ cols: 2, rows: 2 });
+      }
+    }
+  });
+
+  it('auto-fill with the full catalogue keeps 4 rows at 1280+ and eliminates all empty cells', () => {
+    for (const columns of [2, 4, 6, 8]) {
+      const base = packDashboard({ columns });
+      const auto = packDashboardAuto({ columns });
+      assertValidLayout(auto, columns, true);
+      expect(auto).toHaveLength(DASHBOARD_WIDGET_IDS.length);
+      const baseStats = layoutStats(base, columns);
+      const autoStats = layoutStats(auto, columns);
+      expect(autoStats.rows).toBeLessThanOrEqual(baseStats.rows);
+      expect(autoStats.free).toBeLessThanOrEqual(baseStats.free);
+      expect(autoStats.free).toBe(0);
+      // The priority order is respected: every non-priority widget starts at
+      // or below the priority band.
+      expect(auto[0]!.id).toBe('continue-watching');
+      const explore = auto.find((p) => p.id === 'explore-media')!;
+      expect(explore.cols).toBeGreaterThanOrEqual(2);
+    }
+    const wide = packDashboardAuto({ columns: 8 });
+    expect(layoutStats(wide, 8)).toEqual({ rows: 4, free: 0 });
+    expect(wide.find((p) => p.id === 'books')).toMatchObject({ cols: 2, rows: 2 });
+    expect(wide.find((p) => p.id === 'live-tv')).toMatchObject({ cols: 2, rows: 2 });
+  });
+
+  it('auto-fill is deterministic and does not enlarge when no empty cells exist', () => {
+    const a = packDashboardAuto({ columns: 8 });
+    const b = packDashboardAuto({ columns: 8, enabled: [...DASHBOARD_WIDGET_IDS].reverse() });
+    expect(b).toEqual(a);
+
+    // Phone layout already fills every row; no widget should grow.
+    const base = packDashboard({ columns: 2 });
+    const auto = packDashboardAuto({ columns: 2 });
+    expect(auto).toEqual(base);
+
+    // An all-off dashboard stays empty.
+    expect(packDashboardAuto({ columns: 8, enabled: [] })).toEqual([]);
+  });
+
+  it('auto-fill can grow the other resizable widgets when they alone fill the gap', () => {
+    const auto = packDashboardAuto({
+      columns: 8,
+      enabled: ['playlists', 'liked-videos', 'review', 'image-reader'],
+    });
+    assertValidLayout(auto, 8, true);
+    expect(auto.map((p) => p.id)).toEqual(['playlists', 'liked-videos', 'review', 'image-reader']);
+    expect(auto.every((p) => p.cols === 2 && p.rows === 1)).toBe(true);
+    expect(layoutStats(auto, 8)).toEqual({ rows: 1, free: 0 });
+
+    // Every opt-in 2×2 catalogue option can be placed when explicitly chosen.
+    for (const id of ['channels', 'notes', 'ai-chat', 'saved-words'] as const) {
+      const layout = packDashboard({
+        columns: 8,
+        sizes: { [id]: { cols: 2, rows: 2 } },
+      });
+      assertValidLayout(layout, 8, true);
+      expect(layout.find((p) => p.id === id)).toMatchObject({ cols: 2, rows: 2 });
+    }
+  });
 });
+
+function layoutStats(placements: DashboardPlacement[], columns: number) {
+  const rows = placements.reduce((max, placement) => Math.max(max, placement.row + placement.rows), 0);
+  const area = placements.reduce((total, placement) => total + placement.cols * placement.rows, 0);
+  return { rows, free: Math.max(0, rows * columns - area) };
+}
 
 describe('dashboard settings map', () => {
   it('defaults every widget on and keeps unknown ids', () => {

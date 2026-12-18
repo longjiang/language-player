@@ -18,6 +18,7 @@ import { logwarn } from '@/lib/logger';
 import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
 import { WidgetErrorState, WidgetSkeleton } from './widget-state';
+import type { DashboardWidgetProps } from './widget-types';
 
 const IMAGE_ACCEPT =
   'image/png,image/jpeg,image/gif,image/webp,image/heic,image/heif,image/tiff,image/bmp';
@@ -47,7 +48,7 @@ interface GalleryState {
  * real drop/picker placeholder that hands the files to the full reader's
  * existing import/OCR/shelf pipeline.
  */
-export function ImageReaderWidget({ refreshToken = 0 }: { refreshToken?: number; profileLevel?: number }) {
+export function ImageReaderWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
   const { l1, l2 } = useLanguage();
   const t = useT();
   const router = useRouter();
@@ -58,6 +59,7 @@ export function ImageReaderWidget({ refreshToken = 0 }: { refreshToken?: number;
   const [dragOver, setDragOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const readerHref = `/${l1.code}/${l2.code}/image-reader`;
+  const wide = size?.cols === 2;
 
   useEffect(() => {
     let cancelled = false;
@@ -200,29 +202,39 @@ export function ImageReaderWidget({ refreshToken = 0 }: { refreshToken?: number;
           items={current.entries}
           stateKey={`image-reader:${l2Code}`}
           ariaLabel={t('title.image_reader')}
-          itemsPerPage={1}
+          itemsPerPage={wide ? 2 : 1}
           className="bg-muted"
           renderPage={(pageItems) => {
-            const entry = pageItems[0]!;
-            const label = entry.title || entry.name || t('title.image_reader');
             return (
-              <Link
-                href={readerHref}
-                aria-label={label}
-                title={label}
-                onClick={(event) => {
-                  event.preventDefault();
-                  void openImage(entry);
-                }}
-                className="block h-full w-full overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              <div
+                className={`grid h-full w-full gap-0.5 ${
+                  pageItems.length > 1 ? 'grid-cols-2' : 'grid-cols-1'
+                }`}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={entry.dataUrl}
-                  alt={label}
-                  className="h-full w-full object-cover"
-                />
-              </Link>
+                {pageItems.map((entry) => {
+                  const label = entry.title || entry.name || t('title.image_reader');
+                  return (
+                    <Link
+                      key={entry.id}
+                      href={readerHref}
+                      aria-label={label}
+                      title={label}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        void openImage(entry);
+                      }}
+                      className="block h-full w-full overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={entry.dataUrl}
+                        alt={label}
+                        className="h-full w-full object-cover"
+                      />
+                    </Link>
+                  );
+                })}
+              </div>
             );
           }}
         />

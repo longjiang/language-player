@@ -183,4 +183,26 @@ describe('BooksWidget (SPEC-146)', () => {
     const bookLinks = screen.getAllByRole('link').filter((link) => link.getAttribute('aria-label')?.match(/Newer|Older/));
     expect(bookLinks.map((link) => link.getAttribute('aria-label'))).toEqual(['Newer', 'Older']);
   });
+
+  it('keeps recently read local books ahead of newer but unread shelf books, with a bottom progress bar', async () => {
+    state.localBooks = [
+      {
+        id: 'read', fileName: 'Read.epub', language: 'es', coverUrl: null,
+        lastReadAt: 5000, addedAt: 1000, readChars: 64, totalChars: 100,
+      },
+    ];
+    state.shelfItems = [
+      {
+        kind: 'ebook', sha256: 'unread', l2: 'es', title: 'Unread', addedAt: 99999,
+        lastOpenedAt: null, coverFileId: null,
+      },
+    ];
+    render(<BooksWidget />);
+    const read = await screen.findByRole('link', { name: 'Read' });
+    const unread = await screen.findByRole('link', { name: 'Unread' });
+    expect(read.compareDocumentPosition(unread) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(read.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('64');
+    expect(read.className).toContain('aspect-[2/3]');
+    expect(unread.querySelector('[role="progressbar"]')).toBeTruthy();
+  });
 });

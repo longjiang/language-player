@@ -21,6 +21,7 @@ import {
   type NotePreview,
 } from './notes-ai-widgets/note-excerpt';
 import { useScopedResource } from './notes-ai-widgets/use-scoped-resource';
+import type { DashboardWidgetProps } from './widget-types';
 
 /**
  * A 2×1 body (44px title strip plus roughly 90–160px of body at the dashboard
@@ -28,19 +29,12 @@ import { useScopedResource } from './notes-ai-widgets/use-scoped-resource';
  * height-bound, so it is fixed at two; the carousel still pages through all
  * notes and hides its controls when there is only one page.
  */
-const NOTES_PER_PAGE = 2;
-
-interface NotesWidgetProps {
-  refreshToken?: number;
-  profileLevel?: number;
-}
-
 /**
  * Notes — recent note previews for the current L2, newest first, with title
  * and a one-line excerpt (SPEC-146). A row opens that note in the Notes reader;
  * the empty state starts a new note through the reader's own create flow.
  */
-export function NotesWidget({ refreshToken = 0 }: NotesWidgetProps) {
+export function NotesWidget({ refreshToken = 0, size }: DashboardWidgetProps) {
   const { l1, l2 } = useLanguage();
   const t = useT();
   const router = useRouter();
@@ -56,6 +50,7 @@ export function NotesWidget({ refreshToken = 0 }: NotesWidgetProps) {
 
   const readerHref = `/${l1.code}/${l2.code}/reader`;
   const signInCallback = pathname ?? `/${l1.code}/${l2.code}/dashboard`;
+  const notesPerPage = size?.rows === 2 ? 4 : 2;
 
   const loadNotes = useCallback(
     async (isStale: () => boolean): Promise<NotePreview[]> => {
@@ -171,12 +166,12 @@ export function NotesWidget({ refreshToken = 0 }: NotesWidgetProps) {
           ariaLabel={t('title.notes')}
           minItemWidth={150}
           maxItemsPerPage={3}
-          itemsPerPage={NOTES_PER_PAGE}
+          itemsPerPage={notesPerPage}
           renderPage={(pageItems) => (
             <div
               className={cn(
                 'flex min-h-0 flex-1 flex-col gap-1 py-1',
-                items.length > NOTES_PER_PAGE ? 'ps-12 pe-12' : 'ps-2 pe-2',
+                items.length > notesPerPage ? 'ps-12 pe-12' : 'ps-2 pe-2',
               )}
             >
               {pageItems.map((note) => (

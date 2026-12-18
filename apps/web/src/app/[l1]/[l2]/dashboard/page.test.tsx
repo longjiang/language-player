@@ -12,7 +12,7 @@ const state = vi.hoisted(() => ({
 
 const ALL_WIDGET_IDS = [
   'continue-watching', 'explore-media', 'playlists', 'liked-videos', 'review',
-  'image-reader', 'books', 'web-reader', 'tv-shows', 'channels', 'notes',
+  'image-reader', 'books', 'web-reader', 'tv-shows', 'live-tv', 'channels', 'notes',
   'ai-chat', 'saved-words', 'study-tools',
 ] as const;
 
@@ -42,6 +42,9 @@ vi.mock('@/components/dashboard/web-reader-widget', () => ({
 }));
 vi.mock('@/components/dashboard/tv-shows-widget', () => ({
   TvShowsWidget: () => <div data-rendered-widget="tv-shows" />,
+}));
+vi.mock('@/components/dashboard/live-tv-widget', () => ({
+  LiveTvWidget: () => <div data-rendered-widget="live-tv" />,
 }));
 vi.mock('@/components/dashboard/channels-widget', () => ({
   ChannelsWidget: () => <div data-rendered-widget="channels" />,
@@ -164,7 +167,7 @@ describe('Dashboard page (SPEC-146)', () => {
     expect(renderedWidgets()).not.toContain('continue-watching');
     expect(renderedWidgets()).toContain('explore-media');
     expect(renderedWidgets()).toContain('playlists');
-    expect(renderedWidgets()).toHaveLength(12);
+    expect(renderedWidgets()).toHaveLength(13);
   });
 
   it('lays out 1280px with 8 columns and priority widgets in the top band', () => {
@@ -178,6 +181,12 @@ describe('Dashboard page (SPEC-146)', () => {
     expect(cw.style.gridRow).toContain('1 / span 1');
     expect(explore.style.gridColumn).toContain('3 / span 2');
     expect(explore.style.gridRow).toContain('1 / span 2');
+    // Auto-fill upgrades Books to 2×2 and packs it beside the two priority
+    // widgets (the 4×2 Explore would need an extra row with all 15 widgets on).
+    const books = grid.querySelector('[data-dashboard-cell="books"]') as HTMLElement;
+    expect(books.style.gridColumn).toContain('5 / span 2');
+    expect(books.style.gridRow).toContain('1 / span 2');
+    expect(renderedWidgets()).toContain('live-tv');
 
     // DOM reading order is the packed grid order, starting with the priorities.
     const rendered = renderedWidgets();

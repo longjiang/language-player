@@ -790,7 +790,13 @@ export default function WebReaderPage() {
           <div className="relative flex-1">
             <input
               ref={searchInputRef}
-              type="search"
+              // A text input with the searchbox role avoids Chrome's native
+              // search-cancel "×" (which duplicated our own clear control).
+              type="text"
+              role="searchbox"
+              inputMode="search"
+              enterKeyHint="search"
+              autoComplete="off"
               aria-label={t('title.web_reader')}
               value={queryText}
               onChange={(e) => editInput(e.target.value)}

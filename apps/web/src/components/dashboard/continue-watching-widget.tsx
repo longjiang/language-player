@@ -14,6 +14,7 @@ import { youtubeThumbnail } from '@/lib/video-service';
 import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
 import { WidgetErrorState, WidgetMessage, WidgetSignInState, WidgetSkeleton } from './widget-state';
+import type { DashboardWidgetProps } from './widget-types';
 
 interface WatchHistoryItem {
   id: number;
@@ -60,7 +61,7 @@ function toRow(item: WatchHistoryItem): WatchRow {
 }
 
 /** Continue Watching — thumbnail strip of unfinished videos, newest first. */
-export function ContinueWatchingWidget({ refreshToken = 0 }: { refreshToken?: number; profileLevel?: number }) {
+export function ContinueWatchingWidget({ refreshToken = 0 }: DashboardWidgetProps) {
   const { l1, l2 } = useLanguage();
   const t = useT();
   const { data: session, status } = useSession();
@@ -168,10 +169,9 @@ export function ContinueWatchingWidget({ refreshToken = 0 }: { refreshToken?: nu
           items={current.items}
           stateKey={`continue-watching:${l2Code}`}
           ariaLabel={t('title.continue_watching')}
-          minItemWidth={88}
-          maxItemsPerPage={4}
+          itemsPerPage={2}
           renderPage={(pageItems) => (
-            <div className="flex h-full min-h-0 gap-2 p-1">
+            <div className="grid h-full min-h-0 grid-cols-2 items-center gap-2 p-1">
               {pageItems.map((item) => (
                 <WatchTile
                   key={item.youtube_id}
@@ -204,7 +204,7 @@ function WatchTile({ item, href }: { item: WatchRow; href: string }) {
           } catch { /* storage unavailable */ }
         }
       }}
-      className="group/tile relative flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-lg bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group/tile relative flex aspect-video min-h-0 min-w-0 w-full items-center justify-center overflow-hidden rounded-lg bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img

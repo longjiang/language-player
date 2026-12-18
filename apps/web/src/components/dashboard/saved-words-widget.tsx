@@ -31,7 +31,10 @@ import { log } from '@/lib/logger';
 import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
 import { WidgetMessage, WidgetSignInState, WidgetSkeleton } from './widget-state';
-import { DashboardLevelBadge } from './level-badge';
+import { shortLevelLabel } from './level-badge';
+import { levelBgClass } from '@/lib/level-colors';
+import { cn } from '@/lib/utils';
+import type { DashboardWidgetProps } from './widget-types';
 
 const LEVEL_LOOKUP_LIMIT = 30;
 
@@ -116,9 +119,8 @@ function useSavedWordLevels(l2Code: string, words: SavedLexicalItemRecord[]) {
   return levels;
 }
 
-/** Saved Words — up to six per page with count in the title and level badges. */
-export function SavedWordsWidget(props: { refreshToken?: number; profileLevel?: number }) {
-  void props;
+/** Saved Words — words left, short level badge right, total count as a badge. */
+export function SavedWordsWidget({ size }: DashboardWidgetProps) {
   const { l1, l2 } = useLanguage();
   const t = useT();
   const { status } = useSession();
@@ -131,18 +133,27 @@ export function SavedWordsWidget(props: { refreshToken?: number; profileLevel?: 
   const signedIn = status === 'authenticated';
   const listHref = `/${l1.code}/${l2.code}/saved-words`;
   const exploreHref = `/${l1.code}/${l2.code}/explore`;
+  const doubled = size?.cols === 2 && size?.rows === 2;
+  const wordsPerPage = doubled ? 12 : 6;
   // The count is personal data: only show it once the signed-in store has
   // settled, never in the signed-out/sign-in state.
-  const title = loaded && signedIn
-    ? t('dashboard.saved_words_count', { count: allWords.length })
-    : t('title.saved_words');
+  const countBadge = loaded && signedIn ? (
+    <span
+      aria-label={t('dashboard.saved_words_count', { count: allWords.length })}
+      title={t('dashboard.saved_words_count', { count: allWords.length })}
+      className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold tabular-nums text-muted-foreground"
+    >
+      {allWords.length}
+    </span>
+  ) : undefined;
 
   return (
     <DashboardWidgetShell
       id="saved-words"
-      title={title}
+      title={t('title.saved_words')}
       titleHref={listHref}
       icon={BookOpen}
+      badge={countBadge}
       bodyClassName="px-1.5 pb-1.5"
     >
       {status === 'loading' || (signedIn && !loaded) ? (
@@ -164,9 +175,14 @@ export function SavedWordsWidget(props: { refreshToken?: number; profileLevel?: 
           items={allWords}
           stateKey={`saved-words:${l2Code}`}
           ariaLabel={t('title.saved_words')}
-          itemsPerPage={6}
+          itemsPerPage={wordsPerPage}
           renderPage={(pageItems) => (
-            <div className="grid h-full min-h-0 grid-cols-2 grid-rows-3 gap-1 p-1">
+            <div
+              className={cn(
+                'grid h-full min-h-0 gap-1 p-1',
+                doubled ? 'grid-cols-3 grid-rows-4' : 'grid-cols-2 grid-rows-3',
+              )}
+            >
               {pageItems.map((word) => {
                 const decomposed = decomposeWordId(word.id, l2Code);
                 const head = word.forms?.[0] ?? word.context?.form ?? word.id;
@@ -174,11 +190,13 @@ export function SavedWordsWidget(props: { refreshToken?: number; profileLevel?: 
                   ? buildEntryRouteWithList(l1.code, l2.code, decomposed.dict, decomposed.id, word.id)
                   : `/${l1.code}/${l2.code}/dictionary?q=${encodeURIComponent(head)}`;
                 const level = levels[word.id] ?? null;
+                const badge = level != null ? shortLevelLabel(level, l2Code) : null;
                 return (
                   <Link
                     key={word.id}
                     href={href}
-                    title={head}
+                    title={badge ? `${head} — ${badge}` : head}
+                    aria-label={badge ? `${head} — ${badge}` : head}
                     onClick={() =>
                       setWordListNav(
                         allWords.map((item) => savedWordToNavItem(item, l2Code)),
@@ -186,11 +204,18 @@ export function SavedWordsWidget(props: { refreshToken?: number; profileLevel?: 
                         'saved',
                       )
                     }
-                    className="flex min-h-0 min-w-0 items-center justify-center gap-1 overflow-hidden rounded-md border border-border bg-muted/40 px-1.5 text-center text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="flex min-h-0 min-w-0 items-center justify-between gap-1 overflow-hidden rounded-md border border-border bg-muted/40 px-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <span className="truncate">{head}</span>
-                    {level != null && (
-                      <DashboardLevelBadge level={level} l2Code={l2Code} className="shrink-0 px-1 py-0 text-[9px]" />
+                    <span className="min-w-0 flex-1 truncate text-start">{head}</span>
+                    {level != null && badge && (
+                      <span
+                        className={cn(
+                          'shrink-0 rounded px-1 py-0.5 text-[9px] font-semibold leading-none text-primary-foreground',
+                          levelBgClass(level),
+                        )}
+                      >
+                        {badge}
+                      </span>
                     )}
                   </Link>
                 );

@@ -1,0 +1,351 @@
+'use client';
+
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import Hls from 'hls.js';
+import { Loader2, Monitor, RadioTower, Volume2, VolumeX } from 'lucide-react';
+import { useLanguage } from '@/providers/language-provider';
+import { useT } from '@/hooks/use-t';
+import { baseCode, languageName } from '@/lib/language-data';
+import { PYTHON_API_URL } from '@/lib/api-url';
+import { log } from '@/lib/logger';
+import { DashboardWidgetShell } from './widget-shell';
+import { WidgetCarousel } from './widget-carousel';
+import { WidgetErrorState, WidgetMessage, WidgetSkeleton } from './widget-state';
+import type { DashboardWidgetProps } from './widget-types';
+
+interface LiveTVChannel {
+  id: number;
+  name: string;
+  logo?: string | null;
+  url: string;
+  alive?: number | null;
+  latency_ms?: number | null;
+}
+
+interface ChannelState {
+  l2: string;
+  status: 'loading' | 'ready' | 'error';
+  channels: LiveTVChannel[];
+}
+
+/** A channel that never reaches canplay within this window is skipped. */
+const LOAD_TIMEOUT_MS = 5000;
+
+/**
+ * Live TV — a muted autoplay stream with a channel-logo carousel, a header
+ * mute toggle and a five-second load failover. Mute is deliberately ephemeral:
+ * every mount starts muted, before any stream is attached.
+ */
+export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
+  const { l1, l2 } = useLanguage();
+  const t = useT();
+  const l2Code = baseCode(l2.code);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const hlsRef = useRef<Hls | null>(null);
+  const mutedRef = useRef(true);
+  const goNextRef = useRef<() => void>(() => {});
+  const [muted, setMuted] = useState(true);
+  const [state, setState] = useState<ChannelState | null>(null);
+  const [currentId, setCurrentId] = useState<number | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [ready, setReady] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
+  const [logoErrors, setLogoErrors] = useState<Set<number>>(new Set());
+
+  // Mute must be in place before the first source/load. Layout effect runs
+  // before the passive stream effect below; the JSX also starts with `muted`.
+  useLayoutEffect(() => {
+    mutedRef.current = muted;
+    const video = videoRef.current;
+    if (!video) return;
+    video.defaultMuted = muted;
+    video.muted = muted;
+  }, [muted]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const controller = new AbortController();
+    setState((prev) =>
+      prev?.l2 === l2Code && prev.status === 'ready'
+        ? prev
+        : { l2: l2Code, status: 'loading', channels: [] },
+    );
+
+    fetch(
+      `${PYTHON_API_URL}/live-tv/channels?l2=${encodeURIComponent(l2Code)}&sort=latency&limit=200`,
+      { signal: controller.signal },
+    )
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((data: { channels?: LiveTVChannel[] }) => {
+        if (cancelled) return;
+        const list = (data?.channels ?? []).filter((channel) => channel?.url);
+        setState({ l2: l2Code, status: 'ready', channels: list });
+        setCurrentId((prev) =>
+          prev != null && list.some((channel) => channel.id === prev)
+            ? prev
+            : list[0]?.id ?? null,
+        );
+      })
+      .catch((err) => {
+        if (cancelled || (err as { name?: string })?.name === 'AbortError') return;
+        setState({ l2: l2Code, status: 'error', channels: [] });
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [l2Code, refreshToken, retryKey]);
+
+  // A language change is a new lineup; never carry the previous pair's pick.
+  useEffect(() => {
+    setCurrentId(null);
+    setLogoErrors(new Set());
+  }, [l2Code]);
+
+  const current = state?.l2 === l2Code ? state : null;
+  const channels = useMemo(() => current?.channels ?? [], [current]);
+  const currentChannel =
+    channels.find((channel) => channel.id === currentId) ?? channels[0] ?? null;
+
+  const goNext = useCallback(() => {
+    if (channels.length === 0) return;
+    const index = currentChannel
+      ? channels.findIndex((channel) => channel.id === currentChannel.id)
+      : -1;
+    const next = channels[(index + 1 + channels.length) % channels.length]!;
+    log('[LP Web] live tv widget: switching channel', {
+      l2: l2Code,
+      from: currentChannel?.id ?? null,
+      to: next.id,
+      reason: 'stream did not load within 5s',
+    });
+    setCurrentId(next.id);
+    setAttempt((value) => value + 1);
+  }, [channels, currentChannel, l2Code]);
+  goNextRef.current = goNext;
+
+  // Attach the current channel's stream. The watchdog is cleared only once the
+  // element can actually start playing; otherwise the next channel is selected.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !currentChannel?.url) return;
+    const channel = currentChannel;
+    let disposed = false;
+    let watchdog: ReturnType<typeof setTimeout> | null = null;
+    let hls: Hls | null = null;
+
+    setReady(false);
+    // Guarantee the initial state is silent even if React reused the element.
+    video.defaultMuted = mutedRef.current;
+    video.muted = mutedRef.current;
+
+    const markReady = () => {
+      if (disposed) return;
+      if (watchdog) {
+        clearTimeout(watchdog);
+        watchdog = null;
+      }
+      setReady(true);
+    };
+    const onError = () => {
+      // The timer remains armed; a fatal decode/network error becomes a channel
+      // switch after the same 5s grace window.
+    };
+
+    video.addEventListener('canplay', markReady);
+    video.addEventListener('loadeddata', markReady);
+    video.addEventListener('playing', markReady);
+    video.addEventListener('error', onError);
+
+    watchdog = setTimeout(() => {
+      watchdog = null;
+      if (!disposed) goNextRef.current();
+    }, LOAD_TIMEOUT_MS);
+
+    try {
+      if (Hls.isSupported()) {
+        hls = new Hls({ enableWorker: true });
+        hlsRef.current = hls;
+        hls.loadSource(channel.url);
+        hls.attachMedia(video);
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          if (disposed) return;
+          void video.play().catch(() => {});
+        });
+        hls.on(Hls.Events.ERROR, (_event, data) => {
+          if (!data.fatal) return;
+          log('[LP Web] live tv widget: fatal HLS error', {
+            channelId: channel.id,
+            type: data.type,
+            details: data.details,
+          });
+          // Do not switch early: the 5s watchdog handles both slow and fatal
+          // loads consistently (a transient error inside 5s may still recover).
+        });
+      } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+        video.src = channel.url;
+        void video.play().catch(() => {});
+      } else {
+        log('[LP Web] live tv widget: HLS is not supported in this browser');
+      }
+    } catch {
+      // The watchdog will move to the next channel.
+    }
+
+    return () => {
+      disposed = true;
+      if (watchdog) clearTimeout(watchdog);
+      video.removeEventListener('canplay', markReady);
+      video.removeEventListener('loadeddata', markReady);
+      video.removeEventListener('playing', markReady);
+      video.removeEventListener('error', onError);
+      if (hls) {
+        hls.destroy();
+        hlsRef.current = null;
+      }
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    };
+  }, [currentChannel, attempt]);
+
+  // Every mount (including language changes that remount the page) starts silent.
+  // The state itself is intentionally not persisted anywhere.
+  useEffect(() => () => {
+    mutedRef.current = true;
+  }, []);
+
+  if (!current || current.status === 'loading') {
+    return (
+      <DashboardWidgetShell
+        id="live-tv"
+        title={t('title.live_tv')}
+        titleHref={`/${l1.code}/${l2.code}/live-tv`}
+        icon={RadioTower}
+        bodyClassName="p-2"
+      >
+        <WidgetSkeleton variant="grid" />
+      </DashboardWidgetShell>
+    );
+  }
+
+  const watchHref = currentChannel
+    ? `/${l1.code}/${l2.code}/live-tv?tvgID=${currentChannel.id}`
+    : `/${l1.code}/${l2.code}/live-tv`;
+  const mutedLabel = muted ? t('action.unmute') : t('action.mute');
+
+  return (
+    <DashboardWidgetShell
+      id="live-tv"
+      title={t('title.live_tv')}
+      titleHref={watchHref}
+      icon={RadioTower}
+      headerActions={
+        <button
+          type="button"
+          aria-label={mutedLabel}
+          aria-pressed={muted}
+          title={mutedLabel}
+          onClick={() => setMuted((value) => !value)}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {muted ? (
+            <VolumeX aria-hidden="true" className="h-4 w-4" />
+          ) : (
+            <Volume2 aria-hidden="true" className="h-4 w-4" />
+          )}
+        </button>
+      }
+      bodyClassName="min-h-0"
+    >
+      {current.status === 'error' ? (
+        <WidgetErrorState onRetry={() => setRetryKey((key) => key + 1)} />
+      ) : channels.length === 0 || !currentChannel ? (
+        <WidgetMessage
+          icon={RadioTower}
+          message={t('msg.live_tv_unavailable', {
+            l2: languageName(l2.code, l1.code),
+          })}
+          action={{ label: t('title.live_tv'), href: `/${l1.code}/${l2.code}/live-tv` }}
+        />
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="relative aspect-video w-full shrink-0 overflow-hidden bg-muted">
+            <video
+              ref={videoRef}
+              className="h-full w-full object-cover"
+              muted={muted}
+              autoPlay
+              playsInline
+              preload="metadata"
+              aria-label={currentChannel.name}
+            />
+            {!ready && (
+              <div className="absolute inset-0 flex items-center justify-center bg-background/60">
+                <Loader2
+                  aria-hidden="true"
+                  className="h-5 w-5 animate-spin text-muted-foreground"
+                />
+              </div>
+            )}
+            <Link
+              href={watchHref}
+              className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-foreground/80 to-transparent px-2 pb-1 pt-4 text-[11px] font-medium text-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {currentChannel.name}
+            </Link>
+          </div>
+          <WidgetCarousel
+            items={channels}
+            stateKey={`live-tv:${l2Code}`}
+            ariaLabel={t('title.live_tv')}
+            minItemWidth={38}
+            maxItemsPerPage={8}
+            className="min-h-0 flex-1"
+            renderPage={(pageItems) => (
+              <div className="flex h-full min-h-0 items-center gap-1 px-6 py-1">
+                {pageItems.map((channel) => {
+                  const active = channel.id === currentChannel.id;
+                  const hasLogo = !!channel.logo && !logoErrors.has(channel.id);
+                  return (
+                    <button
+                      key={channel.id}
+                      type="button"
+                      aria-label={channel.name}
+                      aria-pressed={active}
+                      title={channel.name}
+                      onClick={() => setCurrentId(channel.id)}
+                      className={`flex h-11 min-w-0 flex-1 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                        active ? 'bg-primary/15 ring-1 ring-primary' : 'hover:bg-muted'
+                      }`}
+                    >
+                      {hasLogo ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={channel.logo ?? ''}
+                          alt=""
+                          loading="lazy"
+                          onError={() =>
+                            setLogoErrors((previous) => new Set(previous).add(channel.id))
+                          }
+                          className="h-7 w-10 object-contain"
+                        />
+                      ) : (
+                        <Monitor aria-hidden="true" className="h-5 w-5 text-muted-foreground" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          />
+        </div>
+      )}
+    </DashboardWidgetShell>
+  );
+}

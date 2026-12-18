@@ -1,6 +1,6 @@
 'use client';
 
-import { formatNumericLevel, primaryScale } from '@langplayer/shared';
+import { SCALES, formatNumericLevel, primaryScale } from '@langplayer/shared';
 import { levelBgClass } from '@/lib/level-colors';
 import { cn } from '@/lib/utils';
 
@@ -28,4 +28,20 @@ export function DashboardLevelBadge({
       {label}
     </span>
   );
+}
+
+/**
+ * Compact saved-word badge label: CEFR is lower-case without the scale prefix
+ * ("b1"), Chinese always uses the HSK 2025 scale ("HSK 3"), and other scales
+ * use their own compact label ("N4", "6.5").
+ */
+export function shortLevelLabel(level: number, l2Code: string): string {
+  const base = l2Code.split('-')[0]!.toLowerCase();
+  if (base === 'zh' || base === 'lzh') {
+    return `HSK ${SCALES.hsk_2025.labels[level] ?? level}`;
+  }
+  const scale = primaryScale(l2Code);
+  const short = formatNumericLevel(level, scale).short;
+  const label = short.includes(' ') ? short.slice(short.indexOf(' ') + 1) : short;
+  return scale === 'cefr' ? label.toLowerCase() : label;
 }

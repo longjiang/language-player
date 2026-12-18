@@ -19,6 +19,89 @@
   mobile does not point at a screen that does not exist yet. All other
   acceptance criteria are scoped to the web delivery.
 
+## Follow-up amendment — 2026-12-17
+
+The follow-up request changed several of the layouts and controls below. This
+amendment supersedes the older wording wherever the two differ.
+
+### Variable footprints and automatic fill
+
+- Each widget keeps a default footprint and may also accept larger footprints:
+
+| Widget | Default | Additional footprint |
+| --- | --- | --- |
+| Continue Watching | 2×1 | — |
+| Explore Media | 2×2 | 4×2 (eight 16:9 thumbnails per page) |
+| Playlists | 1×1 | 2×1 (two rows: 16:9 thumbnail left, title right) |
+| Liked Videos | 1×1 | 2×1 (same two-row layout as Playlists) |
+| Review | 1×1 | 2×1 (larger numbers and labels) |
+| Image Reader | 1×1 | 2×1 (two images per slide) |
+| Books | 2×1 | 2×2 (two rows of portrait covers) |
+| Web Reader | 2×1 | — |
+| TV Shows | 2×1 | — |
+| Live TV | 2×2 | — |
+| Channels | 2×1 | 2×2 (eight channels per page) |
+| Notes | 2×1 | 2×2 (four rows) |
+| AI Chat | 2×1 | 2×2 (four rows) |
+| Saved Words | 2×1 | 2×2 (twelve cards) |
+| Study Tools | 2×1 | — |
+
+- Auto-fill runs after the normal dense pack: while an allowed larger footprint
+  can be chosen without adding a grid row and reduces the number of empty
+  cells, the packer takes it. It tries **Explore Media first, then Books**, then
+  the remaining resizable widgets in catalogue order. Base packing order,
+  priority placement, reading order and deterministic selection are unchanged.
+- A widget never shrinks below its default because of auto-fill. A widget that
+  is off or unavailable is never a resize candidate.
+
+### New Live TV widget
+
+- **Live TV** is a 2×2 widget in the Media widget set and in Settings > Dashboard.
+  It plays the current live TV channel automatically and silently. Every mount
+  starts muted (`muted` and `defaultMuted` set before any source is attached);
+  the mute state is not persisted. The only way to hear sound is the explicit
+  header mute toggle, which is reset to muted on the next mount.
+- The header mute button uses localized Mute/Unmute labels. The header chevron
+  opens Live TV on the currently playing channel (`/live-tv?tvgID=<id>`).
+- If the selected channel has not reached playable state (`canplay` /
+  `loadeddata` / `playing`) within five seconds, the widget advances to the
+  next channel. The five-second grace window also applies to fatal HLS errors.
+- A channel-logo carousel sits under the 16:9 stream. Pressing a logo switches
+  the stream to that channel; the active channel is marked with text/ARIA
+  state as well as styling. Failed/missing logos use a fallback icon.
+- Channels come from the existing `/live-tv/channels` endpoint; no new backend.
+
+### Follow-up layout corrections
+
+- Carousel previous/next controls are visually half their previous size
+  (22px circles and 10px icons) with an invisible extension preserving the
+  44px hit target. Header "open full section" chevrons are half size (8px icon)
+  while their hit target stays 44px.
+- All video thumbnails keep the original 16:9 aspect ratio (Continue Watching,
+  Explore Media, TV Shows, Playlists, Liked Videos, and the Live TV stream).
+  Books use a portrait 2:3 cover; the 2×1 widget fits four or five covers per
+  page depending on the measured body, 2×2 fits two rows. Covers are ordered
+  most-recently-read first (never-read books follow by newest addition), and
+  every cover shows a small reading-progress bar at its bottom edge.
+- TV Shows hides any show with neither a poster nor a YouTube thumbnail, and
+  hides a tile whose images fail to load.
+- Review has no dots: large blue/red/green numbers on top, labels underneath,
+  the total due below a gap, and larger typography in the 2×1 footprint.
+- Saved Words cards put the word left and its level badge right, use short
+  labels (`b1`, `N4`, `HSK 3` using the HSK 2025 scale only), and show the total
+  saved-word count as a header badge instead of in the title.
+- Study Tools shows its level badge immediately next to the title (inline, not
+  right-aligned) and has a title icon. Playlists, Liked Videos and Review also
+  have title icons; their 1×1 title text is smaller to fit.
+- Channels show the avatar above the title with no border or background card,
+  four channels per slide (eight per 2×2 page), subscribed still first.
+- Web Reader widget: first row is the visited site, second row is the recent
+  search keywords. With no visited sites and no searches, the empty state is a
+  search bar using the normal URL/search placeholder, submitting through the
+  existing URL-vs-search reader input logic.
+- The Web Reader page search field has one clear control only: the custom clear
+  button remains; the browser's duplicate native search cancel is suppressed.
+
 ## Overview
 
 Add a dashboard for the current L1/L2 pair. It turns existing media, reading,

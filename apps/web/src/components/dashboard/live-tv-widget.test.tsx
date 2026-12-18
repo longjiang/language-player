@@ -1,0 +1,163 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+
+const state = vi.hoisted(() => ({
+  channels: [
+    { id: 1, name: 'Channel One', logo: 'https://img.test/one.png', url: 'https://stream.test/one.m3u8' },
+    { id: 2, name: 'Channel Two', logo: 'https://img.test/two.png', url: 'https://stream.test/two.m3u8' },
+    { id: 3, name: 'Channel Three', logo: null, url: 'https://stream.test/three.m3u8' },
+  ],
+  fetch: vi.fn(),
+}));
+
+vi.mock('hls.js', () => ({
+  default: class {
+    static isSupported = () => false;
+  },
+}));
+vi.mock('next/link', () => ({
+  default: ({
+    href,
+    children,
+    ...rest
+  }: { href: string; children?: React.ReactNode } & Record<string, unknown>) => (
+    <a href={href} {...rest}>{children}</a>
+  ),
+}));
+vi.mock('@/providers/language-provider', () => ({
+  useLanguage: () => ({
+    l1: { code: 'en', name: 'English', direction: 'ltr' },
+    l2: { code: 'ja', name: 'Japanese' },
+  }),
+}));
+vi.mock('@/hooks/use-t', () => ({
+  useT: () => (key: string, values?: Record<string, unknown>) =>
+    values ? `${key}:${JSON.stringify(values)}` : key,
+}));
+vi.mock('@/lib/logger', () => ({ log: vi.fn() }));
+vi.mock('@/lib/api-url', () => ({ PYTHON_API_URL: 'http://api.test' }));
+
+import { LiveTvWidget } from './live-tv-widget';
+import { resetDashboardCarouselMemory } from './widget-carousel';
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.useRealTimers();
+  resetDashboardCarouselMemory();
+  state.fetch.mockImplementation(async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ channels: state.channels }),
+  }));
+  vi.stubGlobal('fetch', state.fetch);
+  Object.defineProperty(HTMLMediaElement.prototype, 'play', {
+    configurable: true,
+    value: vi.fn().mockResolvedValue(undefined),
+  });
+  Object.defineProperty(HTMLMediaElement.prototype, 'pause', {
+    configurable: true,
+    value: vi.fn(),
+  });
+  Object.defineProperty(HTMLMediaElement.prototype, 'load', {
+    configurable: true,
+    value: vi.fn(),
+  });
+  Object.defineProperty(HTMLMediaElement.prototype, 'canPlayType', {
+    configurable: true,
+    value: vi.fn(() => 'maybe'),
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+function headerLinks(): string[] {
+  return [...document.querySelectorAll('[data-dashboard-widget="live-tv"] a[href*="live-tv"]')]
+    .map((link) => link.getAttribute('href') ?? '');
+}
+
+describe('LiveTvWidget (SPEC-146 follow-up)', () => {
+  it('starts muted, links the header to the currently playing channel, and switches via a logo', async () => {
+    const { container } = render(<LiveTvWidget />);
+    await screen.findByRole('button', { name: 'Channel Two' });
+
+    const video = container.querySelector('video') as HTMLVideoElement;
+    expect(video.muted).toBe(true);
+    expect(video.defaultMuted).toBe(true);
+    expect(headerLinks().every((href) => href.endsWith('?tvgID=1'))).toBe(true);
+
+    const mute = screen.getByRole('button', { name: 'action.unmute' });
+    expect(mute.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(mute);
+    expect(screen.getByRole('button', { name: 'action.mute' }).getAttribute('aria-pressed')).toBe('false');
+    expect(video.muted).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Channel Two' }));
+    expect(headerLinks().every((href) => href.endsWith('?tvgID=2'))).toBe(true);
+    expect(screen.getByRole('button', { name: 'Channel Two' }).getAttribute('aria-pressed')).toBe('true');
+    // The explicitly chosen channel keeps the unmuted state.
+    expect(video.muted).toBe(false);
+  });
+
+  it('resets mute to on when the widget is mounted again', async () => {
+    const { container, unmount } = render(<LiveTvWidget />);
+    await screen.findByRole('button', { name: 'Channel Two' });
+    fireEvent.click(screen.getByRole('button', { name: 'action.unmute' }));
+    expect((container.querySelector('video') as HTMLVideoElement).muted).toBe(false);
+
+    unmount();
+    resetDashboardCarouselMemory();
+    const second = render(<LiveTvWidget />);
+    await screen.findByRole('button', { name: 'Channel Two' });
+    expect((second.container.querySelector('video') as HTMLVideoElement).muted).toBe(true);
+    expect(screen.getByRole('button', { name: 'action.unmute' })).toBeTruthy();
+  });
+
+  it('auto-switches to the next channel after five seconds without a playable event', async () => {
+    vi.useFakeTimers();
+    render(<LiveTvWidget />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(headerLinks().every((href) => href.endsWith('?tvgID=1'))).toBe(true);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4999);
+    });
+    expect(headerLinks().every((href) => href.endsWith('?tvgID=1'))).toBe(true);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(headerLinks().every((href) => href.endsWith('?tvgID=2'))).toBe(true);
+  });
+
+  it('does not switch after five seconds once canplay has fired', async () => {
+    vi.useFakeTimers();
+    const { container } = render(<LiveTvWidget />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    const video = container.querySelector('video') as HTMLVideoElement;
+    await act(async () => {
+      video.dispatchEvent(new Event('canplay'));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+    expect(headerLinks().every((href) => href.endsWith('?tvgID=1'))).toBe(true);
+  });
+
+  it('shows an error with retry rather than an empty widget when the channel list fails', async () => {
+    state.fetch.mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) });
+    render(<LiveTvWidget />);
+    expect(await screen.findByText('dashboard.load_failed')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Channel Two' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'action.retry' }));
+    expect(await screen.findByRole('button', { name: 'Channel Two' })).toBeTruthy();
+  });
+});

@@ -15,9 +15,10 @@ import { LayoutDashboard } from 'lucide-react';
 import {
   dashboardColumnsForWidth,
   enabledDashboardWidgets,
-  packDashboard,
+  packDashboardAuto,
   type DashboardPlacement,
   type DashboardWidgetId,
+  type DashboardWidgetSize,
 } from '@langplayer/shared';
 import { useLanguage } from '@/providers/language-provider';
 import { useSettingsContext } from '@/providers/settings-provider';
@@ -36,6 +37,7 @@ import { ImageReaderWidget } from '@/components/dashboard/image-reader-widget';
 import { BooksWidget } from '@/components/dashboard/books-widget';
 import { WebReaderWidget } from '@/components/dashboard/web-reader-widget';
 import { TvShowsWidget } from '@/components/dashboard/tv-shows-widget';
+import { LiveTvWidget } from '@/components/dashboard/live-tv-widget';
 import { ChannelsWidget } from '@/components/dashboard/channels-widget';
 import { NotesWidget } from '@/components/dashboard/notes-widget';
 import { AiChatWidget } from '@/components/dashboard/ai-chat-widget';
@@ -71,7 +73,7 @@ interface GridMetrics {
  *
  * Column count comes from the same breakpoints as the video grid (2/4/6/8);
  * the cell side is `(grid width − horizontal gaps) / columns`, and each widget
- * receives its fixed span from the shared deterministic packer. Spanning
+ * receives its chosen span from the shared deterministic auto-fill packer. Spanning
  * `rows` square rows plus the gaps keeps a 2×2 widget square and a 2×1 widget
  * half as tall as it is wide.
  */
@@ -136,7 +138,10 @@ function DashboardGrid({
             gridRow: `${placement.row + 1} / span ${placement.rows}`,
           }}
         >
-          {renderWidget(placement.id, refreshToken, profileLevel)}
+          {renderWidget(placement.id, refreshToken, profileLevel, {
+            cols: placement.cols,
+            rows: placement.rows,
+          })}
         </div>
       ))}
     </div>
@@ -147,8 +152,9 @@ function renderWidget(
   id: DashboardWidgetId,
   refreshToken: number,
   profileLevel: number | undefined,
+  size: DashboardWidgetSize,
 ) {
-  const shared = { refreshToken, profileLevel };
+  const shared = { refreshToken, profileLevel, size };
   switch (id) {
     case 'continue-watching':
       return <ContinueWatchingWidget {...shared} />;
@@ -168,6 +174,8 @@ function renderWidget(
       return <WebReaderWidget {...shared} />;
     case 'tv-shows':
       return <TvShowsWidget {...shared} />;
+    case 'live-tv':
+      return <LiveTvWidget {...shared} />;
     case 'channels':
       return <ChannelsWidget {...shared} />;
     case 'notes':
@@ -223,13 +231,13 @@ export default function DashboardPage() {
   const ready = settingsLoaded && cloudHydrated;
   const placements = useMemo(
     () =>
-      packDashboard({
+      packDashboardAuto({
         columns,
         enabled: enabledDashboardWidgets(dashboard),
       }),
     [columns, dashboard],
   );
-  const pendingPlacements = useMemo(() => packDashboard({ columns }), [columns]);
+  const pendingPlacements = useMemo(() => packDashboardAuto({ columns }), [columns]);
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-8">

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { BookMarked, BookText, Gauge, Route, type LucideIcon } from 'lucide-react';
+import { BookMarked, BookText, Gauge, GraduationCap, Route, type LucideIcon } from 'lucide-react';
 import { hasTextbookForL2 } from '@langplayer/textbooks';
 import { navGroupsFor, type NavRouteId } from '@langplayer/shared';
 import { useLanguage } from '@/providers/language-provider';
@@ -9,6 +9,7 @@ import { useT } from '@/hooks/use-t';
 import { baseCode } from '@/lib/language-data';
 import { DashboardWidgetShell } from './widget-shell';
 import { DashboardLevelBadge } from './level-badge';
+import type { DashboardWidgetProps } from './widget-types';
 
 const SHORTCUT_ORDER: NavRouteId[] = ['dictionary', 'word-list', 'learning-path', 'level-test'];
 const SHORTCUT_ICONS: Partial<Record<NavRouteId, LucideIcon>> = {
@@ -25,10 +26,7 @@ const SHORTCUT_ICONS: Partial<Record<NavRouteId, LucideIcon>> = {
  */
 export function StudyToolsWidget({
   profileLevel,
-}: {
-  refreshToken?: number;
-  profileLevel?: number;
-}) {
+}: DashboardWidgetProps) {
   const { l1, l2 } = useLanguage();
   const t = useT();
   const l2Code = baseCode(l2.code);
@@ -48,8 +46,10 @@ export function StudyToolsWidget({
     <DashboardWidgetShell
       id="study-tools"
       title={t('title.study_tools')}
+      icon={GraduationCap}
       showChevron={false}
       badge={<DashboardLevelBadge level={profileLevel} l2Code={l2Code} />}
+      badgeInline
       bodyClassName="px-1.5 pb-1.5"
     >
       <div className="grid min-h-0 flex-1 grid-cols-4 gap-1">

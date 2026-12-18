@@ -11,6 +11,7 @@ import { PYTHON_API_URL } from '@/lib/api-url';
 import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
 import { WidgetErrorState, WidgetMessage, WidgetSkeleton } from './widget-state';
+import type { DashboardWidgetProps } from './widget-types';
 
 interface ChannelRow {
   id?: string | number;
@@ -25,14 +26,20 @@ interface ChannelState {
   items: ChannelRow[];
 }
 
-/** Channels — subscribed first with a checkmark badge, then directory order. */
-export function ChannelsWidget({ refreshToken = 0 }: { refreshToken?: number; profileLevel?: number }) {
+/**
+ * Channels — subscribed first with a checkmark badge, then directory order.
+ * Four avatar-over-name channels per slide (eight in the 2×2 variant), with no
+ * card border or background around each channel (SPEC-146 follow-up).
+ */
+export function ChannelsWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
   const { l1, l2 } = useLanguage();
   const t = useT();
   const l2Code = baseCode(l2.code);
   const { subscribed, refresh: refreshPreferences } = useChannelPreferences();
   const [state, setState] = useState<ChannelState | null>(null);
   const [retryKey, setRetryKey] = useState(0);
+  const tall = size?.rows === 2;
+  const perPage = tall ? 8 : 4;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -105,15 +112,19 @@ export function ChannelsWidget({ refreshToken = 0 }: { refreshToken?: number; pr
           items={sortedChannels}
           stateKey={`channels:${l2Code}`}
           ariaLabel={t('title.channels')}
-          minItemWidth={104}
-          maxItemsPerPage={3}
+          itemsPerPage={perPage}
           renderPage={(pageItems) => (
-            <div className="flex h-full min-h-0 gap-1.5 p-1">
+            <div
+              className={`grid h-full min-h-0 grid-cols-4 gap-x-1 gap-y-1 p-1 ${
+                tall ? 'grid-rows-2' : 'grid-rows-1'
+              }`}
+            >
               {pageItems.map((channel) => (
                 <ChannelTile
                   key={channel.channel_id}
                   channel={channel}
                   subscribed={subscribed.includes(channel.channel_id)}
+                  tall={tall}
                   href={`/${l1.code}/${l2.code}/channel/${encodeURIComponent(channel.channel_id)}`}
                 />
               ))}
@@ -128,10 +139,12 @@ export function ChannelsWidget({ refreshToken = 0 }: { refreshToken?: number; pr
 function ChannelTile({
   channel,
   subscribed,
+  tall,
   href,
 }: {
   channel: ChannelRow;
   subscribed: boolean;
+  tall: boolean;
   href: string;
 }) {
   const t = useT();
@@ -145,25 +158,31 @@ function ChannelTile({
       href={href}
       aria-label={subscribed ? `${name} — ${t('title.subscribed')}` : name}
       title={name}
-      className="group/tile relative flex min-h-0 min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-lg border border-border/70 bg-muted/30 p-2 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group/channel flex min-h-0 min-w-0 flex-col items-center justify-center gap-1 rounded-md px-1 py-1 text-center transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={avatar}
-        alt=""
-        loading="lazy"
-        onError={() => setAvatarFailed(true)}
-        className="h-9 w-9 shrink-0 rounded-full object-cover"
-      />
-      <span className="line-clamp-2 min-w-0 flex-1 text-xs font-medium leading-snug">
+      <span
+        className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted ${
+          tall ? 'h-12 w-12' : 'h-10 w-10'
+        }`}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={avatar}
+          alt=""
+          loading="lazy"
+          onError={() => setAvatarFailed(true)}
+          className="h-full w-full object-cover"
+        />
+        {subscribed && (
+          <span className="absolute -end-0.5 -bottom-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-card bg-primary text-primary-foreground">
+            <Check aria-hidden="true" className="h-2.5 w-2.5" />
+            <span className="sr-only">{t('title.subscribed')}</span>
+          </span>
+        )}
+      </span>
+      <span className="line-clamp-2 max-w-full break-words text-[10px] font-medium leading-tight">
         {name}
       </span>
-      {subscribed && (
-        <span className="absolute end-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
-          <Check aria-hidden="true" className="h-3 w-3" />
-          <span className="sr-only">{t('title.subscribed')}</span>
-        </span>
-      )}
     </Link>
   );
 }

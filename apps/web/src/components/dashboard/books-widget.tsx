@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
@@ -18,6 +18,7 @@ import { logwarn } from '@/lib/logger';
 import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
 import { WidgetSignInState, WidgetSkeleton } from './widget-state';
+import type { DashboardWidgetProps } from './widget-types';
 
 interface BookCard {
   key: string;
@@ -26,7 +27,10 @@ interface BookCard {
   coverUrl?: string | null;
   coverFileId?: string | null;
   progressPct: number | null;
-  sortAt: number;
+  /** Unix ms of last reading open; 0 means never read. */
+  lastReadAt: number;
+  /** Tie-breaker for books that have never been read. */
+  addedAt: number;
 }
 
 function sameLanguage(code: string | null | undefined, active: string): boolean {
@@ -39,12 +43,36 @@ function formatProgress(readChars: number, totalChars: number): number | null {
   return Math.max(0, Math.min(100, Math.round((readChars / totalChars) * 100)));
 }
 
+const BOOK_GAP = 8;
+const BOOK_MAX_COLUMNS = 5;
+
 /**
- * Books — up to three covers per page, most recently opened first, with
- * reading-progress bars; the empty state is a real drop zone + Upload using
- * the existing EPUB upload/shelf flow (SPEC-146).
+ * Portrait cover columns that fit the measured body. A cover is 2:3; when
+ * two rows are allowed (2×2), both rows must fit too. The result is 4 or 5
+ * columns in practice (SPEC-146 follow-up), capped at 5.
  */
-export function BooksWidget({ refreshToken = 0 }: { refreshToken?: number; profileLevel?: number }) {
+function booksColumns(width: number, height: number, rows: number): number {
+  if (width <= 0 || height <= 0) return BOOK_MAX_COLUMNS;
+  const availableWidth = width - 12; // p-1.5 grid wrapper
+  const availableHeight = height - 12;
+  // Find the fewest (therefore largest) covers that fit both dimensions. This
+  // makes a 2×1 row show 4 or 5 covers depending on the available cell size,
+  // and gives the 2×2 variant two rows of large portrait covers.
+  for (let columns = 1; columns <= BOOK_MAX_COLUMNS; columns += 1) {
+    const tileWidth = (availableWidth - BOOK_GAP * (columns - 1)) / columns;
+    if (tileWidth <= 0) continue;
+    const tileHeight = tileWidth * 1.5;
+    if (tileHeight * rows + BOOK_GAP * (rows - 1) <= availableHeight) return columns;
+  }
+  return BOOK_MAX_COLUMNS;
+}
+
+/**
+ * Books — portrait covers, most recently read first, each with a small
+ * reading-progress bar at the bottom. 2×1 fits one row of covers (four or
+ * five depending on width/height); 2×2 fits two rows (SPEC-146 follow-up).
+ */
+export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
   const { l1, l2 } = useLanguage();
   const t = useT();
   const router = useRouter();
@@ -59,6 +87,12 @@ export function BooksWidget({ refreshToken = 0 }: { refreshToken?: number; profi
   const [shelfWaitExpired, setShelfWaitExpired] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const gridBoxRef = useRef<HTMLDivElement>(null);
+  const [gridBox, setGridBox] = useState({ width: 0, height: 0 });
+  const rows = size?.rows === 2 ? 2 : 1;
+
+  const columns = booksColumns(gridBox.width, gridBox.height, rows);
+  const booksPerPage = columns * rows;
 
   useEffect(() => {
     let cancelled = false;
@@ -95,7 +129,8 @@ export function BooksWidget({ refreshToken = 0 }: { refreshToken?: number; profi
         coverUrl: book.coverUrl,
         coverFileId: shelfRow?.coverFileId ?? null,
         progressPct: formatProgress(book.readChars, book.totalChars),
-        sortAt: book.lastReadAt || book.addedAt || 0,
+        lastReadAt: book.lastReadAt || 0,
+        addedAt: book.addedAt || 0,
       };
     });
     const remotes: BookCard[] = shelf.items
@@ -109,10 +144,33 @@ export function BooksWidget({ refreshToken = 0 }: { refreshToken?: number; profi
         title: item.title || t('title.books'),
         coverFileId: item.coverFileId ?? null,
         progressPct: null,
-        sortAt: item.lastOpenedAt ?? item.addedAt ?? 0,
+        lastReadAt: item.lastOpenedAt ?? 0,
+        addedAt: item.addedAt ?? 0,
       }));
-    return [...locals, ...remotes].sort((a, b) => b.sortAt - a.sortAt).slice(0, 30);
+    // Most recently READ first; never-read books follow (newest additions
+    // first). Remote rows without lastOpenedAt must not outrank a book that
+    // was actually opened simply because it was uploaded more recently.
+    return [...locals, ...remotes]
+      .sort((a, b) => (b.lastReadAt - a.lastReadAt) || (b.addedAt - a.addedAt))
+      .slice(0, 30);
   }, [l2Code, localBooks, shelf.items, t]);
+
+  useEffect(() => {
+    const el = gridBoxRef.current;
+    if (!el) return;
+    const measure = () => {
+      const rect = el.getBoundingClientRect();
+      setGridBox({ width: rect.width, height: rect.height });
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure);
+      return () => window.removeEventListener('resize', measure);
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [size?.rows, ready, cards.length]);
 
   const handleFilesProcessed = useCallback(async ({ files, failures }: EpubUploadResult) => {
     setUploadError(null);
@@ -217,19 +275,26 @@ export function BooksWidget({ refreshToken = 0 }: { refreshToken?: number; profi
           />
         </div>
       ) : (
-        <WidgetCarousel
-          items={cards}
-          stateKey={`books:${l2Code}`}
-          ariaLabel={t('title.books')}
-          itemsPerPage={3}
-          renderPage={(pageItems) => (
-            <div className="grid h-full min-h-0 grid-cols-3 gap-2 p-1">
-              {pageItems.map((card) => (
-                <BookTile key={card.key} card={card} shelfHref={shelfHref} />
-              ))}
-            </div>
-          )}
-        />
+        <div ref={gridBoxRef} className="flex min-h-0 flex-1 flex-col">
+          <WidgetCarousel
+            items={cards}
+            stateKey={`books:${l2Code}`}
+            ariaLabel={t('title.books')}
+            itemsPerPage={booksPerPage}
+            renderPage={(pageItems) => (
+              <div className="flex h-full min-h-0 items-center justify-center p-1.5">
+                <div
+                  className="grid w-full gap-2"
+                  style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+                >
+                  {pageItems.map((card) => (
+                    <BookTile key={card.key} card={card} shelfHref={shelfHref} />
+                  ))}
+                </div>
+              </div>
+            )}
+          />
+        </div>
       )}
     </DashboardWidgetShell>
   );
@@ -237,6 +302,7 @@ export function BooksWidget({ refreshToken = 0 }: { refreshToken?: number; profi
 
 function BookTile({ card, shelfHref }: { card: BookCard; shelfHref: string }) {
   const t = useT();
+  const pct = card.progressPct ?? 0;
   return (
     <Link
       href={shelfHref}
@@ -249,24 +315,22 @@ function BookTile({ card, shelfHref }: { card: BookCard; shelfHref: string }) {
           window.sessionStorage.removeItem('lp:epub:closed');
         } catch { /* private mode */ }
       }}
-      className="group/tile relative flex min-h-0 min-w-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group/tile relative aspect-[2/3] w-full overflow-hidden rounded-md border border-border bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <BookCover coverUrl={card.coverUrl} coverFileId={card.coverFileId} title={card.title} />
       <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-foreground/85 to-transparent px-1 pb-1 pt-4 text-[10px] font-medium leading-tight text-background opacity-0 transition-opacity group-hover/tile:opacity-100 group-focus-visible/tile:opacity-100">
         {card.title}
       </span>
-      {card.progressPct != null && (
-        <span
-          role="progressbar"
-          aria-label={t('dashboard.reading_progress', { pct: card.progressPct })}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={card.progressPct}
-          className="absolute inset-x-0 bottom-0 h-1 bg-foreground/40"
-        >
-          <span className="block h-full bg-primary" style={{ width: `${card.progressPct}%` }} />
-        </span>
-      )}
+      <span
+        role="progressbar"
+        aria-label={t('dashboard.reading_progress', { pct })}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+        className="absolute inset-x-0 bottom-0 h-1 bg-foreground/30"
+      >
+        <span className="block h-full bg-primary" style={{ width: `${pct}%` }} />
+      </span>
     </Link>
   );
 }

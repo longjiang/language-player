@@ -14,6 +14,8 @@ import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
 import { WidgetErrorState, WidgetMessage, WidgetSkeleton } from './widget-state';
 import { DashboardLevelBadge } from './level-badge';
+import { cn } from '@/lib/utils';
+import type { DashboardWidgetProps } from './widget-types';
 
 /**
  * Explore Media — four recommendation thumbnails per page from the exact same
@@ -23,14 +25,13 @@ import { DashboardLevelBadge } from './level-badge';
 export function ExploreMediaWidget({
   refreshToken = 0,
   profileLevel,
-}: {
-  refreshToken?: number;
-  profileLevel?: number;
-}) {
+  size,
+}: DashboardWidgetProps) {
   const { l1, l2 } = useLanguage();
   const t = useT();
   const { getL2, loaded: settingsLoaded } = useSettingsContext();
   const l2Code = baseCode(l2.code);
+  const wide = size?.cols === 4;
   const explore = getL2(l2Code).content.explore;
   const { level, kids } = resolveExploreSelection(explore.selection, profileLevel);
   const feedFilters = exploreFeedFilters(explore);
@@ -79,9 +80,15 @@ export function ExploreMediaWidget({
           items={videos}
           stateKey={`explore-media:${l2Code}`}
           ariaLabel={t('title.explore_media')}
-          itemsPerPage={4}
+          itemsPerPage={wide ? 8 : 4}
           renderPage={(pageItems) => (
-            <div className="grid h-full min-h-0 grid-cols-2 grid-rows-2 gap-2 p-1.5">
+            <div className="flex h-full min-h-0 items-center justify-center p-1.5">
+              <div
+                className={cn(
+                  'grid w-full gap-2',
+                  wide ? 'grid-cols-4' : 'grid-cols-2',
+                )}
+              >
               {pageItems.map((video) => {
                 const title = video.title ?? t('label.untitled_video');
                 return (
@@ -90,7 +97,7 @@ export function ExploreMediaWidget({
                     href={`/${l1.code}/${l2.code}/watch/${video.youtube_id}`}
                     aria-label={title}
                     title={title}
-                    className="group/tile relative min-h-0 min-w-0 overflow-hidden rounded-lg bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="group/tile relative aspect-video min-h-0 min-w-0 overflow-hidden rounded-lg bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -108,6 +115,7 @@ export function ExploreMediaWidget({
                   </Link>
                 );
               })}
+              </div>
             </div>
           )}
         />

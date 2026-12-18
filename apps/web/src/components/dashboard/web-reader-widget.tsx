@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Globe, Search } from 'lucide-react';
 import { visitedSitesKey } from '@langplayer/shared';
+import { readerInput } from '@langplayer/shared';
 import { useLanguage } from '@/providers/language-provider';
 import { useT } from '@/hooks/use-t';
 import { baseCode } from '@/lib/language-data';
@@ -16,14 +18,15 @@ import {
 } from '@/lib/web-reader-widget-data';
 import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
-import { WidgetMessage, WidgetSkeleton } from './widget-state';
+import { WidgetSkeleton } from './widget-state';
+import type { DashboardWidgetProps } from './widget-types';
 
 /**
  * Web Reader — the latest visited page for this L2 plus up to two recent
  * searches. Both lists stay device-local (SPEC-145); side arrows page through
  * older visited pages while the chips stay fixed.
  */
-export function WebReaderWidget({ refreshToken = 0 }: { refreshToken?: number; profileLevel?: number }) {
+export function WebReaderWidget({ refreshToken = 0 }: DashboardWidgetProps) {
   const { l1, l2 } = useLanguage();
   const t = useT();
   const l2Code = baseCode(l2.code);
@@ -66,11 +69,7 @@ export function WebReaderWidget({ refreshToken = 0 }: { refreshToken?: number; p
       {!current ? (
         <WidgetSkeleton variant="lines" />
       ) : sites.length === 0 && searches.length === 0 ? (
-        <WidgetMessage
-          icon={Globe}
-          message={t('msg.no_visited_sites')}
-          action={{ label: t('action.enter_url_or_search'), href: inputHref }}
-        />
+        <WebReaderSearchForm />
       ) : sites.length === 0 ? (
         <WebReaderBody
           sites={[]}
@@ -84,13 +83,12 @@ export function WebReaderWidget({ refreshToken = 0 }: { refreshToken?: number; p
           stateKey={`web-reader:${l2Code}`}
           ariaLabel={t('title.web_reader')}
           itemsPerPage={1}
-          renderPage={(pageItems, pageIndex) => (
+          renderPage={(pageItems) => (
             <WebReaderBody
               sites={pageItems}
               searches={searches}
               readerHref={readerHref}
               inputHref={inputHref}
-              pageIndex={pageIndex}
             />
           )}
         />
@@ -99,30 +97,79 @@ export function WebReaderWidget({ refreshToken = 0 }: { refreshToken?: number; p
   );
 }
 
+/** The empty widget is just the familiar URL/search field (SPEC-146 follow-up). */
+function WebReaderSearchForm() {
+  const { l1, l2 } = useLanguage();
+  const t = useT();
+  const router = useRouter();
+  const [value, setValue] = useState('');
+  const readerHref = `/${l1.code}/${l2.code}/web-reader`;
+  const placeholder = t('placeholder.paste_url', {
+    l2: t(`lang.${l2.code}`),
+  });
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const parsed = readerInput(value);
+    if (parsed.kind === 'empty') return;
+    if (parsed.kind === 'url') {
+      router.push(`${readerHref}?url=${encodeURIComponent(parsed.url)}`);
+      return;
+    }
+    if (parsed.kind === 'query') {
+      router.push(`${readerHref}?q=${encodeURIComponent(parsed.query)}`);
+      return;
+    }
+    router.push(`${readerHref}?focus=1`);
+  }
+
+  return (
+    <form
+      onSubmit={submit}
+      className="flex h-full min-h-0 flex-1 items-center px-2.5 pb-2"
+      role="search"
+    >
+      <div className="relative w-full">
+        <Search
+          aria-hidden="true"
+          className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+        />
+        <input
+          type="text"
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          aria-label={t('action.enter_url_or_search')}
+          placeholder={placeholder}
+          autoComplete="off"
+          className="h-9 w-full rounded-lg border border-border bg-background ps-8 pe-2.5 text-xs outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-primary"
+        />
+      </div>
+    </form>
+  );
+}
+
 function WebReaderBody({
   sites,
   searches,
   readerHref,
   inputHref,
-  pageIndex = 0,
 }: {
   sites: readonly WebReaderVisitedSite[];
   searches: string[];
   readerHref: string;
   inputHref: string;
-  pageIndex?: number;
 }) {
   const t = useT();
-  const site = sites[pageIndex];
+  const site = sites[0];
   return (
-    <div className="flex h-full min-h-0 gap-2 px-2 pb-2 pt-0.5">
-      <div className={`flex min-h-0 ${searches.length > 0 ? 'w-3/5' : 'w-full'} flex-col justify-center`}>
+    <div className="flex h-full min-h-0 flex-col justify-center gap-1.5 px-2 pb-2 pt-0.5">
+      <div className="flex min-h-0 flex-1 items-center">
         {site ? (
           <VisitedSiteTile site={site} readerHref={readerHref} />
         ) : (
           <Link
             href={inputHref}
-            className="flex min-h-11 items-center gap-2 rounded-lg border border-dashed border-border px-2 text-xs text-muted-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-dashed border-border px-2 text-xs text-muted-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Search aria-hidden="true" className="h-4 w-4 shrink-0" />
             <span className="line-clamp-2">{t('action.enter_url_or_search')}</span>
@@ -130,13 +177,13 @@ function WebReaderBody({
         )}
       </div>
       {searches.length > 0 && (
-        <div className="flex min-w-0 flex-1 flex-col justify-center gap-1.5">
+        <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-1.5 overflow-hidden">
           {searches.map((query) => (
             <Link
               key={query}
               href={`${readerHref}?q=${encodeURIComponent(query)}`}
               title={query}
-              className="flex min-h-8 min-w-0 items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-h-6 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Search aria-hidden="true" className="h-3 w-3 shrink-0" />
               <span className="truncate">{query}</span>

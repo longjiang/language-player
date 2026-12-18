@@ -21,25 +21,19 @@ import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
 import { WidgetErrorState, WidgetMessage, WidgetSignInState, WidgetSkeleton } from './widget-state';
 import { useScopedResource } from './notes-ai-widgets/use-scoped-resource';
+import type { DashboardWidgetProps } from './widget-types';
 
 /**
  * A 2×1 body fits two compact title+subtitle rows at every dashboard
  * breakpoint (the fitted page size is height-bound), so each carousel page
  * holds two conversations; the controls appear only when there is more.
  */
-const CONVERSATIONS_PER_PAGE = 2;
-
-interface AiChatWidgetProps {
-  refreshToken?: number;
-  profileLevel?: number;
-}
-
 /**
  * AI Chat — recent conversations, most recently updated first, with a short
  * subtitle (SPEC-146). Signed-out learners get sign-in, signed-in non-Pro
  * learners get the upgrade path, and only Pro loads conversation data.
  */
-export function AiChatWidget({ refreshToken = 0 }: AiChatWidgetProps) {
+export function AiChatWidget({ refreshToken = 0, size }: DashboardWidgetProps) {
   const { l1, l2 } = useLanguage();
   const t = useT();
   const router = useRouter();
@@ -58,6 +52,7 @@ export function AiChatWidget({ refreshToken = 0 }: AiChatWidgetProps) {
 
   const chatHref = `/${l1.code}/${l2.code}/ai-chat`;
   const signInCallback = pathname ?? `/${l1.code}/${l2.code}/dashboard`;
+  const conversationsPerPage = size?.rows === 2 ? 4 : 2;
 
   const loadConversations = useCallback(async (): Promise<AiChatConversation[]> => {
     const response = await listAiChatConversations(l2.code);
@@ -116,12 +111,12 @@ export function AiChatWidget({ refreshToken = 0 }: AiChatWidgetProps) {
           ariaLabel={t('title.ai_chat')}
           minItemWidth={150}
           maxItemsPerPage={3}
-          itemsPerPage={CONVERSATIONS_PER_PAGE}
+          itemsPerPage={conversationsPerPage}
           renderPage={(pageItems) => (
             <div
               className={cn(
                 'flex min-h-0 flex-1 flex-col gap-1 py-1',
-                items.length > CONVERSATIONS_PER_PAGE ? 'ps-12 pe-12' : 'ps-2 pe-2',
+                items.length > conversationsPerPage ? 'ps-12 pe-12' : 'ps-2 pe-2',
               )}
             >
               {pageItems.map((conversation) => (

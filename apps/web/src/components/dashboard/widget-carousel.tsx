@@ -216,7 +216,7 @@ export function WidgetCarousel<T>({
   if (items.length === 0) return null;
 
   const controlBase =
-    'absolute top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-background/90 text-foreground shadow-md backdrop-blur-sm transition-opacity hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:text-muted-foreground disabled:hover:bg-background/90';
+    'absolute top-1/2 z-20 flex h-[22px] w-[22px] -translate-y-1/2 items-center justify-center rounded-full border border-border bg-background/90 text-foreground shadow-md backdrop-blur-sm transition-opacity hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:text-muted-foreground disabled:hover:bg-background/90 after:absolute after:-inset-3 after:content-[""]';
   const controlVisibility =
     'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100';
 
@@ -252,7 +252,7 @@ export function WidgetCarousel<T>({
             onClick={() => goTo(safePage - 1)}
             className={cn(controlBase, controlVisibility, 'start-1')}
           >
-            <ChevronLeft aria-hidden="true" className="h-5 w-5 rtl:rotate-180" />
+            <ChevronLeft aria-hidden="true" className="h-2.5 w-2.5 rtl:rotate-180" />
           </button>
           <button
             type="button"
@@ -262,7 +262,7 @@ export function WidgetCarousel<T>({
             onClick={() => goTo(safePage + 1)}
             className={cn(controlBase, controlVisibility, 'end-1')}
           >
-            <ChevronRight aria-hidden="true" className="h-5 w-5 rtl:rotate-180" />
+            <ChevronRight aria-hidden="true" className="h-2.5 w-2.5 rtl:rotate-180" />
           </button>
           <p className="sr-only" role="status" aria-live="polite">
             {t('dashboard.carousel_status', {

@@ -17,6 +17,12 @@ interface DashboardWidgetShellProps {
   icon?: LucideIcon;
   /** Optional level badge next to the title (Explore Media, Study Tools). */
   badge?: ReactNode;
+  /** Put the badge directly after the title text instead of at the right edge. */
+  badgeInline?: boolean;
+  /** Smaller title/icon for the 1×1 variant (Playlists, Liked Videos, Review). */
+  compact?: boolean;
+  /** Extra header buttons (e.g. Live TV's mute toggle), placed before the chevron. */
+  headerActions?: ReactNode;
   className?: string;
   bodyClassName?: string;
   children: ReactNode;
@@ -35,6 +41,9 @@ export function DashboardWidgetShell({
   hideHeading = false,
   icon: Icon,
   badge,
+  badgeInline = false,
+  compact = false,
+  headerActions,
   className,
   bodyClassName,
   children,
@@ -56,33 +65,65 @@ export function DashboardWidgetShell({
           {title}
         </h2>
       ) : (
-        <div className="flex h-11 shrink-0 items-center gap-1.5 ps-3 pe-0.5">
+        <div
+          className={cn(
+            'flex h-11 shrink-0 items-center',
+            compact ? 'gap-1 ps-2 pe-0.5' : 'gap-1.5 ps-3 pe-0.5',
+          )}
+        >
           {Icon && (
             <Icon
               aria-hidden="true"
-              className="hidden h-4 w-4 shrink-0 text-primary sm:block"
+              className={cn(
+                'shrink-0 text-primary',
+                compact ? 'h-3.5 w-3.5' : 'h-4 w-4',
+              )}
             />
           )}
-          <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
-            {titleHref ? (
-              <Link
-                href={titleHref}
-                className="rounded-sm hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          {(() => {
+            const heading = (
+              <h2
+                className={cn(
+                  'min-w-0 truncate font-semibold text-foreground',
+                  badgeInline ? 'shrink' : 'flex-1',
+                  compact ? 'text-[11px]' : 'text-sm',
+                )}
               >
-                {title}
-              </Link>
-            ) : (
-              title
-            )}
-          </h2>
-          {badge}
+                {titleHref ? (
+                  <Link
+                    href={titleHref}
+                    className="rounded-sm hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {title}
+                  </Link>
+                ) : (
+                  title
+                )}
+              </h2>
+            );
+            if (badgeInline) {
+              return (
+                <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                  {heading}
+                  {badge}
+                </div>
+              );
+            }
+            return (
+              <>
+                {heading}
+                {badge}
+              </>
+            );
+          })()}
+          {headerActions}
           {showChevron && titleHref && (
             <Link
               href={titleHref}
               aria-label={t('dashboard.open_section', { title })}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <ChevronRight aria-hidden="true" className="h-4 w-4 rtl:rotate-180" />
+              <ChevronRight aria-hidden="true" className="h-2 w-2 rtl:rotate-180" />
             </Link>
           )}
         </div>

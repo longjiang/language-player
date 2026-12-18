@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { RotateCcw } from 'lucide-react';
 import { useT } from '@/hooks/use-t';
 import { useSession } from 'next-auth/react';
 import { usePathname, useRouter } from 'next/navigation';
@@ -10,20 +11,20 @@ import { DashboardWidgetShell } from './widget-shell';
 import { WidgetSkeleton, WidgetSignInState } from './widget-state';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import type { DashboardWidgetProps } from './widget-types';
 
-const DOT_CLASSES: Record<'new' | 'learning' | 'review', string> = {
-  new: 'bg-blue-500',
-  learning: 'bg-red-500',
-  review: 'bg-green-500',
+const NUMBER_CLASSES: Record<'new' | 'learning' | 'review', string> = {
+  new: 'text-blue-500',
+  learning: 'text-red-500',
+  review: 'text-green-500',
 };
 
 /**
- * Review — the same due-today counts as the header button, with non-color
- * labels and numbers (SPEC-146 § Review). No carousel; the title and chevron
- * both open Review.
+ * Review — big color-coded due numbers with labels underneath, then the total
+ * due after a clear gap. The 2×1 variant enlarges the typography (SPEC-146
+ * follow-up). No carousel; the title and chevron both open Review.
  */
-export function ReviewWidget(props: { refreshToken?: number; profileLevel?: number }) {
-  void props;
+export function ReviewWidget({ size }: DashboardWidgetProps) {
   const t = useT();
   const { l1, l2 } = useLanguage();
   const { data: session, status } = useSession();
@@ -32,65 +33,89 @@ export function ReviewWidget(props: { refreshToken?: number; profileLevel?: numb
   const { counts, totalDue, reviewHref, loaded } = useReviewCounts();
   const signedIn = status === 'authenticated' && !!session?.user;
   const signInHref = `/login?callbackUrl=${encodeURIComponent(pathname)}`;
+  const wide = size?.cols === 2;
 
   return (
     <DashboardWidgetShell
       id="review"
       title={t('title.review')}
       titleHref={reviewHref}
-      bodyClassName="px-2 pb-1.5"
+      icon={RotateCcw}
+      compact={!wide}
+      bodyClassName={wide ? 'px-3 pb-2' : 'px-2 pb-1.5'}
     >
       {status === 'loading' || (signedIn && !loaded) ? (
         <WidgetSkeleton variant="lines" />
       ) : !signedIn ? (
         <WidgetSignInState onSignIn={() => router.push(signInHref)} compact />
       ) : totalDue === 0 ? (
-        <div className="flex min-h-0 flex-1 flex-col justify-center gap-1">
-          <div className="grid grid-cols-3 gap-0.5 text-center">
-            {([
-              ['new', 0, 'dashboard.review_new'],
-              ['learning', 0, 'dashboard.review_learning'],
-              ['review', 0, 'dashboard.review_review'],
-            ] as const).map(([dot, value, key]) => (
-              <div key={dot} className="flex min-w-0 flex-col items-center gap-0.5">
-                <span aria-hidden="true" className={cn('h-1.5 w-1.5 rounded-full', DOT_CLASSES[dot])} />
-                <span className="max-w-full truncate text-[9px] leading-none text-muted-foreground">
-                  {t(key)}
-                </span>
-                <span className="text-xs font-semibold leading-none tabular-nums">{value}</span>
-              </div>
-            ))}
-          </div>
-          <p className="text-center text-[11px] font-medium leading-tight">{t('dashboard.caught_up')}</p>
+        <div className="flex min-h-0 flex-1 flex-col justify-center gap-1.5">
+          <ReviewNumbers counts={{ newCount: 0, againCount: 0, reviewCount: 0 }} wide={wide} />
+          <p className={cn('text-center font-medium leading-tight', wide ? 'text-sm' : 'text-[11px]')}>
+            {t('dashboard.caught_up')}
+          </p>
           <Link
             href={`/${l1.code}/${l2.code}/saved-words`}
-            className={cn(buttonVariants({ size: 'xs', variant: 'outline' }), 'mx-auto min-h-7 h-auto px-2 py-1 text-[10px]')}
+            className={cn(
+              buttonVariants({ size: 'xs', variant: 'outline' }),
+              'mx-auto min-h-7 h-auto px-2 py-1 text-[10px]',
+            )}
           >
             {t('action.add_saved_words')}
           </Link>
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col justify-center gap-1">
-          <div className="grid grid-cols-3 gap-0.5 text-center">
-            {([
-              ['new', counts.newCount, 'dashboard.review_new'],
-              ['learning', counts.againCount, 'dashboard.review_learning'],
-              ['review', counts.reviewCount, 'dashboard.review_review'],
-            ] as const).map(([dot, value, key]) => (
-              <div key={dot} className="flex min-w-0 flex-col items-center gap-0.5">
-                <span aria-hidden="true" className={cn('h-1.5 w-1.5 rounded-full', DOT_CLASSES[dot])} />
-                <span className="max-w-full truncate text-[9px] leading-none text-muted-foreground">
-                  {t(key)}
-                </span>
-                <span className="text-xs font-semibold leading-none tabular-nums">{value}</span>
-              </div>
-            ))}
-          </div>
-          <p className="text-center text-[10px] font-medium leading-tight text-muted-foreground">
+        <div className="flex min-h-0 flex-1 flex-col justify-center gap-1.5">
+          <ReviewNumbers counts={counts} wide={wide} />
+          <p
+            className={cn(
+              'mt-1 text-center font-medium leading-tight text-muted-foreground',
+              wide ? 'text-sm' : 'text-[10px]',
+            )}
+          >
             {t('dashboard.review_total', { count: totalDue })}
           </p>
         </div>
       )}
     </DashboardWidgetShell>
+  );
+}
+
+function ReviewNumbers({
+  counts,
+  wide,
+}: {
+  counts: { newCount: number; againCount: number; reviewCount: number };
+  wide: boolean;
+}) {
+  const t = useT();
+  return (
+    <div className="grid grid-cols-3 gap-1 text-center">
+      {([
+        ['new', counts.newCount, 'dashboard.review_new'],
+        ['learning', counts.againCount, 'dashboard.review_learning'],
+        ['review', counts.reviewCount, 'dashboard.review_review'],
+      ] as const).map(([tone, value, key]) => (
+        <div key={tone} className="flex min-w-0 flex-col items-center">
+          <span
+            className={cn(
+              'font-bold leading-none tabular-nums',
+              wide ? 'text-4xl' : 'text-xl',
+              NUMBER_CLASSES[tone],
+            )}
+          >
+            {value}
+          </span>
+          <span
+            className={cn(
+              'mt-1 max-w-full truncate text-muted-foreground',
+              wide ? 'text-xs' : 'text-[9px] leading-none',
+            )}
+          >
+            {t(key)}
+          </span>
+        </div>
+      ))}
+    </div>
   );
 }

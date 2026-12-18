@@ -89,4 +89,13 @@ describe('ReviewWidget (SPEC-146)', () => {
     expect(state.push).toHaveBeenCalledWith('/login?callbackUrl=%2Fen%2Fes%2Fdashboard');
     expect(screen.queryByText('dashboard.caught_up')).toBeNull();
   });
+
+  it('uses larger number typography in the 2×1 variant', () => {
+    render(<ReviewWidget size={{ cols: 2, rows: 1 }} />);
+    expect(screen.getByText('2').className).toContain('text-4xl');
+    expect(screen.getByText('2').className).toContain('text-blue-500');
+    expect(screen.getByText('3').className).toContain('text-green-500');
+    // No dots are rendered; color is on the numbers and labels are text.
+    expect(screen.getByText('dashboard.review_new')).toBeTruthy();
+  });
 });

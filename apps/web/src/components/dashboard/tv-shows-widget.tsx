@@ -12,6 +12,7 @@ import { youtubeThumbnail } from '@/lib/video-service';
 import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
 import { WidgetErrorState, WidgetMessage, WidgetSkeleton } from './widget-state';
+import type { DashboardWidgetProps } from './widget-types';
 
 interface ShowWithMeta extends TVShow {
   year?: number;
@@ -27,13 +28,21 @@ interface ShowState {
   items: ShowWithMeta[];
 }
 
-/** TV Shows — a thumbnail-only strip in the directory's default order. */
-export function TvShowsWidget({ refreshToken = 0 }: { refreshToken?: number; profileLevel?: number }) {
+/**
+ * TV Shows — a thumbnail-only 16:9 strip in the directory's default order.
+ * Shows with no usable poster/YouTube thumbnail are hidden from the widget.
+ */
+export function TvShowsWidget({ refreshToken = 0 }: DashboardWidgetProps) {
   const { l1, l2 } = useLanguage();
   const t = useT();
   const l2Code = baseCode(l2.code);
   const [state, setState] = useState<ShowState | null>(null);
   const [retryKey, setRetryKey] = useState(0);
+  const [failedIds, setFailedIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    setFailedIds(new Set());
+  }, [l2Code]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -55,7 +64,9 @@ export function TvShowsWidget({ refreshToken = 0 }: { refreshToken?: number; pro
         if (cancelled) return;
         const list = Array.isArray(data) ? data : (data?.shows ?? []);
         // Match the TV Shows page's default ordering (most viewed first).
-        const sorted = [...list].sort((a, b) => (b.avg_views ?? 0) - (a.avg_views ?? 0));
+        const sorted = [...list]
+          .filter((show) => !!show.poster || !!show.youtube_id)
+          .sort((a, b) => (b.avg_views ?? 0) - (a.avg_views ?? 0));
         setState({ l2: l2Code, status: 'ready', items: sorted.slice(0, 40) });
       })
       .catch((err) => {
@@ -72,6 +83,7 @@ export function TvShowsWidget({ refreshToken = 0 }: { refreshToken?: number; pro
   }, [l2Code, refreshToken, retryKey]);
 
   const current = state?.l2 === l2Code ? state : null;
+  const visibleItems = (current?.items ?? []).filter((show) => !failedIds.has(show.id));
   const directoryHref = `/${l1.code}/${l2.code}/tv-shows`;
 
   return (
@@ -86,7 +98,7 @@ export function TvShowsWidget({ refreshToken = 0 }: { refreshToken?: number; pro
         <WidgetSkeleton variant="strip" />
       ) : current.status === 'error' ? (
         <WidgetErrorState onRetry={() => setRetryKey((key) => key + 1)} />
-      ) : current.items.length === 0 ? (
+      ) : visibleItems.length === 0 ? (
         <WidgetMessage
           compact
           icon={Tv}
@@ -95,17 +107,17 @@ export function TvShowsWidget({ refreshToken = 0 }: { refreshToken?: number; pro
         />
       ) : (
         <WidgetCarousel
-          items={current.items}
+          items={visibleItems}
           stateKey={`tv-shows:${l2Code}`}
           ariaLabel={t('title.tv_shows')}
-          minItemWidth={88}
-          maxItemsPerPage={4}
+          itemsPerPage={2}
           renderPage={(pageItems) => (
-            <div className="flex h-full min-h-0 gap-2 p-1">
+            <div className="grid h-full min-h-0 grid-cols-2 items-center gap-2 p-1">
               {pageItems.map((show) => (
                 <ShowTile
                   key={show.id}
                   show={show}
+                  onFail={(id) => setFailedIds((previous) => new Set(previous).add(id))}
                   href={`/${l1.code}/${l2.code}/tv-shows/${show.id}`}
                 />
               ))}
@@ -117,24 +129,41 @@ export function TvShowsWidget({ refreshToken = 0 }: { refreshToken?: number; pro
   );
 }
 
-function ShowTile({ show, href }: { show: ShowWithMeta; href: string }) {
-  const [imageFailed, setImageFailed] = useState(false);
-  const cover = show.poster
-    ?? (show.youtube_id ? youtubeThumbnail(show.youtube_id, 'hqdefault') : null);
+function ShowTile({
+  show,
+  href,
+  onFail,
+}: {
+  show: ShowWithMeta;
+  href: string;
+  onFail: (id: string) => void;
+}) {
+  const poster = show.poster ?? null;
+  const fallback = show.youtube_id ? youtubeThumbnail(show.youtube_id, 'hqdefault') : null;
+  const primary = poster ?? fallback;
+  const [src, setSrc] = useState<string | null>(primary);
+
+  useEffect(() => {
+    setSrc(primary);
+  }, [primary]);
+
   return (
     <Link
       href={href}
       aria-label={show.title}
       title={show.title}
-      className="group/tile relative flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-lg bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group/tile relative flex aspect-video min-h-0 min-w-0 w-full items-center justify-center overflow-hidden rounded-lg bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      {cover && !imageFailed ? (
+      {src ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={cover}
+          src={src}
           alt=""
           loading="lazy"
-          onError={() => setImageFailed(true)}
+          onError={() => {
+            if (fallback && src !== fallback) setSrc(fallback);
+            else onFail(show.id);
+          }}
           className="h-full w-full object-cover transition-transform duration-300 group-hover/tile:scale-105"
         />
       ) : (
