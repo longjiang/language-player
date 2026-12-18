@@ -15,6 +15,7 @@ import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
 import { WidgetErrorState, WidgetMessage, WidgetSignInState, WidgetSkeleton } from './widget-state';
 import type { DashboardWidgetProps } from './widget-types';
+import { VideoDurationBadge } from './video-badges';
 
 interface WatchHistoryItem {
   id: number;
@@ -219,6 +220,7 @@ function WatchTile({ item, href }: { item: WatchRow; href: string }) {
           className="h-7 w-7 fill-background text-background opacity-0 transition-opacity group-hover/tile:opacity-100"
         />
       </span>
+      <VideoDurationBadge duration={item.duration} />
       {item.progressPct != null && (
         <span
           role="progressbar"

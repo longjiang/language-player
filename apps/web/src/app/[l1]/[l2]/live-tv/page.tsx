@@ -6,6 +6,7 @@ import Hls from 'hls.js';
 import { useLanguage } from '@/providers/language-provider';
 import { languageName } from '@/lib/language-data';
 import { PYTHON_API_URL } from '@/lib/api-url';
+import { readLiveTvLastChannel, writeLiveTvLastChannel } from '@/lib/live-tv-storage';
 import { useT } from '@/hooks/use-t';
 import { Loader2, Monitor, Wifi, WifiOff } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -64,6 +65,11 @@ export default function LiveTVPage() {
           const found = list.find(c => String(c.id) === tvgID);
           if (found) { setCurrentChannel(found); return; }
         }
+        const remembered = readLiveTvLastChannel(l2.code);
+        const rememberedChannel = remembered == null
+          ? undefined
+          : list.find(c => c.id === remembered);
+        if (rememberedChannel) { setCurrentChannel(rememberedChannel); return; }
         // Default: first channel (sorted by latency, lowest first)
         if (list.length > 0) setCurrentChannel(list[0]!);
       })
@@ -102,6 +108,7 @@ export default function LiveTVPage() {
 
     const params = new URLSearchParams(searchParams.toString());
     params.set('tvgID', String(currentChannel.id));
+    writeLiveTvLastChannel(l2.code, currentChannel.id);
     router.replace(`/${l1.code}/${l2.code}/live-tv?${params.toString()}`, { scroll: false });
 
     return () => {

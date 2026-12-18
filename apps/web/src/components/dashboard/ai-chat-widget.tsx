@@ -16,12 +16,12 @@ import { useLanguage } from '@/providers/language-provider';
 import { useSubscriptionContext } from '@/providers/subscription-provider';
 import { useT } from '@/hooks/use-t';
 import { log } from '@/lib/logger';
-import { cn } from '@/lib/utils';
 import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
 import { WidgetErrorState, WidgetMessage, WidgetSignInState, WidgetSkeleton } from './widget-state';
 import { useScopedResource } from './notes-ai-widgets/use-scoped-resource';
 import type { DashboardWidgetProps } from './widget-types';
+import { ChatAvatar } from '@/components/ai-chat/chat-avatar';
 
 /**
  * A 2×1 body fits two compact title+subtitle rows at every dashboard
@@ -113,12 +113,7 @@ export function AiChatWidget({ refreshToken = 0, size }: DashboardWidgetProps) {
           maxItemsPerPage={3}
           itemsPerPage={conversationsPerPage}
           renderPage={(pageItems) => (
-            <div
-              className={cn(
-                'flex min-h-0 flex-1 flex-col gap-1 py-1',
-                items.length > conversationsPerPage ? 'ps-12 pe-12' : 'ps-2 pe-2',
-              )}
-            >
+            <div className="flex min-h-0 flex-1 flex-col gap-1 px-1 py-1">
               {pageItems.map((conversation) => (
                 <ConversationRow
                   key={conversation.id}
@@ -166,16 +161,19 @@ function ConversationRow({
     <Link
       href={`/${l1Code}/${l2Code}/ai-chat/${conversation.id}`}
       aria-label={label}
-      className="flex min-h-0 min-w-0 flex-1 flex-col justify-center gap-0.5 rounded-lg px-2 py-0.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex min-h-0 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-0.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <span className="truncate text-sm font-medium leading-tight text-foreground">
-        {title}
-      </span>
-      {subtitle && (
-        <span className="truncate text-xs leading-tight text-muted-foreground">
-          {subtitle}
+      <ChatAvatar avatar={conversation.avatar} size={28} className="shrink-0" />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="truncate text-sm font-medium leading-tight text-foreground">
+          {title}
         </span>
-      )}
+        {subtitle && (
+          <span className="truncate text-xs leading-tight text-muted-foreground">
+            {subtitle}
+          </span>
+        )}
+      </span>
     </Link>
   );
 }

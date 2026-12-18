@@ -68,6 +68,10 @@ describe('ReviewWidget (SPEC-146)', () => {
     expect(screen.getByText('dashboard.review_review')).toBeTruthy();
     expect(screen.getByText('dashboard.review_total:{"count":5}')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'title.review' }).getAttribute('href')).toBe('/en/es/review');
+    // The whole body is also a link to Review, in addition to the header chevron.
+    const openLinks = screen.getAllByRole('link', { name: 'dashboard.open_section:{"title":"title.review"}' });
+    expect(openLinks).toHaveLength(2);
+    expect(openLinks.some((link) => link.className.includes('absolute inset-0'))).toBe(true);
     expect(screen.queryAllByRole('button')).toHaveLength(0);
     expect(screen.queryByText('dashboard.caught_up')).toBeNull();
   });
@@ -79,6 +83,7 @@ describe('ReviewWidget (SPEC-146)', () => {
     expect(screen.getByText('dashboard.caught_up')).toBeTruthy();
     const add = screen.getByRole('link', { name: 'action.add_saved_words' });
     expect(add.getAttribute('href')).toBe('/en/es/saved-words');
+    expect(add.className).toContain('relative z-20');
     expect(screen.getAllByText('0')).toHaveLength(3);
   });
 

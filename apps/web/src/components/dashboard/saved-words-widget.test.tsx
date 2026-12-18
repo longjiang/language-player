@@ -77,11 +77,11 @@ describe('SavedWordsWidget follow-up', () => {
 
   it('aligns the word left, the short level badge right, with no full "CEFR" prefix', () => {
     render(<SavedWordsWidget />);
-    const word = screen.getByRole('link', { name: 'plazo — b1' });
+    const word = screen.getByRole('link', { name: 'plazo — B1' });
     expect(word.className).toContain('justify-between');
     expect(word.querySelector('span.text-start')?.textContent).toBe('plazo');
-    expect(word.textContent).toContain('b1');
+    expect(word.textContent).toContain('B1');
     expect(word.textContent).not.toContain('CEFR');
-    expect(screen.getByRole('link', { name: 'trigo — c1' }).textContent).toContain('c1');
+    expect(screen.getByRole('link', { name: 'trigo — C1' }).textContent).toContain('C1');
   });
 });

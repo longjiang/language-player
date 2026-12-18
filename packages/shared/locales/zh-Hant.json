@@ -107,6 +107,7 @@
         "find_videos_to_like": "尋找要喜歡的影片",
         "follow_link": "開啟連結",
         "forgot_password": "忘記密碼？",
+        "full_screen": "全螢幕",
         "go_home": "返回首頁",
         "go_pro": "升級專業版",
         "go_to_language_selection": "前往語言選擇",
@@ -331,7 +332,10 @@
         "settings_scope": "小工具可見性適用於所有語言對。",
         "settings_subtitle": "選擇要在儀表板上顯示哪些小工具。",
         "sign_in_prompt": "登入以查看您的儀表板小工具。",
-        "subtitle": "小工具可在<settings>設定</settings>中開啟或關閉。"
+        "subtitle": "小工具可在<settings>設定</settings>中開啟或關閉。",
+        "suggestion_food": "美食",
+        "suggestion_travel": "旅行",
+        "suggestion_weather": "天氣"
     },
     "docs": {
         "ask_ai_placeholder": "詢問有關使用應用程式的問題…",

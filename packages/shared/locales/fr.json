@@ -108,6 +108,7 @@
         "find_videos_to_like": "Trouver des vidéos à aimer",
         "follow_link": "Suivre le lien",
         "forgot_password": "Mot de passe oublié ?",
+        "full_screen": "Plein écran",
         "go_home": "Accueil",
         "go_pro": "Passer Pro",
         "go_to_language_selection": "Aller à la sélection de langue",
@@ -337,7 +338,10 @@
         "settings_scope": "La visibilité des widgets s’applique à toutes les paires de langues.",
         "settings_subtitle": "Choisissez les widgets à afficher sur votre tableau de bord.",
         "sign_in_prompt": "Connectez-vous pour voir les widgets de votre tableau de bord.",
-        "subtitle": "Les widgets peuvent être activés ou désactivés dans les <settings>Paramètres</settings>."
+        "subtitle": "Les widgets peuvent être activés ou désactivés dans les <settings>Paramètres</settings>.",
+        "suggestion_food": "Cuisine",
+        "suggestion_travel": "Voyage",
+        "suggestion_weather": "Météo"
     },
     "docs": {
         "ask_ai_placeholder": "Posez une question sur l'utilisation de l'application…",

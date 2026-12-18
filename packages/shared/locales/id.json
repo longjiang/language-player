@@ -108,6 +108,7 @@
         "find_videos_to_like": "Temukan video untuk disukai",
         "follow_link": "Ikuti tautan",
         "forgot_password": "Lupa kata sandi?",
+        "full_screen": "Layar penuh",
         "go_home": "Ke beranda",
         "go_pro": "Jadi Pro",
         "go_to_language_selection": "Pergi ke pemilihan bahasa",
@@ -337,7 +338,10 @@
         "settings_scope": "Visibilitas widget berlaku untuk setiap pasangan bahasa.",
         "settings_subtitle": "Pilih widget yang muncul di dasbor Anda.",
         "sign_in_prompt": "Masuk untuk melihat widget dasbor Anda.",
-        "subtitle": "Widget dapat dimatikan dan dinyalakan dari <settings>Pengaturan</settings>."
+        "subtitle": "Widget dapat dimatikan dan dinyalakan dari <settings>Pengaturan</settings>.",
+        "suggestion_food": "Makanan",
+        "suggestion_travel": "Wisata",
+        "suggestion_weather": "Cuaca"
     },
     "docs": {
         "ask_ai_placeholder": "Ajukan pertanyaan tentang penggunaan aplikasi…",

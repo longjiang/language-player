@@ -103,14 +103,16 @@ describe('ImageReaderWidget (SPEC-146)', () => {
     ];
     render(<ImageReaderWidget />);
     const first = await screen.findByRole('link', { name: 'new.png' });
-    expect(first.getAttribute('href')).toBe('/en/es/image-reader');
+    expect(first.getAttribute('href')).toBe('/en/es/image-reader?image=new');
     expect(screen.getByAltText('new.png')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /dashboard\.carousel_next/ }));
     expect(await screen.findByRole('link', { name: 'old.png' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('link', { name: 'old.png' }));
-    await waitFor(() => expect(state.push).toHaveBeenCalledWith('/en/es/image-reader'));
+    await waitFor(() =>
+      expect(state.push).toHaveBeenCalledWith('/en/es/image-reader?image=old'),
+    );
     await waitFor(() => expect(state.save).toHaveBeenCalledWith('es', expect.objectContaining({ currentId: 'old' })));
   });
 

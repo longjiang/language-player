@@ -34,6 +34,7 @@ export function ReviewWidget({ size }: DashboardWidgetProps) {
   const signedIn = status === 'authenticated' && !!session?.user;
   const signInHref = `/login?callbackUrl=${encodeURIComponent(pathname)}`;
   const wide = size?.cols === 2;
+  const bodyTapTarget = signedIn && loaded;
 
   return (
     <DashboardWidgetShell
@@ -44,6 +45,13 @@ export function ReviewWidget({ size }: DashboardWidgetProps) {
       compact={!wide}
       bodyClassName={wide ? 'px-3 pb-2' : 'px-2 pb-1.5'}
     >
+      {bodyTapTarget && (
+        <Link
+          href={reviewHref}
+          aria-label={t('dashboard.open_section', { title: t('title.review') })}
+          className="absolute inset-0 z-10 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        />
+      )}
       {status === 'loading' || (signedIn && !loaded) ? (
         <WidgetSkeleton variant="lines" />
       ) : !signedIn ? (
@@ -58,7 +66,7 @@ export function ReviewWidget({ size }: DashboardWidgetProps) {
             href={`/${l1.code}/${l2.code}/saved-words`}
             className={cn(
               buttonVariants({ size: 'xs', variant: 'outline' }),
-              'mx-auto min-h-7 h-auto px-2 py-1 text-[10px]',
+              'relative z-20 mx-auto min-h-7 h-auto px-2 py-1 text-[10px]',
             )}
           >
             {t('action.add_saved_words')}

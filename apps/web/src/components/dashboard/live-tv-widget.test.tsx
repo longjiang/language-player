@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const state = vi.hoisted(() => ({
   channels: [
@@ -45,6 +45,7 @@ import { resetDashboardCarouselMemory } from './widget-carousel';
 beforeEach(() => {
   vi.clearAllMocks();
   vi.useRealTimers();
+  localStorage.clear();
   resetDashboardCarouselMemory();
   state.fetch.mockImplementation(async () => ({
     ok: true,
@@ -90,6 +91,8 @@ describe('LiveTvWidget (SPEC-146 follow-up)', () => {
     expect(video.muted).toBe(true);
     expect(video.defaultMuted).toBe(true);
     expect(headerLinks().every((href) => href.endsWith('?tvgID=1'))).toBe(true);
+    const fullScreen = screen.getByRole('link', { name: 'action.full_screen' });
+    expect(fullScreen.getAttribute('href')).toContain('/live-tv?tvgID=1');
 
     const mute = screen.getByRole('button', { name: 'action.unmute' });
     expect(mute.getAttribute('aria-pressed')).toBe('true');
@@ -100,6 +103,9 @@ describe('LiveTvWidget (SPEC-146 follow-up)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Channel Two' }));
     expect(headerLinks().every((href) => href.endsWith('?tvgID=2'))).toBe(true);
     expect(screen.getByRole('button', { name: 'Channel Two' }).getAttribute('aria-pressed')).toBe('true');
+    await waitFor(() =>
+      expect(localStorage.getItem('lp:live-tv:last-channel:v1:ja')).toBe('2'),
+    );
     // The explicitly chosen channel keeps the unmuted state.
     expect(video.muted).toBe(false);
   });
@@ -116,6 +122,14 @@ describe('LiveTvWidget (SPEC-146 follow-up)', () => {
     await screen.findByRole('button', { name: 'Channel Two' });
     expect((second.container.querySelector('video') as HTMLVideoElement).muted).toBe(true);
     expect(screen.getByRole('button', { name: 'action.unmute' })).toBeTruthy();
+  });
+
+  it('restores the last locally watched channel on mount', async () => {
+    localStorage.setItem('lp:live-tv:last-channel:v1:ja', '2');
+    render(<LiveTvWidget />);
+    await screen.findByRole('button', { name: 'Channel Two' });
+    expect(headerLinks().every((href) => href.endsWith('?tvgID=2'))).toBe(true);
+    expect(screen.getByRole('button', { name: 'Channel Two' }).getAttribute('aria-pressed')).toBe('true');
   });
 
   it('auto-switches to the next channel after five seconds without a playable event', async () => {

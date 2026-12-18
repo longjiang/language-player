@@ -67,8 +67,12 @@ export function DashboardWidgetShell({
       ) : (
         <div
           className={cn(
-            'flex h-11 shrink-0 items-center',
-            compact ? 'gap-1 ps-2 pe-0.5' : 'gap-1.5 ps-3 pe-0.5',
+            // 32px strip keeps the heading and chevron on the widget's corner
+            // radius center (y=16). The chevron's 28px highlight is then
+            // concentric with the 16px outer radius and vertically aligned
+            // with the title in every widget.
+            'flex h-8 shrink-0 items-center pe-0',
+            compact ? 'gap-1 ps-2' : 'gap-1.5 ps-3',
           )}
         >
           {Icon && (
@@ -121,9 +125,14 @@ export function DashboardWidgetShell({
             <Link
               href={titleHref}
               aria-label={t('dashboard.open_section', { title })}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="group/chevron flex h-8 w-8 shrink-0 items-center justify-center text-muted-foreground focus-visible:outline-none"
             >
-              <ChevronRight aria-hidden="true" className="h-2 w-2 rtl:rotate-180" />
+              <span
+                aria-hidden="true"
+                className="flex h-7 w-7 items-center justify-center rounded-full transition-colors group-hover/chevron:bg-muted group-focus-visible/chevron:ring-2 group-focus-visible/chevron:ring-ring"
+              >
+                <ChevronRight className="h-3 w-3 rtl:rotate-180" />
+              </span>
             </Link>
           )}
         </div>

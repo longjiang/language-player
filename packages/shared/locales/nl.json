@@ -108,6 +108,7 @@
         "find_videos_to_like": "Video's zoeken om te liken",
         "follow_link": "Link volgen",
         "forgot_password": "Wachtwoord vergeten?",
+        "full_screen": "Volledig scherm",
         "go_home": "Naar startpagina",
         "go_pro": "Word Pro",
         "go_to_language_selection": "Ga naar taalkeuze",
@@ -337,7 +338,10 @@
         "settings_scope": "De zichtbaarheid van widgets geldt voor elk talenpaar.",
         "settings_subtitle": "Kies welke widgets op je dashboard verschijnen.",
         "sign_in_prompt": "Log in om je dashboardwidgets te zien.",
-        "subtitle": "Widgets kunnen aan en uit worden gezet via <settings>Instellingen</settings>."
+        "subtitle": "Widgets kunnen aan en uit worden gezet via <settings>Instellingen</settings>.",
+        "suggestion_food": "Eten",
+        "suggestion_travel": "Reizen",
+        "suggestion_weather": "Weer"
     },
     "docs": {
         "ask_ai_placeholder": "Stel een vraag over het gebruik van de app…",

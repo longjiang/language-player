@@ -108,6 +108,7 @@
         "find_videos_to_like": "ค้นหาวิดีโอที่อยากกดถูกใจ",
         "follow_link": "ไปที่ลิงก์",
         "forgot_password": "ลืมรหัสผ่าน?",
+        "full_screen": "เต็มหน้าจอ",
         "go_home": "ไปหน้าแรก",
         "go_pro": "อัปเกรดเป็น Pro",
         "go_to_language_selection": "ไปที่การเลือกภาษา",
@@ -337,7 +338,10 @@
         "settings_scope": "การแสดงวิดเจ็ตมีผลกับทุกคู่ภาษา",
         "settings_subtitle": "เลือกวิดเจ็ตที่จะแสดงบนแดชบอร์ด",
         "sign_in_prompt": "ลงชื่อเข้าใช้เพื่อดูวิดเจ็ตแดชบอร์ดของคุณ",
-        "subtitle": "สามารถเปิดและปิดวิดเจ็ตได้จาก<settings>การตั้งค่า</settings>"
+        "subtitle": "สามารถเปิดและปิดวิดเจ็ตได้จาก<settings>การตั้งค่า</settings>",
+        "suggestion_food": "อาหาร",
+        "suggestion_travel": "การท่องเที่ยว",
+        "suggestion_weather": "สภาพอากาศ"
     },
     "docs": {
         "ask_ai_placeholder": "ถามคำถามเกี่ยวกับการใช้แอป…",

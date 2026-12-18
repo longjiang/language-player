@@ -108,6 +108,7 @@
         "find_videos_to_like": "Найти видео, которые понравятся",
         "follow_link": "Перейти по ссылке",
         "forgot_password": "Забыли пароль?",
+        "full_screen": "Полный экран",
         "go_home": "На главную",
         "go_pro": "Перейти на Pro",
         "go_to_language_selection": "Перейти к выбору языка",
@@ -337,7 +338,10 @@
         "settings_scope": "Видимость виджетов применяется ко всем языковым парам.",
         "settings_subtitle": "Выберите, какие виджеты отображать на панели.",
         "sign_in_prompt": "Войдите, чтобы увидеть виджеты панели.",
-        "subtitle": "Виджеты можно включать и выключать в <settings>Настройках</settings>."
+        "subtitle": "Виджеты можно включать и выключать в <settings>Настройках</settings>.",
+        "suggestion_food": "Еда",
+        "suggestion_travel": "Путешествия",
+        "suggestion_weather": "Погода"
     },
     "docs": {
         "ask_ai_placeholder": "Задайте вопрос об использовании приложения…",

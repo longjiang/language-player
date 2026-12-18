@@ -108,6 +108,7 @@
         "find_videos_to_like": "Trova video da mettere mi piace",
         "follow_link": "Segui link",
         "forgot_password": "Password dimenticata?",
+        "full_screen": "Schermo intero",
         "go_home": "Vai alla home",
         "go_pro": "Diventa Pro",
         "go_to_language_selection": "Vai alla selezione della lingua",
@@ -337,7 +338,10 @@
         "settings_scope": "La visibilità dei widget si applica a tutte le coppie linguistiche.",
         "settings_subtitle": "Scegli quali widget visualizzare nella dashboard.",
         "sign_in_prompt": "Accedi per vedere i widget della tua dashboard.",
-        "subtitle": "I widget possono essere attivati o disattivati da <settings>Impostazioni</settings>."
+        "subtitle": "I widget possono essere attivati o disattivati da <settings>Impostazioni</settings>.",
+        "suggestion_food": "Cibo",
+        "suggestion_travel": "Viaggi",
+        "suggestion_weather": "Meteo"
     },
     "docs": {
         "ask_ai_placeholder": "Fai una domanda su come usare l'app…",

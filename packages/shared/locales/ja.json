@@ -108,6 +108,7 @@
         "find_videos_to_like": "いいねする動画を探す",
         "follow_link": "リンクを開く",
         "forgot_password": "パスワードをお忘れですか？",
+        "full_screen": "全画面",
         "go_home": "ホームに戻る",
         "go_pro": "プロにアップグレード",
         "go_to_language_selection": "言語選択へ",
@@ -337,7 +338,10 @@
         "settings_scope": "ウィジェットの表示設定はすべての言語ペアに適用されます。",
         "settings_subtitle": "ダッシュボードに表示するウィジェットを選択します。",
         "sign_in_prompt": "ダッシュボードのウィジェットを見るにはサインインしてください。",
-        "subtitle": "ウィジェットは<settings>設定</settings>からオン・オフできます。"
+        "subtitle": "ウィジェットは<settings>設定</settings>からオン・オフできます。",
+        "suggestion_food": "料理",
+        "suggestion_travel": "旅行",
+        "suggestion_weather": "天気"
     },
     "docs": {
         "ask_ai_placeholder": "アプリの使い方について質問する…",

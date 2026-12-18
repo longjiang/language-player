@@ -108,6 +108,7 @@
         "find_videos_to_like": "Buscar videos que te gusten",
         "follow_link": "Seguir enlace",
         "forgot_password": "¿Olvidaste tu contraseña?",
+        "full_screen": "Pantalla completa",
         "go_home": "Ir al inicio",
         "go_pro": "Hazte Pro",
         "go_to_language_selection": "Ir a selección de idioma",
@@ -337,7 +338,10 @@
         "settings_scope": "La visibilidad de los widgets se aplica a todos los pares de idiomas.",
         "settings_subtitle": "Elige qué widgets aparecen en tu panel.",
         "sign_in_prompt": "Inicia sesión para ver los widgets de tu panel.",
-        "subtitle": "Los widgets se pueden activar y desactivar en <settings>Configuración</settings>."
+        "subtitle": "Los widgets se pueden activar y desactivar en <settings>Configuración</settings>.",
+        "suggestion_food": "Comida",
+        "suggestion_travel": "Viajes",
+        "suggestion_weather": "Tiempo"
     },
     "docs": {
         "ask_ai_placeholder": "Haz una pregunta sobre cómo usar la app…",

@@ -108,6 +108,7 @@
         "find_videos_to_like": "Videos zum Liken finden",
         "follow_link": "Link folgen",
         "forgot_password": "Passwort vergessen?",
+        "full_screen": "Vollbild",
         "go_home": "Zur Startseite",
         "go_pro": "Pro werden",
         "go_to_language_selection": "Zur Sprachauswahl",
@@ -337,7 +338,10 @@
         "settings_scope": "Die Sichtbarkeit von Widgets gilt für jedes Sprachpaar.",
         "settings_subtitle": "Wähle aus, welche Widgets auf deinem Dashboard erscheinen.",
         "sign_in_prompt": "Melde dich an, um deine Dashboard-Widgets zu sehen.",
-        "subtitle": "Widgets lassen sich in den <settings>Einstellungen</settings> ein- und ausschalten."
+        "subtitle": "Widgets lassen sich in den <settings>Einstellungen</settings> ein- und ausschalten.",
+        "suggestion_food": "Essen",
+        "suggestion_travel": "Reisen",
+        "suggestion_weather": "Wetter"
     },
     "docs": {
         "ask_ai_placeholder": "Stelle eine Frage zur Nutzung der App…",

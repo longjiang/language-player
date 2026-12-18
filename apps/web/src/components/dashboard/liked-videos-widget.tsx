@@ -15,6 +15,7 @@ import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
 import { WidgetErrorState, WidgetMessage, WidgetSignInState, WidgetSkeleton } from './widget-state';
 import type { DashboardWidgetProps } from './widget-types';
+import { VideoDurationBadge } from './video-badges';
 
 /**
  * Liked Videos — 1×1 is one 16:9 thumbnail per page; the 2×1 variant pairs a
@@ -112,13 +113,14 @@ function LikedTile({ item, l1Code, l2Code }: { item: LikedVideo; l1Code: string;
     <Link
       href={`/${l1Code}/${l2Code}/watch/${item.youtube_id}`}
       aria-label={title}
-      className="group/liked flex h-full w-full items-center justify-center rounded-lg p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group/liked flex h-full w-full min-w-0 flex-col justify-center gap-1 rounded-lg px-1 pb-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="relative block aspect-video w-full overflow-hidden rounded-lg bg-muted">
         <LikedThumb item={item} title={title} />
-        <span className="pointer-events-none absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-foreground/80 to-transparent px-2 pb-1.5 pt-5 text-[11px] font-medium text-background">
-          {title}
-        </span>
+        <VideoDurationBadge duration={item.duration} />
+      </span>
+      <span className="line-clamp-1 min-w-0 px-0.5 text-[10px] font-medium leading-tight text-foreground">
+        {title}
       </span>
     </Link>
   );
@@ -135,6 +137,7 @@ function LikedRow({ item, l1Code, l2Code }: { item: LikedVideo; l1Code: string; 
     >
       <span className="relative aspect-video h-full shrink-0 overflow-hidden rounded-md bg-muted">
         <LikedThumb item={item} title={title} />
+        <VideoDurationBadge duration={item.duration} />
       </span>
       <span className="min-w-0 flex-1 truncate text-xs font-medium leading-snug">{title}</span>
     </Link>

@@ -16,6 +16,7 @@ import { WidgetErrorState, WidgetMessage, WidgetSkeleton } from './widget-state'
 import { DashboardLevelBadge } from './level-badge';
 import { cn } from '@/lib/utils';
 import type { DashboardWidgetProps } from './widget-types';
+import { VideoDurationBadge } from './video-badges';
 
 /**
  * Explore Media — four recommendation thumbnails per page from the exact same
@@ -63,6 +64,7 @@ export function ExploreMediaWidget({
       titleHref={exploreHref}
       icon={Compass}
       badge={<DashboardLevelBadge level={profileLevel} l2Code={l2Code} />}
+      badgeInline
       bodyClassName="px-1.5 pb-1.5"
     >
       {(!settingsLoaded || (loading && videos.length === 0)) && !error ? (
@@ -97,20 +99,26 @@ export function ExploreMediaWidget({
                     href={`/${l1.code}/${l2.code}/watch/${video.youtube_id}`}
                     aria-label={title}
                     title={title}
-                    className="group/tile relative aspect-video min-h-0 min-w-0 overflow-hidden rounded-lg bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="group/tile flex min-h-0 min-w-0 flex-col gap-1.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={youtubeThumbnail(video.youtube_id)}
-                      alt=""
-                      loading="lazy"
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover/tile:scale-105"
-                    />
-                    <span className="absolute inset-0 flex items-center justify-center bg-foreground/0 transition-colors group-hover/tile:bg-foreground/20 group-focus-visible/tile:bg-foreground/20">
-                      <Play
-                        aria-hidden="true"
-                        className="h-7 w-7 fill-background text-background opacity-0 transition-opacity group-hover/tile:opacity-100 group-focus-visible/tile:opacity-100"
+                    <span className="relative block aspect-video w-full overflow-hidden rounded-lg bg-muted">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={youtubeThumbnail(video.youtube_id)}
+                        alt=""
+                        loading="lazy"
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover/tile:scale-105"
                       />
+                      <span className="absolute inset-0 flex items-center justify-center bg-foreground/0 transition-colors group-hover/tile:bg-foreground/20 group-focus-visible/tile:bg-foreground/20">
+                        <Play
+                          aria-hidden="true"
+                          className="h-7 w-7 fill-background text-background opacity-0 transition-opacity group-hover/tile:opacity-100 group-focus-visible/tile:opacity-100"
+                        />
+                      </span>
+                      <VideoDurationBadge duration={video.duration} />
+                    </span>
+                    <span className="line-clamp-2 min-w-0 text-[11px] font-medium leading-tight text-foreground transition-colors group-hover/tile:text-primary">
+                      {title}
                     </span>
                   </Link>
                 );

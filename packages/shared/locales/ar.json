@@ -108,6 +108,7 @@
         "find_videos_to_like": "ابحث عن فيديوهات لإعجابها",
         "follow_link": "فتح الرابط",
         "forgot_password": "نسيت كلمة المرور؟",
+        "full_screen": "ملء الشاشة",
         "go_home": "العودة إلى الصفحة الرئيسية",
         "go_pro": "النسخة الاحترافية",
         "go_to_language_selection": "الذهاب إلى اختيار اللغة",
@@ -337,7 +338,10 @@
         "settings_scope": "تنطبق رؤية الأدوات على كل زوج لغات.",
         "settings_subtitle": "اختر الأدوات التي تظهر على لوحة التحكم.",
         "sign_in_prompt": "سجّل الدخول لرؤية أدوات لوحة التحكم.",
-        "subtitle": "يمكن تشغيل الأدوات وإيقافها من <settings>الإعدادات</settings>."
+        "subtitle": "يمكن تشغيل الأدوات وإيقافها من <settings>الإعدادات</settings>.",
+        "suggestion_food": "الطعام",
+        "suggestion_travel": "السفر",
+        "suggestion_weather": "الطقس"
     },
     "docs": {
         "ask_ai_placeholder": "اطرح سؤالًا حول استخدام التطبيق…",

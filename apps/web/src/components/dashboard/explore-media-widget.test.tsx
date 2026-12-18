@@ -87,7 +87,8 @@ describe('ExploreMediaWidget follow-up', () => {
     });
     const links = [...document.querySelectorAll('a[href*="/watch/"]')];
     expect(links).toHaveLength(4);
-    expect(links.every((link) => link.className.includes('aspect-video'))).toBe(true);
+    expect(links.every((link) => link.querySelector('.aspect-video'))).toBe(true);
+    expect(links.every((link) => link.textContent?.includes('Video '))).toBe(true);
     expect(screen.getByText('CEFR A2')).toBeTruthy();
   });
 
@@ -95,7 +96,7 @@ describe('ExploreMediaWidget follow-up', () => {
     const { rerender } = render(<ExploreMediaWidget profileLevel={3} size={{ cols: 4, rows: 2 }} />);
     let links = [...document.querySelectorAll('a[href*="/watch/"]')];
     expect(links).toHaveLength(8);
-    expect(links.every((link) => link.className.includes('aspect-video'))).toBe(true);
+    expect(links.every((link) => link.querySelector('.aspect-video'))).toBe(true);
     expect(links[0]!.closest('div.grid')?.className).toContain('grid-cols-4');
 
     rerender(<ExploreMediaWidget profileLevel={3} size={{ cols: 2, rows: 2 }} />);

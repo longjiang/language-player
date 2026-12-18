@@ -154,6 +154,7 @@ export function SavedWordsWidget({ size }: DashboardWidgetProps) {
       titleHref={listHref}
       icon={BookOpen}
       badge={countBadge}
+      badgeInline
       bodyClassName="px-1.5 pb-1.5"
     >
       {status === 'loading' || (signedIn && !loaded) ? (

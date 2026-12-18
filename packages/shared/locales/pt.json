@@ -108,6 +108,7 @@
         "find_videos_to_like": "Encontrar vídeos para curtir",
         "follow_link": "Seguir link",
         "forgot_password": "Esqueceu a senha?",
+        "full_screen": "Tela cheia",
         "go_home": "Ir para o início",
         "go_pro": "Torne-se Pro",
         "go_to_language_selection": "Ir para seleção de idioma",
@@ -337,7 +338,10 @@
         "settings_scope": "A visibilidade dos widgets se aplica a todos os pares de idiomas.",
         "settings_subtitle": "Escolha quais widgets aparecem no seu painel.",
         "sign_in_prompt": "Faça login para ver os widgets do seu painel.",
-        "subtitle": "Os widgets podem ser ativados e desativados em <settings>Configurações</settings>."
+        "subtitle": "Os widgets podem ser ativados e desativados em <settings>Configurações</settings>.",
+        "suggestion_food": "Comida",
+        "suggestion_travel": "Viagens",
+        "suggestion_weather": "Tempo"
     },
     "docs": {
         "ask_ai_placeholder": "Faça uma pergunta sobre como usar o aplicativo…",

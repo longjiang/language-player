@@ -85,6 +85,8 @@ export interface LikedVideo {
   l2Code?: string;
   youtube_id: string;
   title?: string;
+  /** Duration in seconds or ISO-8601, returned by GET /likes for the dashboard. */
+  duration?: number | string | null;
   tags?: string;
   created_on?: string | null;
   createdOn?: string | null;

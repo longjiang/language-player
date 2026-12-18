@@ -108,6 +108,7 @@
         "find_videos_to_like": "Tìm video để thích",
         "follow_link": "Mở liên kết",
         "forgot_password": "Quên mật khẩu?",
+        "full_screen": "Toàn màn hình",
         "go_home": "Về trang chủ",
         "go_pro": "Nâng cấp Pro",
         "go_to_language_selection": "Đi đến chọn ngôn ngữ",
@@ -337,7 +338,10 @@
         "settings_scope": "Khả năng hiển thị tiện ích áp dụng cho mọi cặp ngôn ngữ.",
         "settings_subtitle": "Chọn tiện ích nào hiển thị trên bảng điều khiển của bạn.",
         "sign_in_prompt": "Đăng nhập để xem tiện ích bảng điều khiển của bạn.",
-        "subtitle": "Có thể bật và tắt tiện ích trong <settings>Cài đặt</settings>."
+        "subtitle": "Có thể bật và tắt tiện ích trong <settings>Cài đặt</settings>.",
+        "suggestion_food": "Ẩm thực",
+        "suggestion_travel": "Du lịch",
+        "suggestion_weather": "Thời tiết"
     },
     "docs": {
         "ask_ai_placeholder": "Đặt câu hỏi về cách sử dụng ứng dụng…",

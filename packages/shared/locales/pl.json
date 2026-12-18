@@ -108,6 +108,7 @@
         "find_videos_to_like": "Znajdź filmy do polubienia",
         "follow_link": "Otwórz link",
         "forgot_password": "Nie pamiętasz hasła?",
+        "full_screen": "Pełny ekran",
         "go_home": "Przejdź do strony głównej",
         "go_pro": "Przejdź na Pro",
         "go_to_language_selection": "Przejdź do wyboru języka",
@@ -337,7 +338,10 @@
         "settings_scope": "Widoczność widżetów dotyczy każdej pary językowej.",
         "settings_subtitle": "Wybierz, które widżety mają się pojawiać w panelu.",
         "sign_in_prompt": "Zaloguj się, aby zobaczyć widżety panelu.",
-        "subtitle": "Widżety można włączać i wyłączać w <settings>Ustawieniach</settings>."
+        "subtitle": "Widżety można włączać i wyłączać w <settings>Ustawieniach</settings>.",
+        "suggestion_food": "Jedzenie",
+        "suggestion_travel": "Podróże",
+        "suggestion_weather": "Pogoda"
     },
     "docs": {
         "ask_ai_placeholder": "Zadaj pytanie o korzystanie z aplikacji…",

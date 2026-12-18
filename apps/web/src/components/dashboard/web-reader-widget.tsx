@@ -107,6 +107,14 @@ function WebReaderSearchForm() {
   const placeholder = t('placeholder.paste_url', {
     l2: t(`lang.${l2.code}`),
   });
+  // Suggestions are shown in the interface language (L1), matching the
+  // placeholder and the rest of the dashboard; the same text is the query.
+  const suggestions = [
+    t('title.news'),
+    t('dashboard.suggestion_weather'),
+    t('dashboard.suggestion_food'),
+    t('dashboard.suggestion_travel'),
+  ];
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -126,7 +134,7 @@ function WebReaderSearchForm() {
   return (
     <form
       onSubmit={submit}
-      className="flex h-full min-h-0 flex-1 items-center px-2.5 pb-2"
+      className="flex h-full min-h-0 flex-1 flex-col justify-center gap-1.5 px-2.5 pb-2"
       role="search"
     >
       <div className="relative w-full">
@@ -143,6 +151,22 @@ function WebReaderSearchForm() {
           autoComplete="off"
           className="h-9 w-full rounded-lg border border-border bg-background ps-8 pe-2.5 text-xs outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-primary"
         />
+      </div>
+      <div
+        className="flex min-w-0 flex-wrap items-center gap-1.5 overflow-hidden"
+        aria-label={t('label.suggested')}
+      >
+        {suggestions.map((query) => (
+          <Link
+            key={query}
+            href={`${readerHref}?q=${encodeURIComponent(query)}`}
+            title={query}
+            className="flex min-h-6 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[10px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Search aria-hidden="true" className="h-2.5 w-2.5 shrink-0" />
+            <span className="truncate">{query}</span>
+          </Link>
+        ))}
       </div>
     </form>
   );

@@ -552,3 +552,56 @@ deferred to a later spec: manual ordering/resizing, per-language dashboard
 visibility, multiple dashboards or shareable layouts, new data sources for
 widgets, cross-device sync of Web Reader history and recent searches, and
 changes to the other language-switch redirect rules.
+
+## Second follow-up amendment — 2026-12-17
+
+This round of design feedback supersedes the earlier layout wording where the
+two differ. The web-only delivery scope is unchanged.
+
+- **Web Reader empty state** — when there are no visited sites and no recent
+  searches, the widget shows the URL/search field plus four small suggested
+  keywords translated into the interface language (L1): News, Weather, Food,
+  Travel. Each chip searches that word (`?q=`). The chips complement, rather
+  than replace, the normal URL/search input.
+- **Saved Words / Explore Media** — the count and level badges sit immediately
+  after the title instead of at the far right. Explore Media tiles show the
+  video title as small text below each 16:9 thumbnail.
+- **Duration badges** — every video thumbnail that has a duration (Continue
+  Watching, Explore Media, Playlist covers and Liked Videos) carries a small
+  duration chip over the thumbnail. Liked-video rows now request the existing
+  video duration field from `/likes`; no new endpoint or table is introduced.
+  TV Show posters are not video thumbnails and do not get a duration chip.
+- **Playlists / Liked Videos** — the 1×1 tiles show the title as small text
+  below the 16:9 thumbnail, with no gradient overlay. Playlist thumbnails show
+  a compact play-icon + number badge for the playlist's video count (both the
+  1×1 tile and the 2×1 thumbnail row).
+- **AI Chat** — each conversation row shows the conversation's AI avatar
+  (using the existing `ChatAvatar` sheet crop and fallback).
+- **Notes** — each note row has a document (`FileText`) icon before the title
+  and spans the widget width (the old 48px carousel gutters are gone; the
+  rounded hover card is full-width).
+- **Channels** — the subscription check is outside the avatar's
+  clipped circle so the whole checkmark is visible, and tiles top-align their
+  avatars so all four avatar tops line up even when channel names wrap.
+- **Live TV** — channel logo buttons have a white (`bg-primary-foreground`)
+  background with small padding and a subtle shadow. The header gains a
+  Full screen button between the mute control and the chevron; it links to the
+  live-tv page for the channel currently shown (`?tvgID=<id>`). The header
+  controls are compact and vertically aligned with the title.
+- **Header chevrons** — every widget's header is a 32px strip: the title and
+  the 28px hover circle share the same centre line (16px), and that circle is
+  concentric with the card's 16px corner radius. The chevron glyph is 12px.
+- **Review tap target** — with loaded signed-in counts, the whole body area is
+  an overlay link to Review (header title/chevron remain independent links in
+  their own areas; the zero-state Add saved words link stays above the overlay).
+- **Image Reader tap** — tapping a dashboard image tile opens the reader at
+  that exact image via `?image=<id>` instead of landing on the shelf. This
+  explicit parameter is the sole exception to the reader's default shelf
+  landing.
+- **Level badge casing** — CEFR short labels are uppercase (`B1`, `C2`) and come
+  from the shared `getLevelLabelWithFallback` helper; Chinese still uses the
+  HSK 2025 labels (`HSK 3`), JLPT/TOPIK keep their existing short labels.
+- **Live TV local memory** — the last watched channel id is stored only in
+  `localStorage` (`lp:live-tv:last-channel:v1:<l2>`) from both the widget and
+  the full Live TV page. It is not part of `lp_settings` and is never synced.
+  The previous per-mount mute requirement is unchanged: mute always starts on.

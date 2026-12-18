@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { ListVideo, Play } from 'lucide-react';
+import { ListVideo } from 'lucide-react';
 import type { Playlist } from '@langplayer/shared';
 import { useLanguage } from '@/providers/language-provider';
 import { useUserLibraryContext } from '@/providers/user-library-provider';
@@ -15,6 +15,7 @@ import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
 import { WidgetErrorState, WidgetMessage, WidgetSignInState, WidgetSkeleton } from './widget-state';
 import type { DashboardWidgetProps } from './widget-types';
+import { PlaylistCountBadge, VideoDurationBadge } from './video-badges';
 
 /**
  * Playlists — 1×1 is one playlist tile per page; the 2×1 variant puts a 16:9
@@ -110,24 +111,19 @@ function PlaylistTile({
   l1Code: string;
   l2Code: string;
 }) {
-  const t = useT();
   return (
     <Link
       href={`/${l1Code}/${l2Code}/playlists/${playlist.id}`}
       aria-label={playlist.title}
-      className="group/playlist flex h-full w-full items-center justify-center rounded-lg p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group/playlist flex h-full w-full min-w-0 flex-col justify-center gap-1 rounded-lg px-1 pb-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="relative block aspect-video w-full overflow-hidden rounded-lg bg-muted">
         <PlaylistThumb playlist={playlist} />
-        <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-foreground/75 via-foreground/30 to-transparent px-2 pb-1.5 pt-5">
-          <span className="line-clamp-2 block text-xs font-medium leading-snug text-background">
-            {playlist.title}
-          </span>
-          <span className="mt-0.5 flex items-center gap-1 text-[10px] text-background/80">
-            <Play aria-hidden="true" className="h-2.5 w-2.5 fill-current" />
-            {t('msg.playlist_video_count', { count: playlist.videos.length })}
-          </span>
-        </span>
+        <PlaylistCountBadge count={playlist.videos.length} />
+        <VideoDurationBadge duration={playlist.videos[0]?.duration} />
+      </span>
+      <span className="line-clamp-1 min-w-0 px-0.5 text-[10px] font-medium leading-tight text-foreground">
+        {playlist.title}
       </span>
     </Link>
   );
@@ -142,7 +138,6 @@ function PlaylistRow({
   l1Code: string;
   l2Code: string;
 }) {
-  const t = useT();
   return (
     <Link
       href={`/${l1Code}/${l2Code}/playlists/${playlist.id}`}
@@ -151,13 +146,11 @@ function PlaylistRow({
     >
       <span className="relative aspect-video h-full shrink-0 overflow-hidden rounded-md bg-muted">
         <PlaylistThumb playlist={playlist} />
+        <PlaylistCountBadge count={playlist.videos.length} />
+        <VideoDurationBadge duration={playlist.videos[0]?.duration} />
       </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="truncate text-xs font-medium leading-snug">{playlist.title}</span>
-        <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
-          <Play aria-hidden="true" className="h-2.5 w-2.5 fill-current" />
-          {t('msg.playlist_video_count', { count: playlist.videos.length })}
-        </span>
+      <span className="min-w-0 flex-1 truncate text-xs font-medium leading-snug">
+        {playlist.title}
       </span>
     </Link>
   );

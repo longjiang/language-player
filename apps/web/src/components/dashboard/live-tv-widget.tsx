@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import Hls from 'hls.js';
-import { Loader2, Monitor, RadioTower, Volume2, VolumeX } from 'lucide-react';
+import { Loader2, Maximize2, Monitor, RadioTower, Volume2, VolumeX } from 'lucide-react';
 import { useLanguage } from '@/providers/language-provider';
 import { useT } from '@/hooks/use-t';
 import { baseCode, languageName } from '@/lib/language-data';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log } from '@/lib/logger';
+import { readLiveTvLastChannel, writeLiveTvLastChannel } from '@/lib/live-tv-storage';
 import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
 import { WidgetErrorState, WidgetMessage, WidgetSkeleton } from './widget-state';
@@ -83,11 +84,14 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
       .then((data: { channels?: LiveTVChannel[] }) => {
         if (cancelled) return;
         const list = (data?.channels ?? []).filter((channel) => channel?.url);
+        const remembered = readLiveTvLastChannel(l2Code);
         setState({ l2: l2Code, status: 'ready', channels: list });
         setCurrentId((prev) =>
           prev != null && list.some((channel) => channel.id === prev)
             ? prev
-            : list[0]?.id ?? null,
+            : remembered != null && list.some((channel) => channel.id === remembered)
+              ? remembered
+              : list[0]?.id ?? null,
         );
       })
       .catch((err) => {
@@ -111,6 +115,13 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
   const channels = useMemo(() => current?.channels ?? [], [current]);
   const currentChannel =
     channels.find((channel) => channel.id === currentId) ?? channels[0] ?? null;
+
+  // Remember the selected channel locally (never synced). This also captures
+  // the automatic five-second failover and a logo tap.
+  useEffect(() => {
+    if (currentId == null) return;
+    writeLiveTvLastChannel(l2Code, currentId);
+  }, [currentId, l2Code]);
 
   const goNext = useCallback(() => {
     if (channels.length === 0) return;
@@ -238,6 +249,8 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
     ? `/${l1.code}/${l2.code}/live-tv?tvgID=${currentChannel.id}`
     : `/${l1.code}/${l2.code}/live-tv`;
   const mutedLabel = muted ? t('action.unmute') : t('action.mute');
+  const headerButtonClass =
+    'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
   return (
     <DashboardWidgetShell
@@ -246,20 +259,30 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
       titleHref={watchHref}
       icon={RadioTower}
       headerActions={
-        <button
-          type="button"
-          aria-label={mutedLabel}
-          aria-pressed={muted}
-          title={mutedLabel}
-          onClick={() => setMuted((value) => !value)}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {muted ? (
-            <VolumeX aria-hidden="true" className="h-4 w-4" />
-          ) : (
-            <Volume2 aria-hidden="true" className="h-4 w-4" />
-          )}
-        </button>
+        <div className="-me-1.5 flex shrink-0 items-center">
+          <button
+            type="button"
+            aria-label={mutedLabel}
+            aria-pressed={muted}
+            title={mutedLabel}
+            onClick={() => setMuted((value) => !value)}
+            className={headerButtonClass}
+          >
+            {muted ? (
+              <VolumeX aria-hidden="true" className="h-4 w-4" />
+            ) : (
+              <Volume2 aria-hidden="true" className="h-4 w-4" />
+            )}
+          </button>
+          <Link
+            href={watchHref}
+            aria-label={t('action.full_screen')}
+            title={t('action.full_screen')}
+            className={headerButtonClass}
+          >
+            <Maximize2 aria-hidden="true" className="h-3.5 w-3.5" />
+          </Link>
+        </div>
       }
       bodyClassName="min-h-0"
     >

@@ -107,6 +107,7 @@
         "find_videos_to_like": "寻找要喜欢的视频",
         "follow_link": "打开链接",
         "forgot_password": "忘记密码？",
+        "full_screen": "全屏",
         "go_home": "返回首页",
         "go_pro": "升级专业版",
         "go_to_language_selection": "前往语言选择",
@@ -331,7 +332,10 @@
         "settings_scope": "小组件可见性适用于所有语言对。",
         "settings_subtitle": "选择要在仪表板上显示哪些小组件。",
         "sign_in_prompt": "登录以查看您的仪表板小组件。",
-        "subtitle": "小组件可在<settings>设置</settings>中开启或关闭。"
+        "subtitle": "小组件可在<settings>设置</settings>中开启或关闭。",
+        "suggestion_food": "美食",
+        "suggestion_travel": "旅行",
+        "suggestion_weather": "天气"
     },
     "docs": {
         "ask_ai_placeholder": "询问有关使用应用的问题…",

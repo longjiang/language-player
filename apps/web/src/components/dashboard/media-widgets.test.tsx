@@ -99,11 +99,17 @@ describe('ChannelsWidget follow-up', () => {
     for (const link of firstPageLinks) {
       expect(link.className).not.toMatch(/(?:^|\s)border(?:\s|$)/);
       expect(link.className).not.toMatch(/(?:^|\s)bg-/);
+      expect(link.className).toContain('justify-start');
       // Avatar is above (precedes) the name.
       expect(link.firstElementChild?.tagName).toBe('SPAN');
       expect(link.firstElementChild?.querySelector('img')).toBeTruthy();
       expect(link.children[1]?.textContent).toContain('Channel');
     }
+    // The subscribed check sits outside the avatar's overflow-hidden clip, so
+    // the whole checkmark is visible.
+    const check = firstPageLinks[0]!.querySelector('span.absolute');
+    expect(check).toBeTruthy();
+    expect(check?.parentElement?.className).not.toContain('overflow-hidden');
 
     fireEvent.click(screen.getByRole('button', { name: /dashboard\.carousel_next/ }));
     expect(await screen.findByRole('link', { name: 'Channel 5' })).toBeTruthy();

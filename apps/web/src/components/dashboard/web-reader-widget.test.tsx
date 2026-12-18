@@ -27,6 +27,10 @@ vi.mock('@/providers/language-provider', () => ({
 vi.mock('@/hooks/use-t', () => ({
   useT: () => (key: string, values?: Record<string, unknown>) => {
     if (key === 'placeholder.paste_url') return `placeholder.paste_url:${JSON.stringify(values)}`;
+    if (key === 'title.news') return '新闻';
+    if (key === 'dashboard.suggestion_weather') return '天气';
+    if (key === 'dashboard.suggestion_food') return '美食';
+    if (key === 'dashboard.suggestion_travel') return '旅行';
     return key;
   },
 }));
@@ -48,6 +52,18 @@ describe('WebReaderWidget (SPEC-146 follow-up)', () => {
     const input = screen.getByRole('textbox', { name: 'action.enter_url_or_search' });
     expect(input.getAttribute('placeholder')).toContain('placeholder.paste_url');
     expect(input.getAttribute('placeholder')).toContain('lang.ja');
+    // Empty-state suggestions are interface-language (L1) keywords.
+    for (const [label, query] of [
+      ['新闻', '新闻'],
+      ['天气', '天气'],
+      ['美食', '美食'],
+      ['旅行', '旅行'],
+    ] as const) {
+      const chip = screen.getByRole('link', { name: label });
+      expect(chip.getAttribute('href')).toBe(
+        `/en/ja/web-reader?q=${encodeURIComponent(query)}`,
+      );
+    }
 
     fireEvent.change(input, { target: { value: 'https://example.org/article' } });
     fireEvent.submit(input.closest('form')!);

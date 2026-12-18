@@ -99,7 +99,9 @@ export function ImageReaderWidget({ size, refreshToken = 0 }: DashboardWidgetPro
         err: String(err),
       });
     }
-    router.push(readerHref);
+    // Deep-link the click: the reader's default landing is its shelf, so a
+    // plain route push would show the gallery instead of the tapped image.
+    router.push(`${readerHref}?image=${encodeURIComponent(entry.id)}`);
   };
 
   const handleFiles = async (files: File[]) => {
@@ -216,7 +218,7 @@ export function ImageReaderWidget({ size, refreshToken = 0 }: DashboardWidgetPro
                   return (
                     <Link
                       key={entry.id}
-                      href={readerHref}
+                      href={`${readerHref}?image=${encodeURIComponent(entry.id)}`}
                       aria-label={label}
                       title={label}
                       onClick={(event) => {

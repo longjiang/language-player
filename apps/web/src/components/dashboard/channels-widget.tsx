@@ -158,23 +158,25 @@ function ChannelTile({
       href={href}
       aria-label={subscribed ? `${name} — ${t('title.subscribed')}` : name}
       title={name}
-      className="group/channel flex min-h-0 min-w-0 flex-col items-center justify-center gap-1 rounded-md px-1 py-1 text-center transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group/channel flex min-h-0 min-w-0 flex-col items-center justify-start gap-1 rounded-md px-1 py-1 text-center transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <span
-        className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted ${
-          tall ? 'h-12 w-12' : 'h-10 w-10'
-        }`}
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={avatar}
-          alt=""
-          loading="lazy"
-          onError={() => setAvatarFailed(true)}
-          className="h-full w-full object-cover"
-        />
+      <span className="relative shrink-0">
+        <span
+          className={`flex items-center justify-center overflow-hidden rounded-full bg-muted ${
+            tall ? 'h-12 w-12' : 'h-10 w-10'
+          }`}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={avatar}
+            alt=""
+            loading="lazy"
+            onError={() => setAvatarFailed(true)}
+            className="h-full w-full object-cover"
+          />
+        </span>
         {subscribed && (
-          <span className="absolute -end-0.5 -bottom-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-card bg-primary text-primary-foreground">
+          <span className="absolute -end-0.5 -bottom-0.5 z-10 flex h-4 w-4 items-center justify-center rounded-full border border-card bg-primary text-primary-foreground">
             <Check aria-hidden="true" className="h-2.5 w-2.5" />
             <span className="sr-only">{t('title.subscribed')}</span>
           </span>

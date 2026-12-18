@@ -108,6 +108,7 @@
         "find_videos_to_like": "Beğeneceğiniz video bulun",
         "follow_link": "Bağlantıyı takip et",
         "forgot_password": "Şifrenizi mi unuttunuz?",
+        "full_screen": "Tam ekran",
         "go_home": "Ana sayfaya git",
         "go_pro": "Pro'ya Geç",
         "go_to_language_selection": "Dil seçimine git",
@@ -337,7 +338,10 @@
         "settings_scope": "Widget görünürlüğü tüm dil çiftleri için geçerlidir.",
         "settings_subtitle": "Panelinizde hangi widget'ların görüneceğini seçin.",
         "sign_in_prompt": "Panel widget'larınızı görmek için oturum açın.",
-        "subtitle": "Widget'lar <settings>Ayarlar</settings> bölümünden açılıp kapatılabilir."
+        "subtitle": "Widget'lar <settings>Ayarlar</settings> bölümünden açılıp kapatılabilir.",
+        "suggestion_food": "Yemek",
+        "suggestion_travel": "Seyahat",
+        "suggestion_weather": "Hava durumu"
     },
     "docs": {
         "ask_ai_placeholder": "Uygulamanın nasıl kullanılacağı hakkında soru sorun…",

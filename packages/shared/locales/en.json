@@ -113,6 +113,7 @@
         "find_videos_to_like": "Find videos to like",
         "follow_link": "Follow link",
         "forgot_password": "Forgot password?",
+        "full_screen": "Full screen",
         "generate_statements": "Generate statements",
         "go_home": "Go home",
         "go_pro": "Go Pro",
@@ -348,7 +349,10 @@
         "settings_scope": "Widget visibility applies to every language pair.",
         "settings_subtitle": "Choose which widgets appear on your dashboard.",
         "sign_in_prompt": "Sign in to see your dashboard widgets.",
-        "subtitle": "Widgets can be turned off and on from the <settings>Settings</settings>."
+        "subtitle": "Widgets can be turned off and on from the <settings>Settings</settings>.",
+        "suggestion_food": "Food",
+        "suggestion_travel": "Travel",
+        "suggestion_weather": "Weather"
     },
     "docs": {
         "ask_ai_placeholder": "Ask a question about using the app…",

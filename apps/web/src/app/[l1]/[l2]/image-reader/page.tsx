@@ -489,9 +489,14 @@ export default function ImageReaderPage() {
             reRecognizeCount: e.reRecognizeCount,
           }));
           setImages(entries);
-          // The image reader's home is the shelf: always land there, not on
-          // the last image that was open.
-          setCurrentId(null);
+          // The image reader's home is the shelf: land there rather than on
+          // the last image that was open, unless a dashboard tile deep-links
+          // directly to a specific image (`?image=<id>`).
+          const requestedImageId = new URLSearchParams(window.location.search).get('image');
+          const requested = requestedImageId
+            ? entries.find((entry) => entry.id === requestedImageId)
+            : undefined;
+          setCurrentId(requested?.id ?? null);
         }
         setInitialized(true);
       } catch (err) {

@@ -4,13 +4,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { NotebookPen } from 'lucide-react';
+import { FileText, NotebookPen } from 'lucide-react';
 import type { Note, NoteListItem } from '@langplayer/shared';
 import { apiClient } from '@langplayer/api-client';
 import { useLanguage } from '@/providers/language-provider';
 import { useT } from '@/hooks/use-t';
 import { log, logwarn, logerr } from '@/lib/logger';
-import { cn } from '@/lib/utils';
 import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
 import { WidgetErrorState, WidgetMessage, WidgetSignInState, WidgetSkeleton } from './widget-state';
@@ -168,12 +167,7 @@ export function NotesWidget({ refreshToken = 0, size }: DashboardWidgetProps) {
           maxItemsPerPage={3}
           itemsPerPage={notesPerPage}
           renderPage={(pageItems) => (
-            <div
-              className={cn(
-                'flex min-h-0 flex-1 flex-col gap-1 py-1',
-                items.length > notesPerPage ? 'ps-12 pe-12' : 'ps-2 pe-2',
-              )}
-            >
+            <div className="flex min-h-0 flex-1 flex-col gap-1 px-0.5 py-1">
               {pageItems.map((note) => (
                 <NoteRow key={note.id} note={note} l1Code={l1.code} l2Code={l2.code} />
               ))}
@@ -217,16 +211,22 @@ function NoteRow({
     <Link
       href={`/${l1Code}/${l2Code}/reader?noteId=${note.id}`}
       aria-label={label}
-      className="flex min-h-0 min-w-0 flex-1 flex-col justify-center gap-0.5 rounded-lg px-2 py-0.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex min-h-0 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-0.5 text-start transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <span className="truncate text-sm font-medium leading-tight text-foreground">
-        {title}
-      </span>
-      {note.excerpt && (
-        <span className="truncate text-xs leading-tight text-muted-foreground">
-          {note.excerpt}
+      <FileText
+        aria-hidden="true"
+        className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+      />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="truncate text-sm font-medium leading-tight text-foreground">
+          {title}
         </span>
-      )}
+        {note.excerpt && (
+          <span className="truncate text-xs leading-tight text-muted-foreground">
+            {note.excerpt}
+          </span>
+        )}
+      </span>
     </Link>
   );
 }
