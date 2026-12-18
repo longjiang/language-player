@@ -10,6 +10,7 @@ import {
   type DesignWorkbenchSectionId,
   type VisualTheme,
 } from '@langplayer/shared';
+import { DashboardGallery } from './dashboard-gallery';
 import { ColorSection } from './color-section';
 import { TextStatesSection } from './text-states-section';
 import { TypographySection } from './typography-section';
@@ -41,7 +42,7 @@ export function DesignWorkbench() {
   };
 
   const sections: Record<DesignWorkbenchSectionId, ReactNode> = {
-    color: <ColorSection theme={mode} />,
+    color: <><DashboardGallery theme={mode} /><ColorSection theme={mode} /></>,
     'text-states': <TextStatesSection />,
     typography: <TypographySection />,
     controls: <ControlsSection />,
