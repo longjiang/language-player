@@ -167,7 +167,7 @@ export function NotesWidget({ refreshToken = 0, size }: DashboardWidgetProps) {
           maxItemsPerPage={3}
           itemsPerPage={notesPerPage}
           renderPage={(pageItems) => (
-            <div className="flex min-h-0 flex-1 flex-col gap-1 px-0.5 py-1">
+            <div className="flex min-h-0 flex-1 flex-col divide-y divide-border/60 px-0.5 py-1">
               {pageItems.map((note) => (
                 <NoteRow key={note.id} note={note} l1Code={l1.code} l2Code={l2.code} />
               ))}
@@ -218,11 +218,11 @@ function NoteRow({
         className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
       />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="truncate text-sm font-medium leading-tight text-foreground">
+        <span dir="auto" className="truncate text-sm font-semibold leading-snug text-foreground">
           {title}
         </span>
         {note.excerpt && (
-          <span className="truncate text-xs leading-tight text-muted-foreground">
+          <span dir="auto" className="truncate text-xs leading-snug text-muted-foreground">
             {note.excerpt}
           </span>
         )}

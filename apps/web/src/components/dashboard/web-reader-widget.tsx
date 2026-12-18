@@ -66,6 +66,7 @@ export function WebReaderWidget({ refreshToken = 0 }: DashboardWidgetProps) {
       icon={Globe}
       bodyClassName="min-h-0"
     >
+      {!!current && sites.length > 0 && <WebReaderSearchForm compact />}
       {!current ? (
         <WidgetSkeleton variant="lines" />
       ) : sites.length === 0 && searches.length === 0 ? (
@@ -99,7 +100,7 @@ export function WebReaderWidget({ refreshToken = 0 }: DashboardWidgetProps) {
 }
 
 /** The empty widget is just the familiar URL/search field (SPEC-146 follow-up). */
-function WebReaderSearchForm() {
+function WebReaderSearchForm({ compact = false }: { compact?: boolean } = {}) {
   const { l1, l2 } = useLanguage();
   const t = useT();
   const router = useRouter();
@@ -135,7 +136,7 @@ function WebReaderSearchForm() {
   return (
     <form
       onSubmit={submit}
-      className="flex h-full min-h-0 flex-1 flex-col justify-center gap-1.5 px-2.5 pb-2"
+      className={compact ? 'shrink-0 px-3 pt-1' : 'flex h-full min-h-0 flex-1 flex-col justify-center gap-1.5 px-2.5 pb-2'}
       role="search"
     >
       <div className="relative w-full">
@@ -150,10 +151,10 @@ function WebReaderSearchForm() {
           aria-label={t('action.enter_url_or_search')}
           placeholder={placeholder}
           autoComplete="off"
-          className="h-9 w-full rounded-lg border border-border bg-background ps-8 pe-2.5 text-xs outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-primary"
+          className="h-8 w-full rounded-lg border border-border bg-background ps-8 pe-2.5 text-xs outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-primary"
         />
       </div>
-      <div
+      {!compact && (<div
         className="flex min-w-0 flex-wrap items-center gap-1.5 overflow-hidden"
         aria-label={t('label.suggested')}
       >
@@ -162,13 +163,13 @@ function WebReaderSearchForm() {
             key={query}
             href={`${readerHref}?q=${encodeURIComponent(query)}`}
             title={query}
-            className="flex min-h-6 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[10px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-h-6 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Search aria-hidden="true" className="h-2.5 w-2.5 shrink-0" />
             <span className="truncate">{query}</span>
           </Link>
         ))}
-      </div>
+      </div>)}
     </form>
   );
 }
@@ -204,7 +205,7 @@ function WebReaderBody({
         )}
       </div>
       {searches.length > 0 && (
-        <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-1.5 overflow-hidden">
+        <div className="flex min-w-0 shrink-0 items-center gap-1.5 overflow-hidden">
           {searches.map((query) => (
             <Link
               key={query}
@@ -235,7 +236,7 @@ function VisitedSiteTile({
     <Link
       href={`${readerHref}?url=${encodeURIComponent(site.url)}`}
       title={site.title}
-      className="group/site flex min-h-11 min-w-0 items-center gap-2 rounded-lg border border-border bg-muted/30 px-2 py-1.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group/site flex min-h-8 min-w-0 items-center gap-2 rounded-lg border border-border bg-muted/30 px-2 py-0.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {icon && !iconFailed ? (
         // eslint-disable-next-line @next/next/no-img-element

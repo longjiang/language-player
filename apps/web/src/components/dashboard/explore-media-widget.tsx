@@ -6,6 +6,7 @@ import { Compass, Play } from 'lucide-react';
 import { exploreFeedFilters, resolveExploreSelection } from '@langplayer/shared';
 import { useLanguage } from '@/providers/language-provider';
 import { useSettingsContext } from '@/providers/settings-provider';
+import { dashboardCaption } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
 import { useVideos } from '@/hooks/use-videos';
 import { baseCode } from '@/lib/language-data';
@@ -82,7 +83,7 @@ export function ExploreMediaWidget({
           items={videos}
           stateKey={`explore-media:${l2Code}`}
           ariaLabel={t('title.explore_media')}
-          itemsPerPage={wide ? 8 : 4}
+          itemsPerPage={wide ? 5 : 4}
           renderPage={(pageItems) => (
             <div className="flex h-full min-h-0 items-center justify-center p-1.5">
               <div
@@ -91,7 +92,7 @@ export function ExploreMediaWidget({
                   wide ? 'grid-cols-4' : 'grid-cols-2',
                 )}
               >
-              {pageItems.map((video) => {
+              {pageItems.map((video, index) => {
                 const title = video.title ?? t('label.untitled_video');
                 return (
                   <Link
@@ -99,7 +100,8 @@ export function ExploreMediaWidget({
                     href={`/${l1.code}/${l2.code}/watch/${video.youtube_id}`}
                     aria-label={title}
                     title={title}
-                    className="group/tile flex min-h-0 min-w-0 flex-col gap-1.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className={cn('group/tile flex min-h-0 min-w-0 flex-col justify-center gap-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      wide && index === 0 && 'col-span-2 row-span-2 text-sm')}
                   >
                     <span className="relative block aspect-video w-full overflow-hidden rounded-lg bg-muted">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -117,7 +119,8 @@ export function ExploreMediaWidget({
                       </span>
                       <VideoDurationBadge duration={video.duration} />
                     </span>
-                    <span className="line-clamp-2 min-w-0 text-[11px] font-medium leading-tight text-foreground transition-colors group-hover/tile:text-primary">
+                    <span lang={l2.code} dir="auto" className={cn('line-clamp-2 min-w-0 font-medium leading-snug text-foreground transition-colors group-hover/tile:text-primary',
+                      wide && index === 0 ? 'text-base' : dashboardCaption(title))}>
                       {title}
                     </span>
                   </Link>

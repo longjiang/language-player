@@ -94,7 +94,7 @@ function LikedThumb({ item, title }: { item: LikedVideo; title: string }) {
         src={youtubeThumbnail(item.youtube_id)}
         alt={title}
         loading="lazy"
-        className="h-full w-full object-cover transition-transform duration-300 group-hover/liked:scale-105"
+        className="h-full w-full object-cover motion-safe:transition-transform duration-200 group-hover/liked:scale-105"
       />
       <span className="absolute inset-0 flex items-center justify-center bg-foreground/0 transition-colors group-hover/liked:bg-foreground/20 group-focus-visible/liked:bg-foreground/20">
         <Play
@@ -119,7 +119,7 @@ function LikedTile({ item, l1Code, l2Code }: { item: LikedVideo; l1Code: string;
         <LikedThumb item={item} title={title} />
         <VideoDurationBadge duration={item.duration} />
       </span>
-      <span className="line-clamp-1 min-w-0 px-0.5 text-[10px] font-medium leading-tight text-foreground">
+      <span className="line-clamp-1 min-w-0 px-0.5 text-xs font-medium leading-snug text-foreground">
         {title}
       </span>
     </Link>
@@ -135,7 +135,7 @@ function LikedRow({ item, l1Code, l2Code }: { item: LikedVideo; l1Code: string; 
       aria-label={title}
       className="group/liked flex min-h-0 flex-1 items-center gap-2 overflow-hidden rounded-lg px-1 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <span className="relative aspect-video h-full shrink-0 overflow-hidden rounded-md bg-muted">
+      <span className="relative aspect-video h-full shrink-0 overflow-hidden rounded-lg bg-muted">
         <LikedThumb item={item} title={title} />
         <VideoDurationBadge duration={item.duration} />
       </span>

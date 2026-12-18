@@ -67,11 +67,8 @@ export function DashboardWidgetShell({
       ) : (
         <div
           className={cn(
-            // 32px strip keeps the heading and chevron on the widget's corner
-            // radius center (y=16). The chevron's 28px highlight is then
-            // concentric with the 16px outer radius and vertically aligned
-            // with the title in every widget.
-            'flex h-8 shrink-0 items-center pe-0',
+            'flex shrink-0 items-center pe-0',
+            compact ? 'h-8' : 'h-9',
             compact ? 'gap-1 ps-2' : 'gap-1.5 ps-3',
           )}
         >
@@ -79,8 +76,9 @@ export function DashboardWidgetShell({
             <Icon
               aria-hidden="true"
               className={cn(
-                'shrink-0 text-primary',
-                compact ? 'h-3.5 w-3.5' : 'h-4 w-4',
+                'h-4 w-4 shrink-0',
+                ['books', 'notes', 'web-reader'].includes(id) ? 'text-level2-text'
+                  : ['review', 'study-tools', 'saved-words'].includes(id) ? 'text-level3-text' : 'text-level6-text',
               )}
             />
           )}
@@ -90,7 +88,8 @@ export function DashboardWidgetShell({
                 className={cn(
                   'min-w-0 truncate font-semibold text-foreground',
                   badgeInline ? 'shrink' : 'flex-1',
-                  compact ? 'text-[11px]' : 'text-sm',
+                  compact ? 'text-xs' : 'text-sm',
+                  'leading-snug rtl:leading-6',
                 )}
               >
                 {titleHref ? (

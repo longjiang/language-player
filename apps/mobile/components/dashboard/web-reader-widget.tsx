@@ -77,6 +77,7 @@ export function WebReaderWidget({ refreshToken = 0 }: DashboardWidgetProps) {
       icon={Globe}
       bodyClassName="min-h-0"
     >
+      {!!current && sites.length > 0 && <WebReaderSearchForm compact />}
       {!current ? (
         <WidgetSkeleton variant="lines" />
       ) : sites.length === 0 && searches.length === 0 ? (
@@ -105,7 +106,7 @@ export function WebReaderWidget({ refreshToken = 0 }: DashboardWidgetProps) {
 }
 
 /** The empty widget is the URL/search field plus four L1 suggestion chips. */
-function WebReaderSearchForm() {
+function WebReaderSearchForm({ compact = false }: { compact?: boolean } = {}) {
   const { l2Lang } = useLanguage();
   const t = useT();
   const [value, setValue] = useState('');
@@ -135,9 +136,9 @@ function WebReaderSearchForm() {
   }
 
   return (
-    <View className="flex-1 justify-center gap-1.5 px-2.5 pb-2">
+    <View className={compact ? 'shrink-0 px-3 pt-1' : 'flex-1 justify-center gap-1.5 px-2.5 pb-2'}>
       <View className="relative w-full">
-        <View pointerEvents="none" className="absolute bottom-0 left-2.5 top-0 justify-center">
+        <View pointerEvents="none" className="absolute bottom-0 left-2.5 top-0 z-10 justify-center">
           <Search size={14} color={ICON_MUTED} />
         </View>
         <TextInput
@@ -150,11 +151,11 @@ function WebReaderSearchForm() {
           autoCapitalize="none"
           autoCorrect={false}
           returnKeyType="search"
-          className="h-9 w-full rounded-lg border border-border bg-background pl-8 pr-2.5 text-xs text-foreground"
+          className="h-8 w-full rounded-lg border border-border bg-background pl-8 pr-2.5 text-xs text-foreground"
           testID="dashboard-web-reader-input"
         />
       </View>
-      <View
+      {!compact && (<View
         className="flex-row flex-wrap items-center gap-1.5 overflow-hidden"
         accessibilityLabel={t('label.suggested')}
       >
@@ -168,12 +169,12 @@ function WebReaderSearchForm() {
             className="min-h-6 min-w-0 max-w-full flex-row items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2 py-0.5"
           >
             <Search size={10} color={ICON_MUTED} />
-            <Text className="text-[10px] text-muted-foreground" numberOfLines={1}>
+            <Text className="text-[11px] text-muted-foreground" numberOfLines={1}>
               {query}
             </Text>
           </Pressable>
         ))}
-      </View>
+      </View>)}
     </View>
   );
 }
@@ -194,7 +195,7 @@ function WebReaderBody({
   const t = useT();
   const site = sites[0];
   return (
-    <View className={`flex-1 justify-center gap-1.5 pb-2 pt-0.5 ${paged ? 'px-10' : 'px-2'}`}>
+    <View className={`flex-1 justify-center gap-1.5 pb-2 pt-0.5 ${paged ? 'px-3' : 'px-2'}`}>
       <View>
         {site ? (
           <VisitedSiteTile site={site} readerHref={readerHref} />
@@ -212,7 +213,7 @@ function WebReaderBody({
         )}
       </View>
       {searches.length > 0 && (
-        <View className="flex-row flex-wrap items-center gap-1.5">
+        <View className="flex-row items-center gap-1.5">
           {searches.map((query) => (
             <Pressable
               key={query}
@@ -220,7 +221,7 @@ function WebReaderBody({
               accessibilityRole="link"
               accessibilityLabel={query}
               hitSlop={6}
-              className="min-h-8 min-w-0 max-w-full flex-row items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2"
+              className="min-h-6 min-w-0 max-w-full flex-row items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2"
             >
               <Search size={12} color={ICON_MUTED} />
               <Text className="text-[11px] text-muted-foreground" numberOfLines={1}>
@@ -248,7 +249,7 @@ function VisitedSiteTile({
       onPress={() => router.push(`${readerHref}?url=${encodeURIComponent(site.url)}` as any)}
       accessibilityRole="link"
       accessibilityLabel={site.title}
-      className="min-h-11 min-w-0 flex-row items-center gap-2 rounded-lg border border-border bg-muted/30 px-2 py-1.5"
+      className="min-h-8 min-w-0 flex-row items-center gap-2 rounded-lg border border-border bg-muted/30 px-2 py-0.5"
     >
       {icon && !iconFailed ? (
         <Image

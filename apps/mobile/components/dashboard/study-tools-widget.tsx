@@ -64,8 +64,8 @@ export function StudyToolsWidget({ profileLevel }: DashboardWidgetProps) {
               accessibilityLabel={t(shortcut.key)}
               className="min-h-11 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg px-1 py-1"
             >
-              <Icon size={20} color={ICON_PRIMARY} />
-              <Text className="w-full text-center text-[11px] font-medium leading-tight text-muted-foreground" numberOfLines={2}>
+              <Icon size={24} color={ICON_PRIMARY} />
+              <Text className="w-full text-center text-xs font-medium leading-snug text-muted-foreground" numberOfLines={2}>
                 {t(shortcut.key)}
               </Text>
             </Pressable>

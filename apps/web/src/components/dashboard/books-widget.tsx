@@ -253,7 +253,7 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
       bodyClassName="px-1.5 pb-1.5"
     >
       {sessionStatus === 'loading' || !ready ? (
-        <WidgetSkeleton variant="strip" />
+        <WidgetSkeleton variant="strip" columns={columns} rows={rows} />
       ) : !signedIn && cards.length === 0 ? (
         <WidgetSignInState
           compact
@@ -288,7 +288,7 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
                   style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
                 >
                   {pageItems.map((card) => (
-                    <BookTile key={card.key} card={card} shelfHref={shelfHref} />
+                    <BookTile expanded={rows > 1} key={card.key} card={card} shelfHref={shelfHref} />
                   ))}
                 </div>
               </div>
@@ -300,7 +300,7 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
   );
 }
 
-function BookTile({ card, shelfHref }: { card: BookCard; shelfHref: string }) {
+function BookTile({ expanded, card, shelfHref }: { expanded: boolean; card: BookCard; shelfHref: string }) {
   const t = useT();
   const pct = card.progressPct ?? 0;
   return (
@@ -315,12 +315,12 @@ function BookTile({ card, shelfHref }: { card: BookCard; shelfHref: string }) {
           window.sessionStorage.removeItem('lp:epub:closed');
         } catch { /* private mode */ }
       }}
-      className="group/tile relative aspect-[2/3] w-full overflow-hidden rounded-md border border-border bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group/tile relative aspect-[2/3] w-full overflow-hidden rounded-lg border border-border bg-muted shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <BookCover coverUrl={card.coverUrl} coverFileId={card.coverFileId} title={card.title} />
-      <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-foreground/85 to-transparent px-1 pb-1 pt-4 text-[10px] font-medium leading-tight text-background opacity-0 transition-opacity group-hover/tile:opacity-100 group-focus-visible/tile:opacity-100">
+      {expanded && <span className="pointer-events-none absolute inset-x-0 bottom-1 truncate bg-card/95 px-1 py-1 text-xs font-medium text-foreground">
         {card.title}
-      </span>
+      </span>}
       <span
         role="progressbar"
         aria-label={t('dashboard.reading_progress', { pct })}
@@ -367,8 +367,9 @@ function BookCover({
 
   if (!src || failed) {
     return (
-      <span className="flex h-full w-full items-center justify-center">
-        <BookOpen aria-hidden="true" className="h-8 w-8 text-muted-foreground/50" />
+      <span className="flex h-full w-full flex-col items-center justify-center gap-1 px-1 text-center">
+        <BookOpen aria-hidden="true" className="h-5 w-5 text-muted-foreground" />
+        <span className="line-clamp-2 text-xs">{title}</span>
       </span>
     );
   }

@@ -94,8 +94,8 @@ describe('WebReaderWidget (SPEC-146 follow-up)', () => {
     // DOM/reading order: visited site row precedes the keyword row.
     expect(site.compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-    // The search field is for the true empty state only.
-    expect(screen.queryByRole('textbox')).toBeNull();
+    // Search remains available above the history.
+    expect(screen.getByRole('textbox')).toBeTruthy();
 
     // Paging the site row keeps the same fixed keyword chips.
     fireEvent.click(screen.getByRole('button', { name: /dashboard\.carousel_next/ }));

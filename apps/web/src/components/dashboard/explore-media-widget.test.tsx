@@ -92,10 +92,11 @@ describe('ExploreMediaWidget follow-up', () => {
     expect(screen.getByText('CEFR A2')).toBeTruthy();
   });
 
-  it('4×2 shows eight 16:9 thumbnails in a four-column grid and pages through the rest', () => {
+  it('4×2 shows one lead and four 16:9 thumbnails in a four-column grid and pages through the rest', () => {
     const { rerender } = render(<ExploreMediaWidget profileLevel={3} size={{ cols: 4, rows: 2 }} />);
     let links = [...document.querySelectorAll('a[href*="/watch/"]')];
-    expect(links).toHaveLength(8);
+    expect(links).toHaveLength(5);
+    expect(links[0]!.className).toContain('row-span-2');
     expect(links.every((link) => link.querySelector('.aspect-video'))).toBe(true);
     expect(links[0]!.closest('div.grid')?.className).toContain('grid-cols-4');
 

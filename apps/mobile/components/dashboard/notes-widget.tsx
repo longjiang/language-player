@@ -180,15 +180,15 @@ function NoteRow({ note }: { note: NotePreview }) {
       onPress={() => router.push(`/(tabs)/(reading)?noteId=${note.id}` as any)}
       accessibilityRole="link"
       accessibilityLabel={label}
-      className="min-h-0 flex-1 flex-row items-center gap-2 rounded-lg px-2 py-0.5"
+      className="min-h-0 flex-1 flex-row items-center gap-2 border-b border-border/60 px-2 py-0.5"
     >
       <FileText size={14} color={ICON_MUTED} />
       <View className="min-w-0 flex-1 gap-0.5">
-        <Text className="text-sm font-medium leading-tight text-foreground" numberOfLines={1}>
+        <Text className="text-sm font-semibold leading-snug text-foreground" numberOfLines={1}>
           {title}
         </Text>
         {note.excerpt ? (
-          <Text className="text-xs leading-tight text-muted-foreground" numberOfLines={1}>
+          <Text className="text-xs leading-snug text-muted-foreground" numberOfLines={1}>
             {note.excerpt}
           </Text>
         ) : null}

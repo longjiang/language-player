@@ -89,7 +89,7 @@ export function ChannelsWidget({ size, refreshToken = 0 }: DashboardWidgetProps)
       bodyClassName="px-1.5 pb-1.5"
     >
       {!current || current.status === 'loading' ? (
-        <WidgetSkeleton variant="strip" />
+        <WidgetSkeleton variant="strip" columns={4} rows={tall ? 2 : 1} />
       ) : current.status === 'error' ? (
         <WidgetErrorState onRetry={() => setRetryKey((key) => key + 1)} />
       ) : sortedChannels.length === 0 ? (
@@ -152,7 +152,7 @@ function ChannelTile({
     >
       <View className="relative shrink-0">
         <View
-          className={`items-center justify-center overflow-hidden rounded-full bg-muted ${tall ? 'h-12 w-12' : 'h-10 w-10'}`}
+          className={`items-center justify-center overflow-hidden rounded-full bg-muted ${tall ? 'h-14 w-14' : 'h-12 w-12'}`}
         >
           <Image
             source={{ uri: avatar }}
@@ -170,7 +170,7 @@ function ChannelTile({
           </View>
         )}
       </View>
-      <Text className="mt-1 h-6 max-w-full text-center text-[10px] font-medium leading-[12px] text-foreground" numberOfLines={2}>
+      <Text className="mt-1 h-8 max-w-full text-center text-[11px] font-medium leading-[16px] text-foreground" numberOfLines={2}>
         {name}
       </Text>
     </Pressable>

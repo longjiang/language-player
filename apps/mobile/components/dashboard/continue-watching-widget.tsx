@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Pressable, Image } from 'react-native';
+import { View, Text, Pressable, Image } from 'react-native';
 import { router } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { Clock, Play } from 'lucide-react-native';
 import { baseCode } from '@langplayer/utils';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { dashboardCaption } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
@@ -125,7 +126,7 @@ export function ContinueWatchingWidget({ refreshToken = 0 }: DashboardWidgetProp
           ariaLabel={t('title.continue_watching')}
           itemsPerPage={2}
           renderPage={(pageItems) => (
-            <View className="h-full flex-row items-center gap-2 p-1">
+            <View className="h-full flex-row items-center justify-between px-1">
               {pageItems.map((item) => (
                 <WatchTile key={item.youtube_id} item={item} />
               ))}
@@ -157,7 +158,7 @@ function WatchTile({ item }: { item: DashboardWatchRow }) {
       }}
       accessibilityRole="link"
       accessibilityLabel={progressLabel ? `${title} — ${progressLabel}` : title}
-      className="min-w-0 flex-1 flex-col"
+      className="min-w-0 w-[48%] flex-col justify-center"
     >
       <View className="relative aspect-video w-full items-center justify-center overflow-hidden rounded-lg bg-muted">
         <Image source={{ uri: videoCoverUrl(item.youtube_id) }} className="h-full w-full" resizeMode="cover" />
@@ -176,6 +177,7 @@ function WatchTile({ item }: { item: DashboardWatchRow }) {
           </View>
         )}
       </View>
+      <Text className={`mt-1 h-5 font-medium text-foreground ${dashboardCaption(title)}`} numberOfLines={1}>{title}</Text>
     </Pressable>
   );
 }

@@ -113,7 +113,7 @@ export function AiChatWidget({ refreshToken = 0, size }: DashboardWidgetProps) {
           maxItemsPerPage={3}
           itemsPerPage={conversationsPerPage}
           renderPage={(pageItems) => (
-            <div className="flex min-h-0 flex-1 flex-col gap-1 px-1 py-1">
+            <div className="flex min-h-0 flex-1 flex-col divide-y divide-border/60 px-1 py-1">
               {pageItems.map((conversation) => (
                 <ConversationRow
                   key={conversation.id}
@@ -165,11 +165,11 @@ function ConversationRow({
     >
       <ChatAvatar avatar={conversation.avatar} size={28} className="shrink-0" />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="truncate text-sm font-medium leading-tight text-foreground">
+        <span dir="auto" className="truncate text-sm font-semibold leading-snug text-foreground">
           {title}
         </span>
         {subtitle && (
-          <span className="truncate text-xs leading-tight text-muted-foreground">
+          <span dir="auto" className="truncate text-xs leading-snug text-muted-foreground">
             {subtitle}
           </span>
         )}

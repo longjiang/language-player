@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { View, Pressable, Image } from 'react-native';
+import { View, Text, Pressable, Image } from 'react-native';
 import { router } from 'expo-router';
 import { Tv as TvIcon } from 'lucide-react-native';
 import { baseCode } from '@langplayer/utils';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { dashboardCaption } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { videoCoverUrl } from '@/lib/video-thumbnail';
@@ -114,7 +115,7 @@ export function TvShowsWidget({ refreshToken = 0 }: DashboardWidgetProps) {
           ariaLabel={t('title.tv_shows')}
           itemsPerPage={2}
           renderPage={(pageItems) => (
-            <View className="h-full flex-row items-center gap-2 p-1">
+            <View className="h-full flex-row items-center justify-between px-1">
               {pageItems.map((show) => (
                 <ShowTile
                   key={show.id}
@@ -140,6 +141,21 @@ function ShowTile({
   href: string;
   onFail: (id: string) => void;
 }) {
+  const { l2Lang } = useLanguage();
+  const code = baseCode(l2Lang.code);
+  const [count, setCount] = useState<number>();
+  const t = useT();
+  useEffect(() => {
+    const controller = new AbortController();
+    setCount(undefined);
+    void fetch(`${PYTHON_API_URL}/videos/count?type=tv_show&l2=${encodeURIComponent(code)}&id=${encodeURIComponent(show.id)}`, { signal: controller.signal })
+      .then(res => res.ok ? res.text() : '')
+      .then(value => {
+        if (!controller.signal.aborted && /^\d+$/.test(value)) setCount(Number(value));
+      })
+      .catch(() => { /* The title remains useful without a count. */ });
+    return () => controller.abort();
+  }, [code, show.id]);
   const poster = show.poster ?? null;
   const fallback = show.youtube_id ? videoCoverUrl(show.youtube_id, 'hqdefault') : null;
   const primary = poster ?? fallback;
@@ -154,7 +170,7 @@ function ShowTile({
       onPress={() => router.push(href as any)}
       accessibilityRole="link"
       accessibilityLabel={show.title}
-      className="min-w-0 flex-1 flex-col"
+      className="min-w-0 w-[48%] flex-col justify-center"
     >
       <View className="relative aspect-video w-full items-center justify-center overflow-hidden rounded-lg bg-muted">
         {src ? (
@@ -170,7 +186,9 @@ function ShowTile({
         ) : (
           <TvIcon size={28} color={ICON_MUTED} />
         )}
+        {!!count && <Text className="absolute bottom-1 right-1 rounded bg-card/95 px-1 text-[11px] font-semibold text-foreground" accessibilityLabel={t('title.episodes') + ' ' + count}>{count}</Text>}
       </View>
+      <Text className={`mt-1 h-5 font-medium text-foreground ${dashboardCaption(show.title)}`} numberOfLines={1}>{show.title}</Text>
     </Pressable>
   );
 }

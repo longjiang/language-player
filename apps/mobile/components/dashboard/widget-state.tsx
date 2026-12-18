@@ -9,13 +9,16 @@ export type WidgetSkeletonVariant = 'strip' | 'grid' | 'tile' | 'lines';
 /** Low-emphasis skeleton in the widget's fixed footprint (no layout shift). */
 export function WidgetSkeleton({
   variant = 'lines',
+  columns = 2,
+  rows = variant === 'grid' ? 2 : 1,
   style,
 }: {
   variant?: WidgetSkeletonVariant;
+  columns?: number;
+  rows?: number;
   style?: StyleProp<ViewStyle>;
 }) {
   const t = useT();
-  const blocks = variant === 'strip' ? 3 : variant === 'grid' ? 4 : 1;
   const block = 'rounded-lg bg-muted';
   return (
     <View
@@ -24,17 +27,14 @@ export function WidgetSkeleton({
       className="flex flex-1 flex-col p-3"
       style={style}
     >
-      {variant === 'strip' && (
-        <View className="flex-1 flex-row gap-2">
-          {Array.from({ length: blocks }, (_, index) => (
-            <View key={index} className={`flex-1 ${block}`} />
-          ))}
-        </View>
-      )}
-      {variant === 'grid' && (
-        <View className="flex-1 flex-row flex-wrap gap-2">
-          {Array.from({ length: blocks }, (_, index) => (
-            <View key={index} className={`${block}`} style={{ width: '48%', flexGrow: 1, minHeight: '40%' }} />
+      {(variant === 'strip' || variant === 'grid') && (
+        <View className="flex-1 gap-2">
+          {Array.from({ length: rows }, (_, row) => (
+            <View key={row} className="flex-1 flex-row gap-2">
+              {Array.from({ length: columns }, (_, col) => (
+                <View key={col} className={`flex-1 ${block}`} />
+              ))}
+            </View>
           ))}
         </View>
       )}

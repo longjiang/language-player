@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { Clock, Play } from 'lucide-react';
 import { useLanguage } from '@/providers/language-provider';
+import { dashboardCaption } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
 import { baseCode } from '@/lib/language-data';
 import { PYTHON_API_URL } from '@/lib/api-url';
@@ -205,8 +206,9 @@ function WatchTile({ item, href }: { item: WatchRow; href: string }) {
           } catch { /* storage unavailable */ }
         }
       }}
-      className="group/tile relative flex aspect-video min-h-0 min-w-0 w-full items-center justify-center overflow-hidden rounded-lg bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group/tile flex min-w-0 flex-col gap-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
+      <span className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-lg bg-muted">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={youtubeThumbnail(item.youtube_id)}
@@ -233,6 +235,8 @@ function WatchTile({ item, href }: { item: WatchRow; href: string }) {
           <span className="block h-full bg-primary" style={{ width: `${item.progressPct}%` }} />
         </span>
       )}
+      </span>
+      <bdi className={`truncate font-medium ${dashboardCaption(title)}`}>{title}</bdi>
     </Link>
   );
 }

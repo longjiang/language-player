@@ -245,7 +245,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
         icon={RadioTower}
         bodyClassName="p-2"
       >
-        <WidgetSkeleton variant="grid" />
+        <WidgetSkeleton variant="tile" />
       </DashboardWidgetShell>
     );
   }
@@ -348,7 +348,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
                       title={channel.name}
                       onClick={() => setCurrentId(channel.id)}
                       className={`flex h-11 min-w-0 flex-1 items-center justify-center rounded-lg p-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                        active ? 'bg-primary/15 ring-1 ring-primary' : 'hover:bg-muted'
+                        active ? 'bg-primary/40 ring-1 ring-primary' : 'bg-muted-foreground/60 dark:bg-transparent hover:bg-muted'
                       }`}
                     >
                       {hasLogo ? (

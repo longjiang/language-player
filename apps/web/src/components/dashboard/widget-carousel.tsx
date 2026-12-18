@@ -218,7 +218,7 @@ export function WidgetCarousel<T>({
   const controlBase =
     'absolute top-1/2 z-20 flex h-[22px] w-[22px] -translate-y-1/2 items-center justify-center rounded-full border border-border bg-background/90 text-foreground shadow-md backdrop-blur-sm transition-opacity hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:text-muted-foreground disabled:hover:bg-background/90 after:absolute after:-inset-3 after:content-[""]';
   const controlVisibility =
-    'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100';
+    'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:pointer-events-none [@media(hover:none)]:group-hover:opacity-0 [@media(hover:none)]:focus-visible:opacity-100';
 
   return (
     <div
@@ -264,6 +264,11 @@ export function WidgetCarousel<T>({
           >
             <ChevronRight aria-hidden="true" className="h-2.5 w-2.5 rtl:rotate-180" />
           </button>
+          <div aria-hidden="true" className="hidden h-4 items-center justify-center gap-1 text-[10px] tabular-nums text-muted-foreground [@media(hover:none)]:flex">
+            {totalPages <= 5 ? pages.map((_, i) => (
+              <span key={i} className={i === safePage ? 'h-1.5 w-3 rounded-full bg-primary' : 'h-1.5 w-1.5 rounded-full bg-muted-foreground/50'} />
+            )) : <bdi>{safePage + 1} / {totalPages}</bdi>}
+          </div>
           <p className="sr-only" role="status" aria-live="polite">
             {t('dashboard.carousel_status', {
               current: safePage + 1,

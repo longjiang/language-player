@@ -109,8 +109,14 @@ export function ImageReaderWidget({ size, refreshToken = 0 }: DashboardWidgetPro
       hideHeading
       bodyClassName="min-h-0"
     >
+      {current?.status === 'ready' && current.entries.length > 0 && (
+        <Pressable accessibilityRole="button" accessibilityLabel={t('action.upload')} onPress={() => void pickImages()}
+          hitSlop={6} className="absolute right-2 top-2 z-10 h-8 w-8 items-center justify-center rounded-full bg-card/95">
+          <Upload size={16} color={ICON_MUTED} />
+        </Pressable>
+      )}
       {!current || current.status === 'loading' ? (
-        <WidgetSkeleton variant="tile" />
+        <WidgetSkeleton variant="strip" columns={wide ? 2 : 1} />
       ) : current.status === 'error' ? (
         <WidgetErrorState compact onRetry={() => setRetryKey((key) => key + 1)} />
       ) : current.entries.length === 0 ? (

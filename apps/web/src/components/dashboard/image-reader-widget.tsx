@@ -150,8 +150,25 @@ export function ImageReaderWidget({ size, refreshToken = 0 }: DashboardWidgetPro
       hideHeading
       bodyClassName="min-h-0"
     >
+          <input
+            ref={inputRef}
+            type="file"
+            accept={IMAGE_ACCEPT}
+            multiple
+            hidden
+            onChange={(event) => {
+              if (event.target.files?.length) void handleFiles(Array.from(event.target.files));
+              event.target.value = '';
+            }}
+          />
+      {current?.status === 'ready' && current.entries.length > 0 && (
+        <button type="button" aria-label={t('action.upload')} onClick={() => inputRef.current?.click()}
+          className="absolute end-2 top-2 z-10 grid h-8 w-8 place-items-center rounded-full bg-card/95 hover:text-primary">
+          <Upload size={16} />
+        </button>
+      )}
       {!current || current.status === 'loading' ? (
-        <WidgetSkeleton variant="tile" />
+        <WidgetSkeleton variant="strip" columns={wide ? 2 : 1} />
       ) : current.status === 'error' ? (
         <WidgetErrorState compact onRetry={() => setRetryKey((key) => key + 1)} />
       ) : current.entries.length === 0 ? (
@@ -176,17 +193,7 @@ export function ImageReaderWidget({ size, refreshToken = 0 }: DashboardWidgetPro
             dragOver ? 'border-primary bg-primary/5' : 'border-muted-foreground/30'
           }`}
         >
-          <input
-            ref={inputRef}
-            type="file"
-            accept={IMAGE_ACCEPT}
-            multiple
-            hidden
-            onChange={(event) => {
-              if (event.target.files?.length) void handleFiles(Array.from(event.target.files));
-              event.target.value = '';
-            }}
-          />
+
           <ImageIcon aria-hidden="true" className="h-7 w-7 text-muted-foreground/60" />
           <span className="line-clamp-2 text-[11px] leading-snug text-muted-foreground">
             {t('msg.drop_images_here')}

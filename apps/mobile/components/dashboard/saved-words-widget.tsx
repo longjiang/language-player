@@ -3,10 +3,11 @@ import { View, Text, Pressable } from 'react-native';
 import { router } from 'expo-router';
 import { BookOpen } from 'lucide-react-native';
 import {
+  dashboardWordColumns,
   decomposeWordId,
   type SavedLexicalItemRecord,
 } from '@langplayer/shared';
-import { enqueueLookupWords } from '@langplayer/utils';
+import { getCachedEntryById, getCachedEntries, enqueueLookupWords } from '@langplayer/utils';
 import { baseCode } from '@langplayer/utils';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -87,7 +88,8 @@ export function SavedWordsWidget({ size }: DashboardWidgetProps) {
   );
   const signedIn = !authLoading && !!user;
   const doubled = size?.cols === 2 && size?.rows === 2;
-  const wordsPerPage = doubled ? 12 : 6;
+  const columns = dashboardWordColumns(allWords.map(w => w.head || w.forms?.[0] || ''), doubled);
+  const wordsPerPage = columns * (doubled ? 4 : 3);
   // The count is personal data: only show it once the signed-in store has
   // settled, never in the signed-out/sign-in state.
   const countBadge = loaded && signedIn ? (
@@ -147,7 +149,7 @@ export function SavedWordsWidget({ size }: DashboardWidgetProps) {
       bodyClassName="px-1.5 pb-1.5"
     >
       {authLoading || (signedIn && !loaded) ? (
-        <WidgetSkeleton variant="grid" />
+        <WidgetSkeleton variant="grid" columns={columns} rows={doubled ? 4 : 3} />
       ) : !signedIn ? (
         <WidgetSignInState compact onSignIn={() => router.push('/login' as any)} />
       ) : allWords.length === 0 ? (
@@ -164,7 +166,7 @@ export function SavedWordsWidget({ size }: DashboardWidgetProps) {
           ariaLabel={t('title.saved_words')}
           itemsPerPage={wordsPerPage}
           renderPage={(pageItems) => (
-            <SavedWordsPage words={pageItems} paged={allWords.length > wordsPerPage} doubled={doubled} openWord={openWord} />
+            <SavedWordsPage columns={columns} words={pageItems} doubled={doubled} openWord={openWord} />
           )}
         />
       )}
@@ -172,26 +174,28 @@ export function SavedWordsWidget({ size }: DashboardWidgetProps) {
   );
 }
 
-function SavedWordsPage({ words, doubled, paged, openWord }: {
+function SavedWordsPage({ columns, words, doubled, openWord }: {
   words: readonly SavedWordMeta[];
+  columns: number;
   doubled: boolean;
-  paged: boolean;
   openWord: (word: SavedWordMeta) => void;
 }) {
   const { l2Lang } = useLanguage();
   const l2Code = baseCode(l2Lang.code);
   const levels = useSavedWordLevels(l2Code, words);
   return (
-    <View className={`h-full w-full flex-row flex-wrap py-0.5 ${paged ? 'px-9' : 'px-0.5'}`}>
+    <View className="h-full w-full flex-row flex-wrap px-1 py-0.5">
       {words.map((word) => {
         const head = word.head || word.forms?.[0] || (word.context?.form as string | undefined) || word.id;
         const level = levels[word.id] ?? null;
+        const entry = doubled ? getCachedEntryById(l2Code, word.id) ?? getCachedEntries(l2Code, head)?.find(e => e.id === word.id) : undefined;
+        const hint = entry?.pronunciation || entry?.definitions?.[0];
         const badge = level != null ? shortLevelLabel(level, l2Code) : null;
         return (
           <View
             key={word.id}
-            style={{ width: doubled ? '33.333%' : '50%', height: doubled ? '25%' : '33.333%' }}
-            className="p-0.5"
+            style={{ width: columns === 3 ? '33.333%' : columns === 2 ? '50%' : '100%', height: doubled ? '25%' : '33.333%' }}
+            className="p-[3px]"
           >
             <Pressable
               onPress={() => openWord(word)}
@@ -199,12 +203,13 @@ function SavedWordsPage({ words, doubled, paged, openWord }: {
               accessibilityLabel={badge ? `${head} — ${badge}` : head}
               className="flex-1 min-h-0 min-w-0 flex-row items-center justify-between gap-1 overflow-hidden rounded-md border border-border bg-muted/40 px-1.5"
             >
-              <Text className="min-w-0 flex-1 text-xs font-medium text-foreground" numberOfLines={1}>
-                {head}
-              </Text>
+              <View className="min-w-0 flex-1">
+                <Text className="text-sm font-semibold text-foreground" numberOfLines={1}>{head}</Text>
+                {!!hint && <Text className="text-xs text-muted-foreground" numberOfLines={1}>{hint}</Text>}
+              </View>
               {level != null && badge && (
                 <View className={`shrink-0 rounded px-1 py-0.5 ${levelBgClass(level)}`}>
-                  <Text className="text-[9px] font-semibold leading-[12px] text-primary-foreground">
+                  <Text className="text-[11px] font-semibold leading-[12px] text-primary-foreground">
                     {badge}
                   </Text>
                 </View>

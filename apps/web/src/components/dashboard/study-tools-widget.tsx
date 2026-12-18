@@ -59,9 +59,9 @@ export function StudyToolsWidget({
             <Link
               key={shortcut.route}
               href={`/${l1.code}/${l2.code}/${shortcut.href}`}
-              className="flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1 text-center text-[11px] font-medium leading-tight text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1 text-center text-xs font-medium leading-snug text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-primary" />
+              <Icon aria-hidden="true" className="h-6 w-6 shrink-0 text-primary" />
               <span className="line-clamp-2 w-full break-words">{t(shortcut.key)}</span>
             </Link>
           );

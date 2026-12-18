@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Tv } from 'lucide-react';
 import type { TVShow } from '@langplayer/shared';
 import { useLanguage } from '@/providers/language-provider';
+import { dashboardCaption } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
 import { baseCode } from '@/lib/language-data';
 import { PYTHON_API_URL } from '@/lib/api-url';
@@ -29,7 +30,7 @@ interface ShowState {
 }
 
 /**
- * TV Shows — a thumbnail-only 16:9 strip in the directory's default order.
+ * TV Shows — a captioned 16:9 strip in the directory's default order.
  * Shows with no usable poster/YouTube thumbnail are hidden from the widget.
  */
 export function TvShowsWidget({ refreshToken = 0 }: DashboardWidgetProps) {
@@ -138,6 +139,21 @@ function ShowTile({
   href: string;
   onFail: (id: string) => void;
 }) {
+  const { l2 } = useLanguage();
+  const code = baseCode(l2.code);
+  const [count, setCount] = useState<number>();
+  const t = useT();
+  useEffect(() => {
+    const controller = new AbortController();
+    setCount(undefined);
+    void fetch(`${PYTHON_API_URL}/videos/count?type=tv_show&l2=${encodeURIComponent(code)}&id=${encodeURIComponent(show.id)}`, { signal: controller.signal })
+      .then(res => res.ok ? res.text() : '')
+      .then(value => {
+        if (!controller.signal.aborted && /^\d+$/.test(value)) setCount(Number(value));
+      })
+      .catch(() => { /* The title remains useful without a count. */ });
+    return () => controller.abort();
+  }, [code, show.id]);
   const poster = show.poster ?? null;
   const fallback = show.youtube_id ? youtubeThumbnail(show.youtube_id, 'hqdefault') : null;
   const primary = poster ?? fallback;
@@ -152,8 +168,9 @@ function ShowTile({
       href={href}
       aria-label={show.title}
       title={show.title}
-      className="group/tile relative flex aspect-video min-h-0 min-w-0 w-full items-center justify-center overflow-hidden rounded-lg bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group/tile flex min-w-0 flex-col gap-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
+      <span className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-lg bg-muted">
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -169,9 +186,9 @@ function ShowTile({
       ) : (
         <Tv aria-hidden="true" className="h-8 w-8 text-muted-foreground/50" />
       )}
-      <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-foreground/80 to-transparent px-1.5 pb-1 pt-5 text-[10px] font-medium leading-tight text-background opacity-0 transition-opacity group-hover/tile:opacity-100 group-focus-visible/tile:opacity-100">
-        {show.title}
+        {!!count && <span className="absolute bottom-1 end-1 rounded bg-card/95 px-1 text-[11px] font-semibold" title={t('title.episodes')}>{count}</span>}
       </span>
+      <bdi className={`truncate font-medium ${dashboardCaption(show.title)}`}>{show.title}</bdi>
     </Link>
   );
 }

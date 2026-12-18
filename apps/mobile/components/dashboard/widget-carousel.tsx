@@ -1,21 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View, Text, Pressable, ScrollView, type NativeSyntheticEvent, type NativeScrollEvent,
+  View, Text, ScrollView, type NativeSyntheticEvent, type NativeScrollEvent,
 } from 'react-native';
-import { ChevronLeft, ChevronRight } from 'lucide-react-native';
-import { useT } from '@/hooks/use-t';
-import { useLanguage } from '@/contexts/LanguageContext';
-import { ICON_MUTED, ICON_PRIMARY } from '@/lib/theme-colors';
 
 /**
  * Mobile port of the SPEC-146 widget carousel.
  *
  * A horizontally paged ScrollView composes pages from the items that fit the
  * fixed body at the current width. Paging is finite (no looping), does not
- * auto-advance and is touch-swipeable. The side controls stay visible on touch
- * devices whenever there is more than one page; the previous control is
- * disabled on the first page and the next on the last. RTL mirrors both the
- * arrow icons and the swipe direction (labels always mean Previous/Next).
+ * auto-advance and is touch-swipeable. The footer supports accessible increment and decrement actions.
  *
  * In-memory page positions keyed by `${l2}:${widgetId}` survive unmounting the
  * dashboard to open an item and coming back, and are clamped when the returned
@@ -51,7 +44,7 @@ interface WidgetCarouselProps<T> {
   controlTopClassName?: string;
   /** Explicit arrow renderer for the page items. */
   onPageChange?: (page: number) => void;
-  /** When true the controls are hidden (e.g. a widget showing one page). */
+  /** Disable the pagination indicator for custom controls. */
   renderControls?: boolean;
 }
 
@@ -65,9 +58,6 @@ export function WidgetCarousel<T>({
   onPageChange,
   renderControls = true,
 }: WidgetCarouselProps<T>) {
-  const t = useT();
-  const { l1Lang } = useLanguage();
-  const rtl = l1Lang.direction === 'rtl';
   const scrollRef = useRef<ScrollView>(null);
   const perPage = Math.max(1, Math.floor(itemsPerPage));
   const totalPages = Math.max(1, Math.ceil(items.length / perPage));
@@ -89,14 +79,6 @@ export function WidgetCarousel<T>({
     rememberedPages.set(stateKey, safePage);
     onPageChange?.(safePage);
   }, [stateKey, safePage]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const goTo = useCallback(
-    (next: number) => {
-      const clamped = Math.max(0, Math.min(next, totalPages - 1));
-      setPageIndex(clamped);
-    },
-    [totalPages],
-  );
 
   const step = useCallback(
     (delta: number) => {
@@ -145,8 +127,6 @@ export function WidgetCarousel<T>({
     <View
       className="relative flex-1 flex-col"
       testID={testID}
-      accessibilityRole="adjustable"
-      accessibilityLabel={ariaLabel}
       style={{ minHeight: 0 }}
     >
       <ScrollView
@@ -184,60 +164,18 @@ export function WidgetCarousel<T>({
       </ScrollView>
 
       {renderControls && totalPages > 1 && (
-        <>
-          <Pressable
-            onPress={() => step(-1)}
-            disabled={safePage === 0}
-            accessibilityRole="button"
-            accessibilityLabel={t('dashboard.carousel_previous', { title: ariaLabel })}
-            accessibilityState={{ disabled: safePage === 0 }}
-            // 44px hit target with a visually 22px circle (SPEC-146 follow-up).
-            className="absolute top-1/2 z-20 -mt-[22px] h-11 w-11 items-center justify-center"
-            style={{ left: 0 }}
-            testID={`dashboard-prev-${stateKey}`}
-          >
-            <View
-              className={`h-[22px] w-[22px] items-center justify-center rounded-full border border-border bg-background/90 ${safePage === 0 ? 'opacity-30' : ''}`}
-            >
-              <ChevronLeft
-                size={10}
-                color={safePage === 0 ? ICON_MUTED : ICON_PRIMARY}
-                style={rtl ? { transform: [{ rotate: '180deg' }] } : undefined}
-              />
-            </View>
-          </Pressable>
-          <Pressable
-            onPress={() => step(1)}
-            disabled={safePage === totalPages - 1}
-            accessibilityRole="button"
-            accessibilityLabel={t('dashboard.carousel_next', { title: ariaLabel })}
-            accessibilityState={{ disabled: safePage === totalPages - 1 }}
-            className="absolute top-1/2 z-20 -mt-[22px] h-11 w-11 items-center justify-center"
-            style={{ right: 0 }}
-            testID={`dashboard-next-${stateKey}`}
-          >
-            <View
-              className={`h-[22px] w-[22px] items-center justify-center rounded-full border border-border bg-background/90 ${safePage === totalPages - 1 ? 'opacity-30' : ''}`}
-            >
-              <ChevronRight
-                size={10}
-                color={safePage === totalPages - 1 ? ICON_MUTED : ICON_PRIMARY}
-                style={rtl ? { transform: [{ rotate: '180deg' }] } : undefined}
-              />
-            </View>
-          </Pressable>
-          <View
-            accessibilityLiveRegion="polite"
-            accessibilityLabel={t('dashboard.carousel_status', {
-              current: safePage + 1,
-              total: totalPages,
-            })}
-          >
-            <Text className="sr-only" style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}>
-              {t('dashboard.carousel_status', { current: safePage + 1, total: totalPages })}
-            </Text>
-          </View>
-        </>
+        <View accessible accessibilityRole="adjustable"
+          accessibilityLabel={ariaLabel}
+          accessibilityValue={{ min: 1, max: totalPages, now: safePage + 1 }}
+          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+          onAccessibilityAction={({ nativeEvent }) => step(nativeEvent.actionName === 'increment' ? 1 : -1)}
+          className="h-4 flex-row items-center justify-center gap-1">
+          {totalPages <= 5 ? pages.map((_, i) => (
+            <View key={i} className={i === safePage ? 'h-1.5 w-3 rounded-full bg-primary' : 'h-1.5 w-1.5 rounded-full bg-muted-foreground/50'} />
+          )) : (
+            <Text className="text-[10px] tabular-nums text-muted-foreground">{safePage + 1} / {totalPages}</Text>
+          )}
+        </View>
       )}
     </View>
   );

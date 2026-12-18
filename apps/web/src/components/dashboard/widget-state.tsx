@@ -12,13 +12,16 @@ export type WidgetSkeletonVariant = 'strip' | 'grid' | 'tile' | 'lines';
 /** Low-emphasis skeleton in the widget's existing footprint (no layout shift). */
 export function WidgetSkeleton({
   variant = 'lines',
+  columns = 2,
+  rows = variant === 'grid' ? 2 : 1,
   className,
 }: {
   variant?: WidgetSkeletonVariant;
+  columns?: number;
+  rows?: number;
   className?: string;
 }) {
   const t = useT();
-  const blocks = variant === 'strip' ? 3 : variant === 'grid' ? 4 : 1;
 
   return (
     <div
@@ -26,31 +29,21 @@ export function WidgetSkeleton({
       aria-hidden="true"
     >
       <span className="sr-only">{t('msg.loading')}</span>
-      {variant === 'strip' && (
-        <div className="flex min-h-0 flex-1 gap-2">
-          {Array.from({ length: blocks }, (_, index) => (
-            <div
-              key={index}
-              className="min-h-0 flex-1 animate-pulse rounded-lg bg-muted"
-            />
-          ))}
-        </div>
-      )}
-      {variant === 'grid' && (
-        <div className="grid min-h-0 flex-1 grid-cols-2 gap-2">
-          {Array.from({ length: blocks }, (_, index) => (
-            <div key={index} className="min-h-0 animate-pulse rounded-lg bg-muted" />
+      {(variant === 'strip' || variant === 'grid') && (
+        <div className="grid min-h-0 flex-1 gap-2" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+          {Array.from({ length: columns * rows }, (_, index) => (
+            <div key={index} className="min-h-0 flex-1 rounded-lg bg-muted motion-safe:animate-pulse" />
           ))}
         </div>
       )}
       {variant === 'tile' && (
-        <div className="min-h-0 flex-1 animate-pulse rounded-lg bg-muted" />
+        <div className="min-h-0 flex-1 motion-safe:animate-pulse rounded-lg bg-muted" />
       )}
       {variant === 'lines' && (
         <div className="flex flex-1 flex-col justify-center gap-2">
-          <div className="h-3 w-3/4 animate-pulse rounded bg-muted" />
-          <div className="h-3 w-1/2 animate-pulse rounded bg-muted" />
-          <div className="mt-1 h-6 w-24 animate-pulse rounded-md bg-muted" />
+          <div className="h-3 w-3/4 motion-safe:animate-pulse rounded bg-muted" />
+          <div className="h-3 w-1/2 motion-safe:animate-pulse rounded bg-muted" />
+          <div className="mt-1 h-6 w-24 motion-safe:animate-pulse rounded-md bg-muted" />
         </div>
       )}
     </div>

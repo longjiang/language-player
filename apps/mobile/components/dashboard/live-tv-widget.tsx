@@ -297,7 +297,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
       bodyClassName="min-h-0"
     >
       {!current || current.status === 'loading' ? (
-        <WidgetSkeleton variant="grid" />
+        <WidgetSkeleton variant="tile" />
       ) : current.status === 'error' ? (
         <WidgetMessage
           icon={CircleAlert}
@@ -354,13 +354,13 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
                       accessibilityLabel={channel.name}
                       accessibilityState={{ selected: active }}
                       className={`min-h-11 min-w-0 flex-1 items-center justify-center rounded-lg p-1.5 ${
-                        active ? 'bg-primary/15 border border-primary' : ''
+                        active ? 'bg-primary/40 border border-primary' : 'bg-muted-foreground/60 dark:bg-transparent'
                       }`}
                     >
                       {hasLogo ? (
                         <Image
                           source={{ uri: channel.logo ?? '' }}
-                          style={{ width: 40, height: 28, opacity: active ? 1 : 0.75 }}
+                          style={{ width: 40, height: 28, opacity: 1 }}
                           resizeMode="contain"
                           onError={() =>
                             setLogoErrors((previous) => new Set(previous).add(channel.id))

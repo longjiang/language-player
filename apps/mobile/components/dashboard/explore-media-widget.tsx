@@ -12,6 +12,7 @@ import { baseCode } from '@langplayer/utils';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSettingsContext } from '@/contexts/SettingsContext';
+import { dashboardCaption } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
 import { videoCoverUrl } from '@/lib/video-thumbnail';
 import { dropUnavailableVideos } from '@/lib/video-availability';
@@ -143,34 +144,38 @@ export function ExploreMediaWidget({
           items={videos}
           stateKey={`explore-media:${l2Code}`}
           ariaLabel={t('title.explore_media')}
-          itemsPerPage={wide ? 8 : 4}
-          renderPage={(pageItems) => (
-            <View className="h-full justify-center p-1.5">
-              <View className={`flex-row flex-wrap gap-2 ${wide ? '' : ''}`}>
-                {pageItems.map((video) => {
-                  const title = video.title ?? t('label.untitled_video');
-                  return (
-                    <Pressable
-                      key={video.youtube_id}
-                      onPress={() => router.push(`/(tabs)/(media)/watch/${video.youtube_id}` as any)}
-                      accessibilityRole="link"
-                      accessibilityLabel={title}
-                      style={{ width: wide ? '23.5%' : '47.5%' }}
-                      className="min-w-0 flex-col gap-1.5 rounded-lg"
-                    >
-                      <View className="relative aspect-video w-full overflow-hidden rounded-lg bg-muted">
-                        <Image source={{ uri: videoCoverUrl(video.youtube_id) }} className="h-full w-full" resizeMode="cover" />
-                        <VideoDurationBadge duration={video.duration} />
-                      </View>
-                      <Text className="text-[11px] font-medium leading-tight text-foreground" numberOfLines={wide ? 1 : 2}>
-                        {title}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+          itemsPerPage={wide ? 5 : 4}
+          renderPage={(pageItems) => {
+            const tile = (video: YouTubeVideo, lead = false) => {
+              const title = video.title ?? t('label.untitled_video');
+              return (
+                <Pressable
+                  key={video.youtube_id}
+                  onPress={() => router.push(`/(tabs)/(media)/watch/${video.youtube_id}` as any)}
+                  accessibilityRole="link"
+                  accessibilityLabel={title}
+                  style={{ width: lead ? '49%' : '48%' }}
+                  className="min-w-0 flex-col justify-center gap-1 rounded-lg"
+                >
+                  <View className="relative aspect-video w-full overflow-hidden rounded-lg bg-muted">
+                    <Image source={{ uri: videoCoverUrl(video.youtube_id) }} className="h-full w-full" resizeMode="cover" />
+                    <VideoDurationBadge duration={video.duration} />
+                  </View>
+                  <Text className={lead ? 'text-base font-semibold text-foreground' : `font-medium text-foreground ${dashboardCaption(title)}`} numberOfLines={2}>
+                    {title}
+                  </Text>
+                </Pressable>
+              );
+            };
+            return (
+              <View className="h-full flex-row items-center justify-between px-2">
+                {wide && pageItems[0] && tile(pageItems[0], true)}
+                <View className="flex-row flex-wrap items-start justify-between gap-y-2" style={{ width: wide ? '49%' : '100%' }}>
+                  {pageItems.slice(wide ? 1 : 0).map(video => tile(video))}
+                </View>
               </View>
-            </View>
-          )}
+            );
+          }}
         />
       )}
     </DashboardWidgetShell>

@@ -97,7 +97,7 @@ export function ChannelsWidget({ size, refreshToken = 0 }: DashboardWidgetProps)
       bodyClassName="px-1.5 pb-1.5"
     >
       {!current || current.status === 'loading' ? (
-        <WidgetSkeleton variant="strip" />
+        <WidgetSkeleton variant="strip" columns={4} rows={tall ? 2 : 1} />
       ) : current.status === 'error' ? (
         <WidgetErrorState onRetry={() => setRetryKey((key) => key + 1)} />
       ) : sortedChannels.length === 0 ? (
@@ -163,7 +163,7 @@ function ChannelTile({
       <span className="relative shrink-0">
         <span
           className={`flex items-center justify-center overflow-hidden rounded-full bg-muted ${
-            tall ? 'h-12 w-12' : 'h-10 w-10'
+            tall ? 'h-14 w-14' : 'h-12 w-12'
           }`}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -182,7 +182,7 @@ function ChannelTile({
           </span>
         )}
       </span>
-      <span className="line-clamp-2 h-[2.5em] max-w-full break-words text-[10px] font-medium leading-tight">
+      <span className="line-clamp-2 h-[2.75em] max-w-full break-words text-xs font-medium leading-snug">
         {name}
       </span>
     </Link>

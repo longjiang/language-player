@@ -67,14 +67,14 @@ describe('TvShowsWidget follow-up', () => {
     expect(screen.getByRole('link', { name: 'YouTube Show' })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'No Image Show' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Broken Poster Show' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'YouTube Show' }).className).toContain('aspect-video');
+    expect(screen.getByRole('link', { name: 'YouTube Show' }).querySelector('.aspect-video')).toBeTruthy();
 
     // A failing poster hides its tile when no fallback thumbnail exists.
     const broken = await screen.findByRole('link', { name: 'Broken Poster Show' });
     fireEvent.error(broken.querySelector('img')!);
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Broken Poster Show' })).toBeNull());
     // With the broken tile gone the remaining Poster Show lands on page one.
-    expect((await screen.findByRole('link', { name: 'Poster Show' })).className).toContain('aspect-video');
+    expect((await screen.findByRole('link', { name: 'Poster Show' })).querySelector('.aspect-video')).toBeTruthy();
   });
 });
 
@@ -100,7 +100,7 @@ describe('ChannelsWidget follow-up', () => {
       expect(link.className).not.toMatch(/(?:^|\s)border(?:\s|$)/);
       expect(link.className).not.toMatch(/(?:^|\s)bg-/);
       expect(link.className).toContain('justify-center');
-      expect(link.children[1]?.className).toContain('h-[2.5em]');
+      expect(link.children[1]?.className).toContain('h-[2.75em]');
       // Avatar is above (precedes) the name.
       expect(link.firstElementChild?.tagName).toBe('SPAN');
       expect(link.firstElementChild?.querySelector('img')).toBeTruthy();

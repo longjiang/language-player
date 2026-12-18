@@ -93,7 +93,7 @@ function PlaylistThumb({ playlist }: { playlist: Playlist }) {
       src={youtubeThumbnail(first.youtube_id)}
       alt=""
       loading="lazy"
-      className="h-full w-full object-cover transition-transform duration-300 group-hover/playlist:scale-105"
+      className="h-full w-full object-cover motion-safe:transition-transform duration-200 group-hover/playlist:scale-105"
     />
   ) : (
     <span className="flex h-full w-full items-center justify-center">
@@ -122,7 +122,7 @@ function PlaylistTile({
         <PlaylistCountBadge count={playlist.videos.length} />
         <VideoDurationBadge duration={playlist.videos[0]?.duration} />
       </span>
-      <span className="line-clamp-1 min-w-0 px-0.5 text-[10px] font-medium leading-tight text-foreground">
+      <span className="line-clamp-1 min-w-0 px-0.5 text-xs font-medium leading-snug text-foreground">
         {playlist.title}
       </span>
     </Link>
@@ -144,7 +144,7 @@ function PlaylistRow({
       aria-label={playlist.title}
       className="group/playlist flex min-h-0 flex-1 items-center gap-2 overflow-hidden rounded-lg px-1 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <span className="relative aspect-video h-full shrink-0 overflow-hidden rounded-md bg-muted">
+      <span className="relative aspect-video h-full shrink-0 overflow-hidden rounded-lg bg-muted">
         <PlaylistThumb playlist={playlist} />
         <PlaylistCountBadge count={playlist.videos.length} />
         <VideoDurationBadge duration={playlist.videos[0]?.duration} />

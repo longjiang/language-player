@@ -106,7 +106,7 @@ function PlaylistTile({ playlist }: { playlist: Playlist }) {
         <PlaylistCountBadge count={playlist.videos.length} />
         <VideoDurationBadge duration={playlist.videos[0]?.duration} />
       </View>
-      <Text className="min-w-0 px-0.5 text-[10px] font-medium leading-tight text-foreground" numberOfLines={1}>
+      <Text className="min-w-0 px-0.5 text-xs font-medium leading-snug text-foreground" numberOfLines={1}>
         {playlist.title}
       </Text>
     </Pressable>
@@ -121,7 +121,7 @@ function PlaylistRow({ playlist }: { playlist: Playlist }) {
       accessibilityLabel={playlist.title}
       className="min-h-0 flex-1 flex-row items-center gap-2 overflow-hidden rounded-lg px-1"
     >
-      <View className="relative aspect-video h-full shrink-0 overflow-hidden rounded-md bg-muted">
+      <View className="relative aspect-video h-full shrink-0 overflow-hidden rounded-lg bg-muted">
         <PlaylistThumb playlist={playlist} />
         <PlaylistCountBadge count={playlist.videos.length} />
         <VideoDurationBadge duration={playlist.videos[0]?.duration} />

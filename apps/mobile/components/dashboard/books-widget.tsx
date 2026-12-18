@@ -109,7 +109,7 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
       .slice(0, 30);
   }, [l2Code, local, remote, t]);
 
-  const columns = dashboardBooksColumns(gridBox.width, gridBox.height, rows);
+  const columns = dashboardBooksColumns(gridBox.width, gridBox.height - 16, rows);
   const booksPerPage = Math.max(1, columns * rows);
   const pendingImports: BookImport[] = (importing ?? []).filter((item) => item.localId);
   const waiting = !epubReady || authLoading || (signedIn && !shelf.accountLoaded);
@@ -140,7 +140,7 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
       bodyClassName="px-1.5 pb-1.5"
     >
       {!settingsLoaded || waiting ? (
-        <WidgetSkeleton variant="strip" />
+        <WidgetSkeleton variant="strip" columns={columns} rows={rows} />
       ) : !signedIn && cards.length === 0 ? (
         <WidgetSignInState compact onSignIn={() => router.push('/login' as any)} />
       ) : cards.length === 0 ? (
@@ -192,6 +192,7 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
                   {pageItems.map((card) => (
                     <BookTile
                       key={card.key}
+                      expanded={rows > 1}
                       card={card}
                       l2Code={l2Code}
                       width={gridBox.width > 0 ? (gridBox.width - 12 - 8 * (columns - 1)) / columns : undefined}
@@ -207,7 +208,7 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
   );
 }
 
-function BookTile({ card, l2Code, width }: { card: BookCard; l2Code: string; width?: number }) {
+function BookTile({ expanded, card, l2Code, width }: { expanded: boolean; card: BookCard; l2Code: string; width?: number }) {
   const t = useT();
   const pct = card.progressPct ?? 0;
   const [coverUri, setCoverUri] = useState<string | null>(card.coverUrl ?? null);
@@ -260,7 +261,7 @@ function BookTile({ card, l2Code, width }: { card: BookCard; l2Code: string; wid
       accessibilityRole="link"
       accessibilityLabel={card.title}
       style={{ width: width ?? '19%' }}
-      className="relative aspect-[2/3] overflow-hidden rounded-md border border-border bg-muted"
+      className="relative aspect-[2/3] overflow-hidden rounded-lg border border-border bg-muted shadow-sm"
     >
       {coverUri && !failed ? (
         <Image
@@ -271,8 +272,12 @@ function BookTile({ card, l2Code, width }: { card: BookCard; l2Code: string; wid
         />
       ) : (
         <View className="h-full w-full items-center justify-center">
-          <BookOpen size={26} color={ICON_MUTED} />
+          <BookOpen size={22} color={ICON_MUTED} />
+          <Text className="px-1 text-center text-xs text-foreground" numberOfLines={3}>{card.title}</Text>
         </View>
+      )}
+      {expanded && coverUri && !failed && (
+        <Text numberOfLines={1} className="absolute inset-x-0 bottom-1 bg-card/95 px-1 py-1 text-xs font-medium text-foreground">{card.title}</Text>
       )}
       <View
         accessible

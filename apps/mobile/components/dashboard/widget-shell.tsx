@@ -1,10 +1,11 @@
 import React from 'react';
 import { View, Text, Pressable, type ViewStyle, type StyleProp } from 'react-native';
 import { ChevronRight, type LucideIcon } from 'lucide-react-native';
-import type { DashboardWidgetId } from '@langplayer/shared';
+import { useColorScheme } from 'nativewind';
+import { lightSemantic, darkSemantic, hslToHex, type DashboardWidgetId } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { ICON_MUTED, ICON_PRIMARY } from '@/lib/theme-colors';
+
 
 interface DashboardWidgetShellProps {
   id: DashboardWidgetId;
@@ -55,15 +56,20 @@ export function DashboardWidgetShell({
 }: DashboardWidgetShellProps) {
   const t = useT();
   const { l1Lang } = useLanguage();
+  const palette = useColorScheme().colorScheme === 'dark' ? darkSemantic : lightSemantic;
+  const accent = ['books', 'notes', 'web-reader'].includes(id) ? palette.level2Text
+    : ['review', 'study-tools', 'saved-words'].includes(id) ? palette.level3Text : palette.level6Text;
   const rtl = l1Lang.direction === 'rtl';
   const heading = (
     <Text
       accessibilityRole="header"
       numberOfLines={1}
+      adjustsFontSizeToFit minimumFontScale={0.85}
       className={[
         'font-semibold text-foreground',
         onTitlePress || badgeInline ? 'shrink' : 'flex-1',
-        compact ? 'text-[11px]' : 'text-sm',
+        compact ? 'text-xs' : 'text-sm',
+        ['ar', 'th'].includes(l1Lang.code) ? 'leading-6' : 'leading-5',
         rtl ? 'text-right' : 'text-left',
       ].join(' ')}
     >
@@ -83,12 +89,12 @@ export function DashboardWidgetShell({
         </Text>
       ) : (
         <View
-          className={`h-8 shrink-0 flex-row items-center ${rtl ? 'flex-row-reverse' : 'flex-row'} ${
-            compact ? 'gap-1 pl-2 pr-0' : 'gap-1.5 pl-3 pr-0'
-          }`}
+          className={`${compact ? 'h-8' : 'h-9'} shrink-0 items-center ${rtl ? 'flex-row-reverse' : 'flex-row'} ${
+            compact ? 'gap-1' : 'gap-1.5'
+          } ${rtl ? 'pr-3' : 'pl-3'}`}
         >
           {Icon && (
-            <Icon size={compact ? 14 : 16} color={ICON_PRIMARY} />
+            <Icon size={16} color={hslToHex(accent)} />
           )}
           {badgeInline ? (
             <View className={`flex-1 flex-row items-center gap-1.5 ${rtl ? 'flex-row-reverse' : 'flex-row'}`}>
@@ -136,7 +142,7 @@ export function DashboardWidgetShell({
               <View className="h-7 w-7 items-center justify-center rounded-full">
                 <ChevronRight
                   size={12}
-                  color={ICON_MUTED}
+                  color={hslToHex(palette.mutedForeground)}
                   style={rtl ? { transform: [{ rotate: '180deg' }] } : undefined}
                 />
               </View>

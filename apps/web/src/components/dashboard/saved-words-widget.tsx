@@ -7,6 +7,7 @@ import { useSession } from 'next-auth/react';
 import { BookOpen } from 'lucide-react';
 import {
   LANGS_WITH_WORD_FREQ,
+  dashboardWordColumns,
   decomposeWordId,
   isSameEntryId,
   type SavedLexicalItemRecord,
@@ -130,7 +131,8 @@ export function SavedWordsWidget({ size }: DashboardWidgetProps) {
   const listHref = `/${l1.code}/${l2.code}/saved-words`;
   const exploreHref = `/${l1.code}/${l2.code}/explore`;
   const doubled = size?.cols === 2 && size?.rows === 2;
-  const wordsPerPage = doubled ? 12 : 6;
+  const columns = dashboardWordColumns(allWords.map(w => w.forms?.[0] || ''), doubled);
+  const wordsPerPage = columns * (doubled ? 4 : 3);
   // The count is personal data: only show it once the signed-in store has
   // settled, never in the signed-out/sign-in state.
   const countBadge = loaded && signedIn ? (
@@ -154,7 +156,7 @@ export function SavedWordsWidget({ size }: DashboardWidgetProps) {
       bodyClassName="px-1.5 pb-1.5"
     >
       {status === 'loading' || (signedIn && !loaded) ? (
-        <WidgetSkeleton variant="grid" />
+        <WidgetSkeleton variant="grid" columns={columns} rows={doubled ? 4 : 3} />
       ) : !signedIn ? (
         <WidgetSignInState
           compact
@@ -174,7 +176,7 @@ export function SavedWordsWidget({ size }: DashboardWidgetProps) {
           ariaLabel={t('title.saved_words')}
           itemsPerPage={wordsPerPage}
           renderPage={(pageItems) => (
-            <SavedWordsPage words={pageItems} doubled={doubled} allWords={allWords} />
+            <SavedWordsPage columns={columns} words={pageItems} doubled={doubled} allWords={allWords} />
           )}
         />
       )}
@@ -182,8 +184,9 @@ export function SavedWordsWidget({ size }: DashboardWidgetProps) {
   );
 }
 
-function SavedWordsPage({ words, doubled, allWords }: {
+function SavedWordsPage({ columns, words, doubled, allWords }: {
   words: readonly SavedLexicalItemRecord[];
+  columns: number;
   doubled: boolean;
   allWords: SavedLexicalItemRecord[];
 }) {
@@ -193,9 +196,10 @@ function SavedWordsPage({ words, doubled, allWords }: {
   return (
     <div
       className={cn(
-        'grid h-full min-h-0 gap-1 py-1',
+        'grid h-full min-h-0 gap-1.5 py-1',
         allWords.length > words.length ? 'px-7' : 'px-1',
-        doubled ? 'grid-cols-3 grid-rows-4' : 'grid-cols-2 grid-rows-3',
+        doubled ? 'grid-rows-4' : 'grid-rows-3',
+        columns === 3 ? 'grid-cols-3' : columns === 2 ? 'grid-cols-2' : 'grid-cols-1',
       )}
     >
       {words.map((word) => {
@@ -205,6 +209,8 @@ function SavedWordsPage({ words, doubled, allWords }: {
           ? buildEntryRouteWithList(l1.code, l2.code, decomposed.dict, decomposed.id, word.id)
           : `/${l1.code}/${l2.code}/dictionary?q=${encodeURIComponent(head)}`;
         const level = levels[word.id] ?? null;
+        const entry = doubled ? getCachedEntryById(l2Code, word.id) ?? getCachedEntries(l2Code, head)?.find(e => e.id === word.id) : undefined;
+        const hint = entry?.pronunciation || entry?.definitions?.[0];
         const badge = level != null ? shortLevelLabel(level, l2Code) : null;
         return (
           <Link
@@ -221,11 +227,14 @@ function SavedWordsPage({ words, doubled, allWords }: {
             }
             className="flex min-h-0 min-w-0 items-center justify-between gap-1 overflow-hidden rounded-md border border-border bg-muted/40 px-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <span className="min-w-0 flex-1 truncate text-start">{head}</span>
+            <span className="min-w-0 flex-1 text-start">
+                <bdi lang={l2.code} className="block truncate text-sm font-semibold">{head}</bdi>
+                {hint && <bdi className="block truncate text-xs text-muted-foreground">{hint}</bdi>}
+              </span>
             {level != null && badge && (
               <span
                 className={cn(
-                  'shrink-0 rounded px-1 py-0.5 text-[9px] font-semibold leading-none text-primary-foreground',
+                  'shrink-0 rounded px-1 py-0.5 text-[11px] font-semibold leading-none text-primary-foreground',
                   levelBgClass(level),
                 )}
               >
