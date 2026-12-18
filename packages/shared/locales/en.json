@@ -334,6 +334,7 @@
         "carousel_previous": "Previous page of {title}",
         "carousel_status": "Page {current} of {total}",
         "caught_up": "You’re caught up",
+        "customize": "Customize",
         "empty_action": "Open Dashboard settings",
         "empty_description": "Turn widgets on in Dashboard settings to see them here.",
         "empty_title": "No widgets are on",

@@ -5,7 +5,7 @@ import {
   DASHBOARD_WIDGETS,
   DASHBOARD_WIDGET_IDS,
   dashboardColumnsForWidth,
-  dashboardStreamAllowed, dashboardStreamDetails,
+  dashboardStreamAllowed, dashboardStreamDetails, dashboardWordColumns, dashboardCaption,
   enabledDashboardWidgets,
   packDashboard,
   packDashboardAuto,
@@ -98,7 +98,7 @@ describe('packDashboard footprints and catalogue', () => {
       expect(placements[0]).toMatchObject({ row: 0, col: 0 });
 
       const explore = placements.find((p) => p.id === 'explore-media')!;
-      expect(explore.row).toBe(columns === 2 ? 1 : 0);
+      expect(explore.row).toBe(columns === 2 ? 2 : 0);
       expect(explore.col).toBe(columns === 2 ? 0 : 2);
 
       // No non-priority widget starts above a priority widget.
@@ -197,13 +197,13 @@ describe('packDashboard footprints and catalogue', () => {
     expect(oneTwoByOneAndSingles.find((p) => p.id === 'continue-watching')).toMatchObject({
       row: 0, col: 0,
     });
-    expect(oneTwoByOneAndSingles.find((p) => p.id === 'playlists')).toMatchObject({
+    expect(oneTwoByOneAndSingles.find((p) => p.id === 'review')).toMatchObject({
       row: 1, col: 0,
     });
-    expect(oneTwoByOneAndSingles.find((p) => p.id === 'liked-videos')).toMatchObject({
+    expect(oneTwoByOneAndSingles.find((p) => p.id === 'playlists')).toMatchObject({
       row: 1, col: 1,
     });
-    expect(oneTwoByOneAndSingles.find((p) => p.id === 'review')).toMatchObject({
+    expect(oneTwoByOneAndSingles.find((p) => p.id === 'liked-videos')).toMatchObject({
       row: 2, col: 0,
     });
 
@@ -241,7 +241,7 @@ describe('packDashboard footprints and catalogue', () => {
     assertValidLayout(phone, 2);
     // Every span is still the widget's fixed size after reflow.
     expect(phone.every((p) => p.col + p.cols <= 2)).toBe(true);
-    expect(phone.find((p) => p.id === 'explore-media')!.row).toBe(1);
+    expect(phone.find((p) => p.id === 'explore-media')!.row).toBe(2);
   });
 
   it('offers all follow-up footprint options, including a 4×2 Explore', () => {
@@ -332,7 +332,7 @@ describe('packDashboard footprints and catalogue', () => {
       enabled: ['playlists', 'liked-videos', 'review', 'image-reader'],
     });
     assertValidLayout(auto, 8, true);
-    expect(auto.map((p) => p.id)).toEqual(['playlists', 'liked-videos', 'review', 'image-reader']);
+    expect(auto.map((p) => p.id)).toEqual(['review', 'playlists', 'liked-videos', 'image-reader']);
     expect(auto.every((p) => p.cols === 2 && p.rows === 1)).toBe(true);
     expect(layoutStats(auto, 8)).toEqual({ rows: 1, free: 0 });
 
@@ -440,4 +440,16 @@ it('filters Chinese dashboard NTD streams and formats available channel details'
   expect(dashboardStreamAllowed('zh', 'China Travel')).toBe(true);
   expect(dashboardStreamDetails('en', 'CN', 'Culture;Travel')).toBe('China · Culture, Travel');
   expect(dashboardStreamDetails('en', null, null)).toBe('');
+});
+
+it('allows more text per saved word for long headwords', () => {
+  expect(dashboardWordColumns(['你好'], false)).toBe(2);
+  expect(dashboardWordColumns(['Wahrscheinlichkeit'], false)).toBe(1);
+  expect(dashboardWordColumns(['Wahrscheinlichkeit'], true)).toBe(2);
+});
+
+it('uses the caption script independently of the interface language', () => {
+  expect(dashboardCaption('ภาษาไทย')).toContain('leading-5');
+  expect(dashboardCaption('العربية')).toContain('leading-5');
+  expect(dashboardCaption('字幕')).toContain('13px');
 });

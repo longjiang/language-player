@@ -323,6 +323,7 @@
         "carousel_previous": "{title}の前のページ",
         "carousel_status": "{total}ページ中{current}ページ",
         "caught_up": "追いつきました",
+        "customize": "カスタマイズ",
         "empty_action": "ダッシュボード設定を開く",
         "empty_description": "ダッシュボード設定でウィジェットをオンにすると、ここに表示されます。",
         "empty_title": "有効なウィジェットがありません",

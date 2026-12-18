@@ -323,6 +323,7 @@
         "carousel_previous": "Página anterior de {title}",
         "carousel_status": "Página {current} de {total}",
         "caught_up": "Estás al día",
+        "customize": "Personalizar",
         "empty_action": "Abrir la configuración del panel",
         "empty_description": "Activa widgets en la configuración del panel para verlos aquí.",
         "empty_title": "No hay widgets activados",

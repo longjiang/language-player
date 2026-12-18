@@ -11,14 +11,12 @@ import {
   type CSSProperties,
 } from 'react';
 import Link from 'next/link';
-import { LayoutDashboard } from 'lucide-react';
+import { LayoutDashboard, SlidersHorizontal } from 'lucide-react';
 import {
   dashboardColumnsForWidth,
   enabledDashboardWidgets,
   packDashboardAuto,
   type DashboardPlacement,
-  type DashboardWidgetId,
-  type DashboardWidgetSize,
 } from '@langplayer/shared';
 import { useLanguage } from '@/providers/language-provider';
 import { useSettingsContext } from '@/providers/settings-provider';
@@ -28,21 +26,7 @@ import { baseCode, languageName } from '@/lib/language-data';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { WidgetSkeleton } from '@/components/dashboard/widget-state';
-import { ContinueWatchingWidget } from '@/components/dashboard/continue-watching-widget';
-import { ExploreMediaWidget } from '@/components/dashboard/explore-media-widget';
-import { PlaylistsWidget } from '@/components/dashboard/playlists-widget';
-import { LikedVideosWidget } from '@/components/dashboard/liked-videos-widget';
-import { ReviewWidget } from '@/components/dashboard/review-widget';
-import { ImageReaderWidget } from '@/components/dashboard/image-reader-widget';
-import { BooksWidget } from '@/components/dashboard/books-widget';
-import { WebReaderWidget } from '@/components/dashboard/web-reader-widget';
-import { TvShowsWidget } from '@/components/dashboard/tv-shows-widget';
-import { LiveTvWidget } from '@/components/dashboard/live-tv-widget';
-import { ChannelsWidget } from '@/components/dashboard/channels-widget';
-import { NotesWidget } from '@/components/dashboard/notes-widget';
-import { AiChatWidget } from '@/components/dashboard/ai-chat-widget';
-import { SavedWordsWidget } from '@/components/dashboard/saved-words-widget';
-import { StudyToolsWidget } from '@/components/dashboard/study-tools-widget';
+import { renderWidget } from '@/components/dashboard/render-widget';
 
 function subscribeViewport(onChange: () => void): () => void {
   window.addEventListener('resize', onChange);
@@ -148,47 +132,6 @@ function DashboardGrid({
   );
 }
 
-function renderWidget(
-  id: DashboardWidgetId,
-  refreshToken: number,
-  profileLevel: number | undefined,
-  size: DashboardWidgetSize,
-) {
-  const shared = { refreshToken, profileLevel, size };
-  switch (id) {
-    case 'continue-watching':
-      return <ContinueWatchingWidget {...shared} />;
-    case 'explore-media':
-      return <ExploreMediaWidget {...shared} />;
-    case 'playlists':
-      return <PlaylistsWidget {...shared} />;
-    case 'liked-videos':
-      return <LikedVideosWidget {...shared} />;
-    case 'review':
-      return <ReviewWidget {...shared} />;
-    case 'image-reader':
-      return <ImageReaderWidget {...shared} />;
-    case 'books':
-      return <BooksWidget {...shared} />;
-    case 'web-reader':
-      return <WebReaderWidget {...shared} />;
-    case 'tv-shows':
-      return <TvShowsWidget {...shared} />;
-    case 'live-tv':
-      return <LiveTvWidget {...shared} />;
-    case 'channels':
-      return <ChannelsWidget {...shared} />;
-    case 'notes':
-      return <NotesWidget {...shared} />;
-    case 'ai-chat':
-      return <AiChatWidget {...shared} />;
-    case 'saved-words':
-      return <SavedWordsWidget {...shared} />;
-    case 'study-tools':
-      return <StudyToolsWidget {...shared} />;
-  }
-}
-
 export default function DashboardPage() {
   const { l1, l2 } = useLanguage();
   const t = useT();
@@ -240,23 +183,15 @@ export default function DashboardPage() {
   const pendingPlacements = useMemo(() => packDashboardAuto({ columns }), [columns]);
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-8">
-      <header className="mb-6">
-        <h1 className="text-3xl font-bold">
+    <div className="mx-auto w-full max-w-7xl px-4 pb-6 pt-1">
+      <header className="flex items-center justify-end pb-1">
+        <h1 className="sr-only">
           {t('dashboard.page_title', { language: languageName(l2.code, l1.code) })}
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {t.rich('dashboard.subtitle', {
-            settings: (chunks) => (
-              <Link
-                href={`/${l1.code}/${l2.code}/settings/dashboard`}
-                className="font-medium text-primary underline underline-offset-2 hover:no-underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {chunks}
-              </Link>
-            ),
-          })}
-        </p>
+        <Link href={`/${l1.code}/${l2.code}/settings/dashboard`} className="inline-flex min-h-8 items-center gap-1.5 rounded-md px-1.5 text-xs font-medium text-muted-foreground hover:bg-card hover:text-foreground">
+          <SlidersHorizontal aria-hidden="true" size={14} />
+          {t('dashboard.customize')}
+        </Link>
       </header>
 
       {!ready ? (

@@ -323,6 +323,7 @@
         "carousel_previous": "Vorherige Seite von {title}",
         "carousel_status": "Seite {current} von {total}",
         "caught_up": "Du bist auf dem neuesten Stand",
+        "customize": "Anpassen",
         "empty_action": "Dashboard-Einstellungen öffnen",
         "empty_description": "Aktiviere Widgets in den Dashboard-Einstellungen, um sie hier zu sehen.",
         "empty_title": "Keine Widgets aktiviert",

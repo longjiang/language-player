@@ -317,6 +317,7 @@
         "carousel_previous": "{title}的上一頁",
         "carousel_status": "第 {current} 頁，共 {total} 頁",
         "caught_up": "已全部完成",
+        "customize": "自訂",
         "empty_action": "開啟儀表板設定",
         "empty_description": "在儀表板設定中開啟小工具，即可在此處看到它們。",
         "empty_title": "未開啟任何小工具",

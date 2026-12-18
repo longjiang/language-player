@@ -127,7 +127,7 @@ function renderedWidgets(): string[] {
 }
 
 describe('Dashboard page (SPEC-146)', () => {
-  it('shows the heading and inline Settings link, even with no widgets on', () => {
+  it('keeps an accessible heading and Customize link, even with no widgets on', () => {
     state.dashboard = {
       widgets: Object.fromEntries(ALL_WIDGET_IDS.map((id) => [id, false])),
       updatedAt: {},
@@ -135,7 +135,7 @@ describe('Dashboard page (SPEC-146)', () => {
     render(<DashboardPage />);
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Spanish Dashboard');
-    const settings = screen.getByRole('link', { name: 'Settings' });
+    const settings = screen.getByRole('link', { name: 'dashboard.customize' });
     expect(settings.getAttribute('href')).toBe('/en/es/settings/dashboard');
     expect(screen.getByTestId('dashboard-empty')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'dashboard.empty_action' }).getAttribute('href'))
@@ -184,7 +184,7 @@ describe('Dashboard page (SPEC-146)', () => {
     // Auto-fill upgrades Books to 2×2 and packs it beside the two priority
     // widgets (the 4×2 Explore would need an extra row with all 15 widgets on).
     const books = grid.querySelector('[data-dashboard-cell="books"]') as HTMLElement;
-    expect(books.style.gridColumn).toContain('5 / span 2');
+    expect(books.style.gridColumn).toContain('6 / span 2');
     expect(books.style.gridRow).toContain('1 / span 2');
     expect(renderedWidgets()).toContain('live-tv');
 
@@ -206,6 +206,6 @@ describe('Dashboard page (SPEC-146)', () => {
     const grid = screen.getByTestId('dashboard-grid');
     expect(grid.getAttribute('data-dashboard-columns')).toBe('2');
     const explore = grid.querySelector('[data-dashboard-cell="explore-media"]') as HTMLElement;
-    expect(explore.style.gridRow).toContain('2 / span 2');
+    expect(explore.style.gridRow).toContain('3 / span 2');
   });
 });

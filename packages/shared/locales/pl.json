@@ -323,6 +323,7 @@
         "carousel_previous": "Poprzednia strona: {title}",
         "carousel_status": "Strona {current} z {total}",
         "caught_up": "Wszystko nadrobione",
+        "customize": "Dostosuj",
         "empty_action": "Otwórz ustawienia panelu",
         "empty_description": "Włącz widżety w ustawieniach panelu, aby zobaczyć je tutaj.",
         "empty_title": "Brak włączonych widżetów",

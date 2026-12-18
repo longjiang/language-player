@@ -323,6 +323,7 @@
         "carousel_previous": "Vorige pagina van {title}",
         "carousel_status": "Pagina {current} van {total}",
         "caught_up": "Je bent helemaal bij",
+        "customize": "Aanpassen",
         "empty_action": "Dashboardinstellingen openen",
         "empty_description": "Schakel widgets in via de dashboardinstellingen om ze hier te zien.",
         "empty_title": "Geen widgets ingeschakeld",

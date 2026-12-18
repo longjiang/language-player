@@ -323,6 +323,7 @@
         "carousel_previous": "Önceki sayfa: {title}",
         "carousel_status": "Sayfa {current} / {total}",
         "caught_up": "Tümü tamam",
+        "customize": "Özelleştir",
         "empty_action": "Panel ayarlarını aç",
         "empty_description": "Widget'ları burada görmek için panel ayarlarından etkinleştirin.",
         "empty_title": "Etkin widget yok",

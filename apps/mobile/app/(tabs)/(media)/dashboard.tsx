@@ -8,16 +8,14 @@ import {
   ActivityIndicator,
   RefreshControl,
 } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LayoutDashboard } from 'lucide-react-native';
+import { LayoutDashboard, SlidersHorizontal } from 'lucide-react-native';
 import {
   dashboardColumnsForWidth,
   enabledDashboardWidgets,
   packDashboardAuto,
   type DashboardPlacement,
-  type DashboardWidgetId,
-  type DashboardWidgetSize,
 } from '@langplayer/shared';
 import { baseCode } from '@langplayer/utils';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -28,52 +26,12 @@ import { useProgress } from '@/hooks/use-progress';
 import { useT } from '@/hooks/use-t';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { WidgetSkeleton } from '@/components/dashboard/widget-state';
-import { ContinueWatchingWidget } from '@/components/dashboard/continue-watching-widget';
-import { ExploreMediaWidget } from '@/components/dashboard/explore-media-widget';
-import { PlaylistsWidget } from '@/components/dashboard/playlists-widget';
-import { LikedVideosWidget } from '@/components/dashboard/liked-videos-widget';
-import { ReviewWidget } from '@/components/dashboard/review-widget';
-import { ImageReaderWidget } from '@/components/dashboard/image-reader-widget';
-import { BooksWidget } from '@/components/dashboard/books-widget';
-import { WebReaderWidget } from '@/components/dashboard/web-reader-widget';
-import { TvShowsWidget } from '@/components/dashboard/tv-shows-widget';
-import { LiveTvWidget } from '@/components/dashboard/live-tv-widget';
-import { ChannelsWidget } from '@/components/dashboard/channels-widget';
-import { NotesWidget } from '@/components/dashboard/notes-widget';
-import { AiChatWidget } from '@/components/dashboard/ai-chat-widget';
-import { SavedWordsWidget } from '@/components/dashboard/saved-words-widget';
-import { StudyToolsWidget } from '@/components/dashboard/study-tools-widget';
+import { renderWidget } from '@/components/dashboard/render-widget';
 import { subscribeDashboardScrollToTop } from '@/lib/dashboard-events';
 import { log } from '@/lib/logger';
 import { ICON_MUTED } from '@/lib/theme-colors';
 
-const GRID_GAP = 16;
-
-function renderWidget(
-  id: DashboardWidgetId,
-  refreshToken: number,
-  profileLevel: number | undefined,
-  size: DashboardWidgetSize,
-) {
-  const shared = { refreshToken, profileLevel, size };
-  switch (id) {
-    case 'continue-watching': return <ContinueWatchingWidget {...shared} />;
-    case 'explore-media': return <ExploreMediaWidget {...shared} />;
-    case 'playlists': return <PlaylistsWidget {...shared} />;
-    case 'liked-videos': return <LikedVideosWidget {...shared} />;
-    case 'review': return <ReviewWidget {...shared} />;
-    case 'image-reader': return <ImageReaderWidget {...shared} />;
-    case 'books': return <BooksWidget {...shared} />;
-    case 'web-reader': return <WebReaderWidget {...shared} />;
-    case 'tv-shows': return <TvShowsWidget {...shared} />;
-    case 'live-tv': return <LiveTvWidget {...shared} />;
-    case 'channels': return <ChannelsWidget {...shared} />;
-    case 'notes': return <NotesWidget {...shared} />;
-    case 'ai-chat': return <AiChatWidget {...shared} />;
-    case 'saved-words': return <SavedWordsWidget {...shared} />;
-    case 'study-tools': return <StudyToolsWidget {...shared} />;
-  }
-}
+const GRID_GAP = 12;
 
 /**
  * SPEC-146 mobile dashboard. A square-cell grid with 2/4/6/8 columns at the
@@ -143,7 +101,6 @@ export default function DashboardScreen() {
   const gridHeight = rows * cellSide + Math.max(0, rows - 1) * GRID_GAP;
   const pendingRows = pendingPlacements.reduce((max, p) => Math.max(max, p.row + p.rows), 0);
 
-  const settingsSubtitle = t('dashboard.subtitle');
   void authLoading; void height;
 
   const onRefresh = useCallback(() => {
@@ -160,11 +117,15 @@ export default function DashboardScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        <View className="px-4 pt-6 pb-4">
-          <Text accessibilityRole="header" className="text-3xl font-bold text-foreground" testID="dashboard-title">
+        <View className="flex-row items-center justify-end px-4 py-1">
+          <Text accessibilityRole="header" style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} testID="dashboard-title">
             {t('dashboard.page_title', { language: t(`lang.${l2Code}`) })}
           </Text>
-          <DashboardSubtitle template={settingsSubtitle} />
+          <Pressable onPress={() => openSettings('dashboard')} accessibilityRole="button"
+            hitSlop={6} className="h-8 flex-row items-center gap-1.5 px-1 active:opacity-70">
+            <SlidersHorizontal size={14} color={ICON_MUTED} />
+            <Text className="text-xs font-medium text-muted-foreground">{t('dashboard.customize')}</Text>
+          </Pressable>
         </View>
 
         {!ready ? (
@@ -233,28 +194,5 @@ export default function DashboardScreen() {
         )}
       </ScrollView>
     </PageContainer>
-  );
-}
-
-/**
- * Renders the localized dashboard subtitle whose `<settings>` tag becomes an
- * inline link to Settings > Dashboard while the surrounding text stays muted.
- */
-function DashboardSubtitle({ template }: { template: string }) {
-  const parts = template.split(/<\/?settings>/);
-  const openDashboardSettings = () => router.push('/(tabs)/(me)/settings/dashboard' as any);
-  return (
-    <Text className="mt-1 text-sm text-muted-foreground" testID="dashboard-subtitle">
-      {parts.map((part, index) => index === 1 ? (
-        <Text
-          key={index}
-          accessibilityRole="link"
-          className="font-medium text-primary underline"
-          onPress={openDashboardSettings}
-        >
-          {part}
-        </Text>
-      ) : part)}
-    </Text>
   );
 }

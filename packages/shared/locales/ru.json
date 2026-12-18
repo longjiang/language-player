@@ -323,6 +323,7 @@
         "carousel_previous": "Предыдущая страница: {title}",
         "carousel_status": "Страница {current} из {total}",
         "caught_up": "Вы всё наверстали",
+        "customize": "Настроить",
         "empty_action": "Открыть настройки панели",
         "empty_description": "Включите виджеты в настройках панели, чтобы они отображались здесь.",
         "empty_title": "Нет включённых виджетов",

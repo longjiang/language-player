@@ -323,6 +323,7 @@
         "carousel_previous": "Pagina precedente di {title}",
         "carousel_status": "Pagina {current} di {total}",
         "caught_up": "Sei in pari",
+        "customize": "Personalizza",
         "empty_action": "Apri le impostazioni della dashboard",
         "empty_description": "Attiva i widget nelle impostazioni della dashboard per vederli qui.",
         "empty_title": "Nessun widget attivo",

@@ -323,6 +323,7 @@
         "carousel_previous": "{title}의 이전 페이지",
         "carousel_status": "{total}페이지 중 {current}페이지",
         "caught_up": "따라잡았습니다",
+        "customize": "맞춤 설정",
         "empty_action": "대시보드 설정 열기",
         "empty_description": "대시보드 설정에서 위젯을 켜면 여기에 표시됩니다.",
         "empty_title": "활성화된 위젯이 없습니다",

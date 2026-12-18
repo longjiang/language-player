@@ -317,6 +317,7 @@
         "carousel_previous": "{title}的上一页",
         "carousel_status": "第 {current} 页，共 {total} 页",
         "caught_up": "已全部完成",
+        "customize": "自定义",
         "empty_action": "打开仪表板设置",
         "empty_description": "在仪表板设置中开启小组件，即可在此处看到它们。",
         "empty_title": "未开启任何小组件",

@@ -78,7 +78,7 @@ export const DASHBOARD_WIDGET_IDS: readonly DashboardWidgetId[] = DASHBOARD_WIDG
   (widget) => widget.id,
 );
 
-/** The two widgets that always come first, in this order (SPEC-146 packing rule 1). */
+/** Leading media widgets. Phone layouts insert Review between them. */
 export const DASHBOARD_PRIORITY_WIDGETS: readonly DashboardWidgetId[] = [
   'continue-watching',
   'explore-media',
@@ -168,13 +168,16 @@ function packWithSizes(
   included: readonly DashboardWidgetMeta[],
   sizes: ReadonlyMap<DashboardWidgetId, DashboardWidgetSize>,
 ): DashboardPlacement[] {
-  const priority = DASHBOARD_PRIORITY_WIDGETS
+  const order: readonly DashboardWidgetId[] = gridColumns === 2
+    ? ['continue-watching', 'review', 'explore-media', 'saved-words', 'books']
+    : [...DASHBOARD_PRIORITY_WIDGETS, 'review', 'books'];
+  const priority = order
     .map((id) => included.find((widget) => widget.id === id))
     .filter((widget): widget is DashboardWidgetMeta => Boolean(widget));
 
   const catalogueIndex = new Map(DASHBOARD_WIDGETS.map((widget, index) => [widget.id, index]));
   const rest = included
-    .filter((widget) => !DASHBOARD_PRIORITY_WIDGETS.includes(widget.id))
+    .filter((widget) => !order.includes(widget.id))
     .sort((a, b) => {
       const aSize = sizes.get(a.id) ?? defaultSize(a);
       const bSize = sizes.get(b.id) ?? defaultSize(b);
@@ -229,7 +232,7 @@ function layoutStats(placements: readonly DashboardPlacement[], columns: number)
 /**
  * Pack enabled, available widgets into `columns` square-column units.
  *
- * 1. Continue Watching, then Explore Media, go first.
+ * 1. Reserve space for resuming, discovery, review and recent reading first.
  * 2. Every other widget goes largest-footprint first (2×2, then 2×1, then
  *    1×1), with catalogue order breaking ties.
  * 3. Each widget takes the topmost, then leftmost free rectangle that fits —
@@ -345,4 +348,29 @@ export function dashboardStreamDetails(locale: string, countries?: string | null
     codes.map(code => /^[a-z]{2}$/i.test(code) ? regions?.of(code.toUpperCase()) ?? code : code).join(', '),
     category?.split(';').map(c => c.trim()).filter(Boolean).join(', '),
   ].filter(Boolean).join(' · ');
+}
+
+/** Workbench renders just one live instance to avoid duplicate players and fetches. */
+export const DASHBOARD_PREVIEWS = DASHBOARD_WIDGETS.flatMap(widget =>
+  widget.sizes.map(size => ({
+    widget, size, label: `${size.cols}×${size.rows}`,
+    skeleton: (['notes', 'ai-chat', 'web-reader', 'review'].includes(widget.id) ? 'lines'
+      : ['books', 'explore-media', 'saved-words'].includes(widget.id) ? 'grid'
+      : size.cols === 1 || widget.id === 'live-tv' ? 'tile' : 'strip') as 'lines' | 'grid' | 'tile' | 'strip',
+  })),
+);
+
+/** Reserve room for long headwords and their badges, without moving cards between pages. */
+export function dashboardWordColumns(heads: readonly string[], expanded: boolean): number {
+  // Let isolated outliers truncate rather than halving the density of a whole library.
+  const lengths = heads.map(head => Array.from(head).length).sort((a, b) => a - b);
+  const longest = lengths[Math.floor(lengths.length * 0.8)] ?? 0;
+  return expanded ? (longest > 11 ? 2 : 3) : (longest > 16 ? 1 : 2);
+}
+
+/** Match line boxes to the script used in this title, independent of the UI locale. */
+export function dashboardCaption(text: string): string {
+  if (/[\u0600-\u06ff\u0e00-\u0e7f]/u.test(text)) return 'text-xs leading-5';
+  if (/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/u.test(text)) return 'text-[13px] leading-snug';
+  return 'text-xs leading-4';
 }

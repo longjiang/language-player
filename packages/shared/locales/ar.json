@@ -323,6 +323,7 @@
         "carousel_previous": "الصفحة السابقة من {title}",
         "carousel_status": "الصفحة {current} من {total}",
         "caught_up": "لقد أنهيت كل شيء",
+        "customize": "تخصيص",
         "empty_action": "فتح إعدادات لوحة التحكم",
         "empty_description": "شغّل الأدوات من إعدادات لوحة التحكم لتظهر هنا.",
         "empty_title": "لا توجد أدوات مفعّلة",

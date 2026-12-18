@@ -323,6 +323,7 @@
         "carousel_previous": "หน้าก่อนหน้าของ {title}",
         "carousel_status": "หน้า {current} จาก {total}",
         "caught_up": "คุณตามทันแล้ว",
+        "customize": "ปรับแต่ง",
         "empty_action": "เปิดการตั้งค่าแดชบอร์ด",
         "empty_description": "เปิดวิดเจ็ตในการตั้งค่าแดชบอร์ดเพื่อแสดงที่นี่",
         "empty_title": "ไม่มีวิดเจ็ตที่เปิดอยู่",

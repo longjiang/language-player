@@ -323,6 +323,7 @@
         "carousel_previous": "Page précédente de {title}",
         "carousel_status": "Page {current} sur {total}",
         "caught_up": "Vous êtes à jour",
+        "customize": "Personnaliser",
         "empty_action": "Ouvrir les paramètres du tableau de bord",
         "empty_description": "Activez des widgets dans les paramètres du tableau de bord pour les voir ici.",
         "empty_title": "Aucun widget activé",
