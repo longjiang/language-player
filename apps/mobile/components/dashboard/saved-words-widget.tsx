@@ -41,10 +41,10 @@ function toRecord(word: SavedWordMeta): SavedLexicalItemRecord {
  * lookup for whatever is not cached yet (same mechanism the review page and
  * the web widget use). Saved records do not store a level themselves.
  */
-function useSavedWordLevels(l2Code: string, words: SavedWordMeta[]) {
+function useSavedWordLevels(l2Code: string, words: readonly SavedWordMeta[]) {
   const [levels, setLevels] = useState<Record<string, number | null>>({});
   const wordKey = words.map((word) => word.id).join('|');
-  const records = useMemo(() => words.map(toRecord), [words]); // eslint-disable-line react-hooks/exhaustive-deps
+  const records = useMemo(() => words.map(toRecord), [words]);
 
   useEffect(() => {
     const initial = resolveSavedWordLevels(l2Code, records);
@@ -85,7 +85,6 @@ export function SavedWordsWidget({ size }: DashboardWidgetProps) {
     () => sortSavedWordsNewestFirst(savedWords[l2Code] ?? []),
     [savedWords, l2Code],
   );
-  const levels = useSavedWordLevels(l2Code, allWords);
   const signedIn = !authLoading && !!user;
   const doubled = size?.cols === 2 && size?.rows === 2;
   const wordsPerPage = doubled ? 12 : 6;
@@ -165,39 +164,55 @@ export function SavedWordsWidget({ size }: DashboardWidgetProps) {
           ariaLabel={t('title.saved_words')}
           itemsPerPage={wordsPerPage}
           renderPage={(pageItems) => (
-            <View
-              className={`h-full w-full flex-row flex-wrap p-1 ${doubled ? '' : ''}`}
-            >
-              {pageItems.map((word) => {
-                const head = word.head || word.forms?.[0] || (word.context?.form as string | undefined) || word.id;
-                const level = levels[word.id] ?? null;
-                const badge = level != null ? shortLevelLabel(level, l2Code) : null;
-                return (
-                  <Pressable
-                    key={word.id}
-                    onPress={() => openWord(word)}
-                    accessibilityRole="link"
-                    accessibilityLabel={badge ? `${head} — ${badge}` : head}
-                    style={{ width: doubled ? '32.8%' : '49%', height: doubled ? '24%' : '32%' }}
-                    className="min-h-0 min-w-0 flex-row items-center justify-between gap-1 overflow-hidden rounded-md border border-border bg-muted/40 px-1.5"
-                  >
-                    <Text className="min-w-0 flex-1 text-xs font-medium text-foreground" numberOfLines={1}>
-                      {head}
-                    </Text>
-                    {level != null && badge && (
-                      <View className={`shrink-0 rounded px-1 py-0.5 ${levelBgClass(level)}`}>
-                        <Text className="text-[9px] font-semibold leading-none text-primary-foreground">
-                          {badge}
-                        </Text>
-                      </View>
-                    )}
-                  </Pressable>
-                );
-              })}
-            </View>
+            <SavedWordsPage words={pageItems} paged={allWords.length > wordsPerPage} doubled={doubled} openWord={openWord} />
           )}
         />
       )}
     </DashboardWidgetShell>
+  );
+}
+
+function SavedWordsPage({ words, doubled, paged, openWord }: {
+  words: readonly SavedWordMeta[];
+  doubled: boolean;
+  paged: boolean;
+  openWord: (word: SavedWordMeta) => void;
+}) {
+  const { l2Lang } = useLanguage();
+  const l2Code = baseCode(l2Lang.code);
+  const levels = useSavedWordLevels(l2Code, words);
+  return (
+    <View className={`h-full w-full flex-row flex-wrap py-0.5 ${paged ? 'px-9' : 'px-0.5'}`}>
+      {words.map((word) => {
+        const head = word.head || word.forms?.[0] || (word.context?.form as string | undefined) || word.id;
+        const level = levels[word.id] ?? null;
+        const badge = level != null ? shortLevelLabel(level, l2Code) : null;
+        return (
+          <View
+            key={word.id}
+            style={{ width: doubled ? '33.333%' : '50%', height: doubled ? '25%' : '33.333%' }}
+            className="p-0.5"
+          >
+            <Pressable
+              onPress={() => openWord(word)}
+              accessibilityRole="link"
+              accessibilityLabel={badge ? `${head} — ${badge}` : head}
+              className="flex-1 min-h-0 min-w-0 flex-row items-center justify-between gap-1 overflow-hidden rounded-md border border-border bg-muted/40 px-1.5"
+            >
+              <Text className="min-w-0 flex-1 text-xs font-medium text-foreground" numberOfLines={1}>
+                {head}
+              </Text>
+              {level != null && badge && (
+                <View className={`shrink-0 rounded px-1 py-0.5 ${levelBgClass(level)}`}>
+                  <Text className="text-[9px] font-semibold leading-[12px] text-primary-foreground">
+                    {badge}
+                  </Text>
+                </View>
+              )}
+            </Pressable>
+          </View>
+        );
+      })}
+    </View>
   );
 }

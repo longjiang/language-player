@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { SavedLexicalItemRecord } from '@langplayer/shared';
 
 const state = vi.hoisted(() => ({
@@ -84,4 +84,21 @@ describe('SavedWordsWidget follow-up', () => {
     expect(word.textContent).not.toContain('CEFR');
     expect(screen.getByRole('link', { name: 'trigo — C1' }).textContent).toContain('C1');
   });
+});
+
+it('resolves badges beyond the first 30 saved words', () => {
+  const original = state.words;
+  state.words = [
+    ...Array.from({ length: 30 }, (_, i) => ({ ...original[0]!, id: String(i), forms: [String(i)] })),
+    ...original,
+  ];
+  try {
+    render(<SavedWordsWidget />);
+    for (let page = 0; page < 5; page++) {
+      fireEvent.click(screen.getByRole('button', { name: /dashboard.carousel_next/ }));
+    }
+    expect(screen.getByRole('link', { name: 'plazo — B1' })).toBeTruthy();
+  } finally {
+    state.words = original;
+  }
 });

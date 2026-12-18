@@ -36,14 +36,12 @@ import { levelBgClass } from '@/lib/level-colors';
 import { cn } from '@/lib/utils';
 import type { DashboardWidgetProps } from './widget-types';
 
-const LEVEL_LOOKUP_LIMIT = 30;
-
 /**
  * Resolve level badges for saved words from the shared dictionary cache, with
  * one batched lookup for whatever is not cached yet (same mechanism the review
  * page uses). Saved records do not store a level themselves.
  */
-function useSavedWordLevels(l2Code: string, words: SavedLexicalItemRecord[]) {
+function useSavedWordLevels(l2Code: string, words: readonly SavedLexicalItemRecord[]) {
   const [levels, setLevels] = useState<Record<string, number | null>>({});
   const wordKey = words.map((word) => word.id).join('|');
 
@@ -52,13 +50,12 @@ function useSavedWordLevels(l2Code: string, words: SavedLexicalItemRecord[]) {
       setLevels({});
       return;
     }
-    const candidates = words.slice(0, LEVEL_LOOKUP_LIMIT);
     let cancelled = false;
 
     const fromCache = (): { known: Record<string, number | null>; pending: SavedLexicalItemRecord[] } => {
       const known: Record<string, number | null> = {};
       const pending: SavedLexicalItemRecord[] = [];
-      for (const word of candidates) {
+      for (const word of words) {
         const byId = getCachedEntryById(l2Code, word.id);
         if (byId) {
           known[word.id] = lowestEntryLevel([byId]);
@@ -129,7 +126,6 @@ export function SavedWordsWidget({ size }: DashboardWidgetProps) {
   const { getSavedWords, loaded } = useSavedWordsContext();
   const l2Code = baseCode(l2.code);
   const allWords = useMemo(() => getSavedWords(l2Code), [getSavedWords, l2Code]);
-  const levels = useSavedWordLevels(l2Code, allWords);
   const signedIn = status === 'authenticated';
   const listHref = `/${l1.code}/${l2.code}/saved-words`;
   const exploreHref = `/${l1.code}/${l2.code}/explore`;
@@ -178,53 +174,67 @@ export function SavedWordsWidget({ size }: DashboardWidgetProps) {
           ariaLabel={t('title.saved_words')}
           itemsPerPage={wordsPerPage}
           renderPage={(pageItems) => (
-            <div
-              className={cn(
-                'grid h-full min-h-0 gap-1 p-1',
-                doubled ? 'grid-cols-3 grid-rows-4' : 'grid-cols-2 grid-rows-3',
-              )}
-            >
-              {pageItems.map((word) => {
-                const decomposed = decomposeWordId(word.id, l2Code);
-                const head = word.forms?.[0] ?? word.context?.form ?? word.id;
-                const href = decomposed
-                  ? buildEntryRouteWithList(l1.code, l2.code, decomposed.dict, decomposed.id, word.id)
-                  : `/${l1.code}/${l2.code}/dictionary?q=${encodeURIComponent(head)}`;
-                const level = levels[word.id] ?? null;
-                const badge = level != null ? shortLevelLabel(level, l2Code) : null;
-                return (
-                  <Link
-                    key={word.id}
-                    href={href}
-                    title={badge ? `${head} — ${badge}` : head}
-                    aria-label={badge ? `${head} — ${badge}` : head}
-                    onClick={() =>
-                      setWordListNav(
-                        allWords.map((item) => savedWordToNavItem(item, l2Code)),
-                        word.id,
-                        'saved',
-                      )
-                    }
-                    className="flex min-h-0 min-w-0 items-center justify-between gap-1 overflow-hidden rounded-md border border-border bg-muted/40 px-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <span className="min-w-0 flex-1 truncate text-start">{head}</span>
-                    {level != null && badge && (
-                      <span
-                        className={cn(
-                          'shrink-0 rounded px-1 py-0.5 text-[9px] font-semibold leading-none text-primary-foreground',
-                          levelBgClass(level),
-                        )}
-                      >
-                        {badge}
-                      </span>
-                    )}
-                  </Link>
-                );
-              })}
-            </div>
+            <SavedWordsPage words={pageItems} doubled={doubled} allWords={allWords} />
           )}
         />
       )}
     </DashboardWidgetShell>
+  );
+}
+
+function SavedWordsPage({ words, doubled, allWords }: {
+  words: readonly SavedLexicalItemRecord[];
+  doubled: boolean;
+  allWords: SavedLexicalItemRecord[];
+}) {
+  const { l1, l2 } = useLanguage();
+  const l2Code = baseCode(l2.code);
+  const levels = useSavedWordLevels(l2Code, words);
+  return (
+    <div
+      className={cn(
+        'grid h-full min-h-0 gap-1 py-1',
+        allWords.length > words.length ? 'px-7' : 'px-1',
+        doubled ? 'grid-cols-3 grid-rows-4' : 'grid-cols-2 grid-rows-3',
+      )}
+    >
+      {words.map((word) => {
+        const decomposed = decomposeWordId(word.id, l2Code);
+        const head = word.forms?.[0] ?? word.context?.form ?? word.id;
+        const href = decomposed
+          ? buildEntryRouteWithList(l1.code, l2.code, decomposed.dict, decomposed.id, word.id)
+          : `/${l1.code}/${l2.code}/dictionary?q=${encodeURIComponent(head)}`;
+        const level = levels[word.id] ?? null;
+        const badge = level != null ? shortLevelLabel(level, l2Code) : null;
+        return (
+          <Link
+            key={word.id}
+            href={href}
+            title={badge ? `${head} — ${badge}` : head}
+            aria-label={badge ? `${head} — ${badge}` : head}
+            onClick={() =>
+              setWordListNav(
+                allWords.map((item) => savedWordToNavItem(item, l2Code)),
+                word.id,
+                'saved',
+              )
+            }
+            className="flex min-h-0 min-w-0 items-center justify-between gap-1 overflow-hidden rounded-md border border-border bg-muted/40 px-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span className="min-w-0 flex-1 truncate text-start">{head}</span>
+            {level != null && badge && (
+              <span
+                className={cn(
+                  'shrink-0 rounded px-1 py-0.5 text-[9px] font-semibold leading-none text-primary-foreground',
+                  levelBgClass(level),
+                )}
+              >
+                {badge}
+              </span>
+            )}
+          </Link>
+        );
+      })}
+    </div>
   );
 }

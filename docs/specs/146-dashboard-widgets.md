@@ -690,7 +690,7 @@ widget data source, endpoint or table was added.
   plan check settled and Pro, using the existing list endpoint; the signed-out
   and upgrade gates are the same as web.
 - **Saved Words.** Words are sorted newest first like web's `getSavedWords`;
-  level badges resolve from the shared dictionary cache with one batched
+  each mounted page resolves level badges from the dictionary cache with one batched
   lookup for the rest. A saved id that `decomposeWordId` cannot resolve opens
   the mobile dictionary search for the head word (web's `?q=` fallback) rather
   than a dead entry page; resolved ids open the entry route with the saved list

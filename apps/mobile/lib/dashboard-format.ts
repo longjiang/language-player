@@ -224,7 +224,7 @@ export function resolveSavedWordLevels(
   }
   const known: Record<string, number | null> = {};
   const pending: SavedLexicalItemRecord[] = [];
-  for (const word of words.slice(0, 30)) {
+  for (const word of words) {
     const byId = getCachedEntryById(l2Code, word.id);
     if (byId) {
       known[word.id] = lowestEntryLevel([byId]);
