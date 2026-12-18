@@ -34,11 +34,12 @@ interface ChannelState {
 const LOAD_TIMEOUT_MS = 5000;
 
 /**
- * Channel logos sit on the dark card without a backing plate. A single 1px
+ * Channel logos sit on the dark card without a backing plate. A soft 1px
  * white shadow to the bottom-right lifts dark/transparent artwork off the
  * background without the GPU cost of a multi-layer outline filter.
  */
-const LOGO_SHADOW_FILTER = 'drop-shadow(1px 1px 0 hsl(var(--primary-foreground)))';
+const LOGO_SHADOW_FILTER =
+  'drop-shadow(1px 1px 2px hsl(var(--primary-foreground) / 0.55))';
 
 /**
  * Live TV — a muted autoplay stream with a channel-logo carousel, a header

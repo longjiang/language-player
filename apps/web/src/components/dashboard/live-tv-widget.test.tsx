@@ -94,9 +94,9 @@ describe('LiveTvWidget (SPEC-146 follow-up)', () => {
     const logoButton = screen.getByRole('button', { name: 'Channel Two' });
     expect(logoButton.className).toContain('p-1.5');
     expect(logoButton.className).not.toContain('bg-primary-foreground');
-    // No backing plate or outline filter: just a 1px white bottom-right shadow.
+    // No backing plate or outline filter: just a soft 1px white shadow.
     expect(logoButton.querySelector('img')?.style.filter).toBe(
-      'drop-shadow(1px 1px 0 hsl(var(--primary-foreground)))',
+      'drop-shadow(1px 1px 2px hsl(var(--primary-foreground) / 0.55))',
     );
     expect(document.querySelector('[data-dashboard-widget="live-tv"] svg filter')).toBeNull();
     const fullScreen = screen.getByRole('link', { name: 'action.full_screen' });
