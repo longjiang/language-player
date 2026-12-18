@@ -21,6 +21,24 @@
   [Mobile delivery — 2026-12-17](#mobile-delivery--2026-12-17) for the mobile
   adaptations and what was verified.
 
+## Dashboard design refinement
+
+This amendment supersedes the earlier layout and interaction rules below.
+Use compact and standard headers (32 and 36), a Customize link beside the
+page title, and legible localized labels. Prioritize resuming and review on
+small screens. Keep pointer and keyboard paging. On touch, support swiping
+with dots for short collections and a position counter for longer ones.
+Expanded Explore features a lead video. Expanded books and vocabulary
+provide additional reading context. Preview media with captions and progress
+when known. Keep Web Reader search available alongside history.
+
+For Chinese only, exclude NTD from dashboard playback, recovery and selection.
+Show the active channel name, localized country and available categories
+below the stream. The full Live TV directory is unchanged.
+
+Use the development Design Workbench to compare card and page surfaces and
+inspect widget sizes, loading and empty states in the active language pair.
+
 ## Follow-up amendment — 2026-12-17
 
 The follow-up request changed several of the layouts and controls below. This

@@ -17,7 +17,11 @@ import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
 import type { DashboardWidgetProps } from './widget-types';
 
+import { dashboardStreamAllowed, dashboardStreamDetails } from '@langplayer/shared';
+
 interface LiveTVChannel {
+  countries?: string | null;
+  category?: string | null;
   id: number;
   name: string;
   logo?: string | null;
@@ -45,7 +49,7 @@ const TICK_MS = 150;
  * explicit header toggle (reset to muted on the next mount).
  */
 export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
-  const { l2Lang } = useLanguage();
+  const { l1Lang, l2Lang } = useLanguage();
   const t = useT();
   const l2Code = baseCode(l2Lang.code);
   const isFocused = useIsFocused();
@@ -99,7 +103,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = (await res.json()) as { channels?: LiveTVChannel[] };
         if (cancelled) return;
-        const list = (data?.channels ?? []).filter((channel) => channel?.url);
+        const list = (data?.channels ?? []).filter((channel) => channel?.url && dashboardStreamAllowed(l2Code, channel.name));
         log('[LP Mobile] dashboard live-tv lineup loaded', { l2: l2Code, count: list.length });
         setState({ l2: l2Code, status: 'ready', channels: list });
         setCurrentId((prev) =>
@@ -131,6 +135,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
   const channels = useMemo(() => current?.channels ?? [], [current]);
   const currentChannel =
     channels.find((channel) => channel.id === currentId) ?? channels[0] ?? null;
+  const details = currentChannel && dashboardStreamDetails(l1Lang.code, currentChannel.countries, currentChannel.category);
   const currentChannelRef = useRef<LiveTVChannel | null>(currentChannel);
   currentChannelRef.current = currentChannel;
   const channelsRef = useRef(channels);
@@ -321,16 +326,11 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
                 <ActivityIndicator size="small" color={ICON_MUTED} />
               </View>
             )}
-            <Pressable
-              onPress={() => router.push(watchHref as any)}
-              accessibilityRole="link"
-              className="absolute inset-x-0 bottom-0 bg-foreground/70 px-2 py-1"
-            >
-              <Text className="text-[11px] font-medium text-background" numberOfLines={1}>
-                {currentChannel.name}
-              </Text>
-            </Pressable>
           </View>
+          <Pressable onPress={() => router.push(watchHref as any)} accessibilityRole="link" className="px-3 pt-1">
+            <Text className="text-sm font-semibold text-foreground" numberOfLines={1}>{currentChannel.name}</Text>
+            {!!details && <Text className="text-xs text-muted-foreground" numberOfLines={1}>{details}</Text>}
+          </Pressable>
           <WidgetCarousel
             items={channels}
             stateKey={`live-tv:${l2Code}`}

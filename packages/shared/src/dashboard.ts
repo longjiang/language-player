@@ -331,3 +331,18 @@ export function enabledDashboardWidgets(
   const source = settings?.widgets ?? {};
   return DASHBOARD_WIDGET_IDS.filter((id) => source[id] !== false && !off.has(id));
 }
+
+/** Filter before choosing a remembered channel or scheduling failover. */
+export function dashboardStreamAllowed(l2: string, name: string): boolean {
+  return l2 !== 'zh' || !/(?:\bNTD(?:TV)?\b|新唐人|New Tang Dynasty)/i.test(name);
+}
+
+export function dashboardStreamDetails(locale: string, countries?: string | null, category?: string | null): string {
+  const codes = countries?.split(/[,;]/).map(c => c.trim()).filter(Boolean) ?? [];
+  let regions: Intl.DisplayNames | undefined;
+  try { regions = new Intl.DisplayNames([locale], { type: 'region' }); } catch { /* Older runtimes keep ISO codes. */ }
+  return [
+    codes.map(code => /^[a-z]{2}$/i.test(code) ? regions?.of(code.toUpperCase()) ?? code : code).join(', '),
+    category?.split(';').map(c => c.trim()).filter(Boolean).join(', '),
+  ].filter(Boolean).join(' · ');
+}

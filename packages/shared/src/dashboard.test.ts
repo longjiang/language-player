@@ -5,6 +5,7 @@ import {
   DASHBOARD_WIDGETS,
   DASHBOARD_WIDGET_IDS,
   dashboardColumnsForWidth,
+  dashboardStreamAllowed, dashboardStreamDetails,
   enabledDashboardWidgets,
   packDashboard,
   packDashboardAuto,
@@ -430,4 +431,13 @@ describe('dashboard settings map', () => {
     expect(on).toContain('explore-media');
     expect(on).toHaveLength(DASHBOARD_WIDGET_IDS.length - 2);
   });
+});
+
+it('filters Chinese dashboard NTD streams and formats available channel details', () => {
+  expect(dashboardStreamAllowed('zh', 'NTD TV Canada West')).toBe(false);
+  expect(dashboardStreamAllowed('zh', '新唐人')).toBe(false);
+  expect(dashboardStreamAllowed('en', 'NTD TV')).toBe(true);
+  expect(dashboardStreamAllowed('zh', 'China Travel')).toBe(true);
+  expect(dashboardStreamDetails('en', 'CN', 'Culture;Travel')).toBe('China · Culture, Travel');
+  expect(dashboardStreamDetails('en', null, null)).toBe('');
 });

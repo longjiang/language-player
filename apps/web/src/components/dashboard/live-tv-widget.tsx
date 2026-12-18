@@ -16,7 +16,11 @@ import { WidgetErrorState, WidgetMessage, WidgetSkeleton } from './widget-state'
 import styles from './live-tv-widget.module.css';
 import type { DashboardWidgetProps } from './widget-types';
 
+import { dashboardStreamAllowed, dashboardStreamDetails } from '@langplayer/shared';
+
 interface LiveTVChannel {
+  countries?: string | null;
+  category?: string | null;
   id: number;
   name: string;
   logo?: string | null;
@@ -84,7 +88,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
       })
       .then((data: { channels?: LiveTVChannel[] }) => {
         if (cancelled) return;
-        const list = (data?.channels ?? []).filter((channel) => channel?.url);
+        const list = (data?.channels ?? []).filter((channel) => channel?.url && dashboardStreamAllowed(l2Code, channel.name));
         const remembered = readLiveTvLastChannel(l2Code);
         setState({ l2: l2Code, status: 'ready', channels: list });
         setCurrentId((prev) =>
@@ -253,6 +257,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
   const headerButtonClass =
     'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
+  const details = currentChannel && dashboardStreamDetails(l1.code, currentChannel.countries, currentChannel.category);
   return (
     <DashboardWidgetShell
       id="live-tv"
@@ -317,13 +322,11 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
                 />
               </div>
             )}
-            <Link
-              href={watchHref}
-              className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-foreground/80 to-transparent px-2 pb-1 pt-4 text-[11px] font-medium text-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {currentChannel.name}
-            </Link>
           </div>
+          <Link href={watchHref} className="flex flex-col px-3 pt-1 hover:text-primary">
+            <bdi className="truncate text-sm font-semibold">{currentChannel.name}</bdi>
+            {details && <span className="truncate text-xs text-muted-foreground" title={details}>{details}</span>}
+          </Link>
           <WidgetCarousel
             items={channels}
             stateKey={`live-tv:${l2Code}`}
