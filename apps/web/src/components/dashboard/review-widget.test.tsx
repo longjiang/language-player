@@ -76,14 +76,12 @@ describe('ReviewWidget (SPEC-146)', () => {
     expect(screen.queryByText('dashboard.caught_up')).toBeNull();
   });
 
-  it('keeps zero due distinct: zero counts, caught up and Add saved words', () => {
+  it('keeps zero due distinct: zero counts, caught up and no secondary action', () => {
     state.counts = { newCount: 0, againCount: 0, reviewCount: 0 };
     state.totalDue = 0;
     render(<ReviewWidget />);
     expect(screen.getByText('dashboard.caught_up')).toBeTruthy();
-    const add = screen.getByRole('link', { name: 'action.add_saved_words' });
-    expect(add.getAttribute('href')).toBe('/en/es/saved-words');
-    expect(add.className).toContain('relative z-20');
+    expect(screen.queryByText('action.add_saved_words')).toBeNull();
     expect(screen.getAllByText('0')).toHaveLength(3);
   });
 
@@ -97,9 +95,9 @@ describe('ReviewWidget (SPEC-146)', () => {
 
   it('uses larger number typography in the 2×1 variant', () => {
     render(<ReviewWidget size={{ cols: 2, rows: 1 }} />);
-    expect(screen.getByText('2').className).toContain('text-4xl');
-    expect(screen.getByText('2').className).toContain('text-blue-500');
-    expect(screen.getByText('3').className).toContain('text-green-500');
+    expect(screen.getByText('2').className).toContain('text-xl');
+    expect(screen.getByText('2').className).toContain('text-level5-text');
+    expect(screen.getByText('3').className).toContain('text-level7-text');
     // No dots are rendered; color is on the numbers and labels are text.
     expect(screen.getByText('dashboard.review_new')).toBeTruthy();
   });

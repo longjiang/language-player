@@ -24,8 +24,8 @@
 ## Dashboard design refinement
 
 This amendment supersedes the earlier layout and interaction rules below.
-Use compact and standard headers (32 and 36), a Customize link beside the
-page title, and legible localized labels. Prioritize resuming and review on
+Use compact and standard headers (32 and 36), a compact borderless Customize control with a sliders icon and
+an accessible, visually hidden page title, and legible localized labels. Prioritize resuming and review on
 small screens. Keep pointer and keyboard paging. On touch, support swiping
 with dots for short collections and a position counter for longer ones.
 Expanded Explore features a lead video. Expanded books and vocabulary
@@ -35,6 +35,8 @@ when known. Keep Web Reader search available alongside history.
 For Chinese only, exclude NTD from dashboard playback, recovery and selection.
 Show the active channel name, localized country and available categories
 below the stream. The full Live TV directory is unchanged.
+
+At zero due, Review displays the three zeros and caught-up message without a secondary action.
 
 Use the development Design Workbench to compare card and page surfaces and
 inspect widget sizes, loading and empty states in the active language pair.
@@ -324,7 +326,7 @@ only page the carousel.
 | **Explore Media**     | 2×2  | Four recommendation thumbnails per page from the same feed and saved filter selection as Explore. Tapping a thumbnail opens that video. Show the current level label as an optional badge beside the title.                                                                                                   | **Open Explore** → the Explore page, where filters can be changed.                                                                                  |
 | **Playlists**         | 1×1  | One playlist tile per page, in the Playlists page's order. Tap opens that playlist.                                                                                                                                                                                                                           | **Create a playlist** → Playlists (or sign in when signed out).                                                                                     |
 | **Liked Videos**      | 1×1  | One liked-video thumbnail per page, in the Liked Videos page's order. Tap opens that video.                                                                                                                                                                                                                   | **Find videos to like** → Explore (or sign in when signed out).                                                                                     |
-| **Review**            | 1×1  | The current pair's due-today counts for new, learning and review; the total due; and the same colored-dot language as the header Review button. Tapping opens Review.                                                                                                                                         | At zero due, show the zero counts with **You're caught up** and an **Add saved words** action. No blank panel.                                      |
+| **Review**            | 1×1  | The current pair's due-today counts for new, learning and review; the total due; and the same colored-dot language as the header Review button. Tapping opens Review.                                                                                                                                         | At zero due, show the zero counts with **You're caught up**. No blank panel.                                      |
 | **Image Reader**      | 1×1  | The most recently opened image fills the tile. Tap reopens it in Image Reader. The side arrows step through the current L2's recent images, most recent first. The tile has no persistent title bar; its accessible name identifies it.                                                                       | A drop/upload placeholder. Web accepts drop and file selection; mobile opens the image picker.                                                      |
 | **Books**             | 2×1  | Up to three book covers per page, most recently opened first, each with its reading-progress indicator. Tap resumes the book.                                                                                                                                                                                 | A full-widget drop zone with an **Upload** button, visually and behaviorally like the bookshelf's upload area. Use the existing shelf upload flow.  |
 | **Web Reader**        | 2×1  | The latest visited page for this L2, with favicon and title, plus up to two recent-search chips. Page tap opens that page; a chip runs that search in Web Reader. The side arrows page through older visited pages for the same L2; the recent-search chips stay fixed.                                       | **Enter a URL or search** → Web Reader with its input ready, when both the visited-site and recent-search lists are empty.                          |
@@ -627,8 +629,7 @@ two differ. The web-only delivery scope is unchanged.
   the 28px hover circle share the same centre line (16px), and that circle is
   concentric with the card's 16px corner radius. The chevron glyph is 12px.
 - **Review tap target** — with loaded signed-in counts, the whole body area is
-  an overlay link to Review (header title/chevron remain independent links in
-  their own areas; the zero-state Add saved words link stays above the overlay).
+  an overlay link to Review (header title and chevron remain independent links).
 - **Image Reader tap** — tapping a dashboard image tile opens the reader at
   that exact image via `?image=<id>` instead of landing on the shelf. This
   explicit parameter is the sole exception to the reader's default shelf
