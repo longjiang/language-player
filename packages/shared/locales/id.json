@@ -1659,6 +1659,7 @@
         "sweep_ids_hint": "Kosongkan untuk memeriksa semua video bahasa ini halaman demi halaman; atau tempel id tertentu.",
         "sweep_report_hint": "Pemeriksaan tidak pernah menghapus. Penghapusan hanya terjadi saat Anda menekannya, jadi kuota YouTube yang habis tidak bisa mengosongkan katalog.",
         "sync_failed": "Gagal menyinkronkan item ini. Item tetap di perangkat ini.",
+        "sync_gateway_blocked": "Firewall server memblokir perubahan ini (HTTP {status}). Perubahan ini dilewati dan tetap di perangkat ini; perubahan lain tetap disinkronkan.",
         "sync_images_consequence": "Gambar yang tidak memenuhi syarat untuk diunggah akan dihapus dari rak Anda.",
         "sync_images_intro": "Mulai Language Player {version}, gambar Anda akan disimpan di cloud dan disinkronkan ke perangkat Anda.",
         "sync_images_plan_free": "Sebagai pengguna gratis, Anda dapat menyimpan {n} gambar per bahasa, hingga {size} MB per gambar. Tingkatkan ke Pro untuk menyimpan {pro} gambar per bahasa.",

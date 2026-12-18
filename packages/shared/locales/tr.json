@@ -1659,6 +1659,7 @@
         "sweep_ids_hint": "Boş bırakırsanız dilin tüm kayıtlı videoları sayfa sayfa kontrol edilir; aksi halde belirli kimlikleri yapıştırın.",
         "sweep_report_hint": "Kontrol hiçbir zaman silmez. Silme yalnızca siz bastığınızda olur; böylece YouTube kota hatası kataloğu boşaltamaz.",
         "sync_failed": "Bu öğe eşitlenemedi. Bu cihazda kalacak.",
+        "sync_gateway_blocked": "Sunucunun güvenlik duvarı bu değişikliği engelledi (HTTP {status}). Bu değişiklik atlandı ve bu cihazda kaldı; diğer değişiklikler eşitlenmeye devam ediyor.",
         "sync_images_consequence": "Yükleme koşullarını karşılamayan görseller rafınızdan kaldırılacak.",
         "sync_images_intro": "Language Player {version} sürümünden itibaren görselleriniz bulutta saklanacak ve cihazlarınızla eşitlenecek.",
         "sync_images_plan_free": "Ücretsiz kullanıcı olarak dil başına {n} görsel saklayabilirsiniz; her biri en fazla {size} MB. Pro'ya geçerek dil başına {pro} görsel saklayın.",

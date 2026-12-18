@@ -377,7 +377,7 @@ CORS" (ARCH-029 § 11.4 makes the same point for gateway 502/504).
 
 | Status | Produced by | Meaning in this system | What to do |
 |---|---|---|---|
-| **418** — "I'm a teapot" | The hosting gate, before Flask | The gate **blocked the request before Flask**. Trigger: a **raw body containing a NUL byte**. The page is an Apache 500 page and has no `Access-Control-Allow-Origin`, so the browser also logs a CORS error. | Send the bytes as a multipart `file` part. Do not chase CORS. |
+| **418** — "I'm a teapot" | The hosting gate, before Flask | The gate **blocked the request before Flask**. Triggers: a **raw body containing a NUL byte**, or an **OWASP CRS anomaly score** (see below). The page is an Apache 500 page and has no `Access-Control-Allow-Origin`, so the browser also logs a CORS error. | Send the bytes as a multipart `file` part. Do not chase CORS. |
 | **401** — "Unauthorized" | Flask | The request **reached Flask** and `utils_auth.authenticated_user_id()` rejected it: the `Authorization: Bearer <Supabase JWT>` header is missing, expired or invalid. An unauthenticated upload probe should be `401` — that is the proof the gate let the request through. | Fix the session/token; not an upload bug. |
 | **413** — "Content Too Large" | The hosting gate / Apache | The request body exceeded the gate's cap. | Send smaller parts (2 MiB); this is **not** a kind `max_bytes` refusal. |
 | **502** — "Bad Gateway" | The hosting gate | The gate failed forwarding a body it had begun accepting; observed for multipart bodies above ~2.4 MB (4 MiB parts). | Same: 2 MiB parts. A browser may present it as a CORS error too. |
@@ -412,6 +412,18 @@ Consequences:
   send **2 MiB** parts (§ Long takes, ADR-0053 rev. 5).
 - **Diagnose by the Network-tab status, not the console message.** 418/413/502 and
   "CORS error" are gate outcomes; 401 is Flask.
+
+**A 418 is not always a NUL or a size verdict (2026-12-17).** On the DreamHost
+ModSecurity gate, OWASP CRS rule 930120 (`OS File Access Attempt`) treats a
+flattened JSON argument name containing the literal segment `.profile` as a
+local-file-access attempt. A nested settings key
+`...content.explore.profileLevelAtSelection` matched; enough matches (two
+language profiles scored 10) made rule 949110 answer 418 before Flask. The
+request was a 2.5 KB settings JSON — no file bytes and nothing near a size limit.
+The field is now `levelAtSelection` (old values are still read) and the mobile
+outbox isolates request-level 413/418 per op (SPEC-053 § Gate-rejected batches
+are isolated). If a JSON field ever contains a path-like word, probe the nested
+payload against production, not only localhost.
 
 ### The native part shape — Expo's `fetch`, not React Native's (2026-12-10)
 

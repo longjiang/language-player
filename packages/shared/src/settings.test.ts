@@ -139,9 +139,21 @@ describe('per-L2 translation migration', () => {
 
   it('normalizes a corrupt stored Explore filter instead of trusting it', () => {
     const entry = normalizeL2Settings({
-      content: { explore: { selection: 99, excludeMusic: 'yes', profileLevelAtSelection: 42 } },
+      content: { explore: { selection: 99, excludeMusic: 'yes', levelAtSelection: 42 } },
     } as unknown as Partial<L2Settings>);
     expect(entry.content.explore).toEqual(EXPLORE_FILTER_DEFAULTS);
+  });
+
+  it('migrates the old explore field in every language when reading settings', () => {
+    const restored = normalizeSettingsV2({
+      l2: {
+        es: { content: { explore: { selection: 3, profileLevelAtSelection: 4 } } },
+        zh: { content: { explore: { selection: 'kids', profileLevelAtSelection: 4 } } },
+      },
+    } as unknown as Partial<SettingsV2>);
+    expect(restored.l2.es!.content.explore.levelAtSelection).toBe(4);
+    expect(restored.l2.zh!.content.explore.levelAtSelection).toBe(4);
+    expect(JSON.stringify(restored)).not.toContain('profileLevelAtSelection');
   });
 
   it('createSettingsV2 seeds a new language with the per-L2 translation default', () => {

@@ -15,7 +15,7 @@
  * 1. `selection: null` means the learner has never chosen — the page falls
  *    back to the profile level (the pre-existing "seeded from saved level"
  *    behavior), so an untouched filter keeps following the profile.
- * 2. Once a pill HAS been chosen, `profileLevelAtSelection` records which
+ * 2. Once a pill HAS been chosen, `levelAtSelection` records which
  *    profile level was current at that moment. When the profile level later
  *    changes, the page writes the new level back into `selection` so the level
  *    filter keeps matching the profile (the behavior requested for both apps).
@@ -59,15 +59,26 @@ export interface ExploreFilterSettings {
    * `selection` to it (see `needsProfileLevelResync`). `null` = no profile
    * level was known at that time.
    */
-  profileLevelAtSelection: number | null;
+  levelAtSelection: number | null;
 }
+
+/**
+ * The field was called `profileLevelAtSelection` until 2026-12-17. The old
+ * name made ModSecurity's `.profile` file-access rule reject every settings
+ * payload that carried two or more language profiles (HTTP 418 before Flask),
+ * so old values are still read here while the normalised object (and every
+ * write path) uses the new name.
+ */
+export type StoredExploreFilter = Partial<ExploreFilterSettings> & {
+  profileLevelAtSelection?: unknown;
+};
 
 export const EXPLORE_FILTER_DEFAULTS: ExploreFilterSettings = {
   selection: null,
   excludeMusic: false,
   category: null,
   locale: null,
-  profileLevelAtSelection: null,
+  levelAtSelection: null,
 };
 
 /**
@@ -99,9 +110,12 @@ function isCategory(value: unknown): value is number {
  * can never leave the page with an invalid pill or a crashed feed.
  */
 export function normalizeExploreFilter(
-  raw: Partial<ExploreFilterSettings> | null | undefined,
+  raw: StoredExploreFilter | null | undefined,
 ): ExploreFilterSettings {
   const selection = raw?.selection;
+  const selectedLevel = raw?.levelAtSelection !== undefined
+    ? raw.levelAtSelection
+    : raw?.profileLevelAtSelection;
   return {
     selection:
       selection === 'kids'
@@ -115,9 +129,7 @@ export function normalizeExploreFilter(
       typeof raw?.locale === 'string' && LOCALE_PATTERN.test(raw.locale.trim())
         ? raw.locale.trim()
         : null,
-    profileLevelAtSelection: isLevel(raw?.profileLevelAtSelection)
-      ? raw!.profileLevelAtSelection!
-      : null,
+    levelAtSelection: isLevel(selectedLevel) ? selectedLevel : null,
   };
 }
 
@@ -197,7 +209,7 @@ export function withExploreSelection(
   return {
     ...explore,
     selection,
-    profileLevelAtSelection: profileLevel ?? null,
+    levelAtSelection: profileLevel ?? null,
   };
 }
 
@@ -215,7 +227,7 @@ export function needsProfileLevelResync(
 ): boolean {
   if (profileLevel === undefined) return false;
   if (explore.selection === null || explore.selection === 'kids') return false;
-  return explore.profileLevelAtSelection !== profileLevel;
+  return explore.levelAtSelection !== profileLevel;
 }
 
 /** SPEC-140 — match directory titles within the selected category and locale. */

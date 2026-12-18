@@ -37,7 +37,7 @@ vi.mock('@/providers/settings-provider', () => ({
           excludeMusic: true,
           category: null,
           locale: null,
-          profileLevelAtSelection: 3,
+          levelAtSelection: 3,
         },
       },
     }),

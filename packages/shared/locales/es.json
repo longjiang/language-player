@@ -1659,6 +1659,7 @@
         "sweep_ids_hint": "Déjalo vacío para comprobar todos los vídeos del idioma página a página; si no, pega ids concretos.",
         "sweep_report_hint": "Comprobar nunca elimina. Solo se elimina al pulsar eliminar, así que un fallo de cuota de YouTube no puede vaciar el catálogo.",
         "sync_failed": "No se pudo sincronizar este elemento. Sigue en este dispositivo.",
+        "sync_gateway_blocked": "El firewall del servidor bloqueó este cambio (HTTP {status}). Se omitió y permanece en este dispositivo; los demás cambios siguen sincronizándose.",
         "sync_images_consequence": "Las imágenes que no cumplan los requisitos para subirse se eliminarán de tu estantería.",
         "sync_images_intro": "A partir de Language Player {version}, tus imágenes se guardarán en la nube y se sincronizarán con tus dispositivos.",
         "sync_images_plan_free": "Como usuario gratuito, puedes guardar {n} imágenes por idioma, de hasta {size} MB cada una. Mejora a Pro para guardar {pro} imágenes por idioma.",

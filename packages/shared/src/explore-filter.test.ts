@@ -41,9 +41,16 @@ describe('normalizeExploreFilter', () => {
   it('coerces excludeMusic to a boolean and validates the stamped profile level', () => {
     expect(normalizeExploreFilter({ excludeMusic: true }).excludeMusic).toBe(true);
     expect(normalizeExploreFilter({ excludeMusic: 'yes' as never }).excludeMusic).toBe(false);
-    expect(normalizeExploreFilter({ profileLevelAtSelection: 3 }).profileLevelAtSelection).toBe(3);
-    expect(normalizeExploreFilter({ profileLevelAtSelection: 0 }).profileLevelAtSelection).toBeNull();
-    expect(normalizeExploreFilter({ profileLevelAtSelection: 9 }).profileLevelAtSelection).toBeNull();
+    expect(normalizeExploreFilter({ levelAtSelection: 3 }).levelAtSelection).toBe(3);
+    expect(normalizeExploreFilter({ levelAtSelection: 0 }).levelAtSelection).toBeNull();
+    expect(normalizeExploreFilter({ levelAtSelection: 9 }).levelAtSelection).toBeNull();
+  });
+
+  it('reads the old profileLevelAtSelection field and writes only the safe name', () => {
+    const migrated = normalizeExploreFilter({ profileLevelAtSelection: 4 });
+    expect(migrated.levelAtSelection).toBe(4);
+    expect(migrated).not.toHaveProperty('profileLevelAtSelection');
+    expect(JSON.stringify(migrated)).not.toContain('profileLevelAtSelection');
   });
 });
 
@@ -80,7 +87,7 @@ describe('profile-level re-sync', () => {
   });
 
   it('does not re-sync Kids mode away', () => {
-    const explore = normalizeExploreFilter({ selection: 'kids', profileLevelAtSelection: 4 });
+    const explore = normalizeExploreFilter({ selection: 'kids', levelAtSelection: 4 });
     expect(needsProfileLevelResync(explore, 5)).toBe(false);
   });
 

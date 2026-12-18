@@ -1659,6 +1659,7 @@
         "sweep_ids_hint": "Laat leeg om alle opgeslagen video's van de taal pagina voor pagina te controleren; plak anders specifieke id's.",
         "sweep_report_hint": "Controleren verwijdert nooit. Verwijderen gebeurt alleen op verzoek, dus een YouTube-quotumfout kan de catalogus niet leegmaken.",
         "sync_failed": "Dit item kon niet worden gesynchroniseerd. Het blijft op dit apparaat.",
+        "sync_gateway_blocked": "De firewall van de server heeft deze wijziging geblokkeerd (HTTP {status}). Deze is overgeslagen en blijft op dit apparaat; andere wijzigingen worden nog steeds gesynchroniseerd.",
         "sync_images_consequence": "Afbeeldingen die niet in aanmerking komen om te uploaden worden van je plank verwijderd.",
         "sync_images_intro": "Vanaf Language Player {version} worden je afbeeldingen in de cloud opgeslagen en met je apparaten gesynchroniseerd.",
         "sync_images_plan_free": "Als gratis gebruiker kun je {n} afbeeldingen per taal opslaan, elk tot {size} MB. Upgrade naar Pro om {pro} afbeeldingen per taal op te slaan.",

@@ -8,11 +8,19 @@
  */
 
 import { AppState } from 'react-native';
+import { normalizeSettingsV2, type SettingsV2 } from '@langplayer/shared';
 import { repairSyncPayload } from '@langplayer/utils';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { isOfflineModeEnabled } from '@/lib/offline-mode';
 import { isExpectedSyncRejection } from '@/lib/sync-rejection';
+import {
+  gatewaySkipError,
+  isSyncGatewayStatus,
+  pushBatchIsolatingGateway,
+  type SyncPushBatchReply,
+  type SyncPushResult,
+} from '@/lib/sync-gateway';
 import { splitOutboxRows } from '@/lib/outbox-payload';
 import { deleteEpub, listEpubs, updateEpubMeta } from '@/lib/epub-store';
 import { EPUB_SYNC_ENTITY, patchFromPayload } from '@/lib/epub-sync-merge';
@@ -399,6 +407,14 @@ async function pushOutbox(): Promise<number> {
           log(`[sync] repaired ${r.entity}:${r.entity_id} legacy payload — ${Object.keys(repaired).join(',')}`);
         }
         payload = repaired;
+        if (r.entity === 'settings' && payload.settings_v2 && typeof payload.settings_v2 === 'object') {
+          const normalized = normalizeSettingsV2(payload.settings_v2 as Partial<SettingsV2>);
+          const next = { ...payload, settings_v2: normalized };
+          if (JSON.stringify(next) !== JSON.stringify(payload)) {
+            log(`[sync] repaired settings:${r.entity_id} legacy payload — normalized the explore-level field`);
+          }
+          payload = next;
+        }
       } catch {
         // Unrepairable — leave as-is; the server will reject loudly.
       }
@@ -420,85 +436,110 @@ async function pushOutbox(): Promise<number> {
   }
 
   try {
-    const res = await fetchWithTimeout(
-      `${PYTHON_API_URL}/sync/push`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ops: prepared }),
-      },
-      'push',
-    );
-    if (!res.ok) {
-      if (res.status === 401) throw new Error('Unauthorized');
-      throw new Error(`push failed: HTTP ${res.status}`);
-    }
-    const data = (await res.json()) as {
-      results: Array<{
-        ok: boolean;
-        idempotency_key: string;
-        entity?: string;
-        entity_id?: string;
-        error?: string;
-        dropped?: boolean;
-      }>;
-    };
-
     const acked: string[] = [];
     const byKey = new Map(rows.map((r) => [r.idempotency_key, r]));
     const byId = new Map(rows.map((r) => [r.id, r]));
     let okCount = 0;
     let failedCount = 0;
-    for (const result of data.results) {
-      const row = byKey.get(result.idempotency_key);
-      if (!row) continue;
-      if (result.ok) {
-        okCount++;
-        if (result.dropped) {
-          log(`[sync] push dropped ${row.entity}:${row.entity_id} idem=${row.idempotency_key} — no-op`);
-        } else {
-          log(`[sync] push ok ${row.entity}:${row.entity_id} idem=${row.idempotency_key}`);
-          // The server holds this row now. Told apart from the pull-path
-          // notification (which also fires for this device's own writes coming
-          // back through user_sync_log and says nothing about server presence).
-          if (row.op === 'upsert') {
-            notifyEntityConfirmed(row.entity, result.entity_id ?? row.entity_id);
-          }
-        }
-        acked.push(row.id);
-        // Temp-ID remap for offline note creates (and any future temp-ID flow).
-        if (
-          result.entity === 'note' &&
-          row.op === 'upsert' &&
-          result.entity_id &&
-          result.entity_id !== row.entity_id
-        ) {
-          const payload = JSON.parse(row.payload) as Record<string, unknown>;
-          notifyRemap('note', row.entity_id, result.entity_id, String(payload.l2 ?? ''));
-        }
-      } else if (isExpectedSyncRejection(result.error)) {
-        // Expected free-tier rejection (SPEC-066 Phase 5): the rating exceeds
-        // the daily cap and cannot sync today. Ack/drop the op instead of
-        // surfacing a sync-screen error or retrying forever — the review UI
-        // shows the upgrade banner at the local cap.
-        if (row.entity === 'srs_card' && row.op === 'upsert') {
-          srsCapListeners.forEach((cb) => cb(row.entity_id));
-        }
-        log(`[sync] push expected rejection ${row.entity}:${row.entity_id} — ${result.error}`);
-        acked.push(row.id);
-      } else {
-        failedCount++;
-        const attempts = row.attempts + 1;
-        const failed = attempts >= MAX_PUSH_ATTEMPTS;
-        await markOutboxError(
-          row.id,
-          result.error ?? 'sync push rejected',
-          attempts,
-          failed ? 'error' : 'pending',
-        );
-        logwarn(`[sync] push op failed ${row.entity}:${row.entity_id}`, result.error);
+    let skippedCount = 0;
+
+    /**
+     * A 413/418 response is the gate refusing the whole HTTP body before
+     * Flask sees it (SPEC-113): no op was applied and there are no per-op
+     * results. Split to find the op(s) the gate objects to instead of
+     * retrying the same blocked batch forever (2026-12-17).
+     */
+    const sendBatch = async (batch: typeof prepared): Promise<SyncPushBatchReply> => {
+      const res = await fetchWithTimeout(
+        `${PYTHON_API_URL}/sync/push`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ops: batch }),
+        },
+        'push',
+      );
+      if (res.ok) {
+        const data = (await res.json()) as { results: SyncPushResult[] };
+        return { kind: 'results', results: data.results };
       }
-    }
+      if (isSyncGatewayStatus(res.status)) return { kind: 'gateway', status: res.status };
+      if (res.status === 401) throw new Error('Unauthorized');
+      throw new Error(`push failed: HTTP ${res.status}`);
+    };
+
+    const applyResults = async (batch: typeof prepared, results: SyncPushResult[]): Promise<void> => {
+      const batchKeys = new Set(batch.map((p) => p.idempotency_key));
+      for (const result of results) {
+        const row = byKey.get(result.idempotency_key);
+        if (!row || !batchKeys.has(result.idempotency_key)) continue;
+        if (result.ok) {
+          okCount++;
+          if (result.dropped) {
+            log(`[sync] push dropped ${row.entity}:${row.entity_id} idem=${row.idempotency_key} — no-op`);
+          } else {
+            log(`[sync] push ok ${row.entity}:${row.entity_id} idem=${row.idempotency_key}`);
+            // The server holds this row now. Told apart from the pull-path
+            // notification (which also fires for this device's own writes coming
+            // back through user_sync_log and says nothing about server presence).
+            if (row.op === 'upsert') {
+              notifyEntityConfirmed(row.entity, result.entity_id ?? row.entity_id);
+            }
+          }
+          acked.push(row.id);
+          // Temp-ID remap for offline note creates (and any future temp-ID flow).
+          if (
+            result.entity === 'note' &&
+            row.op === 'upsert' &&
+            result.entity_id &&
+            result.entity_id !== row.entity_id
+          ) {
+            const payload = JSON.parse(row.payload) as Record<string, unknown>;
+            notifyRemap('note', row.entity_id, result.entity_id, String(payload.l2 ?? ''));
+          }
+        } else if (isExpectedSyncRejection(result.error)) {
+          // Expected free-tier rejection (SPEC-066 Phase 5): the rating exceeds
+          // the daily cap and cannot sync today. Ack/drop the op instead of
+          // surfacing a sync-screen error or retrying forever — the review UI
+          // shows the upgrade banner at the local cap.
+          if (row.entity === 'srs_card' && row.op === 'upsert') {
+            srsCapListeners.forEach((cb) => cb(row.entity_id));
+          }
+          log(`[sync] push expected rejection ${row.entity}:${row.entity_id} — ${result.error}`);
+          acked.push(row.id);
+        } else {
+          failedCount++;
+          const attempts = row.attempts + 1;
+          const failed = attempts >= MAX_PUSH_ATTEMPTS;
+          await markOutboxError(
+            row.id,
+            result.error ?? 'sync push rejected',
+            attempts,
+            failed ? 'error' : 'pending',
+          );
+          logwarn(`[sync] push op failed ${row.entity}:${row.entity_id}`, result.error);
+        }
+      }
+    };
+
+    await pushBatchIsolatingGateway({
+      batch: prepared,
+      send: sendBatch,
+      applyResults,
+      skipOp: async (op, status) => {
+        const row = byKey.get(op.idempotency_key);
+        if (!row) return;
+        await markOutboxError(row.id, gatewaySkipError(status), row.attempts + 1, 'error');
+        skippedCount++;
+        // Info level: one deterministic gate refusal is a queue-shaping fact,
+        // not an exception. Repeating this batch would block every later op.
+        log(`[sync] push skipped ${row.entity}:${row.entity_id} — gate HTTP ${status}; it no longer blocks the queue`);
+      },
+      onSplit: (size, status) => {
+        log(`[sync] push gateway HTTP ${status} for ${size} ops — splitting to isolate`);
+      },
+    });
+
     if (acked.length > 0) {
       // Version-checked ack: only delete rows that still match the snapshot
       // (idempotency key + updated_at). A row edited mid-flight keeps a
@@ -508,7 +549,9 @@ async function pushOutbox(): Promise<number> {
         .filter((r): r is NonNullable<typeof r> => !!r)
         .map((r) => ({ id: r.id, idempotencyKey: r.idempotency_key, updatedAt: r.updated_at }));
       await deleteOutboxRowsIfUnchanged(ackEntries);
-      log(`[sync] ✅ push done ok=${okCount} failed=${failedCount} acked=${acked.length}`);
+      log(`[sync] ✅ push done ok=${okCount} failed=${failedCount} skipped=${skippedCount} acked=${acked.length}`);
+    } else if (skippedCount > 0) {
+      log(`[sync] push done ok=0 failed=${failedCount} skipped=${skippedCount} acked=0`);
     }
     return acked.length;
   } finally {

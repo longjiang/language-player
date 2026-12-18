@@ -729,6 +729,39 @@ tests — never inferred by a generic heuristic.
   warning instead of stranding the migration forever; per-op migration
   failures are kept for retry.
 
+### Gate-rejected batches are isolated (2026-12-17)
+
+The production gate can refuse `POST /sync/push` before Flask sees the request:
+**413** for a body above its cap and **418** for an OWASP CRS WAF block. A 418 is
+not a size verdict. On 2026-12-17 the gate answered **418** to a 38,882-byte push
+of 72 small ops, and to the single 2,528-byte `settings` op on its own. The
+Apache error log shows ModSecurity rule **930120** (`OS File Access Attempt`)
+matching the `.profile` segment of the flattened JSON argument name
+`...content.explore.profileLevelAtSelection`; enough matches (two language
+profiles scored 10) made rule 949110 deny the request. The same rule fired for
+both `/sync/push` and `/user-settings`. No book or image bytes were in the
+request.
+
+**Batch isolation.** `pushOutbox` now treats 413 and 418 from `/sync/push` as a
+request-level refusal: no op in that request was applied and there are no
+per-op results. It halves the batch in original order and retries each half,
+processing the per-op results of every successful sub-batch normally. This also
+rescues an oversized batch (413) by shrinking until the surviving pieces fit.
+Only a single-op request that still gets 413/418 is an indivisible failure: that
+row moves to `error` with `last_error = gateway_blocked:<status>` (it is not
+deleted), so it stops blocking every later op. It stays on the device and is
+skipped until the user edits that entity again (which re-queues it) or taps
+Retry. The Sync Status screen shows the translated reason, status
+`Needs attention`, and "other changes still sync". Local data and `entity_cache`
+are untouched. Do not remove a shelf book for this: an `epub_book` op is reading
+progress, not a file upload, and dropping the book would discard usable content.
+
+**Settings collision.** The shared settings field is renamed
+`profileLevelAtSelection` → `levelAtSelection` because the old nested key name
+itself is what the WAF scored. `normalizeExploreFilter` still reads the old name,
+and `pushOutbox` normalises a queued legacy `settings` payload before sending it,
+so already-pending settings can pass. See ARCH-011.
+
 ### Offline UX — how users know they are offline
 
 **State model.** The app exposes one sync status:

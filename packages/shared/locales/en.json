@@ -1706,6 +1706,7 @@
         "sweep_ids_hint": "Leave empty to check every stored video of the language, page by page. Otherwise paste specific ids.",
         "sweep_report_hint": "Checking never deletes. Deletion only happens when you press delete, so a YouTube quota failure cannot empty the catalogue.",
         "sync_failed": "Couldn't sync this item. It stays on this device.",
+        "sync_gateway_blocked": "The server's firewall blocked this change (HTTP {status}). It was skipped and stays on this device; other changes still sync.",
         "sync_images_consequence": "Images that do not qualify to be uploaded will be removed from your shelf.",
         "sync_images_intro": "Starting from Language Player {version}, your images will be stored on the cloud and synced to your devices.",
         "sync_images_plan_free": "As a free user, you can store {n} images per language, up to {size} MB each. Upgrade to Pro to store {pro} images per language.",

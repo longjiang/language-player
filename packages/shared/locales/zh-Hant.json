@@ -1641,6 +1641,7 @@
         "sweep_ids_hint": "留空則逐頁檢查該語言的全部影片；否則貼上指定 ID。",
         "sweep_report_hint": "檢查不會刪除任何內容。只有按下刪除才會刪除，因此 YouTube 配額故障不會清空目錄。",
         "sync_failed": "無法同步此項目，它仍保留在此裝置上。",
+        "sync_gateway_blocked": "伺服器的防火牆封鎖了此變更（HTTP {status}）。已略過此項目，變更仍保留在此裝置上；其他變更會繼續同步。",
         "sync_images_consequence": "不符合上傳條件的圖片將從您的書架中移除。",
         "sync_images_intro": "從 Language Player {version} 起，您的圖片將儲存在雲端並同步到您的裝置。",
         "sync_images_plan_free": "作為免費使用者，您可以為每種語言儲存 {n} 張圖片，每張最大 {size} MB。升級到 Pro 可為每種語言儲存 {pro} 張圖片。",

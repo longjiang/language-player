@@ -15,6 +15,7 @@ import { e2e } from '@/lib/e2e';
 import { SyncNowButton } from '@/components/sync/SyncNowButton';
 import { useSettingsContext } from '@/contexts/SettingsContext';
 import { Root as Switch } from '@/components/ui/switch';
+import { gatewayStatusFromSkipError } from '@/lib/sync-gateway';
 
 /** Central Sync Status / Outbox screen (SPEC-053 Phase 2). */
 export function SyncStatusScreen() {
@@ -102,33 +103,40 @@ export function SyncStatusScreen() {
       {ops.length === 0 ? (
         <Text className="text-sm text-muted-foreground">{t('msg.no_pending_changes')}</Text>
       ) : (
-        ops.map((op) => (
-          <Card
-            key={op.id}
-            className="mb-2"
-          >
-            <CardContent>
-              <View className="flex-row items-center justify-between">
-                <Text className="text-sm font-medium text-foreground">
-                  {op.op === 'delete' ? '✕' : '＋'} {op.entity}
+        ops.map((op) => {
+          const gatewayStatus = gatewayStatusFromSkipError(op.last_error);
+          return (
+            <Card
+              key={op.id}
+              className="mb-2"
+            >
+              <CardContent>
+                <View className="flex-row items-center justify-between">
+                  <Text className="text-sm font-medium text-foreground">
+                    {op.op === 'delete' ? '✕' : '＋'} {op.entity}
+                  </Text>
+                  <Text
+                    className={`text-xs font-semibold ${
+                      op.status === 'error' ? 'text-destructive' : 'text-muted-foreground'
+                    }`}
+                  >
+                    {op.status === 'error' ? t('msg.needs_attention') : t('msg.saved_locally')}
+                  </Text>
+                </View>
+                <Text className="mt-0.5 text-xs text-muted-foreground font-mono">
+                  {op.entity_id}
                 </Text>
-                <Text
-                  className={`text-xs font-semibold ${
-                    op.status === 'error' ? 'text-destructive' : 'text-muted-foreground'
-                  }`}
-                >
-                  {op.status === 'error' ? t('msg.needs_attention') : t('msg.saved_locally')}
-                </Text>
-              </View>
-              <Text className="mt-0.5 text-xs text-muted-foreground font-mono">
-                {op.entity_id}
-              </Text>
-              {op.last_error ? (
-                <Text className="mt-1 text-xs text-destructive">{op.last_error}</Text>
-              ) : null}
-            </CardContent>
-          </Card>
-        ))
+                {op.last_error ? (
+                  <Text className="mt-1 text-xs text-destructive">
+                    {gatewayStatus
+                      ? t('msg.sync_gateway_blocked', { status: String(gatewayStatus) })
+                      : op.last_error}
+                  </Text>
+                ) : null}
+              </CardContent>
+            </Card>
+          );
+        })
       )}
     </ScrollView>
   );
