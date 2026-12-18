@@ -1052,3 +1052,16 @@ test pages are unaffected.
   overlap the line above.
 - No new hardcoded colors are introduced; `AGENTS.md` rule 6 is satisfied for the
   touched states.
+
+## Dashboard surface preview (SPEC-146)
+
+The color section previews the selected widget on the real page background.
+The number above it compares the card fill with the page fill. It is a surface
+comparison, separate from text legibility checks. Both apps use the same
+widget list and size choices. Select a live widget, a loading skeleton or an
+empty example. Review uses its real zero-due view for the empty example.
+Only the selected live widget mounts. Language and theme follow the app.
+
+Light cards stay white over a cool neutral page. The level 2 subtle label and
+muted foreground use darker tokens to preserve contrast on the new background.
+Run `node scripts/audit-visual-states.mjs` when adjusting these surfaces.

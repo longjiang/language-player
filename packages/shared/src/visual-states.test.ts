@@ -1,3 +1,5 @@
+import { lightSemantic } from './tokens';
+import { contrastRatio, hslChannelsToRgb } from './contrast';
 import { describe, expect, it } from 'vitest';
 import {
   VISUAL_STATE_LABEL_KEYS,
@@ -110,10 +112,18 @@ describe('visual state matrix (SPEC-142)', () => {
       sources: [],
     };
     const light = resolveVisualPair(pair, 'light');
-    // Black at 50% over the white light background.
-    expect(light.background).toEqual([127.5, 127.5, 127.5]);
+    expect(light.background).toEqual(hslChannelsToRgb(lightSemantic.background).map(value => value / 2));
     // The dark surface produces a different effective background.
     const dark = resolveVisualPair(pair, 'dark');
     expect(dark.background).not.toEqual(light.background);
   });
+});
+
+it('separates light cards from the page and keeps secondary text legible on both', () => {
+  const page = hslChannelsToRgb(lightSemantic.background);
+  const card = hslChannelsToRgb(lightSemantic.card);
+  expect(contrastRatio(page, card)).toBeGreaterThan(1.12);
+  for (const surface of [page, card]) {
+    expect(contrastRatio(surface, hslChannelsToRgb(lightSemantic.mutedForeground))).toBeGreaterThanOrEqual(4.5);
+  }
 });

@@ -148,7 +148,7 @@ export interface SemanticColors {
 
 // Light theme values match apps/web/src/app/globals.css CSS custom properties.
 export const lightSemantic: SemanticColors = {
-  background: '0 0% 100%',
+  background: '220 24% 94%',
   foreground: '222 47% 11%',
   card: '0 0% 100%',
   cardForeground: '222 47% 11%',
@@ -159,8 +159,8 @@ export const lightSemantic: SemanticColors = {
   secondary: colors.neutral[100],
   secondaryForeground: '222 47% 11%',
   muted: colors.neutral[100],
-  // AA on the muted surface (4.72:1; was 4.22:1 at neutral[400]).
-  mutedForeground: '215 14% 43%',
+  // Maintain AA on card, muted and page surfaces.
+  mutedForeground: '215 16% 39%',
   accent: colors.warm[500],
   accentForeground: '0 0% 100%',
   destructive: colors.red[500],
@@ -196,7 +196,7 @@ export const lightSemantic: SemanticColors = {
   level7: '160 84% 27%',
   // Subtle level-badge text: dark shades in light mode (AA on the 10% tint).
   level1Text: '40 90% 26%',
-  level2Text: '191 59% 32%',
+  level2Text: '191 59% 28%',
   level3Text: '20 85% 34%',
   level4Text: '0 78% 41%',
   level5Text: '217 63% 28%',
