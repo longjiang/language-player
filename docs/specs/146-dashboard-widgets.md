@@ -185,6 +185,12 @@ other redirect rules intact.
    second activation, not a double-click gesture and not a timed tap count.
    `/index` must resolve to the existing public landing experience; today that
    content is served at `/`, so `/index` may be an alias or redirect to it.
+   Implementation: `/index` is a request-time (`force-dynamic`) server redirect
+   to `/?landing=1`. It is deliberately not prerendered: as a static redirect
+   page it produced `server/app/index.meta`, which Netlify's Next runtime
+   expected during prerender assembly but could not find in the production
+   build (deploy `6b2488e3`), failing the deploy. Dynamic routing removes the
+   static artifact and the redirect still resolves at request time.
 5. **Logo, mobile.** Inside a language-pair page, activating the logo goes to
    the dashboard. If the dashboard is already showing, it scrolls that page to
    the top. There is no mobile equivalent of the web landing page.
