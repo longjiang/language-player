@@ -92,6 +92,7 @@ export function WebReaderWidget({ refreshToken = 0 }: DashboardWidgetProps) {
           renderPage={(pageItems) => (
             <WebReaderBody
               sites={pageItems}
+              paged={sites.length > 1}
               searches={searches}
               readerHref={readerHref}
               inputHref={inputHref}
@@ -178,11 +179,13 @@ function WebReaderSearchForm() {
 }
 
 function WebReaderBody({
+  paged = false,
   sites,
   searches,
   readerHref,
   inputHref,
 }: {
+  paged?: boolean;
   sites: readonly VisitedSite[];
   searches: string[];
   readerHref: string;
@@ -191,8 +194,8 @@ function WebReaderBody({
   const t = useT();
   const site = sites[0];
   return (
-    <View className="flex-1 justify-center gap-1.5 px-2 pb-2 pt-0.5">
-      <View className="flex-1 justify-center">
+    <View className={`flex-1 justify-center gap-1.5 pb-2 pt-0.5 ${paged ? 'px-10' : 'px-2'}`}>
+      <View>
         {site ? (
           <VisitedSiteTile site={site} readerHref={readerHref} />
         ) : (
@@ -216,7 +219,8 @@ function WebReaderBody({
               onPress={() => router.push(`${readerHref}?q=${encodeURIComponent(query)}` as any)}
               accessibilityRole="link"
               accessibilityLabel={query}
-              className="min-h-11 min-w-0 max-w-full flex-row items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2"
+              hitSlop={6}
+              className="min-h-8 min-w-0 max-w-full flex-row items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2"
             >
               <Search size={12} color={ICON_MUTED} />
               <Text className="text-[11px] text-muted-foreground" numberOfLines={1}>

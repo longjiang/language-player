@@ -86,6 +86,7 @@ export function WebReaderWidget({ refreshToken = 0 }: DashboardWidgetProps) {
           renderPage={(pageItems) => (
             <WebReaderBody
               sites={pageItems}
+              paged={sites.length > 1}
               searches={searches}
               readerHref={readerHref}
               inputHref={inputHref}
@@ -173,11 +174,13 @@ function WebReaderSearchForm() {
 }
 
 function WebReaderBody({
+  paged = false,
   sites,
   searches,
   readerHref,
   inputHref,
 }: {
+  paged?: boolean;
   sites: readonly WebReaderVisitedSite[];
   searches: string[];
   readerHref: string;
@@ -186,8 +189,8 @@ function WebReaderBody({
   const t = useT();
   const site = sites[0];
   return (
-    <div className="flex h-full min-h-0 flex-col justify-center gap-1.5 px-2 pb-2 pt-0.5">
-      <div className="flex min-h-0 flex-1 items-center">
+    <div className={`flex h-full min-h-0 flex-col justify-center gap-1.5 pb-2 pt-0.5 ${paged ? 'px-7' : 'px-2'}`}>
+      <div className="flex min-h-0 items-center">
         {site ? (
           <VisitedSiteTile site={site} readerHref={readerHref} />
         ) : (
