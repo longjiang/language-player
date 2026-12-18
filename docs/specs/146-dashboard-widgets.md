@@ -585,8 +585,8 @@ two differ. The web-only delivery scope is unchanged.
   avatars so all four avatar tops line up even when channel names wrap.
 - **Live TV** — logo buttons have no rectangular white background or outline
   filter. Each logo image uses the `.logo` rule from
-  `live-tv-widget.module.css`: one soft 1px white
-  `drop-shadow(1px 1px 2px ... / 0.55)` toward the bottom-right
+  `live-tv-widget.module.css`: one white
+  `drop-shadow(0.5px 0.5px 0 ... / 1)` toward the bottom-right
   (`primary-foreground`, white in both themes). Keeping it in that CSS class
   makes it directly tweakable in DevTools. The buttons keep inset padding and
   the row shows five logos per page. (A

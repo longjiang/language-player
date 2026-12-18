@@ -1,6 +1,6 @@
 /*
  * Channel logos sit directly on the dark widget without a backing plate.
- * Tweak this one filter in DevTools to adjust the soft white bottom-right lift
+ * Tweak this one filter in DevTools to adjust the white bottom-right lift
  * (offset-x offset-y blur colour/alpha). Keep it to a single drop-shadow:
  * multi-layer outline filters were too GPU-heavy for Brave on macOS.
  */
@@ -8,5 +8,5 @@
   width: 2.5rem;
   height: 1.75rem;
   object-fit: contain;
-  filter: drop-shadow(1px 1px 2px hsl(var(--primary-foreground) / 0.55));
+  filter: drop-shadow(0.5px 0.5px 0 hsl(var(--primary-foreground) / 1));
 }
