@@ -327,7 +327,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
             items={channels}
             stateKey={`live-tv:${l2Code}`}
             ariaLabel={t('title.live_tv')}
-            minItemWidth={38}
+            minItemWidth={48}
             maxItemsPerPage={8}
             className="min-h-0 flex-1"
             renderPage={(pageItems) => (
@@ -343,8 +343,8 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
                       aria-pressed={active}
                       title={channel.name}
                       onClick={() => setCurrentId(channel.id)}
-                      className={`flex h-11 min-w-0 flex-1 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                        active ? 'bg-primary/15 ring-1 ring-primary' : 'hover:bg-muted'
+                      className={`flex h-11 min-w-0 flex-1 items-center justify-center rounded-lg bg-primary-foreground p-1 shadow-sm ring-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                        active ? 'ring-2 ring-primary' : 'ring-border hover:ring-primary/60'
                       }`}
                     >
                       {hasLogo ? (
