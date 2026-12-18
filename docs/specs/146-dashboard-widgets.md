@@ -583,11 +583,16 @@ two differ. The web-only delivery scope is unchanged.
 - **Channels** — the subscription check is outside the avatar's
   clipped circle so the whole checkmark is visible, and tiles top-align their
   avatars so all four avatar tops line up even when channel names wrap.
-- **Live TV** — channel logo buttons have a white (`bg-primary-foreground`)
-  background with small padding and a subtle shadow. The header gains a
-  Full screen button between the mute control and the chevron; it links to the
-  live-tv page for the channel currently shown (`?tvgID=<id>`). The header
-  controls are compact and vertically aligned with the title.
+- **Live TV** — logo buttons have no rectangular white background or outline
+  filter. Each logo image gets one 1px white `drop-shadow(1px 1px 0 ...)`
+  toward the bottom-right (`primary-foreground`, white in both themes); the
+  buttons keep inset padding and the row shows five logos per page. (A
+  16-layer `drop-shadow` outline was trialled first but exhausted Brave's GPU
+  process on macOS — crash reports showed `IOGPUDeviceShmem` allocation
+  failure — so the effect was reduced to the single 1px shadow.) The header
+  gains a Full screen button between the mute control and the chevron; it
+  links to the live-tv page for the channel currently shown (`?tvgID=<id>`).
+  The header controls are compact and vertically aligned with the title.
 - **Header chevrons** — every widget's header is a 32px strip: the title and
   the 28px hover circle share the same centre line (16px), and that circle is
   concentric with the card's 16px corner radius. The chevron glyph is 12px.

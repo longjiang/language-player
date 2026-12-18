@@ -92,10 +92,13 @@ describe('LiveTvWidget (SPEC-146 follow-up)', () => {
     expect(video.defaultMuted).toBe(true);
     expect(headerLinks().every((href) => href.endsWith('?tvgID=1'))).toBe(true);
     const logoButton = screen.getByRole('button', { name: 'Channel Two' });
-    // Logos are authored on white, so every logo button has a white
-    // (primary-foreground in both themes) background and inset padding.
-    expect(logoButton.className).toContain('bg-primary-foreground');
-    expect(logoButton.className).toContain('p-1');
+    expect(logoButton.className).toContain('p-1.5');
+    expect(logoButton.className).not.toContain('bg-primary-foreground');
+    // No backing plate or outline filter: just a 1px white bottom-right shadow.
+    expect(logoButton.querySelector('img')?.style.filter).toBe(
+      'drop-shadow(1px 1px 0 hsl(var(--primary-foreground)))',
+    );
+    expect(document.querySelector('[data-dashboard-widget="live-tv"] svg filter')).toBeNull();
     const fullScreen = screen.getByRole('link', { name: 'action.full_screen' });
     expect(fullScreen.getAttribute('href')).toContain('/live-tv?tvgID=1');
 

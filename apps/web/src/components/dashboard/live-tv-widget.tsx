@@ -34,6 +34,13 @@ interface ChannelState {
 const LOAD_TIMEOUT_MS = 5000;
 
 /**
+ * Channel logos sit on the dark card without a backing plate. A single 1px
+ * white shadow to the bottom-right lifts dark/transparent artwork off the
+ * background without the GPU cost of a multi-layer outline filter.
+ */
+const LOGO_SHADOW_FILTER = 'drop-shadow(1px 1px 0 hsl(var(--primary-foreground)))';
+
+/**
  * Live TV — a muted autoplay stream with a channel-logo carousel, a header
  * mute toggle and a five-second load failover. Mute is deliberately ephemeral:
  * every mount starts muted, before any stream is attached.
@@ -343,8 +350,8 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
                       aria-pressed={active}
                       title={channel.name}
                       onClick={() => setCurrentId(channel.id)}
-                      className={`flex h-11 min-w-0 flex-1 items-center justify-center rounded-lg bg-primary-foreground p-1 shadow-sm ring-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                        active ? 'ring-2 ring-primary' : 'ring-border hover:ring-primary/60'
+                      className={`flex h-11 min-w-0 flex-1 items-center justify-center rounded-lg p-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                        active ? 'bg-primary/15 ring-1 ring-primary' : 'hover:bg-muted'
                       }`}
                     >
                       {hasLogo ? (
@@ -356,6 +363,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
                           onError={() =>
                             setLogoErrors((previous) => new Set(previous).add(channel.id))
                           }
+                          style={{ filter: LOGO_SHADOW_FILTER }}
                           className="h-7 w-10 object-contain"
                         />
                       ) : (
