@@ -592,7 +592,7 @@ two differ. The web-only delivery scope is unchanged.
   the row shows five logos per page. (A
   16-layer `drop-shadow` outline was trialled first but exhausted Brave's GPU
   process on macOS — crash reports showed `IOGPUDeviceShmem` allocation
-  failure — so the effect was reduced to the single 1px shadow.) The header
+  failure — so the effect was reduced to the single lightweight shadow.) The header
   gains a Full screen button between the mute control and the chevron; it
   links to the live-tv page for the channel currently shown (`?tvgID=<id>`).
   The header controls are compact and vertically aligned with the title.
