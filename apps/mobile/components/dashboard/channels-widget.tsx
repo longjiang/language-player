@@ -148,7 +148,7 @@ function ChannelTile({
       accessibilityRole="link"
       accessibilityLabel={subscribed ? `${name} — ${t('title.subscribed')}` : name}
       style={{ width: '25%' }}
-      className={`min-h-0 items-center rounded-md px-1 py-1 ${tall ? 'h-1/2' : 'h-full'}`}
+      className={`min-h-0 items-center justify-center rounded-md px-1 py-1 ${tall ? 'h-1/2' : 'h-full'}`}
     >
       <View className="relative shrink-0">
         <View
@@ -170,7 +170,7 @@ function ChannelTile({
           </View>
         )}
       </View>
-      <Text className="mt-1 max-w-full text-center text-[10px] font-medium leading-tight text-foreground" numberOfLines={2}>
+      <Text className="mt-1 h-6 max-w-full text-center text-[10px] font-medium leading-[12px] text-foreground" numberOfLines={2}>
         {name}
       </Text>
     </Pressable>

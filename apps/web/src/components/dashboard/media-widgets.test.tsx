@@ -99,7 +99,8 @@ describe('ChannelsWidget follow-up', () => {
     for (const link of firstPageLinks) {
       expect(link.className).not.toMatch(/(?:^|\s)border(?:\s|$)/);
       expect(link.className).not.toMatch(/(?:^|\s)bg-/);
-      expect(link.className).toContain('justify-start');
+      expect(link.className).toContain('justify-center');
+      expect(link.children[1]?.className).toContain('h-[2.5em]');
       // Avatar is above (precedes) the name.
       expect(link.firstElementChild?.tagName).toBe('SPAN');
       expect(link.firstElementChild?.querySelector('img')).toBeTruthy();

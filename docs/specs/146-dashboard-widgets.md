@@ -589,8 +589,9 @@ two differ. The web-only delivery scope is unchanged.
   and spans the widget width (the old 48px carousel gutters are gone; the
   rounded hover card is full-width).
 - **Channels** — the subscription check is outside the avatar's
-  clipped circle so the whole checkmark is visible, and tiles top-align their
-  avatars so all four avatar tops line up even when channel names wrap.
+  clipped circle so the whole checkmark is visible. Center each avatar and its
+  two-line name area vertically as a unit so all four avatar tops line up even
+  when some names wrap.
 - **Live TV** — logo buttons have no rectangular white background or outline
   filter. Each logo image uses the `.logo` rule from
   `live-tv-widget.module.css`: one white

@@ -158,7 +158,7 @@ function ChannelTile({
       href={href}
       aria-label={subscribed ? `${name} — ${t('title.subscribed')}` : name}
       title={name}
-      className="group/channel flex min-h-0 min-w-0 flex-col items-center justify-start gap-1 rounded-md px-1 py-1 text-center transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group/channel flex min-h-0 min-w-0 flex-col items-center justify-center gap-1 rounded-md px-1 py-1 text-center transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="relative shrink-0">
         <span
@@ -182,7 +182,7 @@ function ChannelTile({
           </span>
         )}
       </span>
-      <span className="line-clamp-2 max-w-full break-words text-[10px] font-medium leading-tight">
+      <span className="line-clamp-2 h-[2.5em] max-w-full break-words text-[10px] font-medium leading-tight">
         {name}
       </span>
     </Link>
