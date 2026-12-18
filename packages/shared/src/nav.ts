@@ -85,10 +85,9 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   {
     label: 'Media',
     links: [
-      // SPEC-146 — the language dashboard is the Media landing page on web.
-      // Mobile parity is deferred by the request that shipped this web-only;
-      // declaring the gap here keeps the shared registry honest (ADR-0060).
-      { key: 'title.dashboard', route: 'dashboard', platforms: ['web'] },
+      // SPEC-146 — the language dashboard is the Media landing page on both
+      // platforms.
+      { key: 'title.dashboard', route: 'dashboard' },
       { key: 'title.explore', route: 'explore' },
       { key: 'title.live_tv', route: 'live-tv' },
       { key: 'title.tv_shows', route: 'tv-shows' },
@@ -156,6 +155,7 @@ export const NAV_ROUTES: Record<NavPlatform, NavRoutes> = {
     'ai-chat': 'ai-chat',
   },
   mobile: {
+    dashboard: '/(tabs)/(media)/dashboard',
     explore: '/(tabs)/(media)',
     'live-tv': '/(tabs)/(media)/live-tv',
     'tv-shows': '/(tabs)/(media)/tv-shows',

@@ -33,7 +33,7 @@ export default function LevelSetupScreen() {
     setSelected((prev) => (prev === undefined ? level : prev));
   }, [level]);
 
-  const finish = () => router.replace('/(tabs)/(media)' as never);
+  const finish = () => router.replace('/(tabs)/(media)/dashboard' as never);
 
   return (
     <View
@@ -64,7 +64,7 @@ export default function LevelSetupScreen() {
           <Pressable
             className="mt-3 items-center"
             onPress={() => {
-              void setLevelTestReturnTo('/(tabs)/(media)').then(() =>
+              void setLevelTestReturnTo('/(tabs)/(media)/dashboard').then(() =>
                 router.push('/(tabs)/(vocab)/level-test' as never),
               );
             }}

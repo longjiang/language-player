@@ -377,9 +377,15 @@ export async function applyShelfDowngrade(): Promise<{ removed: ShelfItem[]; kep
 
 /** The file store returns an absolute, short-lived URL for the JPEG alone. */
 export async function bookCoverUrl(fileId: string): Promise<string> {
-  const { url } = await shelfJson<{ url: string }>(`/files/${encodeURIComponent(fileId)}/url`, {
-    cache: 'no-store',
-  });
+  // The URL endpoint answers with a short-lived signed URL (5 minutes by
+  // default). A cached JSON response therefore hands back an already-expired
+  // URL on a later mount; a per-call cache-buster makes iOS/Android fetch a
+  // freshly signed URL every time (React Native does not honour `cache:
+  // 'no-store'` on every platform).
+  const { url } = await shelfJson<{ url: string }>(
+    `/files/${encodeURIComponent(fileId)}/url?cb=${Date.now()}`,
+    { cache: 'no-store' },
+  );
   return url;
 }
 

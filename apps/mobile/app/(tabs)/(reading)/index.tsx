@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, Alert, ActivityIndicator } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Clipboard from 'expo-clipboard';
+import { useLocalSearchParams } from 'expo-router';
 import { Pressable } from '@/components/ui/pressable';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { Input, Textarea } from '@/components/ui/input';
@@ -34,6 +35,22 @@ export default function ReaderScreen() {
   // Translation lines are PER-L2 (`l2[code].display.translation`).
   const showTranslation = getL2(l2Lang.code).display.translation;
   const notes = useReaderNotes(l2Lang.code);
+  // SPEC-146: the dashboard Notes widget (and its "Start a note" empty action)
+  // deep-links here with `?noteId=<id>`; open that note once it is available.
+  const { noteId: noteIdParam } = useLocalSearchParams<{ noteId?: string }>();
+  const urlNoteHandled = useRef<string | null>(null);
+  useEffect(() => {
+    if (typeof noteIdParam !== 'string' || !noteIdParam.trim()) return;
+    const requested = Number(noteIdParam);
+    if (!Number.isFinite(requested) || requested === 0) return;
+    // Run once per deep-link value: `selectNote` loads the note by id even
+    // before the list has settled, so a second call on the intermediate
+    // render (before `currentNoteId` catches up) would only duplicate work.
+    if (urlNoteHandled.current === noteIdParam) return;
+    urlNoteHandled.current = noteIdParam;
+    log('[LP Mobile] notes reader: opening note from URL', { noteId: requested });
+    void notes.selectNote(requested);
+  }, [noteIdParam, notes]); // eslint-disable-line react-hooks/exhaustive-deps
   const { isWide, sidebarOpen, setSidebarOpen, mobileOpen, setMobileOpen, toggle } = useSidebar();
   // Reader translation goes side-by-side from md (>=768px) — portrait iPads —
   // while the outer sidebar layout still switches at the wider breakpoint.

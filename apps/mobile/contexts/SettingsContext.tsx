@@ -9,6 +9,7 @@ import type {
   ReviewSettings,
   SearchSettings,
   L2Settings,
+  DashboardSettings,
 } from '@langplayer/shared';
 
 interface SettingsContextValue {
@@ -26,6 +27,9 @@ interface SettingsContextValue {
   updateReview: (patch: Partial<ReviewSettings>) => void;
   search: SearchSettings;
   updateSearch: (patch: Partial<SearchSettings>) => void;
+  /** Dashboard widget visibility (SPEC-146): one global id→boolean map. */
+  dashboard: DashboardSettings;
+  updateDashboardWidget: (widgetId: string, enabled: boolean) => void;
 
   /** Local-only network kill switch (never synced to the account). */
   offlineMode: boolean;

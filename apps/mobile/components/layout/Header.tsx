@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, Image } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Pressable } from '@/components/ui/pressable';
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Search } from 'lucide-react-native';
 import { ICON_MUTED } from '@/lib/theme-colors';
@@ -15,12 +15,23 @@ import { ReviewButton } from './ReviewButton';
 import { UserMenu } from './UserMenu';
 import { NavBar } from './NavBar';
 import { SyncStatusIcon } from '@/components/sync/SyncStatusIcon';
+import { requestDashboardScrollToTop } from '@/lib/dashboard-events';
 
 export function Header() {
   const t = useT();
   const insets = useSafeAreaInsets();
   const { isMd, isSm } = useResponsive();
   const { immersed } = useReaderChrome();
+  const pathname = usePathname();
+  // SPEC-146: inside a language pair the logo opens the dashboard. When the
+  // dashboard is already showing, activating the logo scrolls that page to the
+  // top (mobile's documented difference; web goes to /index). The dashboard
+  // is identified from the path so the behaviour holds on every tab.
+  const onDashboard = pathname === '/dashboard' || pathname.endsWith('/dashboard');
+  const handleLogoPress = React.useCallback(() => {
+    if (onDashboard && requestDashboardScrollToTop()) return;
+    router.push('/(tabs)/(media)/dashboard' as any);
+  }, [onDashboard]);
 
   // An immersive reader (EPUB) is open — the header hides so the book fills
   // the screen; the reader shows its own chrome (including this same Header
@@ -36,7 +47,7 @@ export function Header() {
         <View className="flex-row items-center gap-1.5">
           {/* Logo — matches Next.js header.tsx */}
           <Pressable
-            onPress={() => router.push('/(tabs)/(media)' as any)}
+            onPress={handleLogoPress}
             className="flex-row items-center gap-2"
             {...e2e('header-logo')}
           >

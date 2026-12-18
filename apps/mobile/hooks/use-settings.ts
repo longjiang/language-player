@@ -14,6 +14,8 @@ import {
 import {
   createSettingsV2,
   normalizeSettingsV2,
+  mergeDashboardSettings,
+  setDashboardWidgetPreference,
   L2_DEFAULTS,
 } from '@langplayer/shared';
 import { pushSettingsDiag, readSettingsDiag, getOrCreateDeviceId } from '@langplayer/utils';
@@ -164,11 +166,20 @@ export function useSettings() {
             });
             return prev;
           }
+          // SPEC-146: per-widget merge. A newer blob from another device (for
+          // an unrelated setting) must not erase a dashboard switch made here
+          // more recently. If this device holds a newer switch, push the merged
+          // blob back so the other device receives it too.
+          const cloudDashboard = normalizeSettingsV2(cloud).dashboard;
+          const dashboard = mergeDashboardSettings(prev.dashboard, cloudDashboard);
+          const mergedDashboardNeedsSync =
+            JSON.stringify(dashboard) !== JSON.stringify(cloudDashboard);
           const merged = normalizeSettingsV2({
             ...prev,
             ...cloud,
             v: 2 as const,
             ts: cloud.ts,
+            dashboard,
           });
           log('[settings] hydrate APPLY cloud — dailyNewLimit:',
             merged.review.dailyNewLimit, 'dayStartHour:', merged.review.dayStartHour,
@@ -179,6 +190,25 @@ export function useSettings() {
             review: merged.review,
           });
           SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(merged)).catch(() => {});
+          if (mergedDashboardNeedsSync) {
+            log('[settings] dashboard merge kept a newer local switch — syncing merged blob');
+            const resync = { ...merged, ts: new Date().toISOString() };
+            if (syncTimer.current) clearTimeout(syncTimer.current);
+            syncTimer.current = setTimeout(async () => {
+              try {
+                const deviceId = await getOrCreateDeviceId(diagStorage);
+                await enqueueSyncOp({
+                  entity: 'settings',
+                  entityId: 'v2',
+                  op: 'upsert',
+                  payload: { settings_v2: resync, ts: resync.ts, deviceId },
+                  updatedAt: Date.parse(resync.ts) || Date.now(),
+                });
+              } catch (err) {
+                logwarn('[settings] dashboard resync failed:', err); // non-info-level: caught sync-enqueue error — stack trace needed
+              }
+            }, SYNC_DEBOUNCE_MS);
+          }
           return merged;
         });
         setCloudHydrated(true);
@@ -288,11 +318,14 @@ export function useSettings() {
                 { cloudTs: cloud.ts, localTs: prev.ts, localReview: prev.review });
               return prev;
             }
+            const cloudDashboard = normalizeSettingsV2(cloud).dashboard;
+            const dashboard = mergeDashboardSettings(prev.dashboard, cloudDashboard);
             const merged = normalizeSettingsV2({
               ...prev,
               ...cloud,
               v: 2 as const,
               ts: cloud.ts,
+              dashboard,
             });
             hydratedFromSource.current = true;
             log('[settings] pull bridge APPLY cloud — dailyNewLimit:',
@@ -363,6 +396,19 @@ export function useSettings() {
     [update],
   );
 
+  /** SPEC-146 — switch one dashboard widget. The map is global; its timestamp
+   *  is per widget so a stale cross-device blob cannot erase a newer choice. */
+  const updateDashboardWidget = useCallback(
+    (widgetId: string, enabled: boolean) =>
+      update((prev) => {
+        const now = new Date().toISOString();
+        return {
+          dashboard: setDashboardWidgetPreference(prev.dashboard, widgetId, enabled, now),
+        };
+      }),
+    [update],
+  );
+
   const getL2 = useCallback(
     (code: string): L2Settings => settings.l2[code] ?? { ...L2_DEFAULTS },
     [settings.l2],
@@ -413,6 +459,8 @@ export function useSettings() {
     updateReview,
     search: settings.search,
     updateSearch,
+    dashboard: settings.dashboard,
+    updateDashboardWidget,
     cloudHydrated,
     canMirrorPair: canMirrorSettingsPair(userId, restoredUserId, loaded && !loading && !offlineMode),
     offlineMode,

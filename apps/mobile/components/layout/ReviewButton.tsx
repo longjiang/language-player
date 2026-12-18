@@ -1,21 +1,15 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
-import { countDeckStates, effectiveDailyNewLimit } from '@langplayer/utils';
 import {
-  getReviewIndicatorState,
   NAV_ROUTES,
   type ReviewIndicatorDot,
 } from '@langplayer/shared';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/hooks/use-t';
-import { useLanguage } from '@/contexts/LanguageContext';
-import { useSavedWords } from '@/hooks/use-saved-words';
-import { useSettingsContext } from '@/contexts/SettingsContext';
-import { useSubscription } from '@/contexts/SubscriptionContext';
-import { useSrs } from '@/contexts/SrsContext';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { e2e } from '@/lib/e2e';
+import { useReviewCounts } from '@/hooks/use-review-counts';
 
 const DOT_CLASS: Record<ReviewIndicatorDot, string> = {
   new: 'bg-blue-500',
@@ -102,24 +96,7 @@ export function ReviewDeckIcon({
  */
 export function ReviewButton() {
   const t = useT();
-  const { l2Lang } = useLanguage();
-  const { savedWords } = useSavedWords();
-  const { review } = useSettingsContext();
-  const { isPro } = useSubscription();
-  const { store } = useSrs();
-
-  const l2SavedWords = useMemo(() => savedWords[l2Lang.code] ?? [], [savedWords, l2Lang.code]);
-  const l2Cards = useMemo(() => store.cards[l2Lang.code] ?? {}, [store, l2Lang.code]);
-  const newCardLimit = effectiveDailyNewLimit(review.dailyNewLimit, isPro);
-  const counts = useMemo(
-    () => countDeckStates(l2SavedWords, l2Cards, {
-      dailyNewLimit: newCardLimit,
-      dayStartHour: review.dayStartHour,
-      includePendingNew: true,
-    }),
-    [l2SavedWords, l2Cards, newCardLimit, review.dayStartHour],
-  );
-  const indicator = getReviewIndicatorState(counts);
+  const { indicator } = useReviewCounts();
   const href = NAV_ROUTES.mobile.review;
 
   return (

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Monitor, Play, Volume2, RotateCcw, Search, Download, WifiOff, Cloud } from 'lucide-react-native';
+import { Monitor, Play, Volume2, RotateCcw, Search, Download, WifiOff, Cloud, LayoutDashboard } from 'lucide-react-native';
 
 /**
  * Settings categories — the single list shared by the modal's sidebar (wide
@@ -8,6 +8,7 @@ import { Monitor, Play, Volume2, RotateCcw, Search, Download, WifiOff, Cloud } f
  * key and its detail component.
  */
 export const SETTINGS_CATEGORIES = [
+  'dashboard',
   'display',
   'playback',
   'speech',
@@ -26,6 +27,7 @@ export function isSettingsCategory(value: string | null | undefined): value is S
 
 /** i18n key for a category's title (also used as the modal header). */
 export const SETTINGS_TITLE_KEYS: Record<SettingsCategory, string> = {
+  dashboard: 'title.dashboard',
   display: 'title.display',
   playback: 'title.playback',
   speech: 'title.speech',
@@ -38,6 +40,7 @@ export const SETTINGS_TITLE_KEYS: Record<SettingsCategory, string> = {
 
 /** Row icons (shared by the list and the sidebar). */
 export const SETTINGS_ICONS: Record<SettingsCategory, typeof Monitor> = {
+  dashboard: LayoutDashboard,
   display: Monitor,
   playback: Play,
   speech: Volume2,

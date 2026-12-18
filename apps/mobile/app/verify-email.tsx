@@ -22,7 +22,7 @@ function routeAfterVerification(first: string | undefined, hasStoredPair: boolea
   }
   if (hasStoredPair) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    router.replace('/(tabs)/(media)' as any);
+    router.replace('/(tabs)/(media)/dashboard' as any);
     return;
   }
   router.replace('/select-language');

@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
-  View, Text, ScrollView, ActivityIndicator, Image, Linking, Animated, Modal, useWindowDimensions,
+  View, Text, ScrollView, ActivityIndicator, Image, Linking, Animated, Modal, useWindowDimensions, TextInput,
 } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { Button, buttonTextClass } from '@/components/ui/button';
@@ -70,7 +70,16 @@ export default function WebReaderScreen() {
   const t = useT();
   // Translation lines are PER-L2 (`l2[code].display.translation`).
   const showTranslation = getL2(l2Lang.code).display.translation;
-  const { url: urlParam } = useLocalSearchParams<{ url?: string }>();
+  // SPEC-146: the dashboard's empty Web Reader widget and its search chips
+  // deep-link here with `?q=<query>` (run the search) and `?focus=1` (put the
+  // cursor in the URL/search field), mirroring the web reader page.
+  const { url: urlParam, q: queryParam, focus: focusParam } = useLocalSearchParams<{
+    url?: string;
+    q?: string;
+    focus?: string;
+  }>();
+  const searchInputRef = useRef<TextInput>(null);
+  const initialQueryHandledRef = useRef(false);
   // Reader translation goes side-by-side from md (>=768px) — portrait iPads —
   // while the outer sidebar layout still switches at the wider breakpoint.
   const { isMd } = useResponsive();
@@ -405,6 +414,31 @@ export default function WebReaderScreen() {
     }
   }
 
+  // SPEC-146: a `?q=` deep link (dashboard recent-search chip or empty-state
+  // suggestion) runs its saved search on arrival; `?focus=1` focuses the field.
+  // Runs once per mounted screen so a re-render cannot replay the query.
+  const initialParamsHandled = useRef(false);
+  useEffect(() => {
+    if (initialParamsHandled.current) return;
+    if (loading) return;
+    const hasUrl = typeof urlParam === 'string' && urlParam.trim().length > 0;
+    const hasQuery = typeof queryParam === 'string' && queryParam.trim().length > 0;
+    const wantsFocus = focusParam === '1';
+    if (!hasUrl && !hasQuery && !wantsFocus) return;
+    if (hasUrl) return; // the existing `?url=` effect owns loading the page
+    initialParamsHandled.current = true;
+    if (wantsFocus) {
+      setTimeout(() => searchInputRef.current?.focus(), 150);
+      void router.setParams({ focus: undefined } as any);
+    }
+    if (hasQuery && !initialQueryHandledRef.current) {
+      initialQueryHandledRef.current = true;
+      setQueryText(queryParam!);
+      void submit(queryParam!);
+      log(`[LP Mobile] web reader: dashboard query arrived — chars=${queryParam!.length}`);
+    }
+  }, [urlParam, queryParam, focusParam, loading]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const handleClearRecentSearches = useCallback(async () => {
     await clearRecentReaderSearches(language);
     setRecentSearches([]);
@@ -655,8 +689,9 @@ export default function WebReaderScreen() {
         <View className="mb-4 px-4">
           <View className="flex-row gap-2">
             <View className="relative flex-1">
-              <Input
-                className="pr-9"
+              <TextInput
+                ref={searchInputRef}
+                className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 py-1 pr-9 text-sm text-foreground"
                 value={queryText}
                 onChangeText={editInput}
                 placeholder={t('placeholder.paste_url', { l2: t(`lang.${l2Lang.code}`) })}

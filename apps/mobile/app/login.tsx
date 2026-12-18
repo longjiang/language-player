@@ -48,7 +48,7 @@ export default function LoginScreen() {
       }
       if (restoredPair || hasStoredPair) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        router.replace('/(tabs)/(media)' as any);
+        router.replace('/(tabs)/(media)/dashboard' as any);
       } else {
         router.replace('/select-language');
       }

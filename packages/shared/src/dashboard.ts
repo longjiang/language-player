@@ -3,9 +3,9 @@ import type { DashboardSettings } from './dashboard-settings';
 /**
  * The SPEC-146 widget catalogue and its deterministic dense packer.
  *
- * These are pure data/functions because both the web grid and its tests (and
- * later the mobile grid) must agree on each widget's allowed footprints and how
- * the auto-layout fills cells. No React or platform code lives here.
+ * These are pure data/functions because both the web grid and the mobile grid
+ * (and their tests) must agree on each widget's allowed footprints and how the
+ * auto-layout fills cells. No React or platform code lives here.
  */
 
 export type DashboardWidgetId =

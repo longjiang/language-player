@@ -45,6 +45,11 @@ import {
   extForMime,
   type PersistedImageGallery,
 } from '@/lib/image-reader-store';
+import {
+  takeDashboardImageAssets,
+  subscribeDashboardImageHandoff,
+  type PendingImageAsset,
+} from '@/lib/image-reader-handoff';
 import { downloadShelfFile, sha256Bytes, shelfFileUrl, touchShelfItem } from '@/lib/shelf-sync';
 import { useShelf } from '@/hooks/use-shelf';
 import { admitImage, isImageUnsynced, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from '@langplayer/shared';
@@ -909,8 +914,68 @@ export default function ImageReaderScreen() {
   // `/image-reader?url=<encoded image url>`. Download through Flask `/proxy`
   // after the gallery restores, then add it with the normal admission + OCR
   // pipeline (mirrors the web reader's URL handoff).
-  const { url: incomingImageUrl } = useLocalSearchParams<{ url?: string }>();
+  const { url: incomingImageUrl, image: incomingImageId } = useLocalSearchParams<{
+    url?: string;
+    image?: string;
+  }>();
   const incomingImageRef = useRef(false);
+
+  // SPEC-146: the dashboard's empty Image Reader widget hands over the assets
+  // chosen in the native photo picker. They enter this screen's own
+  // `entryFromAsset` → `append` pipeline (validation, size limits, OCR, shelf).
+  // Drained when the gallery is ready and again whenever new assets arrive
+  // while this screen is already mounted.
+  const handoffRunningRef = useRef(false);
+  const drainDashboardHandoffRef = useRef<() => Promise<void>>(async () => {});
+  useEffect(() => {
+    if (!galleryReady) return;
+    const drain = async () => {
+      if (handoffRunningRef.current) return;
+      const assets: PendingImageAsset[] = takeDashboardImageAssets(galleryL2);
+      if (assets.length === 0) return;
+      handoffRunningRef.current = true;
+      try {
+        const results = await Promise.allSettled(assets.map((a) => entryFromAsset(a)));
+        const entries = results
+          .filter((r): r is PromiseFulfilledResult<ImageEntry> => r.status === 'fulfilled')
+          .map((r) => r.value);
+        const failed = results.length - entries.length;
+        if (failed > 0) logwarn(`[image-reader] ${failed} dashboard image(s) could not be read`); // non-info-level: caught dashboard handoff failure — stack trace needed
+        log('[LP Mobile] image-reader: draining dashboard handoff', {
+          l2: galleryL2, assets: assets.length, entries: entries.length,
+        });
+        await append(entries, failed);
+      } catch (err) {
+        logwarn('[image-reader] dashboard handoff failed', (err as Error)?.message ?? String(err)); // non-info-level: caught dashboard handoff failure — stack trace needed
+        setNotice(t('msg.failed_to_load_images'));
+      } finally {
+        handoffRunningRef.current = false;
+      }
+    };
+    drainDashboardHandoffRef.current = drain;
+    void drain();
+    return subscribeDashboardImageHandoff(() => { void drainDashboardHandoffRef.current(); });
+  }, [galleryReady, galleryL2, append, t]);
+
+  // SPEC-146: tapping a dashboard Image Reader tile opens that exact image:
+  // `?image=<id>` is the documented exception to the reader's shelf landing.
+  // Runs once per param and per restored gallery; at that point `images` holds
+  // the persisted entries (each with its uri) restored for this L2.
+  const incomingImageIdHandled = useRef<string | null>(null);
+  useEffect(() => {
+    if (!galleryReady) return;
+    if (typeof incomingImageId !== 'string' || !incomingImageId) return;
+    if (incomingImageIdHandled.current === incomingImageId) return;
+    const found = images.find((entry) => entry.id === incomingImageId);
+    if (!found) {
+      // The id may only have become visible after the gallery restored; wait
+      // for the next images change. Not marking it handled lets it retry.
+      return;
+    }
+    incomingImageIdHandled.current = incomingImageId;
+    log('[LP Mobile] image-reader: opening dashboard image', { l2: galleryL2, id: incomingImageId });
+    selectImage(incomingImageId);
+  }, [galleryReady, incomingImageId, images, galleryL2, selectImage]);
   useEffect(() => {
     if (!galleryReady || incomingImageRef.current || typeof incomingImageUrl !== 'string' || !incomingImageUrl) return;
     incomingImageRef.current = true;

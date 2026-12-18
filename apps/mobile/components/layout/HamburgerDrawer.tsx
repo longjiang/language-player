@@ -7,7 +7,7 @@ import { Pressable } from '@/components/ui/pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useT } from '@/hooks/use-t';
-import { BookMarked, BookOpen, BookText, Clapperboard, Gauge, ClipboardCheck, Compass, FileText, Globe, ImageIcon, Languages, MessageCircle, RotateCcw, Route, Tv, Upload } from 'lucide-react-native';
+import { BookMarked, BookOpen, BookText, Clapperboard, Gauge, ClipboardCheck, Compass, FileText, Globe, ImageIcon, Languages, LayoutDashboard, MessageCircle, RotateCcw, Route, Tv, Upload } from 'lucide-react-native';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { SIDEBAR_EDGE_MARGIN } from '@/components/ui/sidebar';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -23,6 +23,7 @@ const ICON_COLOR = ICON_MUTED;
 // keyed by the shared `NavRouteId`. Partial so a platform-only route can ship
 // without an icon; every route the mobile registry resolves has one today.
 const NAV_ICONS: Partial<Record<NavRouteId, React.JSX.Element>> = {
+  dashboard: <LayoutDashboard size={16} color={ICON_COLOR} />,
   explore: <Compass size={16} color={ICON_COLOR} />,
   'live-tv': <Tv size={16} color={ICON_COLOR} />,
   'tv-shows': <Clapperboard size={16} color={ICON_COLOR} />,

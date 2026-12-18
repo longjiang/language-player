@@ -4,7 +4,7 @@
 
 - **Spec ID**: SPEC-146
 - **Feature**: A configurable, auto-packed dashboard for the current language pair
-- **Status**: in-progress — web delivered 2026-12-17; mobile parity deferred by request
+- **Status**: in-progress — web delivered 2026-12-17; mobile parity delivered 2026-12-17
 - **Created**: 2026-12-17
 - **ROADMAP Phase**: Not scheduled
 - **Source**: the hand-drawn widget sketch supplied with the request, plus the
@@ -12,12 +12,14 @@
   importantly, **Continue Watching is 2×1, not 2×2**.
 - **Delivery note (2026-12-17)**: the web half shipped first at the request's
   direction ("web only for now"). The shared widget catalogue, packer and
-  SettingsV2 section are in place, and web has all 14 widgets plus the entry
-  points and Settings category. The mobile entry point, grid, widgets and
-  Settings category remain the open parity work for this spec; the shared
-  navigation registry currently declares Dashboard as a web-only link so
-  mobile does not point at a screen that does not exist yet. All other
-  acceptance criteria are scoped to the web delivery.
+  SettingsV2 section are in place, and web has all 15 widgets (the original 14
+  plus Live TV) plus the entry points and Settings category. A follow-up request
+  lifted the mobile deferral: mobile now has the dashboard at
+  `/(tabs)/(media)/dashboard` with the Media > Dashboard entry, the grid and
+  all 15 widgets, the entry points and Settings > Dashboard, and the shared
+  navigation registry declares Dashboard on both platforms. See
+  [Mobile delivery — 2026-12-17](#mobile-delivery--2026-12-17) for the mobile
+  adaptations and what was verified.
 
 ## Follow-up amendment — 2026-12-17
 
@@ -123,7 +125,7 @@ In scope:
 - A Dashboard entry in Media for both web and mobile.
 - Logo activation as a second way into the dashboard, including the web's
   return to `/index` when the logo is activated again from the dashboard.
-- The 14 widgets in the catalogue below, their fixed sizes, content sources,
+- The 15 widgets in the catalogue below, their fixed sizes, content sources,
   carousels and empty states.
 - The language home: `/{l1}/{l2}` and the post-language-selection destination
   go to the dashboard instead of Explore.
@@ -402,7 +404,7 @@ For every widget the catalogue marks as carousel-capable:
 ## Settings and persistence
 
 Add a **Dashboard** category to Settings on web and mobile, using the existing
-searchable list-to-detail settings pattern. It lists the 14 widgets with their
+searchable list-to-detail settings pattern. It lists the 15 widgets with their
 localized names and a switch each. The switch is the only ordering/resizing
 control. Turning a widget off immediately removes it and repacks the grid;
 turning it back on immediately places it again. Its content is never deleted.
@@ -619,3 +621,109 @@ two differ. The web-only delivery scope is unchanged.
   `localStorage` (`lp:live-tv:last-channel:v1:<l2>`) from both the widget and
   the full Live TV page. It is not part of `lp_settings` and is never synced.
   The previous per-mount mute requirement is unchanged: mute always starts on.
+
+## Mobile delivery — 2026-12-17
+
+The mobile parity follow-up landed after the web delivery. It implements the
+same dashboard contract in the existing React Native app and reuses the shared
+pure logic (`packages/shared/src/dashboard.ts`, `dashboard-settings.ts`); no
+widget data source, endpoint or table was added.
+
+### Entry points and navigation
+
+- The Dashboard route is `/(tabs)/(media)/dashboard`; Dashboard is the first
+  Media item in the shared registry on mobile and therefore appears in the
+  drawer and the Media tab bar. `LanguageSwitcher` keeps a universal page
+  (Dashboard, Explore, Saved Words, Review, Live TV, …) for the new pair and
+  sends a content-bound page (a video, a dictionary entry, an article, a
+  conversation, …) back to the dashboard; the decision is the pure
+  `apps/mobile/lib/dashboard-navigation.ts`.
+- Authenticated landings route to the dashboard on mobile as well: `/` (index),
+  `/login` (restored or stored pair), `/verify-email`, `/select-language`, and
+  `/level-setup` (including the level-test return target). A fresh account
+  still goes through language selection first.
+- Logo activation follows entry point 5 above: from another page it opens the
+  dashboard; already on the dashboard it scrolls to the top through the
+  in-process dashboard scroll event (mobile has no `/index` landing alias).
+- The page subtitle's Settings link opens the app-wide settings modal on the
+  Dashboard category (`/(tabs)/(me)/settings/dashboard` deep-link route).
+
+### Mobile adaptations
+
+- **Carousel windowing.** The mobile carousel is a native horizontal paging
+  `ScrollView`. It mounts the current page and its immediate neighbours only
+  (web renders the active page alone) while keeping placeholder pages so the
+  paging width and swipe gestures are unchanged. This avoids preloading the
+  hundreds of off-screen channel logos/avatars in the Live TV and Channels
+  lineups and keeps the native view/accessibility tree small. Page memory,
+  clamping, control disabling and RTL icon mirroring match web.
+- **Device-local Live TV memory.** The last channel id is stored under the
+  device-local AsyncStorage key `lp:live-tv:last-channel:v1:<l2>`, read by both
+  the widget and the full Live TV page; it is not in `lp_settings` and never
+  syncs. Mute still starts on for every widget mount. The full page accepts the
+  widget's `?tvgID=<id>` link and otherwise resumes that remembered channel
+  after its existing first-alive default.
+- **Image Reader handoff.** The native picker returns asset URIs; the widget
+  stages them in an in-memory handoff queue
+  (`apps/mobile/lib/image-reader-handoff.ts`) and opens the existing Image
+  Reader, which validates, persists, OCRs and shelves them through its normal
+  `entryFromAsset`/append pipeline. Tapping a dashboard image opens
+  `?image=<id>`, and the reader selects that image once its gallery has
+  restored. No server or storage change.
+- **Books and uploads.** The Books widget uses the existing `useEpub` +
+  `useShelf` flow; its Upload state calls the same document picker/import path
+  as the shelf. Cover URLs from `/files/:id/url` are short-lived signed URLs, so
+  mobile appends a cache-buster to fetch a fresh signature and retries once on
+  a failed cover before showing the fallback. The Image Reader empty state uses
+  the native photo picker.
+- **Web Reader.** The mobile widget reads the existing device-local visited
+  sites and recent searches (`apps/mobile/lib/reader-history.ts`) and renders
+  the same site tile, recent-search chips and (with neither) the URL/search
+  field plus the four L1 suggestion chips. Empty-state chips keep a compact
+  visual height with an extended touch target; the field submits on the
+  keyboard's search key as on web.
+- **Notes and AI Chat.** Notes previews fetch list rows then note bodies (a
+  failed detail keeps the title without an excerpt), newest first, six at most;
+  "Start a note" uses the reader's own create call and opens the created note
+  through `?noteId=<id>`. AI Chat loads conversations only when signed in, the
+  plan check settled and Pro, using the existing list endpoint; the signed-out
+  and upgrade gates are the same as web.
+- **Saved Words.** Words are sorted newest first like web's `getSavedWords`;
+  level badges resolve from the shared dictionary cache with one batched
+  lookup for the rest. A saved id that `decomposeWordId` cannot resolve opens
+  the mobile dictionary search for the head word (web's `?q=` fallback) rather
+  than a dead entry page; resolved ids open the entry route with the saved list
+  as the sidebar source.
+- **Dashboard settings.** The mobile Dashboard category is first under
+  Appearance in the settings list and renders all 15 switches through the
+  existing `ToggleRow`. A switch writes `dashboard.widgets[id]` and its
+  per-widget timestamp through `updateDashboardWidget`; hydrate and the pull
+  bridge merge widget-by-widget with `mergeDashboardSettings`, and a newer
+  local switch is resynced by enqueuing the merged settings blob.
+- **Review counts.** The header Review button and the Review widget share one
+  `useReviewCounts` hook (deck state, daily new limit, due total), so their
+  numbers cannot drift.
+
+### Verification (2026-12-17)
+
+- `apps/mobile/lib/dashboard-format.test.ts` and
+  `apps/mobile/lib/dashboard-navigation.test.ts` cover the pure mobile helpers;
+  shared nav/dashboard/settings tests and the mobile typecheck pass.
+- iPad 10 (iPadOS 27.2, dark theme, English UI / Chinese L2) against the Metro
+  dev build: dashboard landing after relaunch; all 15 widgets, layout and
+  thumbnails; logo scroll-to-top; carousel arrows and native swipe paging;
+  Settings subtitle link and Dashboard toggles (off/on repack, persisted across
+  relaunch); Live TV muted start, header mute toggle, logo channel switch,
+  full-page `tvgID` open and muted reset on remount; Continue Watching → Watch;
+  Notes → reader at `?noteId=`; Saved Words → dictionary entry; TV Shows →
+  detail page; back/refresh returns.
+- Brave against `http://localhost:3000/en/zh/dashboard`: same widget set, grid
+  semantics, contents and counts (Continue Watching, Explore Media, Web Reader,
+  TV Shows, Channels, Notes, AI Chat, Saved Words order, Study Tools,
+  Playlists, Liked Videos, Review, Live TV controls); Explore Media duration
+  badges and Saved Words newest-first order were aligned during this compare.
+- Not exercised in this round: phone-width and RTL mobile layouts, mobile light
+  theme, end-to-end native image-picker handoff, "Start a note" creation, the
+  individual Playlists/Liked Videos/Review tile taps, and a UI language-switch
+  walkthrough on the device (the route decision is unit-tested). They remain
+  acceptance work for the cross-platform accessibility matrix.

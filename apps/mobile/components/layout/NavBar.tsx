@@ -17,6 +17,7 @@ import { navGroupsFor, type NavRouteId } from '@langplayer/shared';
  * from `@langplayer/shared` (ADR-0060) — there is no local copy to drift.
  */
 const SF_SYMBOLS: Partial<Record<NavRouteId, string>> = {
+  dashboard: 'rectangle.grid.2x2',
   explore: 'safari',
   'live-tv': 'tv',
   'tv-shows': 'play.rectangle',

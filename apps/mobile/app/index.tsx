@@ -28,7 +28,7 @@ export default function Index() {
       // remains reachable from the profile tab for ruby/tokenization
       // debugging.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      router.replace('/(tabs)/(media)' as any);
+      router.replace('/(tabs)/(media)/dashboard' as any);
     }
   }, [user, authLoading]);
 

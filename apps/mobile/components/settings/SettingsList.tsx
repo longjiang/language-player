@@ -82,6 +82,7 @@ export function SettingsList({
       {
         titleKey: 'setting.appearance',
         rows: [
+          { key: 'dashboard', title: t('title.dashboard'), subtitle: t('dashboard.settings_subtitle') },
           { key: 'display', title: t('title.display'), subtitle: themeLabel },
           { key: 'playback', title: t('title.playback'), subtitle: captionsLabel },
           { key: 'speech', title: t('title.speech'), subtitle: `${t('label.speed')}: ${speechRate}x` },

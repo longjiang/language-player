@@ -119,14 +119,11 @@ describe('navGroupsFor', () => {
         navGroupsFor({ l2, platform, hasTextbook: false })
           .filter((group) => group.label !== 'Study')
           .flatMap((group) => group.links.map((link) => link.route))
-          // Dashboard is deliberately web-first (SPEC-146 delivery note) and
-          // has its own test below; compare the remaining shared routes here.
-          .filter((route) => route !== 'dashboard');
       expect(routes('web')).toEqual(routes('mobile'));
     }
   });
 
-  it('puts Dashboard first in web Media and keeps mobile parity deferred (SPEC-146)', () => {
+  it('puts Dashboard first in Media on both platforms (SPEC-146)', () => {
     const media = navGroupsFor({ l2: 'es', platform: 'web', hasTextbook: false })
       .find((group) => group.label === 'Media')!;
     expect(media.links[0]).toMatchObject({
@@ -144,6 +141,17 @@ describe('navGroupsFor', () => {
 
     const mobile = navGroupsFor({ l2: 'es', platform: 'mobile', hasTextbook: false })
       .find((group) => group.label === 'Media')!;
-    expect(mobile.links.some((link) => link.route === 'dashboard')).toBe(false);
+    expect(mobile.links[0]).toMatchObject({
+      key: 'title.dashboard',
+      route: 'dashboard',
+      href: '/(tabs)/(media)/dashboard',
+    });
+    expect(mobile.links.slice(1).map((link) => link.route)).toEqual([
+      'explore',
+      'live-tv',
+      'tv-shows',
+      'channels',
+      'local-media',
+    ]);
   });
 });

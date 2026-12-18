@@ -1,4 +1,5 @@
 import React from 'react';
+import { DashboardSettings } from '@/components/settings/DashboardSettings';
 import { DisplaySettings } from '@/components/settings/DisplaySettings';
 import { PlaybackSettings } from '@/components/settings/PlaybackSettings';
 import { SpeechSettings } from '@/components/settings/SpeechSettings';
@@ -16,6 +17,8 @@ import { type SettingsCategory } from '@/components/settings/settings-categories
  */
 export function SettingsDetail({ category }: { category: SettingsCategory | null }) {
   switch (category) {
+    case 'dashboard':
+      return <DashboardSettings />;
     case 'display':
       return <DisplaySettings />;
     case 'playback':

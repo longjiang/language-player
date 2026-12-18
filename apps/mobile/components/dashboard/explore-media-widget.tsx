@@ -1,0 +1,178 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { View, Text, Pressable, Image } from 'react-native';
+import { router } from 'expo-router';
+import { Compass } from 'lucide-react-native';
+import { useVideos } from '@langplayer/api-client';
+import {
+  exploreFeedFilters,
+  resolveExploreSelection,
+  type YouTubeVideo,
+} from '@langplayer/shared';
+import { baseCode } from '@langplayer/utils';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { useSettingsContext } from '@/contexts/SettingsContext';
+import { useT } from '@/hooks/use-t';
+import { videoCoverUrl } from '@/lib/video-thumbnail';
+import { dropUnavailableVideos } from '@/lib/video-availability';
+import { log, logwarn } from '@/lib/logger';
+import { DashboardWidgetShell } from './widget-shell';
+import { WidgetCarousel } from './widget-carousel';
+import { WidgetErrorState, WidgetMessage, WidgetSkeleton } from './widget-state';
+import { DashboardLevelBadge, VideoDurationBadge } from './dashboard-badges';
+import type { DashboardWidgetProps } from './widget-types';
+
+interface ExploreState {
+  key: string;
+  status: 'loading' | 'ready' | 'error';
+  videos: YouTubeVideo[];
+}
+
+/**
+ * Explore Media — four recommendation thumbnails per page from the exact same
+ * feed and saved filters as Explore (SPEC-146). 4×2 shows eight per page. The
+ * current profile level is shown as an optional title badge.
+ */
+export function ExploreMediaWidget({
+  refreshToken = 0,
+  profileLevel,
+  size,
+}: DashboardWidgetProps) {
+  const { l1Lang, l2Lang } = useLanguage();
+  const { user } = useAuth();
+  const t = useT();
+  const { getL2, loaded: settingsLoaded, cloudHydrated } = useSettingsContext();
+  const { getRecommendations } = useVideos();
+  const l2Code = baseCode(l2Lang.code);
+  const wide = size?.cols === 4;
+  const explore = getL2(l2Code).content.explore;
+  const { level, kids } = resolveExploreSelection(explore.selection, profileLevel);
+  const feedFilters = exploreFeedFilters(explore);
+  const owner = user?.id ?? '';
+  const stateKey = `${l2Code}:${level ?? ''}:${kids ? 'kids' : 'all'}:${feedFilters.excludeMusic ? 'noMusic' : 'mixed'}:${feedFilters.category ?? ''}:${feedFilters.locale ?? ''}:${profileLevel ?? ''}:${owner}`;
+  const [state, setState] = useState<ExploreState | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
+  const seq = useRef(0);
+
+  const load = useCallback(async (isStale: () => boolean): Promise<YouTubeVideo[]> => {
+    const res = await getRecommendations({
+      l2: l2Code,
+      level,
+      limit: 12,
+      page: 1,
+      userId: user?.id,
+      categoryMode: feedFilters.category != null ? undefined : feedFilters.excludeMusic ? 'discovery' : 'mixed',
+      madeForKids: kids,
+      category: feedFilters.category,
+      locale: feedFilters.locale,
+    });
+    const list: YouTubeVideo[] = Array.isArray(res)
+      ? res
+      : ((res as unknown as { videos?: YouTubeVideo[]; data?: YouTubeVideo[] })?.videos
+        ?? (res as unknown as { data?: YouTubeVideo[] })?.data
+        ?? []);
+    if (isStale()) return [];
+    const seen = new Set<string>();
+    const unique = list.filter((video) => {
+      if (!video.youtube_id || seen.has(video.youtube_id)) return false;
+      seen.add(video.youtube_id);
+      return true;
+    });
+    const available = await dropUnavailableVideos(unique);
+    log('[LP Mobile] dashboard explore-media loaded', {
+      l2: l2Code, level: level ?? null, kids, fetched: list.length, available: available.length,
+    });
+    return available;
+  }, [
+    getRecommendations, l2Code, level, kids, user?.id, feedFilters.category,
+    feedFilters.excludeMusic, feedFilters.locale,
+  ]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!settingsLoaded || !cloudHydrated) return;
+    const mySeq = ++seq.current;
+    let cancelled = false;
+    const isStale = () => cancelled || mySeq !== seq.current;
+    setState((prev) => (prev?.key === stateKey
+      ? { ...prev, status: 'loading' }
+      : { key: stateKey, status: 'loading', videos: [] }));
+    void load(isStale)
+      .then((videos) => {
+        if (isStale()) return;
+        setState({ key: stateKey, status: 'ready', videos });
+      })
+      .catch((err) => {
+        if (isStale()) return;
+        logwarn('[LP Mobile] dashboard explore-media failed', {
+          l2: l2Code, error: (err as Error)?.message ?? String(err),
+        }); // non-info-level: caught recommendations request error — stack trace needed
+        setState((prev) => (prev?.key === stateKey
+          ? { ...prev, status: 'error' }
+          : { key: stateKey, status: 'error', videos: [] }));
+      });
+    return () => { cancelled = true; };
+  }, [load, stateKey, settingsLoaded, cloudHydrated, refreshToken, retryKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const current = state?.key === stateKey ? state : null;
+  const loading = !settingsLoaded || !cloudHydrated || !current || (current.status === 'loading' && current.videos.length === 0);
+  const error = current?.status === 'error' && current.videos.length === 0;
+  const videos = current?.videos ?? [];
+
+  return (
+    <DashboardWidgetShell
+      id="explore-media"
+      title={t('title.explore_media')}
+      onTitlePress={() => router.push('/(tabs)/(media)' as any)}
+      icon={Compass}
+      badge={<DashboardLevelBadge level={profileLevel} l2Code={l2Code} />}
+      badgeInline
+      bodyClassName="px-1.5 pb-1.5"
+    >
+      {loading && !error ? (
+        <WidgetSkeleton variant="grid" />
+      ) : error ? (
+        <WidgetErrorState onRetry={() => setRetryKey((key) => key + 1)} />
+      ) : videos.length === 0 ? (
+        <WidgetMessage
+          icon={Compass}
+          message={t('msg.no_videos_found')}
+          action={{ label: t('action.open_explore'), onPress: () => router.push('/(tabs)/(media)' as any) }}
+        />
+      ) : (
+        <WidgetCarousel
+          items={videos}
+          stateKey={`explore-media:${l2Code}`}
+          ariaLabel={t('title.explore_media')}
+          itemsPerPage={wide ? 8 : 4}
+          renderPage={(pageItems) => (
+            <View className="h-full justify-center p-1.5">
+              <View className={`flex-row flex-wrap gap-2 ${wide ? '' : ''}`}>
+                {pageItems.map((video) => {
+                  const title = video.title ?? t('label.untitled_video');
+                  return (
+                    <Pressable
+                      key={video.youtube_id}
+                      onPress={() => router.push(`/(tabs)/(media)/watch/${video.youtube_id}` as any)}
+                      accessibilityRole="link"
+                      accessibilityLabel={title}
+                      style={{ width: wide ? '23.5%' : '47.5%' }}
+                      className="min-w-0 flex-col gap-1.5 rounded-lg"
+                    >
+                      <View className="relative aspect-video w-full overflow-hidden rounded-lg bg-muted">
+                        <Image source={{ uri: videoCoverUrl(video.youtube_id) }} className="h-full w-full" resizeMode="cover" />
+                        <VideoDurationBadge duration={video.duration} />
+                      </View>
+                      <Text className="text-[11px] font-medium leading-tight text-foreground" numberOfLines={wide ? 1 : 2}>
+                        {title}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          )}
+        />
+      )}
+    </DashboardWidgetShell>
+  );
+}

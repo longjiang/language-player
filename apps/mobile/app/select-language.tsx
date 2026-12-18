@@ -33,8 +33,8 @@ export default function SelectLanguageScreen() {
       router.replace('/level-setup' as any);
       return;
     }
-    // Land on Explore (media tab) after onboarding, not the bare tabs stack.
-    router.replace('/(tabs)/(media)' as any);
+    // Land on the Dashboard (SPEC-146) after onboarding, not the bare tabs stack.
+    router.replace('/(tabs)/(media)/dashboard' as any);
   }
 
   return (

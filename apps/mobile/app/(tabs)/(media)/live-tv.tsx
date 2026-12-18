@@ -4,11 +4,13 @@ import { MenuView } from '@/components/ui/menu-view';
 import { Pressable } from '@/components/ui/pressable';
 import { Button } from '@/components/ui/button';
 import { SearchBar } from '@/components/ui/search-bar';
+import { useLocalSearchParams } from 'expo-router';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { ICON_MUTED, ICON_ON_PRIMARY } from '@/lib/theme-colors';
 import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
 import { PYTHON_API_URL } from '@/lib/api-url';
+import { readLiveTvLastChannel, writeLiveTvLastChannel } from '@/lib/live-tv-storage';
 import { LiveTVPlayer } from '@/components/video/LiveTVPlayer';
 import { Wifi, WifiHigh, WifiLow, Tv, SlidersHorizontal, ChevronDown } from 'lucide-react-native';
 import type { LiveTVChannel } from '@langplayer/shared';
@@ -69,6 +71,9 @@ export default function LiveTvScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedChannel, setSelectedChannel] = useState<LiveTVChannel | null>(null);
+  // SPEC-146: `?tvgID=<id>` from the dashboard widget opens that exact channel;
+  // with no param, resume the device-local last watched channel for this L2.
+  const { tvgID } = useLocalSearchParams<{ tvgID?: string }>();
   const [category, setCategory] = useState<string | null>(null);
   const [country, setCountry] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -77,23 +82,47 @@ export default function LiveTvScreen() {
   const [playerError, setPlayerError] = useState<string | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     setLoading(true);
-    fetch(`${PYTHON_API_URL}/live-tv/channels?l2=${l2Lang.code}&sort=${sortBy}&limit=200`)
-      .then((r) => r.json())
-      .then((data) => {
-        const list = data.channels || [];
-        setChannels(list);
-        setError(null);
-        // Auto-select first alive channel
-        if (!selectedChannel) {
-          const firstAlive = list.find((c: LiveTVChannel) => c.alive === 1);
-          if (firstAlive) setSelectedChannel(firstAlive);
-          else if (list.length > 0) setSelectedChannel(list[0]);
-        }
-      })
-      .catch(() => setError('msg.no_videos_found'))
-      .finally(() => setLoading(false));
-  }, [l2Lang.code, sortBy]);
+    const load = async () => {
+      let remembered: number | null = null;
+      try { remembered = await readLiveTvLastChannel(l2Lang.code); } catch { remembered = null; }
+      return fetch(`${PYTHON_API_URL}/live-tv/channels?l2=${l2Lang.code}&sort=${sortBy}&limit=200`)
+        .then((r) => r.json())
+        .then((data) => {
+          if (cancelled) return;
+          const list: LiveTVChannel[] = data.channels || [];
+          setChannels(list);
+          setError(null);
+          // An explicit ?tvgID wins; then the remembered channel; then the
+          // first alive channel (the page's existing default). Never override a
+          // selection the learner already made in this visit.
+          setSelectedChannel((prev) => {
+            if (prev) return prev;
+            if (tvgID) {
+              const found = list.find((c) => String(c.id) === String(tvgID));
+              if (found) return found;
+            }
+            if (remembered != null) {
+              const found = list.find((c) => c.id === remembered);
+              if (found) return found;
+            }
+            return list.find((c) => c.alive === 1) ?? list[0] ?? null;
+          });
+        })
+        .catch(() => { if (!cancelled) setError('msg.no_videos_found'); })
+        .finally(() => { if (!cancelled) setLoading(false); });
+    };
+    void load();
+    return () => { cancelled = true; };
+  }, [l2Lang.code, sortBy, tvgID]);
+
+  // Local-only last-channel memory, shared with the dashboard Live TV widget
+  // (never in SettingsV2 / never synced).
+  useEffect(() => {
+    if (!selectedChannel) return;
+    void writeLiveTvLastChannel(l2Lang.code, selectedChannel.id);
+  }, [selectedChannel, l2Lang.code]);
 
   // Derived data
   const categories = useMemo(

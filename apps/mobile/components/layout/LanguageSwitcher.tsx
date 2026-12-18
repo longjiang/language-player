@@ -12,9 +12,11 @@ import { ICON_MUTED } from '@/lib/theme-colors';
 import { log } from '@/lib/logger';
 import { readLevelForGate } from '@/hooks/use-progress-level';
 
-/** True when the user is already on the Explore tab (media index). */
-function isExplore(segments: string[]): boolean {
-  return segments.includes('(media)') && !segments.some((s) => !s.startsWith('(') && !s.endsWith(')'));
+import { mobileRedirectTarget } from '@/lib/dashboard-navigation';
+
+/** True when the user is on a page that stays put for the new pair. */
+function stayTarget(segments: string[]): string | null {
+  return mobileRedirectTarget(segments);
 }
 
 export function LanguageSwitcher() {
@@ -59,10 +61,17 @@ export function LanguageSwitcher() {
       router.push('/level-setup' as never);
       return;
     }
-    // Changing L2 invalidates the current page's content, so always return
-    // to Explore. An L1-only change keeps the user on the same page.
-    if (l2Changed && !isExplore(segments)) {
-      router.replace('/(tabs)/(media)' as any);
+    // SPEC-146: a universal page (Dashboard, Explore, Saved Words, …) stays
+    // for the new pair; content pages (a video, a word entry, a reader
+    // article) fall back to the dashboard. The dashboard's own widgets reload
+    // with the new L2 because their data scopes include it. An L1-only change
+    // keeps the user on the same page.
+    if (l2Changed && !stayTarget(segments)) {
+      // Content-bound page (a video, a dictionary entry, an article…): fall
+      // back to the dashboard for the new pair. A universal page (Dashboard,
+      // Explore, Saved Words, Review, …) stays put and re-renders from the
+      // language state change above, exactly like web's pickRedirectTarget.
+      router.replace('/(tabs)/(media)/dashboard' as any);
     }
   }
 
