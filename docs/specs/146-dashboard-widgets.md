@@ -584,10 +584,12 @@ two differ. The web-only delivery scope is unchanged.
   clipped circle so the whole checkmark is visible, and tiles top-align their
   avatars so all four avatar tops line up even when channel names wrap.
 - **Live TV** — logo buttons have no rectangular white background or outline
-  filter. Each logo image gets one soft 1px white
+  filter. Each logo image uses the `.logo` rule from
+  `live-tv-widget.module.css`: one soft 1px white
   `drop-shadow(1px 1px 2px ... / 0.55)` toward the bottom-right
-  (`primary-foreground`, white in both themes); the buttons keep inset padding
-  and the row shows five logos per page. (A
+  (`primary-foreground`, white in both themes). Keeping it in that CSS class
+  makes it directly tweakable in DevTools. The buttons keep inset padding and
+  the row shows five logos per page. (A
   16-layer `drop-shadow` outline was trialled first but exhausted Brave's GPU
   process on macOS — crash reports showed `IOGPUDeviceShmem` allocation
   failure — so the effect was reduced to the single 1px shadow.) The header

@@ -13,6 +13,7 @@ import { readLiveTvLastChannel, writeLiveTvLastChannel } from '@/lib/live-tv-sto
 import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
 import { WidgetErrorState, WidgetMessage, WidgetSkeleton } from './widget-state';
+import styles from './live-tv-widget.module.css';
 import type { DashboardWidgetProps } from './widget-types';
 
 interface LiveTVChannel {
@@ -32,14 +33,6 @@ interface ChannelState {
 
 /** A channel that never reaches canplay within this window is skipped. */
 const LOAD_TIMEOUT_MS = 5000;
-
-/**
- * Channel logos sit on the dark card without a backing plate. A soft 1px
- * white shadow to the bottom-right lifts dark/transparent artwork off the
- * background without the GPU cost of a multi-layer outline filter.
- */
-const LOGO_SHADOW_FILTER =
-  'drop-shadow(1px 1px 2px hsl(var(--primary-foreground) / 0.55))';
 
 /**
  * Live TV — a muted autoplay stream with a channel-logo carousel, a header
@@ -364,8 +357,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
                           onError={() =>
                             setLogoErrors((previous) => new Set(previous).add(channel.id))
                           }
-                          style={{ filter: LOGO_SHADOW_FILTER }}
-                          className="h-7 w-10 object-contain"
+                          className={styles.logo}
                         />
                       ) : (
                         <Monitor aria-hidden="true" className="h-5 w-5 text-muted-foreground" />

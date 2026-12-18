@@ -40,6 +40,7 @@ vi.mock('@/lib/logger', () => ({ log: vi.fn() }));
 vi.mock('@/lib/api-url', () => ({ PYTHON_API_URL: 'http://api.test' }));
 
 import { LiveTvWidget } from './live-tv-widget';
+import styles from './live-tv-widget.module.css';
 import { resetDashboardCarouselMemory } from './widget-carousel';
 
 beforeEach(() => {
@@ -94,10 +95,10 @@ describe('LiveTvWidget (SPEC-146 follow-up)', () => {
     const logoButton = screen.getByRole('button', { name: 'Channel Two' });
     expect(logoButton.className).toContain('p-1.5');
     expect(logoButton.className).not.toContain('bg-primary-foreground');
-    // No backing plate or outline filter: just a soft 1px white shadow.
-    expect(logoButton.querySelector('img')?.style.filter).toBe(
-      'drop-shadow(1px 1px 2px hsl(var(--primary-foreground) / 0.55))',
-    );
+    // The soft shadow lives in the CSS-module `.logo` rule (DevTools-friendly),
+    // not in an inline style or an SVG filter.
+    expect(logoButton.querySelector('img')?.className).toBe(styles.logo);
+    expect(logoButton.querySelector('img')?.getAttribute('style')).toBeNull();
     expect(document.querySelector('[data-dashboard-widget="live-tv"] svg filter')).toBeNull();
     const fullScreen = screen.getByRole('link', { name: 'action.full_screen' });
     expect(fullScreen.getAttribute('href')).toContain('/live-tv?tvgID=1');
