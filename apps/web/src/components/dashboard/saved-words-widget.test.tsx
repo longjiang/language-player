@@ -44,16 +44,8 @@ vi.mock('@/hooks/use-t', () => ({
   useT: () => (key: string, values?: Record<string, unknown>) =>
     values ? `${key}:${JSON.stringify(values)}` : key,
 }));
-vi.mock('@langplayer/utils', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@langplayer/utils')>();
-  return {
-    ...actual,
-    getCachedEntryById: (_l2: string, id: string) =>
-      state.levels[id] == null ? undefined : { id, __level: state.levels[id] },
-    lowestEntryLevel: (entries: Array<{ __level?: number }>) => entries[0]?.__level ?? null,
-    enqueueLookupWords: vi.fn(async () => true),
-  };
-});
+import { setCachedEntryById } from '@langplayer/utils';
+import type { DictionaryEntry } from '@langplayer/shared';
 vi.mock('@/lib/api-url', () => ({ PYTHON_API_URL: 'http://api.test' }));
 vi.mock('@/lib/logger', () => ({ log: vi.fn() }));
 
@@ -61,13 +53,36 @@ import { SavedWordsWidget } from './saved-words-widget';
 import { resetDashboardCarouselMemory } from './widget-carousel';
 
 beforeEach(() => {
+  for (const [id, numeric] of Object.entries(state.levels)) {
+    setCachedEntryById('es', { id, levels: [{ numeric }] } as DictionaryEntry);
+  }
   vi.clearAllMocks();
   resetDashboardCarouselMemory();
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('SavedWordsWidget follow-up', () => {
+  it('uses the linked lemma and level after a surface-form miss', async () => {
+    const original = state.words;
+    state.words = [{ ...original[0]!, id: 'w345', forms: ['vencieron'] }];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => Response.json(
+      url.includes('/dictionary/entry?') && url.includes('id=w345')
+        ? { entry: { id: 'w345', head: 'vencer', levels: [{ numeric: 4 }] } }
+        : { results: { vencieron: [] } },
+    )));
+    try {
+      render(<SavedWordsWidget />);
+      expect((await screen.findByRole('link', { name: 'vencer — B1' })).getAttribute('href')).toContain('w345');
+      expect(state.words[0]?.forms).toEqual(['vencieron']);
+    } finally {
+      state.words = original;
+    }
+  });
+
   it('shows the total count as a header badge, not in the title', () => {
     render(<SavedWordsWidget />);
     expect(screen.getByRole('heading', { name: 'title.saved_words' })).toBeTruthy();

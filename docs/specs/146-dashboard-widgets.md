@@ -28,6 +28,8 @@ Use compact and standard headers (32 and 36), a compact borderless Customize con
 an accessible, visually hidden page title, and legible localized labels. Prioritize resuming and review on
 small screens. Keep pointer and keyboard paging. On touch, support swiping
 with dots for short collections and a position counter for longer ones.
+Saved Words shows the linked dictionary lemma and its short level badge when available, falling back to the saved form.
+Explore Media keeps an Explore Videos link below recommendations with the unfiltered L2 video count when available. Opening Explore preserves saved filters.
 Expanded Explore features a lead video. Expanded books and vocabulary
 provide additional reading context. Preview media with captions and progress
 when known. Keep Web Reader search available alongside history.

@@ -7,18 +7,12 @@
  */
 import {
   formatDuration,
-  getCachedEntries,
-  getCachedEntryById,
-  lowestEntryLevel,
   stripMarkdown,
 } from '@langplayer/utils';
 import {
   formatNumericLevel,
   getLevelLabelWithFallback,
-  isSameEntryId,
-  LANGS_WITH_WORD_FREQ,
   primaryScale,
-  type SavedLexicalItemRecord,
 } from '@langplayer/shared';
 
 /** Parse numeric seconds or ISO-8601 duration (PT1H23M45S) into seconds. */
@@ -205,52 +199,6 @@ export function toNotePreview(
   };
 }
 
-export interface SavedWordLevelLookup {
-  known: Record<string, number | null>;
-  pending: SavedLexicalItemRecord[];
-}
-
-/**
- * Resolve saved-word level badges from the shared dictionary cache. Whatever
- * is not cached yet is returned as `pending` for one batched lookup (same
- * mechanism the review page uses). Mirrors web's `useSavedWordLevels`.
- */
-export function resolveSavedWordLevels(
-  l2Code: string,
-  words: readonly SavedLexicalItemRecord[],
-): SavedWordLevelLookup {
-  if (!(LANGS_WITH_WORD_FREQ as readonly string[]).includes(l2Code)) {
-    return { known: {}, pending: [] };
-  }
-  const known: Record<string, number | null> = {};
-  const pending: SavedLexicalItemRecord[] = [];
-  for (const word of words) {
-    const byId = getCachedEntryById(l2Code, word.id);
-    if (byId) {
-      known[word.id] = lowestEntryLevel([byId]);
-      continue;
-    }
-    const forms = [...(word.forms ?? []), word.context?.form].filter(
-      (form): form is string => !!form,
-    );
-    let matched = false;
-    for (const form of forms) {
-      const entries = getCachedEntries(l2Code, form);
-      if (!entries || entries.length === 0) continue;
-      const exact = entries.find((entry) => isSameEntryId(word.id, entry.id, l2Code));
-      const chosen = exact ?? (entries.length === 1 ? entries[0] : undefined);
-      if (chosen) {
-        known[word.id] = lowestEntryLevel([chosen]);
-        matched = true;
-        break;
-      }
-    }
-    if (!matched) pending.push(word);
-  }
-  return { known, pending };
-}
-
-/** A page of `totalPages` is never out of range. */
 /** Saved-word timestamp in ms: numeric `date`, else parsed legacy `savedAt`. */
 export function savedWordTimestamp(word: { date?: number; savedAt?: string }): number {
   if (typeof word.date === 'number' && Number.isFinite(word.date)) return word.date;

@@ -5,9 +5,9 @@ import { BookOpen } from 'lucide-react-native';
 import {
   dashboardWordColumns,
   decomposeWordId,
-  type SavedLexicalItemRecord,
+  type DictionaryEntry,
 } from '@langplayer/shared';
-import { getCachedEntryById, getCachedEntries, enqueueLookupWords } from '@langplayer/utils';
+import { lowestEntryLevel, resolveSavedEntries } from '@langplayer/utils';
 import { baseCode } from '@langplayer/utils';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -17,7 +17,6 @@ import { useT } from '@/hooks/use-t';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { levelBgClass } from '@/lib/level-colors';
 import {
-  resolveSavedWordLevels,
   shortLevelLabel,
   sortSavedWordsNewestFirst,
 } from '@/lib/dashboard-format';
@@ -27,50 +26,18 @@ import { WidgetCarousel } from './widget-carousel';
 import { WidgetMessage, WidgetSignInState, WidgetSkeleton } from './widget-state';
 import type { DashboardWidgetProps } from './widget-types';
 
-function toRecord(word: SavedWordMeta): SavedLexicalItemRecord {
-  return {
+function useSavedEntries(l2Code: string, words: readonly SavedWordMeta[]) {
+  const [entries, setEntries] = useState(new Map<string, DictionaryEntry>());
+  const key = JSON.stringify(words.map(word => ({
     id: word.id,
-    forms: word.forms?.length ? word.forms : [word.head ?? word.id],
-    date: typeof word.date === 'number' ? word.date : 0,
-    context: word.context as unknown as SavedLexicalItemRecord['context'],
-    instances: word.instances as unknown as SavedLexicalItemRecord['instances'],
-  };
-}
-
-/**
- * Resolve level badges from the shared dictionary cache with one batched
- * lookup for whatever is not cached yet (same mechanism the review page and
- * the web widget use). Saved records do not store a level themselves.
- */
-function useSavedWordLevels(l2Code: string, words: readonly SavedWordMeta[]) {
-  const [levels, setLevels] = useState<Record<string, number | null>>({});
-  const wordKey = words.map((word) => word.id).join('|');
-  const records = useMemo(() => words.map(toRecord), [words]);
-
+    text: word.head || word.forms?.[0] || word.context?.form || word.id,
+  })));
   useEffect(() => {
-    const initial = resolveSavedWordLevels(l2Code, records);
-    setLevels(initial.known);
-    if (initial.pending.length === 0) return;
-    let cancelled = false;
-    const lookup = initial.pending
-      .map((word) => ({
-        text: (word.forms ?? []).find(Boolean) || (word.context?.form as string | undefined) || word.id,
-        l2Code,
-      }))
-      .filter((item) => item.text);
-    void enqueueLookupWords(lookup, PYTHON_API_URL)
-      .then(() => {
-        if (cancelled) return;
-        const resolved = resolveSavedWordLevels(l2Code, records).known;
-        setLevels(resolved);
-      })
-      .catch(() => {
-        // Levels are optional badges; a failed lookup leaves them off.
-      });
-    return () => { cancelled = true; };
-  }, [l2Code, wordKey, records]);
-
-  return levels;
+    const controller = new AbortController();
+    void resolveSavedEntries(JSON.parse(key), l2Code, PYTHON_API_URL, controller.signal, setEntries);
+    return () => controller.abort();
+  }, [key, l2Code]);
+  return entries;
 }
 
 /** Saved Words — word left, short level badge right, total count as a header badge. */
@@ -182,14 +149,14 @@ function SavedWordsPage({ columns, words, doubled, openWord }: {
 }) {
   const { l2Lang } = useLanguage();
   const l2Code = baseCode(l2Lang.code);
-  const levels = useSavedWordLevels(l2Code, words);
+  const entries = useSavedEntries(l2Code, words);
   return (
     <View className="h-full w-full flex-row flex-wrap px-1 py-0.5">
       {words.map((word) => {
-        const head = word.head || word.forms?.[0] || (word.context?.form as string | undefined) || word.id;
-        const level = levels[word.id] ?? null;
-        const entry = doubled ? getCachedEntryById(l2Code, word.id) ?? getCachedEntries(l2Code, head)?.find(e => e.id === word.id) : undefined;
-        const hint = entry?.pronunciation || entry?.definitions?.[0];
+        const entry = entries.get(word.id);
+        const head = entry?.head || (word.head || word.forms?.[0] || (word.context?.form as string | undefined) || word.id);
+        const level = entry ? lowestEntryLevel([entry]) : null;
+        const hint = doubled ? (entry?.pronunciation || entry?.definitions?.[0]) : undefined;
         const badge = level != null ? shortLevelLabel(level, l2Code) : null;
         return (
           <View

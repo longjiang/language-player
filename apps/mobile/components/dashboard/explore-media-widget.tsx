@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Image } from 'react-native';
 import { router } from 'expo-router';
-import { Compass } from 'lucide-react-native';
+import { PYTHON_API_URL } from '@/lib/api-url';
+import { ICON_ON_PRIMARY } from '@/lib/theme-colors';
+import { ArrowRight, Compass } from 'lucide-react-native';
 import { useVideos } from '@langplayer/api-client';
 import {
   exploreFeedFilters,
@@ -31,7 +33,7 @@ interface ExploreState {
 
 /**
  * Explore Media — four recommendation thumbnails per page from the exact same
- * feed and saved filters as Explore (SPEC-146). 4×2 shows eight per page. The
+ * feed and saved filters as Explore (SPEC-146). 4×2 shows five per page. The
  * current profile level is shown as an optional title badge.
  */
 export function ExploreMediaWidget({
@@ -45,6 +47,22 @@ export function ExploreMediaWidget({
   const { getL2, loaded: settingsLoaded, cloudHydrated } = useSettingsContext();
   const { getRecommendations } = useVideos();
   const l2Code = baseCode(l2Lang.code);
+  const [library, setLibrary] = useState<{ code: string; total: number }>();
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch(`${PYTHON_API_URL}/videos/count?l2=${encodeURIComponent(l2Code)}`, { signal: controller.signal })
+      .then(async response => {
+        const total = response.ok ? Number(await response.text()) : 0;
+        if (!controller.signal.aborted) setLibrary({ code: l2Code, total });
+      })
+      .catch(() => { /* Explore remains available without a count. */ });
+    return () => controller.abort();
+  }, [l2Code, refreshToken]);
+  const count = library?.code === l2Code && Number.isSafeInteger(library.total) && library.total > 0
+    ? library.total.toLocaleString(l1Lang.code) : null;
+  const [compact, setCompact] = useState(true);
+  const rtl = l1Lang.direction === 'rtl';
+  const openExplore = () => router.push('/(tabs)/(media)' as any);
   const wide = size?.cols === 4;
   const explore = getL2(l2Code).content.explore;
   const { level, kids } = resolveExploreSelection(explore.selection, profileLevel);
@@ -123,7 +141,7 @@ export function ExploreMediaWidget({
     <DashboardWidgetShell
       id="explore-media"
       title={t('title.explore_media')}
-      onTitlePress={() => router.push('/(tabs)/(media)' as any)}
+      onTitlePress={openExplore}
       icon={Compass}
       badge={<DashboardLevelBadge level={profileLevel} l2Code={l2Code} />}
       badgeInline
@@ -137,7 +155,6 @@ export function ExploreMediaWidget({
         <WidgetMessage
           icon={Compass}
           message={t('msg.no_videos_found')}
-          action={{ label: t('action.open_explore'), onPress: () => router.push('/(tabs)/(media)' as any) }}
         />
       ) : (
         <WidgetCarousel
@@ -161,14 +178,14 @@ export function ExploreMediaWidget({
                     <Image source={{ uri: videoCoverUrl(video.youtube_id) }} className="h-full w-full" resizeMode="cover" />
                     <VideoDurationBadge duration={video.duration} />
                   </View>
-                  <Text className={lead ? 'text-base font-semibold text-foreground' : `font-medium text-foreground ${dashboardCaption(title)}`} numberOfLines={2}>
+                  <Text className={lead ? 'text-base font-semibold text-foreground' : `font-medium text-foreground ${dashboardCaption(title)}`} numberOfLines={lead || !compact ? 2 : 1}>
                     {title}
                   </Text>
                 </Pressable>
               );
             };
             return (
-              <View className="h-full flex-row items-center justify-between px-2">
+              <View onLayout={event => setCompact(event.nativeEvent.layout.height < 270)} className="h-full flex-row items-center justify-between px-2">
                 {wide && pageItems[0] && tile(pageItems[0], true)}
                 <View className="flex-row flex-wrap items-start justify-between gap-y-2" style={{ width: wide ? '49%' : '100%' }}>
                   {pageItems.slice(wide ? 1 : 0).map(video => tile(video))}
@@ -178,6 +195,16 @@ export function ExploreMediaWidget({
           }}
         />
       )}
+      <Pressable
+        accessibilityRole="link"
+        onPress={openExplore}
+        hitSlop={4}
+        className={`mx-1 mt-1 h-9 items-center justify-center gap-2 rounded-lg bg-primary px-2 active:opacity-80 ${rtl ? 'flex-row-reverse' : 'flex-row'}`}
+      >
+        <Text numberOfLines={1} className="shrink text-sm font-semibold text-primary-foreground">{t('action.explore_videos')}</Text>
+        {count && <Text className="rounded-full bg-primary-foreground/20 px-2 py-0.5 text-xs font-semibold text-primary-foreground">{count}</Text>}
+        <ArrowRight size={16} color={ICON_ON_PRIMARY} style={{ transform: [{ scaleX: rtl ? -1 : 1 }] }} />
+      </Pressable>
     </DashboardWidgetShell>
   );
 }

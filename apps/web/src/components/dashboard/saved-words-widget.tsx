@@ -6,18 +6,12 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { BookOpen } from 'lucide-react';
 import {
-  LANGS_WITH_WORD_FREQ,
   dashboardWordColumns,
   decomposeWordId,
-  isSameEntryId,
+  type DictionaryEntry,
   type SavedLexicalItemRecord,
 } from '@langplayer/shared';
-import {
-  enqueueLookupWords,
-  getCachedEntries,
-  getCachedEntryById,
-  lowestEntryLevel,
-} from '@langplayer/utils';
+import { lowestEntryLevel, resolveSavedEntries } from '@langplayer/utils';
 import { useLanguage } from '@/providers/language-provider';
 import { useSavedWordsContext } from '@/providers/saved-words-provider';
 import { useT } from '@/hooks/use-t';
@@ -28,7 +22,7 @@ import {
   savedWordToNavItem,
   setWordListNav,
 } from '@/lib/word-list-navigation';
-import { log } from '@/lib/logger';
+
 import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
 import { WidgetMessage, WidgetSignInState, WidgetSkeleton } from './widget-state';
@@ -37,84 +31,18 @@ import { levelBgClass } from '@/lib/level-colors';
 import { cn } from '@/lib/utils';
 import type { DashboardWidgetProps } from './widget-types';
 
-/**
- * Resolve level badges for saved words from the shared dictionary cache, with
- * one batched lookup for whatever is not cached yet (same mechanism the review
- * page uses). Saved records do not store a level themselves.
- */
-function useSavedWordLevels(l2Code: string, words: readonly SavedLexicalItemRecord[]) {
-  const [levels, setLevels] = useState<Record<string, number | null>>({});
-  const wordKey = words.map((word) => word.id).join('|');
-
+function useSavedEntries(l2Code: string, words: readonly SavedLexicalItemRecord[]) {
+  const [entries, setEntries] = useState(new Map<string, DictionaryEntry>());
+  const key = JSON.stringify(words.map(word => ({
+    id: word.id,
+    text: word.forms?.[0] || word.context?.form || word.id,
+  })));
   useEffect(() => {
-    if (!(LANGS_WITH_WORD_FREQ as readonly string[]).includes(l2Code)) {
-      setLevels({});
-      return;
-    }
-    let cancelled = false;
-
-    const fromCache = (): { known: Record<string, number | null>; pending: SavedLexicalItemRecord[] } => {
-      const known: Record<string, number | null> = {};
-      const pending: SavedLexicalItemRecord[] = [];
-      for (const word of words) {
-        const byId = getCachedEntryById(l2Code, word.id);
-        if (byId) {
-          known[word.id] = lowestEntryLevel([byId]);
-          continue;
-        }
-        const forms = [...(word.forms ?? []), word.context?.form].filter((form): form is string => !!form);
-        let matched = false;
-        for (const form of forms) {
-          const entries = getCachedEntries(l2Code, form);
-          if (!entries || entries.length === 0) continue;
-          const exact = entries.find((entry) => isSameEntryId(word.id, entry.id, l2Code));
-          const chosen = exact ?? (entries.length === 1 ? entries[0] : undefined);
-          if (chosen) {
-            known[word.id] = lowestEntryLevel([chosen]);
-            matched = true;
-            break;
-          }
-        }
-        if (!matched) pending.push(word);
-      }
-      return { known, pending };
-    };
-
-    const initial = fromCache();
-    setLevels(initial.known);
-    if (initial.pending.length === 0) return;
-
-    const lookup = initial.pending
-      .map((word) => ({
-        text: (word.forms ?? []).find(Boolean) || word.context?.form || word.forms?.[0] || word.id,
-        l2Code,
-      }))
-      .filter((item) => item.text);
-
-    void enqueueLookupWords(lookup, PYTHON_API_URL)
-      .then(() => {
-        if (cancelled) return;
-        const resolved = fromCache().known;
-        setLevels(resolved);
-        log('[LP Web] dashboard saved-word levels resolved', {
-          l2: l2Code,
-          requested: lookup.length,
-          leveled: Object.values(resolved).filter((level) => level != null).length,
-        });
-      })
-      .catch(() => {
-        // Levels are optional badges; a failed lookup leaves them off.
-      });
-
-    return () => {
-      cancelled = true;
-    };
-    // `wordKey` captures the word id set; the array itself is re-created on
-    // every provider render and must not re-trigger a lookup.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [l2Code, wordKey]);
-
-  return levels;
+    const controller = new AbortController();
+    void resolveSavedEntries(JSON.parse(key), l2Code, PYTHON_API_URL, controller.signal, setEntries);
+    return () => controller.abort();
+  }, [key, l2Code]);
+  return entries;
 }
 
 /** Saved Words — words left, short level badge right, total count as a badge. */
@@ -192,7 +120,7 @@ function SavedWordsPage({ columns, words, doubled, allWords }: {
 }) {
   const { l1, l2 } = useLanguage();
   const l2Code = baseCode(l2.code);
-  const levels = useSavedWordLevels(l2Code, words);
+  const entries = useSavedEntries(l2Code, words);
   return (
     <div
       className={cn(
@@ -204,13 +132,13 @@ function SavedWordsPage({ columns, words, doubled, allWords }: {
     >
       {words.map((word) => {
         const decomposed = decomposeWordId(word.id, l2Code);
-        const head = word.forms?.[0] ?? word.context?.form ?? word.id;
+        const entry = entries.get(word.id);
+        const head = entry?.head || (word.forms?.[0] ?? word.context?.form ?? word.id);
         const href = decomposed
           ? buildEntryRouteWithList(l1.code, l2.code, decomposed.dict, decomposed.id, word.id)
           : `/${l1.code}/${l2.code}/dictionary?q=${encodeURIComponent(head)}`;
-        const level = levels[word.id] ?? null;
-        const entry = doubled ? getCachedEntryById(l2Code, word.id) ?? getCachedEntries(l2Code, head)?.find(e => e.id === word.id) : undefined;
-        const hint = entry?.pronunciation || entry?.definitions?.[0];
+        const level = entry ? lowestEntryLevel([entry]) : null;
+        const hint = doubled ? (entry?.pronunciation || entry?.definitions?.[0]) : undefined;
         const badge = level != null ? shortLevelLabel(level, l2Code) : null;
         return (
           <Link

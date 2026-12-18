@@ -67,12 +67,23 @@ import { ExploreMediaWidget } from './explore-media-widget';
 import { resetDashboardCarouselMemory } from './widget-carousel';
 
 beforeEach(() => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('121893')));
   vi.clearAllMocks();
   resetDashboardCarouselMemory();
   state.useVideosArgs = null;
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+it('links the full language count to Explore independent of feed filters', async () => {
+  render(<ExploreMediaWidget />);
+  const link = (await screen.findByText('121,893')).closest('a');
+  expect(link?.getAttribute('href')).toBe('/en/es/explore');
+  expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/videos\/count\?l2=es$/), expect.anything());
+});
 
 describe('ExploreMediaWidget follow-up', () => {
   it('uses the saved Explore filters and the 2×2 default shows four 16:9 thumbnails per page', () => {

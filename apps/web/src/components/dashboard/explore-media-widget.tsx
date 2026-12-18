@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Compass, Play } from 'lucide-react';
+import { PYTHON_API_URL } from '@/lib/api-url';
+import { ArrowRight, Compass, Play } from 'lucide-react';
 import { exploreFeedFilters, resolveExploreSelection } from '@langplayer/shared';
 import { useLanguage } from '@/providers/language-provider';
 import { useSettingsContext } from '@/providers/settings-provider';
@@ -33,6 +34,19 @@ export function ExploreMediaWidget({
   const t = useT();
   const { getL2, loaded: settingsLoaded } = useSettingsContext();
   const l2Code = baseCode(l2.code);
+  const [library, setLibrary] = useState<{ code: string; total: number }>();
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch(`${PYTHON_API_URL}/videos/count?l2=${encodeURIComponent(l2Code)}`, { signal: controller.signal })
+      .then(async response => {
+        const total = response.ok ? Number(await response.text()) : 0;
+        if (!controller.signal.aborted) setLibrary({ code: l2Code, total });
+      })
+      .catch(() => { /* Explore remains available without a count. */ });
+    return () => controller.abort();
+  }, [l2Code, refreshToken]);
+  const count = library?.code === l2Code && Number.isSafeInteger(library.total) && library.total > 0
+    ? library.total.toLocaleString(l1.code) : null;
   const wide = size?.cols === 4;
   const explore = getL2(l2Code).content.explore;
   const { level, kids } = resolveExploreSelection(explore.selection, profileLevel);
@@ -76,7 +90,6 @@ export function ExploreMediaWidget({
         <WidgetMessage
           icon={Compass}
           message={t('msg.no_videos_found')}
-          action={{ label: t('action.open_explore'), href: exploreHref }}
         />
       ) : (
         <WidgetCarousel
@@ -85,7 +98,7 @@ export function ExploreMediaWidget({
           ariaLabel={t('title.explore_media')}
           itemsPerPage={wide ? 5 : 4}
           renderPage={(pageItems) => (
-            <div className="flex h-full min-h-0 items-center justify-center p-1.5">
+            <div className="@container flex h-full min-h-0 items-center justify-center p-1.5">
               <div
                 className={cn(
                   'grid w-full gap-2',
@@ -119,8 +132,8 @@ export function ExploreMediaWidget({
                       </span>
                       <VideoDurationBadge duration={video.duration} />
                     </span>
-                    <span lang={l2.code} dir="auto" className={cn('line-clamp-2 min-w-0 font-medium leading-snug text-foreground transition-colors group-hover/tile:text-primary',
-                      wide && index === 0 ? 'text-base' : dashboardCaption(title))}>
+                    <span lang={l2.code} dir="auto" className={cn('min-w-0 font-medium leading-snug text-foreground transition-colors group-hover/tile:text-primary',
+                      wide && index === 0 ? 'line-clamp-2 text-base' : ['line-clamp-1 @min-[320px]:line-clamp-2', dashboardCaption(title)])}>
                       {title}
                     </span>
                   </Link>
@@ -131,6 +144,14 @@ export function ExploreMediaWidget({
           )}
         />
       )}
+      <Link
+        href={exploreHref}
+        className="mx-1 mt-1 flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span className="truncate">{t('action.explore_videos')}</span>
+        {count && <bdi className="rounded-full bg-primary-foreground/20 px-2 py-0.5 text-xs">{count}</bdi>}
+        <ArrowRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+      </Link>
     </DashboardWidgetShell>
   );
 }
