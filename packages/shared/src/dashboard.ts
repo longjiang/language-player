@@ -335,6 +335,15 @@ export function enabledDashboardWidgets(
   return DASHBOARD_WIDGET_IDS.filter((id) => source[id] !== false && !off.has(id));
 }
 
+/**
+ * SPEC-146: do not autoplay a live stream on cellular or with data saving on.
+ * Native reports `unknown` while detecting transport. Web may not expose
+ * transport at all (undefined), in which case keep the existing autoplay.
+ */
+export function dashboardLiveTvAutoplay(type: string | undefined, saveData = false): boolean {
+  return !saveData && type !== 'cellular' && type !== 'unknown' && type !== 'none';
+}
+
 /** Filter before choosing a remembered channel or scheduling failover. */
 export function dashboardStreamAllowed(l2: string, name: string): boolean {
   return l2 !== 'zh' || !/(?:\bNTD(?:TV)?\b|新唐人|New Tang Dynasty)/i.test(name);

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import Hls from 'hls.js';
-import { Loader2, Maximize2, Monitor, RadioTower, Volume2, VolumeX } from 'lucide-react';
+import { Loader2, Maximize2, Monitor, Play, RadioTower, Volume2, VolumeX } from 'lucide-react';
 import { useLanguage } from '@/providers/language-provider';
 import { useT } from '@/hooks/use-t';
 import { baseCode, languageName } from '@/lib/language-data';
@@ -16,7 +16,12 @@ import { WidgetErrorState, WidgetMessage, WidgetSkeleton } from './widget-state'
 import styles from './live-tv-widget.module.css';
 import type { DashboardWidgetProps } from './widget-types';
 
-import { dashboardStreamAllowed, dashboardStreamDetails } from '@langplayer/shared';
+import { dashboardLiveTvAutoplay, dashboardStreamAllowed, dashboardStreamDetails } from '@langplayer/shared';
+
+interface PreviewNetworkInformation extends EventTarget {
+  type?: string;
+  saveData?: boolean;
+}
 
 interface LiveTVChannel {
   countries?: string | null;
@@ -39,7 +44,7 @@ interface ChannelState {
 const LOAD_TIMEOUT_MS = 5000;
 
 /**
- * Live TV — a muted autoplay stream with a channel-logo carousel, a header
+ * Live TV — a tap-to-play preview with a channel-logo carousel, a header
  * mute toggle and a five-second load failover. Mute is deliberately ephemeral:
  * every mount starts muted, before any stream is attached.
  */
@@ -48,10 +53,23 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
   const t = useT();
   const l2Code = baseCode(l2.code);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const hlsRef = useRef<Hls | null>(null);
   const mutedRef = useRef(true);
   const goNextRef = useRef<() => void>(() => {});
   const [muted, setMuted] = useState(true);
+  const [autoPlayAllowed, setAutoPlayAllowed] = useState(false);
+  const [playOverride, setPlayOverride] = useState<boolean | null>(null);
+  const wantsPlayback = playOverride ?? autoPlayAllowed;
+
+  useEffect(() => {
+    const connection = (navigator as Navigator & { connection?: PreviewNetworkInformation }).connection;
+    const update = () => {
+      const type = connection?.type === 'unknown' ? undefined : connection?.type;
+      setAutoPlayAllowed(dashboardLiveTvAutoplay(type, connection?.saveData));
+    };
+    update();
+    connection?.addEventListener('change', update);
+    return () => connection?.removeEventListener('change', update);
+  }, []);
   const [state, setState] = useState<ChannelState | null>(null);
   const [currentId, setCurrentId] = useState<number | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -149,7 +167,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
   // element can actually start playing; otherwise the next channel is selected.
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !currentChannel?.url) return;
+    if (!video || !currentChannel?.url || !wantsPlayback) return;
     const channel = currentChannel;
     let disposed = false;
     let watchdog: ReturnType<typeof setTimeout> | null = null;
@@ -167,6 +185,14 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
         watchdog = null;
       }
       setReady(true);
+    };
+    const startPlayback = () => {
+      if (disposed) return;
+      void video.play().catch((error: unknown) => {
+        if (!disposed && (error as { name?: string })?.name === 'NotAllowedError') {
+          setPlayOverride(false);
+        }
+      });
     };
     const onError = () => {
       // The timer remains armed; a fatal decode/network error becomes a channel
@@ -186,13 +212,9 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
     try {
       if (Hls.isSupported()) {
         hls = new Hls({ enableWorker: true });
-        hlsRef.current = hls;
         hls.loadSource(channel.url);
         hls.attachMedia(video);
-        hls.on(Hls.Events.MANIFEST_PARSED, () => {
-          if (disposed) return;
-          void video.play().catch(() => {});
-        });
+        hls.on(Hls.Events.MANIFEST_PARSED, startPlayback);
         hls.on(Hls.Events.ERROR, (_event, data) => {
           if (!data.fatal) return;
           log('[LP Web] live tv widget: fatal HLS error', {
@@ -205,7 +227,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
         });
       } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
         video.src = channel.url;
-        void video.play().catch(() => {});
+        startPlayback();
       } else {
         log('[LP Web] live tv widget: HLS is not supported in this browser');
       }
@@ -220,15 +242,12 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
       video.removeEventListener('loadeddata', markReady);
       video.removeEventListener('playing', markReady);
       video.removeEventListener('error', onError);
-      if (hls) {
-        hls.destroy();
-        hlsRef.current = null;
-      }
+      hls?.destroy();
       video.pause();
       video.removeAttribute('src');
       video.load();
     };
-  }, [currentChannel, attempt]);
+  }, [currentChannel, attempt, wantsPlayback]);
 
   // Every mount (including language changes that remount the page) starts silent.
   // The state itself is intentionally not persisted anywhere.
@@ -309,19 +328,26 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
               ref={videoRef}
               className="h-full w-full object-cover"
               muted={muted}
-              autoPlay
               playsInline
-              preload="metadata"
+              preload="none"
               aria-label={currentChannel.name}
             />
-            {!ready && (
-              <div className="absolute inset-0 flex items-center justify-center bg-background/60">
-                <Loader2
-                  aria-hidden="true"
-                  className="h-5 w-5 animate-spin text-muted-foreground"
-                />
-              </div>
-            )}
+            <button
+              type="button"
+              onClick={() => setPlayOverride(!wantsPlayback)}
+              aria-label={t(wantsPlayback ? 'action.pause' : 'action.play')}
+              className="absolute inset-0 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            >
+              {!wantsPlayback ? (
+                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-background/80">
+                  <Play aria-hidden="true" className="h-5 w-5 text-muted-foreground" />
+                </span>
+              ) : !ready ? (
+                <span className="absolute inset-0 flex items-center justify-center bg-background/60">
+                  <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin text-muted-foreground" />
+                </span>
+              ) : null}
+            </button>
           </div>
           <Link href={watchHref} className="flex flex-col px-3 pt-1 hover:text-primary">
             <bdi className="truncate text-sm font-semibold">{currentChannel.name}</bdi>

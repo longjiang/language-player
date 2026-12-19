@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, Image, ActivityIndicator } from 'react-native';
+import { useNetInfo } from '@react-native-community/netinfo';
 import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
 import { useIsFocused, router } from 'expo-router';
 import {
-  CircleAlert, Maximize2, Monitor, RadioTower, Volume2, VolumeX,
+  CircleAlert, Maximize2, Monitor, Play, RadioTower, Volume2, VolumeX,
 } from 'lucide-react-native';
 import { baseCode } from '@langplayer/utils';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -17,7 +18,7 @@ import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
 import type { DashboardWidgetProps } from './widget-types';
 
-import { dashboardStreamAllowed, dashboardStreamDetails } from '@langplayer/shared';
+import { dashboardLiveTvAutoplay, dashboardStreamAllowed, dashboardStreamDetails } from '@langplayer/shared';
 
 interface LiveTVChannel {
   countries?: string | null;
@@ -41,7 +42,7 @@ const LOAD_TIMEOUT_MS = 5000;
 const TICK_MS = 150;
 
 /**
- * Live TV — a muted autoplay stream with a channel-logo carousel, a header mute
+ * Live TV — a tap-to-play preview with a channel-logo carousel, a header mute
  * toggle and a five-second load failover (SPEC-146 follow-up).
  *
  * Mute is deliberately ephemeral: every mount starts muted BEFORE any source is
@@ -53,6 +54,9 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
   const t = useT();
   const l2Code = baseCode(l2Lang.code);
   const isFocused = useIsFocused();
+  const { type: networkType } = useNetInfo();
+  const [playOverride, setPlayOverride] = useState<boolean | null>(null);
+  const wantsPlayback = playOverride ?? dashboardLiveTvAutoplay(networkType);
   // The player is created muted, before any stream URL is attached.
   const player = useVideoPlayer(null, (p) => {
     p.muted = true;
@@ -74,14 +78,6 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
     mutedRef.current = muted;
     player.muted = muted;
   }, [muted, player]);
-
-  // Never let sound leak from a widget that is not on screen; pause when the
-  // dashboard blurs and resume on focus (still muted).
-  useEffect(() => {
-    if (!isFocused) {
-      try { player.pause(); } catch { /* released */ }
-    }
-  }, [isFocused, player]);
 
   useEffect(() => {
     let cancelled = false;
@@ -170,7 +166,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
   useEffect(() => {
     const p = playerRef.current;
     const channel = currentChannel;
-    if (!p || !channel?.url || !isFocused) return;
+    if (!p || !channel?.url || !isFocused || !wantsPlayback) return;
     let disposed = false;
     let readyReached = false;
     let watchdog: ReturnType<typeof setTimeout> | null = null;
@@ -246,7 +242,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
         void p.replaceAsync(null).catch(() => {});
       } catch { /* released */ }
     };
-  }, [currentChannel, attempt, isFocused, l2Code]);
+  }, [currentChannel, attempt, isFocused, l2Code, wantsPlayback]);
 
   // Every mount (including language changes that remount the page) starts silent.
   useEffect(() => () => {
@@ -318,14 +314,27 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
               player={player}
               style={{ width: '100%', height: '100%' }}
               nativeControls={false}
+              surfaceType="textureView"
               contentFit="cover"
               testID="dashboard-live-tv-video"
             />
-            {!ready && (
-              <View className="absolute inset-0 items-center justify-center bg-background/60">
-                <ActivityIndicator size="small" color={ICON_MUTED} />
-              </View>
-            )}
+            <Pressable
+              onPress={() => setPlayOverride(!wantsPlayback)}
+              accessibilityRole="button"
+              accessibilityLabel={t(wantsPlayback ? 'action.pause' : 'action.play')}
+              testID="dashboard-live-tv-playback"
+              className="absolute inset-0 items-center justify-center"
+            >
+              {!wantsPlayback ? (
+                <View className="h-11 w-11 items-center justify-center rounded-full bg-background/80">
+                  <Play size={22} color={ICON_MUTED} />
+                </View>
+              ) : !ready ? (
+                <View className="absolute inset-0 items-center justify-center bg-background/60">
+                  <ActivityIndicator size="small" color={ICON_MUTED} />
+                </View>
+              ) : null}
+            </Pressable>
           </View>
           <Pressable onPress={() => router.push(watchHref as any)} accessibilityRole="link" className="px-3 pt-1">
             <Text className="text-sm font-semibold text-foreground" numberOfLines={1}>{currentChannel.name}</Text>

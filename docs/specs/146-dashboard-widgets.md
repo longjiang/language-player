@@ -81,13 +81,22 @@ amendment supersedes the older wording wherever the two differ.
 ### New Live TV widget
 
 - **Live TV** is a 2×2 widget in the Media widget set and in Settings > Dashboard.
-  It plays the current live TV channel automatically and silently. Every mount
-  starts muted (`muted` and `defaultMuted` set before any source is attached);
-  the mute state is not persisted. The only way to hear sound is the explicit
-  header mute toggle, which is reset to muted on the next mount.
+  Tapping or clicking the preview toggles playback. The paused preview shows an
+  accessible Play control and does not attach a stream or run the channel
+  failover timer until playback is requested. Choosing a channel while paused
+  selects it without starting playback. Explicit play/pause lasts for that widget
+  mount. The full Live TV page keeps its own controls and playback behavior.
+- The preview autoplays on Wi-Fi, but starts paused when the native device or
+  browser reports cellular. Native waits for a known connection before
+  autoplay. Web also respects a reported data-saving preference; when a browser
+  does not report connection type, existing muted autoplay is preserved unless
+  data saving is reported. Network speed is not used to infer cellular.
+- Every mount starts muted (`muted` and `defaultMuted` set before any source is
+  attached); the mute state is not persisted. The only way to hear sound is
+  the explicit header mute toggle, which is reset to muted on the next mount.
 - The header mute button uses localized Mute/Unmute labels. The header chevron
   opens Live TV on the currently playing channel (`/live-tv?tvgID=<id>`).
-- If the selected channel has not reached playable state (`canplay` /
+- While playback is requested, if the selected channel has not reached playable state (`canplay` /
   `loadeddata` / `playing`) within five seconds, the widget advances to the
   next channel. The five-second grace window also applies to fatal HLS errors.
 - A channel-logo carousel sits under the 16:9 stream. Pressing a logo switches

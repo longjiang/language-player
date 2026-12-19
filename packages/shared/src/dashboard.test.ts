@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  dashboardLiveTvAutoplay,
   DASHBOARD_PRIORITY_WIDGETS,
   DASHBOARD_AUTO_SIZE_PRIORITY,
   DASHBOARD_WIDGETS,
@@ -452,4 +453,15 @@ it('uses the caption script independently of the interface language', () => {
   expect(dashboardCaption('ภาษาไทย')).toContain('leading-5');
   expect(dashboardCaption('العربية')).toContain('leading-5');
   expect(dashboardCaption('字幕')).toContain('13px');
+});
+
+describe('Live TV preview autoplay (SPEC-146)', () => {
+  it.each(['cellular', 'unknown', 'none'])('does not autoplay on %s', (type) => {
+    expect(dashboardLiveTvAutoplay(type)).toBe(false);
+  });
+
+  it.each(['wifi', 'ethernet', undefined])('autoplays on %s unless data saving is enabled', (type) => {
+    expect(dashboardLiveTvAutoplay(type)).toBe(true);
+    expect(dashboardLiveTvAutoplay(type, true)).toBe(false);
+  });
 });

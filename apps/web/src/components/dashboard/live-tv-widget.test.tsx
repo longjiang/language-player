@@ -175,6 +175,60 @@ describe('LiveTvWidget (SPEC-146 follow-up)', () => {
     expect(headerLinks().every((href) => href.endsWith('?tvgID=1'))).toBe(true);
   });
 
+  it('waits for an explicit play on cellular, then detaches the stream on pause', async () => {
+    vi.stubGlobal('navigator', { connection: Object.assign(new EventTarget(), { type: 'cellular' }) });
+    vi.useFakeTimers();
+    const { container } = render(<LiveTvWidget />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+    const video = container.querySelector('video')!;
+    expect(video.hasAttribute('src')).toBe(false);
+    expect(video.play).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Channel Two' }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+    expect(headerLinks().every((href) => href.endsWith('?tvgID=2'))).toBe(true);
+    expect(video.hasAttribute('src')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'action.play' }));
+    expect(video.src).toBe(state.channels[1]?.url);
+    expect(video.play).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'action.pause' }));
+    expect(video.hasAttribute('src')).toBe(false);
+    expect(video.pause).toHaveBeenCalled();
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+    expect(headerLinks().every((href) => href.endsWith('?tvgID=2'))).toBe(true);
+  });
+
+  it('stops Wi-Fi autoplay when the browser starts reporting data saving', async () => {
+    const connection = Object.assign(new EventTarget(), { type: 'wifi', saveData: false });
+    vi.stubGlobal('navigator', { connection });
+    const { container } = render(<LiveTvWidget />);
+    await screen.findByRole('button', { name: 'action.pause' });
+    const video = container.querySelector('video')!;
+    expect(video.src).toBe(state.channels[0]?.url);
+    act(() => {
+      connection.saveData = true;
+      connection.dispatchEvent(new Event('change'));
+    });
+    expect(screen.getByRole('button', { name: 'action.play' })).toBeTruthy();
+    expect(video.hasAttribute('src')).toBe(false);
+  });
+
+  it('does not mistake an estimated 4g speed for a cellular transport', async () => {
+    vi.stubGlobal('navigator', {
+      connection: Object.assign(new EventTarget(), { effectiveType: '4g', type: 'unknown' }),
+    });
+    const { container } = render(<LiveTvWidget />);
+    await screen.findByRole('button', { name: 'action.pause' });
+    expect(container.querySelector('video')?.src).toBe(state.channels[0]?.url);
+  });
+
+  it('leaves a Play button available if the browser rejects autoplay', async () => {
+    vi.mocked(HTMLMediaElement.prototype.play).mockRejectedValueOnce(new DOMException('Blocked', 'NotAllowedError'));
+    const { container } = render(<LiveTvWidget />);
+    expect(await screen.findByRole('button', { name: 'action.play' })).toBeTruthy();
+    await waitFor(() => expect(container.querySelector('video')?.hasAttribute('src')).toBe(false));
+  });
+
   it('shows an error with retry rather than an empty widget when the channel list fails', async () => {
     state.fetch.mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) });
     render(<LiveTvWidget />);
