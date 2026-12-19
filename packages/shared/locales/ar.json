@@ -1644,7 +1644,7 @@
         "signups_timezone": "يتم تجميع الأيام حسب المنطقة الزمنية {timezone}.",
         "reader_result_preparing": "جارٍ التحضير…",
         "reader_result_visited": "تمت زيارته",
-        "reader_result_unavailable": "لا يمكن فتحه في قارئ الويب",
+        "reader_result_unavailable_help": "لا يستطيع قارئ الويب فتح هذه الصفحة. <browser>افتحها في متصفحك</browser> واستخدم <ext>إضافة Chrome</ext> في Chrome على الكمبيوتر للبحث عن الكلمات أثناء القراءة.",
         "site_blocks_reading": "هذا الموقع يمنع القراءة الآلية. افتح الصفحة في متصفحك بدلاً من ذلك.",
         "something_wrong": "حدث خطأ ما",
         "sort_by": "ترتيب حسب: {sortBy}",

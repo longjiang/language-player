@@ -64,3 +64,17 @@ export function visitedSitesLanguageFromKey(key: string): string | null {
   const language = key.slice(VISITED_SITES_KEY_PREFIX.length);
   return language && !language.includes(':') ? language : null;
 }
+
+/** Parse only the two trusted link slots in localized unavailable-card copy. */
+export function readerResultHelpParts(message: string): Array<{
+  kind: 'text' | 'browser' | 'ext';
+  text: string;
+}> {
+  return message.split(/(<(?:browser|ext)>[^<]*<\/(?:browser|ext)>)/u).filter(Boolean).map(part => {
+    const link = /^<(browser|ext)>([^<]*)<\/\1>$/u.exec(part);
+    if (link && (link[1] === 'browser' || link[1] === 'ext') && link[2]) {
+      return { kind: link[1], text: link[2] };
+    }
+    return { kind: 'text', text: part };
+  });
+}

@@ -1626,7 +1626,7 @@
         "signups_timezone": "按 {timezone} 時區劃分日期。",
         "reader_result_preparing": "準備中…",
         "reader_result_visited": "已瀏覽",
-        "reader_result_unavailable": "無法在網頁閱讀器中開啟",
+        "reader_result_unavailable_help": "網頁閱讀器無法開啟此頁面。<browser>在瀏覽器中開啟頁面</browser>，並在電腦版 Chrome 使用我們的 <ext>Chrome 擴充功能</ext>，一邊閱讀一邊查詞。",
         "site_blocks_reading": "該網站禁止自動讀取，請在瀏覽器中開啟此頁面。",
         "something_wrong": "出了點問題",
         "sort_by": "排序方式：{sortBy}",

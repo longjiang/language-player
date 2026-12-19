@@ -1644,7 +1644,7 @@
         "signups_timezone": "Các ngày được nhóm theo múi giờ {timezone}.",
         "reader_result_preparing": "Đang chuẩn bị…",
         "reader_result_visited": "Đã truy cập",
-        "reader_result_unavailable": "Không thể mở trong trình đọc web",
+        "reader_result_unavailable_help": "Trình đọc web không thể mở trang này. <browser>Mở trang trong trình duyệt của bạn</browser> và dùng <ext>tiện ích Chrome</ext> của chúng tôi trên Chrome dành cho máy tính để tra từ khi đọc.",
         "site_blocks_reading": "Trang web này chặn đọc tự động. Hãy mở trang trong trình duyệt của bạn.",
         "something_wrong": "Đã xảy ra lỗi",
         "sort_by": "Sắp xếp theo: {sortBy}",

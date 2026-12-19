@@ -1644,7 +1644,7 @@
         "signups_timezone": "Tage werden nach der Zeitzone {timezone} gruppiert.",
         "reader_result_preparing": "Wird vorbereitet…",
         "reader_result_visited": "Besucht",
-        "reader_result_unavailable": "Kann nicht im Web Reader geöffnet werden",
+        "reader_result_unavailable_help": "Der Web Reader kann diese Seite nicht öffnen. <browser>Öffne sie in deinem Browser</browser> und nutze unsere <ext>Chrome-Erweiterung</ext> in Chrome am Computer, um beim Lesen Wörter nachzuschlagen.",
         "site_blocks_reading": "Diese Website blockiert automatisches Lesen. Öffne die Seite stattdessen in deinem Browser.",
         "something_wrong": "Etwas ist schiefgelaufen",
         "sort_by": "Sortieren nach: {sortBy}",

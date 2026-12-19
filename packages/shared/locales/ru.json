@@ -1644,7 +1644,7 @@
         "signups_timezone": "Дни группируются по часовому поясу {timezone}.",
         "reader_result_preparing": "Подготовка…",
         "reader_result_visited": "Посещено",
-        "reader_result_unavailable": "Не удаётся открыть в веб-ридере",
+        "reader_result_unavailable_help": "Веб-ридер не может открыть эту страницу. <browser>Откройте её в браузере</browser> и используйте наше <ext>расширение для Chrome</ext> в Chrome на компьютере, чтобы искать значения слов во время чтения.",
         "site_blocks_reading": "Этот сайт блокирует автоматическое чтение. Откройте страницу в браузере.",
         "something_wrong": "Что-то пошло не так",
         "sort_by": "Сортировать по: {sortBy}",

@@ -1644,7 +1644,7 @@
         "signups_timezone": "날짜는 {timezone} 시간대 기준으로 구분됩니다.",
         "reader_result_preparing": "준비 중…",
         "reader_result_visited": "방문함",
-        "reader_result_unavailable": "웹 리더에서 열 수 없음",
+        "reader_result_unavailable_help": "웹 리더에서 이 페이지를 열 수 없습니다. <browser>브라우저에서 페이지를 열고</browser> 컴퓨터용 Chrome에서 <ext>Chrome 확장 프로그램</ext>을 사용해 읽으면서 단어를 찾아보세요.",
         "site_blocks_reading": "이 사이트는 자동 읽기를 차단합니다. 브라우저에서 페이지를 열어 주세요.",
         "something_wrong": "문제가 발생했습니다",
         "sort_by": "정렬 기준: {sortBy}",

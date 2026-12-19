@@ -1644,7 +1644,7 @@
         "signups_timezone": "Dagen worden gegroepeerd op tijdzone {timezone}.",
         "reader_result_preparing": "Voorbereiden…",
         "reader_result_visited": "Bezocht",
-        "reader_result_unavailable": "Kan niet worden geopend in de weblezer",
+        "reader_result_unavailable_help": "De weblezer kan deze pagina niet openen. <browser>Open de pagina in je browser</browser> en gebruik onze <ext>Chrome-extensie</ext> in Chrome op je computer om tijdens het lezen woorden op te zoeken.",
         "site_blocks_reading": "Deze site blokkeert automatisch lezen. Open de pagina in je browser.",
         "something_wrong": "Er is iets misgegaan",
         "sort_by": "Sorteren op: {sortBy}",

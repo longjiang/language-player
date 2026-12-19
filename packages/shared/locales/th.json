@@ -1644,7 +1644,7 @@
         "signups_timezone": "วันที่ถูกจัดกลุ่มตามเขตเวลา {timezone}",
         "reader_result_preparing": "กำลังเตรียม…",
         "reader_result_visited": "เคยเข้าชม",
-        "reader_result_unavailable": "เปิดในตัวอ่านเว็บไม่ได้",
+        "reader_result_unavailable_help": "ตัวอ่านเว็บเปิดหน้านี้ไม่ได้ <browser>เปิดหน้าในเบราว์เซอร์ของคุณ</browser> แล้วใช้<ext>ส่วนขยาย Chrome</ext>ของเราบน Chrome สำหรับคอมพิวเตอร์เพื่อค้นหาคำศัพท์ระหว่างอ่าน",
         "site_blocks_reading": "เว็บไซต์นี้บล็อกการอ่านอัตโนมัติ เปิดหน้าในเบราว์เซอร์ของคุณ",
         "something_wrong": "เกิดข้อผิดพลาด",
         "sort_by": "เรียงตาม: {sortBy}",

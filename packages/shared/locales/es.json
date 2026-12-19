@@ -1644,7 +1644,7 @@
         "signups_timezone": "Los días se agrupan según la zona horaria {timezone}.",
         "reader_result_preparing": "Preparando…",
         "reader_result_visited": "Visitado",
-        "reader_result_unavailable": "No se puede abrir en el lector web",
+        "reader_result_unavailable_help": "El lector web no puede abrir esta página. <browser>Ábrela en tu navegador</browser> y usa nuestra <ext>extensión de Chrome</ext> en Chrome para ordenador para consultar palabras mientras lees.",
         "site_blocks_reading": "Este sitio bloquea la lectura automática. Abre la página en tu navegador.",
         "something_wrong": "Algo salió mal",
         "sort_by": "Ordenar por: {sortBy}",

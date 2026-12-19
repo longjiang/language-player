@@ -40,9 +40,11 @@ Chrome extension provides a popup dictionary on websites and syncs saved words.
    prefetched readable pages in memory for immediate opening. Don't persist
    prefetched articles to disk or store them as visited sites.
    Confirmed blocked, missing or unreadable pages stay in place with the
-   reader action disabled, muted but readable content, a localized Can't open
-   in Web Reader badge, and a distinct Open in Browser control as the only
-   available action. Available cards display a Read cue within the card button;
+   reader action disabled and muted but readable content. One localized inline
+   message explains that Web Reader cannot open the article. It links to the
+   original in the browser and to the Chrome extension, which helps readers look
+   up words as they read in desktop Chrome. The message replaces the separate
+   unavailable badge and browser button. Available cards display a Read cue within the card button;
    previously visited results retain full contrast and show a Visited chip by
    the source. Network errors and timeouts are inconclusive, not blocked.
    Only opened pages enter visited sites. Superseding the search discards old

@@ -1644,7 +1644,7 @@
         "signups_timezone": "日付は {timezone} のタイムゾーンで区切られます。",
         "reader_result_preparing": "準備中…",
         "reader_result_visited": "閲覧済み",
-        "reader_result_unavailable": "ウェブリーダーで開けません",
+        "reader_result_unavailable_help": "ウェブリーダーではこのページを開けません。<browser>ブラウザーで開き</browser>、パソコン版 Chrome で <ext>Chrome 拡張機能</ext>を使うと、読みながら単語を調べられます。",
         "site_blocks_reading": "このサイトは自動読み取りをブロックしています。ブラウザでページを開いてください。",
         "something_wrong": "エラーが発生しました",
         "sort_by": "並べ替え: {sortBy}",

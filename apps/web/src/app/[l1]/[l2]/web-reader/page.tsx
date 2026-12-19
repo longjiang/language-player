@@ -17,9 +17,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Header } from '@/components/layout/header';
 import { getUrlPosition, saveUrlPosition } from '@/lib/reader-position';
 import { CONTENT_CONTAINER_WIDTH, READER_DEFAULT_LEADING, readerLeadingPx } from '@/lib/reader-layout';
-import { ChevronRight, ExternalLink, Globe, Loader2, PanelTopOpen, Search, X } from 'lucide-react';
+import { ChevronRight, Globe, Loader2, PanelTopOpen, Search, X } from 'lucide-react';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
-import { readerInput, searchReader, visitedSitesKey, visitedSitesLanguageFromKey, type ReaderResult } from '@langplayer/shared';
+import { readerInput, readerResultHelpParts, searchReader, visitedSitesKey, visitedSitesLanguageFromKey, type ReaderResult } from '@langplayer/shared';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { translateTextsKeyed } from '@/lib/translate';
 import { parseMarkdown, type ReaderBlock } from '@/lib/parse-markdown';
@@ -936,19 +936,28 @@ export default function WebReaderPage() {
                         </span>
                       )}
                       </button>
-                      {(failed || checking) && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-3 text-xs">
+                      {checking && (
+                        <div className="px-4 pb-3 text-xs">
                           <span className="inline-flex items-center gap-2 rounded bg-muted px-2 py-1 text-muted-foreground">
-                            {checking && <span aria-hidden="true" className="size-1.5 rounded-full bg-primary motion-safe:animate-pulse" />}
-                            {t(failed ? 'msg.reader_result_unavailable' : 'msg.reader_result_preparing')}
+                            <span aria-hidden="true" className="size-1.5 rounded-full bg-primary motion-safe:animate-pulse" />
+                            {t('msg.reader_result_preparing')}
                           </span>
-                          {failed && (
-                            <a href={item.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1.5 font-medium text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary">
-                              {t('action.open_in_browser')}
-                              <ExternalLink aria-hidden="true" className="size-3.5" />
-                            </a>
-                          )}
                         </div>
+                      )}
+                      {failed && (
+                        <p className="px-4 pb-4 text-sm leading-relaxed text-muted-foreground">
+                          {readerResultHelpParts(t('msg.reader_result_unavailable_help')).map((part, index) => part.kind === 'text'
+                            ? part.text
+                            : (
+                                <a
+                                  key={index}
+                                  href={part.kind === 'browser' ? item.url : PLATFORM_LINKS.chrome}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="rounded-sm font-medium text-foreground underline underline-offset-2 hover:text-primary dark:hover:text-highlight-foreground focus-visible:ring-2 focus-visible:ring-primary"
+                                >{part.text}</a>
+                              ))}
+                        </p>
                       )}
                     </li>
                   );

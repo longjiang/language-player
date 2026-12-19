@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import {
-  readerInput, searchReader, visitedSitesKey, visitedSitesLanguageFromKey,
+  readerInput, readerResultHelpParts, searchReader, visitedSitesKey, visitedSitesLanguageFromKey,
 } from './reader-search';
 
 it('distinguishes topics, domains, URLs and unsupported schemes', () => {
@@ -37,4 +37,18 @@ it('recognizes only language-scoped v2 visited-sites keys', () => {
   expect(visitedSitesLanguageFromKey('lp:web-reader:visited-sites:v1')).toBeNull();
   expect(visitedSitesLanguageFromKey('other:key')).toBeNull();
   expect(visitedSitesLanguageFromKey('lp:web-reader:visited-sites:v2:')).toBeNull();
+});
+
+it('keeps the two localized unavailable actions inline in translator order', () => {
+  expect(readerResultHelpParts('Try <ext>the extension</ext> or <browser>open in browser</browser>.')).toEqual([
+    { kind: 'text', text: 'Try ' },
+    { kind: 'ext', text: 'the extension' },
+    { kind: 'text', text: ' or ' },
+    { kind: 'browser', text: 'open in browser' },
+    { kind: 'text', text: '.' },
+  ]);
+  expect(readerResultHelpParts('<a>arbitrary HTML</a> <browser>mismatched</ext>')).toEqual([
+    { kind: 'text', text: '<a>arbitrary HTML</a> ' },
+    { kind: 'text', text: '<browser>mismatched</ext>' },
+  ]);
 });

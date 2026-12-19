@@ -1644,7 +1644,7 @@
         "signups_timezone": "Günler {timezone} saat dilimine göre gruplanır.",
         "reader_result_preparing": "Hazırlanıyor…",
         "reader_result_visited": "Ziyaret edildi",
-        "reader_result_unavailable": "Web Okuyucu’da açılamıyor",
+        "reader_result_unavailable_help": "Web Okuyucu bu sayfayı açamıyor. <browser>Sayfayı tarayıcınızda açın</browser> ve okurken kelimelere bakmak için masaüstü Chrome’da <ext>Chrome uzantımızı</ext> kullanın.",
         "site_blocks_reading": "Bu site otomatik okumayı engelliyor. Sayfayı tarayıcınızda açın.",
         "something_wrong": "Bir şeyler yanlış gitti",
         "sort_by": "Şuna göre sırala: {sortBy}",

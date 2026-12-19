@@ -14,7 +14,7 @@ import { useResponsive } from '@/hooks/use-responsive';
 import { isOfflineModeError } from '@/lib/offline-mode';
 import { useEpubPagination } from '@/hooks/use-epub-pagination';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
-import { readerInput, searchReader, type ReaderResult } from '@langplayer/shared';
+import { readerInput, readerResultHelpParts, searchReader, type ReaderResult } from '@langplayer/shared';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { extractTitle } from '@/lib/html-to-markdown';
 import { fetchReaderPage, readerPageMarkdown, readerErrorKey, ReaderResultChecks, type ReaderAvailability, getAppsSrcUrl, type ReaderNavigationItem } from '@langplayer/shared';
@@ -37,7 +37,7 @@ import { log as appLog, logerr } from '@/lib/logger';import {
   clearRecentReaderSearches,
   type VisitedSite,
 } from '@/lib/reader-history';
-import { ChevronRight, ExternalLink, Globe, PanelTopOpen, Search, X } from 'lucide-react-native';
+import { ChevronRight, Globe, PanelTopOpen, Search, X } from 'lucide-react-native';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { Header } from '@/components/layout/Header';
 import { ReaderChromeProvider, useReaderChrome } from '@/contexts/ReaderChromeContext';
@@ -913,32 +913,32 @@ export default function WebReaderScreen() {
                         </View>
                       )}
                     </Pressable>
-                    {(failed || checking) && (
-                      <View className="flex-row flex-wrap items-center justify-between gap-2 px-4 pb-3">
+                    {checking && (
+                      <View className="items-start px-4 pb-3">
                         <View className="flex-row items-center gap-2 rounded bg-muted px-2 py-1">
-                          {checking && (
-                            <Animated.View
-                              className="size-1.5 rounded-full bg-primary"
-                              style={{ opacity: preparingOpacity }}
-                            />
-                          )}
-                          <Text className="text-xs text-muted-foreground">
-                            {t(failed ? 'msg.reader_result_unavailable' : 'msg.reader_result_preparing')}
-                          </Text>
+                          <Animated.View
+                            className="size-1.5 rounded-full bg-primary"
+                            style={{ opacity: preparingOpacity }}
+                          />
+                          <Text className="text-xs text-muted-foreground">{t('msg.reader_result_preparing')}</Text>
                         </View>
-                        {failed && (
-                          <Pressable
-                            accessibilityRole="link"
-                            className="flex-row items-center gap-1.5 rounded-md border border-border bg-background px-3 py-2.5 active:bg-muted"
-                            onPress={() => void Linking.openURL(item.url).catch((cause) => {
-                              log('[LP Mobile] Web Reader could not open result in browser', cause);
-                            })}
-                          >
-                            <Text className="text-xs font-medium text-foreground">{t('action.open_in_browser')}</Text>
-                            <ExternalLink size={14} color={ICON_MUTED} />
-                          </Pressable>
-                        )}
                       </View>
+                    )}
+                    {failed && (
+                      <Text className="px-4 pb-4 text-sm leading-5 text-muted-foreground">
+                        {readerResultHelpParts(t('msg.reader_result_unavailable_help')).map((part, index) => part.kind === 'text'
+                          ? part.text
+                          : (
+                              <Text
+                                key={index}
+                                accessibilityRole="link"
+                                className="font-medium text-foreground underline"
+                                onPress={() => void Linking.openURL(part.kind === 'browser' ? item.url : getAppsSrcUrl('mobile-about', 'extension')).catch((cause) => {
+                                  log('[LP Mobile] Web Reader could not open help link', cause);
+                                })}
+                              >{part.text}</Text>
+                            ))}
+                      </Text>
                     )}
                     </View>
                   );

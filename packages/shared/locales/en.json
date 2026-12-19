@@ -1691,7 +1691,7 @@
         "signups_timezone": "Days are bucketed in {timezone}.",
         "reader_result_preparing": "Preparing…",
         "reader_result_visited": "Visited",
-        "reader_result_unavailable": "Can’t open in Web Reader",
+        "reader_result_unavailable_help": "Web Reader can’t open this page. <browser>Open it in your browser</browser> and use our <ext>Chrome extension</ext> in desktop Chrome to look up words as you read.",
         "site_blocks_reading": "This site blocks automated reading. Open the page in your browser instead.",
         "something_wrong": "Something went wrong",
         "sort_by": "Sort by: {sortBy}",

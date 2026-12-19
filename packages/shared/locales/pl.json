@@ -1644,7 +1644,7 @@
         "signups_timezone": "Dni są grupowane według strefy czasowej {timezone}.",
         "reader_result_preparing": "Przygotowywanie…",
         "reader_result_visited": "Odwiedzone",
-        "reader_result_unavailable": "Nie można otworzyć w czytniku internetowym",
+        "reader_result_unavailable_help": "Czytnik internetowy nie może otworzyć tej strony. <browser>Otwórz ją w przeglądarce</browser> i użyj naszego <ext>rozszerzenia do Chrome</ext> w Chrome na komputerze, aby sprawdzać słowa podczas czytania.",
         "site_blocks_reading": "Ta witryna blokuje automatyczne odczytywanie. Otwórz stronę w przeglądarce.",
         "something_wrong": "Coś poszło nie tak",
         "sort_by": "Sortuj według: {sortBy}",

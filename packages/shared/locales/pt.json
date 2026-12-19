@@ -1644,7 +1644,7 @@
         "signups_timezone": "Os dias são agrupados pelo fuso horário {timezone}.",
         "reader_result_preparing": "Preparando…",
         "reader_result_visited": "Visitado",
-        "reader_result_unavailable": "Não é possível abrir no leitor da Web",
+        "reader_result_unavailable_help": "O leitor da Web não consegue abrir esta página. <browser>Abra-a no seu navegador</browser> e use nossa <ext>extensão do Chrome</ext> no Chrome para computador para consultar palavras enquanto lê.",
         "site_blocks_reading": "Este site bloqueia a leitura automática. Abra a página no seu navegador.",
         "something_wrong": "Algo deu errado",
         "sort_by": "Ordenar por: {sortBy}",
