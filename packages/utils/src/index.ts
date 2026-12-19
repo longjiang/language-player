@@ -300,6 +300,9 @@ export {
   detectAltBookFormat,
   convertAltBookFormat,
   buildMinimalEpub,
+  BOOK_IMPORT_FORMATS,
+  isAltBookFileName,
+  normalizeBookImport,
 } from './alt-formats';
 export type { AltBookContent } from './alt-formats';
 export { decodeHtmlEntities } from './entities';

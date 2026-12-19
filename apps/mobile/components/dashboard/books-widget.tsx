@@ -3,7 +3,7 @@ import { View, Text, Pressable, Image, type LayoutChangeEvent } from 'react-nati
 import { router } from 'expo-router';
 import { BookOpen, Upload } from 'lucide-react-native';
 import { type BookImport } from '@langplayer/shared';
-import { baseCode } from '@langplayer/utils';
+import { baseCode, BOOK_IMPORT_FORMATS } from '@langplayer/utils';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSettingsContext } from '@/contexts/SettingsContext';
@@ -157,13 +157,16 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
           <Pressable
             onPress={() => void handleUpload()}
             accessibilityRole="button"
-            accessibilityLabel={t('action.upload')}
+            accessibilityLabel={t('action.upload') + ', ' + BOOK_IMPORT_FORMATS.join(', ')}
             className="flex-1 items-center justify-center gap-1 rounded-xl border-2 border-dashed border-muted-foreground/30 px-3"
             testID="dashboard-books-upload"
           >
             <Upload size={22} color={ICON_MUTED} />
             <Text className="text-center text-xs text-muted-foreground" numberOfLines={2}>
               {t('msg.epub_library_empty')}
+            </Text>
+            <Text className="text-center text-[10px] text-muted-foreground">
+              {BOOK_IMPORT_FORMATS.join(' · ')}
             </Text>
             <View className="mt-1 rounded-md bg-primary px-3 py-1.5">
               <Text className="text-xs font-medium text-primary-foreground">{t('action.upload')}</Text>

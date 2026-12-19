@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { BookOpen } from 'lucide-react';
 import { EBOOK_SYNC_MAX_BYTES } from '@langplayer/shared';
+import { normalizeBookImport } from '@langplayer/utils';
 import { useLanguage } from '@/providers/language-provider';
 import { useT } from '@/hooks/use-t';
 import { useEpub } from '@/hooks/use-epub';
@@ -198,11 +199,12 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
           messages.push(tooBig());
           continue;
         }
-        const file = await source.read();
-        if (!file) {
+        const raw = await source.read();
+        if (!raw) {
           messages.push(t('msg.epub_not_supported'));
           continue;
         }
+        const file = await normalizeBookImport(raw.data, raw.fileName);
         if (file.data.byteLength > EBOOK_SYNC_MAX_BYTES) {
           messages.push(tooBig());
           continue;
@@ -222,9 +224,9 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
           newImport: true,
           sha256,
           bytes: file.data,
-          fileName,
+          fileName: file.fileName,
           l2: l2.code,
-          mime: /\.pdf$/i.test(fileName) ? 'application/pdf' : 'application/epub+zip',
+          mime: /\.pdf$/i.test(file.fileName) ? 'application/pdf' : 'application/epub+zip',
         });
         if (!result.ok) {
           // Same rollback as the full bookshelf import: a rejected upload is

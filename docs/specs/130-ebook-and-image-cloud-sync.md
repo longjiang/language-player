@@ -91,7 +91,8 @@ its `epub_book` rows are keyed by the same SHA-256.
 - **No sharing.** A file is visible to its owner only (SPEC-113 G2). No public links, no shared shelves. This is private storage, like a personal Dropbox.
 - **No cross-user dedupe.** Dedupe is per user. Cross-user dedupe would reveal whether another user holds a file.
 - **No text or highlight sync.** Notes, highlights and per-word state stay on the device (SPEC-065 § Non-Goals still applies to them).
-- **No conversion.** EPUB, PDF, PNG, JPEG and WebP are stored as uploaded (images are stored as the already-downscaled OCR copy; see D4).
+- **Canonical ebook bytes.** EPUB and PDF are stored as uploaded (ZIP-wrapped EPUBs are unwrapped per SPEC-032). Web and mobile accept supported DRM-free FB2, MOBI and AZW3, convert them on the importing device to a reproducible EPUB, then store and sync only that EPUB. The same final bytes drive the book SHA-256, dedupe, and progress key. The existing upload size limit applies before and after conversion. Unsupported or failed conversions use the normal import error path; never upload the original in their place. Previously synced books are untouched; there is no bulk migration.
+- **Images** are stored as the already-downscaled OCR copy (D4).
 - **No server-side reading of content.** No parsing or indexing on the server. The OCR result is produced on the device and synced as text (D7).
 - **No quota in bytes.** The per-kind byte cap is the only storage bound. The shelf limit is a count (D2).
 - **No auto-download.** A remote-only book is never downloaded in the background.

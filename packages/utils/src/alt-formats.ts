@@ -11,6 +11,24 @@
  * no Node APIs — so it lives in the shared package.
  */
 
+import { EBOOK_SYNC_MAX_BYTES } from '@langplayer/shared';
+import { md5 } from './md5';
+
+export const BOOK_IMPORT_FORMATS = ['EPUB', 'PDF', 'FB2', 'MOBI', 'AZW3'] as const;
+const ALT_BOOK_EXTENSION = /\.(fb2|mobi|azw3)$/i;
+
+export function isAltBookFileName(fileName: string): boolean {
+  return ALT_BOOK_EXTENSION.test(fileName);
+}
+
+/** The same bytes and name are used for parsing, hashing and syncing. */
+export async function normalizeBookImport(data: ArrayBuffer, fileName: string) {
+  if (!isAltBookFileName(fileName)) return { data, fileName };
+  const content = convertAltBookFormat(data, fileName);
+  if (!content) throw new Error('Unsupported ebook format');
+  return { data: await buildMinimalEpub(content), fileName: fileName.replace(ALT_BOOK_EXTENSION, '.epub') };
+}
+
 export interface AltBookContent {
   title: string;
   author?: string;
@@ -73,18 +91,26 @@ export function mobiToHtml(data: ArrayBuffer): { html: string; title?: string } 
   const be16 = (o: number): number => ((bytes[o] ?? 0) << 8) + (bytes[o + 1] ?? 0);
 
   if (bytes.length < 78) throw new Error('Not a PDB file');
-  const numRecords = be16(60);
-  if (numRecords < 2) throw new Error('MOBI has no text records');
+  const numRecords = be16(76);
+  const recordTableEnd = 78 + 8 * numRecords;
+  if (numRecords < 2 || recordTableEnd > bytes.length) throw new Error('Invalid MOBI record table');
 
-  // Record 0 = MOBI header.
+  // The PDB starts with a record table; record zero is a 16-byte PalmDOC
+  // header followed by the MOBI header. Text begins in record one.
   const mobiOffset = be32(78);
-  if (mobiOffset <= 0 || mobiOffset >= bytes.length) throw new Error('MOBI header missing');
-  const compression = be32(mobiOffset);
-  const textLength = be32(mobiOffset + 8);
-  const recordCount = be32(mobiOffset + 12);
-  const recordSize = be32(mobiOffset + 16);
-  const encryption = be32(mobiOffset + 20);
-  const firstTextIndex = be32(mobiOffset + 84) || 1;
+  if (mobiOffset < recordTableEnd || mobiOffset + 20 > bytes.length ||
+      String.fromCharCode(...bytes.subarray(mobiOffset + 16, mobiOffset + 20)) !== 'MOBI') {
+    throw new Error('MOBI header missing');
+  }
+  const compression = be16(mobiOffset);
+  const textLength = be32(mobiOffset + 4);
+  const recordCount = be16(mobiOffset + 8);
+  const recordSize = be16(mobiOffset + 10);
+  const encryption = be16(mobiOffset + 12);
+  const firstTextIndex = 1;
+  if (recordCount < 1 || recordCount >= numRecords || textLength === 0 || textLength > EBOOK_SYNC_MAX_BYTES) {
+    throw new Error('MOBI has no valid text records');
+  }
 
   if (compression !== 1 && compression !== 2) {
     throw new Error(`Unsupported MOBI compression (${compression}) — HUFF/CDIC books are not supported`);
@@ -97,7 +123,10 @@ export function mobiToHtml(data: ArrayBuffer): { html: string; title?: string } 
   for (let i = firstTextIndex; i < endIndex; i++) {
     const off = be32(78 + i * 8);
     const nextOff = i + 1 < numRecords ? be32(78 + (i + 1) * 8) : bytes.length;
-    textRecords.push(bytes.slice(off, Math.max(off, Math.min(nextOff, bytes.length))));
+    if (off < mobiOffset + 20 || nextOff <= off || nextOff > bytes.length) {
+      throw new Error('Invalid MOBI text record');
+    }
+    textRecords.push(bytes.subarray(off, nextOff));
   }
 
   let htmlBytes: Uint8Array;
@@ -113,9 +142,10 @@ export function mobiToHtml(data: ArrayBuffer): { html: string; title?: string } 
     }
     htmlBytes = concatBytes(chunks);
   } else {
-    htmlBytes = concatBytes(textRecords);
+    htmlBytes = concatBytes(textRecords).subarray(0, textLength);
   }
 
+  if (htmlBytes.length !== textLength) throw new Error('Incomplete MOBI text');
   let html = '';
   try {
     html = new TextDecoder('utf-8').decode(htmlBytes);
@@ -243,9 +273,7 @@ export function detectAltBookFormat(data: ArrayBuffer, fileName: string): 'fb2' 
     if (/FictionBook/i.test(head)) return 'fb2';
   }
   if (bytes.length >= 68 && bytes[60] !== undefined && bytes[61] !== undefined) {
-    const type = String.fromCharCode(bytes[32] ?? 0, bytes[33] ?? 0, bytes[34] ?? 0, bytes[35] ?? 0);
-    const creator = String.fromCharCode(bytes[36] ?? 0, bytes[37] ?? 0, bytes[38] ?? 0, bytes[39] ?? 0);
-    if ((type === 'BOOK' && creator === 'MOBI') || type === 'TEXt') return 'mobi';
+    if (String.fromCharCode(...bytes.subarray(60, 68)) === 'BOOKMOBI') return 'mobi';
   }
   return null;
 }
@@ -258,12 +286,13 @@ export function convertAltBookFormat(
   const format = detectAltBookFormat(data, fileName);
   if (format === 'fb2') {
     const xml = new TextDecoder('utf-8').decode(data);
+    if (!/<FictionBook(?:\s|>)/i.test(xml) || !/<body(?:\s|>)/i.test(xml)) throw new Error('Invalid FictionBook');
     return parseFb2(xml);
   }
   if (format === 'mobi') {
     const { html, title } = mobiToHtml(data);
     const { xhtml, toc } = mobiHtmlToXhtml(html);
-    return { title: title ?? fileName.replace(/\.[^.]+$/, ''), toc, xhtml };
+    return { title: title ?? 'Untitled', toc, xhtml };
   }
   return null;
 }
@@ -289,6 +318,9 @@ export async function buildMinimalEpub(content: AltBookContent): Promise<ArrayBu
 
   const title = content.title || 'Untitled';
   const tocItems = content.toc.slice(0, 200);
+  // Stable metadata and ZIP entry times keep cross-device content hashes equal.
+  const identifier = md5(JSON.stringify([title, content.author ?? '', tocItems, content.xhtml]));
+  const entryOptions = { date: new Date('2026-01-01T00:00:00Z'), createFolders: false };
   const navLi = tocItems
     .map((t) => `<li><a href="text.xhtml${xmlEscape(t.href)}">${xmlEscape(t.label)}</a></li>`)
     .join('\n');
@@ -301,7 +333,7 @@ export async function buildMinimalEpub(content: AltBookContent): Promise<ArrayBu
   const opf = `<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid">
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
-    <dc:identifier id="bookid">urn:uuid:alt-${Math.random().toString(36).slice(2, 12)}</dc:identifier>
+    <dc:identifier id="bookid">urn:lp:alt:${identifier}</dc:identifier>
     <dc:title>${xmlEscape(title)}</dc:title>
     ${content.author ? `<dc:creator>${xmlEscape(content.author)}</dc:creator>` : ''}
     <dc:language>und</dc:language>
@@ -326,11 +358,11 @@ export async function buildMinimalEpub(content: AltBookContent): Promise<ArrayBu
 </html>`;
 
   const zip = new JSZip();
-  zip.file('mimetype', 'application/epub+zip');
-  zip.file('META-INF/container.xml', container);
-  zip.file('OEBPS/content.opf', opf);
-  zip.file('OEBPS/nav.xhtml', navDoc);
-  zip.file('OEBPS/text.xhtml', textDoc);
+  zip.file('mimetype', 'application/epub+zip', entryOptions);
+  zip.file('META-INF/container.xml', container, entryOptions);
+  zip.file('OEBPS/content.opf', opf, entryOptions);
+  zip.file('OEBPS/nav.xhtml', navDoc, entryOptions);
+  zip.file('OEBPS/text.xhtml', textDoc, entryOptions);
   const blob = await zip.generateAsync({
     type: 'arraybuffer',
     compression: 'STORE',

@@ -134,6 +134,24 @@ describe('BooksWidget (SPEC-146)', () => {
     );
   });
 
+  it('hashes and uploads the same converted EPUB that was added locally', async () => {
+    const fb2 = new TextEncoder().encode('<FictionBook><body><section><p>Example.</p></section></body></FictionBook>');
+    const source = new File([fb2], 'sample.fb2');
+    Object.defineProperty(source, 'arrayBuffer', { value: async () => fb2.buffer });
+    render(<BooksWidget />);
+    fireEvent.drop(await screen.findByRole('button', { name: 'msg.drop_epub_here' }), {
+      dataTransfer: { files: [source], items: [] },
+    });
+    await waitFor(() => expect(state.syncImportedBook).toHaveBeenCalledTimes(1));
+    const [bytes, name] = state.addBook.mock.calls[0]!;
+    expect(name).toBe('sample.epub');
+    expect([...new Uint8Array(bytes).slice(0, 4)]).toEqual([0x50, 0x4b, 3, 4]);
+    expect(state.syncImportedBook).toHaveBeenCalledWith(expect.objectContaining({
+      fileName: 'sample.epub', mime: 'application/epub+zip', bytes,
+      sha256: 'hash-' + bytes.byteLength,
+    }));
+  });
+
   it('reports an upload refusal in the widget, rolls the provisional book back, and stays empty', async () => {
     state.syncImportedBook.mockResolvedValueOnce({ ok: false, error: 'book_limit_reached' });
     render(<BooksWidget />);

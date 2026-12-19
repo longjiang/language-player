@@ -3,7 +3,8 @@ import { EBOOK_SYNC_MAX_BYTES, createBookImports, type BookImport } from '@langp
 import { useState, useCallback, useRef, useEffect } from 'react';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
-import { md5 } from '@langplayer/utils';
+import { File } from 'expo-file-system';
+import { isAltBookFileName, md5, normalizeBookImport } from '@langplayer/utils';
 import {
   openEpubBook,
   inspectEpubBook,
@@ -632,9 +633,10 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
         let stagingPath: string | null = null;
         try {
           const isZipName = /\.(epub\.)?zip$/i.test(asset.name);
+          const isAlt = isAltBookFileName(asset.name);
           let displayName = isZipName
             ? `${asset.name.replace(/\.epub\.zip$/i, '').replace(/\.zip$/i, '')}.epub`
-            : asset.name;
+            : isAlt ? asset.name.replace(/\.[^.]+$/, '.epub') : asset.name;
           // Reserve a fresh path even for same-named books. Dedupe by
           // content below, without overwriting a pre-existing library copy.
           let id = bookHandleFor(displayName);
@@ -663,7 +665,18 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
             await FileSystem.copyAsync({ from: asset.uri, to: staging });
           }
 
-          if (isZipName) {
+          if (isAlt) {
+            if (assetInfo.isDirectory) throw new Error('Unsupported ebook directory');
+            const file = new File(staging);
+            const converted = await normalizeBookImport(await file.arrayBuffer(), asset.name);
+            if (converted.data.byteLength > EBOOK_SYNC_MAX_BYTES) {
+              oversized.push(asset.name);
+              card.finish();
+              await FileSystem.deleteAsync(staging, { idempotent: true }).catch(() => {});
+              continue;
+            }
+            file.write(new Uint8Array(converted.data));
+          } else if (isZipName) {
             const unwrappedName = await unwrapEpubZipFile(staging, asset.name, staging);
             if (!unwrappedName) {
               throw new Error('Not an EPUB zip');

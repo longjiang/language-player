@@ -7,7 +7,7 @@ import {
 } from 'lucide-react-native';
 import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
-import { baseCode } from '@langplayer/utils';
+import { baseCode, BOOK_IMPORT_FORMATS } from '@langplayer/utils';
 import { bookShelfRows, importStatus, type BookImport, type ShelfItem } from '@langplayer/shared';
 import { ICON_MUTED, ICON_DESTRUCTIVE, ICON_PRIMARY } from '@/lib/theme-colors';
 import { Button, buttonTextClass } from '@/components/ui/button';
@@ -670,14 +670,14 @@ function AddBookTile({
       className="items-center justify-center rounded-md border-2 border-dashed border-muted-foreground/30 p-3 active:bg-muted"
       style={{ width, aspectRatio: 2 / 3 }}
       accessibilityRole="button"
-      accessibilityLabel={`${t('action.browse')}, EPUB, PDF`}
+      accessibilityLabel={`${t('action.browse')}, ${BOOK_IMPORT_FORMATS.join(', ')}`}
     >
       <Upload size={24} color={ICON_MUTED} style={{ opacity: 0.5 }} />
       <Text className="my-3 text-center text-xs leading-snug text-muted-foreground">
         {t('msg.add_book')}
       </Text>
       <View className="flex-row flex-wrap justify-center gap-1">
-        {['EPUB', 'PDF'].map(format => (
+        {BOOK_IMPORT_FORMATS.map(format => (
           <Text key={format} className="rounded-md border border-border bg-muted px-1.5 py-0.5 text-[11px] font-medium text-foreground">
             {format}
           </Text>

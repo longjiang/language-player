@@ -38,6 +38,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { AiExplanation } from '@/components/ai-explanation';
 import {
   READER_ASK_AI_EPUB_PRESETS,
+  normalizeBookImport,
   type ReaderAiContent,
 } from '@langplayer/utils';
 import { Button } from '@/components/ui/button';
@@ -472,12 +473,13 @@ export default function EpubPage() {
           rejectSize(fileSize);
           continue;
         }
-        const file = await source.read();
-        if (!file) {
+        const raw = await source.read();
+        if (!raw) {
           failed.push({ fileName, fileSize, reasonKey: 'msg.epub_not_supported' });
           card.finish();
           continue;
         }
+        const file = await normalizeBookImport(raw.data, raw.fileName);
         if (file.data.byteLength > EBOOK_SYNC_MAX_BYTES) {
           rejectSize(file.data.byteLength);
           continue;

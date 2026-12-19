@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useCallback, useId } from 'react';
+import { BOOK_IMPORT_FORMATS } from '@langplayer/utils';
 import { useT } from '@/hooks/use-t';
 import { logwarn } from '@/lib/logger';
 import { Button } from '@/components/ui/button';
@@ -76,7 +77,7 @@ export function EpubUpload({
 }: EpubUploadProps) {
   const t = useT();
   const formatsId = useId();
-  const formats = ['EPUB', 'PDF', 'FB2', 'MOBI', 'AZW3'];
+  const formats = BOOK_IMPORT_FORMATS;
   const formatLabels = (
     <div id={formatsId} dir="ltr" className="mx-auto flex max-w-40 flex-wrap justify-center gap-1.5">
       {formats.map(format => (

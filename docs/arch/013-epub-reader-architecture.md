@@ -766,7 +766,9 @@ the canonical libmobi algorithm; HUFF/CDIC-compressed and encrypted books are
 rejected) into a normalized `{ title, toc, xhtml }`, then packs a minimal
 valid EPUB 3 zip (`buildMinimalEpub`) so both apps' existing book models
 (epubjs web / JSZip mobile) handle spine, pagination, search, and position
-persistence unchanged. TOC extraction is best-effort for MOBI (guide/toc page
+persistence unchanged. New imports on both platforms hash and upload the
+reproducible EPUB, not the original bytes (SPEC-130). TOC extraction is
+best-effort for MOBI (guide/toc page
 links, falling back to headings).
 
 ### Paginated reader UX changes

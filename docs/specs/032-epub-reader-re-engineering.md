@@ -239,7 +239,7 @@ per archive. It does not provide bulk import from ZIP files.
 
 **Format labels.** Show the formats each importer can read before the user
 selects a file. The web drop zone lists EPUB, PDF, FB2, MOBI and AZW3 under
-a generic book prompt. The native document picker tile lists EPUB and PDF.
+a generic book prompt. The native document picker tile lists the same five formats. See SPEC-130 for client conversion and sync.
 Both surfaces describe ZIP-wrapped books as EPUB and omit ZIP from the
 visible labels and screen reader descriptions.
 

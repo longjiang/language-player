@@ -41,7 +41,6 @@ import {
 } from '@/lib/epub-progress-merge';
 import { withTimeout } from '@/lib/async-utils';
 import { repairBookNames } from '@/lib/epub-name-repair';
-import { convertAltBookFormat, buildMinimalEpub } from '@langplayer/utils';
 import { epubLog, epubWarn, epubErr, epubStorageErr } from '@/lib/epub-log';
 
 /** How a stored book failed to read: irrecoverable (`unreadable`) or a read
@@ -751,17 +750,6 @@ export function useEpub(): UseEpubReturn {
       clearUnreadable(id);
       await refreshBooks();
       return { id, existing: false };
-    }
-    // Epub-like formats (.fb2/.mobi/.azw3) → convert to a minimal EPUB and
-    // store the result; the shelf keeps the original file name.
-    const alt = convertAltBookFormat(data, fName);
-    if (alt) {
-      epubLog(`alt format "${fName}" → ${alt.toc.length} TOC entries, ${alt.xhtml.length} chars`);
-      const epubData = await buildMinimalEpub(alt);
-      const parsed = await parseAndStore(epubData, fName, importLanguage, { skipExisting: true });
-      if (!parsed) return null;
-      await refreshBooks();
-      return { id: parsed.id, title: parsed.b?.title, existing: parsed.existing };
     }
     const parsed = await parseAndStore(data, fName, importLanguage, { skipExisting: true });
     if (!parsed) return null;
