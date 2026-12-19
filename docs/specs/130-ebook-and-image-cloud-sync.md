@@ -119,6 +119,23 @@ means an older server, so clients skip uploads. Clients request a signed URL fro
 `GET /files/<fileId>/url`. A preview never changes availability or reading progress.
 Show the cloud icon if the cover cannot load. A failed preview never fails a book import.
 
+**Native shelf memory budget.** Keep the complete, filterable shelf in metadata,
+but render cover tiles through a windowed grid. Request signed previews only
+for tiles visible in the viewport. Reuse each signed URL briefly within
+the shelf instance so scrolling back does not repeatedly decode the same cover
+under newly signed URLs. Decode to tile size on Android. Do
+not mount the entire shelf or increase the native heap to compensate. Preserve
+the order of imports, local books, online-only books and the Add tile, as well
+as the existing placeholders and availability controls. Web behaviour and the
+cover API are unchanged.
+
+Device check: on a Pixel 5a, the 75-book shelf previously hit the 256 MiB
+Dalvik heap limit during load. The windowed, visible-only design loaded
+the same library, scrolled to the Add tile, and returned to the first books
+without a process exit or new allocation warnings in that run. The app
+still used substantial memory; this check is not a guarantee for larger
+libraries or prolonged use.
+
 ### Registry entries (Flask, `utils_user_files.py`)
 
 ```python

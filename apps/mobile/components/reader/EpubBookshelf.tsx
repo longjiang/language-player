@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Image, ScrollView, Alert, ActivityIndicator, Platform, TextInput } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, Image, FlatList, Alert, ActivityIndicator, Platform, TextInput, type ViewToken } from 'react-native';
 import { MenuView } from '@/components/ui/menu-view';
 import { Pressable } from '@/components/ui/pressable';
 import {
@@ -14,15 +14,18 @@ import { Button, buttonTextClass } from '@/components/ui/button';
 import type { EpubSummary } from '@/lib/epub-store';
 import { bookCoverUrl } from '@/lib/shelf-sync';
 
-function CoverPreview({ fileId }: { fileId: string }) {
+function CoverPreview({ fileId, getCover }: {
+  fileId: string;
+  getCover: (fileId: string) => Promise<string>;
+}) {
   const [uri, setUri] = useState<string>();
   useEffect(() => {
     let active = true;
-    void bookCoverUrl(fileId).then(url => { if (active) setUri(url); }, () => {});
+    void getCover(fileId).then(url => { if (active) setUri(url); }, () => {});
     return () => { active = false; };
-  }, [fileId]);
+  }, [fileId, getCover]);
   return uri ? (
-    <Image source={{ uri }} className="absolute inset-0 h-full w-full" resizeMode="cover" onError={() => setUri(undefined)} />
+    <Image source={{ uri }} className="absolute inset-0 h-full w-full" resizeMode="cover" resizeMethod="resize" onError={() => setUri(undefined)} />
   ) : null;
 }
 
@@ -83,6 +86,12 @@ interface EpubBookshelfProps {
   downloadingSha?: string | null;
 }
 
+type LocalShelfRow = ReturnType<typeof bookShelfRows<EpubBookshelfProps['books'][number]>>[number];
+type ShelfGridItem =
+  | { key: string; type: 'local'; row: LocalShelfRow }
+  | { key: string; type: 'remote'; item: ShelfItem }
+  | { key: string; type: 'add' };
+
 /**
  * Per-book EPUB bookshelf (SPEC-049 §9.2/9.3): cover tiles with reading
  * progress, a native "…" action menu (iOS UIMenu / Android PopupMenu via
@@ -126,6 +135,33 @@ export function EpubBookshelf({
   /** Bookshelf name filter — case-insensitive match on the file name. */
   const [filter, setFilter] = useState('');
 
+  const [visibleKeys, setVisibleKeys] = useState<ReadonlySet<string>>(new Set());
+  const coverUrls = useMemo(() => new Map<string, { until: number; url: Promise<string> }>(), [l2Code]);
+  const getCover = useCallback((fileId: string) => {
+    const now = Date.now();
+    const cached = coverUrls.get(fileId);
+    if (cached && cached.until > now) return cached.url;
+    if (coverUrls.size >= 80) {
+      const first = coverUrls.keys().next().value;
+      if (first !== undefined) coverUrls.delete(first);
+    }
+    const url = bookCoverUrl(fileId).catch(error => {
+      if (coverUrls.get(fileId)?.url === url) coverUrls.delete(fileId);
+      throw error;
+    });
+    // Signed URLs normally live five minutes. Reuse briefly for a stable
+    // native image cache key, but never put the URLs in persistent storage.
+    coverUrls.set(fileId, { until: now + 60_000, url });
+    return url;
+  }, [coverUrls]);
+  const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: ViewToken<ShelfGridItem>[] }) => {
+    const keys = new Set(viewableItems.map(({ item }) => item.key));
+    setVisibleKeys(previous =>
+      previous.size === keys.size && [...keys].every(key => previous.has(key)) ? previous : keys,
+    );
+  }).current;
+  const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 10 }).current;
+
   // iOS SF Symbol for a menu item; Android's PopupMenu renders text-only, so
   // no image is passed there. `imageColor` is REQUIRED on New-Architecture
   // builds running iOS 26+ (see ChannelActionsMenu) — the remove action uses
@@ -136,13 +172,13 @@ export function EpubBookshelf({
   const gap = 16;
   const cardWidth = Math.floor((windowWidth - 32 - gap * (columns - 1)) / columns);
 
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<FlatList<ShelfGridItem>>(null);
   const latestSelection = importing.at(-1)?.id;
   const lastSelection = useRef(0);
   useEffect(() => {
     if (!latestSelection || latestSelection <= lastSelection.current) return;
     lastSelection.current = latestSelection;
-    scroll.current?.scrollTo({ y: 0, animated: false });
+    scroll.current?.scrollToOffset({ offset: 0, animated: false });
   }, [latestSelection]);
 
   const activeHashes = new Set(importing.map(item => item.sha256));
@@ -227,8 +263,291 @@ export function EpubBookshelf({
     );
   };
 
-  return (
-    <ScrollView ref={scroll} className="flex-1 bg-background" contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 20 }}>
+  const noResults = !importing.length && q.length > 0 && !filteredBooks.length && !filteredRemote.length;
+  const grid: ShelfGridItem[] = showEmptyState || showNoLanguage || noResults ? [] : [
+    ...bookShelfRows(filteredBooks, importing).map((row): ShelfGridItem => ({
+      type: 'local',
+      key: 'item' in row ? `import-${row.item.id}` : `local-${row.book.id}`,
+      row,
+    })),
+    ...filteredRemote.map((item): ShelfGridItem => ({ type: 'remote', key: `remote-${item.sha256}`, item })),
+    { type: 'add', key: 'add' },
+  ];
+
+  const renderLocal = (row: LocalShelfRow) => {
+    if ('item' in row) {
+      const { item } = row;
+      return <ImportingBookCard key={`import-${item.id}`} width={cardWidth} item={item} />;
+    }
+    const { book } = row;
+    const showCover = visibleKeys.has(`local-${book.id}`);
+    const pct = book.totalChars > 0
+      ? Math.min(100, Math.round((book.readChars / book.totalChars) * 100))
+      : null;
+    // Availability is keyed by the SHA-256 (the shelf key), which a
+    // local book carries as `bookId` — not by its local handle.
+    const sha256 = book.bookId ?? '';
+    const failed = failedUploads?.has(book.id) && !isOnShelf?.(sha256);
+    const availableOffline = sha256 ? isOffline?.(sha256) ?? false : false;
+    const onShelf = sha256 ? isOnShelf?.(sha256) ?? false : false;
+    return (
+      <View key={book.id} style={{ width: cardWidth }}>
+        <Pressable
+          onPress={() => { if (openingId === null) onOpenBook(book.id); }}
+          className={`rounded-lg p-2 active:bg-muted ${openingId !== null ? 'opacity-70' : ''}`}
+        >
+          {/* Cover. A book whose stored file can no longer be read is
+              badged (warning icon + destructive tint) and never shows a
+              cover: the file it came from is gone. */}
+          <View
+            className={`relative w-full overflow-hidden rounded-md border bg-muted ${book.unavailable ? 'border-destructive/40 bg-destructive/5' : 'border-border'}`}
+            style={{ aspectRatio: 2 / 3 }}
+          >
+            {book.unavailable ? (
+              <View className="h-full w-full items-center justify-center">
+                <TriangleAlert size={32} color={ICON_DESTRUCTIVE} />
+              </View>
+            ) : showCover && book.coverUrl && !coverFailedIds.has(book.id) ? (
+              <Image
+                source={{ uri: book.coverUrl }}
+                className="h-full w-full"
+                resizeMode="cover" resizeMethod="resize"
+                onError={() =>
+                  setCoverFailedIds((prev) => {
+                    const next = new Set(prev);
+                    next.add(book.id);
+                    return next;
+                  })
+                }
+              />
+            ) : (
+              <View className="h-full w-full items-center justify-center">
+                <BookOpen size={32} color={ICON_MUTED} style={{ opacity: 0.5 }} />
+              </View>
+            )}
+            {showCover && !book.unavailable && (!book.coverUrl || coverFailedIds.has(book.id)) && book.coverFileId && (
+              <CoverPreview key={book.coverFileId} fileId={book.coverFileId} getCover={getCover} />
+            )}
+            {openingId === book.id && (
+              <View className="absolute inset-0 items-center justify-center bg-background/60">
+                <ActivityIndicator size="small" color={ICON_MUTED} />
+              </View>
+            )}
+            {/* Available offline on this device (SPEC-130). Device
+                state, not the account's: another device may not hold
+                the copy. */}
+            {availableOffline && (
+              <View
+                className="absolute bottom-1 right-1 h-5 w-5 items-center justify-center rounded-full bg-background/90"
+                accessibilityLabel={t('msg.available_offline')}
+              >
+                <Check size={12} color={ICON_PRIMARY} strokeWidth={3} />
+              </View>
+            )}
+          </View>
+
+          {/* Title row — right padding keeps the truncated title
+              clear of the "…" button, which floats above as a
+              sibling of the opening Pressable (see below). */}
+          <View className="mt-2 flex-row items-center">
+            <Text
+              className={`min-w-0 flex-1 pr-7 text-sm font-medium ${book.unavailable ? 'text-destructive' : 'text-foreground'}`}
+              numberOfLines={2}
+            >
+              {book.fileName ? book.fileName.replace(/\.(epub|pdf)$/i, '') : t('msg.epub_unreadable_book')}
+            </Text>
+          </View>
+
+          {book.unavailable ? (
+            <Text className="mt-1 text-xs text-destructive" numberOfLines={2}>
+              {t('msg.epub_file_unreadable')}
+            </Text>
+          ) : !failed && pct !== null && (
+            <View className="mt-2 w-full">
+              <Text className="mb-1 text-xs text-muted-foreground">
+                {t('msg.epub_progress', { pct })}
+              </Text>
+              <View className="h-1 w-full overflow-hidden rounded-full bg-muted">
+                <View className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+              </View>
+            </View>
+          )}
+        </Pressable>
+
+        {failed && !book.unavailable && (
+          <Pressable onPress={() => onRetryUpload?.(book.id)} accessibilityRole="button" className="px-2 pb-2">
+            <Text className="text-xs text-destructive">{t('msg.sync_failed')}</Text>
+            <Text className="text-xs text-primary">{t('action.retry')}</Text>
+          </Pressable>
+        )}
+        {/* "…" action menu — native UIMenu (iOS) / PopupMenu
+            (Android) via MenuView (same pattern as ChannelActionsMenu).
+            Rendered OUTSIDE the opening Pressable, as an absolutely
+            positioned sibling over the title row, so a tap on the
+            menu can never bubble to the book-open handler. */}
+        <View
+          className="absolute z-10"
+          style={{ right: 8, top: 16 + (cardWidth - 16) * 1.5 }}
+        >
+          <MenuView
+            onPressAction={({ nativeEvent }) => {
+              if (nativeEvent.event === 'availability') {
+                // Exactly ONE availability entry: a book that is on
+                // the account's shelf and held here can be made
+                // online-only, one that is on the shelf but not held
+                // here can be made available offline. A local-only
+                // book gets no entry at all — "make online only"
+                // there would delete its only copy.
+                onToggleAvailability?.({
+                  sha256,
+                  availableOffline,
+                  localBookId: book.id,
+                });
+              } else if (nativeEvent.event === 'remove') {
+                confirmRemove(book);
+              }
+            }}
+            actions={[
+              ...(onShelf
+                ? [{
+                    id: 'availability',
+                    title: availableOffline
+                      ? t('action.make_online_only')
+                      : t('action.make_available_offline'),
+                    image: sf(availableOffline ? 'cloud' : 'icloud.and.arrow.down'),
+                    imageColor: ICON_MUTED,
+                  }]
+                : []),
+              {
+                id: 'remove',
+                title: t('action.remove'),
+                attributes: { destructive: true },
+                image: sf('trash'),
+                imageColor: ICON_DESTRUCTIVE,
+              },
+            ]}
+          >
+            <Pressable
+              className="rounded p-1 active:bg-muted"
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={t('action.more')}
+            >
+              <MoreVertical size={14} color={ICON_MUTED} />
+            </Pressable>
+          </MenuView>
+        </View>
+      </View>
+    );
+  };
+
+  const renderRemote = (item: ShelfItem) => {
+    const progress = downloadProgress?.[item.sha256];
+    const busy = downloadingSha === item.sha256;
+    const showCover = visibleKeys.has(`remote-${item.sha256}`);
+    return (
+      <View key={`remote-${item.sha256}`} style={{ width: cardWidth }}>
+        <Pressable
+          onPress={() => {
+            // Opening is the card tap's job; a download in flight must
+            // not start a second one.
+            if (busy || openingId !== null) return;
+            onOpenRemote?.(item);
+          }}
+          disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel={item.title || item.sha256.slice(0, 8)}
+          className="rounded-lg p-2 active:bg-muted"
+        >
+          <View
+            className="relative w-full overflow-hidden rounded-md border border-border bg-muted"
+            style={{ aspectRatio: 2 / 3 }}
+          >
+            <View className="h-full w-full items-center justify-center">
+              <CloudDownload size={32} color={ICON_MUTED} style={{ opacity: 0.5 }} />
+            </View>
+            {showCover && item.coverFileId && <CoverPreview key={item.coverFileId} fileId={item.coverFileId} getCover={getCover} />}
+            {busy && (
+              <View className="absolute inset-0 items-center justify-center bg-background/60">
+                <ActivityIndicator size="small" color={ICON_MUTED} />
+              </View>
+            )}
+          </View>
+
+          <View className="mt-2 flex-row items-center">
+            <Text
+              className="min-w-0 flex-1 pr-7 text-sm font-medium text-foreground"
+              numberOfLines={2}
+            >
+              {item.title || item.sha256.slice(0, 8)}
+            </Text>
+          </View>
+
+          {busy && progress !== undefined ? (
+            <View className="mt-2 w-full">
+              <Text className="mb-1 text-xs text-muted-foreground">
+                {t('msg.downloading', { pct: Math.round(progress * 100) })}
+              </Text>
+              <View className="h-1 w-full overflow-hidden rounded-full bg-muted">
+                <View
+                  className="h-full rounded-full bg-primary"
+                  style={{ width: `${Math.round(progress * 100)}%` }}
+                />
+              </View>
+            </View>
+          ) : (
+            <Text className="mt-1 text-xs text-muted-foreground">{t('msg.online_only')}</Text>
+          )}
+        </Pressable>
+
+        <View
+          className="absolute z-10"
+          style={{ right: 8, top: 16 + (cardWidth - 16) * 1.5 }}
+        >
+          <MenuView
+            onPressAction={({ nativeEvent }) => {
+              if (nativeEvent.event === 'availability') {
+                onToggleAvailability?.({
+                  sha256: item.sha256,
+                  availableOffline: false,
+                  localBookId: '',
+                });
+              } else if (nativeEvent.event === 'remove') {
+                confirmRemoveRemote(item);
+              }
+            }}
+            actions={[
+              {
+                id: 'availability',
+                title: t('action.make_available_offline'),
+                image: sf('icloud.and.arrow.down'),
+                imageColor: ICON_MUTED,
+              },
+              {
+                id: 'remove',
+                title: t('action.remove'),
+                attributes: { destructive: true },
+                image: sf('trash'),
+                imageColor: ICON_DESTRUCTIVE,
+              },
+            ]}
+          >
+            <Pressable
+              className="rounded p-1 active:bg-muted"
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={t('action.more')}
+            >
+              <MoreVertical size={14} color={ICON_MUTED} />
+            </Pressable>
+          </MenuView>
+        </View>
+      </View>
+    );
+  };
+
+  const header = (
+    <>
       {error ? (
         <View className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3">
           <Text className="text-sm text-destructive">{error}</Text>
@@ -298,290 +617,40 @@ export function EpubBookshelf({
               </Button>
             </View>
           )}
-
-          {!importing.length && q && filteredBooks.length === 0 && filteredRemote.length === 0 ? (
+          {noResults ? (
             <Text className="py-8 text-center text-sm text-muted-foreground">{t('msg.no_results')}</Text>
-          ) : (
-          <View className="flex-row flex-wrap" style={{ gap }}>
-            {bookShelfRows(filteredBooks, importing).map(row => {
-              if ('item' in row) {
-                const { item } = row;
-                return <ImportingBookCard key={`import-${item.id}`} width={cardWidth} item={item} />;
-              }
-              const { book } = row;
-              const pct = book.totalChars > 0
-                ? Math.min(100, Math.round((book.readChars / book.totalChars) * 100))
-                : null;
-              // Availability is keyed by the SHA-256 (the shelf key), which a
-              // local book carries as `bookId` — not by its local handle.
-              const sha256 = book.bookId ?? '';
-              const failed = failedUploads?.has(book.id) && !isOnShelf?.(sha256);
-              const availableOffline = sha256 ? isOffline?.(sha256) ?? false : false;
-              const onShelf = sha256 ? isOnShelf?.(sha256) ?? false : false;
-              return (
-                <View key={book.id} style={{ width: cardWidth }}>
-                  <Pressable
-                    onPress={() => { if (openingId === null) onOpenBook(book.id); }}
-                    className={`rounded-lg p-2 active:bg-muted ${openingId !== null ? 'opacity-70' : ''}`}
-                  >
-                    {/* Cover. A book whose stored file can no longer be read is
-                        badged (warning icon + destructive tint) and never shows a
-                        cover: the file it came from is gone. */}
-                    <View
-                      className={`relative w-full overflow-hidden rounded-md border bg-muted ${book.unavailable ? 'border-destructive/40 bg-destructive/5' : 'border-border'}`}
-                      style={{ aspectRatio: 2 / 3 }}
-                    >
-                      {book.unavailable ? (
-                        <View className="h-full w-full items-center justify-center">
-                          <TriangleAlert size={32} color={ICON_DESTRUCTIVE} />
-                        </View>
-                      ) : book.coverUrl && !coverFailedIds.has(book.id) ? (
-                        <Image
-                          source={{ uri: book.coverUrl }}
-                          className="h-full w-full"
-                          resizeMode="cover"
-                          onError={() =>
-                            setCoverFailedIds((prev) => {
-                              const next = new Set(prev);
-                              next.add(book.id);
-                              return next;
-                            })
-                          }
-                        />
-                      ) : (
-                        <View className="h-full w-full items-center justify-center">
-                          <BookOpen size={32} color={ICON_MUTED} style={{ opacity: 0.5 }} />
-                        </View>
-                      )}
-                      {!book.unavailable && (!book.coverUrl || coverFailedIds.has(book.id)) && book.coverFileId && (
-                        <CoverPreview key={book.coverFileId} fileId={book.coverFileId} />
-                      )}
-                      {openingId === book.id && (
-                        <View className="absolute inset-0 items-center justify-center bg-background/60">
-                          <ActivityIndicator size="small" color={ICON_MUTED} />
-                        </View>
-                      )}
-                      {/* Available offline on this device (SPEC-130). Device
-                          state, not the account's: another device may not hold
-                          the copy. */}
-                      {availableOffline && (
-                        <View
-                          className="absolute bottom-1 right-1 h-5 w-5 items-center justify-center rounded-full bg-background/90"
-                          accessibilityLabel={t('msg.available_offline')}
-                        >
-                          <Check size={12} color={ICON_PRIMARY} strokeWidth={3} />
-                        </View>
-                      )}
-                    </View>
-
-                    {/* Title row — right padding keeps the truncated title
-                        clear of the "…" button, which floats above as a
-                        sibling of the opening Pressable (see below). */}
-                    <View className="mt-2 flex-row items-center">
-                      <Text
-                        className={`min-w-0 flex-1 pr-7 text-sm font-medium ${book.unavailable ? 'text-destructive' : 'text-foreground'}`}
-                        numberOfLines={2}
-                      >
-                        {book.fileName ? book.fileName.replace(/\.(epub|pdf)$/i, '') : t('msg.epub_unreadable_book')}
-                      </Text>
-                    </View>
-
-                    {book.unavailable ? (
-                      <Text className="mt-1 text-xs text-destructive" numberOfLines={2}>
-                        {t('msg.epub_file_unreadable')}
-                      </Text>
-                    ) : !failed && pct !== null && (
-                      <View className="mt-2 w-full">
-                        <Text className="mb-1 text-xs text-muted-foreground">
-                          {t('msg.epub_progress', { pct })}
-                        </Text>
-                        <View className="h-1 w-full overflow-hidden rounded-full bg-muted">
-                          <View className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
-                        </View>
-                      </View>
-                    )}
-                  </Pressable>
-
-                  {failed && !book.unavailable && (
-                    <Pressable onPress={() => onRetryUpload?.(book.id)} accessibilityRole="button" className="px-2 pb-2">
-                      <Text className="text-xs text-destructive">{t('msg.sync_failed')}</Text>
-                      <Text className="text-xs text-primary">{t('action.retry')}</Text>
-                    </Pressable>
-                  )}
-                  {/* "…" action menu — native UIMenu (iOS) / PopupMenu
-                      (Android) via MenuView (same pattern as ChannelActionsMenu).
-                      Rendered OUTSIDE the opening Pressable, as an absolutely
-                      positioned sibling over the title row, so a tap on the
-                      menu can never bubble to the book-open handler. */}
-                  <View
-                    className="absolute z-10"
-                    style={{ right: 8, top: 16 + (cardWidth - 16) * 1.5 }}
-                  >
-                    <MenuView
-                      onPressAction={({ nativeEvent }) => {
-                        if (nativeEvent.event === 'availability') {
-                          // Exactly ONE availability entry: a book that is on
-                          // the account's shelf and held here can be made
-                          // online-only, one that is on the shelf but not held
-                          // here can be made available offline. A local-only
-                          // book gets no entry at all — "make online only"
-                          // there would delete its only copy.
-                          onToggleAvailability?.({
-                            sha256,
-                            availableOffline,
-                            localBookId: book.id,
-                          });
-                        } else if (nativeEvent.event === 'remove') {
-                          confirmRemove(book);
-                        }
-                      }}
-                      actions={[
-                        ...(onShelf
-                          ? [{
-                              id: 'availability',
-                              title: availableOffline
-                                ? t('action.make_online_only')
-                                : t('action.make_available_offline'),
-                              image: sf(availableOffline ? 'cloud' : 'icloud.and.arrow.down'),
-                              imageColor: ICON_MUTED,
-                            }]
-                          : []),
-                        {
-                          id: 'remove',
-                          title: t('action.remove'),
-                          attributes: { destructive: true },
-                          image: sf('trash'),
-                          imageColor: ICON_DESTRUCTIVE,
-                        },
-                      ]}
-                    >
-                      <Pressable
-                        className="rounded p-1 active:bg-muted"
-                        hitSlop={8}
-                        accessibilityRole="button"
-                        accessibilityLabel={t('action.more')}
-                      >
-                        <MoreVertical size={14} color={ICON_MUTED} />
-                      </Pressable>
-                    </MenuView>
-                  </View>
-                </View>
-              );
-            })}
-
-            {/* Online-only books on this account's shelf (SPEC-130). They are
-                listed with no bytes on this device; a tap downloads and opens. */}
-            {filteredRemote.map((item) => {
-              const progress = downloadProgress?.[item.sha256];
-              const busy = downloadingSha === item.sha256;
-              return (
-                <View key={`remote-${item.sha256}`} style={{ width: cardWidth }}>
-                  <Pressable
-                    onPress={() => {
-                      // Opening is the card tap's job; a download in flight must
-                      // not start a second one.
-                      if (busy || openingId !== null) return;
-                      onOpenRemote?.(item);
-                    }}
-                    disabled={busy}
-                    accessibilityRole="button"
-                    accessibilityLabel={item.title || item.sha256.slice(0, 8)}
-                    className="rounded-lg p-2 active:bg-muted"
-                  >
-                    <View
-                      className="relative w-full overflow-hidden rounded-md border border-border bg-muted"
-                      style={{ aspectRatio: 2 / 3 }}
-                    >
-                      <View className="h-full w-full items-center justify-center">
-                        <CloudDownload size={32} color={ICON_MUTED} style={{ opacity: 0.5 }} />
-                      </View>
-                      {item.coverFileId && <CoverPreview key={item.coverFileId} fileId={item.coverFileId} />}
-                      {busy && (
-                        <View className="absolute inset-0 items-center justify-center bg-background/60">
-                          <ActivityIndicator size="small" color={ICON_MUTED} />
-                        </View>
-                      )}
-                    </View>
-
-                    <View className="mt-2 flex-row items-center">
-                      <Text
-                        className="min-w-0 flex-1 pr-7 text-sm font-medium text-foreground"
-                        numberOfLines={2}
-                      >
-                        {item.title || item.sha256.slice(0, 8)}
-                      </Text>
-                    </View>
-
-                    {busy && progress !== undefined ? (
-                      <View className="mt-2 w-full">
-                        <Text className="mb-1 text-xs text-muted-foreground">
-                          {t('msg.downloading', { pct: Math.round(progress * 100) })}
-                        </Text>
-                        <View className="h-1 w-full overflow-hidden rounded-full bg-muted">
-                          <View
-                            className="h-full rounded-full bg-primary"
-                            style={{ width: `${Math.round(progress * 100)}%` }}
-                          />
-                        </View>
-                      </View>
-                    ) : (
-                      <Text className="mt-1 text-xs text-muted-foreground">{t('msg.online_only')}</Text>
-                    )}
-                  </Pressable>
-
-                  <View
-                    className="absolute z-10"
-                    style={{ right: 8, top: 16 + (cardWidth - 16) * 1.5 }}
-                  >
-                    <MenuView
-                      onPressAction={({ nativeEvent }) => {
-                        if (nativeEvent.event === 'availability') {
-                          onToggleAvailability?.({
-                            sha256: item.sha256,
-                            availableOffline: false,
-                            localBookId: '',
-                          });
-                        } else if (nativeEvent.event === 'remove') {
-                          confirmRemoveRemote(item);
-                        }
-                      }}
-                      actions={[
-                        {
-                          id: 'availability',
-                          title: t('action.make_available_offline'),
-                          image: sf('icloud.and.arrow.down'),
-                          imageColor: ICON_MUTED,
-                        },
-                        {
-                          id: 'remove',
-                          title: t('action.remove'),
-                          attributes: { destructive: true },
-                          image: sf('trash'),
-                          imageColor: ICON_DESTRUCTIVE,
-                        },
-                      ]}
-                    >
-                      <Pressable
-                        className="rounded p-1 active:bg-muted"
-                        hitSlop={8}
-                        accessibilityRole="button"
-                        accessibilityLabel={t('action.more')}
-                      >
-                        <MoreVertical size={14} color={ICON_MUTED} />
-                      </Pressable>
-                    </MenuView>
-                  </View>
-                </View>
-              );
-            })}
-
-            {/* Add-a-book slot — dashed tile after the last book */}
-            <AddBookTile width={cardWidth} onPress={onAddBook} t={t} />
-          </View>
-          )}
+          ) : null}
         </>
       )}
-    </ScrollView>
+    </>
+  );
+
+  // Compressed JPEG size does not bound decoded memory. Virtualize the actual
+  // tile rows, so only covers near the viewport are requested and mounted.
+  return (
+    <FlatList
+      key={columns}
+      ref={scroll}
+      className="flex-1 bg-background"
+      contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 20 }}
+      data={grid}
+      keyExtractor={item => item.key}
+      numColumns={columns}
+      columnWrapperStyle={{ gap, marginBottom: gap }}
+      ListHeaderComponent={header}
+      keyboardShouldPersistTaps="handled"
+      extraData={visibleKeys}
+      onViewableItemsChanged={onViewableItemsChanged}
+      viewabilityConfig={viewabilityConfig}
+      initialNumToRender={2}
+      maxToRenderPerBatch={3}
+      windowSize={3}
+      renderItem={({ item }) => {
+        if (item.type === 'local') return renderLocal(item.row);
+        if (item.type === 'remote') return renderRemote(item.item);
+        return <AddBookTile width={cardWidth} onPress={onAddBook} t={t} />;
+      }}
+    />
   );
 }
 
@@ -618,7 +687,7 @@ function ImportingBookCard({ width, item }: { width: number; item: BookImport })
     <View style={{ width }} className="rounded-lg p-2">
       <View className="w-full items-center justify-center overflow-hidden rounded-md border border-border bg-muted opacity-50" style={{ aspectRatio: 2 / 3 }}>
         {item.coverUrl ? (
-          <Image source={{ uri: item.coverUrl }} className="h-full w-full" resizeMode="cover" />
+          <Image source={{ uri: item.coverUrl }} className="h-full w-full" resizeMode="cover" resizeMethod="resize" />
         ) : <BookOpen size={32} color={ICON_MUTED} />}
       </View>
       <Text className="mt-2 text-sm font-medium text-muted-foreground" numberOfLines={2}>{title}</Text>
