@@ -472,7 +472,16 @@ saved-word migration is involved.
 
 **Store record:** App Store Connect app ID `6520385296` · bundle ID
 `ca.zerotohero.go` · full build/QA/upload details in [SPEC-048 § 3](../specs/048-mobile-release-plan.md) ·
-**last upload:** 3.28.0 build 58 → App Store Connect / TestFlight, **internal
+**last upload:** 3.29.1 build 60 → App Store Connect / TestFlight, **internal
+only** (2026-12-19, tag `v3.29.1-b60`, commit `6e4e3ff24`). Apple processed it
+to `VALID`; `internalBuildState = IN_BETA_TESTING` and
+`externalBuildState = READY_FOR_BETA_SUBMISSION`. The en-CA and en-US tester notes
+were set and read back. Neither the external tester group nor App Store review
+was used. The archive had the production API URL and normal microphone usage,
+with no background audio mode. The previous cut, 3.29.0 build 59, was cancelled
+locally and was not uploaded to either store; the number was not reused.
+
+**previous upload:** 3.28.0 build 58 → App Store Connect / TestFlight, **internal
 testing only** (uploaded 2026-12-18 from `0219e3d8c` — dashboard, reader and
 saved-word polish since b57: compact Customize toolbar replacing the dashboard
 heading with Review prioritized, mobile header strip titles/controls aligned,
@@ -1338,7 +1347,14 @@ TestFlight metadata in § 4.3.1.
 
 **Store record:** Google Play app ID `4975392680448759197` · package
 `ca.zerotohero.go` · full runbook in [SPEC-067](../specs/067-google-play-release-runbook.md) ·
-**last upload:** 3.18.0 (versionCode 41) → Internal testing (2026-12-13,
+**last upload:** 3.29.1 (versionCode 60) → **Internal testing** (2026-12-19,
+tag `v3.29.1-b60`, commit `6e4e3ff24`). The signed AAB retained ordinary
+`RECORD_AUDIO` but had no foreground-service permissions or components
+(Bundletool checked the actual bundle). The Play API committed successfully
+without a foreground-service declaration, and an independent track readback
+confirmed build 60 as `completed`. No production changes were made.
+
+**previous upload:** 3.18.0 (versionCode 41) → Internal testing (2026-12-13,
 published from the console through the Brave MCP browser after the API again
 uploaded the bundle (`Uploaded bundle versionCode 41`) and failed at
 `edits:commit` with the foreground-service 403 — see § 5.5 — the console
