@@ -24,3 +24,11 @@ it('reports the entire selection before reading any file and isolates a failed r
   await expect(files[0]!.read()).rejects.toThrow('unreadable');
   await expect(files[1]!.read()).resolves.toMatchObject({ fileName: 'b.pdf', fileSize: 10 });
 });
+
+it('shows book formats without advertising ZIP wrappers on the shelf', () => {
+  const { getByText, queryByText } = render(<EpubUpload slot onFilesProcessed={vi.fn()} />);
+  expect(queryByText(/zip/i)).toBeNull();
+  for (const format of ['EPUB', 'PDF', 'FB2', 'MOBI', 'AZW3']) {
+    expect(getByText(format)).toBeTruthy();
+  }
+});

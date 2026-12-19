@@ -1309,7 +1309,7 @@
         "download_failed": "ダウンロード失敗 — タップして再試行",
         "download_offline_dict_prompt": "{language}のオフライン辞書をダウンロードしますか？インターネット接続がなくても単語を調べられるようになります。",
         "downloading": "ダウンロード中… {pct}%",
-        "drop_epub_here": "EPUBファイルをここにドロップするか、クリックして参照",
+        "drop_epub_here": "ここに本をドロップ",
         "drop_images_here": "画像ファイルをここにドロップするか、クリックして参照",
         "drop_media_here": "動画または音声ファイルをここにドロップ",
         "earlier": "以前",

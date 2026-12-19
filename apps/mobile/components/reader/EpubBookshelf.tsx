@@ -669,12 +669,20 @@ function AddBookTile({
       onPress={onPress}
       className="items-center justify-center rounded-md border-2 border-dashed border-muted-foreground/30 p-3 active:bg-muted"
       style={{ width, aspectRatio: 2 / 3 }}
-      accessibilityLabel={t('action.browse')}
+      accessibilityRole="button"
+      accessibilityLabel={`${t('action.browse')}, EPUB, PDF`}
     >
       <Upload size={24} color={ICON_MUTED} style={{ opacity: 0.5 }} />
       <Text className="my-3 text-center text-xs leading-snug text-muted-foreground">
         {t('msg.add_book')}
       </Text>
+      <View className="flex-row flex-wrap justify-center gap-1">
+        {['EPUB', 'PDF'].map(format => (
+          <Text key={format} className="rounded-md border border-border bg-muted px-1.5 py-0.5 text-[11px] font-medium text-foreground">
+            {format}
+          </Text>
+        ))}
+      </View>
     </Pressable>
   );
 }

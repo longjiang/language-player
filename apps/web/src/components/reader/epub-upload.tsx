@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useId } from 'react';
 import { useT } from '@/hooks/use-t';
 import { logwarn } from '@/lib/logger';
 import { Button } from '@/components/ui/button';
@@ -75,6 +75,17 @@ export function EpubUpload({
   dense = false,
 }: EpubUploadProps) {
   const t = useT();
+  const formatsId = useId();
+  const formats = ['EPUB', 'PDF', 'FB2', 'MOBI', 'AZW3'];
+  const formatLabels = (
+    <div id={formatsId} dir="ltr" className="mx-auto flex max-w-40 flex-wrap justify-center gap-1.5">
+      {formats.map(format => (
+        <span key={format} className="rounded-md border border-border bg-muted/60 px-1.5 py-0.5 text-[11px] font-medium tracking-wide text-foreground">
+          {format}
+        </span>
+      ))}
+    </div>
+  );
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
 
@@ -176,6 +187,7 @@ export function EpubUpload({
           role="button"
           tabIndex={0}
           aria-label={t('msg.drop_epub_here')}
+          aria-describedby={formatsId}
           onDrop={handleDrop}
           onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
           onDragLeave={() => setDragOver(false)}
@@ -194,7 +206,7 @@ export function EpubUpload({
         >
           <Upload aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground/60" />
           <p className="line-clamp-2 min-w-0 flex-1 text-start text-[11px] leading-snug text-muted-foreground">
-            {t('msg.drop_epub_here')}
+            <span id={formatsId} dir="ltr">{formats.join(' · ')}</span>
           </p>
           <Button
             variant="outline"
@@ -224,6 +236,7 @@ export function EpubUpload({
           role="button"
           tabIndex={0}
           aria-label={t('action.browse')}
+          aria-describedby={formatsId}
           onDrop={handleDrop}
           onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
           onDragLeave={() => setDragOver(false)}
@@ -235,15 +248,16 @@ export function EpubUpload({
             }
           }}
           className={`
-            flex aspect-[2/3] w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed p-3 text-center transition-all
+            flex aspect-[2/3] w-full cursor-pointer hover:border-primary/60 hover:bg-primary/5 flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed p-3 text-center transition-all
             focus:outline-none focus-visible:ring-2 focus-visible:ring-primary
             ${dragOver ? 'border-primary bg-primary/5' : 'border-muted-foreground/30'}
           `}
         >
-          <Upload className="h-6 w-6 text-muted-foreground/50" />
-          <p className="my-3 text-xs leading-snug text-muted-foreground">
+          <Upload aria-hidden="true" className="h-6 w-6 text-primary" />
+          <p className="text-sm font-semibold">
             {t('msg.drop_epub_here')}
           </p>
+          <div className="mt-1 mb-2 sm:mt-2 sm:mb-3">{formatLabels}</div>
           <Button
             variant="outline"
             size="sm"
@@ -283,6 +297,7 @@ export function EpubUpload({
         <p className="mb-2 text-sm text-muted-foreground">
           {t('msg.drop_epub_here')}
         </p>
+        <div className="mb-4">{formatLabels}</div>
         <Button
           variant="outline"
           size="sm"

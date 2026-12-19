@@ -1309,7 +1309,7 @@
         "download_failed": "İndirme başarısız — Yeniden denemek için dokunun",
         "download_offline_dict_prompt": "{language} için çevrimdışı sözlüğü indirilsin mi? Böylece internete bağlı olmadan sözcüklere bakabilirsiniz.",
         "downloading": "İndiriliyor… %{pct}",
-        "drop_epub_here": "EPUB dosyasını buraya bırakın veya göz atmak için tıklayın",
+        "drop_epub_here": "Kitapları buraya bırakın",
         "drop_images_here": "Görsel dosyalarını buraya bırakın veya göz atmak için tıklayın",
         "drop_media_here": "Buraya bir video veya ses dosyası bırakın",
         "earlier": "Daha önce",

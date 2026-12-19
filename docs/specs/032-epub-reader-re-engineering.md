@@ -230,10 +230,18 @@ imported before per-L2 tagging (no stored L2) remain visible in every language
 so they never silently disappear; re-importing them under the correct L2
 assigns that L2.
 
-**Zip-wrapped EPUBs**: imports accept `.epub.zip` / `.zip` archives that wrap
-an EPUB — either the archive is itself an EPUB, it contains a single inner
-`.epub`, or it contains an extracted EPUB folder. The wrapper is unwrapped
-before parsing.
+**ZIP compatibility for EPUB imports.** EPUB books use ZIP packaging. Some
+downloads arrive with a `.zip` or `.epub.zip` suffix, and some tools wrap
+the book in an extra archive. Accept either suffix when the archive is itself
+an EPUB, contains a single `.epub` file, or contains an extracted EPUB folder.
+Unwrap or repackage the book as needed before parsing. This supports one book
+per archive. It does not provide bulk import from ZIP files.
+
+**Format labels.** Show the formats each importer can read before the user
+selects a file. The web drop zone lists EPUB, PDF, FB2, MOBI and AZW3 under
+a generic book prompt. The native document picker tile lists EPUB and PDF.
+Both surfaces describe ZIP-wrapped books as EPUB and omit ZIP from the
+visible labels and screen reader descriptions.
 
 ### 7. Web reader UX changes
 

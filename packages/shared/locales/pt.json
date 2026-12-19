@@ -1309,7 +1309,7 @@
         "download_failed": "Falha no download — Toque para tentar novamente",
         "download_offline_dict_prompt": "Baixar o dicionário offline de {language}? Assim você poderá consultar palavras sem conexão com a internet.",
         "downloading": "Baixando… {pct}%",
-        "drop_epub_here": "Solte um arquivo EPUB aqui ou clique para procurar",
+        "drop_epub_here": "Solte os livros aqui",
         "drop_images_here": "Solte arquivos de imagem aqui ou clique para procurar",
         "drop_media_here": "Solte um arquivo de vídeo ou áudio aqui",
         "earlier": "Anterior",
