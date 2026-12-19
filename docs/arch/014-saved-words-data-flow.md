@@ -477,6 +477,12 @@ SavedWordsPage                  (apps/web/src/app/[l1]/[l2]/saved-words/page.tsx
 > Context playback](../specs/066-srs-review-page.md#context-playback-2026-09-xx).
 | **Bookmark** | Filled amber icon → calls `removeSavedWord(l2, word.id)` |
 
+Both compact and full dictionary cards show the saved context above the
+source and save controls. They use the latest saved occurrence when available,
+fall back to the legacy context field, and do not manufacture a sentence for
+words saved without one. The source playback behavior is the same in both
+card sizes.
+
 #### InlineDefinition — Lazy-Loaded Entry Fetch
 
 Each row's definition is fetched **only when the row approaches the viewport**:

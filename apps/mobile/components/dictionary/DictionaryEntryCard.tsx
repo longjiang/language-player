@@ -240,11 +240,12 @@ export function DictionaryEntryCard({
   const { head, alternate } = apply(entry.head, entry.alternate);
   const displayAlternate = getAlternateScript({ ...entry, head, alternate });
 
-  // ── Saved-word metadata — shown on the compact card when this entry is in
-  // the user's saved words (date + context sentence + context source + title).
+  // ── Shared saved-word metadata — date, source and sentence on both cards.
   // Mirrors the web DictionaryEntryCard's saved-metadata block. ──
   const savedRecord = (savedWords[l2Lang.code] ?? []).find((w) => w.id === entry.id);
-  const savedCtx = savedRecord?.context ? (savedRecord.context as unknown as SavedWordContext | undefined) : undefined;
+  const savedInstances = savedRecord?.instances;
+  const savedCtx = savedInstances?.[savedInstances.length - 1]?.context
+    ?? (savedRecord?.context as unknown as SavedWordContext | undefined);
   const saveDateStr = savedRecord?.date
     ? new Date(savedRecord.date).toLocaleDateString(l1Code ?? 'en')
     : savedRecord?.savedAt
@@ -350,6 +351,80 @@ export function DictionaryEntryCard({
     </View>
   );
 
+  const savedMetadata = (
+    <>
+      {/* Saved metadata — date · source type + title · context sentence (form highlighted) */}
+      {savedRecord && (
+        <View className="mt-2 gap-1" testID="dictionary-saved-context">
+          <View className="flex-row items-start gap-1">
+            <BookmarkCheck size={12} color={ICON_MUTED} style={{ marginTop: 2 }} />
+            {/* A playable video context gets a dedicated tappable source row
+                (a nested Pressable, so it captures the touch and never ALSO
+                triggers the card's own onPress navigation). The source icon
+                lives OUTSIDE the Text — Svg (lucide icon) cannot be a child
+                of an RN <Text> (crashes on Android, drops the icon on iOS). */}
+            {hasVideoSource && playbackVideo ? (
+              <Pressable
+                onPress={() => setContextPlaying(true)}
+                accessibilityRole="button"
+                accessibilityLabel={t('action.watch')}
+                className="min-w-0 flex-1 flex-row items-center gap-1"
+              >
+                <Play size={15} color={ICON_PRIMARY} fill={ICON_PRIMARY} />
+                {sourceLabel && (
+                  <Text className="shrink text-xs text-muted-foreground" numberOfLines={1}>
+                    {sourceLabel}
+                  </Text>
+                )}
+              </Pressable>
+            ) : (
+              <>
+                {(hasVideoSource || hasTextSource) && (
+                  <View className="flex-row items-center gap-1" style={{ marginTop: 3 }}>
+                    {hasVideoSource ? <Video size={12} color={ICON_MUTED} /> : <ReaderSourceIcon kind={savedCtx?.readerKind} />}
+                  </View>
+                )}
+                <Text className="flex-1 text-xs text-muted-foreground" numberOfLines={3}>
+                  {saveDateStr
+                    ? <Text className="text-muted-foreground">{saveDateStr}</Text>
+                    : null}
+                  {sourceLabel && (
+                    <Text>{' · '}{sourceLabel}</Text>
+                  )}
+                  {contextSentence && (
+                    <Text> · “<HighlightForm text={contextSentence} form={savedCtx?.form} />”</Text>
+                  )}
+                </Text>
+              </>
+            )}
+          </View>
+          {/* For a playable video, the date + context sentence sit below the
+              tappable source row (the source label moved out of the flowing
+              text for its own tap target). */}
+          {hasVideoSource && playbackVideo && (
+            <Text className="pl-5 text-xs text-muted-foreground" numberOfLines={3}>
+              {saveDateStr
+                ? <Text className="text-muted-foreground">{saveDateStr}</Text>
+                : null}
+              {contextSentence && (
+                <Text> · “<HighlightForm text={contextSentence} form={savedCtx?.form} />”</Text>
+              )}
+            </Text>
+          )}
+        </View>
+      )}
+      {playbackVideo && (
+        <SubsSearchPlaybackModal
+          videos={[playbackVideo]}
+          index={contextPlaying ? 0 : null}
+          onIndexChange={(i) => setContextPlaying(i !== null)}
+          highlightTerms={savedCtx?.form ? [savedCtx.form] : []}
+          autoplay={false}
+        />
+      )}
+    </>
+  );
+
   // ── COMPACT variant ──
   if (!isFull) {
     // Defensive shape guards: entries arriving from the sidebar/popup pipeline
@@ -421,75 +496,7 @@ export function DictionaryEntryCard({
           </Text>
         )}
 
-        {/* Saved metadata — date · source type + title · context sentence (form highlighted) */}
-        {savedRecord && (
-          <View className="mt-2 gap-1">
-            <View className="flex-row items-start gap-1">
-              <BookmarkCheck size={12} color={ICON_MUTED} style={{ marginTop: 2 }} />
-              {/* A playable video context gets a dedicated tappable source row
-                  (a nested Pressable, so it captures the touch and never ALSO
-                  triggers the card's own onPress navigation). The source icon
-                  lives OUTSIDE the Text — Svg (lucide icon) cannot be a child
-                  of an RN <Text> (crashes on Android, drops the icon on iOS). */}
-              {hasVideoSource && playbackVideo ? (
-                <Pressable
-                  onPress={() => setContextPlaying(true)}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('action.watch')}
-                  className="min-w-0 flex-1 flex-row items-center gap-1"
-                >
-                  <Play size={15} color={ICON_PRIMARY} fill={ICON_PRIMARY} />
-                  {sourceLabel && (
-                    <Text className="shrink text-xs text-muted-foreground" numberOfLines={1}>
-                      {sourceLabel}
-                    </Text>
-                  )}
-                </Pressable>
-              ) : (
-                <>
-                  {(hasVideoSource || hasTextSource) && (
-                    <View className="flex-row items-center gap-1" style={{ marginTop: 3 }}>
-                      {hasVideoSource ? <Video size={12} color={ICON_MUTED} /> : <ReaderSourceIcon kind={savedCtx?.readerKind} />}
-                    </View>
-                  )}
-                  <Text className="flex-1 text-xs text-muted-foreground" numberOfLines={3}>
-                    {saveDateStr
-                      ? <Text className="text-muted-foreground">{saveDateStr}</Text>
-                      : null}
-                    {sourceLabel && (
-                      <Text>{' · '}{sourceLabel}</Text>
-                    )}
-                    {contextSentence && (
-                      <Text> · “<HighlightForm text={contextSentence} form={savedCtx?.form} />”</Text>
-                    )}
-                  </Text>
-                </>
-              )}
-            </View>
-            {/* For a playable video, the date + context sentence sit below the
-                tappable source row (the source label moved out of the flowing
-                text for its own tap target). */}
-            {hasVideoSource && playbackVideo && (
-              <Text className="pl-5 text-xs text-muted-foreground" numberOfLines={3}>
-                {saveDateStr
-                  ? <Text className="text-muted-foreground">{saveDateStr}</Text>
-                  : null}
-                {contextSentence && (
-                  <Text> · “<HighlightForm text={contextSentence} form={savedCtx?.form} />”</Text>
-                )}
-              </Text>
-            )}
-          </View>
-        )}
-        {playbackVideo && (
-          <SubsSearchPlaybackModal
-            videos={[playbackVideo]}
-            index={contextPlaying ? 0 : null}
-            onIndexChange={(i) => setContextPlaying(i !== null)}
-            highlightTerms={savedCtx?.form ? [savedCtx.form] : []}
-            autoplay={false}
-          />
-        )}
+        {savedMetadata}
 
         {/* Source + save */}
         {(displaySource || saveContext || saveButton) && (
@@ -658,6 +665,8 @@ export function DictionaryEntryCard({
           })}
         </View>
       )}
+
+      {savedMetadata}
 
       {/* Source line + save button */}
       <View className="mt-4 flex-row items-center justify-between">
