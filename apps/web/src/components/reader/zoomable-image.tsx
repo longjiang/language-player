@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { readerSwipe } from '@langplayer/shared';
+import { readerPageDrag, readerPageFlick, readerSwipe, type ReaderPagePreview } from '@langplayer/shared';
 
 type Point = { x: number; y: number };
 const center = { x: 0, y: 0 };
@@ -10,13 +10,16 @@ function distance([a, b]: Point[]) {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
-export function ZoomableImage({ src, alt, onSwipe }: {
+export function ZoomableImage({ src, alt, onSwipe, pagePreview }: {
   src: string;
   alt: string;
   onSwipe?: (direction: number) => void;
+  pagePreview?: ReaderPagePreview;
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const img = useRef<HTMLImageElement>(null);
+  const lane = useRef<HTMLDivElement>(null);
+  const slide = useRef({ offset: 0, vx: 0, lastX: 0, lastTime: 0, animation: null as Animation | null });
   const pointers = useRef(new Map<number, Point>());
   const drag = useRef<{ start: Point; offset: Point } | null>(null);
   const pinch = useRef(0);
@@ -37,16 +40,58 @@ export function ZoomableImage({ src, alt, onSwipe }: {
 
   useEffect(() => {
     const box = frame.current!;
+    const motion = slide.current;
     const wheel = (event: WheelEvent) => {
       if (!event.ctrlKey) return;
       event.preventDefault();
+      slide.current.animation?.cancel();
+      slide.current.animation = null;
+      slide.current.offset = 0;
+      if (lane.current) lane.current.style.transform = '';
       setView(v => bounded(Math.max(1, Math.min(4, v.scale - event.deltaY * 0.01)), v.offset));
     };
     box.addEventListener('wheel', wheel, { passive: false });
-    return () => box.removeEventListener('wheel', wheel);
+    return () => {
+      box.removeEventListener('wheel', wheel);
+      motion.animation?.cancel();
+    };
   }, []);
 
+  const drawSlide = (offset: number) => {
+    slide.current.offset = offset;
+    if (lane.current) lane.current.style.transform = offset ? `translate3d(${offset}px, 0, 0)` : '';
+  };
+
+  const settleSlide = (step: number) => {
+    const el = lane.current;
+    if (!el) return;
+    const state = slide.current;
+    if (!step && state.offset === 0) return;
+    const destination = step ? -step * el.clientWidth : 0;
+    state.animation?.cancel();
+    const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 175;
+    const animation = el.animate([
+      { transform: `translate3d(${state.offset}px, 0, 0)` },
+      { transform: `translate3d(${destination}px, 0, 0)` },
+    ], { duration, easing: 'ease-out' });
+    state.animation = animation;
+    animation.onfinish = () => {
+      if (state.animation !== animation) return;
+      state.animation = null;
+      drawSlide(destination);
+      if (step) onSwipe?.(step);
+    };
+  };
+
   const down = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    const state = slide.current;
+    state.animation?.cancel();
+    state.animation = null;
+    drawSlide(0);
+    state.vx = 0;
+    state.lastX = event.clientX;
+    state.lastTime = event.timeStamp;
     const point = { x: event.clientX, y: event.clientY };
     const active = pointers.current;
     active.set(event.pointerId, point);
@@ -68,7 +113,15 @@ export function ZoomableImage({ src, alt, onSwipe }: {
       const dx = event.clientX - d.start.x;
       const dy = event.clientY - d.start.y;
       if (Math.hypot(dx, dy) > 6) moved.current = true;
-      if (view.scale > 1) setView(bounded(view.scale, { x: d.offset.x + dx, y: d.offset.y + dy }));
+      if (view.scale > 1) {
+        setView(bounded(view.scale, { x: d.offset.x + dx, y: d.offset.y + dy }));
+      } else if (pagePreview && lane.current) {
+        const state = slide.current;
+        state.vx = (event.clientX - state.lastX) * 1000 / Math.max(1, event.timeStamp - state.lastTime);
+        state.lastX = event.clientX;
+        state.lastTime = event.timeStamp;
+        drawSlide(readerPageDrag(dx, dy, lane.current.clientWidth, pagePreview));
+      }
     }
   };
 
@@ -76,8 +129,21 @@ export function ZoomableImage({ src, alt, onSwipe }: {
     pointers.current.delete(event.pointerId);
     const d = drag.current;
     drag.current = null;
-    if (!d || event.type === 'pointercancel') return;
-    const step = readerSwipe(event.clientX - d.start.x, event.clientY - d.start.y, view.scale);
+    if (!d || event.type === 'pointercancel') {
+      if (pagePreview) settleSlide(0);
+      return;
+    }
+    const dx = event.clientX - d.start.x;
+    const dy = event.clientY - d.start.y;
+    if (pagePreview && lane.current && view.scale <= 1) {
+      const state = slide.current;
+      const vx = event.timeStamp - state.lastTime <= 85 ? state.vx : 0;
+      const step = readerPageFlick(dx, dy, vx, lane.current.clientWidth, pagePreview);
+      if (step) moved.current = true;
+      settleSlide(step);
+      return;
+    }
+    const step = readerSwipe(dx, dy, view.scale);
     if (step && onSwipe) {
       moved.current = true;
       onSwipe(step);
@@ -99,15 +165,31 @@ export function ZoomableImage({ src, alt, onSwipe }: {
         setView({ scale: view.scale > 1 ? 1 : 2, offset: center });
       }}
     >
+      <div ref={lane} className="relative flex size-full items-center justify-center">
+        {pagePreview && <>
+          <PageNeighbor src={pagePreview.before} before />
+          <PageNeighbor src={pagePreview.after} />
+        </>}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          ref={img}
+          src={src}
+          alt={alt}
+          draggable={false}
+          className={`max-h-full max-w-full select-none ${view.scale > 1 ? 'cursor-move' : 'cursor-zoom-in'}`}
+          style={{ transform: `translate(${view.offset.x}px, ${view.offset.y}px) scale(${view.scale})` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function PageNeighbor({ src, before = false }: { src?: string; before?: boolean }) {
+  if (!src) return null;
+  return (
+    <div aria-hidden="true" className={`pointer-events-none absolute inset-y-0 flex w-full items-center justify-center ${before ? 'right-full' : 'left-full'}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        ref={img}
-        src={src}
-        alt={alt}
-        draggable={false}
-        className={`max-h-full max-w-full select-none ${view.scale > 1 ? 'cursor-move' : 'cursor-zoom-in'}`}
-        style={{ transform: `translate(${view.offset.x}px, ${view.offset.y}px) scale(${view.scale})` }}
-      />
+      <img src={src} alt="" draggable={false} className="max-h-full max-w-full select-none" />
     </div>
   );
 }

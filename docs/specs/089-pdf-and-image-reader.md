@@ -447,6 +447,18 @@ controls. PDFs retain Show pages and Contents. Omit translation and the OCR
 menu. Browsing originals saves the selected source and defers new recognition
 until Show text. Use the existing renderers (ADR-0061).
 
+In PDF Page View on web and mobile, a horizontal drag at fit scale moves
+the current page with the pointer or finger and reveals the previous or
+next page. A short drag snaps back; a deliberate drag or flick settles
+on one adjacent page without wrapping. A cancelled drag leaves the source
+page unchanged. While zoomed, a drag pans instead of turning a page.
+Keep the existing platform gesture and animation tools: browser pointer and
+transform APIs on web; native gesture recognition and React Native Animated
+on mobile. Preload only the nearby previews ahead of the gesture and use the
+existing PDF rendering path for the full-quality page. Do not start OCR in Page View, and only save the new page once a turn
+commits. Image Reader and Text
+View keep their existing gestures.
+
 In the web PDF Page View, Left Arrow selects the previous source page and
 Right Arrow selects the next, even with toolbars hidden. These shortcuts use
 that same navigation without wrapping at either end. They do not intercept

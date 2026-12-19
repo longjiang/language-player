@@ -136,6 +136,11 @@ export function PdfReaderPanel({
   const previewPage = original ? currentPage : null;
   const [previewFailed, setPreviewFailed] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const beforePreview = thumbs[currentPage - 1];
+  const afterPreview = thumbs[currentPage + 1];
+  const pagePreview = useMemo(() => ({
+    before: beforePreview, after: afterPreview, canPrev: currentPage > 1, canNext: currentPage < pageCount,
+  }), [beforePreview, afterPreview, currentPage, pageCount]);
 
   const renderThumb = useCallback(async (page: number) => {
     if (thumbs[page] || renderingRef.current.has(page)) return;
@@ -214,6 +219,7 @@ export function PdfReaderPanel({
     if (original && !opts?.text) {
       if (currentPage === page) return;
       setPreviewUrl(null);
+      setPreviewFailed(false);
       setCurrentPage(page);
       onPageChange?.(page);
       return;
@@ -278,6 +284,14 @@ export function PdfReaderPanel({
     }
     setOriginal(!original);
   };
+
+  // Reuse the carousel thumbnail cache for the immediate drag previews.
+  useEffect(() => {
+    if (previewPage === null) return;
+    for (const page of [previewPage - 1, previewPage, previewPage + 1]) {
+      if (page >= 1 && page <= pageCount) void renderThumb(page);
+    }
+  }, [previewPage, pageCount, renderThumb]);
 
   // Render the full-size page image for the original view on demand.
   useEffect(() => {
@@ -453,7 +467,8 @@ export function PdfReaderPanel({
       {!chromeVisible && <ViewSwitch pdf original={original} toggle={toggleOriginal} />}
       {original ? (
         <OriginalView
-          src={previewUrl}
+          src={previewUrl ?? thumbs[currentPage] ?? null}
+          pagePreview={pagePreview}
           alt={t('msg.pdf_page', { page: String(currentPage) })}
           failed={previewFailed}
           page={currentPage}

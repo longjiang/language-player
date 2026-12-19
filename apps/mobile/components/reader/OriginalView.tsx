@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import type { ReaderPagePreview } from '@langplayer/shared';
 import { Pressable } from '@/components/ui/pressable';
 import { View, Text, TextInput, ActivityIndicator } from 'react-native';
 import { AlignLeft, ChevronLeft, ChevronRight, File, ImageIcon, LayoutGrid, List } from 'lucide-react-native';
@@ -40,17 +41,18 @@ interface OriginalProps {
   togglePages?: () => void;
   contents?: () => void;
   toggleChrome: () => void;
+  pagePreview?: ReaderPagePreview;
 }
 
 export function OriginalView({
   src, alt, page, total, select, chrome, showText, failed, carousel, togglePages, contents,
-  toggleChrome,
+  toggleChrome, pagePreview,
 }: OriginalProps) {
   const t = useT();
-  const go = (next: number) => {
+  const go = useCallback((next: number) => {
     if (Number.isInteger(next) && next >= 1 && next <= total && next !== page) select(next);
-  };
-  const swipe = (step: number) => go(page + step);
+  }, [page, select, total]);
+  const swipe = useCallback((step: number) => go(page + step), [go, page]);
   const insets = useSafeAreaInsets();
   const { isMd } = useResponsive();
   const action = (label: string, Icon: typeof AlignLeft, press: () => void, arrow = false, disabled = false) => (
@@ -64,7 +66,7 @@ export function OriginalView({
     <View className="flex-1" style={{ paddingTop: insets.top + 57, paddingBottom: insets.bottom }}>
       <View className="min-h-0 flex-1">
         {failed ? <Text className="m-auto text-destructive">{t('error.something_went_wrong')}</Text>
-          : src ? <ZoomableImage key={src} uri={src} accessibilityLabel={alt} onSwipe={swipe} onTap={toggleChrome} />
+          : src ? <ZoomableImage key={pagePreview ? page : src} uri={src} accessibilityLabel={alt} onSwipe={swipe} onTap={toggleChrome} pagePreview={pagePreview} />
             : <ActivityIndicator className="m-auto" color={ICON_MUTED} />}
       </View>
       {chrome ? (

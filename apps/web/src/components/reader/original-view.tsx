@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect } from 'react';
+import type { ReaderPagePreview } from '@langplayer/shared';
 import { AlignLeft, ChevronLeft, ChevronRight, File, ImageIcon, LayoutGrid, List } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/hooks/use-t';
@@ -34,11 +35,12 @@ interface OriginalProps {
   togglePages?: () => void;
   contents?: () => void;
   keyboardPaging?: boolean;
+  pagePreview?: ReaderPagePreview;
 }
 
 export function OriginalView({
   src, alt, page, total, select, chrome, showText, failed, carousel, togglePages, contents,
-  keyboardPaging = false,
+  keyboardPaging = false, pagePreview,
 }: OriginalProps) {
   const t = useT();
   const go = useCallback((next: number) => {
@@ -70,7 +72,7 @@ export function OriginalView({
     <div className="flex min-h-0 flex-1 flex-col pt-[57px]">
       <div className="min-h-0 flex-1">
         {failed ? <p className="text-center text-destructive">{t('error.something_went_wrong')}</p>
-          : src ? <ZoomableImage key={src} src={src} alt={alt} onSwipe={swipe} />
+          : src ? <ZoomableImage key={pagePreview ? page : src} src={src} alt={alt} onSwipe={swipe} pagePreview={pagePreview} />
             : <p className="text-center">{t('msg.loading')}</p>}
       </div>
       {chrome ? (

@@ -17,7 +17,7 @@
  * directly from the gesture callbacks, so no gesture frame re-renders React —
  * the only re-render is the `zoomed` flip that enables/disables panning.
  */
-import { readerSwipe } from '@langplayer/shared';
+import { readerPageDrag, readerPageFlick, readerSwipe, type ReaderPagePreview } from '@langplayer/shared';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
@@ -58,13 +58,24 @@ export interface ZoomableImageProps {
   style?: ViewStyle;
   onSwipe?: (direction: number) => void;
   onTap?: () => void;
+  pagePreview?: ReaderPagePreview;
 }
 
-export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap }: ZoomableImageProps) {
+export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, pagePreview }: ZoomableImageProps) {
   // Transform driven by Animated values, never React state: a pinch or drag
   // writes straight to the native view without a re-render per frame.
   const scale = useRef(new Animated.Value(MIN_SCALE)).current;
   const translate = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
+  const pageSlide = useRef(new Animated.Value(0)).current;
+  const pageSliding = useRef(false);
+  const pageAnimation = useRef<Animated.CompositeAnimation | null>(null);
+  const resetPageSlide = useCallback(() => {
+    pageAnimation.current?.stop();
+    pageAnimation.current = null;
+    pageSliding.current = false;
+    pageSlide.setValue(0);
+  }, [pageSlide]);
+  useEffect(() => () => pageAnimation.current?.stop(), []);
 
   // JS-side mirrors of the animated values. The gesture callbacks run on the
   // JS thread (`.runOnJS(true)` — this app has no worklets, ADR-0016), and
@@ -249,6 +260,7 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap }
         // thread, where the Animated values and mirrors live.
         .runOnJS(true)
         .onStart((event) => {
+          resetPageSlide();
           stopAnimations();
           const { width: cw, height: ch } = containerRef.current;
           const startScale = Math.max(MIN_SCALE, scaleRef.current);
@@ -284,7 +296,7 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap }
         .onFinalize(() => {
           pinchStartRef.current = null;
         }),
-    [applyTransform, clampTranslation, stopAnimations],
+    [applyTransform, clampTranslation, stopAnimations, resetPageSlide],
   );
 
   const pan = useMemo(
@@ -331,18 +343,48 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap }
   const gesture = useMemo(() => {
     const gestures = Gesture.Simultaneous(pinch, pan);
     if (!onSwipe || !onTap) return Gesture.Exclusive(gestures, tap);
-    const swipe = Gesture.Pan().enabled(!zoomed).maxPointers(1).minDistance(12)
-      .runOnJS(true).onEnd((event, success) => {
+    const swipe = Gesture.Pan().enabled(!zoomed).maxPointers(1).minDistance(pagePreview ? 8 : 12);
+    if (pagePreview) swipe.activeOffsetX([-8, 8]).failOffsetY([-16, 16]);
+    swipe.runOnJS(true)
+      .onStart(() => { if (pagePreview) resetPageSlide(); })
+      .onUpdate((event) => {
+        if (!pagePreview || pinchStartRef.current || scaleRef.current > MIN_SCALE + SCALE_EPSILON) return;
+        pageSliding.current = true;
+        pageSlide.setValue(readerPageDrag(event.translationX, event.translationY, containerRef.current.width, pagePreview));
+      })
+      .onEnd((event, success) => {
         if (!success || pinchStartRef.current) return;
-        const step = readerSwipe(event.translationX, event.translationY, scaleRef.current);
-        if (step) onSwipe(step);
+        if (!pagePreview) {
+          const step = readerSwipe(event.translationX, event.translationY, scaleRef.current);
+          if (step) onSwipe(step);
+          return;
+        }
+        if (!pageSliding.current || scaleRef.current > MIN_SCALE + SCALE_EPSILON) return;
+        pageSliding.current = false;
+        const width = containerRef.current.width;
+        const step = readerPageFlick(event.translationX, event.translationY, event.velocityX, width, pagePreview);
+        const motion = Animated.timing(pageSlide, {
+          toValue: -step * width,
+          duration: 175,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: true,
+        });
+        pageAnimation.current = motion;
+        motion.start(({ finished }) => {
+          if (pageAnimation.current !== motion) return;
+          pageAnimation.current = null;
+          if (finished && step) onSwipe(step);
+        });
+      })
+      .onFinalize(() => {
+        if (pageSliding.current) resetPageSlide();
       });
     const doubleTap = Gesture.Tap().numberOfTaps(2).runOnJS(true)
       .onEnd((_, ok) => { if (ok) handleTap(); });
     const singleTap = Gesture.Tap().maxDistance(TAP_MAX_DISTANCE).runOnJS(true)
       .onEnd((_, ok) => { if (ok) onTap(); });
     return Gesture.Exclusive(Gesture.Simultaneous(pinch, pan, swipe), doubleTap, singleTap);
-  }, [pan, pinch, tap, zoomed, handleTap, onSwipe, onTap]);
+  }, [pan, pinch, tap, zoomed, handleTap, onSwipe, onTap, pagePreview, pageSlide, resetPageSlide]);
 
   const transform = useMemo(
     () => ({
@@ -359,22 +401,43 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap }
     <GestureDetector gesture={gesture}>
       <View
         className="flex-1 overflow-hidden bg-background"
+        testID={pagePreview ? 'pdf-page-drag-surface' : undefined}
         style={style}
         onLayout={handleLayout}
       >
-        <Animated.View style={[StyleSheet.absoluteFill, transform]}>
-          <Image
-            key={uri}
-            source={{ uri }}
-            style={StyleSheet.absoluteFill}
-            resizeMode="contain"
-            onLoad={handleImageLoad}
-            accessible
-            accessibilityRole="image"
-            accessibilityLabel={accessibilityLabel}
-          />
+        <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateX: pageSlide }] }]}>
+          {pagePreview && <>
+            <PageNeighbor uri={pagePreview.before} before />
+            <PageNeighbor uri={pagePreview.after} />
+          </>}
+          <Animated.View style={[StyleSheet.absoluteFill, transform]}>
+            <Image
+              key={uri}
+              source={{ uri }}
+              style={StyleSheet.absoluteFill}
+              resizeMode="contain"
+              onLoad={handleImageLoad}
+              accessible
+              accessibilityRole="image"
+              accessibilityLabel={accessibilityLabel}
+            />
+          </Animated.View>
         </Animated.View>
       </View>
     </GestureDetector>
+  );
+}
+
+function PageNeighbor({ uri, before = false }: { uri?: string; before?: boolean }) {
+  if (!uri) return null;
+  return (
+    <Image
+      source={{ uri }}
+      style={{ position: 'absolute', top: 0, bottom: 0, width: '100%', height: '100%', left: before ? '-100%' : '100%' }}
+      resizeMode="contain"
+      accessible={false}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    />
   );
 }
