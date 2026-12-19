@@ -2117,6 +2117,8 @@
         "delete_recording": "Supprimer l'enregistrement",
         "play_my_recording": "Écouter mon enregistrement",
         "record": "Enregistrer",
+        "recording_capture_failed": "Aucun son n’a été enregistré. Essayez de réenregistrer.",
+        "recording_keep_screen_open": "Gardez cet écran ouvert pendant l’enregistrement.",
         "recording_mic_unavailable": "Ce navigateur ne peut pas enregistrer d'audio.",
         "recording_permission_denied": "L'accès au micro est nécessaire pour enregistrer cette tâche.",
         "recording_retry": "Réessayer l'enregistrement",

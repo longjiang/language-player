@@ -1435,6 +1435,17 @@ alternative: Play Console → Release management → upload the AAB.
 
 ### 5.5 Foreground-service declaration (the Play gate that blocks `edits:commit`)
 
+**For the next release after the SPEC-111 foreground-only change:** the app no
+longer configures either Expo Audio foreground service. Its Android config blocks
+the three foreground-service permissions (base, playback, and microphone) and
+keeps ordinary `RECORD_AUDIO` for in-app speaking exercises. Before uploading,
+inspect the exact AAB's merged manifest for no `FOREGROUND_SERVICE*` permissions
+and no audio foreground services, and verify the speaking flow on a real device.
+Older active bundles on any track can still carry the old declarations. If Play
+continues to ask, inspect the active bundles and their declarations before
+assuming the replacement bundle is at fault. The API/console behavior below is
+historical; do not file demonstrations of background behavior removed from the app.
+
 **Verified 2026-12-10 while shipping 3.14.0 (b35).** The app declares two
 foreground-service types through `expo-audio` in `apps/mobile/app.config.js`:
 `FOREGROUND_SERVICE_MEDIA_PLAYBACK` (background audio playback, the plugin

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Platform, Pressable, Text, View } from 'react-native';
 import {
   RecordingPresets,
   requestRecordingPermissionsAsync,
@@ -9,6 +9,7 @@ import {
   useAudioRecorder,
   useAudioRecorderState,
   type RecordingOptions,
+  type RecordingStatus,
 } from 'expo-audio';
 import { RECORDING_MAX_SEC, formatDuration, type RecordStimulus } from '@langplayer/textbooks';
 import { useAuth } from '@/contexts/AuthContext';
@@ -28,6 +29,7 @@ import {
   type RecordingRow,
 } from '@/lib/user-files-client';
 import { useTextbookTask } from './task-provider';
+import { createRecordingCapture } from './recording-capture';
 
 /**
  * The recorder for a `record` stimulus (SPEC-111, mobile).
@@ -63,6 +65,7 @@ export const SPEECH_RECORDING: RecordingOptions = {
 };
 
 const RECORDED_MIME = 'audio/mp4';
+const isAppInBackground = () => AppState.currentState === 'background';
 
 export function RecordField({ stimulus }: { stimulus: RecordStimulus }) {
   const ctx = useTextbookTask();
@@ -77,9 +80,6 @@ export function RecordField({ stimulus }: { stimulus: RecordStimulus }) {
   );
   const { token } = useAuth();
 
-  const recorder = useAudioRecorder(SPEECH_RECORDING);
-  const recorderState = useAudioRecorderState(recorder, 500);
-
   const taskId = ctx?.task.id ?? '';
   const slot = stimulus.slotId?.trim() || 'task';
   const maxSeconds = stimulus.maxDurationSec ?? RECORDING_MAX_SEC;
@@ -87,23 +87,54 @@ export function RecordField({ stimulus }: { stimulus: RecordStimulus }) {
   const [phase, setPhase] = useState<'idle' | 'recording' | 'uploading' | 'saved' | 'pending' | 'error'>(
     'idle',
   );
-  const [errorCode, setErrorCode] = useState<'permission' | 'upload' | null>(null);
+  const [errorCode, setErrorCode] = useState<'permission' | 'capture' | 'upload' | null>(null);
   const [stored, setStored] = useState<{ row: RecordingRow; url: string } | null>(null);
   const [previewUri, setPreviewUri] = useState<string | null>(null);
   const lastUriRef = useRef<string | null>(null);
   const durationRef = useRef(0);
+  const [capture] = useState(createRecordingCapture);
+  const [finalizedUri, setFinalizedUri] = useState<string | null>(null);
+
+  const finishCapture = useCallback((uri: string | null) => {
+    if (!capture.complete()) return;
+    if (uri) {
+      setFinalizedUri(uri);
+    } else {
+      setErrorCode('capture');
+      setPhase('idle');
+    }
+  }, [capture]);
+  const onRecorderStatus = useCallback((status: RecordingStatus) => {
+    if (status.isFinished) {
+      finishCapture(status.hasError ? null : status.url);
+    }
+  }, [finishCapture]);
+  const recorder = useAudioRecorder(SPEECH_RECORDING, onRecorderStatus);
+  const recorderState = useAudioRecorderState(recorder, 500);
 
   const player = useAudioPlayer(previewUri ?? stored?.url ?? undefined);
   const playerStatus = useAudioPlayerStatus(player);
 
   const stopAndSave = useCallback(async () => {
+    if (!capture.requestStop()) return;
     try {
-      durationRef.current = recorderState.durationMillis || durationRef.current;
+      durationRef.current = recorder.getStatus().durationMillis || durationRef.current;
       await recorder.stop();
+      // Manual iOS stop can finish without a delegate event. Android emits a
+      // completion event that distinguishes MediaRecorder stop errors from files.
+      if (Platform.OS === 'ios') finishCapture(recorder.uri);
     } catch (err) {
       log('[LP Mobile] Recorder stop failed', err);
+      finishCapture(null);
     }
-  }, [recorder, recorderState.durationMillis]);
+  }, [capture, finishCapture, recorder]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'background') void stopAndSave();
+    });
+    return () => subscription.remove();
+  }, [stopAndSave]);
 
   // Stop at the task's own limit, not only when the student taps Stop.
   useEffect(() => {
@@ -113,15 +144,13 @@ export function RecordField({ stimulus }: { stimulus: RecordStimulus }) {
     }
   }, [phase, recorderState.durationMillis, maxSeconds, stopAndSave]);
 
-  // Upload as soon as the file exists, so closing the task does not lose it.
+  // A paused recorder can expose a URI already. Wait for a completed file.
   useEffect(() => {
-    if (recorderState.isRecording) return;
-    const uri = recorder.uri;
+    const uri = finalizedUri;
     if (!uri) return;
     if (lastUriRef.current === uri) return;
     lastUriRef.current = uri;
     setPreviewUri(uri);
-    durationRef.current = recorderState.durationMillis || durationRef.current;
     if (!token) {
       setPhase('pending');
       return;
@@ -167,7 +196,7 @@ export function RecordField({ stimulus }: { stimulus: RecordStimulus }) {
         setErrorCode('upload');
         setPhase('error');
       });
-  }, [recorderState.isRecording, recorderState.durationMillis, recorder.uri, token, taskId, slot]);
+  }, [finalizedUri, token, taskId, slot]);
 
   // A take already on the server: show it when the task opens.
   useEffect(() => {
@@ -205,29 +234,49 @@ export function RecordField({ stimulus }: { stimulus: RecordStimulus }) {
   }, [token, taskId, slot]);
 
   const start = useCallback(async () => {
+    if (!capture.begin()) return;
     try {
       const permission = await requestRecordingPermissionsAsync();
       if (!permission.granted) {
+        capture.reset();
         setErrorCode('permission');
         return;
       }
-      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await setAudioModeAsync({
+        allowsRecording: true,
+        playsInSilentMode: true,
+        allowsBackgroundRecording: false,
+      });
+      if (isAppInBackground()) {
+        capture.reset();
+        return;
+      }
       await recorder.prepareToRecordAsync();
-      recorder.record();
+      if (isAppInBackground()) {
+        // Do not start an unattended take if preparation crossed an app switch.
+        // Android tears down the prepared recorder even when stop reports no audio.
+        await recorder.stop();
+        capture.reset();
+        return;
+      }
       setPreviewUri(null);
+      setFinalizedUri(null);
       lastUriRef.current = null;
       durationRef.current = 0;
       setErrorCode(null);
+      recorder.record();
+      capture.started();
       setPhase('recording');
     } catch (err) {
+      capture.reset();
       log('[LP Mobile] Could not start recording', err);
-      setErrorCode('permission');
+      setErrorCode('capture');
     }
-  }, [recorder]);
+  }, [capture, recorder]);
 
   const stop = useCallback(() => {
-    if (recorderState.isRecording) void stopAndSave();
-  }, [recorderState.isRecording, stopAndSave]);
+    void stopAndSave();
+  }, [stopAndSave]);
 
   const retry = useCallback(() => {
     const uri = lastUriRef.current;
@@ -276,6 +325,7 @@ export function RecordField({ stimulus }: { stimulus: RecordStimulus }) {
     if (stored && token) await deleteRecording(stored.row.fileId, token);
     setStored(null);
     setPreviewUri(null);
+    setFinalizedUri(null);
     lastUriRef.current = null;
     setPhase('idle');
   }, [stored, token]);
@@ -366,6 +416,12 @@ export function RecordField({ stimulus }: { stimulus: RecordStimulus }) {
 
       {errorCode === 'permission' ? (
         <Text className="text-sm text-muted-foreground">{t('task.recording_permission_denied')}</Text>
+      ) : null}
+      {phase === 'recording' ? (
+        <Text className="text-sm text-muted-foreground">{t('task.recording_keep_screen_open')}</Text>
+      ) : null}
+      {errorCode === 'capture' ? (
+        <Text className="text-sm text-muted-foreground">{t('task.recording_capture_failed')}</Text>
       ) : null}
       {errorCode === 'upload' ? (
         <Text className="text-sm text-muted-foreground">{t('task.recording_upload_failed')}</Text>

@@ -2165,6 +2165,8 @@
         "delete_recording": "Delete recording",
         "play_my_recording": "Play my recording",
         "record": "Record",
+        "recording_capture_failed": "No audio was recorded. Try recording again.",
+        "recording_keep_screen_open": "Keep this screen open while recording.",
         "recording_mic_unavailable": "This browser cannot record audio.",
         "recording_permission_denied": "Microphone access is needed to record this task.",
         "recording_retry": "Retry saving",

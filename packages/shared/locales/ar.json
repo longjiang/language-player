@@ -2117,6 +2117,8 @@
         "delete_recording": "حذف التسجيل",
         "play_my_recording": "تشغيل تسجيلي",
         "record": "تسجيل",
+        "recording_capture_failed": "لم يُسجَّل أي صوت. حاول التسجيل مجددًا.",
+        "recording_keep_screen_open": "أبقِ هذه الشاشة مفتوحة أثناء التسجيل.",
         "recording_mic_unavailable": "لا يستطيع هذا المتصفح تسجيل الصوت.",
         "recording_permission_denied": "يلزم السماح باستخدام الميكروفون لتسجيل هذه المهمة.",
         "recording_retry": "إعادة محاولة الحفظ",

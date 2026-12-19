@@ -2117,6 +2117,8 @@
         "delete_recording": "Xóa bản ghi",
         "play_my_recording": "Phát bản ghi của tôi",
         "record": "Ghi âm",
+        "recording_capture_failed": "Không ghi được âm thanh. Hãy thử ghi lại.",
+        "recording_keep_screen_open": "Hãy giữ màn hình này mở trong khi ghi âm.",
         "recording_mic_unavailable": "Trình duyệt này không thể ghi âm.",
         "recording_permission_denied": "Cần quyền truy cập micrô để ghi âm bài tập này.",
         "recording_retry": "Thử lưu lại",

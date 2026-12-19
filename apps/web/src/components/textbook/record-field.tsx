@@ -57,11 +57,12 @@ export function RecordField({ stimulus }: { stimulus: RecordStimulus }) {
   const [phase, setPhase] = useState<'idle' | 'recording' | 'uploading' | 'saved' | 'pending' | 'error'>('idle');
   const [elapsed, setElapsed] = useState(0);
   const [progress, setProgress] = useState(0);
-  const [errorCode, setErrorCode] = useState<'permission' | 'unsupported' | 'upload' | 'unavailable' | null>(null);
+  const [errorCode, setErrorCode] = useState<'permission' | 'unsupported' | 'upload' | 'unavailable' | 'capture' | null>(null);
   const [stored, setStored] = useState<{ row: RecordingRow; url: string } | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   const recorderRef = useRef<MediaRecorder | null>(null);
+  const startingRef = useRef(false);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<BlobPart[]>([]);
   const blobRef = useRef<Blob | null>(null);
@@ -82,7 +83,7 @@ export function RecordField({ stimulus }: { stimulus: RecordStimulus }) {
   useEffect(
     () => () => {
       stopTimer();
-      recorderRef.current?.state === 'recording' && recorderRef.current.stop();
+      if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
       streamRef.current?.getTracks().forEach((track) => track.stop());
     },
     [stopTimer],
@@ -187,17 +188,30 @@ export function RecordField({ stimulus }: { stimulus: RecordStimulus }) {
     stopTimer();
   }, [stopTimer]);
 
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.hidden) stopRecording();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, [stopRecording]);
+
   const startRecording = useCallback(async () => {
-    if (status === 'loading') return;
+    if (status === 'loading' || startingRef.current || document.hidden) return;
     const mime = pickRecordingMime();
     if (!mime) {
       setErrorCode('unsupported');
       return;
     }
+    startingRef.current = true;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
       });
+      if (document.hidden) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       streamRef.current = stream;
       mimeRef.current = mime;
       chunksRef.current = [];
@@ -213,7 +227,13 @@ export function RecordField({ stimulus }: { stimulus: RecordStimulus }) {
       recorder.onstop = () => {
         stream.getTracks().forEach((track) => track.stop());
         streamRef.current = null;
+        stopTimer();
         const blob = new Blob(chunksRef.current, { type: mime.recorderMime });
+        if (!blob.size) {
+          setPhase('idle');
+          setErrorCode('capture');
+          return;
+        }
         blobRef.current = blob;
         const url = URL.createObjectURL(blob);
         setPreviewUrl((previous) => {
@@ -232,8 +252,10 @@ export function RecordField({ stimulus }: { stimulus: RecordStimulus }) {
     } catch (err) {
       log('[LP Web] Microphone unavailable', err);
       setErrorCode('permission');
+    } finally {
+      startingRef.current = false;
     }
-  }, [status, save, stopRecording, maxSeconds]);
+  }, [status, save, stopRecording, stopTimer, maxSeconds]);
 
   const retry = useCallback(() => {
     if (blobRef.current) void save(blobRef.current);
@@ -346,6 +368,12 @@ export function RecordField({ stimulus }: { stimulus: RecordStimulus }) {
         </p>
       )}
 
+      {phase === 'recording' ? (
+        <p className="text-sm text-muted-foreground">{t('task.recording_keep_screen_open')}</p>
+      ) : null}
+      {errorCode === 'capture' ? (
+        <p className="text-sm text-muted-foreground">{t('task.recording_capture_failed')}</p>
+      ) : null}
       {errorCode === 'permission' && (
         <p className="text-sm text-muted-foreground">{t('task.recording_permission_denied')}</p>
       )}

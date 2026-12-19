@@ -4,7 +4,7 @@
 
 - **Spec ID**: SPEC-111
 - **Feature**: Server-side storage and cross-device sync for a student's textbook task data — responses, attempts, completion — and in-app capture of the student's own audio for speaking tasks, stored through the user file store
-- **Status**: implemented — Phases 0–3 shipped (backend, web, mobile capture); verified end to end except the checks that need a real device (take sizes, background recording, on-device recording)
+- **Status**: implemented — Phases 0–3 shipped (backend, web, mobile capture); verified end to end except the checks that need a real device (take sizes and mobile lock/background finalization)
 - **Created**: 2026-11-24
 - **ROADMAP Phase**: Phase 5 (Content Features)
 - **Supersedes (in scope only)**: this spec replaces two statements in [SPEC-095](095-interactive-textbook.md) — the Non-Goal "Exercise state is local only" and the resolved decision "Attempt recording scope". The architectural decision behind the change is [ADR-0053](../adr/0053-task-data-sync-and-user-files.md) (revisions 1–4), which supersedes [ADR-0044](../adr/0044-textbook-exercise-state-local-only.md) decisions 2 and 3
@@ -482,12 +482,16 @@ supply.
 - **The 30-minute limit is the recorder's**, from `maxDurationSec` (default
   `RECORDING_MAX_SEC = 1800` in `packages/textbooks`); the UI shows elapsed time,
   warns near the cap and stops at it. The server never checks duration.
-- **Long takes need background recording on mobile.** Without it, locking the screen
-  or switching apps suspends the audio session and the take ends. `expo-audio`'s
-  `enableBackgroundRecording` adds iOS `UIBackgroundMode: audio` and an Android
-  foreground service with a persistent notification — a battery and store-review
-  cost that must be paid deliberately, because a 30-minute take is exactly the case
-  where the student will leave the app.
+- **Screen-off/background continuity is not a requirement on any device**
+  (approved 2026-12-19). A speaking take is intended for use with the task open.
+  On native mobile, lock or app background ends the take; finalize the portion
+  already captured once through the existing preview/save path, without resuming
+  on return. In browsers, when the tab reports becoming hidden, stop and save
+  through the same path as tapping Stop. A lock or browser suspension may prevent
+  a visibility event or final media data from arriving; continuity is not
+  promised. The recording control advises keeping the screen open. Android
+  retains ordinary microphone access and does not declare foreground services
+  for recording or unused Expo Audio lock-screen playback controls.
 - **Web records to a Blob, then uploads it in 2 MiB parts** when the student stops. A
   closed tab before that loses the take, and the control says so before recording
   starts. Uploading *while* recording is deferred: the parts endpoint wants a known
@@ -606,7 +610,7 @@ which is the only question the task page asks.
 ### Mobile (`apps/mobile`)
 
 - `lib/task-sync.ts` (new) — outbox writes for the two text entities, using `sync-db.ts`'s existing single-transaction writer.
-- `components/textbook/RecordField.tsx` (new) — `expo-audio` recorder (mono, 24 kbps, background recording so a 30-minute take survives a screen lock) + expo-video playback of the stored take; uploads go through SPEC-113's client.
+- `components/textbook/RecordField.tsx` (new) — `expo-audio` recorder (mono, 24 kbps, foreground only on native mobile) + expo-video playback of the stored take; uploads go through SPEC-113's client.
 - `components/textbook/task-provider.tsx` — server adoption in the existing async load; wipe `lp:textbook:` in `lib/user-data-wipe.ts`.
 - `app.config.js` — `expo-audio` plugin with a microphone usage string; replace the comment that currently explains why the permission is off.
 
@@ -694,7 +698,7 @@ validator rules, i18n keys, D ➐'s authored note corrected, translations regene
 release where a student can complete the speaking task inside the product.
 
 **Phase 3 — mobile capture.** Delivered: `expo-audio` (57.0.3), the plugin's
-microphone permission (with background recording on), the recorder component, and
+microphone permission, the recorder component, and
 dev builds 45 (Android) and 46 (iOS). Note the prebuild trap: the image picker's
 `microphonePermission: false` had been emitting `RECORD_AUDIO tools:node="remove"`,
 so the first builds shipped without the permission until the artifacts were
@@ -744,7 +748,7 @@ The host-side questions are settled and recorded in
 | # | Question | Result |
 |---|---|---|
 | 1 | Real take sizes per platform (bitrate is a request, not a contract) | **Open** — needs a device pass: record 30 s in Chrome, iOS Safari and the app, compare bytes/s with 16–24 kbps. The app asks for 24 kbps mono AAC/m4a; lower `maxDurationSec` or raise the cap rather than adding duration parsing. |
-| 2 | A 30-minute background take is continuous | **Enabled, not yet exercised**: `enableBackgroundRecording` is on (iOS background audio + Android recording service), but no device was attached to record one. |
+| 2 | Screen lock/background need not support continued capture on any device | **Needs native device checks**: on Android and iOS, verify the captured portion is playable after a lock or app switch, and that capture does not resume on return. |
 | 3 | Adoption after hydration paints unanswered HTML first | **Verified by construction + unit tests** — the bridge adopts in an effect (post-hydration) and `adoptRemote` merges per blank. A browser pass on a task that already has a server attempt is still owed. |
 | 4 | Account deletion removes sync metadata | **Fixed** — `user_sync_log` and `user_sync_ops` are now deleted with the account (`2561fb1`). |
 
@@ -774,7 +778,7 @@ The host-side questions are settled and recorded in
 |---|---|
 | Voice data is personal | Owner-only access through SPEC-113; delete control; deletion on account close; privacy copy covers audio and the ~2-week host backup tail |
 | A 30-minute take is lost to a dropped connection or a closed tab | 2 MiB chunked upload with resume (SPEC-113), plus timeslice upload while recording on web |
-| Background recording drains the battery or trips store review | Deliberate, documented cost of 30-minute takes; the alternative is takes that die on screen lock |
+| Native mobile screen lock or app switching ends the take | Finalize and preserve the captured portion; students can start a new take on return. |
 | Sync duplicates or loses a submit | `user_sync_ops` idempotency + the LWW guard on `submitted_at` |
 | A stale device overwrites newer answers | Per-blank LWW by `updatedAt`; the single attempt is LWW on `submitted_at` |
 | Server state breaks the web server render | Adoption only after `pastHydration` |

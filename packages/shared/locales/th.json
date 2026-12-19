@@ -2117,6 +2117,8 @@
         "delete_recording": "ลบเสียงที่อัด",
         "play_my_recording": "เล่นเสียงที่ฉันอัด",
         "record": "อัดเสียง",
+        "recording_capture_failed": "ไม่มีเสียงที่บันทึกไว้ โปรดลองบันทึกอีกครั้ง",
+        "recording_keep_screen_open": "เปิดหน้าจอนี้ค้างไว้ขณะบันทึกเสียง",
         "recording_mic_unavailable": "เบราว์เซอร์นี้บันทึกเสียงไม่ได้",
         "recording_permission_denied": "ต้องอนุญาตใช้ไมโครโฟนเพื่ออัดงานนี้",
         "recording_retry": "ลองบันทึกอีกครั้ง",

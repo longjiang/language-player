@@ -2117,6 +2117,8 @@
         "delete_recording": "Удалить запись",
         "play_my_recording": "Прослушать мою запись",
         "record": "Записать",
+        "recording_capture_failed": "Звук не записан. Попробуйте записать ещё раз.",
+        "recording_keep_screen_open": "Оставьте этот экран открытым во время записи.",
         "recording_mic_unavailable": "Этот браузер не умеет записывать звук.",
         "recording_permission_denied": "Для записи этого задания нужен доступ к микрофону.",
         "recording_retry": "Повторить сохранение",

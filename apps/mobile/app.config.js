@@ -50,6 +50,13 @@ module.exports = {
         backgroundColor: '#1b1e3c',
       },
       package: 'ca.zerotohero.go',
+      // SPEC-111 does not use foreground services. Block declarations left in
+      // earlier generated projects or merged from an Android dependency.
+      blockedPermissions: [
+        'android.permission.FOREGROUND_SERVICE',
+        'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
+        'android.permission.FOREGROUND_SERVICE_MICROPHONE',
+      ],
       intentFilters: [
         {
           action: 'VIEW',
@@ -113,10 +120,10 @@ module.exports = {
         {
           microphonePermission:
             'Language Player records your spoken answer for the current speaking task.',
-          // A take can run 30 minutes (SPEC-111 G7): keep recording with the
-          // screen off. Adds the iOS background-audio mode and Android's
-          // recording foreground service.
-          enableBackgroundRecording: true,
+          // Speaking takes finish when backgrounded (SPEC-111). Keep ordinary
+          // microphone access, not either Android foreground service.
+          enableBackgroundRecording: false,
+          enableBackgroundPlayback: false,
         },
       ],
     ],

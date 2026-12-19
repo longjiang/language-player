@@ -2117,6 +2117,8 @@
         "delete_recording": "録音を削除",
         "play_my_recording": "自分の録音を再生",
         "record": "録音",
+        "recording_capture_failed": "音声が録音されませんでした。もう一度録音してください。",
+        "recording_keep_screen_open": "録音中はこの画面を開いたままにしてください。",
         "recording_mic_unavailable": "このブラウザは音声を録音できません。",
         "recording_permission_denied": "このタスクを録音するにはマイクへのアクセスが必要です。",
         "recording_retry": "保存を再試行",

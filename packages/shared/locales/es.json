@@ -2117,6 +2117,8 @@
         "delete_recording": "Eliminar grabación",
         "play_my_recording": "Reproducir mi grabación",
         "record": "Grabar",
+        "recording_capture_failed": "No se grabó audio. Intenta grabar de nuevo.",
+        "recording_keep_screen_open": "Mantén esta pantalla abierta mientras grabas.",
         "recording_mic_unavailable": "Este navegador no puede grabar audio.",
         "recording_permission_denied": "Se necesita acceso al micrófono para grabar esta tarea.",
         "recording_retry": "Reintentar guardado",

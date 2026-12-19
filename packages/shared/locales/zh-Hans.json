@@ -2096,6 +2096,8 @@
         "delete_recording": "删除录音",
         "play_my_recording": "播放我的录音",
         "record": "录音",
+        "recording_capture_failed": "未录到音频，请重新录音。",
+        "recording_keep_screen_open": "录音时请保持此屏幕开启。",
         "recording_mic_unavailable": "此浏览器无法录制音频。",
         "recording_permission_denied": "需要麦克风权限才能录制此任务。",
         "recording_retry": "重试保存",

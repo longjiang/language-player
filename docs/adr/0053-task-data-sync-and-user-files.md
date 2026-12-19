@@ -307,6 +307,11 @@ by Flask. Both are general mechanisms, not one-off features.**
   `UIBackgroundMode: audio` and an Android foreground service with a persistent
   notification. That is a battery and store-review cost — without it a take ends when
   the student locks the screen.
+  **Superseded for recording (2026-12-19):** continuity while locked or in the
+  background is not required on any device. Native mobile finalizes and saves
+  the captured portion instead of resuming it. Android keeps ordinary microphone
+  access but declares neither the microphone service nor the unused playback
+  service. Browser capture has no background continuity guarantee. See SPEC-111.
 - **Chunking is more PHP**: three more endpoints, a part sweep, and an assembly step
   that must stream rather than buffer (the host's `memory_limit` is 128 MB).
 - **Web rendering gets a second hydration hazard**: server-owned state must not be

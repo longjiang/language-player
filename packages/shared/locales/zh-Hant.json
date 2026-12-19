@@ -2073,6 +2073,8 @@
         "delete_recording": "刪除錄音",
         "play_my_recording": "播放我的錄音",
         "record": "錄音",
+        "recording_capture_failed": "未錄到音訊，請重新錄音。",
+        "recording_keep_screen_open": "錄音時請保持此螢幕開啟。",
         "recording_mic_unavailable": "此瀏覽器無法錄製音訊。",
         "recording_permission_denied": "需要麥克風權限才能錄製此任務。",
         "recording_retry": "重試儲存",

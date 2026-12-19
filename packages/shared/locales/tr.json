@@ -2117,6 +2117,8 @@
         "delete_recording": "Kaydı sil",
         "play_my_recording": "Kaydımı çal",
         "record": "Kaydet",
+        "recording_capture_failed": "Ses kaydedilmedi. Tekrar kaydetmeyi deneyin.",
+        "recording_keep_screen_open": "Kayıt sırasında bu ekranı açık tutun.",
         "recording_mic_unavailable": "Bu tarayıcı ses kaydedemiyor.",
         "recording_permission_denied": "Bu görevi kaydetmek için mikrofon erişimi gerekir.",
         "recording_retry": "Kaydetmeyi yeniden dene",

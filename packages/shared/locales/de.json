@@ -2117,6 +2117,8 @@
         "delete_recording": "Aufnahme löschen",
         "play_my_recording": "Meine Aufnahme abspielen",
         "record": "Aufnehmen",
+        "recording_capture_failed": "Es wurde kein Ton aufgenommen. Versuche es erneut.",
+        "recording_keep_screen_open": "Lass diese Ansicht während der Aufnahme geöffnet.",
         "recording_mic_unavailable": "Dieser Browser kann kein Audio aufnehmen.",
         "recording_permission_denied": "Für diese Aufgabe ist Mikrofonzugriff nötig.",
         "recording_retry": "Speichern erneut versuchen",

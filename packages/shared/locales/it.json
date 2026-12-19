@@ -2117,6 +2117,8 @@
         "delete_recording": "Elimina registrazione",
         "play_my_recording": "Riproduci la mia registrazione",
         "record": "Registra",
+        "recording_capture_failed": "Non è stato registrato alcun audio. Riprova a registrare.",
+        "recording_keep_screen_open": "Tieni aperta questa schermata durante la registrazione.",
         "recording_mic_unavailable": "Questo browser non può registrare audio.",
         "recording_permission_denied": "Per registrare questa attività serve l'accesso al microfono.",
         "recording_retry": "Riprova a salvare",
