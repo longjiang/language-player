@@ -66,7 +66,7 @@ import { toTraditional, toSimplified } from '@/lib/chinese-script';
 import Toast from 'react-native-toast-message';
 import * as Clipboard from 'expo-clipboard';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Bookmark, Compass, CheckCircle2, BookOpen, RefreshCw, Brain, ListChecks, Keyboard, ChevronDown, Shuffle, Blocks, Copy, Check } from 'lucide-react-native';
+import { Bookmark, LayoutDashboard, CheckCircle2, BookOpen, RefreshCw, Brain, ListChecks, Keyboard, ChevronDown, Shuffle, Blocks, Copy, Check } from 'lucide-react-native';
 import { MenuView } from '@/components/ui/menu-view';
 import { SavedWordSource } from '@/components/dictionary/SavedWordSource';
 import { FootnoteRuns, FootnoteText } from '@/components/FootnoteText';
@@ -2171,9 +2171,9 @@ export default function ReviewScreen() {
             <Bookmark size={16} color={ICON_MUTED} />
             <Text className={buttonTextClass('outline')}>{t('title.saved_words')}</Text>
           </Button>
-          <Button variant="outline" onPress={() => router.push('/(tabs)/(media)')}>
-            <Compass size={16} color={ICON_MUTED} />
-            <Text className={buttonTextClass('outline')}>{t('title.explore_media')}</Text>
+          <Button variant="outline" onPress={() => router.push('/(tabs)/(media)/dashboard')}>
+            <LayoutDashboard size={16} color={ICON_MUTED} />
+            <Text className={buttonTextClass('outline')}>{t('title.dashboard')}</Text>
           </Button>
         </View>
       </View>

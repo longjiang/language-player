@@ -89,7 +89,7 @@ import {
   Loader2,
   ArrowLeft,
   Bookmark,
-  Compass,
+  LayoutDashboard,
   CheckCircle2,
   BookOpen,
   RefreshCw,
@@ -1975,8 +1975,8 @@ export default function ReviewPage() {
           <Link href={`/${l1.code}/${l2.code}/saved-words`} className={buttonVariants({ variant: 'outline' })}>
             <Bookmark className="size-4" /> {t('title.saved_words')}
           </Link>
-          <Link href={`/${l1.code}/${l2.code}/explore`} className={buttonVariants({ variant: 'outline' })}>
-            <Compass className="size-4" /> {t('title.explore_media')}
+          <Link href={`/${l1.code}/${l2.code}/dashboard`} className={buttonVariants({ variant: 'outline' })}>
+            <LayoutDashboard className="size-4" /> {t('title.dashboard')}
           </Link>
         </div>
       </div>
@@ -2529,9 +2529,9 @@ export default function ReviewPage() {
       <p className="mt-8 text-center text-xs text-muted-foreground">
         {t.rich('promo.review_continue_mobile', {
           mobile: (chunks) => (
-            <a href="/get-apps#mobile" className="underline transition-colors hover:text-foreground">
+            <Link href="/get-apps#mobile" className="underline transition-colors hover:text-foreground">
               {chunks}
-            </a>
+            </Link>
           ),
         })}
       </p>

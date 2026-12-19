@@ -1509,8 +1509,9 @@ all key off the resolved mode rather than the raw selector value.
   behavior; no session stats or progress line — the blue/red/green header
   counts are the progress indicator). Both apps show a green check and put
   the completion sentence, suggestion and optional next review on separate
-  lines. Outlined Saved Words and Explore Media links include a bookmark
-  and compass respectively and wrap on narrow screens.
+  lines. The outlined Saved Words and Dashboard links use bookmark and dashboard
+  icons respectively and wrap on narrow screens. Dashboard opens the current
+  learning language's dashboard on both web and mobile.
 
 **The next-review label is fully localized (2026-12-10).** `formatNextDueLabel`
 (`packages/utils/src/format.ts`) renders a near day as the relative day word
