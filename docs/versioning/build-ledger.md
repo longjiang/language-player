@@ -106,7 +106,7 @@ uploads and dev (Debug) builds, one row per commit, chronological.
 | 87 | 7ba89992 | 2026-12-12 | 3.16.1 — iOS TestFlight (b38, consumed) · 3.16.1 — Android Internal testing (b38, consumed) | — |
 | 88 | 1c73e1c2 | 2026-12-12 | 3.16.2 — iOS TestFlight (b39, consumed) · 3.16.2 — Android Internal testing (b39, consumed) | — |
 | 89 | 82c173fe | 2026-12-13 | 3.17.0 — iOS TestFlight (b40, consumed) · 3.17.0 — Android Internal testing (b40, consumed) | — |
-| 90 | 28c1c4c1 | 2026-12-13 | — | dev 54 (Debug; active; lp-dev-54-ios-device-28c1c4c1e04d.zip; 9dd202008d989da867db7829e57e6ecd5f672c247db28cd2fa865a391473279c) · dev 55 (Debug; active (dirty); lp-dev-55-android-28c1c4c1e04d.apk; b4f1132dac36fd1b9f60bd872dd2ff8b491a882b66082be3b4d0495b750292bb) |
+| 90 | 28c1c4c1 | 2026-12-13 | — | dev 54 (Debug; archived; lp-dev-54-ios-device-28c1c4c1e04d.zip; 9dd202008d989da867db7829e57e6ecd5f672c247db28cd2fa865a391473279c) · dev 55 (Debug; active (dirty); lp-dev-55-android-28c1c4c1e04d.apk; b4f1132dac36fd1b9f60bd872dd2ff8b491a882b66082be3b4d0495b750292bb) |
 | 91 | 46fd5f5a | 2026-12-13 | 3.18.0 — iOS TestFlight (b41, consumed) · 3.18.0 — Android Internal testing (b41, consumed) | — |
 | 92 | df09dd46 | 2026-12-14 | 3.19.0 — iOS TestFlight (b42, consumed) | — |
 | 93 | 2c040a1d | 2026-12-14 | 3.19.1 — iOS TestFlight internal-only (b43, consumed) | — |
@@ -126,7 +126,8 @@ uploads and dev (Debug) builds, one row per commit, chronological.
 | 107 | 53b9b98c | 2026-12-17 | 3.27.0 — iOS TestFlight internal-only (b57, consumed) | — |
 | 108 | 0219e3d8 | 2026-12-18 | 3.28.0 — iOS TestFlight internal-only (b58, consumed) | — |
 | 109 | c3f93371 | 2026-12-19 | — | dev 56 (Debug; active; lp-dev-56-ios-device-c3f933712773.zip; 6592842e38769573dcfe312b1c93480699780a33302aeaf36bf82dd37824cb5d) |
-| 110 | 6e4e3ff2 | 2026-12-19 | 3.29.1 — Android Internal testing (b60, consumed) · 3.29.1 — iOS TestFlight internal-only (b60, consumed) | — |
+| 110 | dbf1bede | 2026-12-19 | — | dev 57 (Debug; active; lp-dev-57-ios-device-dbf1beded334.zip; d107ebd928bb7466afc1d8a5203451a5ce9648dc4c84e3ccd61e15823c980e17) |
+| 111 | 6e4e3ff2 | 2026-12-19 | 3.29.1 — Android Internal testing (b60, consumed) · 3.29.1 — iOS TestFlight internal-only (b60, consumed) | — |
 
 Android build 38 shipped through Play Console → Internal testing → Create new release after the API rejected the foreground-service declaration at commit (ARCH-029 §5.5). Play confirmed availability to internal testers.
 
