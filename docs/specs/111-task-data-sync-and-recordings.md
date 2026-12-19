@@ -748,7 +748,7 @@ The host-side questions are settled and recorded in
 | # | Question | Result |
 |---|---|---|
 | 1 | Real take sizes per platform (bitrate is a request, not a contract) | **Open** — needs a device pass: record 30 s in Chrome, iOS Safari and the app, compare bytes/s with 16–24 kbps. The app asks for 24 kbps mono AAC/m4a; lower `maxDurationSec` or raise the cap rather than adding duration parsing. |
-| 2 | Screen lock/background need not support continued capture on any device | **Needs native device checks**: on Android and iOS, verify the captured portion is playable after a lock or app switch, and that capture does not resume on return. |
+| 2 | Screen lock/background need not support continued capture on any device | **Android screen lock passed** (Pixel 5a, dev app, 2026-12-19): in HSK 4 Unit 6, Lesson D, task 7, the tester locked twice without tapping Stop; on return the app showed “Saved to your account,” and the second take played back. Android app-switch and physical iOS checks are still open. |
 | 3 | Adoption after hydration paints unanswered HTML first | **Verified by construction + unit tests** — the bridge adopts in an effect (post-hydration) and `adoptRemote` merges per blank. A browser pass on a task that already has a server attempt is still owed. |
 | 4 | Account deletion removes sync metadata | **Fixed** — `user_sync_log` and `user_sync_ops` are now deleted with the account (`2561fb1`). |
 
