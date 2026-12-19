@@ -68,7 +68,11 @@ rendering reader service.**
    moment…", DataDome, or a challenge `<title>` such as `安全验证` — the title
    signal only counts when the response is an error or the page has almost no
    visible text, so an article *about* captchas still reads). A blocked page is
-   never returned as a 200 body.
+   never returned as a 200 body. For WeChat Official Accounts, an explicit
+   verification redirect or the short branded verification message is a
+   confirmed block, even when the HTTP response is 200. Stop on this screen
+   (including when a hosted response contains it) and let the user open the
+   original in their browser.
 4. **Retry blocked or unextractable pages through hosted readers**
    (ADR-0066): DeepSeek Fetch first, then Jina Reader
    (`https://r.jina.ai/<url>`, configurable with `READER_FALLBACK_URL`). Both
