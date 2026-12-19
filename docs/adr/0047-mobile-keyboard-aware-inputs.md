@@ -149,3 +149,27 @@ restructure; it is the wrong default for one that can.
 | Making the card shorter by hand (fixed heights, per-device constants) | Does not track IME size or hardware keyboards; reintroduces the failure the moment the keyboard changes. |
 | `keyboardVerticalOffset` tuned to the app's header height | Would fix the arithmetic, but only for one header height, orientation and inset combination — the value has to be re-derived whenever the chrome changes, and it silently degrades when it is wrong. |
 | Leaving the answer row in the scroll content and adding bottom padding to the content | Gains scroll range, but the learner still has to scroll to reach the answer, and on the reported long paragraph the blanked sentence scrolls away. |
+
+
+## Mobile input coverage audit (2026-12-18)
+
+This is a source audit, not a device pass for every field. It covers direct
+native text inputs, shared wrappers such as `SearchBar` and `AuthContainer`,
+their screen/portal owners, and app-owned input near WebViews. The highest
+risk is not the field component itself; it is the layout that owns the field,
+its scroll range, and any adjacent Submit/Apply action.
+
+| Priority | Surfaces | Status / next action |
+|---|---|---|
+| Fixed in this follow-up | Dictionary popup (`DictionaryPopup.tsx` → `AiExplanation.tsx`) | Uses the shared keyboard-aware scroll viewport. Its inline composer no longer adds a second keyboard inset. |
+| High: bottom fields and actions | Notes editor (`app/(tabs)/(reading)/index.tsx`); PDF/image jump field (`components/reader/OriginalView.tsx`); chat composer (`components/ai-chat/ChatConversationView.tsx`, also used by textbook roleplay) | The notes actions and page number are in bottom rows without keyboard reflow. Chat relies on the older React Native avoidance wrapper. Verify on a small phone and Android; lift bottom-anchored rows with the keyboard-height spacer and let content shrink. |
+| High: authentication | `components/layout/AuthContainer.tsx` (login, registration/referral, forgot/reset password, verify-email/OTP) | Centered, non-scrolling shared container. Move the form and submit action into a keyboard-aware scroll view; check autofocus and password-manager keyboard variants. |
+| High: input-bearing dialogs and sheets | Advanced subtitle search, add/create/rename playlist, report-video Other, profile deletion, reader visited-site/note rename | Several are fixed-height or bottom-anchored, with a plain scroll body and an Apply/Confirm footer. Use opt-in input-aware dialog geometry; leave unrelated display-only dialogs unchanged. |
+| Verify legacy avoidance | Detail-page and watch-page AI follow-ups, `AskAiDialog` (reader and text actions), docs `AskAiButton`, EPUB/reader TOC search | Some rely on row-level or legacy avoidance, others on a plain parent scroll view. Test a long transcript and use the shared scroll mechanism where the composer is inline. |
+| Covered or lower risk | Textbook task inputs, new-chat setup, review spelling, top-aligned media/reader/vocabulary/settings searches, app-owned response field beside textbook mock WebViews | Tasks/new chat use the shared scroll primitive; spelling uses a spacer. Top searches are less likely to be covered, but validate result selection with the keyboard up. The fixed-height mock WebView plus native response field needs an integration check. Scrabble's hidden field and text selection do not accept software-keyboard entry. Third-party WebView page forms are not app-owned. |
+
+For regression coverage, keep the keyboard open and assert **both the field
+and its action** clear the keyboard instead of dismissing the keyboard first.
+Use small iPhone, iPad, and edge-to-edge Android runs with long content,
+landscape, and a tall/alternate keyboard. Avoid applying a keyboard workaround
+to every input or every modal irrespective of its layout.
