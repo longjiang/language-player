@@ -101,6 +101,7 @@ export default function WebReaderScreen() {
   const [navigation, setNavigation] = useState<ReaderNavigationItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [blockedUrl, setBlockedUrl] = useState<string | null>(null);
   const [initialAnchor, setInitialAnchor] = useState<string | null>(null);
   const [chromeVisible, setChromeVisible] = useState(false);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
@@ -269,6 +270,7 @@ export default function WebReaderScreen() {
     // HTML→markdown → parse → first page (the reader logs its own phases).
     const t0 = Date.now();
     setUrl(targetUrl);
+    setBlockedUrl(null);
     setChromeVisible(false);
     setLoading(true);
     setError(null);
@@ -310,10 +312,16 @@ export default function WebReaderScreen() {
         status: e?.status,
         error: e,
       }); // non-info-level: caught load failure — stack trace needed
+      const key = readerErrorKey(e);
+      if (key === 'msg.site_blocks_reading') {
+        setBlockedUrl(/^https?:\/\//i.test(targetUrl) ? targetUrl : null);
+        setText('');
+        setNavigation([]);
+      }
       setError(
         isOfflineModeError(e)
           ? t('error.offline_mode_blocked')
-          : t(readerErrorKey(e)),
+          : t(key),
       );
     } finally {
       if (seq === requestSeq.current) setLoading(false);
@@ -731,7 +739,20 @@ export default function WebReaderScreen() {
 
         {error && (
           <View className="mx-4 mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 dark:border-red-800 dark:bg-red-950">
-            <Text className="text-sm text-red-700">{error}</Text>
+            <Text accessibilityRole="alert" className="text-sm text-red-700 dark:text-red-300">{error}</Text>
+            {blockedUrl && error === t('msg.site_blocks_reading') && (
+              <Pressable
+                accessibilityRole="link"
+                className="mt-1 self-start py-2"
+                onPress={() => void Linking.openURL(blockedUrl).catch((cause) => {
+                  log('[LP Mobile] Web Reader could not open original page', cause);
+                })}
+              >
+                <Text className="text-sm font-medium text-red-700 underline dark:text-red-300">
+                  {t('action.open_in_browser')}
+                </Text>
+              </Pressable>
+            )}
           </View>
         )}
 

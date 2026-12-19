@@ -148,6 +148,7 @@ export default function WebReaderPage() {
   const [title, setTitle] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [blockedUrl, setBlockedUrl] = useState<string | null>(null);
 
   const [blocks, setBlocks] = useState<ReaderBlock[] | null>(null);
   const [navigation, setNavigation] = useState<ReaderNavigationItem[]>([]);
@@ -301,6 +302,7 @@ export default function WebReaderPage() {
     const seq = ++loadSeqRef.current;
     loadedUrlRef.current = targetUrl;
     setUrl(targetUrl);
+    setBlockedUrl(null);
     setSearching(false);
     setChromeVisible(false);
     setLoading(true);
@@ -389,7 +391,15 @@ export default function WebReaderPage() {
         status: e?.status,
         error: e,
       }); // non-info-level: caught load failure — stack trace needed
-      setError(t(readerErrorKey(e)));
+      const key = readerErrorKey(e);
+      if (key === 'msg.site_blocks_reading') {
+        setBlockedUrl(/^https?:\/\//i.test(targetUrl) ? targetUrl : null);
+        setText('');
+        setBlocks(null);
+        setNavigation([]);
+        setTitle('');
+      }
+      setError(t(key));
     } finally {
       if (seq === loadSeqRef.current) setLoading(false);
     }
@@ -822,7 +832,12 @@ export default function WebReaderPage() {
 
         {error && (
           <div className="mx-auto mb-4 w-full max-w-2xl rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-950">
-            {error}
+            <span role="alert">{error}</span>
+            {blockedUrl && error === t('msg.site_blocks_reading') && (
+              <a className="ml-2 font-medium underline" href={blockedUrl} target="_blank" rel="noopener noreferrer">
+                {t('action.open_in_browser')}
+              </a>
+            )}
           </div>
         )}
 

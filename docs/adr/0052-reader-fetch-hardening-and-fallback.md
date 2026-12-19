@@ -73,7 +73,9 @@ rendering reader service.**
    (ADR-0066): DeepSeek Fetch first, then Jina Reader
    (`https://r.jina.ai/<url>`, configurable with `READER_FALLBACK_URL`). Both
    services render/fetch from their own network and return markdown; their
-   results are checked for challenge titles and empty/short output. If all
+   results are checked for challenge titles and empty/short output. An exact
+   HTTP 403 error title in a short HTML or hosted Markdown response counts as
+   blocked even when the transport status is 200. If all
    providers fail for a blocked page, the reader gets the original `blocked`
    error rather than a challenge image. Direct HTML is cleaned server-side
    with Trafilatura before this step.

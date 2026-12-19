@@ -59,6 +59,7 @@ export default function ReaderPage() {
   const [loading, setLoading] = useState(false);
   const [translating, setTranslating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [blockedUrl, setBlockedUrl] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'edit' | 'read'>('read');
   const [isEditingTitle, setIsEditingTitle] = useState(false);
 
@@ -465,7 +466,7 @@ export default function ReaderPage() {
 
   // Load from localStorage / URL params
   const loadUrl = useCallback(async (url: string) => {
-    setLoading(true); setError(null); setInitialLocation(null);
+    setLoading(true); setError(null); setBlockedUrl(null); setInitialLocation(null);
     router.replace(`/${l1.code}/${l2.code}/reader?url=${encodeURIComponent(url)}`, { scroll: false });
     try {
       // Fetch through the shared reader pipeline (same as mobile). The backend
@@ -475,7 +476,12 @@ export default function ReaderPage() {
       setText(readerPageMarkdown(page, url));
     } catch (e: any) {
       logerr('reader: URL load failed', { url, reason: e?.reason, status: e?.status, error: e }); // non-info-level: caught load failure — stack trace needed
-      setError(t(readerErrorKey(e)));
+      const key = readerErrorKey(e);
+      if (key === 'msg.site_blocks_reading') {
+        setBlockedUrl(/^https?:\/\//i.test(url) ? url : null);
+        setText('');
+      }
+      setError(t(key));
     }
     finally { setLoading(false); }
   }, [l1.code, l2.code, router, t]);
@@ -689,7 +695,14 @@ export default function ReaderPage() {
       </div>
 
       {error && (
-        <div className="flex-shrink-0 mt-2 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 shadow-lg">{error}</div>
+        <div className="flex-shrink-0 mt-2 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 shadow-lg">
+          <span role="alert">{error}</span>
+          {blockedUrl && error === t('msg.site_blocks_reading') && (
+            <a className="ml-2 font-medium underline" href={blockedUrl} target="_blank" rel="noopener noreferrer">
+              {t('action.open_in_browser')}
+            </a>
+          )}
+        </div>
       )}
 
       {/* Hidden multi-file picker for Browse / re-drop (text files) */}
