@@ -101,7 +101,7 @@ uploads and dev (Debug) builds, one row per commit, chronological.
 | 82 | b080e318 | 2026-12-10 | 3.14.0 — iOS TestFlight (b35, consumed) · 3.14.0 — Android Internal testing (b35, consumed) | — |
 | 83 | 63efefc3 | 2026-12-11 | — | dev 52 (Debug; artifact missing 2026-12-11; lp-dev-52-ios-device-63efefc3161d.zip; 05b87c592580a8416f73d577801b4aba5f7fd330aacaa2630fba3be23ae89879) |
 | 84 | f56dfe7b | 2026-12-11 | 3.15.0 — iOS TestFlight (b36, consumed) · 3.15.0 — Android Internal testing (b36, consumed) | — |
-| 85 | 895e0838 | 2026-12-11 | — | dev 53 (Debug; active; lp-dev-53-ios-device-895e08388c1e.zip; 85bb4fd6b5fa4046b509abbc6ee0fabfe6960f85cbe5cc7b4430c0da9ecdcf89) |
+| 85 | 895e0838 | 2026-12-11 | — | dev 53 (Debug; archived; lp-dev-53-ios-device-895e08388c1e.zip; 85bb4fd6b5fa4046b509abbc6ee0fabfe6960f85cbe5cc7b4430c0da9ecdcf89) |
 | 86 | 574c8e7b | 2026-12-11 | 3.16.0 — iOS TestFlight (b37, consumed) · 3.16.0 — Android Internal testing (b37, consumed) | — |
 | 87 | 7ba89992 | 2026-12-12 | 3.16.1 — iOS TestFlight (b38, consumed) · 3.16.1 — Android Internal testing (b38, consumed) | — |
 | 88 | 1c73e1c2 | 2026-12-12 | 3.16.2 — iOS TestFlight (b39, consumed) · 3.16.2 — Android Internal testing (b39, consumed) | — |
@@ -125,6 +125,7 @@ uploads and dev (Debug) builds, one row per commit, chronological.
 | 106 | ba76b0ce | 2026-12-17 | 3.26.0 — iOS TestFlight internal-only (b56, consumed) | — |
 | 107 | 53b9b98c | 2026-12-17 | 3.27.0 — iOS TestFlight internal-only (b57, consumed) | — |
 | 108 | 0219e3d8 | 2026-12-18 | 3.28.0 — iOS TestFlight internal-only (b58, consumed) | — |
+| 109 | c3f93371 | 2026-12-19 | — | dev 56 (Debug; active; lp-dev-56-ios-device-c3f933712773.zip; 6592842e38769573dcfe312b1c93480699780a33302aeaf36bf82dd37824cb5d) |
 
 Android build 38 shipped through Play Console → Internal testing → Create new release after the API rejected the foreground-service declaration at commit (ARCH-029 §5.5). Play confirmed availability to internal testers.
 
