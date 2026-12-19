@@ -1225,10 +1225,10 @@ export function SubsSearchResults({
 
   // ── Render (list-first, SPEC-082 Task 13) ──
   return (
-    <View className="my-3">
+    <View className="my-3 px-3" testID="subs-search-panel">
       {/* Nav bar — forms filter + content-filter pills on one line (web
           parity; wraps only when the row is too narrow) */}
-      <View className={isMd ? 'mb-2 flex-row flex-wrap items-center justify-center gap-2' : 'mb-2 items-start gap-2 px-3'}>
+      <View className={isMd ? 'mb-2 flex-row flex-wrap items-center justify-center gap-2' : 'mb-2 items-start gap-2'}>
         {formsFilterGroup}
 
         {/* Content-filter pills (All / TV Shows / Entertainment / Other) — same
@@ -1281,9 +1281,9 @@ export function SubsSearchResults({
           <ActivityIndicator size="large" color={ICON_MUTED} />
         </View>
       ) : panelState === 'error' ? (
-        <Text testID="subs-search-error" accessibilityRole="alert" className="px-4 py-3 text-sm text-muted-foreground">{error}</Text>
+        <Text testID="subs-search-error" accessibilityRole="alert" className="py-3 text-sm text-muted-foreground">{error}</Text>
       ) : panelState === 'empty' || videos.length === 0 ? (
-        <View className="px-4 py-8">
+        <View className="py-8">
           <Text className="text-sm text-muted-foreground">{t('msg.no_results')}</Text>
         </View>
       ) : (

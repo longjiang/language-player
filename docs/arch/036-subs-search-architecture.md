@@ -379,6 +379,11 @@ results locally instead of re-querying. See SPEC-109 for the full semantics.
 
 ### Result row rendering (SPEC-114)
 
+On web and mobile, the Video Examples list uses a shared 12-unit horizontal
+gutter around the forms and content filters, the search/sort toolbar, and the
+result rows. Loading, empty and error text stay inside that same gutter. The
+playback modal keeps its own layout.
+
 The page list's row (`apps/web/src/components/video/subs-search-row.tsx`, mobile
 `apps/mobile/components/video/SubsSearchRow.tsx`) renders the matched L2 line through
 **`TokenizedText` in display-only mode**, not as a plain string:

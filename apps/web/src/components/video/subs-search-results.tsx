@@ -1463,9 +1463,11 @@ export function SubsSearchResults({
     error: !!error,
   });
 
+  const panelClassName = embedded ? 'px-3' : 'overflow-hidden rounded-xl border border-border bg-card px-3 shadow-sm';
+
   if (panelState === 'loading') {
     return (
-      <div className={embedded ? '' : 'rounded-xl border border-border bg-card shadow-sm overflow-hidden'}>
+      <div className={panelClassName} data-testid="subs-search-panel">
         {/* Nav bar — pills are clickable while loading; forms group appears
             once the form list resolves */}
         <div className="flex flex-wrap items-center justify-center gap-2 py-2">
@@ -1476,7 +1478,7 @@ export function SubsSearchResults({
         {formsDialog}
         {advancedDialog}
         {/* List skeleton — filter toolbar + rows */}
-        <div className="space-y-3 p-3">
+        <div className="space-y-3 py-3">
           <div className="flex items-center gap-2">
             <div className="h-8 flex-1 animate-pulse rounded-md bg-muted" />
             <div className="h-8 w-24 animate-pulse rounded-md bg-muted" />
@@ -1498,7 +1500,7 @@ export function SubsSearchResults({
   // A failure uses the same shell as an empty result, leaving filters usable.
   if (panelState !== 'results' || videos.length === 0) {
     return (
-      <div className={embedded ? '' : 'rounded-xl border border-border bg-card shadow-sm overflow-hidden'}>
+      <div className={panelClassName} data-testid="subs-search-panel">
         {/* Nav bar — keep forms filter + pills accessible even when empty */}
         <div className="flex flex-wrap items-center justify-center gap-2 py-2">
           {formsFilterGroup}
@@ -1509,7 +1511,7 @@ export function SubsSearchResults({
         {advancedDialog}
 
         {panelState === 'error' ? (
-          <p role="alert" className="px-4 py-3 text-sm text-muted-foreground">{error}</p>
+          <p role="alert" className="py-3 text-sm text-muted-foreground">{error}</p>
         ) : (
           <div className="flex flex-col items-center justify-center gap-2 py-12 text-muted-foreground">
             <Search className="h-10 w-10 text-muted-foreground/30" />
@@ -1523,7 +1525,7 @@ export function SubsSearchResults({
   // ── Render ───────────────────────────────────
 
   return (
-    <div className={embedded ? '' : 'rounded-xl border border-border bg-card shadow-sm overflow-hidden'}>
+    <div className={panelClassName} data-testid="subs-search-panel">
       {/* ── Nav bar (above list) — forms filter + content-filter pills ── */}
       <div className="flex flex-wrap items-center justify-center gap-2 py-2">
         {formsFilterGroup}
@@ -1541,7 +1543,7 @@ export function SubsSearchResults({
       )}
 
       {/* ── Result list — the default surface ── */}
-      <div ref={listRef} className="max-h-[70vh] overflow-y-auto p-2">
+      <div ref={listRef} className="max-h-[70vh] overflow-y-auto py-2">
         <VideoQueuePanel
           items={filteredVideos}
           keyFor={(v) => `${v.id}`}
