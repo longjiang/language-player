@@ -1,3 +1,4 @@
+import { isClientOfflineError, OFFLINE_MODE_ERROR_CODE } from '@langplayer/shared';
 import * as SecureStore from 'expo-secure-store';
 import { File, type Directory, type DownloadOptions } from 'expo-file-system';
 import { bootLogger } from '@/lib/logger';
@@ -24,6 +25,7 @@ let initPromise: Promise<boolean> | null = null;
 let persistChain: Promise<void> = Promise.resolve();
 
 export class OfflineModeError extends Error {
+  readonly code = OFFLINE_MODE_ERROR_CODE;
   constructor() {
     super('Network requests are blocked by Offline Mode');
     this.name = 'OfflineModeError';
@@ -32,12 +34,7 @@ export class OfflineModeError extends Error {
 
 /** True for the Offline Mode network gate error, including across bundler boundaries. */
 export function isOfflineModeError(e: unknown): boolean {
-  return (
-    e instanceof OfflineModeError ||
-    (typeof e === 'object' && e !== null && (e as { name?: unknown })?.name === 'OfflineModeError') ||
-    (typeof e === 'object' && e !== null && (e as { message?: unknown })?.message === 'Network requests are blocked by Offline Mode') ||
-    (typeof e === 'string' && e === 'Network requests are blocked by Offline Mode')
-  );
+  return isClientOfflineError(e);
 }
 
 function rejectOffline(): Promise<never> {

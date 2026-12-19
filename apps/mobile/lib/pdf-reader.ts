@@ -15,6 +15,8 @@
  *     re-rendered smaller instead of being "blank in Release".
  */
 import * as FileSystem from 'expo-file-system/legacy';
+import { OfflineModeError } from '@/lib/offline-mode';
+import { isRecognitionOffline, honorStalePdfTextOffline } from '@/lib/reader-recognition-state';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { cachedPdfPage, IMAGE_OCR_PROMPT, lookupPdfPage, type PdfOcrIdentity } from '@langplayer/shared';
 import { PYTHON_API_URL } from '@/lib/api-url';
@@ -95,10 +97,18 @@ export async function renderPdfPageDataUrl(
 export function ocrPdfPage(uri: string, page: number, opts?: { fresh?: boolean; digest?: string; background?: () => boolean }) {
   const dir = FileSystem.cacheDirectory;
   return cachedPdfPage(opts?.digest ?? '', page, !!opts?.fresh, {
-    read: key => dir ? FileSystem.readAsStringAsync(dir + key) : Promise.resolve(null),
+    read: async (key) => {
+      if (!dir) return null;
+      const raw = await FileSystem.readAsStringAsync(dir + key);
+      return isRecognitionOffline() ? honorStalePdfTextOffline(raw) : raw;
+    },
     write: (key, value) => dir ? FileSystem.writeAsStringAsync(dir + key, value) : Promise.resolve(),
   }, identity => recognizePdfPage(uri, page, { ...opts, identity }), {
-    lookup: lookupPage, background: opts?.background,
+    lookup: (identity) => {
+      if (isRecognitionOffline()) return Promise.reject(new OfflineModeError());
+      return lookupPage(identity);
+    },
+    background: opts?.background,
   });
 }
 
@@ -107,6 +117,7 @@ async function recognizePdfPage(
   page: number,
   opts?: { fresh?: boolean; identity?: PdfOcrIdentity; background?: () => boolean },
 ): Promise<string> {
+  if (isRecognitionOffline()) throw new OfflineModeError();
   const started = Date.now();
 
   // PNG first: for a text page it is both sharper and smaller than JPEG (the
@@ -125,11 +136,11 @@ async function recognizePdfPage(
   }
 
   if (opts?.background && !opts.background()) return '';
+  if (isRecognitionOffline()) throw new OfflineModeError();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), PDF_OCR_TIMEOUT_MS);
-  let res: Response;
   try {
-    res = await (opts?.identity ? authenticatedFetch : fetch)(`${PYTHON_API_URL}/vision${opts?.background ? "/pdf" : ""}`, {
+    const res = await (opts?.identity ? authenticatedFetch : fetch)(`${PYTHON_API_URL}/vision${opts?.background ? "/pdf" : ""}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -142,24 +153,26 @@ async function recognizePdfPage(
       }),
       signal: controller.signal,
     });
+    if (!res.ok) {
+      // Keep HTTP status in diagnostics, not the reader error state.
+      throw Object.assign(new Error(`Vision request failed (HTTP ${res.status})`), { status: res.status });
+    }
+    const data = (await res.json().catch((error) => {
+      if (controller.signal.aborted) throw error;
+      return null;
+    })) as { response?: unknown } | null;
+    const md = typeof data?.response === 'string' ? data.response : '';
+    if (!md.trim()) throw new Error('Vision returned no text for this page');
+    log(`[pdf] page ${page} OCR ok chars=${md.length} total=${Date.now() - started} ms`);
+    return md;
   } catch (err) {
-    if ((err as Error)?.name === 'AbortError') {
-      throw new Error(`Vision timed out after ${Math.round(PDF_OCR_TIMEOUT_MS / 1000)}s`);
+    if (controller.signal.aborted) {
+      throw Object.assign(new Error(`Vision timed out after ${Math.round(PDF_OCR_TIMEOUT_MS / 1000)}s`), { name: 'TimeoutError' });
     }
     throw err;
   } finally {
     clearTimeout(timer);
   }
-
-  if (!res.ok) {
-    // A 429 is the 60/min limiter; surface the status so Retry makes sense.
-    throw new Error(`Vision request failed (HTTP ${res.status})`);
-  }
-  const data = (await res.json().catch(() => null)) as { response?: unknown } | null;
-  const md = typeof data?.response === 'string' ? data.response : '';
-  if (!md.trim()) throw new Error('Vision returned no text for this page');
-  log(`[pdf] page ${page} OCR ok chars=${md.length} total=${Date.now() - started} ms`);
-  return md;
 }
 
 /**

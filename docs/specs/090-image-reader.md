@@ -643,15 +643,20 @@ model reads the image. (`msg.making_words_interactive`, "Making words
 interactive…", is the older wording; it is no longer used by the OCR spinners
 but is kept in the CSV.)
 
-The OCR failure state renders `msg.image_reader_ocr_error` plus an
-**untranslated** diagnostic line (`detail`): `HTTP <status> — <server message>`,
-the caught error message, or a timeout notice.
+The OCR failure state uses a localized, user-safe message on both apps.
+A known offline failure shows the offline icon and localized connection or
+mobile Offline Mode guidance. Timeouts use localized timeout copy; other
+failures use `msg.image_reader_ocr_error`. Technical diagnostics remain in
+logs, not in the reader UI. Retry runs against the same selected image;
+already-recognized text and Original View remain available.
 
 A failed **shelf sync** uses the same shape (mobile, revised 2026-12-10):
 `msg.sync_failed` with an untranslated line under it naming the HTTP status, the
 server's code and the step that failed
-(`HTTP 413 — file_too_large · uploading the bytes`), or the caught error. A
-Release build prints no console output, so the message alone ("Couldn't sync this
+(`HTTP 413 — file_too_large · uploading the bytes`), or the caught error.
+A recognized offline failure instead uses localized Offline Mode or reconnect
+guidance without that raw detail. For other shelf failures, a Release build
+prints no console output, so the message alone ("Couldn't sync this
 item") left a report with nothing to act on. On both apps the notice is cleared
 when another image is selected, and on mobile the detail is too — a notice
 describes the last thing that happened, and a leftover one read as if opening
@@ -741,7 +746,7 @@ on the error channel with its error name and message. See § Revision, 2026-12-0
   are the ones every browser can decode.
 - The in-progress indicator reads "Recognizing text…".
 - A failed `/vision` call (HTTP error, empty response, or timeout) shows
-  `msg.image_reader_ocr_error` plus the diagnostic detail — never a blank
+  localized OCR guidance, with technical details kept in logs — never a blank
   reader.
 - The Retry button in that failure state re-runs OCR for the same image and
   turns back into the "Recognizing text…" spinner — no file picker, no

@@ -385,9 +385,13 @@
         "offline_mode_blocked": "離線模式已封鎖網路請求",
         "passwords_do_not_match": "密碼不一樣耶",
         "payment_problem": "您的付款出現問題。",
+        "pdf_text_recognition_failed": "無法辨識此頁的文字。",
         "registration_failed": "註冊失敗啦",
         "something_went_wrong": "出了點問題，請重試。",
         "subs_search_failed": "字幕搜尋失敗",
+        "text_recognition_offline": "你已離線。連線後即可辨識文字。",
+        "text_recognition_offline_mode": "關閉離線模式後即可辨識文字。",
+        "text_recognition_timeout": "文字辨識逾時。請重試。",
         "updating_progress": "更新進度時出錯啦：",
         "user_info_not_found": "找不到使用者資料耶",
         "verification_failed": "驗證失敗。"

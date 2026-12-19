@@ -392,9 +392,13 @@
         "offline_mode_blocked": "Netwerkverzoeken worden geblokkeerd door de offlinemodus",
         "passwords_do_not_match": "Wachtwoorden komen niet overeen",
         "payment_problem": "Er was een probleem met uw betaling.",
+        "pdf_text_recognition_failed": "De tekst op deze pagina kon niet worden herkend.",
         "registration_failed": "Registratie mislukt",
         "something_went_wrong": "Er is iets misgegaan. Probeer het opnieuw.",
         "subs_search_failed": "Zoeken naar ondertitels mislukt",
+        "text_recognition_offline": "Je bent offline. Maak verbinding om de tekst te herkennen.",
+        "text_recognition_offline_mode": "Schakel de offlinemodus uit om de tekst te herkennen.",
+        "text_recognition_timeout": "Tekstherkenning duurde te lang. Probeer het opnieuw.",
         "updating_progress": "Fout bij het bijwerken van de voortgang:",
         "user_info_not_found": "Gebruikersinformatie niet gevonden",
         "verification_failed": "Verificatie mislukt."

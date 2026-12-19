@@ -392,9 +392,13 @@
         "offline_mode_blocked": "Các yêu cầu mạng bị chặn bởi Chế độ ngoại tuyến",
         "passwords_do_not_match": "Mật khẩu không khớp",
         "payment_problem": "Đã xảy ra sự cố với khoản thanh toán của bạn.",
+        "pdf_text_recognition_failed": "Không thể nhận dạng văn bản trên trang này.",
         "registration_failed": "Đăng ký thất bại",
         "something_went_wrong": "Đã xảy ra lỗi. Vui lòng thử lại.",
         "subs_search_failed": "Tìm kiếm phụ đề thất bại",
+        "text_recognition_offline": "Bạn đang ngoại tuyến. Hãy kết nối mạng để nhận dạng văn bản.",
+        "text_recognition_offline_mode": "Tắt Chế độ ngoại tuyến để nhận dạng văn bản.",
+        "text_recognition_timeout": "Quá thời gian nhận dạng văn bản. Vui lòng thử lại.",
         "updating_progress": "Lỗi khi cập nhật tiến trình:",
         "user_info_not_found": "Không tìm thấy thông tin người dùng",
         "verification_failed": "Xác minh thất bại."

@@ -1,0 +1,79 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const fixture = vi.hoisted(() => ({
+  offline: true,
+  files: new Map<string, string>(),
+  read: vi.fn(),
+  write: vi.fn(),
+  render: vi.fn(),
+  send: vi.fn(),
+}));
+
+vi.mock('expo-file-system/legacy', () => ({
+  cacheDirectory: 'file:///cache/',
+  EncodingType: { Base64: 'base64' },
+  readAsStringAsync: fixture.read,
+  writeAsStringAsync: fixture.write,
+}));
+vi.mock('../modules/pdf-render/src', () => ({ renderPdfPage: fixture.render, isPdfRenderAvailable: () => true }));
+vi.mock('@/lib/epub-store', () => ({ LIBRARY_DIR: 'file:///local/' }));
+vi.mock('@/lib/api-url', () => ({ PYTHON_API_URL: 'https://example.test' }));
+vi.mock('@/lib/authenticated-fetch', () => ({ authenticatedFetch: fixture.send }));
+vi.mock('@/lib/logger', () => ({ log: vi.fn() }));
+vi.mock('@/lib/offline-mode', () => ({ OfflineModeError: class extends Error { name = 'OfflineModeError'; } }));
+vi.mock('@/lib/reader-recognition-state', async () => {
+  const actual = await import('./reader-recognition-state');
+  return { ...actual, isRecognitionOffline: () => fixture.offline };
+});
+vi.mock('./connectivity', () => ({ getConnectivity: () => 'online' }));
+vi.mock('./offline-mode', () => ({ isOfflineModeEnabled: () => false }));
+
+import { ocrPdfPage } from './pdf-reader';
+
+const digest = 'a'.repeat(64);
+const document = 'file:///doc.pdf';
+const cache = (page: number) => `file:///cache/pdf-ocr-v1-${digest}-${page}`;
+
+describe('native PDF text conversion offline', () => {
+  beforeEach(() => {
+    fixture.offline = true;
+    fixture.files.clear();
+    fixture.read.mockReset().mockImplementation(async (key: string) => {
+      const value = fixture.files.get(key);
+      if (!value) throw new Error('Missing');
+      return value;
+    });
+    fixture.write.mockReset().mockImplementation(async (key: string, value: string) => { fixture.files.set(key, value); });
+    fixture.render.mockReset();
+    fixture.send.mockReset();
+  });
+
+  it('opens recognized text offline without a render, network lookup, or timestamp rewrite', async () => {
+    const expired = JSON.stringify({ md: 'Cached text', expires: 10 });
+    fixture.files.set(cache(1), expired);
+    await expect(ocrPdfPage(document, 1, { digest })).resolves.toBe('Cached text');
+    expect(fixture.render).not.toHaveBeenCalled();
+    expect(fixture.send).not.toHaveBeenCalled();
+    expect(fixture.write).not.toHaveBeenCalled();
+    expect(fixture.files.get(cache(1))).toBe(expired);
+  });
+
+  it('does not render or upload an uncached offline page, then retries that page after reconnect', async () => {
+    await expect(ocrPdfPage(document, 2, { digest })).rejects.toMatchObject({ name: 'OfflineModeError' });
+    expect(fixture.render).not.toHaveBeenCalled();
+    expect(fixture.send).not.toHaveBeenCalled();
+    fixture.offline = false;
+    fixture.send.mockResolvedValue(new Response(JSON.stringify({ pdf_cache: 1, response: 'New text' })));
+    await expect(ocrPdfPage(document, 2, { digest })).resolves.toBe('New text');
+    expect(fixture.send.mock.calls[0]?.[1]?.body).toContain('"pdf_page":2');
+    expect(fixture.render).not.toHaveBeenCalled();
+  });
+
+  it('never clobbers cached text during a known-offline forced attempt', async () => {
+    const old = JSON.stringify({ md: 'Prior text', expires: Date.now() + 60000 });
+    fixture.files.set(cache(3), old);
+    await expect(ocrPdfPage(document, 3, { digest, fresh: true })).rejects.toMatchObject({ name: 'OfflineModeError' });
+    expect(fixture.files.get(cache(3))).toBe(old);
+    expect(fixture.send).not.toHaveBeenCalled();
+  });
+});

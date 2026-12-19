@@ -404,9 +404,13 @@
         "offline_mode_blocked": "Network requests are blocked by Offline Mode",
         "passwords_do_not_match": "Passwords do not match",
         "payment_problem": "There was a problem with your payment.",
+        "pdf_text_recognition_failed": "Couldn’t recognize text on this page.",
         "registration_failed": "Registration failed",
         "something_went_wrong": "Something went wrong. Please try again.",
         "subs_search_failed": "Subs search failed",
+        "text_recognition_offline": "You’re offline. Connect to recognize the text.",
+        "text_recognition_offline_mode": "Turn off Offline Mode to recognize the text.",
+        "text_recognition_timeout": "Text recognition took too long. Try again.",
         "updating_progress": "Error updating progress:",
         "user_info_not_found": "User info not found",
         "verification_failed": "Verification failed."

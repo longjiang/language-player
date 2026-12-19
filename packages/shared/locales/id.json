@@ -392,9 +392,13 @@
         "offline_mode_blocked": "Permintaan jaringan diblokir oleh Mode Offline",
         "passwords_do_not_match": "Kata sandi tidak cocok",
         "payment_problem": "Ada masalah dengan pembayaran Anda.",
+        "pdf_text_recognition_failed": "Tidak dapat mengenali teks pada halaman ini.",
         "registration_failed": "Pendaftaran gagal",
         "something_went_wrong": "Terjadi kesalahan. Silakan coba lagi.",
         "subs_search_failed": "Pencarian subtitle gagal",
+        "text_recognition_offline": "Anda sedang offline. Sambungkan ke internet untuk mengenali teks.",
+        "text_recognition_offline_mode": "Matikan Mode Offline untuk mengenali teks.",
+        "text_recognition_timeout": "Pengenalan teks terlalu lama. Coba lagi.",
         "updating_progress": "Kesalahan memperbarui kemajuan:",
         "user_info_not_found": "Info pengguna tidak ditemukan",
         "verification_failed": "Verifikasi gagal."

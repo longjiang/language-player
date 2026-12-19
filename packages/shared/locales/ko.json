@@ -392,9 +392,13 @@
         "offline_mode_blocked": "오프라인 모드로 인해 네트워크 요청이 차단되었습니다",
         "passwords_do_not_match": "비밀번호가 일치하지 않습니다",
         "payment_problem": "결제에 문제가 있었습니다.",
+        "pdf_text_recognition_failed": "이 페이지의 텍스트를 인식할 수 없습니다.",
         "registration_failed": "등록에 실패했습니다",
         "something_went_wrong": "문제가 발생했습니다. 다시 시도해 주세요.",
         "subs_search_failed": "자막 검색 실패",
+        "text_recognition_offline": "오프라인 상태입니다. 텍스트를 인식하려면 인터넷에 연결하세요.",
+        "text_recognition_offline_mode": "텍스트를 인식하려면 오프라인 모드를 끄세요.",
+        "text_recognition_timeout": "텍스트 인식 시간이 초과되었습니다. 다시 시도하세요.",
         "updating_progress": "진행 상황 업데이트 오류:",
         "user_info_not_found": "사용자 정보를 찾을 수 없습니다",
         "verification_failed": "인증에 실패했습니다."

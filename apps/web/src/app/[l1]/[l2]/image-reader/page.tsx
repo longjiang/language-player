@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ClipboardEvent as ReactClipboardEvent } from 'react';
 import {
+  classifyTextRecognitionError,
   imageReaderOcrPrompt,
   IMAGE_READER_OCR_PROMPT_REVISION,
   OCR_RERECOGNIZE_LIMIT,
@@ -13,6 +14,8 @@ import { useLanguage } from '@/providers/language-provider';
 import { useSettingsContext } from '@/providers/settings-provider';
 import { baseCode, languageName } from '@/lib/language-data';
 import { useShelf } from '@/hooks/use-shelf';
+import { useNetworkOnline } from '@/hooks/use-network-online';
+import { TextRecognitionFailure, type RecognitionFailure } from '@/components/reader/text-recognition-failure';
 import { useT } from '@/hooks/use-t';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { translateTextsKeyed } from '@/lib/translate';
@@ -61,6 +64,7 @@ const IMAGE_ACCEPT =
  *  dense page; a request that never settles would leave the spinner up with no
  *  way to retry. Mirrors the mobile image reader (SPEC-090 § Vision pipeline). */
 const OCR_TIMEOUT_MS = 90_000;
+const browserOffline = () => navigator.onLine === false;
 
 /** Immersive chrome geometry (SPEC-085 §6.2), same as the EPUB page. */
 const HEADER_HEIGHT = 57;
@@ -83,11 +87,8 @@ interface ImageEntry {
    *  shows the "Not synced" strip: an upload still in flight is not a failure. */
   syncError?: boolean;
   error?: boolean;
-  /** Why the OCR failed — the HTTP status + server message, the caught error,
-   *  or a timeout. Rendered under the error text (diagnostic text, not prose:
-   *  deliberately untranslated). Kept in memory only — the persisted record
-   *  stores just the `error` flag, and a retry regenerates the detail. */
-  detail?: string;
+  /** UI reason only; raw diagnostics stay in the log. Persist only the error flag. */
+  ocrFailure?: RecognitionFailure;
   /** `IMAGE_READER_OCR_PROMPT_REVISION` this text came from. An entry stored by
    *  an older prompt holds text the current rules would not produce — e.g. the
    *  pre-L2-only result contains every language in the image (SPEC-090 §
@@ -231,6 +232,7 @@ export default function ImageReaderPage() {
   const shelf = useShelf();
   const imagesFirstEnable = useFirstEnable('images');
   const t = useT();
+  const online = useNetworkOnline();
 
   // OCR transcribes only the L2 being read (SPEC-090 § OCR is limited to the
   // L2), so the prompt names the language in English — the form the model
@@ -657,27 +659,25 @@ export default function ImageReaderPage() {
           ...im,
           converting: true,
           error: false,
-          detail: undefined,
-          // A forced refresh replaces the current text when the new result
-          // arrives; clear the old result first so a failure leaves the normal
-          // error + Retry state instead of trapping a stale "current" result.
-          ...(opts?.fresh ? { md: '', blocks: null, ocrRevision: undefined } : {}),
+          ocrFailure: undefined,
         }
         : im
     )));
     epubLog(`image reader OCR start file=${entry.name}`);
     /** Put the image into the failed state, keeping the reason for the UI. */
-    const fail = (detail: string) => {
+    const fail = (reason: RecognitionFailure) => {
       setImages((prev) => prev.map((im) => (
-        im.id === id ? { ...im, converting: false, error: true, detail } : im
+        im.id === id ? { ...im, converting: false, error: !hasCurrentText(im), ocrFailure: reason } : im
       )));
     };
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), OCR_TIMEOUT_MS);
     try {
+      if (browserOffline()) throw new DOMException('Browser is offline', 'OfflineModeError');
       // Downscale + re-encode before /vision to cap token usage.
       const payload = await downscaleImage(entry.dataUrl);
       epubLog(`image reader OCR payload b64=${entry.dataUrl.length}→${payload.length}`);
+      if (browserOffline()) throw new DOMException('Browser is offline', 'OfflineModeError');
       const res = await fetch(`${PYTHON_API_URL}/vision`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -697,11 +697,10 @@ export default function ImageReaderPage() {
       const bodyText = await res.text();
       if (!res.ok) {
         const message = serverMessage(bodyText);
-        const detail = `HTTP ${res.status}${message ? ` — ${message}` : ''}`;
         // non-info-level: the request failed and this status/body line is the
         // only record of why; it is what a failure report needs.
         logerr(`image reader OCR HTTP ${res.status} — ${message || '(no message)'} body=${bodyText.slice(0, 300)}`);
-        fail(detail);
+        fail(classifyTextRecognitionError(null, browserOffline()));
         return;
       }
       let data: unknown = null;
@@ -713,11 +712,11 @@ export default function ImageReaderPage() {
       const md = typeof (data as { response?: unknown } | null)?.response === 'string'
         ? (data as { response: string }).response
         : '';
-      if (!md) {
+      if (!md.trim()) {
         // non-info-level: the server answered 200 with nothing usable — a real
         // failure whose body is needed to tell "cached empty" from "model gave up".
         logerr(`image reader OCR empty response body=${bodyText.slice(0, 300)}`);
-        fail('Empty OCR response');
+        fail('failed');
         return;
       }
       // Diagnostics: log the exact prompt sent and the full markdown returned.
@@ -743,7 +742,7 @@ export default function ImageReaderPage() {
             md: content,
             blocks: parseMarkdown(content),
             converting: false,
-            detail: undefined,
+            ocrFailure: undefined,
             ocrRevision: IMAGE_READER_OCR_PROMPT_REVISION,
             unconfirmed: unclear ? true : undefined,
           }
@@ -759,11 +758,12 @@ export default function ImageReaderPage() {
       }
       syncEntry(id, payload, title ?? entry.name, content, entry.sha256);
     } catch (err) {
-      const detail = (err as Error)?.name === 'AbortError'
+      const detail = controller.signal.aborted
         ? `Timed out after ${Math.round(OCR_TIMEOUT_MS / 1000)}s`
         : String((err as Error)?.message ?? err).slice(0, 200);
-      logwarn(`image reader OCR failed: ${detail}`);
-      fail(detail);
+      logerr(`image reader OCR failed: ${detail}`);
+      const error = controller.signal.aborted ? new DOMException('Image OCR timed out', 'TimeoutError') : err;
+      fail(classifyTextRecognitionError(error, browserOffline()));
     } finally {
       clearTimeout(timer);
       ocrInFlight.current.delete(id);
@@ -883,15 +883,15 @@ export default function ImageReaderPage() {
    *  the file again (or reselect the thumbnail). The failed entry comes from the
    *  current render, so `runOcr` clears its error state and starts over. */
   const retryOcr = useCallback((entry: ImageEntry) => {
-    epubLog(`image reader OCR retry file=${entry.name} detail=${entry.detail ?? '(none)'}`);
-    void runOcr(entry);
+    epubLog(`image reader OCR retry file=${entry.name} reason=${entry.ocrFailure ?? '(none)'}`);
+    void runOcr(entry, { fresh: hasCurrentText(entry) });
   }, [runOcr]);
 
   /** Force a fresh OCR for the image, bypassing the server cache. The budget is
    *  counted per image entry, on this device only (SPEC-090 § Re-recognize). */
   const reRecognizeOcr = useCallback((entry: ImageEntry) => {
     const used = entry.reRecognizeCount ?? 0;
-    if (entry.converting || ocrInFlight.current.has(entry.id) || used >= OCR_RERECOGNIZE_LIMIT) {
+    if (!online || entry.converting || ocrInFlight.current.has(entry.id) || used >= OCR_RERECOGNIZE_LIMIT) {
       log(`image reader re-recognize blocked file=${entry.name} used=${used}`);
       return;
     }
@@ -900,7 +900,7 @@ export default function ImageReaderPage() {
       im.id === entry.id ? { ...im, reRecognizeCount: used + 1 } : im
     )));
     void runOcr(entry, { fresh: true });
-  }, [runOcr]);
+  }, [runOcr, online]);
 
   // After restore, OCR the current image if it has no current result yet.
   useEffect(() => {
@@ -1856,29 +1856,20 @@ export default function ImageReaderPage() {
                   else if (row?.remote) void openRemoteImage(row.remote);
                 }}
               />
-            ) : current.converting || (!current.error && !hasCurrentText(current)) ? (
+            ) : !hasCurrentText(current) && (current.converting || !current.error) ? (
                 <div className="flex min-h-[40vh] flex-1 items-center justify-center gap-2">
                   <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                   <span className="text-sm text-muted-foreground">{t('msg.recognizing_text')}</span>
                 </div>
               ) : current.error ? (
-                <div className="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center">
-                  <p className="text-sm text-destructive">{t('msg.image_reader_ocr_error')}</p>
-                  {current.detail && (
-                    <p className="max-w-full break-words text-xs text-muted-foreground">{current.detail}</p>
-                  )}
-                  {/* Retry re-runs the OCR for this same image — the file is
-                      already loaded, so there is nothing to pick again. */}
-                  <button
-                    type="button"
-                    onClick={() => retryOcr(current)}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" />
-                    {t('action.retry')}
-                  </button>
-                </div>
+                <TextRecognitionFailure reader="image" reason={online ? current.ocrFailure ?? 'failed' : 'offline'}
+                  onRetry={() => retryOcr(current)} onShowOriginal={() => setOriginal(true)} />
               ) : (
+                <>
+                {!current.converting && current.ocrFailure && (
+                  <TextRecognitionFailure compact reader="image" reason={online ? current.ocrFailure : 'offline'}
+                    onRetry={() => retryOcr(current)} onShowOriginal={() => setOriginal(true)} />
+                )}
                 <ReaderPanel
                   source={{
                     page: shelfRows.findIndex(row => row.local?.id === currentId) + 1,
@@ -1920,11 +1911,12 @@ export default function ImageReaderPage() {
                   )}
                   onReRecognize={() => reRecognizeOcr(current)}
                   reRecognizeDisabled={
-                    current.converting
+                    !online || current.converting
                     || (current.reRecognizeCount ?? 0) >= OCR_RERECOGNIZE_LIMIT
                   }
                   askAiStorageKey={currentId ? `lp-ask-ai:image:${currentId}` : undefined}
                 />
+                </>
               )
             ) : null}
           </div>
@@ -1944,7 +1936,7 @@ export default function ImageReaderPage() {
               <Header />
             </ReaderChromeProvider>
           </div>
-          {!chromeVisible && <ViewSwitch original={original} toggle={() => setOriginal(v => !v)} />}
+          {!chromeVisible && (original || !current?.error) && <ViewSwitch original={original} toggle={() => setOriginal(v => !v)} />}
           {!chromeVisible && (
             <div
               className="absolute z-40 flex items-center gap-2"

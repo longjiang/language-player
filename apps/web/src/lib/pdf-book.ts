@@ -151,24 +151,37 @@ export async function pdfPageToMarkdown(
   const payload = await downscaleImage(dataUrl);
   if (opts?.background && !opts.background()) return '';
   log('[LP Web] pdf page → markdown', { chars: dataUrl.length, downscaled: payload.length });
-  const res = await (opts?.identity ? authenticatedFetch : fetch)(`${PYTHON_API_URL}/vision${opts?.background ? "/pdf" : ""}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      image: payload,
-      ...opts?.identity,
-      // Shared Vision-OCR prompt (also used by the image reader) so the PDF
-      // page-to-markdown path never drifts from the image OCR prompt.
-      prompt: IMAGE_OCR_PROMPT,
-      // Re-recognize: ask again and replace the cached answer, so the
-      // corrected page/image stays corrected on the next open.
-      ...(opts?.fresh ? { refresh: true } : {}),
-    }),
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = (await res.json()) as { response?: string };
-  log('[LP Web] pdf page → markdown', { chars: data.response?.length ?? 0 });
-  return data.response ?? '';
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new DOMException('Browser is offline', 'OfflineModeError');
+  }
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 90_000);
+  try {
+    const res = await (opts?.identity ? authenticatedFetch : fetch)(`${PYTHON_API_URL}/vision${opts?.background ? "/pdf" : ""}`, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        image: payload,
+        ...opts?.identity,
+        // Shared Vision-OCR prompt (also used by the image reader) so the PDF
+        // page-to-markdown path never drifts from the image OCR prompt.
+        prompt: IMAGE_OCR_PROMPT,
+        // Re-recognize: ask again and replace the cached answer, so the
+        // corrected page/image stays corrected on the next open.
+        ...(opts?.fresh ? { refresh: true } : {}),
+      }),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = (await res.json()) as { response?: string };
+    log('[LP Web] pdf page → markdown', { chars: data.response?.length ?? 0 });
+    return data.response ?? '';
+  } catch (err) {
+    if (controller.signal.aborted) throw new DOMException('PDF OCR timed out', 'TimeoutError');
+    throw err;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 

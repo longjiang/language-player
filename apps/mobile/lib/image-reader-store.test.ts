@@ -170,6 +170,15 @@ describe('image reader gallery store', () => {
     await expect(loadImageGallery('ja')).resolves.toBeNull();
   });
 
+  it('keeps prior recognized text and only the failure category after a recognition failure', async () => {
+    await saveImageGallery('ja', {
+      entries: [entry('a', { md: 'Prior text', recognitionFailure: 'timeout', detail: 'Private server response' })],
+      currentId: 'a',
+    });
+    expect((await loadImageGallery('ja'))?.entries[0]).toMatchObject({ md: 'Prior text', recognitionFailure: 'timeout' });
+    expect(store.get(STORAGE_KEY)).not.toContain('Private server response');
+  });
+
   it('removing an image prunes its file', async () => {
     await saveImageGallery('ja', { entries: [entry('a'), entry('b')], currentId: 'a' });
     expect(files.has(imageFileUri('ja', 'a', 'png'))).toBe(true);

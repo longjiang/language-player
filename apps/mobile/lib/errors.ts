@@ -3,10 +3,9 @@ import { isOfflineModeError } from './offline-mode';
 type Translate = (key: string) => string;
 
 /**
- * Convert a caught error into a localized, user-safe message.
- * Known app errors (e.g. Offline Mode) map to translation keys; unknown
- * errors keep their message only when one exists, otherwise fall back to a
- * generic localized error.
+ * Legacy UI helper: known app errors (e.g. Offline Mode) map to translation
+ * keys, but unknown errors pass through their diagnostic string. New UI
+ * should classify failures and render an explicit safe translation instead.
  */
 export function localizedError(
   t: Translate,

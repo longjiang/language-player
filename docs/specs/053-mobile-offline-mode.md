@@ -406,6 +406,21 @@ secrets, auth tokens, and the Phase 1 Offline Mode toggle.
 3. Updates the UI optimistically from local state.
 4. Notifies the sync engine (debounced/coalesced, never blocking the write).
 
+### User-facing offline failures
+
+The app's request gate rejects with a stable `OFFLINE_MODE` code; its developer
+message is not display copy. When a surface can identify an offline failure,
+map the code or trusted device connectivity to a localized state. Keep raw
+caught errors for diagnostics. An enabled manual override can ask the user to
+turn off Offline Mode; actual network loss should instead ask them to reconnect.
+Do not infer offline merely from a server error or an ambiguous failed fetch.
+
+The PDF and Image Reader text-recognition surfaces adopt this shared
+classification. They must check any usable local result before asking for a
+connection (SPEC-089, SPEC-090). Other legacy UI paths must use the classifier
+or an equivalent localized mapping to benefit; changing the throw site does
+not rewrite text at raw error renderers.
+
 ### Auto-detection vs. the manual Offline Mode toggle
 
 The Phase 1 toggle stays a **manual, persisted, local-only override**. The app

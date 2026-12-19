@@ -392,9 +392,13 @@
         "offline_mode_blocked": "تم حظر طلبات الشبكة بواسطة الوضع دون اتصال",
         "passwords_do_not_match": "كلمات المرور غير متطابقة",
         "payment_problem": "كانت هناك مشكلة في الدفع الخاص بك.",
+        "pdf_text_recognition_failed": "تعذّر التعرّف على النص في هذه الصفحة.",
         "registration_failed": "فشل التسجيل",
         "something_went_wrong": "حدث خطأ ما. يرجى المحاولة مرة أخرى.",
         "subs_search_failed": "فشل البحث في الترجمات",
+        "text_recognition_offline": "أنت غير متصل بالإنترنت. اتصل به للتعرّف على النص.",
+        "text_recognition_offline_mode": "أوقف وضع عدم الاتصال للتعرّف على النص.",
+        "text_recognition_timeout": "استغرق التعرّف على النص وقتًا طويلاً. حاول مرة أخرى.",
         "updating_progress": "خطأ في تحديث التقدم:",
         "user_info_not_found": "لم يتم العثور على معلومات المستخدم",
         "verification_failed": "فشل التحقق."

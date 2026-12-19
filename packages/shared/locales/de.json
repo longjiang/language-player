@@ -392,9 +392,13 @@
         "offline_mode_blocked": "Netzwerkanfragen werden durch den Offline-Modus blockiert",
         "passwords_do_not_match": "Passwörter stimmen nicht überein",
         "payment_problem": "Es gab ein Problem mit Ihrer Zahlung.",
+        "pdf_text_recognition_failed": "Der Text auf dieser Seite konnte nicht erkannt werden.",
         "registration_failed": "Registrierung fehlgeschlagen",
         "something_went_wrong": "Etwas ist schief gelaufen. Bitte versuche es erneut.",
         "subs_search_failed": "Untertitel-Suche fehlgeschlagen",
+        "text_recognition_offline": "Du bist offline. Stelle eine Verbindung her, um den Text zu erkennen.",
+        "text_recognition_offline_mode": "Deaktiviere den Offline-Modus, um den Text zu erkennen.",
+        "text_recognition_timeout": "Die Texterkennung hat zu lange gedauert. Versuche es erneut.",
         "updating_progress": "Fehler beim Aktualisieren des Fortschritts:",
         "user_info_not_found": "Benutzerinformationen nicht gefunden",
         "verification_failed": "Überprüfung fehlgeschlagen."

@@ -9,10 +9,13 @@ import {
   Text,
   View,
 } from 'react-native';
-import { RefreshCw, X } from 'lucide-react-native';
+import { X } from 'lucide-react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { PaginatedReader } from '@/components/reader/PaginatedReader';
 import { OriginalView, ViewSwitch } from '@/components/reader/OriginalView';
+import { TextRecognitionError } from '@/components/reader/TextRecognitionError';
+import { useEffectiveOffline } from '@/contexts/SyncStatusContext';
+import { isRecognitionOffline, type RecognitionFailure } from '@/lib/reader-recognition-state';
 
 import { useEpubPagination } from '@/hooks/use-epub-pagination';
 import { useSettingsContext } from '@/contexts/SettingsContext';
@@ -26,8 +29,8 @@ import {
 } from '@/lib/ocr-rerecognize-store';
 import { useIsFocused } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { schedulePdfNeighbors, OCR_RERECOGNIZE_LIMIT } from '@langplayer/shared';
-import { log } from '@/lib/logger';
+import { classifyTextRecognitionError, schedulePdfNeighbors, OCR_RERECOGNIZE_LIMIT } from '@langplayer/shared';
+import { log, logerr } from '@/lib/logger';
 import { ICON_MUTED } from '@/lib/theme-colors';
 
 /**
@@ -98,6 +101,7 @@ export function PdfReaderPanel({
   const { l1Lang, l2Lang } = useLanguage();
   const { display, getL2, updateL2 } = useSettingsContext();
   const { isMd } = useResponsive();
+  const offline = useEffectiveOffline();
   const rail = useRef<FlatList<number>>(null);
   /** Page-thumbnails carousel (`Show pages` toggles it). */
   const [pagesOpen, setPagesOpen] = useState(false);
@@ -111,7 +115,7 @@ export function PdfReaderPanel({
   const [currentPage, setCurrentPage] = useState(initialPage);
   const [converting, setConverting] = useState(false);
   const [md, setMd] = useState('');
-  const [ocrError, setOcrError] = useState<{ page: number; detail: string } | null>(null);
+  const [ocrError, setOcrError] = useState<{ page: number; kind: RecognitionFailure } | null>(null);
   /** Forced Re-recognize attempts used for the current page on this device. */
   const [reRecognizeUsed, setReRecognizeUsed] = useState<number | null>(null);
   const reRecognizeInFlight = useRef(false);
@@ -185,11 +189,12 @@ export function PdfReaderPanel({
       onPageChange?.(page);
       return;
     }
+    const keepText = textPage.current === page;
     textPage.current = page;
     const request = ++conversion.current;
     setCurrentPage(page);
     setConverting(true);
-    setMd('');
+    if (!keepText) setMd('');
     setOcrError(null);
     // Persist the resume point when the page is chosen, not when OCR finishes:
     // a slow or failed conversion must still remember where the reader is.
@@ -199,8 +204,10 @@ export function PdfReaderPanel({
       if (request === conversion.current) setMd(markdown);
     } catch (err) {
       const detail = (err as Error)?.message ?? String(err);
-      log(`[pdf] page ${page} conversion failed: ${detail}`);
-      if (request === conversion.current) setOcrError({ page, detail });
+      const kind = classifyTextRecognitionError(err, isRecognitionOffline());
+      if (kind === 'offline') log(`[pdf] page ${page} conversion offline: ${detail}`);
+      else logerr(`[pdf] page ${page} conversion failed: ${detail}`);
+      if (request === conversion.current) setOcrError({ page, kind });
     } finally {
       if (request === conversion.current) setConverting(false);
     }
@@ -209,11 +216,11 @@ export function PdfReaderPanel({
   const { user } = useAuth();
   const focused = useIsFocused();
   useEffect(() => {
-    if (original || !focused || !user || !currentPage || converting || !md.trim()) return;
+    if (offline || original || !focused || !user || !currentPage || converting || !md.trim()) return;
     return schedulePdfNeighbors(sourceId, currentPage, pageCount,
-      () => AppState.currentState === 'active',
+      () => AppState.currentState === 'active' && !isRecognitionOffline(),
       (page, background) => ocrPdfPage(uri, page, { digest: sourceId, background }));
-  }, [original, focused, user, currentPage, converting, md, sourceId, pageCount, uri]);
+  }, [offline, original, focused, user, currentPage, converting, md, sourceId, pageCount, uri]);
 
   // Load the local per-book/per-page Re-recognize budget when the page changes.
   useEffect(() => {
@@ -233,6 +240,10 @@ export function PdfReaderPanel({
     if (!currentPage || converting || reRecognizeInFlight.current) return;
     const used = reRecognizeUsed ?? 0;
     if (used >= OCR_RERECOGNIZE_LIMIT) return;
+    if (isRecognitionOffline()) {
+      setOcrError({ page: currentPage, kind: 'offline' });
+      return;
+    }
     reRecognizeInFlight.current = true;
     try {
       const res = await consumePdfReRecognize(sourceId, currentPage);
@@ -394,7 +405,9 @@ export function PdfReaderPanel({
         />
       );
     }
-    if (converting) {
+    const hasText = textPage.current === currentPage && !!md.trim();
+    const failure = ocrError?.page === currentPage ? ocrError.kind : null;
+    if (converting && !hasText) {
       return (
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator size="large" color={ICON_MUTED} />
@@ -402,90 +415,80 @@ export function PdfReaderPanel({
         </View>
       );
     }
-    if (ocrError) {
-      return (
-        <View className="flex-1 items-center justify-center gap-3 px-8">
-          <Text className="text-center text-sm text-destructive">{t('msg.image_reader_ocr_error')}</Text>
-          <Text className="text-center text-xs text-muted-foreground">{ocrError.detail}</Text>
-          <Pressable
-            onPress={() => void openPage(ocrError.page)}
-            className="flex-row items-center gap-1.5 rounded-md border border-border px-3.5 py-2 active:bg-muted"
-            accessibilityRole="button"
-            accessibilityLabel={t('action.retry')}
-          >
-            <RefreshCw size={14} color={ICON_MUTED} />
-            <Text className="text-xs font-medium text-foreground">{t('action.retry')}</Text>
-          </Pressable>
-        </View>
-      );
+    const retry = () => void openPage(currentPage, { text: true });
+    if (failure && !hasText) {
+      return <TextRecognitionError source="pdf" kind={failure} onRetry={retry} onOriginal={toggleOriginal} />;
     }
     return (
-      <PaginatedReader
-        blocks={pagination.blocks}
-        visibleBlocks={pagination.visibleBlocks}
-        page={sourceIndex}
-        totalPages={pageCount}
-        hasMeasured={pagination.hasMeasured}
-        loadingTokens={pagination.loadingTokens}
-        tokenCache={pagination.tokenCache}
-        blockTranslations={pagination.blockTranslations}
-        isTranslating={pagination.isTranslating}
-        prevPage={() => selectSource(sourceIndex - 1)}
-        nextPage={() => selectSource(sourceIndex + 1)}
-        goToPage={selectSource}
-        handleMeasureBlock={pagination.handleMeasureBlock}
-        onVisibleBlocksChange={pagination.onVisibleBlocksChange}
-        contentWidth={pagination.contentWidth}
-        measureStart={pagination.measureStart}
-        measureEnd={pagination.measureEnd}
-        measureNonce={pagination.measureNonce}
-        onViewportLayout={pagination.handleViewportLayout}
-        hasPrev={sourceIndex > 0}
-        hasNext={sourceIndex < pageCount - 1}
-        flipping={pagination.flipping}
-        measuring={pagination.measuring}
-        l2Code={l2Lang.code}
-        l1Code={l1Lang.code}
-        showTranslation={showTranslation}
-        onToggleTranslation={() => {
-          const next = !showTranslation;
-          updateL2(l2Lang.code, {
-            display: { ...getL2(l2Lang.code).display, translation: next },
-          });
-        }}
-        showTextActions
-        translationSideBySide={isMd}
-        selectionDictionary
-        firstLineIndent
-        onOpenToc={() => setTocOpen(true)}
-        onTogglePages={() => setPagesOpen((open) => !open)}
-        pagesOpen={pagesOpen}
-        bottomPanel={pagesOpen ? pageCarousel : null}
-        onReRecognize={() => void reRecognizePage()}
-        reRecognizeDisabled={
-          converting || reRecognizeUsed === null || reRecognizeUsed >= OCR_RERECOGNIZE_LIMIT
-        }
-        immersive
-        immersiveReserve={{
-          ...immersiveReserve,
-          bottom: immersiveReserve.bottom + (pagesOpen ? CAROUSEL_HEIGHT : 0),
-        }}
-        chromeVisible={chromeVisible}
-        onToggleChrome={onToggleChrome}
-        topOverlay={(
-          <Text className="max-w-[85%] text-xs text-muted-foreground" numberOfLines={1}>
-            {fileName}
-          </Text>
-        )}
-        pageInfoOverlay={(page, total) => (
-          <Text className="text-xs text-muted-foreground">{page} / {total}</Text>
-        )}
-        // Saved words carry the PDF name + page (web passes the file name as the
-        // title; the page is what makes a PDF context useful later).
-        ctx={{ readerKind: 'pdf', textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage) })}` }}
-        textScale={1}
-        t={t}
-      />
+      <View className="min-h-0 flex-1">
+        <PaginatedReader
+          blocks={pagination.blocks}
+          visibleBlocks={pagination.visibleBlocks}
+          page={sourceIndex}
+          totalPages={pageCount}
+          hasMeasured={pagination.hasMeasured}
+          loadingTokens={pagination.loadingTokens}
+          tokenCache={pagination.tokenCache}
+          blockTranslations={pagination.blockTranslations}
+          isTranslating={pagination.isTranslating}
+          prevPage={() => selectSource(sourceIndex - 1)}
+          nextPage={() => selectSource(sourceIndex + 1)}
+          goToPage={selectSource}
+          handleMeasureBlock={pagination.handleMeasureBlock}
+          onVisibleBlocksChange={pagination.onVisibleBlocksChange}
+          contentWidth={pagination.contentWidth}
+          measureStart={pagination.measureStart}
+          measureEnd={pagination.measureEnd}
+          measureNonce={pagination.measureNonce}
+          onViewportLayout={pagination.handleViewportLayout}
+          hasPrev={sourceIndex > 0}
+          hasNext={sourceIndex < pageCount - 1}
+          flipping={pagination.flipping}
+          measuring={pagination.measuring}
+          l2Code={l2Lang.code}
+          l1Code={l1Lang.code}
+          showTranslation={showTranslation}
+          onToggleTranslation={() => {
+            const next = !showTranslation;
+            updateL2(l2Lang.code, {
+              display: { ...getL2(l2Lang.code).display, translation: next },
+            });
+          }}
+          showTextActions
+          translationSideBySide={isMd}
+          selectionDictionary
+          firstLineIndent
+          onOpenToc={() => setTocOpen(true)}
+          onTogglePages={() => setPagesOpen((open) => !open)}
+          pagesOpen={pagesOpen}
+          bottomPanel={pagesOpen ? pageCarousel : null}
+          onReRecognize={() => void reRecognizePage()}
+          reRecognizeDisabled={
+            converting || reRecognizeUsed === null || reRecognizeUsed >= OCR_RERECOGNIZE_LIMIT
+          }
+          immersive
+          immersiveReserve={{
+            ...immersiveReserve,
+            bottom: immersiveReserve.bottom + (pagesOpen ? CAROUSEL_HEIGHT : 0),
+          }}
+          chromeVisible={chromeVisible}
+          onToggleChrome={onToggleChrome}
+          topOverlay={(
+            <Text className="max-w-[85%] text-xs text-muted-foreground" numberOfLines={1}>
+              {fileName}
+            </Text>
+          )}
+          pageInfoOverlay={(page, total) => (
+            <Text className="text-xs text-muted-foreground">{page} / {total}</Text>
+          )}
+          // Saved words carry the PDF name + page (web passes the file name as the
+          // title; the page is what makes a PDF context useful later).
+          ctx={{ readerKind: 'pdf', textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage) })}` }}
+          textScale={1}
+          t={t}
+        />
+        {failure && <TextRecognitionError source="pdf" kind={failure} onRetry={retry} compact />}
+      </View>
     );
   })();
 

@@ -16,6 +16,9 @@ import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
 import { useEpubPagination } from '@/hooks/use-epub-pagination';
 import { PaginatedReader } from '@/components/reader/PaginatedReader';
+import { TextRecognitionError } from '@/components/reader/TextRecognitionError';
+import { OfflineModeError } from '@/lib/offline-mode';
+import { isRecognitionOffline, restoreRecognitionFailure, shelfOfflineMessage, type RecognitionFailure } from '@/lib/reader-recognition-state';
 import { ReaderAskAiSheet } from '@/components/reader/ReaderAskAiSheet';
 import { Header } from '@/components/layout/Header';
 import { ReaderChromeProvider, useReaderChrome } from '@/contexts/ReaderChromeContext';
@@ -30,6 +33,7 @@ import {
   FREE_SHELF_PER_LANGUAGE,
   IMAGE_READER_OCR_PROMPT_REVISION,
   OCR_RERECOGNIZE_LIMIT,
+  classifyTextRecognitionError,
   parseImageReaderOcr,
   stripReadabilityVerdict,
   IMAGE_SYNC_MAX_BYTES,
@@ -98,12 +102,8 @@ interface ImageEntry {
    *  apps/web image-reader extractTitle). Null when the OCR had no title. */
   title: string | null;
   converting: boolean;
-  error?: boolean;
-  /** Why the OCR failed — the HTTP status + server message, the caught error,
-   *  or a timeout. Rendered under the error text so a Release-build report is
-   *  actionable without a device-console capture (diagnostic text, not prose:
-   *  deliberately untranslated). */
-  detail?: string;
+  /** Stable category only; raw conversion errors are logged, never rendered. */
+  recognitionFailure?: RecognitionFailure;
   /** `IMAGE_READER_OCR_PROMPT_REVISION` that produced `md`. Text from an older
    *  prompt holds what the current rules would not produce — the pre-L2-only
    *  result contains every language in the image — so it is re-read instead of
@@ -191,7 +191,7 @@ const DOWNSCALE_TIMEOUT_MS = 30_000;
 function downscaleWithTimeout(dataUrl: string, ms: number): Promise<string> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(
-      () => reject(new Error(`Timed out preparing the image after ${Math.round(ms / 1000)}s`)),
+      () => reject(Object.assign(new Error(`Timed out preparing the image after ${Math.round(ms / 1000)}s`), { name: 'TimeoutError' })),
       ms,
     );
     downscaleImage(dataUrl).then(
@@ -327,6 +327,8 @@ export default function ImageReaderScreen() {
   const { l1Lang, l2Lang } = useLanguage();
   const { display, tokenizedText, updateDisplay, getL2, updateL2 } = useSettingsContext();
   const t = useT();
+  const latestT = useRef(t);
+  latestT.current = t;
   // Translation lines are PER-L2 (`l2[code].display.translation`).
   // Render the new layout before the app-wide settings update finishes.
   const savedTranslation = getL2(l2Lang.code).display.translation;
@@ -361,10 +363,8 @@ export default function ImageReaderScreen() {
       useNativeDriver: true,
     }).start();
   }, [chromeVisible, topChromeTranslateY]);
-  /** Untranslated reason the last shelf sync failed (`HTTP 413 — file_too_large
-   *  · uploading the bytes`), rendered under `msg.sync_failed`. A Release build
-   *  prints nothing else, so this line is what makes a report actionable
-   *  without a device-console capture (same precedent as the OCR `detail`). */
+  /** Non-offline shelf diagnostic, e.g. `HTTP 413 — file_too_large · uploading
+   *  the bytes`. Recognizer failures do not use this notice. */
   const [syncDetail, setSyncDetail] = useState<string | null>(null);
   /** Image waiting for the user's answer about a low-quality warning
    *  (SPEC-090 § Low-quality images). */
@@ -447,14 +447,23 @@ export default function ImageReaderScreen() {
    *  `imagesRef` only catches up with `setImages` after the next render, so a
    *  ref lookup from `append` no-ops and the image stays unread until the user
    *  taps its thumbnail. */
-  const runOcr = useCallback(async (id: string, known?: ImageEntry, opts?: { fresh?: boolean }) => {
+  const runOcr = useCallback(async (id: string, known?: ImageEntry, opts?: { fresh?: boolean; retry?: boolean }) => {
     const entry = known ?? imagesRef.current.find((im) => im.id === id);
     // Text from an older prompt revision is not shown: the current rules would
     // not produce it (the pre-L2-only result holds every language in the
     // image), so it is re-read instead of displayed (SPEC-090 § Cache).
     if (!entry || entry.converting) return;
-    if (!opts?.fresh && hasCurrentText(entry)) return;
+    if (!opts?.fresh && !opts?.retry && hasCurrentText(entry)) return;
     if (ocrInFlight.current.has(id)) return;
+    const fail = (kind: RecognitionFailure) => {
+      setImages((prev) => prev.map((im) => (
+        im.id === id ? { ...im, converting: false, recognitionFailure: kind } : im
+      )));
+    };
+    if (isRecognitionOffline()) {
+      fail('offline');
+      return;
+    }
     ocrInFlight.current.add(id);
     // The language this image belongs to, captured before the request: an OCR
     // pass can outlive an L2 switch, and the shelf row must be tagged with the
@@ -468,26 +477,16 @@ export default function ImageReaderScreen() {
       im.id === id
         ? {
           ...im,
+          // Keep prior text until replacement succeeds.
           converting: true,
-          error: false,
-          detail: undefined,
-          // A forced refresh replaces the current text when the new result
-          // arrives; clear the old result first so a failure leaves the normal
-          // error + Retry state instead of trapping a stale "current" result.
-          ...(opts?.fresh ? { md: '', ocrRevision: undefined } : {}),
+          recognitionFailure: undefined,
         }
         : im
     )));
     const url = `${PYTHON_API_URL}/vision`;
     log('[image-reader] OCR start', { name: entry.name, url, l2: l2AtStart, prompt: ocrPrompt });
-    /** Put the image into the failed state, keeping the reason for the UI. */
-    const fail = (detail: string) => {
-      setImages((prev) => prev.map((im) => (
-        im.id === id ? { ...im, converting: false, error: true, detail } : im
-      )));
-    };
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), OCR_TIMEOUT_MS);
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       // A restored image only has its stored file, so the OCR payload is rebuilt
       // from it. (The gallery stores the markdown result, so this only happens
@@ -495,11 +494,14 @@ export default function ImageReaderScreen() {
       // was closed.)
       const source = entry.dataUrl ?? await readImageDataUrl(entry.uri);
       if (!source) {
-        fail('Stored image could not be read');
+        logerr('[image-reader] OCR failed: stored image could not be read');
+        fail('failed');
         return;
       }
       const payload = await downscaleWithTimeout(source, DOWNSCALE_TIMEOUT_MS);
       log(`[image-reader] OCR payload bytes=${payload.length}`);
+      if (isRecognitionOffline()) throw new OfflineModeError();
+      timer = setTimeout(() => controller.abort(), OCR_TIMEOUT_MS);
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -518,11 +520,10 @@ export default function ImageReaderScreen() {
       const bodyText = await res.text();
       if (!res.ok) {
         const message = serverMessage(bodyText);
-        const detail = `HTTP ${res.status}${message ? ` — ${message}` : ''}`;
         // non-info-level: the request itself failed and this status/body line is
         // the only record of why; it is what a Release-build report needs.
         logerr(`[image-reader] OCR HTTP ${res.status} — ${message || '(no message)'} body=${bodyText.slice(0, 300)}`);
-        fail(detail);
+        fail(classifyTextRecognitionError({ status: res.status }, isRecognitionOffline()));
         return;
       }
       let data: unknown = null;
@@ -534,11 +535,11 @@ export default function ImageReaderScreen() {
       const md = typeof (data as { response?: unknown } | null)?.response === 'string'
         ? (data as { response: string }).response
         : '';
-      if (!md) {
+      if (!md.trim()) {
         // non-info-level: the server answered 200 with nothing usable — a real
         // failure whose body is needed to tell "cached empty" from "model gave up".
         logerr(`[image-reader] OCR empty response body=${bodyText.slice(0, 300)}`);
-        fail('Empty OCR response');
+        fail('failed');
         return;
       }
       // Diagnostics: log the exact prompt sent and the full markdown returned.
@@ -561,7 +562,7 @@ export default function ImageReaderScreen() {
             md: content,
             title: title ?? im.title,
             converting: false,
-            detail: undefined,
+            recognitionFailure: undefined,
             ocrRevision: IMAGE_READER_OCR_PROMPT_REVISION,
             unconfirmed: unclear ? true : undefined,
           }
@@ -597,8 +598,9 @@ export default function ImageReaderScreen() {
           setImages((prev) => prev.map((im) => (
             im.id === id ? { ...im, syncError: true } : im
           )));
-          setNotice(t('msg.sync_failed'));
-          setSyncDetail(synced.detail ?? null);
+          const offlineMessage = shelfOfflineMessage(synced.error, synced.detail);
+          setNotice(latestT.current(offlineMessage ?? 'msg.sync_failed'));
+          setSyncDetail(offlineMessage ? null : synced.detail ?? null);
           return;
         }
         // The row is up to date: any earlier reason is no longer true.
@@ -618,11 +620,14 @@ export default function ImageReaderScreen() {
         });
       });
     } catch (err) {
-      const detail = (err as Error)?.name === 'AbortError'
+      const timedOut = controller.signal.aborted;
+      const detail = timedOut
         ? `Timed out after ${Math.round(OCR_TIMEOUT_MS / 1000)}s`
         : String((err as Error)?.message ?? err).slice(0, 200);
-      logwarn('[image-reader] OCR failed:', (err as Error)?.message ?? err);
-      fail(detail);
+      const kind = classifyTextRecognitionError(timedOut ? { name: 'TimeoutError' } : err, isRecognitionOffline());
+      if (kind === 'offline') log('[image-reader] OCR offline:', detail);
+      else logerr('[image-reader] OCR failed:', detail);
+      fail(kind);
     } finally {
       clearTimeout(timer);
       ocrInFlight.current.delete(id);
@@ -655,8 +660,7 @@ export default function ImageReaderScreen() {
         md: im.md,
         uri: im.uri,
         dataUrl: im.dataUrl,
-        error: im.error,
-        detail: im.detail,
+        recognitionFailure: im.recognitionFailure,
         ocrRevision: im.ocrRevision,
         addedAt: im.addedAt,
         unconfirmed: im.unconfirmed,
@@ -746,8 +750,7 @@ export default function ImageReaderScreen() {
         uri: e.uri,
         dataUrl: null,
         converting: false,
-        error: e.error,
-        detail: e.detail,
+        recognitionFailure: restoreRecognitionFailure(e.recognitionFailure, e.error),
         ocrRevision: e.ocrRevision,
         addedAt: e.addedAt,
         sha256: e.sha256,
@@ -805,8 +808,8 @@ export default function ImageReaderScreen() {
    *  photo again (or reselect its thumbnail). The failed entry is handed over
    *  directly so there is no dependency on `imagesRef` catching up. */
   const retryOcr = useCallback((entry: ImageEntry) => {
-    log('[image-reader] OCR retry', { name: entry.name, detail: entry.detail ?? '(none)' });
-    void runOcr(entry.id, entry);
+    log('[image-reader] OCR retry', { name: entry.name, kind: entry.recognitionFailure });
+    void runOcr(entry.id, entry, { retry: true });
   }, [runOcr]);
 
   /** Force a fresh OCR for the image, bypassing the server cache. The budget is
@@ -815,6 +818,10 @@ export default function ImageReaderScreen() {
     const used = entry.reRecognizeCount ?? 0;
     if (entry.converting || ocrInFlight.current.has(entry.id) || used >= OCR_RERECOGNIZE_LIMIT) {
       log(`[image-reader] re-recognize blocked name=${entry.name} used=${used}`);
+      return;
+    }
+    if (isRecognitionOffline()) {
+      void runOcr(entry.id, entry, { fresh: true });
       return;
     }
     log(`[image-reader] re-recognize name=${entry.name} used=${used + 1}/${OCR_RERECOGNIZE_LIMIT}`);
@@ -837,7 +844,7 @@ export default function ImageReaderScreen() {
    */
   useEffect(() => {
     const entry = current;
-    if (original || !entry || entry.converting || entry.error || hasCurrentText(entry)) return;
+    if (original || !entry || entry.converting || entry.recognitionFailure || hasCurrentText(entry)) return;
     void runOcr(entry.id, entry);
   }, [original, current, runOcr]);
 
@@ -1184,8 +1191,9 @@ export default function ImageReaderScreen() {
     } catch (err) {
       // non-info-level: a failed server delete leaves the image on the account; the status is the only record of why.
       logerr(`[image-reader] remove: shelf delete failed for ${sha256.slice(0, 12)} — ${(err as Error)?.message ?? err}`);
-      setNotice(t('msg.sync_failed'));
-      setSyncDetail(`${(err as Error)?.message ?? String(err)} · removing it from the shelf`.slice(0, 200));
+      const offlineMessage = shelfOfflineMessage(err);
+      setNotice(t(offlineMessage ?? 'msg.sync_failed'));
+      setSyncDetail(offlineMessage ? null : `${(err as Error)?.message ?? String(err)} · removing it from the shelf`.slice(0, 200));
     }
   }, [t]);
 
@@ -1313,8 +1321,9 @@ export default function ImageReaderScreen() {
       if (!result.ok) {
         log(`[image-reader] retry sync failed (${result.error ?? 'unknown'})`);
         setImages((prev) => prev.map((im) => (im.id === entry.id ? { ...im, syncError: true } : im)));
-        setNotice(t('msg.sync_failed'));
-        setSyncDetail(result.detail ?? null);
+        const offlineMessage = shelfOfflineMessage(result.error, result.detail);
+        setNotice(t(offlineMessage ?? 'msg.sync_failed'));
+        setSyncDetail(offlineMessage ? null : result.detail ?? null);
         return;
       }
       if (result.sha256) {
@@ -1327,8 +1336,9 @@ export default function ImageReaderScreen() {
       log(`[image-reader] retry sync ok sha=${result.sha256?.slice(0, 12) ?? '(none)'}`);
     } catch (err) {
       logwarn('[image-reader] retry sync failed:', (err as Error)?.message ?? err);
-      setNotice(t('msg.sync_failed'));
-      setSyncDetail(`${(err as Error)?.message ?? String(err)} · retrying the upload`.slice(0, 200));
+      const offlineMessage = shelfOfflineMessage(err);
+      setNotice(t(offlineMessage ?? 'msg.sync_failed'));
+      setSyncDetail(offlineMessage ? null : `${(err as Error)?.message ?? String(err)} · retrying the upload`.slice(0, 200));
     } finally {
       setRetryingIds((prev) => {
         const next = new Set(prev);
@@ -1449,10 +1459,11 @@ export default function ImageReaderScreen() {
       // Not `msg.sync_failed`: that line says the item "stays on this device",
       // which is false for an online-only image this device never held. The
       // download is what failed, and tapping the card again retries it.
-      setNotice(t('msg.download_failed'));
+      const offlineMessage = shelfOfflineMessage(err);
+      setNotice(t(offlineMessage ?? 'msg.download_failed'));
       // The detail line names the stage, so a download failure cannot be read
-      // as an upload failure.
-      setSyncDetail(`${(err as Error)?.message ?? String(err)} · downloading the image`.slice(0, 200));
+      // as an upload failure. Offline failures use translated guidance only.
+      setSyncDetail(offlineMessage ? null : `${(err as Error)?.message ?? String(err)} · downloading the image`.slice(0, 200));
     } finally {
       setDownloadingSha(null);
     }
@@ -2017,97 +2028,88 @@ export default function ImageReaderScreen() {
                 page={sourceIndex + 1} total={railRows.length}
                 toggleChrome={toggleChrome} select={page => selectSource(page - 1)}
               />
-            ) : current.converting || (!current.error && !hasCurrentText(current)) ? (
+            ) : !hasCurrentText(current) && (current.converting || !current.recognitionFailure) ? (
             <View className="flex-1 items-center justify-center">
               <ActivityIndicator size="large" color={ICON_MUTED} />
               <Text className="mt-3 text-sm text-muted-foreground">{t('msg.recognizing_text')}</Text>
             </View>
-          ) : current.error ? (
-            <View className="flex-1 items-center justify-center gap-3 px-8">
-              <Text className="text-center text-sm text-destructive">{t('msg.image_reader_ocr_error')}</Text>
-              {current.detail && (
-                <Text className="text-center text-xs text-muted-foreground">{current.detail}</Text>
-              )}
-              {/* Retry re-runs the OCR for this same image — the photo is already
-                  loaded, so there is nothing to pick again. */}
-              <Pressable
-                onPress={() => retryOcr(current)}
-                className="flex-row items-center gap-1.5 rounded-md border border-border px-3.5 py-2 active:bg-muted"
-                accessibilityRole="button"
-                accessibilityLabel={t('action.retry')}
-              >
-                <RefreshCw size={14} color={ICON_MUTED} />
-                <Text className="text-xs font-medium text-foreground">{t('action.retry')}</Text>
-              </Pressable>
-            </View>
+          ) : current.recognitionFailure && !hasCurrentText(current) ? (
+            <TextRecognitionError source="image" kind={current.recognitionFailure}
+              onRetry={() => retryOcr(current)} onOriginal={() => setOriginal(true)} />
           ) : (
-            <PaginatedReader
-              blocks={pagination.blocks}
-              visibleBlocks={pagination.visibleBlocks}
-              page={sourceIndex}
-              totalPages={railRows.length}
-              hasMeasured={pagination.hasMeasured}
-              loadingTokens={pagination.loadingTokens}
-              tokenCache={pagination.tokenCache}
-              blockTranslations={pagination.blockTranslations}
-              isTranslating={pagination.isTranslating || showTranslation !== savedTranslation}
-              prevPage={() => selectSource(sourceIndex - 1)}
-              nextPage={() => selectSource(sourceIndex + 1)}
-              goToPage={selectSource}
-              handleMeasureBlock={pagination.handleMeasureBlock}
-              onVisibleBlocksChange={pagination.onVisibleBlocksChange}
-              contentWidth={pagination.contentWidth}
-              measureStart={pagination.measureStart}
-              measureEnd={pagination.measureEnd}
-              measureNonce={pagination.measureNonce}
-              onViewportLayout={pagination.handleViewportLayout}
-              hasPrev={sourceIndex > 0}
-              hasNext={sourceIndex < railRows.length - 1}
-              flipping={pagination.flipping}
-              measuring={pagination.measuring}
-              l2Code={l2Lang.code}
-              l1Code={l1Lang.code}
-              showTranslation={showTranslation}
-              onToggleTranslation={() => {
-                const next = !showTranslation;
-                React.startTransition(() => {
-                  previewTranslation(next);
-                  updateL2(l2Lang.code, {
-                    display: { ...getL2(l2Lang.code).display, translation: next },
+            <View className="min-h-0 flex-1">
+              <PaginatedReader
+                blocks={pagination.blocks}
+                visibleBlocks={pagination.visibleBlocks}
+                page={sourceIndex}
+                totalPages={railRows.length}
+                hasMeasured={pagination.hasMeasured}
+                loadingTokens={pagination.loadingTokens}
+                tokenCache={pagination.tokenCache}
+                blockTranslations={pagination.blockTranslations}
+                isTranslating={pagination.isTranslating || showTranslation !== savedTranslation}
+                prevPage={() => selectSource(sourceIndex - 1)}
+                nextPage={() => selectSource(sourceIndex + 1)}
+                goToPage={selectSource}
+                handleMeasureBlock={pagination.handleMeasureBlock}
+                onVisibleBlocksChange={pagination.onVisibleBlocksChange}
+                contentWidth={pagination.contentWidth}
+                measureStart={pagination.measureStart}
+                measureEnd={pagination.measureEnd}
+                measureNonce={pagination.measureNonce}
+                onViewportLayout={pagination.handleViewportLayout}
+                hasPrev={sourceIndex > 0}
+                hasNext={sourceIndex < railRows.length - 1}
+                flipping={pagination.flipping}
+                measuring={pagination.measuring}
+                l2Code={l2Lang.code}
+                l1Code={l1Lang.code}
+                showTranslation={showTranslation}
+                onToggleTranslation={() => {
+                  const next = !showTranslation;
+                  React.startTransition(() => {
+                    previewTranslation(next);
+                    updateL2(l2Lang.code, {
+                      display: { ...getL2(l2Lang.code).display, translation: next },
+                    });
                   });
-                });
-              }}
-              showTextActions
-              translationSideBySide={isMd}
-              selectionDictionary
-              firstLineIndent
-              onOpenLink={handleOpenLink}
-              onOpenSearch={tocSearch.openSearch}
-              onOpenAskAi={() => setAskAiOpen(true)}
-              onReRecognize={() => reRecognizeOcr(current)}
-              reRecognizeDisabled={
-                current.converting
-                || (current.reRecognizeCount ?? 0) >= OCR_RERECOGNIZE_LIMIT
-              }
-              onPageTextChange={setCurrentPageText}
-              immersive
-              immersiveReserve={{ top: insets.top + 89, bottom: 59 + insets.bottom }}
-              chromeVisible={chromeVisible}
-              onToggleChrome={toggleChrome}
-              topOverlay={(
-                <Text className="max-w-[85%] text-xs text-muted-foreground" numberOfLines={1}>
-                  {current?.title || current?.name || t('title.image_reader')}
-                </Text>
+                }}
+                showTextActions
+                translationSideBySide={isMd}
+                selectionDictionary
+                firstLineIndent
+                onOpenLink={handleOpenLink}
+                onOpenSearch={tocSearch.openSearch}
+                onOpenAskAi={() => setAskAiOpen(true)}
+                onReRecognize={() => reRecognizeOcr(current)}
+                reRecognizeDisabled={
+                  current.converting
+                  || (current.reRecognizeCount ?? 0) >= OCR_RERECOGNIZE_LIMIT
+                }
+                onPageTextChange={setCurrentPageText}
+                immersive
+                immersiveReserve={{ top: insets.top + 89, bottom: 59 + insets.bottom }}
+                chromeVisible={chromeVisible}
+                onToggleChrome={toggleChrome}
+                topOverlay={(
+                  <Text className="max-w-[85%] text-xs text-muted-foreground" numberOfLines={1}>
+                    {current?.title || current?.name || t('title.image_reader')}
+                  </Text>
+                )}
+                pageInfoOverlay={(page, total) => (
+                  <Text className="text-xs text-muted-foreground">{page} / {total}</Text>
+                )}
+                // Saved words carry the OCR `# title` (web parity: apps/web
+                // image-reader passes `title || name || Image Reader`).
+                ctx={{ readerKind: 'image', textTitle: current?.title || current?.name || t('title.image_reader') }}
+                textScale={1}
+                t={t}
+              />
+              {current.recognitionFailure && (
+                <TextRecognitionError source="image" kind={current.recognitionFailure}
+                  onRetry={() => retryOcr(current)} compact />
               )}
-              pageInfoOverlay={(page, total) => (
-                <Text className="text-xs text-muted-foreground">{page} / {total}</Text>
-              )}
-              // Saved words carry the OCR `# title` (web parity: apps/web
-              // image-reader passes `title || name || Image Reader`).
-              ctx={{ readerKind: 'image', textTitle: current?.title || current?.name || t('title.image_reader') }}
-              textScale={1}
-              t={t}
-            />
+            </View>
           )) : null}
         </View>
       )}

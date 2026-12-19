@@ -392,9 +392,13 @@
         "offline_mode_blocked": "คำขอเครือข่ายถูกบล็อกโดยโหมดออฟไลน์",
         "passwords_do_not_match": "รหัสผ่านไม่ตรงกัน",
         "payment_problem": "มีปัญหาเกี่ยวกับการชำระเงินของคุณ",
+        "pdf_text_recognition_failed": "ไม่สามารถรู้จำข้อความในหน้านี้ได้",
         "registration_failed": "การลงทะเบียนล้มเหลว",
         "something_went_wrong": "เกิดข้อผิดพลาดบางอย่าง กรุณาลองอีกครั้ง",
         "subs_search_failed": "การค้นหาคำบรรยายล้มเหลว",
+        "text_recognition_offline": "คุณออฟไลน์อยู่ เชื่อมต่ออินเทอร์เน็ตเพื่อรู้จำข้อความ",
+        "text_recognition_offline_mode": "ปิดโหมดออฟไลน์เพื่อรู้จำข้อความ",
+        "text_recognition_timeout": "การรู้จำข้อความใช้เวลานานเกินไป ลองอีกครั้ง",
         "updating_progress": "ข้อผิดพลาดในการอัปเดตความคืบหน้า:",
         "user_info_not_found": "ไม่พบข้อมูลผู้ใช้",
         "verification_failed": "การตรวจสอบล้มเหลว"

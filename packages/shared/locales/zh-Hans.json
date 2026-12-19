@@ -385,9 +385,13 @@
         "offline_mode_blocked": "离线模式已阻止网络请求",
         "passwords_do_not_match": "密码不匹配",
         "payment_problem": "您的付款出现问题。",
+        "pdf_text_recognition_failed": "无法识别此页的文字。",
         "registration_failed": "注册失败",
         "something_went_wrong": "出了点问题，请重试。",
         "subs_search_failed": "字幕搜索失败",
+        "text_recognition_offline": "你已离线。联网后即可识别文字。",
+        "text_recognition_offline_mode": "关闭离线模式后即可识别文字。",
+        "text_recognition_timeout": "文字识别超时。请重试。",
         "updating_progress": "更新进度时出错：",
         "user_info_not_found": "未找到用户信息",
         "verification_failed": "验证失败。"

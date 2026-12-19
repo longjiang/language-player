@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { TextRecognitionFailure, type RecognitionFailure } from '@/components/reader/text-recognition-failure';
+import { useNetworkOnline } from '@/hooks/use-network-online';
 import { useT } from '@/hooks/use-t';
 import { useTextScale } from '@/hooks/use-text-scale';
 import { useSettingsContext } from '@/providers/settings-provider';
@@ -24,14 +26,14 @@ import {
 import { OriginalView, ViewSwitch } from '@/components/reader/original-view';
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { schedulePdfNeighbors, cachedPdfPage, OCR_RERECOGNIZE_LIMIT, type LemmatizedToken, type SavedWordContext } from '@langplayer/shared';
+import { classifyTextRecognitionError, schedulePdfNeighbors, cachedPdfPage, OCR_RERECOGNIZE_LIMIT, type LemmatizedToken, type SavedWordContext } from '@langplayer/shared';
 import {
   ACTION_TRIGGER_SIZE_PX,
   actionTriggerBoxPx,
   actionTriggerFontPx,
 } from '@langplayer/utils';
 import { Loader2 } from 'lucide-react';
-import { log } from '@/lib/logger';
+import { log, logerr } from '@/lib/logger';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
@@ -84,6 +86,7 @@ export function PdfReaderPanel({
   immersiveReserve: { top: number; bottom: number };
 }) {
   const t = useT();
+  const online = useNetworkOnline();
   const { display, tokenizedText, updateDisplay, getL2 } = useSettingsContext();
   // Translation lines are PER-L2 (`l2[code].display.translation`).
   const l2Settings = getL2(l2.code);
@@ -122,6 +125,7 @@ export function PdfReaderPanel({
   const [reRecognizeUsed, setReRecognizeUsed] = useState<number | null>(null);
   const reRecognizeInFlight = useRef(false);
   const [converting, setConverting] = useState(false);
+  const [ocrFailure, setOcrFailure] = useState<RecognitionFailure | null>(null);
   const [converted, setConverted] = useState<{ md: string; blocks: ReaderBlock[] } | null>(null);
   const [tocOpen, setTocOpen] = useState(false);
 
@@ -203,16 +207,17 @@ export function PdfReaderPanel({
           await (await caches.open('lp-pdf-ocr')).put('/' + key, new Response(value));
         },
       }, async identity => {
+        if (navigator.onLine === false) throw new DOMException('Browser is offline', 'OfflineModeError');
         const img = await renderPdfPage(data, page, 1.5);
         return pdfPageToMarkdown(img, { fresh, identity, background });
-      }, { lookup: lookupPage, background }), [data, sourceId]);
+      }, { lookup: identity => navigator.onLine === false ? Promise.resolve(null) : lookupPage(identity), background }), [data, sourceId]);
 
   useEffect(() => {
-    if (original || !currentPage || !converted?.md.trim() || converting) return;
+    if (original || !currentPage || !converted?.md.trim() || converting || !online) return;
     return schedulePdfNeighbors(sourceId, currentPage, pageCount,
       () => document.visibilityState === 'visible' && !!getAuthTokens().accessToken,
       (page, active) => loadPage(page, false, active));
-  }, [original, sourceId, currentPage, converted, converting, pageCount, loadPage]);
+  }, [original, sourceId, currentPage, converted, converting, pageCount, loadPage, online]);
 
   const textPage = useRef<number | null>(null);
   const openPage = useCallback(async (page: number, opts?: { fresh?: boolean; text?: boolean }) => {
@@ -228,17 +233,20 @@ export function PdfReaderPanel({
     const request = ++conversion.current;
     setCurrentPage(page);
     setConverting(true);
-    setConverted(null);
+    setOcrFailure(null);
+    // A failed forced recognition must not discard already readable text.
+    if (!opts?.fresh) setConverted(null);
     // Persist the resume point as soon as the page is chosen (not when OCR
     // finishes): a slow or failed conversion must still remember the page.
     onPageChange?.(page);
     log('[LP Web] pdf page → vision OCR', { page });
     try {
       const md = await loadPage(page, opts?.fresh);
-      if (request === conversion.current) setConverted({ md, blocks: md ? parseMarkdown(md) : [] });
+      if (!md.trim()) throw new Error('Empty OCR response');
+      if (request === conversion.current) setConverted({ md, blocks: parseMarkdown(md) });
     } catch (err) {
-      log('[LP Web] pdf page conversion failed', { page, error: (err as Error)?.message ?? err });
-      if (request === conversion.current) setConverted({ md: '', blocks: [] });
+      logerr('[LP Web] pdf page conversion failed', { page, error: (err as Error)?.message ?? err });
+      if (request === conversion.current) setOcrFailure(classifyTextRecognitionError(err, navigator.onLine === false));
     } finally {
       if (request === conversion.current) setConverting(false);
     }
@@ -254,7 +262,7 @@ export function PdfReaderPanel({
   }, [sourceId, currentPage]);
 
   const reRecognizePage = useCallback(async () => {
-    if (!currentPage || converting || reRecognizeInFlight.current) return;
+    if (!currentPage || converting || !online || reRecognizeInFlight.current) return;
     const used = reRecognizeUsed ?? 0;
     if (used >= OCR_RERECOGNIZE_LIMIT) return;
     reRecognizeInFlight.current = true;
@@ -274,7 +282,7 @@ export function PdfReaderPanel({
     } finally {
       reRecognizeInFlight.current = false;
     }
-  }, [currentPage, converting, reRecognizeUsed, sourceId, openPage]);
+  }, [currentPage, converting, reRecognizeUsed, sourceId, openPage, online]);
 
   // Keep the previous OCR result while browsing scans. Only convert a
   // different source when returning to text.
@@ -464,7 +472,11 @@ export function PdfReaderPanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {!chromeVisible && <ViewSwitch pdf original={original} toggle={toggleOriginal} />}
+      {!chromeVisible && (original || !ocrFailure || !!converted) && <ViewSwitch pdf original={original} toggle={toggleOriginal} />}
+      {!original && !converting && ocrFailure && converted && (
+        <TextRecognitionFailure compact reader="pdf" reason={online ? ocrFailure : 'offline'}
+          onRetry={() => void openPage(currentPage, { fresh: true })} onShowOriginal={toggleOriginal} />
+      )}
       {original ? (
         <OriginalView
           src={previewUrl ?? thumbs[currentPage] ?? null}
@@ -481,11 +493,14 @@ export function PdfReaderPanel({
           togglePages={() => setPagesOpen(v => !v)}
           contents={() => setTocOpen(true)}
         />
-      ) : converting ? (
+      ) : converting && !converted ? (
         <div className="flex min-h-[40vh] flex-1 items-center justify-center gap-2">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
           <span className="text-sm text-muted-foreground">{t('msg.recognizing_text')}</span>
         </div>
+      ) : ocrFailure && !converted ? (
+        <TextRecognitionFailure reader="pdf" reason={online ? ocrFailure : 'offline'}
+          onRetry={() => void openPage(currentPage)} onShowOriginal={toggleOriginal} />
       ) : (
         <PaginatedReader
               source={{ page: currentPage, totalPages: pageCount, select: openPage }}
@@ -503,7 +518,7 @@ export function PdfReaderPanel({
               bottomPanel={pagesOpen ? pageCarousel : null}
               onReRecognize={() => void reRecognizePage()}
               reRecognizeDisabled={
-                converting || reRecognizeUsed === null || reRecognizeUsed >= OCR_RERECOGNIZE_LIMIT
+                converting || !online || reRecognizeUsed === null || reRecognizeUsed >= OCR_RERECOGNIZE_LIMIT
               }
               immersive
               immersiveReserve={{

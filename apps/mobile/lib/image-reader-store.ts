@@ -23,6 +23,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system/legacy';
 import { log, logwarn, logerr } from '@/lib/logger';
+import type { RecognitionFailure } from '@/lib/reader-recognition-state';
 
 /** AsyncStorage key holding `{ [l2]: PersistedImageGallery }`. */
 const STORAGE_KEY = 'lp_image_reader_v1';
@@ -38,10 +39,10 @@ export interface PersistedImageEntry {
   md: string;
   /** `file://` URI of the stored image bytes. */
   uri: string;
-  /** Last OCR attempt failed (retryable in place). */
+  /** Legacy marker for an OCR failure saved before typed failure categories. */
   error?: boolean;
-  /** Untranslated diagnostic shown under the error text. */
-  detail?: string;
+  /** Last OCR attempt failed (retryable in place). No raw diagnostics. */
+  recognitionFailure?: RecognitionFailure;
   /** `IMAGE_READER_OCR_PROMPT_REVISION` that produced `md`. Absent on entries
    *  written before revisions existed, which is what marks them stale
    *  (SPEC-090 § Cache). */
@@ -84,8 +85,7 @@ export interface SaveImageEntry {
   dataUrl?: string | null;
   /** Existing `file://` gallery URI (a restored entry). */
   uri?: string | null;
-  error?: boolean;
-  detail?: string;
+  recognitionFailure?: RecognitionFailure;
   /** `IMAGE_READER_OCR_PROMPT_REVISION` the entry's `md` came from. */
   ocrRevision?: number;
   /** Preserved from a restored entry so re-saving does not reset the order. */
@@ -299,8 +299,7 @@ export function saveImageGallery(
         title: entry.title ?? null,
         md: entry.md ?? '',
         uri,
-        ...(entry.error ? { error: true } : {}),
-        ...(entry.detail ? { detail: entry.detail } : {}),
+        ...(entry.recognitionFailure ? { recognitionFailure: entry.recognitionFailure } : {}),
         ...(entry.ocrRevision ? { ocrRevision: entry.ocrRevision } : {}),
         // The shelf key must survive a save, or the rail re-offers an image this
         // device already holds (it is matched by sha256).

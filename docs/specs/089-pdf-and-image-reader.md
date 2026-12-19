@@ -335,14 +335,21 @@ submitted call can finish after navigation. Manual Re-recognize remains explicit
 - `npx turbo typecheck` for the JS side; the web build check only if web code
   changes.
 
-**Known web gap — a failed PDF page→markdown render is a blank page.** When
-`/vision` fails for a PDF page, `pdf-reader-panel.tsx` (`openPage`) swallows it
-into `{ md: '', blocks: [] }`, so the reader shows an empty page with no error and
-no retry. The image reader gained an error state + Retry button (SPEC-090,
-2026-11-01); that fix was deliberately **not** applied to the web PDF panel, so
-the failure mode remains open there. The mobile port does **not** inherit it: it
-reuses the image reader's timeout + error + Retry path, and fixing web is its own
-task item.
+**Show Text errors (web and mobile).** A recognized cached page remains
+readable offline. If text is not cached and the device/browser is offline,
+show the offline icon and localized reconnect guidance (or turn-off guidance
+when mobile Offline Mode is on). Unknown failures and recognition timeouts
+use localized messages with Retry for the same page. Log diagnostic details;
+never expose raw network, device, or server messages in the error UI.
+Page View remains available. A failed Re-recognize must not replace existing
+readable text with a blank page. This also closes the previous web blank-page
+gap. No manual Offline Mode control is added on web.
+
+Verification: on iPad 10, a recognized page opened in Offline Mode. A cache
+miss showed the localized Offline Mode guidance with Retry and Show Page,
+without the raw English diagnostic. The original page was restored.
+Brave loaded the web reader shelf; simulated browser offline and Retry cases
+are covered by automated tests.
 
 **OS file-open is unimplemented** (mobile `lib/file-open.ts` was removed for the
 Release black screen above). Files are imported through the in-app pickers.

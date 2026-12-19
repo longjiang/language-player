@@ -392,9 +392,13 @@
         "offline_mode_blocked": "Ağ istekleri Çevrimdışı Mod tarafından engelleniyor",
         "passwords_do_not_match": "Şifreler uyuşmuyor",
         "payment_problem": "Ödemenizle ilgili bir sorun oluştu.",
+        "pdf_text_recognition_failed": "Bu sayfadaki metin tanınamadı.",
         "registration_failed": "Kayıt başarısız",
         "something_went_wrong": "Bir şeyler yanlış gitti. Lütfen tekrar deneyin.",
         "subs_search_failed": "Altyazı araması başarısız oldu",
+        "text_recognition_offline": "Çevrimdışısınız. Metni tanımak için internete bağlanın.",
+        "text_recognition_offline_mode": "Metni tanımak için Çevrimdışı Modu kapatın.",
+        "text_recognition_timeout": "Metin tanıma çok uzun sürdü. Tekrar deneyin.",
         "updating_progress": "İlerleme güncellenirken hata:",
         "user_info_not_found": "Kullanıcı bilgisi bulunamadı",
         "verification_failed": "Doğrulama başarısız oldu."

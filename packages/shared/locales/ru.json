@@ -392,9 +392,13 @@
         "offline_mode_blocked": "Сетевые запросы блокируются офлайн-режимом",
         "passwords_do_not_match": "Пароли не совпадают",
         "payment_problem": "Возникла проблема с вашим платежом.",
+        "pdf_text_recognition_failed": "Не удалось распознать текст на этой странице.",
         "registration_failed": "Регистрация не удалась",
         "something_went_wrong": "Что-то пошло не так. Пожалуйста, попробуйте снова.",
         "subs_search_failed": "Поиск субтитров не удался",
+        "text_recognition_offline": "Вы не в сети. Подключитесь к интернету для распознавания текста.",
+        "text_recognition_offline_mode": "Отключите офлайн-режим для распознавания текста.",
+        "text_recognition_timeout": "Распознавание текста заняло слишком много времени. Попробуйте ещё раз.",
         "updating_progress": "Ошибка обновления прогресса:",
         "user_info_not_found": "Информация о пользователе не найдена",
         "verification_failed": "Проверка не удалась."

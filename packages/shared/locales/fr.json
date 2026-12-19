@@ -392,9 +392,13 @@
         "offline_mode_blocked": "Les requêtes réseau sont bloquées par le mode hors ligne",
         "passwords_do_not_match": "Les mots de passe ne correspondent pas",
         "payment_problem": "Il y a eu un problème avec votre paiement.",
+        "pdf_text_recognition_failed": "Impossible de reconnaître le texte de cette page.",
         "registration_failed": "Échec de l'inscription",
         "something_went_wrong": "Quelque chose s'est mal passé. Veuillez réessayer.",
         "subs_search_failed": "Échec de la recherche de sous-titres",
+        "text_recognition_offline": "Vous êtes hors ligne. Connectez-vous pour reconnaître le texte.",
+        "text_recognition_offline_mode": "Désactivez le mode hors ligne pour reconnaître le texte.",
+        "text_recognition_timeout": "La reconnaissance du texte a pris trop de temps. Réessayez.",
         "updating_progress": "Erreur lors de la mise à jour de la progression :",
         "user_info_not_found": "Informations utilisateur introuvables",
         "verification_failed": "La vérification a échoué."

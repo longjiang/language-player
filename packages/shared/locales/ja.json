@@ -392,9 +392,13 @@
         "offline_mode_blocked": "オフラインモードによってネットワークリクエストがブロックされています",
         "passwords_do_not_match": "パスワードが一致しません",
         "payment_problem": "お支払いに問題がありました。",
+        "pdf_text_recognition_failed": "このページの文字を認識できませんでした。",
         "registration_failed": "登録に失敗しました",
         "something_went_wrong": "問題が発生しました。もう一度お試しください。",
         "subs_search_failed": "字幕検索に失敗しました",
+        "text_recognition_offline": "オフラインです。文字を認識するにはインターネットに接続してください。",
+        "text_recognition_offline_mode": "文字を認識するにはオフラインモードをオフにしてください。",
+        "text_recognition_timeout": "文字認識に時間がかかりすぎました。もう一度お試しください。",
         "updating_progress": "進行状況の更新中にエラーが発生しました:",
         "user_info_not_found": "ユーザー情報が見つかりません",
         "verification_failed": "確認に失敗しました。"

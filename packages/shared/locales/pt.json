@@ -392,9 +392,13 @@
         "offline_mode_blocked": "As solicitações de rede estão bloqueadas pelo modo offline",
         "passwords_do_not_match": "Senhas não coincidem",
         "payment_problem": "Houve um problema com o seu pagamento.",
+        "pdf_text_recognition_failed": "Não foi possível reconhecer o texto desta página.",
         "registration_failed": "Falha no registro",
         "something_went_wrong": "Algo deu errado. Por favor, tente novamente.",
         "subs_search_failed": "Pesquisa de legendas falhou",
+        "text_recognition_offline": "Você está offline. Conecte-se para reconhecer o texto.",
+        "text_recognition_offline_mode": "Desative o modo offline para reconhecer o texto.",
+        "text_recognition_timeout": "O reconhecimento de texto demorou demais. Tente novamente.",
         "updating_progress": "Erro ao atualizar progresso:",
         "user_info_not_found": "Informações do usuário não encontradas",
         "verification_failed": "Verificação falhou."

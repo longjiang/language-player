@@ -1,3 +1,4 @@
+export * from './client-errors';
 export * from './types';
 export * from './explore-filter';
 export * from './dashboard-settings';
