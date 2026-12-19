@@ -130,6 +130,15 @@ subtitle `[MM:SS]` tokens (web: MarkdownExplanation remark plugin; mobile:
 inline timestamp renderer). Timestamps render as chips **anywhere** in the reply —
 including inside markdown headings and bold text, not just body paragraphs.
 
+### Keyboard behavior in the mobile dictionary popup
+
+The follow-up field and Send button stay in the same inline row. The popup
+uses the shared keyboard-aware scroll view (ADR-0047) to scroll the focused
+row above the software keyboard, including after a long explanation. Tapping
+Send can submit the focused field without first dismissing the keyboard.
+The popup scroll view owns avoidance; its inline composer does not add a
+second keyboard inset.
+
 ### Tokenized-text action menu presets (`TEXT_ACTION_ASK_AI_PRESETS`)
 
 On mobile, the action menu uses the same dialog as the reader (SPEC-087 §7.1).

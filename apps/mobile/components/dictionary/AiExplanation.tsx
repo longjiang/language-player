@@ -93,6 +93,8 @@ interface AiExplanationProps {
    *  card shows only the free-form chat input); pass `DEFAULT_AI_FOLLOW_UPS`
    *  for the dictionary preset set. */
   followUpPresets?: AiFollowUpPreset[];
+  /** The enclosing scroll surface keeps the focused composer above the IME. */
+  keyboardAwareParent?: boolean;
   /** Reader "Ask AI": content blocks injected into presets that carry a
    *  `contentKey` (e.g. the shared `prompt.summarize`). Ignored by the word /
    *  dictionary path. */
@@ -202,7 +204,7 @@ async function clearPersistedMessages(storageKey: string): Promise<void> {
   }
 }
 
-export function AiExplanation({ word, contextForm, contextText, entryFound, autoLoad = false, searchTerms, followUpPresets = [], readerContent, initialPreset, quoteChips = false, onQuotePress, demandMode = false, storageKey, onTimestampPress }: AiExplanationProps) {
+export function AiExplanation({ word, contextForm, contextText, entryFound, autoLoad = false, searchTerms, followUpPresets = [], readerContent, initialPreset, quoteChips = false, onQuotePress, demandMode = false, storageKey, onTimestampPress, keyboardAwareParent = false }: AiExplanationProps) {
   const { isPro, loaded: subLoaded } = useSubscription();
   const { l1Lang, l2Lang } = useLanguage();
   const t = useT();
@@ -1315,13 +1317,14 @@ export function AiExplanation({ word, contextForm, contextText, entryFound, auto
             is streaming so turns stay ordered. */}
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          enabled={Platform.OS === 'ios'}
+          enabled={Platform.OS === 'ios' && !keyboardAwareParent}
         >
           <View className="mt-3 flex-row items-center gap-2">
             <TextInput
               value={freeFormText}
               onChangeText={setFreeFormText}
               placeholder={t('placeholder.ask_follow_up')}
+              testID="ai-follow-up-input"
               editable={!loading}
               placeholderTextColor={ICON_MUTED}
               onSubmitEditing={() => handleSendFreeForm(freeFormText)}
@@ -1334,6 +1337,7 @@ export function AiExplanation({ word, contextForm, contextText, entryFound, auto
               variant="outline"
               size="sm"
               accessibilityLabel={t('action.send')}
+              testID="ai-follow-up-send"
             >
               <Send size={14} color={ICON_PRIMARY} />
               <Text className={buttonTextClass('outline')}>{t('action.send')}</Text>

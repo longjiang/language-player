@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { View, Text, ScrollView, ActivityIndicator, Animated, useWindowDimensions, Linking } from 'react-native';
+import { View, Text, ActivityIndicator, Animated, useWindowDimensions, Linking } from 'react-native';
+import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll-view';
 import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, buttonTextClass } from '@/components/ui/button';
@@ -790,8 +791,11 @@ export function DictionaryPopup({
                 </Button>
               </View>
 
-              {/* Results */}
-              <ScrollView
+              {/* The focused follow-up row is inline with the results, so
+                  the scroll view, not the input itself, owns keyboard avoidance. */}
+              <KeyboardAwareScrollView
+                testID="dictionary-keyboard-scroll"
+                bottomOffset={16}
                 style={{
                   flexShrink: 1,
                   height: scrollContentHeight > 0 ? Math.min(scrollContentHeight, maxScrollHeight) : undefined,
@@ -828,6 +832,7 @@ export function DictionaryPopup({
                       word={word}
                       contextText={context}
                       entryFound={(results?.length ?? 0) > 0}
+                      keyboardAwareParent
                       // Keep the historical one-tap preset follow-up buttons
                       // alongside the new free-form input.
                       followUpPresets={DEFAULT_AI_FOLLOW_UPS}
@@ -946,7 +951,7 @@ export function DictionaryPopup({
                     <DictionaryEntryCardSkeleton />
                   </View>
                 )}
-              </ScrollView>
+              </KeyboardAwareScrollView>
             </View>
           </View>
         </Animated.View>
