@@ -1643,6 +1643,7 @@
         "signups_exclude_imported": "Zaimportowane konta Directus są wykluczone, więc „Cały okres” zaczyna się od przejścia na Supabase.",
         "signups_timezone": "Dni są grupowane według strefy czasowej {timezone}.",
         "reader_result_preparing": "Przygotowywanie…",
+        "reader_result_visited": "Odwiedzone",
         "reader_result_unavailable": "Nie można otworzyć w czytniku internetowym",
         "site_blocks_reading": "Ta witryna blokuje automatyczne odczytywanie. Otwórz stronę w przeglądarce.",
         "something_wrong": "Coś poszło nie tak",

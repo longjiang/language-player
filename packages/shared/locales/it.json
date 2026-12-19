@@ -1643,6 +1643,7 @@
         "signups_exclude_imported": "Gli account Directus importati sono esclusi, quindi \"Da sempre\" inizia dal passaggio a Supabase.",
         "signups_timezone": "I giorni sono raggruppati secondo il fuso orario {timezone}.",
         "reader_result_preparing": "Preparazione…",
+        "reader_result_visited": "Visitato",
         "reader_result_unavailable": "Impossibile aprire nel lettore web",
         "site_blocks_reading": "Questo sito blocca la lettura automatica. Apri la pagina nel browser.",
         "something_wrong": "Qualcosa è andato storto",

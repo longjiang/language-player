@@ -1643,6 +1643,7 @@
         "signups_exclude_imported": "Tài khoản Directus đã nhập bị loại trừ, nên \"Toàn bộ thời gian\" bắt đầu từ khi chuyển sang Supabase.",
         "signups_timezone": "Các ngày được nhóm theo múi giờ {timezone}.",
         "reader_result_preparing": "Đang chuẩn bị…",
+        "reader_result_visited": "Đã truy cập",
         "reader_result_unavailable": "Không thể mở trong trình đọc web",
         "site_blocks_reading": "Trang web này chặn đọc tự động. Hãy mở trang trong trình duyệt của bạn.",
         "something_wrong": "Đã xảy ra lỗi",

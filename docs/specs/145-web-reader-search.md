@@ -29,8 +29,9 @@ Chrome extension provides a popup dictionary on websites and syncs saved words.
 4. Web and mobile keep result order and check the first three in parallel through
    the existing reader pipeline (ADR-0052). Wait at most 1.2 seconds before
    showing the list; a still-pending card is labeled Preparing… and cannot open
-   in the reader until its check settles. Its content pulses gently without
-   animating the label, and stays static when reduced motion is enabled. Check later cards only after 250 ms
+   in the reader until its check settles. Keep the card content and label
+   steady; only the small Preparing status indicator pulses, and it stays
+   static when reduced motion is enabled. Check later cards only after 250 ms
    in view, with at most three in-flight checks per search screen. Do not queue
    cards the learner has scrolled past or check additional offscreen results.
    Reuse recent outcomes by URL across repeat searches in the same app session:
@@ -39,9 +40,11 @@ Chrome extension provides a popup dictionary on websites and syncs saved words.
    prefetched readable pages in memory for immediate opening. Don't persist
    prefetched articles to disk or store them as visited sites.
    Confirmed blocked, missing or unreadable pages stay in place with the
-   reader action disabled, dimmed content, a localized Can't open in Web Reader
-   badge and an active Open in Browser action. A pass leaves the card
-   unchanged; network errors and timeouts are inconclusive, not blocked.
+   reader action disabled, muted but readable content, a localized Can't open
+   in Web Reader badge, and a distinct Open in Browser control as the only
+   available action. Available cards display a Read cue within the card button;
+   previously visited results retain full contrast and show a Visited chip by
+   the source. Network errors and timeouts are inconclusive, not blocked.
    Only opened pages enter visited sites. Superseding the search discards old
    checks; a failed page load still leaves the results available.
 5. Web and mobile use authenticated POST /reader/search with JSON fields
@@ -83,7 +86,7 @@ breakpoint (portrait iPad and up) and one column below it. If either list is
 empty, the remaining list takes a single full-width column. After a search the
 columns are replaced by the ranked results; clearing the field returns to the
 columns. Search results whose URL is already in the active language's visited
-sites are dimmed.
+sites show a Visited label without losing contrast or clickability.
 
 When the active L2 has translation display enabled, search-result titles and
 visited-site titles request a muted L1 translation in one lazy batch and show
@@ -91,7 +94,7 @@ it underneath the title when it arrives. The translation uses a dimmed primary
 hue while keeping WCAG AA contrast for small text (SPEC-142: 4.5:1): light
 theme `text-primary/80` over white, dark theme `text-highlight-foreground` at
 80% opacity over background/card. The visited-sites list shown in the home column and the History
-dialog is always the active L2's list; dimming and clearing use that same
+dialog is always the active L2's list; visited labels and clearing use that same
 language-scoped list.
 
 Opening a page switches to the immersive reading view used by the ebook/image
@@ -121,7 +124,7 @@ reading behavior with native components: centered **Web Reader** title,
 in-field clear X, Chrome-extension notice, recent searches (latest 10 per L2,
 search glyph and clear beside the section title), visited sites (clear beside
 the section title), two columns at the `md`/portrait-iPad breakpoint when both
-lists exist, single column otherwise, results replacing the columns, dimmed
+lists exist, single column otherwise, results replacing the columns, labeled
 visited results, lazy L1 title translations in the accessible dimmed-primary
 style, and active-L2 scoping throughout. Search text and results stay mounted
 while reading and return with the query after Close.

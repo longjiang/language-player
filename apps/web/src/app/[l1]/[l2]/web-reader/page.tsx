@@ -17,7 +17,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Header } from '@/components/layout/header';
 import { getUrlPosition, saveUrlPosition } from '@/lib/reader-position';
 import { CONTENT_CONTAINER_WIDTH, READER_DEFAULT_LEADING, readerLeadingPx } from '@/lib/reader-layout';
-import { Globe, Loader2, PanelTopOpen, Search, X } from 'lucide-react';
+import { ChevronRight, ExternalLink, Globe, Loader2, PanelTopOpen, Search, X } from 'lucide-react';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { readerInput, searchReader, visitedSitesKey, visitedSitesLanguageFromKey, type ReaderResult } from '@langplayer/shared';
 import { PYTHON_API_URL } from '@/lib/api-url';
@@ -893,25 +893,30 @@ export default function WebReaderPage() {
                   const state = availability.get(item.url);
                   const failed = state === 'unavailable';
                   const checking = state === 'checking';
+                  const canRead = !failed && !checking;
                   return (
-                    <li key={item.url} data-result-url={item.url} className={failed || checking ? 'rounded-xl border border-border bg-card' : undefined}>
+                    <li key={item.url} data-result-url={item.url} className={canRead ? undefined : 'rounded-xl border border-border bg-card'}>
                       <button
                         type="button"
-                        disabled={failed || checking}
-                        onClick={() => { if (!failed && !checking) void handleLoad(item.url); }}
-                        className={`flex w-full items-center gap-4 rounded-xl p-4 text-start transition-colors focus-visible:ring-2 focus-visible:ring-primary ${failed || checking
-                          ? 'cursor-default' : 'border border-border bg-card hover:border-primary/50 hover:bg-muted/50'} ${failed || alreadyVisited ? 'opacity-60' : ''} ${checking ? 'motion-safe:animate-pulse' : ''}`}
+                        disabled={!canRead}
+                        onClick={() => { if (canRead) void handleLoad(item.url); }}
+                        className={`flex w-full flex-col gap-2 rounded-xl p-4 text-start transition-colors focus-visible:ring-2 focus-visible:ring-primary ${canRead
+                          ? 'cursor-pointer border border-border bg-card hover:border-primary/50 hover:bg-muted/50' : 'cursor-default'}`}
                       >
+                      <span className="flex w-full items-center gap-4">
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-2 text-xs text-muted-foreground">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img alt="" loading="lazy" referrerPolicy="no-referrer" className="size-4 rounded-sm" src={item.icon || faviconUrl(item.url)} onError={e => { e.currentTarget.hidden = true; }} />
                           <span className="truncate">{item.site}</span>
+                          {alreadyVisited && (
+                            <span className="shrink-0 rounded border border-border px-1.5 py-0.5">{t('msg.reader_result_visited')}</span>
+                          )}
                         </span>
-                        <span dir="auto" className="mt-1.5 block text-lg font-semibold leading-snug text-primary">
+                        <span dir="auto" className={`mt-1.5 block text-lg font-semibold leading-snug ${failed ? 'text-muted-foreground' : 'text-foreground'}`}>
                           <span className="line-clamp-2">{item.title}</span>
                           {showTranslation && titleTranslations[item.title] && (
-                            <span className="mt-0.5 line-clamp-2 text-sm font-normal leading-snug text-primary/80 dark:text-highlight-foreground dark:opacity-80">
+                            <span className={`mt-0.5 line-clamp-2 text-sm font-normal leading-snug ${canRead ? 'text-primary/80 dark:text-highlight-foreground dark:opacity-80' : 'text-muted-foreground'}`}>
                               {titleTranslations[item.title]}
                             </span>
                           )}
@@ -921,17 +926,26 @@ export default function WebReaderPage() {
                       {item.thumbnail && (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img alt="" loading="lazy" referrerPolicy="no-referrer" src={item.thumbnail} onError={e => { e.currentTarget.hidden = true; }}
-                          className="size-20 shrink-0 rounded-lg object-cover sm:h-24 sm:w-32" />
+                          className={`size-20 shrink-0 rounded-lg object-cover sm:h-24 sm:w-32 ${failed ? 'opacity-60 grayscale' : ''}`} />
+                      )}
+                      </span>
+                      {canRead && (
+                        <span className="inline-flex min-h-6 items-center gap-1 self-end text-sm font-semibold text-primary dark:text-highlight-foreground">
+                          {t('action.read')}
+                          <ChevronRight aria-hidden="true" className="size-4 rtl:rotate-180" />
+                        </span>
                       )}
                       </button>
                       {(failed || checking) && (
                         <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-3 text-xs">
-                          <span className="rounded bg-muted px-2 py-1 text-muted-foreground">
+                          <span className="inline-flex items-center gap-2 rounded bg-muted px-2 py-1 text-muted-foreground">
+                            {checking && <span aria-hidden="true" className="size-1.5 rounded-full bg-primary motion-safe:animate-pulse" />}
                             {t(failed ? 'msg.reader_result_unavailable' : 'msg.reader_result_preparing')}
                           </span>
                           {failed && (
-                            <a href={item.url} target="_blank" rel="noopener noreferrer" className="rounded-md border border-border px-2.5 py-1.5 font-medium text-foreground hover:bg-muted">
+                            <a href={item.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1.5 font-medium text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary">
                               {t('action.open_in_browser')}
+                              <ExternalLink aria-hidden="true" className="size-3.5" />
                             </a>
                           )}
                         </div>

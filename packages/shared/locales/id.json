@@ -1643,6 +1643,7 @@
         "signups_exclude_imported": "Akun Directus yang diimpor dikecualikan, jadi \"Sepanjang waktu\" dimulai saat beralih ke Supabase.",
         "signups_timezone": "Hari dikelompokkan menurut zona waktu {timezone}.",
         "reader_result_preparing": "Menyiapkan…",
+        "reader_result_visited": "Sudah dikunjungi",
         "reader_result_unavailable": "Tidak dapat dibuka di Pembaca Web",
         "site_blocks_reading": "Situs ini memblokir pembacaan otomatis. Buka halaman ini di browser Anda.",
         "something_wrong": "Ada yang salah",

@@ -1643,6 +1643,7 @@
         "signups_exclude_imported": "Importierte Directus-Konten sind ausgeschlossen, daher beginnt „Gesamter Zeitraum“ mit der Umstellung auf Supabase.",
         "signups_timezone": "Tage werden nach der Zeitzone {timezone} gruppiert.",
         "reader_result_preparing": "Wird vorbereitet…",
+        "reader_result_visited": "Besucht",
         "reader_result_unavailable": "Kann nicht im Web Reader geöffnet werden",
         "site_blocks_reading": "Diese Website blockiert automatisches Lesen. Öffne die Seite stattdessen in deinem Browser.",
         "something_wrong": "Etwas ist schiefgelaufen",

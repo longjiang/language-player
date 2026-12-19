@@ -1643,6 +1643,7 @@
         "signups_exclude_imported": "가져온 Directus 계정은 제외되므로 \"전체 기간\"은 Supabase로 전환한 시점부터 시작합니다.",
         "signups_timezone": "날짜는 {timezone} 시간대 기준으로 구분됩니다.",
         "reader_result_preparing": "준비 중…",
+        "reader_result_visited": "방문함",
         "reader_result_unavailable": "웹 리더에서 열 수 없음",
         "site_blocks_reading": "이 사이트는 자동 읽기를 차단합니다. 브라우저에서 페이지를 열어 주세요.",
         "something_wrong": "문제가 발생했습니다",

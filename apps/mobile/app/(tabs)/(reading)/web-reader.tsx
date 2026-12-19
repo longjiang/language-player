@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
-  View, Text, ScrollView, ActivityIndicator, Image, Linking, Animated, Modal, useWindowDimensions, TextInput, AccessibilityInfo, Easing,
+  View, Text, ScrollView, ActivityIndicator, Image, Linking, Animated, Modal, useWindowDimensions, TextInput, AccessibilityInfo, Easing, I18nManager,
 } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { Button, buttonTextClass } from '@/components/ui/button';
@@ -37,7 +37,7 @@ import { log as appLog, logerr } from '@/lib/logger';import {
   clearRecentReaderSearches,
   type VisitedSite,
 } from '@/lib/reader-history';
-import { Globe, PanelTopOpen, Search, X } from 'lucide-react-native';
+import { ChevronRight, ExternalLink, Globe, PanelTopOpen, Search, X } from 'lucide-react-native';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { Header } from '@/components/layout/Header';
 import { ReaderChromeProvider, useReaderChrome } from '@/contexts/ReaderChromeContext';
@@ -867,6 +867,7 @@ export default function WebReaderScreen() {
                   const state = availability.get(item.url);
                   const failed = state === 'unavailable';
                   const checking = state === 'checking';
+                  const canRead = !failed && !checking;
                   return (
                     <View
                       key={item.url}
@@ -877,44 +878,64 @@ export default function WebReaderScreen() {
                         reportVisibleResults();
                       }}
                     >
-                    <Animated.View style={checking && !reduceMotion ? { opacity: preparingOpacity } : undefined}>
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityState={{ disabled: failed || checking }}
-                      disabled={failed || checking}
-                      onPress={() => { if (!failed && !checking) void handleLoad(item.url); }}
-                      className={`flex-row items-center gap-3 rounded-xl p-4 ${failed || checking ? '' : 'active:bg-muted'} ${failed || alreadyVisited ? 'opacity-60' : ''}`}
+                      accessibilityState={{ disabled: !canRead }}
+                      disabled={!canRead}
+                      onPress={() => { if (canRead) void handleLoad(item.url); }}
+                      className={`gap-2 rounded-xl p-4 ${canRead ? 'active:bg-muted' : ''}`}
                     >
-                      <View className="flex-1">
+                      <View className="flex-row items-center gap-3">
+                      <View className="min-w-0 flex-1">
                         <View className="flex-row items-center gap-2">
                           <ResultImage uri={item.icon || faviconUrl(item.url)} />
-                          <Text className="flex-1 text-xs text-muted-foreground" numberOfLines={1}>{item.site}</Text>
+                          <Text className="shrink text-xs text-muted-foreground" numberOfLines={1}>{item.site}</Text>
+                          {alreadyVisited && <Text className="shrink-0 rounded border border-border px-1.5 py-0.5 text-xs text-muted-foreground">{t('msg.reader_result_visited')}</Text>}
                         </View>
-                        <Text className="mt-1.5 text-lg font-semibold text-primary" numberOfLines={2}>{item.title}</Text>
+                        <Text className={`mt-1.5 text-lg font-semibold ${failed ? 'text-muted-foreground' : 'text-foreground'}`} numberOfLines={2}>{item.title}</Text>
                         {showTranslation && titleTranslations[item.title] && (
-                          <Text className={`mt-0.5 text-sm leading-snug ${translationClass}`} numberOfLines={2}>
+                          <Text className={`mt-0.5 text-sm leading-snug ${canRead ? translationClass : 'text-muted-foreground'}`} numberOfLines={2}>
                             {titleTranslations[item.title]}
                           </Text>
                         )}
                         {!!item.snippet && <Text className="mt-1 text-sm leading-5 text-muted-foreground" numberOfLines={3}>{item.snippet}</Text>}
                       </View>
-                      {!!item.thumbnail && <ResultImage uri={item.thumbnail} thumbnail />}
+                      {!!item.thumbnail && (
+                        <View className={failed ? 'opacity-60' : undefined}>
+                          <ResultImage uri={item.thumbnail} thumbnail />
+                        </View>
+                      )}
+                      </View>
+                      {canRead && (
+                        <View className="min-h-6 flex-row items-center gap-1 self-end">
+                          <Text className="text-sm font-semibold text-primary dark:text-highlight-foreground">{t('action.read')}</Text>
+                          <ChevronRight size={16} color={ICON_MUTED} style={I18nManager.isRTL ? { transform: [{ rotate: '180deg' }] } : undefined} />
+                        </View>
+                      )}
                     </Pressable>
-                    </Animated.View>
                     {(failed || checking) && (
                       <View className="flex-row flex-wrap items-center justify-between gap-2 px-4 pb-3">
-                        <Text className="rounded bg-muted px-2 py-1 text-xs text-muted-foreground">
-                          {t(failed ? 'msg.reader_result_unavailable' : 'msg.reader_result_preparing')}
-                        </Text>
+                        <View className="flex-row items-center gap-2 rounded bg-muted px-2 py-1">
+                          {checking && (
+                            <Animated.View
+                              className="size-1.5 rounded-full bg-primary"
+                              style={{ opacity: preparingOpacity }}
+                            />
+                          )}
+                          <Text className="text-xs text-muted-foreground">
+                            {t(failed ? 'msg.reader_result_unavailable' : 'msg.reader_result_preparing')}
+                          </Text>
+                        </View>
                         {failed && (
                           <Pressable
                             accessibilityRole="link"
-                            className="rounded-md border border-border px-3 py-2"
+                            className="flex-row items-center gap-1.5 rounded-md border border-border bg-background px-3 py-2.5 active:bg-muted"
                             onPress={() => void Linking.openURL(item.url).catch((cause) => {
                               log('[LP Mobile] Web Reader could not open result in browser', cause);
                             })}
                           >
                             <Text className="text-xs font-medium text-foreground">{t('action.open_in_browser')}</Text>
+                            <ExternalLink size={14} color={ICON_MUTED} />
                           </Pressable>
                         )}
                       </View>

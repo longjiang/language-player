@@ -1643,6 +1643,7 @@
         "signups_exclude_imported": "Las cuentas de Directus importadas están excluidas, así que «Todo el tiempo» comienza en el cambio a Supabase.",
         "signups_timezone": "Los días se agrupan según la zona horaria {timezone}.",
         "reader_result_preparing": "Preparando…",
+        "reader_result_visited": "Visitado",
         "reader_result_unavailable": "No se puede abrir en el lector web",
         "site_blocks_reading": "Este sitio bloquea la lectura automática. Abre la página en tu navegador.",
         "something_wrong": "Algo salió mal",

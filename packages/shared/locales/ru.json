@@ -1643,6 +1643,7 @@
         "signups_exclude_imported": "Импортированные аккаунты Directus исключены, поэтому «За всё время» начинается с перехода на Supabase.",
         "signups_timezone": "Дни группируются по часовому поясу {timezone}.",
         "reader_result_preparing": "Подготовка…",
+        "reader_result_visited": "Посещено",
         "reader_result_unavailable": "Не удаётся открыть в веб-ридере",
         "site_blocks_reading": "Этот сайт блокирует автоматическое чтение. Откройте страницу в браузере.",
         "something_wrong": "Что-то пошло не так",

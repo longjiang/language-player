@@ -1643,6 +1643,7 @@
         "signups_exclude_imported": "インポートされた Directus アカウントは除外されるため、「全期間」は Supabase への切り替え時点から始まります。",
         "signups_timezone": "日付は {timezone} のタイムゾーンで区切られます。",
         "reader_result_preparing": "準備中…",
+        "reader_result_visited": "閲覧済み",
         "reader_result_unavailable": "ウェブリーダーで開けません",
         "site_blocks_reading": "このサイトは自動読み取りをブロックしています。ブラウザでページを開いてください。",
         "something_wrong": "エラーが発生しました",
