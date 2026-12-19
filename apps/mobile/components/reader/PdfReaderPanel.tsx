@@ -34,9 +34,9 @@ import { ICON_MUTED } from '@/lib/theme-colors';
  * Mobile PDF reader (SPEC-089 § Mobile implementation, ADR-0061).
  *
  * Embedded in the EPUB reader exactly like web: a `format: 'pdf'` shelf entry
- * opens straight onto page 1, read as tokenized text converted on demand by
- * DeepSeek Vision, with a collapsible right-side thumbnail sidebar and a TOC
- * sheet built from the PDF's own outline (PDFKit on iOS).
+ * opens in Page View at the saved source page, defaulting to page 1. Show Text
+ * converts the page on demand. The bottom thumbnail carousel and the TOC sheet
+ * are available in either view.
  *
  * Deliberate differences from web's `pdf-reader-panel.tsx`:
  *   - a failed page conversion is an error state with Retry, never web's silent
@@ -108,7 +108,7 @@ export function PdfReaderPanel({
   const showTranslation = getL2(l2Lang.code).display.translation;
 
   /** The page being read and its converted markdown. */
-  const [currentPage, setCurrentPage] = useState<number | null>(null);
+  const [currentPage, setCurrentPage] = useState(initialPage);
   const [converting, setConverting] = useState(false);
   const [md, setMd] = useState('');
   const [ocrError, setOcrError] = useState<{ page: number; detail: string } | null>(null);
@@ -120,12 +120,12 @@ export function PdfReaderPanel({
   const thumbsRef = useRef<Record<number, string>>({});
   const renderingRef = useRef<Set<number>>(new Set());
   const [tocOpen, setTocOpen] = useState(false);
-  const [original, setOriginal] = useState(false);
+  const [original, setOriginal] = useState(true);
   const previewPage = original ? currentPage : null;
   const [previewFailed, setPreviewFailed] = useState(false);
   const [previewUri, setPreviewUri] = useState<string | null>(null);
 
-  const sourceIndex = (currentPage ?? 1) - 1;
+  const sourceIndex = currentPage - 1;
   const selectSource = (index: number) => {
     if (index < 0 || index >= pageCount || index === sourceIndex) return;
     void openPage(index + 1);
@@ -136,7 +136,7 @@ export function PdfReaderPanel({
     l2Code: l2Lang.code,
     showTranslation,
     translationSplit: display.translationSplit,
-    resetKey: currentPage !== null ? `pdf-${currentPage}` : null,
+    resetKey: `pdf-${currentPage}`,
     singlePage: true,
   });
 
@@ -250,13 +250,6 @@ export function PdfReaderPanel({
     }
     setOriginal(!original);
   };
-
-  const didAutoOpenRef = useRef(false);
-  useEffect(() => {
-    if (didAutoOpenRef.current) return;
-    didAutoOpenRef.current = true;
-    void openPage(initialPage);
-  }, [openPage, initialPage]);
 
   // ── Full-size preview (tap the CURRENT page in the rail) ──
   useEffect(() => {
@@ -374,7 +367,7 @@ export function PdfReaderPanel({
           src={previewUri}
           alt={t('msg.pdf_page', { page: String(currentPage) })}
           failed={previewFailed}
-          page={currentPage ?? 1}
+          page={currentPage}
           total={pageCount}
           select={openPage}
           chrome={chromeVisible}
@@ -474,7 +467,7 @@ export function PdfReaderPanel({
         )}
         // Saved words carry the PDF name + page (web passes the file name as the
         // title; the page is what makes a PDF context useful later).
-        ctx={{ readerKind: 'pdf', textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage ?? 1) })}` }}
+        ctx={{ readerKind: 'pdf', textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage) })}` }}
         textScale={1}
         t={t}
       />

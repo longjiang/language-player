@@ -17,7 +17,7 @@ On mobile and web, each PDF page occupies one vertically scrollable
 reader page. The counter, jump and previous/next controls follow the source.
 **Show pages** opens the bottom page-thumbnails carousel; the current page is
 highlighted and horizontally centered. Tapping a different page opens it;
-tapping the current page opens the original view.
+tapping the current page in Text View opens Page View.
 
 **Reader chrome (2026-12-14).** The PDF reader on web and mobile now uses the
 EPUB reader's immersive chrome (SPEC-085): the global app header and the bottom
@@ -44,13 +44,14 @@ The ebook reader (bookshelf + paginated reader) gains two content types:
 
 1. **PDFs** sit on the bookshelf like EPUBs:
    - the **first page** is rendered at import as the shelf cover;
-   - opening a PDF **auto-opens page 1** in the paginated reader (converted
-     via DeepSeek Vision) with a **bottom page-thumbnails carousel** above the
-     bottom bar;
+   - opening a PDF on web or mobile starts in **Page View** at the saved
+     source page, or page 1 for a new book. **Show Text** opens the interactive
+     text for that page; OCR is not started before that action. The bottom
+     page-thumbnails carousel remains available;
    - **Show pages** in the bottom bar toggles the carousel; thumbnails load
      **lazily**, the **current page is highlighted and horizontally centered**
      when it opens, tapping a different page opens it, and tapping the
-     **current** page opens a **full-size zoomable preview modal**;
+     **current** page in Text View opens the full-size Page View;
    - the reader's **bottom bar** has a **TOC button** (the PDF outline),
      **Show pages** and **Refresh**; Show pages and Refresh show text labels
      only when the screen has room.
@@ -430,10 +431,12 @@ This supersedes the earlier separate Refresh button and omitted empty TOC.
 
 ### Original view (2026-12-16)
 
-With toolbars hidden, Show page (PDF) or Show image (photo) opens the
-original in place. Show text returns to the same source in the interactive
-reader. The current PDF thumbnail also enters this view, replacing its modal.
-Keep the existing image shelf preview independent.
+The PDF opens in Page View on both platforms at the saved page (page 1 for
+new PDFs). With toolbars hidden, **Show page** switches a PDF from Text View
+back to Page View; the current PDF thumbnail in Text View also does this.
+**Show text** opens the interactive reader at the same source page. Opening
+or paging through the PDF in Page View does not start OCR. The standalone
+image reader keeps its existing starting view and independent shelf preview.
 
 ### Original navigation (2026-12-16)
 

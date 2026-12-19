@@ -110,7 +110,8 @@ close(uri) → void
 ### What stays the same as web
 
 Import by extension (`.pdf` alongside `.epub`), content-hash dedupe, first page as
-the cover, auto-open page 1, per-page `POST /vision` with `IMAGE_OCR_PROMPT`,
+the cover, the opening view and resume behavior defined in SPEC-089, per-page
+`POST /vision` with `IMAGE_OCR_PROMPT` when Text View needs recognition,
 thumbnails sidebar (lazy, single column, current page outlined, current-page tap →
 zoomable preview), bottom-bar TOC + Thumbnails buttons, and the same markdown block
 renderer and tokenised reading surface as the EPUB reader.

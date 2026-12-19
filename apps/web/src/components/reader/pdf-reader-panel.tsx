@@ -38,12 +38,9 @@ import remarkGfm from 'remark-gfm';
 /**
  * Web PDF reader (format: 'pdf' bookshelf entries):
  *  - import → first page rendered as the shelf cover (done in useEpub.addBook);
- *  - open → auto-opens page 1 in the paginated reader (converted via Vision)
- *    with a collapsible right **thumbnails sidebar** (standard Sidebar);
- *  - the sidebar lists every page, outlines the current page, tapping a
- *    different page opens it, tapping the current page opens a full-size
- *    original view (zoomable, like the image reader);
- *  - the bottom bar's Thumbnails button toggles the sidebar.
+ *  - open → show the original at the saved source page, defaulting to page 1;
+ *  - Show Text opens that page in the paginated reader with on-demand OCR;
+ *  - Show Pages toggles the bottom thumbnail carousel.
  */
 /** Height of the page-thumbnails carousel above the bottom bar. */
 const CAROUSEL_HEIGHT = 112;
@@ -120,7 +117,7 @@ export function PdfReaderPanel({
   /** The horizontal page-thumbnails carousel. */
   const carouselRef = useRef<HTMLDivElement>(null);
   /** Reading session: the page being read + its AI-converted markdown. */
-  const [currentPage, setCurrentPage] = useState<number | null>(null);
+  const [currentPage, setCurrentPage] = useState(initialPage);
   /** Forced Re-recognize attempts used for the current page on this device. */
   const [reRecognizeUsed, setReRecognizeUsed] = useState<number | null>(null);
   const reRecognizeInFlight = useRef(false);
@@ -135,7 +132,7 @@ export function PdfReaderPanel({
     if (!chromeVisible) setPagesOpen(false);
   }, [chromeVisible]);
   /** Page whose full-size original view is open (the current page). */
-  const [original, setOriginal] = useState(false);
+  const [original, setOriginal] = useState(true);
   const previewPage = original ? currentPage : null;
   const [previewFailed, setPreviewFailed] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -281,13 +278,6 @@ export function PdfReaderPanel({
     }
     setOriginal(!original);
   };
-
-  const didAutoOpenRef = useRef(false);
-  useEffect(() => {
-    if (didAutoOpenRef.current) return;
-    didAutoOpenRef.current = true;
-    void openPage(initialPage);
-  }, [openPage, initialPage]);
 
   // Render the full-size page image for the original view on demand.
   useEffect(() => {
@@ -466,7 +456,7 @@ export function PdfReaderPanel({
           src={previewUrl}
           alt={t('msg.pdf_page', { page: String(currentPage) })}
           failed={previewFailed}
-          page={currentPage ?? 1}
+          page={currentPage}
           total={pageCount}
           select={openPage}
           keyboardPaging={!tocOpen}
@@ -483,7 +473,7 @@ export function PdfReaderPanel({
         </div>
       ) : (
         <PaginatedReader
-              source={{ page: currentPage ?? 1, totalPages: pageCount, select: openPage }}
+              source={{ page: currentPage, totalPages: pageCount, select: openPage }}
               blocks={converted?.blocks ?? []}
               text={converted?.md}
               l1={l1}

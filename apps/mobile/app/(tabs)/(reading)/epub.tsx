@@ -848,6 +848,7 @@ export default function EpubReaderScreen() {
       <View className="flex-1">
         {epub.pdfDoc ? (
           <PdfReaderPanel
+            key={epub.pdfDoc.id}
             uri={epub.pdfDoc.uri}
             fileName={epub.pdfDoc.fileName}
             sourceId={epub.pdfDoc.bookId ?? epub.pdfDoc.id}

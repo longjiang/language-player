@@ -690,16 +690,19 @@ tracked follow-up (ADR-0049, Neutral).
 
 ### PDF reader (web + mobile)
 PDFs live on the same bookshelf (an `EpubMeta.format: 'pdf'` entry; the first
-page is rendered at import as the shelf cover — pdf.js on web, a hidden
-WebView hosting pdf.js on mobile). Opening a PDF **auto-opens page 1** in the
-shared paginated reader and shows a **bottom page-thumbnails carousel** above
-the bottom bar. **Show pages** toggles the carousel; thumbnails load
+page is rendered at import as the shelf cover — pdf.js on web and the native
+renderer on mobile). Opening a PDF goes directly to **Page View** at the last
+source page, or page 1 if there is no saved position. **Show text** opens the
+shared paginated reader for that page. The bottom bar's **Show pages** toggles
+the thumbnail carousel; thumbnails load
 **lazily** (an IntersectionObserver on web, per-tile `onLayout` on mobile) so
 pages beyond the first pre-rendered ones still appear as the carousel is
 scrolled. The **current page is highlighted and horizontally centered**,
-tapping a different page opens it, and tapping the **current** page opens a
-**full-size zoomable preview modal** (shared `ZoomableImage`, same as the
-image reader). Tapping a page checks local Markdown by book SHA-256, page and prompt revision (SPEC-089 § Caching). A miss renders it and sends the page image to the
+tapping a different page opens it, and tapping the **current** page in Text
+View opens the full-size zoomable Page View in place. Page View navigation
+does not call OCR. When Text View needs a source page, the reader checks local
+Markdown by book SHA-256, page and prompt revision (SPEC-089 § Caching). A miss
+renders it and sends the page image to the
 DeepSeek Vision endpoint (`POST /vision`, `deepseek-v4-flash-vision-exp`,
 cached server-side) with a "page → markdown" prompt; the returned markdown is
 parsed into blocks and read in the shared paginated reader (tokenized words,
