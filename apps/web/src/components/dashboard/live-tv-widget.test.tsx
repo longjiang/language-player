@@ -119,6 +119,22 @@ describe('LiveTvWidget (SPEC-146 follow-up)', () => {
     expect(video.muted).toBe(false);
   });
 
+  it('detaches the video on a network drop and leaves only remembered channel information', async () => {
+    const connection = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    try {
+      const { container } = render(<LiveTvWidget />);
+      await screen.findByRole('button', { name: 'action.pause' });
+      const video = container.querySelector('video')!;
+      expect(video.hasAttribute('src')).toBe(true);
+      connection.mockReturnValue(false);
+      act(() => window.dispatchEvent(new Event('offline')));
+      expect(container.querySelector('video')).toBeNull();
+      expect(video.hasAttribute('src')).toBe(false);
+      expect(screen.getByText('Channel One — dashboard.online_preview_requires_connection')).toBeTruthy();
+      expect(screen.queryByRole('link', { name: 'action.full_screen' })).toBeNull();
+    } finally { connection.mockRestore(); }
+  });
+
   it('resets mute to on when the widget is mounted again', async () => {
     const { container, unmount } = render(<LiveTvWidget />);
     await screen.findByRole('button', { name: 'Channel Two' });

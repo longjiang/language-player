@@ -10,6 +10,8 @@ const state = vi.hoisted(() => ({
   dashboard: { widgets: {}, updatedAt: {} } as DashboardSettings,
 }));
 
+vi.mock('next-auth/react', () => ({ useSession: () => ({ status: 'unauthenticated' }) }));
+
 const ALL_WIDGET_IDS = [
   'continue-watching', 'explore-media', 'playlists', 'liked-videos', 'review',
   'image-reader', 'books', 'web-reader', 'tv-shows', 'live-tv', 'channels', 'notes',

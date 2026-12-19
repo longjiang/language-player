@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { BookOpen } from 'lucide-react';
@@ -15,9 +14,11 @@ import { normalizeLanguageCode } from '@/lib/epub-book';
 import { bookCoverUrl, clearUploadFailed, sha256OfBlob } from '@/lib/shelf-sync';
 import { EpubUpload, type EpubUploadResult } from '@/components/reader/epub-upload';
 import { logwarn } from '@/lib/logger';
+import { DashboardOfflineEmpty, DashboardPreviewImage, DashboardRemoteLink, DashboardSavedPreview,
+  useDashboardOnline, useDashboardStoredPage } from './offline-preview';
 import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
-import { WidgetSignInState, WidgetSkeleton } from './widget-state';
+import { WidgetErrorState, WidgetMessage, WidgetSignInState, WidgetSkeleton } from './widget-state';
 import type { DashboardWidgetProps } from './widget-types';
 
 interface BookCard {
@@ -77,7 +78,8 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
   const t = useT();
   const router = useRouter();
   const pathname = usePathname();
-  const { status: sessionStatus } = useSession();
+  const { data: session, status: sessionStatus } = useSession();
+  const online = useDashboardOnline();
   const { books: localBooks, refreshBooks, addBook, removeBook } = useEpub();
   const shelf = useShelf(true);
 
@@ -93,6 +95,9 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
 
   const columns = booksColumns(gridBox.width, gridBox.height, rows);
   const booksPerPage = columns * rows;
+  const { items: storedCards, lookingUp, pending, write: saveCards } = useDashboardStoredPage<BookCard>(
+    'books', JSON.stringify([session?.user?.id, l1.code, l2.code]),
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -110,14 +115,15 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
 
   // A shelf-list failure must not leave the widget on a skeleton forever.
   useEffect(() => {
-    if (!signedIn || shelf.accountLoaded) return;
+    if (!signedIn || !online || shelf.accountLoaded || shelf.listError) return;
     const timer = setTimeout(() => setShelfWaitExpired(true), 3000);
     return () => clearTimeout(timer);
-  }, [shelf.accountLoaded, signedIn]);
+  }, [shelf.accountLoaded, shelf.listError, signedIn, online]);
 
-  const ready = localLoaded && (!signedIn || shelf.accountLoaded || shelfWaitExpired);
+  const ready = localLoaded && !pending && !lookingUp && (!signedIn || !online || shelf.accountLoaded ||
+    shelfWaitExpired || shelf.listError || storedCards !== null);
 
-  const cards = useMemo<BookCard[]>(() => {
+  const cards = useMemo(() => {
     const localForL2 = localBooks.filter((book) => sameLanguage(book.language, l2Code));
     const localIds = new Set(localForL2.map((book) => book.id));
     const locals: BookCard[] = localForL2.map((book) => {
@@ -133,27 +139,27 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
         addedAt: book.addedAt || 0,
       };
     });
-    const remotes: BookCard[] = shelf.items
-      .filter((item) =>
-        item.kind === 'ebook' &&
-        sameLanguage(item.l2, l2Code) &&
-        !localIds.has(item.sha256),
-      )
+    const liveRemote: BookCard[] = !signedIn || !shelf.accountLoaded ? [] : shelf.items
+      .filter((item) => item.kind === 'ebook' && sameLanguage(item.l2, l2Code) && !localIds.has(item.sha256))
       .map((item) => ({
-        key: `remote:${item.sha256}`,
-        title: item.title || t('title.books'),
-        coverFileId: item.coverFileId ?? null,
-        progressPct: null,
-        lastReadAt: item.lastOpenedAt ?? 0,
-        addedAt: item.addedAt ?? 0,
+        key: `remote:${item.sha256}`, title: item.title || t('title.books'), coverFileId: item.coverFileId ?? null,
+        progressPct: null, lastReadAt: item.lastOpenedAt ?? 0, addedAt: item.addedAt ?? 0,
       }));
-    // Most recently READ first; never-read books follow (newest additions
-    // first). Remote rows without lastOpenedAt must not outrank a book that
-    // was actually opened simply because it was uploaded more recently.
-    return [...locals, ...remotes]
-      .sort((a, b) => (b.lastReadAt - a.lastReadAt) || (b.addedAt - a.addedAt))
-      .slice(0, 30);
-  }, [l2Code, localBooks, shelf.items, t]);
+    const remote = !signedIn ? [] : online && shelf.accountLoaded
+      ? liveRemote
+      : (storedCards ?? liveRemote).filter(card => !localIds.has(card.key.slice('remote:'.length)));
+    const order = (a: BookCard, b: BookCard) => (b.lastReadAt - a.lastReadAt) || (b.addedAt - a.addedAt);
+    return {
+      cards: [...locals, ...remote].sort(order).slice(0, 30),
+      disk: [...locals, ...liveRemote].sort(order).slice(0, booksPerPage).filter(card => !card.localId),
+    };
+  }, [booksPerPage, l2Code, localBooks, online, shelf.accountLoaded, shelf.items, signedIn, storedCards, t]);
+  const { cards: visibleCards, disk } = cards;
+  const savedCue = visibleCards.some(card => !card.localId) && (!online || !shelf.accountLoaded || !!shelf.listError);
+
+  useEffect(() => {
+    if (online && signedIn && shelf.accountLoaded && !shelf.listError && localLoaded) saveCards(disk);
+  }, [online, signedIn, shelf.accountLoaded, shelf.listError, localLoaded, saveCards, disk]);
 
   useEffect(() => {
     const el = gridBoxRef.current;
@@ -170,7 +176,7 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [size?.rows, ready, cards.length]);
+  }, [size?.rows, ready, visibleCards.length]);
 
   const handleFilesProcessed = useCallback(async ({ files, failures }: EpubUploadResult) => {
     setUploadError(null);
@@ -248,18 +254,24 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
     <DashboardWidgetShell
       id="books"
       title={t('title.books')}
-      titleHref={shelfHref}
+      titleHref={online || visibleCards.some(card => !!card.localId) ? shelfHref : undefined}
       icon={BookOpen}
       bodyClassName="px-1.5 pb-1.5"
     >
       {sessionStatus === 'loading' || !ready ? (
         <WidgetSkeleton variant="strip" columns={columns} rows={rows} />
-      ) : !signedIn && cards.length === 0 ? (
+      ) : !online && visibleCards.length === 0 ? (
+        storedCards === null ? <DashboardOfflineEmpty /> : (
+          <WidgetMessage compact icon={BookOpen} message={t('msg.no_results')} />
+        )
+      ) : shelf.listError && visibleCards.length === 0 && storedCards === null ? (
+        <WidgetErrorState onRetry={() => { void shelf.refresh(); }} />
+      ) : !signedIn && visibleCards.length === 0 ? (
         <WidgetSignInState
           compact
           onSignIn={() => router.push(`/login?callbackUrl=${encodeURIComponent(pathname)}`)}
         />
-      ) : cards.length === 0 ? (
+      ) : visibleCards.length === 0 ? (
         <div className="flex min-h-0 flex-1 flex-col justify-center px-1 pb-0.5">
           {uploading && (
             <p className="mb-1 text-center text-[10px] text-muted-foreground">
@@ -277,18 +289,19 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
       ) : (
         <div ref={gridBoxRef} className="flex min-h-0 flex-1 flex-col">
           <WidgetCarousel
-            items={cards}
+            items={visibleCards}
             stateKey={`books:${l2Code}`}
             ariaLabel={t('title.books')}
             itemsPerPage={booksPerPage}
-            renderPage={(pageItems) => (
+            renderPage={(pageItems, pageIndex) => (
               <div className="flex h-full min-h-0 items-center justify-center p-1.5">
                 <div
                   className="grid w-full gap-2"
                   style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
                 >
                   {pageItems.map((card) => (
-                    <BookTile expanded={rows > 1} key={card.key} card={card} shelfHref={shelfHref} />
+                    <BookTile expanded={rows > 1} key={card.key} card={card} shelfHref={shelfHref}
+                      online={online} persist={pageIndex === 0} preferSaved={savedCue} />
                   ))}
                 </div>
               </div>
@@ -296,17 +309,21 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
           />
         </div>
       )}
+      <DashboardSavedPreview show={savedCue} />
     </DashboardWidgetShell>
   );
 }
 
-function BookTile({ expanded, card, shelfHref }: { expanded: boolean; card: BookCard; shelfHref: string }) {
+function BookTile({ expanded, card, shelfHref, online, persist, preferSaved }: {
+  expanded: boolean; card: BookCard; shelfHref: string; online: boolean; persist: boolean; preferSaved: boolean;
+}) {
   const t = useT();
   const pct = card.progressPct ?? 0;
   return (
-    <Link
+    <DashboardRemoteLink
+      enabled={online || !!card.localId}
       href={shelfHref}
-      aria-label={card.title}
+      label={card.title}
       title={card.title}
       onClick={() => {
         if (!card.localId) return;
@@ -317,7 +334,8 @@ function BookTile({ expanded, card, shelfHref }: { expanded: boolean; card: Book
       }}
       className="group/tile relative aspect-[2/3] w-full overflow-hidden rounded-lg border border-border bg-muted shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <BookCover coverUrl={card.coverUrl} coverFileId={card.coverFileId} title={card.title} />
+      <BookCover coverUrl={card.coverUrl} coverFileId={card.coverFileId} title={card.title}
+        allowRemote={online} persist={persist && !card.localId} preferSaved={preferSaved} />
       {expanded && <span className="pointer-events-none absolute inset-x-0 bottom-1 truncate bg-card/95 px-1 py-1 text-xs font-medium text-foreground">
         {card.title}
       </span>}
@@ -331,54 +349,49 @@ function BookTile({ expanded, card, shelfHref }: { expanded: boolean; card: Book
       >
         <span className="block h-full bg-primary" style={{ width: `${pct}%` }} />
       </span>
-    </Link>
+    </DashboardRemoteLink>
   );
 }
 
 function BookCover({
   coverUrl,
   coverFileId,
-  title,
+  title, persist, allowRemote, preferSaved,
 }: {
   coverUrl?: string | null;
   coverFileId?: string | null;
   title: string;
+  persist: boolean;
+  allowRemote: boolean;
+  preferSaved: boolean;
 }) {
-  const [src, setSrc] = useState<string | null>(coverUrl ?? null);
-  const [failed, setFailed] = useState(false);
+  const [signedSrc, setSignedSrc] = useState<{ id: string; url: string } | null>(null);
 
   useEffect(() => {
     let active = true;
-    setFailed(false);
-    if (coverUrl) {
-      setSrc(coverUrl);
-      return () => { active = false; };
-    }
-    if (!coverFileId) {
-      setSrc(null);
-      return () => { active = false; };
-    }
+    if (!allowRemote || coverUrl || !coverFileId) return;
     void bookCoverUrl(coverFileId).then(
-      (url) => { if (active) setSrc(url); },
-      () => { if (active) setSrc(null); },
+      (url) => { if (active) setSignedSrc({ id: coverFileId, url }); },
+      () => { if (active) setSignedSrc(null); },
     );
     return () => { active = false; };
-  }, [coverFileId, coverUrl]);
+  }, [coverFileId, coverUrl, allowRemote]);
 
-  if (!src || failed) {
-    return (
-      <span className="flex h-full w-full flex-col items-center justify-center gap-1 px-1 text-center">
-        <BookOpen aria-hidden="true" className="h-5 w-5 text-muted-foreground" />
-        <span className="line-clamp-2 text-xs">{title}</span>
-      </span>
-    );
-  }
+  const src = coverUrl || (allowRemote && signedSrc && signedSrc.id === coverFileId ? signedSrc.url : null);
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
+    <DashboardPreviewImage
+      id={`book-cover:${coverFileId ?? ''}`}
       src={src}
       alt={title}
-      onError={() => setFailed(true)}
+      persist={persist && !!coverFileId}
+      playable={!!coverUrl && /^(?:data:|blob:)/.test(coverUrl)}
+      preferSaved={preferSaved}
+      fallback={
+        <span className="flex h-full w-full flex-col items-center justify-center gap-1 px-1 text-center">
+          <BookOpen aria-hidden="true" className="h-5 w-5 text-muted-foreground" />
+          <span className="line-clamp-2 text-xs">{title}</span>
+        </span>
+      }
       className="h-full w-full object-cover transition-transform duration-300 group-hover/tile:scale-105"
     />
   );

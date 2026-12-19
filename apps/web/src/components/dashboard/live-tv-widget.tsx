@@ -10,6 +10,7 @@ import { baseCode, languageName } from '@/lib/language-data';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log } from '@/lib/logger';
 import { readLiveTvLastChannel, writeLiveTvLastChannel } from '@/lib/live-tv-storage';
+import { DashboardOfflineEmpty, useDashboardOnline } from './offline-preview';
 import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
 import { WidgetErrorState, WidgetMessage, WidgetSkeleton } from './widget-state';
@@ -51,6 +52,7 @@ const LOAD_TIMEOUT_MS = 5000;
 export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
   const { l1, l2 } = useLanguage();
   const t = useT();
+  const online = useDashboardOnline();
   const l2Code = baseCode(l2.code);
   const videoRef = useRef<HTMLVideoElement>(null);
   const mutedRef = useRef(true);
@@ -58,7 +60,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
   const [muted, setMuted] = useState(true);
   const [autoPlayAllowed, setAutoPlayAllowed] = useState(false);
   const [playOverride, setPlayOverride] = useState<boolean | null>(null);
-  const wantsPlayback = playOverride ?? autoPlayAllowed;
+  const wantsPlayback = online && (playOverride ?? autoPlayAllowed);
 
   useEffect(() => {
     const connection = (navigator as Navigator & { connection?: PreviewNetworkInformation }).connection;
@@ -88,6 +90,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
   }, [muted]);
 
   useEffect(() => {
+    if (!online) return;
     let cancelled = false;
     const controller = new AbortController();
     setState((prev) =>
@@ -126,7 +129,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
       cancelled = true;
       controller.abort();
     };
-  }, [l2Code, refreshToken, retryKey]);
+  }, [l2Code, refreshToken, retryKey, online]);
 
   // A language change is a new lineup; never carry the previous pair's pick.
   useEffect(() => {
@@ -254,6 +257,16 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
   useEffect(() => () => {
     mutedRef.current = true;
   }, []);
+
+  if (!online) {
+    return (
+      <DashboardWidgetShell id="live-tv" title={t('title.live_tv')} icon={RadioTower}>
+        {currentChannel ? (
+          <WidgetMessage compact icon={RadioTower} message={`${currentChannel.name} — ${t('dashboard.online_preview_requires_connection')}`} />
+        ) : <DashboardOfflineEmpty />}
+      </DashboardWidgetShell>
+    );
+  }
 
   if (!current || current.status === 'loading') {
     return (

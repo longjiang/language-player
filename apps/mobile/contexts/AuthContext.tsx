@@ -296,6 +296,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const applySession = useCallback(async (token: string, refreshToken: string | null, user: User) => writeSession(async () => {
+    let previousOwner: string | null = null;
+    let malformedStoredOwner = false;
+    try {
+      const storedUser = await SecureStore.getItemAsync('userInfo');
+      if (storedUser) {
+        previousOwner = (JSON.parse(storedUser) as User)?.id ?? null;
+        malformedStoredOwner = !previousOwner;
+      }
+    } catch {
+      malformedStoredOwner = true;
+    }
+    if (malformedStoredOwner || (previousOwner && previousOwner !== user.id)) {
+      const { clearDashboardPreviews } = await import('@/lib/dashboard-preview-cache');
+      await clearDashboardPreviews().catch((error) => {
+        log('[Auth] dashboard preview cleanup failed:', String(error));
+      });
+    }
     await SecureStore.setItemAsync('authToken', token);
     if (refreshToken) await SecureStore.setItemAsync('authRefreshToken', refreshToken);
     else await SecureStore.deleteItemAsync('authRefreshToken');

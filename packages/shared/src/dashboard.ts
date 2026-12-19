@@ -335,6 +335,15 @@ export function enabledDashboardWidgets(
   return DASHBOARD_WIDGET_IDS.filter((id) => source[id] !== false && !off.has(id));
 }
 
+/** SPEC-146: device-local dashboard preview budget, not a download quota. */
+export const DASHBOARD_PREVIEW_CACHE_MAX_BYTES = 32 * 1024 * 1024;
+export const DASHBOARD_PREVIEW_CACHE_MAX_SCOPES = 8;
+
+/** A cache scope must include both languages and the authenticated owner. */
+export function dashboardPreviewScope(owner: string | null, l1: string, l2: string): string {
+  return JSON.stringify([owner, l1, l2]);
+}
+
 /**
  * SPEC-146: do not autoplay a live stream on cellular or with data saving on.
  * Native reports `unknown` while detecting transport. Web may not expose

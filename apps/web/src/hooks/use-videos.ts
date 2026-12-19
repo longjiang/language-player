@@ -16,6 +16,8 @@ interface UseVideosOptions {
   };
   /** When true, skip the fetch — wait until this becomes false. */
   defer?: boolean;
+  /** An optional owner/feed identity for rejecting late dashboard responses. */
+  requestTag?: string;
   /** API endpoint path (default: /api/videos/recommend). */
   endpoint?: string;
   /** When true, request kids-only videos (made_for_kids) and ignore level. */
@@ -35,6 +37,8 @@ interface UseVideosResult {
   hasMore: boolean;
   loadMore: () => void;
   retry: () => void;
+  /** Identity of the last successful response (including an empty result). */
+  successfulTag: string | null;
 }
 
 function cacheKey(
@@ -53,8 +57,15 @@ function cacheKey(
   return endpoint === '/api/videos/recommend' ? base : `${endpoint}:${base}`;
 }
 
-export function useVideos({ l2, level, pageSize = 12, cache, defer, endpoint = '/api/videos/recommend', madeForKids, excludeMusic, category, locale }: UseVideosOptions): UseVideosResult {
+export function useVideos({ l2, level, pageSize = 12, cache, defer, requestTag, endpoint = '/api/videos/recommend', madeForKids, excludeMusic, category, locale }: UseVideosOptions): UseVideosResult {
   const key = cacheKey(l2, level, endpoint, madeForKids, excludeMusic, category, locale);
+
+  const identity = requestTag ?? key;
+  const activeIdentity = useRef(identity);
+  activeIdentity.current = identity;
+  const request = useRef<AbortController | null>(null);
+  const [successfulTag, setSuccessfulTag] = useState<string | null>(null);
+  useEffect(() => () => request.current?.abort(), [identity, defer]);
 
   // Restore from cache on mount / level change if available
   const [videos, setVideos] = useState<YouTubeVideo[]>(() => {
@@ -81,6 +92,10 @@ export function useVideos({ l2, level, pageSize = 12, cache, defer, endpoint = '
 
   const fetchVideos = useCallback(
     async (pageNum: number, append = false) => {
+      request.current?.abort();
+      const controller = new AbortController();
+      request.current = controller;
+      const current = () => !controller.signal.aborted && activeIdentity.current === identity;
       setLoading(true);
       setError(null);
 
@@ -100,13 +115,14 @@ export function useVideos({ l2, level, pageSize = 12, cache, defer, endpoint = '
         if (category != null) params.set('categories', String(category));
         if (locale) params.set('locale', locale);
 
-        const res = await fetch(`${endpoint}?${params}`);
+        const res = await fetch(`${endpoint}?${params}`, { signal: controller.signal });
         if (!res.ok) throw new Error(`Failed to load videos (${res.status})`);
 
         const data: VideoListResult = await res.json();
         // SPEC-138: a video whose YouTube cover no longer exists is dropped
         // here, while the grid is still showing its loading skeleton.
         const newVideos = await dropUnavailableVideos(data.videos ?? []);
+        if (!current()) return;
 
         setVideos((prev) => {
           const combined = append ? [...prev, ...newVideos] : newVideos;
@@ -127,13 +143,14 @@ export function useVideos({ l2, level, pageSize = 12, cache, defer, endpoint = '
           return updated;
         });
         setHasMore(data.hasMore);
+        setSuccessfulTag(identity);
       } catch (err: any) {
-        setError(err.message ?? 'Failed to load videos');
+        if (current()) setError(err.message ?? 'Failed to load videos');
       } finally {
-        setLoading(false);
+        if (current()) setLoading(false);
       }
     },
-    [l2, level, pageSize, cache, key, endpoint, madeForKids, excludeMusic, category, locale],
+    [l2, level, pageSize, cache, key, identity, endpoint, madeForKids, excludeMusic, category, locale],
   );
 
   // Need to track the current key for the fetchEffect
@@ -153,7 +170,7 @@ export function useVideos({ l2, level, pageSize = 12, cache, defer, endpoint = '
       setHasMore(true);
       setPage(1);
     }
-  }, [key, cache, defer]);
+  }, [key, cache, defer, identity]);
 
   // Fetch on mount and when filter changes — restore from cache if available,
   // otherwise fetch. Cache restoration is idempotent so StrictMode double-invoke
@@ -179,7 +196,7 @@ export function useVideos({ l2, level, pageSize = 12, cache, defer, endpoint = '
     }
     setPage(1);
     fetchVideosRef.current(1, false);
-  }, [key, cache, defer]);
+  }, [key, cache, defer, identity, pageSize]);
 
   const loadMore = useCallback(() => {
     if (loading || !hasMore) return;
@@ -192,5 +209,5 @@ export function useVideos({ l2, level, pageSize = 12, cache, defer, endpoint = '
     fetchVideos(page, page > 1);
   }, [fetchVideos, page]);
 
-  return { videos, loading, error, hasMore, loadMore, retry };
+  return { videos, loading, error, hasMore, loadMore, retry, successfulTag };
 }

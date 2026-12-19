@@ -1,10 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, Image } from 'react-native';
 import { router } from 'expo-router';
 import { Check, Tv } from 'lucide-react-native';
 import { apiClient } from '@langplayer/api-client';
 import { baseCode } from '@langplayer/utils';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useEffectiveOffline } from '@/contexts/SyncStatusContext';
 import { useChannelPreferences } from '@/hooks/use-channel-preferences';
 import { useT } from '@/hooks/use-t';
 import { PYTHON_API_URL } from '@/lib/api-url';
@@ -13,18 +14,19 @@ import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
 import { WidgetErrorState, WidgetMessage, WidgetSkeleton } from './widget-state';
 import type { DashboardWidgetProps } from './widget-types';
+import { useDashboardPreview } from './use-dashboard-preview';
+import { OfflinePreviewMessage, PreviewCue, useRemotePreviewAction } from './preview-state';
 
 interface ChannelRow {
   id?: string | number;
   channel_id: string;
   thumbnail?: string | null;
+  savedSubscription?: boolean;
   title?: string | null;
 }
 
-interface ChannelState {
-  l2: string;
-  status: 'loading' | 'ready' | 'error';
-  items: ChannelRow[];
+function channelThumbnail(id: string) {
+  return `${PYTHON_API_URL}/channel-thumbnail?channel_id=${encodeURIComponent(id)}`;
 }
 
 /**
@@ -37,67 +39,56 @@ export function ChannelsWidget({ size, refreshToken = 0 }: DashboardWidgetProps)
   const { l2Lang } = useLanguage();
   const t = useT();
   const l2Code = baseCode(l2Lang.code);
-  const { subscribed, refresh: refreshPreferences } = useChannelPreferences();
-  const [state, setState] = useState<ChannelState | null>(null);
-  const [retryKey, setRetryKey] = useState(0);
+  const offline = useEffectiveOffline();
+  const { subscribed, valid: preferencesReady, refresh: refreshPreferences } = useChannelPreferences(!offline);
   const tall = size?.rows === 2;
   const perPage = tall ? 8 : 4;
+  const load = useCallback(async () => {
+    const data = await apiClient.get<ChannelRow[]>('/channels', { params: { l2: l2Code } });
+    if (!Array.isArray(data)) throw new Error('Invalid channel list');
+    return data;
+  }, [l2Code]);
+  const preview = useDashboardPreview({
+    feed: `channels:${perPage}`, load, refreshToken,
+    prepare: (rows) => rows.length ? null : { items: [], previews: [] },
+  });
 
   useEffect(() => {
-    let cancelled = false;
-    const seq = ++channelsRequestSeq;
-    setState((prev) =>
-      prev?.l2 === l2Code && prev.status === 'ready'
-        ? prev
-        : { l2: l2Code, status: 'loading', items: [] },
-    );
-    apiClient
-      .get<ChannelRow[]>('/channels', { params: { l2: l2Code } })
-      .then((data) => {
-        if (cancelled || seq !== channelsRequestSeq) return;
-        setState({ l2: l2Code, status: 'ready', items: Array.isArray(data) ? data : [] });
-      })
-      .catch(() => {
-        if (cancelled || seq !== channelsRequestSeq) return;
-        setState((prev) =>
-          prev?.l2 === l2Code ? { ...prev, status: 'error' } : { l2: l2Code, status: 'error', items: [] },
-        );
-      });
-    return () => { cancelled = true; };
-  }, [l2Code, refreshToken, retryKey]);
+    if (refreshToken > 0 && !preview.offline) void refreshPreferences();
+  }, [refreshPreferences, refreshToken, preview.offline]);
 
-  useEffect(() => {
-    if (refreshToken > 0) void refreshPreferences();
-  }, [refreshPreferences, refreshToken]);
-
-  const current = state?.l2 === l2Code ? state : null;
   const sortedChannels = useMemo(() => {
-    const items = current?.items ?? [];
-    const subscribedSet = new Set(subscribed);
-    return [
-      ...items.filter((channel) => subscribedSet.has(channel.channel_id)),
-      ...items.filter((channel) => !subscribedSet.has(channel.channel_id)),
-    ];
-  }, [current?.items, subscribed]);
+    if (preview.saved) return preview.items;
+    const selected = new Set(subscribed);
+    return [...preview.items.filter((row) => selected.has(row.channel_id)), ...preview.items.filter((row) => !selected.has(row.channel_id))];
+  }, [preview.items, preview.saved, subscribed]);
+  useEffect(() => {
+    if (!preview.fresh || offline || !preferencesReady || sortedChannels.length === 0) return;
+    const selected = new Set(subscribed);
+    const items = sortedChannels.slice(0, perPage).map(({ channel_id, title }) => ({ channel_id, title, savedSubscription: selected.has(channel_id) }));
+    preview.remember(items, items.map((row) => ({ id: row.channel_id, url: channelThumbnail(row.channel_id) })));
+  }, [offline, perPage, preferencesReady, preview.fresh, preview.remember, sortedChannels, subscribed]);
+  const remoteAction = useRemotePreviewAction(preview.offline);
 
   return (
     <DashboardWidgetShell
       id="channels"
       title={t('title.channels')}
-      onTitlePress={() => router.push('/(tabs)/(media)/channels' as any)}
+      onTitlePress={() => remoteAction(() => router.push('/(tabs)/(media)/channels' as any))}
       icon={Tv}
       bodyClassName="px-1.5 pb-1.5"
     >
-      {!current || current.status === 'loading' ? (
+      <PreviewCue saved={preview.saved} offline={preview.offline} />
+      {preview.loading ? (
         <WidgetSkeleton variant="strip" columns={4} rows={tall ? 2 : 1} />
-      ) : current.status === 'error' ? (
-        <WidgetErrorState onRetry={() => setRetryKey((key) => key + 1)} />
+      ) : preview.offlineEmpty ? <OfflinePreviewMessage /> : preview.error ? (
+        <WidgetErrorState onRetry={preview.retry} />
       ) : sortedChannels.length === 0 ? (
         <WidgetMessage
           compact
           icon={Tv}
           message={t('msg.no_channels_found')}
-          action={{ label: t('action.find_channels'), onPress: () => router.push('/(tabs)/(media)/channels' as any) }}
+          action={{ label: t('action.find_channels'), onPress: () => remoteAction(() => router.push('/(tabs)/(media)/channels' as any)) }}
         />
       ) : (
         <WidgetCarousel
@@ -111,8 +102,10 @@ export function ChannelsWidget({ size, refreshToken = 0 }: DashboardWidgetProps)
                 <ChannelTile
                   key={channel.channel_id}
                   channel={channel}
-                  subscribed={subscribed.includes(channel.channel_id)}
+                  subscribed={preview.saved ? channel.savedSubscription ?? subscribed.includes(channel.channel_id) : subscribed.includes(channel.channel_id)}
                   tall={tall}
+                  offline={preview.offline}
+                  image={preview.images[channel.channel_id]}
                 />
               ))}
             </View>
@@ -123,27 +116,27 @@ export function ChannelsWidget({ size, refreshToken = 0 }: DashboardWidgetProps)
   );
 }
 
-let channelsRequestSeq = 0;
-
 function ChannelTile({
   channel,
   subscribed,
-  tall,
+  tall, offline, image,
 }: {
   channel: ChannelRow;
   subscribed: boolean;
   tall: boolean;
+  offline: boolean;
+  image?: string;
 }) {
   const t = useT();
   const [avatarFailed, setAvatarFailed] = useState(false);
+  const remoteAction = useRemotePreviewAction(offline);
+  useEffect(() => setAvatarFailed(false), [offline, image]);
   const name = channel.title || '—';
-  const avatar = avatarFailed
-    ? 'https://www.youtube.com/favicon.ico'
-    : `${PYTHON_API_URL}/channel-thumbnail?channel_id=${encodeURIComponent(channel.channel_id)}`;
+  const avatar = avatarFailed ? null : offline ? image : channelThumbnail(channel.channel_id);
   return (
     <Pressable
       onPress={() =>
-        router.push(`/(tabs)/(media)/channel/${encodeURIComponent(channel.channel_id)}` as any)
+        remoteAction(() => router.push(`/(tabs)/(media)/channel/${encodeURIComponent(channel.channel_id)}` as any))
       }
       accessibilityRole="link"
       accessibilityLabel={subscribed ? `${name} — ${t('title.subscribed')}` : name}
@@ -154,11 +147,11 @@ function ChannelTile({
         <View
           className={`items-center justify-center overflow-hidden rounded-full bg-muted ${tall ? 'h-14 w-14' : 'h-12 w-12'}`}
         >
-          <Image
+          {avatar ? <Image
             source={{ uri: avatar }}
             style={{ width: '100%', height: '100%' }}
             onError={() => setAvatarFailed(true)}
-          />
+          /> : <Tv size={20} color={ICON_ON_PRIMARY} />}
         </View>
         {subscribed && (
           // Outside the clipped avatar circle so the whole check is visible.

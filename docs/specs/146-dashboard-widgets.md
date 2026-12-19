@@ -432,6 +432,72 @@ For every widget the catalogue marks as carousel-capable:
   without a page reload. If its data disappears (for example a video is
   deleted), it returns to its empty state in the same footprint.
 
+## Offline dashboard previews
+
+Extend the refresh behavior above across navigation and network loss. This
+is a device-local read-only display cache, not a new sync domain, media
+download feature, or source of truth. Mobile follows [SPEC-053](053-mobile-offline-mode.md);
+web does not gain a new Offline Mode toggle or a cold-start offline shell.
+
+### First slice
+
+- Keep the last successful first page of cards and display-size images for
+  Explore Media, Continue Watching, TV Shows, and Channels. Books reuses
+  downloaded books and covers, and remembers cloud shelf cards and their
+  thumbnail bytes without downloading any book. Live TV may show remembered
+  channel information, but does not open a stream offline. Existing Review,
+  Saved Words, and Notes keep their current local stores; do not mirror them
+  again here. No audio/video bytes, book files, full image-reader originals,
+  transcripts, or conversation bodies are saved by this cache.
+- On a previously visited language pair, show saved cards immediately and
+  refresh in the background when connected. Successful empty results replace
+  old cards; errors and cancelled requests do not. A widget with saved cards
+  keeps them on failure and shows a localized saved-preview cue. A widget
+  without a saved result shows an offline message rather than an empty-shelf
+  prompt. Reconnection refreshes in place and removes the cue after success.
+- Preview cards for remote-only items are labelled as requiring a connection
+  while offline; local items remain usable. A missing thumbnail gets artwork
+  fallback without hiding its card. Persist image bytes, not expiring signed
+  URLs. On web, cache only preview responses already readable by the browser;
+  unsupported or blocked images fall back to artwork without a new proxy.
+- Scope data by account, full interface/study language pair, widget, and
+  request inputs that change the feed (for example Explore filters). Never
+  show another account's snapshot. Keep snapshots on the device only and purge
+  the account's snapshots and private image files on sign-out or account
+  switch; in-flight writes from a prior session must not recreate them.
+- Use an evictable disk cache, not secure storage or an in-memory collection
+  of all thumbnails. Initial budget: 32 MiB of image bytes across
+  up to eight recently visited language pairs, oldest unused entries first;
+  per-widget metadata is limited to the initial page. Cache failures must
+  not block a successful live response. Keep only the active on-screen
+  images decoded; files may be evicted without evicting otherwise useful cards.
+
+### Acceptance
+
+1. Open a language online with recommendations and cloud-only books; return to
+   Dashboard after losing connectivity. The same cards and previously saved
+   thumbnails appear; existing local content still opens and remote actions
+   explain that a connection is needed.
+2. Verify both automatic network loss and mobile's manual Offline Mode, and
+   repeat after a mobile app relaunch. On web, test an already-loaded app tab
+   going offline and coming back; a cold offline page load is out of scope.
+3. Verify first-visit offline state, failed refresh, successful empty refresh,
+   reconnection, image eviction, language/filter switching, and sign-out or
+   account switching while a refresh is running. No remote media is downloaded
+   by opening Dashboard offline.
+
+### Verification
+
+On an iPad 10, first load the dashboard online, then enable the app's Offline
+Mode. The iPad retained video cards, book covers, and last-channel metadata
+without a live player. Saved previews returned after relaunch with the override
+still on; turning it off removed the saved-preview cues and returned the
+player. This used a Metro-connected development build, not an airplane-mode
+cold launch. Brave was smoke-tested online; open-tab outage/reconnect, empty
+replies, storage limits, and owner-switch invalidation are covered by automated
+regressions. Notes still uses its existing Notes reader storage; its dashboard
+tile is not part of this change.
+
 ## Settings and persistence
 
 Add a **Dashboard** category to Settings on web and mobile, using the existing

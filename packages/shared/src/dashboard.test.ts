@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   dashboardLiveTvAutoplay,
+  dashboardPreviewScope,
   DASHBOARD_PRIORITY_WIDGETS,
   DASHBOARD_AUTO_SIZE_PRIORITY,
   DASHBOARD_WIDGETS,
@@ -463,5 +464,22 @@ describe('Live TV preview autoplay (SPEC-146)', () => {
   it.each(['wifi', 'ethernet', undefined])('autoplays on %s unless data saving is enabled', (type) => {
     expect(dashboardLiveTvAutoplay(type)).toBe(true);
     expect(dashboardLiveTvAutoplay(type, true)).toBe(false);
+  });
+});
+
+describe('offline dashboard cache scope (SPEC-146)', () => {
+  it('separates accounts and both languages without delimiter collisions', () => {
+    const scopes = [
+      dashboardPreviewScope(null, 'en', 'es'),
+      dashboardPreviewScope('null', 'en', 'es'),
+      dashboardPreviewScope('account-a', 'en', 'es'),
+      dashboardPreviewScope('account-b', 'en', 'es'),
+      dashboardPreviewScope('account-a', 'fr', 'es'),
+      dashboardPreviewScope('account-a', 'en', 'es-MX'),
+      dashboardPreviewScope('account-a:en', 'fr', 'es'),
+      dashboardPreviewScope('account-a', 'en:fr', 'es'),
+    ];
+    expect(new Set(scopes).size).toBe(scopes.length);
+    expect(dashboardPreviewScope('account-a', 'en', 'es')).toBe(scopes[2]);
   });
 });

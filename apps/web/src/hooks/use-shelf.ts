@@ -47,6 +47,8 @@ export interface UseShelfResult {
   /** Items on the account's shelf, as the server reports them. */
   items: ShelfItem[];
   accountLoaded: boolean;
+  /** The latest completed list request failed for this account. */
+  listError?: boolean;
   /** Items this device does not hold, for the shelf's remote cards. */
   remote: ShelfItem[];
   limit: number;
@@ -145,6 +147,7 @@ export function useShelf(watchBooks = false): UseShelfResult {
   const [isPro, setIsPro] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  const [listFailedFor, setListFailedFor] = useState<string | null>(null);
   const revision = useRef(0);
   const [downloadProgress, setDownloadProgress] = useState<Record<string, number>>({});
   const [downloadingSha, setDownloadingSha] = useState<string | null>(null);
@@ -161,7 +164,7 @@ export function useShelf(watchBooks = false): UseShelfResult {
 
   const refresh = useCallback(async (): Promise<boolean> => {
     const identity = shelfIdentityRef.current;
-    if (!identity || identity === 'anonymous') return false;
+    if (!identity || identity === 'anonymous' || !navigator.onLine) return false;
     const request = ++revision.current;
     setLoading(true);
     try {
@@ -181,6 +184,7 @@ export function useShelf(watchBooks = false): UseShelfResult {
       setLimit(list.limit);
       setIsPro(list.isPro);
       setLoadedFor(identity);
+      setListFailedFor(null);
       return true;
     } catch (err) {
       // non-info-level: a failed shelf read is what makes the account's images
@@ -188,6 +192,7 @@ export function useShelf(watchBooks = false): UseShelfResult {
 
       // Offline, or the house said no: the local library still works.
       logerr('[LP Web] Shelf: list failed (local library unaffected)', { err: String(err) });
+      if (request === revision.current && identity === shelfIdentityRef.current) setListFailedFor(identity);
       return false;
     } finally {
       if (request === revision.current) setLoading(false);
@@ -225,6 +230,7 @@ export function useShelf(watchBooks = false): UseShelfResult {
     revision.current++;
     setItems([]);
     setLoadedFor(null);
+    setListFailedFor(null);
     setLoading(false);
     log('[LP Web] Shelf: listing for identity', { hasToken });
     if (shelfIdentity === 'anonymous') {
@@ -689,6 +695,7 @@ export function useShelf(watchBooks = false): UseShelfResult {
   return {
     items,
     accountLoaded: loaded && shelfIdentity !== 'anonymous',
+    listError: shelfIdentity !== null && listFailedFor === shelfIdentity,
     remote,
     limitHit,
     clearLimitHit,

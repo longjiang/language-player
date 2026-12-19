@@ -1,13 +1,16 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
+import { useCallback, useEffect } from 'react';
 import { Check, Youtube } from 'lucide-react';
 import { useLanguage } from '@/providers/language-provider';
 import { useChannelPreferences } from '@/hooks/use-channel-preferences';
 import { useT } from '@/hooks/use-t';
 import { baseCode } from '@/lib/language-data';
 import { PYTHON_API_URL } from '@/lib/api-url';
+import {
+  DashboardOfflineEmpty, DashboardPreviewImage, DashboardRemoteLink, DashboardSavedPreview,
+  useDashboardRemoteFeed,
+} from './offline-preview';
 import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
 import { WidgetErrorState, WidgetMessage, WidgetSkeleton } from './widget-state';
@@ -20,12 +23,6 @@ interface ChannelRow {
   title?: string | null;
 }
 
-interface ChannelState {
-  l2: string;
-  status: 'loading' | 'ready' | 'error';
-  items: ChannelRow[];
-}
-
 /**
  * Channels — subscribed first with a checkmark badge, then directory order.
  * Four avatar-over-name channels per slide (eight in the 2×2 variant), with no
@@ -36,55 +33,33 @@ export function ChannelsWidget({ size, refreshToken = 0 }: DashboardWidgetProps)
   const t = useT();
   const l2Code = baseCode(l2.code);
   const { subscribed, refresh: refreshPreferences } = useChannelPreferences();
-  const [state, setState] = useState<ChannelState | null>(null);
-  const [retryKey, setRetryKey] = useState(0);
   const tall = size?.rows === 2;
   const perPage = tall ? 8 : 4;
-
-  useEffect(() => {
-    const controller = new AbortController();
-    let cancelled = false;
-    setState((prev) =>
-      prev?.l2 === l2Code && prev.status === 'ready'
-        ? prev
-        : { l2: l2Code, status: 'loading', items: [] },
-    );
-
-    fetch(`/api/channels?l2=${encodeURIComponent(l2Code)}`, { signal: controller.signal })
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
-      })
-      .then((data: { channels?: ChannelRow[] }) => {
-        if (cancelled) return;
-        setState({ l2: l2Code, status: 'ready', items: data?.channels ?? [] });
-      })
-      .catch((err) => {
-        if (cancelled || (err as { name?: string })?.name === 'AbortError') return;
-        setState((prev) =>
-          prev?.l2 === l2Code ? { ...prev, status: 'error' } : { l2: l2Code, status: 'error', items: [] },
-        );
-      });
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [l2Code, refreshToken, retryKey]);
-
-  useEffect(() => {
-    if (refreshToken > 0) void refreshPreferences();
-  }, [refreshPreferences, refreshToken]);
-
-  const current = state?.l2 === l2Code ? state : null;
-  const sortedChannels = useMemo(() => {
-    const items = current?.items ?? [];
+  const load = useCallback(async (signal: AbortSignal): Promise<ChannelRow[]> => {
+    const res = await fetch(`/api/channels?l2=${encodeURIComponent(l2Code)}`, { signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = (await res.json()) as { channels?: ChannelRow[] };
+    return (data?.channels ?? []).map(channel => ({
+      channel_id: channel.channel_id, title: channel.title,
+    }));
+  }, [l2Code]);
+  const sort = (items: ChannelRow[]) => {
     const subscribedSet = new Set(subscribed);
     return [
-      ...items.filter((channel) => subscribedSet.has(channel.channel_id)),
-      ...items.filter((channel) => !subscribedSet.has(channel.channel_id)),
+      ...items.filter(channel => subscribedSet.has(channel.channel_id)),
+      ...items.filter(channel => !subscribedSet.has(channel.channel_id)),
     ];
-  }, [current?.items, subscribed]);
+  };
+  const preview = useDashboardRemoteFeed({
+    widget: 'channels', feed: JSON.stringify([l1.code, l2.code]), load,
+    limit: perPage, refreshToken, project: sort,
+  });
+
+  useEffect(() => {
+    if (preview.online && refreshToken > 0) void refreshPreferences();
+  }, [refreshPreferences, refreshToken, preview.online]);
+
+  const sortedChannels = preview.savedCue ? preview.items : sort(preview.items);
 
   const directoryHref = `/${l1.code}/${l2.code}/channels`;
 
@@ -92,20 +67,22 @@ export function ChannelsWidget({ size, refreshToken = 0 }: DashboardWidgetProps)
     <DashboardWidgetShell
       id="channels"
       title={t('title.channels')}
-      titleHref={directoryHref}
+      titleHref={preview.online ? directoryHref : undefined}
       icon={Youtube}
       bodyClassName="px-1.5 pb-1.5"
     >
-      {!current || current.status === 'loading' ? (
+      {preview.loading ? (
         <WidgetSkeleton variant="strip" columns={4} rows={tall ? 2 : 1} />
-      ) : current.status === 'error' ? (
-        <WidgetErrorState onRetry={() => setRetryKey((key) => key + 1)} />
+      ) : preview.offlineEmpty ? (
+        <DashboardOfflineEmpty />
+      ) : preview.error ? (
+        <WidgetErrorState onRetry={preview.retry} />
       ) : sortedChannels.length === 0 ? (
         <WidgetMessage
           compact
           icon={Youtube}
           message={t('msg.no_channels_found')}
-          action={{ label: t('action.find_channels'), href: directoryHref }}
+          action={preview.online ? { label: t('action.find_channels'), href: directoryHref } : undefined}
         />
       ) : (
         <WidgetCarousel
@@ -113,7 +90,7 @@ export function ChannelsWidget({ size, refreshToken = 0 }: DashboardWidgetProps)
           stateKey={`channels:${l2Code}`}
           ariaLabel={t('title.channels')}
           itemsPerPage={perPage}
-          renderPage={(pageItems) => (
+          renderPage={(pageItems, pageIndex) => (
             <div
               className={`grid h-full min-h-0 grid-cols-4 gap-x-1 gap-y-1 p-1 ${
                 tall ? 'grid-rows-2' : 'grid-rows-1'
@@ -125,6 +102,9 @@ export function ChannelsWidget({ size, refreshToken = 0 }: DashboardWidgetProps)
                   channel={channel}
                   subscribed={subscribed.includes(channel.channel_id)}
                   tall={tall}
+                  online={preview.online}
+                  persist={pageIndex === 0}
+                  preferSaved={preview.savedCue}
                   href={`/${l1.code}/${l2.code}/channel/${encodeURIComponent(channel.channel_id)}`}
                 />
               ))}
@@ -132,6 +112,7 @@ export function ChannelsWidget({ size, refreshToken = 0 }: DashboardWidgetProps)
           )}
         />
       )}
+      <DashboardSavedPreview show={preview.savedCue} />
     </DashboardWidgetShell>
   );
 }
@@ -140,23 +121,24 @@ function ChannelTile({
   channel,
   subscribed,
   tall,
-  href,
+  href, online, persist, preferSaved,
 }: {
   channel: ChannelRow;
   subscribed: boolean;
   tall: boolean;
   href: string;
+  online: boolean;
+  persist: boolean;
+  preferSaved: boolean;
 }) {
   const t = useT();
-  const [avatarFailed, setAvatarFailed] = useState(false);
   const name = channel.title || '—';
-  const avatar = avatarFailed
-    ? '/img/channel-placeholder.svg'
-    : `${PYTHON_API_URL}/channel-thumbnail?channel_id=${encodeURIComponent(channel.channel_id)}`;
+  const avatar = `${PYTHON_API_URL}/channel-thumbnail?channel_id=${encodeURIComponent(channel.channel_id)}`;
   return (
-    <Link
+    <DashboardRemoteLink
+      enabled={online}
       href={href}
-      aria-label={subscribed ? `${name} — ${t('title.subscribed')}` : name}
+      label={subscribed ? `${name} — ${t('title.subscribed')}` : name}
       title={name}
       className="group/channel flex min-h-0 min-w-0 flex-col items-center justify-center gap-1 rounded-md px-1 py-1 text-center transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
@@ -166,12 +148,12 @@ function ChannelTile({
             tall ? 'h-14 w-14' : 'h-12 w-12'
           }`}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <DashboardPreviewImage
+            id={`channel:${channel.channel_id}`}
             src={avatar}
-            alt=""
-            loading="lazy"
-            onError={() => setAvatarFailed(true)}
+            persist={persist}
+            preferSaved={preferSaved}
+            fallbackSrc="/img/channel-placeholder.svg"
             className="h-full w-full object-cover"
           />
         </span>
@@ -185,6 +167,6 @@ function ChannelTile({
       <span className="line-clamp-2 h-[2.75em] max-w-full break-words text-xs font-medium leading-snug">
         {name}
       </span>
-    </Link>
+    </DashboardRemoteLink>
   );
 }

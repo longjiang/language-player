@@ -2,6 +2,7 @@
 
 import { pushSettingsDiag } from '@langplayer/utils';
 import type { KeyValueStorage } from '@langplayer/utils';
+import { clearDashboardPreviews } from './dashboard-preview-cache';
 
 /** Nuke all user-specific localStorage keys on logout / account deletion. */
 const USER_LOCAL_KEYS = [
@@ -45,6 +46,7 @@ const diagStorage: KeyValueStorage = {
 
 export function clearUserData(): void {
   const wipedAt = new Date().toISOString();
+  clearDashboardPreviews();
   for (const key of USER_LOCAL_KEYS) {
     try {
       localStorage.removeItem(key);

@@ -11,6 +11,7 @@ import {
   type CSSProperties,
 } from 'react';
 import Link from 'next/link';
+import { useSession } from 'next-auth/react';
 import { LayoutDashboard, SlidersHorizontal } from 'lucide-react';
 import {
   dashboardColumnsForWidth,
@@ -27,6 +28,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { WidgetSkeleton } from '@/components/dashboard/widget-state';
 import { renderWidget } from '@/components/dashboard/render-widget';
+import { DashboardPreviewProvider, useDashboardOnline } from '@/components/dashboard/offline-preview';
 
 function subscribeViewport(onChange: () => void): () => void {
   window.addEventListener('resize', onChange);
@@ -134,6 +136,9 @@ function DashboardGrid({
 
 export default function DashboardPage() {
   const { l1, l2 } = useLanguage();
+  const { data: session, status } = useSession();
+  const owner = status === 'unauthenticated' ? null : status === 'authenticated' ? session?.user?.id : undefined;
+
   const t = useT();
   const { loaded: settingsLoaded, cloudHydrated, dashboard } = useSettingsContext();
   const l2Code = baseCode(l2.code);
@@ -144,6 +149,7 @@ export default function DashboardPage() {
     getServerColumns,
   );
   const [refreshToken, setRefreshToken] = useState(0);
+  const online = useDashboardOnline();
 
   const refresh = useCallback(() => setRefreshToken((n) => n + 1), []);
 
@@ -171,7 +177,7 @@ export default function DashboardPage() {
 
   // Wait for local settings and the cloud copy before mounting any widget:
   // a widget switched off in the cloud must not fetch even once on boot.
-  const ready = settingsLoaded && cloudHydrated;
+  const ready = settingsLoaded && (cloudHydrated || !online);
   const placements = useMemo(
     () =>
       packDashboardAuto({
@@ -237,12 +243,14 @@ export default function DashboardPage() {
           </Link>
         </section>
       ) : (
-        <DashboardGrid
-          placements={placements}
-          columns={columns}
-          refreshToken={refreshToken}
-          profileLevel={profileLevel}
-        />
+        <DashboardPreviewProvider owner={owner} l1={l1.code} l2={l2.code}>
+          <DashboardGrid
+            placements={placements}
+            columns={columns}
+            refreshToken={refreshToken}
+            profileLevel={profileLevel}
+          />
+        </DashboardPreviewProvider>
       )}
     </div>
   );

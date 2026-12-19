@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { baseCode } from '@langplayer/utils';
@@ -18,49 +18,53 @@ interface ChannelPreference {
  * (SPEC-072). Per-channel subscribe/unsubscribe stays on
  * `useChannelPreference`.
  */
-export function useChannelPreferences() {
+const EMPTY_CHANNEL_IDS: string[] = [];
+
+export function useChannelPreferences(enabled = true) {
   const { user } = useAuth();
   const { l2Lang } = useLanguage();
   const userId = user?.id;
   const l2Code = baseCode(l2Lang.code);
 
-  const [subscribed, setSubscribed] = useState<string[]>([]);
-  const [notInterested, setNotInterested] = useState<string[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const scope = JSON.stringify([userId ?? null, l2Code]);
+  const currentScope = useRef(scope);
+  currentScope.current = scope;
+  const sequence = useRef(0);
+  const [state, setState] = useState<{ scope: string; subscribed: string[]; notInterested: string[]; loaded: boolean; valid: boolean } | null>(null);
+  const subscribed = state?.scope === scope ? state.subscribed : EMPTY_CHANNEL_IDS;
+  const notInterested = state?.scope === scope ? state.notInterested : EMPTY_CHANNEL_IDS;
 
   const refresh = useCallback(async () => {
+    if (!enabled) return;
+    const request = ++sequence.current;
+    const isCurrent = () => request === sequence.current && currentScope.current === scope;
+    const empty = { scope, subscribed: EMPTY_CHANNEL_IDS, notInterested: EMPTY_CHANNEL_IDS, loaded: true, valid: true };
     if (!userId) {
-      setSubscribed([]);
-      setNotInterested([]);
-      setLoaded(true);
+      setState(empty);
       return;
     }
     try {
       const res = await authenticatedFetch(
         `${PYTHON_API_URL}/channel-preferences?l2=${encodeURIComponent(l2Code)}`,
       );
-      const data = res.ok ? await res.json() : { preferences: [] };
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (!isCurrent()) return;
       const prefs: ChannelPreference[] = data?.preferences ?? [];
       const l2Prefs = prefs.filter((p) => p.l2 === l2Code);
-      setSubscribed(
-        l2Prefs.filter((p) => p.status === 'subscribed').map((p) => p.channelId),
-      );
-      setNotInterested(
-        l2Prefs
-          .filter((p) => p.status === 'not_interested')
-          .map((p) => p.channelId),
-      );
+      setState({
+        ...empty,
+        subscribed: l2Prefs.filter((p) => p.status === 'subscribed').map((p) => p.channelId),
+        notInterested: l2Prefs.filter((p) => p.status === 'not_interested').map((p) => p.channelId),
+      });
     } catch {
-      setSubscribed([]);
-      setNotInterested([]);
-    } finally {
-      setLoaded(true);
+      if (isCurrent()) setState((previous) => ({ ...(previous?.scope === scope ? previous : empty), loaded: true, valid: false }));
     }
-  }, [userId, l2Code]);
+  }, [enabled, l2Code, scope, userId]);
 
   useEffect(() => {
-    setLoaded(false);
     void refresh();
+    return () => { sequence.current++; };
   }, [refresh]);
 
   const reset = useCallback(
@@ -91,7 +95,8 @@ export function useChannelPreferences() {
   return {
     subscribed,
     notInterested,
-    loaded,
+    loaded: state?.scope === scope && state.loaded,
+    valid: state?.scope === scope && state.valid,
     refresh,
     resetSubscribed,
     resetNotInterested,

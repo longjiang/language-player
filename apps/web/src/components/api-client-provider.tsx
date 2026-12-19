@@ -7,6 +7,7 @@ import { PYTHON_API_URL } from '@/lib/api-url';
 import { log, logwarn, logerr } from '@/lib/logger';
 import { setAuthTokens, setSessionLoading } from '@/lib/auth-tokens';
 import { clearUserData } from '@/lib/user-data-wipe';
+import { bindDashboardPreviewOwner } from '@/lib/dashboard-preview-cache';
 
 /** Decode the JWT `exp` claim client-side (mirrors auth.ts's server-side helper). */
 function tokenExpiry(token: string): number {
@@ -165,6 +166,12 @@ export function ApiClientProvider({ children }: { children: React.ReactNode }) {
   // of going out unauthenticated ("401 Missing or invalid Authorization
   // header"). Signed-out visitors are released immediately.
   setSessionLoading(status === 'loading');
+
+  const dashboardOwner = sessionUser?.id as string | undefined;
+  useEffect(() => {
+    if (status === 'unauthenticated') bindDashboardPreviewOwner(null);
+    if (status === 'authenticated' && dashboardOwner) bindDashboardPreviewOwner(dashboardOwner);
+  }, [status, dashboardOwner]);
 
   // A JWT issued before the Supabase token claims were persisted (fe07cf02)
   // authenticates the user id but carries no access/refresh token: every

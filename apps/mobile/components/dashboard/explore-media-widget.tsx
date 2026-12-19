@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, Image } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, Text, Pressable } from 'react-native';
 import { router } from 'expo-router';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { ICON_ON_PRIMARY } from '@/lib/theme-colors';
@@ -13,23 +13,20 @@ import {
 import { baseCode } from '@langplayer/utils';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { useEffectiveOffline } from '@/contexts/SyncStatusContext';
 import { useSettingsContext } from '@/contexts/SettingsContext';
 import { dashboardCaption } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
 import { videoCoverUrl } from '@/lib/video-thumbnail';
 import { dropUnavailableVideos } from '@/lib/video-availability';
-import { log, logwarn } from '@/lib/logger';
+import { log } from '@/lib/logger';
 import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
 import { WidgetErrorState, WidgetMessage, WidgetSkeleton } from './widget-state';
 import { DashboardLevelBadge, VideoDurationBadge } from './dashboard-badges';
 import type { DashboardWidgetProps } from './widget-types';
-
-interface ExploreState {
-  key: string;
-  status: 'loading' | 'ready' | 'error';
-  videos: YouTubeVideo[];
-}
+import { useDashboardPreview } from './use-dashboard-preview';
+import { OfflinePreviewMessage, PreviewCue, PreviewThumbnail, useRemotePreviewAction } from './preview-state';
 
 /**
  * Explore Media — four recommendation thumbnails per page from the exact same
@@ -43,12 +40,15 @@ export function ExploreMediaWidget({
 }: DashboardWidgetProps) {
   const { l1Lang, l2Lang } = useLanguage();
   const { user } = useAuth();
+  const offline = useEffectiveOffline();
+  const remoteAction = useRemotePreviewAction(offline);
   const t = useT();
   const { getL2, loaded: settingsLoaded, cloudHydrated } = useSettingsContext();
   const { getRecommendations } = useVideos();
   const l2Code = baseCode(l2Lang.code);
   const [library, setLibrary] = useState<{ code: string; total: number }>();
   useEffect(() => {
+    if (offline) return;
     const controller = new AbortController();
     void fetch(`${PYTHON_API_URL}/videos/count?l2=${encodeURIComponent(l2Code)}`, { signal: controller.signal })
       .then(async response => {
@@ -57,23 +57,18 @@ export function ExploreMediaWidget({
       })
       .catch(() => { /* Explore remains available without a count. */ });
     return () => controller.abort();
-  }, [l2Code, refreshToken]);
+  }, [l2Code, offline, refreshToken]);
   const count = library?.code === l2Code && Number.isSafeInteger(library.total) && library.total > 0
     ? library.total.toLocaleString(l1Lang.code) : null;
   const [compact, setCompact] = useState(true);
   const rtl = l1Lang.direction === 'rtl';
-  const openExplore = () => router.push('/(tabs)/(media)' as any);
+  const openExplore = () => remoteAction(() => router.push('/(tabs)/(media)' as any));
   const wide = size?.cols === 4;
   const explore = getL2(l2Code).content.explore;
   const { level, kids } = resolveExploreSelection(explore.selection, profileLevel);
   const feedFilters = exploreFeedFilters(explore);
-  const owner = user?.id ?? '';
-  const stateKey = `${l2Code}:${level ?? ''}:${kids ? 'kids' : 'all'}:${feedFilters.excludeMusic ? 'noMusic' : 'mixed'}:${feedFilters.category ?? ''}:${feedFilters.locale ?? ''}:${profileLevel ?? ''}:${owner}`;
-  const [state, setState] = useState<ExploreState | null>(null);
-  const [retryKey, setRetryKey] = useState(0);
-  const seq = useRef(0);
-
-  const load = useCallback(async (isStale: () => boolean): Promise<YouTubeVideo[]> => {
+  const feed = JSON.stringify(['explore-media', level, kids, feedFilters.excludeMusic, feedFilters.category, feedFilters.locale, wide]);
+  const load = useCallback(async (signal: AbortSignal): Promise<YouTubeVideo[]> => {
     const res = await getRecommendations({
       l2: l2Code,
       level,
@@ -90,7 +85,7 @@ export function ExploreMediaWidget({
       : ((res as unknown as { videos?: YouTubeVideo[]; data?: YouTubeVideo[] })?.videos
         ?? (res as unknown as { data?: YouTubeVideo[] })?.data
         ?? []);
-    if (isStale()) return [];
+    if (signal.aborted) return [];
     const seen = new Set<string>();
     const unique = list.filter((video) => {
       if (!video.youtube_id || seen.has(video.youtube_id)) return false;
@@ -107,35 +102,16 @@ export function ExploreMediaWidget({
     feedFilters.excludeMusic, feedFilters.locale,
   ]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    if (!settingsLoaded || !cloudHydrated) return;
-    const mySeq = ++seq.current;
-    let cancelled = false;
-    const isStale = () => cancelled || mySeq !== seq.current;
-    setState((prev) => (prev?.key === stateKey
-      ? { ...prev, status: 'loading' }
-      : { key: stateKey, status: 'loading', videos: [] }));
-    void load(isStale)
-      .then((videos) => {
-        if (isStale()) return;
-        setState({ key: stateKey, status: 'ready', videos });
-      })
-      .catch((err) => {
-        if (isStale()) return;
-        logwarn('[LP Mobile] dashboard explore-media failed', {
-          l2: l2Code, error: (err as Error)?.message ?? String(err),
-        }); // non-info-level: caught recommendations request error — stack trace needed
-        setState((prev) => (prev?.key === stateKey
-          ? { ...prev, status: 'error' }
-          : { key: stateKey, status: 'error', videos: [] }));
-      });
-    return () => { cancelled = true; };
-  }, [load, stateKey, settingsLoaded, cloudHydrated, refreshToken, retryKey]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const current = state?.key === stateKey ? state : null;
-  const loading = !settingsLoaded || !cloudHydrated || !current || (current.status === 'loading' && current.videos.length === 0);
-  const error = current?.status === 'error' && current.videos.length === 0;
-  const videos = current?.videos ?? [];
+  const preview = useDashboardPreview({
+    feed, refreshToken, enabled: settingsLoaded && (cloudHydrated || offline), load,
+    prepare: (rows) => {
+      const items = rows.slice(0, wide ? 5 : 4).map((video) => ({
+        youtube_id: video.youtube_id, title: video.title, duration: video.duration,
+      } as YouTubeVideo));
+      return { items, previews: items.map((video) => ({ id: video.youtube_id, url: videoCoverUrl(video.youtube_id) })) };
+    },
+  });
+  const { loading, error, items: videos } = preview;
 
   return (
     <DashboardWidgetShell
@@ -147,10 +123,11 @@ export function ExploreMediaWidget({
       badgeInline
       bodyClassName="px-1.5 pb-1.5"
     >
-      {loading && !error ? (
+      <PreviewCue saved={preview.saved} offline={offline} />
+      {preview.offlineEmpty && !loading ? <OfflinePreviewMessage /> : loading && !error ? (
         <WidgetSkeleton variant="grid" />
       ) : error ? (
-        <WidgetErrorState onRetry={() => setRetryKey((key) => key + 1)} />
+        <WidgetErrorState onRetry={preview.retry} />
       ) : videos.length === 0 ? (
         <WidgetMessage
           icon={Compass}
@@ -164,18 +141,19 @@ export function ExploreMediaWidget({
           itemsPerPage={wide ? 5 : 4}
           renderPage={(pageItems) => {
             const tile = (video: YouTubeVideo, lead = false) => {
+              const image = offline ? preview.images[video.youtube_id] : videoCoverUrl(video.youtube_id);
               const title = video.title ?? t('label.untitled_video');
               return (
                 <Pressable
                   key={video.youtube_id}
-                  onPress={() => router.push(`/(tabs)/(media)/watch/${video.youtube_id}` as any)}
+                  onPress={() => remoteAction(() => router.push(`/(tabs)/(media)/watch/${video.youtube_id}` as any))}
                   accessibilityRole="link"
                   accessibilityLabel={title}
                   style={{ width: lead ? '49%' : '48%' }}
                   className="min-w-0 flex-col justify-center gap-1 rounded-lg"
                 >
-                  <View className="relative aspect-video w-full overflow-hidden rounded-lg bg-muted">
-                    <Image source={{ uri: videoCoverUrl(video.youtube_id) }} className="h-full w-full" resizeMode="cover" />
+                  <View className="relative aspect-video w-full items-center justify-center overflow-hidden rounded-lg bg-muted">
+                    <PreviewThumbnail uri={image} label={title} fallback={<Compass size={24} color={ICON_ON_PRIMARY} />} />
                     <VideoDurationBadge duration={video.duration} />
                   </View>
                   <Text className={lead ? 'text-base font-semibold text-foreground' : `font-medium text-foreground ${dashboardCaption(title)}`} numberOfLines={lead || !compact ? 2 : 1}>

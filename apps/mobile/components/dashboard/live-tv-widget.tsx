@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Image, ActivityIndicator } from 'react-native';
 import { useNetInfo } from '@react-native-community/netinfo';
 import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
@@ -17,6 +17,8 @@ import { WidgetMessage, WidgetSkeleton } from './widget-state';
 import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
 import type { DashboardWidgetProps } from './widget-types';
+import { useDashboardPreview } from './use-dashboard-preview';
+import { OfflinePreviewMessage, PreviewCue, useRemotePreviewAction } from './preview-state';
 
 import { dashboardLiveTvAutoplay, dashboardStreamAllowed, dashboardStreamDetails } from '@langplayer/shared';
 
@@ -29,12 +31,6 @@ interface LiveTVChannel {
   url: string;
   alive?: number | null;
   latency_ms?: number | null;
-}
-
-interface ChannelState {
-  l2: string;
-  status: 'loading' | 'ready' | 'error';
-  channels: LiveTVChannel[];
 }
 
 /** A channel that never reaches a playable state within this window is skipped. */
@@ -54,9 +50,8 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
   const t = useT();
   const l2Code = baseCode(l2Lang.code);
   const isFocused = useIsFocused();
-  const { type: networkType } = useNetInfo();
+  const { type: networkType, isConnected } = useNetInfo();
   const [playOverride, setPlayOverride] = useState<boolean | null>(null);
-  const wantsPlayback = playOverride ?? dashboardLiveTvAutoplay(networkType);
   // The player is created muted, before any stream URL is attached.
   const player = useVideoPlayer(null, (p) => {
     p.muted = true;
@@ -66,11 +61,9 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
   const playerRef = useRef<VideoPlayer | null>(player);
   playerRef.current = player;
   const [muted, setMuted] = useState(true);
-  const [state, setState] = useState<ChannelState | null>(null);
   const [currentId, setCurrentId] = useState<number | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [ready, setReady] = useState(false);
-  const [retryKey, setRetryKey] = useState(0);
   const [logoErrors, setLogoErrors] = useState<Set<number>>(new Set());
 
   // Silence before every source attach: keep the ref and native flag in sync.
@@ -79,47 +72,27 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
     player.muted = muted;
   }, [muted, player]);
 
-  useEffect(() => {
-    let cancelled = false;
-    const controller = new AbortController();
-    setState((prev) =>
-      prev?.l2 === l2Code && prev.status === 'ready'
-        ? prev
-        : { l2: l2Code, status: 'loading', channels: [] },
+  const load = useCallback(async (signal: AbortSignal) => {
+    const remembered = await readLiveTvLastChannel(l2Code);
+    const res = await fetch(
+      `${PYTHON_API_URL}/live-tv/channels?l2=${encodeURIComponent(l2Code)}&sort=latency&limit=200`, { signal },
     );
-
-    (async () => {
-      let remembered: number | null = null;
-      try { remembered = await readLiveTvLastChannel(l2Code); } catch { remembered = null; }
-      try {
-        const res = await fetch(
-          `${PYTHON_API_URL}/live-tv/channels?l2=${encodeURIComponent(l2Code)}&sort=latency&limit=200`,
-          { signal: controller.signal },
-        );
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = (await res.json()) as { channels?: LiveTVChannel[] };
-        if (cancelled) return;
-        const list = (data?.channels ?? []).filter((channel) => channel?.url && dashboardStreamAllowed(l2Code, channel.name));
-        log('[LP Mobile] dashboard live-tv lineup loaded', { l2: l2Code, count: list.length });
-        setState({ l2: l2Code, status: 'ready', channels: list });
-        setCurrentId((prev) =>
-          prev != null && list.some((channel) => channel.id === prev)
-            ? prev
-            : remembered != null && list.some((channel) => channel.id === remembered)
-              ? remembered
-              : list[0]?.id ?? null,
-        );
-      } catch (err) {
-        if (cancelled || (err as { name?: string })?.name === 'AbortError') return;
-        setState({ l2: l2Code, status: 'error', channels: [] });
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [l2Code, refreshToken, retryKey]);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = (await res.json()) as { channels?: LiveTVChannel[] };
+    const list = (data.channels ?? []).filter((channel) => channel?.url && dashboardStreamAllowed(l2Code, channel.name));
+    if (!signal.aborted) {
+      setCurrentId((prev) => list.find((channel) => channel.id === prev)?.id
+        ?? list.find((channel) => channel.id === remembered)?.id ?? list[0]?.id ?? null);
+    }
+    return list;
+  }, [l2Code]);
+  const preview = useDashboardPreview({
+    feed: 'live-tv', load, refreshToken,
+    prepare: (list) => list.length ? null : { items: [], previews: [] },
+  });
+  const offline = preview.offline || isConnected === false;
+  const remoteAction = useRemotePreviewAction(offline);
+  const wantsPlayback = !offline && (playOverride ?? dashboardLiveTvAutoplay(networkType));
 
   // A language change is a new lineup; never carry the previous pair's pick.
   useEffect(() => {
@@ -127,10 +100,13 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
     setLogoErrors(new Set());
   }, [l2Code]);
 
-  const current = state?.l2 === l2Code ? state : null;
-  const channels = useMemo(() => current?.channels ?? [], [current]);
-  const currentChannel =
-    channels.find((channel) => channel.id === currentId) ?? channels[0] ?? null;
+  const channels: LiveTVChannel[] = preview.items;
+  const currentChannel = channels.find((channel) => channel.id === currentId) ?? channels[0] ?? null;
+  useEffect(() => {
+    if (!currentChannel?.url || offline) return;
+    const { id, name, countries, category, logo } = currentChannel;
+    preview.remember([{ id, name, countries, category, url: '' }], logo ? [{ id: String(id), url: logo }] : []);
+  }, [currentChannel, offline, preview.remember]);
   const details = currentChannel && dashboardStreamDetails(l1Lang.code, currentChannel.countries, currentChannel.category);
   const currentChannelRef = useRef<LiveTVChannel | null>(currentChannel);
   currentChannelRef.current = currentChannel;
@@ -140,9 +116,9 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
   // Remember the selected channel locally (never synced). This also captures
   // the automatic five-second failover and a logo tap.
   useEffect(() => {
-    if (currentId == null) return;
+    if (currentId == null || offline) return;
     void writeLiveTvLastChannel(l2Code, currentId);
-  }, [currentId, l2Code]);
+  }, [currentId, l2Code, offline]);
 
   const goNext = useCallback((reason: string) => {
     const list = channelsRef.current;
@@ -259,7 +235,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
     <DashboardWidgetShell
       id="live-tv"
       title={t('title.live_tv')}
-      onTitlePress={() => router.push(watchHref as any)}
+      onTitlePress={() => remoteAction(() => router.push(watchHref as any))}
       icon={RadioTower}
       headerActions={
         <View className="flex-row items-center">
@@ -279,7 +255,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
             )}
           </Pressable>
           <Pressable
-            onPress={() => router.push(watchHref as any)}
+            onPress={() => remoteAction(() => router.push(watchHref as any))}
             accessibilityRole="link"
             accessibilityLabel={t('action.full_screen')}
             hitSlop={6}
@@ -292,20 +268,27 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
       }
       bodyClassName="min-h-0"
     >
-      {!current || current.status === 'loading' ? (
+      <PreviewCue saved={preview.saved} offline={offline} />
+      {preview.loading ? (
         <WidgetSkeleton variant="tile" />
-      ) : current.status === 'error' ? (
+      ) : offline ? currentChannel ? (
+        <View className="flex-1 items-center justify-center gap-2 px-3">
+          {preview.images[currentChannel.id] ? <Image source={{ uri: preview.images[currentChannel.id] }} className="h-12 w-12" resizeMode="contain" /> : <RadioTower size={24} color={ICON_MUTED} />}
+          <Text className="text-sm font-semibold text-foreground">{currentChannel.name}</Text>
+          {!!details && <Text className="text-xs text-muted-foreground">{details}</Text>}
+        </View>
+      ) : <OfflinePreviewMessage /> : preview.error ? (
         <WidgetMessage
           icon={CircleAlert}
           tone="error"
           message={t('dashboard.load_failed')}
-          action={{ label: t('action.retry'), onPress: () => setRetryKey((key) => key + 1) }}
+          action={{ label: t('action.retry'), onPress: preview.retry }}
         />
       ) : channels.length === 0 || !currentChannel ? (
         <WidgetMessage
           icon={RadioTower}
           message={t('msg.live_tv_unavailable', { l2: t(`lang.${l2Code}`) })}
-          action={{ label: t('title.live_tv'), onPress: () => router.push('/(tabs)/(media)/live-tv' as any) }}
+          action={{ label: t('title.live_tv'), onPress: () => remoteAction(() => router.push('/(tabs)/(media)/live-tv' as any)) }}
         />
       ) : (
         <View className="flex-1 flex-col">
@@ -336,7 +319,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
               ) : null}
             </Pressable>
           </View>
-          <Pressable onPress={() => router.push(watchHref as any)} accessibilityRole="link" className="px-3 pt-1">
+          <Pressable onPress={() => remoteAction(() => router.push(watchHref as any))} accessibilityRole="link" className="px-3 pt-1">
             <Text className="text-sm font-semibold text-foreground" numberOfLines={1}>{currentChannel.name}</Text>
             {!!details && <Text className="text-xs text-muted-foreground" numberOfLines={1}>{details}</Text>}
           </Pressable>
