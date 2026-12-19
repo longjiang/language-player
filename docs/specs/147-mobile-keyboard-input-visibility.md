@@ -96,22 +96,21 @@ insets, hard-code offsets by device, or add another keyboard dependency.
 | Review spell, revealed review-card AI, textbook task fields (blanks, free write, mock responses, roleplay answers), and new-chat setup | Submit/continue/send | Existing keyboard handling retained. Verify long revealed AI separately; do not replace the gesture-bound review scroll view (ADR-0047). Scrabble's hidden field does not summon the software keyboard. |
 | Top-aligned search/filter surfaces (media, TV/channels, reader shelf and web-reader address, dictionary/vocabulary, grammar browser, language picker, help and settings), dashboard address widget, and design controls | Select result or open address | Source-checked, with no blanket keyboard wrapper added. Device check pending: first result tap should work with the keyboard up. Third-party WebView form fields are outside the app-owned inventory. |
 
-Device coverage still pending: iPhone Pro Max, Pro, and Mini-sized phone,
-edge-to-edge Android, constrained landscape, tall/alternate keyboards, and
-physical keyboard. The connected Pro Max was running TestFlight, not this
-dev bundle; no app replacement or build was performed. iPad checks above
-are smoke tests, not a sign-off on every row.
+The iPad checks above are smoke tests, not a sign-off on every row. The
+portrait phone checks below cover two entry points. Constrained landscape,
+tall/alternate keyboards, physical keyboards, and the other matrix rows
+still need device coverage.
 
 ### Physical iPhone follow-up
 
-| Device (portrait; retained Debug build fed by Metro) | PDF page jump | Dictionary DeepSeek follow-up |
+| Device (portrait; Debug build fed by Metro) | PDF page jump | Dictionary DeepSeek follow-up |
 | --- | --- | --- |
 | iPhone 15 Pro Max | Visible numeric field and Apply; one tap changed page 30 to 29, then restored page 30. Keyboard top 949 pt; field bottom 890 pt. | After scrolling the composer into view in the long explanation, field and Send remained visible with the keyboard open (bottoms 521/522 pt versus keyboard top 629 pt). |
 | iPhone 12 Pro | Visible field and Apply; one tap changed page 1 to 2, then restored page 1. Field/Apply bottoms 802/810 pt versus keyboard top 861 pt. | With the composer initially near the keyboard edge, focusing it moved the field up 29 pt. Field/Send bottoms 536/537 pt versus keyboard top 560 pt. |
+| iPhone 13 mini (dev build 57) | Field and Apply were visible with the numeric keyboard open. One tap changed page 30 to 29, then page 30 was restored. | Scrolling exposed the composer; focusing the field moved it up 43 pt. Field/Send bottoms 495/496 pt versus keyboard top 519 pt. |
 
 No DeepSeek follow-up message was sent. These are portrait checks of two
-entry points, not a full pass of the audit matrix. The iPhone Mini is not
-included in the retained iOS signing profiles. On the Pixel 5a the Play
+entry points, not a full pass of the audit matrix. On the Pixel 5a the Play
 Store install and retained Android Debug APK have different signatures, so
 an in-place update is unavailable. Do not uninstall the Play Store app
 without approval; an uninstall removes local app data.
@@ -123,5 +122,4 @@ keyboard (field bottom 1396 px, Apply bottom 1417 px, keyboard top 1480 px).
 One tap on Apply moved from page 1 to 2; the original page was restored.
 After reconnecting, the DeepSeek follow-up field and Send button both stayed
 above the software keyboard (bottoms 1451/1449 px, keyboard top 1480 px).
-No follow-up was sent, and the popup was closed. The iPhone Mini check
-remains pending; no retained development build is signed for it.
+No follow-up was sent, and the popup was closed.
