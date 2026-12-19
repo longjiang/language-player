@@ -638,7 +638,7 @@ export function PaginatedReader({
   // page overflows its viewport and the target sits below the fold.
   const lastScrolledJumpRef = useRef<number | undefined>(undefined);
   useEffect(() => {
-    if (!location || !('blockIndex' in location) || jumpNonce == null) return;
+    if (!location || !('blockIndex' in location) || !jumpNonce) return;
     if (lastScrolledJumpRef.current === jumpNonce) return;
     const targetBlock = location.blockIndex;
     const idx = pager.pageBlocks.findIndex(
@@ -650,12 +650,14 @@ export function PaginatedReader({
     const raf = requestAnimationFrame(() => {
       const offset = pager.pageBlocks.length > 0 && header ? 1 : 0;
       const element = container.children[offset + idx] as HTMLElement | undefined;
-      if (!element) return;
+      const viewport = pager.viewportRef.current;
+      if (!element || !viewport) return;
       lastScrolledJumpRef.current = jumpNonce;
-      element.scrollIntoView({ block: 'start', behavior: 'auto' });
+      // scrollIntoView also scrolls the overflow-hidden shell, displacing the title and toolbar.
+      viewport.scrollTop += element.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
     });
     return () => cancelAnimationFrame(raf);
-  }, [jumpNonce, location, pager.pageBlocks, header]);
+  }, [jumpNonce, location, pager.pageBlocks, pager.viewportRef, header]);
 
   const dir = l2.direction === 'rtl' ? 'rtl' : 'ltr';
 
