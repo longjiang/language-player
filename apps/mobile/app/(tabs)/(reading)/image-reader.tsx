@@ -52,7 +52,7 @@ import {
 } from '@/lib/image-reader-handoff';
 import { downloadShelfFile, sha256Bytes, shelfFileUrl, touchShelfItem } from '@/lib/shelf-sync';
 import { useShelf } from '@/hooks/use-shelf';
-import { admitImage, isImageUnsynced, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from '@langplayer/shared';
+import { admitImage, dashboardShelfImageSha, firstDashboardShelfImage, isImageUnsynced, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from '@langplayer/shared';
 import type { ShelfItem } from '@langplayer/shared';
 import {
   base64ByteLength,
@@ -1457,6 +1457,27 @@ export default function ImageReaderScreen() {
       setDownloadingSha(null);
     }
   }, [original, downloadingSha, galleryL2, runOcr, t]);
+
+  // SPEC-146: a cloud dashboard tile passes a shelf key, never a signed URL.
+  // Wait for this account's shelf and reuse the regular tap-to-open pipeline.
+  const handledDashboardCloudImage = useRef<string | null>(null);
+  useEffect(() => {
+    const sha256 = dashboardShelfImageSha(incomingImageId);
+    if (!sha256) {
+      handledDashboardCloudImage.current = null;
+      return;
+    }
+    if (!galleryReady || !shelf.accountLoaded || downloadingSha) return;
+    const key = `${galleryL2}:${sha256}`;
+    if (handledDashboardCloudImage.current === key) return;
+    const item = firstDashboardShelfImage(shelf.items, galleryL2, sha256);
+    if (!item) return;
+    handledDashboardCloudImage.current = key;
+    const local = images.find((entry) => entry.sha256 === sha256);
+    if (local) selectImage(local.id);
+    else void openRemoteImage(item);
+  }, [incomingImageId, galleryReady, shelf.accountLoaded, shelf.items, downloadingSha, galleryL2,
+    images, selectImage, openRemoteImage]);
 
   // ── Automatic retry for a failed upload (SPEC-130 § Import) ──
   /**

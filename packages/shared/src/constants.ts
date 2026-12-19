@@ -527,6 +527,24 @@ export function newestLastOpened<T extends { kind: string; l2: string; lastOpene
   return newest;
 }
 
+/** SPEC-146: preserve the shelf's order for the cloud-only dashboard fallback. */
+export function firstDashboardShelfImage<T extends Pick<ShelfItem, 'kind' | 'l2' | 'sha256'>>(
+  items: readonly T[], l2: string, sha256?: string,
+): T | null {
+  return items.find((item) =>
+    item.kind === 'image' && (item.l2 === l2 || !item.l2) && (sha256 === undefined || item.sha256 === sha256),
+  ) ?? null;
+}
+
+/** Dashboard deep links keep their existing image parameter; cloud ids are namespaced. */
+export function dashboardShelfImageId(sha256: string): string {
+  return `cloud:${sha256}`;
+}
+
+export function dashboardShelfImageSha(id: string | null | undefined): string | null {
+  return /^cloud:([a-f0-9]{64})$/.exec(id ?? '')?.[1] ?? null;
+}
+
 /**
  * Whether a surface has anything to show: local items, or shelf items this
  * device could download.

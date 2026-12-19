@@ -24,10 +24,12 @@ export function ShelfImageThumb({
   alt,
   overlay,
   fallback,
+  fill = false,
 }: {
   sha256: string;
   alt: string;
   overlay?: ReactNode;
+  fill?: boolean;
   fallback: (failed: boolean) => ReactNode;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -66,14 +68,14 @@ export function ShelfImageThumb({
   }, [visible, sha256]);
 
   return (
-    <div ref={hostRef}>
+    <div ref={hostRef} className={fill ? 'h-full w-full' : undefined}>
       {src && !failed ? (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={src}
             alt={alt}
-            className="block h-auto w-full"
+            className={fill ? 'block h-full w-full object-cover' : 'block h-auto w-full'}
             onError={() => {
               log('[LP Web] Shelf: thumbnail failed to load', { sha256: sha256.slice(0, 12) });
               setFailed(true);

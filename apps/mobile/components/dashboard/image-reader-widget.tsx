@@ -2,8 +2,11 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Image } from 'react-native';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import { Image as ImageIcon, Upload } from 'lucide-react-native';
+import { CloudDownload, Image as ImageIcon, Upload } from 'lucide-react-native';
 import { baseCode } from '@langplayer/utils';
+import { dashboardShelfImageId, firstDashboardShelfImage, type ShelfItem } from '@langplayer/shared';
+import { useAuth } from '@/contexts/AuthContext';
+import { listShelf, shelfFileUrl } from '@/lib/shelf-sync';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useT } from '@/hooks/use-t';
 import {
@@ -12,8 +15,8 @@ import {
   type PersistedImageEntry,
 } from '@/lib/image-reader-store';
 import { stageDashboardImageAssets } from '@/lib/image-reader-handoff';
-import { logwarn } from '@/lib/logger';
-import { ICON_MUTED } from '@/lib/theme-colors';
+import { log, logwarn } from '@/lib/logger';
+import { ICON_MUTED, ICON_ON_PRIMARY } from '@/lib/theme-colors';
 import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
 import { WidgetErrorState, WidgetSkeleton } from './widget-state';
@@ -21,8 +24,10 @@ import type { DashboardWidgetProps } from './widget-types';
 
 interface GalleryState {
   l2: string;
+  owner: string | null;
   status: 'loading' | 'ready' | 'error';
   entries: PersistedImageEntry[];
+  cloud: ShelfItem | null;
 }
 
 /**
@@ -33,37 +38,57 @@ interface GalleryState {
  */
 export function ImageReaderWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
   const { l2Lang } = useLanguage();
+  const { user, loading: authLoading } = useAuth();
+  const userId = user?.id ?? null;
   const t = useT();
   const l2Code = baseCode(l2Lang.code);
   const [state, setState] = useState<GalleryState | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const [pickError, setPickError] = useState<string | null>(null);
   const wide = size?.cols === 2;
+  const scopeReady = !authLoading;
 
   useEffect(() => {
+    if (!scopeReady) return;
     let cancelled = false;
     setState((prev) =>
-      prev?.l2 === l2Code && prev.status === 'ready'
+      prev?.l2 === l2Code && prev.owner === userId && prev.status === 'ready'
         ? prev
-        : { l2: l2Code, status: 'loading', entries: [] },
+        : { l2: l2Code, owner: userId, status: 'loading', entries: [], cloud: null },
     );
     loadImageGallery(l2Code)
-      .then((gallery) => {
+      .then(async (gallery) => {
         if (cancelled) return;
         const entries = (gallery?.entries ?? [])
           .filter((entry) => !!entry.uri)
           .sort((a, b) => (b.addedAt ?? 0) - (a.addedAt ?? 0));
-        setState({ l2: l2Code, status: 'ready', entries });
+        // Local cards take precedence and do not depend on a shelf request.
+        const cloud = !entries.length && userId
+          ? firstDashboardShelfImage((await listShelf('image')).items, l2Code)
+          : null;
+        if (cancelled) return;
+        log('[LP Mobile] dashboard image widget loaded', {
+          l2: l2Code, localCount: entries.length, hasOnlinePreview: !!cloud,
+        });
+        setState({ l2: l2Code, owner: userId, status: 'ready', entries, cloud });
       })
-      .catch(() => {
-        if (!cancelled) setState({ l2: l2Code, status: 'error', entries: [] });
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        log('[LP Mobile] dashboard image widget could not load gallery or shelf', { l2: l2Code, err: String(err) });
+        setState((prev) =>
+          prev?.l2 === l2Code && prev.owner === userId && prev.status === 'ready' &&
+            (prev.entries.length || prev.cloud)
+            ? prev
+            : { l2: l2Code, owner: userId, status: 'error', entries: [], cloud: null },
+        );
       });
     return () => {
       cancelled = true;
     };
-  }, [l2Code, refreshToken, retryKey]);
+  }, [l2Code, refreshToken, retryKey, scopeReady, userId]);
 
-  const current = state?.l2 === l2Code ? state : null;
+  const current = scopeReady && state?.l2 === l2Code && state.owner === userId ? state : null;
+  const cloud = current?.cloud ?? null;
 
   const openImage = async (entry: PersistedImageEntry) => {
     try {
@@ -109,7 +134,7 @@ export function ImageReaderWidget({ size, refreshToken = 0 }: DashboardWidgetPro
       hideHeading
       bodyClassName="min-h-0"
     >
-      {current?.status === 'ready' && current.entries.length > 0 && (
+      {current?.status === 'ready' && (current.entries.length > 0 || !!current.cloud) && (
         <Pressable accessibilityRole="button" accessibilityLabel={t('action.upload')} onPress={() => void pickImages()}
           hitSlop={6} className="absolute right-2 top-2 z-10 h-8 w-8 items-center justify-center rounded-full bg-card/95">
           <Upload size={16} color={ICON_MUTED} />
@@ -119,6 +144,17 @@ export function ImageReaderWidget({ size, refreshToken = 0 }: DashboardWidgetPro
         <WidgetSkeleton variant="strip" columns={wide ? 2 : 1} />
       ) : current.status === 'error' ? (
         <WidgetErrorState compact onRetry={() => setRetryKey((key) => key + 1)} />
+      ) : cloud ? (
+        <CloudImageCard
+          key={cloud.sha256}
+          item={cloud}
+          label={cloud.title || t('title.image_reader')}
+          onlineOnlyLabel={t('msg.online_only')}
+          onPress={() => router.push({
+            pathname: '/(tabs)/(reading)/image-reader',
+            params: { image: dashboardShelfImageId(cloud.sha256) },
+          })}
+        />
       ) : current.entries.length === 0 ? (
         <Pressable
           onPress={() => void pickImages()}
@@ -168,5 +204,45 @@ export function ImageReaderWidget({ size, refreshToken = 0 }: DashboardWidgetPro
         />
       )}
     </DashboardWidgetShell>
+  );
+}
+
+
+function CloudImageCard({ item, label, onlineOnlyLabel, onPress }: {
+  item: ShelfItem;
+  label: string;
+  onlineOnlyLabel: string;
+  onPress: () => void;
+}) {
+  const [uri, setUri] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void shelfFileUrl(item.sha256, 'image').then(
+      (url) => { if (active) setUri(url); },
+      () => { if (active) setFailed(true); },
+    );
+    return () => { active = false; };
+  }, [item.sha256]);
+  return (
+    <Pressable accessibilityRole="link" accessibilityLabel={`${label}, ${onlineOnlyLabel}`}
+      onPress={onPress} className="relative h-full flex-1 overflow-hidden bg-muted"
+      testID="dashboard-image-cloud-preview">
+      {uri && !failed ? (
+        <>
+          <Image source={{ uri }} className="h-full w-full" resizeMode="cover" onError={() => setFailed(true)} />
+          <View pointerEvents="none" className="absolute left-1 top-1 rounded-full bg-black/60 p-1">
+            <CloudDownload size={14} color={ICON_ON_PRIMARY} />
+          </View>
+        </>
+      ) : (
+        <View className="h-full items-center justify-center gap-1 px-2">
+          <CloudDownload size={22} color={ICON_MUTED} />
+          {failed && <Text numberOfLines={2} className="text-center text-xs text-muted-foreground">
+            {label} · {onlineOnlyLabel}
+          </Text>}
+        </View>
+      )}
+    </Pressable>
   );
 }

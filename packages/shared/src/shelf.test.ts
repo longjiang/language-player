@@ -1,6 +1,6 @@
 import { bookShelfRows, createBookImports, importStatus, type BookImport } from './ebook-shelf';
 import { describe, expect, it } from 'vitest';
-import { admitImage, isImageUnsynced, newestLastOpened, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from './constants';
+import { admitImage, dashboardShelfImageId, dashboardShelfImageSha, firstDashboardShelfImage, isImageUnsynced, newestLastOpened, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from './constants';
 
 const item = (sha: string, l2: string, kind = 'image') => ({ kind, sha256: sha, l2 });
 
@@ -28,6 +28,28 @@ describe('remoteShelfItems', () => {
 
   it('does not repeat what this device already holds', () => {
     expect(remoteShelfItems([item('h', 'fr')], ['h'], 'image', 'fr')).toHaveLength(0);
+  });
+});
+
+describe('SPEC-146 dashboard cloud image', () => {
+  const sha = 'a'.repeat(64);
+  const other = 'b'.repeat(64);
+  const rows = [
+    { sha256: sha, kind: 'ebook', l2: 'es' },
+    { sha256: sha, kind: 'image', l2: 'fr' },
+    { sha256: other, kind: 'image', l2: 'es' },
+    { sha256: sha, kind: 'image', l2: 'es' },
+  ] as const;
+  it('selects the first image in the current language, not a book or another language', () => {
+    expect(firstDashboardShelfImage(rows, 'es')).toBe(rows[2]);
+    expect(firstDashboardShelfImage(rows, 'zh')).toBeNull();
+  });
+  it('round-trips cloud deep links and resolves only an exact authorized-language image', () => {
+    expect(dashboardShelfImageSha(dashboardShelfImageId(sha))).toBe(sha);
+    expect(firstDashboardShelfImage(rows, 'es', sha)).toBe(rows[3]);
+    expect(firstDashboardShelfImage(rows, 'zh', sha)).toBeNull();
+    expect(dashboardShelfImageSha(sha)).toBeNull();
+    expect(dashboardShelfImageSha('cloud:invalid')).toBeNull();
   });
 });
 

@@ -11,7 +11,7 @@ import {
 } from '@langplayer/shared';
 import { useLanguage } from '@/providers/language-provider';
 import { useSettingsContext } from '@/providers/settings-provider';
-import { languageName } from '@/lib/language-data';
+import { baseCode, languageName } from '@/lib/language-data';
 import { useShelf } from '@/hooks/use-shelf';
 import { useT } from '@/hooks/use-t';
 import { PYTHON_API_URL } from '@/lib/api-url';
@@ -37,7 +37,7 @@ import {
   type ShelfCandidate,
   type ShelfRemoval,
 } from '@/components/reader/shelf-first-enable-prompt';
-import { IMAGE_SYNC_MAX_BYTES, FREE_SHELF_PER_LANGUAGE, PRO_SHELF_PER_LANGUAGE, admitImage, isImageUnsynced, remoteShelfItems, sortByAddedAt } from '@langplayer/shared';
+import { IMAGE_SYNC_MAX_BYTES, FREE_SHELF_PER_LANGUAGE, PRO_SHELF_PER_LANGUAGE, admitImage, dashboardShelfImageSha, firstDashboardShelfImage, isImageUnsynced, remoteShelfItems, sortByAddedAt } from '@langplayer/shared';
 import type { ShelfItem } from '@langplayer/shared';
 import { downloadShelfFile, sha256OfBlob, touchShelfItem } from '@/lib/shelf-sync';
 import { log, logerr, logwarn } from '@/lib/logger';
@@ -1125,6 +1125,25 @@ export default function ImageReaderPage() {
   useEffect(() => () => {
     if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
   }, []);
+
+  // SPEC-146: match a cloud preview against this account's current-L2 shelf
+  // before sending the request through the same handler as a shelf-card click.
+  const handledDashboardCloudImage = useRef<string | null>(null);
+  useEffect(() => {
+    if (!initialized || !shelf.accountLoaded || downloadingSha) return;
+    const sha256 = dashboardShelfImageSha(new URLSearchParams(window.location.search).get('image'));
+    if (!sha256) return;
+    const shelfL2 = baseCode(l2.code);
+    const key = `${shelfL2}:${sha256}`;
+    if (handledDashboardCloudImage.current === key) return;
+    const item = firstDashboardShelfImage(shelf.items, shelfL2, sha256);
+    if (!item) return;
+    handledDashboardCloudImage.current = key;
+    const local = images.find((entry) => entry.sha256 === sha256);
+    if (local) selectImage(local.id);
+    else void openRemoteImage(item);
+  }, [initialized, shelf.accountLoaded, shelf.items, downloadingSha, l2.code, images,
+    selectImage, openRemoteImage]);
 
   /**
    * Retry a failed upload automatically (SPEC-130 § Import: "retries on next
