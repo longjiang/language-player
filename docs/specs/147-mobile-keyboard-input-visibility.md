@@ -101,3 +101,17 @@ edge-to-edge Android, constrained landscape, tall/alternate keyboards, and
 physical keyboard. The connected Pro Max was running TestFlight, not this
 dev bundle; no app replacement or build was performed. iPad checks above
 are smoke tests, not a sign-off on every row.
+
+### Physical iPhone follow-up
+
+| Device (portrait; retained Debug build fed by Metro) | PDF page jump | Dictionary DeepSeek follow-up |
+| --- | --- | --- |
+| iPhone 15 Pro Max | Visible numeric field and Apply; one tap changed page 30 to 29, then restored page 30. Keyboard top 949 pt; field bottom 890 pt. | After scrolling the composer into view in the long explanation, field and Send remained visible with the keyboard open (bottoms 521/522 pt versus keyboard top 629 pt). |
+| iPhone 12 Pro | Visible field and Apply; one tap changed page 1 to 2, then restored page 1. Field/Apply bottoms 802/810 pt versus keyboard top 861 pt. | With the composer initially near the keyboard edge, focusing it moved the field up 29 pt. Field/Send bottoms 536/537 pt versus keyboard top 560 pt. |
+
+No DeepSeek follow-up message was sent. These are portrait checks of two
+entry points, not a full pass of the audit matrix. The iPhone Mini is not
+included in the retained iOS signing profiles. On the Pixel 5a the Play
+Store install and retained Android Debug APK have different signatures, so
+an in-place update is unavailable. Do not uninstall the Play Store app
+without approval; an uninstall removes local app data.
