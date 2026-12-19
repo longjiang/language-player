@@ -229,6 +229,7 @@ saveWord(l2Code, {
 #### Save latency and reader updates
 
 Mobile writes each mutation to the SQLite outbox and entity cache immediately.
+SQLite compares saved-word timestamps atomically on pull. A delete wins a tie but cannot erase a newer save.
 A pull notification reads only its changed row and preserves the state reference for echoes.
 The SecureStore snapshot is a coalesced backup. Flush it on backgrounding and discard
 pending backups before logout wipes account data. The reader and dictionary subscribe

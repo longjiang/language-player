@@ -143,6 +143,25 @@ export async function upsertEntityCache(
   );
 }
 
+/** SPEC-053. Compare at write time because a local save may arrive while
+ * SQLite is processing the pull. Deletions win ties, never newer saves. */
+export async function mergePulledSavedWord(
+  entityId: string, payload: string, updatedAt: number, deleted: boolean,
+): Promise<boolean> {
+  const db = await openSyncDB();
+  const result = await db.runAsync(
+    `INSERT INTO entity_cache (entity, entity_id, payload, updated_at, deleted_at)
+     VALUES ('saved_word', ?, ?, ?, ?)
+     ON CONFLICT(entity, entity_id) DO UPDATE SET
+       payload = excluded.payload, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at
+     WHERE excluded.updated_at > entity_cache.updated_at
+        OR (excluded.updated_at = entity_cache.updated_at
+            AND excluded.deleted_at IS NOT NULL AND entity_cache.deleted_at IS NULL)`,
+    [entityId, payload, updatedAt, deleted ? updatedAt : null],
+  );
+  return result.changes > 0;
+}
+
 export async function setEntityCacheDeleted(
   entity: string,
   entityId: string,

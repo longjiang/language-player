@@ -75,3 +75,29 @@ describe('openSyncDB failure handling', () => {
     expect(openDatabaseAsync).toHaveBeenCalledTimes(1);
   });
 });
+
+it('keeps the newest saved-word change under delayed pull echoes, with deletes winning ties', async () => {
+  // Run the actual upsert against SQLite without opening the device database.
+  const { DatabaseSync } = require('node:sqlite');
+  const database = new DatabaseSync(':memory:');
+  try {
+    openDatabaseAsync.mockResolvedValue({
+      execAsync: (sql: string) => database.exec(sql),
+      runAsync: (sql: string, params: unknown[]) => database.prepare(sql).run(...params),
+      getFirstAsync: (sql: string, params: unknown[]) => database.prepare(sql).get(...params),
+    });
+    const { mergePulledSavedWord, getEntityCacheRow } = await loadSyncDb();
+    const id = 'es::w123';
+    const apply = (time: number, deleted: boolean) => mergePulledSavedWord(id, '{}', time, deleted);
+    expect(await apply(10, true)).toBe(true);
+    expect(await apply(20, false)).toBe(true);
+    expect(await apply(10, true)).toBe(false);
+    expect(await apply(20, false)).toBe(false);
+    expect((await getEntityCacheRow('saved_word', id))?.deleted_at).toBeNull();
+    expect(await apply(20, true)).toBe(true);
+    expect(await apply(20, false)).toBe(false);
+    expect((await getEntityCacheRow('saved_word', id))?.deleted_at).toBe(20);
+  } finally {
+    database.close();
+  }
+});

@@ -39,6 +39,7 @@ import {
   getSyncMeta,
   listPendingOutbox,
   markOutboxError,
+  mergePulledSavedWord,
   setEntityCacheDeleted,
   setSyncMeta,
   upsertEntityCache,
@@ -330,6 +331,14 @@ async function mergeChange(change: {
   deleted: boolean;
 }): Promise<'applied' | 'skipped'> {
   const { entity, entity_id: entityId, updated_at: updatedAt, deleted } = change;
+  if (entity === 'saved_word') {
+    const changed = await mergePulledSavedWord(
+      entityId, JSON.stringify(change.payload ?? {}), updatedAt, deleted,
+    );
+    if (!changed) return 'skipped';
+    notifyEntity(entity, entityId);
+    return 'applied';
+  }
   const existing = await getEntityCacheRow(entity, entityId);
 
   if (deleted) {
