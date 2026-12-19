@@ -138,7 +138,7 @@ SubsSearchResults
 | State | Condition | Rendered |
 |---|---|---|
 | **Loading** | `loading === true` | Skeleton: pulsing placeholders for nav bar, player area, subtitle line, controls |
-| **Error** | `error !== null` | `<p>` with error message |
+| **Error** | Search failed with no results for the current word | Inset text below the filters, without a second card; a failed refresh leaves current-word results visible |
 | **Empty** | `videos.length === 0` after fetch | Nav bar preserved (toggle still accessible), player placeholder with Search icon + "No results" |
 | **Active** | `videos.length > 0` | Full player UI as diagrammed above |
 

@@ -110,7 +110,10 @@ Category-list semantics (matching `label.all_categories` behavior):
   learner can widen the selection.
 - **Error**: unchanged (error text only). A failed *refresh* of results that
   already belong to the current word keeps those results on screen (the failure
-  is logged); only a failed first search replaces the panel with the error.
+  is logged); only a failed first search replaces the results with the error.
+  Keep the text inset from the panel edges, with no second error card. The
+  filters stay available. On narrow mobile screens, give forms, content
+  filters, and advanced search room to wrap without competing for one row.
 - **Edge cases**: a selected group with no terms (e.g. conjugations before they
   load) falls back to the head so the request never stalls; only Japanese shows
   the Kana row, and only when the kana differs from the head; the Conjugations

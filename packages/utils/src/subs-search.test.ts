@@ -5,6 +5,7 @@ import {
   applyFilterAndSort,
   contextChar,
   durationToSeconds,
+  subsSearchPanelState,
 } from './subs-search';
 
 function video(id: number, line: string, extra: Partial<SubsSearchVideo> = {}): SubsSearchVideo {
@@ -109,5 +110,18 @@ describe('applyFilterAndSort', () => {
     const keys = sorted.map((v) => contextChar(v, 'っぽっち', 'left') || CONTEXT_GROUP_PLACEHOLDER);
     // Each boundary char appears exactly once here, so alphabetical order.
     expect(keys).toEqual([...keys].sort((a, b) => a.localeCompare(b)));
+  });
+});
+
+describe('subsSearchPanelState', () => {
+  it('keeps existing results through a same-word refresh and failure', () => {
+    expect(subsSearchPanelState({ hasCurrentResults: true, loading: true, error: false })).toBe('results');
+    expect(subsSearchPanelState({ hasCurrentResults: true, loading: false, error: true })).toBe('results');
+  });
+
+  it('distinguishes a first failure from loading or an empty success', () => {
+    expect(subsSearchPanelState({ hasCurrentResults: false, loading: true, error: false })).toBe('loading');
+    expect(subsSearchPanelState({ hasCurrentResults: false, loading: false, error: true })).toBe('error');
+    expect(subsSearchPanelState({ hasCurrentResults: false, loading: false, error: false })).toBe('empty');
   });
 });

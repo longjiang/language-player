@@ -21,6 +21,7 @@ import {
   buildFormSearchTerms,
   contextChar,
   durationToSeconds,
+  subsSearchPanelState,
   parseAiResponse,
   type AiGroupingResult,
   type SearchFormGroup,
@@ -654,7 +655,7 @@ export function SubsSearchResults({
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err?.message ?? t('error.subs_search_failed'));
+          setError(t('error.subs_search_failed'));
           setLoading(false);
           log('[subsSearch] search failed', {
             message: err?.message ?? String(err),
@@ -1303,6 +1304,151 @@ export function SubsSearchResults({
     setCategoryIds([]);
   };
 
+  const advancedDialog = (
+    <Dialog open={advancedOpen} onOpenChange={setAdvancedOpen}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto overflow-x-hidden p-4">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-base">
+            <Settings2 className="h-4 w-4" />
+            {t('action.advanced_search')}
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="min-w-0 space-y-4">
+          {/* Custom search terms */}
+          <div>
+            <label className="mb-1 block text-xs font-medium text-muted-foreground">
+              {t('label.search_terms')}
+            </label>
+            <input
+              type="text"
+              value={customTerms}
+              onChange={(e) => setCustomTerms(e.target.value)}
+              placeholder={t('placeholder.custom_search_terms')}
+              className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            />
+          </div>
+
+          {/* Exclude terms */}
+          <div>
+            <label className="mb-1 block text-xs font-medium text-muted-foreground">
+              {t('label.exclude_terms')}
+            </label>
+            <input
+              type="text"
+              value={excludeTerms}
+              onChange={(e) => setExcludeTerms(e.target.value)}
+              placeholder={t('placeholder.exclude_terms')}
+              className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            />
+          </div>
+
+          {/* Shows to include */}
+          <div className="rounded-lg border border-border">
+            <button
+              type="button"
+              onClick={() => setShowsExpanded((v) => !v)}
+              className="flex w-full items-center gap-2 px-3 py-2 text-left"
+            >
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${showsExpanded ? '' : '-rotate-90'}`}
+              />
+              <span className="flex-1 text-sm font-medium">{t('label.shows_to_include')}</span>
+              <span className="text-xs text-muted-foreground">
+                {tvShowIds.length === 0 ? t('label.all_shows') : `${tvShowIds.length}`}
+              </span>
+            </button>
+            {showsExpanded && (
+              <div className="max-h-52 overflow-y-auto overflow-x-hidden border-t border-border p-2">
+                <label className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted/40">
+                  <input
+                    type="checkbox"
+                    checked={tvShowIds.length === 0}
+                    onChange={() => setTvShowIds([])}
+                  />
+                  {t('label.all_shows')}
+                </label>
+                {shows.length === 0 ? (
+                  <p className="px-2 py-2 text-xs text-muted-foreground">{t('msg.no_results')}</p>
+                ) : (
+                  shows.map((show) => (
+                    <label
+                      key={show.id}
+                      className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted/40"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={tvShowIds.includes(show.id)}
+                        onChange={() => toggleShow(show.id)}
+                      />
+                      <span className="min-w-0 flex-1 break-words">{show.title}</span>
+                    </label>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Categories to include */}
+          <div className="rounded-lg border border-border">
+            <button
+              type="button"
+              onClick={() => setCategoriesExpanded((v) => !v)}
+              className="flex w-full items-center gap-2 px-3 py-2 text-left"
+            >
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${categoriesExpanded ? '' : '-rotate-90'}`}
+              />
+              <span className="flex-1 text-sm font-medium">{t('label.categories_to_include')}</span>
+              <span className="text-xs text-muted-foreground">
+                {categoryIds.length === 0 ? t('label.all_categories') : `${categoryIds.length}`}
+              </span>
+            </button>
+            {categoriesExpanded && (
+              <div className="max-h-52 overflow-y-auto overflow-x-hidden border-t border-border p-2">
+                <label className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted/40">
+                  <input
+                    type="checkbox"
+                    checked={categoryIds.length === 0}
+                    onChange={() => setCategoryIds([])}
+                  />
+                  {t('label.all_categories')}
+                </label>
+                {poolCategories.length === 0 ? (
+                  <p className="px-2 py-2 text-xs text-muted-foreground">{t('msg.no_results')}</p>
+                ) : (
+                  poolCategories.map(({ id, count }) => (
+                    <label
+                      key={id}
+                      className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted/40"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={categoryIds.includes(id)}
+                        onChange={() => toggleCategory(id)}
+                      />
+                      <span className="min-w-0 flex-1 break-words">{categoryLabel(id)}</span>
+                      <span className="text-xs text-muted-foreground">{count}</span>
+                    </label>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <DialogFooter className="mt-4 flex items-center justify-between gap-2">
+          <Button variant="ghost" size="sm" onClick={resetAdvanced}>
+            {t('action.reset')}
+          </Button>
+          <Button size="sm" onClick={() => setAdvancedOpen(false)}>
+            {t('action.apply')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+
   // ── Loading / Error / Empty ──────────────────
 
   // A same-word refresh (the conjugations or a corpus-discovered form widened
@@ -1311,10 +1457,13 @@ export function SubsSearchResults({
   // change (SPEC-109). Results for a *different* word are never shown, so
   // navigating to a new entry still switches to the skeleton right away.
   const resultsForCurrentWord = pool.length > 0 && poolHeadRef.current === headTerm;
-  const poolIsStale = pool.length > 0 && !resultsForCurrentWord;
-  const isFirstLoad = pool.length === 0 && (loading || formsLoading);
+  const panelState = subsSearchPanelState({
+    hasCurrentResults: resultsForCurrentWord,
+    loading: loading || formsLoading,
+    error: !!error,
+  });
 
-  if (poolIsStale || isFirstLoad) {
+  if (panelState === 'loading') {
     return (
       <div className={embedded ? '' : 'rounded-xl border border-border bg-card shadow-sm overflow-hidden'}>
         {/* Nav bar — pills are clickable while loading; forms group appears
@@ -1325,6 +1474,7 @@ export function SubsSearchResults({
           {advancedButton}
         </div>
         {formsDialog}
+        {advancedDialog}
         {/* List skeleton — filter toolbar + rows */}
         <div className="space-y-3 p-3">
           <div className="flex items-center gap-2">
@@ -1345,16 +1495,8 @@ export function SubsSearchResults({
     );
   }
 
-  // A failed refresh never wipes results that already answer this word (the
-  // failure is logged and the next term change retries); a failed first search
-  // still reports the error.
-  if (error && !resultsForCurrentWord) {
-    return (
-      <p className="py-4 text-sm text-muted-foreground">{error}</p>
-    );
-  }
-
-  if (videos.length === 0) {
+  // A failure uses the same shell as an empty result, leaving filters usable.
+  if (panelState !== 'results' || videos.length === 0) {
     return (
       <div className={embedded ? '' : 'rounded-xl border border-border bg-card shadow-sm overflow-hidden'}>
         {/* Nav bar — keep forms filter + pills accessible even when empty */}
@@ -1364,12 +1506,16 @@ export function SubsSearchResults({
           {advancedButton}
         </div>
         {formsDialog}
+        {advancedDialog}
 
-        {/* Empty list */}
-        <div className="flex flex-col items-center justify-center gap-2 py-12 text-muted-foreground">
-          <Search className="h-10 w-10 text-muted-foreground/30" />
-          <p className="text-sm">{t('msg.no_results')}</p>
-        </div>
+        {panelState === 'error' ? (
+          <p role="alert" className="px-4 py-3 text-sm text-muted-foreground">{error}</p>
+        ) : (
+          <div className="flex flex-col items-center justify-center gap-2 py-12 text-muted-foreground">
+            <Search className="h-10 w-10 text-muted-foreground/30" />
+            <p className="text-sm">{t('msg.no_results')}</p>
+          </div>
+        )}
       </div>
     );
   }
@@ -1385,6 +1531,7 @@ export function SubsSearchResults({
         {advancedButton}
       </div>
       {formsDialog}
+      {advancedDialog}
 
       {!isPro && totalHits > FREE_SUBS_SEARCH_HITS && (
         <ProBanner
@@ -1468,149 +1615,6 @@ export function SubsSearchResults({
         onVideoError={handleVideoError}
       />
 
-      {/* ── Advanced search modal ── */}
-      <Dialog open={advancedOpen} onOpenChange={setAdvancedOpen}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto overflow-x-hidden p-4">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-base">
-              <Settings2 className="h-4 w-4" />
-              {t('action.advanced_search')}
-            </DialogTitle>
-          </DialogHeader>
-
-          <div className="min-w-0 space-y-4">
-            {/* Custom search terms */}
-            <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                {t('label.search_terms')}
-              </label>
-              <input
-                type="text"
-                value={customTerms}
-                onChange={(e) => setCustomTerms(e.target.value)}
-                placeholder={t('placeholder.custom_search_terms')}
-                className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-              />
-            </div>
-
-            {/* Exclude terms */}
-            <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                {t('label.exclude_terms')}
-              </label>
-              <input
-                type="text"
-                value={excludeTerms}
-                onChange={(e) => setExcludeTerms(e.target.value)}
-                placeholder={t('placeholder.exclude_terms')}
-                className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-              />
-            </div>
-
-            {/* Shows to include */}
-            <div className="rounded-lg border border-border">
-              <button
-                type="button"
-                onClick={() => setShowsExpanded((v) => !v)}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left"
-              >
-                <ChevronDown
-                  className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${showsExpanded ? '' : '-rotate-90'}`}
-                />
-                <span className="flex-1 text-sm font-medium">{t('label.shows_to_include')}</span>
-                <span className="text-xs text-muted-foreground">
-                  {tvShowIds.length === 0 ? t('label.all_shows') : `${tvShowIds.length}`}
-                </span>
-              </button>
-              {showsExpanded && (
-                <div className="max-h-52 overflow-y-auto overflow-x-hidden border-t border-border p-2">
-                  <label className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted/40">
-                    <input
-                      type="checkbox"
-                      checked={tvShowIds.length === 0}
-                      onChange={() => setTvShowIds([])}
-                    />
-                    {t('label.all_shows')}
-                  </label>
-                  {shows.length === 0 ? (
-                    <p className="px-2 py-2 text-xs text-muted-foreground">{t('msg.no_results')}</p>
-                  ) : (
-                    shows.map((show) => (
-                      <label
-                        key={show.id}
-                        className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted/40"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={tvShowIds.includes(show.id)}
-                          onChange={() => toggleShow(show.id)}
-                        />
-                        <span className="min-w-0 flex-1 break-words">{show.title}</span>
-                      </label>
-                    ))
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Categories to include */}
-            <div className="rounded-lg border border-border">
-              <button
-                type="button"
-                onClick={() => setCategoriesExpanded((v) => !v)}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left"
-              >
-                <ChevronDown
-                  className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${categoriesExpanded ? '' : '-rotate-90'}`}
-                />
-                <span className="flex-1 text-sm font-medium">{t('label.categories_to_include')}</span>
-                <span className="text-xs text-muted-foreground">
-                  {categoryIds.length === 0 ? t('label.all_categories') : `${categoryIds.length}`}
-                </span>
-              </button>
-              {categoriesExpanded && (
-                <div className="max-h-52 overflow-y-auto overflow-x-hidden border-t border-border p-2">
-                  <label className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted/40">
-                    <input
-                      type="checkbox"
-                      checked={categoryIds.length === 0}
-                      onChange={() => setCategoryIds([])}
-                    />
-                    {t('label.all_categories')}
-                  </label>
-                  {poolCategories.length === 0 ? (
-                    <p className="px-2 py-2 text-xs text-muted-foreground">{t('msg.no_results')}</p>
-                  ) : (
-                    poolCategories.map(({ id, count }) => (
-                      <label
-                        key={id}
-                        className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted/40"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={categoryIds.includes(id)}
-                          onChange={() => toggleCategory(id)}
-                        />
-                        <span className="min-w-0 flex-1 break-words">{categoryLabel(id)}</span>
-                        <span className="text-xs text-muted-foreground">{count}</span>
-                      </label>
-                    ))
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-
-          <DialogFooter className="mt-4 flex items-center justify-between gap-2">
-            <Button variant="ghost" size="sm" onClick={resetAdvanced}>
-              {t('action.reset')}
-            </Button>
-            <Button size="sm" onClick={() => setAdvancedOpen(false)}>
-              {t('action.apply')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

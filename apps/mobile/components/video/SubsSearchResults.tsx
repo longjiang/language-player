@@ -28,6 +28,7 @@ import {
   buildAiOrderedVideos,
   parseAiResponse,
   parseSubtitleCSV,
+  subsSearchPanelState,
 } from '@langplayer/utils';
 import type { AiGroupingResult, SubsSearchSortKey } from '@langplayer/utils';
 import type { SubsSearchVideo, SubtitleLine } from '@langplayer/shared';
@@ -36,9 +37,8 @@ import { youTubeCategoryLabel } from '@langplayer/shared';
 import { useSubtitleTranslation } from '@/hooks/use-subtitle-translation';
 import { SubsSearchRow } from './SubsSearchRow';
 import { SubsSearchPlaybackModal } from './SubsSearchPlaybackModal';
-import { ErrorNotice } from '@/components/ui/error-notice';
 import { ProBanner } from '@/components/pro-banner';
-import { localizedError } from '@/lib/errors';
+import { isOfflineModeError } from '@/lib/offline-mode';
 import { baseCode, buildFormSearchTerms, type SearchFormGroup } from '@langplayer/utils';
 import { ICON_MUTED, ICON_PRIMARY } from '@/lib/theme-colors';
 import { X, ChevronDown, ChevronRight, MoreHorizontal, ArrowUpDown, SlidersHorizontal } from 'lucide-react-native';
@@ -121,6 +121,8 @@ export function SubsSearchResults({
   // `videos` below is derived from these so a skipped video can be replaced
   // by the next pool entry without losing its free quota slot.
   const [pool, setPool] = useState<SubsSearchVideo[]>([]);
+  const poolLookupRef = useRef('');
+  const [requestedLookup, setRequestedLookup] = useState('');
   const [skippedIds, setSkippedIds] = useState<ReadonlySet<string>>(() => new Set());
   const skippedIdsRef = useRef<ReadonlySet<string>>(skippedIds);
   const [totalHits, setTotalHits] = useState(0);
@@ -172,6 +174,9 @@ export function SubsSearchResults({
   // The term string actually searched: custom terms win over the auto-derived
   // form selection. Everything below uses this effective term.
   const searchTerm = customTerms.trim() ? customTerms : formTerms.join(',');
+  const searchLanguage = baseCode(l2Lang.code);
+  const lookupKey = `${searchLanguage}:${headTerm || allTerms[0] || ''}`;
+  const waitingForForms = formsLoading && !customTerms.trim();
   const isAdvancedActive =
     customTerms.trim().length > 0 ||
     excludeTerms.trim().length > 0 ||
@@ -498,7 +503,8 @@ export function SubsSearchResults({
 
   const currentVideo = filteredVideos[currentIndex] ?? null;
 
-  const applyVideos = useCallback((all: SubsSearchVideo[]) => {
+  const applyVideos = useCallback((all: SubsSearchVideo[], owner: string) => {
+    poolLookupRef.current = owner;
     setTotalHits(all.length);
     // A new search starts with a clean skip list.
     const freshSkips = new Set<string>();
@@ -620,14 +626,21 @@ export function SubsSearchResults({
   // narrower form selection can be filtered locally instead of re-querying.
   const cachedVideosRef = useRef<SubsSearchVideo[]>([]);
   const cachedTermRef = useRef('');
+  const cachedScopeRef = useRef('');
 
   useEffect(() => {
-    if (!searchTerm) return;
+    if (!searchTerm || waitingForForms) return;
     let cancelled = false;
+    setRequestedLookup(lookupKey);
     setLoading(true);
     setError(null);
 
     const searchForms = searchTerm.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
+
+    const categoryQuery = categoryIds.length > 0 ? categoryIds.join(',') : undefined;
+    const tvShowQuery = tvShowIds.length > 0 ? tvShowIds.join(',') : undefined;
+    const limit = search.expandSubsSearch && isPro ? 500 : 50;
+    const scope = JSON.stringify([lookupKey, categoryQuery, tvShowQuery, excludeTerms, limit]);
 
     // Subset switch: every selected form already appeared in the cached fetch,
     // so those results contain all candidate videos — filter them locally.
@@ -636,6 +649,7 @@ export function SubsSearchResults({
       .map((t) => t.trim().toLowerCase())
       .filter(Boolean);
     const isSubset =
+      cachedScopeRef.current === scope &&
       searchForms.length > 0 &&
       cachedForms.length > 0 &&
       searchForms.every((f) => cachedForms.includes(f));
@@ -651,7 +665,7 @@ export function SubsSearchResults({
         )
         .map((v) => ({ ...v, matchLineIndex: findMatchLine(v.subs_l2, searchTerm) }));
       if (filtered.length > 0) {
-        applyVideos(filtered);
+        applyVideos(filtered, lookupKey);
         setCurrentIndex(0);
         setLoading(false);
         return;
@@ -660,8 +674,6 @@ export function SubsSearchResults({
 
     // Advanced filters: category / tv_show narrow server-side; exclude terms
     // drop matching videos client-side after the fetch.
-    const categoryQuery = categoryIds.length > 0 ? categoryIds.join(',') : undefined;
-    const tvShowQuery = tvShowIds.length > 0 ? tvShowIds.join(',') : undefined;
     const excludeList = excludeTerms
       .split(',')
       .map((t) => t.trim().toLowerCase())
@@ -669,14 +681,15 @@ export function SubsSearchResults({
 
     videosApi.searchSubs({
       terms: searchTerm,
-      l2: l2Lang.code,
-      limit: search.expandSubsSearch && isPro ? 500 : 50,
+      l2: searchLanguage,
+      limit,
       context: 3,
       ...(categoryQuery ? { category: categoryQuery } : {}),
       ...(tvShowQuery ? { tv_show: tvShowQuery } : {}),
     })
       .then((data) => {
         if (cancelled) return;
+        if (!Array.isArray(data)) throw new TypeError('Unexpected subtitle search response');
         const parsed: SubsSearchVideo[] = data
           .map((v: any) => {
             const lines = parseSubsL2(v.subs_l2 ?? '');
@@ -720,21 +733,29 @@ export function SubsSearchResults({
                 }
               : null,
           });
-        applyVideos(parsed);
+        applyVideos(parsed, lookupKey);
         cachedVideosRef.current = parsed;
         cachedTermRef.current = searchTerm;
+        cachedScopeRef.current = scope;
         setCurrentIndex(0);
         setLoading(false);
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(localizedError(t, err, 'error.subs_search_failed'));
+          const offline = isOfflineModeError(err);
+          const status = typeof err?.code === 'string' && /^[0-9]{3}$/.test(err.code) ? err.code : undefined;
+          log('[LP Mobile] [subsSearch] request failed', {
+            status,
+            kind: offline ? 'offline' : status ? 'http' : /timeout/i.test(String(err?.message)) ? 'timeout' : 'network-or-response',
+            forms: searchForms.length,
+          });
+          setError(t(offline ? 'error.offline_mode_blocked' : 'error.subs_search_failed'));
           setLoading(false);
         }
       });
 
     return () => { cancelled = true; };
-  }, [searchTerm, l2Lang.code, search.expandSubsSearch, isPro, categoryIds, tvShowIds, excludeTerms]);
+  }, [searchTerm, waitingForForms, lookupKey, searchLanguage, search.expandSubsSearch, isPro, categoryIds, tvShowIds, excludeTerms, applyVideos]);
 
   // Changing the sort or the text filter reorders/shrinks the queue, so the
   // current index may now point at a different (or missing) video. Reset to
@@ -1195,36 +1216,45 @@ export function SubsSearchResults({
     </>
   );
 
+  const hasCurrentResults = pool.length > 0 && poolLookupRef.current === lookupKey;
+  const panelState = subsSearchPanelState({
+    hasCurrentResults,
+    loading: waitingForForms || (!!searchTerm && (loading || requestedLookup !== lookupKey)),
+    error: requestedLookup === lookupKey && !!error,
+  });
+
   // ── Render (list-first, SPEC-082 Task 13) ──
   return (
-    <View className="my-4">
+    <View className="my-3">
       {/* Nav bar — forms filter + content-filter pills on one line (web
           parity; wraps only when the row is too narrow) */}
-      <View className="mb-2 flex-row flex-wrap items-center justify-center gap-2">
+      <View className={isMd ? 'mb-2 flex-row flex-wrap items-center justify-center gap-2' : 'mb-2 items-start gap-2 px-3'}>
         {formsFilterGroup}
 
         {/* Content-filter pills (All / TV Shows / Entertainment / Other) — same
             segmented pattern as the forms toggle (SPEC-082 Task 6). */}
-        {FILTER_PILLS.map((pill) => {
-          const active = videoFilter === pill.key;
-          return (
-            <Pressable
-              key={pill.key}
-              onPress={() => {
-                setVideoFilter(pill.key);
-                // The list may shrink — reset to the first result (web parity).
-                setCurrentIndex(0);
-              }}
-              className={`rounded-full px-2.5 py-0.5 ${active ? 'bg-primary/10' : ''}`}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-            >
-              <Text className={`text-[11px] font-medium ${active ? 'text-primary' : 'text-muted-foreground'}`}>
-                {t(pill.labelKey)}
-              </Text>
-            </Pressable>
-          );
-        })}
+        <View className="flex-row flex-wrap items-center gap-1">
+          {FILTER_PILLS.map((pill) => {
+            const active = videoFilter === pill.key;
+            return (
+              <Pressable
+                key={pill.key}
+                onPress={() => {
+                  setVideoFilter(pill.key);
+                  // The list may shrink — reset to the first result (web parity).
+                  setCurrentIndex(0);
+                }}
+                className={`rounded-full px-2.5 py-0.5 ${active ? 'bg-primary/10' : ''}`}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+              >
+                <Text className={`text-[11px] font-medium ${active ? 'text-primary' : 'text-muted-foreground'}`}>
+                  {t(pill.labelKey)}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
 
         {/* Advanced search — opens the modal (custom terms / exclude terms /
             shows / categories), highlighted while any setting is active. */}
@@ -1242,17 +1272,17 @@ export function SubsSearchResults({
         </Pressable>
       </View>
 
-      {!isPro && totalHits > FREE_SUBS_SEARCH_HITS && (
+      {hasCurrentResults && !isPro && totalHits > FREE_SUBS_SEARCH_HITS && (
         <ProBanner reason={t('msg.free_word_examples_limit')} className="m-2" />
       )}
 
-      {loading ? (
+      {panelState === 'loading' ? (
         <View className="items-center justify-center py-8">
           <ActivityIndicator size="large" color={ICON_MUTED} />
         </View>
-      ) : error ? (
-        <ErrorNotice message={error} className="my-4" />
-      ) : videos.length === 0 ? (
+      ) : panelState === 'error' ? (
+        <Text testID="subs-search-error" accessibilityRole="alert" className="px-4 py-3 text-sm text-muted-foreground">{error}</Text>
+      ) : panelState === 'empty' || videos.length === 0 ? (
         <View className="px-4 py-8">
           <Text className="text-sm text-muted-foreground">{t('msg.no_results')}</Text>
         </View>

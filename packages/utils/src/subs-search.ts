@@ -143,3 +143,12 @@ export function applyFilterAndSort(
 
   return result;
 }
+
+/** Keep usable results on screen during a same-word refresh, even if it fails. */
+export function subsSearchPanelState({ hasCurrentResults, loading, error }: {
+  hasCurrentResults: boolean; loading: boolean; error: boolean;
+}): 'results' | 'loading' | 'error' | 'empty' {
+  if (hasCurrentResults) return 'results';
+  if (loading) return 'loading';
+  return error ? 'error' : 'empty';
+}

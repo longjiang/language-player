@@ -279,6 +279,7 @@ export {
   contextChar,
   applyFilterAndSort,
   CONTEXT_GROUP_PLACEHOLDER,
+  subsSearchPanelState,
 } from './subs-search';
 export type { SubsSearchSortKey } from './subs-search';
 export {
