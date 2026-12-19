@@ -1,8 +1,8 @@
 /**
- * Backup snapshots are separate from the durable per-word sync outbox.
+ * Backup snapshots are separate from the durable row-level sync outbox.
  * Coalesce bursts and serialize writes so an older snapshot cannot finish last.
  */
-export function createSavedWordSnapshotWriter<T>(
+export function createBackupSnapshotWriter<T>(
   write: (snapshot: T) => Promise<void>,
   onError: (error: unknown) => void,
   delayMs = 400,

@@ -555,6 +555,15 @@ trigger another `GET /srs` (ADR-0040).
 - `useSrs()` — SecureStore `zthSrsProgress`, hydrated from `GET /srs`, writes
   through the sync-engine outbox (`srs_card` upserts/deletes,
   `srs_settings`).
+  The SecureStore deck is a recovery snapshot, not the outbox. Enqueue only
+  committed React state for snapshotting; coalesce bursts, serialize writes,
+  and flush on background. Account-data cleanup drains/discards pending
+  snapshots before deleting SecureStore values. The durable per-card outbox
+  and authenticated reconciliation are unchanged.
+  A physical Android heap sample found eight queued review snapshot values,
+  approximately 0.85 MiB each, on the SecureStore bridge. A fresh-launch sample
+  after coalescing found one queued review snapshot, not eight. This confirms
+  the duplicate-write pressure; it does not attribute all app memory to SRS.
 - `useSettingsContext()` — `review.dailyNewLimit` and `display.translation`.
 - `useSubscription()` — `isPro` for the free cap.
 - `useOfflineDictionaryAvailable()` / `getOfflineEntryById()` — offline

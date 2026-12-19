@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { AppState } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { useAuth } from '@/contexts/AuthContext';
 import type { SrsCardMeta } from '@langplayer/api-client';
@@ -9,12 +10,11 @@ import { syncLogger } from '@/lib/logger';
 import { enqueueSyncOp, subscribeEntity, subscribeEntityConfirmed, subscribeSrsCapRejection } from '@/lib/sync-engine';
 import { getEntityCache, listOutbox, upsertEntityCache } from '@/lib/sync-db';
 import { reconcileLocalSrsCards } from '@/lib/srs-reconcile';
+import { SRS_PROGRESS_KEY, srsBackup } from '@/lib/srs-backup';
 import { isOfflineModeEnabled } from '@/lib/offline-mode';
 import { getConnectivity } from '@/lib/connectivity';
 
 const { log, logwarn } = syncLogger;
-
-const STORAGE_KEY = 'zthSrsProgress';
 
 /**
  * SRS store hook (SPEC-039 5.2 row API).
@@ -39,6 +39,8 @@ export function useSrsStore() {
   const cloudLoadedUserId = useRef<string | null>(null);
   const prevUserIdRef = useRef<string | null | undefined>(undefined);
   const storeRef = useRef(store);
+  const lastQueuedSnapshot = useRef(store);
+  const previousAccountSnapshot = useRef<SrsProgressStore | null>(null);
   storeRef.current = store;
   const pendingSrsPreviousRef = useRef(new Map<string, SrsFields>());
   /** Latest authoritative server deck by language (set during row-API
@@ -135,7 +137,6 @@ export function useSrsStore() {
           delete mergedCards[lang]?.[wordId];
         }
         const next = { cards: mergedCards };
-        SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
         return next;
       });
     } catch (e) {
@@ -147,10 +148,12 @@ export function useSrsStore() {
     if (loaded) return;
     (async () => {
       try {
-        const raw = await SecureStore.getItemAsync(STORAGE_KEY);
+        const raw = await SecureStore.getItemAsync(SRS_PROGRESS_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          setStore(fsrs.migrateSrsStore(parsed));
+          const restored = fsrs.migrateSrsStore(parsed);
+          lastQueuedSnapshot.current = restored;
+          setStore(restored);
         }
       } catch {}
       setLoaded(true);
@@ -178,7 +181,6 @@ export function useSrsStore() {
             cards[lang] = mergeSrsCards(prev.cards[lang] ?? {}, cloudCards);
           }
           const merged = { cards };
-          SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(merged)).catch(() => {});
           return merged;
         });
         if (!cancelled) setCloudHydrated(true);
@@ -212,13 +214,37 @@ export function useSrsStore() {
     if (prev !== next) {
       cloudLoadedUserId.current = null;
       setCloudHydrated(false);
-      setStore(createSrsStore());
+      previousAccountSnapshot.current = storeRef.current;
+      const empty = createSrsStore();
+      lastQueuedSnapshot.current = empty;
+      void srsBackup.discard();
+      setStore(empty);
       // The previous user's authoritative deck and confirmations must not leak
       // into the next user's reconcile.
       serverDeckRef.current = {};
       serverConfirmedRef.current.clear();
     }
   }, [user?.id, loading]);
+
+  // Persist committed state, not the intermediate decks produced while sync
+  // applies a batch. The outbox remains responsible for per-card durability.
+  useEffect(() => {
+    if (!loaded || loading || store === lastQueuedSnapshot.current ||
+        store === previousAccountSnapshot.current) return;
+    previousAccountSnapshot.current = null;
+    lastQueuedSnapshot.current = store;
+    srsBackup.schedule(store);
+  }, [loaded, loading, store]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') void srsBackup.flush();
+    });
+    return () => {
+      subscription.remove();
+      void srsBackup.flush();
+    };
+  }, []);
 
   // ── Backend cap rejection: revert the unsynced card and tell the UI ──
   useEffect(() => {
@@ -248,7 +274,6 @@ export function useSrsStore() {
           delete cards[lang][wordId];
         }
         const next = { cards };
-        SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
         return next;
       });
       setCapReached(true);
@@ -266,7 +291,6 @@ export function useSrsStore() {
         ...fields,
       };
       const next = { ...prev, cards: { ...prev.cards, [lang]: langCards } };
-      SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
       log(`[srs] queued upsert card ${lang}::${wordId}`);
       const state = fsrs.normalizeFsrsCard(langCards[wordId]);
       enqueueSyncOp({
@@ -295,7 +319,6 @@ export function useSrsStore() {
       const langCards = { ...(prev.cards[lang] ?? {}) };
       delete langCards[wordId];
       const next = { ...prev, cards: { ...prev.cards, [lang]: langCards } };
-      SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
       log(`[srs] queued delete card ${lang}::${wordId}`);
       enqueueSyncOp({
         entity: 'srs_card',
@@ -330,7 +353,6 @@ export function useSrsStore() {
       const prunedCards = { ...langCards };
       for (const id of orphans) delete prunedCards[id];
       const next = { ...prev, cards: { ...prev.cards, [lang]: prunedCards } };
-      SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
       for (const id of orphans) {
         log(`[srs] queued delete orphan card ${lang}::${id}`);
         enqueueSyncOp({
@@ -364,7 +386,6 @@ export function useSrsStore() {
         const nextLang = { ...langCards };
         for (const id of deleted) delete nextLang[id];
         const next = { cards: { ...prev.cards, [lang]: nextLang } };
-        SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
         return next;
       });
       log(`[srs] reconcileOrphans ${lang}: server reconciled ${deleted.length} orphaned card(s); dropped from local state`);

@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createSavedWordSnapshotWriter } from './saved-word-snapshot';
+import { createBackupSnapshotWriter } from './backup-snapshot-writer';
 
-describe('saved-word snapshot writer', () => {
+describe('encrypted backup snapshot writer', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
   it('does no work inline and persists only the latest save or unsave in a burst', async () => {
     const write = vi.fn(async (_snapshot: string[]) => {});
-    const writer = createSavedWordSnapshotWriter(write, vi.fn(), 400);
+    const writer = createBackupSnapshotWriter(write, vi.fn(), 400);
     writer.schedule(['previous', 'new']);
     writer.schedule(['previous']);
     writer.schedule(['previous', 'different']);
@@ -19,7 +19,7 @@ describe('saved-word snapshot writer', () => {
 
   it('flushes on demand without waiting for the timer', async () => {
     const write = vi.fn(async (_snapshot: string[]) => {});
-    const writer = createSavedWordSnapshotWriter(write, vi.fn(), 400);
+    const writer = createBackupSnapshotWriter(write, vi.fn(), 400);
     writer.schedule(['word']);
     await writer.flush();
     await vi.advanceTimersByTimeAsync(400);
@@ -30,7 +30,7 @@ describe('saved-word snapshot writer', () => {
     let finishFirst!: () => void;
     const write = vi.fn(async (_snapshot: string[]) => {})
       .mockImplementationOnce(() => new Promise<void>((resolve) => { finishFirst = resolve; }));
-    const writer = createSavedWordSnapshotWriter(write, vi.fn());
+    const writer = createBackupSnapshotWriter(write, vi.fn());
     writer.schedule(['older']);
     const flush = writer.flush();
     writer.schedule(['middle']);
@@ -44,7 +44,7 @@ describe('saved-word snapshot writer', () => {
   it('drops pending account data and waits for active writes on logout', async () => {
     let finish!: () => void;
     const write = vi.fn((_snapshot: string) => new Promise<void>(r => { finish = r; }));
-    const writer = createSavedWordSnapshotWriter(write, vi.fn());
+    const writer = createBackupSnapshotWriter(write, vi.fn());
     writer.schedule('first');
     void writer.flush();
     writer.schedule('second');
@@ -61,7 +61,7 @@ describe('saved-word snapshot writer', () => {
     const failure = new Error('disk full');
     const write = vi.fn(async (_snapshot: string[]) => {}).mockRejectedValueOnce(failure);
     const onError = vi.fn();
-    const writer = createSavedWordSnapshotWriter(write, onError);
+    const writer = createBackupSnapshotWriter(write, onError);
     writer.schedule(['first']);
     await writer.flush();
     writer.schedule(['next']);

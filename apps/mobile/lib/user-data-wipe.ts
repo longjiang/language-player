@@ -20,6 +20,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import * as FileSystem from 'expo-file-system/legacy';
 import { savedWordBackup } from './saved-word-backup';
+import { SRS_PROGRESS_KEY, srsBackup } from './srs-backup';
 import { log } from '@/lib/logger';
 import { LIBRARY_DIR } from '@/lib/epub-store';
 
@@ -39,7 +40,7 @@ const SECURE_KEYS = [
   'lp_settings',               // SettingsV2
   SUBSCRIPTION_CACHE_KEY,      // last-confirmed subscription record (SPEC-053)
   'zthProgress',               // learning progress
-  'zthSrsProgress',            // SRS cards + daily limit
+  SRS_PROGRESS_KEY,            // SRS cards + daily limit
   'zthSavedWords',             // saved words
   'zthSavedWordsPendingOps',   // legacy saved-word queue
   'zthSpeechSettings',         // speech settings
@@ -66,7 +67,7 @@ const ASYNC_PREFIXES = [
 /** Remove all account-scoped local user data. */
 export async function wipeUserData(): Promise<void> {
   const started = Date.now();
-  await savedWordBackup.discard();
+  await Promise.all([savedWordBackup.discard(), srsBackup.discard()]);
 
   // Turn Offline Mode off FIRST so a crash mid-wipe can't leave the login
   // screen blocked by the network gate.
