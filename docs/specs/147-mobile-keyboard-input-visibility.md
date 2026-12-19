@@ -115,3 +115,12 @@ included in the retained iOS signing profiles. On the Pixel 5a the Play
 Store install and retained Android Debug APK have different signatures, so
 an in-place update is unavailable. Do not uninstall the Play Store app
 without approval; an uninstall removes local app data.
+
+### Android follow-up after the memory fix
+
+On the Pixel 5a in portrait, the PDF page field and Apply cleared the numeric
+keyboard (field bottom 1396 px, Apply bottom 1417 px, keyboard top 1480 px).
+One tap on Apply moved from page 1 to 2; the original page was restored.
+The device disconnected before the DeepSeek follow-up test. That Android
+check and the iPhone Mini check remain pending; no retained development build
+is signed for the Mini.
