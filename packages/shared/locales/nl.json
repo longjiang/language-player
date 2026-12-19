@@ -1642,6 +1642,8 @@
         "signup_analytics_hint": "Nieuwe accounts per dag sinds de overstap naar Supabase-authenticatie.",
         "signups_exclude_imported": "Geïmporteerde Directus-accounts zijn uitgesloten, dus \"Alle tijd\" begint bij de overstap naar Supabase.",
         "signups_timezone": "Dagen worden gegroepeerd op tijdzone {timezone}.",
+        "reader_result_preparing": "Voorbereiden…",
+        "reader_result_unavailable": "Kan niet worden geopend in de weblezer",
         "site_blocks_reading": "Deze site blokkeert automatisch lezen. Open de pagina in je browser.",
         "something_wrong": "Er is iets misgegaan",
         "sort_by": "Sorteren op: {sortBy}",

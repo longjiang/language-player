@@ -1642,6 +1642,8 @@
         "signup_analytics_hint": "บัญชีใหม่ที่สร้างขึ้นต่อวันนับตั้งแต่เปลี่ยนไปใช้การยืนยันตัวตน Supabase",
         "signups_exclude_imported": "บัญชี Directus ที่นำเข้าจะถูกตัดออก ดังนั้น \"ทั้งหมด\" จะเริ่มตั้งแต่เปลี่ยนไปใช้ Supabase",
         "signups_timezone": "วันที่ถูกจัดกลุ่มตามเขตเวลา {timezone}",
+        "reader_result_preparing": "กำลังเตรียม…",
+        "reader_result_unavailable": "เปิดในตัวอ่านเว็บไม่ได้",
         "site_blocks_reading": "เว็บไซต์นี้บล็อกการอ่านอัตโนมัติ เปิดหน้าในเบราว์เซอร์ของคุณ",
         "something_wrong": "เกิดข้อผิดพลาด",
         "sort_by": "เรียงตาม: {sortBy}",

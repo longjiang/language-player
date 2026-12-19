@@ -1624,6 +1624,8 @@
         "signup_analytics_hint": "自切換至 Supabase 驗證以來每天建立的新帳號數。",
         "signups_exclude_imported": "已排除匯入的 Directus 帳號，因此「全部時間」從切換至 Supabase 時開始。",
         "signups_timezone": "按 {timezone} 時區劃分日期。",
+        "reader_result_preparing": "準備中…",
+        "reader_result_unavailable": "無法在網頁閱讀器中開啟",
         "site_blocks_reading": "該網站禁止自動讀取，請在瀏覽器中開啟此頁面。",
         "something_wrong": "出了點問題",
         "sort_by": "排序方式：{sortBy}",

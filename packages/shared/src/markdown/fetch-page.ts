@@ -58,8 +58,9 @@ export class ReaderFetchError extends Error {
 
 /** Fetch a remote web page through the Flask `/proxy` endpoint.
  *  `apiBase` is the app's `PYTHON_API_URL`. */
-export async function fetchReaderPage(url: string, apiBase: string): Promise<ReaderPage> {
-  const res = await fetch(`${apiBase}/proxy?url=${encodeURIComponent(url)}&meta=1`);
+export async function fetchReaderPage(url: string, apiBase: string, signal?: AbortSignal): Promise<ReaderPage> {
+  const requestUrl = `${apiBase}/proxy?url=${encodeURIComponent(url)}&meta=1`;
+  const res = signal ? await fetch(requestUrl, { signal }) : await fetch(requestUrl);
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as
       | { reason?: unknown; status?: unknown }

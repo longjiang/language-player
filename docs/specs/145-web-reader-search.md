@@ -26,9 +26,24 @@ Chrome extension provides a popup dictionary on websites and syncs saved words.
    title, snippet, favicon and optional thumbnail. Missing images must leave
    readable cards. Treat returned text as plain text. Show distinct empty,
    sign-in and retryable error states. Ignore replies to superseded searches.
-4. Activating any part of a result opens its URL through the existing reader
-   pipeline (ADR-0052, SPEC-083). Only opened pages enter visited sites.
-   A failed page load leaves results available for another choice.
+4. Web and mobile keep result order and check the first three in parallel through
+   the existing reader pipeline (ADR-0052). Wait at most 1.2 seconds before
+   showing the list; a still-pending card is labeled Preparing… and cannot open
+   in the reader until its check settles. Its content pulses gently without
+   animating the label, and stays static when reduced motion is enabled. Check later cards only after 250 ms
+   in view, with at most three in-flight checks per search screen. Do not queue
+   cards the learner has scrolled past or check additional offscreen results.
+   Reuse recent outcomes by URL across repeat searches in the same app session:
+   confirmed outcomes for 15 minutes and inconclusive outcomes for 30 seconds
+   (without marking them blocked). Bound the cache and keep up to four small
+   prefetched readable pages in memory for immediate opening. Don't persist
+   prefetched articles to disk or store them as visited sites.
+   Confirmed blocked, missing or unreadable pages stay in place with the
+   reader action disabled, dimmed content, a localized Can't open in Web Reader
+   badge and an active Open in Browser action. A pass leaves the card
+   unchanged; network errors and timeouts are inconclusive, not blocked.
+   Only opened pages enter visited sites. Superseding the search discards old
+   checks; a failed page load still leaves the results available.
 5. Web and mobile use authenticated POST /reader/search with JSON fields
    `query` (1–300 characters) and `l2`. Return `results` containing
    `url`, `title`, `snippet`, `site`, optional `icon` and `thumbnail`.

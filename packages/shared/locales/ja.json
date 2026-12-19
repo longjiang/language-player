@@ -1642,6 +1642,8 @@
         "signup_analytics_hint": "Supabase 認証への切り替え以降に毎日作成された新規アカウント。",
         "signups_exclude_imported": "インポートされた Directus アカウントは除外されるため、「全期間」は Supabase への切り替え時点から始まります。",
         "signups_timezone": "日付は {timezone} のタイムゾーンで区切られます。",
+        "reader_result_preparing": "準備中…",
+        "reader_result_unavailable": "ウェブリーダーで開けません",
         "site_blocks_reading": "このサイトは自動読み取りをブロックしています。ブラウザでページを開いてください。",
         "something_wrong": "エラーが発生しました",
         "sort_by": "並べ替え: {sortBy}",

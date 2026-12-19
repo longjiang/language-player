@@ -22,4 +22,8 @@ caches and limits.
 
 Direct client calls would expose the provider secret. Fetching every result to
 extract images adds latency and visits pages the learner did not select. Use
-provider images when available and retain the existing reader proxy on tap.
+provider images when available. For availability (not image discovery), the
+clients may run the existing reader proxy for the leading three results and
+later results that stay in view, with bounded concurrency and a short initial
+display deadline (SPEC-145). Do not add a search-provider request or fetch every
+result eagerly.

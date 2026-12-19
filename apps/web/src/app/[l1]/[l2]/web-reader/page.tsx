@@ -7,7 +7,7 @@ import { useSettingsContext } from '@/providers/settings-provider';
 import { ReaderChromeProvider, useReaderChrome } from '@/providers/reader-chrome-provider';
 import { useT } from '@/hooks/use-t';
 import { md5 } from '@langplayer/utils';
-import { fetchReaderPage, readerPageMarkdown, readerErrorKey, extractTitle, PROMO_IDS, PLATFORM_LINKS, type ReaderNavigationItem } from '@langplayer/shared';
+import { fetchReaderPage, readerPageMarkdown, readerErrorKey, ReaderResultChecks, type ReaderAvailability, extractTitle, PROMO_IDS, PLATFORM_LINKS, type ReaderNavigationItem } from '@langplayer/shared';
 import { ReaderPanel } from '@/components/reader/reader-panel';
 import { VisitedSitesDialog, type VisitedSite } from '@/components/reader/visited-sites-dialog';
 import type { ReaderImageTarget } from '@/components/reader/reader-markdown-image';
@@ -230,6 +230,28 @@ export default function WebReaderPage() {
   }, [historyKey]);
 
   const [results, setResults] = useState<ReaderResult[] | null>(null);
+  const [availability, setAvailability] = useState<ReadonlyMap<string, ReaderAvailability>>(() => new Map());
+  const [resultChecks] = useState(() => new ReaderResultChecks(PYTHON_API_URL, setAvailability));
+  useEffect(() => () => resultChecks.reset(false), [resultChecks]);
+  const resultList = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (!results || readerActive || !resultList.current || typeof IntersectionObserver === 'undefined') return;
+    const visible = new Set<string>();
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        const url = (entry.target as HTMLElement).dataset.resultUrl;
+        if (!url) continue;
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.25) visible.add(url);
+        else visible.delete(url);
+      }
+      resultChecks.viewport([...visible]);
+    }, { threshold: 0.25 });
+    resultList.current.querySelectorAll('[data-result-url]').forEach(node => observer.observe(node));
+    return () => {
+      observer.disconnect();
+      resultChecks.viewport([]);
+    };
+  }, [readerActive, results, resultChecks]);
   const [searching, setSearching] = useState(false);
   const input = readerInput(queryText);
   const titleTexts = useMemo(() => {
@@ -301,6 +323,7 @@ export default function WebReaderPage() {
     }
     const seq = ++loadSeqRef.current;
     loadedUrlRef.current = targetUrl;
+    resultChecks.viewport([]);
     setUrl(targetUrl);
     setBlockedUrl(null);
     setSearching(false);
@@ -336,7 +359,7 @@ export default function WebReaderPage() {
       // The backend returns cleaned markdown (Trafilatura, or a hosted reader
       // fallback); an unreadable page throws instead of rendering a blank
       // reader (ADR-0052, ADR-0066).
-      const page = await fetchReaderPage(targetUrl, PYTHON_API_URL);
+      const page = resultChecks.page(targetUrl) ?? await fetchReaderPage(targetUrl, PYTHON_API_URL);
       if (seq !== loadSeqRef.current) return;
       const md = readerPageMarkdown(page, targetUrl);
       if (seq !== loadSeqRef.current) return;
@@ -403,7 +426,7 @@ export default function WebReaderPage() {
     } finally {
       if (seq === loadSeqRef.current) setLoading(false);
     }
-  }, [pathname, t, updateHistory]);
+  }, [pathname, t, updateHistory, resultChecks]);
 
   const loadPageRef = useRef(loadPage);
   loadPageRef.current = loadPage;
@@ -488,12 +511,13 @@ export default function WebReaderPage() {
   useEffect(() => {
     if (previousLanguage.current === l2.code) return;
     previousLanguage.current = l2.code;
+    resultChecks.reset();
     setResults(null);
     setQueryText('');
     setSearching(false);
     loadSeqRef.current++;
     setLoading(false);
-  }, [l2.code]);
+  }, [l2.code, resultChecks]);
 
   const handleClearRecentSearches = useCallback(() => {
     saveRecentSearches(recentKey, []);
@@ -570,10 +594,14 @@ export default function WebReaderPage() {
   function editInput(value: string) {
     setQueryText(value);
     if (searching) {
+      resultChecks.reset();
       loadSeqRef.current++;
       setSearching(false);
     }
-    if (!value.trim()) setResults(null);
+    if (!value.trim()) {
+      resultChecks.reset();
+      setResults(null);
+    }
     setError(null);
   }
 
@@ -587,6 +615,7 @@ export default function WebReaderPage() {
       return;
     }
     const seq = ++loadSeqRef.current;
+    resultChecks.reset();
     setSearching(true);
     setError(null);
     setResults(null);
@@ -604,6 +633,10 @@ export default function WebReaderPage() {
     }
     const response = await searchReader(authenticatedFetch, PYTHON_API_URL, parsed.query, l2.code);
     if (seq !== loadSeqRef.current) return;
+    if (!('error' in response)) {
+      await resultChecks.preflight(response.results.map(item => item.url));
+      if (seq !== loadSeqRef.current) return;
+    }
     setSearching(false);
     if ('error' in response) {
       setError(t(response.error));
@@ -854,17 +887,20 @@ export default function WebReaderPage() {
             {!results.length ? (
               <p className="py-8 text-center text-muted-foreground">{t('msg.no_results')}</p>
             ) : (
-              <ul className="space-y-3">
+              <ul ref={resultList} className="space-y-3">
                 {results.map(item => {
                   const alreadyVisited = visitedSites.some(site => site.url === item.url);
+                  const state = availability.get(item.url);
+                  const failed = state === 'unavailable';
+                  const checking = state === 'checking';
                   return (
-                    <li key={item.url}>
+                    <li key={item.url} data-result-url={item.url} className={failed || checking ? 'rounded-xl border border-border bg-card' : undefined}>
                       <button
                         type="button"
-                        onClick={() => void handleLoad(item.url)}
-                        className={`flex w-full items-center gap-4 rounded-xl border border-border bg-card p-4 text-start transition-colors hover:border-primary/50 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-primary ${
-                          alreadyVisited ? 'opacity-60' : ''
-                        }`}
+                        disabled={failed || checking}
+                        onClick={() => { if (!failed && !checking) void handleLoad(item.url); }}
+                        className={`flex w-full items-center gap-4 rounded-xl p-4 text-start transition-colors focus-visible:ring-2 focus-visible:ring-primary ${failed || checking
+                          ? 'cursor-default' : 'border border-border bg-card hover:border-primary/50 hover:bg-muted/50'} ${failed || alreadyVisited ? 'opacity-60' : ''} ${checking ? 'motion-safe:animate-pulse' : ''}`}
                       >
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -888,6 +924,18 @@ export default function WebReaderPage() {
                           className="size-20 shrink-0 rounded-lg object-cover sm:h-24 sm:w-32" />
                       )}
                       </button>
+                      {(failed || checking) && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-3 text-xs">
+                          <span className="rounded bg-muted px-2 py-1 text-muted-foreground">
+                            {t(failed ? 'msg.reader_result_unavailable' : 'msg.reader_result_preparing')}
+                          </span>
+                          {failed && (
+                            <a href={item.url} target="_blank" rel="noopener noreferrer" className="rounded-md border border-border px-2.5 py-1.5 font-medium text-foreground hover:bg-muted">
+                              {t('action.open_in_browser')}
+                            </a>
+                          )}
+                        </div>
+                      )}
                     </li>
                   );
                 })}

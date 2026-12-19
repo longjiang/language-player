@@ -1642,6 +1642,8 @@
         "signup_analytics_hint": "Nouveaux comptes créés par jour depuis le passage à l’authentification Supabase.",
         "signups_exclude_imported": "Les comptes Directus importés sont exclus, donc « Depuis le début » commence au passage à Supabase.",
         "signups_timezone": "Les jours sont regroupés selon le fuseau horaire {timezone}.",
+        "reader_result_preparing": "Préparation…",
+        "reader_result_unavailable": "Impossible d’ouvrir dans le lecteur web",
         "site_blocks_reading": "Ce site bloque la lecture automatique. Ouvrez la page dans votre navigateur.",
         "something_wrong": "Quelque chose s'est mal passé",
         "sort_by": "Trier par : {sortBy}",

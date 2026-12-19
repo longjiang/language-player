@@ -1642,6 +1642,8 @@
         "signup_analytics_hint": "Supabase kimlik doğrulamasına geçişten bu yana günlük oluşturulan yeni hesaplar.",
         "signups_exclude_imported": "İçe aktarılan Directus hesapları hariç tutulur; bu nedenle \"Tüm zamanlar\" Supabase’e geçişle başlar.",
         "signups_timezone": "Günler {timezone} saat dilimine göre gruplanır.",
+        "reader_result_preparing": "Hazırlanıyor…",
+        "reader_result_unavailable": "Web Okuyucu’da açılamıyor",
         "site_blocks_reading": "Bu site otomatik okumayı engelliyor. Sayfayı tarayıcınızda açın.",
         "something_wrong": "Bir şeyler yanlış gitti",
         "sort_by": "Şuna göre sırala: {sortBy}",

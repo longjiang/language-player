@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
-  View, Text, ScrollView, ActivityIndicator, Image, Linking, Animated, Modal, useWindowDimensions, TextInput,
+  View, Text, ScrollView, ActivityIndicator, Image, Linking, Animated, Modal, useWindowDimensions, TextInput, AccessibilityInfo, Easing,
 } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { Button, buttonTextClass } from '@/components/ui/button';
@@ -17,7 +17,7 @@ import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { readerInput, searchReader, type ReaderResult } from '@langplayer/shared';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { extractTitle } from '@/lib/html-to-markdown';
-import { fetchReaderPage, readerPageMarkdown, readerErrorKey, getAppsSrcUrl, type ReaderNavigationItem } from '@langplayer/shared';
+import { fetchReaderPage, readerPageMarkdown, readerErrorKey, ReaderResultChecks, type ReaderAvailability, getAppsSrcUrl, type ReaderNavigationItem } from '@langplayer/shared';
 import { PaginatedReader } from '@/components/reader/PaginatedReader';
 import { ReaderAskAiSheet } from '@/components/reader/ReaderAskAiSheet';
 import { READER_ASK_AI_TEXT_PRESETS, translateTexts, type ReaderAiContent } from '@langplayer/utils';
@@ -170,10 +170,66 @@ export default function WebReaderScreen() {
   });
 
   const requestSeq = useRef(0);
+  const readerActive = Boolean(text) || loading;
   const [results, setResults] = useState<ReaderResult[] | null>(null);
+  const [availability, setAvailability] = useState<ReadonlyMap<string, ReaderAvailability>>(() => new Map());
+  const [resultChecks] = useState(() => new ReaderResultChecks(PYTHON_API_URL, setAvailability));
+  const preparingVisible = !readerActive && (results?.some(item => availability.get(item.url) === 'checking') ?? false);
+  const preparingOpacity = useRef(new Animated.Value(1)).current;
+  const [reduceMotion, setReduceMotion] = useState(true);
+  useEffect(() => {
+    let active = true;
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
+    void AccessibilityInfo.isReduceMotionEnabled().then(value => {
+      if (active) setReduceMotion(value);
+    }).catch(() => { /* keep motion off if preference is unavailable */ });
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, []);
+  useEffect(() => {
+    if (!preparingVisible || reduceMotion) return;
+    const tween = (toValue: number) => Animated.timing(preparingOpacity, {
+      toValue, duration: 1100, easing: Easing.inOut(Easing.ease), useNativeDriver: true,
+      isInteraction: false,
+    });
+    const animation = Animated.loop(Animated.sequence([tween(0.58), tween(1)]));
+    animation.start();
+    return () => {
+      animation.stop();
+      preparingOpacity.setValue(1);
+    };
+  }, [preparingVisible, reduceMotion, preparingOpacity]);
+  useEffect(() => () => resultChecks.reset(false), [resultChecks]);
+  const resultLayouts = useRef(new Map<string, { y: number; height: number }>());
+  const resultGroupY = useRef(0);
+  const resultScroll = useRef({ y: 0, height: 0 });
+  const reportVisibleResults = useCallback(() => {
+    const { y, height } = resultScroll.current;
+    const visible: string[] = [];
+    if (height > 0) {
+      for (const [url, layout] of resultLayouts.current) {
+        const top = resultGroupY.current + layout.y;
+        const overlap = Math.min(y + height, top + layout.height) - Math.max(y, top);
+        if (layout.height > 0 && overlap >= layout.height * 0.25) visible.push(url);
+      }
+    }
+    resultChecks.viewport(visible);
+  }, [resultChecks]);
+  const resetResultLayouts = useCallback(() => {
+    resultLayouts.current.clear();
+    resultGroupY.current = 0;
+    resultScroll.current.y = 0;
+  }, []);
+  useEffect(() => {
+    if (readerActive || results === null) {
+      resetResultLayouts();
+      resultChecks.viewport([]);
+    }
+  }, [readerActive, results, resetResultLayouts, resultChecks]);
   const [searching, setSearching] = useState(false);
   const input = readerInput(queryText);
-  const readerActive = Boolean(text) || loading;
   const titleTexts = useMemo(() => {
     const titles = new Set<string>();
     for (const site of visitedSites) if (site.title) titles.add(site.title);
@@ -252,13 +308,14 @@ export default function WebReaderScreen() {
   useEffect(() => {
     if (previousLanguage.current === l2Lang.code) return;
     previousLanguage.current = l2Lang.code;
+    resultChecks.reset();
     setResults(null);
     setQueryText('');
     setSearching(false);
     setNavigation([]);
     requestSeq.current++;
     setLoading(false);
-  }, [l2Lang.code]);
+  }, [l2Lang.code, resultChecks]);
 
   const handleLoad = useCallback(async (loadUrl?: string) => {
     const targetUrl = loadUrl || url || queryText;
@@ -269,6 +326,7 @@ export default function WebReaderScreen() {
     // Per-phase timing so a slow load can be attributed: proxy fetch →
     // HTML→markdown → parse → first page (the reader logs its own phases).
     const t0 = Date.now();
+    resultChecks.viewport([]);
     setUrl(targetUrl);
     setBlockedUrl(null);
     setChromeVisible(false);
@@ -280,7 +338,7 @@ export default function WebReaderScreen() {
       // The backend returns cleaned markdown (Trafilatura or a hosted reader
       // fallback); an unreadable page throws instead of showing a blank reader
       // (ADR-0052, ADR-0066).
-      const page = await fetchReaderPage(targetUrl, PYTHON_API_URL);
+      const page = resultChecks.page(targetUrl) ?? await fetchReaderPage(targetUrl, PYTHON_API_URL);
       if (seq !== requestSeq.current) return;
       setNavigation(page.navigation ?? []);
       const tFetch = Date.now();
@@ -326,7 +384,7 @@ export default function WebReaderScreen() {
     } finally {
       if (seq === requestSeq.current) setLoading(false);
     }
-  }, [url, t, language, showHistory]);
+  }, [url, t, language, showHistory, resultChecks]);
 
   // Deep links can pass ?url=... (SPEC-069) — load it on mount.
   useEffect(() => {
@@ -388,10 +446,14 @@ export default function WebReaderScreen() {
   function editInput(value: string) {
     setQueryText(value);
     if (searching) {
+      resultChecks.reset();
       requestSeq.current++;
       setSearching(false);
     }
-    if (!value.trim()) setResults(null);
+    if (!value.trim()) {
+      resultChecks.reset();
+      setResults(null);
+    }
     setError(null);
   }
 
@@ -405,6 +467,8 @@ export default function WebReaderScreen() {
       return;
     }
     const seq = ++requestSeq.current;
+    resultChecks.reset();
+    resetResultLayouts();
     setSearching(true);
     setError(null);
     setResults(null);
@@ -413,6 +477,10 @@ export default function WebReaderScreen() {
     setInitialAnchor(null);
     const response = await searchReader(authenticatedFetch, PYTHON_API_URL, parsed.query, l2Lang.code);
     if (seq !== requestSeq.current) return;
+    if (!('error' in response)) {
+      await resultChecks.preflight(response.results.map(item => item.url));
+      if (seq !== requestSeq.current) return;
+    }
     setSearching(false);
     if ('error' in response) {
       setError(t(response.error));
@@ -756,7 +824,19 @@ export default function WebReaderScreen() {
           </View>
         )}
 
-        <ScrollView className="flex-1" keyboardShouldPersistTaps="handled">
+        <ScrollView
+          className="flex-1"
+          keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={100}
+          onLayout={event => {
+            resultScroll.current.height = event.nativeEvent.layout.height;
+            reportVisibleResults();
+          }}
+          onScroll={event => {
+            resultScroll.current = { y: event.nativeEvent.contentOffset.y, height: event.nativeEvent.layoutMeasurement.height };
+            reportVisibleResults();
+          }}
+        >
           <View className="px-4 pb-6">
             <View className="rounded-xl border border-border bg-card p-4">
               <Text className="text-sm leading-6 text-muted-foreground">
@@ -776,17 +856,34 @@ export default function WebReaderScreen() {
             {searching ? (
               <ActivityIndicator className="my-8" color={ICON_MUTED} />
             ) : results !== null ? (
-              <View className="mt-4">
+              <View className="mt-4" onLayout={event => {
+                resultGroupY.current = event.nativeEvent.layout.y;
+                reportVisibleResults();
+              }}>
                 {!results.length ? (
                   <Text className="py-8 text-center text-muted-foreground">{t('msg.no_results')}</Text>
                 ) : results.map(item => {
                   const alreadyVisited = visitedSites.some(site => site.url === item.url);
+                  const state = availability.get(item.url);
+                  const failed = state === 'unavailable';
+                  const checking = state === 'checking';
                   return (
-                    <Pressable
+                    <View
                       key={item.url}
+                      className="mb-3 rounded-xl border border-border bg-card"
+                      onLayout={event => {
+                        const { y, height } = event.nativeEvent.layout;
+                        resultLayouts.current.set(item.url, { y, height });
+                        reportVisibleResults();
+                      }}
+                    >
+                    <Animated.View style={checking && !reduceMotion ? { opacity: preparingOpacity } : undefined}>
+                    <Pressable
                       accessibilityRole="button"
-                      onPress={() => void handleLoad(item.url)}
-                      className={`mb-3 flex-row items-center gap-3 rounded-xl border border-border bg-card p-4 active:bg-muted ${alreadyVisited ? 'opacity-60' : ''}`}
+                      accessibilityState={{ disabled: failed || checking }}
+                      disabled={failed || checking}
+                      onPress={() => { if (!failed && !checking) void handleLoad(item.url); }}
+                      className={`flex-row items-center gap-3 rounded-xl p-4 ${failed || checking ? '' : 'active:bg-muted'} ${failed || alreadyVisited ? 'opacity-60' : ''}`}
                     >
                       <View className="flex-1">
                         <View className="flex-row items-center gap-2">
@@ -803,6 +900,26 @@ export default function WebReaderScreen() {
                       </View>
                       {!!item.thumbnail && <ResultImage uri={item.thumbnail} thumbnail />}
                     </Pressable>
+                    </Animated.View>
+                    {(failed || checking) && (
+                      <View className="flex-row flex-wrap items-center justify-between gap-2 px-4 pb-3">
+                        <Text className="rounded bg-muted px-2 py-1 text-xs text-muted-foreground">
+                          {t(failed ? 'msg.reader_result_unavailable' : 'msg.reader_result_preparing')}
+                        </Text>
+                        {failed && (
+                          <Pressable
+                            accessibilityRole="link"
+                            className="rounded-md border border-border px-3 py-2"
+                            onPress={() => void Linking.openURL(item.url).catch((cause) => {
+                              log('[LP Mobile] Web Reader could not open result in browser', cause);
+                            })}
+                          >
+                            <Text className="text-xs font-medium text-foreground">{t('action.open_in_browser')}</Text>
+                          </Pressable>
+                        )}
+                      </View>
+                    )}
+                    </View>
                   );
                 })}
               </View>
