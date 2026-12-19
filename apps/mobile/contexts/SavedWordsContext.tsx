@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { useAuth } from './AuthContext';
 import { useSavedWordApi } from '@langplayer/api-client';
@@ -13,12 +14,11 @@ import {
 } from '@langplayer/shared';
 import { log, logwarn, syncLogger } from '@/lib/logger';
 import { enqueueSyncOp, subscribeEntity } from '@/lib/sync-engine';
-import { getEntityCache, listOutbox } from '@/lib/sync-db';
+import { getEntityCacheRow, listOutbox } from '@/lib/sync-db';
 import { getOfflineEntryById } from '@/lib/dictionary-db';
 import { setCachedEntryById } from '@/lib/dictionary-cache';
 import { isOfflineModeEnabled } from '@/lib/offline-mode';
-
-const STORAGE_KEY = 'zthSavedWords';
+import { savedWordBackup, SAVED_WORDS_KEY as STORAGE_KEY } from '@/lib/saved-word-backup';
 const LEGACY_PENDING_OPS_KEY = 'zthSavedWordsPendingOps';
 
 export interface SavedWordMeta {
@@ -105,6 +105,26 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
   const [cloudHydrated, setCloudHydrated] = useState(false);
   const hydratedUserId = useRef<string | null>(null);
   const prevUserIdRef = useRef<string | null | undefined>(undefined);
+  const lastQueuedSnapshot = useRef<SavedWordsStore>(savedWords);
+
+  // Keep full-library JSON serialization out of React state updates.
+  useEffect(() => {
+    if (!loaded || loading || !user || prevUserIdRef.current !== user.id ||
+        savedWords === lastQueuedSnapshot.current) return;
+    lastQueuedSnapshot.current = savedWords;
+    savedWordBackup.schedule(savedWords);
+  }, [loaded, loading, savedWords, user]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') void savedWordBackup.flush();
+    });
+    return () => {
+      subscription.remove();
+      void savedWordBackup.flush();
+    };
+  }, []);
+
 
   // Load from SecureStore on mount
   useEffect(() => {
@@ -114,7 +134,10 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
         const raw = await SecureStore.getItemAsync(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw) as SavedWordsStore;
-          if (!cancelled) setSavedWords(parsed);
+          if (!cancelled) {
+            lastQueuedSnapshot.current = parsed;
+            setSavedWords(parsed);
+          }
         }
         // Migrate the pre-Phase-2 pending-op queue into the durable outbox.
         const legacyRaw = await SecureStore.getItemAsync(LEGACY_PENDING_OPS_KEY);
@@ -198,7 +221,6 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
         const local = storeToLocal(res.words ?? {});
         setSavedWords(local);
-        SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(local)).catch(() => {});
       } catch (err) {
         syncLogger.logwarn('[SavedWordsContext] Hydration failed:', err);
       } finally {
@@ -208,44 +230,36 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
     return () => { cancelled = true; };
   }, [user, loaded, fetchSavedWordRows]);
 
-  // Pull-merge bridge: when the engine applies remote saved-word changes,
-  // rebuild the local store from entity_cache (tombstones remove rows).
+  // Sync reports the exact changed key. Avoid scanning the entire SQLite
+  // cache and rebuilding every reader paragraph for our own echoed saves.
   useEffect(() => {
-    const applyCache = async () => {
+    if (!user?.id) return;
+    let active = true;
+    const unsub = subscribeEntity('saved_word', async (entityId) => {
       try {
-        const rows = await getEntityCache('saved_word');
-        setSavedWords((prev) => {
-          const next: SavedWordsStore = { ...prev };
-          for (const row of rows) {
-            const payload = JSON.parse(row.payload) as {
-              l2?: string;
-              wordId?: string;
-              word?: SavedLexicalItemRecord;
-            };
-            if (!payload.l2) continue;
-            const l2 = payload.l2;
-            if (row.deleted_at != null) {
-              next[l2] = (next[l2] ?? []).filter((w) => w.id !== payload.wordId);
-              continue;
-            }
-            if (!payload.word) continue;
-            const list = next[l2] ?? [];
-            if (!list.some((w) => w.id === payload.word!.id)) {
-              next[l2] = [...list, toLocalMeta(payload.word)];
-            }
-          }
-          SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
-          return next;
+        const row = await getEntityCacheRow('saved_word', entityId);
+        if (!row || !active) return;
+        const separator = entityId.indexOf('::');
+        if (separator <= 0) return;
+        const l2 = entityId.slice(0, separator);
+        const id = entityId.slice(separator + 2);
+        const word: SavedLexicalItemRecord | undefined = row.deleted_at == null
+          ? JSON.parse(row.payload).word : undefined;
+        if (row.deleted_at == null && word?.id !== id) return;
+        setSavedWords(prev => {
+          const list = prev[l2] ?? [];
+          const exists = list.some(item => item.id === id);
+          if (!!word === exists) return prev;
+          return { ...prev, [l2]: word
+            ? [...list, toLocalMeta(word)]
+            : list.filter(item => item.id !== id) };
         });
       } catch (e) {
         syncLogger.logwarn('[SavedWordsContext] pull merge failed:', e);
       }
-    };
-    const unsub = subscribeEntity('saved_word', () => {
-      void applyCache();
     });
-    return unsub;
-  }, []);
+    return () => { active = false; unsub(); };
+  }, [user?.id]);
 
   const queueRowOp = useCallback(async (op: {
     type: 'put' | 'delete';
@@ -282,7 +296,6 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
       const langWords = prev[l2Code] ?? [];
       if (langWords.some((w) => w.id === meta.id)) return prev;
       const next = { ...prev, [l2Code]: [...langWords, saved] };
-      SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(next));
       return next;
     });
     return queueRowOp({ type: 'put', l2: l2Code, wordId: meta.id, word: toServerRecord(saved), updatedAt: Date.now() });
@@ -294,7 +307,6 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
     log('[SavedWords] remove start', { l2Code, wordId });
     setSavedWords((prev) => {
       const next = { ...prev, [l2Code]: (prev[l2Code] ?? []).filter((w) => w.id !== wordId) };
-      SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(next));
       return next;
     });
     return queueRowOp({ type: 'delete', l2: l2Code, wordId, updatedAt: Date.now() });
@@ -308,7 +320,6 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
     const current = savedWords[l2Code] ?? [];
     setSavedWords((prev) => {
       const next = { ...prev, [l2Code]: [] };
-      SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(next));
       return next;
     });
     for (const w of current) {
@@ -394,7 +405,6 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
               }
             : w,
         );
-        SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(updated));
         return updated;
       });
     };

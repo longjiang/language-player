@@ -30,7 +30,7 @@ import { TOKENIZER_CONFIG, type DictionaryEntry } from '@langplayer/shared';
 import { baseCode, DEFAULT_AI_FOLLOW_UPS, popupLemmas, mergePopupEntryGroups } from '@langplayer/utils';
 import { useRouter } from 'expo-router';
 import { useDictionaryContext } from '@/contexts/DictionaryContext';
-import { useSyncStatus } from '@/contexts/SyncStatusContext';
+import { useEffectiveOffline } from '@/contexts/SyncStatusContext';
 import { useT } from '@/hooks/use-t';
 import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { useResponsive } from '@/hooks/use-responsive';
@@ -283,7 +283,7 @@ export function DictionaryPopup({
   const glyphLang = useGlyphLang(l2Lang.code);
   const dict = useDictionary();
   const t = useT();
-  const { status } = useSyncStatus();
+  const effectiveOffline = useEffectiveOffline();
   // `useDictionary()` and `useT()` return fresh objects/functions on every
   // render. Holding them in refs keeps the lookup effect stable so state
   // changes don't cancel and restart the dictionary fetch on every render.
@@ -820,7 +820,7 @@ export function DictionaryPopup({
                 ) : null}
 
                 {/* AI + image sections need the network — hide while offline. */}
-                {!status.effectiveOffline && (
+                {!effectiveOffline && (
                   <>
                     {/* AI Explanation — the popup's primary action, matching
                         web + Classic. */}
@@ -839,7 +839,7 @@ export function DictionaryPopup({
                     one row; the expanded context block and the external-search
                     panel each break out as their own full-width row beneath
                     the row. */}
-                {(context || !status.effectiveOffline) && (
+                {(context || !effectiveOffline) && (
                   context ? (
                     <>
                       <ContextSentenceSection
@@ -847,7 +847,7 @@ export function DictionaryPopup({
                         l2Code={l2}
                         l1Code={baseCode(l1Lang.code)}
                         trailingButton={
-                          !status.effectiveOffline ? (
+                          !effectiveOffline ? (
                             <ExternalSearchToggle
                               open={externalOpen}
                               onToggle={() => setExternalOpen((o) => !o)}
@@ -856,7 +856,7 @@ export function DictionaryPopup({
                           ) : null
                         }
                       />
-                      {externalOpen && !status.effectiveOffline && (
+                      {externalOpen && !effectiveOffline && (
                         <ExternalSearchPanel term={word} l1LangCode={l1Lang.code} l2LangCode={l2Lang.code} l2Name={l2Lang.name} />
                       )}
                     </>
@@ -869,7 +869,7 @@ export function DictionaryPopup({
                           t={t}
                         />
                       </View>
-                      {externalOpen && !status.effectiveOffline && (
+                      {externalOpen && !effectiveOffline && (
                         <ExternalSearchPanel term={word} l1LangCode={l1Lang.code} l2LangCode={l2Lang.code} l2Name={l2Lang.name} />
                       )}
                     </>

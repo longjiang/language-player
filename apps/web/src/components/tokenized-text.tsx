@@ -315,7 +315,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
   // selection, format mapping) operates on the clean text.
   const text = inlineContext.cleanText;
   const { savedWords } = useSavedWordsContext();
-  const { matchToken, savedPhraseCandidates } = getSavedFormIndex(savedWords[l2Code]);
+  const { matchToken, phrasesIn } = getSavedFormIndex(savedWords[l2Code]);
   // SPEC-080: tag L2 content with a glyph-safe `lang` and its matching `dir`
   // so CJK renders with the correct regional glyph variants.
   const glyphLang = useGlyphLang(l2Code);
@@ -454,6 +454,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
   // Saved phrase candidates — every saved form (head + inflections) that could
   // span multiple tokens. The merge below collapses exact token-boundary
   // matches into one atomic token so multi-token phrases highlight as saved.
+  const savedPhraseCandidates = useMemo(() => phrasesIn(text), [phrasesIn, text]);
   const highlightKanaForms = useHighlightKanaForms(highlightForm, highlightForms, l2Code, cacheVersion);
 
   // Tokens with saved multi-token phrases merged into single atomic tokens

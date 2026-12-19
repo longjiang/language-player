@@ -44,7 +44,7 @@ import { logPhoneticsSummary, logRubyRenderPath, logRenderedTokens, scheduleTree
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useSettingsContext } from '@/contexts/SettingsContext';
 import { RareGlyphText } from '@/components/RareGlyphText';
-import { useSyncStatus } from '@/contexts/SyncStatusContext';
+import { useEffectiveOffline } from '@/contexts/SyncStatusContext';
 import { useSpeech } from '@/hooks/use-speech';
 import { useSavedWords } from '@/hooks/use-saved-words';
 import { useOfflineDictionaryAvailable } from '@/hooks/use-offline-dictionary';
@@ -339,11 +339,11 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
   const lastTextRef = useRef(text);
   const tokenCacheRef = useRef(tokenCache); // stable access without deps churn
   tokenCacheRef.current = tokenCache;
-  const { status } = useSyncStatus();
+  const effectiveOffline = useEffectiveOffline();
   const dictAvailable = useOfflineDictionaryAvailable(l2Code);
   // Offline + no downloaded dictionary: words can't be interactive. Render
   // plain text immediately (no pulsing tokenization) and explain on tap.
-  const offlineNoDict = status.effectiveOffline && dictAvailable === false;
+  const offlineNoDict = effectiveOffline && dictAvailable === false;
 
   // Warm the per-language SQLite handle (including its one-time schema
   // migration) as early as possible — on mount and again once availability
@@ -416,7 +416,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
   const phoneticsConditions = phonetics.conditions;
   const userLevel = useProgressLevel(l2Code);
   const { savedWords } = useSavedWords();
-  const { matchToken, savedPhraseCandidates } = getSavedFormIndex(savedWords[l2Code]);
+  const { matchToken, phrasesIn } = getSavedFormIndex(savedWords[l2Code]);
 
   // ── Chinese script conversion (Phase 3: SPEC-019) ──
   const isChinese = baseCode(l2Code) === 'zh';
@@ -664,6 +664,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
   // collapses exact token-boundary matches into one atomic token so
   // multi-token phrases (e.g. "got even with me" saved under "to get even
   // with someone") highlight as saved in the review context.
+  const savedPhraseCandidates = useMemo(() => phrasesIn(text), [phrasesIn, text]);
   const highlightKanaForms = useHighlightKanaForms(highlightTerms, l2Code, cacheVersion);
   const effectiveHighlightTerms = useEffectiveHighlightTerms(highlightTerms, highlightKanaForms);
 

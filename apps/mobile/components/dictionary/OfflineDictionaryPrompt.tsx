@@ -7,7 +7,7 @@ import { Button, buttonTextClass } from '@/components/ui/button';
 import { useT } from '@/hooks/use-t';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useDictionaryContext } from '@/contexts/DictionaryContext';
-import { useSyncStatus } from '@/contexts/SyncStatusContext';
+import { useEffectiveOffline } from '@/contexts/SyncStatusContext';
 import { log } from '@/lib/logger';
 
 /**
@@ -46,7 +46,7 @@ export function OfflineDictionaryPrompt() {
   const pathname = usePathname();
   const { l2Lang } = useLanguage();
   const { isOfflineAvailable, startDownload, getDownloadState } = useDictionaryContext();
-  const { status } = useSyncStatus();
+  const effectiveOffline = useEffectiveOffline();
   const [open, setOpen] = useState(false);
   /** An L2 the learner switched to whose offline dictionary is undecided. */
   const [pendingL2, setPendingL2] = useState<string | null>(null);
@@ -77,7 +77,7 @@ export function OfflineDictionaryPrompt() {
       setPendingL2(null);
       return;
     }
-    if (status.effectiveOffline) {
+    if (effectiveOffline) {
       log(`[Dict] offline dictionary check for ${pendingL2} is waiting for a connection`);
       return;
     }
@@ -100,7 +100,7 @@ export function OfflineDictionaryPrompt() {
     return () => {
       cancelled = true;
     };
-  }, [pendingL2, l2Lang.code, status.effectiveOffline, isOfflineAvailable, getDownloadState]);
+  }, [pendingL2, l2Lang.code, effectiveOffline, isOfflineAvailable, getDownloadState]);
 
   const handleDownload = useCallback(() => {
     setOpen(false);

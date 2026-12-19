@@ -11,7 +11,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useDictionary } from '@langplayer/api-client';
 import { useT } from '@/hooks/use-t';
 import { useAuth } from '@/contexts/AuthContext';
-import { useSyncStatus } from '@/contexts/SyncStatusContext';
+import { useEffectiveOffline } from '@/contexts/SyncStatusContext';
 import type { DictionaryEntry, DictMeta } from '@langplayer/shared';
 import { bootLogger } from '@/lib/logger';
 import { isOfflineModeError } from '@/lib/offline-mode';
@@ -156,7 +156,7 @@ export function DictionaryProvider({ children }: { children: ReactNode }) {
   tRef.current = t;
   const { l1Lang, l2Lang } = useLanguage();
   const { user } = useAuth();
-  const { status } = useSyncStatus();
+  const effectiveOffline = useEffectiveOffline();
   const dict = useDictionary();
   const l2Code = l2Lang.code;
 
@@ -274,7 +274,7 @@ export function DictionaryProvider({ children }: { children: ReactNode }) {
 
     // Offline without a downloaded dictionary: lookups can't work — show a
     // clear message instead of the network-blocked error.
-    if (status.effectiveOffline && dictAvailable === false) {
+    if (effectiveOffline && dictAvailable === false) {
       setQuery(trimmed);
       setSearchedText(trimmed);
       setMessage(tRef.current('msg.offline_dictionary_required'));
@@ -346,7 +346,7 @@ export function DictionaryProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [dict, l2Code, l1Lang.code, status.effectiveOffline, dictAvailable]);
+  }, [dict, l2Code, l1Lang.code, effectiveOffline, dictAvailable]);
 
   const clearSearch = useCallback(() => {
     setQuery('');
@@ -414,7 +414,7 @@ export function DictionaryProvider({ children }: { children: ReactNode }) {
   /** Refresh the sidecar when the server advertises a newer version. */
   const refreshBandSidecarIfStale = useCallback(async (l2: string): Promise<void> => {
     try {
-      if (status.effectiveOffline) return;
+      if (effectiveOffline) return;
       if (bandRefreshInFlight.current) return;
       const last = bandRefreshRef.current;
       if (last && last.l2 === l2 && Date.now() - last.at < 60_000) return;
@@ -433,7 +433,7 @@ export function DictionaryProvider({ children }: { children: ReactNode }) {
     } finally {
       bandRefreshInFlight.current = false;
     }
-  }, [status.effectiveOffline, updateBandData]);
+  }, [effectiveOffline, updateBandData]);
 
   // Auto-refresh on L2 activation and when the app returns to the foreground
   // (SPEC-137 P3). HEAD check only; the body is fetched only when stale.

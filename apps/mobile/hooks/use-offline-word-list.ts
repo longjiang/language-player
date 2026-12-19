@@ -13,7 +13,7 @@ import {
   isHskWordListL2,
   supportsWordList,
 } from '@langplayer/shared';
-import { useSyncStatus } from '@/contexts/SyncStatusContext';
+import { useEffectiveOffline } from '@/contexts/SyncStatusContext';
 import { useDictionaryContext } from '@/contexts/DictionaryContext';
 import { getBandSidecarMeta } from '@/lib/band-sidecar';
 
@@ -24,12 +24,12 @@ export type OfflineWordListState =
   | 'requires-connection';
 
 export function useOfflineWordListState(l2: string): OfflineWordListState {
-  const { status } = useSyncStatus();
+  const effectiveOffline = useEffectiveOffline();
   const { downloadStatesVersion } = useDictionaryContext();
   const [state, setState] = useState<OfflineWordListState>('online');
 
   useEffect(() => {
-    if (!status.effectiveOffline) {
+    if (!effectiveOffline) {
       setState('online');
       return;
     }
@@ -57,7 +57,7 @@ export function useOfflineWordListState(l2: string): OfflineWordListState {
       cancelled = true;
     };
     // downloadStatesVersion re-checks after a sidecar install (SPEC-137).
-  }, [l2, status.effectiveOffline, downloadStatesVersion]);
+  }, [l2, effectiveOffline, downloadStatesVersion]);
 
   return state;
 }

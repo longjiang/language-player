@@ -43,3 +43,11 @@ it('matches synced Spanish records by all candidate IDs and ignores generated fa
   expect(matchToken(plaza)).toBe(plazo);
   expect(matchToken({ text: 'relojes', lemmas: [] }, lookup)).toBe(reloj);
 });
+
+it('filters shared phrase candidates by paragraph without changing entry matching', () => {
+  const index = createSavedFormIndex<{ forms: string[] }>(() => 1);
+  const { phrasesIn, matchToken } = index([{ forms: [' Ir ', 'Ir a', 'ir a casa', '家賃滞納', 'a', 'otra'] }]);
+  expect(phrasesIn('IR A CASA, ir a casa')).toEqual(['ir', 'ir a', 'ir a casa']);
+  expect(phrasesIn('家賃滞納')).toEqual(['家賃滞納']);
+  expect(matchToken({ text: 'a', lemmas: [] })).toBeTruthy();
+});

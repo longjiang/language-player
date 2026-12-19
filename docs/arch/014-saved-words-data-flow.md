@@ -226,6 +226,16 @@ saveWord(l2Code, {
 });
 ```
 
+#### Save latency and reader updates
+
+Mobile writes each mutation to the SQLite outbox and entity cache immediately.
+A pull notification reads only its changed row and preserves the state reference for echoes.
+The SecureStore snapshot is a coalesced backup. Flush it on backgrounding and discard
+pending backups before logout wipes account data. The reader and dictionary subscribe
+only to effective offline changes, independently of sync progress. Both readers share
+a phrase index per vocabulary snapshot and only pass phrases present in a paragraph
+to the tokenizer. Keep dictionary-ID matching independent of phrase filtering.
+
 #### Reader matching after sync
 
 Mobile keeps the dictionary head first in forms and retains the tapped spelling for context.

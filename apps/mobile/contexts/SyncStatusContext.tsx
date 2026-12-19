@@ -24,6 +24,12 @@ interface SyncStatusContextValue {
   syncNow: () => Promise<void>;
 }
 
+// Tokenized paragraphs need connectivity, not outbox counters or polling ticks.
+const OfflineContext = createContext(false);
+export function useEffectiveOffline() {
+  return useContext(OfflineContext);
+}
+
 const SyncStatusContext = createContext<SyncStatusContextValue | null>(null);
 
 /**
@@ -81,7 +87,7 @@ export function SyncStatusProvider({ children }: { children: ReactNode }) {
 
   return (
     <SyncStatusContext.Provider value={{ status, syncNow }}>
-      {children}
+      <OfflineContext.Provider value={status.effectiveOffline}>{children}</OfflineContext.Provider>
     </SyncStatusContext.Provider>
   );
 }

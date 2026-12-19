@@ -1,4 +1,4 @@
-import React, { useTransition } from 'react';
+import React, { useOptimistic, useTransition } from 'react';
 import { ActivityIndicator, Text } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Bookmark, BookmarkCheck } from 'lucide-react-native';
@@ -23,7 +23,7 @@ export function SaveButton({ entry, context }: SaveButtonProps) {
   const { l2Lang } = useLanguage();
   const { hasWord, saveWord, removeWord, loaded } = useSavedWords();
   const [pending, startTransition] = useTransition();
-  const saved = hasWord(l2Lang.code, entry.id);
+  const [saved, showSaved] = useOptimistic(hasWord(l2Lang.code, entry.id));
   const disabled = pending || authLoading || !loaded;
   const variant = saved ? 'secondary' : 'outline';
   const Icon = saved ? BookmarkCheck : Bookmark;
@@ -39,6 +39,7 @@ export function SaveButton({ entry, context }: SaveButtonProps) {
     }
     // Keep the spinner urgent while the shared state and local outbox update.
     startTransition(async () => {
+      showSaved(!saved);
       if (saved) {
         await removeWord(l2Lang.code, entry.id);
         return;
