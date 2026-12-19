@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CloudDownload, ImageIcon, Upload } from 'lucide-react';
 import { useSession } from 'next-auth/react';
-import { dashboardShelfImageId, firstDashboardShelfImage, type ShelfItem } from '@langplayer/shared';
+import { dashboardShelfImageId, firstDashboardShelfImage } from '@langplayer/shared';
 import { ShelfImageThumb } from '@/components/reader/shelf-image-thumb';
 import { listShelf } from '@/lib/shelf-sync';
 import { useLanguage } from '@/providers/language-provider';
@@ -22,6 +22,8 @@ import { log, logwarn } from '@/lib/logger';
 import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
 import { WidgetErrorState, WidgetSkeleton } from './widget-state';
+import { DashboardOfflineEmpty, DashboardPreviewImage, DashboardRemoteLink,
+  useDashboardRemoteFeed } from './offline-preview';
 import type { DashboardWidgetProps } from './widget-types';
 
 const IMAGE_ACCEPT =
@@ -45,7 +47,6 @@ interface GalleryState {
   owner: string | null;
   status: 'loading' | 'ready' | 'error';
   entries: ImageReaderPersistedEntry[];
-  cloud: ShelfItem | null;
 }
 
 /**
@@ -77,32 +78,23 @@ export function ImageReaderWidget({ size, refreshToken = 0 }: DashboardWidgetPro
     setState((prev) =>
       prev?.l2 === l2Code && prev.owner === userId && prev.status === 'ready'
         ? prev
-        : { l2: l2Code, owner: userId, status: 'loading', entries: [], cloud: null },
+        : { l2: l2Code, owner: userId, status: 'loading', entries: [] },
     );
     loadImageGallery(l2Code)
-      .then(async (gallery) => {
+      .then((gallery) => {
         if (cancelled) return;
         const entries = (gallery?.entries ?? [])
           .filter((entry) => !!entry.dataUrl)
           .sort((a, b) => (b.addedAt ?? 0) - (a.addedAt ?? 0));
-        // Local cards take precedence and do not depend on a shelf request.
-        const cloud = !entries.length && userId
-          ? firstDashboardShelfImage((await listShelf('image')).items, l2Code)
-          : null;
-        if (cancelled) return;
-        log('[LP Web] dashboard image widget loaded', {
-          l2: l2Code, localCount: entries.length, hasOnlinePreview: !!cloud,
-        });
-        setState({ l2: l2Code, owner: userId, status: 'ready', entries, cloud });
+        setState({ l2: l2Code, owner: userId, status: 'ready', entries });
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        log('[LP Web] dashboard image widget could not load gallery or shelf', { l2: l2Code, err: String(err) });
+        log('[LP Web] dashboard image widget could not load local gallery', { l2: l2Code, err: String(err) });
         setState((prev) =>
-          prev?.l2 === l2Code && prev.owner === userId && prev.status === 'ready' &&
-            (prev.entries.length || prev.cloud)
+          prev?.l2 === l2Code && prev.owner === userId && prev.status === 'ready' && prev.entries.length
             ? prev
-            : { l2: l2Code, owner: userId, status: 'error', entries: [], cloud: null },
+            : { l2: l2Code, owner: userId, status: 'error', entries: [] },
         );
       });
     return () => {
@@ -111,7 +103,16 @@ export function ImageReaderWidget({ size, refreshToken = 0 }: DashboardWidgetPro
   }, [l2Code, refreshToken, retryKey, scopeReady, userId]);
 
   const current = scopeReady && state?.l2 === l2Code && state.owner === userId ? state : null;
-  const cloud = current?.cloud ?? null;
+  const loadCloud = useCallback(async () => {
+    const item = firstDashboardShelfImage((await listShelf('image')).items, l2Code);
+    return item ? [{ sha256: item.sha256, title: item.title }] : [];
+  }, [l2Code]);
+  const cloudEnabled = !!userId && current?.status === 'ready' && current.entries.length === 0;
+  const preview = useDashboardRemoteFeed({
+    widget: 'image-reader', feed: 'cloud-preview', enabled: cloudEnabled,
+    load: loadCloud, limit: 1, refreshToken,
+  });
+  const cloud = cloudEnabled ? preview.items[0] : undefined;
 
   const openImage = async (entry: ImageReaderPersistedEntry) => {
     try {
@@ -188,7 +189,7 @@ export function ImageReaderWidget({ size, refreshToken = 0 }: DashboardWidgetPro
               event.target.value = '';
             }}
           />
-      {current?.status === 'ready' && (current.entries.length > 0 || !!current.cloud) && (
+      {current?.status === 'ready' && (current.entries.length > 0 || !!cloud) && (
         <button type="button" aria-label={t('action.upload')} onClick={() => inputRef.current?.click()}
           className="absolute end-2 top-2 z-10 grid h-8 w-8 place-items-center rounded-full bg-card/95 hover:text-primary">
           <Upload size={16} />
@@ -198,10 +199,17 @@ export function ImageReaderWidget({ size, refreshToken = 0 }: DashboardWidgetPro
         <WidgetSkeleton variant="strip" columns={wide ? 2 : 1} />
       ) : current.status === 'error' ? (
         <WidgetErrorState compact onRetry={() => setRetryKey((key) => key + 1)} />
+      ) : cloudEnabled && preview.loading ? (
+        <WidgetSkeleton variant="strip" columns={wide ? 2 : 1} />
+      ) : cloudEnabled && preview.offlineEmpty ? (
+        <DashboardOfflineEmpty />
+      ) : cloudEnabled && preview.error ? (
+        <WidgetErrorState compact onRetry={preview.retry} />
       ) : cloud ? (
-        <Link
+        <DashboardRemoteLink
+          enabled={preview.online}
           href={`${readerHref}?image=${encodeURIComponent(dashboardShelfImageId(cloud.sha256))}`}
-          aria-label={`${cloud.title || t('title.image_reader')}, ${t('msg.online_only')}`}
+          label={`${cloud.title || t('title.image_reader')}, ${t('msg.online_only')}`}
           className="relative block h-full w-full overflow-hidden bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ShelfImageThumb
@@ -209,17 +217,37 @@ export function ImageReaderWidget({ size, refreshToken = 0 }: DashboardWidgetPro
             sha256={cloud.sha256}
             alt={cloud.title}
             fill
-            overlay={<span className="absolute start-1 top-1 rounded-full bg-black/60 p-1 text-white">
-              <CloudDownload aria-hidden="true" className="h-3.5 w-3.5" />
-            </span>}
+            online={preview.online}
+            renderPreview={(src, fallback, onMissing) => (
+              <>
+                <DashboardPreviewImage
+                  id={`image-reader:${cloud.sha256}`}
+                  src={src}
+                  alt={cloud.title}
+                  persist
+                  preferSaved={preview.savedCue}
+                  className="block h-full w-full object-cover"
+                  fallback={fallback}
+                  onMissing={onMissing}
+                />
+                <span className="absolute start-1 top-1 rounded-full bg-black/60 p-1 text-white">
+                  <CloudDownload aria-hidden="true" className="h-3.5 w-3.5" />
+                </span>
+                {preview.savedCue && (
+                  <span role="status" className="absolute inset-x-1 bottom-1 rounded bg-card/95 px-1 py-0.5 text-[10px] text-foreground">
+                    {t('dashboard.saved_preview')}
+                  </span>
+                )}
+              </>
+            )}
             fallback={(failed) => (
               <span className="flex h-full flex-col items-center justify-center gap-1 px-2 text-center text-xs text-muted-foreground">
                 <CloudDownload aria-hidden="true" className="h-5 w-5" />
-                {failed && `${cloud.title || t('title.image_reader')} · ${t('msg.online_only')}`}
+                {(failed || !preview.online) && `${cloud.title || t('title.image_reader')} · ${t(preview.online ? 'msg.online_only' : 'dashboard.online_preview_requires_connection')}`}
               </span>
             )}
           />
-        </Link>
+        </DashboardRemoteLink>
       ) : current.entries.length === 0 ? (
         <div
           role="button"

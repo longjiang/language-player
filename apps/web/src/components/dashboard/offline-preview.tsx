@@ -6,27 +6,16 @@ import Link from 'next/link';
 import { Image as ImageIcon, WifiOff } from 'lucide-react';
 import { dashboardPreviewScope } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
+import { useNetworkOnline } from '@/hooks/use-network-online';
 import {
   getDashboardPreviewLease, isDashboardPreviewLeaseActive, readDashboardCards, readDashboardImage,
   rememberDashboardImage, subscribeDashboardPreviewLease, writeDashboardCards,
+  readDashboardMemoryPage, writeDashboardMemoryPage,
   type DashboardCacheLease,
 } from '@/lib/dashboard-preview-cache';
 
-function listenOnline(change: () => void): () => void {
-  window.addEventListener('online', change);
-  window.addEventListener('offline', change);
-  return () => {
-    window.removeEventListener('online', change);
-    window.removeEventListener('offline', change);
-  };
-}
-const onlineNow = () => navigator.onLine !== false;
-const serverOnline = () => true;
 const serverLease = () => null;
-
-export function useDashboardOnline(): boolean {
-  return useSyncExternalStore(listenOnline, onlineNow, serverOnline);
-}
+export const useDashboardOnline = useNetworkOnline;
 
 interface PreviewCacheScope {
   lease: DashboardCacheLease;
@@ -45,22 +34,24 @@ export function DashboardPreviewProvider({ owner, l1, l2, children }: {
   return <PreviewContext.Provider value={context}>{children}</PreviewContext.Provider>;
 }
 
-export function useDashboardStoredPage<T>(widget: string, feed: string) {
+export function useDashboardStoredPage<T>(widget: string, feed: string, storage: 'disk' | 'memory' = 'disk') {
   const value = useContext(PreviewContext);
   const pending = value === 'pending';
   const context = value === 'pending' ? null : value;
-  const key = JSON.stringify([pending, context?.lease.stamp, context?.scope, widget, feed]);
+  const key = JSON.stringify([pending, context?.lease.stamp, context?.scope, widget, feed, storage]);
   const [snapshot, setSnapshot] = useState<{ key: string; items: T[] | null }>();
   useEffect(() => {
-    const items = context ? readDashboardCards<T>(context.lease, context.scope, widget, feed) : null;
+    const read = storage === 'memory' ? readDashboardMemoryPage<T> : readDashboardCards<T>;
+    const items = context ? read(context.lease, context.scope, widget, feed) : null;
     setSnapshot({ key, items });
-  }, [widget, feed, context, key]);
+  }, [widget, feed, context, key, storage]);
   const write = useCallback((items: T[]) => {
     if (!context || !isDashboardPreviewLeaseActive(context.lease)) return;
-    writeDashboardCards(context.lease, context.scope, widget, feed, items);
+    const writePage = storage === 'memory' ? writeDashboardMemoryPage<T> : writeDashboardCards<T>;
+    writePage(context.lease, context.scope, widget, feed, items);
     setSnapshot(prev => prev?.key === key && JSON.stringify(prev.items) === JSON.stringify(items)
       ? prev : { key, items });
-  }, [widget, feed, context, key]);
+  }, [widget, feed, context, key, storage]);
   return {
     key,
     scoped: context !== null,
@@ -74,7 +65,7 @@ export function useDashboardStoredPage<T>(widget: string, feed: string) {
 type FeedState<T> = { key: string; items: T[] | null; loading: boolean; error: boolean };
 
 export function useDashboardRemoteFeed<T>({
-  widget, feed, load, limit, refreshToken, project, enabled = true,
+  widget, feed, load, limit, refreshToken, project, enabled = true, storage, onError,
 }: {
   widget: string;
   feed: string;
@@ -83,9 +74,11 @@ export function useDashboardRemoteFeed<T>({
   refreshToken: number;
   project?: (items: T[]) => T[];
   enabled?: boolean;
+  storage?: 'disk' | 'memory';
+  onError?: (error: unknown) => void;
 }) {
   const online = useDashboardOnline();
-  const { key, items: saved, lookingUp, pending, write } = useDashboardStoredPage<T>(widget, feed);
+  const { key, items: saved, lookingUp, pending, write } = useDashboardStoredPage<T>(widget, feed, storage);
   const [state, setState] = useState<FeedState<T>>();
   const [retryNo, setRetryNo] = useState(0);
   const projectRef = useRef(project);
@@ -105,15 +98,16 @@ export function useDashboardRemoteFeed<T>({
         const keep = projectRef.current?.(items) ?? items;
         write(keep.slice(0, limitRef.current));
         setState({ key, items, loading: false, error: false });
-      } catch {
+      } catch (error) {
         if (controller.signal.aborted) return;
+        onError?.(error);
         setState(prev => ({
           key, items: prev?.key === key ? prev.items : null, loading: false, error: true,
         }));
       }
     })();
     return () => controller.abort();
-  }, [key, online, enabled, pending, load, refreshToken, retryNo, write]);
+  }, [key, online, enabled, pending, load, refreshToken, retryNo, write, onError]);
 
   const live = state?.key === key ? state : undefined;
   const previous = live?.items ?? saved;
@@ -123,9 +117,46 @@ export function useDashboardRemoteFeed<T>({
     items,
     loading: pending || lookingUp || (enabled && online && !live?.error && !previous && (!live || live.loading)),
     error: !!live?.error && previous === null && online,
+    refreshFailed: !!live?.error && online,
     savedCue: items.length > 0 && (!online || !live?.items || !!live.error),
     offlineEmpty: !online && saved === null && !live?.items,
     retry: () => setRetryNo(n => n + 1),
+  };
+}
+
+/** Display and persist first-page cards from the existing user-library provider.
+ * The provider owns network fetches; the widget neither fetches nor stores edits. */
+export function useDashboardLibraryFeed<T>({
+  widget, feed, items, limit, signedIn, loaded, failed, refreshToken, refresh,
+}: {
+  widget: string; feed: string; items: T[]; limit: number; signedIn: boolean;
+  loaded: boolean; failed: boolean; refreshToken: number; refresh: () => void;
+}) {
+  const online = useDashboardOnline();
+  const { items: saved, lookingUp, pending, write } = useDashboardStoredPage<T>(widget, feed);
+  const handledRefresh = useRef(refreshToken);
+  useEffect(() => {
+    if (refreshToken === handledRefresh.current) return;
+    handledRefresh.current = refreshToken;
+    if (online && signedIn && !pending) refresh();
+  }, [online, pending, refresh, refreshToken, signedIn]);
+
+  const live = signedIn && !pending && loaded;
+  const previous = live && (!failed || items.length > 0) ? items : null;
+  const visible = !signedIn || pending ? [] : !online
+    ? saved ?? previous?.slice(0, limit) ?? []
+    : previous ?? saved ?? [];
+  useEffect(() => {
+    if (live && online && !failed) write(items.slice(0, limit));
+  }, [live, online, failed, items, limit, write]);
+
+  return {
+    online,
+    items: visible,
+    loading: pending || lookingUp || (online && signedIn && !loaded && saved === null),
+    error: online && signedIn && failed && previous === null && saved === null,
+    offlineEmpty: !online && (!signedIn || (previous === null && saved === null)),
+    savedCue: visible.length > 0 && (!online || failed || !live),
   };
 }
 

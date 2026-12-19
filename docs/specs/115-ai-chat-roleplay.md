@@ -1407,9 +1407,14 @@ idle ──send──▶ sending ──first s/t──▶ streaming ──[DONE]
   survives a reload in the same tab, and is cleared as soon as the form reads it.
   Using a draft instead of a query string keeps the `[l1]/[l2]` shell free of
   `searchParams` (ADR-0051).
-- Shape: `{ version: 1, conversations: Conversation[] }` where each conversation has
+- Shape: `{ version: 1, owner: string, conversations: Conversation[] }` where each conversation has
   `id, l1, l2, title, avatar: { row, col } | null, aiRole, studentRole, situation,
   createdAt, updatedAt, messages: { id, role, segments: { type, text }[], createdAt }[]`.
+- Display only the signed-in account's mirror. Older ownerless mirrors are not
+  displayed offline; after the server verifies the current account's list,
+  recover cached messages only for conversations whose IDs match that list.
+  Dashboard and AI Chat share this mirror. Neither starts or sends a chat
+  offline, and the dashboard does not persist another transcript.
 - Caps: 50 most recent conversations, 120 messages each, ~512 KB budget; oldest
   conversations and oldest messages are evicted first (`trimConversationMirror`).
 - Hydration: render mirror → `GET /ai-chat/conversations` → replace the list with the

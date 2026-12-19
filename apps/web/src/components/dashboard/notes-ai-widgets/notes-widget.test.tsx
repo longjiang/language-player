@@ -67,6 +67,8 @@ vi.mock('@langplayer/api-client', () => ({
   listAiChatConversations: vi.fn(),
 }));
 
+import { DashboardPreviewProvider } from '@/components/dashboard/offline-preview';
+import { bindDashboardPreviewOwner, clearDashboardPreviews } from '@/lib/dashboard-preview-cache';
 import { NotesWidget } from '@/components/dashboard/notes-widget';
 import { resetDashboardCarouselMemory } from '@/components/dashboard/widget-carousel';
 
@@ -142,6 +144,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  clearDashboardPreviews();
+  vi.restoreAllMocks();
 });
 
 describe('NotesWidget', () => {
@@ -160,7 +164,7 @@ describe('NotesWidget', () => {
 
     expect(screen.getByText('msg.loading')).toBeTruthy();
     expect(screen.queryByText('Newest note')).toBeNull();
-    expect(api.get).toHaveBeenCalledWith('/user-notes', { params: { l2: 'zh' } });
+    expect(api.get).toHaveBeenCalledWith('/user-notes', expect.objectContaining({ params: { l2: 'zh' } }));
 
     await act(async () => {
       pending.resolve(DATED_LIST);
@@ -195,9 +199,9 @@ describe('NotesWidget', () => {
     expect(oldest.getAttribute('aria-label')).toBe('Oldest note — Old heading old body');
 
     // Detail bodies are requested for the newest notes only (first six max).
-    expect(api.get).toHaveBeenCalledWith('/user-notes/2');
-    expect(api.get).toHaveBeenCalledWith('/user-notes/3');
-    expect(api.get).toHaveBeenCalledWith('/user-notes/1');
+    expect(api.get).toHaveBeenCalledWith('/user-notes/2', expect.objectContaining({ signal: expect.any(AbortSignal) }));
+    expect(api.get).toHaveBeenCalledWith('/user-notes/3', expect.objectContaining({ signal: expect.any(AbortSignal) }));
+    expect(api.get).toHaveBeenCalledWith('/user-notes/1', expect.objectContaining({ signal: expect.any(AbortSignal) }));
   });
 
   it('fetches detail bodies for only the six newest notes', async () => {
@@ -361,6 +365,56 @@ describe('NotesWidget', () => {
     expect(api.get).not.toHaveBeenCalled();
   });
 
+  it('retains only memory previews through a dashboard remount, then updates on reconnect', async () => {
+    bindDashboardPreviewOwner('user-1');
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    mockApi({
+      lists: [
+        [{ id: 1, title: 'In-memory note', created_on: '2026-01-01T00:00:00Z' }],
+        [{ id: 2, title: 'Updated note', created_on: '2026-02-01T00:00:00Z' }],
+      ],
+      bodies: { 1: 'private excerpt', 2: 'new excerpt' },
+    });
+    const dashboard = (shown: boolean, owner = 'user-1') => (
+      <DashboardPreviewProvider owner={owner} l1="en" l2="zh">
+        {shown && <NotesWidget />}
+      </DashboardPreviewProvider>
+    );
+    const view = render(dashboard(true));
+    await screen.findByRole('link', { name: 'In-memory note — private excerpt' });
+    expect(JSON.stringify(localStorage)).not.toMatch(/In-memory note|private excerpt/);
+    const called = api.get.mock.calls.length;
+    view.rerender(dashboard(false));
+    act(() => {
+      online.mockReturnValue(false);
+      window.dispatchEvent(new Event('offline'));
+    });
+    view.rerender(dashboard(true));
+    const preview = await screen.findByRole('link', { name: /In-memory note.*requires_connection/ });
+    expect(preview.getAttribute('aria-disabled')).toBe('true');
+    expect(preview.getAttribute('href')).toBeNull();
+    expect(screen.getByText('dashboard.saved_preview')).toBeTruthy();
+    expect(api.get.mock.calls.length).toBe(called);
+    expect(api.post).not.toHaveBeenCalled();
+    act(() => {
+      online.mockReturnValue(true);
+      window.dispatchEvent(new Event('online'));
+    });
+    expect(await screen.findByRole('link', { name: 'Updated note — new excerpt' })).toBeTruthy();
+    expect(screen.queryByText('dashboard.saved_preview')).toBeNull();
+
+    act(() => {
+      online.mockReturnValue(false);
+      window.dispatchEvent(new Event('offline'));
+      clearDashboardPreviews();
+      bindDashboardPreviewOwner('user-2');
+    });
+    state.session = { status: 'authenticated', data: { user: { id: 'user-2' } } };
+    view.rerender(dashboard(true, 'user-2'));
+    expect(await screen.findByText('dashboard.offline_preview_unavailable')).toBeTruthy();
+    expect(screen.queryByText('Updated note')).toBeNull();
+  });
+
   it('keeps the current notes visible while a refresh runs, then replaces them', async () => {
     const second = deferred<NoteListItem[]>();
     mockApi({
@@ -463,14 +517,14 @@ describe('NotesWidget', () => {
 
     const view = render(<NotesWidget />);
     await waitFor(() =>
-      expect(api.get).toHaveBeenCalledWith('/user-notes', { params: { l2: 'zh' } }),
+      expect(api.get).toHaveBeenCalledWith('/user-notes', expect.objectContaining({ params: { l2: 'zh' } })),
     );
 
     state.language.l2 = { code: 'fr', direction: 'ltr' };
     view.rerender(<NotesWidget />);
 
     await waitFor(() =>
-      expect(api.get).toHaveBeenCalledWith('/user-notes', { params: { l2: 'fr' } }),
+      expect(api.get).toHaveBeenCalledWith('/user-notes', expect.objectContaining({ params: { l2: 'fr' } })),
     );
     // The new pair starts from its skeleton, never from the old pair's rows.
     expect(screen.getByText('msg.loading')).toBeTruthy();
@@ -491,6 +545,6 @@ describe('NotesWidget', () => {
 
     expect(screen.queryByText('Chinese note')).toBeNull();
     expect(screen.getByRole('link', { name: 'French note — contenu français' })).toBeTruthy();
-    expect(api.get).not.toHaveBeenCalledWith('/user-notes/1');
+    expect(api.get.mock.calls.some(([url]) => url === '/user-notes/1')).toBe(false);
   });
 });

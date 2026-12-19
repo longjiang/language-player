@@ -1,25 +1,21 @@
 'use client';
 
-import { useCallback } from 'react';
-import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { MessagesSquare } from 'lucide-react';
 import type { AiChatConversation } from '@langplayer/shared';
-import { listAiChatConversations } from '@langplayer/api-client';
 import {
   conversationSubtitle,
   fallbackConversationTitle,
-  sortConversations,
 } from '@langplayer/utils';
 import { useLanguage } from '@/providers/language-provider';
 import { useSubscriptionContext } from '@/providers/subscription-provider';
 import { useT } from '@/hooks/use-t';
-import { log } from '@/lib/logger';
 import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
 import { WidgetErrorState, WidgetMessage, WidgetSignInState, WidgetSkeleton } from './widget-state';
-import { useScopedResource } from './notes-ai-widgets/use-scoped-resource';
+import { AiChatProvider, useAiChatContext } from '@/components/ai-chat/ai-chat-provider';
+import { DashboardOfflineEmpty, DashboardRemoteLink, DashboardSavedPreview, useDashboardOnline } from './offline-preview';
 import type { DashboardWidgetProps } from './widget-types';
 import { ChatAvatar } from '@/components/ai-chat/chat-avatar';
 
@@ -38,6 +34,7 @@ export function AiChatWidget({ refreshToken = 0, size }: DashboardWidgetProps) {
   const t = useT();
   const router = useRouter();
   const pathname = usePathname();
+  const online = useDashboardOnline();
   const { data: session, status: sessionStatus } = useSession();
   const { isPro, loaded: subscriptionLoaded } = useSubscriptionContext();
 
@@ -47,35 +44,14 @@ export function AiChatWidget({ refreshToken = 0, size }: DashboardWidgetProps) {
   // No conversations are requested unless the learner is signed in, the plan
   // check has settled and they are Pro.
   const canLoadConversations = signedIn && subscriptionLoaded && isPro;
-  const scopeKey =
-    canLoadConversations && userId ? `${userId}:${l2.code}` : null;
-
   const chatHref = `/${l1.code}/${l2.code}/ai-chat`;
   const signInCallback = pathname ?? `/${l1.code}/${l2.code}/dashboard`;
-  const conversationsPerPage = size?.rows === 2 ? 4 : 2;
-
-  const loadConversations = useCallback(async (): Promise<AiChatConversation[]> => {
-    const response = await listAiChatConversations(l2.code);
-    const conversations = sortConversations(response?.conversations ?? []);
-    log('[LP Web] ai chat widget: conversations ready', {
-      l2: l2.code,
-      count: conversations.length,
-    });
-    return conversations;
-  }, [l2.code]);
-
-  const { items, loading, error, retry } = useScopedResource<AiChatConversation>({
-    name: 'ai chat widget',
-    scopeKey,
-    load: loadConversations,
-    refreshToken,
-  });
 
   return (
     <DashboardWidgetShell
       id="ai-chat"
       title={t('title.ai_chat')}
-      titleHref={chatHref}
+      titleHref={online ? chatHref : undefined}
       icon={MessagesSquare}
     >
       {sessionLoading ? (
@@ -100,42 +76,57 @@ export function AiChatWidget({ refreshToken = 0, size }: DashboardWidgetProps) {
             href: `/${l1.code}/${l2.code}/go-pro`,
           }}
         />
-      ) : (loading && items.length === 0) ? (
-        <WidgetSkeleton variant="lines" />
-      ) : error ? (
-        <WidgetErrorState compact message={t('msg.ai_chat_load_failed')} onRetry={retry} />
-      ) : items.length > 0 ? (
-        <WidgetCarousel
-          items={items}
-          stateKey={`ai-chat:${userId}:${l2.code}`}
-          ariaLabel={t('title.ai_chat')}
-          minItemWidth={150}
-          maxItemsPerPage={3}
-          itemsPerPage={conversationsPerPage}
-          renderPage={(pageItems) => (
-            <div className="flex min-h-0 flex-1 flex-col divide-y divide-border/60 px-1 py-1">
-              {pageItems.map((conversation) => (
-                <ConversationRow
-                  key={conversation.id}
-                  conversation={conversation}
-                  l1Code={l1.code}
-                  l2Code={l2.code}
-                />
-              ))}
-            </div>
-          )}
-        />
-      ) : (
-        <WidgetMessage
-          compact
-          message={t('msg.ai_chat_empty_hint')}
-          action={{
-            label: t('action.start_chat'),
-            href: `/${l1.code}/${l2.code}/ai-chat/new`,
-          }}
-        />
-      )}
+      ) : canLoadConversations ? (
+        <AiChatProvider refreshToken={refreshToken}>
+          <AiChatWidgetContent size={size} scope={JSON.stringify([userId, l2.code])} />
+        </AiChatProvider>
+      ) : null}
     </DashboardWidgetShell>
+  );
+}
+
+function AiChatWidgetContent({ size, scope }: Pick<DashboardWidgetProps, 'size'> & { scope: string }) {
+  const { l1, l2 } = useLanguage();
+  const t = useT();
+  const { conversations, loading, error, offline, hasSnapshot, refresh } = useAiChatContext();
+  if (loading && !hasSnapshot) return <WidgetSkeleton variant="lines" />;
+  if (offline && !hasSnapshot) return <DashboardOfflineEmpty />;
+  if (error && !conversations.length) return <WidgetErrorState compact message={t('msg.ai_chat_load_failed')} onRetry={() => void refresh()} />;
+
+  if (!conversations.length) {
+    return (
+      <WidgetMessage
+        compact
+        message={t('msg.ai_chat_empty_hint')}
+        action={offline ? undefined : { label: t('action.start_chat'), href: `/${l1.code}/${l2.code}/ai-chat/new` }}
+      />
+    );
+  }
+
+  return (
+    <>
+      <DashboardSavedPreview show={offline || error} />
+      {error && !offline ? (
+        <button className="self-start px-2 text-xs text-primary" onClick={() => void refresh()} type="button">
+          {t('action.retry')}
+        </button>
+      ) : null}
+      <WidgetCarousel
+        items={conversations}
+        stateKey={`ai-chat:${scope}`}
+        ariaLabel={t('title.ai_chat')}
+        minItemWidth={150}
+        maxItemsPerPage={3}
+        itemsPerPage={size?.rows === 2 ? 4 : 2}
+        renderPage={(pageItems) => (
+          <div className="flex min-h-0 flex-1 flex-col divide-y divide-border/60 px-1 py-1">
+            {pageItems.map((conversation) => (
+              <ConversationRow key={conversation.id} conversation={conversation} l1Code={l1.code} l2Code={l2.code} online={!offline} />
+            ))}
+          </div>
+        )}
+      />
+    </>
   );
 }
 
@@ -143,10 +134,12 @@ function ConversationRow({
   conversation,
   l1Code,
   l2Code,
+  online,
 }: {
   conversation: AiChatConversation;
   l1Code: string;
   l2Code: string;
+  online: boolean;
 }) {
   const ownTitle = conversation.title?.trim() ?? '';
   const title =
@@ -158,9 +151,10 @@ function ConversationRow({
   const label = ownTitle ? (subtitle ? `${title} — ${subtitle}` : title) : subtitle || title;
 
   return (
-    <Link
+    <DashboardRemoteLink
+      enabled={online}
       href={`/${l1Code}/${l2Code}/ai-chat/${conversation.id}`}
-      aria-label={label}
+      label={label}
       className="flex min-h-0 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-0.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <ChatAvatar avatar={conversation.avatar} size={28} className="shrink-0" />
@@ -174,6 +168,6 @@ function ConversationRow({
           </span>
         )}
       </span>
-    </Link>
+    </DashboardRemoteLink>
   );
 }

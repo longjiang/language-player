@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { FileText, NotebookPen } from 'lucide-react';
@@ -19,7 +18,8 @@ import {
   toNotePreview,
   type NotePreview,
 } from './notes-ai-widgets/note-excerpt';
-import { useScopedResource } from './notes-ai-widgets/use-scoped-resource';
+import { DashboardOfflineEmpty, DashboardRemoteLink, DashboardSavedPreview,
+  useDashboardRemoteFeed } from './offline-preview';
 import type { DashboardWidgetProps } from './widget-types';
 
 /**
@@ -42,23 +42,23 @@ export function NotesWidget({ refreshToken = 0, size }: DashboardWidgetProps) {
 
   const sessionLoading = sessionStatus === 'loading';
   const userId = session?.user?.id ?? null;
-  const signedIn = !sessionLoading && Boolean(userId);
+  const signedIn = sessionStatus === 'authenticated' && Boolean(userId);
   // Including the user id in the scope means a different account cannot reuse
   // the previous account's cached notes.
-  const scopeKey = signedIn && userId ? `${userId}:${l2.code}` : null;
+  const scopeKey = signedIn ? JSON.stringify([userId, l1.code, l2.code]) : null;
 
   const readerHref = `/${l1.code}/${l2.code}/reader`;
   const signInCallback = pathname ?? `/${l1.code}/${l2.code}/dashboard`;
   const notesPerPage = size?.rows === 2 ? 4 : 2;
 
   const loadNotes = useCallback(
-    async (isStale: () => boolean): Promise<NotePreview[]> => {
+    async (signal: AbortSignal): Promise<NotePreview[]> => {
       const list = await apiClient.get<NoteListItem[]>('/user-notes', {
-        params: { l2: l2.code },
+        params: { l2: l2.code }, signal,
       });
       // A superseded request (L2 switch or newer refresh) stops before making
       // follow-up detail calls for the old pair.
-      if (isStale()) return [];
+      if (signal.aborted) return [];
       const recent = sortNotesNewestFirst(list ?? []).slice(0, NOTE_PREVIEW_LIMIT);
       if (recent.length === 0) return [];
 
@@ -67,10 +67,11 @@ export function NotesWidget({ refreshToken = 0, size }: DashboardWidgetProps) {
       // excerpt instead of failing the whole widget.
       const details = await Promise.all(
         recent.map(async (note) => {
-          if (isStale()) return null;
+          if (signal.aborted) return null;
           try {
-            return await apiClient.get<Note>(`/user-notes/${note.id}`);
+            return await apiClient.get<Note>(`/user-notes/${note.id}`, { signal });
           } catch (err) {
+            if (signal.aborted) return null;
             logwarn('[LP Web] notes widget: note detail failed; keeping title only', {
               noteId: note.id,
               error: err instanceof Error ? err.message : String(err),
@@ -79,7 +80,7 @@ export function NotesWidget({ refreshToken = 0, size }: DashboardWidgetProps) {
           }
         }),
       );
-      if (isStale()) return [];
+      if (signal.aborted) return [];
 
       log('[LP Web] notes widget: previews ready', {
         l2: l2.code,
@@ -91,11 +92,18 @@ export function NotesWidget({ refreshToken = 0, size }: DashboardWidgetProps) {
     [l2.code],
   );
 
-  const { items, loading, error, retry } = useScopedResource<NotePreview>({
-    name: 'notes widget',
-    scopeKey,
+  const reportNotesError = useCallback((err: unknown) => {
+    logerr('[LP Web] notes widget: load failed', { error: String(err) }); // non-info-level: request failure — stack trace needed
+  }, []);
+  const preview = useDashboardRemoteFeed<NotePreview>({
+    widget: 'notes',
+    feed: scopeKey ?? '',
     load: loadNotes,
+    limit: NOTE_PREVIEW_LIMIT,
     refreshToken,
+    storage: 'memory',
+    enabled: signedIn,
+    onError: reportNotesError,
   });
 
   // "Start a note" uses the same create request as the Notes reader's own New
@@ -104,6 +112,8 @@ export function NotesWidget({ refreshToken = 0, size }: DashboardWidgetProps) {
   const [creating, setCreating] = useState(false);
   const [createFailed, setCreateFailed] = useState(false);
   const creatingRef = useRef(false);
+  const currentScopeRef = useRef(scopeKey);
+  currentScopeRef.current = scopeKey;
 
   // A new language pair/account starts with a clean empty-state action.
   useEffect(() => {
@@ -113,7 +123,7 @@ export function NotesWidget({ refreshToken = 0, size }: DashboardWidgetProps) {
   }, [scopeKey]);
 
   const startNote = useCallback(async () => {
-    if (creatingRef.current) return;
+    if (creatingRef.current || !preview.online || !scopeKey) return;
     creatingRef.current = true;
     setCreating(true);
     setCreateFailed(false);
@@ -126,9 +136,11 @@ export function NotesWidget({ refreshToken = 0, size }: DashboardWidgetProps) {
         translation: '',
         l2: l2.code,
       });
+      if (currentScopeRef.current !== scopeKey) return;
       log('[LP Web] notes widget: new note created', { noteId: created.id });
       router.push(`/${l1.code}/${l2.code}/reader?noteId=${created.id}`);
     } catch (err) {
+      if (currentScopeRef.current !== scopeKey) return;
       logerr('[LP Web] notes widget: create note failed', {
         error: err instanceof Error ? err.message : String(err),
       }); // non-info-level: request failure — stack trace needed
@@ -136,17 +148,19 @@ export function NotesWidget({ refreshToken = 0, size }: DashboardWidgetProps) {
       setCreating(false);
       setCreateFailed(true);
     }
-  }, [l1.code, l2.code, router, t]);
+  }, [l1.code, l2.code, preview.online, router, scopeKey, t]);
 
   return (
     <DashboardWidgetShell
       id="notes"
       title={t('title.notes')}
-      titleHref={readerHref}
+      titleHref={preview.online ? readerHref : undefined}
       icon={NotebookPen}
     >
-      {sessionLoading ? (
+      {sessionLoading || preview.loading || (preview.online && creating) ? (
         <WidgetSkeleton variant="lines" />
+      ) : preview.offlineEmpty ? (
+        <DashboardOfflineEmpty />
       ) : !signedIn ? (
         <WidgetSignInState
           compact
@@ -154,14 +168,12 @@ export function NotesWidget({ refreshToken = 0, size }: DashboardWidgetProps) {
             router.push(`/login?callbackUrl=${encodeURIComponent(signInCallback)}`)
           }
         />
-      ) : (loading && items.length === 0) || creating ? (
-        <WidgetSkeleton variant="lines" />
-      ) : error ? (
-        <WidgetErrorState compact message={t('msg.failed_to_load_notes')} onRetry={retry} />
-      ) : items.length > 0 ? (
+      ) : preview.refreshFailed ? (
+        <WidgetErrorState compact message={t('msg.failed_to_load_notes')} onRetry={preview.retry} />
+      ) : preview.items.length > 0 ? (
         <WidgetCarousel
-          items={items}
-          stateKey={`notes:${userId}:${l2.code}`}
+          items={preview.items}
+          stateKey={`notes:${scopeKey}`}
           ariaLabel={t('title.notes')}
           minItemWidth={150}
           maxItemsPerPage={3}
@@ -169,12 +181,12 @@ export function NotesWidget({ refreshToken = 0, size }: DashboardWidgetProps) {
           renderPage={(pageItems) => (
             <div className="flex min-h-0 flex-1 flex-col divide-y divide-border/60 px-0.5 py-1">
               {pageItems.map((note) => (
-                <NoteRow key={note.id} note={note} l1Code={l1.code} l2Code={l2.code} />
+                <NoteRow key={note.id} note={note} l1Code={l1.code} l2Code={l2.code} online={preview.online} />
               ))}
             </div>
           )}
         />
-      ) : createFailed ? (
+      ) : preview.online && createFailed ? (
         <WidgetErrorState
           compact
           message={t('error.something_went_wrong')}
@@ -184,9 +196,10 @@ export function NotesWidget({ refreshToken = 0, size }: DashboardWidgetProps) {
         <WidgetMessage
           compact
           message={t('msg.no_notes_yet')}
-          action={{ label: t('action.start_note'), onClick: () => void startNote() }}
+          action={preview.online ? { label: t('action.start_note'), onClick: () => void startNote() } : undefined}
         />
       )}
+      <DashboardSavedPreview show={signedIn && preview.savedCue && !preview.refreshFailed} />
     </DashboardWidgetShell>
   );
 }
@@ -194,11 +207,12 @@ export function NotesWidget({ refreshToken = 0, size }: DashboardWidgetProps) {
 function NoteRow({
   note,
   l1Code,
-  l2Code,
+  l2Code, online,
 }: {
   note: NotePreview;
   l1Code: string;
   l2Code: string;
+  online: boolean;
 }) {
   const t = useT();
   const title = note.title.trim() || t('msg.untitled_note');
@@ -208,9 +222,10 @@ function NoteRow({
     note.excerpt && note.excerpt !== title ? `${title} — ${note.excerpt}` : title;
 
   return (
-    <Link
+    <DashboardRemoteLink
+      enabled={online}
       href={`/${l1Code}/${l2Code}/reader?noteId=${note.id}`}
-      aria-label={label}
+      label={label}
       className="flex min-h-0 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-0.5 text-start transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <FileText
@@ -227,6 +242,6 @@ function NoteRow({
           </span>
         )}
       </span>
-    </Link>
+    </DashboardRemoteLink>
   );
 }

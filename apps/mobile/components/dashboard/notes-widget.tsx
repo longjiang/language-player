@@ -6,6 +6,7 @@ import { apiClient } from '@langplayer/api-client';
 import type { Note, NoteListItem } from '@langplayer/shared';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { useEffectiveOffline } from '@/contexts/SyncStatusContext';
 import { useT } from '@/hooks/use-t';
 import {
   NOTE_PREVIEW_LIMIT,
@@ -14,11 +15,13 @@ import {
   type NotePreview,
 } from '@/lib/dashboard-format';
 import { log, logwarn, logerr } from '@/lib/logger';
+import { readDashboardLocalNotes, verifyDashboardNoteIds } from '@/lib/dashboard-local-notes';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
 import { WidgetErrorState, WidgetMessage, WidgetSignInState, WidgetSkeleton } from './widget-state';
 import { useScopedResource } from './use-scoped-resource';
+import { OfflinePreviewMessage, PreviewCue } from './preview-state';
 import type { DashboardWidgetProps } from './widget-types';
 
 /**
@@ -30,6 +33,7 @@ import type { DashboardWidgetProps } from './widget-types';
 export function NotesWidget({ refreshToken = 0, size }: DashboardWidgetProps) {
   const { l2Lang } = useLanguage();
   const t = useT();
+  const offline = useEffectiveOffline();
   const { user, loading: authLoading } = useAuth();
   const signedIn = !authLoading && !!user;
   const userId = user?.id ?? null;
@@ -40,12 +44,22 @@ export function NotesWidget({ refreshToken = 0, size }: DashboardWidgetProps) {
 
   const loadNotes = useCallback(
     async (isStale: () => boolean): Promise<NotePreview[]> => {
-      const list = await apiClient.get<NoteListItem[]>('/user-notes', {
-        params: { l2: l2Lang.code },
-      });
+      if (!userId) return [];
+      if (offline) return readDashboardLocalNotes(userId, l2Lang.code, isStale);
+      let list: NoteListItem[];
+      try {
+        list = await apiClient.get<NoteListItem[]>('/user-notes', {
+          params: { l2: l2Lang.code },
+        });
+      } catch (error) {
+        const saved = await readDashboardLocalNotes(userId, l2Lang.code, isStale);
+        if (saved.length > 0 || isStale()) return saved;
+        throw error;
+      }
       // A superseded request (L2 switch or newer refresh) stops before making
       // follow-up detail calls for the old pair.
       if (isStale()) return [];
+      void verifyDashboardNoteIds(userId, l2Lang.code, (list ?? []).map(({ id }) => id), isStale);
       const recent = sortNotesNewestFirst(list ?? []).slice(0, NOTE_PREVIEW_LIMIT);
       if (recent.length === 0) return [];
 
@@ -74,7 +88,7 @@ export function NotesWidget({ refreshToken = 0, size }: DashboardWidgetProps) {
       });
       return recent.map((note, index) => toNotePreview(note, details[index]?.text));
     },
-    [l2Lang.code],
+    [l2Lang.code, offline, userId],
   );
 
   const { items, loading, error, retry } = useScopedResource<NotePreview>({
@@ -98,7 +112,7 @@ export function NotesWidget({ refreshToken = 0, size }: DashboardWidgetProps) {
   }, [scopeKey]);
 
   const startNote = useCallback(async () => {
-    if (creatingRef.current) return;
+    if (offline || creatingRef.current) return;
     creatingRef.current = true;
     setCreating(true);
     setCreateFailed(false);
@@ -120,7 +134,7 @@ export function NotesWidget({ refreshToken = 0, size }: DashboardWidgetProps) {
       setCreating(false);
       setCreateFailed(true);
     }
-  }, [l2Lang.code, t]);
+  }, [l2Lang.code, offline, t]);
 
   return (
     <DashboardWidgetShell
@@ -130,13 +144,14 @@ export function NotesWidget({ refreshToken = 0, size }: DashboardWidgetProps) {
       icon={NotebookPen}
       bodyClassName="px-0.5"
     >
+      <PreviewCue saved={offline && items.length > 0} />
       {authLoading ? (
         <WidgetSkeleton variant="lines" />
       ) : !signedIn ? (
         <WidgetSignInState compact onSignIn={() => router.push('/login' as any)} />
       ) : (loading && items.length === 0) || creating ? (
         <WidgetSkeleton variant="lines" />
-      ) : error ? (
+      ) : error && items.length === 0 ? (
         <WidgetErrorState compact message={t('msg.failed_to_load_notes')} onRetry={retry} />
       ) : items.length > 0 ? (
         <WidgetCarousel
@@ -152,6 +167,8 @@ export function NotesWidget({ refreshToken = 0, size }: DashboardWidgetProps) {
             </View>
           )}
         />
+      ) : offline ? (
+        <OfflinePreviewMessage />
       ) : createFailed ? (
         <WidgetErrorState
           compact

@@ -1,24 +1,22 @@
-import React, { useCallback } from 'react';
+import React from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { router } from 'expo-router';
 import { MessagesSquare } from 'lucide-react-native';
-import { listAiChatConversations } from '@langplayer/api-client';
 import type { AiChatConversation } from '@langplayer/shared';
 import {
   conversationSubtitle,
   fallbackConversationTitle,
-  sortConversations,
 } from '@langplayer/utils';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSubscription } from '@/contexts/SubscriptionContext';
 import { ChatAvatar } from '@/components/ai-chat/ChatAvatar';
 import { useT } from '@/hooks/use-t';
-import { log } from '@/lib/logger';
 import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
 import { WidgetErrorState, WidgetMessage, WidgetSignInState, WidgetSkeleton } from './widget-state';
-import { useScopedResource } from './use-scoped-resource';
+import { AiChatProvider, useAiChatContext } from '@/components/ai-chat/AiChatProvider';
+import { OfflinePreviewMessage, PreviewCue, useRemotePreviewAction } from './preview-state';
 import type { DashboardWidgetProps } from './widget-types';
 
 /**
@@ -37,26 +35,6 @@ export function AiChatWidget({ refreshToken = 0, size }: DashboardWidgetProps) {
   // No conversations are requested unless the learner is signed in, the plan
   // check has settled and they are Pro.
   const canLoadConversations = signedIn && subscriptionLoaded && isPro;
-  const scopeKey = canLoadConversations && userId ? `${userId}:${l2Lang.code}` : null;
-  const conversationsPerPage = size?.rows === 2 ? 4 : 2;
-
-  const loadConversations = useCallback(async (): Promise<AiChatConversation[]> => {
-    const response = await listAiChatConversations(l2Lang.code);
-    const conversations = sortConversations(response?.conversations ?? []);
-    log('[LP Mobile] ai chat widget: conversations ready', {
-      l2: l2Lang.code,
-      count: conversations.length,
-    });
-    return conversations;
-  }, [l2Lang.code]);
-
-  const { items, loading, error, retry } = useScopedResource<AiChatConversation>({
-    name: 'ai chat widget',
-    scopeKey,
-    load: loadConversations,
-    refreshToken,
-  });
-
   return (
     <DashboardWidgetShell
       id="ai-chat"
@@ -80,36 +58,64 @@ export function AiChatWidget({ refreshToken = 0, size }: DashboardWidgetProps) {
           message={t('msg.ai_chat_pro_banner')}
           action={{ label: t('action.upgrade_to_pro'), onPress: () => router.push('/(tabs)/(me)/go-pro' as any) }}
         />
-      ) : (loading && items.length === 0) ? (
-        <WidgetSkeleton variant="lines" />
-      ) : error ? (
-        <WidgetErrorState compact message={t('msg.ai_chat_load_failed')} onRetry={retry} />
-      ) : items.length > 0 ? (
-        <WidgetCarousel
-          items={items}
-          stateKey={`ai-chat:${userId}:${l2Lang.code}`}
-          ariaLabel={t('title.ai_chat')}
-          itemsPerPage={conversationsPerPage}
-          renderPage={(pageItems) => (
-            <View className="h-full flex-col gap-1 px-1 py-1">
-              {pageItems.map((conversation) => (
-                <ConversationRow key={conversation.id} conversation={conversation} />
-              ))}
-            </View>
-          )}
-        />
-      ) : (
-        <WidgetMessage
-          compact
-          message={t('msg.ai_chat_empty_hint')}
-          action={{ label: t('action.start_chat'), onPress: () => router.push('/(tabs)/(vocab)/ai-chat/new' as any) }}
-        />
-      )}
+      ) : canLoadConversations ? (
+        <AiChatProvider refreshToken={refreshToken}>
+          <AiChatWidgetContent size={size} scope={JSON.stringify([userId, l2Lang.code])} />
+        </AiChatProvider>
+      ) : null}
     </DashboardWidgetShell>
   );
 }
 
-function ConversationRow({ conversation }: { conversation: AiChatConversation }) {
+function AiChatWidgetContent({ size, scope }: Pick<DashboardWidgetProps, 'size'> & { scope: string }) {
+  const t = useT();
+  const { conversations, loading, error, offline, hasSnapshot, refresh } = useAiChatContext();
+  if (loading && !hasSnapshot) return <WidgetSkeleton variant="lines" />;
+  if (offline && !hasSnapshot) return <OfflinePreviewMessage />;
+  if (error && !conversations.length) return <WidgetErrorState compact message={t('msg.ai_chat_load_failed')} onRetry={() => void refresh()} />;
+
+  if (!conversations.length) {
+    return (
+      <WidgetMessage
+        compact
+        message={t('msg.ai_chat_empty_hint')}
+        action={offline ? undefined : { label: t('action.start_chat'), onPress: () => router.push('/(tabs)/(vocab)/ai-chat/new' as any) }}
+      />
+    );
+  }
+
+  return (
+    <>
+      <PreviewCue saved={offline || error} />
+      {error && !offline ? (
+        <Pressable className="self-start px-2" accessibilityRole="button" onPress={() => void refresh()}>
+          <Text className="text-xs text-primary">{t('action.retry')}</Text>
+        </Pressable>
+      ) : null}
+      <WidgetCarousel
+        items={conversations}
+        stateKey={`ai-chat:${scope}`}
+        ariaLabel={t('title.ai_chat')}
+        itemsPerPage={size?.rows === 2 ? 4 : 2}
+        renderPage={(pageItems) => (
+          <View className="h-full flex-col gap-1 px-1 py-1">
+            {pageItems.map((conversation) => (
+              <ConversationRow key={conversation.id} conversation={conversation}
+                requiresConnection={offline && conversation.messageCount > 0 && conversation.messages.length === 0} />
+            ))}
+          </View>
+        )}
+      />
+    </>
+  );
+}
+
+function ConversationRow({ conversation, requiresConnection }: {
+  conversation: AiChatConversation;
+  requiresConnection: boolean;
+}) {
+  const t = useT();
+  const handleOpen = useRemotePreviewAction(requiresConnection);
   const ownTitle = conversation.title?.trim() ?? '';
   const title =
     ownTitle || fallbackConversationTitle(conversation.aiRole, conversation.situation);
@@ -117,9 +123,10 @@ function ConversationRow({ conversation }: { conversation: AiChatConversation })
   const label = ownTitle ? (subtitle ? `${title} — ${subtitle}` : title) : subtitle || title;
   return (
     <Pressable
-      onPress={() => router.push(`/(tabs)/(vocab)/ai-chat/${conversation.id}` as any)}
+      onPress={() => handleOpen(() => router.push(`/(tabs)/(vocab)/ai-chat/${conversation.id}` as any))}
       accessibilityRole="link"
       accessibilityLabel={label}
+      accessibilityHint={requiresConnection ? t('dashboard.online_preview_requires_connection') : undefined}
       className="min-h-0 flex-1 flex-row items-center gap-2 border-b border-border/60 px-2 py-0.5"
     >
       <ChatAvatar avatar={conversation.avatar} size={28} />

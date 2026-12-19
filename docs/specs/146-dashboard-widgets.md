@@ -472,6 +472,31 @@ web does not gain a new Offline Mode toggle or a cold-start offline shell.
   not block a successful live response. Keep only the active on-screen
   images decoded; files may be evicted without evicting otherwise useful cards.
 
+### Notes, library, AI Chat and Image Reader follow-up
+
+- Mobile Notes renders recent locally available titles and excerpts using the
+  existing Notes list and note stores (including pending local notes created
+  by that account). For older unowned Notes lists, one successful online fetch
+  verifies which IDs belong to the current account; no note bodies are copied.
+  An offline tap routes to the existing local-capable Notes reader. On web,
+  an already-open tab keeps its last successfully loaded Notes previews in
+  memory; note titles and bodies are not persisted by Dashboard on web, and
+  the server-backed reader and new-note action still need a connection.
+  Do not create a second Notes store.
+- Playlists and Liked Videos use their existing library feeds. Save only
+  first-page display metadata and small thumbnail bytes using the same
+  account and language-pair budget as the other Dashboard previews.
+  Offline does not permit playlist mutations or streaming liked videos.
+- AI Chat uses the existing account- and language-bound conversation mirror
+  (SPEC-115), not a second transcript cache. Keep sign-in and Pro gates.
+  Offline, show mirrored rows and allow reading only where the existing
+  reader can do so; creating or sending a chat requires a connection.
+- Image Reader still prefers a downloaded gallery image. Cache only a
+  size-bounded preview of its current online-only tile; if artwork is absent
+  or evicted, show the online-only fallback. The preview is not a download
+  or import and does not make the cloud image available offline. Opening
+  an online-only image waits for a connection.
+
 ### Acceptance
 
 1. Open a language online with recommendations and cloud-only books; return to
@@ -495,8 +520,15 @@ still on; turning it off removed the saved-preview cues and returned the
 player. This used a Metro-connected development build, not an airplane-mode
 cold launch. Brave was smoke-tested online; open-tab outage/reconnect, empty
 replies, storage limits, and owner-switch invalidation are covered by automated
-regressions. Notes still uses its existing Notes reader storage; its dashboard
-tile is not part of this change.
+regressions. The original preview pass did not change the Notes widget; the follow-up
+above covers it separately.
+
+The follow-up was verified on an iPad 10 after visiting the dashboard online
+and relaunching with the app's Offline Mode still on. Notes, Playlists,
+Liked Videos, and AI Chat retained previews; the Image Reader tile displayed
+actual cached picture bytes. No full cloud image was opened. The prior
+Offline Mode preference was preserved. Brave startup was smoke-tested
+online; web offline retention and request gating are tested automatically.
 
 ## Settings and persistence
 

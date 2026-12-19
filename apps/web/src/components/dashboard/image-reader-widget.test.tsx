@@ -53,6 +53,9 @@ vi.mock('@/lib/image-reader-store', () => ({
 }));
 
 import { ImageReaderWidget } from './image-reader-widget';
+import { DashboardPreviewProvider } from './offline-preview';
+import { bindDashboardPreviewOwner, clearDashboardPreviews } from '@/lib/dashboard-preview-cache';
+import * as dashboardCache from '@/lib/dashboard-preview-cache';
 import { resetDashboardCarouselMemory } from './widget-carousel';
 
 function gallery(entries: Array<Record<string, unknown>>) {
@@ -61,6 +64,8 @@ function gallery(entries: Array<Record<string, unknown>>) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  clearDashboardPreviews();
+  localStorage.clear();
   resetDashboardCarouselMemory();
   state.failLoad = false;
   state.owner = 'user-a';
@@ -72,7 +77,11 @@ beforeEach(() => {
   state.entries = [];
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  clearDashboardPreviews();
+  vi.restoreAllMocks();
+});
 
 describe('ImageReaderWidget (SPEC-146)', () => {
   it('shows a real drop/picker placeholder and stages a selected image for the full reader flow', async () => {
@@ -130,7 +139,7 @@ describe('ImageReaderWidget (SPEC-146)', () => {
     await waitFor(() => expect(state.save).toHaveBeenCalledWith('es', expect.objectContaining({ currentId: 'old' })));
   });
 
-  it('shows the first current-language cloud preview without storing it or offering the empty upload tile', async () => {
+  it('shows the first current-language cloud preview without importing it or offering the empty upload tile', async () => {
     const sha = 'a'.repeat(64);
     state.list.mockResolvedValue({
       items: [
@@ -149,6 +158,61 @@ describe('ImageReaderWidget (SPEC-146)', () => {
     expect(screen.queryByRole('button', { name: 'msg.drop_images_here' })).toBeNull();
     expect(screen.queryByRole('link', { name: /Second photo/ })).toBeNull();
     expect(state.save).not.toHaveBeenCalled();
+  });
+
+  it('restores a cloud preview after an offline remount without requesting signed bytes', async () => {
+    const sha = 'a'.repeat(64);
+    bindDashboardPreviewOwner(state.owner);
+    let online = true;
+    vi.spyOn(window.navigator, 'onLine', 'get').mockImplementation(() => online);
+    state.list.mockResolvedValue({ items: [{ sha256: sha, kind: 'image', l2: 'es', title: 'Saved photo' }] });
+    const ui = () => (
+      <DashboardPreviewProvider owner={state.owner} l1="en" l2="es"><ImageReaderWidget /></DashboardPreviewProvider>
+    );
+    const original = render(ui());
+    await screen.findByAltText('Saved photo');
+    original.unmount();
+
+    const read = vi.spyOn(dashboardCache, 'readDashboardImage').mockResolvedValue(new Blob(['thumb'], { type: 'image/jpeg' }));
+    const objectUrl = 'blob:stored-image-preview';
+    vi.stubGlobal('URL', Object.assign(class extends URL {}, {
+      createObjectURL: vi.fn(() => objectUrl),
+      revokeObjectURL: vi.fn(),
+    }));
+    online = false;
+    try {
+      render(ui());
+      const link = await screen.findByRole('link', { name: /Saved photo.*requires_connection/ });
+      expect(link.getAttribute('href')).toBeNull();
+      expect(link.getAttribute('aria-disabled')).toBe('true');
+      expect((await screen.findByAltText('Saved photo')).getAttribute('src')).toBe(objectUrl);
+      expect(screen.getByText('dashboard.saved_preview')).toBeTruthy();
+      expect(read).toHaveBeenCalledWith(expect.anything(), expect.any(String), `image-reader:${sha}`);
+      expect(state.list).toHaveBeenCalledTimes(1);
+      expect(state.fileUrl).toHaveBeenCalledTimes(1);
+      expect(state.save).not.toHaveBeenCalled();
+    } finally {
+      cleanup();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('keeps local images usable offline without checking the remote shelf', async () => {
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    state.entries = [{ id: 'local', name: 'local.png', dataUrl: 'data:image/png;base64,AAA', md: '', addedAt: 100 }];
+    render(<ImageReaderWidget />);
+    const link = await screen.findByRole('link', { name: 'local.png' });
+    expect(link.getAttribute('href')).toBe('/en/es/image-reader?image=local');
+    expect(state.list).not.toHaveBeenCalled();
+    expect(state.fileUrl).not.toHaveBeenCalled();
+  });
+
+  it('does not mistake a never-visited offline shelf for the upload-only empty state', async () => {
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    render(<ImageReaderWidget />);
+    expect(await screen.findByText('dashboard.offline_preview_unavailable')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'msg.drop_images_here' })).toBeNull();
+    expect(state.list).not.toHaveBeenCalled();
   });
 
   it('shows a cloud card even if the preview URL cannot load', async () => {

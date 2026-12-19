@@ -70,6 +70,7 @@ vi.mock('@langplayer/api-client', () => ({
 }));
 
 import { AiChatWidget } from '@/components/dashboard/ai-chat-widget';
+import { readAiChatMirror, writeAiChatMirror } from '@/lib/ai-chat-storage';
 import { resetDashboardCarouselMemory } from '@/components/dashboard/widget-carousel';
 
 function deferred<T>() {
@@ -121,6 +122,8 @@ function rowLinks(): HTMLAnchorElement[] {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  window.localStorage.clear();
+  vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(true);
   resetDashboardCarouselMemory();
   state.session = { status: 'authenticated', data: { user: { id: 'user-1' } } };
   state.subscription = { loaded: true, isPro: true };
@@ -133,9 +136,40 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
 });
 
 describe('AiChatWidget', () => {
+  it('renders a saved list without a request, blocks offline navigation, and refreshes on reconnect', async () => {
+    const online = vi.mocked(Object.getOwnPropertyDescriptor(window.navigator, 'onLine')!.get!);
+    online.mockReturnValue(false);
+    writeAiChatMirror('zh', 'user-1', [{ ...conversation({ id: 'cached' }), messages: [] }]);
+    const view = render(<AiChatWidget />);
+    expect(await screen.findByText('Tea Shop')).toBeTruthy();
+    expect(screen.getByText('dashboard.saved_preview')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Tea Shop.*dashboard.online_preview_requires_connection/ }).getAttribute('aria-disabled')).toBe('true');
+    expect(screen.queryByText('action.start_chat')).toBeNull();
+    expect(api.list).not.toHaveBeenCalled();
+
+    mockList([{ conversations: [] }]);
+    online.mockReturnValue(true);
+    act(() => window.dispatchEvent(new Event('online')));
+    expect(await screen.findByText('msg.ai_chat_empty_hint')).toBeTruthy();
+    expect(screen.queryByText('Tea Shop')).toBeNull();
+    expect(readAiChatMirror('zh', 'user-1')).toEqual([]);
+    view.unmount();
+  });
+
+  it('does not confuse another owner or uncached language with a known empty list', async () => {
+    vi.mocked(Object.getOwnPropertyDescriptor(window.navigator, 'onLine')!.get!).mockReturnValue(false);
+    writeAiChatMirror('zh', 'different-user', [{ ...conversation({ id: 'private' }), messages: [] }]);
+    render(<AiChatWidget />);
+    expect(await screen.findByText('dashboard.offline_preview_unavailable')).toBeTruthy();
+    expect(screen.queryByText('Tea Shop')).toBeNull();
+    expect(screen.queryByText('msg.ai_chat_empty_hint')).toBeNull();
+    expect(api.list).not.toHaveBeenCalled();
+  });
+
   it('shows the skeleton while the session is loading and does not fetch conversations', () => {
     state.session = { status: 'loading', data: null };
     mockList([{ conversations: [] }]);
@@ -319,7 +353,7 @@ describe('AiChatWidget', () => {
     expect(api.list).toHaveBeenCalledTimes(2);
   });
 
-  it('shows Retry (not the empty state) when a refresh fails, then recovers on retry', async () => {
+  it('keeps the saved list and shows Retry when a refresh fails, then recovers on retry', async () => {
     const second = deferred<ListResponse>();
     mockList([
       { conversations: [conversation({ id: 'c1', title: 'Existing chat', updatedAt: 10 })] },
@@ -338,7 +372,8 @@ describe('AiChatWidget', () => {
       await Promise.resolve();
     });
 
-    expect(await screen.findByText('msg.ai_chat_load_failed')).toBeTruthy();
+    expect(await screen.findByText('dashboard.saved_preview')).toBeTruthy();
+    expect(screen.getByText('Existing chat')).toBeTruthy();
     expect(screen.queryByText('msg.ai_chat_empty_hint')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'action.retry' }));

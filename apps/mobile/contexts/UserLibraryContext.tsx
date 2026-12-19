@@ -12,6 +12,8 @@ import { useUserLibrary } from '@langplayer/api-client';
 import type { LikedVideo, Playlist, PlaylistVideo } from '@langplayer/shared';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useEffectiveOffline } from '@/contexts/SyncStatusContext';
+import { likedCards, playlistCards, type LikedCard, type PlaylistCard, type LibraryPreviewResult } from '@/lib/dashboard-library-preview';
 import { logwarn } from '@/lib/logger';
 
 type LikeTarget = {
@@ -29,6 +31,8 @@ interface UserLibraryContextValue {
   playlistsError: string | null;
   /** Re-read likes and playlists for the current L2 (SPEC-146 refresh). */
   refresh: () => void;
+  playlistPreview: LibraryPreviewResult<PlaylistCard>;
+  likedPreview: LibraryPreviewResult<LikedCard>;
   getLikedVideos: (l2Code: string) => LikedVideo[];
   isLiked: (l2Code: string, video: LikeTarget) => boolean;
   likeVideo: (video: LikeTarget) => Promise<boolean>;
@@ -43,6 +47,14 @@ interface UserLibraryContextValue {
   removeVideoFromPlaylist: (l2Code: string, playlistId: number | string, video: PlaylistVideo) => Promise<boolean>;
   isVideoInPlaylist: (playlist: Playlist, video: PlaylistVideo) => boolean;
 }
+
+const PREVIEW_LOADING = { status: 'loading' } as const;
+const PREVIEW_ERROR = { status: 'error' } as const;
+type DashboardRead = {
+  scope: string;
+  playlistPreview: LibraryPreviewResult<PlaylistCard>;
+  likedPreview: LibraryPreviewResult<LikedCard>;
+};
 
 const UserLibraryContext = createContext<UserLibraryContextValue | undefined>(undefined);
 
@@ -75,10 +87,18 @@ export function UserLibraryProvider({ children }: { children: ReactNode }) {
   const { user, loading: authLoading } = useAuth();
   const { l2Lang } = useLanguage();
   const api = useUserLibrary();
+  const offline = useEffectiveOffline();
 
   const userId = user?.id ?? null;
   const l2Code = l2Lang?.code ?? '';
   const isSignedIn = !authLoading && !!userId;
+  const readScope = JSON.stringify([userId, l2Code]);
+  const currentScope = useRef(readScope);
+  currentScope.current = readScope;
+  const effectiveOffline = useRef(offline);
+  effectiveOffline.current = offline;
+  const refreshQueued = useRef(false);
+  const [dashboardRead, setDashboardRead] = useState<DashboardRead | null>(null);
 
   const [likesByL2, setLikesByL2] = useState<Record<string, LikedVideo[]>>({});
   const [playlistsByL2, setPlaylistsByL2] = useState<Record<string, Playlist[]>>({});
@@ -90,7 +110,13 @@ export function UserLibraryProvider({ children }: { children: ReactNode }) {
   const loadedUserRef = useRef<string | null>(null);
 
   const refresh = useCallback(() => {
-    setReloadKey((key) => key + 1);
+    if (effectiveOffline.current || refreshQueued.current) return;
+    // Both dashboard widgets ask for the same shared refresh on pull/focus.
+    refreshQueued.current = true;
+    void Promise.resolve().then(() => {
+      refreshQueued.current = false;
+      if (!effectiveOffline.current) setReloadKey((key) => key + 1);
+    });
   }, []);
 
   // Hydrate on auth/L2 change.
@@ -101,6 +127,7 @@ export function UserLibraryProvider({ children }: { children: ReactNode }) {
       setPlaylistsByL2({});
       setLikesError(null);
       setPlaylistsError(null);
+      setDashboardRead(null);
       loadedL2Ref.current = null;
       loadedUserRef.current = null;
       setLoaded(true);
@@ -120,36 +147,57 @@ export function UserLibraryProvider({ children }: { children: ReactNode }) {
     // A refresh of the same L2 keeps the previous content visible instead of
     // flashing a skeleton; a new L2/user starts unloaded until its answer lands.
     if (loadedL2Ref.current !== l2Code) setLoaded(false);
+    if (offline) {
+      // The disk previews are read-only; the provider will read fresh server
+      // data on reconnect instead of treating missing online data as empty.
+      setDashboardRead(null);
+      const message = 'error.offline_mode_blocked';
+      setLikesError(message);
+      setPlaylistsError(message);
+      setLoaded(true);
+      return;
+    }
 
     (async () => {
       const [likesResult, playlistsResult] = await Promise.allSettled([
         api.getLikes(),
         api.getPlaylists(l2Code),
       ]);
-      if (cancelled) return;
+      if (cancelled || currentScope.current !== readScope || effectiveOffline.current) return;
 
-      if (likesResult.status === 'fulfilled') {
-        setLikesByL2((prev) => ({
-          ...prev,
-          [l2Code]: (likesResult.value.likes ?? []).filter(
-            (like) => like.l2Code === l2Code || like.l2 === l2Code,
-          ),
-        }));
+      const liked = likesResult.status === 'fulfilled' && Array.isArray(likesResult.value?.likes)
+        ? likesResult.value.likes.filter((like) => like.l2Code === l2Code || like.l2 === l2Code)
+        : null;
+      const playlists = playlistsResult.status === 'fulfilled' && Array.isArray(playlistsResult.value?.playlists)
+        ? playlistsResult.value.playlists.map(normalizePlaylist)
+        : null;
+      setDashboardRead({
+        scope: readScope,
+        likedPreview: liked ? {
+          status: 'ready',
+          items: likedCards([...liked].sort((a, b) =>
+            (b.created_on ?? b.createdOn ?? '').localeCompare(a.created_on ?? a.createdOn ?? ''),
+          )),
+        } : PREVIEW_ERROR,
+        playlistPreview: playlists ? { status: 'ready', items: playlistCards(playlists) } : PREVIEW_ERROR,
+      });
+
+      if (liked) {
+        setLikesByL2((prev) => ({ ...prev, [l2Code]: liked }));
         setLikesError(null);
       } else {
-        logwarn('[LP Mobile] Failed to load liked videos:', likesResult.reason); // non-info-level: caught likes request error — stack trace needed
-        setLikesError(likesResult.reason instanceof Error ? likesResult.reason.message : 'Failed to load liked videos');
+        const error = likesResult.status === 'rejected' ? likesResult.reason : 'Invalid liked videos response';
+        logwarn('[LP Mobile] Failed to load liked videos:', error);
+        setLikesError(error instanceof Error ? error.message : 'Failed to load liked videos');
       }
 
-      if (playlistsResult.status === 'fulfilled') {
-        setPlaylistsByL2((prev) => ({
-          ...prev,
-          [l2Code]: (playlistsResult.value.playlists ?? []).map(normalizePlaylist),
-        }));
+      if (playlists) {
+        setPlaylistsByL2((prev) => ({ ...prev, [l2Code]: playlists }));
         setPlaylistsError(null);
       } else {
-        logwarn('[LP Mobile] Failed to load playlists:', playlistsResult.reason); // non-info-level: caught playlists request error — stack trace needed
-        setPlaylistsError(playlistsResult.reason instanceof Error ? playlistsResult.reason.message : 'Failed to load playlists');
+        const error = playlistsResult.status === 'rejected' ? playlistsResult.reason : 'Invalid playlists response';
+        logwarn('[LP Mobile] Failed to load playlists:', error);
+        setPlaylistsError(error instanceof Error ? error.message : 'Failed to load playlists');
       }
 
       loadedL2Ref.current = l2Code;
@@ -157,7 +205,7 @@ export function UserLibraryProvider({ children }: { children: ReactNode }) {
     })();
 
     return () => { cancelled = true; };
-  }, [api, authLoading, l2Code, reloadKey, userId]);
+  }, [api, authLoading, l2Code, offline, readScope, reloadKey, userId]);
 
   const getLikedVideos = useCallback((code: string): LikedVideo[] => {
     return [...(likesByL2[code] ?? [])].sort((a, b) =>
@@ -341,12 +389,16 @@ export function UserLibraryProvider({ children }: { children: ReactNode }) {
     return playlist.videos.some((v) => sameVideo(v, video));
   }, []);
 
+  const likedPreview = isSignedIn && dashboardRead?.scope === readScope ? dashboardRead.likedPreview : PREVIEW_LOADING;
+  const playlistPreview = isSignedIn && dashboardRead?.scope === readScope ? dashboardRead.playlistPreview : PREVIEW_LOADING;
   const value = useMemo<UserLibraryContextValue>(() => ({
     loaded,
     isSignedIn,
     likesError,
     playlistsError,
     refresh,
+    likedPreview,
+    playlistPreview,
     getLikedVideos,
     isLiked,
     likeVideo,
@@ -366,6 +418,8 @@ export function UserLibraryProvider({ children }: { children: ReactNode }) {
     likesError,
     playlistsError,
     refresh,
+    likedPreview,
+    playlistPreview,
     getLikedVideos,
     isLiked,
     likeVideo,

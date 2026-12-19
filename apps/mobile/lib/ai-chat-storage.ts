@@ -19,32 +19,43 @@ function isMirrorConversation(value: unknown): value is AiChatMirrorConversation
   );
 }
 
-export async function readAiChatMirror(l2: string): Promise<AiChatMirrorConversation[]> {
+/**
+ * Read the canonical mirror for this account and language. Ownerless records
+ * are only candidates to merge with a verified server list, never offline data.
+ */
+export async function readAiChatMirror(
+  l2: string, owner: string, includeLegacy = false,
+): Promise<AiChatMirrorConversation[] | null> {
+  if (!owner) return null;
   try {
     const raw = await AsyncStorage.getItem(keyFor(l2));
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as { version?: unknown; conversations?: unknown };
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { version?: unknown; owner?: unknown; conversations?: unknown };
     if (
       parsed?.version !== AI_CHAT_MIRROR_VERSION ||
+      (parsed.owner !== owner && !(includeLegacy && parsed.owner === undefined)) ||
       !Array.isArray(parsed.conversations)
     ) {
-      return [];
+      return null;
     }
     return trimConversationMirror(parsed.conversations.filter(isMirrorConversation));
   } catch {
-    return [];
+    return null;
   }
 }
 
 export async function writeAiChatMirror(
   l2: string,
+  owner: string,
   conversations: AiChatMirrorConversation[],
 ): Promise<void> {
+  if (!owner) return;
   try {
     await AsyncStorage.setItem(
       keyFor(l2),
       JSON.stringify({
         version: AI_CHAT_MIRROR_VERSION,
+        owner,
         conversations: trimConversationMirror(conversations),
       }),
     );

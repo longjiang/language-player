@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { CloudDownload, Image as ImageIcon, Upload } from 'lucide-react-native';
 import { baseCode } from '@langplayer/utils';
-import { dashboardShelfImageId, firstDashboardShelfImage, type ShelfItem } from '@langplayer/shared';
+import { dashboardShelfImageId, firstDashboardShelfImage } from '@langplayer/shared';
 import { useAuth } from '@/contexts/AuthContext';
 import { listShelf, shelfFileUrl } from '@/lib/shelf-sync';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -20,6 +20,8 @@ import { ICON_MUTED, ICON_ON_PRIMARY } from '@/lib/theme-colors';
 import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
 import { WidgetErrorState, WidgetSkeleton } from './widget-state';
+import { OfflinePreviewMessage, useRemotePreviewAction } from './preview-state';
+import { useDashboardPreview } from './use-dashboard-preview';
 import type { DashboardWidgetProps } from './widget-types';
 
 interface GalleryState {
@@ -27,7 +29,6 @@ interface GalleryState {
   owner: string | null;
   status: 'loading' | 'ready' | 'error';
   entries: PersistedImageEntry[];
-  cloud: ShelfItem | null;
 }
 
 /**
@@ -54,32 +55,23 @@ export function ImageReaderWidget({ size, refreshToken = 0 }: DashboardWidgetPro
     setState((prev) =>
       prev?.l2 === l2Code && prev.owner === userId && prev.status === 'ready'
         ? prev
-        : { l2: l2Code, owner: userId, status: 'loading', entries: [], cloud: null },
+        : { l2: l2Code, owner: userId, status: 'loading', entries: [] },
     );
     loadImageGallery(l2Code)
-      .then(async (gallery) => {
+      .then((gallery) => {
         if (cancelled) return;
         const entries = (gallery?.entries ?? [])
           .filter((entry) => !!entry.uri)
           .sort((a, b) => (b.addedAt ?? 0) - (a.addedAt ?? 0));
-        // Local cards take precedence and do not depend on a shelf request.
-        const cloud = !entries.length && userId
-          ? firstDashboardShelfImage((await listShelf('image')).items, l2Code)
-          : null;
-        if (cancelled) return;
-        log('[LP Mobile] dashboard image widget loaded', {
-          l2: l2Code, localCount: entries.length, hasOnlinePreview: !!cloud,
-        });
-        setState({ l2: l2Code, owner: userId, status: 'ready', entries, cloud });
+        setState({ l2: l2Code, owner: userId, status: 'ready', entries });
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        log('[LP Mobile] dashboard image widget could not load gallery or shelf', { l2: l2Code, err: String(err) });
+        log('[LP Mobile] dashboard image widget could not load local gallery', { l2: l2Code, err: String(err) });
         setState((prev) =>
-          prev?.l2 === l2Code && prev.owner === userId && prev.status === 'ready' &&
-            (prev.entries.length || prev.cloud)
+          prev?.l2 === l2Code && prev.owner === userId && prev.status === 'ready' && prev.entries.length
             ? prev
-            : { l2: l2Code, owner: userId, status: 'error', entries: [], cloud: null },
+            : { l2: l2Code, owner: userId, status: 'error', entries: [] },
         );
       });
     return () => {
@@ -88,7 +80,26 @@ export function ImageReaderWidget({ size, refreshToken = 0 }: DashboardWidgetPro
   }, [l2Code, refreshToken, retryKey, scopeReady, userId]);
 
   const current = scopeReady && state?.l2 === l2Code && state.owner === userId ? state : null;
-  const cloud = current?.cloud ?? null;
+  const loadCloud = useCallback(async () => {
+    const item = firstDashboardShelfImage((await listShelf('image')).items, l2Code);
+    return item ? [{ sha256: item.sha256, title: item.title }] : [];
+  }, [l2Code]);
+  const cloudEnabled = !!userId && current?.status === 'ready' && current.entries.length === 0;
+  const preview = useDashboardPreview({
+    feed: 'image-reader',
+    enabled: cloudEnabled,
+    refreshToken,
+    load: loadCloud,
+    prepare: (items) => ({
+      items,
+      previews: items.map(({ sha256 }) => ({
+        id: sha256,
+        url: () => shelfFileUrl(sha256, 'image'),
+      })),
+    }),
+  });
+  const cloud = cloudEnabled ? preview.items[0] : undefined;
+  const remoteAction = useRemotePreviewAction(preview.offline);
 
   const openImage = async (entry: PersistedImageEntry) => {
     try {
@@ -134,7 +145,7 @@ export function ImageReaderWidget({ size, refreshToken = 0 }: DashboardWidgetPro
       hideHeading
       bodyClassName="min-h-0"
     >
-      {current?.status === 'ready' && (current.entries.length > 0 || !!current.cloud) && (
+      {current?.status === 'ready' && (current.entries.length > 0 || !!cloud) && (
         <Pressable accessibilityRole="button" accessibilityLabel={t('action.upload')} onPress={() => void pickImages()}
           hitSlop={6} className="absolute right-2 top-2 z-10 h-8 w-8 items-center justify-center rounded-full bg-card/95">
           <Upload size={16} color={ICON_MUTED} />
@@ -144,16 +155,27 @@ export function ImageReaderWidget({ size, refreshToken = 0 }: DashboardWidgetPro
         <WidgetSkeleton variant="strip" columns={wide ? 2 : 1} />
       ) : current.status === 'error' ? (
         <WidgetErrorState compact onRetry={() => setRetryKey((key) => key + 1)} />
+      ) : cloudEnabled && preview.loading ? (
+        <WidgetSkeleton variant="strip" columns={wide ? 2 : 1} />
+      ) : cloudEnabled && preview.offlineEmpty ? (
+        <OfflinePreviewMessage />
+      ) : cloudEnabled && preview.error ? (
+        <WidgetErrorState compact onRetry={preview.retry} />
       ) : cloud ? (
         <CloudImageCard
           key={cloud.sha256}
-          item={cloud}
+          sha256={cloud.sha256}
           label={cloud.title || t('title.image_reader')}
           onlineOnlyLabel={t('msg.online_only')}
-          onPress={() => router.push({
+          connectionLabel={t('dashboard.online_preview_requires_connection')}
+          savedLabel={t('dashboard.saved_preview')}
+          offline={preview.offline}
+          saved={preview.saved}
+          cachedUri={preview.images[cloud.sha256]}
+          onPress={() => remoteAction(() => router.push({
             pathname: '/(tabs)/(reading)/image-reader',
             params: { image: dashboardShelfImageId(cloud.sha256) },
-          })}
+          }))}
         />
       ) : current.entries.length === 0 ? (
         <Pressable
@@ -208,38 +230,53 @@ export function ImageReaderWidget({ size, refreshToken = 0 }: DashboardWidgetPro
 }
 
 
-function CloudImageCard({ item, label, onlineOnlyLabel, onPress }: {
-  item: ShelfItem;
+function CloudImageCard({ sha256, label, onlineOnlyLabel, connectionLabel, savedLabel, offline, saved, cachedUri, onPress }: {
+  sha256: string;
   label: string;
   onlineOnlyLabel: string;
+  connectionLabel: string;
+  savedLabel: string;
+  offline: boolean;
+  saved: boolean;
+  cachedUri?: string;
   onPress: () => void;
 }) {
   const [uri, setUri] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failedUri, setFailedUri] = useState<string | null>(null);
+  const [urlFailed, setUrlFailed] = useState(false);
   useEffect(() => {
+    if (offline) return;
     let active = true;
-    void shelfFileUrl(item.sha256, 'image').then(
+    setFailedUri(null);
+    setUrlFailed(false);
+    void shelfFileUrl(sha256, 'image').then(
       (url) => { if (active) setUri(url); },
-      () => { if (active) setFailed(true); },
+      () => { if (active) setUrlFailed(true); },
     );
     return () => { active = false; };
-  }, [item.sha256]);
+  }, [offline, sha256]);
+  const displayed = offline || urlFailed || uri === failedUri ? cachedUri : uri;
+  const hasImage = !!displayed && displayed !== failedUri;
   return (
-    <Pressable accessibilityRole="link" accessibilityLabel={`${label}, ${onlineOnlyLabel}`}
+    <Pressable accessibilityRole="link" accessibilityLabel={`${label}, ${offline ? connectionLabel : onlineOnlyLabel}`}
       onPress={onPress} className="relative h-full flex-1 overflow-hidden bg-muted"
       testID="dashboard-image-cloud-preview">
-      {uri && !failed ? (
+      {hasImage ? (
         <>
-          <Image source={{ uri }} className="h-full w-full" resizeMode="cover" onError={() => setFailed(true)} />
+          <Image source={{ uri: displayed }} className="h-full w-full" resizeMode="cover"
+            onError={() => setFailedUri(displayed)} />
           <View pointerEvents="none" className="absolute left-1 top-1 rounded-full bg-black/60 p-1">
             <CloudDownload size={14} color={ICON_ON_PRIMARY} />
           </View>
+          {saved && <Text numberOfLines={2} className="absolute bottom-1 left-1 right-1 rounded bg-card/95 px-1 py-0.5 text-[10px] text-foreground">
+            {savedLabel}
+          </Text>}
         </>
       ) : (
         <View className="h-full items-center justify-center gap-1 px-2">
           <CloudDownload size={22} color={ICON_MUTED} />
-          {failed && <Text numberOfLines={2} className="text-center text-xs text-muted-foreground">
-            {label} · {onlineOnlyLabel}
+          {(offline || urlFailed || failedUri) && <Text numberOfLines={2} className="text-center text-xs text-muted-foreground">
+            {label} · {offline ? connectionLabel : onlineOnlyLabel}
           </Text>}
         </View>
       )}

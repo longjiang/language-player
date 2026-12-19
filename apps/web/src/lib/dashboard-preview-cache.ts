@@ -30,10 +30,14 @@ let lease: DashboardCacheLease | null = null;
 let queue: Promise<unknown> = Promise.resolve();
 let imageRequests = 0;
 const imageWaiters: Array<() => void> = [];
+// The opened web app may keep already-loaded Notes previews between dashboard
+// visits, but no note title or excerpt is written to localStorage or IndexedDB.
+const memoryPages = new Map<string, { feed: string; cards: unknown[] }>();
 const subscribers = new Set<() => void>();
 
 function emitLease(next: DashboardCacheLease | null) {
   if (lease === next) return;
+  if (lease?.stamp !== next?.stamp) memoryPages.clear();
   lease = next;
   for (const subscriber of subscribers) subscriber();
 }
@@ -137,6 +141,30 @@ export function readDashboardCards<T>(candidate: DashboardCacheLease, scope: str
     touchPair(scope, candidate);
     return item.cards;
   } catch { return null; }
+}
+
+export function readDashboardMemoryPage<T>(
+  candidate: DashboardCacheLease, scope: string, widget: string, feed: string,
+): T[] | null {
+  if (!isDashboardPreviewLeaseActive(candidate)) return null;
+  const key = JSON.stringify([scope, widget]);
+  const entry = memoryPages.get(key);
+  if (!entry || entry.feed !== feed) return null;
+  memoryPages.delete(key);
+  memoryPages.set(key, entry);
+  return entry.cards as T[];
+}
+
+export function writeDashboardMemoryPage<T>(
+  candidate: DashboardCacheLease, scope: string, widget: string, feed: string, cards: T[],
+): void {
+  if (!isDashboardPreviewLeaseActive(candidate)) return;
+  const key = JSON.stringify([scope, widget]);
+  memoryPages.delete(key);
+  memoryPages.set(key, { feed, cards });
+  // Notes is the only memory-only widget; do not retain more than eight pairs.
+  const oldest = memoryPages.keys().next();
+  if (memoryPages.size > DASHBOARD_PREVIEW_CACHE_MAX_SCOPES && !oldest.done) memoryPages.delete(oldest.value);
 }
 
 /** Only the latest successful first page per widget + pair, including a true empty page. */

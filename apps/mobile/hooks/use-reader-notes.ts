@@ -25,6 +25,8 @@ import {
 } from '@/lib/notes-sync';
 import { subscribeRemap } from '@/lib/sync-engine';
 import { getEntityCacheRow } from '@/lib/sync-db';
+import { dashboardPreviewGeneration } from '@/lib/dashboard-preview-cache';
+import { verifyDashboardNoteIds } from '@/lib/dashboard-local-notes';
 import { localizedError } from '@/lib/errors';
 import { isOfflineModeEnabled, isOfflineModeError } from '@/lib/offline-mode';
 import { getConnectivity } from '@/lib/connectivity';
@@ -104,6 +106,8 @@ export function useReaderNotes(l2Code: string): UseReaderNotesReturn {
 
   const loadNotes = useCallback(async () => {
     if (!user) return;
+    const generation = dashboardPreviewGeneration();
+    const stale = () => !mountedRef.current || dashboardPreviewGeneration() !== generation;
     setNotesLoading(true);
     setNotesError(null);
 
@@ -123,6 +127,8 @@ export function useReaderNotes(l2Code: string): UseReaderNotesReturn {
       const data = await apiClient.get<NoteListItem[]>('/user-notes', {
         params: { l2: l2Code },
       });
+      if (stale()) return;
+      void verifyDashboardNoteIds(user.id, l2Code, data.map(({ id }) => id), stale);
       const sorted = data.sort((a, b) =>
         (b.created_on ?? '').localeCompare(a.created_on ?? ''),
       );
@@ -140,10 +146,12 @@ export function useReaderNotes(l2Code: string): UseReaderNotesReturn {
       const finalList = merged.sort((a, b) =>
         (b.created_on ?? '').localeCompare(a.created_on ?? ''),
       );
+      if (stale()) return;
       await cacheNotesList(l2Code, finalList);
       // Cache full bodies too — the list endpoint returns complete notes, and
       // this is what lets an existing note open fully while offline.
       for (const item of finalList) {
+        if (stale()) return;
         if (item && typeof (item as unknown as Note).title === 'string') {
           await cacheNote(item as unknown as Note);
         }
@@ -290,6 +298,10 @@ export function useReaderNotes(l2Code: string): UseReaderNotesReturn {
     lastCreateAtRef.current = now;
 
     const title = defaultTitle ?? 'Untitled';
+    const owner = user?.id;
+    const generation = dashboardPreviewGeneration();
+    const stale = () => !mountedRef.current || dashboardPreviewGeneration() !== generation;
+
     try {
       const online = await checkOnline();
 
@@ -302,6 +314,7 @@ export function useReaderNotes(l2Code: string): UseReaderNotesReturn {
             translation: '',
             l2: l2Code,
           });
+          if (owner && !stale()) void verifyDashboardNoteIds(owner, l2Code, [created.id], stale, true);
           await cacheNote(created);
           await patchCachedNotesList(l2Code, 'create', {
             id: created.id,
@@ -338,6 +351,7 @@ export function useReaderNotes(l2Code: string): UseReaderNotesReturn {
         created_on: createdOn,
       };
 
+      if (owner && !stale()) void verifyDashboardNoteIds(owner, l2Code, [localNote.id], stale, true);
       await cacheNote(localNote);
       await patchCachedNotesList(l2Code, 'create', {
         id: tempId,
@@ -367,7 +381,7 @@ export function useReaderNotes(l2Code: string): UseReaderNotesReturn {
     } finally {
       creatingRef.current = false;
     }
-  }, [l2Code, refreshPendingCount]);
+  }, [l2Code, refreshPendingCount, user?.id]);
 
   // ── Rename note ───────────────────────────────────────
 

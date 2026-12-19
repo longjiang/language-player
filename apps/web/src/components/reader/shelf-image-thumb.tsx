@@ -25,11 +25,16 @@ export function ShelfImageThumb({
   overlay,
   fallback,
   fill = false,
+  online = true,
+  renderPreview,
 }: {
   sha256: string;
   alt: string;
   overlay?: ReactNode;
   fill?: boolean;
+  online?: boolean;
+  /** Dashboard-only opt-in: delegate saved image rendering without changing the library. */
+  renderPreview?: (src: string | null, fallback: ReactNode, onMissing: () => void) => ReactNode;
   fallback: (failed: boolean) => ReactNode;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -55,7 +60,8 @@ export function ShelfImageThumb({
   }, []);
 
   useEffect(() => {
-    if (!visible) return;
+    if (!visible || !online) return;
+    setFailed(false);
     let cancelled = false;
     shelfFileUrl(sha256, 'image').then(
       (url) => { if (!cancelled) setSrc(url); },
@@ -65,11 +71,11 @@ export function ShelfImageThumb({
       },
     );
     return () => { cancelled = true; };
-  }, [visible, sha256]);
+  }, [visible, sha256, online]);
 
   return (
     <div ref={hostRef} className={fill ? 'h-full w-full' : undefined}>
-      {src && !failed ? (
+      {renderPreview ? renderPreview(online && !failed ? src : null, fallback(failed), () => setFailed(true)) : src && !failed ? (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img

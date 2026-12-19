@@ -11,7 +11,7 @@ import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { AiChatConversation, AiChatMirrorConversation } from '@langplayer/shared';
-import { writeAiChatMirror } from '@/lib/ai-chat-storage';
+import { readAiChatMirror, writeAiChatMirror } from '@/lib/ai-chat-storage';
 
 const sessionState = vi.hoisted(() => ({
   value: { data: null as { user: { id: string } } | null, status: 'unauthenticated' as string },
@@ -122,7 +122,7 @@ describe('AiChatProvider session gate', () => {
   });
 
   it('does not request the list when signed out and drops another account mirror', async () => {
-    writeAiChatMirror('zh', [mirrorConversation('stale')]);
+    writeAiChatMirror('zh', 'u1', [mirrorConversation('stale')]);
     renderProvider();
 
     await waitFor(() => expect(screen.getByTestId('loading').textContent).toBe('false'));
@@ -133,7 +133,7 @@ describe('AiChatProvider session gate', () => {
 
   it('loads the server list once signed in and keeps cached messages', async () => {
     sessionState.value = { data: { user: { id: 'u1' } }, status: 'authenticated' };
-    writeAiChatMirror('zh', [
+    writeAiChatMirror('zh', 'u1', [
       mirrorConversation('server-1', { messages: mirrorConversation('server-1').messages }),
       mirrorConversation('local-only'),
     ]);
@@ -153,7 +153,7 @@ describe('AiChatProvider session gate', () => {
 
   it('keeps the mirror visible and reports an error when the list request fails', async () => {
     sessionState.value = { data: { user: { id: 'u1' } }, status: 'authenticated' };
-    writeAiChatMirror('zh', [mirrorConversation('cached')]);
+    writeAiChatMirror('zh', 'u1', [mirrorConversation('cached')]);
     api.list.mockRejectedValue({ message: 'Network Error' });
 
     renderProvider();
@@ -161,6 +161,37 @@ describe('AiChatProvider session gate', () => {
     await waitFor(() => expect(screen.getByTestId('error').textContent).toBe('true'));
     expect(screen.getByTestId('ids').textContent).toBe('cached');
     expect(screen.getByTestId('loading').textContent).toBe('false');
+  });
+
+  it('does not display old owner or legacy data before the server confirms matching IDs', async () => {
+    sessionState.value = { data: { user: { id: 'u2' } }, status: 'authenticated' };
+    const legacy = [mirrorConversation('match'), mirrorConversation('private')];
+    window.localStorage.setItem('lp:ai-chat:v1:zh', JSON.stringify({ version: 1, conversations: legacy }));
+    let finish!: (data: { conversations: AiChatConversation[] }) => void;
+    api.list.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+    renderProvider();
+    expect(screen.getByTestId('ids').textContent).toBe('');
+    expect(readAiChatMirror('zh', 'u2')).toBeNull();
+    finish({ conversations: [serverConversation('match')] });
+    await waitFor(() => expect(screen.getByTestId('ids').textContent).toBe('match'));
+    expect(screen.getByTestId('titles').textContent).toBe('Server match');
+    expect(screen.getByTestId('messages').textContent).toBe('1');
+    expect(readAiChatMirror('zh', 'u1')).toBeNull();
+    expect(readAiChatMirror('zh', 'u2')?.map(row => row.id)).toEqual(['match']);
+  });
+
+  it('preserves a newer message that another reader saved during a dashboard refresh', async () => {
+    sessionState.value = { data: { user: { id: 'u1' } }, status: 'authenticated' };
+    writeAiChatMirror('zh', 'u1', [mirrorConversation('match', { messages: [] })]);
+    let finish!: (data: { conversations: AiChatConversation[] }) => void;
+    api.list.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+    renderProvider();
+    await waitFor(() => expect(screen.getByTestId('ids').textContent).toBe('match'));
+    writeAiChatMirror('zh', 'u1', [mirrorConversation('match')]);
+    finish({ conversations: [serverConversation('match')] });
+    await waitFor(() => expect(screen.getByTestId('titles').textContent).toBe('Server match'));
+    expect(screen.getByTestId('messages').textContent).toBe('1');
+    expect(readAiChatMirror('zh', 'u1')?.[0]?.messages[0]?.id).toBe('m-match');
   });
 
   it('removes a conversation only after the server confirms the delete', async () => {

@@ -75,7 +75,7 @@ export function ChatConversationView({
   const insets = useSafeAreaInsets();
   const { l1Lang, l2Lang } = useLanguage();
   const { isPro, loaded } = useSubscription();
-  const { conversations, cacheConversation, patchConversation } = useAiChatContext();
+  const { conversations, cacheConversation, patchConversation, offline, loading: mirrorLoading } = useAiChatContext();
 
   const [conversation, setConversation] = useState<AiChatConversation | null>(null);
   const [messages, setMessages] = useState<AiChatMessage[]>([]);
@@ -123,12 +123,25 @@ export function ChatConversationView({
     lastSendRef.current = null;
     liveRef.current.reset();
     setSendError(null);
+    if (offline) return;
     const cached = conversations.find((item) => item.id === conversationId);
     setConversation(cached ?? null);
     setMessages(cached?.messages ?? []);
     void loadDetail();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conversationId, loadDetail]);
+  }, [conversationId, loadDetail, offline]);
+
+  // A dashboard deep link can mount this reader before the asynchronous mobile
+  // mirror hydrates. Keep the read-only transcript available as soon as it does.
+  useEffect(() => {
+    if (!offline || mirrorLoading) return;
+    const cached = conversations.find((item) => item.id === conversationId);
+    setNotFound(false);
+    setConversation(cached ?? null);
+    setMessages(cached?.messages ?? []);
+    setLoading(false);
+    setLoadError(!cached);
+  }, [offline, mirrorLoading, conversations, conversationId]);
 
   const effectiveConversation = useMemo(
     () =>
@@ -216,15 +229,15 @@ export function ChatConversationView({
   );
 
   useEffect(() => {
-    if (loading || notFound || loadError || !conversation) return;
+    if (offline || loading || notFound || loadError || !conversation) return;
     if (messages.length > 0 || openerStarted.current) return;
     openerStarted.current = true;
     void runTurn({ opener: true });
-  }, [loading, notFound, loadError, conversation, messages.length, runTurn]);
+  }, [offline, loading, notFound, loadError, conversation, messages.length, runTurn]);
 
   const send = () => {
     const value = text.trim();
-    if (!value || live.loading) return;
+    if (offline || !value || live.loading) return;
     const clientMessageId = newClientMessageId();
     lastSendRef.current = { text: value, kind, clientMessageId };
     setMessages((prev) => [
@@ -242,6 +255,7 @@ export function ChatConversationView({
   };
 
   const retry = () => {
+    if (offline) return;
     const last = lastSendRef.current;
     if (!last) {
       void runTurn({ opener: true });
@@ -292,10 +306,14 @@ export function ChatConversationView({
       <View className="flex-1 items-center justify-center bg-background">
         {loadError ? (
           <View className="items-center gap-3">
-            <Text className="text-sm text-muted-foreground">{t('msg.ai_chat_load_failed')}</Text>
-            <Pressable onPress={() => void loadDetail()}>
-              <Text className="text-sm font-medium text-primary">{t('action.retry')}</Text>
-            </Pressable>
+            <Text className="text-sm text-muted-foreground">
+              {t(offline ? 'dashboard.offline_preview_unavailable' : 'msg.ai_chat_load_failed')}
+            </Text>
+            {!offline ? (
+              <Pressable onPress={() => void loadDetail()}>
+                <Text className="text-sm font-medium text-primary">{t('action.retry')}</Text>
+              </Pressable>
+            ) : null}
           </View>
         ) : (
           <ActivityIndicator />
@@ -442,7 +460,7 @@ export function ChatConversationView({
           {onFeedback && (
             <Pressable
               onPress={onFeedback}
-              disabled={feedbackLoading}
+              disabled={offline || feedbackLoading}
               className={`ml-auto rounded-full px-2.5 py-1 ${
                 feedbackLoading ? 'opacity-50' : 'active:bg-muted'
               }`}
@@ -465,12 +483,13 @@ export function ChatConversationView({
         <View className="flex-row items-end gap-2">
           <TextInput
             value={text}
+            editable={!offline}
             onChangeText={setText}
             multiline
             testID="ai-chat-composer"
             className="min-h-10 flex-1 rounded-2xl border border-border bg-background px-3 py-2 text-sm text-foreground"
             placeholder={
-              kind === 'action'
+              offline ? t('dashboard.online_preview_requires_connection') : kind === 'action'
                 ? t('placeholder.ai_chat_action')
                 : t('placeholder.ai_chat_message', { l2: l2Lang.name })
             }
@@ -479,9 +498,9 @@ export function ChatConversationView({
           />
           <Pressable
             onPress={send}
-            disabled={live.loading || !text.trim()}
+            disabled={offline || live.loading || !text.trim()}
             className={`h-10 w-10 items-center justify-center rounded-full bg-primary ${
-              live.loading || !text.trim() ? 'opacity-50' : ''
+              offline || live.loading || !text.trim() ? 'opacity-50' : ''
             }`}
             accessibilityRole="button"
             accessibilityLabel={t('action.send')}
