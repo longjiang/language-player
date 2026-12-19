@@ -116,6 +116,11 @@ amendment supersedes the older wording wherever the two differ.
   page depending on the measured body, 2×2 fits two rows. Covers are ordered
   most-recently-read first (never-read books follow by newest addition), and
   every cover shows a small reading-progress bar at its bottom edge.
+  PDF covers show the bookshelf's small top-right **PDF** badge (SPEC-089),
+  including on online-only cards and saved dashboard previews.
+  Hide visible book titles on dashboard covers in both widget sizes,
+  including missing-cover placeholders. Retain book names for accessibility
+  and in the full bookshelf.
 - TV Shows hides any show with neither a poster nor a YouTube thumbnail, and
   hides a tile whose images fail to load.
 - Review has no dots: large blue/red/green numbers on top, labels underneath,

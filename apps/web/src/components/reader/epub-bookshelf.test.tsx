@@ -89,6 +89,16 @@ describe('EpubBookshelf — online-only items', () => {
     expect(screen.queryByText('msg.epub_library_empty')).toBeNull();
   });
 
+  it('badges local and online-only PDFs but not EPUB covers', () => {
+    const pdf = localBook({ fileName: 'local.pdf', format: 'pdf' });
+    const epub = localBook({ id: 'c'.repeat(64), fileName: 'local.epub' });
+    const remote = shelfItem({ mime: 'application/pdf' });
+    const { container } = renderShelf({ books: [pdf, epub], remoteBooks: [remote] });
+    const badges = [...container.querySelectorAll('[data-testid="pdf-cover-badge"]')];
+    expect(badges).toHaveLength(2);
+    expect(badges.every(badge => badge.classList.contains('top-1') && badge.classList.contains('right-1'))).toBe(true);
+  });
+
   it('still shows the empty state when there is nothing at all', () => {
     renderShelf({ books: [], remoteBooks: [] });
     expect(screen.getByText('msg.epub_library_empty')).toBeTruthy();

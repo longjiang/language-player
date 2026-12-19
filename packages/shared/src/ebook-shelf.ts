@@ -1,5 +1,14 @@
 import type { ShelfItem } from './constants';
 
+export function isPdfShelfBook({ format, mime, fileName }: {
+  format?: string | null;
+  mime?: string | null;
+  fileName?: string | null;
+}): boolean {
+  if (format === 'pdf' || mime === 'application/pdf') return true;
+  return !format && !mime && /\.pdf$/i.test(fileName ?? '');
+}
+
 /** Account membership and metadata come from Flask. Only the local library
  * can tell us which of those books actually have a copy on this device. */
 export function ebookShelf<T extends { id: string; fileName: string; language: string | null; coverUrl: string | null }>(

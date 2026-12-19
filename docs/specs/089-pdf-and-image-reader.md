@@ -11,6 +11,15 @@
 The PDF prompt uses the same right-alignment marker as the image reader
 (see SPEC-090 § Cache). A right-aligned credit keeps its own line.
 
+### PDF badge on book covers
+
+On web and mobile, the full bookshelf and dashboard Books widget show a
+small, non-interactive **PDF** badge at the top-right of PDF covers, also
+when a cover image is missing. Local book format and cloud shelf MIME
+identify PDFs; legacy local files and provisional imports can fall back
+to the filename extension. Keep the badge when using saved dashboard
+previews offline. Do not badge EPUBs or change cover controls or progress.
+
 ## Source navigation (2026-12-14)
 
 On mobile and web, each PDF page occupies one vertically scrollable

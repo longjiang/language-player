@@ -771,6 +771,13 @@ reproducible EPUB, not the original bytes (SPEC-130). TOC extraction is
 best-effort for MOBI (guide/toc page
 links, falling back to headings).
 
+### PDF cover badge
+
+The bookshelf and Books dashboard widget on web and mobile mark PDF covers
+at the top-right, away from the bottom progress/offline indicators and the
+web bookshelf's top-left sync warning. The badge is independent of cover
+art and uses local format, cloud MIME, or the legacy filename fallback.
+
 ### Paginated reader UX changes
 - **Space scrolls the page** (Shift+Space scrolls up); it never turns the
   page (SPEC-087 keyboard section updated).

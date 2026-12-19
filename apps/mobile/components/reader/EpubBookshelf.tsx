@@ -8,7 +8,8 @@ import {
 import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
 import { baseCode, BOOK_IMPORT_FORMATS } from '@langplayer/utils';
-import { bookShelfRows, importStatus, type BookImport, type ShelfItem } from '@langplayer/shared';
+import { PdfCoverBadge } from "./PdfCoverBadge";
+import { bookShelfRows, importStatus, isPdfShelfBook, type BookImport, type ShelfItem } from '@langplayer/shared';
 import { ICON_MUTED, ICON_DESTRUCTIVE, ICON_PRIMARY } from '@/lib/theme-colors';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import type { EpubSummary } from '@/lib/epub-store';
@@ -333,6 +334,7 @@ export function EpubBookshelf({
                 <ActivityIndicator size="small" color={ICON_MUTED} />
               </View>
             )}
+            {isPdfShelfBook(book) && <PdfCoverBadge />}
             {/* Available offline on this device (SPEC-130). Device
                 state, not the account's: another device may not hold
                 the copy. */}
@@ -456,7 +458,7 @@ export function EpubBookshelf({
           }}
           disabled={busy}
           accessibilityRole="button"
-          accessibilityLabel={item.title || item.sha256.slice(0, 8)}
+          accessibilityLabel={(item.title || item.sha256.slice(0, 8)) + (isPdfShelfBook(item) ? ", PDF" : "")}
           className="rounded-lg p-2 active:bg-muted"
         >
           <View
@@ -467,6 +469,7 @@ export function EpubBookshelf({
               <CloudDownload size={32} color={ICON_MUTED} style={{ opacity: 0.5 }} />
             </View>
             {showCover && item.coverFileId && <CoverPreview key={item.coverFileId} fileId={item.coverFileId} getCover={getCover} />}
+            {isPdfShelfBook(item) && <PdfCoverBadge />}
             {busy && (
               <View className="absolute inset-0 items-center justify-center bg-background/60">
                 <ActivityIndicator size="small" color={ICON_MUTED} />
@@ -693,10 +696,11 @@ function ImportingBookCard({ width, item }: { width: number; item: BookImport })
   const title = item.title || item.fileName.replace(/\.(epub|pdf)$/i, '');
   return (
     <View style={{ width }} className="rounded-lg p-2">
-      <View className="w-full items-center justify-center overflow-hidden rounded-md border border-border bg-muted opacity-50" style={{ aspectRatio: 2 / 3 }}>
+      <View className="relative w-full items-center justify-center overflow-hidden rounded-md border border-border bg-muted opacity-50" style={{ aspectRatio: 2 / 3 }}>
         {item.coverUrl ? (
           <Image source={{ uri: item.coverUrl }} className="h-full w-full" resizeMode="cover" resizeMethod="resize" />
         ) : <BookOpen size={32} color={ICON_MUTED} />}
+        {isPdfShelfBook(item) && <PdfCoverBadge />}
       </View>
       <Text className="mt-2 text-sm font-medium text-muted-foreground" numberOfLines={2}>{title}</Text>
       <Text className="mb-1 mt-2 text-xs text-muted-foreground">{t(importStatus(item), { pct })}</Text>

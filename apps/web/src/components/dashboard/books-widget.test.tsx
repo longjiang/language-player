@@ -181,6 +181,30 @@ describe('BooksWidget (SPEC-146)', () => {
     expect(screen.queryByRole('link', { name: 'new-book' })).toBeNull();
   });
 
+  it('badges PDF covers without showing the book title as visible text', async () => {
+    state.localBooks = [{
+      id: 'local-pdf', fileName: 'Local PDF.pdf', language: 'es', coverUrl: null,
+      lastReadAt: 3, addedAt: 3, readChars: 0, totalChars: 0,
+    }, {
+      id: 'local-epub', fileName: 'Local EPUB.epub', language: 'es', coverUrl: null,
+      lastReadAt: 1, addedAt: 1, readChars: 0, totalChars: 0,
+    }];
+    state.shelfItems = [{
+      kind: 'ebook', sha256: 'cloud-pdf', mime: 'application/pdf',
+      l2: 'es', title: 'Cloud PDF', addedAt: 2, lastOpenedAt: null,
+    }];
+    render(<BooksWidget size={{ cols: 2, rows: 2 }} />);
+    const local = await screen.findByRole('link', { name: 'Local PDF, PDF' });
+    const remote = await screen.findByRole('link', { name: 'Cloud PDF, PDF' });
+    const epub = await screen.findByRole('link', { name: 'Local EPUB' });
+    expect(local.querySelector('[data-testid="pdf-cover-badge"]')).toBeTruthy();
+    expect(remote.querySelector('[data-testid="pdf-cover-badge"]')).toBeTruthy();
+    expect(epub.querySelector('[data-testid="pdf-cover-badge"]')).toBeNull();
+    expect(screen.queryByText('Local PDF')).toBeNull();
+    expect(screen.queryByText('Cloud PDF')).toBeNull();
+    expect(screen.queryByText('Local EPUB')).toBeNull();
+  });
+
   it('lists local books newest-first with a reading-progress bar', async () => {
     state.localBooks = [
       {

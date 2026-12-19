@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View, Text, Pressable, Image, type LayoutChangeEvent } from 'react-native';
 import { router } from 'expo-router';
 import { BookOpen, Upload } from 'lucide-react-native';
-import { type BookImport } from '@langplayer/shared';
+import { isPdfShelfBook, type BookImport } from '@langplayer/shared';
+import { PdfCoverBadge } from '@/components/reader/PdfCoverBadge';
 import { baseCode, BOOK_IMPORT_FORMATS } from '@langplayer/utils';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -29,6 +30,7 @@ interface BookCard {
   coverUrl?: string | null;
   coverFileId?: string | null;
   progressPct: number | null;
+  isPdf?: boolean;
   /** Unix ms of last reading open; 0 means never read. */
   lastReadAt: number;
   /** Tie-breaker for books that have never been read. */
@@ -76,6 +78,7 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
     return items.filter((item) => item.kind === 'ebook' && sameLanguage(item.l2, l2Code))
       .map((item): BookCard => ({
         key: `remote:${item.sha256}`, title: item.title, sha256: item.sha256, coverFileId: item.coverFileId ?? null,
+        isPdf: isPdfShelfBook(item),
         progressPct: null, lastReadAt: item.lastOpenedAt ?? 0, addedAt: item.addedAt ?? 0,
       }))
       .sort((a, b) => (b.lastReadAt - a.lastReadAt) || (b.addedAt - a.addedAt));
@@ -100,6 +103,7 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
         key: `local:${book.id}`,
         title: book.title || book.fileName.replace(/\.[^.]+$/, '') || t('title.books'),
         localId: book.unavailable ? undefined : book.id,
+        isPdf: isPdfShelfBook(book),
         coverUrl: book.coverUrl,
         coverFileId: preview.items.find((entry) => entry.sha256 === book.bookId)?.coverFileId ?? null,
         progressPct: book.unavailable ? null : dashboardBookProgress(book),
@@ -199,7 +203,6 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
                   {pageItems.map((card) => (
                     <BookTile
                       key={card.key}
-                      expanded={rows > 1}
                       card={card}
                       offline={preview.offline}
                       cachedCover={preview.images[card.key]}
@@ -217,7 +220,7 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
   );
 }
 
-function BookTile({ expanded, card, l2Code, width, offline, cachedCover }: { expanded: boolean; card: BookCard; l2Code: string; width?: number; offline: boolean; cachedCover?: string }) {
+function BookTile({ card, l2Code, width, offline, cachedCover }: { card: BookCard; l2Code: string; width?: number; offline: boolean; cachedCover?: string }) {
   const remoteAction = useRemotePreviewAction(offline);
   const t = useT();
   const pct = card.progressPct ?? 0;
@@ -273,7 +276,8 @@ function BookTile({ expanded, card, l2Code, width, offline, cachedCover }: { exp
     <Pressable
       onPress={() => card.localId ? void open() : remoteAction(() => void open())}
       accessibilityRole="link"
-      accessibilityLabel={offline && !card.localId ? `${card.title} — ${t('dashboard.online_preview_requires_connection')}` : card.title}
+      accessibilityLabel={(card.isPdf ? card.title + ", PDF" : card.title) + (offline && !card.localId ? " — " + t('dashboard.online_preview_requires_connection') : "")}
+      // The badge is part of the link's spoken name, not a separate control.
       style={{ width: width ?? '19%' }}
       className="relative aspect-[2/3] overflow-hidden rounded-lg border border-border bg-muted shadow-sm"
     >
@@ -287,16 +291,13 @@ function BookTile({ expanded, card, l2Code, width, offline, cachedCover }: { exp
       ) : (
         <View className="h-full w-full items-center justify-center">
           <BookOpen size={22} color={ICON_MUTED} />
-          <Text className="px-1 text-center text-xs text-foreground" numberOfLines={3}>{card.title}</Text>
         </View>
       )}
+      {card.isPdf && <PdfCoverBadge />}
       {offline && !card.localId && (
         <Text numberOfLines={2} className="absolute inset-x-0 bottom-1 bg-card/95 px-0.5 text-center text-[9px] text-muted-foreground">
           {t('dashboard.online_preview_requires_connection')}
         </Text>
-      )}
-      {expanded && coverUri && !failed && !(offline && !card.localId) && (
-        <Text numberOfLines={1} className="absolute inset-x-0 bottom-1 bg-card/95 px-1 py-1 text-xs font-medium text-foreground">{card.title}</Text>
       )}
       <View
         accessible

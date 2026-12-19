@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { BookOpen } from 'lucide-react';
-import { EBOOK_SYNC_MAX_BYTES } from '@langplayer/shared';
+import { EBOOK_SYNC_MAX_BYTES, isPdfShelfBook } from '@langplayer/shared';
+import { PdfCoverBadge } from '@/components/reader/pdf-cover-badge';
 import { normalizeBookImport } from '@langplayer/utils';
 import { useLanguage } from '@/providers/language-provider';
 import { useT } from '@/hooks/use-t';
@@ -29,6 +30,7 @@ interface BookCard {
   coverUrl?: string | null;
   coverFileId?: string | null;
   progressPct: number | null;
+  isPdf?: boolean;
   /** Unix ms of last reading open; 0 means never read. */
   lastReadAt: number;
   /** Tie-breaker for books that have never been read. */
@@ -133,6 +135,7 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
         key: `local:${book.id}`,
         title: shelfRow?.title || book.fileName.replace(/\.[^.]+$/, '') || t('title.books'),
         localId: book.id,
+        isPdf: isPdfShelfBook({ ...book, mime: shelfRow?.mime }),
         coverUrl: book.coverUrl,
         coverFileId: shelfRow?.coverFileId ?? null,
         progressPct: formatProgress(book.readChars, book.totalChars),
@@ -144,6 +147,7 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
       .filter((item) => item.kind === 'ebook' && sameLanguage(item.l2, l2Code) && !localIds.has(item.sha256))
       .map((item) => ({
         key: `remote:${item.sha256}`, title: item.title || t('title.books'), coverFileId: item.coverFileId ?? null,
+        isPdf: isPdfShelfBook(item),
         progressPct: null, lastReadAt: item.lastOpenedAt ?? 0, addedAt: item.addedAt ?? 0,
       }));
     const remote = !signedIn ? [] : online && shelf.accountLoaded
@@ -299,10 +303,10 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
               <div className="flex h-full min-h-0 items-center justify-center p-1.5">
                 <div
                   className="grid w-full gap-2"
-                  style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+                  style={{ gridTemplateColumns: 'repeat(' + columns + ', minmax(0, 1fr))' }}
                 >
                   {pageItems.map((card) => (
-                    <BookTile expanded={rows > 1} key={card.key} card={card} shelfHref={shelfHref}
+                    <BookTile key={card.key} card={card} shelfHref={shelfHref}
                       online={online} persist={pageIndex === 0} preferSaved={savedCue} />
                   ))}
                 </div>
@@ -316,8 +320,8 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
   );
 }
 
-function BookTile({ expanded, card, shelfHref, online, persist, preferSaved }: {
-  expanded: boolean; card: BookCard; shelfHref: string; online: boolean; persist: boolean; preferSaved: boolean;
+function BookTile({ card, shelfHref, online, persist, preferSaved }: {
+  card: BookCard; shelfHref: string; online: boolean; persist: boolean; preferSaved: boolean;
 }) {
   const t = useT();
   const pct = card.progressPct ?? 0;
@@ -325,7 +329,7 @@ function BookTile({ expanded, card, shelfHref, online, persist, preferSaved }: {
     <DashboardRemoteLink
       enabled={online || !!card.localId}
       href={shelfHref}
-      label={card.title}
+      label={card.isPdf ? card.title + ", PDF" : card.title}
       title={card.title}
       onClick={() => {
         if (!card.localId) return;
@@ -338,9 +342,7 @@ function BookTile({ expanded, card, shelfHref, online, persist, preferSaved }: {
     >
       <BookCover coverUrl={card.coverUrl} coverFileId={card.coverFileId} title={card.title}
         allowRemote={online} persist={persist && !card.localId} preferSaved={preferSaved} />
-      {expanded && <span className="pointer-events-none absolute inset-x-0 bottom-1 truncate bg-card/95 px-1 py-1 text-xs font-medium text-foreground">
-        {card.title}
-      </span>}
+      {card.isPdf && <PdfCoverBadge />}
       <span
         role="progressbar"
         aria-label={t('dashboard.reading_progress', { pct })}
@@ -391,7 +393,6 @@ function BookCover({
       fallback={
         <span className="flex h-full w-full flex-col items-center justify-center gap-1 px-1 text-center">
           <BookOpen aria-hidden="true" className="h-5 w-5 text-muted-foreground" />
-          <span className="line-clamp-2 text-xs">{title}</span>
         </span>
       }
       className="h-full w-full object-cover transition-transform duration-300 group-hover/tile:scale-105"

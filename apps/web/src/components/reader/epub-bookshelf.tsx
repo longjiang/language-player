@@ -8,7 +8,8 @@ import { EpubUpload } from '@/components/reader/epub-upload';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
 import { BookOpen, Check, Cloud, CloudDownload, Loader2, MoreVertical, RotateCw, Search, Trash2, TriangleAlert, X } from 'lucide-react';
-import { bookShelfRows, importStatus, type BookImport, type ShelfItem } from '@langplayer/shared';
+import { PdfCoverBadge } from "./pdf-cover-badge";
+import { bookShelfRows, importStatus, isPdfShelfBook, type BookImport, type ShelfItem } from '@langplayer/shared';
 import type { EpubSummary } from '@/lib/epub-store';
 import type { EpubUploadResult } from '@/components/reader/epub-upload';
 import type { EpubUnavailableKind } from '@/hooks/use-epub';
@@ -365,11 +366,12 @@ export function EpubBookshelf({
                 const pct = item.progress ?? 0;
                 return (
                   <div key={`import-${item.id}`} className="flex min-w-0 flex-col gap-2 rounded-lg p-2" aria-busy="true">
-                    <div className="flex aspect-[2/3] w-full items-center justify-center overflow-hidden rounded-md border border-border bg-muted opacity-50">
+                    <div className="relative flex aspect-[2/3] w-full items-center justify-center overflow-hidden rounded-md border border-border bg-muted opacity-50">
                       {cover ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={cover} alt="" className="h-full w-full object-cover" />
                       ) : <BookOpen className="size-8 animate-pulse text-muted-foreground" />}
+                      {isPdfShelfBook(item) && <PdfCoverBadge />}
                     </div>
                     <span className="line-clamp-2 break-words text-sm font-medium text-muted-foreground">{title}</span>
                     <div className="text-xs text-muted-foreground">
@@ -445,6 +447,7 @@ export function EpubBookshelf({
                         <Loader2 className="h-6 w-6 animate-spin text-primary" />
                       </div>
                     )}
+                    {isPdfShelfBook(book) && <PdfCoverBadge />}
                     {/* Available offline on this device (SPEC-130). Device
                         state, not the account's: another device may not hold
                         the copy. */}
@@ -583,6 +586,7 @@ export function EpubBookshelf({
                       <CloudDownload className="h-8 w-8 text-muted-foreground/50" />
                     </div>
                     {item.coverFileId && <CoverPreview key={item.coverFileId} fileId={item.coverFileId} />}
+                    {isPdfShelfBook(item) && <PdfCoverBadge />}
                     {busy && (
                       <div className="absolute inset-0 flex items-center justify-center bg-background/60">
                         <Loader2 className="h-6 w-6 animate-spin text-primary" />
