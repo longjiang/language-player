@@ -443,3 +443,10 @@ A tap toggles toolbars. Show the source number, previous/next and jump
 controls. PDFs retain Show pages and Contents. Omit translation and the OCR
 menu. Browsing originals saves the selected source and defers new recognition
 until Show text. Use the existing renderers (ADR-0061).
+
+In the web PDF Page View, Left Arrow selects the previous source page and
+Right Arrow selects the next, even with toolbars hidden. These shortcuts use
+that same navigation without wrapping at either end. They do not intercept
+modified keys, typing in the page field, or keyboard navigation in open
+menus or dialogs. Mobile keeps its existing swipe and button controls;
+PDF Text View and the standalone image reader are unchanged.

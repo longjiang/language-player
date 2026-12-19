@@ -469,6 +469,7 @@ export function PdfReaderPanel({
           page={currentPage ?? 1}
           total={pageCount}
           select={openPage}
+          keyboardPaging={!tocOpen}
           chrome={chromeVisible}
           showText={toggleOriginal}
           carousel={pagesOpen ? pageCarousel : null}

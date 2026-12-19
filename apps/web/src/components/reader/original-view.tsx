@@ -1,5 +1,6 @@
 'use client';
 
+import { useCallback, useEffect } from 'react';
 import { AlignLeft, ChevronLeft, ChevronRight, File, ImageIcon, LayoutGrid, List } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/hooks/use-t';
@@ -32,15 +33,38 @@ interface OriginalProps {
   carousel?: React.ReactNode;
   togglePages?: () => void;
   contents?: () => void;
+  keyboardPaging?: boolean;
 }
 
 export function OriginalView({
   src, alt, page, total, select, chrome, showText, failed, carousel, togglePages, contents,
+  keyboardPaging = false,
 }: OriginalProps) {
   const t = useT();
-  const go = (next: number) => {
-    if (Number.isInteger(next) && next >= 1 && next <= total && next !== page) select(next);
-  };
+  const go = useCallback((next: number) => {
+    if (!Number.isInteger(next) || next < 1 || next > total || next === page) return false;
+    select(next);
+    return true;
+  }, [page, total, select]);
+
+  // PDF Page View opts in; the image reader and PDF Text View stay unchanged.
+  useEffect(() => {
+    if (!keyboardPaging) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && (
+        target.isContentEditable || target.closest(
+          'input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"], [role="listbox"], [role="combobox"], [role="slider"], [role="tablist"]',
+        )
+      )) return;
+      if (go(page + (event.key === 'ArrowLeft' ? -1 : 1))) event.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [go, keyboardPaging, page]);
+
   const swipe = (step: number) => go(page + step);
   return (
     <div className="flex min-h-0 flex-1 flex-col pt-[57px]">
