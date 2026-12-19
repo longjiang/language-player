@@ -2,22 +2,20 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { View, Text, FlatList, ActivityIndicator, Image } from 'react-native';
 import { MenuView } from '@/components/ui/menu-view';
 import { Pressable } from '@/components/ui/pressable';
-import { Button } from '@/components/ui/button';
 import { SearchBar } from '@/components/ui/search-bar';
 import { useLocalSearchParams } from 'expo-router';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { ICON_MUTED, ICON_ON_PRIMARY } from '@/lib/theme-colors';
+import { ICON_DESTRUCTIVE, ICON_MUTED, ICON_SUCCESS, ICON_WARNING } from '@/lib/theme-colors';
 import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { readLiveTvLastChannel, writeLiveTvLastChannel } from '@/lib/live-tv-storage';
 import { LiveTVPlayer } from '@/components/video/LiveTVPlayer';
-import { Wifi, WifiHigh, WifiLow, Tv, SlidersHorizontal, ChevronDown } from 'lucide-react-native';
+import { Wifi, WifiOff, Monitor, ChevronDown } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { LiveTVChannel } from '@langplayer/shared';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { OfflineFeatureNotice } from '@/components/OfflineFeatureNotice';
-
-type SortKey = 'latency' | 'name' | 'random';
 
 /** Resolve country code to localized name using Intl.DisplayNames. */
 function countryName(code: string, locale: string): string {
@@ -53,7 +51,7 @@ function DropdownPicker<T extends string>({
       onPressAction={({ nativeEvent }) => onChange(nativeEvent.event as T)}
       actions={actions}
     >
-      <Pressable className="flex-row items-center gap-1 rounded-lg border border-border bg-card px-3 py-2">
+      <Pressable className="h-9 flex-row items-center gap-1 rounded-md border border-border bg-background px-3">
         <Text className="text-xs text-foreground flex-1" numberOfLines={1}>
           {getLabel(value)}
         </Text>
@@ -66,7 +64,8 @@ function DropdownPicker<T extends string>({
 export default function LiveTvScreen() {
   const { l1Lang, l2Lang } = useLanguage();
   const t = useT();
-  const { width, isLg, isXl } = useResponsive();
+  const { isLg, isXl } = useResponsive();
+  const insets = useSafeAreaInsets();
   const [channels, setChannels] = useState<LiveTVChannel[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -77,8 +76,7 @@ export default function LiveTvScreen() {
   const [category, setCategory] = useState<string | null>(null);
   const [country, setCountry] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [sortBy, setSortBy] = useState<SortKey>('latency');
-  const [showFilters, setShowFilters] = useState(false);
+  const [logoErrors, setLogoErrors] = useState<Set<number>>(new Set());
   const [playerError, setPlayerError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -87,7 +85,7 @@ export default function LiveTvScreen() {
     const load = async () => {
       let remembered: number | null = null;
       try { remembered = await readLiveTvLastChannel(l2Lang.code); } catch { remembered = null; }
-      return fetch(`${PYTHON_API_URL}/live-tv/channels?l2=${l2Lang.code}&sort=${sortBy}&limit=200`)
+      return fetch(`${PYTHON_API_URL}/live-tv/channels?l2=${l2Lang.code}&sort=latency&limit=200`)
         .then((r) => r.json())
         .then((data) => {
           if (cancelled) return;
@@ -115,7 +113,7 @@ export default function LiveTvScreen() {
     };
     void load();
     return () => { cancelled = true; };
-  }, [l2Lang.code, sortBy, tvgID]);
+  }, [l2Lang.code, tvgID]);
 
   // Local-only last-channel memory, shared with the dashboard Live TV widget
   // (never in SettingsV2 / never synced).
@@ -146,129 +144,120 @@ export default function LiveTvScreen() {
     return list;
   }, [channels, category, country, search]);
 
-  // Signal strength helper
-  const getSignalIcon = (ch: LiveTVChannel) => {
-    if (!ch.alive) return <WifiLow size={14} className="text-muted-foreground" />;
-    const ms = ch.latency_ms ?? 9999;
-    if (ms < 300) return <WifiHigh size={14} className="text-green-500" />;
-    if (ms < 1000) return <Wifi size={14} className="text-yellow-500" />;
-    return <WifiLow size={14} className="text-orange-500" />;
-  };
-
-  const getLatencyText = (ch: LiveTVChannel) => {
-    if (!ch.alive) return '';
-    const ms = ch.latency_ms ?? 0;
-    if (ms < 1000) return `${ms}ms`;
-    return `${(ms / 1000).toFixed(1)}s`;
-  };
-
-  const contentWidth = Math.min(width, 1280);
   const asideWidth = isXl ? 384 : 320;
-  // The row carries px-4 (32pt total); the lg row also has a 24pt gap before the aside.
-  const playerWidth = isLg ? contentWidth - 32 - asideWidth - 24 : contentWidth - 32;
 
-  const channelListPanel = (
-    <>
-      {/* Search & filter bar */}
-      <View className="flex-row items-center gap-2 border-b border-border px-3 py-2">
-        <View className="flex-1">
-          <SearchBar
-            value={search}
-            onChangeText={setSearch}
-            placeholder={t('action.search')}
+  const channelStatus = (channel: LiveTVChannel) => {
+    const latency = channel.latency_ms;
+    const signalColor = channel.alive === 0 ? ICON_DESTRUCTIVE
+      : channel.alive === null || latency === null ? ICON_MUTED
+      : latency < 300 ? ICON_SUCCESS : ICON_WARNING;
+    const Signal = channel.alive === 0 ? WifiOff : Wifi;
+    const status = channel.alive === 0 ? t('label.offline')
+      : channel.alive === null ? '—'
+      : latency === null ? null
+      : latency < 1000 ? `${latency}ms` : `${(latency / 1000).toFixed(1)}s`;
+    return (
+      <View className="shrink-0 flex-row items-center gap-1">
+        <Signal size={14} color={signalColor} />
+        {status !== null && (
+          <Text className={`text-[10px] tabular-nums ${channel.alive === 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
+            {status}
+          </Text>
+        )}
+      </View>
+    );
+  };
+
+  const filters = (
+    <View className="mb-3 gap-2">
+      <View className="flex-row gap-2">
+        <View className="min-w-0 flex-1">
+          <DropdownPicker
+            value={country ?? '__all__'}
+            options={['__all__', ...countries]}
+            getLabel={(co) => co === '__all__' ? t('title.all_countries') : countryName(co, l1Lang?.code ?? 'en')}
+            onChange={(co) => setCountry(co === '__all__' ? null : co)}
           />
         </View>
-        <Button
-          onPress={() => setShowFilters(!showFilters)}
-          variant={showFilters ? 'default' : 'outline'}
-          size="icon"
-        >
-          <SlidersHorizontal size={16} color={showFilters ? ICON_ON_PRIMARY : ICON_MUTED} />
-        </Button>
+        <View className="min-w-0 flex-1">
+          <DropdownPicker
+            value={category ?? '__all__'}
+            options={['__all__', ...categories]}
+            getLabel={(cat) => cat === '__all__' ? t('title.all_categories') : cat}
+            onChange={(cat) => setCategory(cat === '__all__' ? null : cat)}
+          />
+        </View>
       </View>
+      <SearchBar value={search} onChangeText={setSearch} placeholder={t('action.search')} />
+      <Text className="text-xs text-muted-foreground">{filtered.length} {t('msg.channels')}</Text>
+    </View>
+  );
 
-      {/* Filter dropdowns — Countries + Categories side by side */}
-      {showFilters && (
-        <View className="flex-row gap-2 border-b border-border px-4 py-3">
-          <View className="flex-1">
-            <DropdownPicker
-              value={country ?? '__all__'}
-              options={['__all__' as any, ...countries]}
-              getLabel={(co) =>
-                co === '__all__'
-                  ? t('title.all_countries')
-                  : countryName(co, l1Lang?.code ?? 'en')
-              }
-              onChange={(co) => setCountry(co === '__all__' ? null : co)}
-            />
+  const player = (
+    <View className="min-w-0">
+      {selectedChannel && (
+        <>
+          <LiveTVPlayer channel={selectedChannel} onError={setPlayerError} />
+          <View className="mt-2 flex-row items-center gap-2">
+            <Text className="shrink text-sm font-medium text-foreground" numberOfLines={1}>{selectedChannel.name}</Text>
+            {channelStatus(selectedChannel)}
           </View>
-          <View className="flex-1">
-            <DropdownPicker
-              value={category ?? '__all__'}
-              options={['__all__' as any, ...categories]}
-              getLabel={(cat) =>
-                cat === '__all__' ? t('title.all_categories') : cat
-              }
-              onChange={(cat) => setCategory(cat === '__all__' ? null : cat)}
-            />
-          </View>
+        </>
+      )}
+      {playerError && (
+        <View className="mt-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2">
+          <Text className="text-xs text-destructive">{playerError}</Text>
         </View>
       )}
+    </View>
+  );
 
-      {/* Channel count */}
-      <View className="flex-row items-center justify-between px-4 py-2">
-        <Text className="text-xs text-muted-foreground">
-          {filtered.length} {t('msg.channels')}
-        </Text>
-      </View>
-
-      {/* Channel list */}
-      <FlatList
-        data={filtered}
-        keyExtractor={(item) => String(item.id)}
-        renderItem={({ item }) => (
+  const channelList = (header?: React.ReactElement) => (
+    <FlatList
+      testID="live-tv-channel-list"
+      style={{ flex: 1, minHeight: 0 }}
+      contentContainerStyle={{ paddingBottom: 16 + insets.bottom }}
+      keyboardShouldPersistTaps="handled"
+      ListHeaderComponent={header}
+      ListEmptyComponent={(
+        <Text className="py-8 text-center text-sm text-muted-foreground">{t('msg.no_results')}</Text>
+      )}
+      ItemSeparatorComponent={ChannelSeparator}
+      data={filtered}
+      keyExtractor={(item) => String(item.id)}
+      renderItem={({ item, index }) => {
+        const selected = selectedChannel?.id === item.id;
+        return (
           <Pressable
+            testID={index === filtered.length - 1 ? 'live-tv-last-channel' : undefined}
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
             onPress={() => { setSelectedChannel(item); setPlayerError(null); }}
-            className={`flex-row items-center gap-3 border-b border-border px-4 py-2.5 ${selectedChannel?.id === item.id ? 'bg-primary/10' : ''}`}
+            className={`flex-row items-center gap-3 rounded-lg px-3 py-2 ${selected ? 'bg-primary/10' : 'active:bg-muted/50'}`}
           >
-            {/* Logo */}
-            <View className="h-10 w-14 items-center justify-center overflow-hidden rounded bg-muted">
-              {item.logo ? (
-                <Image source={{ uri: item.logo }} className="h-full w-full" resizeMode="contain" />
-              ) : (
-                <Tv size={18} color={ICON_MUTED} />
-              )}
+            <View className={`h-7 w-9 shrink-0 items-center justify-center overflow-hidden rounded ${!item.logo || logoErrors.has(item.id) ? 'bg-muted' : ''}`}>
+              {item.logo && !logoErrors.has(item.id) ? (
+                <Image
+                  source={{ uri: item.logo }}
+                  className="h-full w-full"
+                  resizeMode="contain"
+                  onError={() => setLogoErrors((prev) => prev.has(item.id) ? prev : new Set(prev).add(item.id))}
+                />
+              ) : <Monitor size={16} color={ICON_MUTED} />}
             </View>
-            {/* Info */}
-            <View className="flex-1">
-              <Text className="text-xs font-medium text-foreground" numberOfLines={1}>
+            <View className="min-w-0 flex-1">
+              <Text className={`text-xs leading-tight ${selected ? 'font-medium text-primary' : 'text-foreground'}`} numberOfLines={1}>
                 {item.name}
               </Text>
-              <View className="flex-row items-center gap-2">
-                <Text className="text-[10px] text-muted-foreground">{item.category}</Text>
-                {item.countries ? (
-                  <Text className="text-xs text-muted-foreground">
-                    · {item.countries.split(',').map((c) => countryName(c.trim(), l1Lang?.code ?? 'en')).join(', ')}
-                  </Text>
-                ) : null}
-              </View>
-            </View>
-            {/* Signal */}
-            <View className="items-end">
-              <View className="flex-row items-center gap-1">
-                {getSignalIcon(item)}
-                {getLatencyText(item) ? (
-                  <Text className="text-[10px] text-muted-foreground">{getLatencyText(item)}</Text>
-                ) : null}
-              </View>
-              {!item.alive && (
-                <Text className="text-[10px] text-muted-foreground">{t('label.offline')}</Text>
+              {!!item.category && (
+                <Text className="text-[10px] text-muted-foreground" numberOfLines={1}>{item.category}</Text>
               )}
             </View>
+            {channelStatus(item)}
           </Pressable>
-        )}
-      />
-    </>
+        );
+      }}
+    />
   );
 
   if (loading) {
@@ -288,35 +277,31 @@ export default function LiveTvScreen() {
   }
 
   return (
-    <PageContainer maxWidth="7xl">
-      <Text className="px-4 py-5 mb-4 text-2xl font-bold text-foreground">{t('title.live_tv')}</Text>
+    <PageContainer maxWidth="7xl" testID="live-tv-screen">
       <OfflineFeatureNotice />
-      <View className={isLg ? 'flex-row gap-6 px-4' : 'px-4'}>
-        {/* Player section */}
-        <View className={isLg ? 'min-w-0 flex-1' : ''}>
-          {selectedChannel && (
-            <LiveTVPlayer
-              channel={selectedChannel}
-              onError={(msg) => setPlayerError(msg)}
-              containerWidth={playerWidth}
-            />
-          )}
-
-          {playerError && (
-            <View className="mx-4 mt-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2">
-              <Text className="text-xs text-destructive">{playerError}</Text>
-            </View>
-          )}
-        </View>
-
+      <View className="min-h-0 flex-1 px-4 pt-6">
+        <Text className="mb-4 text-2xl font-bold text-foreground">
+          {t('title.live_tv')} — {t(`lang.${l2Lang.code}`)}
+        </Text>
         {isLg ? (
-          <View className="min-h-0 shrink-0" style={{ width: asideWidth }}>
-            {channelListPanel}
+          <View className="min-h-0 flex-1 flex-row gap-6">
+            <View className="min-w-0 flex-1">{player}</View>
+            <View className="min-h-0 shrink-0" style={{ width: asideWidth }}>
+              {filters}
+              {channelList()}
+            </View>
           </View>
-        ) : (
-          channelListPanel
+        ) : channelList(
+          <>
+            {player}
+            <View className="mt-6">{filters}</View>
+          </>,
         )}
       </View>
     </PageContainer>
   );
+}
+
+function ChannelSeparator() {
+  return <View className="h-1" />;
 }

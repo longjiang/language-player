@@ -389,6 +389,16 @@ active label. Tab triggers now vertically center their content
 
 **Acceptance:** 1180px iPad landscape shows the same side-by-side regions as web `lg`.
 
+**Live TV full-page follow-up:** Below 1024, the player and filters are the
+header of the same vertical list as the channels. At 1024 and above, the
+player stays beside a channel list sized to the actual remaining viewport.
+In both layouts the last channel must scroll fully above the bottom safe
+area. Use the web directory as the visual reference: rounded video frame,
+current-channel status below the player, compact country/category filters,
+and rounded channel rows with compact logos, name, category, and signal.
+Keep the existing mobile player controls, search, and channel count.
+The dashboard Live TV widget is not affected.
+
 ### Phase 6 — Remaining route widths ✅ Implemented
 
 1. Wrap auth forms (login, register, forgot password, password reset, verify email, delete account) in a centered `max-w-md` container.

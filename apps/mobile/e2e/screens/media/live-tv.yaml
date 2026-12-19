@@ -30,13 +30,18 @@ appId: ca.zerotohero.go
     text: "Live TV"
 
 # ── Assert Live TV screen renders ──────────────────────────────────
-# The screen title uses t('title.live_tv')
 - extendedWaitUntil:
     visible:
-      text: "Live TV"
+      id: "live-tv-channel-list"
     timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: "live-tv-last-channel"
+    direction: DOWN
+    timeout: 60000
+    speed: 80
 - assertVisible:
-    text: "Live TV"
+    id: "live-tv-last-channel"
 
 # ── Return to Explore for sequencer chainability ────────────────────
 - tapOn:
