@@ -1,14 +1,15 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { ReaderPagePreview } from '@langplayer/shared';
 import { Pressable } from '@/components/ui/pressable';
-import { View, Text, TextInput, ActivityIndicator } from 'react-native';
-import { AlignLeft, ChevronLeft, ChevronRight, File, ImageIcon, LayoutGrid, List } from 'lucide-react-native';
+import { View, Text, TextInput, ActivityIndicator, Platform } from 'react-native';
+import { AlignLeft, Check, ChevronLeft, ChevronRight, File, ImageIcon, LayoutGrid, List } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { useResponsive } from '@/hooks/use-responsive';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { useT } from '@/hooks/use-t';
 import { ZoomableImage } from './ZoomableImage';
+import { KeyboardHeightSpacer } from '@/components/ui/keyboard-height-spacer';
 
 export function ViewSwitch({ original, pdf, toggle }: {
   original: boolean; pdf?: boolean; toggle: () => void;
@@ -52,6 +53,7 @@ export function OriginalView({
   const go = useCallback((next: number) => {
     if (Number.isInteger(next) && next >= 1 && next <= total && next !== page) select(next);
   }, [page, select, total]);
+  const [pageFieldFocused, setPageFieldFocused] = useState(false);
   const swipe = useCallback((step: number) => go(page + step), [go, page]);
   const insets = useSafeAreaInsets();
   const { isMd } = useResponsive();
@@ -71,11 +73,11 @@ export function OriginalView({
       </View>
       {chrome ? (
         <>
-          {carousel}
+          {!pageFieldFocused && carousel}
           <View className="flex-row items-center justify-center gap-2 border-t border-border pt-2">
             {action(t('action.previous'), ChevronLeft, () => go(page - 1), true, page <= 1)}
             <View className="flex-row items-center">
-              <PageField key={page} page={page} go={go} />
+              <PageField key={page} page={page} go={go} focused={pageFieldFocused} setFocused={setPageFieldFocused} />
               <Text className="text-xs text-muted-foreground"> / {total}</Text>
             </View>
             {action(t('action.next'), ChevronRight, () => go(page + 1), true, page >= total)}
@@ -85,26 +87,44 @@ export function OriginalView({
           </View>
         </>
       ) : <Text className="pb-1 pt-3 text-center text-xs text-muted-foreground">{page} / {total}</Text>}
+      <KeyboardHeightSpacer enabled={chrome && pageFieldFocused} />
     </View>
   );
 }
 
-function PageField({ page, go }: { page: number; go: (page: number) => void }) {
+function PageField({ page, go, focused, setFocused }: {
+  page: number; go: (page: number) => void; focused: boolean; setFocused: (focused: boolean) => void;
+}) {
+  const field = useRef<TextInput>(null);
   const [value, setValue] = useState(String(page));
   const t = useT();
   return (
-    <TextInput
-      inputMode="numeric"
-      returnKeyType="done"
-      selectTextOnFocus
-      className="w-10 p-0 text-right text-xs text-muted-foreground"
-      accessibilityLabel={t('action.go_to_page')}
-      value={value}
-      onChangeText={setValue}
-      onEndEditing={({ nativeEvent }) => {
-        setValue(String(page));
-        go(Number(nativeEvent.text));
-      }}
-    />
+    <>
+      <TextInput
+        ref={field}
+        testID="reader-original-page-input"
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        // iPad number-pad floats over the jump row without a docked keyboard inset.
+        keyboardType={Platform.OS === 'ios' && Platform.isPad ? 'numbers-and-punctuation' : 'number-pad'}
+        returnKeyType="done"
+        selectTextOnFocus
+        className="w-10 p-0 text-right text-xs text-muted-foreground"
+        accessibilityLabel={t('action.go_to_page')}
+        value={value}
+        onChangeText={(next) => setValue(next.replace(/[^0-9]/g, ''))}
+        onEndEditing={({ nativeEvent }) => {
+          setValue(String(page));
+          go(Number(nativeEvent.text));
+        }}
+      />
+      {focused ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={t('action.go_to_page')}
+          testID="reader-original-page-apply" className="ml-1 rounded p-2 active:bg-muted"
+          onPress={() => field.current?.blur()}>
+          <Check size={16} color={ICON_MUTED} />
+        </Pressable>
+      ) : null}
+    </>
   );
 }

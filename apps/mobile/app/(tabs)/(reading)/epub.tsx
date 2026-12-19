@@ -1,5 +1,6 @@
+import { KeyboardHeightSpacer } from '@/components/ui/keyboard-height-spacer';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, ActivityIndicator, Modal, Animated, ScrollView, useWindowDimensions, Linking, KeyboardAvoidingView, Platform, AppState } from 'react-native';
+import { View, Text, ActivityIndicator, Modal, Animated, ScrollView, useWindowDimensions, Linking, AppState } from 'react-native';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { Pressable } from '@/components/ui/pressable';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -1002,7 +1003,7 @@ export default function EpubReaderScreen() {
           animationType="fade"
           onRequestClose={() => { suppressReaderTap(); setTocOpen(false); }}
         >
-        <View className="flex-1 items-center justify-center bg-black/40 px-6">
+        <View className="min-h-0 flex-1 items-center justify-center px-6">
           <View className="max-h-[85%] w-full max-w-md overflow-hidden rounded-xl border border-border bg-card shadow-lg">
             <View className="flex-row items-center gap-2 border-b border-border px-4 py-3">
               <Text className="flex-1 text-base font-semibold text-foreground" numberOfLines={1}>
@@ -1058,18 +1059,14 @@ export default function EpubReaderScreen() {
       {/* Fixed height, independent of the result count (SPEC-085 §9): the
           search bar stays pinned at the top and the results area reserves
           its space even when empty, so the bar sits well above the software
-          keyboard; the KeyboardAvoidingView shifts the modal up when the
-          keyboard opens. */}
+          keyboard; the keyboard-height spacer reflows the results area. */}
       <Modal
         visible={searchOpen}
         transparent
         animationType="fade"
         onRequestClose={() => { suppressReaderTap(); setSearchOpen(false); }}
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          className="flex-1"
-        >
+        <View className="flex-1 bg-black/40">
           <View className="flex-1 items-center justify-center bg-black/40 px-6">
             <View className="h-[70%] w-full max-w-md overflow-hidden rounded-xl border border-border bg-card shadow-lg">
               <View className="flex-row items-center justify-between border-b border-border px-4 py-3">
@@ -1093,7 +1090,8 @@ export default function EpubReaderScreen() {
               </View>
             </View>
           </View>
-        </KeyboardAvoidingView>
+          <KeyboardHeightSpacer />
+        </View>
       </Modal>
 
       {/* ── "Ask AI" summary chat (epub reader) — auto-summarize current page;

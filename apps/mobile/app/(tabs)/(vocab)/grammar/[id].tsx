@@ -1,5 +1,7 @@
+import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll-view';
+import type { KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useT } from '@/hooks/use-t';
@@ -47,7 +49,7 @@ export default function GrammarDetailScreen() {
 
   const [result, setResult] = useState<GrammarLoadResult | null>(null);
   const [retryKey, setRetryKey] = useState(0);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -226,9 +228,9 @@ export default function GrammarDetailScreen() {
         </View>
       </View>
 
-      <ScrollView ref={scrollRef} contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
-        <GrammarPointPanel row={row} scale={scale} matchedBank={matchedBank} />
-      </ScrollView>
+      <KeyboardAwareScrollView bottomOffset={16} keyboardShouldPersistTaps="handled" ref={scrollRef} contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
+        <GrammarPointPanel keyboardAwareParent row={row} scale={scale} matchedBank={matchedBank} />
+      </KeyboardAwareScrollView>
     </PageContainer>
   );
 }

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, Text, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, Alert, ActivityIndicator, Keyboard } from 'react-native';
+import { KeyboardHeightSpacer } from '@/components/ui/keyboard-height-spacer';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams } from 'expo-router';
@@ -291,6 +292,7 @@ export default function ReaderScreen() {
    *  Edit → Read also runs the auto-title, off the critical path: the tab
    *  switches immediately and the title lands when the rename resolves. */
   const handleTabChange = useCallback((tab: 'edit' | 'read', source: 'tab' | 'read_button' | 'empty_state') => {
+    if (tab === 'read') Keyboard.dismiss();
     if (tab === 'read' && activeTab === 'edit') void autoTitleNote();
     setActiveTab(prev => {
       if (prev !== tab) log('[LP Mobile] notes reader: tab switched by user', { from: prev, to: tab, source });
@@ -505,6 +507,7 @@ export default function ReaderScreen() {
 
           {/* Notes sidebar — shared panel + sheet (List All Notes target) */}
           <Sidebar
+            keyboardAware
             open={mobileOpen}
             onOpenChange={setMobileOpen}
             sidebarOpen={sidebarOpen}
@@ -605,14 +608,15 @@ export default function ReaderScreen() {
 
           {/* Editor / Reader */}
           {activeTab === 'edit' && (
-            <View className="flex-1">
+            <View className="min-h-0 flex-1">
               {/* Margin around the editor text area, matching apps/web's notes
                   editor (its page pads px-4 and the textarea pads p-4). The
                   margin lives on this wrapper — `components/ui/input.tsx`
                   keeps callsites to layout classes only, so the Textarea's own
                   padding/border/radius stay stock. */}
-              <View className="flex-1 p-4">
+              <View className="min-h-0 flex-1 p-4">
                 <Textarea
+                  testID="reader-note-editor"
                   className="flex-1"
                   placeholder={t('placeholder.enter_text', { l2: l2Lang.name }) ?? 'Enter text in {l2}…'}
                   placeholderTextColor={ICON_MUTED}
@@ -645,6 +649,7 @@ export default function ReaderScreen() {
                 </Button>
                 <Button
                   className="flex-1"
+                  testID="reader-note-read"
                   onPress={() => handleTabChange('read', 'read_button')}
                   disabled={!text.trim()}
                   variant="default"
@@ -655,6 +660,7 @@ export default function ReaderScreen() {
                   </Text>
                 </Button>
               </View>
+              <KeyboardHeightSpacer />
             </View>
           )}
 
@@ -735,6 +741,7 @@ export default function ReaderScreen() {
 
         {/* Notes sidebar — shared panel + sheet */}
         <Sidebar
+          keyboardAware
           open={mobileOpen}
           onOpenChange={setMobileOpen}
           sidebarOpen={sidebarOpen}

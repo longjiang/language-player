@@ -1,5 +1,6 @@
+import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll-view';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { View, Text, ScrollView, ActivityIndicator } from 'react-native';
+import { View, Text, ActivityIndicator } from 'react-native';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -307,7 +308,7 @@ export default function WordDetailScreen() {
         </View>
 
         <View className="flex-1" style={{ flexDirection: isWide ? 'row' : 'column' }}>
-          <ScrollView className="flex-1">
+          <KeyboardAwareScrollView className="flex-1" bottomOffset={16} keyboardShouldPersistTaps="handled">
             {/* lg+: definitions left + tabs right side-by-side (web parity) */}
             <View className={isWide ? 'flex-row items-start gap-4 px-4 pt-4 pb-8' : ''}>
               {/* Definitions card — web's left panel (flex-1) */}
@@ -328,6 +329,7 @@ export default function WordDetailScreen() {
               {/* Tabs panel: Examples, Conjugations, DeepSeek — web's right panel (flex-[2]) */}
               <View className={isWide ? 'min-w-0 flex-[2]' : 'mx-4 mt-4 mb-8'}>
                 <DictionaryEntryTabs
+                  keyboardAwareParent
                   entry={entry}
                   l2Code={l2Code}
                   showDefinitionTab={false}
@@ -336,7 +338,7 @@ export default function WordDetailScreen() {
                 />
               </View>
             </View>
-          </ScrollView>
+          </KeyboardAwareScrollView>
 
           {/* Sidebar — shared panel + sheet, source list + prev/next + highlight */}
           <WordListSidebar

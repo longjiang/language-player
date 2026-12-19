@@ -1,3 +1,4 @@
+import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll-view';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Platform, Share, View, Text, ActivityIndicator, FlatList, PanResponder, ScrollView, useWindowDimensions } from 'react-native';
 import { useIsFocused, useLocalSearchParams } from 'expo-router';
@@ -623,14 +624,14 @@ export default function WatchScreen() {
       )}
       queue={<VideoQueueList currentYoutubeId={effectiveYoutubeId} />}
       askAi={!loading && !error && (
-        <ScrollView className="flex-1" keyboardShouldPersistTaps="handled">
+        <KeyboardAwareScrollView className="flex-1" bottomOffset={16} keyboardShouldPersistTaps="handled">
           <VideoAskAiContent
             videoTitle={video?.title ?? ''}
             subtitleLines={subtitleLines}
             onSeek={seekFromAi}
             storageKey={`lp-ask-ai:video:${videoId}`}
           />
-        </ScrollView>
+        </KeyboardAwareScrollView>
       )}
       info={isWide ? undefined : videoInfo}
     />

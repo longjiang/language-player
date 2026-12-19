@@ -1,5 +1,6 @@
+import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll-view';
 import React, { useEffect, useState } from 'react';
-import { View, Text, Modal, ScrollView } from 'react-native';
+import { View, Text, Modal } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { Input } from '@/components/ui/input';
 import { Globe, MoreHorizontal, PenLine, Trash2, X } from 'lucide-react-native';
@@ -130,7 +131,7 @@ export function VisitedSitesDialog({
               {t('msg.no_visited_sites')}
             </Text>
           ) : (
-            <ScrollView className="max-h-[70vh]" keyboardShouldPersistTaps="handled">
+            <KeyboardAwareScrollView className="max-h-[70vh]" style={{ flexGrow: 0, flexShrink: 1 }} bottomOffset={16} keyboardShouldPersistTaps="handled">
               <View className="p-2">
                 {sites.map((site) => {
                   const isEditing = editingUrl === site.url;
@@ -219,7 +220,7 @@ export function VisitedSitesDialog({
                   );
                 })}
               </View>
-            </ScrollView>
+            </KeyboardAwareScrollView>
           )}
         </View>
       </View>

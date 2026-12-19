@@ -33,6 +33,7 @@ export function ReaderAskAiSheet({ open, onClose, title, content, presets, onQuo
   return (
     <AskAiDialog open={open} onClose={onClose} heading={t('action.ask_ai')}>
       <AiExplanation
+        keyboardAwareParent
         word={title}
         entryFound={true}
         demandMode

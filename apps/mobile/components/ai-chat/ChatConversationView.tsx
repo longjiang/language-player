@@ -10,8 +10,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
   ScrollView,
   Text,
   TextInput,
@@ -31,6 +29,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useSubscription } from '@/contexts/SubscriptionContext';
 import { useT } from '@/hooks/use-t';
 import { Pressable } from '@/components/ui/pressable';
+import { KeyboardHeightSpacer } from '@/components/ui/keyboard-height-spacer';
 import { ChatAvatar } from '@/components/ai-chat/ChatAvatar';
 import { ChatMessage } from '@/components/ai-chat/ChatMessage';
 import { ChatProGate } from '@/components/ai-chat/ChatProGate';
@@ -319,11 +318,7 @@ export function ChatConversationView({
       : null;
 
   return (
-    <KeyboardAvoidingView
-      className="flex-1"
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}
-    >
+    <View className="flex-1">
       {!embedded && (
         <View className="flex-row items-center gap-2 border-b border-border bg-background px-3 py-2">
           <Pressable
@@ -362,7 +357,10 @@ export function ChatConversationView({
 
       <ScrollView
         ref={scrollRef}
-        className="flex-1 bg-background"
+        className="min-h-0 flex-1 bg-background"
+        onLayout={() => {
+          if (stickRef.current) scrollRef.current?.scrollToEnd({ animated: false });
+        }}
         contentContainerStyle={{ padding: 12, paddingBottom: 20 }}
         keyboardShouldPersistTaps="handled"
         onScroll={(event) => {
@@ -469,6 +467,7 @@ export function ChatConversationView({
             value={text}
             onChangeText={setText}
             multiline
+            testID="ai-chat-composer"
             className="min-h-10 flex-1 rounded-2xl border border-border bg-background px-3 py-2 text-sm text-foreground"
             placeholder={
               kind === 'action'
@@ -486,6 +485,7 @@ export function ChatConversationView({
             }`}
             accessibilityRole="button"
             accessibilityLabel={t('action.send')}
+            testID="ai-chat-send"
           >
             {live.loading ? (
               <ActivityIndicator size="small" color={ICON_ON_PRIMARY} />
@@ -495,6 +495,7 @@ export function ChatConversationView({
           </Pressable>
         </View>
       </View>
-    </KeyboardAvoidingView>
+      <KeyboardHeightSpacer />
+    </View>
   );
 }

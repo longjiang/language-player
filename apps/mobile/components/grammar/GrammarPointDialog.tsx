@@ -1,5 +1,6 @@
+import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll-view';
 import React from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { X } from 'lucide-react-native';
 import * as Dialog from '@/components/ui/dialog';
 import { useT } from '@/hooks/use-t';
@@ -48,16 +49,17 @@ export function GrammarPointDialog({
               <X size={18} color={ICON_MUTED} />
             </Dialog.Close>
           </View>
-          <ScrollView style={{ maxHeight: 520, flexGrow: 0, flexShrink: 1 }}>
+          <KeyboardAwareScrollView bottomOffset={16} keyboardShouldPersistTaps="handled" style={{ maxHeight: 520, flexGrow: 0, flexShrink: 1 }}>
             {row && (
               <GrammarPointPanel
+                keyboardAwareParent
                 row={row}
                 scale="2025"
                 extraExamples={extraExamples}
                 matchedBank={matchedBank}
               />
             )}
-          </ScrollView>
+          </KeyboardAwareScrollView>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

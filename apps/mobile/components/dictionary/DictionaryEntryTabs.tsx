@@ -39,6 +39,7 @@ interface DictionaryEntryTabsProps {
   onTabChange?: (key: string) => void;
   /** When true, removes outer border/shadow from the TabbedPanel (for embedding inside another card). */
   embedded?: boolean;
+  keyboardAwareParent?: boolean;
 }
 
 /**
@@ -60,6 +61,7 @@ export function DictionaryEntryTabs({
   activeTab: controlledTab,
   onTabChange,
   embedded = false,
+  keyboardAwareParent,
 }: DictionaryEntryTabsProps) {
   const t = useT();
   const { l1Lang, l2Lang } = useLanguage();
@@ -144,6 +146,7 @@ export function DictionaryEntryTabs({
   const deepseekPanel = (
     <View className={embedded ? 'px-0 pt-4' : 'p-4'}>
       <AiExplanation
+        keyboardAwareParent={keyboardAwareParent}
         word={entry.head}
         contextText={contextText}
         contextForm={contextForm}

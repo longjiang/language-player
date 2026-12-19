@@ -1,4 +1,5 @@
 import { View } from 'react-native';
+import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll-view';
 
 /**
  * Centered auth form container — mirrors apps/web's `max-w-md` card wrapper
@@ -6,10 +7,15 @@ import { View } from 'react-native';
  */
 export function AuthContainer({ children }: { children: React.ReactNode }) {
   return (
-    <View className="flex-1 justify-center bg-background p-6">
+    <KeyboardAwareScrollView
+      className="flex-1 bg-background"
+      contentContainerClassName="grow justify-center p-6"
+      bottomOffset={16}
+      keyboardShouldPersistTaps="handled"
+    >
       <View className="w-full self-center" style={{ maxWidth: 448 }}>
         {children}
       </View>
-    </View>
+    </KeyboardAwareScrollView>
   );
 }

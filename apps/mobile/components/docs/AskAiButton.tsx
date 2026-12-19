@@ -1,12 +1,12 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, TextInput, Modal, ScrollView, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
-import { Pressable } from '@/components/ui/pressable';
+import { View, Text, TextInput, ActivityIndicator } from 'react-native';
+import { AskAiDialog } from '@/components/AskAiDialog';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { useStreamingExplanation } from '@langplayer/api-client';
 import { ASK_AI_PREAMBLE } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
 import { ICON_MUTED, ICON_PRIMARY, ICON_ON_PRIMARY } from '@/lib/theme-colors';
-import { Sparkles, Send, X } from 'lucide-react-native';
+import { Sparkles, Send } from 'lucide-react-native';
 
 /** Ask-AI modal for the docs (web docs AskAiDialog parity). */
 function AskAiSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
@@ -27,70 +27,46 @@ function AskAiSheet({ visible, onClose }: { visible: boolean; onClose: () => voi
   }, [onClose, reset]);
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        className="flex-1"
-      >
-        <View className="flex-1 justify-center bg-black/40 px-6">
-          <View className="max-h-[80%] w-full overflow-hidden rounded-xl border border-border bg-card shadow-lg">
-            <View className="flex-row items-center justify-between border-b border-border px-4 py-3">
-              <Text className="flex-1 text-base font-semibold text-foreground">
-                {t('action.ask_ai')}
-              </Text>
-              <Pressable
-                onPress={close}
-                className="rounded p-1 active:bg-muted"
-                accessibilityRole="button"
-                accessibilityLabel={t('action.close')}
-              >
-                <X size={18} color={ICON_MUTED} />
-              </Pressable>
-            </View>
-            <View className="p-4">
-              <TextInput
-                multiline
-                value={question}
-                onChangeText={setQuestion}
-                placeholder={t('docs.ask_ai_placeholder')}
-                placeholderTextColor={ICON_MUTED}
-                className="min-h-[80px] rounded-md border border-border bg-background p-3 text-sm text-foreground"
-                accessibilityLabel={t('docs.ask_ai_placeholder')}
-              />
-              <View className="mt-3 items-end">
-                <Button
-                  onPress={ask}
-                  disabled={loading || !question.trim()}
-                  size="sm"
-                  accessibilityRole="button"
-                >
-                  {loading ? (
-                    <ActivityIndicator size="small" color={ICON_ON_PRIMARY} />
-                  ) : (
-                    <Send size={14} color={ICON_ON_PRIMARY} />
-                  )}
-                  <Text className={buttonTextClass('default')}>{t('action.ask_ai')}</Text>
-                </Button>
-              </View>
-              {text ? (
-                <ScrollView className="mt-3 max-h-56 rounded-md border border-border bg-muted/40 p-3">
-                  <Text className="text-sm leading-5 text-foreground">{text}</Text>
-                </ScrollView>
-              ) : null}
-              {loading && !text ? (
-                <View className="mt-3 flex-row items-center gap-2">
-                  <ActivityIndicator size="small" color={ICON_MUTED} />
-                  <Text className="text-xs text-muted-foreground">{t('msg.loading')}</Text>
-                </View>
-              ) : null}
-              {error ? (
-                <Text className="mt-2 text-xs text-destructive">{error}</Text>
-              ) : null}
-            </View>
-          </View>
+    <AskAiDialog open={visible} onClose={close} heading={t('action.ask_ai')}>
+      <TextInput
+        multiline
+        value={question}
+        onChangeText={setQuestion}
+        placeholder={t('docs.ask_ai_placeholder')}
+        placeholderTextColor={ICON_MUTED}
+        className="min-h-[80px] max-h-32 rounded-md border border-border bg-background p-3 text-sm text-foreground"
+        accessibilityLabel={t('docs.ask_ai_placeholder')}
+      />
+      <View className="mt-3 items-end">
+        <Button
+          onPress={ask}
+          disabled={loading || !question.trim()}
+          size="sm"
+          accessibilityRole="button"
+        >
+          {loading ? (
+            <ActivityIndicator size="small" color={ICON_ON_PRIMARY} />
+          ) : (
+            <Send size={14} color={ICON_ON_PRIMARY} />
+          )}
+          <Text className={buttonTextClass('default')}>{t('action.ask_ai')}</Text>
+        </Button>
+      </View>
+      {text ? (
+        <View className="mt-3 rounded-md border border-border bg-muted/40 p-3">
+          <Text className="text-sm leading-5 text-foreground">{text}</Text>
         </View>
-      </KeyboardAvoidingView>
-    </Modal>
+      ) : null}
+      {loading && !text ? (
+        <View className="mt-3 flex-row items-center gap-2">
+          <ActivityIndicator size="small" color={ICON_MUTED} />
+          <Text className="text-xs text-muted-foreground">{t('msg.loading')}</Text>
+        </View>
+      ) : null}
+      {error ? (
+        <Text className="mt-2 text-xs text-destructive">{error}</Text>
+      ) : null}
+    </AskAiDialog>
   );
 }
 

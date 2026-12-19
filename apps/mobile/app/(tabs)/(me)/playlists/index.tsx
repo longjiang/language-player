@@ -89,7 +89,7 @@ export default function PlaylistsScreen() {
   const createDialog = (
     <Dialog.Root open={createOpen} onOpenChange={setCreateOpen}>
       <Dialog.Portal>
-        <Dialog.Content>
+        <Dialog.Content keyboardAware>
           <Dialog.Title className="text-base font-bold text-foreground">{t('action.new_playlist')}</Dialog.Title>
           <Dialog.Description className="mt-1 text-sm text-muted-foreground">
             {t('msg.enter_playlist_name')}

@@ -1,3 +1,4 @@
+import { KeyboardHeightSpacer } from '@/components/ui/keyboard-height-spacer';
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { View, Text, FlatList, ScrollView, ActivityIndicator, useWindowDimensions } from 'react-native';
 import { MenuView } from '@/components/ui/menu-view';
@@ -922,7 +923,7 @@ export function SubsSearchResults({
         </Dialog.Close>
       </View>
 
-      <ScrollView className="max-h-[70vh] p-4">
+      <ScrollView className="max-h-[70vh] shrink p-4" keyboardShouldPersistTaps="handled">
         {/* Custom search terms */}
         <Text className="mb-1 text-xs font-medium text-muted-foreground">{t('label.search_terms')}</Text>
         <Input
@@ -1414,13 +1415,16 @@ export function SubsSearchResults({
       <Dialog.Root open={advancedOpen} onOpenChange={setAdvancedOpen}>
         <Dialog.Portal>
           {isMd ? (
-            <View className="absolute inset-0 items-center justify-center px-4">
-              <View className="w-full max-w-lg overflow-hidden rounded-xl border border-border bg-background">
-                {advancedModalContent}
+            <View className="absolute inset-0" pointerEvents="box-none">
+              <View className="min-h-0 flex-1 items-center justify-center px-4" pointerEvents="box-none">
+                <View className="max-h-[92%] w-full max-w-lg overflow-hidden rounded-xl border border-border bg-background">
+                  {advancedModalContent}
+                </View>
               </View>
+              <KeyboardHeightSpacer />
             </View>
           ) : (
-            <Dialog.SheetContent className="max-h-[92%]">
+            <Dialog.SheetContent className="max-h-[92%]" avoidKeyboard>
               {advancedModalContent}
             </Dialog.SheetContent>
           )}

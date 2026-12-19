@@ -1,3 +1,5 @@
+import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll-view';
+import { KeyboardHeightSpacer } from '@/components/ui/keyboard-height-spacer';
 import React, { useEffect, useRef } from 'react';
 import { View, Text, Pressable, Animated } from 'react-native';
 import * as DialogPrimitive from '@rn-primitives/dialog';
@@ -87,6 +89,8 @@ type ContentProps = DialogPrimitive.ContentProps & {
    * margins on every screen size (the settings modal on a wide iPad, ADR-0042).
    */
   containerClassName?: string;
+  /** One bounded scroll body for inputs and their paired actions. */
+  keyboardAware?: boolean;
 };
 
 /**
@@ -99,18 +103,23 @@ type ContentProps = DialogPrimitive.ContentProps & {
  * touch passes through to the scrollable content; callers may still override
  * it via props.
  */
-export function Content({ children, className, containerClassName, onStartShouldSetResponder, ...props }: ContentProps) {
+export function Content({ children, className, containerClassName, keyboardAware, onStartShouldSetResponder, ...props }: ContentProps) {
   return (
     <View className={cn('absolute inset-0 flex items-center justify-center', containerClassName)}>
       <DialogPrimitive.Content
         className={cn(
           'bg-background border-foreground/25 z-50 w-full max-w-md flex-col gap-4 rounded-lg border p-6 shadow-lg',
+          keyboardAware && 'max-h-[90%] overflow-hidden',
           className
         )}
         onStartShouldSetResponder={onStartShouldSetResponder ?? (() => false)}
         {...props}
       >
-        {children}
+        {keyboardAware ? (
+          <KeyboardAwareScrollView style={{ flexGrow: 0, flexShrink: 1 }} bottomOffset={16} keyboardShouldPersistTaps="handled">
+            {children}
+          </KeyboardAwareScrollView>
+        ) : children}
       </DialogPrimitive.Content>
     </View>
   );
@@ -120,11 +129,14 @@ export function Content({ children, className, containerClassName, onStartShould
 
 type SheetContentProps = DialogPrimitive.ContentProps & {
   className?: string;
+  /** Lift a pinned input/action sheet and reduce its available height. */
+  avoidKeyboard?: boolean;
 };
 
 export function SheetContent({
   children,
   className,
+  avoidKeyboard,
   onStartShouldSetResponder,
   ...props
 }: SheetContentProps) {
@@ -156,9 +168,9 @@ export function SheetContent({
       className="absolute bottom-0 left-0 right-0 top-0"
       style={{ transform: [{ translateY }], opacity }}
     >
-      <View className="flex-1 justify-end" pointerEvents="box-none">
+      <View className="min-h-0 flex-1 justify-end" pointerEvents="box-none">
         <DialogPrimitive.Content
-          className={cn('rounded-t-xl border-t border-foreground/25 bg-background px-4 pb-8 pt-4 max-h-[75%]', className)}
+          className={cn('rounded-t-xl border-t border-foreground/25 bg-background px-4 pb-8 pt-4 max-h-[75%]', avoidKeyboard && 'shrink', className)}
           // Same scroll fix as Content (see above): the sheet must never
           // claim the JS responder away from its ScrollView.
           onStartShouldSetResponder={onStartShouldSetResponder ?? (() => false)}
@@ -167,6 +179,7 @@ export function SheetContent({
           {children}
         </DialogPrimitive.Content>
       </View>
+      {avoidKeyboard ? <KeyboardHeightSpacer /> : null}
     </Animated.View>
   );
 }

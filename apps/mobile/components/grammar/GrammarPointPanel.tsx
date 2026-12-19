@@ -43,6 +43,7 @@ export function GrammarPointPanel({
   extraExamples = [],
   matchedBank = null,
   showProgress = true,
+  keyboardAwareParent,
 }: {
   row: GrammarRow;
   scale: GrammarScale;
@@ -51,6 +52,7 @@ export function GrammarPointPanel({
   /** The matched 2010 point, as a label + navigation callback, when there is one. */
   matchedBank?: { label: string; onPress: () => void } | null;
   showProgress?: boolean;
+  keyboardAwareParent?: boolean;
 }) {
   const t = useT();
   const { l1Lang, l2Lang } = useLanguage();
@@ -167,6 +169,7 @@ export function GrammarPointPanel({
       {/* 4. Dictionary. */}
       {term && entry && (
         <DictionaryEntryTabs
+          keyboardAwareParent={keyboardAwareParent}
           entry={entry}
           l2Code={l2Lang.code}
           l1Code={l1Lang.code}

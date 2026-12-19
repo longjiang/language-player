@@ -1,5 +1,6 @@
+import { KeyboardHeightSpacer } from '@/components/ui/keyboard-height-spacer';
 import React, { useCallback, useMemo, useState } from 'react';
-import { View, Text, Modal, KeyboardAvoidingView, Platform, Linking } from 'react-native';
+import { View, Text, Modal, Linking } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { useT } from '@/hooks/use-t';
 import { ICON_MUTED } from '@/lib/theme-colors';
@@ -150,7 +151,7 @@ export function ReaderTocSearchOverlays({
           animationType="fade"
           onRequestClose={onTocClose}
         >
-          <View className="flex-1 items-center justify-center bg-black/40 px-6">
+          <View className="min-h-0 flex-1 items-center justify-center px-6">
             <View className="h-[70%] w-full max-w-md overflow-hidden rounded-xl border border-border bg-card shadow-lg">
               <View className="flex-row items-center gap-2 border-b border-border px-4 py-3">
                 <Text className="flex-1 text-base font-semibold text-foreground" numberOfLines={1}>
@@ -184,10 +185,7 @@ export function ReaderTocSearchOverlays({
         animationType="fade"
         onRequestClose={onSearchClose}
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          className="flex-1"
-        >
+        <View className="flex-1 bg-black/40">
           <View className="flex-1 items-center justify-center bg-black/40 px-6">
             <View className="h-[70%] w-full max-w-md overflow-hidden rounded-xl border border-border bg-card shadow-lg">
               <View className="flex-row items-center justify-between border-b border-border px-4 py-3">
@@ -210,7 +208,8 @@ export function ReaderTocSearchOverlays({
               </View>
             </View>
           </View>
-        </KeyboardAvoidingView>
+          <KeyboardHeightSpacer />
+        </View>
       </Modal>
     </>
   );

@@ -230,6 +230,7 @@ export function TextActionMenu(props: TextActionMenuProps) {
       {askAiOpen && (
         <AskAiDialog open onClose={() => setAskAiOpen(false)} heading={t('action.let_ai_explain')}>
           <AiExplanation
+            keyboardAwareParent
             word={text}
             contextText={undefined}
             contextForm={undefined}

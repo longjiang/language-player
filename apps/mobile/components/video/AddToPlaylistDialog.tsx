@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, ScrollView, ActivityIndicator } from 'react-native';
+import { View, Text, ActivityIndicator } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { Input } from '@/components/ui/input';
 import { Button, buttonTextClass } from '@/components/ui/button';
@@ -130,7 +130,7 @@ export function AddToPlaylistDialog({ open, onOpenChange, video }: AddToPlaylist
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Content>
+        <Dialog.Content keyboardAware>
           <Dialog.Title className="text-base font-bold text-foreground">{t('action.add_to_playlist')}</Dialog.Title>
           <Dialog.Description className="mt-1 text-sm text-muted-foreground" numberOfLines={1}>
             {video.title ?? t('label.untitled_video')}
@@ -145,7 +145,7 @@ export function AddToPlaylistDialog({ open, onOpenChange, video }: AddToPlaylist
               <ActivityIndicator size="small" color={ICON_MUTED} />
             </View>
           ) : (
-            <ScrollView className="mt-2 max-h-64">
+            <View className="mt-2">
               {playlists.length === 0 && !createNew ? (
                 <Text className="py-2 text-center text-sm text-muted-foreground">
                   {t('msg.no_playlists')}
@@ -196,7 +196,7 @@ export function AddToPlaylistDialog({ open, onOpenChange, video }: AddToPlaylist
                   ) : null}
                 </View>
               </CheckboxRow>
-            </ScrollView>
+            </View>
           )}
 
           <View className="mt-4 flex-col gap-2">

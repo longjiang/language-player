@@ -162,6 +162,8 @@ docs/
 | 143 | [Cross-tab settings/theme sync (web)](specs/143-cross-tab-theme-sync.md) | 7 | ✅ Complete |
 | 145 | [Web Reader search](specs/145-web-reader-search.md) | 4 | ✅ Complete |
 
+| 147 | [Mobile keyboard input visibility](specs/147-mobile-keyboard-input-visibility.md) | — | 🔄 In progress |
+
 ## ADRs
 
 | 0001 | [Monorepo Tooling — Turborepo + npm Workspaces](adr/0001-monorepo-tooling.md) | accepted | 2026-07-12 |

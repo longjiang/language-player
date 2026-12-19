@@ -1,3 +1,4 @@
+import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll-view';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { View, Text, ScrollView, ActivityIndicator, Modal, Linking, Alert } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
@@ -424,7 +425,8 @@ export default function ProfileScreen() {
         onRequestClose={closeDeleteDialog}
       >
         <View className="flex-1 items-center justify-center bg-black/50 px-6">
-          <View className="w-full max-w-sm rounded-2xl border border-destructive/40 bg-card p-5">
+          <View className="max-h-[90%] w-full max-w-sm overflow-hidden rounded-2xl border border-destructive/40 bg-card">
+            <KeyboardAwareScrollView style={{ flexGrow: 0, flexShrink: 1 }} contentContainerClassName="p-5" bottomOffset={16} keyboardShouldPersistTaps="handled">
             <View className="flex-row items-center gap-2">
               <AlertTriangle size={18} color={ICON_DESTRUCTIVE} />
               <Text className="text-base font-bold text-destructive">{t('title.delete_account')}</Text>
@@ -475,6 +477,7 @@ export default function ProfileScreen() {
                 </Text>
               </Button>
             </View>
+            </KeyboardAwareScrollView>
           </View>
         </View>
       </Modal>

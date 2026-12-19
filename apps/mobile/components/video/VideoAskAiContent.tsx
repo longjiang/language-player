@@ -39,6 +39,7 @@ export const VideoAskAiContent = React.memo(function VideoAskAiContent({ videoTi
 
   return (
     <AiExplanation
+      keyboardAwareParent
       word={videoTitle}
       contextText={undefined}
       contextForm={undefined}

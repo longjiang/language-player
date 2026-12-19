@@ -1,3 +1,4 @@
+import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll-view';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, ScrollView, Modal, Animated, useWindowDimensions } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
@@ -51,6 +52,8 @@ export interface SidebarPanelProps {
    * `FlatList`, so long lists stay virtualized instead of mounting every row).
    */
   scrollable?: boolean;
+  /** Opt in for sidebars containing inline inputs (e.g. rename note). */
+  keyboardAware?: boolean;
 }
 
 /** Card chrome shared by the persistent panel and the slide-in sheet. */
@@ -64,6 +67,7 @@ export function SidebarPanel({
   bodyClassName,
   headerClassName,
   scrollable = true,
+  keyboardAware,
 }: SidebarPanelProps) {
   const t = useT();
   const insets = useSafeAreaInsets();
@@ -94,7 +98,11 @@ export function SidebarPanel({
           )}
         </View>
       )}
-      {scrollable ? (
+      {scrollable && keyboardAware ? (
+        <KeyboardAwareScrollView className={`flex-1 ${bodyClassName ?? 'px-1 py-1'}`} bottomOffset={16} keyboardShouldPersistTaps="handled">
+          {children ?? emptyState}
+        </KeyboardAwareScrollView>
+      ) : scrollable ? (
         <ScrollView className={`flex-1 ${bodyClassName ?? 'px-1 py-1'}`}>
           {children ?? emptyState}
         </ScrollView>

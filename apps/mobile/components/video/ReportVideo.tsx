@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Text, TextInput, View, ScrollView } from 'react-native';
+import { ActivityIndicator, Text, TextInput, View } from 'react-native';
 import { Flag, Plus, Send, X } from 'lucide-react-native';
 import Toast from 'react-native-toast-message';
 import { reportVideo, suggestVideo, videoReportReasons, type VideoReportReason } from '@langplayer/api-client';
@@ -52,7 +52,7 @@ export function ReportVideo({ id, language, suggestion }: { id: string; language
       </Pressable>
       <Dialog.Root open={open} onOpenChange={value => { if (!value && !pending) close(); }}>
         <Dialog.Portal>
-          <Dialog.Content containerClassName="px-4">
+          <Dialog.Content containerClassName="px-4" keyboardAware={!suggestion}>
             <View className="flex-row items-center justify-between">
               <Dialog.Title className="text-lg font-semibold text-foreground">{label}</Dialog.Title>
               <Pressable accessibilityLabel={t('action.close')} hitSlop={8} disabled={pending} onPress={close}>
@@ -60,7 +60,6 @@ export function ReportVideo({ id, language, suggestion }: { id: string; language
               </Pressable>
             </View>
             {suggestion ? <Text className="text-foreground">{suggestion.title}</Text> : (
-              <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 340 }}>
               <View pointerEvents={pending ? 'none' : 'auto'} className="gap-2">
                 <Text className="text-sm text-foreground">{t('label.reason')}</Text>
                 {/* iOS reverses popup menus above their trigger. Keep the order fixed. */}
@@ -81,10 +80,9 @@ export function ReportVideo({ id, language, suggestion }: { id: string; language
                   </>
                 )}
               </View>
-              </ScrollView>
             )}
             {failed && <Text accessibilityRole="alert" className="text-destructive">{t('error.something_went_wrong')}</Text>}
-            <View className="flex-row justify-end gap-3">
+            <View className="mt-3 flex-row justify-end gap-3">
               <Button variant="outline" disabled={pending} onPress={close}>
                 <Text className={buttonTextClass('outline')}>{t('action.cancel')}</Text>
               </Button>
