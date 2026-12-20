@@ -471,13 +471,20 @@ page unchanged. While zoomed, a drag pans instead of turning a page.
 Keep the existing platform gesture and animation tools: browser pointer and
 transform APIs on web; native gesture recognition and React Native Animated
 on mobile. Preload only the nearby previews ahead of the gesture and use the
-existing PDF rendering path for the full-quality page. Do not start OCR in Page View, and only save the new page once a turn
+existing PDF rendering path for the full-quality page. Fit both temporary
+previews and full-quality images to the same viewport, preserving the page
+aspect ratio. Page turns (including web arrow keys) must not flash a
+thumbnail-sized page while the full-quality image loads. Do not start OCR
+in Page View, and only save the new page once a turn
 commits. Image Reader and Text
 View keep their existing gestures.
 
 In the web PDF Page View, Left Arrow selects the previous source page and
-Right Arrow selects the next, even with toolbars hidden. These shortcuts use
-that same navigation without wrapping at either end. They do not intercept
+Right Arrow selects the next, even with toolbars hidden. At fit scale, the
+arrow keys and Previous/Next buttons reuse the swipe transition: the next
+page slides in from the right and the previous page from the left. Skip
+the animation if reduced motion is requested, the page is zoomed, or the
+adjacent preview is not ready. Turns do not wrap at either end. They do not intercept
 modified keys, typing in the page field, or keyboard navigation in open
 menus or dialogs. Mobile keeps its existing swipe and button controls;
 PDF Text View and the standalone image reader are unchanged.

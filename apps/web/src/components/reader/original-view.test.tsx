@@ -24,6 +24,48 @@ describe('PDF Page View arrow shortcuts', () => {
     expect(select).toHaveBeenCalledTimes(2);
   });
 
+  it('uses viewport fit for PDF previews and full pages without resizing the standalone image reader', () => {
+    const select = vi.fn();
+    const pagePreview = { before: '/previous-thumb.png', canPrev: true, canNext: true };
+    const view = render(<OriginalView {...base} src="/current-thumb.png" pagePreview={pagePreview} select={select} />);
+    const pageImage = screen.getByRole('img', { name: 'PDF page' });
+    expect(pageImage.classList.contains('size-full')).toBe(true);
+    expect(pageImage.classList.contains('object-contain')).toBe(true);
+    const neighbor = view.container.querySelector('img[src="/previous-thumb.png"]');
+    expect(neighbor?.classList.contains('size-full')).toBe(true);
+    expect(neighbor?.classList.contains('object-contain')).toBe(true);
+    view.rerender(<OriginalView {...base} src="/current-full.png" pagePreview={pagePreview} select={select} />);
+    expect(screen.getByRole('img', { name: 'PDF page' })).toBe(pageImage);
+    expect(pageImage.classList.contains('object-contain')).toBe(true);
+    view.rerender(<OriginalView {...base} src="/standalone.png" select={select} />);
+    expect(screen.getByRole('img', { name: 'PDF page' }).classList.contains('size-full')).toBe(false);
+  });
+
+  it('slides an adjacent preview into view before committing the page turn', () => {
+    const select = vi.fn();
+    const animation = { onfinish: null as (() => void) | null, cancel: vi.fn() };
+    const animate = vi.fn(() => animation);
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    try {
+      render(<OriginalView {...base} src="/current.png" select={select} keyboardPaging
+        pagePreview={{ before: '/before.png', after: '/after.png', canPrev: true, canNext: true }} />);
+      const lane = screen.getByRole('img', { name: 'PDF page' }).parentElement!;
+      Object.defineProperty(lane, 'clientWidth', { value: 600 });
+      lane.animate = animate as unknown as typeof lane.animate;
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      expect(animate.mock.calls[0]).toEqual([
+        [{ transform: 'translate3d(0px, 0, 0)' }, { transform: 'translate3d(-600px, 0, 0)' }],
+        expect.objectContaining({ duration: 175 }),
+      ]);
+      expect(select).not.toHaveBeenCalled();
+      animation.onfinish?.();
+      expect(select).toHaveBeenCalledOnce();
+      expect(select).toHaveBeenCalledWith(3);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('does not wrap or take over unrelated or modified keys', () => {
     const select = vi.fn();
     const view = render(<OriginalView {...base} page={1} select={select} keyboardPaging />);

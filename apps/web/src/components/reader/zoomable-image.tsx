@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { readerPageDrag, readerPageFlick, readerSwipe, type ReaderPagePreview } from '@langplayer/shared';
 
 type Point = { x: number; y: number };
@@ -10,11 +10,16 @@ function distance([a, b]: Point[]) {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
-export function ZoomableImage({ src, alt, onSwipe, pagePreview }: {
+export interface ZoomableImageHandle {
+  turn: (step: -1 | 1) => boolean;
+}
+
+export function ZoomableImage({ src, alt, onSwipe, pagePreview, ref }: {
   src: string;
   alt: string;
   onSwipe?: (direction: number) => void;
   pagePreview?: ReaderPagePreview;
+  ref?: Ref<ZoomableImageHandle>;
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const img = useRef<HTMLImageElement>(null);
@@ -26,17 +31,24 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview }: {
   const moved = useRef(false);
   const [view, setView] = useState({ scale: 1, offset: center });
 
-  function bounded(scale: number, offset: Point) {
+  const isPdf = !!pagePreview;
+  const bounded = useCallback((scale: number, offset: Point) => {
     const box = frame.current;
     const image = img.current;
     if (!box || !image) return { scale, offset };
-    const x = Math.max(0, (image.clientWidth * scale - box.clientWidth) / 2);
-    const y = Math.max(0, (image.clientHeight * scale - box.clientHeight) / 2);
+    // PDF images fill the element, but object-contain can letterbox the actual page.
+    const ratio = isPdf && image.naturalWidth && image.naturalHeight
+      ? Math.min(image.clientWidth / image.naturalWidth, image.clientHeight / image.naturalHeight)
+      : null;
+    const width = ratio === null ? image.clientWidth : image.naturalWidth * ratio;
+    const height = ratio === null ? image.clientHeight : image.naturalHeight * ratio;
+    const x = Math.max(0, (width * scale - box.clientWidth) / 2);
+    const y = Math.max(0, (height * scale - box.clientHeight) / 2);
     return { scale, offset: {
       x: Math.max(-x, Math.min(x, offset.x)),
       y: Math.max(-y, Math.min(y, offset.y)),
     } };
-  }
+  }, [isPdf]);
 
   useEffect(() => {
     const box = frame.current!;
@@ -55,7 +67,7 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview }: {
       box.removeEventListener('wheel', wheel);
       motion.animation?.cancel();
     };
-  }, []);
+  }, [bounded]);
 
   const drawSlide = (offset: number) => {
     slide.current.offset = offset;
@@ -82,6 +94,16 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview }: {
       if (step) onSwipe?.(step);
     };
   };
+
+  useImperativeHandle(ref, () => ({
+    turn(step) {
+      if (!pagePreview || !lane.current || view.scale > 1 || pointers.current.size ||
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+          !(step === 1 ? pagePreview.after : pagePreview.before)) return false;
+      if (!slide.current.animation) settleSlide(step);
+      return true;
+    },
+  }));
 
   const down = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
@@ -176,7 +198,7 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview }: {
           src={src}
           alt={alt}
           draggable={false}
-          className={`max-h-full max-w-full select-none ${view.scale > 1 ? 'cursor-move' : 'cursor-zoom-in'}`}
+          className={`${pagePreview ? 'size-full object-contain' : 'max-h-full max-w-full'} select-none ${view.scale > 1 ? 'cursor-move' : 'cursor-zoom-in'}`}
           style={{ transform: `translate(${view.offset.x}px, ${view.offset.y}px) scale(${view.scale})` }}
         />
       </div>
@@ -189,7 +211,7 @@ function PageNeighbor({ src, before = false }: { src?: string; before?: boolean 
   return (
     <div aria-hidden="true" className={`pointer-events-none absolute inset-y-0 flex w-full items-center justify-center ${before ? 'right-full' : 'left-full'}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt="" draggable={false} className="max-h-full max-w-full select-none" />
+      <img src={src} alt="" draggable={false} className="size-full select-none object-contain" />
     </div>
   );
 }

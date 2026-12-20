@@ -1,11 +1,11 @@
 'use client';
 
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { ReaderPagePreview } from '@langplayer/shared';
 import { AlignLeft, ChevronLeft, ChevronRight, File, ImageIcon, LayoutGrid, List } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/hooks/use-t';
-import { ZoomableImage } from './zoomable-image';
+import { ZoomableImage, type ZoomableImageHandle } from './zoomable-image';
 
 export function ViewSwitch({ original, pdf, toggle }: {
   original: boolean; pdf?: boolean; toggle: () => void;
@@ -43,8 +43,11 @@ export function OriginalView({
   keyboardPaging = false, pagePreview,
 }: OriginalProps) {
   const t = useT();
-  const go = useCallback((next: number) => {
+  const zoomable = useRef<ZoomableImageHandle>(null);
+  const go = useCallback((next: number, animate = false) => {
     if (!Number.isInteger(next) || next < 1 || next > total || next === page) return false;
+    const step = next - page;
+    if (animate && (step === -1 || step === 1) && zoomable.current?.turn(step)) return true;
     select(next);
     return true;
   }, [page, total, select]);
@@ -61,7 +64,7 @@ export function OriginalView({
           'input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"], [role="listbox"], [role="combobox"], [role="slider"], [role="tablist"]',
         )
       )) return;
-      if (go(page + (event.key === 'ArrowLeft' ? -1 : 1))) event.preventDefault();
+      if (go(page + (event.key === 'ArrowLeft' ? -1 : 1), true)) event.preventDefault();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -72,14 +75,14 @@ export function OriginalView({
     <div className="flex min-h-0 flex-1 flex-col pt-[57px]">
       <div className="min-h-0 flex-1">
         {failed ? <p className="text-center text-destructive">{t('error.something_went_wrong')}</p>
-          : src ? <ZoomableImage key={pagePreview ? page : src} src={src} alt={alt} onSwipe={swipe} pagePreview={pagePreview} />
+          : src ? <ZoomableImage ref={zoomable} key={pagePreview ? page : src} src={src} alt={alt} onSwipe={swipe} pagePreview={pagePreview} />
             : <p className="text-center">{t('msg.loading')}</p>}
       </div>
       {chrome ? (
         <div className="shrink-0">
           {carousel}
           <div className="flex items-center justify-center gap-2 border-t border-border py-2 text-xs text-muted-foreground md:gap-4">
-            <button className="p-1 disabled:opacity-30" aria-label={t('action.previous')} disabled={page <= 1} onClick={() => go(page - 1)}>
+            <button className="p-1 disabled:opacity-30" aria-label={t('action.previous')} disabled={page <= 1} onClick={() => go(page - 1, true)}>
               <ChevronLeft size={16} />
             </button>
             <form key={page} onSubmit={event => {
@@ -94,7 +97,7 @@ export function OriginalView({
                 onFocus={event => event.target.select()} onBlur={event => { event.target.value = String(page); }} />
               {' / '}{total}
             </form>
-            <button className="p-1 disabled:opacity-30" aria-label={t('action.next')} disabled={page >= total} onClick={() => go(page + 1)}>
+            <button className="p-1 disabled:opacity-30" aria-label={t('action.next')} disabled={page >= total} onClick={() => go(page + 1, true)}>
               <ChevronRight size={16} />
             </button>
             {togglePages && <button className="flex items-center gap-1 p-1" aria-label={t('action.show_pages')} aria-expanded={!!carousel} onClick={togglePages}>
