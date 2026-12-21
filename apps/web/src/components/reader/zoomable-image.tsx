@@ -7,6 +7,11 @@ import { fittedPdfPageRect, type PdfWordBounds } from '@/lib/pdf-page-words';
 
 type Point = { x: number; y: number };
 export type ResolveImageTap = (point: Point, page: PdfWordBounds) => (() => void) | undefined;
+export type BeginImageSelection = (point: Point, page: PdfWordBounds) => {
+  move: (point: Point) => void;
+  finish: (point: Point) => void;
+  cancel: () => void;
+} | undefined;
 const center = { x: 0, y: 0 };
 function distance([a, b]: Point[]) {
   if (!a || !b) return 0;
@@ -17,13 +22,16 @@ export interface ZoomableImageHandle {
   turn: (step: -1 | 1) => boolean;
 }
 
-export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap, selectedWord, fitFrame = false, counter, counterShown = true, counterBottomInset = 0, ref }: {
+export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap, selectedWord, selectedRange, beginImageSelection, clearImageSelection, fitFrame = false, counter, counterShown = true, counterBottomInset = 0, ref }: {
   src: string;
   alt: string;
   onSwipe?: (direction: number) => void;
   pagePreview?: ReaderPagePreview;
   resolveImageTap?: ResolveImageTap;
   selectedWord?: PdfWordBounds;
+  selectedRange?: readonly PdfWordBounds[];
+  beginImageSelection?: BeginImageSelection;
+  clearImageSelection?: () => void;
   fitFrame?: boolean;
   counter?: string;
   counterShown?: boolean;
@@ -37,6 +45,7 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
   const pointers = useRef(new Map<number, Point>());
   const drag = useRef<{ start: Point; offset: Point } | null>(null);
   const pinch = useRef(0);
+  const selectionDrag = useRef<ReturnType<BeginImageSelection>>(undefined);
   const moved = useRef(false);
   const pendingTap = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const hoveredAt = useRef<Point | null>(null);
@@ -70,6 +79,9 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
     const wheel = (event: WheelEvent) => {
       if (!event.ctrlKey) return;
       event.preventDefault();
+      selectionDrag.current?.cancel();
+      selectionDrag.current = undefined;
+      clearImageSelection?.();
       slide.current.animation?.cancel();
       slide.current.animation = null;
       slide.current.offset = 0;
@@ -81,7 +93,7 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
       box.removeEventListener('wheel', wheel);
       motion.animation?.cancel();
     };
-  }, [bounded]);
+  }, [bounded, clearImageSelection]);
 
   const drawSlide = (offset: number) => {
     slide.current.offset = offset;
@@ -119,12 +131,14 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
     },
   }));
 
-  const resolveAt = useCallback((point: Point) => {
+  const imageRect = useCallback(() => {
     const target = img.current;
-    if (!resolveImageTap || !target?.complete) return undefined;
-    const page = fittedPdfPageRect(target.getBoundingClientRect(), target.naturalWidth, target.naturalHeight);
-    return page ? resolveImageTap(point, page) : undefined;
-  }, [resolveImageTap]);
+    return target?.complete ? fittedPdfPageRect(target.getBoundingClientRect(), target.naturalWidth, target.naturalHeight) : null;
+  }, []);
+  const resolveAt = useCallback((point: Point) => {
+    const page = imageRect();
+    return page ? resolveImageTap?.(point, page) : undefined;
+  }, [imageRect, resolveImageTap]);
 
   const refreshHover = useCallback(() => {
     const point = hoveredAt.current;
@@ -148,6 +162,14 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
     const point = { x: event.clientX, y: event.clientY };
     const active = pointers.current;
     active.set(event.pointerId, point);
+    if (active.size === 1) {
+      clearImageSelection?.();
+      const rect = event.pointerType !== 'touch' && beginImageSelection ? imageRect() : null;
+      selectionDrag.current = rect ? beginImageSelection?.(point, rect) : undefined;
+    } else {
+      selectionDrag.current?.cancel();
+      selectionDrag.current = undefined;
+    }
     refreshHover();
     event.currentTarget.setPointerCapture(event.pointerId);
     moved.current = active.size > 1;
@@ -177,6 +199,10 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
         moved.current = true;
         clearTimeout(pendingTap.current);
       }
+      if (selectionDrag.current) {
+        if (moved.current) selectionDrag.current.move({ x: event.clientX, y: event.clientY });
+        return;
+      }
       if (view.scale > 1) {
         setView(bounded(view.scale, { x: d.offset.x + dx, y: d.offset.y + dy }));
       } else if (pagePreview && lane.current) {
@@ -193,6 +219,13 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
     pointers.current.delete(event.pointerId);
     const d = drag.current;
     drag.current = null;
+    const selection = selectionDrag.current;
+    selectionDrag.current = undefined;
+    if (selection && d && moved.current && event.type !== 'pointercancel') {
+      selection.finish({ x: event.clientX, y: event.clientY });
+      return;
+    }
+    selection?.cancel();
     if (!d || event.type === 'pointercancel') {
       if (event.type === 'pointercancel') clearTimeout(pendingTap.current);
       if (pagePreview) settleSlide(0);
@@ -274,15 +307,15 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
             {counter}
           </span>
         )}
-        {selectedWord && (
+        {(selectedWord || selectedRange?.length) ? (
           <svg aria-hidden="true" className="pointer-events-none absolute inset-0 size-full"
             viewBox={'0 0 ' + aspect + ' 1'} preserveAspectRatio="xMidYMid meet"
             style={{ transform: 'translate(' + view.offset.x + 'px, ' + view.offset.y + 'px) scale(' + view.scale + ')' }}>
-            <rect x={selectedWord.x * aspect} y={selectedWord.y}
-              width={selectedWord.width * aspect} height={selectedWord.height}
-              className="fill-primary/30" />
+            {(selectedRange ?? (selectedWord ? [selectedWord] : [])).map((b, i) => (
+              <rect key={i} x={b.x * aspect} y={b.y} width={b.width * aspect} height={b.height} className="fill-primary/30" />
+            ))}
           </svg>
-        )}
+        ) : null}
       </div>
     </div>
   );

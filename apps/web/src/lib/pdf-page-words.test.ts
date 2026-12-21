@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPdfPageWordMap, fittedPdfPageRect, pdfWordAt, type PdfTextRun } from './pdf-page-words';
+import { buildPdfPageWordMap, fittedPdfPageRect, pdfSelectionEnd, pdfWordAt, pdfWordRange, type PdfTextRun } from './pdf-page-words';
 
 const run = (text: string, x: number, y: number, endOfLine = false): PdfTextRun => ({
   text, endOfLine, measure: value => value.length,
@@ -33,5 +33,30 @@ describe('PDF word hit testing', () => {
   it('fits the page inside a translated, scaled image box without counting letterbox margins', () => {
     expect(fittedPdfPageRect({ x: -100, y: -50, width: 1000, height: 800 }, 300, 400))
       .toEqual({ x: 100, y: -50, width: 600, height: 800 });
+  });
+});
+
+describe('PDF Page View selection', () => {
+  const map = buildPdfPageWordMap([
+    run('Habló bien,', 0.1, 0.2, true),
+    run('con Francia.', 0.1, 0.24),
+  ], 'es');
+
+  it('selects whole words in reading order across a line break, in either direction', () => {
+    const first = map.words[1]!;
+    const last = map.words[3]!;
+    const range = pdfWordRange(map, first, last, 'es');
+    expect(range).toMatchObject({
+      text: 'bien, con Francia', offset: 6, sentence: 'Habló bien, con Francia.',
+      bounds: [map.words[1]!.bounds, map.words[2]!.bounds, map.words[3]!.bounds],
+    });
+    expect(pdfWordRange(map, last, first, 'es')).toEqual(range);
+    expect(pdfWordRange(map, first, first, 'es')).toBeUndefined();
+  });
+
+  it('snaps near a word, but does not jump from blank space or image-only pages', () => {
+    expect(pdfSelectionEnd(map, 0.132, 0.252)?.text).toBe('con');
+    expect(pdfSelectionEnd(map, 0.85, 0.252)).toBeUndefined();
+    expect(pdfSelectionEnd({ text: '', words: [] }, 0.1, 0.2)).toBeUndefined();
   });
 });

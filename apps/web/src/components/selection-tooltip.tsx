@@ -1,5 +1,6 @@
 'use client';
 
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Copy, Volume2, BookOpen, Square } from 'lucide-react';
 import { useT } from '@/hooks/use-t';
 
@@ -17,7 +18,7 @@ interface SelectionTooltipProps {
   within?: HTMLElement | null;
 }
 
-const TOOLTIP_HEIGHT = 40;
+const INITIAL_TOOLTIP_HEIGHT = 72;
 const TOOLTIP_WIDTH = 220;
 
 /**
@@ -38,6 +39,18 @@ export function SelectionTooltip({
   within,
 }: SelectionTooltipProps) {
   const t = useT();
+  const toolbar = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(INITIAL_TOOLTIP_HEIGHT);
+  useLayoutEffect(() => {
+    const element = toolbar.current;
+    if (!element) return;
+    const measure = () => setHeight(element.offsetHeight);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
   const host = within?.getBoundingClientRect();
   const minX = Math.max(0, host?.left ?? 0) + 12;
@@ -47,11 +60,12 @@ export function SelectionTooltip({
   const width = Math.min(TOOLTIP_WIDTH, maxX - minX);
   const left = Math.max(minX, Math.min(rect.x + rect.width / 2 - width / 2, maxX - width));
   const preferredTop = rect.y + rect.height + 8;
-  const top = preferredTop + TOOLTIP_HEIGHT < maxY
-    ? preferredTop : Math.max(minY, rect.y - TOOLTIP_HEIGHT - 8);
+  const top = preferredTop + height <= maxY
+    ? preferredTop : Math.max(minY, Math.min(maxY - height, rect.y - height - 8));
 
   return (
     <div
+      ref={toolbar}
       onMouseDown={(e) => e.preventDefault()}
       className="z-50 flex items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-lg"
       style={within && host ? {

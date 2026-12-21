@@ -521,6 +521,25 @@ iPad and Android are intentionally out of scope for the first prototype.
 
 The persistent reader action row follows the header animation and changes Show toolbars to Hide toolbars when expanded, per the latest SPEC-085 revision. This supersedes older chrome-only positioning described above.
 
+### Page View multiword selection
+
+Select whole words from the embedded PDF text on the current page, in PDF
+reading order, without entering Text View. On web, start a primary mouse or
+pen drag on a word and extend to a different word; include intervening words
+and punctuation. Only a drag started on a word selects text. Preserve single
+word taps, blank-area toolbar toggles, touch paging, and zoom. Show a
+translucent, outline-free highlight across the selected words and reuse the
+selection menu: Copy, Read aloud, and Look up. Look up opens the existing
+dictionary popup for the exact phrase, using the sentence at the start of the
+range and the existing Page View translation policy. Dismiss the selection on
+a new page gesture, Escape, paging, or switching views. Do not run OCR or
+upload images; scans use Show clean text.
+
+Stage the web pointer implementation first. Native iPad and supported Android
+are follow-ups using a long press and adjustable selection endpoints, with
+ordinary one-finger swipes and two-finger zoom remaining available. Neither
+prototype selects across pages.
+
 ### Full-height original view (2026-12-21)
 
 PDF Page View and Image View fill the available viewport on web and mobile.

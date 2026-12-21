@@ -89,6 +89,31 @@ export function pdfWordAt(
   return { ...word, sentence: sentence.length <= 700 ? sentence : map.text.slice(Math.max(0, word.offset - 230), word.offset + word.text.length + 230).trim() };
 }
 
+export function pdfSelectionEnd(map: PdfPageWordMap, x: number, y: number): PdfPageWord | undefined {
+  // Snap through spaces and line breaks, but not onto distant page furniture.
+  let nearest: PdfPageWord | undefined;
+  let distance = Infinity;
+  for (const word of map.words) {
+    const b = word.bounds;
+    const dx = Math.max(b.x - x, x - b.x - b.width, 0);
+    const dy = Math.max(b.y - y, y - b.y - b.height, 0);
+    if (dy > b.height || dx > Math.max(0.04, b.height * 2)) continue;
+    const score = Math.hypot(dx, dy * 3);
+    if (score < distance) { nearest = word; distance = score; }
+  }
+  return nearest;
+}
+
+export function pdfWordRange(map: PdfPageWordMap, first: PdfPageWord, last: PdfPageWord, locale: string) {
+  if (first.offset === last.offset) return undefined;
+  const start = Math.min(first.offset, last.offset);
+  const endWord = first.offset > last.offset ? first : last;
+  const end = endWord.offset + endWord.text.length;
+  const bounds = map.words.filter(word => word.offset >= start && word.offset < end).map(word => word.bounds);
+  const text = map.text.slice(start, end).trim();
+  return { text, offset: start, bounds, sentence: sentenceContaining(map.text, start, locale) };
+}
+
 export function fittedPdfPageRect(frame: PdfWordBounds, naturalWidth: number, naturalHeight: number): PdfWordBounds | null {
   if (naturalWidth <= 0 || naturalHeight <= 0 || frame.width <= 0 || frame.height <= 0) return null;
   const scale = Math.min(frame.width / naturalWidth, frame.height / naturalHeight);

@@ -10,9 +10,13 @@ import { PaginatedReader, type BlockRenderCtx, type ReaderPageItem } from '@/com
 import { parseMarkdown, type ReaderBlock, type TextBlock } from '@/lib/parse-markdown';
 import { getAuthTokens } from '@/lib/auth-tokens';
 import { DictionaryPopup } from '@/components/dictionary-popup';
-import { pdfWordAt, type PdfPageWord, type PdfPageWordMap, type PdfWordBounds } from '@/lib/pdf-page-words';
+import { SelectionTooltip } from '@/components/selection-tooltip';
+import { createPortal } from 'react-dom';
+import { useSpeech } from '@/hooks/use-speech';
+import { copyText } from '@/lib/clipboard';
+import { pdfSelectionEnd, pdfWordAt, pdfWordRange, type PdfPageWord, type PdfPageWordMap, type PdfWordBounds } from '@/lib/pdf-page-words';
 import { pdfPageTranslations, pdfTranslatedSentence, pdfTextViewSentence } from '@/lib/pdf-page-translation';
-import type { ResolveImageTap } from '@/components/reader/zoomable-image';
+import type { BeginImageSelection, ResolveImageTap } from '@/components/reader/zoomable-image';
 import { lookupPage, renderPdfPage, readPdfPageWords, pdfPageToMarkdown, type PdfOutlineItem } from '@/lib/pdf-book';
 import {
   consumePdfReRecognize,
@@ -151,11 +155,25 @@ export function PdfReaderPanel({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [renderedPage, setRenderedPage] = useState<number | null>(null);
   const [wordLayer, setWordLayer] = useState<{ data: ArrayBuffer; page: number; map: PdfPageWordMap } | null>(null);
-  const [wordSelection, setWordSelection] = useState<{ page: number; word: PdfPageWord & { sentence: string }; anchor: PdfWordBounds } | null>(null);
+  type PageLookup = { page: number; word: PdfPageWord & { sentence: string }; anchor: PdfWordBounds; rangeBounds?: PdfWordBounds[] };
+  const [wordSelection, setWordSelection] = useState<PageLookup | null>(null);
+  const [rangeSelection, setRangeSelection] = useState<(PageLookup & { ready: boolean }) | null>(null);
+  const activeRange = original && rangeSelection?.page === currentPage ? rangeSelection : null;
+  const { speak, stop, isSpeaking } = useSpeech();
+  const clearRange = useCallback(() => setRangeSelection(null), []);
+  useEffect(() => {
+    if (!activeRange?.ready) return;
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { event.preventDefault(); clearRange(); }
+    };
+    window.addEventListener('keydown', dismiss);
+    return () => window.removeEventListener('keydown', dismiss);
+  }, [activeRange?.ready, clearRange]);
   const selectedWord = original && wordSelection?.page === currentPage ? wordSelection : null;
   const locale = l2.code;
   useEffect(() => {
     setWordSelection(null);
+    setRangeSelection(null);
     if (previewPage === null) return;
     let stale = false;
     void readPdfPageWords(data, previewPage, locale).then((map) => {
@@ -165,8 +183,9 @@ export function PdfReaderPanel({
     });
     return () => { stale = true; };
   }, [data, locale, previewPage]);
+  const activeWordMap = renderedPage === currentPage && wordLayer?.data === data && wordLayer.page === currentPage ? wordLayer.map : null;
   const resolveImageTap: ResolveImageTap = ({ x, y }, rect) => {
-    const map = renderedPage === currentPage && wordLayer?.data === data && wordLayer.page === currentPage ? wordLayer.map : null;
+    const map = activeWordMap;
     if (!map) return;
     const word = pdfWordAt(map, (x - rect.x) / rect.width, (y - rect.y) / rect.height, locale);
     if (!word) return;
@@ -177,6 +196,27 @@ export function PdfReaderPanel({
         width: b.width * rect.width, height: b.height * rect.height,
       },
     });
+  };
+  const beginImageSelection: BeginImageSelection = ({ x, y }, rect) => {
+    const map = activeWordMap;
+    if (!map) return;
+    const first = pdfWordAt(map, (x - rect.x) / rect.width, (y - rect.y) / rect.height, locale);
+    if (!first) return;
+    let endpoint: PdfPageWord = first;
+    const update = (point: { x: number; y: number }, ready: boolean) => {
+      const next = pdfSelectionEnd(map, (point.x - rect.x) / rect.width, (point.y - rect.y) / rect.height) ?? endpoint;
+      if (!ready && next.offset === endpoint.offset) return;
+      endpoint = next;
+      const range = pdfWordRange(map, first, endpoint, locale);
+      if (!range) { clearRange(); return; }
+      const b = endpoint.bounds;
+      setRangeSelection({
+        ready, page: currentPage, rangeBounds: range.bounds,
+        word: { ...range, bounds: range.bounds[0]! },
+        anchor: { x: rect.x + b.x * rect.width, y: rect.y + b.y * rect.height, width: b.width * rect.width, height: b.height * rect.height },
+      });
+    };
+    return { move: point => update(point, false), finish: point => update(point, true), cancel: clearRange };
   };
   const beforePreview = thumbs[currentPage - 1];
   const afterPreview = thumbs[currentPage + 1];
@@ -549,9 +589,19 @@ export function PdfReaderPanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      {activeRange?.ready && createPortal(
+        <div onClick={event => event.stopPropagation()}>
+          <SelectionTooltip text={activeRange.word.text} rect={activeRange.anchor}
+            onCopy={() => { void copyText(activeRange.word.text); }}
+            onSpeak={() => isSpeaking ? stop() : speak(activeRange.word.text, locale)}
+            onLookUp={() => { setWordSelection(activeRange); clearRange(); }}
+            isSpeaking={isSpeaking} />
+        </div>, document.body,
+      )}
       {selectedWord && (
         <DictionaryPopup
           token={{ text: selectedWord.word.text, lemmas: [] }}
+          extractPhrases={!!selectedWord.rangeBounds}
           l1Code={l1.code} l2Code={l2.code}
           context={{ ...ctx, readerKind: 'pdf', form: selectedWord.word.text, text: selectedWord.word.sentence, textTitle: fileName }}
           position={selectedWord.anchor}
@@ -577,6 +627,9 @@ export function PdfReaderPanel({
           keyboardPaging={!tocOpen && !selectedWord}
           resolveImageTap={resolveImageTap}
           selectedWord={selectedWord ? selectedWord.word.bounds : undefined}
+          selectedRange={activeRange?.rangeBounds ?? selectedWord?.rangeBounds}
+          beginImageSelection={activeWordMap?.words.length ? beginImageSelection : undefined}
+          clearImageSelection={clearRange}
           chrome={chromeVisible} overlayShown={overlayShown}
           carousel={chromeVisible ? pageCarousel : null}
           contents={() => setTocOpen(true)}

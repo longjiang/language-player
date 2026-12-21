@@ -6,7 +6,7 @@ import { AlignLeft, ChevronLeft, ChevronRight, File, ImageIcon, List } from 'luc
 import { Button } from '@/components/ui/button';
 import { useT } from '@/hooks/use-t';
 import type { PdfWordBounds } from '@/lib/pdf-page-words';
-import { ZoomableImage, type ResolveImageTap, type ZoomableImageHandle } from './zoomable-image';
+import { ZoomableImage, type BeginImageSelection, type ResolveImageTap, type ZoomableImageHandle } from './zoomable-image';
 
 export function ViewSwitch({ original, pdf, toggle, chromeInset, chromeVisible, overlayShown, revealOverlay }: {
   original: boolean; pdf?: boolean; toggle: () => void; chromeInset: number; chromeVisible: boolean; overlayShown: boolean; revealOverlay: () => void;
@@ -38,11 +38,14 @@ interface OriginalProps {
   pagePreview?: ReaderPagePreview;
   resolveImageTap?: ResolveImageTap;
   selectedWord?: PdfWordBounds;
+  selectedRange?: readonly PdfWordBounds[];
+  beginImageSelection?: BeginImageSelection;
+  clearImageSelection?: () => void;
 }
 
 export function OriginalView({
   src, alt, page, total, select, chrome, overlayShown, failed, carousel, contents,
-  keyboardPaging = false, pagePreview, resolveImageTap, selectedWord,
+  keyboardPaging = false, pagePreview, resolveImageTap, selectedWord, selectedRange, beginImageSelection, clearImageSelection,
 }: OriginalProps) {
   const t = useT();
   const zoomable = useRef<ZoomableImageHandle>(null);
@@ -90,6 +93,7 @@ export function OriginalView({
       <div className="min-h-0 flex-1">
         {failed ? <p className="text-center text-destructive">{t('error.something_went_wrong')}</p>
           : src ? <ZoomableImage ref={zoomable} key={pagePreview ? page : src} src={src} alt={alt} onSwipe={swipe} pagePreview={pagePreview} resolveImageTap={resolveImageTap} selectedWord={selectedWord}
+              selectedRange={selectedRange} beginImageSelection={beginImageSelection} clearImageSelection={clearImageSelection}
               fitFrame counterShown={overlayShown || chrome} counter={`${page} / ${total}`}
               counterBottomInset={chrome ? bottomBarHeight : 0} />
             : <div role="status" className="grid h-full place-items-center px-4 text-center text-sm text-muted-foreground">
