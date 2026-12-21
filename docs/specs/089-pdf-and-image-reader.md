@@ -579,7 +579,9 @@ pages, preserve blank taps, zoom, swipes and Show clean text.
   includes the heading from the embedded text; dictionary ranking was unchanged.
 - **Pixel 5a dev build 60 + refreshed Metro:** “La” on the same page showed the
   right sentence with only the tapped occurrence highlighted. Tapping “A”
-  opened the dictionary without a Context tab, including on retry.
+  opened the dictionary without a Context tab, including on retry. Device
+  diagnostics showed that Android supplied no verified source text for this tap;
+  the accessibility tree contained no Context tab. Investigation is deferred.
 
 - **iPad 10, development build 58:** verified Page View word lookup and
   surrounding sentence at fit scale and after zooming and panning. A blank
