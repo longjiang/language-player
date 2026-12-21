@@ -1078,7 +1078,7 @@ This supersedes the earlier separate Refresh button and omitted empty TOC.
 ### Original view (2026-12-16)
 
 With toolbars hidden, Show page (PDF) or Show image (photo) opens the
-original in place. Show text returns to the same source in the interactive
+original in place. Show clean text returns to the same source in the interactive
 reader. The current PDF thumbnail also enters this view, replacing its modal.
 Keep the existing image shelf preview independent.
 
@@ -1090,7 +1090,7 @@ A tap toggles toolbars. Show the source number, previous/next and jump
 controls. PDFs show the thumbnail strip with the toolbars and retain Contents.
 Omit translation and the OCR
 menu. Browsing originals saves the selected source and defers new recognition
-until Show text. Use the existing renderers (ADR-0061).
+until Show clean text. Use the existing renderers (ADR-0061).
 
 The persistent reader action row follows the header animation and changes Show toolbars to Hide toolbars when expanded, per the latest SPEC-085 revision. This supersedes older chrome-only positioning described above.
 

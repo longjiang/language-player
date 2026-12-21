@@ -523,7 +523,7 @@ closeButtonRight = max(L, (screen width − CONTENT_CONTAINER_WIDTH) / 2)
 - Applies to web (`epub/page.tsx`, `right = closeRightMargin`) and mobile
   (`epub.tsx`, `right = closeRightMargin`), recomputed on window resize
   (web) / from `useWindowDimensions` (mobile). The "show toolbars" button sits
-  to the left of the close button; both share the same right-anchored row. Where a reader offers a Show text / Show page / Show image switch (PDF and image), align it with the opposite edge of the same centered content column. It uses the same computed inset on the left, on web and mobile, including resizing and rotation. Keep the switch’s text label visible on narrow screens when the Show toolbars and Close controls are icon-only.
+  to the left of the close button; both share the same right-anchored row. Where a reader offers a Show clean text / Show page / Show image switch (PDF and image), align it with the opposite edge of the same centered content column. It uses the same computed inset on the left, on web and mobile, including resizing and rotation. Keep the switch’s text label visible on narrow screens when the Show toolbars and Close controls are icon-only.
 
 ## 18. Revision (2026-10-16) — a book that can no longer be read says so, and can be removed
 
@@ -702,7 +702,7 @@ This supersedes the earlier separate Refresh button and omitted empty TOC.
 This revision supersedes earlier rules that show the action buttons only with
 the toolbars hidden. In immersive EPUB, PDF, image and web readers, keep Close
 and the Show toolbars / Hide toolbars toggle visible in both states. Keep the
-labeled Show text / Show page / Show image switch on the left when supported,
+labeled Show clean text / Show page / Show image switch on the left when supported,
 and the temporary Back to page action with the actions on the right.
 
 With toolbars hidden, retain the current top position. When the header slides
@@ -712,7 +712,7 @@ reading-area reservation large enough that the buttons do not cover the text
 or repaginate it when toggled. Show the muted title in the chrome-off state;
 the action row takes its space while the chrome is on. Keep the page counter
 and bottom toolbar behavior unchanged. Preserve the content-edge alignment,
-phone labels for Show text, and blank-space taps. Word taps, selection,
+phone labels for Show clean text, and blank-space taps. Word taps, selection,
 swipe, zoom, and interactive controls must not toggle the toolbars.
 
 

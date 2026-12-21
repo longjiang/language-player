@@ -54,7 +54,7 @@ The ebook reader (bookshelf + paginated reader) gains two content types:
 1. **PDFs** sit on the bookshelf like EPUBs:
    - the **first page** is rendered at import as the shelf cover;
    - opening a PDF on web or mobile starts in **Page View** at the saved
-     source page, or page 1 for a new book. **Show Text** opens the interactive
+     source page, or page 1 for a new book. **Show clean text** opens the interactive
      text for that page; OCR is not started before that action. The bottom
      page-thumbnails carousel remains available;
    - the carousel follows full toolbar visibility in both views, with no separate
@@ -343,7 +343,7 @@ submitted call can finish after navigation. Manual Re-recognize remains explicit
 - `npx turbo typecheck` for the JS side; the web build check only if web code
   changes.
 
-**Show Text errors (web and mobile).** A recognized cached page remains
+**Show clean text errors (web and mobile).** A recognized cached page remains
 readable offline. If text is not cached and the device/browser is offline,
 show the offline icon and localized reconnect guidance (or turn-off guidance
 when mobile Offline Mode is on). Unknown failures and recognition timeouts
@@ -448,7 +448,7 @@ This supersedes the earlier separate Refresh button and omitted empty TOC.
 The PDF opens in Page View on both platforms at the saved page (page 1 for
 new PDFs). With toolbars hidden, **Show page** switches a PDF from Text View
 back to Page View; the current PDF thumbnail in Text View also does this.
-**Show text** opens the interactive reader at the same source page. Opening
+**Show clean text** opens the interactive reader at the same source page. Opening
 or paging through the PDF in Page View does not start OCR. The standalone
 image reader keeps its existing starting view and independent shelf preview.
 
@@ -460,7 +460,7 @@ A tap toggles toolbars except on a recognized word in the web-only Page View loo
 controls. PDFs show the thumbnail strip with the toolbars and retain Contents.
 Omit translation and the OCR
 menu. Browsing originals saves the selected source and defers new recognition
-until Show text. Use the existing renderers (ADR-0061).
+until Show clean text. Use the existing renderers (ADR-0061).
 
 In PDF Page View on web and mobile, a horizontal drag at fit scale moves
 the current page with the pointer or finger and reveals the previous or
