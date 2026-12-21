@@ -1,5 +1,5 @@
 import { PDF_OVERLAY_DEFAULTS, pdfGlossBaseline } from '@langplayer/shared';
-import { segmentSentences } from '@langplayer/utils';
+import { normalizePdfKangxiRadicals, segmentSentences } from '@langplayer/utils';
 
 export interface PdfTextRange { start: number; end: number }
 
@@ -7,6 +7,8 @@ export interface PdfTextRange { start: number; end: number }
  * Only repair a mismatched offset if there is exactly one whole-word match. */
 export function pdfWordContext(text: string, word: string, offset: number, locale: string) {
   if (!text || !word || !Number.isInteger(offset) || offset < 0) return undefined;
+  text = normalizePdfKangxiRadicals(text);
+  word = normalizePdfKangxiRadicals(word);
   const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const boundary = (value: string) => /[\p{L}\p{M}\p{N}]/u.test(value);
   const matches = Array.from(text.matchAll(new RegExp(escaped, 'giu'))).flatMap(match => {
@@ -28,6 +30,7 @@ export function pdfWordContext(text: string, word: string, offset: number, local
 /** Use the verified UTF-16 occurrence directly, retaining a wrap or a repeat. */
 export function pdfSpanContext(text: string, from: number, to: number, locale: string) {
   if (from < 0 || to <= from || to > text.length) return undefined;
+  text = normalizePdfKangxiRadicals(text);
   const hit = { start: from, end: to };
   const sentence = segmentSentences(text, locale).find(segment => segment.start <= hit.start && segment.end >= hit.end);
   if (!sentence) return undefined;

@@ -11,6 +11,7 @@ import android.graphics.pdf.content.PdfPageTextContent
 import android.graphics.pdf.models.PageMatchBounds
 import android.graphics.pdf.models.selection.PageSelection
 import android.graphics.pdf.models.selection.SelectionBoundary
+import android.icu.text.BreakIterator
 import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -22,6 +23,8 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
 import java.io.FileOutputStream
+import java.text.Normalizer
+import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executors
 import kotlin.math.max
@@ -394,7 +397,7 @@ class PdfRenderModule : Module() {
     val hit = select(point, point) ?: return null
     val parts = hit.selectedTextContents
     val raw = parts.joinToString("") { it.text }
-    val word = raw.trim().trim { it.isWhitespace() || it.isPdfPunctuation() }
+    var word = raw.trim().trim { it.isWhitespace() || it.isPdfPunctuation() }
     if (word.isEmpty() || word.any { it.isWhitespace() }) return null
 
     val boxes = parts.flatMap { it.bounds }.filter { !it.isEmpty }
@@ -405,7 +408,36 @@ class PdfRenderModule : Module() {
     val text = contents().joinToString("\n") { it.text }
     val guess = hit.start.index + raw.indexOf(word)
     val unique = text.indexOf(word).takeIf { it >= 0 && it == text.lastIndexOf(word) }
-    val offset = if (guess >= 0 && text.regionMatches(guess, word, 0, word.length)) guess else unique
+    var offset = if (guess >= 0 && text.regionMatches(guess, word, 0, word.length)) guess else unique
+    val rawOffset = offset
+    if (rawOffset != null && text.any { it in '\u2F00'..'\u2FD5' }) {
+      val iterator = BreakIterator.getWordInstance(Locale.CHINESE)
+      iterator.setText(buildString(text.length) {
+        text.forEach { glyph ->
+          if (glyph in '\u2F00'..'\u2FD5') append(Normalizer.normalize(glyph.toString(), Normalizer.Form.NFKC))
+          else append(glyph)
+        }
+      })
+      val start = if (iterator.isBoundary(rawOffset)) rawOffset else iterator.preceding(rawOffset)
+      val end = iterator.following(rawOffset)
+      if (start >= 0 && end >= rawOffset + word.length && (start != rawOffset || end != rawOffset + word.length)) {
+        val sourceWord = text.substring(start, end)
+        if (sourceWord.any { it in '\u2F00'..'\u2FD5' }) {
+          val repaired = runCatching { select(SelectionBoundary(start), SelectionBoundary(end)) }.getOrNull()
+          val repairedParts = repaired?.selectedTextContents.orEmpty()
+          val repairedBoxes = repairedParts.flatMap { it.bounds }.filter { !it.isEmpty }
+          if (repaired?.start?.index == start && repairedParts.joinToString("") { it.text } == sourceWord &&
+            repairedBoxes.any { it.contains(px, py) }) {
+            val repairedBox = RectF(repairedBoxes.first()).apply { repairedBoxes.drop(1).forEach { union(it) } }
+            if (repairedBox.intersect(0f, 0f, width.toFloat(), height.toFloat())) {
+              word = sourceWord
+              offset = start
+              box.set(repairedBox)
+            }
+          }
+        }
+      }
+    }
     return mapOf(
       "word" to word,
       "text" to if (offset != null) text else "",

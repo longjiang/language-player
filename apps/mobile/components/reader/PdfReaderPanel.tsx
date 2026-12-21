@@ -42,6 +42,7 @@ import { useIsFocused } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { classifyTextRecognitionError, schedulePdfNeighbors, OCR_RERECOGNIZE_LIMIT } from '@langplayer/shared';
 import { log, logerr } from '@/lib/logger';
+import { normalizePdfKangxiRadicals } from '@langplayer/utils';
 import { ICON_MUTED } from '@/lib/theme-colors';
 
 /**
@@ -616,13 +617,13 @@ export function PdfReaderPanel({
     <View className="flex-1">
       <View className="min-h-0 flex-1">{body}</View>
       {selectedPhrase && (
-        <DictionaryPopup visible word={selectedPhrase.phrase} extractPhrases={selectedPhrase.end === undefined}
+        <DictionaryPopup visible word={normalizePdfKangxiRadicals(selectedPhrase.phrase)} extractPhrases={selectedPhrase.end === undefined}
           context={phraseContext?.text} contextHighlightRange={selectedPhrase.end !== undefined ? phraseContext?.range : undefined}
           ctx={{ readerKind: 'pdf', textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage) })}` }}
           onClose={() => { suppressReaderTap(); setPhraseLookup(null); }} />
       )}
       {selectedWord && (
-        <DictionaryPopup visible word={selectedWord.word}
+        <DictionaryPopup visible word={normalizePdfKangxiRadicals(selectedWord.word)}
           context={wordContext?.text} contextHighlightRange={wordContext?.range}
           ctx={{ readerKind: 'pdf', textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage) })}` }}
           onClose={() => { suppressReaderTap(); wordLookup.current += 1; setWordHit(null); }} />

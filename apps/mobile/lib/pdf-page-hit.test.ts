@@ -23,6 +23,18 @@ describe('native PDF page hit coordinates', () => {
 });
 
 describe('native PDF context follows the selected occurrence', () => {
+  it('normalizes Kangxi radicals without moving either source range', () => {
+    const text = '这位骑⼠去了意⼤利。';
+    for (const [raw, word] of [['骑⼠', '骑士'], ['意⼤利', '意大利']] as const) {
+      const start = text.indexOf(raw);
+      const context = pdfWordContext(text, raw, start, 'zh');
+      expect(context).toEqual({
+        text: '这位骑士去了意大利。', range: { start, end: start + raw.length },
+      });
+      expect(context?.text.slice(context.range.start, context.range.end)).toBe(word);
+    }
+  });
+
   it('picks the next sentence for La after Inglaterra, not the earlier la or the substring', () => {
     const text = 'Luchó contra la Inglaterra. La corona española ordenó la construcción.';
     expect(pdfWordContext(text, 'La', text.indexOf('La corona'), 'es')).toEqual({

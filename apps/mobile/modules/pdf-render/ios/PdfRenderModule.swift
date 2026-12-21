@@ -204,7 +204,14 @@ public final class PdfRenderModule: Module {
     let pagePoint = drawingPoint.applying(transform.inverted())
     let direct = page.selectionForWord(at: pagePoint)
     let selection: PDFSelection
-    if let direct, direct.bounds(for: page).contains(pagePoint) {
+    // PDFKit can split words at misencoded radicals. Expand only a
+    // verified hit that includes one of those radicals.
+    let folded = normalizedKangxiText(pageText)
+    if folded != pageText,
+       let repaired = embeddedWordFallback(on: page, at: pagePoint, text: pageText, tokenText: folded),
+       let raw = repaired.string, normalizedKangxiText(raw) != raw {
+      selection = repaired
+    } else if let direct, direct.bounds(for: page).contains(pagePoint) {
       selection = direct
     } else if let fallback = embeddedWordFallback(on: page, at: pagePoint, text: pageText) {
       selection = fallback
@@ -241,23 +248,33 @@ public final class PdfRenderModule: Module {
   /// PDFKit may return an adjacent word and its point index can disagree
   /// with page.string indexes. Trust an index only after an exact text
   /// selection's string and geometry both verify it.
-  private static func embeddedWordFallback(on page: PDFPage, at point: CGPoint, text: String) -> PDFSelection? {
+  private static func normalizedKangxiText(_ text: String) -> String {
+    guard text.unicodeScalars.contains(where: { (0x2F00...0x2FD5).contains($0.value) }) else { return text }
+    return text.unicodeScalars.map { scalar in
+      let glyph = String(scalar)
+      return (0x2F00...0x2FD5).contains(scalar.value) ? glyph.precomposedStringWithCompatibilityMapping : glyph
+    }.joined()
+  }
+
+  private static func embeddedWordFallback(on page: PDFPage, at point: CGPoint, text: String, tokenText: String? = nil) -> PDFSelection? {
     let source = text as NSString
     let hint = page.characterIndex(at: point)
     guard hint >= 0, hint < source.length else { return nil }
     let tokenizer = NLTokenizer(unit: .word)
-    tokenizer.string = text
+    let tokenText = tokenText ?? text
+    tokenizer.string = tokenText
+    let tokenSource = tokenText as NSString
     let maxDistance = 24
     for distance in 0...maxDistance {
       for index in distance == 0 ? [hint] : [hint - distance, hint + distance] {
         guard index >= 0, index < source.length else { continue }
         let character = source.rangeOfComposedCharacterSequence(at: index)
         let value = source.substring(with: character)
-        guard value.rangeOfCharacter(from: .alphanumerics) != nil,
+        guard tokenSource.substring(with: character).rangeOfCharacter(from: .alphanumerics) != nil,
               let exact = page.selection(for: character), exact.string == value,
               exact.bounds(for: page).contains(point),
-              let start = Range(character, in: text)?.lowerBound else { continue }
-        let range = NSRange(tokenizer.tokenRange(at: start), in: text)
+              let start = Range(character, in: tokenText)?.lowerBound else { continue }
+        let range = NSRange(tokenizer.tokenRange(at: start), in: tokenText)
         guard range.length > 0, NSLocationInRange(character.location, range),
               let word = page.selection(for: range), word.string == source.substring(with: range),
               word.bounds(for: page).contains(point) else { return nil }

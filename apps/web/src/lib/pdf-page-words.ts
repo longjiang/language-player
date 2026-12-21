@@ -1,4 +1,4 @@
-import { segmentSentences, type PopupContextRange } from '@langplayer/utils';
+import { normalizePdfKangxiRadicals, segmentSentences, type PopupContextRange } from '@langplayer/utils';
 
 export interface PdfWordBounds {
   x: number;
@@ -54,7 +54,7 @@ export function buildPdfPageWordMap(runs: PdfTextRun[], locale: string): PdfPage
     // PDF font maps sometimes emit a Kangxi radical in place of the
     // visually identical Han character. This narrow Unicode fold preserves
     // UTF-16 length, so positionedRuns still measures the original glyphs.
-    text += run.text.replace(/[\u2f00-\u2fd5]/gu, glyph => glyph.normalize('NFKC'));
+    text += normalizePdfKangxiRadicals(run.text);
     previous = run;
     if (!run.bounds) continue;
     const measured = run.measure(run.text);

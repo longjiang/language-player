@@ -142,6 +142,7 @@ export { extractBlankMarkers, blankIdsIn, hasBlankMarkers, extractInlineMarkers 
 export { clearTranslationCache, translateTexts } from './translate-client';
 export type { TranslateRequest } from './translate-client';
 export type { BlankMarker, ExtractBlanksResult, InlineMarkersResult } from './blank-markers';
+export { normalizePdfKangxiRadicals } from './pdf-text';
 export { segmentSentences, sentenceContaining, sentenceForToken } from './sentence';
 export {
   writtenFormVariants,
