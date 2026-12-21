@@ -525,8 +525,10 @@ The persistent reader action row follows the header animation and changes Show t
 
 On the visible PDF page, mark matches for the active language's saved word
 forms with a thin, rounded, semi-transparent primary-color underline at the
-bottom of each matching word. Use roughly 45% opacity, separate from the
-solid text and existing translucent tap or selection fills. Match verified
+bottom of each matching word. Use a 4 px stroke at a 2 px downward offset
+on web and a 2.5 pt mark at a 2 pt downward offset at fit size on iPad.
+Keep roughly 45% opacity, separate from the solid text and existing
+translucent tap or selection fills. Match verified
 whole embedded words (including saved inflected forms), and saved phrases
 where the engine provides a verified span. Update after saving or unsaving,
 and track fit, pan and zoom without affecting PDF gestures or modifying the

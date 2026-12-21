@@ -514,10 +514,10 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
               accessibilityLabel={accessibilityLabel}
             />
             {imageFit && savedWordMarks?.map((box, index) => {
-              const height = 1.25;
+              const height = 2.5;
               return <View key={'saved-' + index} pointerEvents="none" className="absolute rounded-full bg-primary"
                 style={{ left: imageFit.x + box.x * imageFit.width,
-                  top: imageFit.y + Math.min(imageFit.height - height, (box.y + box.height) * imageFit.height),
+                  top: imageFit.y + Math.min(imageFit.height - height, (box.y + box.height) * imageFit.height + 2),
                   width: box.width * imageFit.width, height, opacity: 0.45 }} />;
             })}
             {imageFit && (rangeHighlights ?? (wordHighlight ? [wordHighlight] : [])).map((box, index) => (

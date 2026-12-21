@@ -308,18 +308,24 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
             {counter}
           </span>
         )}
-        {(selectedWord || selectedRange?.length || savedWordBounds?.length) ? (
+        {(selectedWord || selectedRange?.length) ? (
           <svg aria-hidden="true" className="pointer-events-none absolute inset-0 size-full"
             viewBox={'0 0 ' + aspect + ' 1'} preserveAspectRatio="xMidYMid meet"
             style={{ transform: 'translate(' + view.offset.x + 'px, ' + view.offset.y + 'px) scale(' + view.scale + ')' }}>
             {(selectedRange ?? (selectedWord ? [selectedWord] : [])).map((b, i) => (
               <rect key={i} x={b.x * aspect} y={b.y} width={b.width * aspect} height={b.height} className="fill-primary/30" />
             ))}
-            {savedWordBounds?.map((b, i) => (
+          </svg>
+        ) : null}
+        {savedWordBounds?.length ? (
+          <svg aria-hidden="true" className="pointer-events-none absolute inset-0 size-full"
+            viewBox={'0 0 ' + aspect + ' 1'} preserveAspectRatio="xMidYMid meet"
+            style={{ transform: `translate(${view.offset.x}px, ${view.offset.y + 2}px) scale(${view.scale})` }}>
+            {savedWordBounds.map((b, i) => (
               <line key={'saved-' + i} data-pdf-saved-mark=""
                 x1={(b.x + b.width * 0.04) * aspect} x2={(b.x + b.width * 0.96) * aspect}
                 y1={b.y + b.height * 0.94} y2={b.y + b.height * 0.94}
-                vectorEffect="non-scaling-stroke" strokeWidth={2} strokeOpacity={0.45}
+                vectorEffect="non-scaling-stroke" strokeWidth={4} strokeOpacity={0.45}
                 strokeLinecap="round" className="stroke-primary" />
             ))}
           </svg>
