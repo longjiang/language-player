@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { DictionaryEntry } from '@langplayer/shared';
+import enLocale from '../../shared/locales/en.json';
+import esLocale from '../../shared/locales/es.json';
+import deLocale from '../../shared/locales/de.json';
 import { mergePopupEntryGroups, popupLemmas, popupChoices, isExactPopupHead } from './popup-entries';
 
 function entry(id: string | null, head: string, partOfSpeech = 'noun'): DictionaryEntry {
@@ -104,7 +107,7 @@ it('replaces only rejected proposals and preserves alternatives', () => {
 
 describe('popupChoices', () => {
   const t = (key: string, values?: Record<string, string>) =>
-    values ? `${values.levelName} (${values.examLevelName})` : key.replace('pos.', '');
+    values ? `${values.levelName} (${values.examLevelName})` : key.replace('pos.inline_', '');
   it('uses localized punctuation only with a part of speech', () => {
     const choices = popupChoices([entry('1', 'aire'), entry('2', 'aire', '')],
       (_, v) => v ? `${v.levelName}（${v.examLevelName}）` : '名词');
@@ -117,6 +120,15 @@ describe('popupChoices', () => {
     const choices = popupChoices([noun, other], t);
     expect(choices.map(c => c.label)).toEqual(['aire (noun)', 'aire (interjection)']);
     expect(popupChoices([{ ...other, definitions: ['fuera'] }], t)[0]?.key).toBe(choices[1]?.key);
+  });
+
+  it('preserves the casing supplied by the popup-specific translations', () => {
+    for (const [locale, expected] of [[enLocale, 'verb'], [esLocale, 'verbo'], [deLocale, 'Verb']] as const) {
+      const tInline = (key: string, values?: Record<string, string>) =>
+        values ? values.levelName + ' (' + values.examLevelName + ')' : key === 'pos.inline_verb' ? locale.pos.inline_verb : key;
+      expect(popupChoices([entry('verb', 'alentar', 'verb')], tInline)[0]?.label).toBe('alentar (' + expected + ')');
+    }
+    expect(enLocale.pos.verb).toBe('Verb');
   });
 
   it('keeps distinct generated records and missing IDs', () => {

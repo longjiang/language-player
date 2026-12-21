@@ -1,4 +1,4 @@
-import { WORD_LIST_POS_KEYS, posLabelKey } from '@langplayer/shared';
+import { WORD_LIST_POS_KEYS } from '@langplayer/shared';
 /**
  * Entry-list assembly for the token popup dictionary (SPEC-125, SPEC-132).
  *
@@ -71,7 +71,7 @@ export function popupChoices(
     // Reuse the catalog's localized parenthesized pair, including CJK spacing.
     const label = raw ? t('level.label', {
       levelName: entry.head,
-      examLevelName: pos ? t(posLabelKey(pos)) : raw,
+      examLevelName: pos ? t('pos.inline_' + pos) : raw,
     }) : entry.head;
     return { entry, label, key: entry.id || `missing:${index}:${entry.head}` };
   });
