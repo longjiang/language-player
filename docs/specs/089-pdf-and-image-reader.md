@@ -657,6 +657,11 @@ when it cannot be located unambiguously. On older versions and image-only
 pages, preserve blank taps, zoom, swipes and Show clean text.
 ### Native prototype verification
 
+- **Chinese word hit fallback, iPad 10 development build 66:** either character
+  in 空白 on PDF page 16 opened the full word and its sentence. The neighboring
+  有些 still opened normally, and a blank margin tap toggled the toolbars.
+  Local PDFKit checks also covered punctuation, source offsets and rotated pages.
+
 - **Context regression, iPad 10 dev build 61:** On the Villalpando PDF’s
   printed page 20, “La” after “Inglaterra.” used the next sentence and only its
   opening “La” was highlighted. Tapping “A” in the first paragraph highlighted
