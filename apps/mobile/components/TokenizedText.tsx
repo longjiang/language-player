@@ -26,6 +26,7 @@ import {
   type SubtitleContext,
   sentenceContaining,
   sentenceForToken,
+  readerContextTranslation,
   tokenMatchesAnyTerm,
   extractInlineMarkers,
 } from '@langplayer/utils';
@@ -150,6 +151,8 @@ export interface TokenizedTextProps {
   highlightSaved?: boolean;
   /** Overrides the user's quick-gloss setting when provided. */
   glossTranslation?: string | null;
+  /** Translated reader block. Null means the block translation is pending. */
+  readerTranslation?: string | null;
   quickGloss?: boolean;
   /** Overrides the user's interlinear-definition setting when provided. */
   showDefinition?: boolean;
@@ -249,7 +252,7 @@ export interface TokenizedTextProps {
  *
  * While loading, shows plain undivided text.
  */
-function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTerms, highlightEntryIds, tokens: preloadedTokens, tokenCache, tokenCacheLoaded, deferTokenization = false, blankVariant = 'slot', karaokeProgress, karaokeDimOpacity = 0.4, leading, testID, phoneticsOnHighlight = false, formats, onOpenLink, phonetics: phoneticsOverride, highlightSaved, glossTranslation, quickGloss: quickGlossOverride, showDefinition: showDefinitionOverride, byeonggi: byeonggiOverride, mode: modeOverride, blankHighlighted = false, quickGlossOnBlank = false, bold, textScale, textAlign = 'left', inline = false, inlineFontSize, textColor = 'text-foreground', onTokenPress, alignWithActionMenu = false, selectionDictionary = false, onSelectionActivity, leadingIndent = false, onLineGrid, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, disablePopup = false, ctx, notes }: TokenizedTextProps) {
+function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTerms, highlightEntryIds, tokens: preloadedTokens, tokenCache, tokenCacheLoaded, deferTokenization = false, blankVariant = 'slot', karaokeProgress, karaokeDimOpacity = 0.4, leading, testID, phoneticsOnHighlight = false, formats, onOpenLink, phonetics: phoneticsOverride, highlightSaved, glossTranslation, readerTranslation, quickGloss: quickGlossOverride, showDefinition: showDefinitionOverride, byeonggi: byeonggiOverride, mode: modeOverride, blankHighlighted = false, quickGlossOnBlank = false, bold, textScale, textAlign = 'left', inline = false, inlineFontSize, textColor = 'text-foreground', onTokenPress, alignWithActionMenu = false, selectionDictionary = false, onSelectionActivity, leadingIndent = false, onLineGrid, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, disablePopup = false, ctx, notes }: TokenizedTextProps) {
   const t = useT();
   // SPEC-093 / SPEC-095: strip inline markers from the text *before*
   // tokenization so the lemmatizer never sees marker junk, recording each
@@ -781,7 +784,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
   // `text` or we bail). Only computed when a tap listener is attached
   // (SPEC-082 Task 4 — web tokenRanges parity).
   const tokenRanges = useMemo(() => {
-    if (!onTokenPress) return null;
+    if (!onTokenPress && !readerTranslation) return null;
     const total = displayTokens.reduce((sum, t) => sum + t.text.length, 0);
     if (total !== text.length) return null;
     let pos = 0;
@@ -790,7 +793,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
       pos = range.end;
       return range;
     });
-  }, [displayTokens, text, onTokenPress]);
+  }, [displayTokens, text, onTokenPress, readerTranslation]);
 
   // ── Rendered token structure (dev-only, once per text) ──
   useEffect(() => {
@@ -2004,6 +2007,8 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
             // popup's AI explanation, image search, and saved-word context
             // are limited to the sentence the token was tapped in.
             context={popupContext}
+            readerTranslation={selectedTokenIndex === null ? undefined : readerContextTranslation(
+              text, readerTranslation, tokenRanges?.[selectedTokenIndex]?.start)}
             // Reader attribution (book/chapter/page title) for saved words.
             ctx={ctx}
             onClose={() => { popupCloseStartRef.current = Date.now(); setSelectedWord(null); setSelectedTokenIndex(null); setSelectedLemma(null); setSelectedLemmas(null); setSelectedTokenPron(null); setSelectedLinkUrl(null); }}
@@ -2018,6 +2023,8 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
             visible
             word={selectionTerm}
             context={selectionContext ?? text}
+            readerTranslation={readerContextTranslation(text, readerTranslation,
+              (selectionMap && textSelection ? selectionSourceOffset(selectionMap, textSelection.start) : null) ?? undefined)}
             ctx={ctx}
             extractPhrases
             onClose={closeTextSelection}
@@ -2113,6 +2120,7 @@ function tokenizedTextPropsEqual(prev: TokenizedTextProps, next: TokenizedTextPr
   return (
     prev.text === next.text &&
     prev.glossTranslation === next.glossTranslation &&
+    prev.readerTranslation === next.readerTranslation &&
     prev.l2Code === next.l2Code &&
     prev.tokens === next.tokens &&
     prev.notes === next.notes &&

@@ -256,3 +256,24 @@ export function sentenceIndexAt(map: SentenceMap, pos: number): number | null {
   }
   return null;
 }
+
+/**
+ * Reuse the exact reader-highlight sentence for this offset. When an offset
+ * cannot be reconstructed, show the already translated block rather than an
+ * unrelated sentence or a fresh translation without the surrounding context.
+ * Null means the reader's block translation is already pending.
+ */
+export function readerContextTranslation(
+  source: string,
+  translation: string | null | undefined,
+  offset: number | undefined,
+): string | null | undefined {
+  if (translation == null) return translation;
+  const fallback = translation.trim();
+  if (!fallback) return undefined;
+  if (offset === undefined) return fallback;
+  const map = buildSentenceMap(source, translation);
+  const index = map ? sentenceIndexAt(map, offset) : null;
+  const range = index === null ? undefined : map?.pairs[index]?.tr;
+  return (range && translation.slice(range.start, range.end).trim()) || fallback;
+}

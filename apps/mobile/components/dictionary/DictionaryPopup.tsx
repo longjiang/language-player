@@ -50,8 +50,9 @@ import { ExternalSearch } from '@/components/dictionary/ExternalSearch';
 const { log } = popupLogger;
 
 // The source remains interactive; only translate when Context is open and enabled.
-function ContextSentenceSection({ context, surface, l2Code, l1Code, offline = false }: {
+function ContextSentenceSection({ context, surface, l2Code, l1Code, offline = false, readerTranslation }: {
   context: string;
+  readerTranslation?: string | null;
   surface: string;
   l2Code: string;
   l1Code: string;
@@ -60,9 +61,9 @@ function ContextSentenceSection({ context, surface, l2Code, l1Code, offline = fa
   const t = useT();
   const [shown, setShown] = usePopupTranslationPreference();
   const [translation, setTranslation] = useState<string | null | undefined>(undefined);
-  const canTranslate = !offline && l1Code !== l2Code;
+  const canTranslate = l1Code !== l2Code && (!offline || readerTranslation !== undefined);
   useEffect(() => {
-    if (!shown || !canTranslate || translation !== undefined) return;
+    if (!shown || !canTranslate || offline || readerTranslation !== undefined || translation !== undefined) return;
     let active = true;
     const controller = new AbortController();
     void fetch(`${PYTHON_API_URL}/translate`, {
@@ -75,8 +76,9 @@ function ContextSentenceSection({ context, surface, l2Code, l1Code, offline = fa
       if (active) setTranslation(typeof tr === 'string' ? tr : null);
     }).catch(() => { if (active) setTranslation(null); });
     return () => { active = false; controller.abort(); };
-  }, [shown, canTranslate, context, l1Code, l2Code, translation]);
-  const line = translation === undefined ? t('msg.loading') : translation || t('error.loading_failed');
+  }, [shown, canTranslate, offline, readerTranslation, context, l1Code, l2Code, translation]);
+  const line = readerTranslation ?? (readerTranslation === null || translation === undefined
+    ? t('msg.loading') : translation || t('error.loading_failed'));
   return (
     <View className="pt-3">
       <TextActionMenu text={context} l2Code={l2Code} l1Code={l1Code}>
@@ -109,6 +111,7 @@ interface DictionaryPopupProps {
   /** Pronunciation from the lemmatizer, shown in [brackets] next to the headword. */
   tokenPron?: string | null;
   context?: string;
+  readerTranslation?: string | null;
   /** Source attribution context (book/chapter/webpage/image title, or a
    *  video's `starttime`/`youtube_id`/`videoTitle`), threaded from the reader
    *  and video surfaces → TokenizedText. When set, saved words carry it
@@ -169,6 +172,7 @@ export function DictionaryPopup({
   lemmas,
   tokenPron,
   context,
+  readerTranslation,
   ctx,
   linkUrl,
   onOpenLink,
@@ -601,7 +605,7 @@ export function DictionaryPopup({
     (exact && formatPronunciation(exact, l2));
   const sentence = context ? (
     <ContextSentenceSection key={JSON.stringify([context, l1Lang.code, l2Lang.code])} context={context} surface={word}
-      l2Code={l2Lang.code} l1Code={l1Lang.code} offline={effectiveOffline} />
+      l2Code={l2Lang.code} l1Code={l1Lang.code} offline={effectiveOffline} readerTranslation={readerTranslation} />
   ) : undefined;
 
   // Entry-card press — shared by the standard results and the Phrases section.

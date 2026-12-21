@@ -45,6 +45,7 @@ interface DictionaryPopupProps {
   position?: { x: number; y: number; width?: number; height?: number };
   /** Context for word saving (subtitle line, video title, etc.) */
   context?: SavedWordContext;
+  readerTranslation?: string | null;
   /** Optional link from the block this token belongs to — offered as the first
    *  action in the popup so users can open the source page in the web reader. */
   linkUrl?: string;
@@ -64,8 +65,9 @@ interface DictionaryPopupProps {
 const POPUP_TOP = 96;
 
 // The source remains interactive; only translate when Context is open and enabled.
-function ContextSentenceSection({ context, surface, l2Code, l1Code }: {
+function ContextSentenceSection({ context, surface, l2Code, l1Code, readerTranslation }: {
   context: string;
+  readerTranslation?: string | null;
   surface: string;
   l2Code: string;
   l1Code: string;
@@ -74,16 +76,17 @@ function ContextSentenceSection({ context, surface, l2Code, l1Code }: {
   const [shown, setShown] = usePopupTranslationPreference();
   const [translation, setTranslation] = useState<string | null | undefined>(undefined);
   const online = useNetworkOnline();
-  const canTranslate = online && l1Code !== l2Code;
+  const canTranslate = l1Code !== l2Code && (online || readerTranslation !== undefined);
   useEffect(() => {
-    if (!shown || !canTranslate || translation !== undefined) return;
+    if (!shown || !canTranslate || !online || readerTranslation !== undefined || translation !== undefined) return;
     let active = true;
     void translateText(context, l1Code, l2Code).then(tr => {
       if (active) setTranslation(tr === context ? null : tr);
     }).catch(() => { if (active) setTranslation(null); });
     return () => { active = false; };
-  }, [shown, canTranslate, context, l1Code, l2Code, translation]);
-  const line = translation === undefined ? t('msg.loading') : translation || t('error.loading_failed');
+  }, [shown, canTranslate, online, readerTranslation, context, l1Code, l2Code, translation]);
+  const line = readerTranslation ?? (readerTranslation === null || translation === undefined
+    ? t('msg.loading') : translation || t('error.loading_failed'));
   return (
     <div className="space-y-2">
       <TextActionMenu text={context} l2Code={l2Code} l1Code={l1Code}>
@@ -110,6 +113,7 @@ export function DictionaryPopup({
   l2Code,
   position,
   context,
+  readerTranslation,
   linkUrl,
   onOpenLink,
   extractPhrases = false,
@@ -517,7 +521,7 @@ export function DictionaryPopup({
   const surfacePron = token.pronunciation || (extractPhrases && phrasePronunciation) ||
     (exact && formatPronunciation(exact, l2Code));
   const sentence = context?.text ? (
-    <ContextSentenceSection key={JSON.stringify([context.text, l1Code, l2Code])} context={context.text} surface={token.text} l2Code={l2Code} l1Code={l1Code} />
+    <ContextSentenceSection key={JSON.stringify([context.text, l1Code, l2Code])} context={context.text} surface={token.text} l2Code={l2Code} l1Code={l1Code} readerTranslation={readerTranslation} />
   ) : undefined;
 
   const handleEntryClick = (entry: DictionaryEntry) => {

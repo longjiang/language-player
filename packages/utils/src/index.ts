@@ -265,6 +265,7 @@ export type { TranslationSizeSettings } from './reader-text-size';
 export {
   buildSentenceMap,
   sentenceIndexAt,
+  readerContextTranslation,
 } from './sentence-map';
 export type { SentenceRange, SentenceMap } from './sentence-map';
 export {

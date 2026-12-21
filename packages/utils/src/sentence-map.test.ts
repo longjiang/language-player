@@ -1,3 +1,4 @@
+import { readerContextTranslation } from './sentence-map';
 import { describe, expect, it } from 'vitest';
 import { buildSentenceMap, segmentSentences, sentenceIndexAt } from './sentence-map';
 
@@ -124,5 +125,22 @@ describe('buildSentenceMap with hard line breaks', () => {
     for (const p of map.pairs) {
       expect(map.tr.some((r) => r.start === p.tr.start)).toBe(true);
     }
+  });
+});
+
+describe('readerContextTranslation', () => {
+  const source = 'La corona cambió de manos. La corona volvió a cambiar.';
+  const translated = 'The crown changed hands. The crown changed hands again.';
+
+  it('reuses the highlighted translation of the tapped occurrence', () => {
+    expect(readerContextTranslation(source, translated, source.indexOf('corona'))).toBe('The crown changed hands.');
+    expect(readerContextTranslation(source, translated, source.lastIndexOf('corona'))).toBe('The crown changed hands again.');
+  });
+
+  it('uses the saved block if alignment is missing and preserves pending state', () => {
+    expect(readerContextTranslation(source, translated, undefined)).toBe(translated);
+    expect(readerContextTranslation(source, translated, -1)).toBe(translated);
+    expect(readerContextTranslation(source, null, 2)).toBeNull();
+    expect(readerContextTranslation(source, undefined, 2)).toBeUndefined();
   });
 });

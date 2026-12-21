@@ -134,6 +134,7 @@ export function ReaderTextBlock({
             <TokenizedText
               text={block.text}
               glossTranslation={translation}
+              readerTranslation={rctx.translation ?? (showTranslation && rctx.isTranslating ? null : undefined)}
               l2Code={l2Code}
               inheritSize={block.type === 'heading'}
               context={ctx}

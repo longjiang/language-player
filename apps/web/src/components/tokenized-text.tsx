@@ -41,6 +41,7 @@ import {
   type SubtitleContext,
   sentenceContaining,
   sentenceForToken,
+  readerContextTranslation,
   splitPhraseTokens,
   tokenMatchesAnyTerm,
   extractInlineMarkers,
@@ -214,6 +215,8 @@ export interface TokenizedTextProps {
   highlightSaved?: boolean;
   /** Overrides the user's quick-gloss setting when provided. */
   glossTranslation?: string | null;
+  /** Translated reader block. Null means the block translation is pending. */
+  readerTranslation?: string | null;
   quickGloss?: boolean;
   /** Overrides the user's interlinear-definition setting when provided. */
   showDefinition?: boolean;
@@ -269,6 +272,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
   highlightSaved,
   quickGloss,
   glossTranslation,
+  readerTranslation,
   showDefinition,
   byeonggi,
   selectionDictionary = false,
@@ -593,7 +597,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
   // tokenFormatStyles — tokens concatenate back to `text` or we bail). Only
   // computed when a hover listener is attached.
   const tokenRanges = useMemo(() => {
-    if (!onTokenHover) return null;
+    if (!onTokenHover && !readerTranslation) return null;
     const total = displayTokens.reduce((sum, t) => sum + t.text.length, 0);
     if (total !== text.length) return null;
     let pos = 0;
@@ -602,7 +606,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
       pos = range.end;
       return range;
     });
-  }, [displayTokens, text, onTokenHover]);
+  }, [displayTokens, text, onTokenHover, readerTranslation]);
 
   // Interleave inline elements (note badges and textbook blanks) into the
   // render order by the char offset each marker occupies in the clean text
@@ -1229,6 +1233,8 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
             form: selectedToken.text,
             text: selectedContextText ?? text,
           }}
+          readerTranslation={readerContextTranslation(text, readerTranslation,
+            tokenRanges?.[displayTokens.indexOf(selectedToken)]?.start)}
           position={popupPosition ?? undefined}
           linkUrl={href && (onOpenLink || /^https?:\/\//i.test(href)) ? href : undefined}
           onOpenLink={onOpenLink}
@@ -1276,6 +1282,8 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
             form: selectionLookup.text,
             text: selectedTextContext ?? text,
           }}
+          readerTranslation={readerContextTranslation(text, readerTranslation,
+            textSelection?.startOffset ?? undefined)}
           position={selectionLookup.rect}
           linkUrl={href && (onOpenLink || /^https?:\/\//i.test(href)) ? href : undefined}
           onOpenLink={onOpenLink}
