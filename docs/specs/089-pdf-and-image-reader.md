@@ -496,7 +496,7 @@ On web only, let readers tap a word in a PDF with embedded, horizontally laid
 out text, without leaving Page View. Use PDF.js to position words over the
 existing bitmap and use the existing dictionary popup with the surrounding
 sentence in PDF reading order. Highlight the tapped word; the highlight
-tracks zoom and pan. Blank space still toggles toolbars and Show toolbars
+tracks zoom and pan. With a mouse, show a hand cursor over the same word hit areas used for clicks, at any zoom; preserve the existing cursor elsewhere and while dragging. Blank space still toggles toolbars and Show toolbars
 stays available. Preserve pinch, drag/swipe, keyboard paging and double-click
 zoom. Discard pending hits on page changes and when switching viewer modes.
 

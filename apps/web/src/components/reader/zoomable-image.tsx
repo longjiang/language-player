@@ -35,6 +35,8 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
   const pinch = useRef(0);
   const moved = useRef(false);
   const pendingTap = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const hoveredAt = useRef<Point | null>(null);
+  const [overWord, setOverWord] = useState(false);
   const [aspect, setAspect] = useState(1);
   useEffect(() => () => clearTimeout(pendingTap.current), []);
   const [view, setView] = useState({ scale: 1, offset: center });
@@ -113,6 +115,23 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
     },
   }));
 
+  const resolveAt = useCallback((point: Point) => {
+    const target = img.current;
+    if (!resolveImageTap || !target?.complete) return undefined;
+    const page = fittedPdfPageRect(target.getBoundingClientRect(), target.naturalWidth, target.naturalHeight);
+    return page ? resolveImageTap(point, page) : undefined;
+  }, [resolveImageTap]);
+
+  const refreshHover = useCallback(() => {
+    const point = hoveredAt.current;
+    const hit = !!point && !pointers.current.size && !slide.current.animation && !!resolveAt(point);
+    setOverWord(before => before === hit ? before : hit);
+  }, [resolveAt]);
+
+  // Zoom, panning, and asynchronously loaded word positions can change the hit
+  // under a stationary pointer. Re-evaluate once the new transform is in place.
+  useEffect(refreshHover, [refreshHover, view]);
+
   const down = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     const state = slide.current;
@@ -125,6 +144,7 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
     const point = { x: event.clientX, y: event.clientY };
     const active = pointers.current;
     active.set(event.pointerId, point);
+    refreshHover();
     event.currentTarget.setPointerCapture(event.pointerId);
     moved.current = active.size > 1;
     if (moved.current) clearTimeout(pendingTap.current);
@@ -134,7 +154,13 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
 
   const move = (event: React.PointerEvent<HTMLDivElement>) => {
     const active = pointers.current;
-    if (!active.has(event.pointerId)) return;
+    if (event.pointerType === 'mouse') {
+      hoveredAt.current = { x: event.clientX, y: event.clientY };
+    }
+    if (!active.has(event.pointerId)) {
+      if (resolveImageTap) refreshHover();
+      return;
+    }
     active.set(event.pointerId, { x: event.clientX, y: event.clientY });
     const d = drag.current;
     if (active.size === 2 && pinch.current > 0) {
@@ -191,21 +217,24 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
       className="flex h-full w-full touch-none items-center justify-center overflow-hidden"
       onPointerDown={down}
       onPointerMove={move}
+      onPointerLeave={() => {
+        hoveredAt.current = null;
+        refreshHover();
+      }}
       onPointerUp={up}
       onPointerCancel={up}
       onClick={event => {
         if (moved.current) { event.stopPropagation(); return; }
         if (onSwipe && event.detail < 2) {
-          const target = img.current;
-          if (!resolveImageTap || !target?.complete || !event.detail) return;
-          const page = fittedPdfPageRect(target.getBoundingClientRect(), target.naturalWidth, target.naturalHeight);
-          const tap = page && resolveImageTap({ x: event.clientX, y: event.clientY }, page);
+          if (!event.detail) return;
+          const tap = resolveAt({ x: event.clientX, y: event.clientY });
           if (tap) {
             event.stopPropagation();
             clearTimeout(pendingTap.current);
             // Allow a second click to remain the existing zoom gesture.
             pendingTap.current = setTimeout(tap, 300);
           }
+          refreshHover();
           return;
         }
         clearTimeout(pendingTap.current);
@@ -225,11 +254,12 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
           alt={alt}
           draggable={false}
           onLoad={event => {
+            refreshHover();
             const image = event.currentTarget;
             if (image.naturalHeight > 0 && selectedWord) setAspect(image.naturalWidth / image.naturalHeight);
             else if (image.naturalHeight > 0 && resolveImageTap) setAspect(image.naturalWidth / image.naturalHeight);
           }}
-          className={`${pagePreview ? 'size-full object-contain' : 'max-h-full max-w-full'} select-none ${view.scale > 1 ? 'cursor-move' : 'cursor-zoom-in'}`}
+          className={`${pagePreview ? 'size-full object-contain' : 'max-h-full max-w-full'} select-none ${overWord ? 'cursor-pointer' : view.scale > 1 ? 'cursor-move' : 'cursor-zoom-in'}`}
           style={{ transform: `translate(${view.offset.x}px, ${view.offset.y}px) scale(${view.scale})` }}
         />
         {selectedWord && (
