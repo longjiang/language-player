@@ -494,7 +494,8 @@ PDF Text View and the standalone image reader are unchanged.
 On web only, let readers tap a word in a PDF with embedded, horizontally laid
 out text, without leaving Page View. Use PDF.js to position words over the
 existing bitmap and use the existing dictionary popup with the surrounding
-sentence in PDF reading order. Highlight the tapped word; the highlight
+sentence in PDF reading order. Highlight the tapped word with a translucent
+fill and no outline; the highlight
 tracks zoom and pan. With a mouse, show a hand cursor over the same word hit areas used for clicks, at any zoom; preserve the existing cursor elsewhere and while dragging. Blank space still toggles toolbars and Show toolbars
 stays available. Preserve pinch, drag/swipe, keyboard paging and double-click
 zoom. Discard pending hits on page changes and when switching viewer modes.
@@ -543,7 +544,7 @@ lookup service. Use the displayed bitmap's media box and rotation for tap
 coordinates; account for fit, letterboxing, zoom and pan. A tap on embedded
 text opens the existing mobile dictionary with the tapped word and the
 surrounding PDF sentence, attributed to the source page. Highlight the word
-on the page while the popup is open. Blank taps still toggle toolbars;
+with the same translucent fill and no outline while the popup is open. Blank taps still toggle toolbars;
 preserve pinch, swipe and double-tap zoom. Discard results for an old tap,
 page, reader mode, or closed reader.
 

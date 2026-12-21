@@ -441,7 +441,7 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
               accessibilityLabel={accessibilityLabel}
             />
             {imageFit && wordHighlight && (
-              <View pointerEvents="none" className="absolute border border-primary bg-primary/30"
+              <View pointerEvents="none" className="absolute bg-primary/30"
                 style={{ left: imageFit.x + wordHighlight.x * imageFit.width,
                   top: imageFit.y + wordHighlight.y * imageFit.height,
                   width: wordHighlight.width * imageFit.width,

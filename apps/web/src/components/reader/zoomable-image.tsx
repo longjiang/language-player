@@ -280,7 +280,7 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
             style={{ transform: 'translate(' + view.offset.x + 'px, ' + view.offset.y + 'px) scale(' + view.scale + ')' }}>
             <rect x={selectedWord.x * aspect} y={selectedWord.y}
               width={selectedWord.width * aspect} height={selectedWord.height}
-              className="fill-primary/30 stroke-primary" strokeWidth={0.0015} />
+              className="fill-primary/30" />
           </svg>
         )}
       </div>
