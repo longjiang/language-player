@@ -17,7 +17,7 @@ export interface ZoomableImageHandle {
   turn: (step: -1 | 1) => boolean;
 }
 
-export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap, selectedWord, fitFrame = false, counter, ref }: {
+export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap, selectedWord, fitFrame = false, counter, counterShown = true, ref }: {
   src: string;
   alt: string;
   onSwipe?: (direction: number) => void;
@@ -26,6 +26,7 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
   selectedWord?: PdfWordBounds;
   fitFrame?: boolean;
   counter?: string;
+  counterShown?: boolean;
   ref?: Ref<ZoomableImageHandle>;
 }) {
   const frame = useRef<HTMLDivElement>(null);
@@ -264,7 +265,7 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
           style={{ transform: `translate(${view.offset.x}px, ${view.offset.y}px) scale(${view.scale})` }}
         />
         {counter && (
-          <span className="pointer-events-none absolute z-10 rounded-md bg-background/90 px-2 py-1 text-xs text-foreground tabular-nums"
+          <span aria-hidden={!counterShown} className={`pointer-events-none absolute z-10 rounded-md bg-background/30 px-2 py-1 text-xs text-foreground tabular-nums transition-opacity duration-300 motion-reduce:transition-none ${counterShown ? 'opacity-100' : 'opacity-0'}`}
             style={{
               right: `max(8px, calc((100cqw - 100cqh * ${aspect}) / 2 + 8px))`,
               bottom: `max(8px, calc((100cqh - 100cqw / ${aspect}) / 2 + 8px), env(safe-area-inset-bottom))`,

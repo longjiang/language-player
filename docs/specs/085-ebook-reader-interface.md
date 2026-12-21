@@ -713,3 +713,17 @@ the action row takes its space while the chrome is on. Keep the page counter
 and bottom toolbar behavior unchanged. Preserve the content-edge alignment,
 phone labels for Show text, and blank-space taps. Word taps, selection,
 swipe, zoom, and interactive controls must not toggle the toolbars.
+
+
+### Transient controls over original pages
+
+In PDF Page View and Image View (web and mobile), use a 30%-opaque background
+for the floating actions and resting counter, with solid text and icons.
+When the full toolbars are closed, reveal the floating overlays on a page
+turn, image change, or blank-page tap. Give readers three seconds before an
+opacity fade; new activity restarts the delay. The blank tap still toggles
+the full toolbars, and while they are explicitly open keep their actions
+visible. Word lookup does not reveal or toggle the controls. Hidden overlays
+do not intercept pointer/touch input. Keyboard or assistive navigation must
+still be able to reach the actions. Text View and non-original readers retain
+their existing toolbar behavior and styling.

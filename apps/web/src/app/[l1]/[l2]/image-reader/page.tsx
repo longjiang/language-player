@@ -1,5 +1,6 @@
 'use client';
 
+import { useReaderOverlay } from '@/hooks/use-reader-overlay';
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ClipboardEvent as ReactClipboardEvent } from 'react';
 import {
   classifyTextRecognitionError,
@@ -416,10 +417,20 @@ export default function ImageReaderPage() {
     return Math.max(leadingPx, ((windowWidth ?? 0) - CONTENT_CONTAINER_WIDTH) / 2);
   }, [tokenizedText.zoom, tokenizedText.leading, windowWidth]);
 
+  const { shown: overlayShown, reveal: revealOverlay } = useReaderOverlay(original ? 'original-image' : undefined);
+
+  const previousOverlayImage = useRef(currentId);
+  useEffect(() => {
+    const changed = previousOverlayImage.current !== currentId;
+    previousOverlayImage.current = currentId;
+    if (changed && currentId && original) revealOverlay();
+  }, [currentId, original, revealOverlay]);
+
   const toggleChrome = useCallback(() => {
     if (isReaderTapSuppressed()) return;
+    revealOverlay();
     setChromeVisible(v => !v);
-  }, []);
+  }, [revealOverlay]);
 
   /** Close the reader and return to the image shelf. */
   const closeReader = useCallback(() => {
@@ -1847,7 +1858,7 @@ export default function ImageReaderPage() {
             ) : current ? (
               original ? (
               <OriginalView src={current.dataUrl} alt={current.title || current.name}
-                chrome={chromeVisible}
+                chrome={chromeVisible} overlayShown={overlayShown || chromeVisible}
                 page={shelfRows.findIndex(row => row.local?.id === currentId) + 1}
                 total={shelfRows.length}
                 select={page => {
@@ -1937,13 +1948,15 @@ export default function ImageReaderPage() {
               <Header />
             </ReaderChromeProvider>
           </div>
-          {(original || !current?.error) && <ViewSwitch chromeVisible={chromeVisible} original={original} toggle={() => setOriginal(v => !v)} chromeInset={closeRightMargin} />}
+          {(original || !current?.error) && <ViewSwitch overlayShown={overlayShown || chromeVisible} revealOverlay={revealOverlay} chromeVisible={chromeVisible} original={original} toggle={() => setOriginal(v => !v)} chromeInset={closeRightMargin} />}
           <div
-            className="absolute z-40 flex items-center gap-2 transition-transform duration-300 motion-reduce:transition-none"
+            className={`absolute z-40 flex items-center gap-2 transition-[transform,opacity] duration-300 motion-reduce:transition-none ${overlayShown || chromeVisible ? 'opacity-100' : 'pointer-events-none opacity-0 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100'}`}
+            onFocusCapture={revealOverlay}
             style={{ top: (HEADER_HEIGHT - 36) / 2, right: closeRightMargin, transform: chromeVisible ? 'translateY(57px)' : undefined }}
           >
             <Button
               variant="outline"
+              className={original ? 'bg-background/30' : undefined}
               size="sm"
               onClick={toggleChrome}
               aria-expanded={chromeVisible}
@@ -1955,6 +1968,7 @@ export default function ImageReaderPage() {
             </Button>
             <Button
               variant="outline"
+              className={original ? 'bg-background/30' : undefined}
               size="sm"
               onClick={closeReader}
               aria-label={t('action.close')}

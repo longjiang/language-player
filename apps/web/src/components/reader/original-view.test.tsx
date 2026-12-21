@@ -9,7 +9,7 @@ vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
 afterEach(cleanup);
 
 const base = {
-  src: null, alt: 'PDF page', page: 2, total: 3, chrome: false, showText: () => {},
+  src: null, alt: 'PDF page', page: 2, total: 3, chrome: false, overlayShown: true,
 };
 
 describe('PDF Page View arrow shortcuts', () => {
@@ -24,7 +24,7 @@ describe('PDF Page View arrow shortcuts', () => {
     expect(select).toHaveBeenCalledTimes(2);
   });
 
-  it('uses viewport fit for PDF previews and full pages without resizing the standalone image reader', () => {
+  it('uses viewport fit for PDF previews and full pages and standalone images', () => {
     const select = vi.fn();
     const pagePreview = { before: '/previous-thumb.png', canPrev: true, canNext: true };
     const view = render(<OriginalView {...base} src="/current-thumb.png" pagePreview={pagePreview} select={select} />);
@@ -38,7 +38,7 @@ describe('PDF Page View arrow shortcuts', () => {
     expect(screen.getByRole('img', { name: 'PDF page' })).toBe(pageImage);
     expect(pageImage.classList.contains('object-contain')).toBe(true);
     view.rerender(<OriginalView {...base} src="/standalone.png" select={select} />);
-    expect(screen.getByRole('img', { name: 'PDF page' }).classList.contains('size-full')).toBe(false);
+    expect(screen.getByRole('img', { name: 'PDF page' }).classList.contains('size-full')).toBe(true);
   });
 
   it('slides an adjacent preview into view before committing the page turn', () => {

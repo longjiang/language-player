@@ -60,6 +60,9 @@ export interface PdfReaderPanelProps {
   initialPage?: number;
   /** Called after a page opens, so the shelf remembers it. */
   onPageChange?: (page: number) => void;
+  onOriginalChange: (original: boolean) => void;
+  overlayShown: boolean;
+  overlayOpacity: React.ComponentProps<typeof ViewSwitch>['overlayOpacity'];
   /** Immersive chrome state owned by the enclosing EPUB reader screen. */
   chromeVisible: boolean;
   /** Same horizontal inset as the enclosing reader's Close control. */
@@ -96,6 +99,9 @@ export function PdfReaderPanel({
   outline,
   initialPage = 1,
   onPageChange,
+  onOriginalChange,
+  overlayShown,
+  overlayOpacity,
   chromeVisible,
   chromeInset,
   chromeShift,
@@ -130,6 +136,7 @@ export function PdfReaderPanel({
   const renderingRef = useRef<Set<number>>(new Set());
   const [tocOpen, setTocOpen] = useState(false);
   const [original, setOriginal] = useState(true);
+  useEffect(() => onOriginalChange(original), [onOriginalChange, original]);
   const previewPage = original ? currentPage : null;
   const [previewFailed, setPreviewFailed] = useState(false);
   const [previewUri, setPreviewUri] = useState<string | null>(null);
@@ -401,7 +408,7 @@ export function PdfReaderPanel({
           page={currentPage}
           total={pageCount}
           select={openPage}
-          chrome={chromeVisible}
+          chrome={chromeVisible} overlayShown={overlayShown} overlayOpacity={overlayOpacity}
           toggleChrome={onToggleChrome}
           carousel={pagesOpen ? pageCarousel : null}
           togglePages={() => setPagesOpen(v => !v)}
@@ -499,7 +506,7 @@ export function PdfReaderPanel({
   return (
     <View className="flex-1">
       <View className="min-h-0 flex-1">{body}</View>
-      <ViewSwitch chromeShift={chromeShift} pdf original={original} toggle={toggleOriginal} chromeInset={chromeInset} />
+      <ViewSwitch overlayShown={overlayShown} overlayOpacity={overlayOpacity} chromeShift={chromeShift} pdf original={original} toggle={toggleOriginal} chromeInset={chromeInset} />
 
       <Modal
         visible={tocOpen}

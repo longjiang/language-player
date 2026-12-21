@@ -60,6 +60,9 @@ export function PdfReaderPanel({
   sourceId,
   initialPage = 1,
   onPageChange,
+  onOriginalChange,
+  overlayShown,
+  revealOverlay,
   l1,
   l2,
   ctx,
@@ -80,6 +83,9 @@ export function PdfReaderPanel({
   initialPage?: number;
   /** Called after a page opens, so the shelf can remember it. */
   onPageChange?: (page: number) => void;
+  onOriginalChange: (original: boolean) => void;
+  overlayShown: boolean;
+  revealOverlay: () => void;
   l1: { code: string; name: string };
   l2: { code: string; name: string; direction?: string };
   ctx: Partial<SavedWordContext>;
@@ -145,6 +151,7 @@ export function PdfReaderPanel({
   }, [chromeVisible]);
   /** Page whose full-size original view is open (the current page). */
   const [original, setOriginal] = useState(true);
+  useEffect(() => onOriginalChange(original), [onOriginalChange, original]);
   const previewPage = original ? currentPage : null;
   const [previewFailed, setPreviewFailed] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -555,7 +562,7 @@ export function PdfReaderPanel({
           onClose={() => setWordSelection(null)}
         />
       )}
-      {(original || !ocrFailure || !!converted) && <ViewSwitch chromeVisible={chromeVisible} pdf original={original} toggle={toggleOriginal} chromeInset={chromeInset} />}
+      {(original || !ocrFailure || !!converted) && <ViewSwitch overlayShown={overlayShown} revealOverlay={revealOverlay} chromeVisible={chromeVisible} pdf original={original} toggle={toggleOriginal} chromeInset={chromeInset} />}
       {!original && !converting && ocrFailure && converted && (
         <TextRecognitionFailure compact reader="pdf" reason={online ? ocrFailure : 'offline'}
           onRetry={() => void openPage(currentPage, { fresh: true })} onShowOriginal={toggleOriginal} />
@@ -572,7 +579,7 @@ export function PdfReaderPanel({
           keyboardPaging={!tocOpen && !selectedWord}
           resolveImageTap={resolveImageTap}
           selectedWord={selectedWord ? selectedWord.word.bounds : undefined}
-          chrome={chromeVisible}
+          chrome={chromeVisible} overlayShown={overlayShown}
           carousel={pagesOpen ? pageCarousel : null}
           togglePages={() => setPagesOpen(v => !v)}
           contents={() => setTocOpen(true)}

@@ -11,8 +11,8 @@ import { useT } from '@/hooks/use-t';
 import { ZoomableImage } from './ZoomableImage';
 import { KeyboardHeightSpacer } from '@/components/ui/keyboard-height-spacer';
 
-export function ViewSwitch({ original, pdf, toggle, chromeInset, chromeShift }: {
-  original: boolean; pdf?: boolean; toggle: () => void; chromeInset: number; chromeShift: Animated.AnimatedInterpolation<number>;
+export function ViewSwitch({ original, pdf, toggle, chromeInset, chromeShift, overlayShown, overlayOpacity }: {
+  original: boolean; pdf?: boolean; toggle: () => void; chromeInset: number; chromeShift: Animated.AnimatedInterpolation<number>; overlayShown: boolean; overlayOpacity: Animated.Value;
 }) {
   const t = useT();
   const { width } = useWindowDimensions();
@@ -20,8 +20,8 @@ export function ViewSwitch({ original, pdf, toggle, chromeInset, chromeShift }: 
   const label = t(original ? 'action.show_text' : pdf ? 'action.show_page' : 'action.show_image');
   const Icon = original ? AlignLeft : pdf ? File : ImageIcon;
   return (
-    <Animated.View className="absolute z-40" style={{ top: insets.top + 10.5, left: chromeInset, transform: [{ translateY: chromeShift }], maxWidth: Math.max(0, width - chromeInset * 2 - 96) }}>
-      <Button variant="outline" size="sm" onPress={toggle} accessibilityRole="button" accessibilityLabel={label}>
+    <Animated.View className="absolute z-40" pointerEvents={overlayShown ? 'auto' : 'none'} style={{ opacity: overlayOpacity, top: insets.top + 10.5, left: chromeInset, transform: [{ translateY: chromeShift }], maxWidth: Math.max(0, width - chromeInset * 2 - 96) }}>
+      <Button variant="outline" size="sm" className={original ? 'bg-background/30' : undefined} onPress={toggle} accessibilityRole="button" accessibilityLabel={label}>
         <Icon size={14} color={ICON_MUTED} />
         <Text numberOfLines={2} className={buttonTextClass('outline') + ' shrink leading-tight'}>{label}</Text>
       </Button>
@@ -36,6 +36,8 @@ interface OriginalProps {
   total: number;
   select: (page: number) => void;
   chrome: boolean;
+  overlayShown: boolean;
+  overlayOpacity: Animated.Value;
   failed?: boolean;
   carousel?: React.ReactNode;
   togglePages?: () => void;
@@ -45,7 +47,7 @@ interface OriginalProps {
 }
 
 export function OriginalView({
-  src, alt, page, total, select, chrome, failed, carousel, togglePages, contents,
+  src, alt, page, total, select, chrome, overlayShown, overlayOpacity, failed, carousel, togglePages, contents,
   toggleChrome, pagePreview,
 }: OriginalProps) {
   const t = useT();
@@ -66,10 +68,14 @@ export function OriginalView({
   return (
     <View className="relative flex-1">
       <View className="min-h-0 flex-1">
-        {failed ? <Text className="m-auto text-destructive">{t('error.something_went_wrong')}</Text>
+        {failed ? <Pressable className="flex-1 items-center justify-center" onPress={toggleChrome} accessibilityLabel={t('action.show_toolbars')}>
+          <Text className="text-destructive">{t('error.something_went_wrong')}</Text>
+        </Pressable>
           : src ? <ZoomableImage key={pagePreview ? page : src} uri={src} accessibilityLabel={alt} onSwipe={swipe} onTap={toggleChrome} pagePreview={pagePreview}
-              counter={chrome ? undefined : `${page} / ${total}`} counterBottomInset={insets.bottom} />
-            : <ActivityIndicator className="m-auto" color={ICON_MUTED} />}
+              counterShown={overlayShown} counterOpacity={overlayOpacity} counter={chrome ? undefined : `${page} / ${total}`} counterBottomInset={insets.bottom} />
+            : <Pressable className="flex-1 items-center justify-center" onPress={toggleChrome} accessibilityLabel={t('action.show_toolbars')}>
+              <ActivityIndicator color={ICON_MUTED} />
+            </Pressable>}
       </View>
       {chrome ? (
         <View className="absolute inset-x-0 bottom-0 z-20 bg-background/95" style={{ paddingBottom: insets.bottom }}>

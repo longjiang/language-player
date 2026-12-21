@@ -61,10 +61,12 @@ export interface ZoomableImageProps {
   onTap?: () => void;
   pagePreview?: ReaderPagePreview;
   counter?: string;
+  counterShown?: boolean;
+  counterOpacity?: Animated.Value;
   counterBottomInset?: number;
 }
 
-export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, pagePreview, counter, counterBottomInset = 0 }: ZoomableImageProps) {
+export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, pagePreview, counter, counterShown = true, counterOpacity, counterBottomInset = 0 }: ZoomableImageProps) {
   // Transform driven by Animated values, never React state: a pinch or drag
   // writes straight to the native view without a re-render per frame.
   const scale = useRef(new Animated.Value(MIN_SCALE)).current;
@@ -437,10 +439,12 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
           </Animated.View>
         </Animated.View>
         {counter && (
-          <View pointerEvents="none" className="absolute rounded-md bg-background/90 px-2 py-1"
-            style={{ right: counterInsets.right, bottom: Math.max(counterInsets.bottom, counterBottomInset + 4) }}>
+          <Animated.View pointerEvents="none" accessibilityElementsHidden={!counterShown}
+            importantForAccessibility={counterShown ? 'auto' : 'no-hide-descendants'}
+            className="absolute rounded-md bg-background/30 px-2 py-1"
+            style={{ opacity: counterOpacity, right: counterInsets.right, bottom: Math.max(counterInsets.bottom, counterBottomInset + 4) }}>
             <Text className="text-xs text-foreground tabular-nums">{counter}</Text>
-          </View>
+          </Animated.View>
         )}
       </View>
     </GestureDetector>

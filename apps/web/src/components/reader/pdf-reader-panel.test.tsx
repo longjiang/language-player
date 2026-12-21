@@ -33,11 +33,10 @@ vi.mock('@/components/dictionary-popup', () => ({
 }));
 vi.mock('@/components/reader/original-view', async (importOriginal) => ({
   ...await importOriginal<typeof import('./original-view')>(),
-  OriginalView: ({ showText, page, resolveImageTap }: {
-    showText: () => void; page: number; resolveImageTap?: import('./zoomable-image').ResolveImageTap;
+  OriginalView: ({ resolveImageTap }: {
+    resolveImageTap?: import('./zoomable-image').ResolveImageTap;
   }) => (
     <>
-      <button onClick={showText}>Show text for page {page}</button>
       <button onClick={() => resolveImageTap?.({ x: 14, y: 21 }, { x: 0, y: 0, width: 100, height: 100 })?.()}>Tap word</button>
       <button onClick={() => resolveImageTap?.({ x: 90, y: 80 }, { x: 0, y: 0, width: 100, height: 100 })?.()}>Tap margin</button>
     </>
@@ -53,8 +52,8 @@ function setup(digest: string, chromeVisible = true) {
   render(<PdfReaderPanel data={new ArrayBuffer(0)} pageCount={3} outline={[]}
     fileName="Test book" sourceId={digest} initialPage={2} l1={{ code: 'en', name: 'English' }}
     l2={{ code: 'es', name: 'Spanish' }} ctx={{}} onLemmatize={async () => []}
-    onPageTranslate={async () => ({})} chromeVisible={chromeVisible} chromeInset={96} immersiveReserve={{ top: 0, bottom: 0 }} />);
-  if (chromeVisible) fireEvent.click(screen.getByRole('button', { name: 'Show text for page 2' }));
+    onPageTranslate={async () => ({})} chromeVisible={chromeVisible} chromeInset={96} onOriginalChange={() => {}} overlayShown revealOverlay={() => {}} immersiveReserve={{ top: 0, bottom: 0 }} />);
+  if (chromeVisible) fireEvent.click(screen.getByRole('button', { name: 'action.show_text' }));
 }
 function setOnline(online: boolean) {
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: online });
@@ -88,7 +87,7 @@ it('opens the word in Page View without OCR and ignores a margin tap', async () 
   expect(screen.queryByRole('dialog', { name: 'Dictionary' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Tap word' }));
   expect(screen.getByRole('dialog', { name: 'Dictionary' }).textContent).toBe('atenta: Está atenta a sus privilegios.');
-  expect(screen.getByRole('button', { name: 'Show text for page 2' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'action.show_text' })).toBeTruthy();
   expect(mocks.recognize).not.toHaveBeenCalled();
 });
 
@@ -110,7 +109,7 @@ describe('web PDF Show Text failure states', () => {
     expect(mocks.lookup).not.toHaveBeenCalled();
     expect(mocks.recognize).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'action.show_page' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Show text for page 2' }));
+    fireEvent.click(screen.getByRole('button', { name: 'action.show_text' }));
     setOnline(true);
     mocks.recognize.mockResolvedValueOnce('Correct page');
     fireEvent.click(screen.getByRole('button', { name: 'action.retry' }));

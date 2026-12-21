@@ -1,4 +1,5 @@
 import { KeyboardHeightSpacer } from '@/components/ui/keyboard-height-spacer';
+import { useReaderOverlay } from '@/hooks/use-reader-overlay';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ActivityIndicator, Modal, Animated, ScrollView, useWindowDimensions, Linking, AppState } from 'react-native';
 import { Button, buttonTextClass } from '@/components/ui/button';
@@ -695,13 +696,18 @@ export default function EpubReaderScreen() {
   // dialog must never toggle it: the tap that dismissed the dialog can land
   // on the tap surface right after the overlay disappears (reader-tap-guard),
   // so ignore taps inside the suppression window.
+  const [pdfOriginal, setPdfOriginal] = useState(true);
+  const transientActions = !!epub.pdfDoc && pdfOriginal;
+  const { shown: overlayShown, reveal: revealOverlay, opacity: overlayOpacity } = useReaderOverlay(transientActions ? epub.pdfDoc?.id : undefined, chromeVisible);
+
   const toggleChrome = useCallback(() => {
     if (isReaderTapSuppressed()) {
       log('[epub] blank-tap ignored — dialog recently closed (chrome guard)');
       return;
     }
+    revealOverlay();
     setChromeVisible(v => !v);
-  }, []);
+  }, [revealOverlay]);
 
   // ── Bookshelf (no book open) ──
   if (!hasBook) {
@@ -857,7 +863,10 @@ export default function EpubReaderScreen() {
             pageCount={epub.pdfDoc.pageCount}
             outline={epub.pdfDoc.outline}
             initialPage={epub.pdfDoc.initialPage}
-            onPageChange={(page) => { void epub.savePdfPage(page); }}
+            onPageChange={(page) => { revealOverlay(); void epub.savePdfPage(page); }}
+            onOriginalChange={setPdfOriginal}
+            overlayShown={overlayShown}
+            overlayOpacity={overlayOpacity}
             chromeVisible={chromeVisible}
             chromeInset={closeRightMargin}
             chromeShift={chromeActionShift}
@@ -954,12 +963,14 @@ export default function EpubReaderScreen() {
       {/* Reader actions move with the header and remain available in either state. */}
       <Animated.View
         className="absolute z-40 flex-row items-center gap-2"
-        style={{ top: insets.top + (57 - 36) / 2, right: closeRightMargin, transform: [{ translateY: chromeActionShift }] }}
+            pointerEvents={overlayShown ? 'auto' : 'none'}
+        style={{ top: insets.top + (57 - 36) / 2, right: closeRightMargin, opacity: overlayOpacity, transform: [{ translateY: chromeActionShift }] }}
       >
         {canJumpBack && (
           <Button
             onPress={handleJumpBack}
             variant="outline"
+              className={transientActions ? 'bg-background/30' : undefined}
             size="sm"
             accessibilityRole="button"
             accessibilityLabel={t('action.back_to_page', { n: currentPage })}
@@ -971,6 +982,7 @@ export default function EpubReaderScreen() {
         <Button
           onPress={toggleChrome}
           variant="outline"
+              className={transientActions ? 'bg-background/30' : undefined}
           size="sm"
           accessibilityRole="button"
           accessibilityState={{ expanded: chromeVisible }}
@@ -982,6 +994,7 @@ export default function EpubReaderScreen() {
         <Button
           onPress={handleCloseReader}
           variant="outline"
+              className={transientActions ? 'bg-background/30' : undefined}
           size="sm"
           accessibilityRole="button"
           accessibilityLabel={t('action.close')}

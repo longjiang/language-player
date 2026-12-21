@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useReaderOverlay } from '@/hooks/use-reader-overlay';
 import {
   Animated, View, Text, ScrollView, ActivityIndicator, Pressable, Image, Linking, AppState,
   Modal, useWindowDimensions,
@@ -425,10 +426,20 @@ export default function ImageReaderScreen() {
     return Math.max(leadingPx, (windowWidth - CONTENT_CONTAINER_WIDTH) / 2);
   }, [tokenizedText.zoom, tokenizedText.leading, windowWidth]);
 
+  const { shown: overlayShown, reveal: revealOverlay, opacity: overlayOpacity } = useReaderOverlay(original ? 'original-image' : undefined, chromeVisible);
+
+  const previousOverlayImage = useRef(currentId);
+  useEffect(() => {
+    const changed = previousOverlayImage.current !== currentId;
+    previousOverlayImage.current = currentId;
+    if (changed && currentId && original) revealOverlay();
+  }, [currentId, original, revealOverlay]);
+
   const toggleChrome = useCallback(() => {
     if (isReaderTapSuppressed()) return;
+    revealOverlay();
     setChromeVisible(v => !v);
-  }, []);
+  }, [revealOverlay]);
 
   /** Close the reader and return to the image shelf. */
   const closeReader = useCallback(() => {
@@ -2025,7 +2036,7 @@ export default function ImageReaderScreen() {
             </View>
           ) : current ? (original ? (
               <OriginalView src={current.uri} alt={current.title || current.name}
-                chrome={chromeVisible}
+                chrome={chromeVisible} overlayShown={overlayShown || chromeVisible} overlayOpacity={overlayOpacity}
                 page={sourceIndex + 1} total={railRows.length}
                 toggleChrome={toggleChrome} select={page => selectSource(page - 1)}
               />
@@ -2246,14 +2257,16 @@ export default function ImageReaderScreen() {
               <Header />
             </ReaderChromeProvider>
           </Animated.View>
-          <ViewSwitch chromeShift={chromeActionShift} original={original} toggle={() => setOriginal(v => !v)} chromeInset={chromeRightMargin} />
+          <ViewSwitch overlayShown={overlayShown || chromeVisible} overlayOpacity={overlayOpacity} chromeShift={chromeActionShift} original={original} toggle={() => setOriginal(v => !v)} chromeInset={chromeRightMargin} />
           <Animated.View
             className="absolute z-40 flex-row items-center gap-2"
-            style={{ top: insets.top + (57 - 36) / 2, right: chromeRightMargin, transform: [{ translateY: chromeActionShift }] }}
+            pointerEvents={overlayShown ? 'auto' : 'none'}
+            style={{ top: insets.top + (57 - 36) / 2, right: chromeRightMargin, opacity: overlayOpacity, transform: [{ translateY: chromeActionShift }] }}
           >
             <Button
               onPress={toggleChrome}
               variant="outline"
+              className={original ? 'bg-background/30' : undefined}
               size="sm"
               accessibilityRole="button"
               accessibilityState={{ expanded: chromeVisible }}
@@ -2265,6 +2278,7 @@ export default function ImageReaderScreen() {
             <Button
               onPress={closeReader}
               variant="outline"
+              className={original ? 'bg-background/30' : undefined}
               size="sm"
               accessibilityRole="button"
               accessibilityLabel={t('action.close')}

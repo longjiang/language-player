@@ -8,15 +8,15 @@ import { useT } from '@/hooks/use-t';
 import type { PdfWordBounds } from '@/lib/pdf-page-words';
 import { ZoomableImage, type ResolveImageTap, type ZoomableImageHandle } from './zoomable-image';
 
-export function ViewSwitch({ original, pdf, toggle, chromeInset, chromeVisible }: {
-  original: boolean; pdf?: boolean; toggle: () => void; chromeInset: number; chromeVisible: boolean;
+export function ViewSwitch({ original, pdf, toggle, chromeInset, chromeVisible, overlayShown, revealOverlay }: {
+  original: boolean; pdf?: boolean; toggle: () => void; chromeInset: number; chromeVisible: boolean; overlayShown: boolean; revealOverlay: () => void;
 }) {
   const t = useT();
   const label = t(original ? 'action.show_text' : pdf ? 'action.show_page' : 'action.show_image');
   const Icon = original ? AlignLeft : pdf ? File : ImageIcon;
   return (
-    <Button variant="outline" size="sm" onClick={toggle} aria-label={label}
-      className="absolute top-[10.5px] z-40 transition-transform duration-300 motion-reduce:transition-none" style={{ left: chromeInset, transform: chromeVisible ? 'translateY(57px)' : undefined, maxWidth: "calc(100% - " + (chromeInset * 2 + 96) + "px)" }}>
+    <Button variant="outline" size="sm" onClick={toggle} onFocus={revealOverlay} aria-label={label}
+      className={`absolute top-[10.5px] z-40 transition-[transform,opacity] duration-300 motion-reduce:transition-none ${original ? 'bg-background/30' : ''} ${overlayShown ? 'opacity-100' : 'pointer-events-none opacity-0 focus-visible:pointer-events-auto focus-visible:opacity-100'}`} style={{ left: chromeInset, transform: chromeVisible ? 'translateY(57px)' : undefined, maxWidth: "calc(100% - " + (chromeInset * 2 + 96) + "px)" }}>
       <Icon className="h-3.5 w-3.5" />
       <span className="min-w-0 whitespace-normal text-start leading-tight">{label}</span>
     </Button>
@@ -30,6 +30,7 @@ interface OriginalProps {
   total: number;
   select: (page: number) => void;
   chrome: boolean;
+  overlayShown: boolean;
   failed?: boolean;
   carousel?: React.ReactNode;
   togglePages?: () => void;
@@ -41,7 +42,7 @@ interface OriginalProps {
 }
 
 export function OriginalView({
-  src, alt, page, total, select, chrome, failed, carousel, togglePages, contents,
+  src, alt, page, total, select, chrome, overlayShown, failed, carousel, togglePages, contents,
   keyboardPaging = false, pagePreview, resolveImageTap, selectedWord,
 }: OriginalProps) {
   const t = useT();
@@ -78,7 +79,7 @@ export function OriginalView({
       <div className="min-h-0 flex-1">
         {failed ? <p className="text-center text-destructive">{t('error.something_went_wrong')}</p>
           : src ? <ZoomableImage ref={zoomable} key={pagePreview ? page : src} src={src} alt={alt} onSwipe={swipe} pagePreview={pagePreview} resolveImageTap={resolveImageTap} selectedWord={selectedWord}
-              fitFrame counter={chrome ? undefined : `${page} / ${total}`} />
+              fitFrame counterShown={overlayShown} counter={chrome ? undefined : `${page} / ${total}`} />
             : <p className="text-center">{t('msg.loading')}</p>}
       </div>
       {chrome ? (

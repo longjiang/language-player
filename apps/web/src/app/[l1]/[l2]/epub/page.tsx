@@ -1,5 +1,6 @@
 'use client';
 
+import { useReaderOverlay } from '@/hooks/use-reader-overlay';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLanguage } from '@/providers/language-provider';
@@ -760,8 +761,12 @@ export default function EpubPage() {
     void epub.saveLocation(loc);
   }, [epub]);
 
+  const [pdfOriginal, setPdfOriginal] = useState(true);
+  const transientActions = !!epub.pdfDoc && pdfOriginal;
+  const { shown: overlayShown, reveal: revealOverlay } = useReaderOverlay(transientActions ? epub.pdfDoc?.id : undefined);
+
   // Blank-space tap in the reader toggles the immersive chrome.
-  const toggleChrome = useCallback(() => setChromeVisible(v => !v), []);
+  const toggleChrome = useCallback(() => { revealOverlay(); setChromeVisible(v => !v); }, [revealOverlay]);
 
   const handleLemmatize = useCallback(async (texts: string[]) => {
     const res = await fetch(`${PYTHON_API_URL}/lemmatize-normalized/batch`, {
@@ -862,12 +867,14 @@ export default function EpubPage() {
 
           {/* Reader actions move with the header and remain available in either state. */}
           <div
-            className="absolute z-40 flex items-center gap-2 transition-transform duration-300 motion-reduce:transition-none"
+            className={`absolute z-40 flex items-center gap-2 transition-[transform,opacity] duration-300 motion-reduce:transition-none ${overlayShown || chromeVisible ? 'opacity-100' : 'pointer-events-none opacity-0 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100'}`}
+            onFocusCapture={revealOverlay}
             style={{ top: (HEADER_HEIGHT - 36) / 2, right: closeRightMargin, transform: chromeVisible ? 'translateY(57px)' : undefined }}
           >
             {canJumpBack && (
               <Button
                 variant="outline"
+              className={transientActions ? 'bg-background/30' : undefined}
                 size="sm"
                 onClick={handleBack}
                 aria-label={t('action.back_to_page', { n: currentPage })}
@@ -879,6 +886,7 @@ export default function EpubPage() {
             )}
             <Button
               variant="outline"
+              className={transientActions ? 'bg-background/30' : undefined}
               size="sm"
               onClick={toggleChrome}
               aria-expanded={chromeVisible}
@@ -890,6 +898,7 @@ export default function EpubPage() {
             </Button>
             <Button
               variant="outline"
+              className={transientActions ? 'bg-background/30' : undefined}
               size="sm"
               onClick={handleCloseReader}
               aria-label={t('action.close')}
@@ -914,7 +923,10 @@ export default function EpubPage() {
                 fileName={epub.fileName ?? 'book.pdf'}
                 sourceId={epub.pdfDoc!.id}
                 initialPage={epub.pdfDoc!.page}
-                onPageChange={(page) => { void epub.savePdfPage(page); }}
+                onPageChange={(page) => { revealOverlay(); void epub.savePdfPage(page); }}
+                onOriginalChange={setPdfOriginal}
+                revealOverlay={revealOverlay}
+                overlayShown={overlayShown || chromeVisible}
                 l1={l1}
                 l2={l2}
                 ctx={ctx}
