@@ -1,6 +1,7 @@
 import React from 'react';
-import { View, Text } from 'react-native';
+import { Platform, View, Text } from 'react-native';
 import Slider from '@react-native-community/slider';
+import { nativeSliderShift } from '@/lib/native-slider-values';
 import { ICON_MUTED, ICON_PRIMARY } from '@/lib/theme-colors';
 
 type SliderRowProps = {
@@ -32,6 +33,7 @@ export function SliderRow({
   centerLabel,
   hideEndpoints = false,
 }: SliderRowProps) {
+  const shift = nativeSliderShift(min, Platform.OS === 'ios');
   return (
     <View className="py-2.5">
       <View className="flex-row items-center justify-between mb-2">
@@ -43,12 +45,13 @@ export function SliderRow({
       {desc ? <Text className="text-xs text-muted-foreground mb-2">{desc}</Text> : null}
       <Slider
         accessibilityLabel={label}
+        accessibilityValue={shift ? { min, max, now: value, text: valueDisplay ?? String(value) } : undefined}
         style={{ width: '100%', height: 40 }}
-        minimumValue={min}
-        maximumValue={max}
+        minimumValue={min + shift}
+        maximumValue={max + shift}
         step={step}
-        value={value}
-        onValueChange={onValueChange}
+        value={value + shift}
+        onValueChange={(nativeValue) => onValueChange(nativeValue - shift)}
         minimumTrackTintColor={ICON_PRIMARY}
         maximumTrackTintColor={ICON_MUTED}
         thumbTintColor={ICON_PRIMARY}
