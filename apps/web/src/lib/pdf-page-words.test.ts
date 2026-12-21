@@ -24,6 +24,17 @@ describe('PDF word hit testing', () => {
     expect(pdfWordAt(map, 0.185, 0.21, 'es')).toBeUndefined();
   });
 
+  it('keeps Chinese words distinct within a run and across adjacent PDF fragments', () => {
+    const map = buildPdfPageWordMap([
+      run('我喜欢北', 0.1, 0.2), run('京烤鸭。', 0.14, 0.2),
+    ], 'zh');
+    expect(pdfWordAt(map, 0.145, 0.21, 'zh')).toMatchObject({
+      text: '北京', sentence: '我喜欢北京烤鸭。', focus: { start: 3, end: 5 },
+    });
+    expect(pdfWordAt(map, 0.155, 0.21, 'zh')?.text).toBe('烤鸭');
+    expect(pdfWordAt(map, 0.175, 0.21, 'zh')).toBeUndefined();
+  });
+
   it('does not make scans or unsupported orientations tappable', () => {
     expect(buildPdfPageWordMap([], 'es').words).toEqual([]);
     const unsupported = { ...run('vertical', 0.1, 0.2), bounds: null };

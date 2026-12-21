@@ -31,10 +31,11 @@ export function buildPdfPageWordMap(runs: PdfTextRun[], locale: string): PdfPage
   let text = '';
   let segmenter: Intl.Segmenter | undefined;
   let previous: PdfTextRun | undefined;
+  const positionedRuns: { run: PdfTextRun; base: number; bounds: PdfWordBounds; measured: number }[] = [];
   try {
     segmenter = new Intl.Segmenter(locale, { granularity: 'word' });
   } catch {
-    // Older browsers and unknown locale tags still support Unicode word runs.
+    // Older browsers fall back to Unicode fragments.
   }
   for (const run of runs) {
     if (!run.text.trim()) {
@@ -43,7 +44,6 @@ export function buildPdfPageWordMap(runs: PdfTextRun[], locale: string): PdfPage
       continue;
     }
     if (previous && text && !/\s$/u.test(text) && !/^\s/u.test(run.text)) {
-      // PDF text items can split a word at a font boundary.
       const a = previous.bounds;
       const b = run.bounds;
       const joined = a && b && Math.abs(b.y - a.y) < Math.min(a.height, b.height) / 2 &&
@@ -54,28 +54,42 @@ export function buildPdfPageWordMap(runs: PdfTextRun[], locale: string): PdfPage
     text += run.text;
     previous = run;
     if (!run.bounds) continue;
-    const { x, y, width, height } = run.bounds;
     const measured = run.measure(run.text);
-    if (!(measured > 0 && width > 0 && height > 0)) continue;
-    const parts = segmenter
-      ? Array.from(segmenter.segment(run.text)).filter(p => p.isWordLike).map(p => ({ text: p.segment, index: p.index }))
-      : Array.from(run.text.matchAll(/[\p{L}\p{M}\p{N}]+/gu), m => ({ text: m[0], index: m.index }));
-    for (const part of parts) {
-      const start = run.measure(run.text.slice(0, part.index)) / measured;
-      const end = run.measure(run.text.slice(0, part.index + part.text.length)) / measured;
-      if (!(end > start)) continue;
-      const offset = base + part.index;
-      const bounds = { x: x + width * start, y, width: width * (end - start), height };
-      const prior = words.at(-1);
-      if (prior && prior.offset + prior.text.length === offset &&
-        Math.abs(prior.bounds.y - y) < Math.min(prior.bounds.height, height) / 2 &&
-        Math.abs(prior.bounds.x + prior.bounds.width - bounds.x) < height * 0.12) {
-        prior.text += part.text;
-        prior.bounds.width = bounds.x + bounds.width - prior.bounds.x;
+    if (measured > 0 && run.bounds.width > 0 && run.bounds.height > 0) {
+      positionedRuns.push({ run, base, bounds: run.bounds, measured });
+    }
+  }
+
+  // Segment the reconstructed text, not individual PDF runs: a run can split
+  // a word at a font change, or contain many words with no separating space.
+  const parts = segmenter
+    ? Array.from(segmenter.segment(text)).filter(p => p.isWordLike).map(p => ({ text: p.segment, index: p.index }))
+    : Array.from(text.matchAll(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]\p{M}*|(?:(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])[\p{L}\p{M}\p{N}])+/gu),
+        m => ({ text: m[0], index: m.index }));
+  let firstRun = 0;
+  for (const part of parts) {
+    const end = part.index + part.text.length;
+    while (firstRun < positionedRuns.length &&
+      positionedRuns[firstRun]!.base + positionedRuns[firstRun]!.run.text.length <= part.index) firstRun++;
+    let bounds: PdfWordBounds | undefined;
+    for (let i = firstRun; i < positionedRuns.length; i++) {
+      const { run, base, bounds: b, measured } = positionedRuns[i]!;
+      if (base >= end) break;
+      const from = run.measure(run.text.slice(0, Math.max(0, part.index - base))) / measured;
+      const to = run.measure(run.text.slice(0, end - base)) / measured;
+      if (!(to > from)) continue;
+      const x = b.x + b.width * from;
+      const right = b.x + b.width * to;
+      if (bounds) {
+        const left = Math.min(bounds.x, x);
+        const top = Math.min(bounds.y, b.y);
+        bounds = { x: left, y: top, width: Math.max(bounds.x + bounds.width, right) - left,
+          height: Math.max(bounds.y + bounds.height, b.y + b.height) - top };
       } else {
-        words.push({ text: part.text, offset, bounds });
+        bounds = { x, y: b.y, width: right - x, height: b.height };
       }
     }
+    if (bounds) words.push({ text: part.text, offset: part.index, bounds });
   }
   return { text, words };
 }
