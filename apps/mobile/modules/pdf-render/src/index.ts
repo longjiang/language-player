@@ -54,6 +54,14 @@ export interface PdfRenderResult {
   height: number;
 }
 
+export interface PdfEmbeddedWord {
+  word: string;
+  text: string;
+  /** UTF-16 offset into the PDFKit page string. */
+  offset: number;
+  bounds: { x: number; y: number; width: number; height: number };
+}
+
 /** The native module's own shape (0-based, no conversion). */
 interface NativePdfRenderModule {
   open(uri: string): Promise<{
@@ -63,6 +71,7 @@ interface NativePdfRenderModule {
   }>;
   render(uri: string, page: number, options?: PdfRenderOptions): Promise<PdfRenderResult>;
   close(uri: string): Promise<void>;
+  wordAtPoint?(uri: string, page: number, x: number, y: number): Promise<PdfEmbeddedWord | null>;
 }
 
 const native = requireOptionalNativeModule<NativePdfRenderModule>('PdfRender');
@@ -114,4 +123,14 @@ export async function renderPdfPage(
 /** Release the document handle and delete the files rendered for it. */
 export async function closePdf(uri: string): Promise<void> {
   await native?.close(uri);
+}
+
+
+/** Optional native method for the iPad prototype; older bundles need no shim. */
+export function canLookupPdfWord(): boolean {
+  return typeof native?.wordAtPoint === 'function';
+}
+
+export async function lookupPdfWord(uri: string, page: number, point: { x: number; y: number }) {
+  return native?.wordAtPoint?.(uri, page - 1, point.x, point.y) ?? null;
 }

@@ -10,6 +10,7 @@ import { useResponsive } from '@/hooks/use-responsive';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { useT } from '@/hooks/use-t';
 import { ZoomableImage } from './ZoomableImage';
+import type { PdfViewPoint, PdfViewRect } from '@/lib/pdf-page-hit';
 import { KeyboardHeightSpacer } from '@/components/ui/keyboard-height-spacer';
 
 export function ViewSwitch({ original, pdf, toggle, chromeInset, chromeShift, overlayShown, overlayOpacity }: {
@@ -44,12 +45,14 @@ interface OriginalProps {
   carousel?: React.ReactNode;
   contents?: () => void;
   toggleChrome: () => void;
+  onPageTap?: (point: PdfViewPoint | null) => void;
+  wordHighlight?: PdfViewRect;
   pagePreview?: ReaderPagePreview;
 }
 
 export function OriginalView({
   src, alt, page, total, select, chrome, overlayShown, overlayOpacity, failed, carousel, contents,
-  toggleChrome, pagePreview,
+  toggleChrome, onPageTap, wordHighlight, pagePreview,
 }: OriginalProps) {
   const t = useT();
   const go = useCallback((next: number) => {
@@ -73,7 +76,7 @@ export function OriginalView({
         {failed ? <Pressable className="flex-1 items-center justify-center" onPress={toggleChrome} accessibilityLabel={t('action.show_toolbars')}>
           <Text className="text-destructive">{t('error.something_went_wrong')}</Text>
         </Pressable>
-          : src ? <ZoomableImage key={pagePreview ? page : src} uri={src} accessibilityLabel={alt} onSwipe={swipe} onTap={toggleChrome} pagePreview={pagePreview}
+          : src ? <ZoomableImage key={pagePreview ? page : src} uri={src} accessibilityLabel={alt} onSwipe={swipe} onTap={onPageTap ?? toggleChrome} wordHighlight={wordHighlight} pagePreview={pagePreview}
               counterShown={overlayShown || chrome} counterOpacity={overlayOpacity} counter={`${page} / ${total}`}
               counterBottomInset={Math.max(insets.bottom, chrome ? bottomBarHeight : 0)} />
             : <Pressable className="flex-1 items-center justify-center" onPress={toggleChrome} accessibilityLabel={t('action.show_toolbars')}>

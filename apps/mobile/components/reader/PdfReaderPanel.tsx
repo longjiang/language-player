@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   AppState,
@@ -23,7 +23,11 @@ import { useSettingsContext } from '@/contexts/SettingsContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
-import { ocrPdfPage, renderPdfPage, type PdfOutlineNode } from '@/lib/pdf-reader';
+import { canLookupPdfWord, lookupPdfWord, ocrPdfPage, renderPdfPage, type PdfEmbeddedWord, type PdfOutlineNode } from '@/lib/pdf-reader';
+import { DictionaryPopup } from '@/components/dictionary/DictionaryPopup';
+import { suppressReaderTap } from '@/lib/reader-tap-guard';
+import type { PdfViewPoint } from '@/lib/pdf-page-hit';
+import { sentenceContaining } from '@langplayer/utils';
 import {
   consumePdfReRecognize,
   getPdfReRecognizeCount,
@@ -223,6 +227,29 @@ export function PdfReaderPanel({
 
   const { user } = useAuth();
   const focused = useIsFocused();
+  const [wordHit, setWordHit] = useState<(PdfEmbeddedWord & { page: number; uri: string }) | null>(null);
+  const wordLookup = useRef(0);
+  useLayoutEffect(() => {
+    setWordHit(null);
+    return () => { wordLookup.current += 1; };
+  }, [uri, currentPage, original, focused]);
+  const selectedWord = focused && original && wordHit?.uri === uri && wordHit.page === currentPage ? wordHit : null;
+  const handlePageTap = useCallback((point: PdfViewPoint | null) => {
+    if (!focused) return;
+    const request = ++wordLookup.current;
+    if (!point || !canLookupPdfWord()) {
+      onToggleChrome();
+      return;
+    }
+    void lookupPdfWord(uri, currentPage, point).then(hit => {
+      if (request !== wordLookup.current) return;
+      if (hit) setWordHit({ ...hit, page: currentPage, uri });
+      else onToggleChrome();
+    }).catch(() => {
+      if (request === wordLookup.current) onToggleChrome();
+    });
+  }, [currentPage, focused, onToggleChrome, uri]);
+
   useEffect(() => {
     if (offline || original || !focused || !user || !currentPage || converting || !md.trim()) return;
     return schedulePdfNeighbors(sourceId, currentPage, pageCount,
@@ -412,6 +439,7 @@ export function PdfReaderPanel({
           select={openPage}
           chrome={chromeVisible} overlayShown={overlayShown} overlayOpacity={overlayOpacity}
           toggleChrome={onToggleChrome}
+          onPageTap={handlePageTap} wordHighlight={selectedWord?.bounds}
           carousel={chromeVisible ? pageCarousel : null}
           contents={() => setTocOpen(true)}
         />
@@ -505,6 +533,12 @@ export function PdfReaderPanel({
   return (
     <View className="flex-1">
       <View className="min-h-0 flex-1">{body}</View>
+      {selectedWord && (
+        <DictionaryPopup visible word={selectedWord.word}
+          context={sentenceContaining(selectedWord.text, selectedWord.offset, l2Lang.code)}
+          ctx={{ readerKind: 'pdf', textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage) })}` }}
+          onClose={() => { suppressReaderTap(); wordLookup.current += 1; setWordHit(null); }} />
+      )}
       <ViewSwitch overlayShown={overlayShown} overlayOpacity={overlayOpacity} chromeShift={chromeShift} pdf original={original} toggle={toggleOriginal} chromeInset={chromeInset} />
 
       <Modal

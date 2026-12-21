@@ -531,5 +531,25 @@ Place the page/image counter in a non-interactive badge at the lower-right
 of the fitted image, respecting safe areas. Show it with the floating
 actions; when chrome is open, lift it clear of the bottom toolbar as
 specified in SPEC-085. Preserve
-text-view margins, zoom, swipe, and blank taps. Direct PDF word taps remain a
-web-only prototype.
+text-view margins, zoom, swipe, and blank taps. See the iPad follow-up below for
+the first native extension of web Page View word lookup.
+
+
+### iPad Page View word lookup prototype
+
+Extend the web prototype to the existing native iPad viewer using PDFKit
+through the local PdfRender module (ADR-0061). No new PDF library, view, or
+lookup service. Use the displayed bitmap's media box and rotation for tap
+coordinates; account for fit, letterboxing, zoom and pan. A tap on embedded
+text opens the existing mobile dictionary with the tapped word and the
+surrounding PDF sentence, attributed to the source page. Highlight the word
+on the page while the popup is open. Blank taps still toggle toolbars;
+preserve pinch, swipe and double-tap zoom. Discard results for an old tap,
+page, reader mode, or closed reader.
+
+Scanned pages, stale development builds, and Android retain the existing
+Page View and Show clean text fallback. Direct word taps never start OCR or
+upload the page. The popup may use its existing on-demand sentence
+translation; native page-wide translation/caching and Android lookup are
+follow-ups. Verify on iPad 10 at fit and zoom and on a rotated or cropped
+fixture; exercise margins, swipes and scans and check for stale results.

@@ -31,6 +31,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { fittedPdfImage, normalizedPdfTap, type PdfViewPoint, type PdfViewRect } from '@/lib/pdf-page-hit';
 
 /** Zoom bounds — web parity (`Math.min(4, Math.max(1, …))`). */
 const MIN_SCALE = 1;
@@ -58,7 +59,8 @@ export interface ZoomableImageProps {
   /** Extra sizing/layout for the clipping box (usually `flex: 1`). */
   style?: ViewStyle;
   onSwipe?: (direction: number) => void;
-  onTap?: () => void;
+  onTap?: (point: PdfViewPoint | null) => void;
+  wordHighlight?: PdfViewRect;
   pagePreview?: ReaderPagePreview;
   counter?: string;
   counterShown?: boolean;
@@ -66,7 +68,7 @@ export interface ZoomableImageProps {
   counterBottomInset?: number;
 }
 
-export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, pagePreview, counter, counterShown = true, counterOpacity, counterBottomInset = 0 }: ZoomableImageProps) {
+export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, wordHighlight, pagePreview, counter, counterShown = true, counterOpacity, counterBottomInset = 0 }: ZoomableImageProps) {
   // Transform driven by Animated values, never React state: a pinch or drag
   // writes straight to the native view without a re-render per frame.
   const scale = useRef(new Animated.Value(MIN_SCALE)).current;
@@ -92,13 +94,9 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
   const containerRef = useRef({ width: 0, height: 0 });
   /** Intrinsic image size from `onLoad` (0 until known). */
   const naturalRef = useRef({ width: 0, height: 0 });
-  const [counterInsets, setCounterInsets] = useState({ right: 8, bottom: 8 });
-  const updateCounterInsets = useCallback(() => {
-    const { width: cw, height: ch } = containerRef.current;
-    const { width: iw, height: ih } = naturalRef.current;
-    if (!(iw > 0 && ih > 0 && cw > 0 && ch > 0)) return;
-    const fit = Math.min(cw / iw, ch / ih);
-    setCounterInsets({ right: (cw - iw * fit) / 2 + 8, bottom: (ch - ih * fit) / 2 + 8 });
+  const [imageFit, setImageFit] = useState<PdfViewRect | null>(null);
+  const updateImageFit = useCallback(() => {
+    setImageFit(fittedPdfImage(containerRef.current, naturalRef.current));
   }, []);
 
   // Pan is only enabled while zoomed in. This flips at gesture boundaries
@@ -226,6 +224,7 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
   // new image unzoomed and centred, before the new image paints.
   useLayoutEffect(() => {
     naturalRef.current = { width: 0, height: 0 };
+    setImageFit(null);
     resetTransform();
   }, [uri, resetTransform]);
 
@@ -236,27 +235,27 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
       const prev = containerRef.current;
       if (prev.width === width && prev.height === height) return;
       containerRef.current = { width, height };
-      updateCounterInsets();
+      updateImageFit();
       // Rotation/resize can leave a panned image outside the new bounds.
       const clamped = clampTranslation(scaleRef.current, translateRef.current.x, translateRef.current.y);
       if (clamped.x !== translateRef.current.x || clamped.y !== translateRef.current.y) {
         applyTransform(scaleRef.current, clamped.x, clamped.y);
       }
     },
-    [updateCounterInsets, applyTransform, clampTranslation],
+    [updateImageFit, applyTransform, clampTranslation],
   );
 
   const handleImageLoad = useCallback(
     (event: ImageLoadEvent) => {
       const { width, height } = event.nativeEvent.source;
       naturalRef.current = { width, height };
-      updateCounterInsets();
+      updateImageFit();
       // The bounds are tighter than the container-based fallback; re-clamp in
       // case a zoom/pan happened before the image reported its size.
       const clamped = clampTranslation(scaleRef.current, translateRef.current.x, translateRef.current.y);
       applyTransform(scaleRef.current, clamped.x, clamped.y);
     },
-    [updateCounterInsets, applyTransform, clampTranslation],
+    [updateImageFit, applyTransform, clampTranslation],
   );
 
   /** Tap: 1× → 2×, or back to 1× centred when already zoomed (web parity). */
@@ -397,7 +396,12 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
     const doubleTap = Gesture.Tap().numberOfTaps(2).runOnJS(true)
       .onEnd((_, ok) => { if (ok) handleTap(); });
     const singleTap = Gesture.Tap().maxDistance(TAP_MAX_DISTANCE).runOnJS(true)
-      .onEnd((_, ok) => { if (ok) onTap(); });
+      .onEnd((event, ok) => {
+        if (!ok) return;
+        const frame = containerRef.current;
+        const fit = fittedPdfImage(frame, naturalRef.current);
+        onTap(fit ? normalizedPdfTap(event, frame, fit, scaleRef.current, translateRef.current) : null);
+      });
     return Gesture.Exclusive(Gesture.Simultaneous(pinch, pan, swipe), doubleTap, singleTap);
   }, [pan, pinch, tap, zoomed, handleTap, onSwipe, onTap, pagePreview, pageSlide, resetPageSlide]);
 
@@ -436,13 +440,20 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
               accessibilityRole="image"
               accessibilityLabel={accessibilityLabel}
             />
+            {imageFit && wordHighlight && (
+              <View pointerEvents="none" className="absolute border border-primary bg-primary/30"
+                style={{ left: imageFit.x + wordHighlight.x * imageFit.width,
+                  top: imageFit.y + wordHighlight.y * imageFit.height,
+                  width: wordHighlight.width * imageFit.width,
+                  height: wordHighlight.height * imageFit.height }} />
+            )}
           </Animated.View>
         </Animated.View>
         {counter && (
           <Animated.View pointerEvents="none" accessibilityElementsHidden={!counterShown}
             importantForAccessibility={counterShown ? 'auto' : 'no-hide-descendants'}
             className="absolute rounded-md bg-background/30 px-2 py-1"
-            style={{ opacity: counterOpacity, right: counterInsets.right, bottom: Math.max(counterInsets.bottom, counterBottomInset + 8) }}>
+            style={{ opacity: counterOpacity, right: (imageFit?.x ?? 0) + 8, bottom: Math.max((imageFit?.y ?? 0) + 8, counterBottomInset + 8) }}>
             <Text className="text-xs text-foreground tabular-nums">{counter}</Text>
           </Animated.View>
         )}

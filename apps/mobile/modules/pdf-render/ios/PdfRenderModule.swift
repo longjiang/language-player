@@ -40,6 +40,14 @@ public final class PdfRenderModule: Module {
       ]
     }
 
+    /// Embedded text only. Coordinates are normalized to the rendered image (top left).
+    AsyncFunction("wordAtPoint") { (uri: String, page: Int, x: Double, y: Double) throws -> [String: Any]? in
+      guard (0...1).contains(x), (0...1).contains(y), UIDevice.current.userInterfaceIdiom == .pad else { return nil }
+      let doc = try self.document(for: uri)
+      guard page >= 0, page < doc.pageCount, let pdfPage = doc.page(at: page) else { return nil }
+      return Self.embeddedWord(on: pdfPage, at: CGPoint(x: x, y: y))
+    }
+
     /// Render one page (0-based) to a JPEG/PNG file in the temporary directory.
     AsyncFunction("render") { (uri: String, page: Int, options: [String: Any]?) throws -> [String: Any] in
       let started = Date()
@@ -61,7 +69,7 @@ public final class PdfRenderModule: Module {
         return cached
       }
 
-      let bounds = pdfPage.bounds(for: .mediaBox)
+      let bounds = Self.drawingBounds(for: pdfPage)
       let longest = max(bounds.width, bounds.height)
       guard longest > 0 else {
         throw Exception(name: "ERR_PDF_PAGE", description: "Page \(page) has an empty media box")
@@ -140,6 +148,34 @@ public final class PdfRenderModule: Module {
   }
 
   // MARK: - Helpers
+
+  /// PDFPage.draw applies the media-box transform itself; fit the resulting raster.
+  private static func drawingBounds(for page: PDFPage) -> CGRect {
+    page.bounds(for: .mediaBox).applying(page.transform(for: .mediaBox)).standardized
+  }
+
+  private static func embeddedWord(on page: PDFPage, at point: CGPoint) -> [String: Any]? {
+    let bounds = drawingBounds(for: page)
+    guard !bounds.isEmpty, let pageText = page.string, !pageText.isEmpty else { return nil }
+    let transform = page.transform(for: .mediaBox)
+    let drawingPoint = CGPoint(x: bounds.minX + point.x * bounds.width,
+                               y: bounds.maxY - point.y * bounds.height)
+    let pagePoint = drawingPoint.applying(transform.inverted())
+    let index = page.characterIndex(at: pagePoint)
+    guard index >= 0, index < page.numberOfCharacters,
+          index < (pageText as NSString).length,
+          let selection = page.selectionForWord(at: pagePoint),
+          let selected = selection.string else { return nil }
+    let word = selected.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+    let rect = selection.bounds(for: page).applying(transform).standardized.intersection(bounds)
+    guard !word.isEmpty, !rect.isEmpty, rect.contains(drawingPoint) else { return nil }
+    return [
+      "word": word, "text": pageText, "offset": index,
+      "bounds": ["x": (rect.minX - bounds.minX) / bounds.width,
+                 "y": (bounds.maxY - rect.maxY) / bounds.height,
+                 "width": rect.width / bounds.width, "height": rect.height / bounds.height],
+    ]
+  }
 
   private func document(for uri: String) throws -> PDFDocument {
     lock.lock()
