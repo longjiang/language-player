@@ -33,7 +33,7 @@ import { suppressReaderTap } from '@/lib/reader-tap-guard';
 import { ErrorNotice } from '@/components/ui/error-notice';
 import { TOKENIZER_CONFIG, semanticColorsForMobile, type DictionaryEntry } from '@langplayer/shared';
 import { useColorScheme } from 'nativewind';
-import { baseCode, DEFAULT_AI_FOLLOW_UPS, formatPronunciation, popupChoices, popupLemmas, mergePopupEntryGroups, isExactPopupHead } from '@langplayer/utils';
+import { baseCode, DEFAULT_AI_FOLLOW_UPS, formatPronunciation, formatPopupPronunciation, popupChoices, popupLemmas, mergePopupEntryGroups, isExactPopupHead } from '@langplayer/utils';
 import { useRouter } from 'expo-router';
 import { useDictionaryContext } from '@/contexts/DictionaryContext';
 import { useEffectiveOffline } from '@/contexts/SyncStatusContext';
@@ -683,7 +683,7 @@ export function DictionaryPopup({
                         : <Copy size={14} color={ICON_MUTED} />}
                     </Pressable>
                     {surfacePron && (!mergeHeader || searching || !formatPronunciation(active.entry, l2)) ? (
-                      <Text className="text-sm text-muted-foreground font-ipa" lang={glyphLang}>[{surfacePron}]</Text>
+                      <Text className="text-sm text-muted-foreground font-ipa" lang={glyphLang}>{formatPopupPronunciation(surfacePron)}</Text>
                     ) : null}
                   </View>
                   {lemmaForm && !isExactPopupHead(word, lemmaForm, l2) && (

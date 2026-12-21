@@ -273,3 +273,13 @@ describe('rubyReading (SPEC-136 gate)', () => {
     expect(rubyReading({ tokenPronunciation: undefined, surface: '猫', l2Code: 'ja' })).toBeNull();
   });
 });
+
+import { formatPopupPronunciation } from './pronunciation';
+
+describe('formatPopupPronunciation', () => {
+  it('adds brackets to raw text but keeps formatted readings and pitch markers intact', () => {
+    expect(formatPopupPronunciation('alenˈtaɾ')).toBe('[alenˈtaɾ]');
+    expect(formatPopupPronunciation('[alenˈtaɾ]')).toBe('[alenˈtaɾ]');
+    expect(formatPopupPronunciation('[のこりꜜ, nokorí]③')).toBe('[のこりꜜ, nokorí]③');
+  });
+});

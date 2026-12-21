@@ -127,6 +127,12 @@ export function formatPronunciation(
   return null;
 }
 
+/** Header readings can already be bracketed by the dictionary formatter. */
+export function formatPopupPronunciation(reading: string): string {
+  const trimmed = reading.trim();
+  return trimmed.startsWith('[') && trimmed.includes(']') ? trimmed : '[' + trimmed + ']';
+}
+
 // ── Raw readings (ruby) ──────────────────────────────────────────
 
 /** Hiragana / katakana / prolonged sound mark — a Japanese kana reading. */

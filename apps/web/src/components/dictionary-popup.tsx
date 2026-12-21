@@ -15,7 +15,7 @@ import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { useSavedWordsContext } from '@/providers/saved-words-provider';
 import { removeCardFromStorage } from '@/hooks/use-srs';
 import { baseCode, languageName } from '@/lib/language-data';
-import { DEFAULT_AI_FOLLOW_UPS, formatPronunciation, popupChoices, popupLemmas, mergePopupEntryGroups, isExactPopupHead, isLatinPhonetic } from '@langplayer/utils';
+import { DEFAULT_AI_FOLLOW_UPS, formatPronunciation, formatPopupPronunciation, popupChoices, popupLemmas, mergePopupEntryGroups, isExactPopupHead, isLatinPhonetic } from '@langplayer/utils';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log, logwarn } from '@/lib/logger';
 import { suppressReaderTap } from '@/lib/reader-tap-guard';
@@ -556,7 +556,7 @@ export function DictionaryPopup({
                 inherits the L1 UI family and its combining marks misplace. */}
             {surfacePron && (!mergeHeader || searching || !formatPronunciation(active.entry, l2Code)) && (
               <span className={`ml-2 text-sm text-muted-foreground ${isLatinPhonetic(surfacePron) ? 'font-ipa' : 'font-ipa-tail'}`} lang={glyphLang} dir="ltr">
-                [{surfacePron}]
+                {formatPopupPronunciation(surfacePron)}
               </span>
             )}
             {displayedLemmas.some(l => !isExactPopupHead(token.text, l, l2Code)) && (

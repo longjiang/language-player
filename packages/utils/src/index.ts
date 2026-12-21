@@ -48,6 +48,7 @@ export { glyphEms, isWideGlyph } from './glyph-width';
 export {
   cleanPronunciation,
   formatPronunciation,
+  formatPopupPronunciation,
   entryReading,
   entryMatchesSurface,
   savedEntryReading,
