@@ -622,40 +622,37 @@ export function DictionaryPopup({
     setActiveKey('');
   }, [visible, word]);
 
-  // ── Close handler (defined BEFORE the early return) ──
-  // This is a hook (`useCallback`) and MUST appear above the
-  // `if (!visible && !wasVisible) return null;` guard below. When the popup
-  // transitions hidden → shown, the hidden render runs the hooks that precede
-  // this return and then exits; if a hook were declared after it, the shown
-  // render would call one more hook than the previous render and React would
-  // throw "Rendered more hooks than during the previous render".
   const handleClose = useCallback(() => {
     suppressReaderTap();
     onClose();
   }, [onClose]);
 
-  if (!visible && !wasVisible) return null;
-
-  const popupHeight = isMd ? Math.min(screenHeight * 0.75, 640) : screenHeight * 0.75;
-  // pt-4 (16) + header spacing (12) + tablet/phone bottom padding.
-  const FIXED_VERTICAL_SPACE = 28 + (isMd ? 16 : 32);
-  const maxScrollHeight = Math.max(0, popupHeight - headerHeight - FIXED_VERTICAL_SPACE);
-
-  const choices = popupChoices(mergePopupEntryGroups([results, phraseCards]), t);
+  const shouldRender = visible || wasVisible;
+  const choices = shouldRender ? popupChoices(mergePopupEntryGroups([results, phraseCards]), t) : [];
   const active = choices.find(item => item.key === activeKey) ?? choices[0];
+  const activeEntryKey = active?.key;
   const entryStrip = useRef<ScrollView>(null);
   const entryStripViewport = useRef(0);
   const entryStripOffset = useRef(0);
   const entryChipPositions = useRef(new Map<string, { x: number; width: number }>());
   const revealEntryChip = useCallback(() => {
-    const chip = active && entryChipPositions.current.get(active.key);
+    const chip = activeEntryKey && entryChipPositions.current.get(activeEntryKey);
     const width = entryStripViewport.current;
     const offset = entryStripOffset.current;
     if (!chip || width <= 0) return;
     const next = chip.x < offset ? chip.x : Math.max(offset, chip.x + chip.width - width);
     if (next !== offset) entryStrip.current?.scrollTo({ x: next, animated: false });
-  }, [active?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [activeEntryKey]);
   useLayoutEffect(revealEntryChip, [revealEntryChip, choices.length]);
+
+  // The reader keeps this component mounted while hidden. Keep this guard
+  // below every hook so the first word tap runs the same hooks as before it.
+  if (!shouldRender) return null;
+
+  const popupHeight = isMd ? Math.min(screenHeight * 0.75, 640) : screenHeight * 0.75;
+  // pt-4 (16) + header spacing (12) + tablet/phone bottom padding.
+  const FIXED_VERTICAL_SPACE = 28 + (isMd ? 16 : 32);
+  const maxScrollHeight = Math.max(0, popupHeight - headerHeight - FIXED_VERTICAL_SPACE);
   // A lemma's pronunciation can differ from what the learner actually tapped.
   const exact = choices.find(item => isExactPopupHead(word, item.entry.head, l2))?.entry;
   const mergeHeader = !!active && choices.length === 1 && exact === active.entry;
