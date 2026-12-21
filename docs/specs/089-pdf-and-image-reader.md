@@ -572,6 +572,15 @@ when it cannot be located unambiguously. On older versions and image-only
 pages, preserve blank taps, zoom, swipes and Show clean text.
 ### Native prototype verification
 
+- **Context regression, iPad 10 dev build 61:** On the Villalpando PDF’s
+  printed page 20, “La” after “Inglaterra.” used the next sentence and only its
+  opening “La” was highlighted. Tapping “A” in the first paragraph highlighted
+  only that occurrence, not other words containing A. The latter Context still
+  includes the heading from the embedded text; dictionary ranking was unchanged.
+- **Pixel 5a dev build 60 + refreshed Metro:** “La” on the same page showed the
+  right sentence with only the tapped occurrence highlighted. Tapping “A”
+  opened the dictionary without a Context tab, including on retry.
+
 - **iPad 10, development build 58:** verified Page View word lookup and
   surrounding sentence at fit scale and after zooming and panning. A blank
   tap toggled the toolbars, and a swipe turned the page. Separately, synthetic
