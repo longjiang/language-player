@@ -8,6 +8,7 @@ import android.graphics.RectF
 import android.graphics.pdf.PdfRenderer
 import android.graphics.pdf.PdfRendererPreV
 import android.graphics.pdf.content.PdfPageTextContent
+import android.graphics.pdf.models.PageMatchBounds
 import android.graphics.pdf.models.selection.PageSelection
 import android.graphics.pdf.models.selection.SelectionBoundary
 import android.net.Uri
@@ -164,15 +165,39 @@ class PdfRenderModule : Module() {
       }
     }
 
-    Constant("supportsTextRange") {
-      Build.VERSION.SDK_INT >= 35 || (Build.VERSION.SDK_INT >= 31 && SdkExtensions.getExtensionVersion(31) >= 13)
+    Constant("supportsTextRange") { supportsEmbeddedText() }
+
+    Constant("supportsWordMarks") { supportsEmbeddedText() }
+
+    AsyncFunction("markablePageText") { uri: String, page: Int, promise: Promise ->
+      worker.execute {
+        try {
+          promise.resolve(withTextPage(uri, page) { _, _, _, contents, _ ->
+            pageText(contents)
+          })
+        } catch (error: Exception) {
+          reject(promise, error)
+        }
+      }
+    }
+
+    AsyncFunction("textSpanBounds") { uri: String, page: Int, spans: List<Map<String, Int>>, promise: Promise ->
+      worker.execute {
+        try {
+          promise.resolve(withTextPage(uri, page) { width, height, select, contents, search ->
+            resolveSavedSpans(width, height, pageText(contents), spans, select, search)
+          } ?: emptyList<Map<String, Double>>())
+        } catch (error: Exception) {
+          reject(promise, error)
+        }
+      }
     }
 
     AsyncFunction("rangeAtPoints") { uri: String, page: Int, x1: Double, y1: Double, x2: Double, y2: Double, promise: Promise ->
       worker.execute {
         try {
           val result = if (listOf(x1, y1, x2, y2).any { it !in 0.0..1.0 }) null else
-            withTextPage(uri, page) { width, height, select, contents ->
+            withTextPage(uri, page) { width, height, select, contents, _ ->
               resolveRange(width, height, x1, y1, x2, y2, select, contents)
             }
           promise.resolve(result)
@@ -186,7 +211,7 @@ class PdfRenderModule : Module() {
     AsyncFunction("wordAtPoint") { uri: String, page: Int, x: Double, y: Double, promise: Promise ->
       worker.execute {
         try {
-          val hit = if (x !in 0.0..1.0 || y !in 0.0..1.0) null else withTextPage(uri, page) { width, height, select, contents ->
+          val hit = if (x !in 0.0..1.0 || y !in 0.0..1.0) null else withTextPage(uri, page) { width, height, select, contents, _ ->
             resolveWord(width, height, x, y, select, contents)
           }
           promise.resolve(hit)
@@ -236,16 +261,23 @@ class PdfRenderModule : Module() {
     }
   }
 
-  private fun withTextPage(
+  private fun supportsEmbeddedText(): Boolean =
+    Build.VERSION.SDK_INT >= 35 ||
+      (Build.VERSION.SDK_INT >= 31 && SdkExtensions.getExtensionVersion(31) >= 13)
+
+  private fun <T> withTextPage(
     uri: String,
     page: Int,
-    resolve: (Int, Int, (SelectionBoundary, SelectionBoundary) -> PageSelection?, () -> List<PdfPageTextContent>) -> Map<String, Any>?,
-  ): Map<String, Any>? = when {
+    resolve: (
+      Int, Int, (SelectionBoundary, SelectionBoundary) -> PageSelection?,
+      () -> List<PdfPageTextContent>, (String) -> List<PageMatchBounds>,
+    ) -> T?,
+  ): T? = when {
     page < 0 -> null
     Build.VERSION.SDK_INT >= 35 -> {
       val renderer = openDocument(uri).renderer
       if (page >= renderer.pageCount) null else renderer.openPage(page).use { pdf ->
-        resolve(pdf.width, pdf.height, pdf::selectContent, pdf::getTextContents)
+        resolve(pdf.width, pdf.height, pdf::selectContent, pdf::getTextContents, pdf::searchText)
       }
     }
     Build.VERSION.SDK_INT >= 31 && SdkExtensions.getExtensionVersion(31) >= 13 -> {
@@ -259,10 +291,54 @@ class PdfRenderModule : Module() {
         }
       }) as PdfRendererPreV
       if (page >= renderer.pageCount) null else renderer.openPage(page).use { pdf ->
-        resolve(pdf.width, pdf.height, pdf::selectContent, pdf::getTextContents)
+        resolve(pdf.width, pdf.height, pdf::selectContent, pdf::getTextContents, pdf::searchText)
       }
     }
     else -> null
+  }
+
+  private fun pageText(contents: () -> List<PdfPageTextContent>): String =
+    contents().joinToString("\n") { it.text }
+
+  private fun resolveSavedSpans(
+    width: Int,
+    height: Int,
+    text: String,
+    spans: List<Map<String, Int>>,
+    select: (SelectionBoundary, SelectionBoundary) -> PageSelection?,
+    search: (String) -> List<PageMatchBounds>,
+  ): List<Map<String, Double>> {
+    if (width <= 0 || height <= 0 || text.isBlank()) return emptyList()
+    val whitespace = Regex("[\\s\\p{Z}]+")
+    fun collapse(value: String): String = value.replace(whitespace, " ").trim()
+    val searchCache = mutableMapOf<String, List<PageMatchBounds>>()
+    return spans.flatMap { span ->
+      val start = span["start"] ?: return@flatMap emptyList()
+      val stop = span["end"] ?: return@flatMap emptyList()
+      if (start < 0 || stop <= start || stop > text.length) return@flatMap emptyList()
+      val expected = collapse(text.substring(start, stop))
+      if (expected.isEmpty()) return@flatMap emptyList()
+      val selection = runCatching { select(SelectionBoundary(start), SelectionBoundary(stop)) }.getOrNull()
+      val selected = selection?.selectedTextContents.orEmpty()
+      val exact = selection?.start?.index == start && (
+        collapse(selected.joinToString("") { it.text }) == expected ||
+          collapse(selected.joinToString(" ") { it.text }) == expected
+        )
+      val rectangles = (if (exact) selected.flatMap { it.bounds } else emptyList())
+        .ifEmpty {
+          // Search may return substrings or different occurrences. Only accept
+          // the occurrence already matched as a whole token/range in the page text.
+          searchCache.getOrPut(expected) { runCatching { search(expected) }.getOrDefault(emptyList()) }
+            .firstOrNull { it.textStartIndex == start }?.bounds.orEmpty()
+        }
+      rectangles.mapNotNull { rectangle ->
+        val box = RectF(rectangle)
+        if (!box.intersect(0f, 0f, width.toFloat(), height.toFloat()) || box.isEmpty) null else mapOf(
+          "x" to box.left.toDouble() / width, "y" to box.top.toDouble() / height,
+          "width" to box.width().toDouble() / width, "height" to box.height().toDouble() / height,
+        )
+      }
+    }.distinct()
   }
 
   private fun resolveRange(

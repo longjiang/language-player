@@ -536,8 +536,12 @@ and track fit, pan and zoom without affecting PDF gestures or modifying the
 file. Compute marks locally from the current page and saved forms; do not
 run OCR, upload page images, or add lookup/translation requests. Scanned
 pages and native builds without word geometry keep the current behavior.
-Web uses its existing PDF.js word map. The iPad prototype uses verified PDFKit
-span geometry. Android is unchanged until verified range geometry is available.
+Web uses its existing PDF.js word map. The iPad uses verified PDFKit span
+geometry. On Android 15+ or Android 12–14 with S Extensions 13+, the reader
+uses the platform PDF renderer's text selection or indexed search geometry.
+Only paint verified saved-word and phrase occurrences. If the renderer
+cannot locate a span reliably, omit that mark rather than guessing.
+Android devices without these APIs continue to show the page without marks.
 
 Verified the marks in Brave and on the physical iPad 10 (development build 64
 with the current Metro bundle), without changing the saved-word list. On
