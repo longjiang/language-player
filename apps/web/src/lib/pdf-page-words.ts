@@ -164,6 +164,29 @@ export function pdfSavedWordBounds(map: PdfPageWordMap, forms: ReadonlySet<strin
   return pdfSavedMatches(map, forms).bounds;
 }
 
+export type PdfGlossLabel = { text: string; bounds: PdfWordBounds };
+
+export function pdfSavedGlossTargets(map: PdfPageWordMap, matches: ReturnType<typeof pdfSavedMatches>) {
+  const marked = new Set(matches.bounds);
+  const covered = new Set<PdfPageWord>();
+  const labels: PdfGlossLabel[] = [];
+  for (const { first, last } of matches.phrases) {
+    if (covered.has(first)) continue;
+    const words = map.words.filter(word => word.offset >= first.offset && word.offset <= last.offset);
+    for (const word of words) covered.add(word);
+    const firstLine = words.filter(word => Math.abs(word.bounds.y - first.bounds.y) < first.bounds.height / 2);
+    const maxX = Math.max(...firstLine.map(word => word.bounds.x + word.bounds.width));
+    labels.push({
+      text: map.text.slice(first.offset, last.offset + last.text.length).replace(/\s+/gu, ' '),
+      bounds: { ...first.bounds, width: maxX - first.bounds.x },
+    });
+  }
+  for (const word of map.words) {
+    if (marked.has(word.bounds) && !covered.has(word)) labels.push({ text: word.text, bounds: word.bounds });
+  }
+  return labels.sort((a, b) => a.bounds.y - b.bounds.y || a.bounds.x - b.bounds.x).slice(0, 10);
+}
+
 export function pdfSavedPhraseForWord(
   map: PdfPageWordMap, phrases: ReturnType<typeof pdfSavedMatches>['phrases'], word: PdfPageWord, locale: string,
 ) {

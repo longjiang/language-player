@@ -1,5 +1,7 @@
 'use client';
 
+import type { PdfGlossLabel } from '@/lib/pdf-page-words';
+
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { readerPageDrag, readerPageFlick, readerSwipe, type ReaderPagePreview } from '@langplayer/shared';
 
@@ -22,7 +24,7 @@ export interface ZoomableImageHandle {
   turn: (step: -1 | 1) => boolean;
 }
 
-export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap, selectedWord, selectedRange, savedWordBounds, beginImageSelection, clearImageSelection, fitFrame = false, counter, counterShown = true, counterBottomInset = 0, ref }: {
+export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap, selectedWord, selectedRange, savedWordBounds, savedGlosses, beginImageSelection, clearImageSelection, fitFrame = false, counter, counterShown = true, counterBottomInset = 0, ref }: {
   src: string;
   alt: string;
   onSwipe?: (direction: number) => void;
@@ -31,6 +33,7 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
   selectedWord?: PdfWordBounds;
   selectedRange?: readonly PdfWordBounds[];
   savedWordBounds?: readonly PdfWordBounds[];
+  savedGlosses?: readonly PdfGlossLabel[];
   beginImageSelection?: BeginImageSelection;
   clearImageSelection?: () => void;
   fitFrame?: boolean;
@@ -321,6 +324,14 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
           <svg aria-hidden="true" className="pointer-events-none absolute inset-0 size-full"
             viewBox={'0 0 ' + aspect + ' 1'} preserveAspectRatio="xMidYMid meet"
             style={{ transform: `translate(${view.offset.x}px, ${view.offset.y}px) scale(${view.scale})` }}>
+            {savedGlosses?.map(({ bounds: b, text }, i) => {
+              const size = b.height * 0.56;
+              const inset = Math.min(aspect / 2, size * (text.length * 0.28 + 0.5));
+              const x = Math.max(inset, Math.min(aspect - inset, (b.x + b.width / 2) * aspect));
+              if (b.y <= size) return null;
+              return <text key={'gloss-' + i} data-pdf-quick-gloss="" x={x} y={b.y}
+                fontSize={size} fontWeight={700} textAnchor="middle" fillOpacity={0.45} className="fill-primary">{text}</text>;
+            })}
             {savedWordBounds.map((b, i) => {
               const height = b.height * 0.15;
               return <rect key={'saved-' + i} data-pdf-saved-mark=""

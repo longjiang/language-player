@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pdfSavedMatches, pdfSavedPhraseForWord, buildPdfPageWordMap, fittedPdfPageRect, pdfSavedWordBounds, pdfSelectionEnd, pdfWordAt, pdfWordRange, type PdfTextRun } from './pdf-page-words';
+import { pdfSavedGlossTargets, pdfSavedMatches, pdfSavedPhraseForWord, buildPdfPageWordMap, fittedPdfPageRect, pdfSavedWordBounds, pdfSelectionEnd, pdfWordAt, pdfWordRange, type PdfTextRun } from './pdf-page-words';
 
 const run = (text: string, x: number, y: number, endOfLine = false): PdfTextRun => ({
   text, endOfLine, measure: value => value.length,
@@ -98,4 +98,14 @@ it('resolves both ends of a saved PDF phrase to its exact repeated occurrence', 
     expect(range?.offset).toBe(14);
     expect(range?.focus).toEqual({ start: 14, end: 26 });
   }
+});
+
+it('places one quick gloss per saved phrase, instead of duplicating its component words', () => {
+  const text = 'por lo tanto, fondo';
+  const words = [...text.matchAll(/\w+/g)].map((m, i) => ({
+    text: m[0], offset: m.index, bounds: { x: i * 0.15, y: 0.3, width: 0.1, height: 0.03 },
+  }));
+  const map = { text, words };
+  expect(pdfSavedGlossTargets(map, pdfSavedMatches(map, new Set(['por lo tanto', 'tanto', 'fondo'])))
+    .map(label => label.text)).toEqual(['por lo tanto', 'fondo']);
 });

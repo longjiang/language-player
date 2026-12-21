@@ -1,5 +1,10 @@
 'use client';
 
+import { firstGloss, type DictionaryEntry } from '@langplayer/shared';
+import { pickSavedEntry } from '@langplayer/utils';
+import { getCachedEntryById, getL1CachedEntry } from '@/lib/dictionary-cache';
+import { PYTHON_API_URL } from '@/lib/api-url';
+
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { TextRecognitionFailure, type RecognitionFailure } from '@/components/reader/text-recognition-failure';
 import { useNetworkOnline } from '@/hooks/use-network-online';
@@ -16,7 +21,7 @@ import { SelectionTooltip } from '@/components/selection-tooltip';
 import { createPortal } from 'react-dom';
 import { useSpeech } from '@/hooks/use-speech';
 import { copyText } from '@/lib/clipboard';
-import { pdfSavedMatches, pdfSavedPhraseForWord, pdfSelectionEnd, pdfWordAt, pdfWordRange, type PdfPageWord, type PdfPageWordMap, type PdfWordBounds } from '@/lib/pdf-page-words';
+import { pdfSavedGlossTargets, pdfSavedMatches, pdfSavedPhraseForWord, pdfSelectionEnd, pdfWordAt, pdfWordRange, type PdfGlossLabel, type PdfPageWord, type PdfPageWordMap, type PdfWordBounds } from '@/lib/pdf-page-words';
 import { pdfPageTranslations, pdfTranslatedSentence, pdfTextViewSentence } from '@/lib/pdf-page-translation';
 import type { BeginImageSelection, ResolveImageTap } from '@/components/reader/zoomable-image';
 import { lookupPage, renderPdfPage, readPdfPageWords, pdfPageToMarkdown, type PdfOutlineItem } from '@/lib/pdf-book';
@@ -190,6 +195,46 @@ export function PdfReaderPanel({
   const activeWordMap = renderedPage === currentPage && wordLayer?.data === data && wordLayer.page === currentPage ? wordLayer.map : null;
   const savedForms = getSavedFormIndex(savedWords[l2.code]).savedFormSet;
   const savedMatches = useMemo(() => activeWordMap ? pdfSavedMatches(activeWordMap, savedForms) : null, [activeWordMap, savedForms]);
+  const glossTargets = useMemo(() => tokenizedText.quickGloss && activeWordMap && savedMatches
+    ? pdfSavedGlossTargets(activeWordMap, savedMatches) : [], [activeWordMap, savedMatches, tokenizedText.quickGloss]);
+  const savedRecordByForm = getSavedFormIndex(savedWords[l2.code]).savedRecordByForm;
+  const [glossResult, setGlossResult] = useState<{ targets: typeof glossTargets; labels: PdfGlossLabel[] }>();
+  useEffect(() => {
+    if (!glossTargets.length) return;
+    const controller = new AbortController();
+    const byForm = new Map(Array.from(savedRecordByForm, ([form, record]) =>
+      [form.trim().replace(/\s+/gu, ' '), record] as const));
+    const pending = new Map<string, Promise<string | null>>();
+    const resolve = (id: string, text: string) => {
+      const cached = getL1CachedEntry(l2.code, l1.code, id)
+        ?? (l1.code === 'en' ? getCachedEntryById(l2.code, id) : undefined);
+      if (cached?.definitions.length) return Promise.resolve(firstGloss(cached.definitions));
+      if (!online) return Promise.resolve(null);
+      const existing = pending.get(id);
+      if (existing) return existing;
+      const request = fetch(`${PYTHON_API_URL}/dictionary/lookup`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, l2: l2.code, l1: l1.code }), signal: controller.signal,
+      }).then(async response => {
+        if (!response.ok) return null;
+        const { results } = await response.json() as { results?: DictionaryEntry[] };
+        const entry = pickSavedEntry(results ?? [], id, l2.code);
+        return entry ? firstGloss(entry.definitions) : null;
+      }).catch(() => null);
+      pending.set(id, request);
+      return request;
+    };
+    void Promise.all(glossTargets.map(async target => {
+      const record = byForm.get(target.text.toLowerCase());
+      if (!record) return null;
+      const value = await resolve(record.id, target.text);
+      return value ? { ...target, text: value.length > 34 ? value.slice(0, 33) + '…' : value } : null;
+    })).then(results => {
+      if (!controller.signal.aborted) setGlossResult({ targets: glossTargets, labels: results.filter(label => label !== null) });
+    });
+    return () => { controller.abort(); };
+  }, [glossTargets, l1.code, l2.code, online, savedRecordByForm]);
+  const savedGlosses = glossResult?.targets === glossTargets ? glossResult.labels : undefined;
   const resolveImageTap: ResolveImageTap = ({ x, y }, rect) => {
     const map = activeWordMap;
     if (!map) return;
@@ -639,7 +684,7 @@ export function PdfReaderPanel({
           resolveImageTap={resolveImageTap}
           selectedWord={selectedWord ? selectedWord.word.bounds : undefined}
           selectedRange={activeRange?.rangeBounds ?? selectedWord?.rangeBounds}
-          savedWordBounds={savedMatches?.bounds}
+          savedWordBounds={savedMatches?.bounds} savedGlosses={savedGlosses}
           beginImageSelection={activeWordMap?.words.length ? beginImageSelection : undefined}
           clearImageSelection={clearRange}
           chrome={chromeVisible} overlayShown={overlayShown}

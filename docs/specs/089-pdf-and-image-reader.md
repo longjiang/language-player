@@ -554,6 +554,19 @@ On a physical Pixel 5a (Android 14, S Extensions 23, development build 65),
 the marks were verified on consecutive PDF pages and stayed beneath the
 same saved words while zooming and panning. The saved-word list was unchanged.
 
+### PDF Page View quick-gloss prototype (web)
+
+When Show Quick Gloss is on, draw a short saved-entry gloss above an
+underlined word or the first line of an underlined phrase on the active page.
+Place the gloss baseline at the top of the word box (0% vertical offset).
+Use the dictionary in the interface language, preferring the exact saved
+entry; leave the mark alone if no matching gloss is available. Limit the
+prototype to ten visible-page occurrences, use cached dictionary results
+when possible, and do not fetch anything when the setting is off. Glosses
+use bold text in the underline’s primary color at 45% opacity with no outline and follow
+page zoom and pan without intercepting taps or selection. Native
+Page View is unchanged by this prototype.
+
 ### Page View multiword selection
 
 Select whole words from the embedded PDF text on the current page, in PDF

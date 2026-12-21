@@ -1,5 +1,7 @@
 'use client';
 
+import type { PdfGlossLabel } from '@/lib/pdf-page-words';
+
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReaderPagePreview } from '@langplayer/shared';
 import { AlignLeft, ChevronLeft, ChevronRight, File, ImageIcon, List } from 'lucide-react';
@@ -40,13 +42,14 @@ interface OriginalProps {
   selectedWord?: PdfWordBounds;
   selectedRange?: readonly PdfWordBounds[];
   savedWordBounds?: readonly PdfWordBounds[];
+  savedGlosses?: readonly PdfGlossLabel[];
   beginImageSelection?: BeginImageSelection;
   clearImageSelection?: () => void;
 }
 
 export function OriginalView({
   src, alt, page, total, select, chrome, overlayShown, failed, carousel, contents,
-  keyboardPaging = false, pagePreview, resolveImageTap, selectedWord, selectedRange, savedWordBounds, beginImageSelection, clearImageSelection,
+  keyboardPaging = false, pagePreview, resolveImageTap, selectedWord, selectedRange, savedWordBounds, savedGlosses, beginImageSelection, clearImageSelection,
 }: OriginalProps) {
   const t = useT();
   const zoomable = useRef<ZoomableImageHandle>(null);
@@ -94,7 +97,7 @@ export function OriginalView({
       <div className="min-h-0 flex-1">
         {failed ? <p className="text-center text-destructive">{t('error.something_went_wrong')}</p>
           : src ? <ZoomableImage ref={zoomable} key={pagePreview ? page : src} src={src} alt={alt} onSwipe={swipe} pagePreview={pagePreview} resolveImageTap={resolveImageTap} selectedWord={selectedWord}
-              selectedRange={selectedRange} savedWordBounds={savedWordBounds} beginImageSelection={beginImageSelection} clearImageSelection={clearImageSelection}
+              selectedRange={selectedRange} savedWordBounds={savedWordBounds} savedGlosses={savedGlosses} beginImageSelection={beginImageSelection} clearImageSelection={clearImageSelection}
               fitFrame counterShown={overlayShown || chrome} counter={`${page} / ${total}`}
               counterBottomInset={chrome ? bottomBarHeight : 0} />
             : <div role="status" className="grid h-full place-items-center px-4 text-center text-sm text-muted-foreground">
