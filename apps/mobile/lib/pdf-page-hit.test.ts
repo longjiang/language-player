@@ -69,11 +69,13 @@ describe('iPad PDF Quick Gloss layout', () => {
   it('uses the word box for font size and baseline and stays centered above it', () => {
     const label = pdfQuickGlossLayout(box, fit, 8)!;
     expect(label.fontSize).toBeCloseTo(11.2);
-    expect(label.baseline).toBeCloseTo(353.6);
+    expect(label.baseline).toBeCloseTo(350);
     expect(label.left + label.width / 2).toBeCloseTo(120);
-    const tall = pdfQuickGlossLayout({ ...box, height: box.height * 2 }, fit, 8)!;
+    const moved = pdfQuickGlossLayout(box, fit, 8, -18)!;
+    const tall = pdfQuickGlossLayout({ ...box, height: box.height * 2 }, fit, 8, -18)!;
     expect(tall.fontSize).toBeCloseTo(label.fontSize * 2);
-    expect(tall.baseline - 350).toBeCloseTo((label.baseline - 350) * 2);
+    expect(moved.baseline).toBeCloseTo(346.4);
+    expect(tall.baseline - 350).toBeCloseTo((moved.baseline - 350) * 2);
   });
   it('skips the top edge and keeps the label within the side of the page', () => {
     expect(pdfQuickGlossLayout({ ...box, y: 0 }, fit, 8)).toBeUndefined();

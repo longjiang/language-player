@@ -2083,7 +2083,7 @@
         "off": "オフ",
         "offline_mode_desc": "すべてのネットワークリクエストをブロックします。ダウンロード済みの辞書とトークナイザーは引き続き使用できます。",
         "phonetics": "発音表記",
-        "pdf_gloss_offset": "注釈の位置調整",
+        "pdf_gloss_offset": "クイックグロスの位置調整",
         "pdf_gloss_definition": "意味",
         "pdf_gloss_phonetic": "発音ガイド",
         "pdf_offset_higher": "上へ",

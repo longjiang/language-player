@@ -2083,7 +2083,7 @@
         "off": "ปิด",
         "offline_mode_desc": "บล็อกคำขอเครือข่ายทั้งหมด พจนานุกรมและตัวแยกคำที่ดาวน์โหลดแล้วยังใช้งานได้",
         "phonetics": "สัทอักษร",
-        "pdf_gloss_offset": "ระยะเลื่อนคำอธิบาย",
+        "pdf_gloss_offset": "ระยะเลื่อนคำอธิบายด่วน",
         "pdf_gloss_definition": "คำจำกัดความ",
         "pdf_gloss_phonetic": "คำอ่าน",
         "pdf_offset_higher": "สูงขึ้น",

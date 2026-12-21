@@ -2083,7 +2083,7 @@
         "off": "Выкл.",
         "offline_mode_desc": "Блокирует все сетевые запросы. Скачанные словари и токенизаторы продолжают работать.",
         "phonetics": "Фонетика",
-        "pdf_gloss_offset": "Смещение глоссы",
+        "pdf_gloss_offset": "Смещение быстрой глоссы",
         "pdf_gloss_definition": "Определение",
         "pdf_gloss_phonetic": "Подсказка произношения",
         "pdf_offset_higher": "Выше",

@@ -2083,7 +2083,7 @@
         "off": "끄기",
         "offline_mode_desc": "모든 네트워크 요청을 차단합니다. 다운로드한 사전과 토크나이저는 계속 작동합니다.",
         "phonetics": "발음",
-        "pdf_gloss_offset": "주석 위치 조정",
+        "pdf_gloss_offset": "빠른 주석 위치 조정",
         "pdf_gloss_definition": "뜻",
         "pdf_gloss_phonetic": "발음 안내",
         "pdf_offset_higher": "위로",

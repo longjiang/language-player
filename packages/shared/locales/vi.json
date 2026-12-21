@@ -2083,7 +2083,7 @@
         "off": "Tắt",
         "offline_mode_desc": "Chặn mọi yêu cầu mạng. Từ điển và bộ tách từ đã tải xuống vẫn hoạt động.",
         "phonetics": "Phiên âm",
-        "pdf_gloss_offset": "Độ lệch chú giải",
+        "pdf_gloss_offset": "Độ lệch chú giải nhanh",
         "pdf_gloss_definition": "Định nghĩa",
         "pdf_gloss_phonetic": "Hướng dẫn phát âm",
         "pdf_offset_higher": "Cao hơn",

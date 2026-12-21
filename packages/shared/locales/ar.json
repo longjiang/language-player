@@ -2083,7 +2083,7 @@
         "off": "إيقاف",
         "offline_mode_desc": "يحظر جميع طلبات الشبكة. لا تزال القواميس وأدوات التقسيم التي تم تنزيلها تعمل.",
         "phonetics": "الصوتيات",
-        "pdf_gloss_offset": "إزاحة الشرح",
+        "pdf_gloss_offset": "إزاحة الشرح السريع",
         "pdf_gloss_definition": "تعريف",
         "pdf_gloss_phonetic": "دليل النطق",
         "pdf_offset_higher": "أعلى",

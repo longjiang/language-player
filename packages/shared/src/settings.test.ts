@@ -217,10 +217,11 @@ describe('legacy per-L2 seed', () => {
 
 
 describe('PDF Page View overlay offsets', () => {
-  it('scales signed offsets with the word height and preserves existing defaults', () => {
+  it('places both default offsets at zero and scales explicit changes', () => {
     const offsets = normalizePdfOverlayOffsets();
-    expect(pdfUnderlineTop(20, 10, offsets.underline)).toBeCloseTo(30.7);
-    expect(pdfGlossBaseline(20, 10, offsets.gloss)).toBeCloseTo(21.8);
+    expect(offsets).toEqual({ underline: 0, gloss: 0 });
+    expect(pdfUnderlineTop(20, 10, offsets.underline)).toBe(30);
+    expect(pdfGlossBaseline(20, 10, offsets.gloss)).toBe(20);
     expect(pdfGlossBaseline(40, 20, -10)).toBe(38);
     expect(pdfUnderlineTop(40, 20, -10)).toBe(58);
   });

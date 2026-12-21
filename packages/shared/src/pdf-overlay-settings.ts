@@ -10,7 +10,7 @@ export interface PdfOverlayOffsets {
 }
 
 export const PDF_OVERLAY_OFFSET_RANGE = { min: -50, max: 50 } as const;
-export const PDF_OVERLAY_DEFAULTS: Readonly<PdfOverlayOffsets> = { underline: 7, gloss: 18 };
+export const PDF_OVERLAY_DEFAULTS: Readonly<PdfOverlayOffsets> = { underline: 0, gloss: 0 };
 
 export function normalizePdfOverlayOffsets(value?: Partial<PdfOverlayOffsets> | null): PdfOverlayOffsets {
   const { min, max } = PDF_OVERLAY_OFFSET_RANGE;

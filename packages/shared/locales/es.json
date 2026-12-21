@@ -2083,7 +2083,7 @@
         "off": "Apagado",
         "offline_mode_desc": "Bloquea todas las solicitudes de red. Los diccionarios y tokenizadores descargados siguen funcionando.",
         "phonetics": "Fonética",
-        "pdf_gloss_offset": "Desplazamiento de la glosa",
+        "pdf_gloss_offset": "Desplazamiento de la glosa rápida",
         "pdf_gloss_definition": "Definición",
         "pdf_gloss_phonetic": "Guía fonética",
         "pdf_offset_higher": "Más arriba",

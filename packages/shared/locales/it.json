@@ -2083,7 +2083,7 @@
         "off": "Spento",
         "offline_mode_desc": "Blocca tutte le richieste di rete. I dizionari e i tokenizer scaricati continuano a funzionare.",
         "phonetics": "Fonetica",
-        "pdf_gloss_offset": "Spostamento della glossa",
+        "pdf_gloss_offset": "Spostamento della glossa rapida",
         "pdf_gloss_definition": "Definizione",
         "pdf_gloss_phonetic": "Guida fonetica",
         "pdf_offset_higher": "Più in alto",

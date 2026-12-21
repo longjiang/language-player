@@ -526,8 +526,8 @@ The persistent reader action row follows the header animation and changes Show t
 On the visible PDF page, mark matches for the active language's saved word
 forms with a thin, rounded, semi-transparent primary-color underline at the
 bottom of each matching word. Use 15% of the embedded word bounds' height for
-the mark's thickness and 7% for the gap from the bottom of the word
-bounds to the top of the mark. Both scale with page zoom.
+the mark's thickness. By default, its top sits at the bottom of the word
+bounds with no gap. The mark and its adjustable offset scale with page zoom.
 Keep roughly 45% opacity, separate from the solid text and existing
 translucent tap or selection fills. Match verified
 whole embedded words (including saved inflected forms), and saved phrases
@@ -563,16 +563,16 @@ choose Phonetic guide or Definition and set the gloss offset. The PDF
 underline slider sits just below that section and stays visible when Quick
 Gloss is off. Values are percentages of the printed word box height;
 negative values move the overlay lower and positive values move it higher. The
-underline offset starts at the bottom of the box (default 7% below it) and
-the gloss baseline starts at the top (default 18% below it). Both apply only to the
+underline offset starts at the bottom of the box and the Quick Gloss Offset
+starts at the top. Both default to 0%, with no extra displacement. Both apply only to the
 original PDF page on platforms that support these overlays.
 
 ### PDF Page View quick-gloss prototype (web, iPad, and supported Android)
 
 When Show Quick Gloss is on, draw a short saved-entry gloss above an
 underlined word or the first line of an underlined phrase on the active page.
-The font size is 56% of the word-box height. By default, place the gloss baseline 18% of
-the word height below the top of that box.
+The font size is 56% of the word-box height. By default, place the gloss
+baseline at the top of that box.
 By default, use the exact saved entry’s reading for Chinese and Japanese: Mandarin and
 Literary Chinese show pinyin, Cantonese shows Jyutping, and Japanese shows
 hiragana only when the printed form contains kanji. Unavailable readings

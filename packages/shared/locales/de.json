@@ -2083,7 +2083,7 @@
         "off": "Aus",
         "offline_mode_desc": "Blockiert alle Netzwerkanfragen. Heruntergeladene Wörterbücher und Tokenizer funktionieren weiterhin.",
         "phonetics": "Phonetik",
-        "pdf_gloss_offset": "Glossarversatz",
+        "pdf_gloss_offset": "Versatz der Schnellglosse",
         "pdf_gloss_definition": "Definition",
         "pdf_gloss_phonetic": "Aussprachehilfe",
         "pdf_offset_higher": "Höher",

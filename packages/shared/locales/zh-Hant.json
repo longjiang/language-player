@@ -2047,7 +2047,7 @@
         "off": "關閉",
         "offline_mode_desc": "封鎖所有網路請求。已下載的辭典和分詞器仍可使用。",
         "phonetics": "注音",
-        "pdf_gloss_offset": "註解位移",
+        "pdf_gloss_offset": "快速註解位移",
         "pdf_gloss_definition": "釋義",
         "pdf_gloss_phonetic": "注音",
         "pdf_offset_higher": "向上",

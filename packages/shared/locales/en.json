@@ -2131,7 +2131,7 @@
         "off": "Off",
         "offline_mode_desc": "Blocks all network requests. Downloaded dictionaries and tokenizers still work.",
         "phonetics": "Phonetics",
-        "pdf_gloss_offset": "Gloss Offset",
+        "pdf_gloss_offset": "Quick Gloss Offset",
         "pdf_gloss_definition": "Definition",
         "pdf_gloss_phonetic": "Phonetic Guide",
         "pdf_offset_higher": "Higher",

@@ -38,6 +38,12 @@ describe('PDF overlay display settings', () => {
     expect(screen.queryByText('setting.pdf_quick_gloss')).toBeNull();
   });
 
+  it('shows true zero offsets for new preferences', () => {
+    state.current!.tokenizedText.quickGloss = true;
+    render(<DisplaySettings />);
+    expect(screen.getAllByText('0%')).toHaveLength(2);
+  });
+
   it('persists mode and the signed overlay offsets per language without changing other settings', () => {
     state.current!.tokenizedText.quickGloss = true;
     state.current!.l2.zh!.display.pdfOverlay = { underline: 7, gloss: -15, mode: 'phonetic' };
