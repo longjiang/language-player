@@ -555,7 +555,7 @@ export function PdfReaderPanel({
           onClose={() => setWordSelection(null)}
         />
       )}
-      {!chromeVisible && (original || !ocrFailure || !!converted) && <ViewSwitch pdf original={original} toggle={toggleOriginal} chromeInset={chromeInset} />}
+      {(original || !ocrFailure || !!converted) && <ViewSwitch chromeVisible={chromeVisible} pdf original={original} toggle={toggleOriginal} chromeInset={chromeInset} />}
       {!original && !converting && ocrFailure && converted && (
         <TextRecognitionFailure compact reader="pdf" reason={online ? ocrFailure : 'offline'}
           onRetry={() => void openPage(currentPage, { fresh: true })} onShowOriginal={toggleOriginal} />

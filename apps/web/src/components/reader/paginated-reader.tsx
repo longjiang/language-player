@@ -898,7 +898,7 @@ export function PaginatedReader({
           cover them and toggling the chrome never moves them. */}
       {immersive && (
         <>
-          {topOverlay && (
+          {topOverlay && !chromeVisible && (
             <div
               className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center px-4"
               style={{ paddingTop: immersiveReserve ? immersiveReserve.top - 20 : 10 }}

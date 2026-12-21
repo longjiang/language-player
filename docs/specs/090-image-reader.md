@@ -1090,3 +1090,5 @@ A tap toggles toolbars. Show the source number, previous/next and jump
 controls. PDFs retain Show pages and Contents. Omit translation and the OCR
 menu. Browsing originals saves the selected source and defers new recognition
 until Show text. Use the existing renderers (ADR-0061).
+
+The persistent reader action row follows the header animation and changes Show toolbars to Hide toolbars when expanded, per the latest SPEC-085 revision. This supersedes older chrome-only positioning described above.

@@ -61,7 +61,7 @@ const BOTTOM_BAR_HEIGHT = 41;
 /** Top reserved strip: header + 8 clearance + 16 title line + 8 breathing
  *  room (SPEC-085 §6.2) — the dropped-down header never obscures the muted
  *  chapter title (title line top = HEADER_HEIGHT + 12). */
-const TOP_CHROME_RESERVE = HEADER_HEIGHT + 32; // 89
+const TOP_CHROME_RESERVE = HEADER_HEIGHT + 55;
 /** Bottom reserved strip: bar + 8 clearance + 16 counter line + 8 breathing
  *  room (SPEC-085 §6.2) — the bottom bar never covers the muted page counter
  *  (counter line bottom = BOTTOM_BAR_HEIGHT + 8 above the screen bottom). */
@@ -849,9 +849,10 @@ export default function EpubPage() {
           {/* Top chrome: the app header (logo, cloud, search…) — hidden by
               default, glides down when the chrome is shown. */}
           <div
-            className={`absolute inset-x-0 top-0 z-30 transition-transform duration-300 ${
+            className={`absolute inset-x-0 top-0 z-30 transition-transform duration-300 motion-reduce:transition-none ${
               chromeVisible ? 'translate-y-0' : '-translate-y-full'
             }`}
+            inert={!chromeVisible}
             style={{ pointerEvents: chromeVisible ? 'auto' : 'none' }}
           >
             <ReaderChromeProvider immersed={false}>
@@ -859,56 +860,45 @@ export default function EpubPage() {
             </ReaderChromeProvider>
           </div>
 
-          {/* Chromeless controls: when the chrome is hidden, two standard
-              shadcn buttons sit top right, vertically centred on the site top
-              bar's middle (top = (HEADER_HEIGHT − 36) / 2 = 10.5 for a 36px
-              h-9 button → center y = 28.5 = 57 / 2) — "show toolbars" reveals
-              the chrome and "close" leaves the reader. Text labels show on
-              portrait iPads and wider (≥768px); below that they collapse to
-              icons. The close button's right edge lines up with the per-block
-              action-menu trigger (⋮) in the text below (SPEC-085 §17.2
-              horizontal geometry). Chrome-visible mode deliberately has NO
-              close button (the escape hatches are the chromeless close and the
-              nav menu). */}
-          {!chromeVisible && (
-            <div
-              className="absolute z-40 flex items-center gap-2"
-              style={{ top: (HEADER_HEIGHT - 36) / 2, right: closeRightMargin }}
+          {/* Reader actions move with the header and remain available in either state. */}
+          <div
+            className="absolute z-40 flex items-center gap-2 transition-transform duration-300 motion-reduce:transition-none"
+            style={{ top: (HEADER_HEIGHT - 36) / 2, right: closeRightMargin, transform: chromeVisible ? 'translateY(57px)' : undefined }}
+          >
+            {canJumpBack && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleBack}
+                aria-label={t('action.back_to_page', { n: currentPage })}
+                title={t('action.back_to_page', { n: currentPage })}
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">{t('action.back_to_page', { n: currentPage })}</span>
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={toggleChrome}
+              aria-expanded={chromeVisible}
+              aria-label={t(chromeVisible ? 'action.hide_toolbars' : 'action.show_toolbars')}
+              title={t(chromeVisible ? 'action.hide_toolbars' : 'action.show_toolbars')}
             >
-              {canJumpBack && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleBack}
-                  aria-label={t('action.back_to_page', { n: currentPage })}
-                  title={t('action.back_to_page', { n: currentPage })}
-                >
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                  <span className="hidden md:inline">{t('action.back_to_page', { n: currentPage })}</span>
-                </Button>
-              )}
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={toggleChrome}
-                aria-label={t('action.show_toolbars')}
-                title={t('action.show_toolbars')}
-              >
-                <PanelTopOpen className="h-3.5 w-3.5" />
-                <span className="hidden md:inline">{t('action.show_toolbars')}</span>
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleCloseReader}
-                aria-label={t('action.close')}
-                title={t('action.close')}
-              >
-                <X className="h-3.5 w-3.5" />
-                <span className="hidden md:inline">{t('action.close')}</span>
-              </Button>
-            </div>
-          )}
+              <PanelTopOpen className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">{t(chromeVisible ? 'action.hide_toolbars' : 'action.show_toolbars')}</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleCloseReader}
+              aria-label={t('action.close')}
+              title={t('action.close')}
+            >
+              <X className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">{t('action.close')}</span>
+            </Button>
+          </div>
 
           {/* The reader — top/bottom strips are reserved for the chrome and
               the muted chapter title / page count, so toggling the chrome

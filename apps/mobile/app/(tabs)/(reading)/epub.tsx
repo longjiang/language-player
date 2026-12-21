@@ -131,7 +131,7 @@ export default function EpubReaderScreen() {
   /** Top strip reserved for the app-header chrome + the muted chapter title:
    *  header (insets.top + 57) + 8 clearance + 16 title line + 8 breathing
    *  room (SPEC-085 §6.2) — the dropped-down header never obscures content. */
-  const TOP_CHROME_RESERVE = insets.top + 89;
+  const TOP_CHROME_RESERVE = insets.top + 112;
   /** Bottom strip reserved for the pagination-bar chrome + the muted page
    *  count: bar (27 + insets.bottom) + 8 clearance + 16 counter line + 8
    *  breathing room (SPEC-085 §6.2) — the bottom bar never covers the counter. */
@@ -689,6 +689,7 @@ export default function EpubReaderScreen() {
       useNativeDriver: true,
     }).start();
   }, [chromeVisible, topChromeTranslateY]);
+  const chromeActionShift = topChromeTranslateY.interpolate({ inputRange: [-160, 0], outputRange: [0, 57] });
 
   // Blank-space tap in the reader toggles the immersive chrome. Quitting a
   // dialog must never toggle it: the tap that dismissed the dialog can land
@@ -859,6 +860,7 @@ export default function EpubReaderScreen() {
             onPageChange={(page) => { void epub.savePdfPage(page); }}
             chromeVisible={chromeVisible}
             chromeInset={closeRightMargin}
+            chromeShift={chromeActionShift}
             onToggleChrome={toggleChrome}
             immersiveReserve={{ top: TOP_CHROME_RESERVE, bottom: BOTTOM_CHROME_RESERVE }}
           />
@@ -939,6 +941,8 @@ export default function EpubReaderScreen() {
           default, slides down when the chrome is shown. */}
       <Animated.View
         pointerEvents={chromeVisible ? 'auto' : 'none'}
+          accessibilityElementsHidden={!chromeVisible}
+          importantForAccessibility={chromeVisible ? 'auto' : 'no-hide-descendants'}
         className="absolute inset-x-0 top-0 z-30"
         style={{ transform: [{ translateY: topChromeTranslateY }] }}
       >
@@ -947,54 +951,45 @@ export default function EpubReaderScreen() {
         </ReaderChromeProvider>
       </Animated.View>
 
-      {/* Chromeless controls: when the chrome is hidden, two standard shadcn
-          buttons sit top right, centred in the header below the status bar.
-          "show toolbars" reveals the
-          chrome and "close" leaves the reader. Text labels show on portrait
-          iPads and wider (>=768px); below that they collapse to icons. The
-          close button's right edge lines up with the per-block action-menu
-          trigger (⋮) in the text below (SPEC-085 §17.2 horizontal geometry).
-          Chrome-visible mode deliberately has NO close button (the escape
-          hatches are the chromeless close and the back stack). */}
-      {!chromeVisible && (
-        <View
-          className="absolute z-40 flex-row items-center gap-2"
-          style={{ top: insets.top + (57 - 36) / 2, right: closeRightMargin }}
+      {/* Reader actions move with the header and remain available in either state. */}
+      <Animated.View
+        className="absolute z-40 flex-row items-center gap-2"
+        style={{ top: insets.top + (57 - 36) / 2, right: closeRightMargin, transform: [{ translateY: chromeActionShift }] }}
+      >
+        {canJumpBack && (
+          <Button
+            onPress={handleJumpBack}
+            variant="outline"
+            size="sm"
+            accessibilityRole="button"
+            accessibilityLabel={t('action.back_to_page', { n: currentPage })}
+          >
+            <ArrowLeft size={14} color={ICON_MUTED} />
+            {isMd && <Text className={buttonTextClass('outline')}>{t('action.back_to_page', { n: currentPage })}</Text>}
+          </Button>
+        )}
+        <Button
+          onPress={toggleChrome}
+          variant="outline"
+          size="sm"
+          accessibilityRole="button"
+          accessibilityState={{ expanded: chromeVisible }}
+            accessibilityLabel={t(chromeVisible ? 'action.hide_toolbars' : 'action.show_toolbars')}
         >
-          {canJumpBack && (
-            <Button
-              onPress={handleJumpBack}
-              variant="outline"
-              size="sm"
-              accessibilityRole="button"
-              accessibilityLabel={t('action.back_to_page', { n: currentPage })}
-            >
-              <ArrowLeft size={14} color={ICON_MUTED} />
-              {isMd && <Text className={buttonTextClass('outline')}>{t('action.back_to_page', { n: currentPage })}</Text>}
-            </Button>
-          )}
-          <Button
-            onPress={toggleChrome}
-            variant="outline"
-            size="sm"
-            accessibilityRole="button"
-            accessibilityLabel={t('action.show_toolbars')}
-          >
-            <PanelTopOpen size={14} color={ICON_MUTED} />
-            {isMd && <Text className={buttonTextClass('outline')}>{t('action.show_toolbars')}</Text>}
-          </Button>
-          <Button
-            onPress={handleCloseReader}
-            variant="outline"
-            size="sm"
-            accessibilityRole="button"
-            accessibilityLabel={t('action.close')}
-          >
-            <X size={14} color={ICON_MUTED} />
-            {isMd && <Text className={buttonTextClass('outline')}>{t('action.close')}</Text>}
-          </Button>
-        </View>
-      )}
+          <PanelTopOpen size={14} color={ICON_MUTED} />
+          {isMd && <Text className={buttonTextClass('outline')}>{t(chromeVisible ? 'action.hide_toolbars' : 'action.show_toolbars')}</Text>}
+        </Button>
+        <Button
+          onPress={handleCloseReader}
+          variant="outline"
+          size="sm"
+          accessibilityRole="button"
+          accessibilityLabel={t('action.close')}
+        >
+          <X size={14} color={ICON_MUTED} />
+          {isMd && <Text className={buttonTextClass('outline')}>{t('action.close')}</Text>}
+        </Button>
+      </Animated.View>
 
       {/* ── TOC modal (replaces the sidebar) ── */}
       {epub.toc.length > 0 && (

@@ -363,6 +363,7 @@ export default function ImageReaderScreen() {
       useNativeDriver: true,
     }).start();
   }, [chromeVisible, topChromeTranslateY]);
+  const chromeActionShift = topChromeTranslateY.interpolate({ inputRange: [-160, 0], outputRange: [0, 57] });
   /** Non-offline shelf diagnostic, e.g. `HTTP 413 — file_too_large · uploading
    *  the bytes`. Recognizer failures do not use this notice. */
   const [syncDetail, setSyncDetail] = useState<string | null>(null);
@@ -2088,7 +2089,7 @@ export default function ImageReaderScreen() {
                 }
                 onPageTextChange={setCurrentPageText}
                 immersive
-                immersiveReserve={{ top: insets.top + 89, bottom: 59 + insets.bottom }}
+                immersiveReserve={{ top: insets.top + 112, bottom: 59 + insets.bottom }}
                 chromeVisible={chromeVisible}
                 onToggleChrome={toggleChrome}
                 topOverlay={(
@@ -2236,6 +2237,8 @@ export default function ImageReaderScreen() {
         <>
           <Animated.View
             pointerEvents={chromeVisible ? 'auto' : 'none'}
+          accessibilityElementsHidden={!chromeVisible}
+          importantForAccessibility={chromeVisible ? 'auto' : 'no-hide-descendants'}
             className="absolute inset-x-0 top-0 z-30"
             style={{ transform: [{ translateY: topChromeTranslateY }] }}
           >
@@ -2243,34 +2246,33 @@ export default function ImageReaderScreen() {
               <Header />
             </ReaderChromeProvider>
           </Animated.View>
-          {!chromeVisible && <ViewSwitch original={original} toggle={() => setOriginal(v => !v)} chromeInset={chromeRightMargin} />}
-          {!chromeVisible && (
-            <View
-              className="absolute z-40 flex-row items-center gap-2"
-              style={{ top: insets.top + (57 - 36) / 2, right: chromeRightMargin }}
+          <ViewSwitch chromeShift={chromeActionShift} original={original} toggle={() => setOriginal(v => !v)} chromeInset={chromeRightMargin} />
+          <Animated.View
+            className="absolute z-40 flex-row items-center gap-2"
+            style={{ top: insets.top + (57 - 36) / 2, right: chromeRightMargin, transform: [{ translateY: chromeActionShift }] }}
+          >
+            <Button
+              onPress={toggleChrome}
+              variant="outline"
+              size="sm"
+              accessibilityRole="button"
+              accessibilityState={{ expanded: chromeVisible }}
+            accessibilityLabel={t(chromeVisible ? 'action.hide_toolbars' : 'action.show_toolbars')}
             >
-              <Button
-                onPress={toggleChrome}
-                variant="outline"
-                size="sm"
-                accessibilityRole="button"
-                accessibilityLabel={t('action.show_toolbars')}
-              >
-                <PanelTopOpen size={14} color={ICON_MUTED} />
-                {isMd && <Text className={buttonTextClass('outline')}>{t('action.show_toolbars')}</Text>}
-              </Button>
-              <Button
-                onPress={closeReader}
-                variant="outline"
-                size="sm"
-                accessibilityRole="button"
-                accessibilityLabel={t('action.close')}
-              >
-                <X size={14} color={ICON_MUTED} />
-                {isMd && <Text className={buttonTextClass('outline')}>{t('action.close')}</Text>}
-              </Button>
-            </View>
-          )}
+              <PanelTopOpen size={14} color={ICON_MUTED} />
+              {isMd && <Text className={buttonTextClass('outline')}>{t(chromeVisible ? 'action.hide_toolbars' : 'action.show_toolbars')}</Text>}
+            </Button>
+            <Button
+              onPress={closeReader}
+              variant="outline"
+              size="sm"
+              accessibilityRole="button"
+              accessibilityLabel={t('action.close')}
+            >
+              <X size={14} color={ICON_MUTED} />
+              {isMd && <Text className={buttonTextClass('outline')}>{t('action.close')}</Text>}
+            </Button>
+          </Animated.View>
         </>
       )}
     </View>

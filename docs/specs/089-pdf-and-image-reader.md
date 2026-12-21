@@ -518,3 +518,5 @@ Extract positions only for the active page. If a page is scanned or text
 positioning is unavailable, keep the existing Page View gestures and Show
 text fallback. Do not perform OCR or send a page image for a lookup. Native
 iPad and Android are intentionally out of scope for the first prototype.
+
+The persistent reader action row follows the header animation and changes Show toolbars to Hide toolbars when expanded, per the latest SPEC-085 revision. This supersedes older chrome-only positioning described above.

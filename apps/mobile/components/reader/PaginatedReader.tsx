@@ -955,7 +955,7 @@ export function PaginatedReader({
           cover them and toggling the chrome never moves them. */}
       {immersive && (
         <>
-          {topOverlay && (
+          {topOverlay && !chromeVisible && (
             <View
               pointerEvents="none"
               className="absolute inset-x-0 top-0 z-10 items-center px-4"

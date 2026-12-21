@@ -30,7 +30,7 @@ const MAX_HISTORY = 50;
 const MAX_RECENT_SEARCHES = 10;
 const RECENT_SEARCHES_KEY_PREFIX = 'lp:web-reader:recent-searches:v1:';
 const HEADER_HEIGHT = 57;
-const TOP_CHROME_RESERVE = HEADER_HEIGHT + 32;
+const TOP_CHROME_RESERVE = HEADER_HEIGHT + 55;
 const BOTTOM_CHROME_RESERVE = 41 + 32;
 const EMPTY_HISTORY: VisitedSite[] = [];
 
@@ -707,9 +707,10 @@ export default function WebReaderPage() {
       <>
         <div className="relative flex h-screen w-full flex-col overflow-hidden">
           <div
-            className={`absolute inset-x-0 top-0 z-30 transition-transform duration-300 ${
+            className={`absolute inset-x-0 top-0 z-30 transition-transform duration-300 motion-reduce:transition-none ${
               chromeVisible ? 'translate-y-0' : '-translate-y-full'
             }`}
+            inert={!chromeVisible}
             style={{ pointerEvents: chromeVisible ? 'auto' : 'none' }}
           >
             <ReaderChromeProvider immersed={false}>
@@ -717,35 +718,34 @@ export default function WebReaderPage() {
             </ReaderChromeProvider>
           </div>
 
-          {!chromeVisible && (
-            <div
-              className="absolute z-40 flex items-center gap-2"
-              style={{ top: (HEADER_HEIGHT - 36) / 2, right: closeRightMargin }}
+          <div
+            className="absolute z-40 flex items-center gap-2 transition-transform duration-300 motion-reduce:transition-none"
+            style={{ top: (HEADER_HEIGHT - 36) / 2, right: closeRightMargin, transform: chromeVisible ? 'translateY(57px)' : undefined }}
+          >
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={toggleChrome}
+              aria-expanded={chromeVisible}
+              aria-label={t(chromeVisible ? 'action.hide_toolbars' : 'action.show_toolbars')}
+              title={t(chromeVisible ? 'action.hide_toolbars' : 'action.show_toolbars')}
             >
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={toggleChrome}
-                aria-label={t('action.show_toolbars')}
-                title={t('action.show_toolbars')}
-              >
-                <PanelTopOpen className="h-3.5 w-3.5" />
-                <span className="hidden md:inline">{t('action.show_toolbars')}</span>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleCloseReader}
-                aria-label={t('action.close')}
-                title={t('action.close')}
-              >
-                <X className="h-3.5 w-3.5" />
-                <span className="hidden md:inline">{t('action.close')}</span>
-              </Button>
-            </div>
-          )}
+              <PanelTopOpen className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">{t(chromeVisible ? 'action.hide_toolbars' : 'action.show_toolbars')}</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleCloseReader}
+              aria-label={t('action.close')}
+              title={t('action.close')}
+            >
+              <X className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">{t('action.close')}</span>
+            </Button>
+          </div>
 
           {loading && !text && (
             <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">

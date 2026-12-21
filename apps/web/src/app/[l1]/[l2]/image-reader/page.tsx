@@ -68,7 +68,7 @@ const browserOffline = () => navigator.onLine === false;
 
 /** Immersive chrome geometry (SPEC-085 §6.2), same as the EPUB page. */
 const HEADER_HEIGHT = 57;
-const TOP_CHROME_RESERVE = HEADER_HEIGHT + 32;
+const TOP_CHROME_RESERVE = HEADER_HEIGHT + 55;
 const BOTTOM_CHROME_RESERVE = 41 + 32;
 
 /** One loaded image and its vision-OCR result (lazy, per selection). */
@@ -1927,43 +1927,43 @@ export default function ImageReaderPage() {
       {readerActive && (
         <>
           <div
-            className={`absolute inset-x-0 top-0 z-30 transition-transform duration-300 ${
+            className={`absolute inset-x-0 top-0 z-30 transition-transform duration-300 motion-reduce:transition-none ${
               chromeVisible ? 'translate-y-0' : '-translate-y-full'
             }`}
+            inert={!chromeVisible}
             style={{ pointerEvents: chromeVisible ? 'auto' : 'none' }}
           >
             <ReaderChromeProvider immersed={false}>
               <Header />
             </ReaderChromeProvider>
           </div>
-          {!chromeVisible && (original || !current?.error) && <ViewSwitch original={original} toggle={() => setOriginal(v => !v)} chromeInset={closeRightMargin} />}
-          {!chromeVisible && (
-            <div
-              className="absolute z-40 flex items-center gap-2"
-              style={{ top: (HEADER_HEIGHT - 36) / 2, right: closeRightMargin }}
+          {(original || !current?.error) && <ViewSwitch chromeVisible={chromeVisible} original={original} toggle={() => setOriginal(v => !v)} chromeInset={closeRightMargin} />}
+          <div
+            className="absolute z-40 flex items-center gap-2 transition-transform duration-300 motion-reduce:transition-none"
+            style={{ top: (HEADER_HEIGHT - 36) / 2, right: closeRightMargin, transform: chromeVisible ? 'translateY(57px)' : undefined }}
+          >
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={toggleChrome}
+              aria-expanded={chromeVisible}
+              aria-label={t(chromeVisible ? 'action.hide_toolbars' : 'action.show_toolbars')}
+              title={t(chromeVisible ? 'action.hide_toolbars' : 'action.show_toolbars')}
             >
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={toggleChrome}
-                aria-label={t('action.show_toolbars')}
-                title={t('action.show_toolbars')}
-              >
-                <PanelTopOpen className="h-3.5 w-3.5" />
-                <span className="hidden md:inline">{t('action.show_toolbars')}</span>
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={closeReader}
-                aria-label={t('action.close')}
-                title={t('action.close')}
-              >
-                <X className="h-3.5 w-3.5" />
-                <span className="hidden md:inline">{t('action.close')}</span>
-              </Button>
-            </div>
-          )}
+              <PanelTopOpen className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">{t(chromeVisible ? 'action.hide_toolbars' : 'action.show_toolbars')}</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={closeReader}
+              aria-label={t('action.close')}
+              title={t('action.close')}
+            >
+              <X className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">{t('action.close')}</span>
+            </Button>
+          </div>
         </>
       )}
 

@@ -253,6 +253,7 @@ export default function WebReaderScreen() {
       useNativeDriver: true,
     }).start();
   }, [chromeVisible, topChromeTranslateY]);
+  const chromeActionShift = topChromeTranslateY.interpolate({ inputRange: [-160, 0], outputRange: [0, 57] });
   const toggleChrome = useCallback(() => {
     if (isReaderTapSuppressed()) return;
     setChromeVisible(v => !v);
@@ -623,7 +624,7 @@ export default function WebReaderScreen() {
               ctx={{ readerKind: 'web', textTitle: title || t('title.web_reader') }}
               t={t}
               immersive
-              immersiveReserve={{ top: insets.top + 89, bottom: 59 + insets.bottom }}
+              immersiveReserve={{ top: insets.top + 112, bottom: 59 + insets.bottom }}
               chromeVisible={chromeVisible}
               onToggleChrome={toggleChrome}
               topOverlay={(
@@ -647,6 +648,8 @@ export default function WebReaderScreen() {
 
         <Animated.View
           pointerEvents={chromeVisible ? 'auto' : 'none'}
+          accessibilityElementsHidden={!chromeVisible}
+          importantForAccessibility={chromeVisible ? 'auto' : 'no-hide-descendants'}
           className="absolute inset-x-0 top-0 z-30"
           style={{ transform: [{ translateY: topChromeTranslateY }] }}
         >
@@ -655,33 +658,32 @@ export default function WebReaderScreen() {
           </ReaderChromeProvider>
         </Animated.View>
 
-        {!chromeVisible && (
-          <View
-            className="absolute z-40 flex-row items-center gap-2"
-            style={{ top: insets.top + (57 - 36) / 2, right: closeRightMargin }}
+        <Animated.View
+          className="absolute z-40 flex-row items-center gap-2"
+          style={{ top: insets.top + (57 - 36) / 2, right: closeRightMargin, transform: [{ translateY: chromeActionShift }] }}
+        >
+          <Button
+            onPress={toggleChrome}
+            variant="outline"
+            size="sm"
+            accessibilityRole="button"
+            accessibilityState={{ expanded: chromeVisible }}
+            accessibilityLabel={t(chromeVisible ? 'action.hide_toolbars' : 'action.show_toolbars')}
           >
-            <Button
-              onPress={toggleChrome}
-              variant="outline"
-              size="sm"
-              accessibilityRole="button"
-              accessibilityLabel={t('action.show_toolbars')}
-            >
-              <PanelTopOpen size={14} color={ICON_MUTED} />
-              {isMd && <Text className={buttonTextClass('outline')}>{t('action.show_toolbars')}</Text>}
-            </Button>
-            <Button
-              onPress={handleHome}
-              variant="outline"
-              size="sm"
-              accessibilityRole="button"
-              accessibilityLabel={t('action.close')}
-            >
-              <X size={14} color={ICON_MUTED} />
-              {isMd && <Text className={buttonTextClass('outline')}>{t('action.close')}</Text>}
-            </Button>
-          </View>
-        )}
+            <PanelTopOpen size={14} color={ICON_MUTED} />
+            {isMd && <Text className={buttonTextClass('outline')}>{t(chromeVisible ? 'action.hide_toolbars' : 'action.show_toolbars')}</Text>}
+          </Button>
+          <Button
+            onPress={handleHome}
+            variant="outline"
+            size="sm"
+            accessibilityRole="button"
+            accessibilityLabel={t('action.close')}
+          >
+            <X size={14} color={ICON_MUTED} />
+            {isMd && <Text className={buttonTextClass('outline')}>{t('action.close')}</Text>}
+          </Button>
+        </Animated.View>
 
         {imageAction && (
           <Modal

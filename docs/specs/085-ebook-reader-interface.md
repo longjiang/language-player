@@ -694,3 +694,22 @@ On both platforms, PDF and image text views move Refresh into More as
 **Recognize text again**, retaining the existing limits. PDF **Contents**
 opens the outline, falling back to a numbered page list including on Android.
 This supersedes the earlier separate Refresh button and omitted empty TOC.
+
+
+## Reader action row follows the toolbars (2026-12-21)
+
+This revision supersedes earlier rules that show the action buttons only with
+the toolbars hidden. In immersive EPUB, PDF, image and web readers, keep Close
+and the Show toolbars / Hide toolbars toggle visible in both states. Keep the
+labeled Show text / Show page / Show image switch on the left when supported,
+and the temporary Back to page action with the actions on the right.
+
+With toolbars hidden, retain the current top position. When the header slides
+in, move the entire action row down by the header height with the same
+animation, so it sits just below the header, not over it. Keep the fixed
+reading-area reservation large enough that the buttons do not cover the text
+or repaginate it when toggled. Show the muted title in the chrome-off state;
+the action row takes its space while the chrome is on. Keep the page counter
+and bottom toolbar behavior unchanged. Preserve the content-edge alignment,
+phone labels for Show text, and blank-space taps. Word taps, selection,
+swipe, zoom, and interactive controls must not toggle the toolbars.

@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import type { ReaderPagePreview } from '@langplayer/shared';
 import { Pressable } from '@/components/ui/pressable';
-import { View, Text, TextInput, ActivityIndicator, Platform, useWindowDimensions } from 'react-native';
+import { Animated, View, Text, TextInput, ActivityIndicator, Platform, useWindowDimensions } from 'react-native';
 import { AlignLeft, Check, ChevronLeft, ChevronRight, File, ImageIcon, LayoutGrid, List } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, buttonTextClass } from '@/components/ui/button';
@@ -11,8 +11,8 @@ import { useT } from '@/hooks/use-t';
 import { ZoomableImage } from './ZoomableImage';
 import { KeyboardHeightSpacer } from '@/components/ui/keyboard-height-spacer';
 
-export function ViewSwitch({ original, pdf, toggle, chromeInset }: {
-  original: boolean; pdf?: boolean; toggle: () => void; chromeInset: number;
+export function ViewSwitch({ original, pdf, toggle, chromeInset, chromeShift }: {
+  original: boolean; pdf?: boolean; toggle: () => void; chromeInset: number; chromeShift: Animated.AnimatedInterpolation<number>;
 }) {
   const t = useT();
   const { width } = useWindowDimensions();
@@ -20,12 +20,12 @@ export function ViewSwitch({ original, pdf, toggle, chromeInset }: {
   const label = t(original ? 'action.show_text' : pdf ? 'action.show_page' : 'action.show_image');
   const Icon = original ? AlignLeft : pdf ? File : ImageIcon;
   return (
-    <View className="absolute z-40" style={{ top: insets.top + 10.5, left: chromeInset, maxWidth: Math.max(0, width - chromeInset * 2 - 96) }}>
+    <Animated.View className="absolute z-40" style={{ top: insets.top + 10.5, left: chromeInset, transform: [{ translateY: chromeShift }], maxWidth: Math.max(0, width - chromeInset * 2 - 96) }}>
       <Button variant="outline" size="sm" onPress={toggle} accessibilityRole="button" accessibilityLabel={label}>
         <Icon size={14} color={ICON_MUTED} />
         <Text numberOfLines={2} className={buttonTextClass('outline') + ' shrink leading-tight'}>{label}</Text>
       </Button>
-    </View>
+    </Animated.View>
   );
 }
 
