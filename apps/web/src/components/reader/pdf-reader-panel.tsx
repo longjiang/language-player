@@ -9,7 +9,10 @@ import { useSettingsContext } from '@/providers/settings-provider';
 import { PaginatedReader, type BlockRenderCtx, type ReaderPageItem } from '@/components/reader/paginated-reader';
 import { parseMarkdown, type ReaderBlock, type TextBlock } from '@/lib/parse-markdown';
 import { getAuthTokens } from '@/lib/auth-tokens';
-import { lookupPage, renderPdfPage, pdfPageToMarkdown, type PdfOutlineItem } from '@/lib/pdf-book';
+import { DictionaryPopup } from '@/components/dictionary-popup';
+import { pdfWordAt, type PdfPageWord, type PdfPageWordMap, type PdfWordBounds } from '@/lib/pdf-page-words';
+import type { ResolveImageTap } from '@/components/reader/zoomable-image';
+import { lookupPage, renderPdfPage, readPdfPageWords, pdfPageToMarkdown, type PdfOutlineItem } from '@/lib/pdf-book';
 import {
   consumePdfReRecognize,
   getPdfReRecognizeCount,
@@ -143,6 +146,35 @@ export function PdfReaderPanel({
   const previewPage = original ? currentPage : null;
   const [previewFailed, setPreviewFailed] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [renderedPage, setRenderedPage] = useState<number | null>(null);
+  const [wordLayer, setWordLayer] = useState<{ data: ArrayBuffer; page: number; map: PdfPageWordMap } | null>(null);
+  const [wordSelection, setWordSelection] = useState<{ page: number; word: PdfPageWord & { sentence: string }; anchor: PdfWordBounds } | null>(null);
+  const selectedWord = original && wordSelection?.page === currentPage ? wordSelection : null;
+  const locale = l2.code;
+  useEffect(() => {
+    setWordSelection(null);
+    if (previewPage === null) return;
+    let stale = false;
+    void readPdfPageWords(data, previewPage, locale).then((map) => {
+      if (!stale) setWordLayer({ data, page: previewPage, map });
+    }).catch(() => {
+      if (!stale) setWordLayer(null);
+    });
+    return () => { stale = true; };
+  }, [data, locale, previewPage]);
+  const resolveImageTap: ResolveImageTap = ({ x, y }, rect) => {
+    const map = renderedPage === currentPage && wordLayer?.data === data && wordLayer.page === currentPage ? wordLayer.map : null;
+    if (!map) return;
+    const word = pdfWordAt(map, (x - rect.x) / rect.width, (y - rect.y) / rect.height, locale);
+    if (!word) return;
+    const b = word.bounds;
+    return () => setWordSelection({
+      page: currentPage, word, anchor: {
+        x: rect.x + b.x * rect.width, y: rect.y + b.y * rect.height,
+        width: b.width * rect.width, height: b.height * rect.height,
+      },
+    });
+  };
   const beforePreview = thumbs[currentPage - 1];
   const afterPreview = thumbs[currentPage + 1];
   const pagePreview = useMemo(() => ({
@@ -307,13 +339,14 @@ export function PdfReaderPanel({
   // Render the full-size page image for the original view on demand.
   useEffect(() => {
     setPreviewFailed(false);
+    setRenderedPage(null);
     if (previewPage === null) {
       setPreviewUrl(null);
       return;
     }
     let cancelled = false;
     void renderPdfPage(data, previewPage, 1.5).then((url) => {
-      if (!cancelled) setPreviewUrl(url);
+      if (!cancelled) { setPreviewUrl(url); setRenderedPage(previewPage); }
     }).catch(() => {
       if (!cancelled) setPreviewFailed(true);
     });
@@ -475,6 +508,15 @@ export function PdfReaderPanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      {selectedWord && (
+        <DictionaryPopup
+          token={{ text: selectedWord.word.text, lemmas: [] }}
+          l1Code={l1.code} l2Code={l2.code}
+          context={{ ...ctx, readerKind: 'pdf', form: selectedWord.word.text, text: selectedWord.word.sentence, textTitle: fileName }}
+          position={selectedWord.anchor}
+          onClose={() => setWordSelection(null)}
+        />
+      )}
       {!chromeVisible && (original || !ocrFailure || !!converted) && <ViewSwitch pdf original={original} toggle={toggleOriginal} chromeInset={chromeInset} />}
       {!original && !converting && ocrFailure && converted && (
         <TextRecognitionFailure compact reader="pdf" reason={online ? ocrFailure : 'offline'}
@@ -489,7 +531,9 @@ export function PdfReaderPanel({
           page={currentPage}
           total={pageCount}
           select={openPage}
-          keyboardPaging={!tocOpen}
+          keyboardPaging={!tocOpen && !selectedWord}
+          resolveImageTap={resolveImageTap}
+          selectedWord={selectedWord ? selectedWord.word.bounds : undefined}
           chrome={chromeVisible}
           showText={toggleOriginal}
           carousel={pagesOpen ? pageCarousel : null}

@@ -5,7 +5,8 @@ import type { ReaderPagePreview } from '@langplayer/shared';
 import { AlignLeft, ChevronLeft, ChevronRight, File, ImageIcon, LayoutGrid, List } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/hooks/use-t';
-import { ZoomableImage, type ZoomableImageHandle } from './zoomable-image';
+import type { PdfWordBounds } from '@/lib/pdf-page-words';
+import { ZoomableImage, type ResolveImageTap, type ZoomableImageHandle } from './zoomable-image';
 
 export function ViewSwitch({ original, pdf, toggle, chromeInset }: {
   original: boolean; pdf?: boolean; toggle: () => void; chromeInset: number;
@@ -36,11 +37,13 @@ interface OriginalProps {
   contents?: () => void;
   keyboardPaging?: boolean;
   pagePreview?: ReaderPagePreview;
+  resolveImageTap?: ResolveImageTap;
+  selectedWord?: PdfWordBounds;
 }
 
 export function OriginalView({
   src, alt, page, total, select, chrome, showText, failed, carousel, togglePages, contents,
-  keyboardPaging = false, pagePreview,
+  keyboardPaging = false, pagePreview, resolveImageTap, selectedWord,
 }: OriginalProps) {
   const t = useT();
   const zoomable = useRef<ZoomableImageHandle>(null);
@@ -75,7 +78,7 @@ export function OriginalView({
     <div className="flex min-h-0 flex-1 flex-col pt-[57px]">
       <div className="min-h-0 flex-1">
         {failed ? <p className="text-center text-destructive">{t('error.something_went_wrong')}</p>
-          : src ? <ZoomableImage ref={zoomable} key={pagePreview ? page : src} src={src} alt={alt} onSwipe={swipe} pagePreview={pagePreview} />
+          : src ? <ZoomableImage ref={zoomable} key={pagePreview ? page : src} src={src} alt={alt} onSwipe={swipe} pagePreview={pagePreview} resolveImageTap={resolveImageTap} selectedWord={selectedWord} />
             : <p className="text-center">{t('msg.loading')}</p>}
       </div>
       {chrome ? (

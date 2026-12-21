@@ -6,6 +6,7 @@ import { PdfReaderPanel } from './pdf-reader-panel';
 const mocks = vi.hoisted(() => ({
   lookup: vi.fn(),
   recognize: vi.fn<(_image: string, options: { identity: { pdf_page: number } }) => Promise<string>>(),
+  readWords: vi.fn(async () => ({ text: 'Está atenta a sus privilegios.', words: [{ text: 'atenta', offset: 5, bounds: { x: 0.1, y: 0.2, width: 0.08, height: 0.03 } }] })),
   draw: vi.fn(async () => 'data:image/png;base64,QQ=='),
   info: vi.fn(),
   error: vi.fn(),
@@ -25,14 +26,25 @@ vi.mock('@/components/reader/paginated-reader', () => ({
   ),
 }));
 vi.mock('@/components/reader/reader-block', () => ({ ReaderTextBlock: () => null, ReaderMarkdownBlock: () => null }));
+vi.mock('@/components/dictionary-popup', () => ({
+  DictionaryPopup: ({ token, context }: { token: { text: string }; context: { text: string } }) => (
+    <div role="dialog" aria-label="Dictionary">{token.text}: {context.text}</div>
+  ),
+}));
 vi.mock('@/components/reader/original-view', async (importOriginal) => ({
   ...await importOriginal<typeof import('./original-view')>(),
-  OriginalView: ({ showText, page }: { showText: () => void; page: number }) => (
-    <button onClick={showText}>Show text for page {page}</button>
+  OriginalView: ({ showText, page, resolveImageTap }: {
+    showText: () => void; page: number; resolveImageTap?: import('./zoomable-image').ResolveImageTap;
+  }) => (
+    <>
+      <button onClick={showText}>Show text for page {page}</button>
+      <button onClick={() => resolveImageTap?.({ x: 14, y: 21 }, { x: 0, y: 0, width: 100, height: 100 })?.()}>Tap word</button>
+      <button onClick={() => resolveImageTap?.({ x: 90, y: 80 }, { x: 0, y: 0, width: 100, height: 100 })?.()}>Tap margin</button>
+    </>
   ),
 }));
 vi.mock('@/lib/pdf-book', () => ({
-  lookupPage: mocks.lookup, renderPdfPage: mocks.draw, pdfPageToMarkdown: mocks.recognize,
+  lookupPage: mocks.lookup, renderPdfPage: mocks.draw, readPdfPageWords: mocks.readWords, pdfPageToMarkdown: mocks.recognize,
 }));
 vi.mock('@/lib/logger', () => ({ log: mocks.info, logerr: mocks.error }));
 vi.mock('@/lib/auth-tokens', () => ({ getAuthTokens: () => ({}) }));
@@ -68,6 +80,16 @@ it('passes the shared immersive chrome inset to the PDF view switch', async () =
   const viewSwitch = screen.getByRole('button', { name: 'action.show_text' });
   expect(viewSwitch.style.left).toBe('96px');
   expect(viewSwitch.textContent).toBe('action.show_text');
+});
+
+it('opens the word in Page View without OCR and ignores a margin tap', async () => {
+  await act(async () => { setup('f'.repeat(64), false); });
+  fireEvent.click(screen.getByRole('button', { name: 'Tap margin' }));
+  expect(screen.queryByRole('dialog', { name: 'Dictionary' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Tap word' }));
+  expect(screen.getByRole('dialog', { name: 'Dictionary' }).textContent).toBe('atenta: Está atenta a sus privilegios.');
+  expect(screen.getByRole('button', { name: 'Show text for page 2' })).toBeTruthy();
+  expect(mocks.recognize).not.toHaveBeenCalled();
 });
 
 describe('web PDF Show Text failure states', () => {

@@ -14,6 +14,7 @@ import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { IMAGE_OCR_PROMPT, lookupPdfPage, type PdfOcrIdentity } from '@langplayer/shared';
 import { log, logwarn } from '@/lib/logger';
 import { downscaleImage } from '@/lib/downscale-image';
+import { buildPdfPageWordMap, type PdfPageWordMap, type PdfTextRun } from './pdf-page-words';
 
 // ESM worker, bundled as an asset by Next.js.
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
@@ -202,5 +203,42 @@ export async function lookupPage(identity: PdfOcrIdentity) {
     return md;
   } finally {
     clearTimeout(timeout);
+  }
+}
+
+/** Local embedded text and geometry only: never renders or uploads an image. */
+export async function readPdfPageWords(data: ArrayBuffer, pageNumber: number, locale: string): Promise<PdfPageWordMap> {
+  const doc = await openDoc(data);
+  try {
+    const page = await doc.getPage(pageNumber);
+    const viewport = page.getViewport({ scale: 1.5 });
+    const content = await page.getTextContent();
+    const canvas = document.createElement('canvas').getContext('2d');
+    const runs: PdfTextRun[] = [];
+    for (const item of content.items) {
+      if (!('str' in item)) continue;
+      const style = content.styles[item.fontName];
+      const [a, b, c, d, left, baseline] = pdfjs.Util.transform(viewport.transform, item.transform) as [number, number, number, number, number, number];
+      const em = Math.hypot(c, d);
+      const ascent = style?.ascent ?? (style?.descent != null ? 1 + style.descent : 0.82);
+      const canPosition = item.dir === 'ltr' && !style?.vertical && a > 0 && Math.abs(b) < a * 0.08 && em > 0;
+      const font = style?.fontFamily || 'sans-serif';
+      runs.push({
+        text: item.str,
+        endOfLine: item.hasEOL,
+        bounds: canPosition ? {
+          x: left / viewport.width, y: (baseline - em * ascent) / viewport.height,
+          width: item.width * viewport.scale / viewport.width, height: em / viewport.height,
+        } : null,
+        measure: (text) => {
+          if (!canvas) return [...text].length;
+          canvas.font = em + 'px ' + font;
+          return canvas.measureText(text).width;
+        },
+      });
+    }
+    return buildPdfPageWordMap(runs, locale);
+  } finally {
+    void doc.destroy();
   }
 }

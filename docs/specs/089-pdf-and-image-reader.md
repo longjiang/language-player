@@ -458,7 +458,7 @@ image reader keeps its existing starting view and independent shelf preview.
 
 Fit the source inside the available viewport. Pinch to zoom and pan while
 zoomed. At fit scale, swipe horizontally to move one source at a time.
-A tap toggles toolbars. Show the source number, previous/next and jump
+A tap toggles toolbars except on a recognized word in the web-only Page View lookup prototype below. Show the source number, previous/next and jump
 controls. PDFs retain Show pages and Contents. Omit translation and the OCR
 menu. Browsing originals saves the selected source and defers new recognition
 until Show text. Use the existing renderers (ADR-0061).
@@ -488,3 +488,19 @@ adjacent preview is not ready. Turns do not wrap at either end. They do not inte
 modified keys, typing in the page field, or keyboard navigation in open
 menus or dialogs. Mobile keeps its existing swipe and button controls;
 PDF Text View and the standalone image reader are unchanged.
+
+
+### Web Page View word lookup prototype
+
+On web only, let readers tap a word in a PDF with embedded, horizontally laid
+out text, without leaving Page View. Use PDF.js to position words over the
+existing bitmap and use the existing dictionary popup with the surrounding
+sentence in PDF reading order. Highlight the tapped word; the highlight
+tracks zoom and pan. Blank space still toggles toolbars and Show toolbars
+stays available. Preserve pinch, drag/swipe, keyboard paging and double-click
+zoom. Discard pending hits on page changes and when switching viewer modes.
+
+Extract positions only for the active page. If a page is scanned or text
+positioning is unavailable, keep the existing Page View gestures and Show
+text fallback. Do not perform OCR or send a page image for a lookup. Native
+iPad and Android are intentionally out of scope for the first prototype.

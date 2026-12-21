@@ -3,7 +3,10 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { readerPageDrag, readerPageFlick, readerSwipe, type ReaderPagePreview } from '@langplayer/shared';
 
+import { fittedPdfPageRect, type PdfWordBounds } from '@/lib/pdf-page-words';
+
 type Point = { x: number; y: number };
+export type ResolveImageTap = (point: Point, page: PdfWordBounds) => (() => void) | undefined;
 const center = { x: 0, y: 0 };
 function distance([a, b]: Point[]) {
   if (!a || !b) return 0;
@@ -14,11 +17,13 @@ export interface ZoomableImageHandle {
   turn: (step: -1 | 1) => boolean;
 }
 
-export function ZoomableImage({ src, alt, onSwipe, pagePreview, ref }: {
+export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap, selectedWord, ref }: {
   src: string;
   alt: string;
   onSwipe?: (direction: number) => void;
   pagePreview?: ReaderPagePreview;
+  resolveImageTap?: ResolveImageTap;
+  selectedWord?: PdfWordBounds;
   ref?: Ref<ZoomableImageHandle>;
 }) {
   const frame = useRef<HTMLDivElement>(null);
@@ -29,6 +34,9 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, ref }: {
   const drag = useRef<{ start: Point; offset: Point } | null>(null);
   const pinch = useRef(0);
   const moved = useRef(false);
+  const pendingTap = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [aspect, setAspect] = useState(1);
+  useEffect(() => () => clearTimeout(pendingTap.current), []);
   const [view, setView] = useState({ scale: 1, offset: center });
 
   const isPdf = !!pagePreview;
@@ -119,6 +127,7 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, ref }: {
     active.set(event.pointerId, point);
     event.currentTarget.setPointerCapture(event.pointerId);
     moved.current = active.size > 1;
+    if (moved.current) clearTimeout(pendingTap.current);
     drag.current = active.size === 1 ? { start: point, offset: view.offset } : null;
     if (active.size === 2) pinch.current = distance([...active.values()]) / view.scale;
   };
@@ -134,7 +143,10 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, ref }: {
     } else if (d) {
       const dx = event.clientX - d.start.x;
       const dy = event.clientY - d.start.y;
-      if (Math.hypot(dx, dy) > 6) moved.current = true;
+      if (Math.hypot(dx, dy) > 6) {
+        moved.current = true;
+        clearTimeout(pendingTap.current);
+      }
       if (view.scale > 1) {
         setView(bounded(view.scale, { x: d.offset.x + dx, y: d.offset.y + dy }));
       } else if (pagePreview && lane.current) {
@@ -152,6 +164,7 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, ref }: {
     const d = drag.current;
     drag.current = null;
     if (!d || event.type === 'pointercancel') {
+      if (event.type === 'pointercancel') clearTimeout(pendingTap.current);
       if (pagePreview) settleSlide(0);
       return;
     }
@@ -182,8 +195,21 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, ref }: {
       onPointerCancel={up}
       onClick={event => {
         if (moved.current) { event.stopPropagation(); return; }
-        if (onSwipe && event.detail < 2) return;
-        if (!onSwipe) event.stopPropagation();
+        if (onSwipe && event.detail < 2) {
+          const target = img.current;
+          if (!resolveImageTap || !target?.complete || !event.detail) return;
+          const page = fittedPdfPageRect(target.getBoundingClientRect(), target.naturalWidth, target.naturalHeight);
+          const tap = page && resolveImageTap({ x: event.clientX, y: event.clientY }, page);
+          if (tap) {
+            event.stopPropagation();
+            clearTimeout(pendingTap.current);
+            // Allow a second click to remain the existing zoom gesture.
+            pendingTap.current = setTimeout(tap, 300);
+          }
+          return;
+        }
+        clearTimeout(pendingTap.current);
+        if (!onSwipe || resolveImageTap) event.stopPropagation();
         setView({ scale: view.scale > 1 ? 1 : 2, offset: center });
       }}
     >
@@ -198,9 +224,23 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, ref }: {
           src={src}
           alt={alt}
           draggable={false}
+          onLoad={event => {
+            const image = event.currentTarget;
+            if (image.naturalHeight > 0 && selectedWord) setAspect(image.naturalWidth / image.naturalHeight);
+            else if (image.naturalHeight > 0 && resolveImageTap) setAspect(image.naturalWidth / image.naturalHeight);
+          }}
           className={`${pagePreview ? 'size-full object-contain' : 'max-h-full max-w-full'} select-none ${view.scale > 1 ? 'cursor-move' : 'cursor-zoom-in'}`}
           style={{ transform: `translate(${view.offset.x}px, ${view.offset.y}px) scale(${view.scale})` }}
         />
+        {selectedWord && (
+          <svg aria-hidden="true" className="pointer-events-none absolute inset-0 size-full"
+            viewBox={'0 0 ' + aspect + ' 1'} preserveAspectRatio="xMidYMid meet"
+            style={{ transform: 'translate(' + view.offset.x + 'px, ' + view.offset.y + 'px) scale(' + view.scale + ')' }}>
+            <rect x={selectedWord.x * aspect} y={selectedWord.y}
+              width={selectedWord.width * aspect} height={selectedWord.height}
+              className="fill-primary/30 stroke-primary" strokeWidth={0.0015} />
+          </svg>
+        )}
       </div>
     </div>
   );
