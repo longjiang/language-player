@@ -1,3 +1,4 @@
+import { WORD_LIST_POS_KEYS, posLabelKey } from '@langplayer/shared';
 /**
  * Entry-list assembly for the token popup dictionary (SPEC-125, SPEC-132).
  *
@@ -54,4 +55,24 @@ export function popupLemmas(original: string[], recovery?: DictionaryLookupRespo
   if (!heads?.[0]) return original;
   const rejected = recovery?.rejected && heads[0] !== original[0];
   return [...new Set([...heads, ...original].filter(h => !rejected || h !== original[0]))];
+}
+
+// SPEC-148. Identity stays independent of the localized text and of late
+// results in other groups. No-ID results remain individually selectable.
+export function popupChoices(
+  entries: readonly DictionaryEntry[],
+  t: (key: string, values?: Record<string, string>) => string,
+) {
+  return entries.map((entry, index) => {
+    const raw = entry.part_of_speech?.trim();
+    const aliases: Record<string, string> = { intj: 'interjection', adj: 'adjective', adv: 'adverb', conj: 'conjunction' };
+    const key = raw?.toLowerCase().replace(/ /g, '_') ?? '';
+    const pos = WORD_LIST_POS_KEYS.find(value => value === (aliases[key] ?? key));
+    // Reuse the catalog's localized parenthesized pair, including CJK spacing.
+    const label = raw ? t('level.label', {
+      levelName: entry.head,
+      examLevelName: pos ? t(posLabelKey(pos)) : raw,
+    }) : entry.head;
+    return { entry, label, key: entry.id || `missing:${index}:${entry.head}` };
+  });
 }

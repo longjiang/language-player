@@ -160,7 +160,7 @@ export function TabbedPanel<T extends string = string>({
               // an equal share of the bar; `min-w-0` lets the label truncate
               // rather than force the trigger wider than its share. The
               // width-mode selection chooses how many labels fit.
-              <TabsTrigger key={tab.key} value={tab.key} className="min-w-0">
+              <TabsTrigger key={tab.key} value={tab.key} aria-label={tab.label} title={tab.label} className="min-w-0">
                 {tab.icon && <span className="flex-shrink-0">{tab.icon}</span>}
                 {showLabel && <span className="truncate min-w-0">{tab.label}</span>}
               </TabsTrigger>

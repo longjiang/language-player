@@ -37,6 +37,7 @@ interface DictionaryEntryCardProps {
    *  page) — tapping anywhere else on the card does nothing. Defaults to
    *  false (whole card taps navigate). */
   headOnlyLink?: boolean;
+  popup?: boolean;
   /** ISO 639-1 code of the target language (for script preference + pitch accent). */
   l2Code?: string;
   /** ISO 639-1 code of the user's L1 (for SpeakButton / AI explain language context). */
@@ -155,6 +156,7 @@ export function DictionaryEntryCard({
   variant = 'compact',
   onPress,
   headOnlyLink = false,
+  popup = false,
   l2Code = '',
   l1Code,
   saveButton,
@@ -288,6 +290,7 @@ export function DictionaryEntryCard({
   const formattedLevels = (Array.isArray(entry.levels) ? entry.levels : [])
     .filter((l): l is NonNullable<typeof l> => !!l && l.numeric != null && shouldShowLevel(l, l2Code))
     .map((l) => formatProficiencyLevel(l, scale));
+  const [expanded, setExpanded] = useState(false);
   const isFull = variant === 'full';
 
   const formattedPron = pronunciationOverride !== undefined
@@ -481,8 +484,21 @@ export function DictionaryEntryCard({
           {srsDot}
         </View>
 
-        {/* Definitions */}
-        {(pos || compactDefs.length > 0) && (
+        {popup ? (
+          <View className="mt-2 gap-1">
+            {pos ? <Text className="text-xs italic text-muted-foreground">{pos}</Text> : null}
+            {compactDefs.slice(0, expanded ? undefined : 3).map((def, i) => (
+              <Text key={i} className="text-sm leading-relaxed text-foreground">
+                {compactDefs.length > 1 ? <Text className="font-semibold text-muted-foreground">{i + 1}. </Text> : null}{def}
+              </Text>
+            ))}
+            {compactDefs.length > 3 && (
+              <Button variant="ghost" size="sm" className="self-start" onPress={() => setExpanded(!expanded)}>
+                <Text className="text-highlight-foreground">{t(expanded ? 'action.show_less' : 'action.show_more')}</Text>
+              </Button>
+            )}
+          </View>
+        ) : (pos || compactDefs.length > 0) && (
           <Text className="mt-2 text-sm leading-snug text-muted-foreground">
             {pos && (
               <Text className="italic">{pos}{'  '}</Text>
@@ -501,7 +517,10 @@ export function DictionaryEntryCard({
         {/* Source + save */}
         {(displaySource || saveContext || saveButton) && (
           <View className="mt-2 flex-row items-center justify-between">
-            {displaySource ? <View className="flex-1">{sourceLine}</View> : <View className="flex-1" />}
+            <View className="flex-1">
+              {popup ? (sourceName === 'LLM' || sourceName === 'AI-Generated' || entry.source === 'llm' || entry.dictionary?.id === 'llm'
+                ? <Text className="text-xs text-muted-foreground">{t('label.ai_generated')}</Text> : null) : sourceLine}
+            </View>
             {saveButton
               ? <View className="ml-1">{saveButton as any}</View>
               : saveContext ? (

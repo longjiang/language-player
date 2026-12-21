@@ -66,6 +66,8 @@
 
 ## Phase 4: Dictionary ✅
 
+- [SPEC-148](docs/specs/148-tabbed-popup-dictionary.md) — Tabbed dictionary popup with context, entry tools and in-place search on web and mobile.
+
 - ✅ Tap-to-lookup (click a word → dictionary popup)
 - ✅ Dictionary search page
 - ✅ Word saving / vocabulary list (web + mobile, SPEC-034)

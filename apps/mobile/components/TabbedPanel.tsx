@@ -183,6 +183,9 @@ export function TabbedPanel({
               <Pressable
                 key={tab.key}
                 testID={`tab-${tab.key}`}
+                accessibilityRole="tab"
+                accessibilityLabel={tab.label}
+                accessibilityState={{ selected: activeTab === tab.key }}
                 onPress={() => handleTabChange(tab.key)}
                 // Content-sized (no `flex-1`): the width-mode logic (full →
                 // compact → icon) measures NATURAL widths, so the render must

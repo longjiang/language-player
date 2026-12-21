@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DictionaryEntry } from '@langplayer/shared';
-import { mergePopupEntryGroups, popupLemmas } from './popup-entries';
+import { mergePopupEntryGroups, popupLemmas, popupChoices } from './popup-entries';
 
 function entry(id: string | null, head: string, partOfSpeech = 'noun'): DictionaryEntry {
   return {
@@ -100,4 +100,30 @@ it('replaces only rejected proposals and preserves alternatives', () => {
     .toEqual(['deshecho', 'deshacer']);
   expect(popupLemmas(['猫'], { rejected: true, lemmas: [] })).toEqual(['猫']);
   expect(popupLemmas(['猫'], { rejected: false, lemmas: ['猫'] })).toEqual(['猫']);
+});
+
+describe('popupChoices', () => {
+  const t = (key: string, values?: Record<string, string>) =>
+    values ? `${values.levelName} (${values.examLevelName})` : key.replace('pos.', '');
+  it('uses localized punctuation only with a part of speech', () => {
+    const choices = popupChoices([entry('1', 'aire'), entry('2', 'aire', '')],
+      (_, v) => v ? `${v.levelName}（${v.examLevelName}）` : '名词');
+    expect(choices.map(c => c.label)).toEqual(['aire（名词）', 'aire']);
+  });
+
+  it('distinguishes homographs while keeping the selected key across translation', () => {
+    const noun = { ...entry('a', 'aire'), definitions: ['wind'] };
+    const other = { ...entry('b', 'aire', 'interjection'), definitions: ['go away'] };
+    const choices = popupChoices([noun, other], t);
+    expect(choices.map(c => c.label)).toEqual(['aire (noun)', 'aire (interjection)']);
+    expect(popupChoices([{ ...other, definitions: ['fuera'] }], t)[0]?.key).toBe(choices[1]?.key);
+  });
+
+  it('keeps distinct generated records and missing IDs', () => {
+    const choices = popupChoices(['gen1', 'gen2', null, null].map(id => ({
+      ...entry(id, 'siglo XVI'), definitions: ['16th century'],
+    })), t);
+    expect(choices.map(c => c.label)).toEqual(Array(4).fill('siglo XVI (noun)'));
+    expect(new Set(choices.map(c => c.key)).size).toBe(4);
+  });
 });

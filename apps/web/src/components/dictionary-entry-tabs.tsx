@@ -17,6 +17,9 @@ import { ExternalSearch } from '@/components/dictionary/external-search';
 
 interface DictionaryEntryTabsProps {
   entry: DictionaryEntry;
+  /** SPEC-148: context is the initial panel for an in-place lookup. */
+  contextPanel?: React.ReactNode;
+  selection?: string;
   /** Context for the save/bookmark button (passed through to DictionaryEntryCard). */
   saveContext?: SavedWordContext;
   /** ISO 639-1 code of the target language. */
@@ -49,6 +52,8 @@ interface DictionaryEntryTabsProps {
  */
 export function DictionaryEntryTabs({
   entry,
+  contextPanel,
+  selection,
   saveContext,
   l2Code,
   l1Code,
@@ -62,7 +67,8 @@ export function DictionaryEntryTabs({
 }: DictionaryEntryTabsProps) {
   const t = useT();
   const isControlled = controlledTab !== undefined;
-  const [internalTab, setInternalTab] = useState<string>(showDefinitionTab ? 'word' : 'examples');
+  const [internalTab, setInternalTab] = useState<string>(contextPanel ? 'context' : showDefinitionTab ? 'word' : 'examples');
+  const [useSelection, setUseSelection] = useState(false);
   const tab = isControlled ? controlledTab : internalTab;
 
   const handleTabChange = (key: string) => {
@@ -84,7 +90,7 @@ export function DictionaryEntryTabs({
     kanaTerm,
     inflectedTerms,
     loading: inflectionsLoading,
-  } = useInflectedSearchTerms(entry, l2Code);
+  } = useInflectedSearchTerms(tab === 'context' ? null : entry, l2Code);
   // Stable id array so TokenizedText's highlightEntryIdSet memo doesn't churn.
   const corpusHighlightEntryIds = useMemo(() => [entry.id], [entry.id]);
   // Stable forms array so the corpus sections don't re-derive/retranslate on
@@ -106,19 +112,23 @@ export function DictionaryEntryTabs({
   const tabs = showDefinitionTab
     ? [
         { key: 'word', label: t('title.dictionary'), icon: <BookOpen className="h-4 w-4" /> },
-        { key: 'examples', label: t('title.examples_from_videos'), icon: <Film className="h-4 w-4" /> },
-        { key: 'deepseek', label: t('action.let_ai_explain'), icon: <Sparkles className="h-4 w-4" /> },
+        { key: 'examples', label: embedded ? t('label.videos') : t('title.examples_from_videos'), icon: <Film className="h-4 w-4" /> },
+        { key: 'deepseek', label: embedded ? t('action.explain') : t('action.let_ai_explain'), icon: <Sparkles className="h-4 w-4" /> },
         externalTab,
         { key: 'corpus', label: t('title.corpus'), icon: <Library className="h-4 w-4" /> },
         ...(hasInflections ? [inflectionsTab] : []),
       ]
     : [
-        { key: 'examples', label: t('title.examples_from_videos'), icon: <Film className="h-4 w-4" /> },
-        { key: 'deepseek', label: t('action.let_ai_explain'), icon: <Sparkles className="h-4 w-4" /> },
+        { key: 'examples', label: embedded ? t('label.videos') : t('title.examples_from_videos'), icon: <Film className="h-4 w-4" /> },
+        { key: 'deepseek', label: embedded ? t('action.explain') : t('action.let_ai_explain'), icon: <Sparkles className="h-4 w-4" /> },
         externalTab,
         { key: 'corpus', label: t('title.corpus'), icon: <Library className="h-4 w-4" /> },
         ...(hasInflections ? [inflectionsTab] : []),
       ];
+
+  if (contextPanel) {
+    tabs.unshift({ key: 'context', label: t('review.context_label'), icon: <BookOpen className="h-4 w-4" /> });
+  }
 
   // If the language has no inflections but the (possibly controlled) tab is
   // still 'inflections' — e.g. navigating from a ja entry to a zh entry on the
@@ -140,6 +150,16 @@ export function DictionaryEntryTabs({
         className={embedded ? 'rounded-none border-0 bg-transparent' : 'shadow-sm'}
         contentClassName={embedded ? 'px-0 pt-4' : 'px-6 pt-4 pb-6'}
       >
+        {effectiveTab === 'context' && contextPanel}
+        {(effectiveTab === 'deepseek' || effectiveTab === 'external') && selection && selection !== entry.head && (
+          <div className="mb-2 flex flex-wrap gap-2">
+            {[entry.head, selection].map((term, i) => (
+              <button key={term} type="button" aria-pressed={useSelection === !!i}
+                className="rounded-md bg-muted px-3 py-2 text-sm aria-pressed:bg-highlight aria-pressed:text-highlight-foreground"
+                onClick={() => setUseSelection(!!i)}>{term}</button>
+            ))}
+          </div>
+        )}
         {effectiveTab === 'word' && (
           <DictionaryEntryCard
             entry={entry}
@@ -152,10 +172,10 @@ export function DictionaryEntryTabs({
           />
         )}
         {effectiveTab === 'deepseek' && (
-          <AiExplanation
-            word={entry.head}
+          <AiExplanation key={String(useSelection)}
+            word={useSelection && selection ? selection : entry.head}
             contextText={contextText}
-            contextForm={contextForm}
+            contextForm={useSelection ? undefined : contextForm}
             entryFound={true}
             autoLoad
             // Keep the historical one-tap preset follow-up buttons (Inflection
@@ -164,42 +184,48 @@ export function DictionaryEntryTabs({
             followUpPresets={DEFAULT_AI_FOLLOW_UPS}
             // Same term set the Examples tab's subs search uses — the AI
             // "Examples from Videos" follow-up must find the same videos.
-            searchTerms={allTerms}
+            searchTerms={useSelection && selection ? [selection] : allTerms}
           />
         )}
         {effectiveTab === 'external' && (
-          <ExternalSearch term={entry.head} l1Code={l1Code ?? 'en'} l2Code={l2Code} traditional={externalTraditional} />
+          <ExternalSearch term={useSelection && selection ? selection : entry.head} l1Code={l1Code ?? 'en'} l2Code={l2Code} traditional={externalTraditional} />
         )}
         {/* Prefetch strategy: Examples/Images/Inflections stay mounted (hidden)
             so their fetches start as soon as the tabs mount or the entry changes.
             Switching tabs only toggles visibility, so nothing is loaded twice. */}
-        <div className={effectiveTab === 'examples' ? '' : 'hidden'}>
-          <SubsSearchResults
-            allTerms={allTerms}
-            headTerm={headTerm}
-            kanaTerm={kanaTerm}
-            inflectedTerms={inflectedTerms}
-            formsLoading={inflectionsLoading}
-            embedded
-          />
-        </div>
-        <div className={effectiveTab === 'inflections' ? '' : 'hidden'}>
-          <InflectionTable
-            head={entry.head}
-            l2Code={l2Code}
-            partOfSpeech={entry.part_of_speech}
-            embedded
-          />
-        </div>
-        <div className={effectiveTab === 'corpus' ? '' : 'hidden'}>
-          <CorpusPanel
-            word={entry.head}
-            l2Code={l2Code}
-            l1Code={l1Code}
-            highlightForms={corpusHighlightForms}
-            highlightEntryIds={corpusHighlightEntryIds}
-          />
-        </div>
+        {(!embedded || effectiveTab === 'examples') && (
+          <div className={effectiveTab === 'examples' ? '' : 'hidden'}>
+            <SubsSearchResults
+              allTerms={allTerms}
+              headTerm={headTerm}
+              kanaTerm={kanaTerm}
+              inflectedTerms={inflectedTerms}
+              formsLoading={inflectionsLoading}
+              embedded
+            />
+          </div>
+        )}
+        {(!embedded || effectiveTab === 'inflections') && (
+          <div className={effectiveTab === 'inflections' ? '' : 'hidden'}>
+            <InflectionTable
+              head={entry.head}
+              l2Code={l2Code}
+              partOfSpeech={entry.part_of_speech}
+              embedded
+            />
+          </div>
+        )}
+        {(!embedded || effectiveTab === 'corpus') && (
+          <div className={effectiveTab === 'corpus' ? '' : 'hidden'}>
+            <CorpusPanel
+              word={entry.head}
+              l2Code={l2Code}
+              l1Code={l1Code}
+              highlightForms={corpusHighlightForms}
+              highlightEntryIds={corpusHighlightEntryIds}
+            />
+          </div>
+        )}
       </TabbedPanel>
     </div>
   );

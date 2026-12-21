@@ -31,6 +31,7 @@ interface DictionaryEntryCardProps {
    *  anywhere else on the card (definitions, source, save) does not navigate.
    *  Defaults to false (whole card navigates). */
   headOnlyLink?: boolean;
+  popup?: boolean;
   /** Context for the save/bookmark button. Omit to hide (compact) or show (full). */
   saveContext?: SavedWordContext;
   /** Size of the compact card's labeled "Save Word" button. Defaults to 'sm'
@@ -166,6 +167,7 @@ export function DictionaryEntryCard({
   variant = 'compact',
   onClick,
   headOnlyLink = false,
+  popup = false,
   saveContext,
   saveButtonSize,
   pronunciation,
@@ -183,6 +185,7 @@ export function DictionaryEntryCard({
   // SPEC-080: glyph-safe lang for the L2 head/related forms.
   const glyphLang = useGlyphLang(l2Code ?? '');
   const { head, alternate } = apply(entry.head, entry.alternate);
+  const [expanded, setExpanded] = useState(false);
   const isFull = variant === 'full';
   const lastLoggedEntryRef = useRef<DictionaryEntry | null>(null);
 
@@ -437,8 +440,24 @@ export function DictionaryEntryCard({
           </div>
         </div>
 
-        {/* Definitions */}
-        {(entry.part_of_speech || entry.definitions.length > 0) && (
+        {popup ? (
+          <div className="mt-2 space-y-1">
+            {entry.part_of_speech && <p className="text-xs italic text-muted-foreground">{entry.part_of_speech}</p>}
+            <ol className="space-y-1">
+              {entry.definitions.slice(0, expanded ? undefined : 3).map((def, i) => (
+                <li className="flex gap-2" key={i}>
+                  {entry.definitions.length > 1 && <span className="font-semibold text-muted-foreground">{i + 1}.</span>}
+                  {def}
+                </li>
+              ))}
+            </ol>
+            {entry.definitions.length > 3 && (
+              <button type="button" aria-expanded={expanded} className="py-1 text-xs font-medium text-highlight-foreground" onClick={() => setExpanded(!expanded)}>
+                {t(expanded ? 'action.show_less' : 'action.show_more')}
+              </button>
+            )}
+          </div>
+        ) : (entry.part_of_speech || entry.definitions.length > 0) && (
           <p className="mt-2 text-sm leading-snug text-muted-foreground">
             {entry.part_of_speech && (
               <span className="italic">{entry.part_of_speech}{'  '}</span>
@@ -500,7 +519,8 @@ export function DictionaryEntryCard({
 
         {/* Footer */}
         <div className="mt-auto flex items-center gap-2 pt-2 text-[10px]">
-          {sourceLine}
+          {popup ? (sourceName === 'LLM' || sourceName === 'AI-Generated' || entry.source === 'llm' || entry.dictionary?.id === 'llm'
+            ? <span className="text-xs text-muted-foreground">{t('label.ai_generated')}</span> : null) : sourceLine}
           {saveContext && <div className="ml-auto">{saveBtn(saveButtonSize ?? 'sm')}</div>}
         </div>
       </div>

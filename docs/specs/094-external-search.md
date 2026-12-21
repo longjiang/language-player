@@ -1,5 +1,7 @@
 # SPEC-094: Popup Dictionary External Search Panel
 
+> [SPEC-148](148-tabbed-popup-dictionary.md) replaces the paired buttons and per-card image links in the web and mobile popups with Context and External tabs. The link builder, standalone hub and extension remain unchanged.
+
 ## Metadata
 
 - **Spec ID**: SPEC-094

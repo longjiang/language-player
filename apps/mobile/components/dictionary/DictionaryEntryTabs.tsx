@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { isInflectable, type DictionaryEntry, type SavedWordContext } from '@langplayer/shared';
 import { DEFAULT_AI_FOLLOW_UPS, impliesNoInflection } from '@langplayer/utils';
 import { BookOpen, Film, Binary, Sparkles, Library, Globe } from 'lucide-react-native';
@@ -17,6 +17,9 @@ import { ICON_MUTED } from '@/lib/theme-colors';
 
 interface DictionaryEntryTabsProps {
   entry: DictionaryEntry;
+  /** SPEC-148: context is the initial panel for an in-place lookup. */
+  contextPanel?: React.ReactNode;
+  selection?: string;
   /** Language-specific level label formatter (passed through to DictionaryEntryCard). */
   levelLabel?: (scale: string, value: string | number) => string;
   /** Context for the save/bookmark button (passed through to DictionaryEntryCard). */
@@ -51,6 +54,8 @@ interface DictionaryEntryTabsProps {
  */
 export function DictionaryEntryTabs({
   entry,
+  contextPanel,
+  selection,
   saveContext,
   l2Code,
   l1Code,
@@ -67,7 +72,8 @@ export function DictionaryEntryTabs({
   const { l1Lang, l2Lang } = useLanguage();
   const effectiveL1 = l1Code ?? l1Lang.code;
   const isControlled = controlledTab !== undefined;
-  const [internalTab, setInternalTab] = useState<string>(showDefinitionTab ? 'word' : 'examples');
+  const [internalTab, setInternalTab] = useState<string>(contextPanel ? 'context' : showDefinitionTab ? 'word' : 'examples');
+  const [useSelection, setUseSelection] = useState(false);
   const tab = isControlled ? controlledTab : internalTab;
 
   const handleTabChange = (key: string) => {
@@ -82,7 +88,7 @@ export function DictionaryEntryTabs({
     kanaTerm,
     inflectedTerms,
     loading: formsLoading,
-  } = useInflectedSearchTerms(entry, l2Code);
+  } = useInflectedSearchTerms(tab === 'context' ? null : entry, l2Code);
 
   // Only languages with an inflection endpoint get the Conjugations tab
   // (e.g. hidden entirely for Chinese, Thai, Vietnamese). For pattern's
@@ -96,19 +102,23 @@ export function DictionaryEntryTabs({
   const tabs = showDefinitionTab
     ? [
         { key: 'word', label: t('title.dictionary'), icon: () => <BookOpen size={14} color={ICON_MUTED} /> },
-        { key: 'examples', label: t('title.examples_from_videos'), icon: () => <Film size={14} color={ICON_MUTED} /> },
-        { key: 'deepseek', label: t('action.let_ai_explain'), icon: () => <Sparkles size={14} color={ICON_MUTED} /> },
+        { key: 'examples', label: embedded ? t('label.videos') : t('title.examples_from_videos'), icon: () => <Film size={14} color={ICON_MUTED} /> },
+        { key: 'deepseek', label: embedded ? t('action.explain') : t('action.let_ai_explain'), icon: () => <Sparkles size={14} color={ICON_MUTED} /> },
         externalTab,
         corpusTab,
         ...(hasInflections ? [inflectionsTab] : []),
       ]
     : [
-        { key: 'examples', label: t('title.examples_from_videos'), icon: () => <Film size={14} color={ICON_MUTED} /> },
-        { key: 'deepseek', label: t('action.let_ai_explain'), icon: () => <Sparkles size={14} color={ICON_MUTED} /> },
+        { key: 'examples', label: embedded ? t('label.videos') : t('title.examples_from_videos'), icon: () => <Film size={14} color={ICON_MUTED} /> },
+        { key: 'deepseek', label: embedded ? t('action.explain') : t('action.let_ai_explain'), icon: () => <Sparkles size={14} color={ICON_MUTED} /> },
         externalTab,
         corpusTab,
         ...(hasInflections ? [inflectionsTab] : []),
       ];
+
+  if (contextPanel) {
+    tabs.unshift({ key: 'context', label: t('review.context_label'), icon: () => <BookOpen size={14} color={ICON_MUTED} /> });
+  }
 
   // If the language has no inflections but the (possibly controlled) tab is
   // still 'inflections' — e.g. navigating from a ja entry to a zh entry on the
@@ -122,6 +132,17 @@ export function DictionaryEntryTabs({
       : tab;
 
   // Tab content panels — order must match the tabs array above
+  const scope = selection && selection !== entry.head ? (
+    <View className="flex-row flex-wrap gap-2">
+      {[entry.head, selection].map((term, i) => (
+        <Pressable key={term} accessibilityRole="button" accessibilityState={{selected: useSelection === !!i}}
+          className={useSelection === !!i ? 'rounded-md bg-highlight p-2' : 'rounded-md bg-muted p-2'}
+          onPress={() => setUseSelection(!!i)}>
+          <Text className={useSelection === !!i ? 'text-highlight-foreground' : 'text-foreground'}>{term}</Text>
+        </Pressable>
+      ))}
+    </View>
+  ) : null;
   const wordPanel = (
     <View className={embedded ? 'px-0 pt-4' : 'p-4'}>
       <DictionaryEntryCard
@@ -145,11 +166,12 @@ export function DictionaryEntryTabs({
   );
   const deepseekPanel = (
     <View className={embedded ? 'px-0 pt-4' : 'p-4'}>
-      <AiExplanation
+      {scope}
+      <AiExplanation key={String(useSelection)}
         keyboardAwareParent={keyboardAwareParent}
-        word={entry.head}
+        word={useSelection && selection ? selection : entry.head}
         contextText={contextText}
-        contextForm={contextForm}
+        contextForm={useSelection ? undefined : contextForm}
         entryFound={true}
         autoLoad
         // Keep the historical one-tap preset follow-up buttons (Inflection /
@@ -158,7 +180,7 @@ export function DictionaryEntryTabs({
         followUpPresets={DEFAULT_AI_FOLLOW_UPS}
         // Same term set the Examples tab's subs search uses — the AI
         // "Examples from Videos" follow-up must find the same videos.
-        searchTerms={allTerms}
+        searchTerms={useSelection && selection ? [selection] : allTerms}
       />
     </View>
   );
@@ -184,7 +206,8 @@ export function DictionaryEntryTabs({
   );
   const externalPanel = (
     <View className={embedded ? 'px-0 pt-4' : 'p-4'}>
-      <ExternalSearch term={entry.head} l1Code={effectiveL1} l2Code={l2Code} l2Name={l2Lang.name} />
+      {scope}
+      <ExternalSearch term={useSelection && selection ? selection : entry.head} l1Code={effectiveL1} l2Code={l2Code} l2Name={l2Lang.name} />
     </View>
   );
 
@@ -195,12 +218,12 @@ export function DictionaryEntryTabs({
   return (
     <TabbedPanel
       tabs={tabs}
-      activeTab={tab}
+      activeTab={effectiveTab}
       onTabChange={handleTabChange}
       className={embedded ? 'rounded-none border-0 bg-transparent' : undefined}
       contentClassName=""
     >
-      {children}
+      {contextPanel ? [contextPanel, ...children] : children}
     </TabbedPanel>
   );
 }

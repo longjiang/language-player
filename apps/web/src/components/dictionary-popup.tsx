@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useState, useCallback, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useState, useCallback, useMemo, useRef, type CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
 import type { LemmatizedToken, DictionaryEntry, DictionaryLookupResponse, SavedWordContext } from '@langplayer/shared';
 import { normalizeInstances } from '@/hooks/use-saved-words';
-import { Loader2, X, AlertCircle, AlertTriangle, ExternalLink, Globe, ChevronDown, ChevronUp, Quote, Copy, Check } from 'lucide-react';
+import { X, AlertCircle, AlertTriangle, ExternalLink, Search, ArrowLeft, Copy, Check } from 'lucide-react';
 import { DictionaryEntryCard } from './dictionary-entry-card';
 import { AiExplanation } from './ai-explanation';
 import { TokenizedText } from '@/components/tokenized-text';
@@ -14,14 +14,18 @@ import { useT } from '@/hooks/use-t';
 import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { useSavedWordsContext } from '@/providers/saved-words-provider';
 import { removeCardFromStorage } from '@/hooks/use-srs';
-import { baseCode } from '@/lib/language-data';
-import { formatPronunciation, DEFAULT_AI_FOLLOW_UPS, popupLemmas, mergePopupEntryGroups, isLatinPhonetic } from '@langplayer/utils';
+import { baseCode, languageName } from '@/lib/language-data';
+import { DEFAULT_AI_FOLLOW_UPS, formatPronunciation, popupChoices, popupLemmas, mergePopupEntryGroups, isLatinPhonetic } from '@langplayer/utils';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log, logwarn } from '@/lib/logger';
 import { suppressReaderTap } from '@/lib/reader-tap-guard';
 import { getCachedEntries, setCachedEntries, subscribeToCache, getL1CachedEntries, setL1CachedEntry, bulkLookupWords } from '@/lib/dictionary-cache';
 import { lookupL1Text } from '@/lib/l1-lookup';
-import { WordList } from '@/components/dictionary/word-list';
+import { useDictionary } from '@langplayer/api-client';
+import { DictionaryEntryTabs } from './dictionary-entry-tabs';
+import { SpeakButton } from './speak-button';
+import { Input } from './ui/input';
+import { Switch } from './ui/switch';
 import { ExternalSearch } from '@/components/dictionary/external-search';
 import { DictionaryEntryCardSkeleton } from '@/components/dictionary/dictionary-entry-card-skeleton';
 import { buildEntryRoute } from '@/lib/entry-route';
@@ -56,86 +60,45 @@ interface DictionaryPopupProps {
  *  content (skeleton cards) never shifts the whole dialog. */
 const POPUP_TOP = 96;
 
-/**
- * Collapsible "context sentence" card: the L2 sentence the tapped word came
- * from, rendered as tokenized text wrapped in the text action menu (copy /
- * speak / AI explain / translate), plus its L1 translation (fetched once on
- * first expand). Hidden behind a toggle button so the popup stays compact.
- */
-/**
- * Context-sentence section: the "Context Sentence" toggle and the trailing
- * button (the External Search toggle) share one row; the expanded sentence
- * block breaks out as its own full-width row beneath (never squeezed beside
- * the trailing button). The trailing button is injected so this component
- * owns only the expand state.
- */
-function ContextSentenceSection({
-  context,
-  l2Code,
-  l1Code,
-  trailingButton,
-}: {
+// The source remains interactive. Translation is requested only on demand.
+function ContextSentenceSection({ context, surface, l2Code, l1Code, offline = false }: {
   context: string;
+  surface: string;
   l2Code: string;
   l1Code: string;
-  trailingButton: ReactNode;
+  offline?: boolean;
 }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState(false);
   const [translation, setTranslation] = useState<string | null>(null);
-  const [translating, setTranslating] = useState(false);
-  const fetchedRef = useRef(false);
-
-  const toggle = () => {
-    const next = !open;
-    setOpen(next);
-    if (next && !fetchedRef.current) {
-      fetchedRef.current = true;
-      setTranslating(true);
-      translateText(context, l1Code, l2Code)
-        .then((tr) => setTranslation(tr && tr !== context ? tr : null))
-        .finally(() => setTranslating(false));
+  const [busy, setBusy] = useState(false);
+  const toggle = async (checked: boolean) => {
+    setShown(checked);
+    if (!checked || translation || busy) return;
+    setBusy(true);
+    try {
+      const tr = await translateText(context, l1Code, l2Code);
+      setTranslation(tr === context ? null : tr);
+    } catch {
+      setTranslation(null);
+    } finally {
+      setBusy(false);
     }
   };
-
+  const line = busy ? t('msg.loading') : translation || t('error.loading_failed');
   return (
-    <>
-      <div className="mb-2 flex gap-2">
-        <button
-          type="button"
-          onClick={toggle}
-          className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'relative min-w-0 flex-1 pr-9')}
-          aria-expanded={open}
-        >
-          <span className="flex items-center gap-2">
-            <Quote className="h-4 w-4 shrink-0" />
-            <span className="text-sm font-medium">{t('label.context_sentence')}</span>
-          </span>
-          {open
-            ? <ChevronUp className="absolute right-3 h-3.5 w-3.5" />
-            : <ChevronDown className="absolute right-3 h-3.5 w-3.5" />}
-        </button>
-        {trailingButton}
-      </div>
-      {open && (
-        <div className="mb-2 w-full rounded-lg border border-border bg-muted/30 px-3 py-2">
-          <TextActionMenu text={context} l2Code={l2Code} l1Code={l1Code}>
-            {/* Tokens open their own stacked dictionary popup — the same
-                behavior as tokens inside a "Let DeepSeek explain" response
-                (MarkdownExplanation renders TokenizedText without
-                disablePopup). Do NOT restore disablePopup here. */}
-            <TokenizedText text={context} l2Code={l2Code} textScale={1} />
-          </TextActionMenu>
-          {translating ? (
-            <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-              <Loader2 className="h-3 w-3 animate-spin" /> {t('msg.loading')}
-            </p>
-          ) : translation ? (
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{translation}</p>
-          ) : null}
+    <div className="space-y-2">
+      <TextActionMenu text={context} l2Code={l2Code} l1Code={l1Code}>
+        <TokenizedText text={context} l2Code={l2Code} textScale={1} highlightForm={surface} />
+      </TextActionMenu>
+      {shown && <p aria-live="polite" className="text-sm leading-relaxed text-muted-foreground">{line}</p>}
+      {!offline && l1Code !== l2Code && (
+        <div className="flex items-center justify-end gap-2 py-1 text-sm text-muted-foreground">
+          {t('action.translation')}
+          <Switch checked={shown} onCheckedChange={toggle} aria-label={t('action.translation')} />
         </div>
       )}
-    </>
+    </div>
   );
 }
 
@@ -163,8 +126,8 @@ export function DictionaryPopup({
 
   const { savedWords, removeSavedWord } = useSavedWordsContext();
   const [dialogOpen, setDialogOpen] = useState(true);
-  // Whether the "External Search" panel is expanded below the toggle button.
-  const [externalOpen, setExternalOpen] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [activeKey, setActiveKey] = useState('');
   // Brief "copied" feedback for the surface-form copy button.
   const [copied, setCopied] = useState(false);
 
@@ -543,23 +506,15 @@ export function DictionaryPopup({
     });
   }, [unmatchedSavedWords, token.text, entries, phraseCards]);
 
-  // Traditional-script form of the surface term, when the resolved entry
-  // carries one (used by CJK-friendly sources like Moedict in the External
-  // Search panel). Falls back to the surface form inside the builder.
-  const traditionalForm = useMemo(() => {
-    for (const e of [...entries, ...phraseCards]) {
-      const tr = e.han_script?.traditional ?? e.alternate;
-      if (tr && tr.trim()) return tr;
-    }
-    return undefined;
-  }, [entries, phraseCards]);
-
-  // Phrase cards that aren't duplicates of the standard lookup results.
-  const mainEntryIds = useMemo(() => new Set(entries.map((e) => e.id)), [entries]);
-  const visiblePhraseCards = useMemo(
-    () => phraseCards.filter((e) => !mainEntryIds.has(e.id)),
-    [phraseCards, mainEntryIds],
-  );
+  const choices = popupChoices(mergePopupEntryGroups([resolvedSavedEntries, entries, phraseCards]), t);
+  const active = choices.find(item => item.key === activeKey) ?? choices[0];
+  // A lemma's pronunciation can differ from what the learner actually tapped.
+  const exact = choices.find(item => item.entry.head === token.text)?.entry;
+  const surfacePron = token.pronunciation || (extractPhrases && phrasePronunciation) ||
+    (exact && formatPronunciation(exact, l2Code));
+  const sentence = context?.text ? (
+    <ContextSentenceSection context={context.text} surface={token.text} l2Code={l2Code} l1Code={l1Code} />
+  ) : undefined;
 
   const handleEntryClick = (entry: DictionaryEntry) => {
     router.push(buildEntryRoute(l1Code, l2Code, entry.dictionary?.id ?? 'llm', entry.id));
@@ -569,7 +524,7 @@ export function DictionaryPopup({
     <Dialog open={dialogOpen} onOpenChange={(o) => { if (!o) { suppressReaderTap(); setDialogOpen(false); setTimeout(onClose, 200); } }}>
       <DialogContent
         showCloseButton={false}
-        className="w-[28rem] max-w-[90vw] sm:max-w-[28rem] p-4 gap-1"
+        className="w-[32rem] max-w-[94vw] sm:max-w-[32rem] max-h-[calc(100dvh-7rem)] overflow-y-auto p-4 gap-1"
         style={anchoredStyle}
       >
         <DialogTitle className="sr-only">{t('title.dictionary')}</DialogTitle>
@@ -578,6 +533,7 @@ export function DictionaryPopup({
           <div>
             <span className="inline-flex items-center gap-1.5">
               <span className="text-xl font-bold">{token.text}</span>
+              <SpeakButton text={token.text} l2Code={l2Code} />
               <button
                 type="button"
                 onClick={copySurface}
@@ -590,14 +546,9 @@ export function DictionaryPopup({
             </span>
             {/* SPEC-080 Rule 10: tag the phonetic reading as L2 content, or it
                 inherits the L1 UI family and its combining marks misplace. */}
-            {token.pronunciation && (
-              <span className={`ml-2 text-sm text-muted-foreground ${isLatinPhonetic(token.pronunciation) ? 'font-ipa' : 'font-ipa-tail'}`} lang={glyphLang} dir="ltr">
-                [{token.pronunciation}]
-              </span>
-            )}
-            {!token.pronunciation && phrasePronunciation && (
-              <span className={`ml-2 text-sm text-muted-foreground ${isLatinPhonetic(phrasePronunciation) ? 'font-ipa' : 'font-ipa-tail'}`} lang={glyphLang} dir="ltr">
-                [{phrasePronunciation}]
+            {surfacePron && (
+              <span className={`ml-2 text-sm text-muted-foreground ${isLatinPhonetic(surfacePron) ? 'font-ipa' : 'font-ipa-tail'}`} lang={glyphLang} dir="ltr">
+                [{surfacePron}]
               </span>
             )}
             {displayedLemmas.some(l => l !== token.text) && (
@@ -606,7 +557,11 @@ export function DictionaryPopup({
               </div>
             )}
           </div>
-          <button
+          <button type="button" className="ml-auto shrink-0 rounded-full p-2 hover:bg-muted"
+            aria-label={t(searching ? 'action.back' : 'action.search')} onClick={() => setSearching(!searching)}>
+            {searching ? <ArrowLeft className="h-4 w-4" /> : <Search className="h-4 w-4" />}
+          </button>
+          <button aria-label={t('action.close')}
             onClick={() => { suppressReaderTap(); onClose(); }}
             className="rounded-full p-1 hover:bg-muted"
           >
@@ -615,7 +570,8 @@ export function DictionaryPopup({
         </div>
 
         {/* Body */}
-        <div className="max-h-[50vh] overflow-y-auto space-y-3">
+        {searching && <PopupSearch l2={baseCode(l2Code)} l1={l1Code} />}
+        <div hidden={searching} className="min-w-0 max-h-[62dvh] overflow-y-auto space-y-3">
           {linkUrl && (
             <button
               type="button"
@@ -640,7 +596,7 @@ export function DictionaryPopup({
             </div>
           )}
 
-          {!loading && !error && !phraseLoading && entries.length === 0 && visiblePhraseCards.length === 0 && (
+          {!loading && !error && !phraseLoading && !active && (
             <div className="py-8 text-center text-sm text-muted-foreground">
               <p>{t('msg.no_dictionary_entry', { word: token.text })}</p>
               {displayedLemmas.length > 0 && (
@@ -651,105 +607,31 @@ export function DictionaryPopup({
             </div>
           )}
 
-          {/* AI Explanation — the popup's primary action, matching Classic */}
-          <AiExplanation
-            word={token.text}
-            contextText={context?.text}
-            entryFound={entries.length > 0}
-            // Keep the historical one-tap preset follow-up buttons alongside
-            // the new free-form input.
-            followUpPresets={DEFAULT_AI_FOLLOW_UPS}
-          />
-
-          {/* Context sentence + External Search: the two buttons share one
-              row; the expanded context block and the external-search panel
-              each break out as their own full-width row beneath the row. */}
-          {context?.text ? (
+          {(loading || phraseLoading) && !active && <DictionaryEntryCardSkeleton />}
+          {active ? (
             <>
-              <ContextSentenceSection
-                context={context.text}
-                l2Code={l2Code}
-                l1Code={l1Code}
-                trailingButton={
-                  <button
-                    type="button"
-                    onClick={() => setExternalOpen((o) => !o)}
-                    className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'relative flex-1 min-w-0 pr-9')}
-                    aria-expanded={externalOpen}
-                  >
-                    <span className="flex items-center gap-2">
-                      <Globe className="h-4 w-4 shrink-0" />
-                      <span className="text-sm font-medium">{t('action.external_search')}</span>
-                    </span>
-                    {externalOpen
-                      ? <ChevronUp className="absolute right-3 h-3.5 w-3.5" />
-                      : <ChevronDown className="absolute right-3 h-3.5 w-3.5" />}
-                  </button>
-                }
-              />
-              {externalOpen && (
-                <div className="mb-2 w-full rounded-lg border border-border bg-muted/30 px-3 py-2">
-                  <ExternalSearch term={token.text} l1Code={l1Code} l2Code={l2Code} traditional={traditionalForm} />
+              {choices.length > 1 && (
+                <div className="flex flex-wrap gap-1" role="group" aria-label={t('title.dictionary')}>
+                  {choices.map(({ key, label }) => (
+                    <button type="button" key={key} aria-pressed={key === active.key} title={label}
+                      className="max-w-full truncate rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground aria-pressed:bg-highlight aria-pressed:text-highlight-foreground"
+                      onClick={() => setActiveKey(key)}>{label}</button>
+                  ))}
                 </div>
               )}
+              <DictionaryEntryCard popup key={active.key} entry={active.entry} onClick={handleEntryClick}
+                headOnlyLink saveContext={context ?? { form: token.text, text: '' }} l2Code={l2Code} />
+              <DictionaryEntryTabs key={'tools-' + active.key} entry={active.entry} embedded
+                l2Code={l2Code} l1Code={l1Code} contextPanel={sentence}
+                contextText={context?.text} contextForm={token.text} selection={token.text} />
             </>
-          ) : (
+          ) : !loading && !phraseLoading && (
             <>
-              <div className="mb-3 flex gap-2 justify-end">
-                <button
-                  type="button"
-                  onClick={() => setExternalOpen((o) => !o)}
-                  className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'relative flex-1 min-w-0 pr-9')}
-                  aria-expanded={externalOpen}
-                >
-                  <span className="flex items-center gap-2">
-                    <Globe className="h-4 w-4 shrink-0" />
-                    <span className="text-sm font-medium">{t('action.external_search')}</span>
-                  </span>
-                  {externalOpen
-                    ? <ChevronUp className="absolute right-3 h-3.5 w-3.5" />
-                    : <ChevronDown className="absolute right-3 h-3.5 w-3.5" />}
-                </button>
-              </div>
-              {externalOpen && (
-                <div className="mb-2 w-full rounded-lg border border-border bg-muted/30 px-3 py-2">
-                  <ExternalSearch term={token.text} l1Code={l1Code} l2Code={l2Code} traditional={traditionalForm} />
-                </div>
-              )}
+              {sentence}
+              <AiExplanation word={token.text} contextText={context?.text} entryFound={false}
+                followUpPresets={DEFAULT_AI_FOLLOW_UPS} />
+              <ExternalSearch term={token.text} l1Code={l1Code} l2Code={l2Code} />
             </>
-          )}
-
-          {/* Entry cards are loading — show a stable card skeleton instead of
-              a spinner so the popup's shape (and fixed top) doesn't shift. */}
-          {loading && (
-            <div className="space-y-3">
-              <DictionaryEntryCardSkeleton />
-              <DictionaryEntryCardSkeleton />
-            </div>
-          )}
-
-          {/* Canonical phrase cards from /extract-phrases (selection popup) */}
-          {extractPhrases && phraseLoading && <DictionaryEntryCardSkeleton />}
-          {extractPhrases && !phraseLoading && visiblePhraseCards.length > 0 && (
-            <div className="pt-1">
-              <div className="mb-1 flex items-center justify-between">
-                <span className="text-xs font-semibold text-muted-foreground">{t('label.phrases')}</span>
-              </div>
-              <WordList>
-                {visiblePhraseCards.map((entry) => (
-                  <DictionaryEntryCard
-                    key={entry.id}
-                    entry={entry}
-                    onClick={handleEntryClick}
-                    headOnlyLink
-                    saveContext={context}
-                    saveButtonSize="xs"
-                    pronunciation={formatPronunciation(entry, l2Code)}
-                    l2Code={l2Code}
-                  />
-                ))}
-              </WordList>
-            </div>
           )}
 
           {/* Unrecognized saved words (Tier 2 — legacy data) */}
@@ -793,36 +675,87 @@ export function DictionaryPopup({
             </div>
           ))}
 
-          <WordList className="space-y-3">
-            {/* Saved words resolved from cache for an ambiguous surface reading
-                (e.g. kana しのぎ → saved kanji 鎬) come first. */}
-            {resolvedSavedEntries.map((entry) => (
-              <DictionaryEntryCard
-                key={entry.id}
-                entry={entry}
-                onClick={handleEntryClick}
-                headOnlyLink
-                saveContext={context}
-                saveButtonSize="xs"
-                pronunciation={formatPronunciation(entry, l2Code)}
-                l2Code={l2Code}
-              />
-            ))}
-            {entries.map((entry) => (
-              <DictionaryEntryCard
-                key={entry.id}
-                entry={entry}
-                onClick={handleEntryClick}
-                headOnlyLink
-                saveContext={context}
-                saveButtonSize="xs"
-                pronunciation={formatPronunciation(entry, l2Code)}
-                l2Code={l2Code}
-              />
-            ))}
-          </WordList>
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function PopupSearch({ l2, l1 }: { l2: string; l1: string }) {
+  const t = useT();
+  const dictionary = useDictionary();
+  const api = useRef(dictionary);
+  useEffect(() => { api.current = dictionary; });
+  const [query, setQuery] = useState('');
+  const [submitted, setSubmitted] = useState(0);
+  const [rows, setRows] = useState<DictionaryEntry[]>([]);
+  const [selected, select] = useState<DictionaryEntry | null>(null);
+  // Autocomplete only carries English glosses. Resolve the chosen ID in
+  // the learner's interface language without changing the source result list.
+  const [localized, setLocalized] = useState<DictionaryEntry | null>(null);
+  useEffect(() => {
+    const id = selected?.id;
+    const dictId = selected?.dictionary?.id;
+    if (submitted || !id || !dictId || l1 === 'en') return;
+    let cancelled = false;
+    api.current.getEntry(l2, dictId, id, l1).then(({ entry }) => {
+      if (!cancelled && entry?.id === id) setLocalized(entry);
+    }).catch(() => { /* Keep the original suggestion on a translation failure. */ });
+    return () => { cancelled = true; };
+  }, [selected, submitted, l2, l1]);
+  const result = selected && localized && localized.id === selected.id ? localized : selected;
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const text = query.trim();
+
+  useEffect(() => {
+    if (!text) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const results = submitted ? (await api.current.lookup(text, l2, l1, true)).results
+            : (await api.current.autocomplete(text, l2, true)).results;
+        if (!cancelled) setRows(results);
+      } catch {
+        if (!cancelled) setFailed(true);
+      } finally {
+        if (!cancelled) setBusy(false);
+      }
+    }, submitted ? 0 : 220);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [text, submitted, l2, l1]);
+
+  function change(value: string, submit = false) {
+    setQuery(value);
+    select(null);
+    if (!submit && value.trim() === text) return;
+    setSubmitted(n => submit ? n + 1 : 0);
+    setRows([]);
+    setFailed(false);
+    setBusy(Boolean(value.trim()));
+  }
+  const message = failed ? t('error.loading_failed') : text && !busy && !rows.length ? t('msg.no_results') : '';
+  return (
+    <div className="space-y-3">
+      <Input autoFocus type="search" value={query} aria-label={t('action.search')}
+        placeholder={t('placeholder.dictionary_search', { language: languageName(l2, l1) })}
+        onChange={e => change(e.target.value)}
+        onKeyDown={e => {
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            change(query, true);
+          }
+        }} />
+      <div role="status" className="text-sm text-muted-foreground">{busy ? t('msg.loading') : message}</div>
+      {result ? <>
+        <button className="text-sm text-primary" onClick={() => select(null)}>{t('action.all_results')}</button>
+        <DictionaryEntryCard popup entry={result} l2Code={l2} saveContext={{ form: result.head, text: '' }} />
+        <DictionaryEntryTabs embedded entry={result} l2Code={l2} l1Code={l1} />
+      </> : rows.map((entry, i) => (
+        <button key={i} className="block w-full rounded-md p-2 text-start hover:bg-muted" onClick={() => select(entry)}>
+          <strong>{entry.head}</strong> <span className="text-muted-foreground">{entry.part_of_speech} {entry.definitions?.[0]}</span>
+        </button>
+      ))}
+    </div>
   );
 }
