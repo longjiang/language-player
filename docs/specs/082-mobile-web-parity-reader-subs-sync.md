@@ -104,7 +104,7 @@ multicol a web-only mechanism; mobile keeps its measurement-based reader).
 - **Mobile state**: nothing — no sentence map, no tap-highlight.
 - **Plan**:
   1. **Shared logic first**: move `sentence-map.ts` into `packages/utils/src/sentence-map.ts` (pure TS, no React/DOM), export from the package index, update the web import to consume it from the package (delete the web-local copy). Add tests (port web's tests if present).
-  2. `components/reader/PaginatedReader.tsx` — on token tap (existing `TextActionMenu`/token press path), compute the sentence index of the tapped token via `sentenceIndexAt`, mark the paired translation sentence range; render it highlighted (background tint) until the selection clears.
+  2. `components/reader/PaginatedReader.tsx` — on token tap (existing `TextActionMenu`/token press path), compute the sentence index of the tapped token via `sentenceIndexAt`, mark the paired translation sentence range; render it with the highlight foreground only, without a background tint, until the selection clears (SPEC-087).
   3. Because there's no hover on touch, the highlight is tap-to-toggle: tap a token → highlight its translation sentence; tap elsewhere / scroll → clear.
 - **Edge cases**: sentence alignment failure → `null` (render plain translation, no crash); proportional alignment when sentence counts differ; punctuation sets already in the module handle L2 scripts.
 - **Test**: unit tests for `sentence-map.ts` (ported from web); manual: tap token in a JP paragraph → correct translation sentence highlights.

@@ -57,7 +57,6 @@ import { Text, View } from 'react-native';
 import type { TextLayoutEvent } from 'react-native';
 import { lineOffsets, type GridLine, type TextLayoutLine } from '@/lib/aligned-translation';
 import { readerLogger } from '@/lib/logger';
-import { HIGHLIGHT_CLASS } from '@/lib/highlight';
 
 const { log } = readerLogger;
 
@@ -283,10 +282,7 @@ function AlignedTranslationImpl({
                   {off.start < highlight!.start && (
                     <Text>{lineText.slice(0, highlight!.start - off.start)}</Text>
                   )}
-                  {/* The active translation sentence uses the shared highlight
-                      pair (SPEC-046 §1.4): the dark-mode foreground is a
-                      bright version of the brand purple. */}
-                  <Text className={HIGHLIGHT_CLASS}>
+                  <Text className="text-highlight-foreground">
                     {lineText.slice(
                       Math.max(0, highlight!.start - off.start),
                       Math.min(lineText.length, highlight!.end - off.start),

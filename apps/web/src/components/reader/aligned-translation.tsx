@@ -11,7 +11,6 @@ import {
   type ReactNode,
 } from 'react';
 import { renderInlineMarkdown } from '@/components/text-action-panels';
-import { HIGHLIGHT_CLASS } from '@/lib/highlight';
 import { SegmentedTranslation } from '@/components/reader/sentence-highlight';
 import { TRANSLATION_FACTOR } from '@/lib/reader-text-size';
 import type { SentenceMap } from '@langplayer/utils';
@@ -178,7 +177,7 @@ function renderSlicedLine(
     const e = Math.min(seg.end, line.end);
     if (s >= e) continue;
     out.push(
-      <span key={i} className={i === activeTrIndex ? `rounded-sm ${HIGHLIGHT_CLASS}` : undefined}>
+      <span key={i} className={i === activeTrIndex ? 'text-highlight-foreground' : undefined}>
         {renderInlineMarkdown(clean(s, e))}
       </span>,
     );

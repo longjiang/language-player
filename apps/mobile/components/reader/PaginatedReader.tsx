@@ -31,7 +31,6 @@ import { readerLeadingPx, readerHorizontalPadding } from '@/lib/reader-layout';
 import { resolveReaderImageSource } from '@/lib/reader-assets';
 import { isReaderTextBlock, localTextBlockIndex } from '@/lib/reader-sentence-highlight';
 import { readerLogger, translationLogger, log as appLog } from '@/lib/logger';
-import { HIGHLIGHT_CLASS } from '@/lib/highlight';
 import { stackedTranslationHeight } from '@/lib/stacked-translation';
 import { computeRubyLayout, typeFaceFontFamily } from '@/lib/ruby-layout';
 import { glyphLangTag, isHanLanguage, OCR_RERECOGNIZE_LIMIT } from '@langplayer/shared';
@@ -1594,9 +1593,7 @@ function renderBlock(
         highlightedTranslation = (
           <Text>
             {translation.slice(0, pair.tr.start)}
-            {/* The active translation sentence uses the shared highlight pair
-                (SPEC-046 §1.4): bright-purple foreground in dark mode. */}
-            <Text className={HIGHLIGHT_CLASS}>{translation.slice(pair.tr.start, pair.tr.end)}</Text>
+            <Text className="text-highlight-foreground">{translation.slice(pair.tr.start, pair.tr.end)}</Text>
             {translation.slice(pair.tr.end)}
           </Text>
         );

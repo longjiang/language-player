@@ -98,8 +98,10 @@ brand: {
 
 Highlighted text — the purple mark on a matched term in a translation, a reader or
 subs-search hit, or a highlighted run inside tokenized text — uses a dedicated token
-pair rather than borrowing `primary`. There is exactly **one** highlight look in both
-apps: every surface paints the same background and the same foreground.
+pair rather than borrowing `primary`. Matched terms use the same background
+and foreground on both apps. The paired reader translation sentence is an
+exception: it uses only the theme's `highlightForeground`, with no background
+tint (SPEC-087).
 
 | Mode | Token | HSL | Hex | Contrast (fg on bg) |
 |---|---|---|---|---|
