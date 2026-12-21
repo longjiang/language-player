@@ -6,6 +6,8 @@ import { useNetworkOnline } from '@/hooks/use-network-online';
 import { useT } from '@/hooks/use-t';
 import { useTextScale } from '@/hooks/use-text-scale';
 import { useSettingsContext } from '@/providers/settings-provider';
+import { useSavedWordsContext } from '@/providers/saved-words-provider';
+import { getSavedFormIndex } from '@/hooks/use-highlight-forms';
 import { PaginatedReader, type BlockRenderCtx, type ReaderPageItem } from '@/components/reader/paginated-reader';
 import { parseMarkdown, type ReaderBlock, type TextBlock } from '@/lib/parse-markdown';
 import { getAuthTokens } from '@/lib/auth-tokens';
@@ -14,7 +16,7 @@ import { SelectionTooltip } from '@/components/selection-tooltip';
 import { createPortal } from 'react-dom';
 import { useSpeech } from '@/hooks/use-speech';
 import { copyText } from '@/lib/clipboard';
-import { pdfSelectionEnd, pdfWordAt, pdfWordRange, type PdfPageWord, type PdfPageWordMap, type PdfWordBounds } from '@/lib/pdf-page-words';
+import { pdfSavedWordBounds, pdfSelectionEnd, pdfWordAt, pdfWordRange, type PdfPageWord, type PdfPageWordMap, type PdfWordBounds } from '@/lib/pdf-page-words';
 import { pdfPageTranslations, pdfTranslatedSentence, pdfTextViewSentence } from '@/lib/pdf-page-translation';
 import type { BeginImageSelection, ResolveImageTap } from '@/components/reader/zoomable-image';
 import { lookupPage, renderPdfPage, readPdfPageWords, pdfPageToMarkdown, type PdfOutlineItem } from '@/lib/pdf-book';
@@ -106,6 +108,7 @@ export function PdfReaderPanel({
 }) {
   const t = useT();
   const online = useNetworkOnline();
+  const { savedWords } = useSavedWordsContext();
   const { display, tokenizedText, updateDisplay, getL2 } = useSettingsContext();
   // Translation lines are PER-L2 (`l2[code].display.translation`).
   const l2Settings = getL2(l2.code);
@@ -185,6 +188,8 @@ export function PdfReaderPanel({
     return () => { stale = true; };
   }, [data, locale, previewPage]);
   const activeWordMap = renderedPage === currentPage && wordLayer?.data === data && wordLayer.page === currentPage ? wordLayer.map : null;
+  const savedForms = getSavedFormIndex(savedWords[l2.code]).savedFormSet;
+  const savedWordBounds = useMemo(() => activeWordMap ? pdfSavedWordBounds(activeWordMap, savedForms) : [], [activeWordMap, savedForms]);
   const resolveImageTap: ResolveImageTap = ({ x, y }, rect) => {
     const map = activeWordMap;
     if (!map) return;
@@ -630,6 +635,7 @@ export function PdfReaderPanel({
           resolveImageTap={resolveImageTap}
           selectedWord={selectedWord ? selectedWord.word.bounds : undefined}
           selectedRange={activeRange?.rangeBounds ?? selectedWord?.rangeBounds}
+          savedWordBounds={savedWordBounds}
           beginImageSelection={activeWordMap?.words.length ? beginImageSelection : undefined}
           clearImageSelection={clearRange}
           chrome={chromeVisible} overlayShown={overlayShown}

@@ -127,6 +127,35 @@ export function pdfWordRange(map: PdfPageWordMap, first: PdfPageWord, last: PdfP
   return { text, offset: start, bounds, ...pdfContextWindow(map.text, start, end, locale) };
 }
 
+/** Whole forms only. Mark each positioned word of an exactly matched saved phrase. */
+export function pdfSavedWordBounds(map: PdfPageWordMap, forms: ReadonlySet<string>): PdfWordBounds[] {
+  if (!forms.size) return [];
+  const normalize = (value: string) => value.trim().normalize('NFC').toLowerCase().replace(/\s+/gu, ' ');
+  const saved = new Set<string>();
+  const phraseLengths = new Map<string, number>();
+  for (const form of forms) {
+    const normalized = normalize(form);
+    if (!normalized) continue;
+    saved.add(normalized);
+    const [first, ...rest] = normalized.split(' ');
+    if (first && rest.length) phraseLengths.set(first, Math.max(rest.length + 1, phraseLengths.get(first) ?? 0));
+  }
+  const marked = new Set<number>();
+  const { text, words } = map;
+  for (let i = 0; i < words.length; i++) {
+    const first = words[i]!;
+    const head = normalize(first.text);
+    if (saved.has(head)) marked.add(i);
+    const limit = Math.min(words.length, i + (phraseLengths.get(head) ?? 0));
+    for (let j = i + 1; j < limit; j++) {
+      const end = words[j]!;
+      if (!saved.has(normalize(text.slice(first.offset, end.offset + end.text.length)))) continue;
+      for (let k = i; k <= j; k++) marked.add(k);
+    }
+  }
+  return words.filter((_, i) => marked.has(i)).map(word => word.bounds);
+}
+
 export function fittedPdfPageRect(frame: PdfWordBounds, naturalWidth: number, naturalHeight: number): PdfWordBounds | null {
   if (naturalWidth <= 0 || naturalHeight <= 0 || frame.width <= 0 || frame.height <= 0) return null;
   const scale = Math.min(frame.width / naturalWidth, frame.height / naturalHeight);

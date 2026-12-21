@@ -521,6 +521,19 @@ iPad and Android are intentionally out of scope for the first prototype.
 
 The persistent reader action row follows the header animation and changes Show toolbars to Hide toolbars when expanded, per the latest SPEC-085 revision. This supersedes older chrome-only positioning described above.
 
+### Saved-word marks in PDF Page View
+
+On the visible PDF page, mark matches for the active language's saved word
+forms with a thin, rounded, semi-transparent primary-color underline at the
+bottom of each matching word. Use roughly 45% opacity, separate from the
+solid text and existing translucent tap or selection fills. Match verified
+whole embedded words (including saved inflected forms), and saved phrases
+where the engine provides a verified span. Update after saving or unsaving,
+and track fit, pan and zoom without affecting PDF gestures or modifying the
+file. Compute marks locally from the current page and saved forms; do not
+run OCR, upload page images, or add lookup/translation requests. Scanned
+pages and native builds without word geometry keep the current behavior.
+
 ### Page View multiword selection
 
 Select whole words from the embedded PDF text on the current page, in PDF

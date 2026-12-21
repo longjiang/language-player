@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPdfPageWordMap, fittedPdfPageRect, pdfSelectionEnd, pdfWordAt, pdfWordRange, type PdfTextRun } from './pdf-page-words';
+import { buildPdfPageWordMap, fittedPdfPageRect, pdfSavedWordBounds, pdfSelectionEnd, pdfWordAt, pdfWordRange, type PdfTextRun } from './pdf-page-words';
 
 const run = (text: string, x: number, y: number, endOfLine = false): PdfTextRun => ({
   text, endOfLine, measure: value => value.length,
@@ -65,5 +65,22 @@ describe('PDF Page View selection', () => {
     expect(pdfSelectionEnd(map, 0.132, 0.252)?.text).toBe('con');
     expect(pdfSelectionEnd(map, 0.85, 0.252)).toBeUndefined();
     expect(pdfSelectionEnd({ text: '', words: [] }, 0.1, 0.2)).toBeUndefined();
+  });
+});
+
+describe('saved PDF marks', () => {
+  it('marks whole forms and a phrase spanning lines, without substring false matches', () => {
+    const map = buildPdfPageWordMap([
+      run('Inglaterra bien', 0.1, 0.2, true),
+      run('con ESPAÑA la', 0.1, 0.24),
+    ], 'es');
+    const marked = pdfSavedWordBounds(map, new Set(['la', 'bien con', 'España', 'terra']));
+    expect(marked).toEqual(map.words.slice(1).map(word => word.bounds));
+  });
+
+  it('does not mark a phrase containing different words or remove accents', () => {
+    const map = buildPdfPageWordMap([run('bien sin más', 0.1, 0.2)], 'es');
+    expect(pdfSavedWordBounds(map, new Set(['bien con', 'mas']))).toEqual([]);
+    expect(pdfSavedWordBounds({ text: '', words: [] }, new Set(['bien']))).toEqual([]);
   });
 });

@@ -22,7 +22,7 @@ export interface ZoomableImageHandle {
   turn: (step: -1 | 1) => boolean;
 }
 
-export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap, selectedWord, selectedRange, beginImageSelection, clearImageSelection, fitFrame = false, counter, counterShown = true, counterBottomInset = 0, ref }: {
+export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap, selectedWord, selectedRange, savedWordBounds, beginImageSelection, clearImageSelection, fitFrame = false, counter, counterShown = true, counterBottomInset = 0, ref }: {
   src: string;
   alt: string;
   onSwipe?: (direction: number) => void;
@@ -30,6 +30,7 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
   resolveImageTap?: ResolveImageTap;
   selectedWord?: PdfWordBounds;
   selectedRange?: readonly PdfWordBounds[];
+  savedWordBounds?: readonly PdfWordBounds[];
   beginImageSelection?: BeginImageSelection;
   clearImageSelection?: () => void;
   fitFrame?: boolean;
@@ -307,12 +308,19 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
             {counter}
           </span>
         )}
-        {(selectedWord || selectedRange?.length) ? (
+        {(selectedWord || selectedRange?.length || savedWordBounds?.length) ? (
           <svg aria-hidden="true" className="pointer-events-none absolute inset-0 size-full"
             viewBox={'0 0 ' + aspect + ' 1'} preserveAspectRatio="xMidYMid meet"
             style={{ transform: 'translate(' + view.offset.x + 'px, ' + view.offset.y + 'px) scale(' + view.scale + ')' }}>
             {(selectedRange ?? (selectedWord ? [selectedWord] : [])).map((b, i) => (
               <rect key={i} x={b.x * aspect} y={b.y} width={b.width * aspect} height={b.height} className="fill-primary/30" />
+            ))}
+            {savedWordBounds?.map((b, i) => (
+              <line key={'saved-' + i} data-pdf-saved-mark=""
+                x1={(b.x + b.width * 0.04) * aspect} x2={(b.x + b.width * 0.96) * aspect}
+                y1={b.y + b.height * 0.94} y2={b.y + b.height * 0.94}
+                vectorEffect="non-scaling-stroke" strokeWidth={2} strokeOpacity={0.45}
+                strokeLinecap="round" className="stroke-primary" />
             ))}
           </svg>
         ) : null}
