@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import type { DictionaryEntry } from '@langplayer/shared';
 
 // The card pulls its language, saved-words, SRS and i18n state from providers.
@@ -131,5 +131,27 @@ describe('DictionaryEntryCard phonetic row', () => {
     const span = getByText('[のこりꜜ, nokorí]③');
     expect(span.className).toContain('font-ipa-tail');
     expect(span.className).not.toContain('font-ipa ');
+  });
+});
+
+describe('compact lookup layout', () => {
+  const entry = { ...FROISSEMENT, definitions: ['rustle', 'crinkle', 'crumple', 'scrunch'] };
+
+  it('shows three inline meanings and expands and collapses in place', () => {
+    const view = render(<DictionaryEntryCard entry={entry} popup />);
+    const first = view.getByText('rustle').parentElement;
+    expect(first).toBe(view.getByText('crumple').parentElement);
+    expect(view.queryByText('scrunch')).toBeNull();
+    fireEvent.click(view.getByRole('button', { name: 'action.show_more' }));
+    expect(view.getByText('scrunch').parentElement).toBe(first);
+    fireEvent.click(view.getByRole('button', { name: 'action.show_less' }));
+    expect(view.queryByText('scrunch')).toBeNull();
+  });
+
+  it('does not repeat the headword or inner border in the merged layout', () => {
+    const view = render(<DictionaryEntryCard entry={entry} popup mergedPopupHeader />);
+    expect(view.queryByText(entry.head)).toBeNull();
+    expect(view.container.firstElementChild?.className).not.toContain('border');
+    expect(view.getByText('rustle')).toBeTruthy();
   });
 });

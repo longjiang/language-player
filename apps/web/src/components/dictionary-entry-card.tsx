@@ -32,6 +32,8 @@ interface DictionaryEntryCardProps {
    *  Defaults to false (whole card navigates). */
   headOnlyLink?: boolean;
   popup?: boolean;
+  /** The popup header owns this exact entry's headword, audio and bookmark. */
+  mergedPopupHeader?: boolean;
   /** Context for the save/bookmark button. Omit to hide (compact) or show (full). */
   saveContext?: SavedWordContext;
   /** Size of the compact card's labeled "Save Word" button. Defaults to 'sm'
@@ -168,6 +170,7 @@ export function DictionaryEntryCard({
   onClick,
   headOnlyLink = false,
   popup = false,
+  mergedPopupHeader = false,
   saveContext,
   saveButtonSize,
   pronunciation,
@@ -382,7 +385,7 @@ export function DictionaryEntryCard({
   // the touch target is bigger than a bare icon; the full variant keeps the
   // default labeled button. The popup opts into the extra-small size via
   // `saveButtonSize="xs"`.
-  const saveBtn = (size: 'xs' | 'sm' | 'icon' | 'default' = 'icon') => saveContext ? (
+  const saveBtn = (size: 'xs' | 'sm' | 'icon' | 'popup-icon' | 'default' = 'icon') => saveContext ? (
     <div onClick={(e) => e.stopPropagation()}>
       <SaveButton
         wordId={entry.id}
@@ -398,7 +401,7 @@ export function DictionaryEntryCard({
   if (!isFull) {
     return (
       <div
-        className={`flex flex-col rounded-lg border bg-card p-3 text-sm shadow-sm ${
+        className={`flex flex-col text-sm ${mergedPopupHeader ? '' : 'rounded-lg border bg-card p-3 shadow-sm'} ${
           onClick && !headOnlyLink ? 'transition-colors hover:bg-muted/30 cursor-pointer' : ''
         }`}
         onClick={!headOnlyLink ? () => onClick?.(entry) : undefined}
@@ -406,7 +409,7 @@ export function DictionaryEntryCard({
         {/* Header */}
         <div className="flex items-start gap-2">
           <div className="flex-1 flex items-center gap-2 flex-wrap">
-            {headOnlyLink && onClick ? (
+            {!mergedPopupHeader && (headOnlyLink && onClick ? (
               /* Popup mode: only the head word navigates to the detail page. */
               <button
                 type="button"
@@ -418,11 +421,12 @@ export function DictionaryEntryCard({
               </button>
             ) : (
               <span className="text-lg font-bold text-foreground" lang={glyphLang}><RareGlyphText text={head} /></span>
-            )}
+            ))}
             {displayAlternate && (
               <span className="text-xs text-muted-foreground" lang={glyphLang}><RareGlyphText text={displayAlternate} /></span>
             )}
-            <SpeakButton text={head} l2Code={l2Code ?? ''} size="sm" />
+            {!mergedPopupHeader && <SpeakButton text={head} l2Code={l2Code ?? ''} size="sm" />}
+            {popup && !mergedPopupHeader && saveBtn('popup-icon')}
             {formattedPron && (
               /* SPEC-080 Rule 10: the phonetic row is L2 content, not UI text.
                  Untagged it inherits the L1 UI family — under a zh-Hans UI
@@ -441,21 +445,22 @@ export function DictionaryEntryCard({
         </div>
 
         {popup ? (
-          <div className="mt-2 space-y-1">
+          <div className="mt-2">
             {entry.part_of_speech && <p className="text-xs italic text-muted-foreground">{entry.part_of_speech}</p>}
-            <ol className="space-y-1">
+            <div className="leading-relaxed">
               {entry.definitions.slice(0, expanded ? undefined : 3).map((def, i) => (
-                <li className="flex gap-2" key={i}>
-                  {entry.definitions.length > 1 && <span className="font-semibold text-muted-foreground">{i + 1}.</span>}
+                <span key={i}>
+                  {i > 0 && <span aria-hidden="true"> · </span>}
+                  {entry.definitions.length > 1 && <span className="font-semibold text-muted-foreground">{i + 1}. </span>}
                   {def}
-                </li>
+                </span>
               ))}
-            </ol>
-            {entry.definitions.length > 3 && (
-              <button type="button" aria-expanded={expanded} className="py-1 text-xs font-medium text-highlight-foreground" onClick={() => setExpanded(!expanded)}>
-                {t(expanded ? 'action.show_less' : 'action.show_more')}
-              </button>
-            )}
+              {entry.definitions.length > 3 && (
+                <button type="button" aria-expanded={expanded} className="ms-2 py-1 text-xs font-medium text-highlight-foreground" onClick={() => setExpanded(!expanded)}>
+                  {t(expanded ? 'action.show_less' : 'action.show_more')}
+                </button>
+              )}
+            </div>
           </div>
         ) : (entry.part_of_speech || entry.definitions.length > 0) && (
           <p className="mt-2 text-sm leading-snug text-muted-foreground">
@@ -518,11 +523,15 @@ export function DictionaryEntryCard({
         {contextPlaybackModal}
 
         {/* Footer */}
-        <div className="mt-auto flex items-center gap-2 pt-2 text-[10px]">
-          {popup ? (sourceName === 'LLM' || sourceName === 'AI-Generated' || entry.source === 'llm' || entry.dictionary?.id === 'llm'
-            ? <span className="text-xs text-muted-foreground">{t('label.ai_generated')}</span> : null) : sourceLine}
-          {saveContext && <div className="ml-auto">{saveBtn(saveButtonSize ?? 'sm')}</div>}
-        </div>
+        {popup ? (
+          (sourceName === 'LLM' || sourceName === 'AI-Generated' || entry.source === 'llm' || entry.dictionary?.id === 'llm') &&
+          <span className="mt-2 text-xs text-muted-foreground">{t('label.ai_generated')}</span>
+        ) : (
+          <div className="mt-auto flex items-center gap-2 pt-2 text-[10px]">
+            {sourceLine}
+            {saveContext && <div className="ml-auto">{saveBtn(saveButtonSize ?? 'sm')}</div>}
+          </div>
+        )}
       </div>
     );
   }

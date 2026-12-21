@@ -76,3 +76,17 @@ export function popupChoices(
     return { entry, label, key: entry.id || `missing:${index}:${entry.head}` };
   });
 }
+
+/** Flatten only one resolved exact head, ignoring case but not accents. */
+export function isExactPopupHead(surface: string, head: string, locale: string): boolean {
+  if (!surface?.trim() || !head?.trim()) return false;
+  const normalize = (word: string) => {
+    const trimmed = word.trim();
+    try {
+      return trimmed.toLocaleLowerCase(locale).normalize('NFC');
+    } catch {
+      return trimmed.toLowerCase().normalize('NFC');
+    }
+  };
+  return normalize(surface) === normalize(head);
+}

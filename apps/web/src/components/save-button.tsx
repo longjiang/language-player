@@ -62,7 +62,7 @@ interface SaveButtonProps {
   /** Additional alternate forms. When omitted, auto-fetches inflected forms. */
   forms?: string[];
   /** Visual size */
-  size?: 'xs' | 'sm' | 'default' | 'icon';
+  size?: 'xs' | 'sm' | 'default' | 'icon' | 'popup-icon';
 }
 
 /**
@@ -124,15 +124,19 @@ export function SaveButton({ wordId, head, partOfSpeech, context, forms, size = 
     setSaving(false);
   };
 
-  if (size === 'icon') {
+  if (size === 'icon' || size === 'popup-icon') {
+    const label = saved ? t('action.remove_from_saved') : t('action.save_word');
     return (
       <button
+        type="button"
+        aria-label={label}
+        aria-busy={saving}
         onClick={handleToggle}
         disabled={saving || status === 'loading'}
-        className={`p-1 rounded transition-colors ${
-          saved ? 'text-amber-500 hover:text-amber-600' : 'text-amber-500/70 hover:text-amber-500'
+        className={`${size === 'popup-icon' ? 'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring' : 'p-1 rounded'} transition-colors ${
+          size === 'popup-icon' ? 'disabled:opacity-50' : saved ? 'text-amber-500 hover:text-amber-600' : 'text-amber-500/70 hover:text-amber-500'
         }`}
-        title={saved ? t('action.remove_from_saved') : t('action.save_word')}
+        title={label}
       >
         {saving ? (
           <Loader2 className="h-5 w-5 animate-spin" />

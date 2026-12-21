@@ -14,9 +14,10 @@ import { semanticColorsForMobile } from '@langplayer/shared';
 interface SaveButtonProps {
   entry: DictionaryEntry;
   context?: SavedWordContext;
+  popupIcon?: boolean;
 }
 
-export function SaveButton({ entry, context }: SaveButtonProps) {
+export function SaveButton({ entry, context, popupIcon = false }: SaveButtonProps) {
   const router = useRouter();
   const t = useT();
   const { user, loading: authLoading } = useAuth();
@@ -25,11 +26,11 @@ export function SaveButton({ entry, context }: SaveButtonProps) {
   const [pending, startTransition] = useTransition();
   const [saved, showSaved] = useOptimistic(hasWord(l2Lang.code, entry.id));
   const disabled = pending || authLoading || !loaded;
-  const variant = saved ? 'secondary' : 'outline';
+  const variant = popupIcon ? 'ghost' : saved ? 'secondary' : 'outline';
   const Icon = saved ? BookmarkCheck : Bookmark;
   const { colorScheme } = useColorScheme();
   const colors = semanticColorsForMobile(colorScheme === 'dark' ? 'dark' : 'light');
-  const color = saved ? colors.secondaryForeground : colors.foreground;
+  const color = saved && !popupIcon ? colors.secondaryForeground : colors.foreground;
 
   function handlePress() {
     if (disabled) return;
@@ -58,19 +59,21 @@ export function SaveButton({ entry, context }: SaveButtonProps) {
   return (
     <Button
       variant={variant}
-      size="sm"
-      className="gap-1.5"
+      size={popupIcon ? "icon" : "sm"}
+      className={popupIcon ? "h-11 w-11 shrink-0" : "gap-1.5"}
       onPress={handlePress}
       disabled={disabled}
-      hitSlop={8}
+      hitSlop={popupIcon ? undefined : 8}
       accessibilityRole="button"
       accessibilityState={{ busy: pending, disabled }}
       accessibilityLabel={saved ? t('action.remove_from_saved') : t('action.save_word')}
     >
-      {pending ? <ActivityIndicator size="small" color={color} style={{ width: 16 }} /> : <Icon size={16} color={color} />}
-      <Text className={buttonTextClass(variant)}>
-        {saved ? t('label.saved') : t('action.save_word')}
-      </Text>
+      {pending ? <ActivityIndicator size="small" color={color} style={{ width: 16 }} /> : <Icon size={popupIcon ? 20 : 16} color={color} fill={popupIcon && saved ? color : undefined} />}
+      {!popupIcon && (
+        <Text className={buttonTextClass(variant)}>
+          {saved ? t('label.saved') : t('action.save_word')}
+        </Text>
+      )}
     </Button>
   );
 }

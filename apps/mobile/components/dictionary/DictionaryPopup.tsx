@@ -32,7 +32,7 @@ import { popupLogger } from '@/lib/logger';
 import { suppressReaderTap } from '@/lib/reader-tap-guard';
 import { ErrorNotice } from '@/components/ui/error-notice';
 import { TOKENIZER_CONFIG, type DictionaryEntry } from '@langplayer/shared';
-import { baseCode, DEFAULT_AI_FOLLOW_UPS, formatPronunciation, popupChoices, popupLemmas, mergePopupEntryGroups } from '@langplayer/utils';
+import { baseCode, DEFAULT_AI_FOLLOW_UPS, formatPronunciation, popupChoices, popupLemmas, mergePopupEntryGroups, isExactPopupHead } from '@langplayer/utils';
 import { useRouter } from 'expo-router';
 import { useDictionaryContext } from '@/contexts/DictionaryContext';
 import { useEffectiveOffline } from '@/contexts/SyncStatusContext';
@@ -591,7 +591,9 @@ export function DictionaryPopup({
   const choices = popupChoices(mergePopupEntryGroups([results, phraseCards]), t);
   const active = choices.find(item => item.key === activeKey) ?? choices[0];
   // A lemma's pronunciation can differ from what the learner actually tapped.
-  const exact = choices.find(item => item.entry.head === word)?.entry;
+  const exact = choices.find(item => isExactPopupHead(word, item.entry.head, l2))?.entry;
+  const mergeHeader = !!active && choices.length === 1 && exact === active.entry;
+  const entrySaveContext = context ? { ...ctx, form: word, text: context } : undefined;
   const surfacePron = tokenPron || (extractPhrases && phrasePronunciation) ||
     (exact && formatPronunciation(exact, l2));
   const sentence = context ? (
@@ -661,7 +663,9 @@ export function DictionaryPopup({
               >
                 <View className="flex-1 mr-2">
                   <View className="flex-row items-center gap-1.5 flex-wrap">
-                    <Text className="text-xl font-bold text-foreground" numberOfLines={3} testID="dictionary-popup-word">
+                    <Text className="text-xl font-bold text-foreground" numberOfLines={3} testID="dictionary-popup-word"
+                      onPress={mergeHeader && active && !searching ? () => handleCardPress(active.entry, [active.entry]) : undefined}
+                      accessibilityRole={mergeHeader && !searching ? 'link' : undefined}>
                       {word}
                     </Text>
                     <SpeakButton text={word} l2Code={l2} />
@@ -675,11 +679,14 @@ export function DictionaryPopup({
                         ? <Check size={14} color={ICON_MUTED} />
                         : <Copy size={14} color={ICON_MUTED} />}
                     </Pressable>
-                    {surfacePron ? (
+                    {mergeHeader && active && !searching && (
+                      <SaveButton key={active.key} entry={active.entry} context={entrySaveContext} popupIcon />
+                    )}
+                    {surfacePron && (!mergeHeader || searching || !formatPronunciation(active.entry, l2)) ? (
                       <Text className="text-sm text-muted-foreground font-ipa" lang={glyphLang}>[{surfacePron}]</Text>
                     ) : null}
                   </View>
-                  {lemmaForm && (
+                  {lemmaForm && !isExactPopupHead(word, lemmaForm, l2) && (
                     <Text className="text-xs text-muted-foreground" numberOfLines={3}>
                       {t('label.lemma')}: {lemmaForm}
                     </Text>
@@ -751,10 +758,9 @@ export function DictionaryPopup({
                         ))}
                       </View>
                     )}
-                    <DictionaryEntryCard popup key={active.key} entry={active.entry} headOnlyLink
+                    <DictionaryEntryCard popup key={active.key} entry={active.entry} headOnlyLink mergedPopupHeader={mergeHeader}
                       onPress={(entry) => handleCardPress(entry, choices.map(item => item.entry))}
-                      l2Code={l2} saveButton={<SaveButton entry={active.entry}
-                        context={context ? { ...ctx, form: word, text: context } : undefined} />} />
+                      l2Code={l2} saveButton={<SaveButton entry={active.entry} context={entrySaveContext} popupIcon />} />
                     {effectiveOffline ? sentence : (
                       <DictionaryEntryTabs key={'tools-' + active.key} entry={active.entry} embedded keyboardAwareParent
                         l2Code={l2} l1Code={l1Lang.code} contextPanel={sentence}
@@ -846,7 +852,7 @@ function PopupSearch({ l2, l1, offline = false }: { l2: string; l1: string; offl
       {!!message && <Text className="text-muted-foreground">{message}</Text>}
       {result ? <>
         <Pressable onPress={() => select(null)}><Text className="text-primary">{t('action.all_results')}</Text></Pressable>
-        <DictionaryEntryCard popup entry={result} l2Code={l2} saveButton={<SaveButton entry={result} />} />
+        <DictionaryEntryCard popup entry={result} l2Code={l2} saveButton={<SaveButton entry={result} popupIcon />} />
         {!offline && <DictionaryEntryTabs embedded keyboardAwareParent entry={result} l2Code={l2} l1Code={l1} />}
       </> : rows.map((entry, i) => (
         <Pressable key={i} className="py-2" onPress={() => select(entry)}>

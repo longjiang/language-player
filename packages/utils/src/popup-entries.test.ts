@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DictionaryEntry } from '@langplayer/shared';
-import { mergePopupEntryGroups, popupLemmas, popupChoices } from './popup-entries';
+import { mergePopupEntryGroups, popupLemmas, popupChoices, isExactPopupHead } from './popup-entries';
 
 function entry(id: string | null, head: string, partOfSpeech = 'noun'): DictionaryEntry {
   return {
@@ -125,5 +125,18 @@ describe('popupChoices', () => {
     })), t);
     expect(choices.map(c => c.label)).toEqual(Array(4).fill('siglo XVI (noun)'));
     expect(new Set(choices.map(c => c.key)).size).toBe(4);
+  });
+});
+
+describe('isExactPopupHead', () => {
+  it('treats case and Unicode composition as presentation only', () => {
+    expect(isExactPopupHead('Compañía', 'compañía'.normalize('NFD'), 'es')).toBe(true);
+    expect(isExactPopupHead('İnsan', 'insan', 'tr')).toBe(true);
+  });
+
+  it('keeps inflections and distinct accent marks separate', () => {
+    expect(isExactPopupHead('atenta', 'atento', 'es')).toBe(false);
+    expect(isExactPopupHead('sí', 'si', 'es')).toBe(false);
+    expect(isExactPopupHead('', '', 'es')).toBe(false);
   });
 });

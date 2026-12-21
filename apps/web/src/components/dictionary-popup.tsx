@@ -15,7 +15,7 @@ import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { useSavedWordsContext } from '@/providers/saved-words-provider';
 import { removeCardFromStorage } from '@/hooks/use-srs';
 import { baseCode, languageName } from '@/lib/language-data';
-import { DEFAULT_AI_FOLLOW_UPS, formatPronunciation, popupChoices, popupLemmas, mergePopupEntryGroups, isLatinPhonetic } from '@langplayer/utils';
+import { DEFAULT_AI_FOLLOW_UPS, formatPronunciation, popupChoices, popupLemmas, mergePopupEntryGroups, isExactPopupHead, isLatinPhonetic } from '@langplayer/utils';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log, logwarn } from '@/lib/logger';
 import { suppressReaderTap } from '@/lib/reader-tap-guard';
@@ -24,6 +24,7 @@ import { lookupL1Text } from '@/lib/l1-lookup';
 import { useDictionary } from '@langplayer/api-client';
 import { DictionaryEntryTabs } from './dictionary-entry-tabs';
 import { SpeakButton } from './speak-button';
+import { SaveButton } from './save-button';
 import { Input } from './ui/input';
 import { Switch } from './ui/switch';
 import { ExternalSearch } from '@/components/dictionary/external-search';
@@ -509,7 +510,9 @@ export function DictionaryPopup({
   const choices = popupChoices(mergePopupEntryGroups([resolvedSavedEntries, entries, phraseCards]), t);
   const active = choices.find(item => item.key === activeKey) ?? choices[0];
   // A lemma's pronunciation can differ from what the learner actually tapped.
-  const exact = choices.find(item => item.entry.head === token.text)?.entry;
+  const exact = choices.find(item => isExactPopupHead(token.text, item.entry.head, l2Code))?.entry;
+  const mergeHeader = !!active && choices.length === 1 && exact === active.entry;
+  const entrySaveContext = context ?? { form: token.text, text: '' };
   const surfacePron = token.pronunciation || (extractPhrases && phrasePronunciation) ||
     (exact && formatPronunciation(exact, l2Code));
   const sentence = context?.text ? (
@@ -532,7 +535,11 @@ export function DictionaryPopup({
         <div className="mb-1 flex items-center justify-between">
           <div>
             <span className="inline-flex items-center gap-1.5">
-              <span className="text-xl font-bold">{token.text}</span>
+              {mergeHeader && active && !searching ? (
+                <button type="button" className="text-xl font-bold hover:underline" onClick={() => handleEntryClick(active.entry)}>
+                  {token.text}
+                </button>
+              ) : <span className="text-xl font-bold">{token.text}</span>}
               <SpeakButton text={token.text} l2Code={l2Code} />
               <button
                 type="button"
@@ -543,15 +550,19 @@ export function DictionaryPopup({
               >
                 {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
               </button>
+              {mergeHeader && active && !searching && (
+                <SaveButton key={active.key} wordId={active.entry.id} head={active.entry.head}
+                  partOfSpeech={active.entry.part_of_speech} context={entrySaveContext} size="popup-icon" />
+              )}
             </span>
             {/* SPEC-080 Rule 10: tag the phonetic reading as L2 content, or it
                 inherits the L1 UI family and its combining marks misplace. */}
-            {surfacePron && (
+            {surfacePron && (!mergeHeader || searching || !formatPronunciation(active.entry, l2Code)) && (
               <span className={`ml-2 text-sm text-muted-foreground ${isLatinPhonetic(surfacePron) ? 'font-ipa' : 'font-ipa-tail'}`} lang={glyphLang} dir="ltr">
                 [{surfacePron}]
               </span>
             )}
-            {displayedLemmas.some(l => l !== token.text) && (
+            {displayedLemmas.some(l => !isExactPopupHead(token.text, l, l2Code)) && (
               <div className="text-xs text-muted-foreground">
                 {t('label.lemma')}: {displayedLemmas.join(', ')}
               </div>
@@ -620,7 +631,7 @@ export function DictionaryPopup({
                 </div>
               )}
               <DictionaryEntryCard popup key={active.key} entry={active.entry} onClick={handleEntryClick}
-                headOnlyLink saveContext={context ?? { form: token.text, text: '' }} l2Code={l2Code} />
+                headOnlyLink mergedPopupHeader={mergeHeader} saveContext={entrySaveContext} l2Code={l2Code} />
               <DictionaryEntryTabs key={'tools-' + active.key} entry={active.entry} embedded
                 l2Code={l2Code} l1Code={l1Code} contextPanel={sentence}
                 contextText={context?.text} contextForm={token.text} selection={token.text} />

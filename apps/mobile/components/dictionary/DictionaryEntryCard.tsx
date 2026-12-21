@@ -38,6 +38,8 @@ interface DictionaryEntryCardProps {
    *  false (whole card taps navigate). */
   headOnlyLink?: boolean;
   popup?: boolean;
+  /** The popup header owns this exact entry's headword, audio and bookmark. */
+  mergedPopupHeader?: boolean;
   /** ISO 639-1 code of the target language (for script preference + pitch accent). */
   l2Code?: string;
   /** ISO 639-1 code of the user's L1 (for SpeakButton / AI explain language context). */
@@ -157,6 +159,7 @@ export function DictionaryEntryCard({
   onPress,
   headOnlyLink = false,
   popup = false,
+  mergedPopupHeader = false,
   l2Code = '',
   l1Code,
   saveButton,
@@ -446,13 +449,13 @@ export function DictionaryEntryCard({
         {...(isHeadOnly
           ? {}
           : { onPress: () => { onPress?.(entry); } })}
-        className={`rounded-xl border border-border bg-card px-4 pt-4 pb-2${isHeadOnly ? '' : ' active:bg-muted'}`}
+        className={mergedPopupHeader ? '' : `rounded-xl border border-border bg-card px-4 pt-4 pb-2${isHeadOnly ? '' : ' active:bg-muted'}`}
         style={rootStyle}
       >
         {/* Head + alt + pronunciation + badges */}
         <View className="flex-row items-start">
           <View className="flex-1 flex-row items-center gap-2 flex-wrap">
-            {isHeadOnly ? (
+            {!mergedPopupHeader && (isHeadOnly ? (
               <Pressable
                 onPress={() => onPress!(entry)}
                 className="active:opacity-70"
@@ -463,11 +466,12 @@ export function DictionaryEntryCard({
               </Pressable>
             ) : (
               <Text lang={glyphLang} className="text-lg font-bold text-foreground"><RareGlyphText text={displayHead} /></Text>
-            )}
+            ))}
             {displayAlternate && displayAlternate !== head && (
               <Text className="text-xs text-muted-foreground" lang={glyphLang}><RareGlyphText text={displayAlternate} /></Text>
             )}
-            <SpeakButton text={displayHead} l2Code={l2Code} size={14} />
+            {!mergedPopupHeader && <SpeakButton text={displayHead} l2Code={l2Code} size={14} />}
+            {popup && !mergedPopupHeader && saveButton}
             {/* SPEC-080 Rule 10 (mobile parity, SPEC-088): the phonetic row is
                 L2 content and carries the reading's language tag like every
                 other L2 run, so Core Text / textLocale substitute the right
@@ -487,16 +491,21 @@ export function DictionaryEntryCard({
         {popup ? (
           <View className="mt-2 gap-1">
             {pos ? <Text className="text-xs italic text-muted-foreground">{pos}</Text> : null}
-            {compactDefs.slice(0, expanded ? undefined : 3).map((def, i) => (
-              <Text key={i} className="text-sm leading-relaxed text-foreground">
-                {compactDefs.length > 1 ? <Text className="font-semibold text-muted-foreground">{i + 1}. </Text> : null}{def}
-              </Text>
-            ))}
-            {compactDefs.length > 3 && (
-              <Button variant="ghost" size="sm" className="self-start" onPress={() => setExpanded(!expanded)}>
-                <Text className="text-highlight-foreground">{t(expanded ? 'action.show_less' : 'action.show_more')}</Text>
-              </Button>
-            )}
+            <Text className="text-sm leading-relaxed text-foreground">
+              {compactDefs.slice(0, expanded ? undefined : 3).map((def, i) => (
+                <Text key={i}>
+                  {i > 0 ? ' · ' : ''}
+                  {compactDefs.length > 1 ? <Text className="font-semibold text-muted-foreground">{i + 1}. </Text> : null}
+                  {def}
+                </Text>
+              ))}
+              {compactDefs.length > 3 && (
+                <Text accessibilityRole="button" accessibilityState={{ expanded }}
+                  className="font-medium text-highlight-foreground" onPress={() => setExpanded(!expanded)}>
+                  {'  '}{t(expanded ? 'action.show_less' : 'action.show_more')}
+                </Text>
+              )}
+            </Text>
           </View>
         ) : (pos || compactDefs.length > 0) && (
           <Text className="mt-2 text-sm leading-snug text-muted-foreground">
@@ -515,11 +524,13 @@ export function DictionaryEntryCard({
         {savedMetadata}
 
         {/* Source + save */}
-        {(displaySource || saveContext || saveButton) && (
+        {popup ? (
+          (sourceName === 'LLM' || sourceName === 'AI-Generated' || entry.source === 'llm' || entry.dictionary?.id === 'llm') &&
+          <Text className="mt-2 text-xs text-muted-foreground">{t('label.ai_generated')}</Text>
+        ) : (displaySource || saveContext || saveButton) && (
           <View className="mt-2 flex-row items-center justify-between">
             <View className="flex-1">
-              {popup ? (sourceName === 'LLM' || sourceName === 'AI-Generated' || entry.source === 'llm' || entry.dictionary?.id === 'llm'
-                ? <Text className="text-xs text-muted-foreground">{t('label.ai_generated')}</Text> : null) : sourceLine}
+              {sourceLine}
             </View>
             {saveButton
               ? <View className="ml-1">{saveButton as any}</View>
