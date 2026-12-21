@@ -11,6 +11,8 @@ import { TokenizedText } from '@/components/tokenized-text';
 import { TextActionMenu } from '@/components/text-action-menu';
 import { translateText } from '@/lib/translate';
 import { useT } from '@/hooks/use-t';
+import { useNetworkOnline } from '@/hooks/use-network-online';
+import { usePopupTranslationPreference } from '@/hooks/use-popup-translation-preference';
 import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { useSavedWordsContext } from '@/providers/saved-words-provider';
 import { removeCardFromStorage } from '@/hooks/use-srs';
@@ -61,42 +63,40 @@ interface DictionaryPopupProps {
  *  content (skeleton cards) never shifts the whole dialog. */
 const POPUP_TOP = 96;
 
-// The source remains interactive. Translation is requested only on demand.
-function ContextSentenceSection({ context, surface, l2Code, l1Code, offline = false }: {
+// The source remains interactive; only translate when Context is open and enabled.
+function ContextSentenceSection({ context, surface, l2Code, l1Code }: {
   context: string;
   surface: string;
   l2Code: string;
   l1Code: string;
-  offline?: boolean;
 }) {
   const t = useT();
-  const [shown, setShown] = useState(false);
-  const [translation, setTranslation] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const toggle = async (checked: boolean) => {
-    setShown(checked);
-    if (!checked || translation || busy) return;
-    setBusy(true);
-    try {
-      const tr = await translateText(context, l1Code, l2Code);
-      setTranslation(tr === context ? null : tr);
-    } catch {
-      setTranslation(null);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const line = busy ? t('msg.loading') : translation || t('error.loading_failed');
+  const [shown, setShown] = usePopupTranslationPreference();
+  const [translation, setTranslation] = useState<string | null | undefined>(undefined);
+  const online = useNetworkOnline();
+  const canTranslate = online && l1Code !== l2Code;
+  useEffect(() => {
+    if (!shown || !canTranslate || translation !== undefined) return;
+    let active = true;
+    void translateText(context, l1Code, l2Code).then(tr => {
+      if (active) setTranslation(tr === context ? null : tr);
+    }).catch(() => { if (active) setTranslation(null); });
+    return () => { active = false; };
+  }, [shown, canTranslate, context, l1Code, l2Code, translation]);
+  const line = translation === undefined ? t('msg.loading') : translation || t('error.loading_failed');
   return (
     <div className="space-y-2">
       <TextActionMenu text={context} l2Code={l2Code} l1Code={l1Code}>
         <TokenizedText text={context} l2Code={l2Code} textScale={1} highlightForm={surface} />
       </TextActionMenu>
-      {shown && <p aria-live="polite" className="text-sm leading-relaxed text-muted-foreground">{line}</p>}
-      {!offline && l1Code !== l2Code && (
+      {shown && canTranslate && <p aria-live="polite" className="text-sm leading-relaxed text-muted-foreground">{line}</p>}
+      {canTranslate && (
         <div className="flex items-center justify-end gap-2 py-1 text-sm text-muted-foreground">
           {t('action.translation')}
-          <Switch checked={shown} onCheckedChange={toggle} aria-label={t('action.translation')} />
+          <Switch checked={shown} onCheckedChange={checked => {
+            if (checked && translation === null) setTranslation(undefined);
+            setShown(checked);
+          }} aria-label={t('action.translation')} />
         </div>
       )}
     </div>
@@ -517,7 +517,7 @@ export function DictionaryPopup({
   const surfacePron = token.pronunciation || (extractPhrases && phrasePronunciation) ||
     (exact && formatPronunciation(exact, l2Code));
   const sentence = context?.text ? (
-    <ContextSentenceSection context={context.text} surface={token.text} l2Code={l2Code} l1Code={l1Code} />
+    <ContextSentenceSection key={JSON.stringify([context.text, l1Code, l2Code])} context={context.text} surface={token.text} l2Code={l2Code} l1Code={l1Code} />
   ) : undefined;
 
   const handleEntryClick = (entry: DictionaryEntry) => {

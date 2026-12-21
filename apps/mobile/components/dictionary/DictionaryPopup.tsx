@@ -38,6 +38,7 @@ import { useRouter } from 'expo-router';
 import { useDictionaryContext } from '@/contexts/DictionaryContext';
 import { useEffectiveOffline } from '@/contexts/SyncStatusContext';
 import { useT } from '@/hooks/use-t';
+import { usePopupTranslationPreference } from '@/hooks/use-popup-translation-preference';
 import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { useResponsive } from '@/hooks/use-responsive';
 import { ExternalLink, Copy, Check, Search, ArrowLeft, X } from 'lucide-react-native';
@@ -48,7 +49,7 @@ import { ExternalSearch } from '@/components/dictionary/ExternalSearch';
 
 const { log } = popupLogger;
 
-// The source remains interactive. Translation is requested only on demand.
+// The source remains interactive; only translate when Context is open and enabled.
 function ContextSentenceSection({ context, surface, l2Code, l1Code, offline = false }: {
   context: string;
   surface: string;
@@ -57,39 +58,38 @@ function ContextSentenceSection({ context, surface, l2Code, l1Code, offline = fa
   offline?: boolean;
 }) {
   const t = useT();
-  const [shown, setShown] = useState(false);
-  const [translation, setTranslation] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const toggle = async (checked: boolean) => {
-    setShown(checked);
-    if (!checked || translation || busy) return;
-    setBusy(true);
-    try {
-      const res = await fetch(`${PYTHON_API_URL}/translate`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: context, l1: l1Code, l2: l2Code }),
-      });
-      const data = res.ok ? await res.json() : null;
+  const [shown, setShown] = usePopupTranslationPreference();
+  const [translation, setTranslation] = useState<string | null | undefined>(undefined);
+  const canTranslate = !offline && l1Code !== l2Code;
+  useEffect(() => {
+    if (!shown || !canTranslate || translation !== undefined) return;
+    let active = true;
+    const controller = new AbortController();
+    void fetch(`${PYTHON_API_URL}/translate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: context, l1: l1Code, l2: l2Code }),
+      signal: controller.signal,
+    }).then(res => res.ok ? res.json() : null).then(data => {
       const tr = data?.translated_text ?? data?.translation ?? data?.text;
-      setTranslation(typeof tr === 'string' ? tr : null);
-    } catch {
-      setTranslation(null);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const line = busy ? t('msg.loading') : translation || t('error.loading_failed');
+      if (active) setTranslation(typeof tr === 'string' ? tr : null);
+    }).catch(() => { if (active) setTranslation(null); });
+    return () => { active = false; controller.abort(); };
+  }, [shown, canTranslate, context, l1Code, l2Code, translation]);
+  const line = translation === undefined ? t('msg.loading') : translation || t('error.loading_failed');
   return (
     <View className="pt-3">
       <TextActionMenu text={context} l2Code={l2Code} l1Code={l1Code}>
         <TokenizedText text={context} l2Code={l2Code} textScale={1} highlightTerms={[surface]} />
       </TextActionMenu>
-      {shown && <Text className="mt-2 text-sm leading-relaxed text-muted-foreground">{line}</Text>}
-      {!offline && l1Code !== l2Code && (
+      {shown && canTranslate && <Text className="mt-2 text-sm leading-relaxed text-muted-foreground">{line}</Text>}
+      {canTranslate && (
         <View className="flex-row items-center justify-end gap-2 pt-3">
           <Text className="text-sm text-muted-foreground">{t('action.translation')}</Text>
-          <Switch checked={shown} onCheckedChange={toggle} accessibilityLabel={t('action.translation')} />
+          <Switch checked={shown} onCheckedChange={checked => {
+            if (checked && translation === null) setTranslation(undefined);
+            setShown(checked);
+          }} accessibilityLabel={t('action.translation')} />
         </View>
       )}
     </View>
@@ -600,7 +600,7 @@ export function DictionaryPopup({
   const surfacePron = tokenPron || (extractPhrases && phrasePronunciation) ||
     (exact && formatPronunciation(exact, l2));
   const sentence = context ? (
-    <ContextSentenceSection key={context} context={context} surface={word}
+    <ContextSentenceSection key={JSON.stringify([context, l1Lang.code, l2Lang.code])} context={context} surface={word}
       l2Code={l2Lang.code} l1Code={l1Lang.code} offline={effectiveOffline} />
   ) : undefined;
 
