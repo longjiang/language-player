@@ -1,5 +1,6 @@
 import ExpoModulesCore
 import PDFKit
+import NaturalLanguage
 import UIKit
 
 /**
@@ -201,8 +202,16 @@ public final class PdfRenderModule: Module {
     let drawingPoint = CGPoint(x: bounds.minX + point.x * bounds.width,
                                y: bounds.maxY - point.y * bounds.height)
     let pagePoint = drawingPoint.applying(transform.inverted())
-    guard let selection = page.selectionForWord(at: pagePoint),
-          let selected = selection.string else { return nil }
+    let direct = page.selectionForWord(at: pagePoint)
+    let selection: PDFSelection
+    if let direct, direct.bounds(for: page).contains(pagePoint) {
+      selection = direct
+    } else if let fallback = embeddedWordFallback(on: page, at: pagePoint, text: pageText) {
+      selection = fallback
+    } else {
+      return nil
+    }
+    guard let selected = selection.string else { return nil }
     let word = selected.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
     let rect = selection.bounds(for: page).applying(transform).standardized.intersection(bounds)
     guard !word.isEmpty, !rect.isEmpty, rect.contains(drawingPoint) else { return nil }
@@ -227,6 +236,35 @@ public final class PdfRenderModule: Module {
                  "y": (bounds.maxY - rect.maxY) / bounds.height,
                  "width": rect.width / bounds.width, "height": rect.height / bounds.height],
     ]
+  }
+
+  /// PDFKit may return an adjacent word and its point index can disagree
+  /// with page.string indexes. Trust an index only after an exact text
+  /// selection's string and geometry both verify it.
+  private static func embeddedWordFallback(on page: PDFPage, at point: CGPoint, text: String) -> PDFSelection? {
+    let source = text as NSString
+    let hint = page.characterIndex(at: point)
+    guard hint >= 0, hint < source.length else { return nil }
+    let tokenizer = NLTokenizer(unit: .word)
+    tokenizer.string = text
+    let maxDistance = 24
+    for distance in 0...maxDistance {
+      for index in distance == 0 ? [hint] : [hint - distance, hint + distance] {
+        guard index >= 0, index < source.length else { continue }
+        let character = source.rangeOfComposedCharacterSequence(at: index)
+        let value = source.substring(with: character)
+        guard value.rangeOfCharacter(from: .alphanumerics) != nil,
+              let exact = page.selection(for: character), exact.string == value,
+              exact.bounds(for: page).contains(point),
+              let start = Range(character, in: text)?.lowerBound else { continue }
+        let range = NSRange(tokenizer.tokenRange(at: start), in: text)
+        guard range.length > 0, NSLocationInRange(character.location, range),
+              let word = page.selection(for: range), word.string == source.substring(with: range),
+              word.bounds(for: page).contains(point) else { return nil }
+        return word
+      }
+    }
+    return nil
   }
 
   private static func embeddedRange(on page: PDFPage, from start: CGPoint, to end: CGPoint) -> [String: Any]? {

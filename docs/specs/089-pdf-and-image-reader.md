@@ -596,6 +596,7 @@ text, flipping above it if there is no room below. Keep the menu within the
 reader’s safe area and visible toolbars, without leaving the original page. Keep ordinary one-finger swipes, two-finger zoom, and word taps.
 Older builds or engines without embedded text keep their existing gestures.
 Web Page View applies locale-aware word boundaries to adjacent embedded text runs before mapping the resulting words back to the page. For unspaced text such as Chinese, adjacent words must not be rejoined just because their glyph boxes touch.
+On iPad, if PDFKit returns a word whose box misses the tap, verify a nearby exact character range and segment the word around that character. Reject unverified hits so punctuation and blank space keep their existing behavior.
 Neither prototype selects across pages.
 
 Verification: Brave selected a phrase across two printed lines in either
