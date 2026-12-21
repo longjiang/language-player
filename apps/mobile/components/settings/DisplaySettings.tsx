@@ -269,14 +269,16 @@ export function DisplaySettings() {
                   <SegmentedRow options={['phonetic', 'definition'] as const} value={pdfGlossMode}
                     renderLabel={(mode) => t(mode === 'phonetic' ? 'setting.pdf_gloss_phonetic' : 'setting.pdf_gloss_definition')}
                     onChange={(mode) => setPdfOffsets({ ...pdfOffsets, mode })} />
-                  <SliderRow label={t('setting.pdf_gloss_offset')} desc={t('msg.pdf_gloss_offset_desc')} {...PDF_OVERLAY_OFFSET_RANGE} hideEndpoints
-                    value={pdfOffsets.gloss} valueDisplay={percent(pdfOffsets.gloss)}
-                    onValueChange={(gloss) => setPdfOffsets({ ...pdfOffsets, gloss })} />
+                  <SliderRow label={t('setting.pdf_gloss_offset')} desc={t('msg.pdf_gloss_offset_desc')} {...PDF_OVERLAY_OFFSET_RANGE}
+                    leftLabel={t('setting.pdf_offset_lower')} rightLabel={t('setting.pdf_offset_higher')}
+                  value={-pdfOffsets.gloss} valueDisplay={percent(-pdfOffsets.gloss)}
+                    onValueChange={(gloss) => setPdfOffsets({ ...pdfOffsets, gloss: -gloss })} />
                 </View>
               )}
-              <SliderRow label={t('setting.pdf_underline_offset')} desc={t('msg.pdf_underline_offset_desc')} {...PDF_OVERLAY_OFFSET_RANGE} hideEndpoints
-                value={pdfOffsets.underline} valueDisplay={percent(pdfOffsets.underline)}
-                onValueChange={(underline) => setPdfOffsets({ ...pdfOffsets, underline })} />
+              <SliderRow label={t('setting.pdf_underline_offset')} desc={t('msg.pdf_underline_offset_desc')} {...PDF_OVERLAY_OFFSET_RANGE}
+                leftLabel={t('setting.pdf_offset_lower')} rightLabel={t('setting.pdf_offset_higher')}
+                  value={-pdfOffsets.underline} valueDisplay={percent(-pdfOffsets.underline)}
+                onValueChange={(underline) => setPdfOffsets({ ...pdfOffsets, underline: -underline })} />
               {isChinese && (
                 <>
                   <Text className="text-sm font-medium text-foreground mt-2 mb-1.5">{t('label.character_set')}</Text>

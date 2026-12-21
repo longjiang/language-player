@@ -1,6 +1,8 @@
 export type PdfGlossMode = 'phonetic' | 'definition';
 
-/** Vertical PDF overlay offsets, in percent of the underlying word height. */
+/** Stored PDF offsets in page coordinates, where positive moves down.
+ * The user-facing sliders reverse the sign so positive means Higher.
+ */
 export interface PdfOverlayOffsets {
   underline: number;
   gloss: number;

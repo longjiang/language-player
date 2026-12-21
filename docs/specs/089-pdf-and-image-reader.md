@@ -562,7 +562,7 @@ only while Show Quick Gloss is on. The section lets each learning language
 choose Phonetic guide or Definition and set the gloss offset. The PDF
 underline slider sits just below that section and stays visible when Quick
 Gloss is off. Values are percentages of the printed word box height;
-negative values move the overlay up and positive values move it down. The
+negative values move the overlay lower and positive values move it higher. The
 underline offset starts at the bottom of the box (default 7% below it) and
 the gloss baseline starts at the top (default 18% below it). Both apply only to the
 original PDF page on platforms that support these overlays.

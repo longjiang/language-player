@@ -1163,8 +1163,8 @@
         "processing": "處理中..."
     },
     "msg": {
-        "pdf_gloss_offset_desc": "調整已收藏詞語上方的註解或注音。負值上移，正值下移。百分比以詞語高度為基準。",
-        "pdf_underline_offset_desc": "調整已收藏詞語下方的底線。負值上移，正值下移。百分比以詞語高度為基準。",
+        "pdf_gloss_offset_desc": "調整已收藏詞語上方的註解或注音。負值下移，正值上移。百分比以詞語高度為基準。",
+        "pdf_underline_offset_desc": "調整已收藏詞語下方的底線。負值下移，正值上移。百分比以詞語高度為基準。",
         "account_deleted": "您的帳戶已刪除。很遺憾看到您離開。",
         "add_all_note": "新增完整結果集中所有符合條件的列，包括被檢視篩選隱藏和位於無限捲動之後的列。",
         "add_book": "新增圖書",
@@ -2050,6 +2050,8 @@
         "pdf_gloss_offset": "註解位移",
         "pdf_gloss_definition": "釋義",
         "pdf_gloss_phonetic": "注音",
+        "pdf_offset_higher": "向上",
+        "pdf_offset_lower": "向下",
         "pdf_quick_gloss": "PDF 快速註解",
         "pdf_underline_offset": "PDF 底線位移",
         "phonetics_on_top": "顯示在單字上方",

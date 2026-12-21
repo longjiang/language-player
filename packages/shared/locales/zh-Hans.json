@@ -1163,8 +1163,8 @@
         "processing": "正在处理..."
     },
     "msg": {
-        "pdf_gloss_offset_desc": "调整已收藏词语上方的注释或注音。负值上移，正值下移。百分比以词语高度为基准。",
-        "pdf_underline_offset_desc": "调整已收藏词语下方的下划线。负值上移，正值下移。百分比以词语高度为基准。",
+        "pdf_gloss_offset_desc": "调整已收藏词语上方的注释或注音。负值下移，正值上移。百分比以词语高度为基准。",
+        "pdf_underline_offset_desc": "调整已收藏词语下方的下划线。负值下移，正值上移。百分比以词语高度为基准。",
         "account_deleted": "您的账户已删除。很遗憾看到您离开。",
         "add_all_note": "添加完整结果集中所有符合条件的行，包括被视图筛选隐藏和位于无限滚动之后的行。",
         "add_book": "添加图书",
@@ -2065,6 +2065,8 @@
         "pdf_gloss_offset": "注释偏移",
         "pdf_gloss_definition": "释义",
         "pdf_gloss_phonetic": "注音",
+        "pdf_offset_higher": "向上",
+        "pdf_offset_lower": "向下",
         "pdf_quick_gloss": "PDF 快速注释",
         "pdf_underline_offset": "PDF 下划线偏移",
         "phonetics_on_top": "显示在单词上方",

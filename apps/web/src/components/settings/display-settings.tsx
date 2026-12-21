@@ -290,14 +290,16 @@ export function DisplaySettings() {
                         { value: 'definition', label: t('setting.pdf_gloss_definition') },
                       ]}
                       onChange={(mode) => setPdfOffsets({ ...pdfOffsets, mode })} />
-                    <SliderRow label={t('setting.pdf_gloss_offset')} description={t('msg.pdf_gloss_offset_desc')} {...PDF_OVERLAY_OFFSET_RANGE} hideEndpoints step={1}
-                      value={pdfOffsets.gloss} valueDisplay={percent(pdfOffsets.gloss)}
-                      onChange={(gloss) => setPdfOffsets({ ...pdfOffsets, gloss })} />
+                    <SliderRow label={t('setting.pdf_gloss_offset')} description={t('msg.pdf_gloss_offset_desc')} {...PDF_OVERLAY_OFFSET_RANGE} step={1}
+                      leftLabel={t('setting.pdf_offset_lower')} rightLabel={t('setting.pdf_offset_higher')}
+                      value={-pdfOffsets.gloss} valueDisplay={percent(-pdfOffsets.gloss)}
+                      onChange={(gloss) => setPdfOffsets({ ...pdfOffsets, gloss: -gloss })} />
                   </div>
                 )}
-                <SliderRow label={t('setting.pdf_underline_offset')} description={t('msg.pdf_underline_offset_desc')} {...PDF_OVERLAY_OFFSET_RANGE} hideEndpoints step={1}
-                  value={pdfOffsets.underline} valueDisplay={percent(pdfOffsets.underline)}
-                  onChange={(underline) => setPdfOffsets({ ...pdfOffsets, underline })} />
+                <SliderRow label={t('setting.pdf_underline_offset')} description={t('msg.pdf_underline_offset_desc')} {...PDF_OVERLAY_OFFSET_RANGE} step={1}
+                  leftLabel={t('setting.pdf_offset_lower')} rightLabel={t('setting.pdf_offset_higher')}
+                      value={-pdfOffsets.underline} valueDisplay={percent(-pdfOffsets.underline)}
+                  onChange={(underline) => setPdfOffsets({ ...pdfOffsets, underline: -underline })} />
                 <ToggleRow
                   label={t('label.show_interlinear_gloss')}
                   description={t('msg.show_definition_desc')}

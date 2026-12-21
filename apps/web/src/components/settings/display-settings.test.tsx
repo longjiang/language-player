@@ -45,17 +45,19 @@ describe('PDF overlay display settings', () => {
     const gloss = screen.getByRole('slider', { name: 'setting.pdf_gloss_offset' });
     expect(gloss.getAttribute('min')).toBe('-50');
     expect(gloss.getAttribute('max')).toBe('50');
-    expect(screen.getByText('−15%')).toBeTruthy();
-    expect(screen.getByText('+7%')).toBeTruthy();
+    expect(screen.getByText('+15%')).toBeTruthy();
+    expect(screen.getByText('−7%')).toBeTruthy();
     expect(screen.queryByText('-50')).toBeNull();
     expect(screen.queryByText('50')).toBeNull();
+    expect(screen.getAllByText('setting.pdf_offset_lower')).toHaveLength(2);
+    expect(screen.getAllByText('setting.pdf_offset_higher')).toHaveLength(2);
     fireEvent.click(screen.getByRole('button', { name: 'setting.pdf_gloss_definition' }));
     expect(state.updateL2).toHaveBeenLastCalledWith('zh', {
       display: { ...state.current!.l2.zh!.display, pdfOverlay: { underline: 7, gloss: -15, mode: 'definition' } },
     });
     fireEvent.change(screen.getByRole('slider', { name: 'setting.pdf_underline_offset' }), { target: { value: '25' } });
     expect(state.updateL2).toHaveBeenLastCalledWith('zh', {
-      display: { ...state.current!.l2.zh!.display, pdfOverlay: { underline: 25, gloss: -15, mode: 'phonetic' } },
+      display: { ...state.current!.l2.zh!.display, pdfOverlay: { underline: -25, gloss: -15, mode: 'phonetic' } },
     });
   });
 });

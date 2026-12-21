@@ -1175,8 +1175,8 @@
         "processing": "処理中..."
     },
     "msg": {
-        "pdf_gloss_offset_desc": "保存した単語の上の注釈や発音ガイドを移動します。負の値で上に、正の値で下に移動します。割合は単語の高さが基準です。",
-        "pdf_underline_offset_desc": "保存した単語の下線を移動します。負の値で上に、正の値で下に移動します。割合は単語の高さが基準です。",
+        "pdf_gloss_offset_desc": "保存した単語の上の注釈や発音ガイドを移動します。負の値で下に、正の値で上に移動します。割合は単語の高さが基準です。",
+        "pdf_underline_offset_desc": "保存した単語の下線を移動します。負の値で下に、正の値で上に移動します。割合は単語の高さが基準です。",
         "account_deleted": "アカウントが削除されました。残念ながらお別れです。",
         "add_all_note": "ビューフィルターで非表示の行や無限スクロールの先にある行も含め、結果セット全体の条件を満たす行をすべて追加します。",
         "add_book": "本を追加",
@@ -2086,6 +2086,8 @@
         "pdf_gloss_offset": "注釈の位置調整",
         "pdf_gloss_definition": "意味",
         "pdf_gloss_phonetic": "発音ガイド",
+        "pdf_offset_higher": "上へ",
+        "pdf_offset_lower": "下へ",
         "pdf_quick_gloss": "PDF のクイックグロス",
         "pdf_underline_offset": "PDF の下線の位置調整",
         "phonetics_on_top": "単語の上に",

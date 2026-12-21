@@ -1175,8 +1175,8 @@
         "processing": "Wird verarbeitet..."
     },
     "msg": {
-        "pdf_gloss_offset_desc": "Verschiebt die Glosse oder Aussprachehilfe über gespeicherten Wörtern. Negative Werte verschieben sie nach oben, positive nach unten. Die Prozentangabe bezieht sich auf die Worthöhe.",
-        "pdf_underline_offset_desc": "Verschiebt die Unterstreichung gespeicherter Wörter. Negative Werte verschieben sie nach oben, positive nach unten. Die Prozentangabe bezieht sich auf die Worthöhe.",
+        "pdf_gloss_offset_desc": "Verschiebt die Glosse oder Aussprachehilfe über gespeicherten Wörtern. Negative Werte verschieben sie nach unten, positive nach oben. Die Prozentangabe bezieht sich auf die Worthöhe.",
+        "pdf_underline_offset_desc": "Verschiebt die Unterstreichung gespeicherter Wörter. Negative Werte verschieben sie nach unten, positive nach oben. Die Prozentangabe bezieht sich auf die Worthöhe.",
         "account_deleted": "Ihr Konto wurde gelöscht. Es tut uns leid, Sie gehen zu sehen.",
         "add_all_note": "Fügt jede geeignete Zeile des gesamten Ergebnisses hinzu, auch Zeilen, die durch die Ansichtsfilter ausgeblendet oder hinter dem endlosen Scrollen liegen.",
         "add_book": "Buch hinzufügen",
@@ -2086,6 +2086,8 @@
         "pdf_gloss_offset": "Glossarversatz",
         "pdf_gloss_definition": "Definition",
         "pdf_gloss_phonetic": "Aussprachehilfe",
+        "pdf_offset_higher": "Höher",
+        "pdf_offset_lower": "Tiefer",
         "pdf_quick_gloss": "Schnellglossen in PDFs",
         "pdf_underline_offset": "Unterstreichungsversatz in PDFs",
         "phonetics_on_top": "Über dem Wort",

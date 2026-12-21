@@ -1175,8 +1175,8 @@
         "processing": "Procesando..."
     },
     "msg": {
-        "pdf_gloss_offset_desc": "Mueve la glosa o guía fonética sobre las palabras guardadas. Los valores negativos la suben y los positivos la bajan. El porcentaje se calcula respecto a la altura de la palabra.",
-        "pdf_underline_offset_desc": "Mueve el subrayado de las palabras guardadas. Los valores negativos lo suben y los positivos lo bajan. El porcentaje se calcula respecto a la altura de la palabra.",
+        "pdf_gloss_offset_desc": "Mueve la glosa o guía fonética sobre las palabras guardadas. Los valores negativos la bajan y los positivos la suben. El porcentaje se calcula respecto a la altura de la palabra.",
+        "pdf_underline_offset_desc": "Mueve el subrayado de las palabras guardadas. Los valores negativos lo bajan y los positivos lo suben. El porcentaje se calcula respecto a la altura de la palabra.",
         "account_deleted": "Tu cuenta ha sido eliminada. Lamentamos verte ir.",
         "add_all_note": "Añade todas las filas elegibles del conjunto completo de resultados, incluidas las ocultas por los filtros de vista y las que están detrás del desplazamiento infinito.",
         "add_book": "Añadir libro",
@@ -2086,6 +2086,8 @@
         "pdf_gloss_offset": "Desplazamiento de la glosa",
         "pdf_gloss_definition": "Definición",
         "pdf_gloss_phonetic": "Guía fonética",
+        "pdf_offset_higher": "Más arriba",
+        "pdf_offset_lower": "Más abajo",
         "pdf_quick_gloss": "Glosa rápida en PDF",
         "pdf_underline_offset": "Desplazamiento del subrayado en PDF",
         "phonetics_on_top": "Encima de la palabra",
