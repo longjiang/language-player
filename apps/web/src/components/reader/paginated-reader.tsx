@@ -28,7 +28,7 @@ import type { BookLocation } from '@/lib/epub-book-types';
 import { READER_DEFAULT_LEADING, readerHorizontalPadding as defaultReaderHorizontalPadding } from '@/lib/reader-layout';
 import { isReaderTapSuppressed } from '@/lib/reader-tap-guard';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { ArrowDown, Copy, Ellipsis, ChevronLeft, ChevronRight, ExternalLink, FilePenLine, History, Languages, LayoutGrid, List, Loader2, RefreshCw, Search, Sparkles } from 'lucide-react';
+import { ArrowDown, Copy, Ellipsis, ChevronLeft, ChevronRight, ExternalLink, FilePenLine, History, Languages, List, Loader2, RefreshCw, Search, Sparkles } from 'lucide-react';
 
 export type { BlockRenderCtx, ReaderLoc, ReaderPageItem } from '@/hooks/use-paginated-reader';
 
@@ -145,10 +145,6 @@ export interface PaginatedReaderProps {
   /** Reports the current page's text (joined block text) — used by the reader's
    *  "Ask AI" summary to scope "summarize this page". */
   onPageTextChange?: (text: string) => void;
-  /** Toggles the PDF page-thumbnails carousel from the bottom bar. */
-  onTogglePages?: () => void;
-  /** Whether the page carousel is open (drives aria-pressed). */
-  pagesOpen?: boolean;
   /** Optional panel rendered above the bottom bar (the PDF page carousel). */
   bottomPanel?: ReactNode;
   /** Renders the Refresh button in the bottom bar (PDF/image readers —
@@ -212,8 +208,6 @@ export function PaginatedReader({
   onOpenFeedback,
   onPageTextChange,
   source,
-  onTogglePages,
-  pagesOpen = false,
   bottomPanel,
   onReRecognize,
   reRecognizeDisabled = false,
@@ -796,20 +790,6 @@ export function PaginatedReader({
             title={t('action.corrective_feedback')}
           >
             <FilePenLine className="h-4 w-4" />
-          </button>
-        )}
-        {onTogglePages && (
-          <button
-            onClick={onTogglePages}
-            aria-label={t('action.show_pages')}
-            title={t('action.show_pages')}
-            aria-pressed={pagesOpen}
-            className={`inline-flex items-center gap-1 rounded p-1 hover:bg-muted ${
-              pagesOpen ? 'text-foreground' : ''
-            }`}
-          >
-            <LayoutGrid className="h-4 w-4" />
-            <span className="hidden md:inline text-xs">{t('action.show_pages')}</span>
           </button>
         )}
         {(readerUrl || onOpenHistory) && (

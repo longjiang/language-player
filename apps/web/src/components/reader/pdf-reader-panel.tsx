@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { TextRecognitionFailure, type RecognitionFailure } from '@/components/reader/text-recognition-failure';
 import { useNetworkOnline } from '@/hooks/use-network-online';
 import { useT } from '@/hooks/use-t';
@@ -47,7 +47,7 @@ import remarkGfm from 'remark-gfm';
  *  - import → first page rendered as the shelf cover (done in useEpub.addBook);
  *  - open → show the original at the saved source page, defaulting to page 1;
  *  - Show Text opens that page in the paginated reader with on-demand OCR;
- *  - Show Pages toggles the bottom thumbnail carousel.
+ *  - The bottom thumbnail carousel follows full toolbar visibility.
  */
 /** Height of the page-thumbnails carousel above the bottom bar. */
 const CAROUSEL_HEIGHT = 112;
@@ -143,12 +143,6 @@ export function PdfReaderPanel({
   const [converted, setConverted] = useState<{ page: number; md: string; blocks: ReaderBlock[] } | null>(null);
   const [tocOpen, setTocOpen] = useState(false);
 
-  /** Page-thumbnails carousel (`Show pages` toggles it). It is reader chrome:
-   *  hidden while the chrome is off and closed when the chrome goes away. */
-  const [pagesOpen, setPagesOpen] = useState(false);
-  useEffect(() => {
-    if (!chromeVisible) setPagesOpen(false);
-  }, [chromeVisible]);
   /** Page whose full-size original view is open (the current page). */
   const [original, setOriginal] = useState(true);
   useEffect(() => onOriginalChange(original), [onOriginalChange, original]);
@@ -219,7 +213,7 @@ export function PdfReaderPanel({
   // that never gets its thumbnail rendered (page numbers would show forever).
   useEffect(() => {
     const grid = carouselRef.current;
-    if (!grid) return;
+    if (!grid || typeof IntersectionObserver === 'undefined') return;
     const scrollRoot = grid.parentElement;
     const io = new IntersectionObserver((entries) => {
       for (const entry of entries) {
@@ -230,14 +224,17 @@ export function PdfReaderPanel({
     }, { root: scrollRoot, rootMargin: '200px 0px' });
     Array.from(grid.children).forEach((child) => io.observe(child));
     return () => io.disconnect();
-  }, [renderThumb, pageCount, pagesOpen]);
+  }, [renderThumb, pageCount, chromeVisible, original, converted?.page]);
 
-  useEffect(() => {
-    if (!pagesOpen) return;
-    carouselRef.current
-      ?.querySelector(`[data-page="${currentPage}"]`)
-      ?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
-  }, [currentPage, pagesOpen]);
+  // Position the rail before paint, without moving the surrounding reader.
+  useLayoutEffect(() => {
+    const rail = carouselRef.current;
+    const tile = rail?.querySelector(`[data-page="${currentPage}"]`);
+    if (!chromeVisible || !rail || !tile) return;
+    const frame = rail.getBoundingClientRect();
+    const item = tile.getBoundingClientRect();
+    rail.scrollLeft += item.left + item.width / 2 - frame.left - frame.width / 2;
+  }, [currentPage, chromeVisible, original, converted?.page]);
 
   /** Tap a thumbnail: convert the page to markdown via Vision, read it. */
   const conversion = useRef(0);
@@ -539,6 +536,7 @@ export function PdfReaderPanel({
     </button>
   ), [original, currentPage, onToggleChrome, openPage, rendering, thumbs, t]);
 
+  // The thumbnail strip is part of the full toolbar in both PDF views.
   const pageCarousel = (
     <div
       ref={carouselRef}
@@ -580,8 +578,7 @@ export function PdfReaderPanel({
           resolveImageTap={resolveImageTap}
           selectedWord={selectedWord ? selectedWord.word.bounds : undefined}
           chrome={chromeVisible} overlayShown={overlayShown}
-          carousel={pagesOpen ? pageCarousel : null}
-          togglePages={() => setPagesOpen(v => !v)}
+          carousel={chromeVisible ? pageCarousel : null}
           contents={() => setTocOpen(true)}
         />
       ) : converting && !converted ? (
@@ -604,9 +601,7 @@ export function PdfReaderPanel({
               onPageTranslate={translateTextView}
               measureNonce={measureNonce}
               onOpenToc={() => setTocOpen(true)}
-              onTogglePages={() => setPagesOpen((open) => !open)}
-              pagesOpen={pagesOpen}
-              bottomPanel={pagesOpen ? pageCarousel : null}
+              bottomPanel={chromeVisible ? pageCarousel : null}
               onReRecognize={() => void reRecognizePage()}
               reRecognizeDisabled={
                 converting || !online || reRecognizeUsed === null || reRecognizeUsed >= OCR_RERECOGNIZE_LIMIT
@@ -614,7 +609,7 @@ export function PdfReaderPanel({
               immersive
               immersiveReserve={{
                 ...immersiveReserve,
-                bottom: immersiveReserve.bottom + (pagesOpen ? CAROUSEL_HEIGHT : 0),
+                bottom: immersiveReserve.bottom + (chromeVisible ? CAROUSEL_HEIGHT : 0),
               }}
               chromeVisible={chromeVisible}
               topOverlay={(

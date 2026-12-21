@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import type { ReaderPagePreview } from '@langplayer/shared';
 import { Pressable } from '@/components/ui/pressable';
 import { Animated, View, Text, TextInput, ActivityIndicator, Platform, useWindowDimensions } from 'react-native';
-import { AlignLeft, Check, ChevronLeft, ChevronRight, File, ImageIcon, LayoutGrid, List } from 'lucide-react-native';
+import { AlignLeft, Check, ChevronLeft, ChevronRight, File, ImageIcon, List } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { useReaderOverlayForeground } from '@/hooks/use-reader-overlay';
@@ -42,14 +42,13 @@ interface OriginalProps {
   overlayOpacity: Animated.Value;
   failed?: boolean;
   carousel?: React.ReactNode;
-  togglePages?: () => void;
   contents?: () => void;
   toggleChrome: () => void;
   pagePreview?: ReaderPagePreview;
 }
 
 export function OriginalView({
-  src, alt, page, total, select, chrome, overlayShown, overlayOpacity, failed, carousel, togglePages, contents,
+  src, alt, page, total, select, chrome, overlayShown, overlayOpacity, failed, carousel, contents,
   toggleChrome, pagePreview,
 }: OriginalProps) {
   const t = useT();
@@ -92,7 +91,6 @@ export function OriginalView({
               <Text className="text-xs text-muted-foreground"> / {total}</Text>
             </View>
             {action(t('action.next'), ChevronRight, () => go(page + 1), true, page >= total)}
-            {togglePages && action(t('action.show_pages'), LayoutGrid, togglePages)}
             {contents && action(t('action.contents'), List, contents)}
           </View>
           <KeyboardHeightSpacer enabled={pageFieldFocused} />

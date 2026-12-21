@@ -8,6 +8,7 @@ import {
   ScrollView,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { X } from 'lucide-react-native';
 import { Pressable } from '@/components/ui/pressable';
@@ -114,11 +115,6 @@ export function PdfReaderPanel({
   const { isMd } = useResponsive();
   const offline = useEffectiveOffline();
   const rail = useRef<FlatList<number>>(null);
-  /** Page-thumbnails carousel (`Show pages` toggles it). */
-  const [pagesOpen, setPagesOpen] = useState(false);
-  useEffect(() => {
-    if (!chromeVisible) setPagesOpen(false);
-  }, [chromeVisible]);
 
   const showTranslation = getL2(l2Lang.code).display.translation;
 
@@ -323,14 +319,17 @@ export function PdfReaderPanel({
     }));
   }, [outline, pageCount, t]);
 
-  // The first effect can run before FlatList measures the viewport.
-  // Center on layout as well as on selection and rotation.
-  const centerPage = useCallback((width: number) => {
-    if (!currentPage || !width || !pagesOpen) return;
-    const stride = CAROUSEL_THUMB_WIDTH + CAROUSEL_THUMB_GAP;
+  const { width: windowWidth } = useWindowDimensions();
+  const stride = CAROUSEL_THUMB_WIDTH + CAROUSEL_THUMB_GAP;
+  const thumbnailOffset = useCallback((width: number) => {
     const middle = 16 + (currentPage - 1) * stride + CAROUSEL_THUMB_WIDTH / 2;
-    rail.current?.scrollToOffset({ offset: Math.max(0, middle - width / 2), animated: false });
-  }, [currentPage, pagesOpen]);
+    return Math.max(0, Math.min(middle - width / 2, 32 + pageCount * stride - width));
+  }, [currentPage, pageCount, stride]);
+  // Seed the native scroll position, then correct against the measured width.
+  const centerPage = useCallback((width: number) => {
+    if (!currentPage || !width || !chromeVisible) return;
+    rail.current?.scrollToOffset({ offset: thumbnailOffset(width), animated: false });
+  }, [currentPage, chromeVisible, thumbnailOffset]);
   const railWidth = useRef(0);
   useEffect(() => { centerPage(railWidth.current); }, [centerPage]);
 
@@ -369,6 +368,7 @@ export function PdfReaderPanel({
     [pageCount],
   );
 
+  // The thumbnail strip is part of the full toolbar in both PDF views.
   const pageCarousel = (
     <View className="border-t border-border bg-background" style={{ height: CAROUSEL_HEIGHT }}>
       <FlatList
@@ -391,7 +391,9 @@ export function PdfReaderPanel({
           alignItems: 'center',
         }}
         showsHorizontalScrollIndicator={false}
-        initialNumToRender={THUMB_EAGER_COUNT}
+        contentOffset={{ x: thumbnailOffset(railWidth.current || windowWidth), y: 0 }}
+        initialScrollIndex={Math.floor(thumbnailOffset(railWidth.current || windowWidth) / stride)}
+        initialNumToRender={Math.max(THUMB_EAGER_COUNT, Math.ceil(windowWidth / stride) + 1)}
         windowSize={5}
       />
     </View>
@@ -410,8 +412,7 @@ export function PdfReaderPanel({
           select={openPage}
           chrome={chromeVisible} overlayShown={overlayShown} overlayOpacity={overlayOpacity}
           toggleChrome={onToggleChrome}
-          carousel={pagesOpen ? pageCarousel : null}
-          togglePages={() => setPagesOpen(v => !v)}
+          carousel={chromeVisible ? pageCarousel : null}
           contents={() => setTocOpen(true)}
         />
       );
@@ -470,9 +471,7 @@ export function PdfReaderPanel({
           selectionDictionary
           firstLineIndent
           onOpenToc={() => setTocOpen(true)}
-          onTogglePages={() => setPagesOpen((open) => !open)}
-          pagesOpen={pagesOpen}
-          bottomPanel={pagesOpen ? pageCarousel : null}
+          bottomPanel={chromeVisible ? pageCarousel : null}
           onReRecognize={() => void reRecognizePage()}
           reRecognizeDisabled={
             converting || reRecognizeUsed === null || reRecognizeUsed >= OCR_RERECOGNIZE_LIMIT
@@ -480,7 +479,7 @@ export function PdfReaderPanel({
           immersive
           immersiveReserve={{
             ...immersiveReserve,
-            bottom: immersiveReserve.bottom + (pagesOpen ? CAROUSEL_HEIGHT : 0),
+            bottom: immersiveReserve.bottom + (chromeVisible ? CAROUSEL_HEIGHT : 0),
           }}
           chromeVisible={chromeVisible}
           onToggleChrome={onToggleChrome}

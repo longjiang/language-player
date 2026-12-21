@@ -24,8 +24,9 @@ previews offline. Do not badge EPUBs or change cover controls or progress.
 
 On mobile and web, each PDF page occupies one vertically scrollable
 reader page. The counter, jump and previous/next controls follow the source.
-**Show pages** opens the bottom page-thumbnails carousel; the current page is
-highlighted and horizontally centered. Tapping a different page opens it;
+The full toolbars reveal the bottom page-thumbnails carousel; the current page is
+highlighted and horizontally centered immediately, with no entrance scroll
+animation. Tapping a different page opens it;
 tapping the current page in Text View opens Page View.
 
 **Reader chrome (2026-12-14).** The PDF reader on web and mobile now uses the
@@ -33,8 +34,7 @@ EPUB reader's immersive chrome (SPEC-085): the global app header and the bottom
 bar start hidden, a centered muted file name stays in the top reserved strip,
 and a muted page counter stays at the bottom. Chromeless controls at the top
 right are **Show toolbars** and **Close**; tapping blank content toggles the
-chrome. The static title bar and its border are gone, so Show pages and close
-live in the chrome. The **image reader** gets the same chrome, with **Close
+chrome. The static title bar and its border are gone. The **image reader** gets the same chrome, with **Close
 returning to its shelf** (SPEC-090); both readers share one implementation per
 platform. The PDF page carousel is part of that chrome: it closes while the
 chrome is off and returns when Show toolbars reveals the chrome.
@@ -57,13 +57,12 @@ The ebook reader (bookshelf + paginated reader) gains two content types:
      source page, or page 1 for a new book. **Show Text** opens the interactive
      text for that page; OCR is not started before that action. The bottom
      page-thumbnails carousel remains available;
-   - **Show pages** in the bottom bar toggles the carousel; thumbnails load
+   - the carousel follows full toolbar visibility in both views, with no separate
+     **Show pages** button; thumbnails load
      **lazily**, the **current page is highlighted and horizontally centered**
      when it opens, tapping a different page opens it, and tapping the
      **current** page in Text View opens the full-size Page View;
-   - the reader's **bottom bar** has a **TOC button** (the PDF outline),
-     **Show pages** and **Refresh**; Show pages and Refresh show text labels
-     only when the screen has room.
+   - the reader's **bottom bar** has a **TOC button** (the PDF outline).
 2. **Images** open into the standalone image reader: OCR via DeepSeek Vision
    (`deepseek-v4-flash-vision-exp`, `POST /vision`, cached) → markdown →
    paginated reader.
@@ -314,9 +313,9 @@ submitted call can finish after navigation. Manual Re-recognize remains explicit
 
 - Import a PDF → shelf tile shows page 1; open → page 1 is read with a
   bottom page-thumbnails carousel; switching pages, the current-page outline,
-  the full-page preview modal, and the TOC + Show pages buttons work.
-  With Show toolbars off no carousel is visible; Show toolbars reveals the
-  chrome, and Show pages toggles the carousel while the chrome is shown.
+  the full-page preview, and the TOC button work. The thumbnail strip is
+  hidden when the full toolbars are off and opens automatically when a blank
+  tap or **Show toolbars** reveals them. **Hide toolbars** hides it again.
 - Open an image → OCR text appears in the paginated reader.
 
 **Mobile** (planned — nothing below has shipped):
@@ -366,9 +365,8 @@ Release black screen above). Files are imported through the in-app pickers.
 ## Revision
 
 - **PDF page carousel and image shelf (2026-12-15).** The PDF reader's
-  right-side thumbnails sidebar is replaced by a bottom carousel toggled by
-  **Show pages**; the current page is highlighted and centered, and Show
-  pages/Refresh show labels only when space allows. The image reader's home is
+  right-side thumbnails sidebar was replaced by a bottom carousel. The
+  current page is highlighted and centered when the carousel opens. The image reader's home is
   now a masonry **shelf** of image tiles with a dashed drop/upload block last;
   opening a tile shows the reader and **Close** returns to the shelf. The image
   reader has no page carousel and no Show pages button.
@@ -459,7 +457,8 @@ image reader keeps its existing starting view and independent shelf preview.
 Fit the source inside the available viewport. Pinch to zoom and pan while
 zoomed. At fit scale, swipe horizontally to move one source at a time.
 A tap toggles toolbars except on a recognized word in the web-only Page View lookup prototype below. Show the source number, previous/next and jump
-controls. PDFs retain Show pages and Contents. Omit translation and the OCR
+controls. PDFs show the thumbnail strip with the toolbars and retain Contents.
+Omit translation and the OCR
 menu. Browsing originals saves the selected source and defers new recognition
 until Show text. Use the existing renderers (ADR-0061).
 

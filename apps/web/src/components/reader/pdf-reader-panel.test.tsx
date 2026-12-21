@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   info: vi.fn(),
   error: vi.fn(),
 }));
-vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
+vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string, vars?: { page?: string }) => vars?.page ? key + ' ' + vars.page : key }));
 vi.mock('@/hooks/use-text-scale', () => ({ useTextScale: () => 1 }));
 vi.mock('@/providers/settings-provider', () => {
   const settings = {
@@ -21,8 +21,8 @@ vi.mock('@/providers/settings-provider', () => {
   return { useSettingsContext: () => settings };
 });
 vi.mock('@/components/reader/paginated-reader', () => ({
-  PaginatedReader: ({ text, onReRecognize }: { text: string; onReRecognize: () => void }) => (
-    <><p>{text}</p><button onClick={onReRecognize}>Re-recognize</button></>
+  PaginatedReader: ({ text, onReRecognize, bottomPanel }: { text: string; onReRecognize: () => void; bottomPanel?: React.ReactNode }) => (
+    <><p>{text}</p>{bottomPanel}<button onClick={onReRecognize}>Re-recognize</button></>
   ),
 }));
 vi.mock('@/components/reader/reader-block', () => ({ ReaderTextBlock: () => null, ReaderMarkdownBlock: () => null }));
@@ -33,10 +33,12 @@ vi.mock('@/components/dictionary-popup', () => ({
 }));
 vi.mock('@/components/reader/original-view', async (importOriginal) => ({
   ...await importOriginal<typeof import('./original-view')>(),
-  OriginalView: ({ resolveImageTap }: {
+  OriginalView: ({ resolveImageTap, carousel }: {
+    carousel?: React.ReactNode;
     resolveImageTap?: import('./zoomable-image').ResolveImageTap;
   }) => (
     <>
+      {carousel}
       <button onClick={() => resolveImageTap?.({ x: 14, y: 21 }, { x: 0, y: 0, width: 100, height: 100 })?.()}>Tap word</button>
       <button onClick={() => resolveImageTap?.({ x: 90, y: 80 }, { x: 0, y: 0, width: 100, height: 100 })?.()}>Tap margin</button>
     </>
@@ -48,11 +50,14 @@ vi.mock('@/lib/pdf-book', () => ({
 vi.mock('@/lib/logger', () => ({ log: mocks.info, logerr: mocks.error }));
 vi.mock('@/lib/auth-tokens', () => ({ getAuthTokens: () => ({}) }));
 
-function setup(digest: string, chromeVisible = true) {
-  render(<PdfReaderPanel data={new ArrayBuffer(0)} pageCount={3} outline={[]}
+function panel(digest: string, chromeVisible: boolean) {
+  return <PdfReaderPanel data={new ArrayBuffer(0)} pageCount={3} outline={[]}
     fileName="Test book" sourceId={digest} initialPage={2} l1={{ code: 'en', name: 'English' }}
     l2={{ code: 'es', name: 'Spanish' }} ctx={{}} onLemmatize={async () => []}
-    onPageTranslate={async () => ({})} chromeVisible={chromeVisible} chromeInset={96} onOriginalChange={() => {}} overlayShown revealOverlay={() => {}} immersiveReserve={{ top: 0, bottom: 0 }} />);
+    onPageTranslate={async () => ({})} chromeVisible={chromeVisible} chromeInset={96} onOriginalChange={() => {}} overlayShown revealOverlay={() => {}} immersiveReserve={{ top: 0, bottom: 0 }} />;
+}
+function setup(digest: string, chromeVisible = true) {
+  render(panel(digest, chromeVisible));
   if (chromeVisible) fireEvent.click(screen.getByRole('button', { name: 'action.show_text' }));
 }
 function setOnline(online: boolean) {
@@ -89,6 +94,26 @@ it('opens the word in Page View without OCR and ignores a margin tap', async () 
   expect(screen.getByRole('dialog', { name: 'Dictionary' }).textContent).toBe('atenta: Está atenta a sus privilegios.');
   expect(screen.getByRole('button', { name: 'action.show_text' })).toBeTruthy();
   expect(mocks.recognize).not.toHaveBeenCalled();
+});
+
+it('ties the thumbnails to the toolbar in Page View and Text View', async () => {
+  match.mockResolvedValue({ text: async () => JSON.stringify({ md: 'Recognized PDF text', expires: Date.now() + 6000 }) });
+  const view = render(panel('9'.repeat(64), false));
+  const current = () => screen.queryByRole('button', { name: 'msg.pdf_page 2' });
+  expect(current()).toBeNull();
+  view.rerender(panel('9'.repeat(64), true));
+  expect(current()?.getAttribute('aria-current')).toBe('page');
+  expect(screen.queryByRole('button', { name: 'action.show_pages' })).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'action.show_text' }));
+  await screen.findByText('Recognized PDF text');
+  expect(current()?.getAttribute('aria-current')).toBe('page');
+  view.rerender(panel('9'.repeat(64), false));
+  expect(current()).toBeNull();
+  expect(screen.getByText('Recognized PDF text')).toBeTruthy();
+  view.rerender(panel('9'.repeat(64), true));
+  expect(current()?.getAttribute('aria-current')).toBe('page');
+  expect(screen.queryByRole('button', { name: 'action.show_pages' })).toBeNull();
 });
 
 describe('web PDF Show Text failure states', () => {

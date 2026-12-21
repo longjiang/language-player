@@ -670,11 +670,10 @@ keeps its normal title-bar sidebar, since it has no immersive chrome.
 ## 20. Revision (2026-12-15) — PDF page carousel and image shelf
 
 The PDF reader's page thumbnails are now a **bottom carousel** above the bottom
-bar, not a right-side sidebar. **Show pages** in the bottom bar toggles it; the
-current page is highlighted and horizontally centered when it opens. The
-carousel is reader chrome: it closes when the chrome is hidden. **Show pages**
-and **Refresh** show text labels only when the screen has room (icon-only on
-narrow screens).
+bar, not a right-side sidebar. On web and mobile, it opens and closes with
+the full toolbars in PDF Page View and Text View, without a separate **Show
+pages** button. The current page is highlighted and horizontally centered
+before the strip appears, without a horizontal scroll animation.
 
 The image reader has **no page carousel and no Show pages button**. Its home is
 a **shelf** (a masonry grid of image tiles, with the last item a dashed

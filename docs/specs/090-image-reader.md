@@ -1087,7 +1087,8 @@ Keep the existing image shelf preview independent.
 Fit the source inside the available viewport. Pinch to zoom and pan while
 zoomed. At fit scale, swipe horizontally to move one source at a time.
 A tap toggles toolbars. Show the source number, previous/next and jump
-controls. PDFs retain Show pages and Contents. Omit translation and the OCR
+controls. PDFs show the thumbnail strip with the toolbars and retain Contents.
+Omit translation and the OCR
 menu. Browsing originals saves the selected source and defers new recognition
 until Show text. Use the existing renderers (ADR-0061).
 

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReaderPagePreview } from '@langplayer/shared';
-import { AlignLeft, ChevronLeft, ChevronRight, File, ImageIcon, LayoutGrid, List } from 'lucide-react';
+import { AlignLeft, ChevronLeft, ChevronRight, File, ImageIcon, List } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/hooks/use-t';
 import type { PdfWordBounds } from '@/lib/pdf-page-words';
@@ -33,7 +33,6 @@ interface OriginalProps {
   overlayShown: boolean;
   failed?: boolean;
   carousel?: React.ReactNode;
-  togglePages?: () => void;
   contents?: () => void;
   keyboardPaging?: boolean;
   pagePreview?: ReaderPagePreview;
@@ -42,7 +41,7 @@ interface OriginalProps {
 }
 
 export function OriginalView({
-  src, alt, page, total, select, chrome, overlayShown, failed, carousel, togglePages, contents,
+  src, alt, page, total, select, chrome, overlayShown, failed, carousel, contents,
   keyboardPaging = false, pagePreview, resolveImageTap, selectedWord,
 }: OriginalProps) {
   const t = useT();
@@ -119,9 +118,6 @@ export function OriginalView({
             <button className="p-1 disabled:opacity-30" aria-label={t('action.next')} disabled={page >= total} onClick={() => go(page + 1, true)}>
               <ChevronRight size={16} />
             </button>
-            {togglePages && <button className="flex items-center gap-1 p-1" aria-label={t('action.show_pages')} aria-expanded={!!carousel} onClick={togglePages}>
-              <LayoutGrid size={16} /><span className="hidden md:inline">{t('action.show_pages')}</span>
-            </button>}
             {contents && <button className="flex items-center gap-1 p-1" aria-label={t('action.contents')} onClick={contents}>
               <List size={16} /><span className="hidden md:inline">{t('action.contents')}</span>
             </button>}

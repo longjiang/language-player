@@ -24,7 +24,7 @@ import { useSettingsContext } from '@/contexts/SettingsContext';
 import type { ContentBlock, TextBlock } from '@/lib/parse-markdown';
 import type { LemmatizedToken } from '@langplayer/shared';
 import type { GridLine } from '@/lib/aligned-translation';
-import { ChevronDown, ChevronLeft, ChevronRight, Copy, ExternalLink, FilePenLine, History, Languages, LayoutGrid, List, Loader2, Ellipsis, Search, Sparkles } from 'lucide-react-native';
+import { ChevronDown, ChevronLeft, ChevronRight, Copy, ExternalLink, FilePenLine, History, Languages, List, Loader2, Ellipsis, Search, Sparkles } from 'lucide-react-native';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { ZOOM_TO_REM } from '@/lib/text-scale';
 import { readerLeadingPx, readerHorizontalPadding } from '@/lib/reader-layout';
@@ -184,10 +184,6 @@ interface PaginatedReaderProps {
   onOpenToc?: () => void;
   /** Show the TOC button in its disabled state when there is nothing to list. */
   tocDisabled?: boolean;
-  /** Toggles the PDF page-thumbnails carousel from the bottom bar. */
-  onTogglePages?: () => void;
-  /** Whether the page carousel is open. */
-  pagesOpen?: boolean;
   /** Optional panel rendered above the bottom bar (the PDF page carousel). */
   bottomPanel?: React.ReactNode;
   /** Renders the Refresh button in the bottom bar (PDF/image readers — forces
@@ -251,8 +247,6 @@ export function PaginatedReader({
   onToggleChrome,
   onOpenToc,
   tocDisabled = false,
-  onTogglePages,
-  pagesOpen = false,
   bottomPanel,
   onOpenSearch,
   onOpenHistory,
@@ -1052,20 +1046,6 @@ export function PaginatedReader({
             >
               <List size={18} color={ICON_MUTED} />
               {onReRecognize && showBarLabels && <Text className="text-xs text-muted-foreground">{t('action.contents')}</Text>}
-            </Pressable>
-          )}
-          {onTogglePages && (
-            <Pressable
-              onPress={onTogglePages}
-              className={`flex-row items-center gap-1 rounded p-1 ${pagesOpen ? 'bg-muted' : 'active:bg-muted'}`}
-              accessibilityRole="button"
-              accessibilityLabel={t('action.show_pages')}
-              accessibilityState={{ selected: pagesOpen }}
-            >
-              <LayoutGrid size={18} color={ICON_MUTED} />
-              {showBarLabels && (
-                <Text className="text-xs text-muted-foreground">{t('action.show_pages')}</Text>
-              )}
             </Pressable>
           )}
           {onReRecognize && (
