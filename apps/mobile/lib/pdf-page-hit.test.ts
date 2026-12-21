@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fittedPdfImage, normalizedPdfTap, pdfSelectionMenuPosition, pdfWordContext } from './pdf-page-hit';
+import { fittedPdfImage, normalizedPdfTap, pdfQuickGlossLayout, pdfSelectionMenuPosition, pdfWordContext } from './pdf-page-hit';
 
 describe('native PDF page hit coordinates', () => {
   const frame = { width: 800, height: 1000 };
@@ -60,5 +60,25 @@ describe('PDF selection menu position', () => {
       [{ x: 0.85, y: 0.9, width: 0.1, height: 0.025 }], menu, 20, 40)).toEqual({ x: 192, y: 484 });
     expect(pdfSelectionMenuPosition(frame, fit, 2, { x: -180, y: -450 },
       [{ x: 0.1, y: 0.2, width: 0.07, height: 0.025 }], menu, 20, 40)).toEqual({ x: 8, y: 28 });
+  });
+});
+
+describe('iPad PDF Quick Gloss layout', () => {
+  const fit = { x: 20, y: 30, width: 400, height: 800 };
+  const box = { x: 0.2, y: 0.4, width: 0.1, height: 0.025 };
+  it('uses the word box for font size and baseline and stays centered above it', () => {
+    const label = pdfQuickGlossLayout(box, fit, 8)!;
+    expect(label.fontSize).toBeCloseTo(11.2);
+    expect(label.baseline).toBeCloseTo(353.6);
+    expect(label.left + label.width / 2).toBeCloseTo(120);
+    const tall = pdfQuickGlossLayout({ ...box, height: box.height * 2 }, fit, 8)!;
+    expect(tall.fontSize).toBeCloseTo(label.fontSize * 2);
+    expect(tall.baseline - 350).toBeCloseTo((label.baseline - 350) * 2);
+  });
+  it('skips the top edge and keeps the label within the side of the page', () => {
+    expect(pdfQuickGlossLayout({ ...box, y: 0 }, fit, 8)).toBeUndefined();
+    const left = pdfQuickGlossLayout({ ...box, x: 0 }, fit, 28)!;
+    expect(left.left).toBeGreaterThanOrEqual(fit.x);
+    expect(left.left + left.width).toBeLessThanOrEqual(fit.x + fit.width);
   });
 });

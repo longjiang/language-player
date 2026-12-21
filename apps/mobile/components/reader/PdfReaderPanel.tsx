@@ -5,6 +5,7 @@ import {
   FlatList,
   Image,
   Modal,
+  Platform,
   ScrollView,
   Text,
   View,
@@ -119,7 +120,7 @@ export function PdfReaderPanel({
 }: PdfReaderPanelProps) {
   const t = useT();
   const { l1Lang, l2Lang } = useLanguage();
-  const { display, getL2, updateL2 } = useSettingsContext();
+  const { display, getL2, updateL2, tokenizedText } = useSettingsContext();
   const { isMd } = useResponsive();
   const offline = useEffectiveOffline();
   const rail = useRef<FlatList<number>>(null);
@@ -142,7 +143,8 @@ export function PdfReaderPanel({
   const [original, setOriginal] = useState(true);
   useEffect(() => onOriginalChange(original), [onOriginalChange, original]);
   const previewPage = original ? currentPage : null;
-  const savedWordMarks = usePdfSavedWordMarks(uri, previewPage, l2Lang.code);
+  const quickGlossL1 = Platform.OS === 'ios' && Platform.isPad && tokenizedText.quickGloss ? l1Lang.code : undefined;
+  const savedWordMarks = usePdfSavedWordMarks(uri, previewPage, l2Lang.code, quickGlossL1, !offline);
   const [previewFailed, setPreviewFailed] = useState(false);
   const [previewUri, setPreviewUri] = useState<string | null>(null);
   const beforePreview = thumbs[currentPage - 1];
@@ -488,7 +490,7 @@ export function PdfReaderPanel({
           select={openPage}
           chrome={chromeVisible} overlayShown={overlayShown} overlayOpacity={overlayOpacity}
           toggleChrome={onToggleChrome}
-          onPageTap={handlePageTap} wordHighlight={selectedWord?.bounds} savedWordMarks={savedWordMarks?.boxes}
+          onPageTap={handlePageTap} wordHighlight={selectedWord?.bounds} savedWordMarks={savedWordMarks?.boxes} savedGlosses={savedWordMarks?.glosses}
           onRangeSelection={canSelectPdfRange() ? handleRangeSelection : undefined}
           rangeHighlights={selectedRange?.bounds ?? selectedPhrase?.bounds}
           rangeHandles={selectedRange?.points}

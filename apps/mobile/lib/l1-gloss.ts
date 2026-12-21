@@ -44,8 +44,9 @@ export function fetchL1Gloss(
   l2Code: string,
   l1Code: string,
   preferredEntryId?: string,
+  exactSavedEntry = false,
 ): Promise<string[] | null> {
-  const key = cacheKey(l2Code, l1Code, text, preferredEntryId);
+  const key = cacheKey(l2Code, l1Code, text, preferredEntryId) + (exactSavedEntry ? ':exact' : '');
   const cached = _cache.get(key);
   if (cached !== undefined) return Promise.resolve(cached);
 
@@ -61,7 +62,7 @@ export function fetchL1Gloss(
     .then((data) => {
       const results = (data.results ?? []) as DictionaryEntry[];
       // Prefer the entry the user actually saved over the first match.
-      const entry = pickSavedEntry(results, preferredEntryId, baseCode(l2Code)) ?? results[0];
+      const entry = pickSavedEntry(results, preferredEntryId, baseCode(l2Code)) ?? (exactSavedEntry ? undefined : results[0]);
       const definitions = entry?.definitions ?? [];
       _cache.set(key, definitions);
       return definitions;

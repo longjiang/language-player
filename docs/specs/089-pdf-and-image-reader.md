@@ -554,18 +554,22 @@ On a physical Pixel 5a (Android 14, S Extensions 23, development build 65),
 the marks were verified on consecutive PDF pages and stayed beneath the
 same saved words while zooming and panning. The saved-word list was unchanged.
 
-### PDF Page View quick-gloss prototype (web)
+### PDF Page View quick-gloss prototype (web and iPad)
 
 When Show Quick Gloss is on, draw a short saved-entry gloss above an
 underlined word or the first line of an underlined phrase on the active page.
-Place the gloss baseline 18% of the word height below the top of the word box.
+The font size is 56% of the word-box height. Place the gloss baseline 18% of
+the word height below the top of that box.
 Use the dictionary in the interface language, preferring the exact saved
 entry; leave the mark alone if no matching gloss is available. Limit the
 prototype to ten visible-page occurrences, use cached dictionary results
 when possible, and do not fetch anything when the setting is off. Glosses
 use bold text in the underline’s primary color at 45% opacity with no outline and follow
-page zoom and pan without intercepting taps or selection. Native
-Page View is unchanged by this prototype.
+page zoom and pan without intercepting taps or selection. The iPad uses
+existing PDFKit geometry and the installed development build; iPhone and
+Android Page View are unchanged by this prototype. Verified on iPad 10 dev 64 on two
+PDF pages, including one gloss for the saved “por lo tanto” phrase. Tapping
+“tanto” opened that full phrase and highlighted its occurrence in Context.
 
 ### Page View multiword selection
 

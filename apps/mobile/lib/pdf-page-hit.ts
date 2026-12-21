@@ -34,6 +34,18 @@ export function pdfSpanContext(text: string, from: number, to: number, locale: s
   return { text: sentence.text.trim(), range: { start: hit.start - start, end: hit.end - start } };
 }
 
+export type PdfQuickGlossLabel = { text: string; bounds: PdfViewRect };
+
+export function pdfQuickGlossLayout(box: PdfViewRect, fit: PdfViewRect, textLength: number) {
+  const fontSize = box.height * fit.height * 0.56;
+  const baseline = (box.y + box.height * 0.18) * fit.height;
+  if (baseline <= fontSize) return undefined;
+  const inset = Math.min(fit.width / 2, fontSize * (textLength * 0.28 + 0.5));
+  const center = Math.max(inset, Math.min(fit.width - inset, (box.x + box.width / 2) * fit.width));
+  const width = Math.min(fit.width, 2 * Math.min(center, fit.width - center));
+  return { fontSize, baseline: fit.y + baseline, left: fit.x + center - width / 2, width };
+}
+
 interface Size { width: number; height: number }
 export interface PdfViewPoint { x: number; y: number }
 export interface PdfViewRect extends Size, PdfViewPoint {}

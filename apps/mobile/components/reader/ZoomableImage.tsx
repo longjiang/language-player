@@ -31,7 +31,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { fittedPdfImage, normalizedPdfTap, pdfSelectionMenuPosition, type PdfViewPoint, type PdfViewRect } from '@/lib/pdf-page-hit';
+import { fittedPdfImage, normalizedPdfTap, pdfQuickGlossLayout, pdfSelectionMenuPosition, type PdfQuickGlossLabel, type PdfViewPoint, type PdfViewRect } from '@/lib/pdf-page-hit';
 
 /** Zoom bounds — web parity (`Math.min(4, Math.max(1, …))`). */
 const MIN_SCALE = 1;
@@ -65,6 +65,7 @@ export interface ZoomableImageProps {
   onTap?: (point: PdfViewPoint | null) => void;
   wordHighlight?: PdfViewRect;
   savedWordMarks?: readonly PdfViewRect[];
+  savedGlosses?: readonly PdfQuickGlossLabel[];
   rangeHighlights?: readonly PdfViewRect[];
   rangeHandles?: RangeEndpoints;
   onRangeSelection?: PdfTouchSelection;
@@ -77,7 +78,7 @@ export interface ZoomableImageProps {
   counterBottomInset?: number;
 }
 
-export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, wordHighlight, savedWordMarks, rangeHighlights, rangeHandles, onRangeSelection, selectionMenu, selectionTopInset = 0, pagePreview, counter, counterShown = true, counterOpacity, counterBottomInset = 0 }: ZoomableImageProps) {
+export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, wordHighlight, savedWordMarks, savedGlosses, rangeHighlights, rangeHandles, onRangeSelection, selectionMenu, selectionTopInset = 0, pagePreview, counter, counterShown = true, counterOpacity, counterBottomInset = 0 }: ZoomableImageProps) {
   // Transform driven by Animated values, never React state: a pinch or drag
   // writes straight to the native view without a re-render per frame.
   const scale = useRef(new Animated.Value(MIN_SCALE)).current;
@@ -518,6 +519,9 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
               accessibilityRole="image"
               accessibilityLabel={accessibilityLabel}
             />
+            {imageFit && savedGlosses?.map((label, index) => (
+              <PdfQuickGloss key={index + ':' + label.text} label={label} fit={imageFit} />
+            ))}
             {imageFit && savedWordMarks?.map((box, index) => {
               const height = box.height * imageFit.height * 0.15;
               return <View key={'saved-' + index} pointerEvents="none" className="absolute rounded-full bg-primary"
@@ -588,5 +592,28 @@ function PageNeighbor({ uri, before = false }: { uri?: string; before?: boolean 
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     />
+  );
+}
+
+/** Text layout supplies its actual native baseline; the whole layer zooms with the image. */
+function PdfQuickGloss({ label, fit }: { label: PdfQuickGlossLabel; fit: PdfViewRect }) {
+  const layout = pdfQuickGlossLayout(label.bounds, fit, label.text.length);
+  const [measured, setMeasured] = useState<{ size: number; ascent: number }>();
+  if (!layout) return null;
+  const ascent = measured?.size === layout.fontSize ? measured.ascent : layout.fontSize * 0.8;
+  return (
+    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+      style={{ position: 'absolute', left: layout.left, top: layout.baseline - ascent, width: layout.width }}>
+      <Text testID="pdf-quick-gloss" className="text-primary" allowFontScaling={false} numberOfLines={1}
+        style={{ fontSize: layout.fontSize, fontWeight: '700', includeFontPadding: false, opacity: 0.45, textAlign: 'center' }}
+        onTextLayout={({ nativeEvent }) => {
+          const line = nativeEvent.lines[0];
+          const next = line ? line.y + line.ascender : 0;
+          if (next > 0) setMeasured(previous => previous?.size === layout.fontSize && previous.ascent === next
+            ? previous : { size: layout.fontSize, ascent: next });
+        }}>
+        {label.text}
+      </Text>
+    </View>
   );
 }

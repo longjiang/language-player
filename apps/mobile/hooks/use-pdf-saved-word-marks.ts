@@ -1,4 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
+import { firstGloss } from '@langplayer/shared';
+import { baseCode, getCachedEntryById, getL1CachedEntry } from '@langplayer/utils';
+import { fetchL1Gloss } from '@/lib/l1-gloss';
+import type { PdfQuickGlossLabel } from '@/lib/pdf-page-hit';
 import { getSavedFormIndex } from '@/hooks/use-highlight-forms';
 import { useSavedWords } from '@/hooks/use-saved-words';
 import {
@@ -7,9 +11,9 @@ import {
 import { pdfSavedWordSpans, type PdfSavedPhrase } from '@/lib/pdf-saved-word-spans';
 
 /** Layout stays local; hold at most the active page's text and geometry. */
-export function usePdfSavedWordMarks(uri: string, page: number | null, language: string) {
+export function usePdfSavedWordMarks(uri: string, page: number | null, language: string, glossLanguage?: string, online = false) {
   const { savedWords } = useSavedWords();
-  const { savedFormSet } = getSavedFormIndex(savedWords[language]);
+  const { savedFormSet, savedRecordByForm } = getSavedFormIndex(savedWords[language]);
   const key = canMarkPdfWords() && page !== null && savedFormSet.size > 0
     ? JSON.stringify([uri, page, language]) : null;
   const [embedded, setEmbedded] = useState<{ key: string; text: string }>();
@@ -52,5 +56,42 @@ export function usePdfSavedWordMarks(uri: string, page: number | null, language:
     });
     return () => { stale = true; };
   }, [key, page, spans, text, uri]);
-  return result?.key === key && result.spans === spans ? result : undefined;
+  const active = result?.key === key && result.spans === spans ? result : undefined;
+  const [glossResult, setGlossResult] = useState<{
+    marks: NonNullable<typeof active>; language: string; labels: PdfQuickGlossLabel[];
+  }>();
+  useEffect(() => {
+    if (!active || page === null || !glossLanguage) { setGlossResult(undefined); return; }
+    let stale = false;
+    const base = baseCode(language);
+    const byForm = new Map(Array.from(savedRecordByForm, ([form, record]) =>
+      [form.trim().replace(/\s+/gu, ' '), record] as const));
+    const pending = new Map<string, Promise<string[] | null>>();
+    void Promise.all(active.spans.slice(0, 10).map(async span => {
+      const surface = text.slice(span.start, span.end).replace(/\s+/gu, ' ');
+      const record = byForm.get(surface.toLowerCase());
+      if (!record) return null;
+      const phrase = active.phrases.find(match => match.offset === span.start && match.end === span.end);
+      if (surface.includes(' ') && !phrase) return null;
+      const geometry = phrase ? phrase.bounds : await getPdfPageTextSpanBounds(uri, page, [span]).catch(() => []);
+      const bounds = geometry[0];
+      if (!bounds || stale) return null;
+      const entry = getL1CachedEntry(base, glossLanguage, record.id)
+        ?? (glossLanguage === 'en' ? record.canonicalEntry ?? getCachedEntryById(base, record.id) : undefined);
+      let definitions = entry?.definitions;
+      if (!definitions?.length && online) {
+        const request = pending.get(record.id) ?? fetchL1Gloss(surface, language, glossLanguage, record.id, true);
+        pending.set(record.id, request);
+        definitions = await request ?? undefined;
+      }
+      const value = definitions && firstGloss(definitions);
+      return value ? { bounds, text: value.length > 34 ? value.slice(0, 33) + '…' : value } : null;
+    })).then(results => {
+      if (!stale) setGlossResult({ marks: active, language: glossLanguage, labels: results.filter(label => label !== null) });
+    });
+    return () => { stale = true; };
+  }, [active, glossLanguage, language, online, page, savedRecordByForm, text, uri]);
+  if (!active) return undefined;
+  const glosses = glossResult?.marks === active && glossResult.language === glossLanguage ? glossResult.labels : undefined;
+  return { ...active, glosses };
 }
