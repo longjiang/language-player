@@ -500,6 +500,20 @@ tracks zoom and pan. With a mouse, show a hand cursor over the same word hit are
 stays available. Preserve pinch, drag/swipe, keyboard paging and double-click
 zoom. Discard pending hits on page changes and when switching viewer modes.
 
+In the popup's Context tab, the persisted Translation switch also controls
+Page View translation. Prefer an already translated Text View sentence when
+the source matches exactly and unambiguously on this page. Otherwise send the
+active page's embedded reading-order text as one translation unit via the
+existing reader endpoint. Start only when Context wants translation; no
+prefetch, images, or OCR. Coalesce concurrent requests and keep successful
+page translations in a bounded browser-session cache by source text and
+language pair; the existing server cache covers identical later requests
+(SPEC-006). Use the tapped word's source offset and the reader sentence map
+(SPEC-082) to show the translated sentence. If sentence counts disagree or
+matching is unavailable, show the translated page rather than guessing. Do not
+send requests offline or for identical languages. On failure keep the lookup
+usable and allow a retry by reopening the popup or toggling Translation.
+
 Extract positions only for the active page. If a page is scanned or text
 positioning is unavailable, keep the existing Page View gestures and Show
 text fallback. Do not perform OCR or send a page image for a lookup. Native

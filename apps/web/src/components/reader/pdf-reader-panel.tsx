@@ -11,6 +11,7 @@ import { parseMarkdown, type ReaderBlock, type TextBlock } from '@/lib/parse-mar
 import { getAuthTokens } from '@/lib/auth-tokens';
 import { DictionaryPopup } from '@/components/dictionary-popup';
 import { pdfWordAt, type PdfPageWord, type PdfPageWordMap, type PdfWordBounds } from '@/lib/pdf-page-words';
+import { pdfPageTranslations, pdfTranslatedSentence, pdfTextViewSentence } from '@/lib/pdf-page-translation';
 import type { ResolveImageTap } from '@/components/reader/zoomable-image';
 import { lookupPage, renderPdfPage, readPdfPageWords, pdfPageToMarkdown, type PdfOutlineItem } from '@/lib/pdf-book';
 import {
@@ -34,6 +35,7 @@ import {
   ACTION_TRIGGER_SIZE_PX,
   actionTriggerBoxPx,
   actionTriggerFontPx,
+  md5,
 } from '@langplayer/utils';
 import { Loader2 } from 'lucide-react';
 import { log, logerr } from '@/lib/logger';
@@ -132,7 +134,7 @@ export function PdfReaderPanel({
   const reRecognizeInFlight = useRef(false);
   const [converting, setConverting] = useState(false);
   const [ocrFailure, setOcrFailure] = useState<RecognitionFailure | null>(null);
-  const [converted, setConverted] = useState<{ md: string; blocks: ReaderBlock[] } | null>(null);
+  const [converted, setConverted] = useState<{ page: number; md: string; blocks: ReaderBlock[] } | null>(null);
   const [tocOpen, setTocOpen] = useState(false);
 
   /** Page-thumbnails carousel (`Show pages` toggles it). It is reader chrome:
@@ -255,6 +257,40 @@ export function PdfReaderPanel({
   }, [original, sourceId, currentPage, converted, converting, pageCount, loadPage, online]);
 
   const textPage = useRef<number | null>(null);
+  // Remember the Text View's actual results, not a fresh translation of OCR.
+  const translatedBlocks = useMemo(() => new Map<string, string>(), [data, l1.code, l2.code]); // eslint-disable-line react-hooks/exhaustive-deps
+  const translateTextView = useCallback(async (texts: string[]) => {
+    const results = await onPageTranslate(texts);
+    for (const text of texts) {
+      const translation = results[md5(text)]?.trim();
+      if (!translation || translation === text.trim()) continue;
+      translatedBlocks.set(text, translation);
+      if (translatedBlocks.size > 250) translatedBlocks.delete(translatedBlocks.keys().next().value!);
+    }
+    return results;
+  }, [onPageTranslate, translatedBlocks]);
+
+  const embeddedText = selectedWord && wordLayer?.data === data && wordLayer.page === currentPage
+    ? wordLayer.map.text : undefined;
+  const loadPageContext = useCallback(async () => {
+    if (!embeddedText || !selectedWord || !online) return undefined;
+    const translated = await pdfPageTranslations.load(embeddedText, l1.code, l2.code, onPageTranslate);
+    return translated ? pdfTranslatedSentence(embeddedText, translated, selectedWord.word.offset, selectedWord.word.sentence) : undefined;
+  }, [embeddedText, selectedWord, online, l1.code, l2.code, onPageTranslate]);
+  const cachedPageTranslation = embeddedText ? pdfPageTranslations.get(embeddedText, l1.code, l2.code) : undefined;
+  const pageContextTranslation = useMemo(() => {
+    if (!embeddedText || !selectedWord) return undefined;
+    const textView = converted?.page === currentPage
+      ? pdfTextViewSentence(selectedWord.word.sentence,
+          converted.blocks.flatMap(block => block.kind === 'text' ? [block.text] : []),
+          block => translatedBlocks.get(block))
+      : undefined;
+    return textView ?? (cachedPageTranslation
+      ? pdfTranslatedSentence(embeddedText, cachedPageTranslation, selectedWord.word.offset, selectedWord.word.sentence)
+      : undefined);
+  }, [embeddedText, selectedWord, currentPage, converted, translatedBlocks, cachedPageTranslation]);
+
+
   const openPage = useCallback(async (page: number, opts?: { fresh?: boolean; text?: boolean }) => {
     if (original && !opts?.text) {
       if (currentPage === page) return;
@@ -278,7 +314,7 @@ export function PdfReaderPanel({
     try {
       const md = await loadPage(page, opts?.fresh);
       if (!md.trim()) throw new Error('Empty OCR response');
-      if (request === conversion.current) setConverted({ md, blocks: parseMarkdown(md) });
+      if (request === conversion.current) setConverted({ page, md, blocks: parseMarkdown(md) });
     } catch (err) {
       logerr('[LP Web] pdf page conversion failed', { page, error: (err as Error)?.message ?? err });
       if (request === conversion.current) setOcrFailure(classifyTextRecognitionError(err, navigator.onLine === false));
@@ -514,6 +550,8 @@ export function PdfReaderPanel({
           l1Code={l1.code} l2Code={l2.code}
           context={{ ...ctx, readerKind: 'pdf', form: selectedWord.word.text, text: selectedWord.word.sentence, textTitle: fileName }}
           position={selectedWord.anchor}
+          readerTranslation={pageContextTranslation}
+          loadReaderTranslation={loadPageContext}
           onClose={() => setWordSelection(null)}
         />
       )}
@@ -557,7 +595,7 @@ export function PdfReaderPanel({
               l2={l2}
               ctx={ctx}
               onLemmatize={onLemmatize}
-              onPageTranslate={onPageTranslate}
+              onPageTranslate={translateTextView}
               measureNonce={measureNonce}
               onOpenToc={() => setTocOpen(true)}
               onTogglePages={() => setPagesOpen((open) => !open)}
