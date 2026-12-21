@@ -573,9 +573,16 @@ pages, preserve blank taps, zoom, swipes and Show clean text.
   PDFKit fixtures passed at 0°, 90°, 180° and 270° on the Mac; this does not
   replace an iPad rotation or image-only-page test.
 - **Pixel 5a, Android 14, S Extensions 23, development build 59:** the user
-  confirmed a live PDF word tap opened the dictionary. The zoom, rotation,
-  and scan fallback checks have not yet been repeated on the Pixel. Android
-  15+ and devices below the extension cutoff have not been tested on-device.
+  confirmed a live PDF word tap opened the dictionary. A local synthetic
+  fixture also passed lookup at 2× zoom, a fresh tap in landscape, and a tap
+  on a page with 90° PDF rotation. Tapping an image-only page opened the
+  toolbar, not the dictionary, and left Show clean text available without
+  starting OCR. One rotation sequence failed: open the dictionary in
+  portrait, rotate to landscape, then close the popup. The Debug app hit a
+  React Native render error while validating a null transform in the popup
+  host. This is separate from the rotated PDF hit test and remains open.
+  Android 15+ and devices below the extension cutoff have not been tested
+  on-device.
 
 Both results are from development builds, not releases. Native page-wide
 translation and caching remain out of scope; image-only and unsupported
