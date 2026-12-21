@@ -1,5 +1,6 @@
 'use client';
 
+import { DictionaryInlineDefinitions } from './dictionary-inline-definitions';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { DictionaryEntry, SavedWordContext } from '@langplayer/shared';
 import { buildImageSearchUrls, buildPlaybackVideoFromContext, formatProficiencyLevel, primaryScale, shouldShowLevel } from '@langplayer/shared';
@@ -188,7 +189,6 @@ export function DictionaryEntryCard({
   // SPEC-080: glyph-safe lang for the L2 head/related forms.
   const glyphLang = useGlyphLang(l2Code ?? '');
   const { head, alternate } = apply(entry.head, entry.alternate);
-  const [expanded, setExpanded] = useState(false);
   const isFull = variant === 'full';
   const lastLoggedEntryRef = useRef<DictionaryEntry | null>(null);
 
@@ -450,20 +450,7 @@ export function DictionaryEntryCard({
         {popup ? (
           <div className="mt-2">
             {entry.part_of_speech && <p className="text-xs italic text-muted-foreground">{entry.part_of_speech}</p>}
-            <div className="leading-relaxed">
-              {entry.definitions.slice(0, expanded ? undefined : 3).map((def, i) => (
-                <span key={i}>
-                  {i > 0 && <span aria-hidden="true"> · </span>}
-                  {entry.definitions.length > 1 && <span className="font-semibold text-muted-foreground">{i + 1}. </span>}
-                  {def}
-                </span>
-              ))}
-              {entry.definitions.length > 3 && (
-                <button type="button" aria-expanded={expanded} className="ms-2 py-1 text-xs font-medium text-highlight-foreground" onClick={() => setExpanded(!expanded)}>
-                  {t(expanded ? 'action.show_less' : 'action.show_more')}
-                </button>
-              )}
-            </div>
+            <DictionaryInlineDefinitions key={entry.id} definitions={entry.definitions} moreLabel={t('action.show_more')} lessLabel={t('action.show_less')} />
           </div>
         ) : (entry.part_of_speech || entry.definitions.length > 0) && (
           <p className="mt-2 text-sm leading-snug text-muted-foreground">

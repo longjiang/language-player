@@ -1,3 +1,4 @@
+import { DictionaryInlineDefinitions } from './DictionaryInlineDefinitions';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, type StyleProp, type ViewStyle } from 'react-native';
 import { levelSubtleBgClass, levelSubtleTextClass } from '@/lib/level-colors';
@@ -293,7 +294,6 @@ export function DictionaryEntryCard({
   const formattedLevels = (Array.isArray(entry.levels) ? entry.levels : [])
     .filter((l): l is NonNullable<typeof l> => !!l && l.numeric != null && shouldShowLevel(l, l2Code))
     .map((l) => formatProficiencyLevel(l, scale));
-  const [expanded, setExpanded] = useState(false);
   const isFull = variant === 'full';
 
   const formattedPron = pronunciationOverride !== undefined
@@ -492,21 +492,7 @@ export function DictionaryEntryCard({
         {popup ? (
           <View className="mt-2 gap-1">
             {pos ? <Text className="text-xs italic text-muted-foreground">{pos}</Text> : null}
-            <Text className="text-sm leading-relaxed text-foreground">
-              {compactDefs.slice(0, expanded ? undefined : 3).map((def, i) => (
-                <Text key={i}>
-                  {i > 0 ? ' · ' : ''}
-                  {compactDefs.length > 1 ? <Text className="font-semibold text-muted-foreground">{i + 1}. </Text> : null}
-                  {def}
-                </Text>
-              ))}
-              {compactDefs.length > 3 && (
-                <Text accessibilityRole="button" accessibilityState={{ expanded }}
-                  className="font-medium text-highlight-foreground" onPress={() => setExpanded(!expanded)}>
-                  {'  '}{t(expanded ? 'action.show_less' : 'action.show_more')}
-                </Text>
-              )}
-            </Text>
+            <DictionaryInlineDefinitions key={entry.id} definitions={compactDefs} moreLabel={t('action.show_more')} lessLabel={t('action.show_less')} />
           </View>
         ) : (pos || compactDefs.length > 0) && (
           <Text className="mt-2 text-sm leading-snug text-muted-foreground">
