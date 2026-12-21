@@ -525,8 +525,9 @@ The persistent reader action row follows the header animation and changes Show t
 
 On the visible PDF page, mark matches for the active language's saved word
 forms with a thin, rounded, semi-transparent primary-color underline at the
-bottom of each matching word. Use a 4 px stroke at a 2 px downward offset
-on web and a 2.5 pt mark at a 2 pt downward offset at fit size on iPad.
+bottom of each matching word. Use 15% of the embedded word bounds' height for
+the mark's thickness and 7% for the gap from the bottom of the word
+bounds to the top of the mark. Both scale with page zoom.
 Keep roughly 45% opacity, separate from the solid text and existing
 translucent tap or selection fills. Match verified
 whole embedded words (including saved inflected forms), and saved phrases
@@ -536,12 +537,12 @@ file. Compute marks locally from the current page and saved forms; do not
 run OCR, upload page images, or add lookup/translation requests. Scanned
 pages and native builds without word geometry keep the current behavior.
 Web uses its existing PDF.js word map. The iPad prototype uses verified PDFKit
-span geometry; physical verification needs a new development build. Android
-is unchanged until verified range geometry is available.
+span geometry. Android is unchanged until verified range geometry is available.
 
-Verified in Brave at fit scale and after zooming and panning, without changing
-the saved-word list. A PDFKit fixture verified wrapped phrases and rotated
-pages separately from the app.
+Verified the marks in Brave and on the physical iPad 10 (development build 64
+with the current Metro bundle), without changing the saved-word list. On
+iPad, marks appeared on the original page and the next page. A PDFKit fixture
+also verified wrapped phrases and rotated pages separately from the app.
 
 ### Page View multiword selection
 

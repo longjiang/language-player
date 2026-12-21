@@ -320,14 +320,14 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
         {savedWordBounds?.length ? (
           <svg aria-hidden="true" className="pointer-events-none absolute inset-0 size-full"
             viewBox={'0 0 ' + aspect + ' 1'} preserveAspectRatio="xMidYMid meet"
-            style={{ transform: `translate(${view.offset.x}px, ${view.offset.y + 2}px) scale(${view.scale})` }}>
-            {savedWordBounds.map((b, i) => (
-              <line key={'saved-' + i} data-pdf-saved-mark=""
-                x1={(b.x + b.width * 0.04) * aspect} x2={(b.x + b.width * 0.96) * aspect}
-                y1={b.y + b.height * 0.94} y2={b.y + b.height * 0.94}
-                vectorEffect="non-scaling-stroke" strokeWidth={4} strokeOpacity={0.45}
-                strokeLinecap="round" className="stroke-primary" />
-            ))}
+            style={{ transform: `translate(${view.offset.x}px, ${view.offset.y}px) scale(${view.scale})` }}>
+            {savedWordBounds.map((b, i) => {
+              const height = b.height * 0.15;
+              return <rect key={'saved-' + i} data-pdf-saved-mark=""
+                x={(b.x + b.width * 0.04) * aspect} width={b.width * 0.92 * aspect}
+                y={b.y + b.height * 1.07} height={height}
+                rx={height / 2} fillOpacity={0.45} className="fill-primary" />;
+            })}
           </svg>
         ) : null}
       </div>

@@ -236,7 +236,12 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
 
   // A reused component (the preview modal pages through a PDF) must start each
   // new image unzoomed and centred, before the new image paints.
+  const fittedUriRef = useRef(uri);
   useLayoutEffect(() => {
+    // Fast Refresh can rerun this effect without reloading the native image.
+    // Keep its measured bounds unless the actual image source changed.
+    if (fittedUriRef.current === uri) return;
+    fittedUriRef.current = uri;
     naturalRef.current = { width: 0, height: 0 };
     setImageFit(null);
     resetTransform();
@@ -514,10 +519,10 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
               accessibilityLabel={accessibilityLabel}
             />
             {imageFit && savedWordMarks?.map((box, index) => {
-              const height = 2.5;
+              const height = box.height * imageFit.height * 0.15;
               return <View key={'saved-' + index} pointerEvents="none" className="absolute rounded-full bg-primary"
                 style={{ left: imageFit.x + box.x * imageFit.width,
-                  top: imageFit.y + Math.min(imageFit.height - height, (box.y + box.height) * imageFit.height + 2),
+                  top: imageFit.y + Math.min(imageFit.height - height, (box.y + box.height * 1.07) * imageFit.height),
                   width: box.width * imageFit.width, height, opacity: 0.45 }} />;
             })}
             {imageFit && (rangeHighlights ?? (wordHighlight ? [wordHighlight] : [])).map((box, index) => (
