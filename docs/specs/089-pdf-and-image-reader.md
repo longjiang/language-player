@@ -558,7 +558,7 @@ same saved words while zooming and panning. The saved-word list was unchanged.
 
 When Show Quick Gloss is on, draw a short saved-entry gloss above an
 underlined word or the first line of an underlined phrase on the active page.
-Place the gloss baseline 7% of the word height above the word box.
+Place the gloss baseline 13% of the word height below the top of the word box.
 Use the dictionary in the interface language, preferring the exact saved
 entry; leave the mark alone if no matching gloss is available. Limit the
 prototype to ten visible-page occurrences, use cached dictionary results
