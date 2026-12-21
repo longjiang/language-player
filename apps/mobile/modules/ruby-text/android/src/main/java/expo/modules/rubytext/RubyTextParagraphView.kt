@@ -215,25 +215,37 @@ class RubyTextParagraphView(context: Context, appContext: AppContext) : AppCompa
     // onSelectionAction event so the JS side speaks / looks up the selection.
     setCustomSelectionActionModeCallback(object : ActionMode.Callback {
       override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
-        val start = selectionStart
-        val end = selectionEnd
         menu.clear()
         val labels = selectionActionLabels ?: emptyMap()
         menu.add(0, MENU_COPY, 0, labels["copy"] ?: "Copy")
           .setOnMenuItemClickListener {
+            val start = minOf(selectionStart, selectionEnd)
+            val end = maxOf(selectionStart, selectionEnd)
             copySelection(start, end); mode.finish(); true
           }
         menu.add(0, MENU_READ_ALOUD, 1, labels["readAloud"] ?: "Read Aloud")
           .setOnMenuItemClickListener {
+            val start = minOf(selectionStart, selectionEnd)
+            val end = maxOf(selectionStart, selectionEnd)
             emitSelectionAction("readAloud", start, end); mode.finish(); true
           }
         menu.add(0, MENU_LOOK_UP, 2, labels["lookUp"] ?: "Look Up")
           .setOnMenuItemClickListener {
+            val start = minOf(selectionStart, selectionEnd)
+            val end = maxOf(selectionStart, selectionEnd)
             emitSelectionAction("lookUp", start, end); mode.finish(); true
           }
         return true
       }
-      override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean = false
+      override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean {
+        // TextView can add Select All and other stock items again on selection
+        // changes, after our initial menu.clear(). Strip them on refresh too.
+        val stock = (0 until menu.size()).map { menu.getItem(it).itemId }.filterNot {
+          it == MENU_COPY || it == MENU_READ_ALOUD || it == MENU_LOOK_UP
+        }
+        stock.forEach(menu::removeItem)
+        return stock.isNotEmpty()
+      }
       override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean = false
       override fun onDestroyActionMode(mode: ActionMode) {}
     })
