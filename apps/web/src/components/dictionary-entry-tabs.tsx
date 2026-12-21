@@ -16,7 +16,8 @@ import { CorpusPanel } from '@/components/dictionary/corpus/corpus-panel';
 import { ExternalSearch } from '@/components/dictionary/external-search';
 
 interface DictionaryEntryTabsProps {
-  entry: DictionaryEntry;
+  /** Omit while the popup has source context but no resolved dictionary entry. */
+  entry?: DictionaryEntry;
   /** SPEC-148: context is the initial panel for an in-place lookup. */
   contextPanel?: React.ReactNode;
   selection?: string;
@@ -67,19 +68,23 @@ export function DictionaryEntryTabs({
 }: DictionaryEntryTabsProps) {
   const t = useT();
   const isControlled = controlledTab !== undefined;
-  const [internalTab, setInternalTab] = useState<string>(contextPanel ? 'context' : showDefinitionTab ? 'word' : 'examples');
-  const [useSelection, setUseSelection] = useState(false);
-  const tab = isControlled ? controlledTab : internalTab;
+  const initialTab = contextPanel ? 'context' : showDefinitionTab ? 'word' : 'examples';
+  const [internalTab, setInternalTab] = useState<{ entryId?: string; key: string }>();
+  const [selectionEntryId, setSelectionEntryId] = useState<string>();
+  const entryId = entry?.id;
+  const useSelection = !!entryId && selectionEntryId === entryId;
+  const setUseSelection = (value: boolean) => setSelectionEntryId(value ? entryId : undefined);
+  const tab = controlledTab ?? (internalTab?.entryId === entryId ? internalTab?.key : undefined) ?? initialTab;
 
   const handleTabChange = (key: string) => {
     if (onTabChange) onTabChange(key);
-    if (!isControlled) setInternalTab(key);
+    if (!isControlled) setInternalTab({ entryId, key });
   };
 
   // Traditional-script form for CJK-friendly sources (e.g. Moedict in the
   // External Search tab) — mirrors the popup's traditionalForm derivation.
   const externalTraditional = useMemo(() => {
-    const tr = entry.han_script?.traditional ?? entry.alternate;
+    const tr = entry?.han_script?.traditional ?? entry?.alternate;
     return tr && tr.trim() ? tr : undefined;
   }, [entry]);
 
@@ -90,15 +95,28 @@ export function DictionaryEntryTabs({
     kanaTerm,
     inflectedTerms,
     loading: inflectionsLoading,
-  } = useInflectedSearchTerms(tab === 'context' ? null : entry, l2Code);
+  } = useInflectedSearchTerms(tab === 'context' ? null : entry ?? null, l2Code);
   // Stable id array so TokenizedText's highlightEntryIdSet memo doesn't churn.
-  const corpusHighlightEntryIds = useMemo(() => [entry.id], [entry.id]);
+  const corpusHighlightEntryIds = useMemo(() => entryId ? [entryId] : [], [entryId]);
+  const head = entry?.head;
   // Stable forms array so the corpus sections don't re-derive/retranslate on
   // every parent render (they also feed the lazy-translation highlight terms).
   const corpusHighlightForms = useMemo(
-    () => (allTerms.length ? allTerms : [entry.head]),
-    [allTerms, entry.head],
+    () => allTerms.length ? allTerms : head ? [head] : [],
+    [allTerms, head],
   );
+
+  const contextTab = { key: 'context', label: t('review.context_label'), icon: <BookOpen className="h-4 w-4" /> };
+  const panelClass = embedded ? 'rounded-none border-0 bg-transparent' : 'shadow-sm';
+  const panelPadding = embedded ? 'px-0 pt-4' : 'px-6 pt-4 pb-6';
+  if (!entry) return contextPanel ? (
+    <div onClick={(e) => e.stopPropagation()}>
+      <TabbedPanel tabs={[contextTab]} activeTab="context" onTabChange={handleTabChange}
+        className={panelClass} contentClassName={panelPadding}>
+        {contextPanel}
+      </TabbedPanel>
+    </div>
+  ) : null;
 
   // Only languages with an inflection endpoint get the Conjugations tab
   // (e.g. hidden entirely for Chinese, Thai, Vietnamese). For pattern's
@@ -127,7 +145,7 @@ export function DictionaryEntryTabs({
       ];
 
   if (contextPanel) {
-    tabs.unshift({ key: 'context', label: t('review.context_label'), icon: <BookOpen className="h-4 w-4" /> });
+    tabs.unshift(contextTab);
   }
 
   // If the language has no inflections but the (possibly controlled) tab is
@@ -147,8 +165,8 @@ export function DictionaryEntryTabs({
         tabs={tabs}
         activeTab={effectiveTab}
         onTabChange={handleTabChange}
-        className={embedded ? 'rounded-none border-0 bg-transparent' : 'shadow-sm'}
-        contentClassName={embedded ? 'px-0 pt-4' : 'px-6 pt-4 pb-6'}
+        className={panelClass}
+        contentClassName={panelPadding}
       >
         {effectiveTab === 'context' && contextPanel}
         {(effectiveTab === 'deepseek' || effectiveTab === 'external') && selection && selection !== entry.head && (

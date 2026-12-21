@@ -772,27 +772,23 @@ export function DictionaryPopup({
                     <DictionaryEntryCard popup key={active.key} entry={active.entry} headOnlyLink mergedPopupHeader={mergeHeader}
                       onPress={(entry) => handleCardPress(entry, choices.map(item => item.entry))}
                       l2Code={l2} saveButton={<SaveButton entry={active.entry} context={entrySaveContext} popupIcon />} />
-                    {effectiveOffline ? sentence : (
-                      <View className="mt-3" key={'tools-' + active.key}>
-                        <DictionaryEntryTabs entry={active.entry} embedded keyboardAwareParent
-                          l2Code={l2} l1Code={l1Lang.code} contextPanel={sentence}
-                          contextText={context} contextForm={word} selection={word} />
-                      </View>
-                    )}
-                  </>
-                ) : !loading && !phraseLoading ? (
-                  <>
-                    {!error && <Text className="py-3 text-muted-foreground">{t('msg.no_results')}</Text>}
-                    {sentence}
-                    {!effectiveOffline && (
-                      <>
-                        <AiExplanation word={word} contextText={context} entryFound={false}
-                          keyboardAwareParent followUpPresets={DEFAULT_AI_FOLLOW_UPS} />
-                        <ExternalSearch term={word} l1Code={l1Lang.code} l2Code={l2Lang.code} l2Name={l2Lang.name} />
-                      </>
-                    )}
                   </>
                 ) : null}
+                {!active && !loading && !phraseLoading && !error && <Text className="py-3 text-muted-foreground">{t('msg.no_results')}</Text>}
+                {(sentence || (active && !effectiveOffline)) && (
+                  <View className="mt-3">
+                    <DictionaryEntryTabs entry={effectiveOffline ? undefined : active?.entry} embedded keyboardAwareParent
+                      l2Code={l2} l1Code={l1Lang.code} contextPanel={sentence}
+                      contextText={context} contextForm={word} selection={word} />
+                  </View>
+                )}
+                {!active && !loading && !phraseLoading && !effectiveOffline && (
+                  <>
+                    <AiExplanation word={word} contextText={context} entryFound={false}
+                      keyboardAwareParent followUpPresets={DEFAULT_AI_FOLLOW_UPS} />
+                    <ExternalSearch term={word} l1Code={l1Lang.code} l2Code={l2Lang.code} l2Name={l2Lang.name} />
+                  </>
+                )}
                 </View>
               </KeyboardAwareScrollView>
             </View>

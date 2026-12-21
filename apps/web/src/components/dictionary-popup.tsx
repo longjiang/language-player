@@ -643,13 +643,15 @@ export function DictionaryPopup({
               )}
               <DictionaryEntryCard popup key={active.key} entry={active.entry} onClick={handleEntryClick}
                 headOnlyLink mergedPopupHeader={mergeHeader} saveContext={entrySaveContext} l2Code={l2Code} />
-              <DictionaryEntryTabs key={'tools-' + active.key} entry={active.entry} embedded
-                l2Code={l2Code} l1Code={l1Code} contextPanel={sentence}
-                contextText={context?.text} contextForm={token.text} selection={token.text} />
             </>
-          ) : !loading && !phraseLoading && (
+          ) : null}
+          {(active || sentence) && (
+            <DictionaryEntryTabs entry={active?.entry} embedded
+              l2Code={l2Code} l1Code={l1Code} contextPanel={sentence}
+              contextText={context?.text} contextForm={token.text} selection={token.text} />
+          )}
+          {!active && !loading && !phraseLoading && (
             <>
-              {sentence}
               <AiExplanation word={token.text} contextText={context?.text} entryFound={false}
                 followUpPresets={DEFAULT_AI_FOLLOW_UPS} />
               <ExternalSearch term={token.text} l1Code={l1Code} l2Code={l2Code} />

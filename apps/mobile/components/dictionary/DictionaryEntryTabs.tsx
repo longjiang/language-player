@@ -16,7 +16,8 @@ import { ExternalSearch } from '@/components/dictionary/ExternalSearch';
 import { ICON_MUTED } from '@/lib/theme-colors';
 
 interface DictionaryEntryTabsProps {
-  entry: DictionaryEntry;
+  /** Omit while the popup has source context but no resolved dictionary entry. */
+  entry?: DictionaryEntry;
   /** SPEC-148: context is the initial panel for an in-place lookup. */
   contextPanel?: React.ReactNode;
   selection?: string;
@@ -72,13 +73,17 @@ export function DictionaryEntryTabs({
   const { l1Lang, l2Lang } = useLanguage();
   const effectiveL1 = l1Code ?? l1Lang.code;
   const isControlled = controlledTab !== undefined;
-  const [internalTab, setInternalTab] = useState<string>(contextPanel ? 'context' : showDefinitionTab ? 'word' : 'examples');
-  const [useSelection, setUseSelection] = useState(false);
-  const tab = isControlled ? controlledTab : internalTab;
+  const initialTab = contextPanel ? 'context' : showDefinitionTab ? 'word' : 'examples';
+  const [internalTab, setInternalTab] = useState<{ entryId?: string; key: string }>();
+  const [selectionEntryId, setSelectionEntryId] = useState<string>();
+  const entryId = entry?.id;
+  const useSelection = !!entryId && selectionEntryId === entryId;
+  const setUseSelection = (value: boolean) => setSelectionEntryId(value ? entryId : undefined);
+  const tab = controlledTab ?? (internalTab?.entryId === entryId ? internalTab?.key : undefined) ?? initialTab;
 
   const handleTabChange = (key: string) => {
     if (onTabChange) onTabChange(key);
-    if (!isControlled) setInternalTab(key);
+    if (!isControlled) setInternalTab({ entryId, key });
   };
 
   // ── Inflected search terms (SPEC-109: groups + loading feed the forms filter) ──
@@ -88,7 +93,15 @@ export function DictionaryEntryTabs({
     kanaTerm,
     inflectedTerms,
     loading: formsLoading,
-  } = useInflectedSearchTerms(tab === 'context' ? null : entry, l2Code);
+  } = useInflectedSearchTerms(tab === 'context' ? null : entry ?? null, l2Code);
+
+  const contextTab = { key: 'context', label: t('review.context_label'), icon: () => <BookOpen size={14} color={ICON_MUTED} /> };
+  if (!entry) return contextPanel ? (
+    <TabbedPanel tabs={[contextTab]} activeTab="context" onTabChange={handleTabChange}
+      className={embedded ? 'rounded-none border-0 bg-transparent' : undefined} contentClassName="">
+      {[contextPanel]}
+    </TabbedPanel>
+  ) : null;
 
   // Only languages with an inflection endpoint get the Conjugations tab
   // (e.g. hidden entirely for Chinese, Thai, Vietnamese). For pattern's
@@ -117,7 +130,7 @@ export function DictionaryEntryTabs({
       ];
 
   if (contextPanel) {
-    tabs.unshift({ key: 'context', label: t('review.context_label'), icon: () => <BookOpen size={14} color={ICON_MUTED} /> });
+    tabs.unshift(contextTab);
   }
 
   // If the language has no inflections but the (possibly controlled) tab is
