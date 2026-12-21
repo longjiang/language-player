@@ -481,3 +481,4 @@ export { createSavedFormIndex } from './saved-form-index';
 export { resolveSavedEntries } from './saved-entries';
 
 export { createPopupTranslationPreference, POPUP_TRANSLATION_KEY } from './popup-translation-preference';
+export { popupContextFocus, popupContextExcerpt, popupNativeContextLines, type PopupContextRange } from './popup-context-preview';

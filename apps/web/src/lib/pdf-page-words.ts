@@ -1,4 +1,4 @@
-import { sentenceContaining } from '@langplayer/utils';
+import { segmentSentences, type PopupContextRange } from '@langplayer/utils';
 
 export interface PdfWordBounds {
   x: number;
@@ -82,11 +82,24 @@ export function buildPdfPageWordMap(runs: PdfTextRun[], locale: string): PdfPage
 
 export function pdfWordAt(
   map: PdfPageWordMap, x: number, y: number, locale: string,
-): (PdfPageWord & { sentence: string }) | undefined {
+): (PdfPageWord & { sentence: string; focus?: PopupContextRange }) | undefined {
   const word = map.words.find(({ bounds: b }) => x >= b.x && x <= b.x + b.width && y >= b.y && y <= b.y + b.height);
   if (!word) return;
-  const sentence = sentenceContaining(map.text, word.offset, locale);
-  return { ...word, sentence: sentence.length <= 700 ? sentence : map.text.slice(Math.max(0, word.offset - 230), word.offset + word.text.length + 230).trim() };
+  return { ...word, ...pdfContextWindow(map.text, word.offset, word.offset + word.text.length, locale, true) };
+}
+
+function pdfContextWindow(
+  source: string, start: number, end: number, locale: string, compact = false,
+): { sentence: string; focus?: PopupContextRange } {
+  const segment = segmentSentences(source, locale).find(item => item.start <= start && start < item.end);
+  const limit = compact && (!segment || segment.text.trim().length > 700);
+  const left = limit ? Math.max(segment?.start ?? 0, start - 230) : segment?.start ?? 0;
+  const right = limit ? Math.min(segment?.end ?? source.length, end + 230) : segment?.end ?? source.length;
+  const value = source.slice(left, right);
+  const trimmedStart = left + value.length - value.trimStart().length;
+  const sentence = value.trim();
+  const focus = { start: start - trimmedStart, end: Math.min(sentence.length, end - trimmedStart) };
+  return { sentence, focus: focus.start >= 0 && focus.start < focus.end ? focus : undefined };
 }
 
 export function pdfSelectionEnd(map: PdfPageWordMap, x: number, y: number): PdfPageWord | undefined {
@@ -111,7 +124,7 @@ export function pdfWordRange(map: PdfPageWordMap, first: PdfPageWord, last: PdfP
   const end = endWord.offset + endWord.text.length;
   const bounds = map.words.filter(word => word.offset >= start && word.offset < end).map(word => word.bounds);
   const text = map.text.slice(start, end).trim();
-  return { text, offset: start, bounds, sentence: sentenceContaining(map.text, start, locale) };
+  return { text, offset: start, bounds, ...pdfContextWindow(map.text, start, end, locale) };
 }
 
 export function fittedPdfPageRect(frame: PdfWordBounds, naturalWidth: number, naturalHeight: number): PdfWordBounds | null {

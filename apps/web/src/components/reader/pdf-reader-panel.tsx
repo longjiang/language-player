@@ -40,6 +40,7 @@ import {
   actionTriggerBoxPx,
   actionTriggerFontPx,
   md5,
+  type PopupContextRange,
 } from '@langplayer/utils';
 import { Loader2 } from 'lucide-react';
 import { log, logerr } from '@/lib/logger';
@@ -155,7 +156,7 @@ export function PdfReaderPanel({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [renderedPage, setRenderedPage] = useState<number | null>(null);
   const [wordLayer, setWordLayer] = useState<{ data: ArrayBuffer; page: number; map: PdfPageWordMap } | null>(null);
-  type PageLookup = { page: number; word: PdfPageWord & { sentence: string }; anchor: PdfWordBounds; rangeBounds?: PdfWordBounds[] };
+  type PageLookup = { page: number; word: PdfPageWord & { sentence: string; focus?: PopupContextRange }; anchor: PdfWordBounds; rangeBounds?: PdfWordBounds[] };
   const [wordSelection, setWordSelection] = useState<PageLookup | null>(null);
   const [rangeSelection, setRangeSelection] = useState<(PageLookup & { ready: boolean }) | null>(null);
   const activeRange = original && rangeSelection?.page === currentPage ? rangeSelection : null;
@@ -602,6 +603,7 @@ export function PdfReaderPanel({
         <DictionaryPopup
           token={{ text: selectedWord.word.text, lemmas: [] }}
           extractPhrases={!!selectedWord.rangeBounds}
+          contextHighlightRange={selectedWord.word.focus}
           l1Code={l1.code} l2Code={l2.code}
           context={{ ...ctx, readerKind: 'pdf', form: selectedWord.word.text, text: selectedWord.word.sentence, textTitle: fileName }}
           position={selectedWord.anchor}

@@ -1,0 +1,83 @@
+import React, { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { Text, View, type NativeSyntheticEvent, type TextLayoutEventData } from 'react-native';
+import { popupContextExcerpt, popupContextFocus, popupNativeContextLines, type PopupContextRange } from '@langplayer/utils';
+import { Pressable } from '@/components/ui/pressable';
+import { useGlyphLang } from '@/hooks/use-glyph-lang';
+import { useSettingsContext } from '@/contexts/SettingsContext';
+import { useT } from '@/hooks/use-t';
+import { typeFaceFontFamily } from '@/lib/ruby-layout';
+import { ZOOM_TO_REM } from '@/lib/text-scale';
+
+export function PopupContextPreview({ source, surface, target, translation, l2Code, wrapSource, translationControl, children }: {
+  source: string;
+  surface: string;
+  target?: PopupContextRange | null;
+  translation?: string;
+  l2Code: string;
+  wrapSource: (content: ReactNode) => ReactNode;
+  translationControl?: ReactNode;
+  children: (excerpt: string, start: number, collapsed: boolean) => ReactNode;
+}) {
+  const t = useT();
+  const { tokenizedText } = useSettingsContext();
+  const lang = useGlyphLang(l2Code);
+  const [expanded, setExpanded] = useState(false);
+  const [lines, setLines] = useState<PopupContextRange[]>();
+  const [translationLayout, setTranslationLayout] = useState<{ text: string; overflows: boolean }>();
+  const sourceFocus = useMemo(() => popupContextFocus(source, surface, target), [source, surface, target]);
+
+  const onSourceLayout = useCallback((event: NativeSyntheticEvent<TextLayoutEventData>) => {
+    const next = popupNativeContextLines(source, event.nativeEvent.lines.map(line => line.text));
+    setLines(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
+  }, [source]);
+  const onTranslationLayout = useCallback((event: NativeSyntheticEvent<TextLayoutEventData>) => {
+    if (translation === undefined) return;
+    const overflows = event.nativeEvent.lines.length > 2;
+    setTranslationLayout(previous => previous?.text === translation && previous.overflows === overflows
+      ? previous : { text: translation, overflows });
+  }, [translation]);
+
+  const range = useMemo(() => lines && popupContextExcerpt(source, lines, sourceFocus), [source, lines, sourceFocus]);
+  const clipped = !!range && (range.start > 0 || range.end < source.length);
+  const translationOverflow = translation !== undefined && translationLayout?.text === translation && translationLayout.overflows;
+  const collapsed = clipped && !expanded;
+  const start = collapsed ? range.start : 0;
+  const excerpt = collapsed ? source.slice(start, range.end) : source;
+  const fontSize = 16 * (ZOOM_TO_REM[tokenizedText.zoom] ?? 1);
+  const fontFamily = typeFaceFontFamily(tokenizedText.typeFace, lang) ?? undefined;
+  const lineHeight = Math.round(fontSize * (tokenizedText.leading ?? 1.625));
+
+  return <>
+    {wrapSource(
+      <View className="relative">
+        <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+          className="absolute inset-x-0 top-0 opacity-0">
+          <Text lang={lang} style={{ fontSize, fontFamily, lineHeight }} textBreakStrategy="simple" onTextLayout={onSourceLayout}>{source}</Text>
+        </View>
+        {children(excerpt, start, collapsed)}
+      </View>,
+    )}
+    {translation !== undefined && (
+      <View className="relative mt-2">
+        <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+          className="absolute inset-x-0 top-0 opacity-0">
+          <Text className="text-sm leading-relaxed" onTextLayout={onTranslationLayout}>{translation}</Text>
+        </View>
+        <Text className="text-sm leading-relaxed text-muted-foreground" numberOfLines={expanded ? undefined : 2}>{translation}</Text>
+      </View>
+    )}
+    {(clipped || translationOverflow || translationControl) && (
+      <View className="flex-row items-center justify-between gap-2 pt-3">
+        <View>
+          {(clipped || translationOverflow) && (
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
+              className="min-h-9 justify-center" onPress={() => setExpanded(value => !value)}>
+              <Text className="text-xs font-medium text-primary">{t(expanded ? 'action.show_less' : 'action.show_more')}</Text>
+            </Pressable>
+          )}
+        </View>
+        {translationControl}
+      </View>
+    )}
+  </>;
+}

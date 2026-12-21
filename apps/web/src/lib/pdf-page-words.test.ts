@@ -30,6 +30,13 @@ describe('PDF word hit testing', () => {
     expect(buildPdfPageWordMap([unsupported], 'es').words).toEqual([]);
   });
 
+  it('keeps the position of the second matching word for the Context preview', () => {
+    const map = buildPdfPageWordMap([run('Una la otra la.', 0.1, 0.2)], 'es');
+    expect(pdfWordAt(map, 0.233, 0.215, 'es')).toMatchObject({
+      text: 'la', sentence: 'Una la otra la.', focus: { start: 12, end: 14 },
+    });
+  });
+
   it('fits the page inside a translated, scaled image box without counting letterbox margins', () => {
     expect(fittedPdfPageRect({ x: -100, y: -50, width: 1000, height: 800 }, 300, 400))
       .toEqual({ x: 100, y: -50, width: 600, height: 800 });

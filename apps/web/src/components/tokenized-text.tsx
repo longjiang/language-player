@@ -169,6 +169,7 @@ export interface TokenizedTextProps {
   onImageClick?: (image: { url: string; alt?: string; link?: string }) => void;
   /** A specific word form to highlight (e.g. the inflected form that was saved in this context). */
   highlightForm?: string;
+  highlightSourceRange?: { start: number; end: number };
   /** Multiple word forms to highlight (e.g. search terms in subs-search). Any token
    *  whose text matches one of these forms gets the highlight ring. */
   highlightForms?: string[];
@@ -230,9 +231,9 @@ export interface TokenizedTextProps {
    *  card) where a nested dialog would stack on top of the popup. */
   disablePopup?: boolean;
   /** Delegate a word tap to the surrounding dictionary instead of opening a new dialog. */
-  onWordLookup?: (token: LemmatizedToken) => void;
+  onWordLookup?: (token: LemmatizedToken, range?: { start: number; end: number }) => void;
   /** Delegate the selection menu’s Look up action to the existing dialog. */
-  onSelectionLookup?: (selection: string) => void;
+  onSelectionLookup?: (selection: string, range?: { start: number; end: number }) => void;
   /** Called when the pointer enters/leaves a token: the token's char range in
    *  `text` on enter (null when ranges can't be reconstructed), null on leave.
    *  Used by the readers to highlight the matching translation sentence. */
@@ -262,6 +263,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
   onOpenLink,
   onImageClick,
   highlightForm,
+  highlightSourceRange,
   highlightForms,
   highlightEntryIds,
   karaokeProgress,
@@ -411,12 +413,14 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
   const openSelectionLookup = useCallback(() => {
     if (!textSelection) return;
     if (onSelectionLookup) {
-      onSelectionLookup(textSelection.text);
+      const start = textSelection.startOffset;
+      const end = start === null ? null : start + textSelection.text.length;
+      onSelectionLookup(textSelection.text, start !== null && end !== null && text.slice(start, end) === textSelection.text ? { start, end } : undefined);
       clearTextSelection();
       return;
     }
     setSelectionLookup(textSelection);
-  }, [textSelection, onSelectionLookup, clearTextSelection]);
+  }, [textSelection, onSelectionLookup, clearTextSelection, text]);
 
   const closeSelectionLookup = useCallback(() => {
     setSelectionLookup(null);
@@ -609,7 +613,8 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
   // tokenFormatStyles — tokens concatenate back to `text` or we bail). Only
   // computed when a hover listener is attached.
   const tokenRanges = useMemo(() => {
-    if (!onTokenHover && !readerTranslation) return null;
+    if (!onTokenHover && !readerTranslation && !onWordLookup && !highlightSourceRange) return null;
+    if ((onWordLookup || highlightSourceRange) && displayTokens.map(token => token.text).join('') !== text) return null;
     const total = displayTokens.reduce((sum, t) => sum + t.text.length, 0);
     if (total !== text.length) return null;
     let pos = 0;
@@ -618,7 +623,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
       pos = range.end;
       return range;
     });
-  }, [displayTokens, text, onTokenHover, readerTranslation]);
+  }, [displayTokens, text, onTokenHover, readerTranslation, onWordLookup, highlightSourceRange]);
 
   // Interleave inline elements (note badges and textbook blanks) into the
   // render order by the char offset each marker occupies in the clean text
@@ -892,7 +897,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
         }
       }
     }
-    if (onWordLookup) { onWordLookup(token); return; }
+    if (onWordLookup) { onWordLookup(token, tokenRanges?.[displayTokens.indexOf(token)]); return; }
     setSelectedToken(prev => prev === token ? null : token);
     if (rect) {
       setPopupPosition({ x: rect.left, y: rect.top, width: rect.width, height: rect.height });
@@ -900,7 +905,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
     // A token popup supersedes the selection popup (and its lookup tooltip).
     clearTextSelection();
     setSelectionLookup(null);
-  }, [selectionDictionary, clearTextSelection, setSelectionLookup, onWordLookup]);
+  }, [selectionDictionary, clearTextSelection, setSelectionLookup, onWordLookup, tokenRanges, displayTokens]);
 
   // A new text selection supersedes the token dictionary popup.
   useEffect(() => {
@@ -961,7 +966,11 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
   // Highlight the target word even when the tokenizer splits an inflected
   // surface form (e.g. 押し切られ → 押し切ら + れ): any token whose lemma
   // equals the saved head/form is the target.
-  const tokenMatchesHighlight = (token: LemmatizedToken): boolean => {
+  const tokenMatchesHighlight = (token: LemmatizedToken, index: number): boolean => {
+    if (highlightSourceRange) {
+      const range = tokenRanges?.[index];
+      return !!range && range.end > highlightSourceRange.start && range.start < highlightSourceRange.end;
+    }
     if (highlightForm && tokenMatchesAnyTerm(token, [highlightForm])) return true;
     if (highlightForms && highlightForms.length > 0) {
       // Effective forms: the requested forms + their entries' kana/alternate
@@ -1140,7 +1149,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
               isSelected={selectedToken === token}
               isSaved={highlightSaved !== false && !!savedRecord}
               savedWordId={savedRecord?.id}
-              isHighlighted={tokenMatchesHighlight(token)}
+              isHighlighted={tokenMatchesHighlight(token, i)}
               blankHighlighted={blankHighlighted}
               quickGlossOnBlank={quickGlossOnBlank}
               nextTokenIsSeparator={nextTokenIsSeparator}

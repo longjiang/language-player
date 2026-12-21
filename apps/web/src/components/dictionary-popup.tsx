@@ -9,6 +9,8 @@ import { DictionaryEntryCard } from './dictionary-entry-card';
 import { AiExplanation } from './ai-explanation';
 import { TokenizedText } from '@/components/tokenized-text';
 import { TextActionMenu } from '@/components/text-action-menu';
+import { PopupContextPreview } from '@/components/popup-context-preview';
+import type { PopupContextRange } from '@langplayer/utils';
 import { translateText } from '@/lib/translate';
 import { useT } from '@/hooks/use-t';
 import { useNetworkOnline } from '@/hooks/use-network-online';
@@ -45,6 +47,8 @@ interface DictionaryPopupProps {
   position?: { x: number; y: number; width?: number; height?: number };
   /** Context for word saving (subtitle line, video title, etc.) */
   context?: SavedWordContext;
+  /** Verified UTF-16 offset of the selected form within context.text. */
+  contextHighlightRange?: PopupContextRange;
   readerTranslation?: string | null;
   loadReaderTranslation?: () => Promise<string | undefined>;
   /** Optional link from the block this token belongs to — offered as the first
@@ -66,12 +70,13 @@ interface DictionaryPopupProps {
 const POPUP_TOP = 96;
 
 // The source remains interactive; only translate when Context is open and enabled.
-function ContextSentenceSection({ context, surface, l2Code, l1Code, readerTranslation, loadReaderTranslation, onWordLookup, onSelectionLookup }: {
+function ContextSentenceSection({ context, surface, highlightRange, l2Code, l1Code, readerTranslation, loadReaderTranslation, onWordLookup, onSelectionLookup }: {
   context: string;
   readerTranslation?: string | null;
   loadReaderTranslation?: () => Promise<string | undefined>;
-  onWordLookup: (token: LemmatizedToken) => void;
-  onSelectionLookup: (selection: string) => void;
+  highlightRange?: PopupContextRange;
+  onWordLookup: (token: LemmatizedToken, range?: PopupContextRange) => void;
+  onSelectionLookup: (selection: string, range?: PopupContextRange) => void;
   surface: string;
   l2Code: string;
   l1Code: string;
@@ -93,22 +98,29 @@ function ContextSentenceSection({ context, surface, l2Code, l1Code, readerTransl
   const line = readerTranslation ?? (readerTranslation === null || translation === undefined
     ? t('msg.loading') : translation || t('error.loading_failed'));
   return (
-    <div className="space-y-2">
-      <TextActionMenu text={context} l2Code={l2Code} l1Code={l1Code}>
-        <TokenizedText text={context} l2Code={l2Code} textScale={1} highlightForm={surface} onWordLookup={onWordLookup}
-          selectionDictionary onSelectionLookup={onSelectionLookup} />
-      </TextActionMenu>
-      {shown && canTranslate && <p aria-live="polite" className="text-sm leading-relaxed text-muted-foreground">{line}</p>}
-      {canTranslate && (
-        <div className="flex items-center justify-end gap-2 py-1 text-sm text-muted-foreground">
+    <PopupContextPreview source={context} surface={surface} target={highlightRange} l2Code={l2Code}
+      translation={shown && canTranslate ? line : undefined}
+      wrapSource={content => <TextActionMenu text={context} l2Code={l2Code} l1Code={l1Code} noMargin>{content}</TextActionMenu>}
+      translationControl={canTranslate && (
+        <div className="flex shrink-0 items-center gap-2">
           {t('action.translation')}
           <Switch checked={shown} onCheckedChange={checked => {
             if (checked && translation === null) setTranslation(undefined);
             setShown(checked);
           }} aria-label={t('action.translation')} />
         </div>
-      )}
-    </div>
+      )}>
+      {(excerpt, start, collapsed, focus) => {
+        const toSource = (range?: PopupContextRange) => range && { start: range.start + start, end: range.end + start };
+        const visibleRange = focus && focus.end > start && focus.start < start + excerpt.length
+          ? { start: Math.max(0, focus.start - start), end: Math.min(excerpt.length, focus.end - start) } : undefined;
+        return <TokenizedText text={excerpt} l2Code={l2Code} textScale={1}
+          highlightForm={focus ? undefined : surface} highlightSourceRange={visibleRange}
+          onWordLookup={(word, range) => onWordLookup(word, toSource(range))}
+          selectionDictionary onSelectionLookup={(selection, range) => onSelectionLookup(selection, toSource(range))}
+          {...(collapsed ? { showDefinition: false, phonetics: false, quickGloss: false, byeonggi: false } : {})} />;
+      }}
+    </PopupContextPreview>
   );
 }
 
@@ -119,6 +131,7 @@ export function DictionaryPopup({
   l2Code,
   position,
   context,
+  contextHighlightRange,
   readerTranslation,
   loadReaderTranslation,
   linkUrl,
@@ -130,7 +143,7 @@ export function DictionaryPopup({
   const t = useT();
   // SPEC-080 Rule 10: glyph-safe tag for the phonetic readings rendered here.
   const glyphLang = useGlyphLang(l2Code);
-  const [contextLookup, setContextLookup] = useState<{ token: LemmatizedToken; phrase: boolean } | null>(null);
+  const [contextLookup, setContextLookup] = useState<{ token: LemmatizedToken; phrase: boolean; range?: PopupContextRange } | null>(null);
   const token = contextLookup?.token ?? originalToken;
   const extractPhrases = contextLookup?.phrase ?? originalExtractPhrases;
   const [recovered, setRecovered] = useState<string[] | null>(null);
@@ -146,11 +159,14 @@ export function DictionaryPopup({
   // Brief "copied" feedback for the surface-form copy button.
   const [copied, setCopied] = useState(false);
 
-  const replaceContextLookup = useCallback((next: LemmatizedToken, phrase: boolean) => {
+  const replaceContextLookup = useCallback((next: LemmatizedToken, phrase: boolean, range?: PopupContextRange) => {
     if (phrase === extractPhrases && (next === token || (next.text === token.text
         && next.pronunciation === token.pronunciation
-        && JSON.stringify(next.lemmas) === JSON.stringify(token.lemmas)))) return;
-    setContextLookup({ token: next, phrase });
+        && JSON.stringify(next.lemmas) === JSON.stringify(token.lemmas)))) {
+      if (range) setContextLookup(previous => ({ token: previous?.token ?? next, phrase, range }));
+      return;
+    }
+    setContextLookup({ token: next, phrase, range });
     setEntries([]);
     setPhraseCards([]);
     setPhraseLoading(false);
@@ -160,10 +176,10 @@ export function DictionaryPopup({
     setCopied(false);
     setLoading(true);
   }, [token, extractPhrases]);
-  const lookupContextToken = useCallback((next: LemmatizedToken) =>
-    replaceContextLookup(next, false), [replaceContextLookup]);
-  const lookupContextSelection = useCallback((text: string) =>
-    replaceContextLookup({ text, lemmas: [] }, true), [replaceContextLookup]);
+  const lookupContextToken = useCallback((next: LemmatizedToken, range?: PopupContextRange) =>
+    replaceContextLookup(next, false, range), [replaceContextLookup]);
+  const lookupContextSelection = useCallback((text: string, range?: PopupContextRange) =>
+    replaceContextLookup({ text, lemmas: [] }, true, range), [replaceContextLookup]);
 
   const copySurface = async () => {
     try {
@@ -561,7 +577,7 @@ export function DictionaryPopup({
   const surfacePron = token.pronunciation || (extractPhrases && phrasePronunciation) ||
     (exact && formatPronunciation(exact, l2Code));
   const sentence = context?.text ? (
-    <ContextSentenceSection key={JSON.stringify([context.text, l1Code, l2Code])} context={context.text} surface={token.text} l2Code={l2Code} l1Code={l1Code} readerTranslation={readerTranslation} loadReaderTranslation={loadReaderTranslation} onWordLookup={lookupContextToken} onSelectionLookup={lookupContextSelection} />
+    <ContextSentenceSection key={JSON.stringify([context.text, l1Code, l2Code])} context={context.text} surface={token.text} highlightRange={contextLookup ? contextLookup.range : contextHighlightRange} l2Code={l2Code} l1Code={l1Code} readerTranslation={readerTranslation} loadReaderTranslation={loadReaderTranslation} onWordLookup={lookupContextToken} onSelectionLookup={lookupContextSelection} />
   ) : undefined;
 
   const handleEntryClick = (entry: DictionaryEntry) => {

@@ -45,6 +45,7 @@ import { ExternalLink, Copy, Check, Search, ArrowLeft, X } from 'lucide-react-na
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { TokenizedText } from '@/components/TokenizedText';
 import { TextActionMenu } from '@/components/TextActionMenu';
+import { PopupContextPreview } from './PopupContextPreview';
 import { ExternalSearch } from '@/components/dictionary/ExternalSearch';
 
 const { log } = popupLogger;
@@ -85,20 +86,29 @@ function ContextSentenceSection({ context, surface, highlightRange, l2Code, l1Co
     ? t('msg.loading') : translation || t('error.loading_failed'));
   return (
     <View className="pt-3">
-      <TextActionMenu text={context} l2Code={l2Code} l1Code={l1Code}>
-        <TokenizedText text={context} l2Code={l2Code} textScale={1} highlightTerms={highlightRange === undefined ? [surface] : undefined} highlightSourceRange={highlightRange ?? undefined} onWordLookup={onWordLookup}
-          selectionDictionary onSelectionLookup={onSelectionLookup} />
-      </TextActionMenu>
-      {shown && canTranslate && <Text className="mt-2 text-sm leading-relaxed text-muted-foreground">{line}</Text>}
-      {canTranslate && (
-        <View className="flex-row items-center justify-end gap-2 pt-3">
-          <Text className="text-sm text-muted-foreground">{t('action.translation')}</Text>
-          <Switch checked={shown} onCheckedChange={checked => {
-            if (checked && translation === null) setTranslation(undefined);
-            setShown(checked);
-          }} accessibilityLabel={t('action.translation')} />
-        </View>
-      )}
+      <PopupContextPreview source={context} surface={surface} target={highlightRange} l2Code={l2Code}
+        translation={shown && canTranslate ? line : undefined}
+        wrapSource={content => <TextActionMenu text={context} l2Code={l2Code} l1Code={l1Code}>{content}</TextActionMenu>}
+        translationControl={canTranslate && (
+          <View className="flex-row items-center justify-end gap-2">
+            <Text className="text-sm text-muted-foreground">{t('action.translation')}</Text>
+            <Switch checked={shown} onCheckedChange={checked => {
+              if (checked && translation === null) setTranslation(undefined);
+              setShown(checked);
+            }} accessibilityLabel={t('action.translation')} />
+          </View>
+        )}>
+        {(excerpt, start, collapsed) => {
+          const absoluteRange = (range?: ContextRange | null) => range && { start: range.start + start, end: range.end + start };
+          const visibleRange = highlightRange && highlightRange.end > start && highlightRange.start < start + excerpt.length
+            ? { start: Math.max(0, highlightRange.start - start), end: Math.min(excerpt.length, highlightRange.end - start) } : undefined;
+          return <TokenizedText text={excerpt} l2Code={l2Code} textScale={1}
+            highlightTerms={highlightRange === undefined ? [surface] : undefined} highlightSourceRange={visibleRange}
+            onWordLookup={(word, lemmas, pron, range) => onWordLookup(word, lemmas, pron, absoluteRange(range))}
+            selectionDictionary onSelectionLookup={(selection, range) => onSelectionLookup(selection, absoluteRange(range))}
+            {...(collapsed ? { showDefinition: false, phonetics: false, quickGloss: false, byeonggi: false } : {})} />;
+        }}
+      </PopupContextPreview>
     </View>
   );
 }
@@ -246,7 +256,8 @@ export function DictionaryPopup({
   const [phrasePronunciation, setPhrasePronunciation] = useState<string | null>(null);
 
   const replaceContextLookup = useCallback((nextWord: string, nextLemmas: string[], pronunciation: string | null, phrase: boolean, range?: ContextRange | null) => {
-    if (contextHighlightRange) setInPlaceHighlight({ context, range: range ?? null });
+    if (range || contextHighlightRange) setInPlaceHighlight({ context, range: range ?? null });
+    else setInPlaceHighlight(null);
     if (word === nextWord && tokenPron === pronunciation && phrase === extractPhrases
         && JSON.stringify(lemmas ?? (lemma ? [lemma] : [])) === JSON.stringify(nextLemmas)) return;
     setContextLookup({ word: nextWord, lemmas: nextLemmas, pronunciation, phrase });
@@ -653,7 +664,7 @@ export function DictionaryPopup({
     (exact && formatPronunciation(exact, l2));
   const sentence = context ? (
     <ContextSentenceSection key={JSON.stringify([context, l1Lang.code, l2Lang.code])} context={context} surface={word}
-      highlightRange={contextHighlightRange && inPlaceHighlight && inPlaceHighlight.context === context ? inPlaceHighlight.range : contextHighlightRange}
+      highlightRange={inPlaceHighlight && inPlaceHighlight.context === context ? inPlaceHighlight.range : contextHighlightRange}
       l2Code={l2Lang.code} l1Code={l1Lang.code} offline={effectiveOffline} readerTranslation={readerTranslation} onWordLookup={lookupContextWord} onSelectionLookup={lookupContextSelection} />
   ) : undefined;
 
