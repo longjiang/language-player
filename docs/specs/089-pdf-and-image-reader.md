@@ -538,10 +538,18 @@ upload images; scans use Show clean text.
 The web pointer implementation is the first stage. On iPad and supported
 Android, use the existing native PDF engine to resolve an embedded-text
 range. Long-press a word to select it, drag to extend, then drag either
-endpoint to adjust. Show Copy, Read aloud and Look up without leaving the
-original page. Keep ordinary one-finger swipes, two-finger zoom, and word taps.
+endpoint to adjust. Show Copy, Read aloud and Look up next to the selected
+text, flipping above it if there is no room below. Keep the menu within the
+reader’s safe area and visible toolbars, without leaving the original page. Keep ordinary one-finger swipes, two-finger zoom, and word taps.
 Older builds or engines without embedded text keep their existing gestures.
 Neither prototype selects across pages.
+
+Verification: Brave selected a phrase across two printed lines in either
+direction and opened the exact wording in the popup. On iPad 10 dev build 62,
+a multi-line selection opened its exact phrase in the dictionary; the user
+confirmed the relocated menu and Look up. Pixel 5a dev build 63 installed and
+single-word lookup still works; physical multiword handle adjustment is not
+yet verified.
 
 ### Full-height original view (2026-12-21)
 

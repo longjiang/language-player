@@ -31,7 +31,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { fittedPdfImage, normalizedPdfTap, type PdfViewPoint, type PdfViewRect } from '@/lib/pdf-page-hit';
+import { fittedPdfImage, normalizedPdfTap, pdfSelectionMenuPosition, type PdfViewPoint, type PdfViewRect } from '@/lib/pdf-page-hit';
 
 /** Zoom bounds — web parity (`Math.min(4, Math.max(1, …))`). */
 const MIN_SCALE = 1;
@@ -67,6 +67,8 @@ export interface ZoomableImageProps {
   rangeHighlights?: readonly PdfViewRect[];
   rangeHandles?: RangeEndpoints;
   onRangeSelection?: PdfTouchSelection;
+  selectionMenu?: React.ReactNode;
+  selectionTopInset?: number;
   pagePreview?: ReaderPagePreview;
   counter?: string;
   counterShown?: boolean;
@@ -74,7 +76,7 @@ export interface ZoomableImageProps {
   counterBottomInset?: number;
 }
 
-export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, wordHighlight, rangeHighlights, rangeHandles, onRangeSelection, pagePreview, counter, counterShown = true, counterOpacity, counterBottomInset = 0 }: ZoomableImageProps) {
+export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, wordHighlight, rangeHighlights, rangeHandles, onRangeSelection, selectionMenu, selectionTopInset = 0, pagePreview, counter, counterShown = true, counterOpacity, counterBottomInset = 0 }: ZoomableImageProps) {
   // Transform driven by Animated values, never React state: a pinch or drag
   // writes straight to the native view without a re-render per frame.
   const scale = useRef(new Animated.Value(MIN_SCALE)).current;
@@ -101,6 +103,11 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
   /** Intrinsic image size from `onLoad` (0 until known). */
   const naturalRef = useRef({ width: 0, height: 0 });
   const [imageFit, setImageFit] = useState<PdfViewRect | null>(null);
+  const [menuSize, setMenuSize] = useState({ width: 234, height: 54 });
+  const [, refreshMenu] = useState(0);
+  const updateMenuPosition = useCallback(() => { if (rangeMenuVisible.current) refreshMenu(n => n + 1); }, []);
+  const rangeMenuVisible = useRef(false);
+  rangeMenuVisible.current = !!selectionMenu;
   const updateImageFit = useCallback(() => {
     setImageFit(fittedPdfImage(containerRef.current, naturalRef.current));
   }, []);
@@ -214,9 +221,9 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
           easing: Easing.out(Easing.ease),
           useNativeDriver: false,
         }),
-      ]).start();
+      ]).start(updateMenuPosition);
     },
-    [clampTranslation, scale, syncZoomed, translate],
+    [clampTranslation, scale, syncZoomed, translate, updateMenuPosition],
   );
 
   const resetTransform = useCallback(() => {
@@ -315,8 +322,9 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
         })
         .onFinalize(() => {
           pinchStartRef.current = null;
+          updateMenuPosition();
         }),
-    [applyTransform, clampTranslation, stopAnimations, resetPageSlide],
+    [applyTransform, clampTranslation, stopAnimations, resetPageSlide, updateMenuPosition],
   );
 
   const pan = useMemo(
@@ -342,8 +350,9 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
             panStartRef.current.y + event.translationY,
           );
           applyTransform(currentScale, next.x, next.y);
-        }),
-    [applyTransform, clampTranslation, stopAnimations, zoomed],
+        })
+        .onFinalize(updateMenuPosition),
+    [applyTransform, clampTranslation, stopAnimations, zoomed, updateMenuPosition],
   );
 
   const tap = useMemo(
@@ -473,6 +482,11 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
     [scale, translate],
   );
 
+  const menuAt = selectionMenu && imageFit && rangeHighlights?.length
+    ? pdfSelectionMenuPosition(containerRef.current, imageFit, scaleRef.current, translateRef.current,
+        rangeHighlights, menuSize, selectionTopInset, counterBottomInset)
+    : null;
+
   return (
     <View className="relative flex-1 overflow-hidden">
     <GestureDetector gesture={gesture}>
@@ -537,6 +551,15 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
         })}
       </Animated.View>
     ) : null}
+    {menuAt && (
+      <View className="absolute z-30" style={{ left: menuAt.x, top: menuAt.y, maxWidth: containerRef.current.width - 16 }}
+        onLayout={({ nativeEvent }) => {
+          const { width, height } = nativeEvent.layout;
+          setMenuSize(previous => previous.width === width && previous.height === height ? previous : { width, height });
+        }}>
+        {selectionMenu}
+      </View>
+    )}
     </View>
   );
 }

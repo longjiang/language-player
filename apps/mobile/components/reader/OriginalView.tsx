@@ -82,16 +82,13 @@ export function OriginalView({
         </Pressable>
           : src ? <ZoomableImage key={pagePreview ? page : src} uri={src} accessibilityLabel={alt} onSwipe={swipe} onTap={onPageTap ?? toggleChrome} wordHighlight={wordHighlight} pagePreview={pagePreview}
               rangeHighlights={rangeHighlights} rangeHandles={rangeHandles} onRangeSelection={onRangeSelection}
+              selectionMenu={selectionMenu} selectionTopInset={insets.top}
               counterShown={overlayShown || chrome} counterOpacity={overlayOpacity} counter={`${page} / ${total}`}
               counterBottomInset={Math.max(insets.bottom, chrome ? bottomBarHeight : 0)} />
             : <Pressable className="flex-1 items-center justify-center" onPress={toggleChrome} accessibilityLabel={t('action.show_toolbars')}>
               <ActivityIndicator color={ICON_MUTED} />
             </Pressable>}
       </View>
-      {selectionMenu ? <View pointerEvents="box-none" className="absolute inset-x-0 z-30 items-center px-3"
-        style={{ bottom: Math.max(insets.bottom, chrome ? bottomBarHeight : 0) + 20 }}>
-        {selectionMenu}
-      </View> : null}
       {chrome ? (
         <View className="absolute inset-x-0 bottom-0 z-20 bg-background/95" style={{ paddingBottom: insets.bottom }}
           onLayout={({ nativeEvent }) => setBottomBarHeight(nativeEvent.layout.height)}>

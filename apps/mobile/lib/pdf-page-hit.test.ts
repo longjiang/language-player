@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fittedPdfImage, normalizedPdfTap, pdfWordContext } from './pdf-page-hit';
+import { fittedPdfImage, normalizedPdfTap, pdfSelectionMenuPosition, pdfWordContext } from './pdf-page-hit';
 
 describe('native PDF page hit coordinates', () => {
   const frame = { width: 800, height: 1000 };
@@ -43,5 +43,22 @@ describe('native PDF context follows the selected occurrence', () => {
     expect(pdfWordContext(text, 'La', text.indexOf('.'), 'es')).toEqual({
       text: 'La corona ordenó.', range: { start: 0, end: 2 },
     });
+  });
+});
+
+describe('PDF selection menu position', () => {
+  const frame = { width: 400, height: 600 };
+  const fit = { x: 0, y: 0, width: 400, height: 600 };
+  const menu = { width: 200, height: 48 };
+  const pan = { x: 0, y: 0 };
+  it('places actions next to the selection, clear of the endpoint handles', () => {
+    expect(pdfSelectionMenuPosition(frame, fit, 1, pan,
+      [{ x: 0.25, y: 0.1, width: 0.2, height: 0.025 }], menu, 20, 40)).toEqual({ x: 40, y: 95 });
+  });
+  it('flips above a range near the bottom and clamps to reader insets', () => {
+    expect(pdfSelectionMenuPosition(frame, fit, 1, pan,
+      [{ x: 0.85, y: 0.9, width: 0.1, height: 0.025 }], menu, 20, 40)).toEqual({ x: 192, y: 484 });
+    expect(pdfSelectionMenuPosition(frame, fit, 2, { x: -180, y: -450 },
+      [{ x: 0.1, y: 0.2, width: 0.07, height: 0.025 }], menu, 20, 40)).toEqual({ x: 8, y: 28 });
   });
 });

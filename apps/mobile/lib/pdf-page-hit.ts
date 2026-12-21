@@ -49,3 +49,26 @@ export function normalizedPdfTap(point: PdfViewPoint, frame: Size, fit: PdfViewR
   const y = ((point.y - frame.height / 2 - pan.y) / scale + frame.height / 2 - fit.y) / fit.height;
   return x >= 0 && x <= 1 && y >= 0 && y <= 1 ? { x, y } : null;
 }
+
+/** Place the PDF action menu at the selected text, not at a viewport edge. */
+export function pdfSelectionMenuPosition(
+    frame: Size, fit: PdfViewRect, scale: number, pan: PdfViewPoint,
+    bounds: readonly PdfViewRect[], menu: Size, topInset: number, bottomInset: number,
+): PdfViewPoint | null {
+  if (!bounds.length || frame.width <= 0 || frame.height <= 0) return null;
+  const inset = 8;
+  const toX = (x: number) => frame.width / 2 + (fit.x + x * fit.width - frame.width / 2) * scale + pan.x;
+  const toY = (y: number) => frame.height / 2 + (fit.y + y * fit.height - frame.height / 2) * scale + pan.y;
+  const first = bounds.reduce((best, current) => current.y < best.y ? current : best);
+  const last = bounds.reduce((best, current) => current.y + current.height > best.y + best.height ? current : best);
+  const topLimit = topInset + inset;
+  const bottomLimit = Math.max(topLimit, frame.height - bottomInset - menu.height - inset);
+  const below = toY(last.y + last.height) + 20;
+  const above = toY(first.y) - menu.height - inset;
+  const useBelow = below <= bottomLimit;
+  const anchor = useBelow ? last : first;
+  return {
+    x: Math.max(inset, Math.min(frame.width - menu.width - inset, toX(anchor.x + anchor.width / 2) - menu.width / 2)),
+    y: Math.max(topLimit, Math.min(bottomLimit, useBelow ? below : above)),
+  };
+}
