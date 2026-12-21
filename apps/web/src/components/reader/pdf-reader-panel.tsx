@@ -573,7 +573,6 @@ export function PdfReaderPanel({
           resolveImageTap={resolveImageTap}
           selectedWord={selectedWord ? selectedWord.word.bounds : undefined}
           chrome={chromeVisible}
-          showText={toggleOriginal}
           carousel={pagesOpen ? pageCarousel : null}
           togglePages={() => setPagesOpen(v => !v)}
           contents={() => setTocOpen(true)}

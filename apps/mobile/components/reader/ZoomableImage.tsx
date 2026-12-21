@@ -23,6 +23,7 @@ import {
   Animated,
   Easing,
   Image,
+  Text,
   StyleSheet,
   View,
   type ImageLoadEvent,
@@ -59,9 +60,11 @@ export interface ZoomableImageProps {
   onSwipe?: (direction: number) => void;
   onTap?: () => void;
   pagePreview?: ReaderPagePreview;
+  counter?: string;
+  counterBottomInset?: number;
 }
 
-export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, pagePreview }: ZoomableImageProps) {
+export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, pagePreview, counter, counterBottomInset = 0 }: ZoomableImageProps) {
   // Transform driven by Animated values, never React state: a pinch or drag
   // writes straight to the native view without a re-render per frame.
   const scale = useRef(new Animated.Value(MIN_SCALE)).current;
@@ -87,6 +90,14 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
   const containerRef = useRef({ width: 0, height: 0 });
   /** Intrinsic image size from `onLoad` (0 until known). */
   const naturalRef = useRef({ width: 0, height: 0 });
+  const [counterInsets, setCounterInsets] = useState({ right: 8, bottom: 8 });
+  const updateCounterInsets = useCallback(() => {
+    const { width: cw, height: ch } = containerRef.current;
+    const { width: iw, height: ih } = naturalRef.current;
+    if (!(iw > 0 && ih > 0 && cw > 0 && ch > 0)) return;
+    const fit = Math.min(cw / iw, ch / ih);
+    setCounterInsets({ right: (cw - iw * fit) / 2 + 8, bottom: (ch - ih * fit) / 2 + 8 });
+  }, []);
 
   // Pan is only enabled while zoomed in. This flips at gesture boundaries
   // (never per frame), so rebuilding the gesture here is cheap.
@@ -223,25 +234,27 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
       const prev = containerRef.current;
       if (prev.width === width && prev.height === height) return;
       containerRef.current = { width, height };
+      updateCounterInsets();
       // Rotation/resize can leave a panned image outside the new bounds.
       const clamped = clampTranslation(scaleRef.current, translateRef.current.x, translateRef.current.y);
       if (clamped.x !== translateRef.current.x || clamped.y !== translateRef.current.y) {
         applyTransform(scaleRef.current, clamped.x, clamped.y);
       }
     },
-    [applyTransform, clampTranslation],
+    [updateCounterInsets, applyTransform, clampTranslation],
   );
 
   const handleImageLoad = useCallback(
     (event: ImageLoadEvent) => {
       const { width, height } = event.nativeEvent.source;
       naturalRef.current = { width, height };
+      updateCounterInsets();
       // The bounds are tighter than the container-based fallback; re-clamp in
       // case a zoom/pan happened before the image reported its size.
       const clamped = clampTranslation(scaleRef.current, translateRef.current.x, translateRef.current.y);
       applyTransform(scaleRef.current, clamped.x, clamped.y);
     },
-    [applyTransform, clampTranslation],
+    [updateCounterInsets, applyTransform, clampTranslation],
   );
 
   /** Tap: 1× → 2×, or back to 1× centred when already zoomed (web parity). */
@@ -423,6 +436,12 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
             />
           </Animated.View>
         </Animated.View>
+        {counter && (
+          <View pointerEvents="none" className="absolute rounded-md bg-background/90 px-2 py-1"
+            style={{ right: counterInsets.right, bottom: Math.max(counterInsets.bottom, counterBottomInset + 4) }}>
+            <Text className="text-xs text-foreground tabular-nums">{counter}</Text>
+          </View>
+        )}
       </View>
     </GestureDetector>
   );

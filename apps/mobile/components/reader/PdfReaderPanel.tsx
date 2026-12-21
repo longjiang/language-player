@@ -403,7 +403,6 @@ export function PdfReaderPanel({
           select={openPage}
           chrome={chromeVisible}
           toggleChrome={onToggleChrome}
-          showText={toggleOriginal}
           carousel={pagesOpen ? pageCarousel : null}
           togglePages={() => setPagesOpen(v => !v)}
           contents={() => setTocOpen(true)}

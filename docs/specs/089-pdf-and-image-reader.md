@@ -520,3 +520,15 @@ text fallback. Do not perform OCR or send a page image for a lookup. Native
 iPad and Android are intentionally out of scope for the first prototype.
 
 The persistent reader action row follows the header animation and changes Show toolbars to Hide toolbars when expanded, per the latest SPEC-085 revision. This supersedes older chrome-only positioning described above.
+
+### Full-height original view (2026-12-21)
+
+PDF Page View and Image View fill the available viewport on web and mobile.
+Fit the original aspect ratio inside the frame without cropping; overlays do
+not reduce the frame or cause the document to jump when chrome opens. Float
+the shared animated reader controls and the bottom toolbar above the preview.
+In chrome-off mode, place the page/image counter in a non-interactive badge
+at the lower-right of the fitted image, respecting safe areas. When chrome
+is open, the existing bottom page control supplies the count instead. Preserve
+text-view margins, zoom, swipe, and blank taps. Direct PDF word taps remain a
+web-only prototype.

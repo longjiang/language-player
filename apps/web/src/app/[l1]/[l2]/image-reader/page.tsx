@@ -1805,7 +1805,7 @@ export default function ImageReaderPage() {
           )}
         </div>
       ) : (
-        <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col px-4 pb-6">
+        <div className={original ? 'flex min-h-0 w-full flex-1 flex-col' : 'mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col px-4 pb-6'}>
           {/* OCR result (tokenized text) */}
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {downloadingSha ? (
@@ -1847,7 +1847,7 @@ export default function ImageReaderPage() {
             ) : current ? (
               original ? (
               <OriginalView src={current.dataUrl} alt={current.title || current.name}
-                chrome={chromeVisible} showText={() => setOriginal(false)}
+                chrome={chromeVisible}
                 page={shelfRows.findIndex(row => row.local?.id === currentId) + 1}
                 total={shelfRows.length}
                 select={page => {

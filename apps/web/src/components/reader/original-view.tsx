@@ -30,7 +30,6 @@ interface OriginalProps {
   total: number;
   select: (page: number) => void;
   chrome: boolean;
-  showText: () => void;
   failed?: boolean;
   carousel?: React.ReactNode;
   togglePages?: () => void;
@@ -42,7 +41,7 @@ interface OriginalProps {
 }
 
 export function OriginalView({
-  src, alt, page, total, select, chrome, showText, failed, carousel, togglePages, contents,
+  src, alt, page, total, select, chrome, failed, carousel, togglePages, contents,
   keyboardPaging = false, pagePreview, resolveImageTap, selectedWord,
 }: OriginalProps) {
   const t = useT();
@@ -75,14 +74,15 @@ export function OriginalView({
 
   const swipe = (step: number) => go(page + step);
   return (
-    <div className="flex min-h-0 flex-1 flex-col pt-[57px]">
+    <div className="relative flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1">
         {failed ? <p className="text-center text-destructive">{t('error.something_went_wrong')}</p>
-          : src ? <ZoomableImage ref={zoomable} key={pagePreview ? page : src} src={src} alt={alt} onSwipe={swipe} pagePreview={pagePreview} resolveImageTap={resolveImageTap} selectedWord={selectedWord} />
+          : src ? <ZoomableImage ref={zoomable} key={pagePreview ? page : src} src={src} alt={alt} onSwipe={swipe} pagePreview={pagePreview} resolveImageTap={resolveImageTap} selectedWord={selectedWord}
+              fitFrame counter={chrome ? undefined : `${page} / ${total}`} />
             : <p className="text-center">{t('msg.loading')}</p>}
       </div>
       {chrome ? (
-        <div className="shrink-0">
+        <div className="absolute inset-x-0 bottom-0 z-20 bg-background/95">
           {carousel}
           <div className="flex items-center justify-center gap-2 border-t border-border py-2 text-xs text-muted-foreground md:gap-4">
             <button className="p-1 disabled:opacity-30" aria-label={t('action.previous')} disabled={page <= 1} onClick={() => go(page - 1, true)}>
@@ -109,12 +109,9 @@ export function OriginalView({
             {contents && <button className="flex items-center gap-1 p-1" aria-label={t('action.contents')} onClick={contents}>
               <List size={16} /><span className="hidden md:inline">{t('action.contents')}</span>
             </button>}
-            <button className="flex items-center gap-1 p-1" aria-label={t('action.show_text')} onClick={showText}>
-              <AlignLeft size={16} /><span className="hidden md:inline">{t('action.show_text')}</span>
-            </button>
           </div>
         </div>
-      ) : <div className="py-3 text-center text-xs text-muted-foreground">{page} / {total}</div>}
+      ) : null}
     </div>
   );
 }

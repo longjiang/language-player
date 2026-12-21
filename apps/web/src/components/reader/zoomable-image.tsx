@@ -17,13 +17,15 @@ export interface ZoomableImageHandle {
   turn: (step: -1 | 1) => boolean;
 }
 
-export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap, selectedWord, ref }: {
+export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap, selectedWord, fitFrame = false, counter, ref }: {
   src: string;
   alt: string;
   onSwipe?: (direction: number) => void;
   pagePreview?: ReaderPagePreview;
   resolveImageTap?: ResolveImageTap;
   selectedWord?: PdfWordBounds;
+  fitFrame?: boolean;
+  counter?: string;
   ref?: Ref<ZoomableImageHandle>;
 }) {
   const frame = useRef<HTMLDivElement>(null);
@@ -41,13 +43,13 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
   useEffect(() => () => clearTimeout(pendingTap.current), []);
   const [view, setView] = useState({ scale: 1, offset: center });
 
-  const isPdf = !!pagePreview;
+  const usesContain = !!pagePreview || fitFrame;
   const bounded = useCallback((scale: number, offset: Point) => {
     const box = frame.current;
     const image = img.current;
     if (!box || !image) return { scale, offset };
     // PDF images fill the element, but object-contain can letterbox the actual page.
-    const ratio = isPdf && image.naturalWidth && image.naturalHeight
+    const ratio = usesContain && image.naturalWidth && image.naturalHeight
       ? Math.min(image.clientWidth / image.naturalWidth, image.clientHeight / image.naturalHeight)
       : null;
     const width = ratio === null ? image.clientWidth : image.naturalWidth * ratio;
@@ -58,7 +60,7 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
       x: Math.max(-x, Math.min(x, offset.x)),
       y: Math.max(-y, Math.min(y, offset.y)),
     } };
-  }, [isPdf]);
+  }, [usesContain]);
 
   useEffect(() => {
     const box = frame.current!;
@@ -214,7 +216,7 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
   return (
     <div
       ref={frame}
-      className="flex h-full w-full touch-none items-center justify-center overflow-hidden"
+      className="flex h-full w-full touch-none items-center justify-center overflow-hidden [container-type:size]"
       onPointerDown={down}
       onPointerMove={move}
       onPointerLeave={() => {
@@ -256,12 +258,20 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
           onLoad={event => {
             refreshHover();
             const image = event.currentTarget;
-            if (image.naturalHeight > 0 && selectedWord) setAspect(image.naturalWidth / image.naturalHeight);
-            else if (image.naturalHeight > 0 && resolveImageTap) setAspect(image.naturalWidth / image.naturalHeight);
+            if (image.naturalHeight > 0 && (fitFrame || selectedWord || resolveImageTap)) setAspect(image.naturalWidth / image.naturalHeight);
           }}
-          className={`${pagePreview ? 'size-full object-contain' : 'max-h-full max-w-full'} select-none ${overWord ? 'cursor-pointer' : view.scale > 1 ? 'cursor-move' : 'cursor-zoom-in'}`}
+          className={`${usesContain ? 'size-full object-contain' : 'max-h-full max-w-full'} select-none ${overWord ? 'cursor-pointer' : view.scale > 1 ? 'cursor-move' : 'cursor-zoom-in'}`}
           style={{ transform: `translate(${view.offset.x}px, ${view.offset.y}px) scale(${view.scale})` }}
         />
+        {counter && (
+          <span className="pointer-events-none absolute z-10 rounded-md bg-background/90 px-2 py-1 text-xs text-foreground tabular-nums"
+            style={{
+              right: `max(8px, calc((100cqw - 100cqh * ${aspect}) / 2 + 8px))`,
+              bottom: `max(8px, calc((100cqh - 100cqw / ${aspect}) / 2 + 8px), env(safe-area-inset-bottom))`,
+            }}>
+            {counter}
+          </span>
+        )}
         {selectedWord && (
           <svg aria-hidden="true" className="pointer-events-none absolute inset-0 size-full"
             viewBox={'0 0 ' + aspect + ' 1'} preserveAspectRatio="xMidYMid meet"

@@ -2025,7 +2025,7 @@ export default function ImageReaderScreen() {
             </View>
           ) : current ? (original ? (
               <OriginalView src={current.uri} alt={current.title || current.name}
-                chrome={chromeVisible} showText={() => setOriginal(false)}
+                chrome={chromeVisible}
                 page={sourceIndex + 1} total={railRows.length}
                 toggleChrome={toggleChrome} select={page => selectSource(page - 1)}
               />

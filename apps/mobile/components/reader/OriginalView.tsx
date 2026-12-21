@@ -36,7 +36,6 @@ interface OriginalProps {
   total: number;
   select: (page: number) => void;
   chrome: boolean;
-  showText: () => void;
   failed?: boolean;
   carousel?: React.ReactNode;
   togglePages?: () => void;
@@ -46,7 +45,7 @@ interface OriginalProps {
 }
 
 export function OriginalView({
-  src, alt, page, total, select, chrome, showText, failed, carousel, togglePages, contents,
+  src, alt, page, total, select, chrome, failed, carousel, togglePages, contents,
   toggleChrome, pagePreview,
 }: OriginalProps) {
   const t = useT();
@@ -65,14 +64,15 @@ export function OriginalView({
     </Pressable>
   );
   return (
-    <View className="flex-1" style={{ paddingTop: insets.top + 57, paddingBottom: insets.bottom }}>
+    <View className="relative flex-1">
       <View className="min-h-0 flex-1">
         {failed ? <Text className="m-auto text-destructive">{t('error.something_went_wrong')}</Text>
-          : src ? <ZoomableImage key={pagePreview ? page : src} uri={src} accessibilityLabel={alt} onSwipe={swipe} onTap={toggleChrome} pagePreview={pagePreview} />
+          : src ? <ZoomableImage key={pagePreview ? page : src} uri={src} accessibilityLabel={alt} onSwipe={swipe} onTap={toggleChrome} pagePreview={pagePreview}
+              counter={chrome ? undefined : `${page} / ${total}`} counterBottomInset={insets.bottom} />
             : <ActivityIndicator className="m-auto" color={ICON_MUTED} />}
       </View>
       {chrome ? (
-        <>
+        <View className="absolute inset-x-0 bottom-0 z-20 bg-background/95" style={{ paddingBottom: insets.bottom }}>
           {!pageFieldFocused && carousel}
           <View className="flex-row items-center justify-center gap-2 border-t border-border pt-2">
             {action(t('action.previous'), ChevronLeft, () => go(page - 1), true, page <= 1)}
@@ -83,11 +83,10 @@ export function OriginalView({
             {action(t('action.next'), ChevronRight, () => go(page + 1), true, page >= total)}
             {togglePages && action(t('action.show_pages'), LayoutGrid, togglePages)}
             {contents && action(t('action.contents'), List, contents)}
-            {action(t('action.show_text'), AlignLeft, showText)}
           </View>
-        </>
-      ) : <Text className="pb-1 pt-3 text-center text-xs text-muted-foreground">{page} / {total}</Text>}
-      <KeyboardHeightSpacer enabled={chrome && pageFieldFocused} />
+          <KeyboardHeightSpacer enabled={pageFieldFocused} />
+        </View>
+      ) : null}
     </View>
   );
 }
