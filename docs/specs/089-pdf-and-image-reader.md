@@ -545,6 +545,7 @@ uses the platform PDF renderer's text selection or indexed search geometry.
 Only paint verified saved-word and phrase occurrences. If the renderer
 cannot locate a span reliably, omit that mark rather than guessing.
 Android devices without these APIs continue to show the page without marks.
+For Chinese on mobile, match exact saved Han terms inside unspaced embedded text, preferring the longest saved match at each position. Keep original offsets, never match across punctuation, and use the existing verified native boxes for underlines and glosses.
 
 Verified the marks in Brave and on the physical iPad 10 (development build 64
 with the current Metro bundle), without changing the saved-word list. On
@@ -561,9 +562,11 @@ underlined word or the first line of an underlined phrase on the active page.
 The font size is 56% of the word-box height. Place the gloss baseline 18% of
 the word height below the top of that box.
 Use the dictionary in the interface language, preferring the exact saved
-entry; leave the mark alone if no matching gloss is available. Limit the
-prototype to ten visible-page occurrences, use cached dictionary results
-when possible, and do not fetch anything when the setting is off. Glosses
+entry; leave the mark alone if no matching gloss is available. On web, limit
+the prototype to ten visible-page occurrences. On mobile, limit to ten new
+saved-entry definition lookups per page, not ten labels: cached results and
+repeated occurrences can still display their glosses. Do not fetch anything
+when the setting is off. Glosses
 use bold text in the underline’s primary color at 45% opacity with no outline and follow
 page zoom and pan without intercepting taps or selection. The iPad uses
 existing PDFKit geometry; supported Android devices use their native PDF

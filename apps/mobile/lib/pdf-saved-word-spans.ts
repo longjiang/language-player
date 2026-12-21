@@ -5,6 +5,8 @@ import type { PdfViewPoint } from './pdf-page-hit';
 // Apostrophes inside a word are part of it; punctuation at either edge is not.
 const TOKEN = /[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}\p{N}]+)*/gu;
 const SPACE = /\s+/gu;
+const HAN_FORM = /^(?:\p{Script=Han}\p{M}*)+$/u;
+const HAN_RUN = /(?:\p{Script=Han}\p{M}*)+/gu;
 
 export type PdfSavedPhrase = PdfEmbeddedRange & { end: number };
 
@@ -15,15 +17,23 @@ export function pdfSavedPhraseAt(phrases: readonly PdfSavedPhrase[], point: PdfV
   ));
 }
 
-export function pdfSavedWordSpans(text: string, forms: ReadonlySet<string>): PdfPageTextSpan[] {
+export function pdfSavedWordSpans(text: string, forms: ReadonlySet<string>, matchUnspacedChinese = false): PdfPageTextSpan[] {
   if (!text || forms.size === 0) return [];
   const single = new Set<string>();
   const phrases = new Map<string, string[][]>();
+  const hanByFirst = new Map<string, string[]>();
   for (const form of forms) {
     const normalized = form.trim().toLowerCase();
     const words = normalized.split(SPACE);
     if (!normalized) continue;
-    if (words.length === 1) single.add(normalized);
+    if (matchUnspacedChinese && HAN_FORM.test(normalized)) {
+      // Index by the first UTF-16 code unit. An exact match below still
+      // includes the entire form and respects the original PDF offsets.
+      const first = normalized[0]!;
+      const bucket = hanByFirst.get(first) ?? [];
+      bucket.push(normalized);
+      hanByFirst.set(first, bucket);
+    } else if (words.length === 1) single.add(normalized);
     else {
       const bucket = phrases.get(words[0]!) ?? [];
       bucket.push(words);
@@ -53,5 +63,25 @@ export function pdfSavedWordSpans(text: string, forms: ReadonlySet<string>): Pdf
       spans.push({ start: first.start, end: first.end });
     }
   }
-  return spans;
+  if (!hanByFirst.size) return spans;
+  for (const bucket of hanByFirst.values()) bucket.sort((a, b) => b.length - a.length);
+  for (const run of text.matchAll(HAN_RUN)) {
+    const offset = run.index!;
+    for (let i = 0; i < run[0].length;) {
+      const form = hanByFirst.get(run[0][i]!)?.find(candidate =>
+        run[0].startsWith(candidate, i) &&
+        // A saved form without a variation selector must not leave half
+        // of a grapheme outside the verified native rectangle.
+        !/^\p{M}/u.test(run[0].slice(i + candidate.length)));
+      if (!form) {
+        i += run[0].codePointAt(i)! > 0xffff ? 2 : 1;
+        continue;
+      }
+      const span = { start: offset + i, end: offset + i + form.length };
+      // Keep existing explicit spaced phrases intact if there is overlap.
+      if (!spans.some(existing => existing.start < span.end && span.start < existing.end)) spans.push(span);
+      i += form.length;
+    }
+  }
+  return spans.sort((a, b) => a.start - b.start);
 }

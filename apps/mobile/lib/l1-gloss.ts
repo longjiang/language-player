@@ -29,8 +29,10 @@ export function getL1Gloss(
   l2Code: string,
   l1Code: string,
   preferredEntryId?: string,
+  exactSavedEntry = false,
 ): string[] | null {
-  const value = _cache.get(cacheKey(l2Code, l1Code, text, preferredEntryId));
+  const key = cacheKey(l2Code, l1Code, text, preferredEntryId) + (exactSavedEntry ? ':exact' : '');
+  const value = _cache.get(key);
   return value === undefined ? null : value;
 }
 

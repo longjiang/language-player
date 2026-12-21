@@ -14,6 +14,23 @@ describe('PDF saved-word spans', () => {
       .toEqual(['bien\ncon', 'Bien', 'bien con']);
   });
 
+  it('finds repeated saved words inside a Chinese run with exact UTF-16 offsets', () => {
+    const source = '📖其中有些格子有数据，有些则是空白。';
+    const saved = new Set(['其中', '有些', '数据', '空白']);
+    const spans = pdfSavedWordSpans(source, saved, true);
+    expect(spans.map(span => source.slice(span.start, span.end)))
+      .toEqual(['其中', '有些', '数据', '有些', '空白']);
+    expect(spans[0]?.start).toBe(2);
+    expect(pdfSavedWordSpans(source, saved)).toEqual([]);
+  });
+
+  it('prefers the longer saved form without joining across punctuation', () => {
+    const source = '𠀀数据结构。空，白，清空白页。Inglaterra';
+    const spans = pdfSavedWordSpans(source, new Set(['𠀀', '数据', '数据结构', '空白', 'la']), true);
+    expect(spans.map(span => source.slice(span.start, span.end)))
+      .toEqual(['𠀀', '数据结构', '空白']);
+  });
+
   it('does not fabricate matches for empty page text or fall back to lemmas', () => {
     expect(selections('', ['aprobar'])).toEqual([]);
     expect(selections('Aprobó la ley.', ['aprobar'])).toEqual([]);
