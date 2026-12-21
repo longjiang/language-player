@@ -33,6 +33,8 @@ interface TabbedPanelProps {
    */
   fill?: boolean;
   hideTabDivider?: boolean;
+  /** Popup tools keep the selected label and wrap rather than clipping controls. */
+  fitPopupTabs?: boolean;
 }
 
 type DisplayMode = 'full' | 'compact' | 'icon';
@@ -64,7 +66,7 @@ function MeasureRow({
         return (
           <View
             key={tab.key}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 6 }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 6, borderWidth: 1, borderColor: "transparent" }}
           >
             {tab.icon ? <>{tab.icon()}</> : null}
             {showLabel && <Text style={{ fontSize: 14, fontWeight: '500' }}>{tab.label}</Text>}
@@ -99,6 +101,7 @@ export function TabbedPanel({
   contentClassName,
   fill = false,
   hideTabDivider = false,
+  fitPopupTabs = false,
 }: TabbedPanelProps) {
   const isControlled = controlledTab !== undefined;
   const [internalTab, setInternalTab] = useState(defaultTab ?? tabs[0]?.key ?? '');
@@ -174,7 +177,7 @@ export function TabbedPanel({
         }}
       >
         <Tabs.List
-          className="h-9 w-full items-center justify-center rounded-lg bg-muted"
+          className={cn("w-full items-center justify-center rounded-lg bg-muted", fitPopupTabs ? "min-h-9 flex-wrap" : "h-9")}
           style={hideTabDivider ? { borderBottomWidth: 0 } : undefined}
         >
           {tabs.map((tab) => {
@@ -199,18 +202,20 @@ export function TabbedPanel({
                 // top-aligned content made the icons sit above the label.
                 className={cn(
                   'relative flex-row items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1.5 active:bg-muted',
+                  fitPopupTabs && 'min-h-9 max-w-full',
                   activeTab === tab.key
                     ? 'bg-background dark:border-input dark:bg-input/30'
                     : '',
                 )}
               >
-                <View className="flex-row items-center gap-1.5">
+                <View className={cn("flex-row items-center gap-1.5", fitPopupTabs && "min-w-0 shrink")}>
                   {tab.icon ? <>{tab.icon()}</> : null}
                   {showLabel && (
                     <Text
-                      numberOfLines={1}
+                      numberOfLines={fitPopupTabs ? undefined : 1}
                       className={cn(
                         'text-sm font-medium',
+                        fitPopupTabs && 'shrink',
                         activeTab === tab.key
                           ? 'text-foreground'
                           : 'text-foreground/60 dark:text-muted-foreground',
@@ -245,6 +250,8 @@ export function TabbedPanel({
             pointer-events off so they never affect layout or intercept taps. */}
         <View
           pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
           style={{ position: 'absolute', left: -10000, top: 0, opacity: 0 }}
         >
           <View

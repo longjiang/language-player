@@ -112,7 +112,7 @@ export function DictionaryEntryTabs({
   if (!entry) return contextPanel ? (
     <div onClick={(e) => e.stopPropagation()}>
       <TabbedPanel tabs={[contextTab]} activeTab="context" onTabChange={handleTabChange}
-        className={panelClass} contentClassName={panelPadding}>
+        className={panelClass} contentClassName={panelPadding} fitPopupTabs={embedded}>
         {contextPanel}
       </TabbedPanel>
     </div>
@@ -167,6 +167,7 @@ export function DictionaryEntryTabs({
         onTabChange={handleTabChange}
         className={panelClass}
         contentClassName={panelPadding}
+        fitPopupTabs={embedded}
       >
         {effectiveTab === 'context' && contextPanel}
         {(effectiveTab === 'deepseek' || effectiveTab === 'external') && selection && selection !== entry.head && (

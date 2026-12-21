@@ -98,7 +98,7 @@ export function DictionaryEntryTabs({
   const contextTab = { key: 'context', label: t('review.context_label'), icon: () => <BookOpen size={14} color={ICON_MUTED} /> };
   if (!entry) return contextPanel ? (
     <TabbedPanel tabs={[contextTab]} activeTab="context" onTabChange={handleTabChange}
-      className={embedded ? 'rounded-none border-0 bg-transparent' : undefined} contentClassName="">
+      className={embedded ? 'rounded-none border-0 bg-transparent' : undefined} contentClassName="" fitPopupTabs={embedded}>
       {[contextPanel]}
     </TabbedPanel>
   ) : null;
@@ -235,6 +235,7 @@ export function DictionaryEntryTabs({
       onTabChange={handleTabChange}
       className={embedded ? 'rounded-none border-0 bg-transparent' : undefined}
       contentClassName=""
+      fitPopupTabs={embedded}
     >
       {contextPanel ? [contextPanel, ...children] : children}
     </TabbedPanel>

@@ -19,6 +19,8 @@ interface TabbedPanelProps<T extends string = string> {
   children: ReactNode;
   className?: string;
   contentClassName?: string;
+  /** Popup tools keep the selected label and wrap rather than clipping controls. */
+  fitPopupTabs?: boolean;
 }
 
 type DisplayMode = 'full' | 'compact' | 'icon';
@@ -92,6 +94,7 @@ export function TabbedPanel<T extends string = string>({
   children,
   className,
   contentClassName,
+  fitPopupTabs = false,
 }: TabbedPanelProps<T>) {
   const containerRef = useRef<HTMLDivElement>(null);
   const measureFullRef = useRef<HTMLDivElement>(null);
@@ -152,7 +155,8 @@ export function TabbedPanel<T extends string = string>({
             its share instead of pushing the row wider. Label visibility still
             adapts via the width-mode selection (full → compact) so narrow
             screens collapse the non-active tabs to icon-only. */}
-        <TabsList className="border-b border-border w-full">
+        <TabsList className={cn("border-b border-border w-full", fitPopupTabs && "flex-wrap")}
+          style={fitPopupTabs ? { height: "auto", minHeight: 36 } : undefined}>
           {tabs.map((tab) => {
             const showLabel = !tab.icon || mode === 'full' || (mode === 'compact' && tab.key === activeTab);
             return (
@@ -160,9 +164,9 @@ export function TabbedPanel<T extends string = string>({
               // an equal share of the bar; `min-w-0` lets the label truncate
               // rather than force the trigger wider than its share. The
               // width-mode selection chooses how many labels fit.
-              <TabsTrigger key={tab.key} value={tab.key} aria-label={tab.label} title={tab.label} className="min-w-0">
+              <TabsTrigger key={tab.key} value={tab.key} aria-label={tab.label} title={tab.label} className={cn("min-w-0", fitPopupTabs && "h-auto min-h-9 max-w-full flex-auto")}>
                 {tab.icon && <span className="flex-shrink-0">{tab.icon}</span>}
-                {showLabel && <span className="truncate min-w-0">{tab.label}</span>}
+                {showLabel && <span className={cn("min-w-0", fitPopupTabs ? "whitespace-normal [overflow-wrap:anywhere]" : "truncate")}>{tab.label}</span>}
               </TabsTrigger>
             );
           })}
