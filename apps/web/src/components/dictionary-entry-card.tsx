@@ -9,7 +9,7 @@ import { SubsSearchPlaybackModal } from '@/components/video/subs-search-playback
 import { levelSubtleClass } from '@/lib/level-colors';
 import { SaveButton } from './save-button';
 import { SpeakButton } from './speak-button';
-import { baseCode, formatPronunciation, getSrsReviewStatus, isLatinPhonetic } from '@langplayer/utils';
+import { baseCode, formatPronunciation, getSrsReviewStatus, isLatinPhonetic, popupPartOfSpeech } from '@langplayer/utils';
 import type { SrsReviewStatus } from '@langplayer/utils';
 import { useT } from '@/hooks/use-t';
 import { useScriptPreference } from '@/hooks/use-script-preference';
@@ -449,8 +449,7 @@ export function DictionaryEntryCard({
 
         {popup ? (
           <div className="mt-2">
-            {entry.part_of_speech && <p className="text-xs italic text-muted-foreground">{entry.part_of_speech}</p>}
-            <DictionaryInlineDefinitions key={entry.id} definitions={entry.definitions} moreLabel={t('action.show_more')} lessLabel={t('action.show_less')} />
+            <DictionaryInlineDefinitions key={entry.id} definitions={entry.definitions} partOfSpeech={popupPartOfSpeech(entry.part_of_speech, t)} moreLabel={t('action.show_more')} lessLabel={t('action.show_less')} />
           </div>
         ) : (entry.part_of_speech || entry.definitions.length > 0) && (
           <p className="mt-2 text-sm leading-snug text-muted-foreground">

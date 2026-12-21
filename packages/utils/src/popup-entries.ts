@@ -57,6 +57,22 @@ export function popupLemmas(original: string[], recovery?: DictionaryLookupRespo
   return [...new Set([...heads, ...original].filter(h => !rejected || h !== original[0]))];
 }
 
+const POPUP_POS_ALIASES: Record<string, string> = {
+  intj: 'interjection', adj: 'adjective', adv: 'adverb', conj: 'conjunction', pron: 'pronoun',
+};
+
+/** Use the same written, localized POS label in popup tabs and definition groups. */
+export function popupPartOfSpeech(
+  value: string | null | undefined,
+  t: (key: string, values?: Record<string, string>) => string,
+): string | undefined {
+  const raw = typeof value === 'string' ? value.trim() : '';
+  if (!raw) return undefined;
+  const key = raw.toLowerCase().replace(/ /g, '_');
+  const pos = WORD_LIST_POS_KEYS.find(candidate => candidate === (POPUP_POS_ALIASES[key] ?? key));
+  return pos ? t('pos.inline_' + pos) : raw;
+}
+
 // SPEC-148. Identity stays independent of the localized text and of late
 // results in other groups. No-ID results remain individually selectable.
 export function popupChoices(
@@ -64,17 +80,46 @@ export function popupChoices(
   t: (key: string, values?: Record<string, string>) => string,
 ) {
   return entries.map((entry, index) => {
-    const raw = entry.part_of_speech?.trim();
-    const aliases: Record<string, string> = { intj: 'interjection', adj: 'adjective', adv: 'adverb', conj: 'conjunction' };
-    const key = raw?.toLowerCase().replace(/ /g, '_') ?? '';
-    const pos = WORD_LIST_POS_KEYS.find(value => value === (aliases[key] ?? key));
+    const pos = popupPartOfSpeech(entry.part_of_speech, t);
     // Reuse the catalog's localized parenthesized pair, including CJK spacing.
-    const label = raw ? t('level.label', {
+    const label = pos ? t('level.label', {
       levelName: entry.head,
-      examLevelName: pos ? t('pos.inline_' + pos) : raw,
+      examLevelName: pos,
     }) : entry.head;
     return { entry, label, key: entry.id || `missing:${index}:${entry.head}` };
   });
+}
+
+export interface PopupDefinitionRun {
+  text: string;
+  number?: true;
+}
+
+/** Compact inline formatting; the visible flow and its ruler use the same runs. */
+export function popupDefinitionRuns(definitions: readonly string[]): PopupDefinitionRun[] {
+  return definitions.flatMap((text, i) => {
+    if (definitions.length === 1) return [{ text }];
+    return [
+      ...(i ? [{ text: '\u2002' }] : []),
+      { text: `${i + 1}\u00a0`, number: true as const },
+      { text },
+    ];
+  });
+}
+
+/** Measure and display a UTF-16 prefix without leaving an orphaned number. */
+export function clipPopupDefinitionRuns(runs: readonly PopupDefinitionRun[], length: number): PopupDefinitionRun[] {
+  const clipped: PopupDefinitionRun[] = [];
+  let remaining = length;
+  for (const run of runs) {
+    if (remaining <= 0) break;
+    clipped.push({ ...run, text: run.text.slice(0, remaining) });
+    remaining -= run.text.length;
+  }
+  if (clipped.at(-1)?.number) clipped.pop();
+  const last = clipped.at(-1);
+  if (last) last.text = last.text.trimEnd();
+  return clipped;
 }
 
 /** Flatten only one resolved exact head, ignoring case but not accents. */

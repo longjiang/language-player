@@ -115,7 +115,7 @@ export function PopupContextPreview({ source, surface, target, translation, l2Co
           <div>
             {(clipped || translationOverflow) && (
               <button type="button" aria-expanded={expanded} aria-controls={id}
-                className="text-xs font-medium text-primary hover:underline" onClick={() => setExpanded(value => !value)}>
+                className="text-sm font-medium text-highlight-foreground hover:underline" onClick={() => setExpanded(value => !value)}>
                 {t(expanded ? 'action.show_less' : 'action.show_more')}
               </button>
             )}

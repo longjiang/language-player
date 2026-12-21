@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { router } from 'expo-router';
 import type { DictionaryEntry, SavedWordContext } from '@langplayer/shared';
 import { buildImageSearchUrls, buildPlaybackVideoFromContext, formatProficiencyLevel, primaryScale, shouldShowLevel } from '@langplayer/shared';
-import { baseCode, formatPronunciation, getSrsReviewStatus, type SrsReviewStatus } from '@langplayer/utils';
+import { baseCode, formatPronunciation, getSrsReviewStatus, popupPartOfSpeech, type SrsReviewStatus } from '@langplayer/utils';
 import { useT } from '@/hooks/use-t';
 import { useScriptPreference } from '@/hooks/use-script-preference';
 import { useGlyphLang } from '@/hooks/use-glyph-lang';
@@ -491,8 +491,7 @@ export function DictionaryEntryCard({
 
         {popup ? (
           <View className="mt-2 gap-1">
-            {pos ? <Text className="text-xs italic text-muted-foreground">{pos}</Text> : null}
-            <DictionaryInlineDefinitions key={entry.id} definitions={compactDefs} moreLabel={t('action.show_more')} lessLabel={t('action.show_less')} />
+            <DictionaryInlineDefinitions key={entry.id} definitions={compactDefs} partOfSpeech={popupPartOfSpeech(pos, t)} moreLabel={t('action.show_more')} lessLabel={t('action.show_less')} />
           </View>
         ) : (pos || compactDefs.length > 0) && (
           <Text className="mt-2 text-sm leading-snug text-muted-foreground">

@@ -3,7 +3,7 @@ import type { DictionaryEntry } from '@langplayer/shared';
 import enLocale from '../../shared/locales/en.json';
 import esLocale from '../../shared/locales/es.json';
 import deLocale from '../../shared/locales/de.json';
-import { mergePopupEntryGroups, popupLemmas, popupChoices, isExactPopupHead } from './popup-entries';
+import { mergePopupEntryGroups, popupLemmas, popupChoices, popupPartOfSpeech, popupDefinitionRuns, clipPopupDefinitionRuns, isExactPopupHead } from './popup-entries';
 
 function entry(id: string | null, head: string, partOfSpeech = 'noun'): DictionaryEntry {
   return {
@@ -131,6 +131,13 @@ describe('popupChoices', () => {
     expect(enLocale.pos.verb).toBe('Verb');
   });
 
+  it('shares a localized inline label with definition groups and preserves unknown labels', () => {
+    const localized = (key: string) => key === 'pos.inline_pronoun' ? esLocale.pos.inline_pronoun : key;
+    expect(popupPartOfSpeech(' pron ', localized)).toBe('pronombre');
+    expect(popupPartOfSpeech('idiom', localized)).toBe('idiom');
+    expect(popupPartOfSpeech(' ', localized)).toBeUndefined();
+  });
+
   it('keeps distinct generated records and missing IDs', () => {
     const choices = popupChoices(['gen1', 'gen2', null, null].map(id => ({
       ...entry(id, 'siglo XVI'), definitions: ['16th century'],
@@ -150,5 +157,25 @@ describe('isExactPopupHead', () => {
     expect(isExactPopupHead('atenta', 'atento', 'es')).toBe(false);
     expect(isExactPopupHead('sí', 'si', 'es')).toBe(false);
     expect(isExactPopupHead('', '', 'es')).toBe(false);
+  });
+});
+
+
+describe('popup definition runs', () => {
+  it('preserves original punctuation while replacing number periods and separators', () => {
+    expect(popupDefinitionRuns(['to treat', 'to address; handle'])).toEqual([
+      { text: '1\u00a0', number: true },
+      { text: 'to treat' },
+      { text: '\u2002' },
+      { text: '2\u00a0', number: true },
+      { text: 'to address; handle' },
+    ]);
+    expect(popupDefinitionRuns(['to treat'])).toEqual([{ text: 'to treat' }]);
+  });
+
+  it('does not leave the next definition number dangling in a clipped preview', () => {
+    const runs = popupDefinitionRuns(['to treat', 'to address']);
+    const prefix = '1\u00a0to treat\u20022';
+    expect(clipPopupDefinitionRuns(runs, prefix.length).map(run => run.text).join('')).toBe('1\u00a0to treat');
   });
 });

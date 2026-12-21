@@ -1,19 +1,23 @@
 'use client';
 
-import { useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { clipPopupDefinitionRuns, popupDefinitionRuns } from '@langplayer/utils';
 
 interface Props {
   definitions: readonly string[];
+  partOfSpeech?: string;
   moreLabel: string;
   lessLabel: string;
 }
 
-const actionClass = 'ms-1 inline-block max-w-full align-baseline text-xs font-medium leading-none text-highlight-foreground [overflow-wrap:anywhere]';
+const partOfSpeechClass = 'text-xs italic text-muted-foreground';
+const actionClass = 'ms-1 inline-block max-w-full align-baseline text-sm font-medium leading-none text-highlight-foreground hover:underline [overflow-wrap:anywhere]';
 
-export function DictionaryInlineDefinitions({ definitions, moreLabel, lessLabel }: Props) {
-  const text = definitions.map((definition, i) => definitions.length > 1 ? `${i + 1}. ${definition}` : definition).join(' · ');
+export function DictionaryInlineDefinitions({ definitions, partOfSpeech, moreLabel, lessLabel }: Props) {
+  const runs = useMemo(() => popupDefinitionRuns(definitions), [definitions]);
+  const text = runs.map(run => run.text).join('');
   const [expanded, setExpanded] = useState(false);
-  const [preview, setPreview] = useState<string | null>(null);
+  const [preview, setPreview] = useState<number | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const ruler = useRef<HTMLDivElement>(null);
   const rulerText = useRef<HTMLSpanElement>(null);
@@ -26,13 +30,25 @@ export function DictionaryInlineDefinitions({ definitions, moreLabel, lessLabel 
     const action = rulerAction.current;
     if (!container || !box || !content || !action) return;
 
+    const write = (length?: number) => {
+      const visible = length === undefined ? runs : clipPopupDefinitionRuns(runs, length);
+      content.replaceChildren(...visible.map(run => {
+        if (!run.number) return document.createTextNode(run.text);
+        const number = document.createElement('strong');
+        number.className = 'font-bold';
+        number.textContent = run.text;
+        return number;
+      }));
+      if (length !== undefined) content.append('…');
+    };
+
     const update = () => {
       const lineHeight = Number.parseFloat(getComputedStyle(box).lineHeight);
       if (!Number.isFinite(lineHeight) || box.clientWidth === 0) return;
       const limit = 3 * lineHeight + 1;
-      content.textContent = text;
+      write();
       action.style.display = 'none';
-      if (box.getBoundingClientRect().height <= limit) {
+      if (!text || box.getBoundingClientRect().height <= limit) {
         setPreview(null);
         return;
       }
@@ -41,13 +57,13 @@ export function DictionaryInlineDefinitions({ definitions, moreLabel, lessLabel 
       action.style.removeProperty('display');
       let low = 0;
       let high = characters.length - 1;
-      let best = '';
+      let best = 0;
       while (low <= high) {
         const middle = Math.floor((low + high) / 2);
-        const candidate = characters.slice(0, middle).join('').replace(/[\s·]+$/u, '') + '…';
-        content.textContent = candidate;
+        const length = characters.slice(0, middle).join('').trimEnd().length;
+        write(length);
         if (box.getBoundingClientRect().height <= limit) {
-          best = candidate;
+          best = length;
           low = middle + 1;
         } else {
           high = middle - 1;
@@ -65,13 +81,18 @@ export function DictionaryInlineDefinitions({ definitions, moreLabel, lessLabel 
       window.removeEventListener('resize', update);
       document.fonts?.removeEventListener('loadingdone', update);
     };
-  }, [text, moreLabel]);
+  }, [runs, text, partOfSpeech, moreLabel]);
 
-  if (!text) return null;
+  if (!text && !partOfSpeech) return null;
+  const collapsed = !expanded && preview !== null;
+  const visible = collapsed ? clipPopupDefinitionRuns(runs, preview) : runs;
+  const prefix = partOfSpeech && <em className={partOfSpeechClass}>{partOfSpeech}{text ? '\u00a0' : ''}</em>;
   return (
     <div ref={root} className="relative min-w-0 leading-relaxed [overflow-wrap:anywhere]">
       <div className={preview === null && !expanded ? 'line-clamp-3' : undefined}>
-        {expanded || preview === null ? text : preview}
+        {prefix}{visible.map((run, i) => run.number
+          ? <strong className="font-bold" key={i}>{run.text}</strong>
+          : <Fragment key={i}>{run.text}</Fragment>)}{collapsed && '…'}
         {preview !== null && (
           <button type="button" aria-expanded={expanded} className={actionClass} onClick={() => setExpanded(value => !value)}>
             {expanded ? lessLabel : moreLabel}
@@ -79,7 +100,7 @@ export function DictionaryInlineDefinitions({ definitions, moreLabel, lessLabel 
         )}
       </div>
       <div ref={ruler} aria-hidden="true" className="pointer-events-none invisible absolute inset-x-0 top-0">
-        <span ref={rulerText} />
+        {prefix}<span ref={rulerText} />
         <span ref={rulerAction} className={actionClass}>{moreLabel}</span>
       </div>
     </div>

@@ -72,7 +72,7 @@ export function PopupContextPreview({ source, surface, target, translation, l2Co
           {(clipped || translationOverflow) && (
             <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
               className="min-h-9 justify-center" onPress={() => setExpanded(value => !value)}>
-              <Text className="text-xs font-medium text-primary">{t(expanded ? 'action.show_less' : 'action.show_more')}</Text>
+              <Text className="text-sm font-medium text-highlight-foreground">{t(expanded ? 'action.show_less' : 'action.show_more')}</Text>
             </Pressable>
           )}
         </View>

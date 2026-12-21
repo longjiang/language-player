@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import type { DictionaryEntry } from '@langplayer/shared';
 
 // The card pulls its language, saved-words, SRS and i18n state from providers.
@@ -137,21 +137,19 @@ describe('DictionaryEntryCard phonetic row', () => {
 describe('compact lookup layout', () => {
   const entry = { ...FROISSEMENT, definitions: ['rustle', 'crinkle', 'crumple', 'scrunch'] };
 
-  it('shows three inline meanings and expands and collapses in place', () => {
+  it('keeps the localized POS, numbered meanings and their wider spacing in one flow', () => {
     const view = render(<DictionaryEntryCard entry={entry} popup />);
-    const first = view.getByText('rustle').parentElement;
-    expect(first).toBe(view.getByText('crumple').parentElement);
-    expect(view.queryByText('scrunch')).toBeNull();
-    fireEvent.click(view.getByRole('button', { name: 'action.show_more' }));
-    expect(view.getByText('scrunch').parentElement).toBe(first);
-    fireEvent.click(view.getByRole('button', { name: 'action.show_less' }));
-    expect(view.queryByText('scrunch')).toBeNull();
+    const row = view.container.querySelector('em')?.parentElement;
+    expect(row?.textContent).toBe(
+      'pos.inline_noun\u00a01\u00a0rustle\u20022\u00a0crinkle\u20023\u00a0crumple\u20024\u00a0scrunch',
+    );
+    expect(Array.from(row?.querySelectorAll('strong') ?? [], node => node.textContent?.trim())).toEqual(['1', '2', '3', '4']);
   });
 
   it('does not repeat the headword or inner border in the merged layout', () => {
     const view = render(<DictionaryEntryCard entry={entry} popup mergedPopupHeader />);
     expect(view.queryByText(entry.head)).toBeNull();
     expect(view.container.firstElementChild?.className).not.toContain('border');
-    expect(view.getByText('rustle')).toBeTruthy();
+    expect(view.container.querySelector('em')?.parentElement?.textContent).toContain('rustle');
   });
 });
