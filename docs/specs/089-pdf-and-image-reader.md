@@ -548,9 +548,21 @@ with the same translucent fill and no outline while the popup is open. Blank tap
 preserve pinch, swipe and double-tap zoom. Discard results for an old tap,
 page, reader mode, or closed reader.
 
-Scanned pages, stale development builds, and Android retain the existing
-Page View and Show clean text fallback. Direct word taps never start OCR or
+Scanned pages and stale development builds retain the existing Page View and
+Show clean text fallback. Direct word taps never start OCR or
 upload the page. The popup may use its existing on-demand sentence
-translation; native page-wide translation/caching and Android lookup are
-follow-ups. Verify on iPad 10 at fit and zoom and on a rotated or cropped
+translation; native page-wide translation/caching is a follow-up. Verify on iPad 10 at fit and zoom and on a rotated or cropped
 fixture; exercise margins, swipes and scans and check for stale results.
+
+### Android Page View word lookup prototype
+
+Use the same mobile tap, highlight, and dictionary flow when the local
+PdfRender module can select a native word at a point. Use PdfRenderer on
+Android 15+ and PdfRendererPreV on Android 12–14 with S Extensions 13 or
+later. Keep selection on the existing PDF worker; do not add a library or
+start OCR. Reuse the renderer on Android 15+ and open the extension renderer
+lazily where needed. Only treat a tap within the selected word's bounds
+as a hit. Use a verified text offset for sentence context or omit the context
+when it cannot be located unambiguously. On older versions and image-only
+pages, preserve blank taps, zoom, swipes and Show clean text.
+Verify first on the Pixel 5a's Android 14 extension path.

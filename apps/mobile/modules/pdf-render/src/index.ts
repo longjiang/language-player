@@ -126,7 +126,7 @@ export async function closePdf(uri: string): Promise<void> {
 }
 
 
-/** Optional native method for the iPad prototype; older bundles need no shim. */
+/** Optional native method for supported platforms; older bundles need no shim. */
 export function canLookupPdfWord(): boolean {
   return typeof native?.wordAtPoint === 'function';
 }

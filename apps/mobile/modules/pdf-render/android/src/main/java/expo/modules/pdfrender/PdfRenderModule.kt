@@ -3,9 +3,17 @@ package expo.modules.pdfrender
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Matrix
+import android.graphics.Point
+import android.graphics.RectF
 import android.graphics.pdf.PdfRenderer
+import android.graphics.pdf.PdfRendererPreV
+import android.graphics.pdf.content.PdfPageTextContent
+import android.graphics.pdf.models.selection.PageSelection
+import android.graphics.pdf.models.selection.SelectionBoundary
 import android.net.Uri
+import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.ext.SdkExtensions
 import android.util.Log
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
@@ -42,6 +50,7 @@ private class OpenPdf(
 
 class PdfRenderModule : Module() {
   private val docs = mutableMapOf<String, OpenPdf>()
+  private val extensionDocs = mutableMapOf<String, AutoCloseable>()
   private val rendered = mutableMapOf<String, Map<String, Any?>>()
   /** Single thread: PdfRenderer's documented usage requirement. */
   private val worker = Executors.newSingleThreadExecutor { runnable ->
@@ -155,10 +164,46 @@ class PdfRenderModule : Module() {
       }
     }
 
+    /** Embedded-text hit, in normalized coordinates matching the rendered page. */
+    AsyncFunction("wordAtPoint") { uri: String, page: Int, x: Double, y: Double, promise: Promise ->
+      worker.execute {
+        try {
+          val hit = when {
+            x !in 0.0..1.0 || y !in 0.0..1.0 || page < 0 -> null
+            Build.VERSION.SDK_INT >= 35 -> {
+              val renderer = openDocument(uri).renderer
+              if (page >= renderer.pageCount) null else renderer.openPage(page).use { pdf ->
+                resolveWord(pdf.width, pdf.height, x, y, pdf::selectContent, pdf::getTextContents)
+              }
+            }
+            Build.VERSION.SDK_INT >= 31 && SdkExtensions.getExtensionVersion(31) >= 13 -> {
+              val renderer = (extensionDocs[uri] ?: run {
+                val descriptor = ParcelFileDescriptor.open(fileFor(uri), ParcelFileDescriptor.MODE_READ_ONLY)
+                try {
+                  PdfRendererPreV(descriptor).also { extensionDocs[uri] = it }
+                } catch (error: Throwable) {
+                  runCatching { descriptor.close() }
+                  throw error
+                }
+              }) as PdfRendererPreV
+              if (page >= renderer.pageCount) null else renderer.openPage(page).use { pdf ->
+                resolveWord(pdf.width, pdf.height, x, y, pdf::selectContent, pdf::getTextContents)
+              }
+            }
+            else -> null
+          }
+          promise.resolve(hit)
+        } catch (error: Exception) {
+          reject(promise, error)
+        }
+      }
+    }
+
     /** Release the document and delete everything rendered for it. */
     AsyncFunction("close") { uri: String, promise: Promise ->
       worker.execute {
         try {
+          extensionDocs.remove(uri)?.let { runCatching { it.close() } }
           docs.remove(uri)?.let { doc ->
             try {
               doc.renderer.close()
@@ -183,6 +228,8 @@ class PdfRenderModule : Module() {
 
     OnDestroy {
       worker.shutdownNow()
+      for (doc in extensionDocs.values) runCatching { doc.close() }
+      extensionDocs.clear()
       for (doc in docs.values) {
         runCatching { doc.renderer.close() }
         runCatching { doc.descriptor.close() }
@@ -190,6 +237,54 @@ class PdfRenderModule : Module() {
       docs.clear()
       rendered.clear()
     }
+  }
+
+  private fun resolveWord(
+    width: Int,
+    height: Int,
+    x: Double,
+    y: Double,
+    select: (SelectionBoundary, SelectionBoundary) -> PageSelection?,
+    contents: () -> List<PdfPageTextContent>,
+  ): Map<String, Any>? {
+    if (width <= 0 || height <= 0) return null
+    val px = (x * width).toFloat()
+    val py = (y * height).toFloat()
+    val point = SelectionBoundary(Point(px.roundToInt(), py.roundToInt()))
+    val hit = select(point, point) ?: return null
+    val parts = hit.selectedTextContents
+    val raw = parts.joinToString("") { it.text }
+    val word = raw.trim().trim { it.isWhitespace() || it.isPdfPunctuation() }
+    if (word.isEmpty() || word.any { it.isWhitespace() }) return null
+
+    val boxes = parts.flatMap { it.bounds }.filter { !it.isEmpty }
+    if (boxes.none { it.contains(px, py) }) return null
+    val box = RectF(boxes.first()).apply { boxes.drop(1).forEach { union(it) } }
+    if (!box.intersect(0f, 0f, width.toFloat(), height.toFloat())) return null
+
+    val text = contents().joinToString("\n") { it.text }
+    val guess = hit.start.index + raw.indexOf(word)
+    val unique = text.indexOf(word).takeIf { it >= 0 && it == text.lastIndexOf(word) }
+    val offset = if (guess >= 0 && text.regionMatches(guess, word, 0, word.length)) guess else unique
+    return mapOf(
+      "word" to word,
+      "text" to if (offset != null) text else "",
+      "offset" to (offset ?: 0),
+      "bounds" to mapOf(
+        "x" to box.left.toDouble() / width,
+        "y" to box.top.toDouble() / height,
+        "width" to box.width().toDouble() / width,
+        "height" to box.height().toDouble() / height,
+      ),
+    )
+  }
+
+  private fun Char.isPdfPunctuation(): Boolean = when (category) {
+    CharCategory.CONNECTOR_PUNCTUATION, CharCategory.DASH_PUNCTUATION,
+    CharCategory.START_PUNCTUATION, CharCategory.END_PUNCTUATION,
+    CharCategory.INITIAL_QUOTE_PUNCTUATION, CharCategory.FINAL_QUOTE_PUNCTUATION,
+    CharCategory.OTHER_PUNCTUATION -> true
+    else -> false
   }
 
   private fun openDocument(uri: String): OpenPdf {
