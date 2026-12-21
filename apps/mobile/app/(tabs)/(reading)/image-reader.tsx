@@ -2243,7 +2243,7 @@ export default function ImageReaderScreen() {
               <Header />
             </ReaderChromeProvider>
           </Animated.View>
-          {!chromeVisible && <ViewSwitch original={original} toggle={() => setOriginal(v => !v)} />}
+          {!chromeVisible && <ViewSwitch original={original} toggle={() => setOriginal(v => !v)} chromeInset={chromeRightMargin} />}
           {!chromeVisible && (
             <View
               className="absolute z-40 flex-row items-center gap-2"

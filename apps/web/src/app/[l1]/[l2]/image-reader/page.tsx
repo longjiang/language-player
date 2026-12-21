@@ -1936,7 +1936,7 @@ export default function ImageReaderPage() {
               <Header />
             </ReaderChromeProvider>
           </div>
-          {!chromeVisible && (original || !current?.error) && <ViewSwitch original={original} toggle={() => setOriginal(v => !v)} />}
+          {!chromeVisible && (original || !current?.error) && <ViewSwitch original={original} toggle={() => setOriginal(v => !v)} chromeInset={closeRightMargin} />}
           {!chromeVisible && (
             <div
               className="absolute z-40 flex items-center gap-2"

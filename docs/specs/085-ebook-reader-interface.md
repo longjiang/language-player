@@ -523,7 +523,7 @@ closeButtonRight = max(L, (screen width − CONTENT_CONTAINER_WIDTH) / 2)
 - Applies to web (`epub/page.tsx`, `right = closeRightMargin`) and mobile
   (`epub.tsx`, `right = closeRightMargin`), recomputed on window resize
   (web) / from `useWindowDimensions` (mobile). The "show toolbars" button sits
-  to the left of the close button; both share the same right-anchored row.
+  to the left of the close button; both share the same right-anchored row. Where a reader offers a Show text / Show page / Show image switch (PDF and image), align it with the opposite edge of the same centered content column. It uses the same computed inset on the left, on web and mobile, including resizing and rotation. Keep the switch’s text label visible on narrow screens when the Show toolbars and Close controls are icon-only.
 
 ## 18. Revision (2026-10-16) — a book that can no longer be read says so, and can be removed
 

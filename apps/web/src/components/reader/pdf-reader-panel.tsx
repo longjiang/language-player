@@ -61,6 +61,7 @@ export function PdfReaderPanel({
   onLemmatize,
   onPageTranslate,
   chromeVisible,
+  chromeInset,
   onToggleChrome,
   immersiveReserve,
 }: {
@@ -81,6 +82,8 @@ export function PdfReaderPanel({
   onPageTranslate: (texts: string[]) => Promise<Record<string, string>>;
   /** Immersive chrome state owned by the enclosing EPUB page. */
   chromeVisible: boolean;
+  /** Same horizontal inset as the enclosing reader's Close control. */
+  chromeInset: number;
   onToggleChrome?: () => void;
   /** Constant top/bottom strips reserved by the enclosing reader page. */
   immersiveReserve: { top: number; bottom: number };
@@ -472,7 +475,7 @@ export function PdfReaderPanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {!chromeVisible && (original || !ocrFailure || !!converted) && <ViewSwitch pdf original={original} toggle={toggleOriginal} />}
+      {!chromeVisible && (original || !ocrFailure || !!converted) && <ViewSwitch pdf original={original} toggle={toggleOriginal} chromeInset={chromeInset} />}
       {!original && !converting && ocrFailure && converted && (
         <TextRecognitionFailure compact reader="pdf" reason={online ? ocrFailure : 'offline'}
           onRetry={() => void openPage(currentPage, { fresh: true })} onShowOriginal={toggleOriginal} />

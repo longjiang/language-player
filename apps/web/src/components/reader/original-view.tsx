@@ -7,17 +7,17 @@ import { Button } from '@/components/ui/button';
 import { useT } from '@/hooks/use-t';
 import { ZoomableImage, type ZoomableImageHandle } from './zoomable-image';
 
-export function ViewSwitch({ original, pdf, toggle }: {
-  original: boolean; pdf?: boolean; toggle: () => void;
+export function ViewSwitch({ original, pdf, toggle, chromeInset }: {
+  original: boolean; pdf?: boolean; toggle: () => void; chromeInset: number;
 }) {
   const t = useT();
   const label = t(original ? 'action.show_text' : pdf ? 'action.show_page' : 'action.show_image');
   const Icon = original ? AlignLeft : pdf ? File : ImageIcon;
   return (
     <Button variant="outline" size="sm" onClick={toggle} aria-label={label}
-      className="absolute left-4 top-[10.5px] z-40">
+      className="absolute top-[10.5px] z-40 sm:max-w-none" style={{ left: chromeInset, maxWidth: "calc(100% - " + (chromeInset * 2 + 96) + "px)" }}>
       <Icon className="h-3.5 w-3.5" />
-      <span className="hidden md:inline">{label}</span>
+      <span className="min-w-0 whitespace-normal text-start leading-tight">{label}</span>
     </Button>
   );
 }

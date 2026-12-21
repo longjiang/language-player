@@ -858,6 +858,7 @@ export default function EpubReaderScreen() {
             initialPage={epub.pdfDoc.initialPage}
             onPageChange={(page) => { void epub.savePdfPage(page); }}
             chromeVisible={chromeVisible}
+            chromeInset={closeRightMargin}
             onToggleChrome={toggleChrome}
             immersiveReserve={{ top: TOP_CHROME_RESERVE, bottom: BOTTOM_CHROME_RESERVE }}
           />

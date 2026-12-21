@@ -62,6 +62,8 @@ export interface PdfReaderPanelProps {
   onPageChange?: (page: number) => void;
   /** Immersive chrome state owned by the enclosing EPUB reader screen. */
   chromeVisible: boolean;
+  /** Same horizontal inset as the enclosing reader's Close control. */
+  chromeInset: number;
   onToggleChrome: () => void;
   /** Constant top/bottom strips reserved by the enclosing reader screen. */
   immersiveReserve: { top: number; bottom: number };
@@ -94,6 +96,7 @@ export function PdfReaderPanel({
   initialPage = 1,
   onPageChange,
   chromeVisible,
+  chromeInset,
   onToggleChrome,
   immersiveReserve,
 }: PdfReaderPanelProps) {
@@ -495,7 +498,7 @@ export function PdfReaderPanel({
   return (
     <View className="flex-1">
       <View className="min-h-0 flex-1">{body}</View>
-      {!chromeVisible && <ViewSwitch pdf original={original} toggle={toggleOriginal} />}
+      {!chromeVisible && <ViewSwitch pdf original={original} toggle={toggleOriginal} chromeInset={chromeInset} />}
 
       <Modal
         visible={tocOpen}

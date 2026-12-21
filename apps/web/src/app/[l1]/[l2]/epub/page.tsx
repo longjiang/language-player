@@ -931,6 +931,7 @@ export default function EpubPage() {
                 onLemmatize={handleLemmatize}
                 onPageTranslate={handlePageTranslate}
                 chromeVisible={chromeVisible}
+                chromeInset={closeRightMargin}
                 immersiveReserve={{ top: TOP_CHROME_RESERVE, bottom: BOTTOM_CHROME_RESERVE }}
               />
             ) : (

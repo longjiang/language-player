@@ -25,11 +25,11 @@ vi.mock('@/components/reader/paginated-reader', () => ({
   ),
 }));
 vi.mock('@/components/reader/reader-block', () => ({ ReaderTextBlock: () => null, ReaderMarkdownBlock: () => null }));
-vi.mock('@/components/reader/original-view', () => ({
+vi.mock('@/components/reader/original-view', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./original-view')>(),
   OriginalView: ({ showText, page }: { showText: () => void; page: number }) => (
     <button onClick={showText}>Show text for page {page}</button>
   ),
-  ViewSwitch: () => null,
 }));
 vi.mock('@/lib/pdf-book', () => ({
   lookupPage: mocks.lookup, renderPdfPage: mocks.draw, pdfPageToMarkdown: mocks.recognize,
@@ -37,12 +37,12 @@ vi.mock('@/lib/pdf-book', () => ({
 vi.mock('@/lib/logger', () => ({ log: mocks.info, logerr: mocks.error }));
 vi.mock('@/lib/auth-tokens', () => ({ getAuthTokens: () => ({}) }));
 
-function setup(digest: string) {
+function setup(digest: string, chromeVisible = true) {
   render(<PdfReaderPanel data={new ArrayBuffer(0)} pageCount={3} outline={[]}
     fileName="Test book" sourceId={digest} initialPage={2} l1={{ code: 'en', name: 'English' }}
     l2={{ code: 'es', name: 'Spanish' }} ctx={{}} onLemmatize={async () => []}
-    onPageTranslate={async () => ({})} chromeVisible immersiveReserve={{ top: 0, bottom: 0 }} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Show text for page 2' }));
+    onPageTranslate={async () => ({})} chromeVisible={chromeVisible} chromeInset={96} immersiveReserve={{ top: 0, bottom: 0 }} />);
+  if (chromeVisible) fireEvent.click(screen.getByRole('button', { name: 'Show text for page 2' }));
 }
 function setOnline(online: boolean) {
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: online });
@@ -61,6 +61,13 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   Reflect.deleteProperty(navigator, 'onLine');
+});
+
+it('passes the shared immersive chrome inset to the PDF view switch', async () => {
+  await act(async () => { setup('e'.repeat(64), false); });
+  const viewSwitch = screen.getByRole('button', { name: 'action.show_text' });
+  expect(viewSwitch.style.left).toBe('96px');
+  expect(viewSwitch.textContent).toBe('action.show_text');
 });
 
 describe('web PDF Show Text failure states', () => {
