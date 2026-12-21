@@ -87,7 +87,7 @@ function ContextSentenceSection({ context, surface, l2Code, l1Code, offline = fa
       </TextActionMenu>
       {shown && <Text className="mt-2 text-sm leading-relaxed text-muted-foreground">{line}</Text>}
       {!offline && l1Code !== l2Code && (
-        <View className="flex-row items-center justify-end gap-2 py-3">
+        <View className="flex-row items-center justify-end gap-2 pt-3">
           <Text className="text-sm text-muted-foreground">{t('action.translation')}</Text>
           <Switch checked={shown} onCheckedChange={toggle} accessibilityLabel={t('action.translation')} />
         </View>
@@ -587,8 +587,8 @@ export function DictionaryPopup({
   if (!visible && !wasVisible) return null;
 
   const popupHeight = isMd ? Math.min(screenHeight * 0.75, 640) : screenHeight * 0.75;
-  // pt-4 (16) + header mb-3 (12) + pb-8 (32) around the scroll area.
-  const FIXED_VERTICAL_SPACE = 60;
+  // pt-4 (16) + header spacing (12) + tablet/phone bottom padding.
+  const FIXED_VERTICAL_SPACE = 28 + (isMd ? 16 : 32);
   const maxScrollHeight = Math.max(0, popupHeight - headerHeight - FIXED_VERTICAL_SPACE);
 
   const choices = popupChoices(mergePopupEntryGroups([results, phraseCards]), t);
@@ -655,7 +655,7 @@ export function DictionaryPopup({
               maxHeight: popupHeight,
             }}
           >
-            <View className="px-4 pt-4 pb-8">
+            <View className={isMd ? 'px-4 pt-4 pb-4' : 'px-4 pt-4 pb-8'}>
               {/* Header — surface form as headline, lemma below when different.
                   The gap to the first block below is the header margin PLUS that
                   block's own top margin (AiExplanation's explain button carries
