@@ -8,7 +8,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useSettingsContext } from '@/contexts/SettingsContext';
 import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useEpub } from '@/hooks/use-epub';
 import { isOfflineModeEnabled } from '@/lib/offline-mode';
@@ -55,6 +55,7 @@ import type { BookLocation, TocMarker } from '@/lib/epub-book';
 const SAVE_LOCATION_DEBOUNCE_MS = 800;
 
 export default function EpubReaderScreen() {
+  const { view } = useLocalSearchParams<{ view?: string }>();
   const { l1Lang, l2Lang } = useLanguage();
   const { display, updateDisplay, getL2, updateL2, tokenizedText } = useSettingsContext();
   const t = useT();
@@ -364,6 +365,10 @@ export default function EpubReaderScreen() {
   // for this session.
   useEffect(() => {
     if (autoOpenedRef.current || !epub.ready || epub.openBookId != null) return;
+    if (view === 'shelf') {
+      autoOpenedRef.current = true;
+      return;
+    }
     if (epub.readerClosed) {
       autoOpenedRef.current = true;
       log('[epub] auto-open skipped — reader explicitly closed (persisted latch)');
@@ -398,7 +403,7 @@ export default function EpubReaderScreen() {
     // Quiet: a failure badges the card (and is logged) instead of raising a
     // banner about a book the user did not ask for.
     if (last) void handleOpenBook(last.id, { quiet: true });
-  }, [epub.ready, epub.books, epub.openBookId, epub.readerClosed, epub.lastOpenBookId, epub.lastOpenBookLoaded, l2Lang.code, handleOpenBook]);
+  }, [view, epub.ready, epub.books, epub.openBookId, epub.readerClosed, epub.lastOpenBookId, epub.lastOpenBookLoaded, l2Lang.code, handleOpenBook]);
 
   const handleAddBook = useCallback(async () => {
     setLocation(null);

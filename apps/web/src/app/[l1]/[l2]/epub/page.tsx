@@ -276,8 +276,8 @@ export default function EpubPage() {
   // Load the bookshelf on mount and auto-open the last-read book in the
   // current L2 (books are tagged with the L2 they were uploaded under — same
   // filter the bookshelf uses) instead of landing on the shelf. Opens
-  // straight to the content (skipCover), like a bookshelf card tap; the shelf
-  // only appears when no book matches the current L2.
+  // straight to the content (skipCover), like a bookshelf card tap. The
+  // dashboard widget header explicitly requests the shelf instead.
   //
   // The whole flow is guarded: a storage failure here (e.g. a record whose
   // binary file was deleted from disk) must never leave the page on its
@@ -288,7 +288,7 @@ export default function EpubPage() {
     (async () => {
       try {
         const list = await epub.refreshBooks();
-        if (cancelled) return;
+        if (cancelled || new URLSearchParams(window.location.search).get('view') === 'shelf') return;
         const l2Primary = normalizeLanguageCode(l2.code);
         const closed = readClosedLatch();
         const lastOpenId = readLastOpenId();

@@ -134,13 +134,11 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
     }
   }, [pickFile, refreshBooks, l2Code, preview.retry, t]);
 
-  const shelHref = '/(tabs)/(reading)/epub';
-
   return (
     <DashboardWidgetShell
       id="books"
       title={t('title.books')}
-      onTitlePress={() => router.push(shelHref as any)}
+      onTitlePress={() => router.push({ pathname: '/(tabs)/(reading)/epub', params: { view: 'shelf' } })}
       icon={BookOpen}
       bodyClassName="px-1.5 pb-1.5"
     >

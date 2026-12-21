@@ -220,6 +220,9 @@ describe('BooksWidget (SPEC-146)', () => {
     await waitFor(() => expect(screen.getByRole('link', { name: 'Newer' })).toBeTruthy());
     const newer = screen.getByRole('link', { name: 'Newer' });
     expect(newer.getAttribute('href')).toBe('/en/es/epub');
+    for (const name of ['title.books', 'dashboard.open_section:{"title":"title.books"}']) {
+      expect(screen.getByRole('link', { name }).getAttribute('href')).toBe('/en/es/epub?view=shelf');
+    }
     expect(newer.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('60');
     // The sorted order puts the most recently opened book first.
     const bookLinks = screen.getAllByRole('link').filter((link) => link.getAttribute('aria-label')?.match(/Newer|Older/));

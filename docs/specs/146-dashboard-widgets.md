@@ -120,7 +120,9 @@ amendment supersedes the older wording wherever the two differ.
   including on online-only cards and saved dashboard previews.
   Hide visible book titles on dashboard covers in both widget sizes,
   including missing-cover placeholders. Retain book names for accessibility
-  and in the full bookshelf.
+  and in the full bookshelf. On web and mobile, the Books title and its
+  chevron open the bookshelf without resuming the last-read book; tapping
+  an individual cover still opens that book.
 - TV Shows hides any show with neither a poster nor a YouTube thumbnail, and
   hides a tile whose images fail to load.
 - Review has no dots: large blue/red/green numbers on top, labels underneath,

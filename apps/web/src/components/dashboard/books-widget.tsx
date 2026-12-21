@@ -260,7 +260,7 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
     <DashboardWidgetShell
       id="books"
       title={t('title.books')}
-      titleHref={online || visibleCards.some(card => !!card.localId) ? shelfHref : undefined}
+      titleHref={online || visibleCards.some(card => !!card.localId) ? `${shelfHref}?view=shelf` : undefined}
       icon={BookOpen}
       bodyClassName="px-1.5 pb-1.5"
     >
