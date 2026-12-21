@@ -769,9 +769,11 @@ export function DictionaryPopup({
                       onPress={(entry) => handleCardPress(entry, choices.map(item => item.entry))}
                       l2Code={l2} saveButton={<SaveButton entry={active.entry} context={entrySaveContext} popupIcon />} />
                     {effectiveOffline ? sentence : (
-                      <DictionaryEntryTabs key={'tools-' + active.key} entry={active.entry} embedded keyboardAwareParent
-                        l2Code={l2} l1Code={l1Lang.code} contextPanel={sentence}
-                        contextText={context} contextForm={word} selection={word} />
+                      <View className="mt-3" key={'tools-' + active.key}>
+                        <DictionaryEntryTabs entry={active.entry} embedded keyboardAwareParent
+                          l2Code={l2} l1Code={l1Lang.code} contextPanel={sentence}
+                          contextText={context} contextForm={word} selection={word} />
+                      </View>
                     )}
                   </>
                 ) : !loading && !phraseLoading ? (
