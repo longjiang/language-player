@@ -6,7 +6,6 @@ export interface PdfTextRange { start: number; end: number }
  * Only repair a mismatched offset if there is exactly one whole-word match. */
 export function pdfWordContext(text: string, word: string, offset: number, locale: string) {
   if (!text || !word || !Number.isInteger(offset) || offset < 0) return undefined;
-  const segments = segmentSentences(text, locale);
   const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const boundary = (value: string) => /[\p{L}\p{M}\p{N}]/u.test(value);
   const matches = Array.from(text.matchAll(new RegExp(escaped, 'giu'))).flatMap(match => {
@@ -22,7 +21,14 @@ export function pdfWordContext(text: string, word: string, offset: number, local
     (exact && unspaced ? { start: offset, end: offset + word.length } :
       matches.length === 1 ? matches[0] : undefined);
   if (!hit) return undefined;
-  const sentence = segments.find(segment => segment.start <= hit.start && segment.end >= hit.end);
+  return pdfSpanContext(text, hit.start, hit.end, locale);
+}
+
+/** Use the verified UTF-16 occurrence directly, retaining a wrap or a repeat. */
+export function pdfSpanContext(text: string, from: number, to: number, locale: string) {
+  if (from < 0 || to <= from || to > text.length) return undefined;
+  const hit = { start: from, end: to };
+  const sentence = segmentSentences(text, locale).find(segment => segment.start <= hit.start && segment.end >= hit.end);
   if (!sentence) return undefined;
   const start = sentence.start + sentence.text.length - sentence.text.trimStart().length;
   return { text: sentence.text.trim(), range: { start: hit.start - start, end: hit.end - start } };

@@ -128,8 +128,9 @@ export function pdfWordRange(map: PdfPageWordMap, first: PdfPageWord, last: PdfP
 }
 
 /** Whole forms only. Mark each positioned word of an exactly matched saved phrase. */
-export function pdfSavedWordBounds(map: PdfPageWordMap, forms: ReadonlySet<string>): PdfWordBounds[] {
-  if (!forms.size) return [];
+export function pdfSavedMatches(map: PdfPageWordMap, forms: ReadonlySet<string>) {
+  const phrases: { first: PdfPageWord; last: PdfPageWord }[] = [];
+  if (!forms.size) return { phrases, bounds: [] };
   const normalize = (value: string) => value.trim().normalize('NFC').toLowerCase().replace(/\s+/gu, ' ');
   const saved = new Set<string>();
   const phraseLengths = new Map<string, number>();
@@ -150,10 +151,25 @@ export function pdfSavedWordBounds(map: PdfPageWordMap, forms: ReadonlySet<strin
     for (let j = i + 1; j < limit; j++) {
       const end = words[j]!;
       if (!saved.has(normalize(text.slice(first.offset, end.offset + end.text.length)))) continue;
+      phrases.push({ first, last: end });
       for (let k = i; k <= j; k++) marked.add(k);
     }
   }
-  return words.filter((_, i) => marked.has(i)).map(word => word.bounds);
+  phrases.sort((a, b) => (b.last.offset + b.last.text.length - b.first.offset) -
+    (a.last.offset + a.last.text.length - a.first.offset));
+  return { phrases, bounds: words.filter((_, i) => marked.has(i)).map(word => word.bounds) };
+}
+
+export function pdfSavedWordBounds(map: PdfPageWordMap, forms: ReadonlySet<string>): PdfWordBounds[] {
+  return pdfSavedMatches(map, forms).bounds;
+}
+
+export function pdfSavedPhraseForWord(
+  map: PdfPageWordMap, phrases: ReturnType<typeof pdfSavedMatches>['phrases'], word: PdfPageWord, locale: string,
+) {
+  const phrase = phrases.find(({ first, last }) => word.offset >= first.offset && word.offset <= last.offset);
+  const range = phrase && pdfWordRange(map, phrase.first, phrase.last, locale);
+  return range && { ...range, text: range.text.replace(/\s+/gu, ' ') };
 }
 
 export function fittedPdfPageRect(frame: PdfWordBounds, naturalWidth: number, naturalHeight: number): PdfWordBounds | null {

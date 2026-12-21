@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPdfPageWordMap, fittedPdfPageRect, pdfSavedWordBounds, pdfSelectionEnd, pdfWordAt, pdfWordRange, type PdfTextRun } from './pdf-page-words';
+import { pdfSavedMatches, pdfSavedPhraseForWord, buildPdfPageWordMap, fittedPdfPageRect, pdfSavedWordBounds, pdfSelectionEnd, pdfWordAt, pdfWordRange, type PdfTextRun } from './pdf-page-words';
 
 const run = (text: string, x: number, y: number, endOfLine = false): PdfTextRun => ({
   text, endOfLine, measure: value => value.length,
@@ -83,4 +83,19 @@ describe('saved PDF marks', () => {
     expect(pdfSavedWordBounds(map, new Set(['bien con', 'mas']))).toEqual([]);
     expect(pdfSavedWordBounds({ text: '', words: [] }, new Set(['bien']))).toEqual([]);
   });
+});
+
+it('resolves both ends of a saved PDF phrase to its exact repeated occurrence', () => {
+  const text = 'Por lo tanto, por lo tanto.';
+  const words = [...text.matchAll(/\w+/g)].map(m => ({
+    text: m[0], offset: m.index, bounds: { x: 0, y: 0, width: 1, height: 1 },
+  }));
+  const map = { text, words };
+  const { phrases } = pdfSavedMatches(map, new Set(['por lo', 'por lo tanto']));
+  for (const word of [words[3]!, words[5]!]) {
+    const range = pdfSavedPhraseForWord(map, phrases, word, 'es');
+    expect(range?.text).toBe('por lo tanto');
+    expect(range?.offset).toBe(14);
+    expect(range?.focus).toEqual({ start: 14, end: 26 });
+  }
 });

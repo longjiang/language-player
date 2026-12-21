@@ -30,7 +30,8 @@ import { useResponsive } from '@/hooks/use-responsive';
 import { canLookupPdfWord, canSelectPdfRange, lookupPdfWord, ocrPdfPage, renderPdfPage, selectPdfRange, type PdfEmbeddedRange, type PdfEmbeddedWord, type PdfOutlineNode } from '@/lib/pdf-reader';
 import { DictionaryPopup } from '@/components/dictionary/DictionaryPopup';
 import { suppressReaderTap } from '@/lib/reader-tap-guard';
-import { pdfWordContext, type PdfViewPoint } from '@/lib/pdf-page-hit';
+import { pdfSavedPhraseAt } from '@/lib/pdf-saved-word-spans';
+import { pdfSpanContext, pdfWordContext, type PdfViewPoint } from '@/lib/pdf-page-hit';
 import {
   consumePdfReRecognize,
   getPdfReRecognizeCount,
@@ -235,7 +236,7 @@ export function PdfReaderPanel({
   const wordLookup = useRef(0);
   type PageRange = PdfEmbeddedRange & { points: [PdfViewPoint, PdfViewPoint]; page: number; uri: string; ready: boolean };
   const [touchRange, setTouchRange] = useState<PageRange | null>(null);
-  const [phraseLookup, setPhraseLookup] = useState<PageRange | null>(null);
+  const [phraseLookup, setPhraseLookup] = useState<(PdfEmbeddedRange & { page: number; uri: string; end?: number }) | null>(null);
   const rangeRequest = useRef(0);
   const lastRangeMove = useRef(0);
   const { speak, stop, isSpeaking } = useSpeech();
@@ -279,6 +280,12 @@ export function PdfReaderPanel({
       return;
     }
     const request = ++wordLookup.current;
+    const savedPhrase = point && savedWordMarks && pdfSavedPhraseAt(savedWordMarks.phrases, point);
+    if (savedPhrase) {
+      setWordHit(null);
+      setPhraseLookup({ ...savedPhrase, page: currentPage, uri });
+      return;
+    }
     if (!point || !canLookupPdfWord()) {
       onToggleChrome();
       return;
@@ -290,7 +297,7 @@ export function PdfReaderPanel({
     }).catch(() => {
       if (request === wordLookup.current) onToggleChrome();
     });
-  }, [currentPage, focused, onToggleChrome, uri]);
+  }, [currentPage, focused, onToggleChrome, savedWordMarks, uri]);
 
   useEffect(() => {
     if (offline || original || !focused || !user || !currentPage || converting || !md.trim()) return;
@@ -481,7 +488,7 @@ export function PdfReaderPanel({
           select={openPage}
           chrome={chromeVisible} overlayShown={overlayShown} overlayOpacity={overlayOpacity}
           toggleChrome={onToggleChrome}
-          onPageTap={handlePageTap} wordHighlight={selectedWord?.bounds} savedWordMarks={savedWordMarks}
+          onPageTap={handlePageTap} wordHighlight={selectedWord?.bounds} savedWordMarks={savedWordMarks?.boxes}
           onRangeSelection={canSelectPdfRange() ? handleRangeSelection : undefined}
           rangeHighlights={selectedRange?.bounds ?? selectedPhrase?.bounds}
           rangeHandles={selectedRange?.points}
@@ -591,14 +598,16 @@ export function PdfReaderPanel({
     );
   })();
 
-  const phraseContext = selectedPhrase && pdfWordContext(selectedPhrase.text, selectedPhrase.phrase.trim().split(/\s+/u)[0] ?? '', selectedPhrase.offset, l2Lang.code);
+  const phraseContext = selectedPhrase && (selectedPhrase.end !== undefined
+    ? pdfSpanContext(selectedPhrase.text, selectedPhrase.offset, selectedPhrase.end, l2Lang.code)
+    : pdfWordContext(selectedPhrase.text, selectedPhrase.phrase.trim().split(/\s+/u)[0] ?? '', selectedPhrase.offset, l2Lang.code));
   const wordContext = selectedWord && pdfWordContext(selectedWord.text, selectedWord.word, selectedWord.offset, l2Lang.code);
   return (
     <View className="flex-1">
       <View className="min-h-0 flex-1">{body}</View>
       {selectedPhrase && (
-        <DictionaryPopup visible word={selectedPhrase.phrase} extractPhrases
-          context={phraseContext?.text}
+        <DictionaryPopup visible word={selectedPhrase.phrase} extractPhrases={selectedPhrase.end === undefined}
+          context={phraseContext?.text} contextHighlightRange={selectedPhrase.end !== undefined ? phraseContext?.range : undefined}
           ctx={{ readerKind: 'pdf', textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage) })}` }}
           onClose={() => { suppressReaderTap(); setPhraseLookup(null); }} />
       )}

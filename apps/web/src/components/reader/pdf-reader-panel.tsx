@@ -16,7 +16,7 @@ import { SelectionTooltip } from '@/components/selection-tooltip';
 import { createPortal } from 'react-dom';
 import { useSpeech } from '@/hooks/use-speech';
 import { copyText } from '@/lib/clipboard';
-import { pdfSavedWordBounds, pdfSelectionEnd, pdfWordAt, pdfWordRange, type PdfPageWord, type PdfPageWordMap, type PdfWordBounds } from '@/lib/pdf-page-words';
+import { pdfSavedMatches, pdfSavedPhraseForWord, pdfSelectionEnd, pdfWordAt, pdfWordRange, type PdfPageWord, type PdfPageWordMap, type PdfWordBounds } from '@/lib/pdf-page-words';
 import { pdfPageTranslations, pdfTranslatedSentence, pdfTextViewSentence } from '@/lib/pdf-page-translation';
 import type { BeginImageSelection, ResolveImageTap } from '@/components/reader/zoomable-image';
 import { lookupPage, renderPdfPage, readPdfPageWords, pdfPageToMarkdown, type PdfOutlineItem } from '@/lib/pdf-book';
@@ -159,7 +159,7 @@ export function PdfReaderPanel({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [renderedPage, setRenderedPage] = useState<number | null>(null);
   const [wordLayer, setWordLayer] = useState<{ data: ArrayBuffer; page: number; map: PdfPageWordMap } | null>(null);
-  type PageLookup = { page: number; word: PdfPageWord & { sentence: string; focus?: PopupContextRange }; anchor: PdfWordBounds; rangeBounds?: PdfWordBounds[] };
+  type PageLookup = { page: number; word: PdfPageWord & { sentence: string; focus?: PopupContextRange }; anchor: PdfWordBounds; rangeBounds?: PdfWordBounds[]; savedPhrase?: boolean };
   const [wordSelection, setWordSelection] = useState<PageLookup | null>(null);
   const [rangeSelection, setRangeSelection] = useState<(PageLookup & { ready: boolean }) | null>(null);
   const activeRange = original && rangeSelection?.page === currentPage ? rangeSelection : null;
@@ -189,19 +189,23 @@ export function PdfReaderPanel({
   }, [data, locale, previewPage]);
   const activeWordMap = renderedPage === currentPage && wordLayer?.data === data && wordLayer.page === currentPage ? wordLayer.map : null;
   const savedForms = getSavedFormIndex(savedWords[l2.code]).savedFormSet;
-  const savedWordBounds = useMemo(() => activeWordMap ? pdfSavedWordBounds(activeWordMap, savedForms) : [], [activeWordMap, savedForms]);
+  const savedMatches = useMemo(() => activeWordMap ? pdfSavedMatches(activeWordMap, savedForms) : null, [activeWordMap, savedForms]);
   const resolveImageTap: ResolveImageTap = ({ x, y }, rect) => {
     const map = activeWordMap;
     if (!map) return;
     const word = pdfWordAt(map, (x - rect.x) / rect.width, (y - rect.y) / rect.height, locale);
     if (!word) return;
     const b = word.bounds;
-    return () => setWordSelection({
-      page: currentPage, word, anchor: {
-        x: rect.x + b.x * rect.width, y: rect.y + b.y * rect.height,
-        width: b.width * rect.width, height: b.height * rect.height,
-      },
-    });
+    return () => {
+      const phrase = savedMatches && pdfSavedPhraseForWord(map, savedMatches.phrases, word, locale);
+      setWordSelection({
+        page: currentPage, word: phrase ? { ...phrase, bounds: b } : word,
+        rangeBounds: phrase?.bounds, savedPhrase: !!phrase, anchor: {
+          x: rect.x + b.x * rect.width, y: rect.y + b.y * rect.height,
+          width: b.width * rect.width, height: b.height * rect.height,
+        },
+      });
+    };
   };
   const beginImageSelection: BeginImageSelection = ({ x, y }, rect) => {
     const map = activeWordMap;
@@ -607,7 +611,7 @@ export function PdfReaderPanel({
       {selectedWord && (
         <DictionaryPopup
           token={{ text: selectedWord.word.text, lemmas: [] }}
-          extractPhrases={!!selectedWord.rangeBounds}
+          extractPhrases={!!selectedWord.rangeBounds && !selectedWord.savedPhrase}
           contextHighlightRange={selectedWord.word.focus}
           l1Code={l1.code} l2Code={l2.code}
           context={{ ...ctx, readerKind: 'pdf', form: selectedWord.word.text, text: selectedWord.word.sentence, textTitle: fileName }}
@@ -635,7 +639,7 @@ export function PdfReaderPanel({
           resolveImageTap={resolveImageTap}
           selectedWord={selectedWord ? selectedWord.word.bounds : undefined}
           selectedRange={activeRange?.rangeBounds ?? selectedWord?.rangeBounds}
-          savedWordBounds={savedWordBounds}
+          savedWordBounds={savedMatches?.bounds}
           beginImageSelection={activeWordMap?.words.length ? beginImageSelection : undefined}
           clearImageSelection={clearRange}
           chrome={chromeVisible} overlayShown={overlayShown}

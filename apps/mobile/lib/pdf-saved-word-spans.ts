@@ -1,9 +1,19 @@
-import type { PdfPageTextSpan } from './pdf-reader';
+import type { PdfEmbeddedRange, PdfPageTextSpan } from './pdf-reader';
+import type { PdfViewPoint } from './pdf-page-hit';
 
 // Keep original UTF-16 offsets (including PDF line breaks) for native geometry.
 // Apostrophes inside a word are part of it; punctuation at either edge is not.
 const TOKEN = /[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}\p{N}]+)*/gu;
 const SPACE = /\s+/gu;
+
+export type PdfSavedPhrase = PdfEmbeddedRange & { end: number };
+
+export function pdfSavedPhraseAt(phrases: readonly PdfSavedPhrase[], point: PdfViewPoint) {
+  return phrases.find(phrase => phrase.bounds.some(box =>
+    point.x >= box.x && point.x <= box.x + box.width &&
+    point.y >= box.y && point.y <= box.y + box.height,
+  ));
+}
 
 export function pdfSavedWordSpans(text: string, forms: ReadonlySet<string>): PdfPageTextSpan[] {
   if (!text || forms.size === 0) return [];

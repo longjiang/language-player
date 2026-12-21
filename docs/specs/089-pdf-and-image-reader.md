@@ -533,7 +533,10 @@ translucent tap or selection fills. Match verified
 whole embedded words (including saved inflected forms), and saved phrases
 where the engine provides a verified span. Update after saving or unsaving,
 and track fit, pan and zoom without affecting PDF gestures or modifying the
-file. Compute marks locally from the current page and saved forms; do not
+file. Tapping any text in a verified saved phrase opens the whole phrase,
+in preference to looking up a component word. Use the exact
+page occurrence for the dictionary context. A tap outside a saved phrase
+keeps the regular word lookup; long-press and drag still select arbitrary text. Compute marks locally from the current page and saved forms; do not
 run OCR, upload page images, or add lookup/translation requests. Scanned
 pages and native builds without word geometry keep the current behavior.
 Web uses its existing PDF.js word map. The iPad uses verified PDFKit span
