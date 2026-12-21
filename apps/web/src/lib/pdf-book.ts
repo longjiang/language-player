@@ -14,6 +14,7 @@ import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { IMAGE_OCR_PROMPT, lookupPdfPage, type PdfOcrIdentity } from '@langplayer/shared';
 import { log, logwarn } from '@/lib/logger';
 import { downscaleImage } from '@/lib/downscale-image';
+import { pdfZoomRasterScale } from './pdf-zoom-raster';
 import { buildPdfPageWordMap, type PdfPageWordMap, type PdfTextRun } from './pdf-page-words';
 
 // ESM worker, bundled as an asset by Next.js.
@@ -137,6 +138,46 @@ export async function renderPdfPage(
   } finally {
     void doc.destroy();
   }
+}
+
+/** One lazy document per open Page View, reused by zoom renders only. */
+export function createPdfZoomRenderer(data: ArrayBuffer) {
+  let documentPromise: ReturnType<typeof openDoc> | undefined;
+  let disposed = false;
+  return {
+    async render(pageNumber: number, quality: number, signal: AbortSignal): Promise<Blob | null> {
+      if (signal.aborted || disposed) return null;
+      const doc = await (documentPromise ??= openDoc(data));
+      if (signal.aborted || disposed) return null;
+      const page = await doc.getPage(pageNumber);
+      if (signal.aborted || disposed) return null;
+      const base = page.getViewport({ scale: 1 });
+      const scale = pdfZoomRasterScale(base.width, base.height, quality);
+      // No reason to draw again if the budget cannot improve on the base raster.
+      if (scale <= 1.5) return null;
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.floor(viewport.width));
+      canvas.height = Math.max(1, Math.floor(viewport.height));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      const render = page.render({ canvasContext: ctx, viewport });
+      const cancel = () => render.cancel();
+      signal.addEventListener('abort', cancel, { once: true });
+      try {
+        await render.promise;
+        if (signal.aborted || disposed) return null;
+        return await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
+      } finally {
+        signal.removeEventListener('abort', cancel);
+        canvas.width = canvas.height = 0;
+      }
+    },
+    dispose() {
+      disposed = true;
+      void documentPromise?.then(doc => doc.destroy()).catch(() => {});
+    },
+  };
 }
 
 /**

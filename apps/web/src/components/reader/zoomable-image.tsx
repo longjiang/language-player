@@ -1,5 +1,7 @@
 'use client';
 
+import { usePdfZoomRaster } from '@/hooks/use-pdf-zoom-raster';
+import type { RenderPdfZoomRaster } from '@/lib/pdf-zoom-raster';
 import { pdfGlossBaseline, pdfUnderlineTop, PDF_OVERLAY_DEFAULTS, type PdfOverlayOffsets } from '@langplayer/shared';
 import type { PdfGlossLabel } from '@/lib/pdf-page-words';
 
@@ -25,7 +27,7 @@ export interface ZoomableImageHandle {
   turn: (step: -1 | 1) => boolean;
 }
 
-export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap, selectedWord, selectedRange, savedWordBounds, savedGlosses, pdfOverlayOffsets = PDF_OVERLAY_DEFAULTS, beginImageSelection, clearImageSelection, fitFrame = false, counter, counterShown = true, counterBottomInset = 0, ref }: {
+export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap, selectedWord, selectedRange, savedWordBounds, savedGlosses, renderZoomRaster, pdfOverlayOffsets = PDF_OVERLAY_DEFAULTS, beginImageSelection, clearImageSelection, fitFrame = false, counter, counterShown = true, counterBottomInset = 0, ref }: {
   src: string;
   alt: string;
   onSwipe?: (direction: number) => void;
@@ -35,6 +37,7 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
   selectedRange?: readonly PdfWordBounds[];
   savedWordBounds?: readonly PdfWordBounds[];
   pdfOverlayOffsets?: PdfOverlayOffsets;
+  renderZoomRaster?: RenderPdfZoomRaster;
   savedGlosses?: readonly PdfGlossLabel[];
   beginImageSelection?: BeginImageSelection;
   clearImageSelection?: () => void;
@@ -60,6 +63,7 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
   useEffect(() => () => clearTimeout(pendingTap.current), []);
   const [view, setView] = useState({ scale: 1, offset: center });
 
+  const sharpSrc = usePdfZoomRaster(view.scale, renderZoomRaster);
   const usesContain = !!pagePreview || fitFrame;
   const bounded = useCallback((scale: number, offset: Point) => {
     const box = frame.current;
@@ -304,6 +308,12 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
           className={`${usesContain ? 'size-full object-contain' : 'max-h-full max-w-full'} select-none ${overWord ? 'cursor-pointer' : view.scale > 1 ? 'cursor-move' : 'cursor-zoom-in'}`}
           style={{ transform: `translate(${view.offset.x}px, ${view.offset.y}px) scale(${view.scale})` }}
         />
+        {sharpSrc && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={sharpSrc} alt="" aria-hidden="true" draggable={false} data-pdf-sharp-raster
+            className="pointer-events-none absolute inset-0 size-full select-none object-contain"
+            style={{ transform: `translate(${view.offset.x}px, ${view.offset.y}px) scale(${view.scale})` }} />
+        )}
         {counter && (
           <span aria-hidden={!counterShown} className={`pointer-events-none absolute z-10 rounded-md bg-background/30 px-2 py-1 text-xs text-foreground tabular-nums transition-opacity duration-300 motion-reduce:transition-none ${counterShown ? 'opacity-100' : 'opacity-0'}`}
             style={{

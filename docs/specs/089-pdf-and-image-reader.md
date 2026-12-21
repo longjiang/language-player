@@ -555,6 +555,15 @@ On a physical Pixel 5a (Android 14, S Extensions 23, development build 65),
 the marks were verified on consecutive PDF pages and stayed beneath the
 same saved words while zooming and panning. The saved-word list was unchanged.
 
+### Web Page View at higher zoom
+
+Keep the fitted page image and its embedded-text coordinates during gestures.
+After a short pause above fit zoom, replace only the visible raster with a
+sharper layer at a capped resolution. Do not rerender for panning alone,
+reopen the PDF for every zoom, change the word geometry, or use OCR. Cancel
+stale renders when navigating or changing zoom. If a sharper render is
+unavailable, keep the original visible.
+
 ### PDF Page View overlay spacing
 
 Under Settings → Display → Word-level Display, show Quick Gloss on PDFs

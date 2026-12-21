@@ -47,6 +47,7 @@ vi.mock('@/components/reader/original-view', async (importOriginal) => ({
   ),
 }));
 vi.mock('@/lib/pdf-book', () => ({
+  createPdfZoomRenderer: () => ({ render: vi.fn(), dispose: vi.fn() }),
   lookupPage: mocks.lookup, renderPdfPage: mocks.draw, readPdfPageWords: mocks.readWords, pdfPageToMarkdown: mocks.recognize,
 }));
 vi.mock('@/lib/logger', () => ({ log: mocks.info, logerr: mocks.error }));

@@ -1,5 +1,6 @@
 'use client';
 
+import type { RenderPdfZoomRaster } from '@/lib/pdf-zoom-raster';
 import { type PdfOverlayOffsets } from '@langplayer/shared';
 import type { PdfGlossLabel } from '@/lib/pdf-page-words';
 
@@ -44,6 +45,7 @@ interface OriginalProps {
   selectedRange?: readonly PdfWordBounds[];
   savedWordBounds?: readonly PdfWordBounds[];
   pdfOverlayOffsets?: PdfOverlayOffsets;
+  renderZoomRaster?: RenderPdfZoomRaster;
   savedGlosses?: readonly PdfGlossLabel[];
   beginImageSelection?: BeginImageSelection;
   clearImageSelection?: () => void;
@@ -51,7 +53,7 @@ interface OriginalProps {
 
 export function OriginalView({
   src, alt, page, total, select, chrome, overlayShown, failed, carousel, contents,
-  keyboardPaging = false, pagePreview, resolveImageTap, selectedWord, selectedRange, savedWordBounds, savedGlosses, pdfOverlayOffsets, beginImageSelection, clearImageSelection,
+  keyboardPaging = false, pagePreview, resolveImageTap, selectedWord, selectedRange, savedWordBounds, savedGlosses, renderZoomRaster, pdfOverlayOffsets, beginImageSelection, clearImageSelection,
 }: OriginalProps) {
   const t = useT();
   const zoomable = useRef<ZoomableImageHandle>(null);
@@ -98,8 +100,8 @@ export function OriginalView({
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1">
         {failed ? <p className="text-center text-destructive">{t('error.something_went_wrong')}</p>
-          : src ? <ZoomableImage ref={zoomable} key={pagePreview ? page : src} src={src} alt={alt} onSwipe={swipe} pagePreview={pagePreview} resolveImageTap={resolveImageTap} selectedWord={selectedWord}
-              selectedRange={selectedRange} savedWordBounds={savedWordBounds} savedGlosses={savedGlosses} pdfOverlayOffsets={pdfOverlayOffsets} beginImageSelection={beginImageSelection} clearImageSelection={clearImageSelection}
+          : src ? <ZoomableImage ref={zoomable} key={pagePreview || renderZoomRaster ? page : src} src={src} alt={alt} onSwipe={swipe} pagePreview={pagePreview} resolveImageTap={resolveImageTap} selectedWord={selectedWord}
+              selectedRange={selectedRange} renderZoomRaster={renderZoomRaster} savedWordBounds={savedWordBounds} savedGlosses={savedGlosses} pdfOverlayOffsets={pdfOverlayOffsets} beginImageSelection={beginImageSelection} clearImageSelection={clearImageSelection}
               fitFrame counterShown={overlayShown || chrome} counter={`${page} / ${total}`}
               counterBottomInset={chrome ? bottomBarHeight : 0} />
             : <div role="status" className="grid h-full place-items-center px-4 text-center text-sm text-muted-foreground">

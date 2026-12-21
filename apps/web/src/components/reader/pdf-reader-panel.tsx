@@ -24,7 +24,7 @@ import { copyText } from '@/lib/clipboard';
 import { pdfSavedGlossTargets, pdfSavedMatches, pdfSavedPhraseForWord, pdfSelectionEnd, pdfWordAt, pdfWordRange, type PdfGlossLabel, type PdfPageWord, type PdfPageWordMap, type PdfWordBounds } from '@/lib/pdf-page-words';
 import { pdfPageTranslations, pdfTranslatedSentence, pdfTextViewSentence } from '@/lib/pdf-page-translation';
 import type { BeginImageSelection, ResolveImageTap } from '@/components/reader/zoomable-image';
-import { lookupPage, renderPdfPage, readPdfPageWords, pdfPageToMarkdown, type PdfOutlineItem } from '@/lib/pdf-book';
+import { createPdfZoomRenderer, lookupPage, renderPdfPage, readPdfPageWords, pdfPageToMarkdown, type PdfOutlineItem } from '@/lib/pdf-book';
 import {
   consumePdfReRecognize,
   getPdfReRecognizeCount,
@@ -160,6 +160,23 @@ export function PdfReaderPanel({
   const [original, setOriginal] = useState(true);
   useEffect(() => onOriginalChange(original), [onOriginalChange, original]);
   const previewPage = original ? currentPage : null;
+  const zoomRenderer = useRef<ReturnType<typeof createPdfZoomRenderer> | null>(null);
+  useEffect(() => {
+    if (!original) return;
+    const renderer = createPdfZoomRenderer(data);
+    zoomRenderer.current = renderer;
+    return () => {
+      zoomRenderer.current = null;
+      renderer.dispose();
+    };
+  }, [data, original]);
+  const renderZoomRaster = useCallback((quality: number, signal: AbortSignal) => {
+    if (previewPage === null || !zoomRenderer.current) return Promise.resolve(null);
+    return zoomRenderer.current.render(previewPage, quality, signal);
+    // Identity must change if the backing document changes, not just the page number.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, previewPage]);
+
   const [previewFailed, setPreviewFailed] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [renderedPage, setRenderedPage] = useState<number | null>(null);
@@ -688,6 +705,7 @@ export function PdfReaderPanel({
           select={openPage}
           keyboardPaging={!tocOpen && !selectedWord}
           resolveImageTap={resolveImageTap}
+          renderZoomRaster={renderZoomRaster}
           selectedWord={selectedWord ? selectedWord.word.bounds : undefined}
           selectedRange={activeRange?.rangeBounds ?? selectedWord?.rangeBounds}
           savedWordBounds={savedMatches?.bounds} savedGlosses={savedGlosses} pdfOverlayOffsets={l2Settings.display.pdfOverlay}
