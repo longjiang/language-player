@@ -547,6 +547,9 @@ Verified the marks in Brave and on the physical iPad 10 (development build 64
 with the current Metro bundle), without changing the saved-word list. On
 iPad, marks appeared on the original page and the next page. A PDFKit fixture
 also verified wrapped phrases and rotated pages separately from the app.
+On a physical Pixel 5a (Android 14, S Extensions 23, development build 65),
+the marks were verified on consecutive PDF pages and stayed beneath the
+same saved words while zooming and panning. The saved-word list was unchanged.
 
 ### Page View multiword selection
 
