@@ -145,7 +145,8 @@ export function PdfReaderPanel({
   const previewPage = original ? currentPage : null;
   const pdfQuickGlossPlatform = Platform.OS === 'android' || (Platform.OS === 'ios' && Platform.isPad);
   const quickGlossL1 = pdfQuickGlossPlatform && tokenizedText.quickGloss ? l1Lang.code : undefined;
-  const savedWordMarks = usePdfSavedWordMarks(uri, previewPage, l2Lang.code, quickGlossL1, !offline);
+  const pdfOverlayOffsets = getL2(l2Lang.code).display.pdfOverlay;
+  const savedWordMarks = usePdfSavedWordMarks(uri, previewPage, l2Lang.code, quickGlossL1, !offline, pdfOverlayOffsets?.mode);
   const [previewFailed, setPreviewFailed] = useState(false);
   const [previewUri, setPreviewUri] = useState<string | null>(null);
   const beforePreview = thumbs[currentPage - 1];
@@ -491,7 +492,7 @@ export function PdfReaderPanel({
           select={openPage}
           chrome={chromeVisible} overlayShown={overlayShown} overlayOpacity={overlayOpacity}
           toggleChrome={onToggleChrome}
-          onPageTap={handlePageTap} wordHighlight={selectedWord?.bounds} savedWordMarks={savedWordMarks?.boxes} savedGlosses={savedWordMarks?.glosses}
+          onPageTap={handlePageTap} wordHighlight={selectedWord?.bounds} savedWordMarks={savedWordMarks?.boxes} savedGlosses={savedWordMarks?.glosses} pdfOverlayOffsets={pdfOverlayOffsets}
           onRangeSelection={canSelectPdfRange() ? handleRangeSelection : undefined}
           rangeHighlights={selectedRange?.bounds ?? selectedPhrase?.bounds}
           rangeHandles={selectedRange?.points}

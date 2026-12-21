@@ -8,7 +8,7 @@ import { settingsLogger } from '@/lib/logger';
 import { ArrowLeft, X } from 'lucide-react';
 import { SettingsList } from '@/components/settings/settings-list';
 import { SettingsDetail } from '@/components/settings/settings-detail';
-import type { SettingsCategory } from '@/components/settings/settings-categories';
+import { SETTINGS_TITLE_KEYS, type SettingsCategory } from '@/components/settings/settings-categories';
 
 /** Matches Tailwind `md` — the app's small/large boundary (SPEC-052). */
 const MD_BREAKPOINT = 768;
@@ -70,13 +70,15 @@ export function SettingsDialog({
           className="flex h-[85vh] flex-col gap-0 overflow-hidden p-0 md:max-w-5xl"
         >
           <DialogTitle className="sr-only">{t('title.settings')}</DialogTitle>
-          <DialogCloseButton />
           <div className="grid min-h-0 flex-1 grid-cols-[280px_1fr]">
             <aside className="flex min-h-0 flex-col border-r border-border">
               <SettingsList selectedKey={category} onSelect={selectCategory} />
             </aside>
-            <div className="min-h-0 overflow-y-auto">
-              <SettingsDetail category={category} />
+            <div className="flex min-h-0 min-w-0 flex-col">
+              <SettingsPaneHeader category={category} />
+              <div key={category} className="min-h-0 flex-1 overflow-y-auto" data-settings-scroll>
+                <SettingsDetail category={category} />
+              </div>
             </div>
           </div>
         </DialogContent>
@@ -91,49 +93,38 @@ export function SettingsDialog({
         className="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 w-[28rem] max-w-[90vw] sm:max-w-[28rem]"
       >
         <DialogTitle className="sr-only">{t('title.settings')}</DialogTitle>
-        <DialogCloseButton />
+        <SettingsPaneHeader category={category} onBack={category ? () => setCategory(null) : undefined} />
         {category === null ? (
-          <SettingsList selectedKey={null} onSelect={selectCategory} />
+          <SettingsList selectedKey={null} onSelect={selectCategory} showTitle={false} />
         ) : (
-          <>
-            <div className="flex items-center gap-1 border-b border-border px-2 py-1.5 pr-12">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8"
-                aria-label={t('action.back')}
-                onClick={() => setCategory(null)}
-              >
-                <ArrowLeft className="h-4 w-4" />
-              </Button>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              <SettingsDetail category={category} />
-            </div>
-          </>
+          <div key={category} className="min-h-0 flex-1 overflow-y-auto" data-settings-scroll>
+            <SettingsDetail category={category} />
+          </div>
         )}
       </DialogContent>
     </Dialog>
   );
 }
 
-/**
- * The modal's close affordance, pinned to the dialog's top-right corner so it
- * is reachable in every state — wide sidebar layout, narrow list, narrow
- * detail — and never scrolls out of view with the pane (ADR-0042).
- */
-function DialogCloseButton() {
+/** The header and scrollbar are siblings, so content never passes under Close. */
+function SettingsPaneHeader({ category, onBack }: { category: SettingsCategory | null; onBack?: () => void }) {
   const t = useT();
   return (
-    <DialogClose asChild>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="absolute right-2 top-2 z-10 h-8 w-8"
-        aria-label={t('action.close')}
-      >
-        <X className="h-4 w-4" />
-      </Button>
-    </DialogClose>
+    <header className="flex shrink-0 items-center gap-2 border-b border-border bg-background px-4 py-2.5" data-settings-header>
+      {onBack && (
+        <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0"
+          aria-label={t('action.back')} onClick={onBack}>
+          <ArrowLeft className="h-4 w-4" />
+        </Button>
+      )}
+      <h2 className="min-w-0 flex-1 truncate px-1 text-xl font-semibold">
+        {t(category ? SETTINGS_TITLE_KEYS[category] : 'title.settings')}
+      </h2>
+      <DialogClose asChild>
+        <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label={t('action.close')}>
+          <X className="h-4 w-4" />
+        </Button>
+      </DialogClose>
+    </header>
   );
 }

@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   error: vi.fn(),
 }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string, vars?: { page?: string }) => vars?.page ? key + ' ' + vars.page : key }));
+vi.mock('@/providers/saved-words-provider', () => ({ useSavedWordsContext: () => ({ savedWords: {} }) }));
+vi.mock('@/hooks/use-speech', () => ({ useSpeech: () => ({ speak: vi.fn(), stop: vi.fn() }) }));
 vi.mock('@/hooks/use-text-scale', () => ({ useTextScale: () => 1 }));
 vi.mock('@/providers/settings-provider', () => {
   const settings = {

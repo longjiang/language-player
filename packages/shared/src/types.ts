@@ -1,3 +1,4 @@
+import { normalizePdfOverlayOffsets, type PdfOverlayOffsets } from './pdf-overlay-settings';
 import type { PromoDismissals } from './platforms';
 import { EXPLORE_FILTER_DEFAULTS, normalizeExploreFilter, type ExploreFilterSettings } from './explore-filter';
 import {
@@ -1043,6 +1044,8 @@ export interface TokenSpanSettings {
 }
 
 export interface L2DisplaySettings {
+  /** Original PDF page only; omitted in older settings. */
+  pdfOverlay?: PdfOverlayOffsets;
   /** Show L1 translation lines alongside this language's L2 text.
    *
    *  PER-L2 since 2026-09-11 (was `display.translation`, global). A learner may
@@ -1248,6 +1251,7 @@ export function normalizeL2Settings(
     display: {
       ...L2_DISPLAY_DEFAULTS,
       ...display,
+      ...(display.pdfOverlay ? { pdfOverlay: normalizePdfOverlayOffsets(display.pdfOverlay) } : {}),
       // The per-L2 value wins when present; otherwise inherit the legacy global.
       translation: display.translation
         ?? inheritedTranslation

@@ -23,7 +23,7 @@ export const SETTINGS_SEARCH_KEYS: Record<string, string[]> = {
     'setting.quiz_mode',
     'label.show_translation', 'label.enable_popup_dictionary',
     'label.tokenized_text_preview',
-    'label.preview_sentence',
+    'label.preview_sentence', 'setting.pdf_quick_gloss', 'setting.pdf_gloss_phonetic', 'setting.pdf_gloss_definition', 'setting.pdf_underline_offset', 'setting.pdf_gloss_offset',
   ],
   playback: [
     'title.playback', 'label.captions_display_as', 'title.transcript', 'label.subtitles',

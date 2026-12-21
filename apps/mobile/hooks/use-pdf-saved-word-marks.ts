@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { firstGloss } from '@langplayer/shared';
-import { baseCode, getCachedEntryById, getL1CachedEntry, pdfAllowsSavedReading, pdfSavedReading, pdfUsesSavedReading } from '@langplayer/utils';
+import { firstGloss, type PdfGlossMode } from '@langplayer/shared';
+import { baseCode, getCachedEntryById, getL1CachedEntry, pdfAllowsSavedReading, pdfSavedReading, pdfUsesSavedReading, resolvePdfGlossMode } from '@langplayer/utils';
 import { fetchL1Gloss, getL1Gloss } from '@/lib/l1-gloss';
 import type { PdfQuickGlossLabel } from '@/lib/pdf-page-hit';
 import { getSavedFormIndex } from '@/hooks/use-highlight-forms';
@@ -11,7 +11,7 @@ import {
 import { pdfSavedWordSpans, type PdfSavedPhrase } from '@/lib/pdf-saved-word-spans';
 
 /** Layout stays local; hold at most the active page's text and geometry. */
-export function usePdfSavedWordMarks(uri: string, page: number | null, language: string, glossLanguage?: string, online = false) {
+export function usePdfSavedWordMarks(uri: string, page: number | null, language: string, glossLanguage?: string, online = false, mode?: PdfGlossMode) {
   const { savedWords } = useSavedWords();
   const { savedFormSet, savedRecordByForm } = getSavedFormIndex(savedWords[language]);
   const key = canMarkPdfWords() && page !== null && savedFormSet.size > 0
@@ -27,6 +27,7 @@ export function usePdfSavedWordMarks(uri: string, page: number | null, language:
   }, [key, page, uri]);
   const text = key && embedded?.key === key ? embedded.text : '';
   const base = baseCode(language);
+  const readingMode = resolvePdfGlossMode(base, mode) === 'phonetic';
   const unspacedScript = base === 'ja' ? 'japanese' : pdfUsesSavedReading(base) ? 'han' : undefined;
   const spans = useMemo(() => pdfSavedWordSpans(text, savedFormSet, unspacedScript),
     [text, savedFormSet, unspacedScript]);
@@ -61,12 +62,11 @@ export function usePdfSavedWordMarks(uri: string, page: number | null, language:
   }, [key, page, spans, text, uri]);
   const active = result?.key === key && result.spans === spans ? result : undefined;
   const [glossResult, setGlossResult] = useState<{
-    marks: NonNullable<typeof active>; language: string; labels: PdfQuickGlossLabel[];
+    marks: NonNullable<typeof active>; language: string; readingMode: boolean; labels: PdfQuickGlossLabel[];
   }>();
   useEffect(() => {
     if (!active || page === null || !glossLanguage) { setGlossResult(undefined); return; }
     let stale = false;
-    const readingMode = pdfUsesSavedReading(base);
     const byForm = new Map(Array.from(savedRecordByForm, ([form, record]) =>
       [form.trim().replace(/\s+/gu, ' '), record] as const));
     const pending = new Map<string, Promise<string[] | null>>();
@@ -100,11 +100,11 @@ export function usePdfSavedWordMarks(uri: string, page: number | null, language:
       const value = readingMode ? definitions?.[0] : definitions && firstGloss(definitions);
       return value ? { bounds, text: value.length > 34 ? value.slice(0, 33) + '…' : value } : null;
     })).then(results => {
-      if (!stale) setGlossResult({ marks: active, language: glossLanguage, labels: results.filter(label => label !== null) });
+      if (!stale) setGlossResult({ marks: active, language: glossLanguage, readingMode, labels: results.filter(label => label !== null) });
     });
     return () => { stale = true; };
-  }, [active, base, glossLanguage, language, online, page, savedRecordByForm, text, uri]);
+  }, [active, base, glossLanguage, language, online, page, readingMode, savedRecordByForm, text, uri]);
   if (!active) return undefined;
-  const glosses = glossResult?.marks === active && glossResult.language === glossLanguage ? glossResult.labels : undefined;
+  const glosses = glossResult?.marks === active && glossResult.language === glossLanguage && glossResult.readingMode === readingMode ? glossResult.labels : undefined;
   return { ...active, glosses };
 }

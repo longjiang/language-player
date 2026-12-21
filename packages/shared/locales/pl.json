@@ -1175,6 +1175,8 @@
         "processing": "Przetwarzanie..."
     },
     "msg": {
+        "pdf_gloss_offset_desc": "Przesuwa glosę lub wskazówkę wymowy nad zapisanymi słowami. Wartości ujemne przesuwają ją w górę, a dodatnie w dół. Procent odnosi się do wysokości słowa.",
+        "pdf_underline_offset_desc": "Przesuwa podkreślenie zapisanych słów. Wartości ujemne przesuwają je w górę, a dodatnie w dół. Procent odnosi się do wysokości słowa.",
         "account_deleted": "Twoje konto zostało usunięte. Przykro nam, że odchodzisz.",
         "add_all_note": "Dodaje każdy kwalifikujący się wiersz z pełnego zestawu wyników, w tym wiersze ukryte przez filtry widoku i te za nieskończonym przewijaniem.",
         "add_book": "Dodaj książkę",
@@ -2081,6 +2083,11 @@
         "off": "Wył.",
         "offline_mode_desc": "Blokuje wszystkie żądania sieciowe. Pobrane słowniki i tokenizatory nadal działają.",
         "phonetics": "Fonetyka",
+        "pdf_gloss_offset": "Przesunięcie glosy",
+        "pdf_gloss_definition": "Definicja",
+        "pdf_gloss_phonetic": "Wskazówka wymowy",
+        "pdf_quick_gloss": "Szybkie glosy w PDF",
+        "pdf_underline_offset": "Przesunięcie podkreślenia w PDF",
         "phonetics_on_top": "Nad słowem",
         "phonetics_only": "Tylko Fonetyka",
         "phonetics_replace": "Zastępując słowo",

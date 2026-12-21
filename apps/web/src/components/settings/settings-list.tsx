@@ -30,8 +30,10 @@ interface SettingsSection {
 export function SettingsList({
   selectedKey,
   onSelect,
+  showTitle = true,
 }: {
   selectedKey: SettingsCategory | null;
+  showTitle?: boolean;
   onSelect: (key: SettingsCategory) => void;
 }) {
   const { l1, l2 } = useLanguage();
@@ -68,12 +70,6 @@ export function SettingsList({
     {
       title: t('setting.appearance'),
       rows: [
-        {
-          key: 'dashboard',
-          icon: LayoutDashboard,
-          title: t('title.dashboard'),
-          subtitle: t('dashboard.settings_subtitle'),
-        },
         { key: 'display', icon: Palette, title: t('title.display'), subtitle: t(`setting.${display.theme}`) },
         {
           key: 'playback',
@@ -86,6 +82,12 @@ export function SettingsList({
           icon: Mic,
           title: t('title.speech'),
           subtitle: t('setting.speech_rate', { rate: speechRate.toFixed(1) }),
+        },
+        {
+          key: 'dashboard',
+          icon: LayoutDashboard,
+          title: t('title.dashboard'),
+          subtitle: t('dashboard.settings_subtitle'),
         },
       ],
     },
@@ -129,7 +131,7 @@ export function SettingsList({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <h2 className="px-5 pt-5 pb-1 text-2xl font-bold">{t('title.settings')}</h2>
+      {showTitle && <h2 className="px-5 pt-5 pb-1 text-2xl font-bold">{t('title.settings')}</h2>}
 
       <div className="px-5 pt-4 pb-4">
         <SearchBar

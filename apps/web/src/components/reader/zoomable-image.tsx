@@ -1,5 +1,6 @@
 'use client';
 
+import { pdfGlossBaseline, pdfUnderlineTop, PDF_OVERLAY_DEFAULTS, type PdfOverlayOffsets } from '@langplayer/shared';
 import type { PdfGlossLabel } from '@/lib/pdf-page-words';
 
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
@@ -24,7 +25,7 @@ export interface ZoomableImageHandle {
   turn: (step: -1 | 1) => boolean;
 }
 
-export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap, selectedWord, selectedRange, savedWordBounds, savedGlosses, beginImageSelection, clearImageSelection, fitFrame = false, counter, counterShown = true, counterBottomInset = 0, ref }: {
+export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap, selectedWord, selectedRange, savedWordBounds, savedGlosses, pdfOverlayOffsets = PDF_OVERLAY_DEFAULTS, beginImageSelection, clearImageSelection, fitFrame = false, counter, counterShown = true, counterBottomInset = 0, ref }: {
   src: string;
   alt: string;
   onSwipe?: (direction: number) => void;
@@ -33,6 +34,7 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
   selectedWord?: PdfWordBounds;
   selectedRange?: readonly PdfWordBounds[];
   savedWordBounds?: readonly PdfWordBounds[];
+  pdfOverlayOffsets?: PdfOverlayOffsets;
   savedGlosses?: readonly PdfGlossLabel[];
   beginImageSelection?: BeginImageSelection;
   clearImageSelection?: () => void;
@@ -328,7 +330,7 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
               const size = b.height * 0.56;
               const inset = Math.min(aspect / 2, size * (text.length * 0.28 + 0.5));
               const x = Math.max(inset, Math.min(aspect - inset, (b.x + b.width / 2) * aspect));
-              const baseline = b.y + b.height * 0.18;
+              const baseline = pdfGlossBaseline(b.y, b.height, pdfOverlayOffsets.gloss);
               if (baseline <= size) return null;
               return <text key={'gloss-' + i} data-pdf-quick-gloss="" x={x} y={baseline}
                 fontSize={size} fontWeight={700} textAnchor="middle" fillOpacity={0.45} className="fill-primary">{text}</text>;
@@ -337,7 +339,7 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
               const height = b.height * 0.15;
               return <rect key={'saved-' + i} data-pdf-saved-mark=""
                 x={(b.x + b.width * 0.04) * aspect} width={b.width * 0.92 * aspect}
-                y={b.y + b.height * 1.07} height={height}
+                y={pdfUnderlineTop(b.y, b.height, pdfOverlayOffsets.underline)} height={height}
                 rx={height / 2} fillOpacity={0.45} className="fill-primary" />;
             })}
           </svg>

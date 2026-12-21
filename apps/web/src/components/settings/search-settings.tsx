@@ -30,7 +30,6 @@ export function SearchSettings() {
 
   return (
     <div className="px-6 py-6">
-      <h2 className="text-xl font-bold mb-6">{t('setting.subs_search')}</h2>
 
       <ToggleRow
         label={t('setting.expand_subs_search')}

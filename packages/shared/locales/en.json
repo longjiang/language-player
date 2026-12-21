@@ -1208,6 +1208,8 @@
         "processing": "Processing..."
     },
     "msg": {
+        "pdf_gloss_offset_desc": "Move the gloss or phonetic guide above saved words. Negative values move it up; positive values move it down. The percentage is relative to word height.",
+        "pdf_underline_offset_desc": "Move the underline beneath saved words. Negative values move it up; positive values move it down. The percentage is relative to word height.",
         "account_deleted": "Your account has been deleted. We're sorry to see you go.",
         "add_all_note": "Adds every eligible row in the full result set, including rows hidden by the view filters and behind the infinite scroll.",
         "add_book": "Add book",
@@ -2129,6 +2131,11 @@
         "off": "Off",
         "offline_mode_desc": "Blocks all network requests. Downloaded dictionaries and tokenizers still work.",
         "phonetics": "Phonetics",
+        "pdf_gloss_offset": "Gloss Offset",
+        "pdf_gloss_definition": "Definition",
+        "pdf_gloss_phonetic": "Phonetic Guide",
+        "pdf_quick_gloss": "Quick Gloss on PDFs",
+        "pdf_underline_offset": "PDF Underline Offset",
         "phonetics_on_top": "On top of word",
         "phonetics_only": "Phonetics Only",
         "phonetics_replace": "Replacing word",

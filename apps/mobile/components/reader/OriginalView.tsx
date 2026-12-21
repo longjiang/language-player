@@ -1,3 +1,4 @@
+import { type PdfOverlayOffsets } from '@langplayer/shared';
 import { useCallback, useRef, useState } from 'react';
 import type { ReaderPagePreview } from '@langplayer/shared';
 import { Pressable } from '@/components/ui/pressable';
@@ -48,6 +49,7 @@ interface OriginalProps {
   onPageTap?: (point: PdfViewPoint | null) => void;
   wordHighlight?: PdfViewRect;
   savedWordMarks?: readonly PdfViewRect[];
+  pdfOverlayOffsets?: PdfOverlayOffsets;
   savedGlosses?: readonly import('@/lib/pdf-page-hit').PdfQuickGlossLabel[];
   rangeHighlights?: readonly PdfViewRect[];
   rangeHandles?: readonly [PdfViewPoint, PdfViewPoint];
@@ -58,7 +60,7 @@ interface OriginalProps {
 
 export function OriginalView({
   src, alt, page, total, select, chrome, overlayShown, overlayOpacity, failed, carousel, contents,
-  toggleChrome, onPageTap, wordHighlight, savedWordMarks, savedGlosses, rangeHighlights, rangeHandles, onRangeSelection, selectionMenu, pagePreview,
+  toggleChrome, onPageTap, wordHighlight, savedWordMarks, savedGlosses, pdfOverlayOffsets, rangeHighlights, rangeHandles, onRangeSelection, selectionMenu, pagePreview,
 }: OriginalProps) {
   const t = useT();
   const go = useCallback((next: number) => {
@@ -82,7 +84,7 @@ export function OriginalView({
         {failed ? <Pressable className="flex-1 items-center justify-center" onPress={toggleChrome} accessibilityLabel={t('action.show_toolbars')}>
           <Text className="text-destructive">{t('error.something_went_wrong')}</Text>
         </Pressable>
-          : src ? <ZoomableImage key={pagePreview ? page : src} uri={src} accessibilityLabel={alt} onSwipe={swipe} onTap={onPageTap ?? toggleChrome} wordHighlight={wordHighlight} savedWordMarks={savedWordMarks} savedGlosses={savedGlosses} pagePreview={pagePreview}
+          : src ? <ZoomableImage key={pagePreview ? page : src} uri={src} accessibilityLabel={alt} onSwipe={swipe} onTap={onPageTap ?? toggleChrome} wordHighlight={wordHighlight} savedWordMarks={savedWordMarks} savedGlosses={savedGlosses} pdfOverlayOffsets={pdfOverlayOffsets} pagePreview={pagePreview}
               rangeHighlights={rangeHighlights} rangeHandles={rangeHandles} onRangeSelection={onRangeSelection}
               selectionMenu={selectionMenu} selectionTopInset={insets.top}
               counterShown={overlayShown || chrome} counterOpacity={overlayOpacity} counter={`${page} / ${total}`}

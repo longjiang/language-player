@@ -1175,6 +1175,8 @@
         "processing": "Traitement en cours..."
     },
     "msg": {
+        "pdf_gloss_offset_desc": "Déplace la glose ou le guide phonétique au-dessus des mots enregistrés. Les valeurs négatives le remontent et les valeurs positives le descendent. Le pourcentage est relatif à la hauteur du mot.",
+        "pdf_underline_offset_desc": "Déplace le soulignement des mots enregistrés. Les valeurs négatives le remontent et les valeurs positives le descendent. Le pourcentage est relatif à la hauteur du mot.",
         "account_deleted": "Votre compte a été supprimé. Nous sommes désolés de vous voir partir.",
         "add_all_note": "Ajoute toutes les lignes éligibles du jeu de résultats complet, y compris celles masquées par les filtres d’affichage et celles situées derrière le défilement infini.",
         "add_book": "Ajouter un livre",
@@ -2081,6 +2083,11 @@
         "off": "Désactivé",
         "offline_mode_desc": "Bloque toutes les requêtes réseau. Les dictionnaires et tokeniseurs téléchargés fonctionnent toujours.",
         "phonetics": "Phonétique",
+        "pdf_gloss_offset": "Décalage de la glose",
+        "pdf_gloss_definition": "Définition",
+        "pdf_gloss_phonetic": "Guide phonétique",
+        "pdf_quick_gloss": "Glose rapide dans les PDF",
+        "pdf_underline_offset": "Décalage du soulignement dans les PDF",
         "phonetics_on_top": "Au-dessus du mot",
         "phonetics_only": "Phonétique uniquement",
         "phonetics_replace": "Remplacer le mot",

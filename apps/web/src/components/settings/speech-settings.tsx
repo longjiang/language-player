@@ -28,7 +28,6 @@ export function SpeechSettings() {
 
   return (
     <div className="px-6 py-6">
-      <h2 className="text-xl font-bold mb-6">{t('title.speech')}</h2>
       <VoicePicker />
     </div>
   );

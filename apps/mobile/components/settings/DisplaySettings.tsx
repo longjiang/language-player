@@ -4,8 +4,8 @@ import { Pressable } from '@/components/ui/pressable';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useSettingsContext } from '@/contexts/SettingsContext';
 import { useT } from '@/hooks/use-t';
-import { getSampleSentence, loadSampleShort } from '@langplayer/shared';
-import { clampTranslationSize, isPhoneticsEligible, translationSizeFactor } from '@langplayer/utils';
+import { getSampleSentence, loadSampleShort, normalizePdfOverlayOffsets, PDF_OVERLAY_OFFSET_RANGE, type PdfOverlayOffsets } from '@langplayer/shared';
+import { clampTranslationSize, isPhoneticsEligible, resolvePdfGlossMode, translationSizeFactor } from '@langplayer/utils';
 import { TokenizedText } from '@/components/TokenizedText';
 import { TextActionMenu } from '@/components/TextActionMenu';
 import { parseInlineMarkdownRanges, renderInlineMarkdown } from '@/lib/inline-markdown';
@@ -41,6 +41,12 @@ export function DisplaySettings() {
 
   const l2Settings = getL2(l2Lang.code);
   const popupEnabled = tokenizedText.enabled;
+  const pdfOffsets = normalizePdfOverlayOffsets(l2Settings.display.pdfOverlay);
+  const pdfGlossMode = resolvePdfGlossMode(l2Lang.code, pdfOffsets.mode);
+  const setPdfOffsets = (offsets: PdfOverlayOffsets) => updateL2(l2Lang.code, {
+    display: { ...l2Settings.display, pdfOverlay: offsets },
+  });
+  const percent = (value: number) => `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value)}%`;
   const [previewText, setPreviewText] = useState('');
   // Lazy-load the per-language sample paragraph (famous place), with the old
   // sentence as a fallback if loading fails.
@@ -257,6 +263,20 @@ export function DisplaySettings() {
                 onValueChange={(v) => updateTokenizedText({ quickGloss: v })}
                 disabled={l2Settings.tokenSpan.definition.show}
               />
+              {tokenizedText.quickGloss && (
+                <View className="gap-2 py-3">
+                  <SectionHeader title={t('setting.pdf_quick_gloss')} />
+                  <SegmentedRow options={['phonetic', 'definition'] as const} value={pdfGlossMode}
+                    renderLabel={(mode) => t(mode === 'phonetic' ? 'setting.pdf_gloss_phonetic' : 'setting.pdf_gloss_definition')}
+                    onChange={(mode) => setPdfOffsets({ ...pdfOffsets, mode })} />
+                  <SliderRow label={t('setting.pdf_gloss_offset')} desc={t('msg.pdf_gloss_offset_desc')} {...PDF_OVERLAY_OFFSET_RANGE} hideEndpoints
+                    value={pdfOffsets.gloss} valueDisplay={percent(pdfOffsets.gloss)}
+                    onValueChange={(gloss) => setPdfOffsets({ ...pdfOffsets, gloss })} />
+                </View>
+              )}
+              <SliderRow label={t('setting.pdf_underline_offset')} desc={t('msg.pdf_underline_offset_desc')} {...PDF_OVERLAY_OFFSET_RANGE} hideEndpoints
+                value={pdfOffsets.underline} valueDisplay={percent(pdfOffsets.underline)}
+                onValueChange={(underline) => setPdfOffsets({ ...pdfOffsets, underline })} />
               {isChinese && (
                 <>
                   <Text className="text-sm font-medium text-foreground mt-2 mb-1.5">{t('label.character_set')}</Text>

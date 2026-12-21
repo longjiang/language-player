@@ -14,7 +14,7 @@
  *   th  → Paiboon+ romanization (tone-marked) > pronunciation > IPA
  *   other → ipa > romanization > pronunciation
  */
-import type { DictionaryEntry } from '@langplayer/shared';
+import type { DictionaryEntry, PdfGlossMode } from '@langplayer/shared';
 import { formatJapanesePron, circledPattern } from './pitch-accent';
 import { isPhoneticsEligible } from './language';
 import { katakanaToHiragana } from './furigana';
@@ -245,9 +245,12 @@ export function pdfUsesSavedReading(l2Code: string): boolean {
   return ['zh', 'lzh', 'yue', 'ja'].includes(l2Code.split('-')[0]!);
 }
 
+export function resolvePdfGlossMode(l2Code: string, preference?: PdfGlossMode): PdfGlossMode {
+  return preference ?? (pdfUsesSavedReading(l2Code) ? 'phonetic' : 'definition');
+}
+
 export function pdfAllowsSavedReading(surface: string, l2Code: string): boolean {
-  return pdfUsesSavedReading(l2Code) &&
-    (l2Code.split('-')[0] !== 'ja' || /\p{Script=Han}/u.test(surface));
+  return l2Code.split('-')[0] !== 'ja' || /\p{Script=Han}/u.test(surface);
 }
 
 export function pdfSavedReading(

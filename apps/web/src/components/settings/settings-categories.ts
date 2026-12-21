@@ -5,10 +5,10 @@
  * i18n title key.
  */
 export const SETTINGS_CATEGORIES = [
-  'dashboard',
   'display',
   'playback',
   'speech',
+  'dashboard',
   'review',
   'search',
 ] as const;

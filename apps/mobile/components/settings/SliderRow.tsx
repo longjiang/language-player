@@ -12,6 +12,7 @@ type SliderRowProps = {
   step?: number;
   onValueChange: (v: number) => void;
   valueDisplay?: string;
+  hideEndpoints?: boolean;
   leftLabel?: string;
   rightLabel?: string;
   centerLabel?: string;
@@ -29,6 +30,7 @@ export function SliderRow({
   leftLabel,
   rightLabel,
   centerLabel,
+  hideEndpoints = false,
 }: SliderRowProps) {
   return (
     <View className="py-2.5">
@@ -40,6 +42,7 @@ export function SliderRow({
       </View>
       {desc ? <Text className="text-xs text-muted-foreground mb-2">{desc}</Text> : null}
       <Slider
+        accessibilityLabel={label}
         style={{ width: '100%', height: 40 }}
         minimumValue={min}
         maximumValue={max}
@@ -50,13 +53,13 @@ export function SliderRow({
         maximumTrackTintColor={ICON_MUTED}
         thumbTintColor={ICON_PRIMARY}
       />
-      <View className="flex-row justify-between -mt-1">
+      {!hideEndpoints && <View className="flex-row justify-between -mt-1">
         <Text className="text-xs text-muted-foreground">{leftLabel ?? String(min)}</Text>
         {centerLabel ? (
           <Text className="text-xs text-muted-foreground">{centerLabel}</Text>
         ) : null}
         <Text className="text-xs text-muted-foreground">{rightLabel ?? String(max)}</Text>
-      </View>
+      </View>}
     </View>
   );
 }

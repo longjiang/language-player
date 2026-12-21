@@ -17,6 +17,7 @@
  * directly from the gesture callbacks, so no gesture frame re-renders React —
  * the only re-render is the `zoomed` flip that enables/disables panning.
  */
+import { pdfUnderlineTop, PDF_OVERLAY_DEFAULTS, type PdfOverlayOffsets } from '@langplayer/shared';
 import { readerPageDrag, readerPageFlick, readerSwipe, type ReaderPagePreview } from '@langplayer/shared';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -65,6 +66,7 @@ export interface ZoomableImageProps {
   onTap?: (point: PdfViewPoint | null) => void;
   wordHighlight?: PdfViewRect;
   savedWordMarks?: readonly PdfViewRect[];
+  pdfOverlayOffsets?: PdfOverlayOffsets;
   savedGlosses?: readonly PdfQuickGlossLabel[];
   rangeHighlights?: readonly PdfViewRect[];
   rangeHandles?: RangeEndpoints;
@@ -78,7 +80,7 @@ export interface ZoomableImageProps {
   counterBottomInset?: number;
 }
 
-export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, wordHighlight, savedWordMarks, savedGlosses, rangeHighlights, rangeHandles, onRangeSelection, selectionMenu, selectionTopInset = 0, pagePreview, counter, counterShown = true, counterOpacity, counterBottomInset = 0 }: ZoomableImageProps) {
+export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, wordHighlight, savedWordMarks, savedGlosses, pdfOverlayOffsets = PDF_OVERLAY_DEFAULTS, rangeHighlights, rangeHandles, onRangeSelection, selectionMenu, selectionTopInset = 0, pagePreview, counter, counterShown = true, counterOpacity, counterBottomInset = 0 }: ZoomableImageProps) {
   // Transform driven by Animated values, never React state: a pinch or drag
   // writes straight to the native view without a re-render per frame.
   const scale = useRef(new Animated.Value(MIN_SCALE)).current;
@@ -520,13 +522,13 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
               accessibilityLabel={accessibilityLabel}
             />
             {imageFit && savedGlosses?.map((label, index) => (
-              <PdfQuickGloss key={index + ':' + label.text} label={label} fit={imageFit} />
+              <PdfQuickGloss key={index + ':' + label.text} label={label} fit={imageFit} offset={pdfOverlayOffsets.gloss} />
             ))}
             {imageFit && savedWordMarks?.map((box, index) => {
               const height = box.height * imageFit.height * 0.15;
               return <View key={'saved-' + index} pointerEvents="none" className="absolute rounded-full bg-primary"
                 style={{ left: imageFit.x + box.x * imageFit.width,
-                  top: imageFit.y + Math.min(imageFit.height - height, (box.y + box.height * 1.07) * imageFit.height),
+                  top: imageFit.y + Math.min(imageFit.height - height, pdfUnderlineTop(box.y, box.height, pdfOverlayOffsets.underline) * imageFit.height),
                   width: box.width * imageFit.width, height, opacity: 0.45 }} />;
             })}
             {imageFit && (rangeHighlights ?? (wordHighlight ? [wordHighlight] : [])).map((box, index) => (
@@ -596,8 +598,8 @@ function PageNeighbor({ uri, before = false }: { uri?: string; before?: boolean 
 }
 
 /** Text layout supplies its actual native baseline; the whole layer zooms with the image. */
-function PdfQuickGloss({ label, fit }: { label: PdfQuickGlossLabel; fit: PdfViewRect }) {
-  const layout = pdfQuickGlossLayout(label.bounds, fit, label.text.length);
+function PdfQuickGloss({ label, fit, offset }: { label: PdfQuickGlossLabel; fit: PdfViewRect; offset: number }) {
+  const layout = pdfQuickGlossLayout(label.bounds, fit, label.text.length, offset);
   const [measured, setMeasured] = useState<{ size: number; ascent: number }>();
   if (!layout) return null;
   const ascent = measured?.size === layout.fontSize ? measured.ascent : layout.fontSize * 0.8;

@@ -1175,6 +1175,8 @@
         "processing": "Memproses..."
     },
     "msg": {
+        "pdf_gloss_offset_desc": "Geser glosa atau panduan pelafalan di atas kata tersimpan. Nilai negatif menggesernya ke atas, nilai positif ke bawah. Persentase dihitung dari tinggi kata.",
+        "pdf_underline_offset_desc": "Geser garis bawah kata tersimpan. Nilai negatif menggesernya ke atas, nilai positif ke bawah. Persentase dihitung dari tinggi kata.",
         "account_deleted": "Akun Anda telah dihapus. Kami menyesal melihat Anda pergi.",
         "add_all_note": "Menambahkan setiap baris yang memenuhi syarat dalam seluruh hasil, termasuk baris yang disembunyikan filter tampilan dan yang berada di balik gulir tanpa akhir.",
         "add_book": "Tambah buku",
@@ -2081,6 +2083,11 @@
         "off": "Mati",
         "offline_mode_desc": "Memblokir semua permintaan jaringan. Kamus dan tokenizer yang diunduh tetap berfungsi.",
         "phonetics": "Fonetik",
+        "pdf_gloss_offset": "Pergeseran Glosa",
+        "pdf_gloss_definition": "Definisi",
+        "pdf_gloss_phonetic": "Panduan Pelafalan",
+        "pdf_quick_gloss": "Glosa Cepat di PDF",
+        "pdf_underline_offset": "Pergeseran Garis Bawah PDF",
         "phonetics_on_top": "Di atas kata",
         "phonetics_only": "Hanya Fonetik",
         "phonetics_replace": "Mengganti kata",

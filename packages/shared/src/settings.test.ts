@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { normalizePdfOverlayOffsets, pdfGlossBaseline, pdfUnderlineTop } from './pdf-overlay-settings';
 import { EXPLORE_FILTER_DEFAULTS } from './explore-filter';
 import {
   createSettingsV2,
@@ -211,5 +212,27 @@ describe('legacy per-L2 seed', () => {
     expect(hasLegacySeedValues({ speech: {} })).toBe(false);
     expect(hasLegacySeedValues({ translation: false })).toBe(true);
     expect(hasLegacySeedValues({ speech: { rate: 0.5 } })).toBe(true);
+  });
+});
+
+
+describe('PDF Page View overlay offsets', () => {
+  it('scales signed offsets with the word height and preserves existing defaults', () => {
+    const offsets = normalizePdfOverlayOffsets();
+    expect(pdfUnderlineTop(20, 10, offsets.underline)).toBeCloseTo(30.7);
+    expect(pdfGlossBaseline(20, 10, offsets.gloss)).toBeCloseTo(21.8);
+    expect(pdfGlossBaseline(40, 20, -10)).toBe(38);
+    expect(pdfUnderlineTop(40, 20, -10)).toBe(58);
+  });
+
+  it('preserves independent settings for each language and bounds imported values', () => {
+    const preferences = createSettingsV2('zh');
+    preferences.l2.zh!.display.pdfOverlay = { underline: 24.4, gloss: -60, mode: 'definition' };
+    preferences.l2.ja = normalizeL2Settings(null);
+    preferences.l2.ja.display.pdfOverlay = { underline: -7, gloss: 35, mode: 'phonetic' };
+    const normalized = normalizeSettingsV2(preferences);
+    expect(normalized.l2.zh!.display.pdfOverlay).toEqual({ underline: 24, gloss: -50, mode: 'definition' });
+    expect(normalized.l2.ja!.display.pdfOverlay).toEqual({ underline: -7, gloss: 35, mode: 'phonetic' });
+    expect(normalizeL2Settings(null).display.pdfOverlay).toBeUndefined();
   });
 });

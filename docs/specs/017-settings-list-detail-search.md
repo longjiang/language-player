@@ -405,3 +405,7 @@ Root list reads current values for live subtitles. Detail screens read and write
 | 9 | Web | Build 4 detail pages under `settings/display/`, etc. | Medium |
 | 10 | Web | Add two-column layout via `layout.tsx` | Small |
 | 11 | Web | Delete old `<TabbedPanel>` usage, verify typecheck + build | Small |
+
+Settings list order in Appearance is Display, Playback, Speech, then Dashboard on web and mobile. Quick Gloss on PDFs is searchable under Display and appears only when Show Quick Gloss is on.
+
+The settings modal puts the active category title and Close in a solid non-scrolling header, with Back in the narrow detail layout. Only the content below the header scrolls.

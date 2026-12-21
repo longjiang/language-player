@@ -1,7 +1,7 @@
 'use client';
 
 import { firstGloss, type DictionaryEntry } from '@langplayer/shared';
-import { pdfAllowsSavedReading, pdfSavedReading, pdfUsesSavedReading, pickSavedEntry } from '@langplayer/utils';
+import { pdfAllowsSavedReading, pdfSavedReading, resolvePdfGlossMode, pickSavedEntry } from '@langplayer/utils';
 import { getCachedEntryById, getL1CachedEntry } from '@/lib/dictionary-cache';
 import { PYTHON_API_URL } from '@/lib/api-url';
 
@@ -197,15 +197,15 @@ export function PdfReaderPanel({
   const savedMatches = useMemo(() => activeWordMap ? pdfSavedMatches(activeWordMap, savedForms) : null, [activeWordMap, savedForms]);
   const glossTargets = useMemo(() => tokenizedText.quickGloss && activeWordMap && savedMatches
     ? pdfSavedGlossTargets(activeWordMap, savedMatches) : [], [activeWordMap, savedMatches, tokenizedText.quickGloss]);
+  const readingMode = resolvePdfGlossMode(l2.code, l2Settings.display.pdfOverlay?.mode) === 'phonetic';
   const savedRecordByForm = getSavedFormIndex(savedWords[l2.code]).savedRecordByForm;
-  const [glossResult, setGlossResult] = useState<{ targets: typeof glossTargets; labels: PdfGlossLabel[] }>();
+  const [glossResult, setGlossResult] = useState<{ targets: typeof glossTargets; readingMode: boolean; labels: PdfGlossLabel[] }>();
   useEffect(() => {
     if (!glossTargets.length) return;
     const controller = new AbortController();
     const byForm = new Map(Array.from(savedRecordByForm, ([form, record]) =>
       [form.trim().replace(/\s+/gu, ' '), record] as const));
     const pending = new Map<string, Promise<string | null>>();
-    const readingMode = pdfUsesSavedReading(l2.code);
     const resolve = (id: string, text: string) => {
       if (readingMode && !pdfAllowsSavedReading(text, l2.code)) return Promise.resolve(null);
       const canonical = getCachedEntryById(l2.code, id);
@@ -236,11 +236,11 @@ export function PdfReaderPanel({
       const value = await resolve(record.id, target.text);
       return value ? { ...target, text: value.length > 34 ? value.slice(0, 33) + '…' : value } : null;
     })).then(results => {
-      if (!controller.signal.aborted) setGlossResult({ targets: glossTargets, labels: results.filter(label => label !== null) });
+      if (!controller.signal.aborted) setGlossResult({ targets: glossTargets, readingMode, labels: results.filter(label => label !== null) });
     });
     return () => { controller.abort(); };
-  }, [glossTargets, l1.code, l2.code, online, savedRecordByForm]);
-  const savedGlosses = glossResult?.targets === glossTargets ? glossResult.labels : undefined;
+  }, [glossTargets, l1.code, l2.code, online, readingMode, savedRecordByForm]);
+  const savedGlosses = glossResult?.targets === glossTargets && glossResult.readingMode === readingMode ? glossResult.labels : undefined;
   const resolveImageTap: ResolveImageTap = ({ x, y }, rect) => {
     const map = activeWordMap;
     if (!map) return;
@@ -690,7 +690,7 @@ export function PdfReaderPanel({
           resolveImageTap={resolveImageTap}
           selectedWord={selectedWord ? selectedWord.word.bounds : undefined}
           selectedRange={activeRange?.rangeBounds ?? selectedWord?.rangeBounds}
-          savedWordBounds={savedMatches?.bounds} savedGlosses={savedGlosses}
+          savedWordBounds={savedMatches?.bounds} savedGlosses={savedGlosses} pdfOverlayOffsets={l2Settings.display.pdfOverlay}
           beginImageSelection={activeWordMap?.words.length ? beginImageSelection : undefined}
           clearImageSelection={clearRange}
           chrome={chromeVisible} overlayShown={overlayShown}

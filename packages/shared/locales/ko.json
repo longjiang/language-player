@@ -1175,6 +1175,8 @@
         "processing": "처리 중..."
     },
     "msg": {
+        "pdf_gloss_offset_desc": "저장한 단어 위의 주석이나 발음 안내를 이동합니다. 음수는 위로, 양수는 아래로 이동합니다. 백분율은 단어 높이를 기준으로 합니다.",
+        "pdf_underline_offset_desc": "저장한 단어의 밑줄을 이동합니다. 음수는 위로, 양수는 아래로 이동합니다. 백분율은 단어 높이를 기준으로 합니다.",
         "account_deleted": "계정이 삭제되었습니다. 떠나시게 되어 유감입니다.",
         "add_all_note": "보기 필터로 숨겨진 행과 무한 스크롤 뒤에 있는 행을 포함해 전체 결과 집합에서 조건을 충족하는 모든 행을 추가합니다.",
         "add_book": "책 추가",
@@ -2081,6 +2083,11 @@
         "off": "끄기",
         "offline_mode_desc": "모든 네트워크 요청을 차단합니다. 다운로드한 사전과 토크나이저는 계속 작동합니다.",
         "phonetics": "발음",
+        "pdf_gloss_offset": "주석 위치 조정",
+        "pdf_gloss_definition": "뜻",
+        "pdf_gloss_phonetic": "발음 안내",
+        "pdf_quick_gloss": "PDF 빠른 주석",
+        "pdf_underline_offset": "PDF 밑줄 위치 조정",
         "phonetics_on_top": "단어 위에",
         "phonetics_only": "발음만",
         "phonetics_replace": "단어 대체",

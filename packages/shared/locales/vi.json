@@ -1175,6 +1175,8 @@
         "processing": "Đang xử lý..."
     },
     "msg": {
+        "pdf_gloss_offset_desc": "Di chuyển chú giải hoặc hướng dẫn phát âm phía trên từ đã lưu. Giá trị âm di chuyển lên, giá trị dương di chuyển xuống. Tỷ lệ phần trăm tính theo chiều cao của từ.",
+        "pdf_underline_offset_desc": "Di chuyển gạch chân dưới các từ đã lưu. Giá trị âm di chuyển lên, giá trị dương di chuyển xuống. Tỷ lệ phần trăm tính theo chiều cao của từ.",
         "account_deleted": "Tài khoản của bạn đã bị xóa. Chúng tôi rất tiếc khi thấy bạn rời đi.",
         "add_all_note": "Thêm mọi hàng đủ điều kiện trong toàn bộ kết quả, kể cả các hàng bị bộ lọc chế độ xem ẩn và các hàng nằm sau cuộn vô hạn.",
         "add_book": "Thêm sách",
@@ -2081,6 +2083,11 @@
         "off": "Tắt",
         "offline_mode_desc": "Chặn mọi yêu cầu mạng. Từ điển và bộ tách từ đã tải xuống vẫn hoạt động.",
         "phonetics": "Phiên âm",
+        "pdf_gloss_offset": "Độ lệch chú giải",
+        "pdf_gloss_definition": "Định nghĩa",
+        "pdf_gloss_phonetic": "Hướng dẫn phát âm",
+        "pdf_quick_gloss": "Chú giải nhanh trên PDF",
+        "pdf_underline_offset": "Độ lệch gạch chân trên PDF",
         "phonetics_on_top": "Phía trên từ",
         "phonetics_only": "Chỉ Phiên âm",
         "phonetics_replace": "Thay thế từ",

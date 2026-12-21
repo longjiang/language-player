@@ -30,7 +30,6 @@ export function PlaybackSettings() {
 
   return (
     <div className="px-6 py-6">
-      <h2 className="text-xl font-bold mb-6">{t('title.playback')}</h2>
 
       <div className="space-y-8">
         <SectionHeader title={t('setting.captions')}>

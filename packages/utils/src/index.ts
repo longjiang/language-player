@@ -53,6 +53,7 @@ export {
   entryMatchesSurface,
   savedEntryReading,
   pdfUsesSavedReading,
+  resolvePdfGlossMode,
   pdfAllowsSavedReading,
   pdfSavedReading,
   rubyReading,

@@ -67,7 +67,6 @@ export function ReviewSettings() {
 
   return (
     <div className="px-6 py-6">
-      <h2 className="text-xl font-bold mb-6">{t('title.review')}</h2>
 
       <SliderRow
         label={t('label.new_cards_per_day')}

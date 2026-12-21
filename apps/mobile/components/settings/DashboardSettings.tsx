@@ -18,7 +18,6 @@ export function DashboardSettings() {
   return (
     <ScrollView className="flex-1 bg-background" testID="dashboard-settings">
       <View className="px-4 pt-6 pb-8">
-        <Text className="text-xl font-semibold text-foreground">{t('title.dashboard')}</Text>
         <Text className="mt-1 text-sm text-muted-foreground">{t('dashboard.settings_subtitle')}</Text>
         <Text className="mt-1 text-xs text-muted-foreground">{t('dashboard.settings_scope')}</Text>
 

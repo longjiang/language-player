@@ -1,3 +1,4 @@
+import { PDF_OVERLAY_DEFAULTS, pdfGlossBaseline } from '@langplayer/shared';
 import { segmentSentences } from '@langplayer/utils';
 
 export interface PdfTextRange { start: number; end: number }
@@ -36,9 +37,9 @@ export function pdfSpanContext(text: string, from: number, to: number, locale: s
 
 export type PdfQuickGlossLabel = { text: string; bounds: PdfViewRect };
 
-export function pdfQuickGlossLayout(box: PdfViewRect, fit: PdfViewRect, textLength: number) {
+export function pdfQuickGlossLayout(box: PdfViewRect, fit: PdfViewRect, textLength: number, glossOffset = PDF_OVERLAY_DEFAULTS.gloss) {
   const fontSize = box.height * fit.height * 0.56;
-  const baseline = (box.y + box.height * 0.18) * fit.height;
+  const baseline = pdfGlossBaseline(box.y, box.height, glossOffset) * fit.height;
   if (baseline <= fontSize) return undefined;
   const inset = Math.min(fit.width / 2, fontSize * (textLength * 0.28 + 0.5));
   const center = Math.max(inset, Math.min(fit.width - inset, (box.x + box.width / 2) * fit.width));

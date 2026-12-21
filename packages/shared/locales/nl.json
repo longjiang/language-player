@@ -1175,6 +1175,8 @@
         "processing": "Verwerken..."
     },
     "msg": {
+        "pdf_gloss_offset_desc": "Verplaatst de glosse of uitspraakgids boven opgeslagen woorden. Negatieve waarden verplaatsen die omhoog, positieve omlaag. Het percentage is gebaseerd op de hoogte van het woord.",
+        "pdf_underline_offset_desc": "Verplaatst de onderstreping van opgeslagen woorden. Negatieve waarden verplaatsen die omhoog, positieve omlaag. Het percentage is gebaseerd op de hoogte van het woord.",
         "account_deleted": "Uw account is verwijderd. Het spijt ons u te zien gaan.",
         "add_all_note": "Voegt elke geschikte rij uit de volledige resultatenset toe, inclusief rijen die door de weergavefilters zijn verborgen en rijen achter het oneindige scrollen.",
         "add_book": "Boek toevoegen",
@@ -2081,6 +2083,11 @@
         "off": "Uit",
         "offline_mode_desc": "Blokkeert alle netwerkverzoeken. Gedownloade woordenboeken en tokenizers blijven werken.",
         "phonetics": "Fonetiek",
+        "pdf_gloss_offset": "Verschuiving van glossen",
+        "pdf_gloss_definition": "Definitie",
+        "pdf_gloss_phonetic": "Uitspraakgids",
+        "pdf_quick_gloss": "Snelle glossen in pdf’s",
+        "pdf_underline_offset": "Verschuiving van onderstreping in pdf’s",
         "phonetics_on_top": "Boven het woord",
         "phonetics_only": "Alleen Fonetiek",
         "phonetics_replace": "Woord vervangend",

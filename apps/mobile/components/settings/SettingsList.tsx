@@ -34,8 +34,10 @@ interface SettingsSection {
 export function SettingsList({
   selectedKey,
   onSelect,
+  showTitle = true,
 }: {
   selectedKey: SettingsCategory | null;
+  showTitle?: boolean;
   onSelect: (key: SettingsCategory) => void;
 }) {
   const t = useT();
@@ -82,10 +84,10 @@ export function SettingsList({
       {
         titleKey: 'setting.appearance',
         rows: [
-          { key: 'dashboard', title: t('title.dashboard'), subtitle: t('dashboard.settings_subtitle') },
           { key: 'display', title: t('title.display'), subtitle: themeLabel },
           { key: 'playback', title: t('title.playback'), subtitle: captionsLabel },
           { key: 'speech', title: t('title.speech'), subtitle: `${t('label.speed')}: ${speechRate}x` },
+          { key: 'dashboard', title: t('title.dashboard'), subtitle: t('dashboard.settings_subtitle') },
         ],
       },
       {
@@ -135,11 +137,11 @@ export function SettingsList({
   return (
     <View className="flex-1 bg-background">
       {/* Header */}
-      <Text className="text-3xl font-bold text-foreground px-4 pt-6 pb-1">
-        {t('title.settings')}
-      </Text>
+      {showTitle && (
+        <Text className="text-3xl font-bold text-foreground px-4 pt-6 pb-1">{t('title.settings')}</Text>
+      )}
       {/* G5: Descriptive subtitle */}
-      <Text className="text-sm text-muted-foreground px-4 pb-3">
+      <Text className={showTitle ? "text-sm text-muted-foreground px-4 pb-3" : "text-sm text-muted-foreground px-4 pt-3 pb-3"}>
         {t('msg.settings_desc', { l1: l1Lang.name, l2: l2Lang.name })}
       </Text>
 

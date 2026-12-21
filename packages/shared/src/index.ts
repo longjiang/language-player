@@ -49,3 +49,5 @@ export * from './reader-swipe';
 export * from './reader-search';
 
 export * from './reader-overlay-timer';
+
+export * from './pdf-overlay-settings';

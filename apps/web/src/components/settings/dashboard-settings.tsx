@@ -18,7 +18,6 @@ export function DashboardSettings() {
 
   return (
     <section className="px-5 py-5">
-      <h2 className="text-xl font-semibold">{t('title.dashboard')}</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         {t('dashboard.settings_subtitle')}
       </p>

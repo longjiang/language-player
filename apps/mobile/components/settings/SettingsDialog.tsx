@@ -73,36 +73,42 @@ export function SettingsDialog({
     settingsLogger.log(`settings dialog category=${key}`);
   };
 
+  const header = (onBack?: () => void) => (
+    <View className="flex-row shrink-0 items-center gap-2 border-b border-border bg-background px-4 py-2"
+      testID="settings-pane-header">
+      {onBack && (
+        <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={t('action.back')}
+          className="h-11 w-11 items-center justify-center rounded-full">
+          <ArrowLeft size={20} color={ICON_MUTED} />
+        </Pressable>
+      )}
+      <Text accessibilityRole="header" numberOfLines={1} className="flex-1 text-xl font-semibold text-foreground">
+        {t(selected ? SETTINGS_TITLE_KEYS[selected] : 'title.settings')}
+      </Text>
+      <CloseButton />
+    </View>
+  );
+
   const pane = isMd ? (
-    <View className="flex-1 flex-row">
+    <View className="min-h-0 flex-1 flex-row">
       <View style={{ width: 280 }} className="border-r border-border">
         <SettingsList selectedKey={selected} onSelect={selectCategory} />
       </View>
-      <View className="flex-1">
-        <SettingsDetail category={selected} />
-      </View>
-    </View>
-  ) : selected ? (
-    <View className="flex-1">
-      <View className="flex-row items-center gap-1 border-b border-border pb-2 pr-10">
-        <Pressable
-          onPress={() => setSelected(null)}
-          accessibilityRole="button"
-          accessibilityLabel={t('action.back')}
-          className="p-2"
-        >
-          <ArrowLeft size={20} color={ICON_MUTED} />
-        </Pressable>
-        <Text className="text-base font-semibold text-foreground">
-          {t(SETTINGS_TITLE_KEYS[selected])}
-        </Text>
-      </View>
-      <View className="flex-1">
-        <SettingsDetail category={selected} />
+      <View className="min-h-0 flex-1">
+        {header()}
+        <View key={selected} className="min-h-0 flex-1 overflow-hidden">
+          <SettingsDetail category={selected} />
+        </View>
       </View>
     </View>
   ) : (
-    <SettingsList selectedKey={null} onSelect={selectCategory} />
+    <View className="min-h-0 flex-1">
+      {header(selected ? () => setSelected(null) : undefined)}
+      <View key={selected ?? 'list'} className="min-h-0 flex-1 overflow-hidden">
+        {selected ? <SettingsDetail category={selected} />
+          : <SettingsList selectedKey={null} onSelect={selectCategory} showTitle={false} />}
+      </View>
+    </View>
   );
 
   return (
@@ -114,13 +120,11 @@ export function SettingsDialog({
             className="h-[85%] w-full max-w-5xl gap-0 overflow-hidden rounded-xl border border-border bg-background p-0"
           >
             <Dialog.Title className="sr-only">{t('title.settings')}</Dialog.Title>
-            <CloseButton />
             {pane}
           </Dialog.Content>
         ) : (
-          <Dialog.SheetContent className="h-[85%]">
+          <Dialog.SheetContent className="h-[85%] overflow-hidden px-0 pt-0">
             <Dialog.Title className="sr-only">{t('title.settings')}</Dialog.Title>
-            <CloseButton />
             {pane}
           </Dialog.SheetContent>
         )}
@@ -137,9 +141,7 @@ export function SettingsDialog({
 }
 
 /**
- * The modal's close affordance, pinned to the dialog's top-right corner so it
- * is reachable in every state — wide sidebar layout, narrow list, narrow
- * detail — and never scrolls out of view with the pane (ADR-0042).
+ * Close belongs to the non-scrolling settings header in every layout.
  */
 function CloseButton() {
   const t = useT();
@@ -147,7 +149,7 @@ function CloseButton() {
     <Dialog.Close
       accessibilityRole="button"
       accessibilityLabel={t('action.close')}
-      className="absolute right-2 top-2 z-10 rounded-full bg-muted p-2"
+      className="h-11 w-11 shrink-0 items-center justify-center rounded-full bg-muted"
     >
       <X size={18} color={ICON_MUTED} />
     </Dialog.Close>

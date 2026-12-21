@@ -8,10 +8,10 @@ import { Monitor, Play, Volume2, RotateCcw, Search, Download, WifiOff, Cloud, La
  * key and its detail component.
  */
 export const SETTINGS_CATEGORIES = [
-  'dashboard',
   'display',
   'playback',
   'speech',
+  'dashboard',
   'review',
   'search',
   'network',

@@ -12,11 +12,12 @@ interface SliderRowProps {
   rightLabel?: string;
   centerLabel?: string;
   valueDisplay?: string;
+  hideEndpoints?: boolean;
 }
 
 export function SliderRow({
   label, description, min, max, step, value, onChange,
-  leftLabel, rightLabel, centerLabel, valueDisplay,
+  leftLabel, rightLabel, centerLabel, valueDisplay, hideEndpoints = false,
 }: SliderRowProps) {
   return (
     <div>
@@ -25,6 +26,7 @@ export function SliderRow({
       <div className="flex items-center gap-4">
         <input
           type="range"
+          aria-label={label}
           min={min}
           max={max}
           step={step}
@@ -36,11 +38,11 @@ export function SliderRow({
         />
         <span className="w-10 text-center text-lg font-semibold tabular-nums">{valueDisplay ?? value}</span>
       </div>
-      <div className="flex justify-between mt-1">
+      {!hideEndpoints && <div className="flex justify-between mt-1">
         <span className="text-xs text-muted-foreground">{leftLabel ?? min}</span>
         {centerLabel && <span className="text-xs text-muted-foreground">{centerLabel}</span>}
         <span className="text-xs text-muted-foreground">{rightLabel ?? max}</span>
-      </div>
+      </div>}
     </div>
   );
 }

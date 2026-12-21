@@ -6,13 +6,13 @@ import { toast } from 'sonner';
 import { useLanguage } from '@/providers/language-provider';
 import { useSettingsContext } from '@/providers/settings-provider';
 import { useT } from '@/hooks/use-t';
-import { getSampleSentence, loadSampleShort } from '@langplayer/shared';
+import { getSampleSentence, loadSampleShort, normalizePdfOverlayOffsets, PDF_OVERLAY_OFFSET_RANGE, type PdfOverlayOffsets } from '@langplayer/shared';
 import { translateText } from '@/lib/translate';
 import { TokenizedText } from '@/components/tokenized-text';
 import { TextActionMenu } from '@/components/text-action-menu';
 import { renderInlineMarkdown } from '@/components/text-action-panels';
 import { clampTranslationSize } from '@/lib/reader-text-size';
-import { isPhoneticsEligible } from '@langplayer/utils';
+import { isPhoneticsEligible, resolvePdfGlossMode } from '@langplayer/utils';
 import { SectionHeader } from '@/components/settings/SectionHeader';
 import { SegmentedRow } from '@/components/settings/SegmentedRow';
 import { ToggleRow } from '@/components/settings/ToggleRow';
@@ -64,6 +64,12 @@ export function DisplaySettings() {
 
   const l2Settings = getL2(l2.code);
   const popupEnabled = tokenizedText.enabled;
+  const pdfOffsets = normalizePdfOverlayOffsets(l2Settings.display.pdfOverlay);
+  const pdfGlossMode = resolvePdfGlossMode(l2.code, pdfOffsets.mode);
+  const setPdfOffsets = (offsets: PdfOverlayOffsets) => updateL2(l2.code, {
+    display: { ...l2Settings.display, pdfOverlay: offsets },
+  });
+  const percent = (value: number) => `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value)}%`;
 
   const [previewText, setPreviewText] = useState('');
   const [previewTranslation, setPreviewTranslation] = useState('');
@@ -111,7 +117,6 @@ export function DisplaySettings() {
 
   return (
     <div className="px-6 py-6">
-      <h2 className="text-xl font-bold mb-6">{t('title.display')}</h2>
 
       <div className="space-y-8">
         {/* Theme */}
@@ -277,6 +282,22 @@ export function DisplaySettings() {
                   checked={tokenizedText.quickGloss}
                   onChange={v => updateTokenizedText({ quickGloss: v })}
                 />
+                {tokenizedText.quickGloss && (
+                  <div className="space-y-4 rounded-lg border border-border p-4">
+                    <SegmentedRow label={t('setting.pdf_quick_gloss')} value={pdfGlossMode}
+                      options={[
+                        { value: 'phonetic', label: t('setting.pdf_gloss_phonetic') },
+                        { value: 'definition', label: t('setting.pdf_gloss_definition') },
+                      ]}
+                      onChange={(mode) => setPdfOffsets({ ...pdfOffsets, mode })} />
+                    <SliderRow label={t('setting.pdf_gloss_offset')} description={t('msg.pdf_gloss_offset_desc')} {...PDF_OVERLAY_OFFSET_RANGE} hideEndpoints step={1}
+                      value={pdfOffsets.gloss} valueDisplay={percent(pdfOffsets.gloss)}
+                      onChange={(gloss) => setPdfOffsets({ ...pdfOffsets, gloss })} />
+                  </div>
+                )}
+                <SliderRow label={t('setting.pdf_underline_offset')} description={t('msg.pdf_underline_offset_desc')} {...PDF_OVERLAY_OFFSET_RANGE} hideEndpoints step={1}
+                  value={pdfOffsets.underline} valueDisplay={percent(pdfOffsets.underline)}
+                  onChange={(underline) => setPdfOffsets({ ...pdfOffsets, underline })} />
                 <ToggleRow
                   label={t('label.show_interlinear_gloss')}
                   description={t('msg.show_definition_desc')}

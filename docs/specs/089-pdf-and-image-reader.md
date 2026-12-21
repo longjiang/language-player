@@ -555,17 +555,29 @@ On a physical Pixel 5a (Android 14, S Extensions 23, development build 65),
 the marks were verified on consecutive PDF pages and stayed beneath the
 same saved words while zooming and panning. The saved-word list was unchanged.
 
+### PDF Page View overlay spacing
+
+Under Settings → Display → Word-level Display, show Quick Gloss on PDFs
+only while Show Quick Gloss is on. The section lets each learning language
+choose Phonetic guide or Definition and set the gloss offset. The PDF
+underline slider sits just below that section and stays visible when Quick
+Gloss is off. Values are percentages of the printed word box height;
+negative values move the overlay up and positive values move it down. The
+underline offset starts at the bottom of the box (default 7% below it) and
+the gloss baseline starts at the top (default 18% below it). Both apply only to the
+original PDF page on platforms that support these overlays.
+
 ### PDF Page View quick-gloss prototype (web, iPad, and supported Android)
 
 When Show Quick Gloss is on, draw a short saved-entry gloss above an
 underlined word or the first line of an underlined phrase on the active page.
-The font size is 56% of the word-box height. Place the gloss baseline 18% of
+The font size is 56% of the word-box height. By default, place the gloss baseline 18% of
 the word height below the top of that box.
-Use the exact saved entry’s reading for Chinese and Japanese: Mandarin and
+By default, use the exact saved entry’s reading for Chinese and Japanese: Mandarin and
 Literary Chinese show pinyin, Cantonese shows Jyutping, and Japanese shows
 hiragana only when the printed form contains kanji. Unavailable readings
-and kana-only Japanese keep the underline without a label. Other languages
-use definitions in the interface language, preferring the exact saved entry; leave the mark alone if no matching gloss is available. On web, limit
+and kana-only Japanese keep the underline without a label. Definition mode (the default for other languages)
+uses definitions in the interface language, preferring the exact saved entry; leave the mark alone if no matching gloss is available. On web, limit
 the prototype to ten visible-page occurrences. On mobile, limit to ten new
 saved-entry definition lookups per page, not ten labels: cached results and
 repeated occurrences can still display their glosses. Do not fetch anything
