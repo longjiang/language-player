@@ -874,7 +874,7 @@ export default function EpubPage() {
             {canJumpBack && (
               <Button
                 variant="outline"
-              className={transientActions ? 'bg-background/30' : undefined}
+              className={transientActions ? 'border-input/30 bg-background/30 text-foreground hover:bg-accent/30 hover:text-foreground' : undefined}
                 size="sm"
                 onClick={handleBack}
                 aria-label={t('action.back_to_page', { n: currentPage })}
@@ -886,7 +886,7 @@ export default function EpubPage() {
             )}
             <Button
               variant="outline"
-              className={transientActions ? 'bg-background/30' : undefined}
+              className={transientActions ? 'border-input/30 bg-background/30 text-foreground hover:bg-accent/30 hover:text-foreground' : undefined}
               size="sm"
               onClick={toggleChrome}
               aria-expanded={chromeVisible}
@@ -898,7 +898,7 @@ export default function EpubPage() {
             </Button>
             <Button
               variant="outline"
-              className={transientActions ? 'bg-background/30' : undefined}
+              className={transientActions ? 'border-input/30 bg-background/30 text-foreground hover:bg-accent/30 hover:text-foreground' : undefined}
               size="sm"
               onClick={handleCloseReader}
               aria-label={t('action.close')}

@@ -442,7 +442,7 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
           <Animated.View pointerEvents="none" accessibilityElementsHidden={!counterShown}
             importantForAccessibility={counterShown ? 'auto' : 'no-hide-descendants'}
             className="absolute rounded-md bg-background/30 px-2 py-1"
-            style={{ opacity: counterOpacity, right: counterInsets.right, bottom: Math.max(counterInsets.bottom, counterBottomInset + 4) }}>
+            style={{ opacity: counterOpacity, right: counterInsets.right, bottom: Math.max(counterInsets.bottom, counterBottomInset + 8) }}>
             <Text className="text-xs text-foreground tabular-nums">{counter}</Text>
           </Animated.View>
         )}

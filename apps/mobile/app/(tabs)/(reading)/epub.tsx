@@ -1,5 +1,5 @@
 import { KeyboardHeightSpacer } from '@/components/ui/keyboard-height-spacer';
-import { useReaderOverlay } from '@/hooks/use-reader-overlay';
+import { useReaderOverlay, useReaderOverlayForeground } from '@/hooks/use-reader-overlay';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ActivityIndicator, Modal, Animated, ScrollView, useWindowDimensions, Linking, AppState } from 'react-native';
 import { Button, buttonTextClass } from '@/components/ui/button';
@@ -698,6 +698,7 @@ export default function EpubReaderScreen() {
   // so ignore taps inside the suppression window.
   const [pdfOriginal, setPdfOriginal] = useState(true);
   const transientActions = !!epub.pdfDoc && pdfOriginal;
+  const overlayForeground = useReaderOverlayForeground();
   const { shown: overlayShown, reveal: revealOverlay, opacity: overlayOpacity } = useReaderOverlay(transientActions ? epub.pdfDoc?.id : undefined, chromeVisible);
 
   const toggleChrome = useCallback(() => {
@@ -970,36 +971,36 @@ export default function EpubReaderScreen() {
           <Button
             onPress={handleJumpBack}
             variant="outline"
-              className={transientActions ? 'bg-background/30' : undefined}
+              className={transientActions ? 'border-input/30 bg-background/30 active:bg-accent/30' : undefined}
             size="sm"
             accessibilityRole="button"
             accessibilityLabel={t('action.back_to_page', { n: currentPage })}
           >
-            <ArrowLeft size={14} color={ICON_MUTED} />
+            <ArrowLeft size={14} color={transientActions ? overlayForeground : ICON_MUTED} />
             {isMd && <Text className={buttonTextClass('outline')}>{t('action.back_to_page', { n: currentPage })}</Text>}
           </Button>
         )}
         <Button
           onPress={toggleChrome}
           variant="outline"
-              className={transientActions ? 'bg-background/30' : undefined}
+              className={transientActions ? 'border-input/30 bg-background/30 active:bg-accent/30' : undefined}
           size="sm"
           accessibilityRole="button"
           accessibilityState={{ expanded: chromeVisible }}
             accessibilityLabel={t(chromeVisible ? 'action.hide_toolbars' : 'action.show_toolbars')}
         >
-          <PanelTopOpen size={14} color={ICON_MUTED} />
+          <PanelTopOpen size={14} color={transientActions ? overlayForeground : ICON_MUTED} />
           {isMd && <Text className={buttonTextClass('outline')}>{t(chromeVisible ? 'action.hide_toolbars' : 'action.show_toolbars')}</Text>}
         </Button>
         <Button
           onPress={handleCloseReader}
           variant="outline"
-              className={transientActions ? 'bg-background/30' : undefined}
+              className={transientActions ? 'border-input/30 bg-background/30 active:bg-accent/30' : undefined}
           size="sm"
           accessibilityRole="button"
           accessibilityLabel={t('action.close')}
         >
-          <X size={14} color={ICON_MUTED} />
+          <X size={14} color={transientActions ? overlayForeground : ICON_MUTED} />
           {isMd && <Text className={buttonTextClass('outline')}>{t('action.close')}</Text>}
         </Button>
       </Animated.View>

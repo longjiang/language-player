@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useReaderOverlay } from '@/hooks/use-reader-overlay';
+import { useReaderOverlay, useReaderOverlayForeground } from '@/hooks/use-reader-overlay';
 import {
   Animated, View, Text, ScrollView, ActivityIndicator, Pressable, Image, Linking, AppState,
   Modal, useWindowDimensions,
@@ -426,6 +426,7 @@ export default function ImageReaderScreen() {
     return Math.max(leadingPx, (windowWidth - CONTENT_CONTAINER_WIDTH) / 2);
   }, [tokenizedText.zoom, tokenizedText.leading, windowWidth]);
 
+  const overlayForeground = useReaderOverlayForeground();
   const { shown: overlayShown, reveal: revealOverlay, opacity: overlayOpacity } = useReaderOverlay(original ? 'original-image' : undefined, chromeVisible);
 
   const previousOverlayImage = useRef(currentId);
@@ -2266,24 +2267,24 @@ export default function ImageReaderScreen() {
             <Button
               onPress={toggleChrome}
               variant="outline"
-              className={original ? 'bg-background/30' : undefined}
+              className={original ? 'border-input/30 bg-background/30 active:bg-accent/30' : undefined}
               size="sm"
               accessibilityRole="button"
               accessibilityState={{ expanded: chromeVisible }}
             accessibilityLabel={t(chromeVisible ? 'action.hide_toolbars' : 'action.show_toolbars')}
             >
-              <PanelTopOpen size={14} color={ICON_MUTED} />
+              <PanelTopOpen size={14} color={original ? overlayForeground : ICON_MUTED} />
               {isMd && <Text className={buttonTextClass('outline')}>{t(chromeVisible ? 'action.hide_toolbars' : 'action.show_toolbars')}</Text>}
             </Button>
             <Button
               onPress={closeReader}
               variant="outline"
-              className={original ? 'bg-background/30' : undefined}
+              className={original ? 'border-input/30 bg-background/30 active:bg-accent/30' : undefined}
               size="sm"
               accessibilityRole="button"
               accessibilityLabel={t('action.close')}
             >
-              <X size={14} color={ICON_MUTED} />
+              <X size={14} color={original ? overlayForeground : ICON_MUTED} />
               {isMd && <Text className={buttonTextClass('outline')}>{t('action.close')}</Text>}
             </Button>
           </Animated.View>

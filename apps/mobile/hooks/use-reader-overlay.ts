@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated } from 'react-native';
-import { createReaderOverlayTimer } from '@langplayer/shared';
+import { useColorScheme } from 'nativewind';
+import { createReaderOverlayTimer, semanticColorsForMobile } from '@langplayer/shared';
+
+export function useReaderOverlayForeground() {
+  const { colorScheme } = useColorScheme();
+  return semanticColorsForMobile(colorScheme === 'dark' ? 'dark' : 'light').foreground;
+}
 
 export function useReaderOverlay(scope: string | undefined, chromeVisible: boolean) {
   const token = useMemo(() => ({ scope }), [scope]);

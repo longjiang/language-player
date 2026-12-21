@@ -1956,7 +1956,7 @@ export default function ImageReaderPage() {
           >
             <Button
               variant="outline"
-              className={original ? 'bg-background/30' : undefined}
+              className={original ? 'border-input/30 bg-background/30 text-foreground hover:bg-accent/30 hover:text-foreground' : undefined}
               size="sm"
               onClick={toggleChrome}
               aria-expanded={chromeVisible}
@@ -1968,7 +1968,7 @@ export default function ImageReaderPage() {
             </Button>
             <Button
               variant="outline"
-              className={original ? 'bg-background/30' : undefined}
+              className={original ? 'border-input/30 bg-background/30 text-foreground hover:bg-accent/30 hover:text-foreground' : undefined}
               size="sm"
               onClick={closeReader}
               aria-label={t('action.close')}

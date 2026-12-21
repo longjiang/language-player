@@ -684,9 +684,11 @@ order and its Refresh button.
 
 ### PDF and image counter exception (2026-12-16)
 
-On web and mobile, hide the duplicate counter when the toolbar is visible.
-With chrome hidden, center the counter at the toolbar number's vertical position.
-Keep the scroll arrow above that row. EPUB retains its fixed counter strip.
+In PDF and image Text View on web and mobile, hide the duplicate counter
+when the toolbar is visible; with chrome hidden, keep the counter at the
+toolbar number's vertical position and the scroll arrow above it. Original
+views follow the transient overlay rules below. EPUB retains its fixed
+counter strip.
 
 ### Toolbar revision (2026-12-16)
 
@@ -718,7 +720,11 @@ swipe, zoom, and interactive controls must not toggle the toolbars.
 ### Transient controls over original pages
 
 In PDF Page View and Image View (web and mobile), use a 30%-opaque background
-for the floating actions and resting counter, with solid text and icons.
+for the floating actions and counter. Floating action borders are also 30%
+opaque; icons and labels stay solid in the same foreground color. The
+corner counter shares the actions' reveal and fade; while the toolbars are
+open, it stays visible and clears the full bottom bar (including thumbnails
+and safe areas) by at least eight pixels/points without resizing the preview.
 When the full toolbars are closed, reveal the floating overlays on a page
 turn, image change, or blank-page tap. Give readers three seconds before an
 opacity fade; new activity restarts the delay. The blank tap still toggles

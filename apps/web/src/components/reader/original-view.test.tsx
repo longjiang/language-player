@@ -24,6 +24,22 @@ it('centers the loading status in the preview until the page arrives', () => {
   expect(screen.getByRole('img', { name: 'PDF page' })).toBeTruthy();
 });
 
+it('keeps the corner counter with the controls across a toolbar toggle', () => {
+  const select = vi.fn();
+  const props = { ...base, src: '/current.png', select };
+  const view = render(<OriginalView {...props} />);
+  const badge = screen.getByText('2 / 3');
+  const page = screen.getByRole('img', { name: 'PDF page' });
+  expect(badge.getAttribute('aria-hidden')).toBe('false');
+  view.rerender(<OriginalView {...props} chrome overlayShown={false} />);
+  expect(screen.getByText('2 / 3')).toBe(badge);
+  expect(badge.getAttribute('aria-hidden')).toBe('false');
+  expect(screen.getByRole('img', { name: 'PDF page' })).toBe(page);
+  view.rerender(<OriginalView {...props} overlayShown={false} />);
+  expect(badge.getAttribute('aria-hidden')).toBe('true');
+  expect(badge.classList.contains('pointer-events-none')).toBe(true);
+});
+
 describe('PDF Page View arrow shortcuts', () => {
   it('turns pages both ways with the toolbar hidden and uses the current page', () => {
     const select = vi.fn();

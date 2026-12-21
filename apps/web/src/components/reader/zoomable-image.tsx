@@ -17,7 +17,7 @@ export interface ZoomableImageHandle {
   turn: (step: -1 | 1) => boolean;
 }
 
-export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap, selectedWord, fitFrame = false, counter, counterShown = true, ref }: {
+export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap, selectedWord, fitFrame = false, counter, counterShown = true, counterBottomInset = 0, ref }: {
   src: string;
   alt: string;
   onSwipe?: (direction: number) => void;
@@ -27,6 +27,7 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
   fitFrame?: boolean;
   counter?: string;
   counterShown?: boolean;
+  counterBottomInset?: number;
   ref?: Ref<ZoomableImageHandle>;
 }) {
   const frame = useRef<HTMLDivElement>(null);
@@ -268,7 +269,7 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
           <span aria-hidden={!counterShown} className={`pointer-events-none absolute z-10 rounded-md bg-background/30 px-2 py-1 text-xs text-foreground tabular-nums transition-opacity duration-300 motion-reduce:transition-none ${counterShown ? 'opacity-100' : 'opacity-0'}`}
             style={{
               right: `max(8px, calc((100cqw - 100cqh * ${aspect}) / 2 + 8px))`,
-              bottom: `max(8px, calc((100cqh - 100cqw / ${aspect}) / 2 + 8px), env(safe-area-inset-bottom))`,
+              bottom: `max(8px, calc((100cqh - 100cqw / ${aspect}) / 2 + 8px), env(safe-area-inset-bottom), ${counterBottomInset + 8}px)`,
             }}>
             {counter}
           </span>

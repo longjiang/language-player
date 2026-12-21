@@ -1099,8 +1099,9 @@ PDF Page View and Image View fill the available viewport on web and mobile.
 Fit the original aspect ratio inside the frame without cropping; overlays do
 not reduce the frame or cause the document to jump when chrome opens. Float
 the shared animated reader controls and the bottom toolbar above the preview.
-In chrome-off mode, place the page/image counter in a non-interactive badge
-at the lower-right of the fitted image, respecting safe areas. When chrome
-is open, the existing bottom page control supplies the count instead. Preserve
+Place the page/image counter in a non-interactive badge at the lower-right
+of the fitted image, respecting safe areas. Show it with the floating
+actions; when chrome is open, lift it clear of the bottom toolbar as
+specified in SPEC-085. Preserve
 text-view margins, zoom, swipe, and blank taps. Direct PDF word taps remain a
 web-only prototype.

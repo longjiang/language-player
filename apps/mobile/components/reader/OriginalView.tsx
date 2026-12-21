@@ -5,6 +5,7 @@ import { Animated, View, Text, TextInput, ActivityIndicator, Platform, useWindow
 import { AlignLeft, Check, ChevronLeft, ChevronRight, File, ImageIcon, LayoutGrid, List } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, buttonTextClass } from '@/components/ui/button';
+import { useReaderOverlayForeground } from '@/hooks/use-reader-overlay';
 import { useResponsive } from '@/hooks/use-responsive';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { useT } from '@/hooks/use-t';
@@ -17,12 +18,13 @@ export function ViewSwitch({ original, pdf, toggle, chromeInset, chromeShift, ov
   const t = useT();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const overlayForeground = useReaderOverlayForeground();
   const label = t(original ? 'action.show_text' : pdf ? 'action.show_page' : 'action.show_image');
   const Icon = original ? AlignLeft : pdf ? File : ImageIcon;
   return (
     <Animated.View className="absolute z-40" pointerEvents={overlayShown ? 'auto' : 'none'} style={{ opacity: overlayOpacity, top: insets.top + 10.5, left: chromeInset, transform: [{ translateY: chromeShift }], maxWidth: Math.max(0, width - chromeInset * 2 - 96) }}>
-      <Button variant="outline" size="sm" className={original ? 'bg-background/30' : undefined} onPress={toggle} accessibilityRole="button" accessibilityLabel={label}>
-        <Icon size={14} color={ICON_MUTED} />
+      <Button variant="outline" size="sm" className={original ? 'border-input/30 bg-background/30 active:bg-accent/30' : undefined} onPress={toggle} accessibilityRole="button" accessibilityLabel={label}>
+        <Icon size={14} color={original ? overlayForeground : ICON_MUTED} />
         <Text numberOfLines={2} className={buttonTextClass('outline') + ' shrink leading-tight'}>{label}</Text>
       </Button>
     </Animated.View>
@@ -54,6 +56,7 @@ export function OriginalView({
   const go = useCallback((next: number) => {
     if (Number.isInteger(next) && next >= 1 && next <= total && next !== page) select(next);
   }, [page, select, total]);
+  const [bottomBarHeight, setBottomBarHeight] = useState(0);
   const [pageFieldFocused, setPageFieldFocused] = useState(false);
   const swipe = useCallback((step: number) => go(page + step), [go, page]);
   const insets = useSafeAreaInsets();
@@ -72,13 +75,15 @@ export function OriginalView({
           <Text className="text-destructive">{t('error.something_went_wrong')}</Text>
         </Pressable>
           : src ? <ZoomableImage key={pagePreview ? page : src} uri={src} accessibilityLabel={alt} onSwipe={swipe} onTap={toggleChrome} pagePreview={pagePreview}
-              counterShown={overlayShown} counterOpacity={overlayOpacity} counter={chrome ? undefined : `${page} / ${total}`} counterBottomInset={insets.bottom} />
+              counterShown={overlayShown || chrome} counterOpacity={overlayOpacity} counter={`${page} / ${total}`}
+              counterBottomInset={Math.max(insets.bottom, chrome ? bottomBarHeight : 0)} />
             : <Pressable className="flex-1 items-center justify-center" onPress={toggleChrome} accessibilityLabel={t('action.show_toolbars')}>
               <ActivityIndicator color={ICON_MUTED} />
             </Pressable>}
       </View>
       {chrome ? (
-        <View className="absolute inset-x-0 bottom-0 z-20 bg-background/95" style={{ paddingBottom: insets.bottom }}>
+        <View className="absolute inset-x-0 bottom-0 z-20 bg-background/95" style={{ paddingBottom: insets.bottom }}
+          onLayout={({ nativeEvent }) => setBottomBarHeight(nativeEvent.layout.height)}>
           {!pageFieldFocused && carousel}
           <View className="flex-row items-center justify-center gap-2 border-t border-border pt-2">
             {action(t('action.previous'), ChevronLeft, () => go(page - 1), true, page <= 1)}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReaderPagePreview } from '@langplayer/shared';
 import { AlignLeft, ChevronLeft, ChevronRight, File, ImageIcon, LayoutGrid, List } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -16,7 +16,7 @@ export function ViewSwitch({ original, pdf, toggle, chromeInset, chromeVisible, 
   const Icon = original ? AlignLeft : pdf ? File : ImageIcon;
   return (
     <Button variant="outline" size="sm" onClick={toggle} onFocus={revealOverlay} aria-label={label}
-      className={`absolute top-[10.5px] z-40 transition-[transform,opacity] duration-300 motion-reduce:transition-none ${original ? 'bg-background/30' : ''} ${overlayShown ? 'opacity-100' : 'pointer-events-none opacity-0 focus-visible:pointer-events-auto focus-visible:opacity-100'}`} style={{ left: chromeInset, transform: chromeVisible ? 'translateY(57px)' : undefined, maxWidth: "calc(100% - " + (chromeInset * 2 + 96) + "px)" }}>
+      className={`absolute top-[10.5px] z-40 transition-[transform,opacity] duration-300 motion-reduce:transition-none ${original ? 'border-input/30 bg-background/30 text-foreground hover:bg-accent/30 hover:text-foreground' : ''} ${overlayShown ? 'opacity-100' : 'pointer-events-none opacity-0 focus-visible:pointer-events-auto focus-visible:opacity-100'}`} style={{ left: chromeInset, transform: chromeVisible ? 'translateY(57px)' : undefined, maxWidth: "calc(100% - " + (chromeInset * 2 + 96) + "px)" }}>
       <Icon className="h-3.5 w-3.5" />
       <span className="min-w-0 whitespace-normal text-start leading-tight">{label}</span>
     </Button>
@@ -47,6 +47,18 @@ export function OriginalView({
 }: OriginalProps) {
   const t = useT();
   const zoomable = useRef<ZoomableImageHandle>(null);
+  const bottomBar = useRef<HTMLDivElement>(null);
+  const [bottomBarHeight, setBottomBarHeight] = useState(0);
+  useLayoutEffect(() => {
+    const bar = bottomBar.current;
+    if (!chrome || !bar) return;
+    const measure = () => setBottomBarHeight(bar.offsetHeight);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, [chrome]);
   const go = useCallback((next: number, animate = false) => {
     if (!Number.isInteger(next) || next < 1 || next > total || next === page) return false;
     const step = next - page;
@@ -79,13 +91,14 @@ export function OriginalView({
       <div className="min-h-0 flex-1">
         {failed ? <p className="text-center text-destructive">{t('error.something_went_wrong')}</p>
           : src ? <ZoomableImage ref={zoomable} key={pagePreview ? page : src} src={src} alt={alt} onSwipe={swipe} pagePreview={pagePreview} resolveImageTap={resolveImageTap} selectedWord={selectedWord}
-              fitFrame counterShown={overlayShown} counter={chrome ? undefined : `${page} / ${total}`} />
+              fitFrame counterShown={overlayShown || chrome} counter={`${page} / ${total}`}
+              counterBottomInset={chrome ? bottomBarHeight : 0} />
             : <div role="status" className="grid h-full place-items-center px-4 text-center text-sm text-muted-foreground">
                 {t('msg.loading')}
               </div>}
       </div>
       {chrome ? (
-        <div className="absolute inset-x-0 bottom-0 z-20 bg-background/95">
+        <div ref={bottomBar} className="absolute inset-x-0 bottom-0 z-20 bg-background/95">
           {carousel}
           <div className="flex items-center justify-center gap-2 border-t border-border py-2 text-xs text-muted-foreground md:gap-4">
             <button className="p-1 disabled:opacity-30" aria-label={t('action.previous')} disabled={page <= 1} onClick={() => go(page - 1, true)}>
