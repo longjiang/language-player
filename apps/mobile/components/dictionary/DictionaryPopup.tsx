@@ -693,11 +693,11 @@ export function DictionaryPopup({
                   block's own top margin (AiExplanation's explain button carries
                   mt-4), so this stays tight: 4px here + 16px there. */}
               <View
-                className={mergeHeader ? 'mb-1 flex-row items-start justify-between' : 'mb-1 flex-row items-center justify-between'}
+                className="mb-1 flex-row items-start justify-between"
                 onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
               >
                 <View className="flex-1 mr-2">
-                  <View className={mergeHeader ? 'min-h-11 flex-row flex-wrap items-center gap-1.5' : 'flex-row items-center gap-1.5 flex-wrap'}>
+                  <View className="min-h-11 flex-row flex-wrap items-center gap-1.5">
                     <Text className="text-xl font-bold text-foreground" numberOfLines={3} testID="dictionary-popup-word"
                       onPress={mergeHeader && active && !searching ? () => handleCardPress(active.entry, [active.entry]) : undefined}
                       accessibilityRole={mergeHeader && !searching ? 'link' : undefined}>
@@ -729,21 +729,20 @@ export function DictionaryPopup({
                       <SaveButton key={active.key} entry={active.entry} context={entrySaveContext} popupIcon />
                     )}
                   <Button variant="ghost" size="icon" onPress={() => setSearching(!searching)}
-                    className={mergeHeader ? 'h-11 w-11' : undefined}
+                    className="h-11 w-11"
                     accessibilityLabel={t(searching ? 'action.back' : 'action.search')}>
-                    {searching ? <ArrowLeft size={mergeHeader ? 20 : 18} color={mergeHeader ? popupIconColor : ICON_MUTED} /> : <Search size={mergeHeader ? 20 : 18} color={mergeHeader ? popupIconColor : ICON_MUTED} />}
+                    {searching ? <ArrowLeft size={20} color={popupIconColor} /> : <Search size={20} color={popupIconColor} />}
                   </Button>
                   <Button
                     onPress={handleClose}
                     variant="ghost"
                     size="icon"
-                    className={mergeHeader ? 'h-11 w-11' : undefined}
-                    hitSlop={mergeHeader ? undefined : 8}
+                    className="h-11 w-11"
                     accessibilityRole="button"
                     accessibilityLabel={t('action.close')}
                     testID="dictionary-popup-close"
                   >
-                    <X size={mergeHeader ? 20 : 16} color={mergeHeader ? popupIconColor : ICON_MUTED} />
+                    <X size={20} color={popupIconColor} />
                   </Button>
                 </View>
               </View>

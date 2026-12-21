@@ -109,9 +109,16 @@ it('replaces a Context word in the same dialog without remounting its translatio
     const sentence = view.getByText('Ya conocemos la historia.', { exact: true });
     const translation = view.getByText('We already know the story.');
     expect(view.getByText('to know')).toBeTruthy();
+    const search = view.getByRole('button', { name: 'action.search' });
+    const close = view.getByRole('button', { name: 'action.close' });
+    const actionStyle = search.className;
+    expect(actionStyle).toContain('h-11 w-11');
+    expect(close.className).toBe(actionStyle);
 
     fireEvent.click(view.getByRole('button', { name: 'Look up historia' }));
     expect(view.getAllByRole('dialog')).toEqual([dialog]);
+    expect(view.getByRole('button', { name: 'action.search' }).className).toBe(actionStyle);
+    expect(view.getByRole('button', { name: 'action.close' }).className).toBe(actionStyle);
     expect(view.queryByText('to know')).toBeNull();
     expect(view.getByText('Ya conocemos la historia.', { exact: true })).toBe(sentence);
     expect(view.getByText('We already know the story.')).toBe(translation);

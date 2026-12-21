@@ -545,7 +545,7 @@ export function DictionaryPopup({
   // A lemma's pronunciation can differ from what the learner actually tapped.
   const exact = choices.find(item => isExactPopupHead(token.text, item.entry.head, l2Code))?.entry;
   const mergeHeader = !!active && choices.length === 1 && exact === active.entry;
-  const compactHeaderAction = 'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring';
+  const headerAction = 'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring';
   const entrySaveContext = context ? { ...context, form: token.text } : { form: token.text, text: '' };
   const surfacePron = token.pronunciation || (extractPhrases && phrasePronunciation) ||
     (exact && formatPronunciation(exact, l2Code));
@@ -566,14 +566,14 @@ export function DictionaryPopup({
       >
         <DialogTitle className="sr-only">{t('title.dictionary')}</DialogTitle>
         {/* Header */}
-        <div className={mergeHeader ? 'mb-1 flex items-start justify-between gap-1' : 'mb-1 flex items-center justify-between'}>
-          <div className={mergeHeader ? 'min-w-0 flex-1' : undefined}>
-            <span className={mergeHeader ? 'inline-flex min-h-11 flex-wrap items-center gap-1.5' : 'inline-flex items-center gap-1.5'}>
+        <div className="mb-1 flex items-start justify-between gap-1">
+          <div className="min-w-0 flex-1">
+            <span className="inline-flex min-h-11 flex-wrap items-center gap-1.5">
               {mergeHeader && active && !searching ? (
                 <button type="button" className="min-w-0 max-w-full break-words text-start text-xl font-bold hover:underline" onClick={() => handleEntryClick(active.entry)}>
                   {token.text}
                 </button>
-              ) : <span className="text-xl font-bold">{token.text}</span>}
+              ) : <span className="min-w-0 max-w-full break-words text-xl font-bold">{token.text}</span>}
               <SpeakButton text={token.text} l2Code={l2Code} />
               <button
                 type="button"
@@ -603,15 +603,15 @@ export function DictionaryPopup({
                 <SaveButton key={active.key} wordId={active.entry.id} head={active.entry.head}
                   partOfSpeech={active.entry.part_of_speech} context={entrySaveContext} size="popup-icon" />
               )}
-            <button type="button" className={mergeHeader ? compactHeaderAction : 'shrink-0 rounded-full p-2 hover:bg-muted'}
+            <button type="button" className={headerAction}
               aria-label={t(searching ? 'action.back' : 'action.search')} onClick={() => setSearching(!searching)}>
-              {searching ? <ArrowLeft className={mergeHeader ? 'size-5' : 'size-4'} /> : <Search className={mergeHeader ? 'size-5' : 'size-4'} />}
+              {searching ? <ArrowLeft className="size-5" /> : <Search className="size-5" />}
             </button>
             <button type="button" aria-label={t('action.close')}
               onClick={() => { suppressReaderTap(); onClose(); }}
-              className={mergeHeader ? compactHeaderAction : 'rounded-full p-1 hover:bg-muted'}
+              className={headerAction}
             >
-              <X className={mergeHeader ? 'size-5' : 'size-4'} />
+              <X className="size-5" />
             </button>
           </div>
         </div>
