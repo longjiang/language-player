@@ -328,7 +328,7 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
               const size = b.height * 0.56;
               const inset = Math.min(aspect / 2, size * (text.length * 0.28 + 0.5));
               const x = Math.max(inset, Math.min(aspect - inset, (b.x + b.width / 2) * aspect));
-              const baseline = b.y + b.height * 0.13;
+              const baseline = b.y + b.height * 0.18;
               if (baseline <= size) return null;
               return <text key={'gloss-' + i} data-pdf-quick-gloss="" x={x} y={baseline}
                 fontSize={size} fontWeight={700} textAnchor="middle" fillOpacity={0.45} className="fill-primary">{text}</text>;
