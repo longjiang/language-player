@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fittedPdfImage, normalizedPdfTap } from './pdf-page-hit';
+import { fittedPdfImage, normalizedPdfTap, pdfWordContext } from './pdf-page-hit';
 
 describe('native PDF page hit coordinates', () => {
   const frame = { width: 800, height: 1000 };
@@ -19,5 +19,29 @@ describe('native PDF page hit coordinates', () => {
   it('fits landscape pages and ignores a layout not measured yet', () => {
     expect(fittedPdfImage(frame, { width: 800, height: 400 })).toEqual({ x: 0, y: 300, width: 800, height: 400 });
     expect(fittedPdfImage(frame, { width: 0, height: 0 })).toBeNull();
+  });
+});
+
+describe('native PDF context follows the selected occurrence', () => {
+  it('picks the next sentence for La after Inglaterra, not the earlier la or the substring', () => {
+    const text = 'Luchó contra la Inglaterra. La corona española ordenó la construcción.';
+    expect(pdfWordContext(text, 'La', text.indexOf('La corona'), 'es')).toEqual({
+      text: 'La corona española ordenó la construcción.', range: { start: 0, end: 2 },
+    });
+    expect(pdfWordContext(text, 'La', text.indexOf('Inglaterra') + 4, 'es')).toBeUndefined();
+  });
+
+  it('keeps the position of a one-letter word without matching letters in other words', () => {
+    const text = 'A Carlos le gustaba España, a veces.';
+    const second = text.indexOf('a veces');
+    expect(pdfWordContext(text, 'A', 0, 'es')?.range).toEqual({ start: 0, end: 1 });
+    expect(pdfWordContext(text, 'a', second, 'es')?.range).toEqual({ start: second, end: second + 1 });
+  });
+
+  it('recovers a unique whole word from an offset reported on the prior sentence', () => {
+    const text = 'Inglaterra. La corona ordenó.';
+    expect(pdfWordContext(text, 'La', text.indexOf('.'), 'es')).toEqual({
+      text: 'La corona ordenó.', range: { start: 0, end: 2 },
+    });
   });
 });

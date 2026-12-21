@@ -161,16 +161,28 @@ public final class PdfRenderModule: Module {
     let drawingPoint = CGPoint(x: bounds.minX + point.x * bounds.width,
                                y: bounds.maxY - point.y * bounds.height)
     let pagePoint = drawingPoint.applying(transform.inverted())
-    let index = page.characterIndex(at: pagePoint)
-    guard index >= 0, index < page.numberOfCharacters,
-          index < (pageText as NSString).length,
-          let selection = page.selectionForWord(at: pagePoint),
+    guard let selection = page.selectionForWord(at: pagePoint),
           let selected = selection.string else { return nil }
     let word = selected.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
     let rect = selection.bounds(for: page).applying(transform).standardized.intersection(bounds)
     guard !word.isEmpty, !rect.isEmpty, rect.contains(drawingPoint) else { return nil }
+    // Use the same PDFKit selection for the text range and the bounds.
+    // A second hit test (characterIndex(at:)) can return a neighboring
+    // character, including punctuation belonging to the preceding sentence.
+    var offset = -1
+    let source = pageText as NSString
+    if selection.numberOfTextRanges(on: page) == 1 {
+      let span = selection.range(at: 0, on: page)
+      if span.location <= source.length && span.length <= source.length - span.location {
+        let selectedSource = source.substring(with: span) as NSString
+        let wordSpan = selectedSource.range(of: word)
+        if wordSpan.location != NSNotFound {
+          offset = span.location + wordSpan.location
+        }
+      }
+    }
     return [
-      "word": word, "text": pageText, "offset": index,
+      "word": word, "text": pageText, "offset": offset,
       "bounds": ["x": (rect.minX - bounds.minX) / bounds.width,
                  "y": (bounds.maxY - rect.maxY) / bounds.height,
                  "width": rect.width / bounds.width, "height": rect.height / bounds.height],

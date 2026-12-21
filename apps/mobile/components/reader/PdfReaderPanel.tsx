@@ -26,8 +26,7 @@ import { useResponsive } from '@/hooks/use-responsive';
 import { canLookupPdfWord, lookupPdfWord, ocrPdfPage, renderPdfPage, type PdfEmbeddedWord, type PdfOutlineNode } from '@/lib/pdf-reader';
 import { DictionaryPopup } from '@/components/dictionary/DictionaryPopup';
 import { suppressReaderTap } from '@/lib/reader-tap-guard';
-import type { PdfViewPoint } from '@/lib/pdf-page-hit';
-import { sentenceContaining } from '@langplayer/utils';
+import { pdfWordContext, type PdfViewPoint } from '@/lib/pdf-page-hit';
 import {
   consumePdfReRecognize,
   getPdfReRecognizeCount,
@@ -530,12 +529,13 @@ export function PdfReaderPanel({
     );
   })();
 
+  const wordContext = selectedWord && pdfWordContext(selectedWord.text, selectedWord.word, selectedWord.offset, l2Lang.code);
   return (
     <View className="flex-1">
       <View className="min-h-0 flex-1">{body}</View>
       {selectedWord && (
         <DictionaryPopup visible word={selectedWord.word}
-          context={sentenceContaining(selectedWord.text, selectedWord.offset, l2Lang.code)}
+          context={wordContext?.text} contextHighlightRange={wordContext?.range}
           ctx={{ readerKind: 'pdf', textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage) })}` }}
           onClose={() => { suppressReaderTap(); wordLookup.current += 1; setWordHit(null); }} />
       )}

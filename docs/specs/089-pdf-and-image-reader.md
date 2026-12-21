@@ -543,7 +543,12 @@ through the local PdfRender module (ADR-0061). No new PDF library, view, or
 lookup service. Use the displayed bitmap's media box and rotation for tap
 coordinates; account for fit, letterboxing, zoom and pan. A tap on embedded
 text opens the existing mobile dictionary with the tapped word and the
-surrounding PDF sentence, attributed to the source page. Highlight the word
+surrounding PDF sentence, attributed to the source page. Resolve the sentence
+from the selected word’s verified text range, not a nearby character. If the
+word cannot be matched unambiguously, omit Context rather than translating
+an unrelated sentence. In mobile Context, highlight only the selected occurrence
+(e.g. tapping “La” after “Inglaterra.” must use the following sentence; tapping
+“A” must not highlight “Carlos,” “España,” or a different “a”). Highlight the word
 with the same translucent fill and no outline while the popup is open. Blank taps still toggle toolbars;
 preserve pinch, swipe and double-tap zoom. Discard results for an old tap,
 page, reader mode, or closed reader.

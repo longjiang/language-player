@@ -98,6 +98,8 @@ export interface TokenizedTextProps {
   notes?: VideoNote[];
   subtitleContext?: SubtitleContext;
   highlightTerms?: string[];
+  /** Exact UTF-16 source range for an occurrence in dictionary Context. */
+  highlightSourceRange?: { start: number; end: number };
   /** Entry ids (e.g. the saved word's id) to highlight by dictionary
    *  resolution, matching web's tokenized-text.tsx. Catches inflected
    *  surfaces whose lemma resolves to the target entry even when the exact
@@ -230,8 +232,8 @@ export interface TokenizedTextProps {
    *  card) where a nested popup would stack on top. */
   disablePopup?: boolean;
   /** Delegate a word tap to an existing dictionary dialog. */
-  onWordLookup?: (word: string, lemmas: string[], pronunciation: string | null) => void;
-  onSelectionLookup?: (selection: string) => void;
+  onWordLookup?: (word: string, lemmas: string[], pronunciation: string | null, range?: { start: number; end: number } | null) => void;
+  onSelectionLookup?: (selection: string, range?: { start: number; end: number } | null) => void;
   /** Reader/video attribution context threaded to the dictionary popup's save
    *  flow: saved words carry `ctx.textTitle` (book/chapter/webpage/image
    *  title) and, from a video surface, `ctx.starttime`/`youtube_id`/
@@ -255,7 +257,7 @@ export interface TokenizedTextProps {
  *
  * While loading, shows plain undivided text.
  */
-function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTerms, highlightEntryIds, tokens: preloadedTokens, tokenCache, tokenCacheLoaded, deferTokenization = false, blankVariant = 'slot', karaokeProgress, karaokeDimOpacity = 0.4, leading, testID, phoneticsOnHighlight = false, formats, onOpenLink, phonetics: phoneticsOverride, highlightSaved, glossTranslation, readerTranslation, quickGloss: quickGlossOverride, showDefinition: showDefinitionOverride, byeonggi: byeonggiOverride, mode: modeOverride, blankHighlighted = false, quickGlossOnBlank = false, bold, textScale, textAlign = 'left', inline = false, inlineFontSize, textColor = 'text-foreground', onTokenPress, onWordLookup, onSelectionLookup, alignWithActionMenu = false, selectionDictionary = false, onSelectionActivity, leadingIndent = false, onLineGrid, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, disablePopup = false, ctx, notes }: TokenizedTextProps) {
+function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTerms, highlightSourceRange, highlightEntryIds, tokens: preloadedTokens, tokenCache, tokenCacheLoaded, deferTokenization = false, blankVariant = 'slot', karaokeProgress, karaokeDimOpacity = 0.4, leading, testID, phoneticsOnHighlight = false, formats, onOpenLink, phonetics: phoneticsOverride, highlightSaved, glossTranslation, readerTranslation, quickGloss: quickGlossOverride, showDefinition: showDefinitionOverride, byeonggi: byeonggiOverride, mode: modeOverride, blankHighlighted = false, quickGlossOnBlank = false, bold, textScale, textAlign = 'left', inline = false, inlineFontSize, textColor = 'text-foreground', onTokenPress, onWordLookup, onSelectionLookup, alignWithActionMenu = false, selectionDictionary = false, onSelectionActivity, leadingIndent = false, onLineGrid, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, disablePopup = false, ctx, notes }: TokenizedTextProps) {
   const t = useT();
   // SPEC-093 / SPEC-095: strip inline markers from the text *before*
   // tokenization so the lemmatizer never sees marker junk, recording each
@@ -787,7 +789,8 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
   // `text` or we bail). Only computed when a tap listener is attached
   // (SPEC-082 Task 4 — web tokenRanges parity).
   const tokenRanges = useMemo(() => {
-    if (!onTokenPress && !readerTranslation) return null;
+    if (!onTokenPress && !readerTranslation && !highlightSourceRange && !onWordLookup) return null;
+    if (highlightSourceRange && displayTokens.map(token => token.text).join('') !== text) return null;
     const total = displayTokens.reduce((sum, t) => sum + t.text.length, 0);
     if (total !== text.length) return null;
     let pos = 0;
@@ -796,7 +799,12 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
       pos = range.end;
       return range;
     });
-  }, [displayTokens, text, onTokenPress, readerTranslation]);
+  }, [displayTokens, text, onTokenPress, readerTranslation, highlightSourceRange, onWordLookup]);
+  const highlightsOccurrence = (index: number) => {
+    const range = tokenRanges?.[index];
+    return !!(highlightSourceRange && range &&
+      highlightSourceRange.start < range.end && range.start < highlightSourceRange.end);
+  };
 
   // ── Rendered token structure (dev-only, once per text) ──
   useEffect(() => {
@@ -1138,7 +1146,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
   // ── Stable token-press handlers (memoized tokens call these) ──
   const handlePressWord = useCallback<PressWordHandler>((index, word, lemma, pron, linkUrl) => {
     if (onWordLookup) {
-      onWordLookup(word, displayTokens[index]?.lemmas.map(l => l.lemma) ?? (lemma ? [lemma] : []), pron);
+      onWordLookup(word, displayTokens[index]?.lemmas.map(l => l.lemma) ?? (lemma ? [lemma] : []), pron, tokenRanges?.[index] ?? null);
       return;
     }
     popupOpenStartRef.current = Date.now();
@@ -1222,7 +1230,9 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
       if (onSelectionLookup) {
         const term = selectionTermAt(selectionMap, range.start, range.end);
         if (term.trim()) {
-          onSelectionLookup(term);
+          const start = selectionSourceOffset(selectionMap, range.start);
+          onSelectionLookup(term, start !== null && text.slice(start, start + term.length) === term
+            ? { start, end: start + term.length } : null);
           setClearSelectionNonce(n => n + 1);
         }
         return;
@@ -1233,7 +1243,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
     // readAloud
     const term = selectionTermAt(selectionMap, range.start, range.end);
     if (term.trim()) speak(term, l2Code);
-  }, [selectionDictionary, selectionMap, speak, l2Code, onSelectionLookup]);
+  }, [selectionDictionary, selectionMap, speak, l2Code, onSelectionLookup, text]);
 
   // A new text selection supersedes the token dictionary popup (web parity).
   useEffect(() => {
@@ -1622,7 +1632,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
               // (simplified or traditional preference); empty map = identity.
               const traditionalText = convertedTexts.get(word) ?? word;
               const isHighlighted =
-                tokenMatchesOrContainsTerm(token) || tokenHasTargetEntry(token);
+                highlightsOccurrence(i) || tokenMatchesOrContainsTerm(token) || tokenHasTargetEntry(token);
               const firstLemma = token.lemmas[0]?.lemma;
               // `reading` is the saved entry's own reading when its head word is
               // exactly this surface form, otherwise the lemmatizer pronunciation.
@@ -1930,7 +1940,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
               // (simplified or traditional preference); empty map = identity.
               const tokenDisplayText = convertedTexts.get(word) ?? word;
               const isHighlighted =
-                tokenMatchesOrContainsTerm(token) || tokenHasTargetEntry(token);
+                highlightsOccurrence(i) || tokenMatchesOrContainsTerm(token) || tokenHasTargetEntry(token);
               const firstLemma = token.lemmas[0]?.lemma;
               const { byeonggiText, firstDef, savedWordId, reading: tokenReading } = getTokenEntryData(token);
               // Highlighted (target) words keep their written form unless
@@ -2161,6 +2171,8 @@ function tokenizedTextPropsEqual(prev: TokenizedTextProps, next: TokenizedTextPr
     prev.onSelectionActivity === next.onSelectionActivity &&
     prev.leadingIndent === next.leadingIndent &&
     prev.highlightTerms === next.highlightTerms &&
+    prev.highlightSourceRange?.start === next.highlightSourceRange?.start &&
+    prev.highlightSourceRange?.end === next.highlightSourceRange?.end &&
     prev.tokenCacheLoaded === next.tokenCacheLoaded &&
     prev.onLineGrid === next.onLineGrid &&
     prev.debugFontFamily === next.debugFontFamily &&
