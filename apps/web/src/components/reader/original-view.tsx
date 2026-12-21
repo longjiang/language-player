@@ -80,7 +80,9 @@ export function OriginalView({
         {failed ? <p className="text-center text-destructive">{t('error.something_went_wrong')}</p>
           : src ? <ZoomableImage ref={zoomable} key={pagePreview ? page : src} src={src} alt={alt} onSwipe={swipe} pagePreview={pagePreview} resolveImageTap={resolveImageTap} selectedWord={selectedWord}
               fitFrame counterShown={overlayShown} counter={chrome ? undefined : `${page} / ${total}`} />
-            : <p className="text-center">{t('msg.loading')}</p>}
+            : <div role="status" className="grid h-full place-items-center px-4 text-center text-sm text-muted-foreground">
+                {t('msg.loading')}
+              </div>}
       </div>
       {chrome ? (
         <div className="absolute inset-x-0 bottom-0 z-20 bg-background/95">

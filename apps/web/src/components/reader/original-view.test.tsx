@@ -12,6 +12,18 @@ const base = {
   src: null, alt: 'PDF page', page: 2, total: 3, chrome: false, overlayShown: true,
 };
 
+it('centers the loading status in the preview until the page arrives', () => {
+  const select = vi.fn();
+  const view = render(<OriginalView {...base} select={select} />);
+  const loading = screen.getByRole('status');
+  expect(loading.textContent).toBe('msg.loading');
+  expect(loading.classList.contains('h-full')).toBe(true);
+  expect(loading.classList.contains('place-items-center')).toBe(true);
+  view.rerender(<OriginalView {...base} src="/current.png" select={select} />);
+  expect(screen.queryByRole('status')).toBeNull();
+  expect(screen.getByRole('img', { name: 'PDF page' })).toBeTruthy();
+});
+
 describe('PDF Page View arrow shortcuts', () => {
   it('turns pages both ways with the toolbar hidden and uses the current page', () => {
     const select = vi.fn();

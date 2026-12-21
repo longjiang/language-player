@@ -524,6 +524,7 @@ The persistent reader action row follows the header animation and changes Show t
 ### Full-height original view (2026-12-21)
 
 PDF Page View and Image View fill the available viewport on web and mobile.
+Center the loading indicator in the preview viewport on web and mobile.
 Fit the original aspect ratio inside the frame without cropping; overlays do
 not reduce the frame or cause the document to jump when chrome opens. Float
 the shared animated reader controls and the bottom toolbar above the preview.
