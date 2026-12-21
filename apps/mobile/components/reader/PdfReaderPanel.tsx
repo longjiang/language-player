@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { BookOpen, Copy, Square, Volume2, X } from 'lucide-react-native';
 import * as Clipboard from 'expo-clipboard';
+import { usePdfSavedWordMarks } from '@/hooks/use-pdf-saved-word-marks';
 import { useSpeech } from '@/hooks/use-speech';
 import type { PdfTouchSelection } from './ZoomableImage';
 import { Pressable } from '@/components/ui/pressable';
@@ -140,6 +141,7 @@ export function PdfReaderPanel({
   const [original, setOriginal] = useState(true);
   useEffect(() => onOriginalChange(original), [onOriginalChange, original]);
   const previewPage = original ? currentPage : null;
+  const savedWordMarks = usePdfSavedWordMarks(uri, previewPage, l2Lang.code);
   const [previewFailed, setPreviewFailed] = useState(false);
   const [previewUri, setPreviewUri] = useState<string | null>(null);
   const beforePreview = thumbs[currentPage - 1];
@@ -479,7 +481,7 @@ export function PdfReaderPanel({
           select={openPage}
           chrome={chromeVisible} overlayShown={overlayShown} overlayOpacity={overlayOpacity}
           toggleChrome={onToggleChrome}
-          onPageTap={handlePageTap} wordHighlight={selectedWord?.bounds}
+          onPageTap={handlePageTap} wordHighlight={selectedWord?.bounds} savedWordMarks={savedWordMarks}
           onRangeSelection={canSelectPdfRange() ? handleRangeSelection : undefined}
           rangeHighlights={selectedRange?.bounds ?? selectedPhrase?.bounds}
           rangeHandles={selectedRange?.points}

@@ -30,8 +30,8 @@ import {
 
 // Re-exported so app code (hooks, screens) never reaches into `modules/`
 // directly: this file is the one place that knows the native module's shape.
-export { canLookupPdfWord, canSelectPdfRange, closePdf, lookupPdfWord, openPdf, renderPdfPage, selectPdfRange } from '../modules/pdf-render/src';
-export type { PdfEmbeddedRange, PdfEmbeddedWord, PdfInfo, PdfOutlineNode } from '../modules/pdf-render/src';
+export { canMarkPdfWords, getMarkablePdfPageText, getPdfPageTextSpanBounds, canLookupPdfWord, canSelectPdfRange, closePdf, lookupPdfWord, openPdf, renderPdfPage, selectPdfRange } from '../modules/pdf-render/src';
+export type { PdfPageTextSpan, PdfEmbeddedRange, PdfEmbeddedWord, PdfInfo, PdfOutlineNode } from '../modules/pdf-render/src';
 
 /** One `/vision` call must not spin forever (the image reader uses the same). */
 export const PDF_OCR_TIMEOUT_MS = 90_000;

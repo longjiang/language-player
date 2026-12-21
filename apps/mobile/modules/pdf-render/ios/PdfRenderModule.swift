@@ -58,6 +58,36 @@ public final class PdfRenderModule: Module {
       return Self.embeddedRange(on: pdfPage, from: CGPoint(x: x1, y: y1), to: CGPoint(x: x2, y: y2))
     }
 
+    /// Read-only embedded text and verified range geometry in raster coordinates.
+    AsyncFunction("markablePageText") { (uri: String, page: Int) throws -> String? in
+      let document = try self.document(for: uri)
+      guard page >= 0, page < document.pageCount else { return nil }
+      return document.page(at: page)?.string
+    }
+
+    AsyncFunction("textSpanBounds") { (uri: String, page: Int, spans: [[String: Int]]) throws -> [[String: Double]] in
+      let document = try self.document(for: uri)
+      guard page >= 0, page < document.pageCount, let pdfPage = document.page(at: page),
+            let text = pdfPage.string as NSString? else { return [] }
+      let frame = Self.drawingBounds(for: pdfPage)
+      guard !frame.isEmpty else { return [] }
+      let transform = pdfPage.transform(for: .mediaBox)
+      return spans.flatMap { span -> [[String: Double]] in
+        guard let start = span["start"], let end = span["end"],
+              start >= 0, end > start, end <= text.length else { return [] }
+        let range = NSRange(location: start, length: end - start)
+        guard let selection = pdfPage.selection(for: range),
+              selection.string == text.substring(with: range) else { return [] }
+        return selection.selectionsByLine().compactMap { line in
+          let rect = line.bounds(for: pdfPage).applying(transform).standardized.intersection(frame)
+          guard !rect.isEmpty else { return nil }
+          return ["x": (rect.minX - frame.minX) / frame.width,
+                  "y": (frame.maxY - rect.maxY) / frame.height,
+                  "width": rect.width / frame.width, "height": rect.height / frame.height]
+        }
+      }
+    }
+
     /// Render one page (0-based) to a JPEG/PNG file in the temporary directory.
     AsyncFunction("render") { (uri: String, page: Int, options: [String: Any]?) throws -> [String: Any] in
       let started = Date()

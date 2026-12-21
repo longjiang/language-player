@@ -533,6 +533,13 @@ and track fit, pan and zoom without affecting PDF gestures or modifying the
 file. Compute marks locally from the current page and saved forms; do not
 run OCR, upload page images, or add lookup/translation requests. Scanned
 pages and native builds without word geometry keep the current behavior.
+Web uses its existing PDF.js word map. The iPad prototype uses verified PDFKit
+span geometry; physical verification needs a new development build. Android
+is unchanged until verified range geometry is available.
+
+Verified in Brave at fit scale and after zooming and panning, without changing
+the saved-word list. A PDFKit fixture verified wrapped phrases and rotated
+pages separately from the app.
 
 ### Page View multiword selection
 

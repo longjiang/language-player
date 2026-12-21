@@ -62,6 +62,11 @@ export interface PdfEmbeddedWord {
   bounds: { x: number; y: number; width: number; height: number };
 }
 
+export interface PdfPageTextSpan {
+  start: number;
+  end: number;
+}
+
 export interface PdfEmbeddedRange {
   phrase: string;
   text: string;
@@ -79,6 +84,8 @@ interface NativePdfRenderModule {
   render(uri: string, page: number, options?: PdfRenderOptions): Promise<PdfRenderResult>;
   close(uri: string): Promise<void>;
   supportsTextRange?: boolean;
+  markablePageText?(uri: string, page: number): Promise<string | null>;
+  textSpanBounds?(uri: string, page: number, spans: PdfPageTextSpan[]): Promise<PdfEmbeddedWord['bounds'][]>;
   rangeAtPoints?(uri: string, page: number, x1: number, y1: number, x2: number, y2: number): Promise<PdfEmbeddedRange | null>;
   wordAtPoint?(uri: string, page: number, x: number, y: number): Promise<PdfEmbeddedWord | null>;
 }
@@ -150,4 +157,18 @@ export function canSelectPdfRange(): boolean {
 
 export async function selectPdfRange(uri: string, page: number, start: { x: number; y: number }, end: { x: number; y: number }) {
   return native?.rangeAtPoints?.(uri, page - 1, start.x, start.y, end.x, end.y) ?? null;
+}
+
+/** Optional, local-only geometry; older builds and scans return no marks. */
+export function canMarkPdfWords(): boolean {
+  return typeof native?.markablePageText === 'function'
+    && typeof native.textSpanBounds === 'function';
+}
+
+export async function getMarkablePdfPageText(uri: string, page: number) {
+  return native?.markablePageText?.(uri, page - 1) ?? null;
+}
+
+export async function getPdfPageTextSpanBounds(uri: string, page: number, spans: PdfPageTextSpan[]) {
+  return native?.textSpanBounds?.(uri, page - 1, spans) ?? [];
 }

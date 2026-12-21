@@ -64,6 +64,7 @@ export interface ZoomableImageProps {
   onSwipe?: (direction: number) => void;
   onTap?: (point: PdfViewPoint | null) => void;
   wordHighlight?: PdfViewRect;
+  savedWordMarks?: readonly PdfViewRect[];
   rangeHighlights?: readonly PdfViewRect[];
   rangeHandles?: RangeEndpoints;
   onRangeSelection?: PdfTouchSelection;
@@ -76,7 +77,7 @@ export interface ZoomableImageProps {
   counterBottomInset?: number;
 }
 
-export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, wordHighlight, rangeHighlights, rangeHandles, onRangeSelection, selectionMenu, selectionTopInset = 0, pagePreview, counter, counterShown = true, counterOpacity, counterBottomInset = 0 }: ZoomableImageProps) {
+export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, wordHighlight, savedWordMarks, rangeHighlights, rangeHandles, onRangeSelection, selectionMenu, selectionTopInset = 0, pagePreview, counter, counterShown = true, counterOpacity, counterBottomInset = 0 }: ZoomableImageProps) {
   // Transform driven by Animated values, never React state: a pinch or drag
   // writes straight to the native view without a re-render per frame.
   const scale = useRef(new Animated.Value(MIN_SCALE)).current;
@@ -512,6 +513,13 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
               accessibilityRole="image"
               accessibilityLabel={accessibilityLabel}
             />
+            {imageFit && savedWordMarks?.map((box, index) => {
+              const height = 1.25;
+              return <View key={'saved-' + index} pointerEvents="none" className="absolute rounded-full bg-primary"
+                style={{ left: imageFit.x + box.x * imageFit.width,
+                  top: imageFit.y + Math.min(imageFit.height - height, (box.y + box.height) * imageFit.height),
+                  width: box.width * imageFit.width, height, opacity: 0.45 }} />;
+            })}
             {imageFit && (rangeHighlights ?? (wordHighlight ? [wordHighlight] : [])).map((box, index) => (
               <View key={index} pointerEvents="none" className="absolute bg-primary/30"
                 style={{ left: imageFit.x + box.x * imageFit.width,
